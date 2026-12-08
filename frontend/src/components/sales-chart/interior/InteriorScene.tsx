@@ -89,7 +89,10 @@ const FADE = 0.06
 /** The tower's slab top sits at the floor line; the interior stands this far (mm) above it so the two never z-fight. */
 const SLAB_LIFT = 25
 const WET = new Set(['BATH', 'KITCHEN', 'YARD', 'BALCONY'])
-const FLAT = { floor: '#c9b79c', wall: '#efe9df', wet: '#d5dde0' }
+/** Painted off-white walls, a pale ceiling; the beige wall normal map gives the plaster its grain. */
+const WALL_PAINT = '#e2ddd2'
+const CEILING_PAINT = '#ece9e3'
+const FLAT = { floor: '#c9b79c', wall: WALL_PAINT, wet: '#d5dde0' }
 const reduced = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 let manifestCache: Promise<Manifest> | null = null
@@ -164,7 +167,6 @@ function disposeTree(root: THREE.Object3D) {
 
 type Tex = {
   floor: THREE.Texture
-  wall: THREE.Texture
   wet: THREE.Texture
   floorN?: THREE.Texture
   wallN?: THREE.Texture
@@ -180,7 +182,7 @@ function finishMat(
   env: THREE.Texture | null,
   map?: THREE.Texture,
   normalMap?: THREE.Texture,
-  envIntensity = 0.6
+  envIntensity = 0.55
 ) {
   const m = new THREE.MeshStandardMaterial({
     color: map ? '#ffffff' : color,
@@ -209,7 +211,7 @@ function Walls({
   const env = useContext(EnvCtx)
   // One material per wall so each fades alone.
   const wallMat = useMemo(
-    () => plan.walls.map(() => finishMat(FLAT.wall, 0.95, env, tex?.wall, tex?.wallN)),
+    () => plan.walls.map(() => finishMat(FLAT.wall, 0.92, env, undefined, tex?.wallN, 0.4)),
     [plan, tex, env]
   )
   useEffect(() => () => wallMat.forEach((m) => m.dispose()), [wallMat])
@@ -393,7 +395,7 @@ function Floors({ plan, tex, tile, tier }: { plan: PlanJson; tex: Tex | null; ti
   )
   // Seen from below only (back faces), so the dollhouse view from above stays open.
   const ceiling = useMemo(
-    () => new THREE.MeshStandardMaterial({ color: '#f3f0ea', roughness: 1, side: THREE.BackSide }),
+    () => new THREE.MeshStandardMaterial({ color: CEILING_PAINT, roughness: 1, side: THREE.BackSide }),
     []
   )
   useEffect(
@@ -411,7 +413,13 @@ function Floors({ plan, tex, tile, tier }: { plan: PlanJson; tex: Tex | null; ti
       {parts.map((p, i) => (
         <group key={i}>
           <mesh geometry={p.g} material={p.m} rotation-x={-Math.PI / 2} receiveShadow={tier === 'desktop'} />
-          <mesh geometry={p.g} material={ceiling} rotation-x={-Math.PI / 2} position-y={2800} />
+          <mesh
+            geometry={p.g}
+            material={ceiling}
+            rotation-x={-Math.PI / 2}
+            position-y={2800}
+            castShadow={tier === 'desktop'}
+          />
         </group>
       ))}
     </>
@@ -434,18 +442,16 @@ function Textured({
   const url = (f: string) => `/interior/${prefix}${f}`
   const urls = {
     floor: url(finish.floor),
-    wall: url(finish.wall),
     wet: url(finish.wet),
-    ...(tier === 'desktop'
-      ? { floorN: url(finish.floorNormal), wallN: url(finish.wallNormal), wetN: url(finish.wetNormal) }
-      : {})
+    wallN: url(finish.wallNormal),
+    ...(tier === 'desktop' ? { floorN: url(finish.floorNormal), wetN: url(finish.wetNormal) } : {})
   }
   const found = useTexture(urls) as unknown as Tex
   // useTexture hands back a fresh object each render; key on the textures so the materials built from it stay put.
   const tex = useMemo(
     () => ({ ...found }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [found.floor, found.wall, found.wet, found.floorN, found.wallN, found.wetN]
+    [found.floor, found.wet, found.floorN, found.wallN, found.wetN]
   )
   useMemo(() => {
     for (const [k, t] of Object.entries(tex)) {
@@ -728,14 +734,46 @@ function Rig({
   return null
 }
 
-function Lights({ tier, frame }: { tier: Tier; frame: ReturnType<typeof useFrameOf> }) {
+function Lights({
+  tier,
+  frame,
+  plan,
+  center
+}: {
+  tier: Tier
+  frame: ReturnType<typeof useFrameOf>
+  plan: PlanJson
+  center: [number, number, number]
+}) {
+  const target = useMemo(() => new THREE.Object3D(), [])
+  useEffect(() => {
+    target.position.set(...center)
+    target.updateMatrixWorld()
+  }, [target, center])
   const span = frame.diag * frame.s * 0.7
+  // One soft lamp near the ceiling of each lived-in room; short reach so the tower outside stays as it was.
+  const lamps = plan.rooms
+    .filter((r) => !WET.has(r.type) || r.type === 'KITCHEN')
+    .map((r) => {
+      const xs = r.outline.map((p) => p.x)
+      const ys = r.outline.map((p) => p.y)
+      return frame.toWorld({
+        x: (Math.min(...xs) + Math.max(...xs)) / 2,
+        y: (Math.min(...ys) + Math.max(...ys)) / 2,
+        h: 2400
+      })
+    })
   return (
     <>
+      <primitive object={target} />
+      {lamps.map((at, i) => (
+        <pointLight key={i} position={at.toArray()} intensity={0.9} distance={6} color="#fff0d8" />
+      ))}
       {tier === 'desktop' ? (
         <directionalLight
-          position={[span * 0.8, span * 1.4, span * 0.9]}
-          intensity={0.7}
+          target={target}
+          position={[center[0] + span * 1.3, center[1] + span * 0.75, center[2] + span * 0.9]}
+          intensity={0.6}
           color="#fff1d8"
           castShadow
           shadow-mapSize={[2048, 2048]}
@@ -802,8 +840,8 @@ export default function UnitInterior(props: UnitInteriorProps) {
         onExit={props.onExit}
       />
       <EnvCtx.Provider value={env}>
+        <Lights tier={tier} frame={frame} plan={plan} center={place.center} />
         <group position={place.center} rotation-y={place.back ? Math.PI : 0}>
-          <Lights tier={tier} frame={frame} />
           {tier === 'phone' ? (
             <ContactShadows
               key={loaded}

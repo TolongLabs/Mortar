@@ -5,6 +5,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog'
+import {
   fetchLayouts,
   saveLayoutRules,
   uploadLayoutPlan,
@@ -20,8 +29,27 @@ import { StatusPill } from '@/components/ui/status-pill'
 import { InfoTooltip } from '@/components/ui/InfoTooltip'
 import { notify } from '@/components/ui/toastConfig'
 
-const LAYER_RULE =
-  'Mortar looks for the layers M-WALL (required), M-ROOM, M-DOOR, M-WINDOW and M-FURN. A site plan needs M-UNIT. Rename the layers in AutoCAD and upload again.'
+const EYEBROW = 'text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground'
+
+/** The server names what is missing and what was found; say it once, in order, with the next step. */
+function plainFailure(message: string): string {
+  const m = /^The drawing is missing (.+?)\. Layers found: (.+?)\./.exec(message)
+  if (!m) return message.replace(/\s*Draw the shapes[^.]*\./, '')
+  const missing = m[1]!.replace(/, ([^,]+)$/, ' or $1')
+  return `It has no ${missing} layer. Layers found: ${m[2]}. Rename them in AutoCAD and upload again.`
+}
+
+const LAYER_HELP = [
+  ['M-WALL', 'Closed outlines of the wall solids. Required.'],
+  [
+    'M-ROOM',
+    'One closed outline per room, with the room type written inside it (LIVING, DINING, KITCHEN, BED, MASTER BED, BATH, YARD, BALCONY). Required.'
+  ],
+  ['M-DOOR', 'One line or box across each door opening.'],
+  ['M-WINDOW', 'One line or box across each window opening.'],
+  ['M-FURN', 'Optional. A block or point named for the furniture slot, where it should stand.'],
+  ['M-UNIT', 'Site plan only: one closed outline per unit, with the unit and layout written inside, like A-21-01 A.']
+] as const
 
 export function LayoutsCard() {
   const { profile } = usePersona()
@@ -34,6 +62,7 @@ export function LayoutsCard() {
   const [failure, setFailure] = useState<{ file: string; message: string } | null>(null)
   const [siteResult, setSiteResult] = useState<string | null>(null)
   const [newName, setNewName] = useState('')
+  const [showRule, setShowRule] = useState(false)
   const [extra, setExtra] = useState<string[]>([])
   const fileInput = useRef<HTMLInputElement>(null)
   const target = useRef<string | 'site-plan'>('site-plan')
@@ -190,33 +219,38 @@ export function LayoutsCard() {
                 </tbody>
               </table>
             </div>
-            <div className="flex items-center gap-2">
-              <Input
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                placeholder="New layout name, e.g. C"
-                aria-label="New layout name"
-                className="h-9"
-                maxLength={40}
-              />
-              <Button type="button" variant="secondary" size="sm" onClick={addLayout}>
-                <Plus /> Add Layout
-              </Button>
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="new-layout-name" className="text-sm font-medium">
+                New Layout Name
+              </label>
+              <div className="flex items-center gap-2">
+                <Input
+                  id="new-layout-name"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="For example C"
+                  className="h-9"
+                  maxLength={40}
+                />
+                <Button type="button" variant="secondary" size="sm" onClick={addLayout}>
+                  <Plus /> Add Layout
+                </Button>
+              </div>
             </div>
             {failure && (
               <div role="alert" className="rounded-md border border-status-danger bg-status-danger-bg p-3 text-sm">
-                <p className="font-semibold text-status-danger-fg">{failure.file} Could Not Be Read</p>
-                <p className="mt-1 break-words text-[13px] text-status-danger-fg">{failure.message}</p>
-                <p className="mt-1 text-[13px] text-status-danger-fg">{LAYER_RULE}</p>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  className="mt-2"
-                  onClick={() => choose(target.current)}
-                >
-                  Choose Another File
-                </Button>
+                <p className="break-words text-[13px] text-status-danger-fg">
+                  <span className="font-semibold">{failure.file} Could Not Be Read.</span>{' '}
+                  {plainFailure(failure.message)}
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Button type="button" variant="secondary" size="sm" onClick={() => choose(target.current)}>
+                    Choose Another File
+                  </Button>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setShowRule(true)}>
+                    See Layer Rule
+                  </Button>
+                </div>
               </div>
             )}
           </div>
@@ -224,6 +258,15 @@ export function LayoutsCard() {
           <div className="flex flex-col gap-3">
             <p className="text-sm font-medium">Unit To Layout</p>
             <div className="flex flex-col gap-2">
+              {rules.length > 0 && (
+                <div className="grid grid-cols-[3.5rem_1fr_1fr_1fr_auto] items-center gap-2" aria-hidden="true">
+                  <span className={EYEBROW}>Block</span>
+                  <span className={EYEBROW}>First Unit</span>
+                  <span className={EYEBROW}>Last Unit</span>
+                  <span className={EYEBROW}>Layout</span>
+                  <span className="w-9" />
+                </div>
+              )}
               {rules.map((r, i) => (
                 <div key={i} className="grid grid-cols-[3.5rem_1fr_1fr_1fr_auto] items-center gap-2">
                   <Input
@@ -254,7 +297,7 @@ export function LayoutsCard() {
                     type="button"
                     variant="ghost"
                     size="icon"
-                    aria-label={`Remove range ${i + 1}`}
+                    aria-label={`Remove Range ${i + 1}`}
                     onClick={() => {
                       setRules((current) => current.filter((_, j) => j !== i))
                       setDirty(true)
@@ -265,11 +308,7 @@ export function LayoutsCard() {
                 </div>
               ))}
               {rules.length === 0 && <p className="text-[13px] text-muted-foreground">No Ranges Set Yet.</p>}
-              {rules.length > 0 && (
-                <p className="text-xs text-muted-foreground">
-                  Block, First Unit, Last Unit, Layout. Units Look Like 01 Or 03A.
-                </p>
-              )}
+              {rules.length > 0 && <p className="text-xs text-muted-foreground">Units Look Like 01 Or 03A.</p>}
             </div>
             <div className="flex gap-2">
               <Button
@@ -302,6 +341,31 @@ export function LayoutsCard() {
             )}
           </div>
         </fieldset>
+        <Dialog open={showRule} onOpenChange={setShowRule}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Layer Rule For Floor Plans</DialogTitle>
+              <DialogDescription>
+                Draw each shape on the layer named below, in millimetres, and save the drawing as DXF.
+              </DialogDescription>
+            </DialogHeader>
+            <dl className="flex flex-col gap-2 text-sm">
+              {LAYER_HELP.map(([layer, what]) => (
+                <div key={layer}>
+                  <dt className="font-mono font-semibold">{layer}</dt>
+                  <dd className="text-muted-foreground">{what}</dd>
+                </div>
+              ))}
+            </dl>
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button type="button" variant="secondary">
+                  Close
+                </Button>
+              </DialogClose>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </CardContent>
     </Card>
   )

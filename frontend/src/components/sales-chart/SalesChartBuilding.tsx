@@ -1021,6 +1021,13 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
     towerCam.current = null
   }
   const back = () => setLeaving(true)
+  // Bring the viewer, with its Bare / Renovated and package controls, fully on screen when a unit opens.
+  const viewerRef = useRef<HTMLDivElement>(null)
+  const insideCode = inside?.code
+  useEffect(() => {
+    if (insideCode)
+      viewerRef.current?.scrollIntoView?.({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+  }, [insideCode])
   useEffect(() => onInteriorChange?.(inside !== null), [inside, onInteriorChange])
   useEffect(() => {
     if (!inside || leaving) return
@@ -1065,7 +1072,7 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
       onZoom={(factor) => zoomRef.current?.(factor)}
     >
       {(mode) => (
-        <div className={cn('relative', mode === 'expanded' && 'flex h-full flex-col')}>
+        <div ref={viewerRef} className={cn('relative', mode === 'expanded' && 'flex h-full flex-col')}>
           {inside ? null : (
             <div className="absolute left-0 top-0 z-[1] flex flex-wrap gap-2">
               <Segmented
@@ -1110,7 +1117,16 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
           </p>
           <div
             aria-hidden="true"
-            className={cn('relative w-full overflow-hidden', mode === 'expanded' ? 'min-h-0 flex-1' : 'h-[620px]')}
+            className={cn(
+              'relative w-full overflow-hidden',
+              mode === 'expanded'
+                ? 'min-h-0 flex-1'
+                : inside
+                  ? tier === 'phone'
+                    ? 'aspect-[4/3]'
+                    : 'h-[min(70vh,640px)]'
+                  : 'h-[620px]'
+            )}
           >
             <div className={cn('pointer-events-none absolute inset-0 z-[1] select-none', inside && 'hidden')}>
               {anchors.map((anchor) => (
