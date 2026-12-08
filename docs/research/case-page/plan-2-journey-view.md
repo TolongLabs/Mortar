@@ -66,17 +66,12 @@ with theme tokens.
 
 ```ts
 import { describe, expect, it } from 'vitest'
-import {
-  ROAD_BED,
-  routePaths
-} from '@/components/bookings/journey/journeyRoute'
+import { ROAD_BED, routePaths } from '@/components/bookings/journey/journeyRoute'
 
 describe('routePaths', () => {
   it('travels to the awaited stop and dashes the rest', () => {
     const road = routePaths(3, 'open')
-    expect(road.travelled).toBe(
-      'M54 100H104C176 100 248 88 320 100C392 112 486 100 558 100C640 100 722 88 804 100'
-    )
+    expect(road.travelled).toBe('M54 100H104C176 100 248 88 320 100C392 112 486 100 558 100C640 100 722 88 804 100')
     expect(road.ahead).toBe('M804 100C886 112 972 100 1064 100H1114')
     expect(road.cap).toBeNull()
   })
@@ -150,21 +145,13 @@ export interface RoutePaths {
  * The travelled road up to station `through` (−1 for none), the dashed road
  * after it, and the cross-road cap where a closed case stopped.
  */
-export function routePaths(
-  through: number,
-  ending: 'open' | 'complete' | 'closed'
-): RoutePaths {
+export function routePaths(through: number, ending: 'open' | 'complete' | 'closed'): RoutePaths {
   if (through < 0) return { travelled: null, ahead: ROAD_BED, cap: null }
   const x = NODE_X[through]!
   const complete = ending === 'complete' && through === NODE_X.length - 1
   return {
-    travelled:
-      START +
-      BENDS.slice(1, through + 1).join('') +
-      (complete ? TAIL : ending === 'closed' ? 'h16' : ''),
-    ahead: complete
-      ? null
-      : `M${x} 100${BENDS.slice(through + 1).join('')}${TAIL}`,
+    travelled: START + BENDS.slice(1, through + 1).join('') + (complete ? TAIL : ending === 'closed' ? 'h16' : ''),
+    ahead: complete ? null : `M${x} 100${BENDS.slice(through + 1).join('')}${TAIL}`,
     cap: ending === 'closed' ? `M${x + 16} 94v12` : null
   }
 }
@@ -211,10 +198,7 @@ import { describe, expect, it } from 'vitest'
 import { render } from '@testing-library/react'
 import { REFERENCE_DATE, STORIES, summarizeCases } from '@mortar/core'
 import { bookingJourney } from '@/components/bookings/bookingJourney'
-import {
-  journeyDetails,
-  stopStatus
-} from '@/components/bookings/journey/details'
+import { journeyDetails, stopStatus } from '@/components/bookings/journey/details'
 import { MilestoneIllustration } from '@/components/bookings/journey/MilestoneIllustrations'
 
 const story = STORIES.find((s) => s.booking.id === 'BK-9002')!
@@ -241,23 +225,15 @@ describe('journeyDetails', () => {
     const copy = journeyDetails(stop('loan_approved'), model)
     expect(copy.title).toBe('Loan Approved · Awaiting Decision')
     expect(copy.lines).toContain('Approval Date: —')
-    expect(
-      copy.lines.some(
-        (l) => l.startsWith('Banker: ') && l.includes('Crestline Bank')
-      )
-    ).toBe(true)
+    expect(copy.lines.some((l) => l.startsWith('Banker: ') && l.includes('Crestline Bank'))).toBe(true)
     expect(copy.lines.some((l) => l.startsWith('Desk: '))).toBe(false)
-    expect(copy.rule).toMatch(
-      /^8 calendar days since submission\..*Approval has not been confirmed\.$/
-    )
+    expect(copy.rule).toMatch(/^8 calendar days since submission\..*Approval has not been confirmed\.$/)
   })
 
   it('lists the rejected first bank under the resubmission', () => {
     const copy = journeyDetails(stop('loan_submitted'), model)
     expect(copy.title).toBe('Loan Submitted · Done')
-    expect(copy.lines).toContain(
-      'Malayan Trust Bank: 3 Sep → rejected 8 Sep (5 calendar days).'
-    )
+    expect(copy.lines).toContain('Malayan Trust Bank: 3 Sep → rejected 8 Sep (5 calendar days).')
   })
 
   it('says how long a settled stop took and quotes its update', () => {
@@ -271,27 +247,22 @@ describe('journeyDetails', () => {
     expect(stopStatus(docs)).toBe('Receipt Not Recorded')
     const copy = journeyDetails(docs, model)
     expect(copy.lines).toContain(`Desk: ${story.booking.loanOwner}`)
-    expect(copy.rule).toBe(
-      'Later work is recorded, but no document receipt is on the log.'
-    )
+    expect(copy.rule).toBe('Later work is recorded, but no document receipt is on the log.')
   })
 })
 
 describe('MilestoneIllustration', () => {
-  it.each([
-    'booked',
-    'documents',
-    'loan_submitted',
-    'loan_approved',
-    'spa_signed'
-  ] as const)('draws %s as a decorative, namespaced SVG', (id) => {
-    const { container } = render(<MilestoneIllustration id={id} />)
-    const svg = container.querySelector('svg')!
-    expect(svg.getAttribute('aria-hidden')).toBe('true')
-    expect(svg.getAttribute('viewBox')).toBe('0 0 96 96')
-    expect(container.querySelectorAll('.journey-art-ground')).toHaveLength(1)
-    expect(container.querySelector('.outline')).toBeNull()
-  })
+  it.each(['booked', 'documents', 'loan_submitted', 'loan_approved', 'spa_signed'] as const)(
+    'draws %s as a decorative, namespaced SVG',
+    (id) => {
+      const { container } = render(<MilestoneIllustration id={id} />)
+      const svg = container.querySelector('svg')!
+      expect(svg.getAttribute('aria-hidden')).toBe('true')
+      expect(svg.getAttribute('viewBox')).toBe('0 0 96 96')
+      expect(container.querySelectorAll('.journey-art-ground')).toHaveLength(1)
+      expect(container.querySelector('.outline')).toBeNull()
+    }
+  )
 })
 ```
 
@@ -310,12 +281,7 @@ modules).
  * sentence, composed from the journey model. Copy only: the model owns which
  * facts exist, so a missing fact reads "—" and nothing is inferred here.
  */
-import type {
-  BookingJourneyModel,
-  JourneyDuration,
-  JourneyStop,
-  JourneyStopId
-} from '../bookingJourney'
+import type { BookingJourneyModel, JourneyDuration, JourneyStop, JourneyStopId } from '../bookingJourney'
 import { DOCUMENT_LABELS } from '../labels'
 
 export interface JourneyDetailCopy {
@@ -324,33 +290,15 @@ export interface JourneyDetailCopy {
   rule: string | null
 }
 
-const MONTHS = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec'
-]
-const shortDate = (iso: string) =>
-  `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]}`
-export const calendarDays = (n: number) =>
-  `${n} calendar day${n === 1 ? '' : 's'}`
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const shortDate = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]}`
+export const calendarDays = (n: number) => `${n} calendar day${n === 1 ? '' : 's'}`
 
 const SPANS: Partial<Record<JourneyStopId, (d: JourneyDuration) => string>> = {
-  booked: (d) =>
-    `${calendarDays(d.calendarDays)} to the first bank submission.`,
+  booked: (d) => `${calendarDays(d.calendarDays)} to the first bank submission.`,
   documents: (d) => `${calendarDays(d.calendarDays)} from request to receipt.`,
-  loan_approved: (d) =>
-    `Approved ${calendarDays(d.calendarDays)} after submission.`,
-  spa_signed: (d) =>
-    `Signed ${calendarDays(d.calendarDays)} after loan approval.`
+  loan_approved: (d) => `Approved ${calendarDays(d.calendarDays)} after submission.`,
+  spa_signed: (d) => `Signed ${calendarDays(d.calendarDays)} after loan approval.`
 }
 
 /** The word after a station's name: its wait when current, otherwise its state. */
@@ -360,20 +308,13 @@ export function stopStatus(stop: JourneyStop): string {
   return stop.state === 'done' ? 'Done' : stop.caption
 }
 
-export function journeyDetails(
-  stop: JourneyStop,
-  model: BookingJourneyModel
-): JourneyDetailCopy {
+export function journeyDetails(stop: JourneyStop, model: BookingJourneyModel): JourneyDetailCopy {
   const settled = stop.state === 'done' && !stop.current
   const lines = stop.facts.map((f) => `${f.label}: ${f.value}`)
   if (!settled && !stop.facts.some((f) => f.label === 'Banker'))
-    lines.push(
-      `${stop.id === 'spa_signed' ? 'Panel Firm' : 'Desk'}: ${stop.responsible.join(', ')}`
-    )
+    lines.push(`${stop.id === 'spa_signed' ? 'Panel Firm' : 'Desk'}: ${stop.responsible.join(', ')}`)
   if (stop.outstandingDocuments.length > 0)
-    lines.push(
-      `Outstanding: ${stop.outstandingDocuments.map((d) => DOCUMENT_LABELS[d]).join(', ')}`
-    )
+    lines.push(`Outstanding: ${stop.outstandingDocuments.map((d) => DOCUMENT_LABELS[d]).join(', ')}`)
   if (stop.id === 'loan_submitted')
     for (const a of model.applications)
       if (a.decision?.kind === 'loan_rejected' && a.submitted && a.duration)
@@ -381,10 +322,7 @@ export function journeyDetails(
           `${a.bank}: ${shortDate(a.submitted.occurredAt)} → rejected ${shortDate(a.decision.occurredAt)} (${calendarDays(a.duration.calendarDays)}).`
         )
   if (settled && stop.note) lines.push(`Update: ${stop.note}`)
-  const span =
-    stop.duration?.kind === 'completed'
-      ? SPANS[stop.id]?.(stop.duration)
-      : undefined
+  const span = stop.duration?.kind === 'completed' ? SPANS[stop.id]?.(stop.duration) : undefined
   const rule = [span, settled ? null : stop.note].filter(Boolean).join(' ')
   return {
     title: `${stop.label} · ${stopStatus(stop)}`,
@@ -439,10 +377,7 @@ const DRAWINGS: Record<JourneyStopId, ReactNode> = {
       <path className={PAPER} d="m13 31 35-20 35 20z" />
       <path className={SHADE} d="M16 31h64v8H16z" />
       <path className={SHADE} d="M21 39h54v31H21z" />
-      <path
-        className={PAPER}
-        d="M22 39h10v31H22zM43 39h10v31H43zM64 39h10v31H64z"
-      />
+      <path className={PAPER} d="M22 39h10v31H22zM43 39h10v31H43zM64 39h10v31H64z" />
       <path className={PAPER} d="M18 70h60v6H18zM12 76h72v7H12z" />
       <path className={LINE} d="M41 26h14" />
     </>
@@ -453,10 +388,7 @@ const DRAWINGS: Record<JourneyStopId, ReactNode> = {
       <path className={SHADE} d="M54 12v12h11" />
       <path className={LINE} d="M29 32h22M29 44h26M29 53h18M29 68h12" />
       <path className={SHADE} d="M50 70h34v11H50z" />
-      <path
-        className={PAPER}
-        d="M61 70V59c0-6-5-7-5-13a11 11 0 0 1 22 0c0 6-5 7-5 13v11z"
-      />
+      <path className={PAPER} d="M61 70V59c0-6-5-7-5-13a11 11 0 0 1 22 0c0 6-5 7-5 13v11z" />
       <path className={LINE} d="M61 62h12" />
     </>
   ),
@@ -465,10 +397,7 @@ const DRAWINGS: Record<JourneyStopId, ReactNode> = {
       <path className={SHADE} d="M25 16h32l12 12v55H25z" />
       <path className={PAPER} d="M19 12h33l11 11v56H19z" />
       <path className={SHADE} d="M52 12v11h11" />
-      <path
-        className={LINE}
-        d="M28 32h23M28 44h25M28 53h18M28 68c9-11 12-11 8-3s8-4 9-1-2 5 8 0"
-      />
+      <path className={LINE} d="M28 32h23M28 44h25M28 53h18M28 68c9-11 12-11 8-3s8-4 9-1-2 5 8 0" />
       <g transform="rotate(23 75 47)">
         <path className={PAPER} d="M71 16h8v47l-4 14-4-14z" />
         <path className={SHADE} d="M71 16h8v29h-8z" />
@@ -480,12 +409,7 @@ const DRAWINGS: Record<JourneyStopId, ReactNode> = {
 
 export function MilestoneIllustration({ id }: { id: JourneyStopId }) {
   return (
-    <svg
-      className="journey-art"
-      viewBox="0 0 96 96"
-      aria-hidden="true"
-      focusable="false"
-    >
+    <svg className="journey-art" viewBox="0 0 96 96" aria-hidden="true" focusable="false">
       <ellipse className="journey-art-ground" cx="48" cy="89" rx="34" ry="3" />
       {DRAWINGS[id]}
     </svg>
@@ -993,8 +917,7 @@ No unit test: jsdom does not lay out CSS. Task 5 checks it in a browser.
   .journey-stop[data-current='true'] {
     margin-top: 8px;
   }
-  .journey-stop:has(+ .journey-stop[data-current='true'])
-    > .journey-phone-rail {
+  .journey-stop:has(+ .journey-stop[data-current='true']) > .journey-phone-rail {
     height: calc(100% + 8px);
   }
   .journey-detour {
@@ -1055,12 +978,7 @@ No unit test: jsdom does not lay out CSS. Task 5 checks it in a browser.
 ```tsx
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import {
-  REFERENCE_DATE,
-  STORIES,
-  summarizeCases,
-  type CaseEvent
-} from '@mortar/core'
+import { REFERENCE_DATE, STORIES, summarizeCases, type CaseEvent } from '@mortar/core'
 import { bookingJourney } from '@/components/bookings/bookingJourney'
 import { BookingJourney } from '@/components/bookings/BookingJourney'
 
@@ -1105,9 +1023,7 @@ describe('BookingJourney', () => {
     expect(screen.getByText('17 Days Since Booking')).toBeInTheDocument()
     const current = list.querySelectorAll('[aria-current="step"]')
     expect(current).toHaveLength(1)
-    expect(current[0]).toHaveAccessibleName(
-      /^Loan Approved\. Current milestone, Awaiting Decision, stalled/
-    )
+    expect(current[0]).toHaveAccessibleName(/^Loan Approved\. Current milestone, Awaiting Decision, stalled/)
     expect(screen.getByText('You Are Here')).toBeInTheDocument()
     expect(station(/^Documents\. Receipt Not Recorded/)).toBeInTheDocument()
     expect(list.querySelectorAll('[data-checked="true"]')).toHaveLength(2)
@@ -1128,9 +1044,7 @@ describe('BookingJourney', () => {
     const booked = station(/^Booked/)
     fireEvent.pointerDown(booked)
     fireEvent.click(booked)
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      'Booked · Done'
-    )
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Booked · Done')
     fireEvent.pointerLeave(booked)
     fireEvent.blur(booked)
     expect(screen.getByRole('tooltip')).toBeInTheDocument()
@@ -1163,9 +1077,7 @@ describe('BookingJourney', () => {
         note: 'Buyer cancelled'
       } satisfies CaseEvent
     ]
-    const { container } = render(
-      <BookingJourney model={modelFor(cancelled)} onShowHistory={() => {}} />
-    )
+    const { container } = render(<BookingJourney model={modelFor(cancelled)} onShowHistory={() => {}} />)
     expect(screen.queryByText('You Are Here')).toBeNull()
     expect(container.querySelector('.journey-road-cap')).not.toBeNull()
     expect(station(/^SPA Signed\. Not Reached/)).toBeInTheDocument()
@@ -1208,20 +1120,11 @@ module).
  */
 import { useRef, useState, type ReactNode } from 'react'
 import { ChevronRight } from 'lucide-react'
-import type {
-  BookingJourneyModel,
-  JourneyStop,
-  JourneyStopId
-} from './bookingJourney'
+import type { BookingJourneyModel, JourneyStop, JourneyStopId } from './bookingJourney'
 import { journeyDetails } from './journey/details'
 import { MilestoneIllustration } from './journey/MilestoneIllustrations'
 import { ROAD_BED, routePaths } from './journey/journeyRoute'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger
-} from '@/components/ui/tooltip'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import './journey/journey.css'
 
@@ -1235,13 +1138,7 @@ function stationName(stop: JourneyStop): string {
   return `${stop.label}. ${status}`
 }
 
-function DetailBody({
-  stop,
-  model
-}: {
-  stop: JourneyStop
-  model: BookingJourneyModel
-}) {
+function DetailBody({ stop, model }: { stop: JourneyStop; model: BookingJourneyModel }) {
   const copy = journeyDetails(stop, model)
   return (
     <>
@@ -1273,9 +1170,7 @@ function StationFace({ stop }: { stop: JourneyStop }) {
       </span>
       <span className="journey-name">{stop.label}</span>
       <span className="journey-meta">
-        {stop.stalled ? (
-          <span className="journey-dot" aria-hidden="true" />
-        ) : null}
+        {stop.stalled ? <span className="journey-dot" aria-hidden="true" /> : null}
         {stop.caption}
       </span>
     </>
@@ -1296,17 +1191,8 @@ export function BookingJourney({
   const pressing = useRef<JourneyStopId | null>(null)
   const triggers = useRef(new Map<JourneyStopId, HTMLButtonElement>())
 
-  const through = model.routeThrough
-    ? model.stops.findIndex((s) => s.id === model.routeThrough)
-    : -1
-  const road = routePaths(
-    through,
-    model.closure
-      ? 'closed'
-      : model.resolution === 'signed'
-        ? 'complete'
-        : 'open'
-  )
+  const through = model.routeThrough ? model.stops.findIndex((s) => s.id === model.routeThrough) : -1
+  const road = routePaths(through, model.closure ? 'closed' : model.resolution === 'signed' ? 'complete' : 'open')
   const current = model.stops.find((s) => s.current)
   const listName = current
     ? `Booking journey. ${current.label} is the milestone being waited on.`
@@ -1364,8 +1250,7 @@ export function BookingJourney({
         onPointerDownOutside={(event) => {
           // A press on this station's own button is the second click of a pin
           // toggle; the click handler decides.
-          if (triggers.current.get(stop.id)?.contains(event.target as Node))
-            event.preventDefault()
+          if (triggers.current.get(stop.id)?.contains(event.target as Node)) event.preventDefault()
           else pinned.current = null
         }}
       >
@@ -1414,48 +1299,25 @@ export function BookingJourney({
     <TooltipProvider delayDuration={300}>
       <section className="journey" aria-label="Booking Journey">
         <div className="journey-heading">
-          <h2 className="text-xs font-medium text-muted-foreground">
-            Booking Journey
-          </h2>
+          <h2 className="text-xs font-medium text-muted-foreground">Booking Journey</h2>
           <span className="text-[13px] leading-[18px] tabular-nums text-muted-foreground">
             {model.ageDays} {model.ageDays === 1 ? 'Day' : 'Days'} Since Booking
           </span>
         </div>
         <div className="journey-map">
-          <svg
-            className="journey-road"
-            viewBox="0 0 1168 240"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
+          <svg className="journey-road" viewBox="0 0 1168 240" preserveAspectRatio="none" aria-hidden="true">
             <path className="journey-road-bed" d={ROAD_BED} />
-            {road.ahead ? (
-              <path className="journey-road-ahead" d={road.ahead} />
-            ) : null}
-            {road.travelled ? (
-              <path
-                className="journey-road-travelled"
-                pathLength={1}
-                d={road.travelled}
-              />
-            ) : null}
-            {road.cap ? (
-              <path className="journey-road-cap" d={road.cap} />
-            ) : null}
+            {road.ahead ? <path className="journey-road-ahead" d={road.ahead} /> : null}
+            {road.travelled ? <path className="journey-road-travelled" pathLength={1} d={road.travelled} /> : null}
+            {road.cap ? <path className="journey-road-cap" d={road.cap} /> : null}
             {detour ? (
               <>
                 <path
                   className="journey-road-detour journey-road-detour-wide"
                   d="M410 104V204Q410 218 424 218H440Q454 218 454 204V103"
                 />
-                <path
-                  className="journey-road-detour journey-road-detour-wide"
-                  d="m450 110 4-7 4 7"
-                />
-                <path
-                  className="journey-road-detour journey-road-detour-narrow"
-                  d="M440 104V214m-3-6 3 6 3-6"
-                />
+                <path className="journey-road-detour journey-road-detour-wide" d="m450 110 4-7 4 7" />
+                <path className="journey-road-detour journey-road-detour-narrow" d="M440 104V214m-3-6 3 6 3-6" />
               </>
             ) : null}
           </svg>
@@ -1467,9 +1329,7 @@ export function BookingJourney({
                 data-state={stop.state}
                 data-current={stop.current || undefined}
                 data-stalled={stop.stalled || undefined}
-                data-checked={
-                  (stop.state === 'done' && !stop.current) || undefined
-                }
+                data-checked={(stop.state === 'done' && !stop.current) || undefined}
               >
                 {i < model.stops.length - 1 ? (
                   <svg
@@ -1479,24 +1339,14 @@ export function BookingJourney({
                     preserveAspectRatio="none"
                     aria-hidden="true"
                   >
-                    <path
-                      className="journey-rail-bed"
-                      d="M12 0C12 24 26 42 12 72"
-                    />
-                    <path
-                      className="journey-rail-line"
-                      d="M12 0C12 24 26 42 12 72"
-                    />
+                    <path className="journey-rail-bed" d="M12 0C12 24 26 42 12 72" />
+                    <path className="journey-rail-line" d="M12 0C12 24 26 42 12 72" />
                   </svg>
                 ) : null}
                 {phone ? phoneStation(stop) : desktopStation(stop)}
                 {stop.id === 'documents' && detour ? (
                   <div className="journey-detour">
-                    <svg
-                      className="journey-phone-detour"
-                      viewBox="0 0 104 64"
-                      aria-hidden="true"
-                    >
+                    <svg className="journey-phone-detour" viewBox="0 0 104 64" aria-hidden="true">
                       <path d="M12 2C12 17 24 20 44 20H82V44H44C24 44 12 49 12 62" />
                       <path d="m8 56 4 6 4-6" />
                     </svg>
@@ -1509,10 +1359,7 @@ export function BookingJourney({
                       <span>
                         {flagTail ? (
                           <>
-                            {flagHead}{' '}
-                            <span className="journey-rejected">
-                              · {flagTail}
-                            </span>
+                            {flagHead} <span className="journey-rejected">· {flagTail}</span>
                           </>
                         ) : (
                           <span className="journey-rejected">{flagHead}</span>
@@ -1527,9 +1374,7 @@ export function BookingJourney({
           </ol>
         </div>
         <div className="journey-foot">
-          <span className="text-[13px] leading-[18px] text-muted-foreground">
-            Select A Milestone For Details
-          </span>
+          <span className="text-[13px] leading-[18px] text-muted-foreground">Select A Milestone For Details</span>
         </div>
       </section>
     </TooltipProvider>
@@ -1569,9 +1414,7 @@ it('draws the illustrated journey with You Are Here on the awaited stop', async 
   renderDetail('BK-9002')
   const list = await screen.findByRole('list', { name: /Booking journey/ })
   expect(within(list).getAllByRole('listitem')).toHaveLength(5)
-  expect(list.querySelector('[aria-current="step"]')).toHaveAccessibleName(
-    /^Loan Approved/
-  )
+  expect(list.querySelector('[aria-current="step"]')).toHaveAccessibleName(/^Loan Approved/)
 })
 ```
 

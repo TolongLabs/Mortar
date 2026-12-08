@@ -120,17 +120,9 @@ Create `frontend/src/components/sales-chart/__tests__/siteModel.test.ts`:
 
 ```ts
 import { describe, expect, it } from 'vitest'
-import {
-  chartUnits,
-  DEFAULT_PROJECT_SETTINGS,
-  type ProjectSettings
-} from '@mortar/core'
+import { chartUnits, DEFAULT_PROJECT_SETTINGS, type ProjectSettings } from '@mortar/core'
 import { siteModel, type SiteBox } from '@/components/sales-chart/siteModel'
-import {
-  towerModel,
-  PODIUM_HEIGHT,
-  type TowerModel
-} from '@/components/sales-chart/towerModel'
+import { towerModel, PODIUM_HEIGHT, type TowerModel } from '@/components/sales-chart/towerModel'
 
 const towersFor = (patch: Partial<ProjectSettings> = {}): TowerModel =>
   towerModel(chartUnits({ ...DEFAULT_PROJECT_SETTINGS, ...patch }, []))
@@ -141,10 +133,7 @@ const rectOf = (box: SiteBox): Rect => ({
   max: [box.center[0] + box.size[0] / 2, box.center[2] + box.size[2] / 2]
 })
 const overlap = (a: Rect, b: Rect) =>
-  a.min[0] < b.max[0] - 1e-6 &&
-  b.min[0] < a.max[0] - 1e-6 &&
-  a.min[1] < b.max[1] - 1e-6 &&
-  b.min[1] < a.max[1] - 1e-6
+  a.min[0] < b.max[0] - 1e-6 && b.min[0] < a.max[0] - 1e-6 && a.min[1] < b.max[1] - 1e-6 && b.min[1] < a.max[1] - 1e-6
 const inside = (p: [number, number], r: Rect) =>
   p[0] >= r.min[0] && p[0] <= r.max[0] && p[1] >= r.min[1] && p[1] <= r.max[1]
 const towerRects = (towers: TowerModel): Rect[] =>
@@ -167,23 +156,18 @@ describe('siteModel', () => {
 
   it('keeps the deck clear of every tower', () => {
     for (const box of deckFeatures(site.boxes))
-      for (const tower of towerRects(towers))
-        expect(overlap(rectOf(box), tower)).toBe(false)
+      for (const tower of towerRects(towers)) expect(overlap(rectOf(box), tower)).toBe(false)
   })
 
   it('puts every deck feature on the podium', () => {
     for (const box of deckFeatures(site.boxes)) {
       const r = rectOf(box)
-      expect(inside(r.min, site.podium) && inside(r.max, site.podium)).toBe(
-        true
-      )
+      expect(inside(r.min, site.podium) && inside(r.max, site.podium)).toBe(true)
     }
   })
 
   it('builds the spec’s facilities', () => {
-    const texts = site.labels
-      .filter((l) => l.kind === 'facility')
-      .map((l) => l.text)
+    const texts = site.labels.filter((l) => l.kind === 'facility').map((l) => l.text)
     for (const name of [
       'Lap Pool',
       'Children’s Pool',
@@ -196,9 +180,7 @@ describe('siteModel', () => {
       'Drop-Off'
     ])
       expect(texts).toContain(name)
-    const pool = site.boxes.find(
-      (b) => b.material === 'water' && b.size[0] === 25
-    )
+    const pool = site.boxes.find((b) => b.material === 'water' && b.size[0] === 25)
     expect(pool?.size[2]).toBe(8)
   })
 
@@ -235,11 +217,8 @@ describe('siteModel', () => {
       const t = towersFor({ blocks, minFloor: 3, maxFloor: 8 })
       const s = siteModel(t, 'X')
       for (const box of deckFeatures(s.boxes))
-        for (const tower of towerRects(t))
-          expect(overlap(rectOf(box), tower)).toBe(false)
-      expect(
-        s.labels.filter((l) => l.kind === 'facility').length
-      ).toBeGreaterThanOrEqual(9)
+        for (const tower of towerRects(t)) expect(overlap(rectOf(box), tower)).toBe(false)
+      expect(s.labels.filter((l) => l.kind === 'facility').length).toBeGreaterThanOrEqual(9)
     }
   })
 
@@ -248,9 +227,7 @@ describe('siteModel', () => {
   })
 
   it('names the project on the plate', () => {
-    expect(site.labels.find((l) => l.kind === 'nameplate')?.text).toBe(
-      'Aster Heights'
-    )
+    expect(site.labels.find((l) => l.kind === 'nameplate')?.text).toBe('Aster Heights')
   })
 })
 ```
@@ -284,12 +261,7 @@ Create `frontend/src/components/sales-chart/siteModel.ts`:
  * gym, hall, jogging loop, covered walkway), trees, quiet neighbours and the
  * labels. Pure and deterministic, so it is tested without WebGL.
  */
-import {
-  PODIUM_HEIGHT,
-  type Box,
-  type TowerModel,
-  type Vec3
-} from './towerModel'
+import { PODIUM_HEIGHT, type Box, type TowerModel, type Vec3 } from './towerModel'
 
 export type SiteMaterial =
   | 'plinth'
@@ -342,24 +314,14 @@ const PLINTH = 2.5
 const DECK = PODIUM_HEIGHT
 
 /** A small, stable 0–1 variation from an index, so nothing moves between renders. */
-const vary = (i: number, salt: number) =>
-  (((i + 1) * 9301 + salt * 49297) % 233280) / 233280
+const vary = (i: number, salt: number) => (((i + 1) * 9301 + salt * 49297) % 233280) / 233280
 
 export function siteModel(towers: TowerModel, projectName: string): SiteModel {
   const boxes: SiteBox[] = []
   const trees: Tree[] = []
   const labels: SiteLabel[] = []
-  const add = (
-    material: SiteMaterial,
-    center: Vec3,
-    size: Vec3,
-    tilt?: number
-  ) =>
-    boxes.push(
-      tilt === undefined
-        ? { material, center, size }
-        : { material, center, size, tilt }
-    )
+  const add = (material: SiteMaterial, center: Vec3, size: Vec3, tilt?: number) =>
+    boxes.push(tilt === undefined ? { material, center, size } : { material, center, size, tilt })
   const label = (kind: SiteLabel['kind'], text: string, at: Vec3) =>
     labels.push({ key: `${kind}-${text}`, text, at, kind })
 
@@ -382,11 +344,7 @@ export function siteModel(towers: TowerModel, projectName: string): SiteModel {
   const D = z1 - z0
   add('plinth', [(x0 + x1) / 2, -PLINTH / 2, (z0 + z1) / 2], [W, PLINTH, D])
   add('ground', [(x0 + x1) / 2, 0.05, (z0 + z1) / 2], [W, 0.1, D])
-  add(
-    'lawn',
-    [(sx0 + sx1) / 2, 0.12, (sz0 + sz1) / 2],
-    [sx1 - sx0, 0.04, sz1 - sz0]
-  )
+  add('lawn', [(sx0 + sx1) / 2, 0.12, (sz0 + sz1) / 2], [sx1 - sx0, 0.04, sz1 - sz0])
 
   const main: Rect = { min: [x0, sz1], max: [x1, sz1 + MAIN_ROAD] }
   const side: Rect = { min: [sx1, z0], max: [sx1 + SIDE_ROAD, sz1 + MAIN_ROAD] }
@@ -397,10 +355,8 @@ export function siteModel(towers: TowerModel, projectName: string): SiteModel {
       [road.max[0] - road.min[0], 0.04, road.max[1] - road.min[1]]
     )
   // Dashed centre lines, stopping short of the junction.
-  for (let x = x0 + 4; x < sx1 - 4; x += 7)
-    add('lane', [x + 1.5, 0.2, sz1 + MAIN_ROAD / 2], [3, 0.02, 0.25])
-  for (let z = z0 + 4; z < sz1 - 4; z += 7)
-    add('lane', [sx1 + SIDE_ROAD / 2, 0.2, z + 1.5], [0.25, 0.02, 3])
+  for (let x = x0 + 4; x < sx1 - 4; x += 7) add('lane', [x + 1.5, 0.2, sz1 + MAIN_ROAD / 2], [3, 0.02, 0.25])
+  for (let z = z0 + 4; z < sz1 - 4; z += 7) add('lane', [sx1 + SIDE_ROAD / 2, 0.2, z + 1.5], [0.25, 0.02, 3])
 
   // The arrival: a driveway off the main road, a guardhouse between two barrier
   // lanes, a drop-off canopy at the podium front and a water feature beside it.
@@ -409,11 +365,9 @@ export function siteModel(towers: TowerModel, projectName: string): SiteModel {
   add('paving', [ex, 0.18, (pz1 + sz1) / 2], [11, 0.06, sz1 - pz1])
   add('structure', [ex, 1.6, sz1 - 5], [4, 3.2, 6])
   add('structure', [ex, 3.35, sz1 - 5], [5, 0.3, 7])
-  for (const lane of [-1, 1])
-    add('band', [ex + lane * 3.75, 1, sz1 - 2.5], [3.5, 0.15, 0.15])
+  for (const lane of [-1, 1]) add('band', [ex + lane * 3.75, 1, sz1 - 2.5], [3.5, 0.15, 0.15])
   add('structure', [ex, 4.6, pz1 + 4], [15, 0.4, 8])
-  for (const post of [-1, 1])
-    add('structure', [ex + post * 7, 2.2, pz1 + 7.5], [0.4, 4.4, 0.4])
+  for (const post of [-1, 1]) add('structure', [ex + post * 7, 2.2, pz1 + 7.5], [0.4, 4.4, 0.4])
   add('stone', [ex - 15, 0.25, pz1 + 6], [9, 0.3, 4])
   add('water', [ex - 15, 0.45, pz1 + 6], [8, 0.2, 3])
   label('facility', 'Guardhouse', [ex, 4.5, sz1 - 5])
@@ -421,12 +375,7 @@ export function siteModel(towers: TowerModel, projectName: string): SiteModel {
 
   // The car park ramp up the podium's right side, low end to the front.
   const rampLength = 30
-  add(
-    'paving',
-    [px1 + 4.5, 2, pz1 - rampLength / 2 - 4],
-    [7, 0.6, rampLength],
-    Math.atan2(4, rampLength)
-  )
+  add('paving', [px1 + 4.5, 2, pz1 - rampLength / 2 - 4], [7, 0.6, rampLength], Math.atan2(4, rampLength))
 
   // The podium: ventilation bands on its faces and a planted edge round its roof.
   for (const y of [2.6, 6]) {
@@ -442,9 +391,7 @@ export function siteModel(towers: TowerModel, projectName: string): SiteModel {
   add('foliage', [px1 - 0.7, DECK + 0.4, pc[2]], [1.4, 0.7, ps[2]])
 
   // The deck in front of the towers, inside the planted edge.
-  const towerFront = Math.max(
-    ...towers.towers.map((t) => t.center[2] + t.size[2] / 2)
-  )
+  const towerFront = Math.max(...towers.towers.map((t) => t.center[2] + t.size[2] / 2))
   const dz0 = towerFront + 3
   const dz1 = pz1 - 2.5
   const dx0 = px0 + 2.5
@@ -500,10 +447,7 @@ export function siteModel(towers: TowerModel, projectName: string): SiteModel {
       width: right - left
     }
   })
-  const lawnAt: Vec3 =
-    gaps[0] && gaps[0].width > 17
-      ? [gaps[0].x, top + 0.1, gaps[0].z]
-      : [dcx - 30, top + 0.1, dcz]
+  const lawnAt: Vec3 = gaps[0] && gaps[0].width > 17 ? [gaps[0].x, top + 0.1, gaps[0].z] : [dcx - 30, top + 0.1, dcz]
   const playAt: Vec3 =
     gaps[1] && gaps[1].width > 12
       ? [gaps[1].x, top + 0.1, gaps[1].z]
@@ -517,11 +461,7 @@ export function siteModel(towers: TowerModel, projectName: string): SiteModel {
     [2.5, 2, 1.6],
     [0, -1, 3.2]
   ] as const)
-    add(
-      'structure',
-      [playAt[0] + px, top + h / 2, playAt[2] + pz],
-      [1.2, h, 1.2]
-    )
+    add('structure', [playAt[0] + px, top + h / 2, playAt[2] + pz], [1.2, h, 1.2])
   label('facility', 'Lawn', [lawnAt[0], top + 1, lawnAt[2]])
   label('facility', 'Playground', [playAt[0], top + 4, playAt[2]])
 
@@ -531,11 +471,7 @@ export function siteModel(towers: TowerModel, projectName: string): SiteModel {
   const span = last.center[0] - first.center[0]
   if (span > 0) {
     const wz = dz0 - 1.5
-    add(
-      'structure',
-      [(first.center[0] + last.center[0]) / 2, top + 3, wz],
-      [span, 0.3, 3]
-    )
+    add('structure', [(first.center[0] + last.center[0]) / 2, top + 3, wz], [span, 0.3, 3])
     for (let x = first.center[0]; x <= last.center[0] + 1e-6; x += 8)
       add('structure', [x, top + 1.5, wz + 1.2], [0.25, 3, 0.25])
   }
@@ -583,10 +519,8 @@ export function siteModel(towers: TowerModel, projectName: string): SiteModel {
     })
 
   // Quiet neighbours: terrace rows across the main road, two blocks on the left.
-  for (let x = x0 + 16; x <= x1 - 16; x += 30)
-    add('neighbour', [x, 4, sz1 + MAIN_ROAD + 4 + 9], [24, 8, 12])
-  for (const z of [sz0 + 30, sz0 + 80])
-    add('neighbour', [x0 + LEFT / 2 - 2, 11, z], [16, 22, 36])
+  for (let x = x0 + 16; x <= x1 - 16; x += 30) add('neighbour', [x, 4, sz1 + MAIN_ROAD + 4 + 9], [24, 8, 12])
+  for (const z of [sz0 + 30, sz0 + 80]) add('neighbour', [x0 + LEFT / 2 - 2, 11, z], [16, 22, 36])
 
   label('nameplate', projectName, [(x0 + x1) / 2, -PLINTH / 2, z1])
   label('north', 'N', [x0 + 6, 0.3, z1 - 6])
@@ -756,14 +690,7 @@ function writeBoxMatrices(m: THREE.InstancedMesh, boxes: Box[]) {
   const euler = new THREE.Euler()
   boxes.forEach((box, i) => {
     rotation.setFromEuler(euler.set(box.tilt ?? 0, 0, 0))
-    m.setMatrixAt(
-      i,
-      matrix.compose(
-        position.set(...box.center),
-        rotation,
-        scale.set(...box.size)
-      )
-    )
+    m.setMatrixAt(i, matrix.compose(position.set(...box.center), rotation, scale.set(...box.size)))
   })
   m.instanceMatrix.needsUpdate = true
   m.computeBoundingSphere()
@@ -819,13 +746,7 @@ const CANOPY = new THREE.IcosahedronGeometry(1, 0)
 const FROND = new THREE.ConeGeometry(1, 0.5, 7)
 
 /** Trunks, round canopies for shade trees and flat crowns for palms, each one instanced mesh. */
-function Trees({
-  trees,
-  colors
-}: {
-  trees: SiteModel['trees']
-  colors: SceneColors
-}) {
+function Trees({ trees, colors }: { trees: SiteModel['trees']; colors: SceneColors }) {
   const parts = useMemo(() => {
     const trunk: Box[] = []
     const canopy: Box[] = []
@@ -851,25 +772,13 @@ function Trees({
   return (
     <>
       <ShapeMesh geometry={TRUNK} boxes={parts.trunk} color={colors.trunk} />
-      <ShapeMesh
-        geometry={CANOPY}
-        boxes={parts.canopy}
-        color={colors.foliage}
-      />
+      <ShapeMesh geometry={CANOPY} boxes={parts.canopy} color={colors.foliage} />
       <ShapeMesh geometry={FROND} boxes={parts.frond} color={colors.foliage} />
     </>
   )
 }
 
-function ShapeMesh({
-  geometry,
-  boxes,
-  color
-}: {
-  geometry: THREE.BufferGeometry
-  boxes: Box[]
-  color: string
-}) {
+function ShapeMesh({ geometry, boxes, color }: { geometry: THREE.BufferGeometry; boxes: Box[]; color: string }) {
   const mesh = useRef<THREE.InstancedMesh>(null)
   const invalidate = useThree((st) => st.invalidate)
   useLayoutEffect(() => {
@@ -895,21 +804,13 @@ function ShapeMesh({
 function Site({ site, colors }: { site: SiteModel; colors: SceneColors }) {
   const groups = useMemo(() => {
     const byMaterial = new Map<SiteMaterial, Box[]>()
-    for (const box of site.boxes)
-      byMaterial.set(box.material, [
-        ...(byMaterial.get(box.material) ?? []),
-        box
-      ])
+    for (const box of site.boxes) byMaterial.set(box.material, [...(byMaterial.get(box.material) ?? []), box])
     return [...byMaterial.entries()]
   }, [site])
   return (
     <>
       {groups.map(([material, boxes]) => (
-        <SiteBoxes
-          key={material}
-          boxes={boxes}
-          color={colors[SITE_COLOR[material]]}
-        />
+        <SiteBoxes key={material} boxes={boxes} color={colors[SITE_COLOR[material]]} />
       ))}
       <Trees trees={site.trees} colors={colors} />
     </>
@@ -926,10 +827,7 @@ function Site({ site, colors }: { site: SiteModel; colors: SceneColors }) {
 5. In `SalesChartBuilding`, build the site and pass it down:
 
 ```tsx
-const site = useMemo(
-  () => siteModel(model, props.projectName ?? 'The Project'),
-  [model, props.projectName]
-)
+const site = useMemo(() => siteModel(model, props.projectName ?? 'The Project'), [model, props.projectName])
 ```
 
 6. In `Framing`, frame All on the site: take a `site` prop and use `site.bounds`

@@ -39,19 +39,10 @@ Its source, condensed:
 
 ```tsx
 const LayersIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
-  (
-    { size = 24, color = 'currentColor', strokeWidth = 2, className = '' },
-    ref
-  ) => {
+  ({ size = 24, color = 'currentColor', strokeWidth = 2, className = '' }, ref) => {
     const [scope, animate] = useAnimate()
-    const start = () =>
-      animate(
-        '.top-block',
-        { x: -20 },
-        { duration: 0.4, ease: [0.4, 0, 0.2, 1] }
-      )
-    const stop = () =>
-      animate('.top-block', { x: 0 }, { duration: 0.4, ease: [0.4, 0, 0.2, 1] })
+    const start = () => animate('.top-block', { x: -20 }, { duration: 0.4, ease: [0.4, 0, 0.2, 1] })
+    const stop = () => animate('.top-block', { x: 0 }, { duration: 0.4, ease: [0.4, 0, 0.2, 1] })
     useImperativeHandle(ref, () => ({
       startAnimation: start,
       stopAnimation: stop
@@ -67,15 +58,7 @@ const LayersIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
         fill="none"
         style={{ overflow: 'visible' }}
       >
-        <motion.rect
-          className="top-block"
-          x="44"
-          y="22"
-          width="56"
-          height="36"
-          rx="10"
-          fill={color}
-        />
+        <motion.rect className="top-block" x="44" y="22" width="56" height="36" rx="10" fill={color} />
         <rect x="20" y="62" width="64" height="40" rx="12" fill={color} />
       </motion.svg>
     )

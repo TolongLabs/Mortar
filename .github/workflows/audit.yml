@@ -1,0 +1,33 @@
+# Weekly dependency audit on main (#195). Dependabot covers version updates for Bun,
+# not security updates, and CI only runs on pushes to main and pull requests. Running the
+# same audit here catches new advisories between pull requests.
+name: Audit
+
+on:
+  schedule:
+    # Mondays 00:17 UTC (08:17 MYT), off the hour when scheduled runs queue least.
+    - cron: '17 0 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: audit
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: Audit dependencies
+        run: bun run audit

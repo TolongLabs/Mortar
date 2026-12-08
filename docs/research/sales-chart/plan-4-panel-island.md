@@ -92,22 +92,11 @@ it('floats a sheet above the bottom edge, centred and capped in width', () => {
   )
   const panel = screen.getByRole('dialog')
   expect(panel.getAttribute('data-side')).toBe('floating')
-  for (const token of [
-    'inset-x-4',
-    'bottom-4',
-    'mx-auto',
-    'max-w-[720px]',
-    'max-h-[85vh]',
-    'rounded-md'
-  ])
+  for (const token of ['inset-x-4', 'bottom-4', 'mx-auto', 'max-w-[720px]', 'max-h-[85vh]', 'rounded-md'])
     expect(panel.className).toContain(token)
   // It slides only where motion is welcome; under reduced motion it just fades.
-  expect(panel.className).toContain(
-    'motion-safe:data-[state=open]:slide-in-from-bottom'
-  )
-  expect(panel.className).not.toMatch(
-    /(^|\s)data-\[state=open\]:slide-in-from-bottom/
-  )
+  expect(panel.className).toContain('motion-safe:data-[state=open]:slide-in-from-bottom')
+  expect(panel.className).not.toMatch(/(^|\s)data-\[state=open\]:slide-in-from-bottom/)
 })
 ```
 
@@ -259,10 +248,7 @@ export type UnitOverview =
 
 export function unitLocation(unit: ChartUnit): string
 export function loanPosition(summary: CaseSummary): string
-export function unitOverview(
-  unit: ChartUnit,
-  row: BookingRow | null
-): UnitOverview
+export function unitOverview(unit: ChartUnit, row: BookingRow | null): UnitOverview
 ```
 
 - [ ] **Step 1: Write the failing test**
@@ -276,11 +262,7 @@ import { buildSnapshot } from '@/components/bookings/__tests__/snapshotFixture'
 import { quickViewRow } from '@/components/bookings/quickViewRow'
 import { formatRm } from '@/components/case/format'
 import { unitsForSnapshot } from '@/components/sales-chart/salesChart'
-import {
-  loanPosition,
-  unitLocation,
-  unitOverview
-} from '@/components/sales-chart/unitOverview'
+import { loanPosition, unitLocation, unitOverview } from '@/components/sales-chart/unitOverview'
 
 const SNAP = buildSnapshot()
 const CASES = summarizeCases(SNAP, SNAP.meta.referenceDate)
@@ -297,17 +279,13 @@ describe('unitLocation', () => {
   })
 
   it('leaves the block out when the project has none', () => {
-    expect(unitLocation({ ...unit('A-12-03'), block: '' })).toBe(
-      'Floor 12 · Unit 03'
-    )
+    expect(unitLocation({ ...unit('A-12-03'), block: '' })).toBe('Floor 12 · Unit 03')
   })
 })
 
 describe('loanPosition', () => {
   it('reads a closed case as closed, whatever its loans say', () => {
-    expect(loanPosition(summary({ stage: 'cancelled' }))).toBe(
-      'Booking Cancelled'
-    )
+    expect(loanPosition(summary({ stage: 'cancelled' }))).toBe('Booking Cancelled')
     expect(loanPosition(summary({ stage: 'lapsed' }))).toBe('Booking Lapsed')
   })
 
@@ -316,9 +294,7 @@ describe('loanPosition', () => {
   })
 
   it('names the approving bank and whether the SPA appointment is set', () => {
-    const approved = [
-      { id: 'A1', bank: 'Crestline Bank', status: 'approved' as const }
-    ]
+    const approved = [{ id: 'A1', bank: 'Crestline Bank', status: 'approved' as const }]
     expect(
       loanPosition(
         summary({
@@ -344,27 +320,17 @@ describe('loanPosition', () => {
       { id: 'A1', bank: 'Malayan Trust Bank', status: 'rejected' as const },
       { id: 'A2', bank: 'Crestline Bank', status: 'submitted' as const }
     ]
-    expect(
-      loanPosition(summary({ spaSigned: false, applications: apps }))
-    ).toBe('Waiting On Crestline Bank To Decide')
-    const pending = [
-      { id: 'A1', bank: 'Crestline Bank', status: 'documents_pending' as const }
-    ]
-    expect(
-      loanPosition(summary({ spaSigned: false, applications: pending }))
-    ).toBe('Crestline Bank Waiting On Documents')
+    expect(loanPosition(summary({ spaSigned: false, applications: apps }))).toBe('Waiting On Crestline Bank To Decide')
+    const pending = [{ id: 'A1', bank: 'Crestline Bank', status: 'documents_pending' as const }]
+    expect(loanPosition(summary({ spaSigned: false, applications: pending }))).toBe(
+      'Crestline Bank Waiting On Documents'
+    )
   })
 
   it('says when no loan is live or none was submitted', () => {
-    const declined = [
-      { id: 'A1', bank: 'Malayan Trust Bank', status: 'rejected' as const }
-    ]
-    expect(
-      loanPosition(summary({ spaSigned: false, applications: declined }))
-    ).toBe('No Live Loan Application')
-    expect(loanPosition(summary({ spaSigned: false, applications: [] }))).toBe(
-      'No Loan Submitted Yet'
-    )
+    const declined = [{ id: 'A1', bank: 'Malayan Trust Bank', status: 'rejected' as const }]
+    expect(loanPosition(summary({ spaSigned: false, applications: declined }))).toBe('No Live Loan Application')
+    expect(loanPosition(summary({ spaSigned: false, applications: [] }))).toBe('No Loan Submitted Yet')
   })
 })
 
@@ -381,9 +347,7 @@ describe('unitOverview', () => {
     expect(overview.price).toBe(formatRm(row.booking.priceRm))
     expect(overview.age).toMatch(/^\d+ Days? Old$/)
     expect(overview.position).toBe(loanPosition(row.summary))
-    expect(overview.nextStep === null || / · /.test(overview.nextStep)).toBe(
-      true
-    )
+    expect(overview.nextStep === null || / · /.test(overview.nextStep)).toBe(true)
   })
 
   it('names the desk holding a unit the viewer cannot open', () => {
@@ -438,12 +402,7 @@ Create `frontend/src/components/sales-chart/unitOverview.ts`:
  * buyer, price, loan line and next step a sales manager asks for first. Pure,
  * so it is tested without rendering.
  */
-import {
-  ballInCourt,
-  type CaseSummary,
-  type ChartUnit,
-  type UnitState
-} from '@mortar/core'
+import { ballInCourt, type CaseSummary, type ChartUnit, type UnitState } from '@mortar/core'
 import type { BookingRow } from '@/components/bookings/BookingsTable'
 import { formatRm } from '@/components/case/format'
 import { nextStepFor } from '@/components/case/nextStep'
@@ -494,18 +453,12 @@ export function loanPosition(summary: CaseSummary): string {
     return live.status === 'documents_pending'
       ? `${live.bank} Waiting On Documents`
       : `Waiting On ${live.bank} To Decide`
-  return summary.applications.length > 0
-    ? 'No Live Loan Application'
-    : 'No Loan Submitted Yet'
+  return summary.applications.length > 0 ? 'No Live Loan Application' : 'No Loan Submitted Yet'
 }
 
-export function unitOverview(
-  unit: ChartUnit,
-  row: BookingRow | null
-): UnitOverview {
+export function unitOverview(unit: ChartUnit, row: BookingRow | null): UnitOverview {
   const location = unitLocation(unit)
-  if (unit.state === 'available')
-    return { kind: 'available', code: unit.code, location, state: 'available' }
+  if (unit.state === 'available') return { kind: 'available', code: unit.code, location, state: 'available' }
   const state = unit.state
   if (!row)
     return {
@@ -606,9 +559,7 @@ Replace the body of
 its `renderPage(...)` call with:
 
 ```tsx
-fireEvent.click(
-  await screen.findByRole('button', { name: 'C-03-01, Needs Action' })
-)
+fireEvent.click(await screen.findByRole('button', { name: 'C-03-01, Needs Action' }))
 const island = screen.getByRole('region', { name: 'Selected Unit' })
 expect(within(island).getByText('Held By Farah Izzati’s Desk')).toBeTruthy()
 expect(within(island).queryByRole('button', { name: 'Open Case' })).toBeNull()
@@ -623,10 +574,7 @@ and the `const sheet = ...; expect(sheet)...` lines in
 ```tsx
 fireEvent.click(screen.getByRole('button', { name: 'A-12-03, Needs Action' }))
 fireEvent.click(
-  within(screen.getByRole('region', { name: 'Selected Unit' })).getByRole(
-    'button',
-    { name: 'Open Case' }
-  )
+  within(screen.getByRole('region', { name: 'Selected Unit' })).getByRole('button', { name: 'Open Case' })
 )
 expect(await screen.findByRole('dialog')).toBeTruthy()
 ```
@@ -635,11 +583,7 @@ and append at the end of that test:
 
 ```tsx
 // The island outlives the save and reads the new state.
-expect(
-  within(
-    screen.getByRole('region', { name: 'Selected Unit', hidden: true })
-  ).getByText('SPA Signed')
-).toBeTruthy()
+expect(within(screen.getByRole('region', { name: 'Selected Unit', hidden: true })).getByText('SPA Signed')).toBeTruthy()
 ```
 
 Add these tests at the end of the `describe`:
@@ -647,14 +591,8 @@ Add these tests at the end of the `describe`:
 ```tsx
 it('swaps the island to the next unit clicked and closes it on Esc', async () => {
   renderPage('manager', { units: [] })
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'A-03-01, Available' })
-  )
-  expect(
-    within(screen.getByRole('region', { name: 'Selected Unit' })).getByText(
-      'A-03-01'
-    )
-  ).toBeTruthy()
+  fireEvent.click(await screen.findByRole('button', { name: 'A-03-01, Available' }))
+  expect(within(screen.getByRole('region', { name: 'Selected Unit' })).getByText('A-03-01')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'A-03-02, Available' }))
   const island = screen.getByRole('region', { name: 'Selected Unit' })
   expect(within(island).getByText('A-03-02')).toBeTruthy()
@@ -665,15 +603,8 @@ it('swaps the island to the next unit clicked and closes it on Esc', async () =>
 
 it('closes the island from its close button', async () => {
   renderPage('manager', { units: [] })
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'A-03-01, Available' })
-  )
-  fireEvent.click(
-    within(screen.getByRole('region', { name: 'Selected Unit' })).getByRole(
-      'button',
-      { name: 'Close' }
-    )
-  )
+  fireEvent.click(await screen.findByRole('button', { name: 'A-03-01, Available' }))
+  fireEvent.click(within(screen.getByRole('region', { name: 'Selected Unit' })).getByRole('button', { name: 'Close' }))
   expect(screen.queryByRole('region', { name: 'Selected Unit' })).toBeNull()
 })
 
@@ -681,10 +612,7 @@ it('keeps the island when Esc closes the case panel', async () => {
   renderPage('manager')
   fireEvent.click(await screen.findByRole('button', { name: label9001() }))
   fireEvent.click(
-    within(screen.getByRole('region', { name: 'Selected Unit' })).getByRole(
-      'button',
-      { name: 'Open Case' }
-    )
+    within(screen.getByRole('region', { name: 'Selected Unit' })).getByRole('button', { name: 'Open Case' })
   )
   const panel = await screen.findByRole('dialog')
   fireEvent.keyDown(panel, { key: 'Escape' })
@@ -694,9 +622,7 @@ it('keeps the island when Esc closes the case panel', async () => {
 
 it('leaves room below the chart for the island', async () => {
   renderPage('manager', { units: [] })
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'A-03-01, Available' })
-  )
+  fireEvent.click(await screen.findByRole('button', { name: 'A-03-01, Available' }))
   expect(document.querySelector('[data-island-spacer]')).toBeTruthy()
 })
 ```
@@ -704,14 +630,7 @@ it('leaves room below the chart for the island', async () => {
 and add `waitFor` to the Testing Library import:
 
 ```tsx
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within
-} from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 ```
 
 - [ ] **Step 2: Run the tests to verify they fail**
@@ -738,13 +657,7 @@ import type { UnitOverview } from './unitOverview'
 import { UNIT_FILL } from './unitTone'
 
 /** A clause after the state, behind a middot the screen reader skips. */
-function Aside({
-  children,
-  className
-}: {
-  children: string
-  className?: string
-}) {
+function Aside({ children, className }: { children: string; className?: string }) {
   return (
     <>
       <span aria-hidden="true" className="text-muted-foreground">
@@ -780,9 +693,7 @@ export function UnitIsland({
     >
       <div className="flex items-start gap-3 pr-8">
         <div className="min-w-0">
-          <p className="font-mono text-base font-semibold text-foreground">
-            {overview.code}
-          </p>
+          <p className="font-mono text-base font-semibold text-foreground">{overview.code}</p>
           <p className="text-sm text-muted-foreground">{overview.location}</p>
         </div>
       </div>
@@ -796,22 +707,11 @@ export function UnitIsland({
       </button>
 
       <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-foreground">
-        <span
-          aria-hidden="true"
-          className={cn('size-2.5 rounded-[2px]', UNIT_FILL[overview.state])}
-        />
-        <span>
-          {overview.kind === 'available'
-            ? 'Available · Not Booked'
-            : STATE_LABELS[overview.state]}
-        </span>
+        <span aria-hidden="true" className={cn('size-2.5 rounded-[2px]', UNIT_FILL[overview.state])} />
+        <span>{overview.kind === 'available' ? 'Available · Not Booked' : STATE_LABELS[overview.state]}</span>
         {overview.kind === 'case' ? <Aside>{overview.age}</Aside> : null}
-        {overview.kind === 'case' && overview.stalled ? (
-          <Aside className="text-status-danger-fg">Stalled</Aside>
-        ) : null}
-        {overview.kind === 'held' ? (
-          <Aside>{`Held By ${overview.heldBy}’s Desk`}</Aside>
-        ) : null}
+        {overview.kind === 'case' && overview.stalled ? <Aside className="text-status-danger-fg">Stalled</Aside> : null}
+        {overview.kind === 'held' ? <Aside>{`Held By ${overview.heldBy}’s Desk`}</Aside> : null}
       </p>
 
       {overview.kind === 'case' ? (
@@ -822,9 +722,7 @@ export function UnitIsland({
             </Fact>
             <Fact term="Price">{overview.price}</Fact>
             <Fact term="Loan And SPA">{overview.position}</Fact>
-            <Fact term="Next Step">
-              {overview.nextStep ?? 'Nobody Owes A Move'}
-            </Fact>
+            <Fact term="Next Step">{overview.nextStep ?? 'Nobody Owes A Move'}</Fact>
           </dl>
           <div className="mt-3 flex justify-end">
             <Button size="sm" onClick={onOpenCase}>
@@ -864,9 +762,7 @@ const overview = useMemo(
     selectedUnit
       ? unitOverview(
           selectedUnit,
-          snapshot && selectedUnit.bookingId
-            ? quickViewRow(snapshot, cases, selectedUnit.bookingId)
-            : null
+          snapshot && selectedUnit.bookingId ? quickViewRow(snapshot, cases, selectedUnit.bookingId) : null
         )
       : null,
   [selectedUnit, snapshot, cases]
@@ -897,9 +793,7 @@ useEffect(() => {
       <div data-island-spacer aria-hidden="true" className="h-48" />
       <UnitIsland
         overview={overview}
-        onOpenCase={() =>
-          selectedUnit?.bookingId && setInspecting(selectedUnit.bookingId)
-        }
+        onOpenCase={() => selectedUnit?.bookingId && setInspecting(selectedUnit.bookingId)}
         onClose={() => setSelected(null)}
       />
     </>

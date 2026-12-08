@@ -1,0 +1,41 @@
+# Every issue has a milestone (#195). One left without a milestone gets the `needs-milestone`
+# label and one comment naming the open milestones, and loses the label once it has one. A
+# person picks the milestone: this never files an issue itself.
+name: Milestone issues
+
+on:
+  issues:
+    types: [opened, reopened, milestoned, demilestoned]
+
+permissions: {}
+
+jobs:
+  flag:
+    if: ${{ (github.event.issue.milestone && contains(github.event.issue.labels.*.name, 'needs-milestone')) || (!github.event.issue.milestone && github.event.issue.state == 'open' && !contains(github.event.issue.labels.*.name, 'needs-milestone')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Flag an issue with no milestone, and clear the flag once it has one
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.issue.number }}
+        run: |
+          # Read it again: a milestone or the label may have been set since the event fired.
+          read -r open filed flagged < <(gh issue view "$NUMBER" --json state,milestone,labels \
+            --jq '[.state == "OPEN", .milestone != null, any(.labels[]; .name == "needs-milestone")] | @tsv')
+          if [ "$filed" = true ]; then
+            if [ "$flagged" = true ]; then
+              gh issue edit "$NUMBER" --remove-label needs-milestone
+            fi
+            exit 0
+          fi
+          if [ "$open" != true ] || [ "$flagged" = true ]; then
+            exit 0
+          fi
+          gh issue edit "$NUMBER" --add-label needs-milestone
+          titles=$(gh api "repos/$GH_REPO/milestones" --jq '[.[].title] | map("- " + .) | join("\n")')
+          body=$(printf 'This issue has no milestone. Pick one, and the `needs-milestone` label comes off:\n\n%s\n\nWork that does not gate the Finalist Presentation goes in After Presentation.' "$titles")
+          gh issue comment "$NUMBER" --body "$body"

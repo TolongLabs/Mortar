@@ -1,0 +1,13 @@
+# Gitignored files copied into every worktree Claude Code creates.
+#
+# A worktree is a fresh checkout, so it starts with no untracked files. Without
+# this, a parallel session boots with no DATABASE_URL, no TEST_DATABASE_URL, no
+# GEMINI_API_KEY and no TYPESAFE_API_KEY, and database commands and tests fail.
+#
+# The copy is taken once, at creation time, and never refreshed. A worktree that
+# outlives an edit to .env drifts silently from then on. Do not assume this file
+# keeps anything in sync.
+#
+# .gitignore syntax. Only paths that match AND are gitignored are copied, so a
+# tracked file listed here is never duplicated.
+.env

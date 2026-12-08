@@ -90,14 +90,7 @@ import type { CaseSummary, ChartUnit, Snapshot } from '@mortar/core'
 import { DEFAULT_PROJECT_SETTINGS } from '@mortar/core'
 import { buildSnapshot } from '@/components/bookings/__tests__/snapshotFixture'
 import { summarizeCases } from '@mortar/core'
-import {
-  activeUnsigned,
-  legendCounts,
-  litUnits,
-  matchesFilter,
-  unitsForSnapshot,
-  UNIT_STATES
-} from '../salesChart'
+import { activeUnsigned, legendCounts, litUnits, matchesFilter, unitsForSnapshot, UNIT_STATES } from '../salesChart'
 
 const snapshot = buildSnapshot()
 const cases = summarizeCases(snapshot, snapshot.meta.referenceDate)
@@ -142,12 +135,10 @@ describe('unitsForSnapshot', () => {
       maxFloor: 3,
       unitsPerFloor: 2
     }
-    expect(
-      unitsForSnapshot(
-        { ...snapshot, projectSettings: small, units: [] },
-        cases
-      ).map((u) => u.code)
-    ).toEqual(['A-03-01', 'A-03-02'])
+    expect(unitsForSnapshot({ ...snapshot, projectSettings: small, units: [] }, cases).map((u) => u.code)).toEqual([
+      'A-03-01',
+      'A-03-02'
+    ])
   })
 })
 
@@ -156,42 +147,26 @@ describe('filters and counts', () => {
   const byId = new Map(cases.map((c) => [c.bookingId, c]))
 
   test('a filter lights exactly the units whose case matches', () => {
-    for (const filter of [
-      'needs_action',
-      'awaiting_appointment',
-      'release_review'
-    ] as const) {
+    for (const filter of ['needs_action', 'awaiting_appointment', 'release_review'] as const) {
       const lit = litUnits(units, cases, filter)
-      const expected = units.filter(
-        (u) => u.bookingId && matchesFilter(filter, byId.get(u.bookingId)!)
-      )
+      const expected = units.filter((u) => u.bookingId && matchesFilter(filter, byId.get(u.bookingId)!))
       expect([...lit].sort()).toEqual(expected.map((u) => u.code).sort())
     }
   })
 
   test('never lights a unit the viewer cannot open', () => {
-    const foreign: ChartUnit[] = units.map((u) =>
-      u.code === 'A-12-03' ? { ...u, bookingId: null } : u
-    )
-    for (const filter of [
-      'needs_action',
-      'awaiting_appointment',
-      'release_review'
-    ] as const)
+    const foreign: ChartUnit[] = units.map((u) => (u.code === 'A-12-03' ? { ...u, bookingId: null } : u))
+    for (const filter of ['needs_action', 'awaiting_appointment', 'release_review'] as const)
       expect(litUnits(foreign, cases, filter).has('A-12-03')).toBe(false)
   })
 
   test('legend counts every unit once', () => {
     const counts = legendCounts(units)
-    expect(UNIT_STATES.reduce((sum, state) => sum + counts[state], 0)).toBe(
-      units.length
-    )
+    expect(UNIT_STATES.reduce((sum, state) => sum + counts[state], 0)).toBe(units.length)
   })
 
   test('active unsigned counts live bookings without a signed SPA', () => {
-    const live = cases.filter(
-      (c) => c.stage !== 'cancelled' && c.stage !== 'lapsed' && !c.spaSigned
-    ).length
+    const live = cases.filter((c) => c.stage !== 'cancelled' && c.stage !== 'lapsed' && !c.spaSigned).length
     expect(activeUnsigned(cases)).toBe(live)
     expect(activeUnsigned([] as CaseSummary[])).toBe(0)
   })
@@ -245,8 +220,7 @@ export const STATE_LABELS: Record<UnitState, string> = {
   signed: 'SPA Signed'
 }
 
-export type ChartFilter =
-  'needs_action' | 'awaiting_appointment' | 'release_review'
+export type ChartFilter = 'needs_action' | 'awaiting_appointment' | 'release_review'
 
 export const CHART_FILTERS: readonly {
   id: ChartFilter
@@ -270,10 +244,7 @@ export const CHART_FILTERS: readonly {
   }
 ]
 
-export function matchesFilter(
-  filter: ChartFilter,
-  summary: CaseSummary
-): boolean {
+export function matchesFilter(filter: ChartFilter, summary: CaseSummary): boolean {
   if (filter === 'needs_action') return needsAction(summary)
   if (filter === 'awaiting_appointment') return awaitingSpaAppointment(summary)
   return releaseReview(summary)
@@ -284,23 +255,13 @@ export function matchesFilter(
  * `units` (an older deploy, or a test) leaves the chart to the viewer's own
  * bookings, so it still draws rather than going blank.
  */
-export function unitsForSnapshot(
-  snapshot: Snapshot,
-  cases: CaseSummary[]
-): ChartUnit[] {
+export function unitsForSnapshot(snapshot: Snapshot, cases: CaseSummary[]): ChartUnit[] {
   const settings = snapshot.projectSettings ?? DEFAULT_PROJECT_SETTINGS
-  return chartUnits(
-    settings,
-    snapshot.units ?? heldUnits(settings, snapshot.bookings, cases)
-  )
+  return chartUnits(settings, snapshot.units ?? heldUnits(settings, snapshot.bookings, cases))
 }
 
 /** The codes a filter lights: units the viewer may open whose case matches. */
-export function litUnits(
-  units: ChartUnit[],
-  cases: CaseSummary[],
-  filter: ChartFilter
-): Set<string> {
+export function litUnits(units: ChartUnit[], cases: CaseSummary[], filter: ChartFilter): Set<string> {
   const byId = new Map(cases.map((c) => [c.bookingId, c]))
   const lit = new Set<string>()
   for (const unit of units) {
@@ -311,18 +272,14 @@ export function litUnits(
 }
 
 export function legendCounts(units: ChartUnit[]): Record<UnitState, number> {
-  const counts = Object.fromEntries(
-    UNIT_STATES.map((state) => [state, 0])
-  ) as Record<UnitState, number>
+  const counts = Object.fromEntries(UNIT_STATES.map((state) => [state, 0])) as Record<UnitState, number>
   for (const unit of units) counts[unit.state] += 1
   return counts
 }
 
 /** Live bookings without a signed SPA, among the viewer's own. */
 export function activeUnsigned(cases: CaseSummary[]): number {
-  return cases.filter(
-    (c) => c.stage !== 'cancelled' && c.stage !== 'lapsed' && !c.spaSigned
-  ).length
+  return cases.filter((c) => c.stage !== 'cancelled' && c.stage !== 'lapsed' && !c.spaSigned).length
 }
 ```
 
@@ -380,15 +337,7 @@ const units = chartUnits(settings, [
 const setup = (lit: ReadonlySet<string> | null = null) => {
   const onSelect = vi.fn()
   const onHover = vi.fn()
-  render(
-    <SalesChartGrid
-      units={units}
-      lit={lit}
-      selected={null}
-      onSelect={onSelect}
-      onHover={onHover}
-    />
-  )
+  render(<SalesChartGrid units={units} lit={lit} selected={null} onSelect={onSelect} onHover={onHover} />)
   return { onSelect, onHover }
 }
 
@@ -396,15 +345,9 @@ describe('SalesChartGrid', () => {
   test('names every unit with its state, one table per block, top floor first', () => {
     setup()
     expect(screen.getAllByRole('table')).toHaveLength(2)
-    expect(
-      screen.getByRole('button', { name: 'A-03-01, Needs Action' })
-    ).toBeTruthy()
-    expect(
-      screen.getByRole('button', { name: 'B-03A-02, SPA Signed' })
-    ).toBeTruthy()
-    const rows = screen
-      .getAllByRole('rowheader')
-      .map((cell) => cell.textContent)
+    expect(screen.getByRole('button', { name: 'A-03-01, Needs Action' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'B-03A-02, SPA Signed' })).toBeTruthy()
+    const rows = screen.getAllByRole('rowheader').map((cell) => cell.textContent)
     expect(rows.slice(0, 2)).toEqual(['03A', '03'])
   })
 
@@ -415,38 +358,26 @@ describe('SalesChartGrid', () => {
     const first = buttons.find((b) => b.tabIndex === 0)!
     first.focus()
     fireEvent.keyDown(first, { key: 'ArrowRight' })
-    expect(document.activeElement?.getAttribute('aria-label')).toBe(
-      'A-03A-02, Available'
-    )
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('A-03A-02, Available')
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' })
-    expect(document.activeElement?.getAttribute('aria-label')).toBe(
-      'A-03-02, Available'
-    )
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('A-03-02, Available')
   })
 
   test('selects on click and on Enter, and reports hover', () => {
     const { onSelect, onHover } = setup()
     const cell = screen.getByRole('button', { name: 'A-03-01, Needs Action' })
     fireEvent.click(cell)
-    expect(onSelect).toHaveBeenCalledWith(
-      expect.objectContaining({ code: 'A-03-01' })
-    )
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ code: 'A-03-01' }))
     fireEvent.mouseEnter(cell)
-    expect(onHover).toHaveBeenCalledWith(
-      expect.objectContaining({ code: 'A-03-01' })
-    )
+    expect(onHover).toHaveBeenCalledWith(expect.objectContaining({ code: 'A-03-01' }))
     fireEvent.mouseLeave(cell)
     expect(onHover).toHaveBeenLastCalledWith(null)
   })
 
   test('ghosts units a filter leaves out', () => {
     setup(new Set(['A-03-01']))
-    expect(
-      screen.getByRole('button', { name: 'A-03-01, Needs Action' }).dataset.lit
-    ).toBe('true')
-    expect(
-      screen.getByRole('button', { name: 'B-03A-02, SPA Signed' }).dataset.lit
-    ).toBe('false')
+    expect(screen.getByRole('button', { name: 'A-03-01, Needs Action' }).dataset.lit).toBe('true')
+    expect(screen.getByRole('button', { name: 'B-03A-02, SPA Signed' }).dataset.lit).toBe('false')
   })
 })
 ```
@@ -476,27 +407,11 @@ export const UNIT_FILL: Record<UnitState, string> = {
  * The shape that tells the two attention states apart without colour: a dot
  * for Needs Action, a dash for Release Review.
  */
-export function UnitMark({
-  state,
-  className
-}: {
-  state: UnitState
-  className?: string
-}) {
+export function UnitMark({ state, className }: { state: UnitState; className?: string }) {
   if (state === 'needs_action')
-    return (
-      <span
-        aria-hidden="true"
-        className={cn('size-1.5 rounded-full bg-status-warning-fg', className)}
-      />
-    )
+    return <span aria-hidden="true" className={cn('size-1.5 rounded-full bg-status-warning-fg', className)} />
   if (state === 'release_review')
-    return (
-      <span
-        aria-hidden="true"
-        className={cn('h-0.5 w-2 rounded-full bg-card', className)}
-      />
-    )
+    return <span aria-hidden="true" className={cn('h-0.5 w-2 rounded-full bg-card', className)} />
   return null
 }
 ```
@@ -556,13 +471,7 @@ function toBlocks(units: ChartUnit[]): BlockGrid[] {
   })
 }
 
-export function SalesChartGrid({
-  units,
-  lit,
-  selected,
-  onSelect,
-  onHover
-}: SalesChartGridProps) {
+export function SalesChartGrid({ units, lit, selected, onSelect, onHover }: SalesChartGridProps) {
   const blocks = useMemo(() => toBlocks(units), [units])
   const [focus, setFocus] = useState<string | null>(null)
   const refs = useRef(new Map<string, HTMLButtonElement>())
@@ -581,8 +490,7 @@ export function SalesChartGrid({
     let [block, row, col] = [b, r + delta[0], c + delta[1]]
     const width = (i: number) => blocks[i]?.unitLabels.length ?? 0
     if (col < 0 && block > 0) [block, col] = [block - 1, width(block - 1) - 1]
-    if (col >= width(block) && block < blocks.length - 1)
-      [block, col] = [block + 1, 0]
+    if (col >= width(block) && block < blocks.length - 1) [block, col] = [block + 1, 0]
     const target = blocks[block]?.rows[row]?.cells[col]
     if (!target) return
     setFocus(target.code)
@@ -592,10 +500,7 @@ export function SalesChartGrid({
   return (
     <div className="flex gap-8 overflow-x-auto pb-2">
       {blocks.map((grid, b) => (
-        <table
-          key={grid.block}
-          className="shrink-0 border-separate border-spacing-[2px]"
-        >
+        <table key={grid.block} className="shrink-0 border-separate border-spacing-[2px]">
           <caption className="pb-2 text-left text-xs font-semibold text-foreground">
             Block {grid.block}
             <span className="ml-1.5 font-normal text-muted-foreground tabular-nums">
@@ -651,8 +556,7 @@ export function SalesChartGrid({
                         className={cn(
                           'flex size-[18px] items-center justify-center rounded-[3px] outline-none transition-colors duration-[var(--motion-fast)] focus-visible:ring-2 focus-visible:ring-ring',
                           ghost ? 'bg-muted' : UNIT_FILL[unit.state],
-                          unit.code === selected &&
-                            'ring-2 ring-foreground ring-offset-1 ring-offset-card'
+                          unit.code === selected && 'ring-2 ring-foreground ring-offset-1 ring-offset-card'
                         )}
                       >
                         {!ghost && <UnitMark state={unit.state} />}
@@ -715,9 +619,7 @@ is `03A`.
 ```tsx
 test('shows the figures, lights a filter, opens a case, and names a foreign desk', async () => {
   renderPage('manager')
-  expect(
-    await screen.findByRole('heading', { name: 'Sales Chart' })
-  ).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: 'Sales Chart' })).toBeTruthy()
   expect(screen.getByText('Active Unsigned')).toBeTruthy()
   expect(screen.getByText(/Expected SPAs In 30 Days/)).toBeTruthy()
 
@@ -731,9 +633,7 @@ test('shows the figures, lights a filter, opens a case, and names a foreign desk
 
   fireEvent.click(screen.getByRole('button', { name: 'A-12-03, Needs Action' }))
   expect(await screen.findByRole('dialog')).toBeTruthy()
-  expect(
-    screen.getByRole('link', { name: /Open Full Case/ }).getAttribute('href')
-  ).toBe('/bookings/BK-9001')
+  expect(screen.getByRole('link', { name: /Open Full Case/ }).getAttribute('href')).toBe('/bookings/BK-9001')
 })
 
 test('a unit on another desk says whose desk holds it and opens nothing', async () => {
@@ -748,9 +648,7 @@ test('a unit on another desk says whose desk holds it and opens nothing', async 
       }
     ]
   })
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'A-03-01, Needs Action' })
-  )
+  fireEvent.click(await screen.findByRole('button', { name: 'A-03-01, Needs Action' }))
   expect(screen.getByText(/Held By Farah Izzati/)).toBeTruthy()
   expect(screen.queryByRole('dialog')).toBeNull()
 })
@@ -780,26 +678,16 @@ import type { CaseSummary, EventKind, Snapshot, Task } from '@mortar/core'
 import type { BookingRow } from './BookingsTable'
 
 /** The row `CaseQuickView` shows for one booking, built the way `/bookings` builds it. */
-export function quickViewRow(
-  snapshot: Snapshot,
-  cases: CaseSummary[],
-  bookingId: string
-): BookingRow | null {
+export function quickViewRow(snapshot: Snapshot, cases: CaseSummary[], bookingId: string): BookingRow | null {
   const booking = snapshot.bookings.find((b) => b.id === bookingId)
   const summary = cases.find((c) => c.bookingId === bookingId)
   if (!booking || !summary) return null
   const confirmedKinds = new Set<EventKind>(
-    snapshot.events
-      .filter((e) => e.bookingId === bookingId && e.status === 'confirmed')
-      .map((e) => e.kind)
+    snapshot.events.filter((e) => e.bookingId === bookingId && e.status === 'confirmed').map((e) => e.kind)
   )
   let openTask: Task | null = null
   for (const task of snapshot.tasks)
-    if (
-      task.bookingId === bookingId &&
-      task.status === 'open' &&
-      (!openTask || task.dueOn < openTask.dueOn)
-    )
+    if (task.bookingId === bookingId && task.status === 'open' && (!openTask || task.dueOn < openTask.dueOn))
       openTask = task
   return { booking, summary, signals: null, confirmedKinds, openTask }
 }
@@ -813,8 +701,7 @@ export function SalesChartPage() {
   const { snapshot, loading, error, refresh } = useSnapshot()
   const cases = useCases()
   const [params, setParams] = useSearchParams()
-  const filter =
-    CHART_FILTERS.find((f) => f.id === params.get('filter'))?.id ?? null
+  const filter = CHART_FILTERS.find((f) => f.id === params.get('filter'))?.id ?? null
   const setFilter = (next: ChartFilter | null) =>
     setParams(
       (current) => {
@@ -829,21 +716,16 @@ export function SalesChartPage() {
   const [selected, setSelected] = useState<string | null>(null)
   const [inspecting, setInspecting] = useState<string | null>(null)
 
-  const units = useMemo(
-    () => (snapshot ? unitsForSnapshot(snapshot, cases) : []),
-    [snapshot, cases]
-  )
+  const units = useMemo(() => (snapshot ? unitsForSnapshot(snapshot, cases) : []), [snapshot, cases])
   const counts = useMemo(
     () =>
-      Object.fromEntries(
-        CHART_FILTERS.map((f) => [f.id, litUnits(units, cases, f.id).size])
-      ) as Record<ChartFilter, number>,
+      Object.fromEntries(CHART_FILTERS.map((f) => [f.id, litUnits(units, cases, f.id).size])) as Record<
+        ChartFilter,
+        number
+      >,
     [units, cases]
   )
-  const lit = useMemo(
-    () => (filter ? litUnits(units, cases, filter) : null),
-    [units, cases, filter]
-  )
+  const lit = useMemo(() => (filter ? litUnits(units, cases, filter) : null), [units, cases, filter])
   const legend = useMemo(() => legendCounts(units), [units])
   const outlook = useMemo(
     () =>
@@ -856,8 +738,7 @@ export function SalesChartPage() {
     [snapshot]
   )
   const settings = snapshot?.projectSettings ?? DEFAULT_PROJECT_SETTINGS
-  const row =
-    snapshot && inspecting ? quickViewRow(snapshot, cases, inspecting) : null
+  const row = snapshot && inspecting ? quickViewRow(snapshot, cases, inspecting) : null
   const shown = hovered ?? units.find((u) => u.code === selected) ?? null
 
   const select = (unit: ChartUnit) => {

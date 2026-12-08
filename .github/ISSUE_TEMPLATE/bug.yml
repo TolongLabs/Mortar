@@ -1,77 +1,61 @@
-name: Bug Report
-description: Something in Mortar is broken or behaves wrongly.
-title: 'Bug: '
-labels: [bug]
+name: Bug
+description: Something behaves incorrectly.
+title: '<area>: <what is wrong>'
+labels: ['type:bug']
 body:
   - type: markdown
     attributes:
-      value: Thanks for reporting. Plain words are fine. Describe what you saw, not what you think the cause is.
-  - type: textarea
-    id: what-happened
-    attributes:
-      label: What Happened
-      description: What went wrong? Include any error message word for word.
-    validations:
-      required: true
+      value: |
+        **Never paste real buyer names, IC numbers, phone numbers, financial statements, API keys, or session tokens.** Use synthetic demo data in every reproduction step, screenshot, and log excerpt.
+
   - type: textarea
     id: expected
     attributes:
-      label: What You Expected
-      description: What should have happened instead?
+      label: Expected vs Actual
+      value: |
+        **Expected:**
+        **Actual:**
     validations:
       required: true
+
   - type: textarea
-    id: steps
+    id: repro
     attributes:
-      label: Steps To Reproduce
-      description: The exact steps someone else can follow to see the bug.
-      placeholder: |
-        1. Sign in as Sales Admin
-        2. Open Today
-        3. Click the first card
-        4. See the error
+      label: Reproduction
+      description: Exact steps, with the persona and smallest input that triggers it.
+      value: |
+        1.
+        2.
+        3.
     validations:
       required: true
-  - type: dropdown
-    id: where
-    attributes:
-      label: Where
-      options:
-        - Live site
-        - Running locally
-        - Both
-    validations:
-      required: true
-  - type: dropdown
-    id: area
-    attributes:
-      label: Area
-      options:
-        - Sales Admin (Today)
-        - Loan Admin (Bookings)
-        - Legal Admin (Legal)
-        - Case page
-        - Forecast
-        - Add Bookings
-        - Settings
-        - Ask Mortar
-        - Several pages
-        - Landing or sign-in
-        - Not sure
-    validations:
-      required: true
+
   - type: textarea
-    id: screenshots
+    id: evidence
     attributes:
-      label: Screenshots Or Recording
-      description: Drag images or a short video here.
-  - type: checkboxes
-    id: data
+      label: Evidence
+      description: Error message, status and error code, or failing test name. Trim to the relevant lines.
+      render: shell
+
+  - type: dropdown
+    id: severity
     attributes:
-      label: Data Check
+      label: Severity
       options:
-        - label: My report and screenshots contain no real buyer names, IC numbers, phone numbers or bank details.
-          required: true
+        - "critical: buyer data exposed, or a booking's record lost or wrong"
+        - 'high: a persona cannot do its core job'
+        - 'medium: degraded but usable'
+        - 'low: cosmetic'
+    validations:
+      required: true
+
+  - type: input
+    id: scope
+    attributes:
+      label: Suspected Scope
+      description: Where you think it lives, or "unknown".
+      placeholder: frontend/src/pages/ or server/src/
+
   - type: checkboxes
     id: duplicates
     attributes:

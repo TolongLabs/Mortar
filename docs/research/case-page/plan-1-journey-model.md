@@ -87,24 +87,13 @@ import {
   type CaseEvent,
   type LoanApplication
 } from '@mortar/core'
-import {
-  bookingJourney,
-  type BookingJourneyModel
-} from '@/components/bookings/bookingJourney'
+import { bookingJourney, type BookingJourneyModel } from '@/components/bookings/bookingJourney'
 
 const story = STORIES.find((s) => s.booking.id === 'BK-9002')!
 
 /** A journey for a booking, its applications and events, summarised by core as of the reference date. */
-function journeyOf(
-  booking: Booking,
-  applications: LoanApplication[],
-  events: CaseEvent[],
-  ref = REFERENCE_DATE
-) {
-  const summary = summarizeCases(
-    { bookings: [booking], applications, events, tasks: [] },
-    ref
-  )[0]!
+function journeyOf(booking: Booking, applications: LoanApplication[], events: CaseEvent[], ref = REFERENCE_DATE) {
+  const summary = summarizeCases({ bookings: [booking], applications, events, tasks: [] }, ref)[0]!
   return bookingJourney({
     booking,
     summary,
@@ -114,26 +103,17 @@ function journeyOf(
   })
 }
 
-const stop = (model: BookingJourneyModel, id: string) =>
-  model.stops.find((s) => s.id === id)!
+const stop = (model: BookingJourneyModel, id: string) => model.stops.find((s) => s.id === id)!
 
 let seq = 0
 /** A confirmed event on the story's booking, recorded five minutes after it occurred. */
-function ev(
-  kind: CaseEvent['kind'],
-  day: string,
-  patch: Partial<CaseEvent> = {}
-): CaseEvent {
+function ev(kind: CaseEvent['kind'], day: string, patch: Partial<CaseEvent> = {}): CaseEvent {
   seq++
   return {
     id: `EV-T-${String(seq).padStart(3, '0')}`,
     bookingId: story.booking.id,
     applicationId: null,
-    track: kind.startsWith('spa')
-      ? 'legal'
-      : kind === 'booked'
-        ? 'sales'
-        : 'loan',
+    track: kind.startsWith('spa') ? 'legal' : kind === 'booked' ? 'sales' : 'loan',
     kind,
     occurredAt: `${day}T10:00:00+08:00`,
     recordedAt: `${day}T10:05:00+08:00`,
@@ -147,11 +127,7 @@ function ev(
     ...patch
   }
 }
-const app = (
-  id: string,
-  bank: string,
-  banker = 'A Banker'
-): LoanApplication => ({
+const app = (id: string, bank: string, banker = 'A Banker'): LoanApplication => ({
   id,
   bookingId: story.booking.id,
   bank,
@@ -200,16 +176,8 @@ describe('bookingJourney', () => {
     expect(model.detour?.flag).toBe('Malayan Trust · Rejected 8 Sep')
     expect(model.detour?.rejections).toHaveLength(1)
     expect(model.detour?.rejections[0]?.rejection.id).toBe('EV-9002-3')
-    expect(model.detour?.rejections[0]?.nextSubmission?.evidence.id).toBe(
-      'EV-9002-4'
-    )
-    expect(
-      model.applications.map((a) => [
-        a.bank,
-        a.status,
-        a.duration?.calendarDays
-      ])
-    ).toEqual([
+    expect(model.detour?.rejections[0]?.nextSubmission?.evidence.id).toBe('EV-9002-4')
+    expect(model.applications.map((a) => [a.bank, a.status, a.duration?.calendarDays])).toEqual([
       ['Crestline Bank', 'submitted', 8],
       ['Malayan Trust Bank', 'rejected', 5]
     ])
@@ -227,13 +195,7 @@ describe('bookingJourney', () => {
     ]
     const model = journeyOf(story.booking, [a], events)
     expect(model.resolution).toBe('signed')
-    expect(model.stops.map((s) => s.state)).toEqual([
-      'done',
-      'done',
-      'done',
-      'done',
-      'done'
-    ])
+    expect(model.stops.map((s) => s.state)).toEqual(['done', 'done', 'done', 'done', 'done'])
     expect(model.stops.some((s) => s.current || s.stalled)).toBe(false)
     expect(stop(model, 'spa_signed').duration).toEqual({
       kind: 'completed',
@@ -303,12 +265,7 @@ describe('bookingJourney', () => {
     ]
     const model = journeyOf(story.booking, [a, b, c], events)
     expect(model.detour?.flag).toBe('2 Rejections')
-    expect(
-      model.detour?.rejections.map((r) => [
-        r.applicationId,
-        r.nextSubmission?.applicationId
-      ])
-    ).toEqual([
+    expect(model.detour?.rejections.map((r) => [r.applicationId, r.nextSubmission?.applicationId])).toEqual([
       ['APP-1', 'APP-2'],
       ['APP-2', 'APP-3']
     ])
@@ -335,10 +292,7 @@ describe('bookingJourney', () => {
       caption: 'Documents Outstanding'
     })
     expect(docs.outstandingDocuments).toEqual(['payslip'])
-    expect(docs.evidence.map((e) => e.kind)).toEqual([
-      'documents_received',
-      'documents_requested'
-    ])
+    expect(docs.evidence.map((e) => e.kind)).toEqual(['documents_received', 'documents_requested'])
     expect(stop(model, 'loan_submitted').state).toBe('done')
     const noPrior = journeyOf(
       story.booking,
@@ -426,10 +380,8 @@ import type {
 } from '@mortar/core'
 import { formatDate } from '@/components/case/format'
 
-export type JourneyStopId =
-  'booked' | 'documents' | 'loan_submitted' | 'loan_approved' | 'spa_signed'
-export type JourneyStopState =
-  'done' | 'upcoming' | 'record_missing' | 'outstanding' | 'not_reached'
+export type JourneyStopId = 'booked' | 'documents' | 'loan_submitted' | 'loan_approved' | 'spa_signed'
+export type JourneyStopState = 'done' | 'upcoming' | 'record_missing' | 'outstanding' | 'not_reached'
 export type JourneyEvidence = Pick<
   CaseEvent,
   | 'id'
@@ -499,13 +451,7 @@ export interface BookingJourneyModel {
   referenceDate: IsoDate
   resolution: 'open' | 'signed' | 'cancelled' | 'lapsed'
   releaseReview: boolean
-  stops: readonly [
-    JourneyStop,
-    JourneyStop,
-    JourneyStop,
-    JourneyStop,
-    JourneyStop
-  ]
+  stops: readonly [JourneyStop, JourneyStop, JourneyStop, JourneyStop, JourneyStop]
   applications: readonly JourneyApplication[]
   detour: JourneyDetour | null
   /** How far the road is drawn, independent of which earlier stops are proven. */
@@ -523,13 +469,7 @@ export interface BookingJourneyInput {
   referenceDate: IsoDate
 }
 
-const ORDER: readonly JourneyStopId[] = [
-  'booked',
-  'documents',
-  'loan_submitted',
-  'loan_approved',
-  'spa_signed'
-]
+const ORDER: readonly JourneyStopId[] = ['booked', 'documents', 'loan_submitted', 'loan_approved', 'spa_signed']
 const LABELS: Record<JourneyStopId, string> = {
   booked: 'Booked',
   documents: 'Documents',
@@ -545,44 +485,20 @@ const CURRENT: Partial<Record<NextAction, JourneyStopId>> = {
   schedule_spa: 'spa_signed',
   escalate_legal: 'spa_signed'
 }
-const MONTHS = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec'
-]
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 const dateOf = (t: IsoDateTime): IsoDate => t.slice(0, 10) as IsoDate
 const ordinal = (d: IsoDate) =>
-  Date.UTC(
-    Number(d.slice(0, 4)),
-    Number(d.slice(5, 7)) - 1,
-    Number(d.slice(8, 10))
-  ) / 86_400_000
-const span = (
-  kind: JourneyDuration['kind'],
-  from: IsoDate,
-  through: IsoDate
-): JourneyDuration => ({
+  Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10))) / 86_400_000
+const span = (kind: JourneyDuration['kind'], from: IsoDate, through: IsoDate): JourneyDuration => ({
   kind,
   from,
   through,
   calendarDays: ordinal(through) - ordinal(from)
 })
-const shortDate = (d: IsoDate) =>
-  `${Number(d.slice(8, 10))} ${MONTHS[Number(d.slice(5, 7)) - 1]}`
-const isLive = (s: ApplicationStatus | null) =>
-  s === 'submitted' || s === 'documents_pending'
-const byEvent = (a: CaseEvent | null, b: CaseEvent | null) =>
-  a && b ? byOccurred(a, b) : a ? -1 : b ? 1 : 0
+const shortDate = (d: IsoDate) => `${Number(d.slice(8, 10))} ${MONTHS[Number(d.slice(5, 7)) - 1]}`
+const isLive = (s: ApplicationStatus | null) => s === 'submitted' || s === 'documents_pending'
+const byEvent = (a: CaseEvent | null, b: CaseEvent | null) => (a && b ? byOccurred(a, b) : a ? -1 : b ? 1 : 0)
 const evidenceOf = (e: CaseEvent): JourneyEvidence => ({
   id: e.id,
   kind: e.kind,
@@ -615,13 +531,8 @@ export function bookingJourney({
     .sort(byOccurred)
 
   // A closed case freezes at its first terminal event: later records do not move it.
-  const closedKind =
-    summary.stage === 'cancelled' || summary.stage === 'lapsed'
-      ? summary.stage
-      : null
-  const terminal = closedKind
-    ? eligible.findIndex((e) => e.kind === 'cancelled' || e.kind === 'lapsed')
-    : -1
+  const closedKind = summary.stage === 'cancelled' || summary.stage === 'lapsed' ? summary.stage : null
+  const terminal = closedKind ? eligible.findIndex((e) => e.kind === 'cancelled' || e.kind === 'lapsed') : -1
   const log = terminal >= 0 ? eligible.slice(0, terminal) : eligible
   const closure = closedKind
     ? {
@@ -629,37 +540,24 @@ export function bookingJourney({
         evidence: terminal >= 0 ? evidenceOf(eligible[terminal]!) : null
       }
     : null
-  const resolution: BookingJourneyModel['resolution'] =
-    closedKind ?? (summary.spaSigned ? 'signed' : 'open')
+  const resolution: BookingJourneyModel['resolution'] = closedKind ?? (summary.spaSigned ? 'signed' : 'open')
   const ball = ballInCourt(summary)
-  const releaseReview =
-    resolution === 'open' && ball.nextMove === 'review_release'
-  const of = (...kinds: EventKind[]) =>
-    log.filter((e) => kinds.includes(e.kind))
+  const releaseReview = resolution === 'open' && ball.nextMove === 'review_release'
+  const of = (...kinds: EventKind[]) => log.filter((e) => kinds.includes(e.kind))
 
   // The bank attempts, joined to the summary's statuses by ID.
   const statusOf = new Map(summary.applications.map((a) => [a.id, a.status]))
   const attempts = applications
     .filter((a) => a.bookingId === booking.id)
     .map((app) => {
-      const submitted =
-        log.find(
-          (e) => e.applicationId === app.id && e.kind === 'loan_submitted'
-        ) ?? null
+      const submitted = log.find((e) => e.applicationId === app.id && e.kind === 'loan_submitted') ?? null
       const decision =
-        log.find(
-          (e) =>
-            e.applicationId === app.id &&
-            (e.kind === 'loan_approved' || e.kind === 'loan_rejected')
-        ) ?? null
+        log.find((e) => e.applicationId === app.id && (e.kind === 'loan_approved' || e.kind === 'loan_rejected')) ??
+        null
       const status = statusOf.get(app.id) ?? null
       const duration =
         submitted && decision
-          ? span(
-              'completed',
-              dateOf(submitted.occurredAt),
-              dateOf(decision.occurredAt)
-            )
+          ? span('completed', dateOf(submitted.occurredAt), dateOf(decision.occurredAt))
           : submitted && isLive(status) && resolution === 'open'
             ? span('elapsed', dateOf(submitted.occurredAt), ref)
             : null
@@ -667,9 +565,7 @@ export function bookingJourney({
     })
   const live = attempts.filter((a) => isLive(a.status))
   const ordered = [...attempts].sort(
-    (a, b) =>
-      Number(isLive(b.status)) - Number(isLive(a.status)) ||
-      byEvent(a.submitted, b.submitted)
+    (a, b) => Number(isLive(b.status)) - Number(isLive(a.status)) || byEvent(a.submitted, b.submitted)
   )
 
   const rejections: JourneyRejection[] = attempts
@@ -677,12 +573,7 @@ export function bookingJourney({
     .sort((a, b) => byOccurred(a.decision!, b.decision!))
     .map((a) => {
       const next = attempts
-        .filter(
-          (o) =>
-            o.app.id !== a.app.id &&
-            o.submitted &&
-            byOccurred(o.submitted, a.decision!) > 0
-        )
+        .filter((o) => o.app.id !== a.app.id && o.submitted && byOccurred(o.submitted, a.decision!) > 0)
         .sort((x, y) => byOccurred(x.submitted!, y.submitted!))[0]
       return {
         applicationId: a.app.id,
@@ -714,12 +605,8 @@ export function bookingJourney({
   const booked = of('booked')
   const requests = of('documents_requested')
   const receipts = of('documents_received')
-  const submissions = attempts
-    .flatMap((a) => (a.submitted ? [a.submitted] : []))
-    .sort(byOccurred)
-  const liveSubmissions = live
-    .flatMap((a) => (a.submitted ? [a.submitted] : []))
-    .sort(byOccurred)
+  const submissions = attempts.flatMap((a) => (a.submitted ? [a.submitted] : [])).sort(byOccurred)
+  const liveSubmissions = live.flatMap((a) => (a.submitted ? [a.submitted] : [])).sort(byOccurred)
   const shownSubmission = liveSubmissions.at(-1) ?? submissions.at(-1) ?? null
   const approvals = of('loan_approved')
   const signings = of('spa_signed')
@@ -738,56 +625,30 @@ export function bookingJourney({
     spa_signed: of('spa_appointment_set', 'spa_signed')
   }
   const furthest = Math.max(-1, ...ORDER.map((id, i) => (proof[id] ? i : -1)))
-  const currentId =
-    resolution === 'open' && !releaseReview && ball.nextMove
-      ? (CURRENT[ball.nextMove] ?? null)
-      : null
+  const currentId = resolution === 'open' && !releaseReview && ball.nextMove ? (CURRENT[ball.nextMove] ?? null) : null
   const resubmitted = rejections.some((r) => r.nextSubmission)
   const lastUpdate = log.at(-1)
-  const approvedAttempt = approvals[0]
-    ? attempts.find((a) => a.decision?.id === approvals[0]!.id)
-    : undefined
+  const approvedAttempt = approvals[0] ? attempts.find((a) => a.decision?.id === approvals[0]!.id) : undefined
 
-  const durationOf = (
-    id: JourneyStopId,
-    current: boolean
-  ): JourneyDuration | null => {
+  const durationOf = (id: JourneyStopId, current: boolean): JourneyDuration | null => {
     switch (id) {
       case 'booked':
         return booked[0] && submissions[0]
-          ? span(
-              'completed',
-              dateOf(booked[0].occurredAt),
-              dateOf(submissions[0].occurredAt)
-            )
+          ? span('completed', dateOf(booked[0].occurredAt), dateOf(submissions[0].occurredAt))
           : null
       case 'documents':
         return requests[0] && receipts.at(-1)
-          ? span(
-              'completed',
-              dateOf(requests[0].occurredAt),
-              dateOf(receipts.at(-1)!.occurredAt)
-            )
+          ? span('completed', dateOf(requests[0].occurredAt), dateOf(receipts.at(-1)!.occurredAt))
           : null
       case 'loan_submitted':
         return null
       case 'loan_approved':
         if (approvals[0] && approvedAttempt?.submitted)
-          return span(
-            'completed',
-            dateOf(approvedAttempt.submitted.occurredAt),
-            dateOf(approvals[0].occurredAt)
-          )
-        return current && shownSubmission
-          ? span('elapsed', dateOf(shownSubmission.occurredAt), ref)
-          : null
+          return span('completed', dateOf(approvedAttempt.submitted.occurredAt), dateOf(approvals[0].occurredAt))
+        return current && shownSubmission ? span('elapsed', dateOf(shownSubmission.occurredAt), ref) : null
       case 'spa_signed':
         return signings[0] && approvals[0]
-          ? span(
-              'completed',
-              dateOf(approvals[0].occurredAt),
-              dateOf(signings[0].occurredAt)
-            )
+          ? span('completed', dateOf(approvals[0].occurredAt), dateOf(signings[0].occurredAt))
           : null
     }
   }
@@ -796,21 +657,13 @@ export function bookingJourney({
     if (id === 'booked') return [booking.salesOwner]
     if (id === 'spa_signed') return [booking.legalFirm]
     if (id === 'loan_approved')
-      return [
-        ...new Set([
-          ...live.map((a) => `${a.app.banker} · ${a.app.bank}`),
-          booking.loanOwner
-        ])
-      ]
+      return [...new Set([...live.map((a) => `${a.app.banker} · ${a.app.bank}`), booking.loanOwner])]
     return [booking.loanOwner]
   }
 
   const stops = ORDER.map((id, i): JourneyStop => {
     const hit = proof[id]
-    const outstanding =
-      id === 'documents' &&
-      resolution === 'open' &&
-      summary.outstandingDocuments.length > 0
+    const outstanding = id === 'documents' && resolution === 'open' && summary.outstandingDocuments.length > 0
     const state: JourneyStopState = outstanding
       ? 'outstanding'
       : hit
@@ -853,15 +706,11 @@ export function bookingJourney({
             { label: 'Approval Date', value: '—' },
             {
               label: 'Banker',
-              value:
-                live.map((a) => `${a.app.banker} · ${a.app.bank}`).join(', ') ||
-                '—'
+              value: live.map((a) => `${a.app.banker} · ${a.app.bank}`).join(', ') || '—'
             },
             {
               label: 'Last Confirmed Update',
-              value: lastUpdate
-                ? formatDate(dateOf(lastUpdate.occurredAt))
-                : '—'
+              value: lastUpdate ? formatDate(dateOf(lastUpdate.occurredAt)) : '—'
             }
           ]
         : hit
@@ -874,9 +723,7 @@ export function bookingJourney({
     const note =
       current && id === 'loan_approved' && duration
         ? `${duration.calendarDays} calendar days since submission.${
-            ball.stalled && summary.stallReasons.length
-              ? ` Stalled: ${summary.stallReasons.join('; ')}.`
-              : ''
+            ball.stalled && summary.stallReasons.length ? ` Stalled: ${summary.stallReasons.join('; ')}.` : ''
           } Approval has not been confirmed.`
         : state === 'record_missing' && id === 'documents'
           ? 'Later work is recorded, but no document receipt is on the log.'
@@ -891,8 +738,7 @@ export function bookingJourney({
       confirmedAt: hit?.occurredAt ?? null,
       caption,
       responsible: responsibleOf(id),
-      outstandingDocuments:
-        id === 'documents' ? summary.outstandingDocuments : [],
+      outstandingDocuments: id === 'documents' ? summary.outstandingDocuments : [],
       evidence: evidence[id].map(evidenceOf),
       duration,
       facts,
@@ -916,13 +762,7 @@ export function bookingJourney({
       duration: a.duration
     })),
     detour,
-    routeThrough:
-      currentId ??
-      (resolution === 'signed'
-        ? 'spa_signed'
-        : furthest >= 0
-          ? ORDER[furthest]!
-          : null),
+    routeThrough: currentId ?? (resolution === 'signed' ? 'spa_signed' : furthest >= 0 ? ORDER[furthest]! : null),
     closure
   }
 }

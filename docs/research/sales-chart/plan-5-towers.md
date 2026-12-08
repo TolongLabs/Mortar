@@ -116,12 +116,7 @@ Create `frontend/src/components/sales-chart/__tests__/towerModel.test.ts`:
 
 ```ts
 import { describe, expect, it } from 'vitest'
-import {
-  chartUnits,
-  DEFAULT_PROJECT_SETTINGS,
-  type ChartUnit,
-  type ProjectSettings
-} from '@mortar/core'
+import { chartUnits, DEFAULT_PROJECT_SETTINGS, type ChartUnit, type ProjectSettings } from '@mortar/core'
 import {
   BAY_WIDTH,
   CORRIDOR,
@@ -136,17 +131,12 @@ const project = (patch: Partial<ProjectSettings> = {}): ChartUnit[] =>
   chartUnits({ ...DEFAULT_PROJECT_SETTINGS, ...patch }, [])
 
 function overlaps(a: Box, b: Box): boolean {
-  return [0, 1, 2].every(
-    (k) =>
-      Math.abs(a.center[k]! - b.center[k]!) <
-      (a.size[k]! + b.size[k]!) / 2 - 1e-6
-  )
+  return [0, 1, 2].every((k) => Math.abs(a.center[k]! - b.center[k]!) < (a.size[k]! + b.size[k]!) / 2 - 1e-6)
 }
 
 function noOverlaps(boxes: Box[]): boolean {
   for (let i = 0; i < boxes.length; i++)
-    for (let j = i + 1; j < boxes.length; j++)
-      if (overlaps(boxes[i]!, boxes[j]!)) return false
+    for (let j = i + 1; j < boxes.length; j++) if (overlaps(boxes[i]!, boxes[j]!)) return false
   return true
 }
 
@@ -160,36 +150,24 @@ describe('towerModel', () => {
   })
 
   it('runs the numbers left to right along the front, then back along the rear', () => {
-    const floor = units.filter(
-      (u) => u.block === units[0]!.block && u.floor === units[0]!.floor
-    )
-    const boxes = floor
-      .sort((a, b) => a.unit - b.unit)
-      .map((u) => model.units.get(u.code)!)
+    const floor = units.filter((u) => u.block === units[0]!.block && u.floor === units[0]!.floor)
+    const boxes = floor.sort((a, b) => a.unit - b.unit).map((u) => model.units.get(u.code)!)
     const half = Math.ceil(floor.length / 2)
     const front = boxes.slice(0, half)
     const back = boxes.slice(half)
     expect(front.every((b) => b.side === 'front')).toBe(true)
     expect(back.every((b) => b.side === 'back')).toBe(true)
-    for (let i = 1; i < front.length; i++)
-      expect(front[i]!.center[0]).toBeGreaterThan(front[i - 1]!.center[0])
-    for (let i = 1; i < back.length; i++)
-      expect(back[i]!.center[0]).toBeLessThan(back[i - 1]!.center[0])
+    for (let i = 1; i < front.length; i++) expect(front[i]!.center[0]).toBeGreaterThan(front[i - 1]!.center[0])
+    for (let i = 1; i < back.length; i++) expect(back[i]!.center[0]).toBeLessThan(back[i - 1]!.center[0])
     // Unit 07 stands behind unit 06.
     expect(back[0]!.center[0]).toBeCloseTo(front[front.length - 1]!.center[0])
     expect(back[0]!.center[2]).toBeLessThan(front[front.length - 1]!.center[2])
   })
 
   it('keeps each stack in line from floor to floor', () => {
-    const stack = units.filter(
-      (u) => u.block === units[0]!.block && u.unit === 2
-    )
-    const xs = new Set(
-      stack.map((u) => model.units.get(u.code)!.center[0].toFixed(3))
-    )
-    const zs = new Set(
-      stack.map((u) => model.units.get(u.code)!.center[2].toFixed(3))
-    )
+    const stack = units.filter((u) => u.block === units[0]!.block && u.unit === 2)
+    const xs = new Set(stack.map((u) => model.units.get(u.code)!.center[0].toFixed(3)))
+    const zs = new Set(stack.map((u) => model.units.get(u.code)!.center[2].toFixed(3)))
     expect(xs.size).toBe(1)
     expect(zs.size).toBe(1)
     const ys = stack.map((u) => model.units.get(u.code)!.center[1])
@@ -217,11 +195,8 @@ describe('towerModel', () => {
     const { podium } = model
     for (const box of [...model.structure, ...model.units.values()])
       for (const k of [0, 2])
-        expect(
-          Math.abs(box.center[k]! - podium.center[k]!)
-        ).toBeLessThanOrEqual(podium.size[k]! / 2)
-    for (const box of model.units.values())
-      expect(box.center[1]).toBeGreaterThan(podium.size[1])
+        expect(Math.abs(box.center[k]! - podium.center[k]!)).toBeLessThanOrEqual(podium.size[k]! / 2)
+    for (const box of model.units.values()) expect(box.center[1]).toBeGreaterThan(podium.size[1])
   })
 
   it('lays out any units per floor and any block count', () => {
@@ -236,39 +211,25 @@ describe('towerModel', () => {
         const m = towerModel(small)
         expect(m.units.size).toBe(small.length)
         expect(m.towers).toHaveLength(blocks.length)
-        if (unitsPerFloor <= 12)
-          expect(noOverlaps([...m.units.values()])).toBe(true)
-        if (unitsPerFloor === 1)
-          expect([...m.units.values()].every((b) => b.side === 'front')).toBe(
-            true
-          )
+        if (unitsPerFloor <= 12) expect(noOverlaps([...m.units.values()])).toBe(true)
+        if (unitsPerFloor === 1) expect([...m.units.values()].every((b) => b.side === 'front')).toBe(true)
         // No setback: every tower stands at the same depth.
-        if (blocks.length !== 3)
-          expect(
-            new Set(m.towers.map((t) => t.center[2].toFixed(3))).size
-          ).toBe(1)
+        if (blocks.length !== 3) expect(new Set(m.towers.map((t) => t.center[2].toFixed(3))).size).toBe(1)
       }
   })
 
   it('puts the core inside the plate, between the rows', () => {
     const tower = model.towers[0]!
-    const core = model.structure.find(
-      (box) =>
-        box.size[0] === 8 && Math.abs(box.center[0] - tower.center[0]) < 1e-6
-    )!
+    const core = model.structure.find((box) => box.size[0] === 8 && Math.abs(box.center[0] - tower.center[0]) < 1e-6)!
     expect(core).toBeTruthy()
-    expect(Math.abs(core.center[2] - tower.center[2])).toBeLessThanOrEqual(
-      CORRIDOR
-    )
+    expect(Math.abs(core.center[2] - tower.center[2])).toBeLessThanOrEqual(CORRIDOR)
     expect(core.size[0]).toBeLessThan(BAY_WIDTH * 6)
   })
 
   it('modelKey ignores unit states', () => {
     const recoloured = units.map((u) => ({ ...u, state: 'signed' as const }))
     expect(modelKey(towerModel(recoloured))).toBe(modelKey(model))
-    expect(modelKey(towerModel(project({ maxFloor: 20 })))).not.toBe(
-      modelKey(model)
-    )
+    expect(modelKey(towerModel(project({ maxFloor: 20 })))).not.toBe(modelKey(model))
   })
 
   it('draws nothing for no units', () => {
@@ -384,18 +345,13 @@ export function towerModel(units: ChartUnit[]): TowerModel {
     n <= frontCount
       ? { side: 'front' as const, slot: n - 1, count: frontCount }
       : { side: 'back' as const, slot: n - frontCount - 1, count: backCount }
-  const projects = (count: number, slot: number) =>
-    count >= 3 && (slot === 0 || slot === count - 1)
+  const projects = (count: number, slot: number) => count >= 3 && (slot === 0 || slot === count - 1)
   const xOf = (side: 'front' | 'back', slot: number) =>
-    side === 'front'
-      ? -plateWidth / 2 + (slot + 0.5) * BAY_WIDTH
-      : plateWidth / 2 - (slot + 0.5) * BAY_WIDTH
+    side === 'front' ? -plateWidth / 2 + (slot + 0.5) * BAY_WIDTH : plateWidth / 2 - (slot + 0.5) * BAY_WIDTH
   const sign = (side: 'front' | 'back') => (side === 'front' ? 1 : -1)
   /** The unit's outward face, as a distance from the tower's centre line. */
-  const faceOf = (count: number, slot: number) =>
-    rowOffset + BAY_DEPTH / 2 + (projects(count, slot) ? PROJECTION : 0)
-  const yOf = (i: number) =>
-    PODIUM_HEIGHT + i * FLOOR_HEIGHT + SLAB + unitHeight / 2
+  const faceOf = (count: number, slot: number) => rowOffset + BAY_DEPTH / 2 + (projects(count, slot) ? PROJECTION : 0)
+  const yOf = (i: number) => PODIUM_HEIGHT + i * FLOOR_HEIGHT + SLAB + unitHeight / 2
 
   const unitBoxes = new Map<string, UnitBox>()
   const structure: Box[] = []
@@ -404,11 +360,8 @@ export function towerModel(units: ChartUnit[]): TowerModel {
 
   blocks.forEach((block, i) => {
     const ox = (i - (blocks.length - 1) / 2) * step
-    const oz =
-      setBackMiddle && i === (blocks.length - 1) / 2 ? -MIDDLE_SETBACK : 0
-    const rows = (['front', 'back'] as const).filter(
-      (side) => (side === 'front' ? frontCount : backCount) > 0
-    )
+    const oz = setBackMiddle && i === (blocks.length - 1) / 2 ? -MIDDLE_SETBACK : 0
+    const rows = (['front', 'back'] as const).filter((side) => (side === 'front' ? frontCount : backCount) > 0)
 
     for (const unit of units) {
       if (unit.block !== block) continue
@@ -419,11 +372,7 @@ export function towerModel(units: ChartUnit[]): TowerModel {
         code: unit.code,
         block,
         side,
-        center: [
-          ox + xOf(side, slot),
-          yOf(floorIndex.get(unit.floor)!),
-          oz + centre
-        ],
+        center: [ox + xOf(side, slot), yOf(floorIndex.get(unit.floor)!), oz + centre],
         size: [BAY_WIDTH - SLAB, unitHeight, BAY_DEPTH]
       })
     }
@@ -438,45 +387,24 @@ export function towerModel(units: ChartUnit[]): TowerModel {
         const slabDepth = BAY_DEPTH + RECESS + SLAB
         for (let level = 0; level <= storeys; level++)
           box(
-            [
-              x,
-              PODIUM_HEIGHT + level * FLOOR_HEIGHT + SLAB / 2,
-              oz + s * (face - BAY_DEPTH + slabDepth / 2)
-            ],
+            [x, PODIUM_HEIGHT + level * FLOOR_HEIGHT + SLAB / 2, oz + s * (face - BAY_DEPTH + slabDepth / 2)],
             [BAY_WIDTH, SLAB, slabDepth]
           )
         // A balcony across 70% of the bay on every residential floor.
         for (let level = 0; level < storeys; level++)
           box(
-            [
-              x,
-              PODIUM_HEIGHT + level * FLOOR_HEIGHT + SLAB / 2,
-              oz + s * (face + RECESS + SLAB + BALCONY_DEPTH / 2)
-            ],
+            [x, PODIUM_HEIGHT + level * FLOOR_HEIGHT + SLAB / 2, oz + s * (face + RECESS + SLAB + BALCONY_DEPTH / 2)],
             [BAY_WIDTH * 0.7, SLAB / 2, BALCONY_DEPTH]
           )
         // The parapet along the bay's outward edge.
-        box(
-          [x, roof + PARAPET / 2, oz + s * (face + RECESS + SLAB / 2)],
-          [BAY_WIDTH, PARAPET, SLAB]
-        )
+        box([x, roof + PARAPET / 2, oz + s * (face + RECESS + SLAB / 2)], [BAY_WIDTH, PARAPET, SLAB])
       }
       // A fin at every bay boundary, at the frame plane of the further-out neighbour.
       for (let b = 0; b <= count; b++) {
-        const out = Math.max(
-          b > 0 ? faceOf(count, b - 1) : 0,
-          b < count ? faceOf(count, b) : 0
-        )
-        const x =
-          side === 'front'
-            ? -plateWidth / 2 + b * BAY_WIDTH
-            : plateWidth / 2 - b * BAY_WIDTH
+        const out = Math.max(b > 0 ? faceOf(count, b - 1) : 0, b < count ? faceOf(count, b) : 0)
+        const x = side === 'front' ? -plateWidth / 2 + b * BAY_WIDTH : plateWidth / 2 - b * BAY_WIDTH
         box(
-          [
-            ox + x,
-            PODIUM_HEIGHT + (storeys * FLOOR_HEIGHT) / 2,
-            oz + s * (out + RECESS / 2)
-          ],
+          [ox + x, PODIUM_HEIGHT + (storeys * FLOOR_HEIGHT) / 2, oz + s * (out + RECESS / 2)],
           [SLAB, storeys * FLOOR_HEIGHT, RECESS]
         )
       }
@@ -486,15 +414,9 @@ export function towerModel(units: ChartUnit[]): TowerModel {
     const plateDepth = 2 * rowOffset + (backCount > 0 ? 0 : BAY_DEPTH)
     if (backCount > 0)
       for (let level = 0; level <= storeys; level++)
-        box(
-          [ox, PODIUM_HEIGHT + level * FLOOR_HEIGHT + SLAB / 2, oz],
-          [plateWidth, SLAB, CORRIDOR]
-        )
+        box([ox, PODIUM_HEIGHT + level * FLOOR_HEIGHT + SLAB / 2, oz], [plateWidth, SLAB, CORRIDOR])
     for (const end of [-1, 1])
-      box(
-        [ox + (end * plateWidth) / 2, roof + PARAPET / 2, oz],
-        [SLAB, PARAPET, plateDepth + BAY_DEPTH]
-      )
+      box([ox + (end * plateWidth) / 2, roof + PARAPET / 2, oz], [SLAB, PARAPET, plateDepth + BAY_DEPTH])
 
     // The core's overrun, two water tanks and a crown frame one floor tall.
     box([ox, roof + OVERRUN / 2, oz], CORE)
@@ -507,28 +429,11 @@ export function towerModel(units: ChartUnit[]): TowerModel {
       [1, -1],
       [1, 1]
     ] as const)
-      box(
-        [ox + (dx * cw) / 2, crownBase + FLOOR_HEIGHT / 2, oz + (dz * cd) / 2],
-        [BEAM, FLOOR_HEIGHT, BEAM]
-      )
-    for (const dz of [-1, 1])
-      box(
-        [ox, crownBase + FLOOR_HEIGHT - BEAM / 2, oz + (dz * cd) / 2],
-        [cw, BEAM, BEAM]
-      )
-    for (const dx of [-1, 1])
-      box(
-        [ox + (dx * cw) / 2, crownBase + FLOOR_HEIGHT - BEAM / 2, oz],
-        [BEAM, BEAM, cd]
-      )
+      box([ox + (dx * cw) / 2, crownBase + FLOOR_HEIGHT / 2, oz + (dz * cd) / 2], [BEAM, FLOOR_HEIGHT, BEAM])
+    for (const dz of [-1, 1]) box([ox, crownBase + FLOOR_HEIGHT - BEAM / 2, oz + (dz * cd) / 2], [cw, BEAM, BEAM])
+    for (const dx of [-1, 1]) box([ox + (dx * cw) / 2, crownBase + FLOOR_HEIGHT - BEAM / 2, oz], [BEAM, BEAM, cd])
 
-    const reach =
-      rowOffset +
-      BAY_DEPTH / 2 +
-      (frontCount >= 3 ? PROJECTION : 0) +
-      RECESS +
-      SLAB +
-      BALCONY_DEPTH
+    const reach = rowOffset + BAY_DEPTH / 2 + (frontCount >= 3 ? PROJECTION : 0) + RECESS + SLAB + BALCONY_DEPTH
     const backReach = backCount > 0 ? reach : BAY_DEPTH / 2
     towers.push({
       block,
@@ -540,16 +445,10 @@ export function towerModel(units: ChartUnit[]): TowerModel {
     })
   })
 
-  const minX =
-    Math.min(...towers.map((t) => t.center[0] - t.size[0] / 2)) - PODIUM_MARGIN
-  const maxX =
-    Math.max(...towers.map((t) => t.center[0] + t.size[0] / 2)) + PODIUM_MARGIN
-  const minZ =
-    Math.min(...towers.map((t) => t.center[2] - t.size[2] / 2)) - PODIUM_MARGIN
-  const maxZ =
-    Math.max(...towers.map((t) => t.center[2] + t.size[2] / 2)) +
-    PODIUM_MARGIN +
-    DECK_DEPTH
+  const minX = Math.min(...towers.map((t) => t.center[0] - t.size[0] / 2)) - PODIUM_MARGIN
+  const maxX = Math.max(...towers.map((t) => t.center[0] + t.size[0] / 2)) + PODIUM_MARGIN
+  const minZ = Math.min(...towers.map((t) => t.center[2] - t.size[2] / 2)) - PODIUM_MARGIN
+  const maxZ = Math.max(...towers.map((t) => t.center[2] + t.size[2] / 2)) + PODIUM_MARGIN + DECK_DEPTH
   const podium: Box = {
     center: [(minX + maxX) / 2, PODIUM_HEIGHT / 2, (minZ + maxZ) / 2],
     size: [maxX - minX, PODIUM_HEIGHT, maxZ - minZ]
@@ -659,13 +558,7 @@ token map:
 
 ```ts
 export type SceneColors = Record<
-  | UnitState
-  | 'ghost'
-  | 'podium'
-  | 'structure'
-  | 'selected'
-  | 'selectedInner'
-  | 'hovered',
+  UnitState | 'ghost' | 'podium' | 'structure' | 'selected' | 'selectedInner' | 'hovered',
   string
 >
 
@@ -707,27 +600,13 @@ Replace the whole of
  * filter on, the units it does not light and all structure turn see-through.
  * The scene renders on demand, never in a loop.
  */
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type RefObject
-} from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import type { ChartUnit } from '@mortar/core'
 import { cn } from '@/lib/utils'
-import {
-  modelKey,
-  towerModel,
-  type Box,
-  type TowerModel,
-  type Vec3
-} from './towerModel'
+import { modelKey, towerModel, type Box, type TowerModel, type Vec3 } from './towerModel'
 import { sceneColors, type SceneColors } from './sceneColors'
 
 type SalesChartBuildingProps = {
@@ -776,10 +655,7 @@ function useSceneColors(): SceneColors {
 }
 
 function prefersReducedMotion(): boolean {
-  return (
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  )
+  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
 /** The distance at which a sphere round `size` fits the camera's narrower field of view. */
@@ -824,16 +700,10 @@ function Framing({
     const { camera, invalidate } = get()
     const controls = get().controls as unknown as OrbitLike | null
     const current = latest.current
-    const tower = focus
-      ? current.towers.find((t) => t.block === focus)
-      : undefined
+    const tower = focus ? current.towers.find((t) => t.block === focus) : undefined
     const { min, max } = current.bounds
     const frame = tower ?? {
-      center: [
-        (min[0] + max[0]) / 2,
-        max[1] / 3,
-        (min[2] + max[2]) / 2
-      ] as Vec3,
+      center: [(min[0] + max[0]) / 2, max[1] / 3, (min[2] + max[2]) / 2] as Vec3,
       size: [max[0] - min[0], max[1], max[2] - min[2]] as Vec3
     }
     const toTarget = new THREE.Vector3(...frame.center)
@@ -843,9 +713,7 @@ function Framing({
       START_AZIMUTH + (side === 'back' ? Math.PI : 0)
     )
     const fromTarget = controls ? controls.target.clone() : toTarget.clone()
-    const from = new THREE.Spherical().setFromVector3(
-      camera.position.clone().sub(fromTarget)
-    )
+    const from = new THREE.Spherical().setFromVector3(camera.position.clone().sub(fromTarget))
     // The short way round.
     let turn = to.theta - from.theta
     turn = Math.atan2(Math.sin(turn), Math.cos(turn))
@@ -858,9 +726,7 @@ function Framing({
         from.phi + (to.phi - from.phi) * t,
         from.theta + turn * t
       )
-      camera.position.copy(
-        target.clone().add(new THREE.Vector3().setFromSpherical(spherical))
-      )
+      camera.position.copy(target.clone().add(new THREE.Vector3().setFromSpherical(spherical)))
       camera.zoom = fromZoom + (1 - fromZoom) * t
       camera.updateProjectionMatrix()
       if (controls) {
@@ -892,10 +758,7 @@ function Framing({
 const UNIT_CUBE = new THREE.BoxGeometry(1, 1, 1)
 
 /** Writes each box's position and size into an instanced mesh's matrices. */
-function useBoxMatrices(
-  mesh: RefObject<THREE.InstancedMesh | null>,
-  boxes: Box[]
-) {
+function useBoxMatrices(mesh: RefObject<THREE.InstancedMesh | null>, boxes: Box[]) {
   const invalidate = useThree((s) => s.invalidate)
   useLayoutEffect(() => {
     const m = mesh.current
@@ -905,14 +768,7 @@ function useBoxMatrices(
     const scale = new THREE.Vector3()
     const rotation = new THREE.Quaternion()
     boxes.forEach((box, i) => {
-      m.setMatrixAt(
-        i,
-        matrix.compose(
-          position.set(...box.center),
-          rotation,
-          scale.set(...box.size)
-        )
-      )
+      m.setMatrixAt(i, matrix.compose(position.set(...box.center), rotation, scale.set(...box.size)))
     })
     m.instanceMatrix.needsUpdate = true
     m.computeBoundingSphere()
@@ -924,9 +780,7 @@ function useBoxMatrices(
 function splitUnits(units: ChartUnit[], lit: ReadonlySet<string> | null) {
   const solid: number[] = []
   const ghost: number[] = []
-  units.forEach((unit, i) =>
-    (lit && !lit.has(unit.code) ? ghost : solid).push(i)
-  )
+  units.forEach((unit, i) => (lit && !lit.has(unit.code) ? ghost : solid).push(i))
   return { solid, ghost }
 }
 
@@ -950,10 +804,7 @@ function UnitMesh({
   const mesh = useRef<THREE.InstancedMesh>(null)
   const material = useRef<THREE.MeshLambertMaterial>(null)
   const invalidate = useThree((s) => s.invalidate)
-  const boxes = useMemo(
-    () => indices.map((i) => model.units.get(units[i]!.code)!),
-    [indices, model, units]
-  )
+  const boxes = useMemo(() => indices.map((i) => model.units.get(units[i]!.code)!), [indices, model, units])
   useBoxMatrices(mesh, boxes)
 
   useLayoutEffect(() => {
@@ -985,11 +836,7 @@ function UnitMesh({
         onHoverIndex
           ? (event: ThreeEvent<PointerEvent>) => {
               event.stopPropagation()
-              onHoverIndex(
-                event.instanceId === undefined
-                  ? null
-                  : indices[event.instanceId]!
-              )
+              onHoverIndex(event.instanceId === undefined ? null : indices[event.instanceId]!)
             }
           : undefined
       }
@@ -998,32 +845,18 @@ function UnitMesh({
         onPick
           ? (event: ThreeEvent<MouseEvent>) => {
               event.stopPropagation()
-              if (event.delta > DRAG_PX || event.instanceId === undefined)
-                return
+              if (event.delta > DRAG_PX || event.instanceId === undefined) return
               onPick(indices[event.instanceId]!)
             }
           : undefined
       }
     >
-      <meshLambertMaterial
-        ref={material}
-        transparent={ghost}
-        opacity={ghost ? GHOST_OPACITY : 1}
-        depthWrite={!ghost}
-      />
+      <meshLambertMaterial ref={material} transparent={ghost} opacity={ghost ? GHOST_OPACITY : 1} depthWrite={!ghost} />
     </instancedMesh>
   )
 }
 
-function Structure({
-  model,
-  colors,
-  ghost
-}: {
-  model: TowerModel
-  colors: SceneColors
-  ghost: boolean
-}) {
+function Structure({ model, colors, ghost }: { model: TowerModel; colors: SceneColors; ghost: boolean }) {
   const mesh = useRef<THREE.InstancedMesh>(null)
   useBoxMatrices(mesh, model.structure)
   if (model.structure.length === 0) return null
@@ -1059,15 +892,7 @@ function useOutlineGeometry(size: Vec3, scale: number): THREE.EdgesGeometry {
   return geometry
 }
 
-function Outline({
-  at,
-  color,
-  geometry
-}: {
-  at: Vec3 | undefined
-  color: string
-  geometry: THREE.EdgesGeometry
-}) {
+function Outline({ at, color, geometry }: { at: Vec3 | undefined; color: string; geometry: THREE.EdgesGeometry }) {
   if (!at) return null
   return (
     <lineSegments position={at} geometry={geometry} raycast={() => null}>
@@ -1112,13 +937,7 @@ function labelAnchors(model: TowerModel, focus: string | null): Anchor[] {
 }
 
 /** Moves each label to its anchor's place on screen whenever the scene draws; hides labels behind the camera. */
-function LabelProjector({
-  anchors,
-  labels
-}: {
-  anchors: Anchor[]
-  labels: RefObject<Map<string, HTMLSpanElement>>
-}) {
+function LabelProjector({ anchors, labels }: { anchors: Anchor[]; labels: RefObject<Map<string, HTMLSpanElement>> }) {
   const point = useMemo(() => new THREE.Vector3(), [])
   useFrame(({ camera, size }) => {
     for (const anchor of anchors) {
@@ -1152,10 +971,7 @@ function WheelZoom() {
       if (!event.ctrlKey && !event.metaKey) return
       event.preventDefault()
       const { camera, invalidate } = get()
-      camera.zoom = Math.min(
-        MAX_ZOOM,
-        Math.max(MIN_ZOOM, camera.zoom * Math.exp(-event.deltaY * 0.002))
-      )
+      camera.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, camera.zoom * Math.exp(-event.deltaY * 0.002)))
       camera.updateProjectionMatrix()
       invalidate()
     }
@@ -1233,18 +1049,13 @@ function Scene({
   labels: RefObject<Map<string, HTMLSpanElement>>
 }) {
   const colors = useSceneColors()
-  const unitSize =
-    model.units.values().next().value?.size ?? ([1, 1, 1] as Vec3)
+  const unitSize = model.units.values().next().value?.size ?? ([1, 1, 1] as Vec3)
   const outline = useOutlineGeometry(unitSize, 1.04)
   const outerRing = useOutlineGeometry(unitSize, 1.12)
   const [hoverIndex, setHoverIndex] = useState<number | null>(null)
   const { solid, ghost } = useMemo(() => splitUnits(units, lit), [units, lit])
-  const indexOf = useMemo(
-    () => new Map(units.map((unit, i) => [unit.code, i])),
-    [units]
-  )
-  const selectedUnit =
-    selected !== null ? units[indexOf.get(selected) ?? -1] : undefined
+  const indexOf = useMemo(() => new Map(units.map((unit, i) => [unit.code, i])), [units])
+  const selectedUnit = selected !== null ? units[indexOf.get(selected) ?? -1] : undefined
   const hoveredUnit = hoverIndex !== null ? units[hoverIndex] : undefined
   const filtering = lit !== null
   const hovered = useRef<number | null>(null)
@@ -1280,35 +1091,17 @@ function Scene({
           if (unit) onSelect(unit)
         }}
       />
-      <UnitMesh
-        units={units}
-        indices={ghost}
-        model={model}
-        colors={colors}
-        ghost
-      />
+      <UnitMesh units={units} indices={ghost} model={model} colors={colors} ghost />
 
       {hoveredUnit && hoveredUnit.code !== selected ? (
-        <Outline
-          at={model.units.get(hoveredUnit.code)?.center}
-          color={colors.hovered}
-          geometry={outline}
-        />
+        <Outline at={model.units.get(hoveredUnit.code)?.center} color={colors.hovered} geometry={outline} />
       ) : null}
       {/* A card-coloured ring inside an ink ring, as the Grid's ring offset, so the
           selection shows on every state, black SPA Signed units included. */}
       {selectedUnit ? (
         <>
-          <Outline
-            at={model.units.get(selectedUnit.code)?.center}
-            color={colors.selectedInner}
-            geometry={outline}
-          />
-          <Outline
-            at={model.units.get(selectedUnit.code)?.center}
-            color={colors.selected}
-            geometry={outerRing}
-          />
+          <Outline at={model.units.get(selectedUnit.code)?.center} color={colors.selectedInner} geometry={outline} />
+          <Outline at={model.units.get(selectedUnit.code)?.center} color={colors.selected} geometry={outerRing} />
         </>
       ) : null}
 
@@ -1341,11 +1134,7 @@ function Segmented<T extends string | null>({
   onPick: (id: T) => void
 }) {
   return (
-    <div
-      role="group"
-      aria-label={label}
-      className="flex rounded-md bg-muted p-0.5"
-    >
+    <div role="group" aria-label={label} className="flex rounded-md bg-muted p-0.5">
       {options.map((option) => (
         <button
           key={option.label}
@@ -1354,9 +1143,7 @@ function Segmented<T extends string | null>({
           onClick={() => onPick(option.id)}
           className={cn(
             'h-7 min-w-8 rounded-sm px-2.5 text-xs font-medium outline-none transition-colors duration-[var(--motion-fast)] focus-visible:ring-2 focus-visible:ring-ring',
-            value === option.id
-              ? 'bg-card text-foreground shadow-card'
-              : 'text-muted-foreground hover:text-foreground'
+            value === option.id ? 'bg-card text-foreground shadow-card' : 'text-muted-foreground hover:text-foreground'
           )}
         >
           {option.label}
@@ -1375,10 +1162,7 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
   // Every click reframes, even on the preset already pressed.
   const [nonce, setNonce] = useState(0)
   const reframe = () => setNonce((n) => n + 1)
-  const blocks = [
-    { id: null, label: 'All' },
-    ...model.towers.map((t) => ({ id: t.block, label: `Block ${t.block}` }))
-  ]
+  const blocks = [{ id: null, label: 'All' }, ...model.towers.map((t) => ({ id: t.block, label: `Block ${t.block}` }))]
 
   return (
     <div className="relative">
@@ -1409,13 +1193,9 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
         Drag To Turn · Ctrl Or ⌘ And Scroll To Zoom
       </p>
       <p className="sr-only">
-        Building View Of {props.projectName ?? 'The Project'}. Use The Grid View
-        To Move Between Units By Keyboard.
+        Building View Of {props.projectName ?? 'The Project'}. Use The Grid View To Move Between Units By Keyboard.
       </p>
-      <div
-        aria-hidden="true"
-        className="relative h-[620px] w-full overflow-hidden"
-      >
+      <div aria-hidden="true" className="relative h-[620px] w-full overflow-hidden">
         <div className="pointer-events-none absolute inset-0 z-[1] select-none">
           {anchors.map((anchor) => (
             <span
@@ -1424,10 +1204,7 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
                 if (node) labels.current.set(anchor.key, node)
                 else labels.current.delete(anchor.key)
               }}
-              className={cn(
-                'absolute left-0 top-0 whitespace-nowrap',
-                anchor.className
-              )}
+              className={cn('absolute left-0 top-0 whitespace-nowrap', anchor.className)}
               style={{ transform: 'translate(-9999px, -9999px)' }}
             >
               {anchor.text}
@@ -1441,15 +1218,7 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
           dpr={[1, 2]}
           camera={{ fov: FOV, near: 1, far: 5000, position: [-300, 220, 400] }}
         >
-          <Scene
-            {...props}
-            model={model}
-            focus={focus}
-            side={side}
-            nonce={nonce}
-            anchors={anchors}
-            labels={labels}
-          />
+          <Scene {...props} model={model} focus={focus} side={side} nonce={nonce} anchors={anchors} labels={labels} />
         </Canvas>
       </div>
     </div>

@@ -44,20 +44,12 @@ the `.foot-inner` div.
       <img src="/assets/mark.svg" alt="" width="28" height="28" />
       <span class="foot-name">Perch</span>
     </a>
-    <p class="t-specimen foot-line">
-      Everything you didn’t choose is still ranked, and still waiting.
-    </p>
+    <p class="t-specimen foot-line">Everything you didn’t choose is still ranked, and still waiting.</p>
     <div class="foot-links">
       <a class="foot-link t-label" href="/">Landing</a>
       <a class="foot-link t-label" href="/trips">Your Trips</a>
-      <a class="foot-link t-label" href="/v1/" target="_blank" rel="noreferrer"
-        >v1, The Mockup</a
-      >
-      <a
-        class="foot-link t-label"
-        href="https://github.com/TolongLabs/Perch"
-        target="_blank"
-        rel="noreferrer"
+      <a class="foot-link t-label" href="/v1/" target="_blank" rel="noreferrer">v1, The Mockup</a>
+      <a class="foot-link t-label" href="https://github.com/TolongLabs/Perch" target="_blank" rel="noreferrer"
         >TolongLabs</a
       >
     </div>
@@ -187,9 +179,7 @@ return (
     {islands && <TopbarIsland />}
     {/* Outside the page layer on purpose. A filter or opacity on the content tree would make it a containing
         block for every fixed child inside it, which would drag the islands down the page with it. */}
-    {islands && (
-      <div className="island-scrim" data-on={railOpen} aria-hidden="true" />
-    )}
+    {islands && <div className="island-scrim" data-on={railOpen} aria-hidden="true" />}
 
     <div className="shell" data-footer={footer} data-islands={islands}>
       {children}
@@ -311,8 +301,7 @@ Quicksand — Mortar's Geist base is 16px.
    useEffect(() => {
      const el = foot.current
      if (!el) return
-     const reveal = () =>
-       window.scrollTo({ top: document.documentElement.scrollHeight })
+     const reveal = () => window.scrollTo({ top: document.documentElement.scrollHeight })
      el.addEventListener('focusin', reveal)
      return () => el.removeEventListener('focusin', reveal)
    }, [footer])

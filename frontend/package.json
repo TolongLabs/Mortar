@@ -31,7 +31,7 @@
     "react-day-picker": "^10.0.1",
     "react-dom": "^19.1.0",
     "react-hot-toast": "^2.6.0",
-    "react-router-dom": "^7.5.3",
+    "react-router-dom": "^7.18.7",
     "read-excel-file": "^9.3.10",
     "recharts": "^3.8.0",
     "tailwind-merge": "^3.2.0",
