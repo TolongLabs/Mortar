@@ -57,19 +57,25 @@ describe('AppSidebar keyboard and drawer accessibility', () => {
   it('expands the desktop rail when focus enters it and collapses when focus leaves', () => {
     const { container } = renderSidebar(false)
     const aside = desktopAside(container)
-    expect(aside.style.width).toBe('64px')
+    const collapsed = aside.style.width
+    // The width hover already expands to: focus must reach the same state.
+    fireEvent.mouseEnter(aside)
+    const expanded = aside.style.width
+    fireEvent.mouseLeave(aside)
+    expect(expanded).not.toBe(collapsed)
+    expect(aside.style.width).toBe(collapsed)
 
     const firstLink = aside.querySelector('a')!
     act(() => firstLink.focus())
-    expect(aside.style.width).toBe('200px')
+    expect(aside.style.width).toBe(expanded)
 
     // Focus moving between two links inside the rail must not collapse it.
     const secondLink = aside.querySelectorAll('a')[1]
     act(() => secondLink.focus())
-    expect(aside.style.width).toBe('200px')
+    expect(aside.style.width).toBe(expanded)
 
     fireEvent.blur(secondLink, { relatedTarget: document.body })
-    expect(aside.style.width).toBe('64px')
+    expect(aside.style.width).toBe(collapsed)
   })
 
   it('reveals the labels on keyboard focus, not on hover alone', () => {
