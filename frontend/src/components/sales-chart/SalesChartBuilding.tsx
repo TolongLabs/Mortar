@@ -34,7 +34,7 @@ import type { PlanJson } from '@mortar/core'
 import type { TowerCam } from './interior/types'
 import { detectTier } from './interior/tier'
 import { fetchUnitLayout } from './interior/layoutLookup'
-import { interiorOffer } from '@mortar/core/cad'
+import { interiorOffer } from '@mortar/core'
 import { useRenovationPackages } from '@/lib/renovation'
 
 // The walk-in interior and its chrome share one lazy chunk; nothing else imports it.
