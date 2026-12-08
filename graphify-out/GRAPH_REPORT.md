@@ -1,32 +1,32 @@
 # Graph Report - prmerge  (2026-12-08)
 
 ## Corpus Check
-- 470 files · ~501,174 words
+- 471 files · ~502,313 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 16 file(s) not represented in the graph (top: (none) 9, .css 4, .example 1)
 
 ## Summary
-- 5436 nodes · 15295 edges · 257 communities (194 shown, 63 thin omitted)
-- Extraction: 92% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 1146 edges (avg confidence: 0.85)
+- 5451 nodes · 15339 edges · 260 communities (197 shown, 63 thin omitted)
+- Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 1146 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `50291e96`
+- Built from commit: `d00ce6fe`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - units.ts
-- CaseDetails.test.tsx
+- ref_vitest
 - Button
-- WaitingOn.tsx
-- BookingDetailPage.tsx
-- CaseQuickView.tsx
-- jev_answers Table (Model Answer History)
-- ImportPage.tsx
-- RiskChip.test.tsx
+- lucide-react
+- MessagesPanel.tsx
+- core/src/index.ts
+- GET /api/snapshot
+- tabs.tsx
+- Functional Requirements
 - Native Controls Ban
-- forecast-range.acceptance.test.ts
+- This Week. What We Need. (Synthetic-Data Boundary Before The Asks)
 - package.json
 - tools.ts
 - Financing-Risk Method
@@ -44,7 +44,7 @@
 - ForecastReports.tsx
 - Mortar Workspace Engine (Bookings Ledger, Today Queue, Forecast Engine)
 - Today: One Worklist, One Next Step
-- Service And Integration Tests
+- siteModel.ts
 - Mortar Brief
 - Database
 - jev/package.json
@@ -53,12 +53,12 @@
 - cn
 - Five named demo profiles behind the four personas
 - lib/projectSettings.ts
-- insights.ts
+- sim/forecast.ts
 - Live Walkthrough
 - Capture Beat Sequence
 - SalesChartPage.test.tsx
 - app.test.ts
-- core/src/index.ts
+- BookingsPage.test.tsx
 - db/index.ts
 - closedExport.ts
 - packages_core_src_index_forecastinsights
@@ -66,21 +66,21 @@
 - User Stories Per Screen
 - json
 - Mortar Demo Recorder
-- brain/index.ts
-- Sources
+- types.ts
+- Mortar (Product Requirements)
 - integration.test.ts
 - Data Retention
-- ballInCourt
+- CaseSummary
 - PersonaRoute.tsx (route guard)
 - Design Research: Layerhand Landing Page
 - proxyClient.ts
 - assistant/index.ts
 - Front-End Simulation
-- API Reference
+- precompute.ts
 - Gotcha: manager workflows
 - Deployment Workflow
-- nextStep.ts
-- Canvas UI: 35 WebGL/WebGPU effects over live HTML
+- unitOverview.ts
+- MotionSites: cinematic landing page prompts
 - slides/render.mjs (Slide PNG Renderer)
 - server/package.json
 - dependencies
@@ -88,19 +88,19 @@
 - SalesChartBuilding.tsx
 - devDependencies
 - speak.py
-- packages_core_src_index_casesummary
+- packages_core_src_index_booking
 - Profile Menu
 - better-ui Skill: surfaces, icons, motion values
 - POST /api/assistant
-- Reviews And Merging
+- Bug Report Issue Form
 - narrate.sh (Voice + Schedule + Subtitles)
 - Preserved Technical Cautions
 - Does Mortar Help Bookings Reach A Signed SPA?
-- LegalMissedFirst.test.tsx
+- RecordUpdateForm.test.tsx
 - Status Language
-- Documents Index
+- Agent Skills
 - ChasePage.tsx
-- GET /api/snapshot
+- CaseSummary
 - How It Works section
 - Radius Tokens
 - Meet MortarAI. One Reads, One Answers.
@@ -108,17 +108,17 @@
 - Typeface
 - BookingsPage.tsx
 - Markdown Style Guide
-- packages_core_src_index_booking
+- nextStep.ts
 - BookingJourney.tsx
 - Approved Glyph List
 - frontend/tsconfig.json
-- Bug Report Issue Form
+- Feature Or Change Issue Form
 - core/package.json
 - import.ts
-- better-accessibility Skill: reduced motion, zoom, autoplay
-- readSheetFile.test.ts
+- Jakub Krehel's Interface Skills
+- template.warnings.test.ts
 - Design: Mortar (Visual Specification)
-- 6. Component Specifications
+- stepToTask
 - components.json
 - Step 1: Capture
 - FR-8 Statistical Conversion Forecasting
@@ -130,35 +130,35 @@
 - Getting Started
 - UI Triage: The Signed-In App
 - Case-free project aggregate for historical forecast rates
-- TourProvider.tsx
-- The One Rule: a booking is never counted as cash at face value
-- FR-2 Case Summarization And Stall Detection
+- snapshotFixture.ts
+- Assistant area (server/src/assistant/)
+- Deterministic Stall Rules
 - Jev (Reading Engine)
 - test_assemble.py
 - Sales Chart: Design
-- Perch Sign-In Teardown
+- Perch Landing Teardown
 - Ask The Graph First
-- react-router-dom
+- PersonaProvider
 - record.mjs
-- server/src/index.ts
-- reset.ts
+- main.tsx
+- packages_core_src_index_caseevent
 - Keep It Current
-- AppSidebar.tsx
+- react-router-dom
 - BatchSpeechTests
 - schema.sql
-- Perch Landing Teardown
+- Landing Video Pipeline
 - Questions To Expect
 - booking-template.mjs
 - today.ts
-- Technical Requirements Document: Mortar
-- @testing-library/react
+- packages/core/src/sim.ts Generator + Forecasting
+- Snapshot
 - questions.ts
 - Gotchas
-- Run Of Show
+- Canvas UI: 35 WebGL/WebGPU effects over live HTML
 - RTK Commands By Workflow
 - Procedure
 - Today Rail
-- Slide Talk Track
+- Run Of Show
 - towerModel.ts
 - Project Structure tree
 - assemble.sh Mux Phase
@@ -170,17 +170,17 @@
 - jev/tsconfig.json
 - NarrateTests
 - Personas
-- Mortar (Product Requirements)
+- Technical Requirements Document: Mortar
 - Sales Chart: Showhouse Model
-- Agent Rules
-- This Week. What We Need. (Synthetic-Data Boundary Before The Asks)
-- Industry Practitioner Survey (n=8)
+- Documents Index
+- Sales Admin (persona)
+- Mortar Product Overview
 - frontend_src_components_case_index_riskchip
 - server/tsconfig.json
 - subtitles.py
 - Import area
 - Mortar: A Sales Director’s Roast
-- Functional Requirements
+- FR-7 Next Action, Playbook Fit And Buyer Signals
 - Persona: Legal Admin (home /legal)
 - frontend_src_components_case_index_ownerbadge
 - Checklist
@@ -192,17 +192,17 @@
 - Manager (persona)
 - .prettierrc.json
 - packages_core_src_index_playbooks
-- AskPanel.tsx
-- scopeSnapshot
+- usePersona
+- src/projectSettings.ts
 - proof.test.mjs
 - core/tsconfig.json
 - walk.mjs
 - SubtitleLayoutTests
 - 5. Component Specifications
-- BookingPipelineFlow.tsx
-- Gotcha: shared settings and inventory
-- ChaseCard.test.tsx
-- types.ts
+- Read Existing Issues And PRs Rule
+- FR-1 Canonical Simulation Dataset Generation
+- proof.mjs
+- cases.ts
 - assemble.sh
 - frontend_src_components_bookings_bookingjourney
 - packages_jev_src_index_extractjob
@@ -211,9 +211,9 @@
 - packages_core_src_sim_horizon_days
 - frontend_src_components_case_index_owner_role_labels
 - packages_core_src_sim_persona_staff
-- forecastInsights() supplies forecast reports
+- askBrain (scripted fallback)
 - frontend_src_components_case_index_stage_labels
-- managerQueue.ts
+- ExpandableViewport.tsx
 - packages_jev_src_index_createjevservice
 - packages_jev_src_index_playbooksjob
 - packages_core_src_index_insightbooking
@@ -222,7 +222,7 @@
 - narrate.sh
 - packages_core_src_index_stories
 - packages_jev_src_index_defaultplaybookquery
-- Tests area
+- packages_core_src_index_persona
 - Draft While Unfinished
 - packages_core_src_index_sheetfield
 - packages_jev_src_index_jevinputhash
@@ -230,31 +230,32 @@
 - resemble-perth Pinned Commit and setuptools<81
 - packages_jev_src_index_nextactionjob
 - SalesChartPage.tsx
-- Profile Sessions And Shared Configuration
-- Review Focus
-- leakageCards.test.tsx
+- bookings Table
+- canUseWebGL
+- ProfileMenu.test.tsx
 - packages_jev_src_index_question_version
 - packages_jev_src_index_signalsjob
 - packages_core_src_sim_reference_date
 - scripts
 - Mortar: A Sales Administration Executive’s Roast
-- Global Constraints
+- Task 2: Draw The Towers
 - api.ts
 - Andrej Karpathy Skills
 - Gotcha: named profiles define data access
-- vite.config.ts
+- ref_node_fs
+- Forecast document stack (#54/#61, chips, below headline figures)
 
 ## God Nodes (most connected - your core abstractions)
 1. `cn()` - 178 edges
-2. `Button` - 116 edges
+2. `Button` - 117 edges
 3. `react` - 108 edges
-4. `@testing-library/react` - 81 edges
+4. `@testing-library/react` - 82 edges
 5. `Booking` - 77 edges
 6. `CaseEvent` - 75 edges
 7. `CaseSummary` - 75 edges
-8. `PersonaProvider()` - 69 edges
-9. `lucide-react` - 68 edges
-10. `react-router-dom` - 68 edges
+8. `PersonaProvider()` - 71 edges
+9. `react-router-dom` - 69 edges
+10. `lucide-react` - 68 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `Acceptance` --references--> `CaseQuickView()`  [INFERRED]
@@ -311,47 +312,51 @@
 - **Flat Ledger Surface System** — docs_design_flat_ledger, docs_design_elevation_card, docs_design_radius_tokens, docs_design_no_row_tinting, docs_design_semantic_colour, docs_design_canvas_dot_grid [INFERRED 0.85]
 - **Test Database Wiring for the Check Step** — github_workflows_ci_service_postgres, github_workflows_ci_test_database_url, github_workflows_ci_env_postgres_user_mortar, github_workflows_ci_env_postgres_password_mortar, github_workflows_ci_env_postgres_db_mortar_test, github_workflows_ci_port_mapping_5432, github_workflows_ci_step_run_check [INFERRED 0.95]
 
-## Communities (257 total, 63 thin omitted)
+## Communities (260 total, 63 thin omitted)
 
 ### Community 0 - "units.ts"
-Cohesion: 0.09
-Nodes (32): Release Review Basis, Booking Price And Booked On, Release Review: For A Person To Decide, Not Spent Recovery, Review Focus, Rulings Carried From The Spec, Sales Chart Plan 2: The Page And The Grid, Task 1: Chart Helpers, Task 2: The Grid, Task 4: Numbering In Settings (+24 more)
-
-### Community 1 - "CaseDetails.test.tsx"
 Cohesion: 0.11
-Nodes (9): BookingFilter, ACTIVE_STAGES, CLOSED_STAGES, FILTER, booking, details(), summary(), booking (+1 more)
+Nodes (29): Release Review: For A Person To Decide, Not Spent Recovery, Global Constraints, Review Focus, Rulings Carried From The Spec, Sales Chart Plan 2: The Page And The Grid, Task 1: Chart Helpers, Task 2: The Grid, Task 5: Docs, Verification And The Pull Request (+21 more)
+
+### Community 1 - "ref_vitest"
+Cohesion: 0.06
+Nodes (11): booking, renderView(), row, mocks, RISK, ForecastDocument, LEAKAGE, renderLanding() (+3 more)
 
 ### Community 2 - "Button"
-Cohesion: 0.06
-Nodes (78): Sales Admin Bookings Open On Every Holder, AddMessageForm(), defaultName(), normalTime(), ROLES, timeNow(), BookingPipelineFlow(), AFTER_SPA (+70 more)
-
-### Community 3 - "WaitingOn.tsx"
-Cohesion: 0.05
-Nodes (64): Task 3: Case Details And Latest Message, CaseDetails(), HeadingNote(), SignalsPanel(), progressFromKinds(), SEGMENTS, STAGE_PROGRESS, StageTracker() (+56 more)
-
-### Community 4 - "BookingDetailPage.tsx"
 Cohesion: 0.08
-Nodes (40): Chip Economy Exception: Playbook Review Status, Every User-Facing Jev Occurrence Found In UI Source, STATUS_TONES, CaseAction, HistoryTrack, CASE_VIEWS, CaseView, APPLICATION_STATUS_LABELS (+32 more)
+Nodes (61): AddMessageForm(), defaultName(), normalTime(), ROLES, timeNow(), AFTER_SPA, BANK_OPTIONAL, BANK_REQUIRED (+53 more)
 
-### Community 5 - "CaseQuickView.tsx"
-Cohesion: 0.16
-Nodes (23): Case Page Layout Implementation Plan, Global Constraints, Task 1: Case Header, Task 4: Case Action Sheet And What To Do, Task 5: Case Views And The Page, Task 6: Docs And A Browser Pass, Tasks, Task 1: The Floating Case Panel (+15 more)
+### Community 3 - "lucide-react"
+Cohesion: 0.07
+Nodes (54): BookingFilter, BookingFilters(), RISKS, View, DateField(), monthOf(), toDate(), toIso() (+46 more)
 
-### Community 6 - "jev_answers Table (Model Answer History)"
+### Community 4 - "MessagesPanel.tsx"
+Cohesion: 0.04
+Nodes (64): Gotcha: playbooks are illustrative until validated, Chip Economy Exception: Playbook Review Status, Task 3: Case Details And Latest Message, Every User-Facing Jev Occurrence Found In UI Source, playbookValidated (Approved With A Named Reviewer), STATUS_TONES, CaseDetails(), APPLICATION_STATUS_LABELS (+56 more)
+
+### Community 5 - "core/src/index.ts"
+Cohesion: 0.06
+Nodes (55): Case Page Layout Implementation Plan, Global Constraints, Task 1: Case Header, Task 2: Case History, Task 4: Case Action Sheet And What To Do, Task 5: Case Views And The Page, Task 6: Docs And A Browser Pass, Tasks (+47 more)
+
+### Community 6 - "GET /api/snapshot"
+Cohesion: 0.11
+Nodes (48): GET /api/snapshot, API Reference, Caching Strategy: Cache-First Reads, Live-First Mutations, frontend/src/components/case/CaseQuickView.tsx, packages/core/src/jev.ts MiniSearch Playbook Helpers, Explicit No-Match Fallback Options, Fallback And Caching Ladder, Fallback Ladder Flow Diagram (+40 more)
+
+### Community 7 - "tabs.tsx"
+Cohesion: 0.26
+Nodes (10): CASE_VIEWS, CaseView, CaseViews(), LABELS, Tabs(), TabsContent(), TabsList(), tabsListVariants (+2 more)
+
+### Community 8 - "Functional Requirements"
 Cohesion: 0.09
-Nodes (56): Caching Strategy: Cache-First Reads, Live-First Mutations, frontend/src/components/case/CaseQuickView.tsx, packages/core/src/jev.ts MiniSearch Playbook Helpers, Explicit No-Match Fallback Options, Fallback And Caching Ladder, Fallback Ladder Flow Diagram, Fan-Out Job Pattern, GET /api/bookings/:id/playbooks (+48 more)
-
-### Community 7 - "ImportPage.tsx"
-Cohesion: 0.10
-Nodes (32): CaseViews(), LABELS, DirectTableImport(), Entry, fakeBuyer(), newEntry(), rowId(), salesProfiles (+24 more)
+Nodes (30): ClosedExport Excel Export, Atomic Demo Data Add/Delete, Case Event Schema, FR-11 Database Persistence And Demo Data, FR-16 Leakage Analysis And Recovery Sizing, FR-19 Record An Update, FR-21 Bookings Active And Closed Views With Export, FR-24 Guided Walkthrough (+22 more)
 
 ### Community 9 - "Native Controls Ban"
 Cohesion: 0.16
 Nodes (18): Calendar Replacement For Native Date Input, Day Cell And Date Picker, Dialog Component, Drop Zone, Drop Zone Hidden File Input Exception, Elevation: Card Hover, Elevation: Overlay, Guided Tour Chrome (+10 more)
 
-### Community 10 - "forecast-range.acceptance.test.ts"
-Cohesion: 0.20
-Nodes (10): packages_core_src_index_forecast, packages_core_src_sim_forecast, booking(), event(), source(), STAGES, booking(), data() (+2 more)
+### Community 10 - "This Week. What We Need. (Synthetic-Data Boundary Before The Asks)"
+Cohesion: 0.10
+Nodes (27): A1 — Chin Hin's Leaks Follow The Same Order (test: rebuild loss reasons from closed files), A2 — Follow-Up Lifts Stalled Bookings From 20% To 40% Signed (test: assisted cohort vs ordinary follow-up), A4 — Bookings Can Start From A Spreadsheet Export (test: first upload, week one), Chin Hin Group Property (CHGP), Kabel DXP, Team View (Manager desk), Upload The Booking Sheet (seven columns, headers matched loosely), 38% Housing-Loan Rejection Rate (RM500k–700k homes) (+19 more)
 
 ### Community 11 - "package.json"
 Cohesion: 0.05
@@ -359,15 +364,15 @@ Nodes (45): isOff(), typescriptFiles, warnings(), description, devDependencies, 
 
 ### Community 12 - "tools.ts"
 Cohesion: 0.09
-Nodes (33): packages_core_src_index_default_assumptions, packages_core_src_index_playbookvalidated, playbookValidated(), searchPlaybooks(), bookingLine(), cap(), caseDetail(), casesFor() (+25 more)
+Nodes (32): packages_core_src_index_default_assumptions, packages_core_src_index_playbookvalidated, packages_core_src_index_scopesnapshot, bookingLine(), cap(), caseDetail(), casesFor(), day() (+24 more)
 
 ### Community 13 - "Financing-Risk Method"
-Cohesion: 0.18
-Nodes (29): Advisory Early Warning, Not A Blocking Gate, TenureYears = min(35, 70 - age), Approval Probability 0.62 Bridging REHDA And Benchmarks, BNM Margin Rules (Nov 2010), BNM 35-Year Tenure Cap (Jul 2013), Debt Service Ratio Formula, DEFAULT_ASSUMPTIONS Parameter Table, financingRisk() Advisory Credit Flag (+21 more)
+Cohesion: 0.17
+Nodes (30): Advisory Early Warning, Not A Blocking Gate, TenureYears = min(35, 70 - age), Approval Probability 0.62 Bridging REHDA And Benchmarks, Bank Application Chains (1-3 Per Booking), BNM Margin Rules (Nov 2010), BNM 35-Year Tenure Cap (Jul 2013), Debt Service Ratio Formula, DEFAULT_ASSUMPTIONS Parameter Table (+22 more)
 
 ### Community 15 - "generate.ts"
-Cohesion: 0.09
-Nodes (42): Task 2: Unique Demo Units, assumptionValue(), summarizeCases(), diffDays(), stamp(), clamp01(), DISPUTABLE, DOCUMENT_POOL (+34 more)
+Cohesion: 0.11
+Nodes (32): stamp(), clamp01(), DISPUTABLE, DOCUMENT_POOL, drawPrice(), drawUnit(), generateDataset(), HESITANT_NOTES (+24 more)
 
 ### Community 16 - "Environment Configuration"
 Cohesion: 0.08
@@ -379,55 +384,55 @@ Nodes (19): 10. A Short Learning Path, 11. Questions To Resolve With The Company
 
 ### Community 18 - "Booking"
 Cohesion: 0.05
-Nodes (57): Booking Journey View Model Implementation Plan, Global Constraints, Review Focus, Task 1: The View Model, 10A. Pure View Model And Evidence Rules, View-Model Test Cases, approvalWait(), BookingJourneyInput (+49 more)
+Nodes (57): Booking Journey View Model Implementation Plan, Global Constraints, Review Focus, Task 1: The View Model, Review Focus, Task 1: Road Geometry And Case Age, Task 2: Drawings, Copy And The Media Hook, Task 3: The Journey Styles (+49 more)
 
 ### Community 19 - "tourAnchors.test.tsx"
 Cohesion: 0.09
-Nodes (24): frontend/index.html (fonts, FOUC theme script), ThemeToggle, getSystemTheme(), resolveTheme(), Theme, ThemeContext, ThemeContextValue, ThemeProvider() (+16 more)
+Nodes (16): renderNav(), renderSidebar(), getSystemTheme(), resolveTheme(), Theme, ThemeContext, ThemeContextValue, ThemeProvider() (+8 more)
 
 ### Community 20 - "app.ts"
-Cohesion: 0.06
-Nodes (48): A Receipt Clears Only The Bank It Names, packages_core_src_index_canmanagetaskstatus, packages_core_src_index_checkbookingdraft, packages_core_src_index_language, packages_core_src_index_layoutunit, packages_core_src_index_normalizeprojectsettings, packages_core_src_index_proposalfromextraction, packages_core_src_index_senderrole (+40 more)
+Cohesion: 0.05
+Nodes (70): A Receipt Clears Only The Bank It Names, unitKey(), packages_core_src_index_checkbookingdraft, packages_core_src_index_currentcaseassignee, packages_core_src_index_default_project_settings, packages_core_src_index_language, packages_core_src_index_layoutunit, packages_core_src_index_normalizeprojectsettings (+62 more)
 
 ### Community 21 - "frontend/index.html (Vite SPA Entry Document)"
 Cohesion: 0.08
 Nodes (37): Brand Tagline: Booked Is Not Sold. Signed Is. Every Booking, Tracked To The Signed SPA., Browser Chrome Theming (Android browser chrome, Safari address bar), meta charset UTF-8, crossorigin Attribute on fonts.gstatic.com Preconnect, Dark Class Toggle on documentElement, SEO Description Meta (internal sales administration for SPA signing), HTML5 Doctype, frontend/index.html (Vite SPA Entry Document) (+29 more)
 
 ### Community 22 - "Ask MortarAI (Gemini assistant)"
-Cohesion: 0.16
-Nodes (21): Ask MortarAI (Gemini assistant), Without a key, /api/assistant returns 503 and UI falls back to scripted answers, Five read-only tools grounded in the live snapshot, Case data sent as a prompt to the proxy model, Env var GEMINI_API_KEY, Env var GEMINI_MODEL (default gemini-3.5-flash-lite), Env var JEV_PROXY_KEY (proxy x-api-key), Env var JEV_PROXY_MODEL (default gemini-3.5-flash-lite) (+13 more)
+Cohesion: 0.11
+Nodes (28): Ask MortarAI (Gemini assistant), Without a key, /api/assistant returns 503 and UI falls back to scripted answers, Five read-only tools grounded in the live snapshot, Bun API and static file serving process, Case data sent as a prompt to the proxy model, Case Messages And Documents From External Parties, 15 API routes, Env var GEMINI_API_KEY (+20 more)
 
 ### Community 23 - "check Job"
 Cohesion: 0.08
 Nodes (36): package.json build Script, package.json check Script, bun-version-file: package.json, Cancel In Progress, check Job, Lint, typecheck, unit tests, build, CI Workflow, Concurrency Group ci-${{ github.ref }} (+28 more)
 
 ### Community 24 - "persona.tsx"
-Cohesion: 0.12
-Nodes (20): PersonaRoute(), LocationEcho(), mocks, renderGuarded(), LocationProbe(), mocks, renderMenu(), canPersonaOpen() (+12 more)
+Cohesion: 0.10
+Nodes (24): PersonaRoute(), LocationEcho(), mocks, renderGuarded(), canPersonaOpen(), DEFAULT_PERSONA, pageAt(), pageLabelFor() (+16 more)
 
 ### Community 25 - "ForecastReports.tsx"
-Cohesion: 0.07
-Nodes (91): Task 2: Case History, ApplicationsCard(), BookingsTable(), PILL_STAGES, WIDTHS, CaseHeader(), CaseHistory(), TRACKS (+83 more)
+Cohesion: 0.08
+Nodes (85): BookingsTable(), EvidenceTable(), reporterName(), SOURCE_LABELS, TRACK_LABELS, WaitingOnCell(), formatDate(), formatDaysLong() (+77 more)
 
 ### Community 26 - "Mortar Workspace Engine (Bookings Ledger, Today Queue, Forecast Engine)"
-Cohesion: 0.14
-Nodes (35): Support For Automation (AI Safe Areas), Where AI Helps And Where People Decide, Aster Heights Fictional Project, Beneficiaries Who Do Not Log In (Finance, Sales Director), Booking BK-9001 Lifecycle (Payslip Chase Owned By Loan Admin), Centralized Case Workspace, Ask MortarAI, The Ask MortarAI Boundary (+27 more)
+Cohesion: 0.19
+Nodes (28): Support For Automation (AI Safe Areas), Where AI Helps And Where People Decide, Aster Heights Fictional Project, Booking BK-9001 Lifecycle (Payslip Chase Owned By Loan Admin), Centralized Case Workspace, Ask MortarAI, The Ask MortarAI Boundary, What The Daily Users Have In Common (+20 more)
 
 ### Community 27 - "Today: One Worklist, One Next Step"
 Cohesion: 0.06
 Nodes (33): 1. What Is Overloading Today, 2. The First Five Seconds, 3. Information Architecture, 4. Layout And Measured Rules, 6. Copy, 7. Build Plan, 8. DESIGN.md Amendments, Amend The Repeated Primary Action And Control-Size Rules (+25 more)
 
-### Community 28 - "Service And Integration Tests"
-Cohesion: 0.16
-Nodes (20): Architecture Topology Diagram, Docker Builder Stage (bun install + frontend build), Bun Multi-Package Monorepo, bun run test (Vitest), Client Snapshot Provider (lazy useSnapshot), frontend/src/lib/data.tsx Snapshot Context, frontend/ Workspace, @mortar/core Pure Domain Library (+12 more)
+### Community 28 - "siteModel.ts"
+Cohesion: 0.13
+Nodes (19): Global Constraints, Review Focus, Showhouse Site Implementation Plan, Task 1: The Site Model, Anchor, DeckSpot, EMPTY_SITE, NONE (+11 more)
 
 ### Community 29 - "Mortar Brief"
 Cohesion: 0.06
 Nodes (31): A Day In Mortar, Competition Rounds, Constraints, How Do You Know It Worked?, How Mortar Answers The Brief, Interview Ground Rules, Interview Questions, Mortar Brief (+23 more)
 
 ### Community 30 - "Database"
-Cohesion: 0.05
-Nodes (13): packages_core_src_index_casedata, packages_core_src_index_simulationmeta, CaseData, Message, Database, JevAnswerRow, app, db (+5 more)
+Cohesion: 0.04
+Nodes (18): packages_core_src_index_casedata, packages_core_src_index_simulationmeta, CaseData, JevService, Message, SimulationMeta, Database, JevAnswerRow (+10 more)
 
 ### Community 31 - "jev/package.json"
 Cohesion: 0.10
@@ -435,31 +440,31 @@ Nodes (20): dependencies, @mortar/core, @typesafe-ai/sdk, devDependencies, @type
 
 ### Community 32 - "Industry Practitioner Survey Findings, n = 8"
 Cohesion: 0.11
-Nodes (27): Roadmap And The 12-Week Pilot, Feature Ideas: written up but not built, 48-Hour Clean Exit, Advisory-Only Financing Flag That Never Blocks a Booking, Early Financing Eligibility Check, LAD Burn Clock, Learned Durations and On-Time Follow-Ups, Mortgage Rescue Engine (+19 more)
+Nodes (30): Feature Ideas: written up but not built, 48-Hour Clean Exit, Advisory-Only Financing Flag That Never Blocks a Booking, Early Financing Eligibility Check, LAD Burn Clock, Learned Durations and On-Time Follow-Ups, Mortgage Rescue Engine, PJD Regency 2021 Late-Delivery Damages Ruling (+22 more)
 
 ### Community 33 - "About The Project section"
 Cohesion: 0.13
 Nodes (25): About The Project section, Acknowledgements: YEI 3.0/Kabel, Chin Hin Group, shadcn/ui, Radix UI, Lucide, Booking conversion challenge, Chin Hin Group, Design Spec (DESIGN.md), Hero banner, Illustrative RM24M of phantom reported sales, Interview (source/interview.md) (+17 more)
 
 ### Community 34 - "cn"
-Cohesion: 0.05
-Nodes (78): BookingFilters(), RISKS, View, DateField(), monthOf(), toDate(), toIso(), SuggestInput() (+70 more)
+Cohesion: 0.04
+Nodes (60): BackToTop(), HowItWorks(), Moment, MOMENTS, JointSketch(), LandingFaq(), QUESTIONS, LedgerPlate() (+52 more)
 
 ### Community 35 - "Five named demo profiles behind the four personas"
 Cohesion: 0.13
-Nodes (27): @mortar/core domain rules: stage tracking, risk flags, Today queue, risk-weighted forecast, 15 API routes, 4 personas (measured count), 5 demo profiles (measured count), Decisions For You: the Manager's overdue cases, then escalation, Desk colours mark the role and avatar, never a status, Features section, Five named demo profiles behind the four personas (+19 more)
+Nodes (28): @mortar/core domain rules: stage tracking, risk flags, Today queue, risk-weighted forecast, 12 app pages, 1 backend service, 4 personas (measured count), 5 demo profiles (measured count), Decisions For You: the Manager's overdue cases, then escalation, Desk colours mark the role and avatar, never a status, Features section (+20 more)
 
 ### Community 36 - "lib/projectSettings.ts"
-Cohesion: 0.15
-Nodes (25): Task 3: Unit States And Release Review, Task 6: Shared Inventory In Add Bookings, formatUnitRangeDescription(), generateProjectInventoryUnits(), isUnitInRange(), projectInventorySize(), plain, packages_core_src_index_default_unit_models (+17 more)
+Cohesion: 0.12
+Nodes (31): Task 2: Unique Demo Units, Task 3: Unit States And Release Review, Task 6: Shared Inventory In Add Bookings, Task 4: Numbering In Settings, renderCard(), fetchProjectSettings(), saveProjectSettings(), formatUnitRangeDescription() (+23 more)
 
-### Community 37 - "insights.ts"
+### Community 37 - "sim/forecast.ts"
 Cohesion: 0.06
-Nodes (46): What The Demo Can And Cannot Claim, BookingFiltersProps, BallHolder, appointmentDay(), CaseDataInput, CaseFacts, groupBy(), fromEpoch() (+38 more)
+Nodes (38): Global Constraints, Unit States, What The Demo Can And Cannot Claim, groupBy(), backtest(), bucketOf(), buildForecastModel(), buildModel() (+30 more)
 
 ### Community 38 - "Live Walkthrough"
-Cohesion: 0.14
-Nodes (26): 7. Live Walkthrough — C, 7 Minutes, Before You Present, BK-9001 (Demo Booking), Contingency: The App Will Not Load → Walk Slide 7 From Screenshot, Contingency: Receipt Already Confirmed → Reset Shared Data, mortar-pitch-deck.html (Slide Deck, Speaker Notes On N), mortar-pitch-deck.pdf (Backup Deck), Kabel DXP Weekly Check-In, 29 September 2026 (+18 more)
+Cohesion: 0.10
+Nodes (36): 7. Live Walkthrough — C, 7 Minutes, Before You Present, BK-9001 (Demo Booking), Contingency: The App Will Not Load → Walk Slide 7 From Screenshot, Contingency: Ask MortarAI Says Counted From Your Bookings, Contingency: Jev Is Slow Or Wrong → Use Record An Update, Contingency: Receipt Already Confirmed → Reset Shared Data, Decisions For You (Manager's Today) (+28 more)
 
 ### Community 39 - "Capture Beat Sequence"
 Cohesion: 0.07
@@ -470,24 +475,24 @@ Cohesion: 0.10
 Nodes (13): BASE, CASES, expectBothViews(), gridCodes(), label9001(), LocationProbe(), Measured, OWNER_PATCH (+5 more)
 
 ### Community 41 - "app.test.ts"
-Cohesion: 0.04
-Nodes (20): BookingDraft, packages_core_src_index_bookingdraft, packages_core_src_index_evidencestatus, BookingMovedOnError, EventSettledError, ImportBatch, ImportMovedOnError, OpenApplicationError (+12 more)
-
-### Community 42 - "core/src/index.ts"
 Cohesion: 0.03
-Nodes (63): model, EVENTS, RANKING, renderPanel(), SNAPSHOT, buildSnapshot(), EXTRACTION_9001, EXTRACTION_9001_3 (+55 more)
+Nodes (24): BookingDraft, packages_core_src_index_bookingdraft, packages_core_src_index_canmanagetaskstatus, packages_core_src_index_evidencestatus, packages_core_src_index_profilefor, task, Task, BookingMovedOnError (+16 more)
+
+### Community 42 - "BookingsPage.test.tsx"
+Cohesion: 0.05
+Nodes (35): model, generated, mocks, SNAP, StubReader, EMPTY, INSIGHTS, outlook (+27 more)
 
 ### Community 43 - "db/index.ts"
 Cohesion: 0.13
-Nodes (32): packages_core_src_index_buildforecastmodel, packages_core_src_index_forecastmodel, packages_core_src_index_funnel_stages, packages_core_src_index_isodatetime, packages_core_src_index_playbook, createAssignmentAccessContext(), Playbook, FORECAST_MODEL_KEY (+24 more)
+Nodes (31): packages_core_src_index_buildforecastmodel, packages_core_src_index_forecastmodel, packages_core_src_index_funnel_stages, packages_core_src_index_isodate, FORECAST_MODEL_KEY, FORECAST_MODEL_STAGES, FORECAST_MODEL_TTL_MS, forecastModelExpired() (+23 more)
 
 ### Community 44 - "closedExport.ts"
 Cohesion: 0.20
 Nodes (10): buildClosedExportRows(), ClosedExportRow, closedOnDate(), CLOSING_KIND, downloadClosedExport(), exportBank(), header(), isoToDate() (+2 more)
 
 ### Community 47 - "User Stories Per Screen"
-Cohesion: 0.12
-Nodes (29): Admin Today Leads With Assigned Tasks, CaseQuickView Side Sheet, ClosedExport Excel Export, Atomic Demo Data Add/Delete, FR-11 Database Persistence And Demo Data, FR-17 Waiting On Party, Quick View, Next Move, FR-21 Bookings Active And Closed Views With Export, FR-5 Today Desk And Task Management (+21 more)
+Cohesion: 0.18
+Nodes (21): Admin Today Leads With Assigned Tasks, Call The Buyer For An Unanswered Concern, CaseQuickView Side Sheet, FR-17 Waiting On Party, Quick View, Next Move, FR-5 Today Desk And Task Management, Today Leads With Missed SPA Appointments (AC-5.2), nextStep.ts Rule-Based Next Step, A Proposal Names The Bank It Updates Before Confirm (+13 more)
 
 ### Community 48 - "json"
 Cohesion: 0.16
@@ -497,65 +502,65 @@ Nodes (15): importlib_util, json, pathlib, re, Resolve beat-keyed narration into
 Cohesion: 0.12
 Nodes (19): A Camera and Dubber, @capture Token, TolongLabs/codenection-dev scripts/demo, DEMO_SLIDES name:seconds Token, Deployed Mortar Site (mortar-d18f.onrender.com), Eight-Step Live Walkthrough, DEMO_FIT_TAIL_MS (250), Picture kept after a segment's last narrated line (+11 more)
 
-### Community 50 - "brain/index.ts"
-Cohesion: 0.13
-Nodes (18): ctx, FORECAST_DOCUMENT_QUESTIONS, context, fixture, forecastQuestions, model, askBrain(), buildAskContext() (+10 more)
+### Community 50 - "types.ts"
+Cohesion: 0.09
+Nodes (34): ctx, approvedAnswer(), conversionAnswer(), formatDay(), formatRm(), insightsFor(), lostAnswer(), money (+26 more)
 
-### Community 51 - "Sources"
-Cohesion: 0.10
-Nodes (35): Association of Banks in Malaysia (2017) Press Release, Annuity Monthly Instalment, Bank Negara Malaysia (2010) Property Market Measures, Bank Negara Malaysia Monthly Statistical Bulletin, Bank Negara Malaysia (2013) 35-Year Tenure Circular, Booking Fee Prohibition (Reg 11(2) 1989), Cohort Result: 30-Day Verified SPA Rate For An Intake, Debt Service Ratio (DSR) (+27 more)
+### Community 51 - "Mortar (Product Requirements)"
+Cohesion: 0.11
+Nodes (31): Association of Banks in Malaysia (2017) Press Release, Annuity Monthly Instalment, Bank Negara Malaysia (2010) Property Market Measures, Bank Negara Malaysia Monthly Statistical Bulletin, Bank Negara Malaysia (2013) 35-Year Tenure Circular, Booking Fee Prohibition (Reg 11(2) 1989), Debt Service Ratio (DSR), DSR Cap Of 40% Gross Income (+23 more)
 
 ### Community 52 - "integration.test.ts"
-Cohesion: 0.04
-Nodes (56): packages_core_src_index_jevcache, packages_core_src_index_jevcacheentry, packages_core_src_index_jevkind, packages_core_src_index_jevmeta, packages_core_src_index_jevservice, packages_core_src_index_message, packages_core_src_index_project_name, packages_core_src_index_scoreanswer (+48 more)
+Cohesion: 0.06
+Nodes (44): 8. Copy And Branding Audit, Case Copy Decisions, Gemini And MortarAI Spelling, packages_core_src_index_jevcache, packages_core_src_index_jevkind, packages_core_src_index_jevservice, packages_core_src_index_message, packages_core_src_index_playbook (+36 more)
 
 ### Community 53 - "Data Retention"
-Cohesion: 0.20
-Nodes (21): AMLA 2001 s17 (6 Years, Not Applicable To Developers), booking_removals Minimal Deletion Audit, Companies Act 2016 (Act 777) s245(3), Data Retention, Seven-Year Backup Exports Are A Hosting Task, DELETE /api/bookings/:id, event_reviews Carries No Foreign Key To events, Housing Development (Control and Licensing) Act 1966 (+13 more)
+Cohesion: 0.22
+Nodes (19): AMLA 2001 s17 (6 Years, Not Applicable To Developers), booking_removals Minimal Deletion Audit, Companies Act 2016 (Act 777) s245(3), Data Retention, Seven-Year Backup Exports Are A Hosting Task, DELETE /api/bookings/:id, Housing Development (Control and Licensing) Act 1966, ImportMovedOnError (409) (+11 more)
 
-### Community 54 - "ballInCourt"
-Cohesion: 0.14
-Nodes (20): Gotcha: some stalls cannot wait a week (#75), Call The Buyer For An Unanswered Concern, Hold A Financing Review (Loan Admin Next Step), ballInCourt First-Match Order, ballInCourt, listOf(), A, approved() (+12 more)
+### Community 54 - "CaseSummary"
+Cohesion: 0.13
+Nodes (30): Gotcha: some stalls cannot wait a week (#75), Hold A Financing Review (Loan Admin Next Step), buyerConcern And valuationShortfall On CaseSummary, BookingFiltersProps, BallHolder, ballInCourt, listOf(), ReadSheetOptions (+22 more)
 
 ### Community 55 - "PersonaRoute.tsx (route guard)"
-Cohesion: 0.13
-Nodes (22): AppErrorBoundary, App shell area, canPersonaOpen, frontend/src/App.tsx (routes), frontend/src/main.tsx (providers), Gotcha: / is landing, /app is persona-relative, Gotcha: persona pages drive the sidebar and route guard, Gotcha: profile switches clear the workspace (+14 more)
+Cohesion: 0.12
+Nodes (24): AppErrorBoundary, App shell area, canPersonaOpen, frontend/src/App.tsx (routes), frontend/src/main.tsx (providers), Gotcha: / is landing, /app is persona-relative, Gotcha: persona pages drive the sidebar and route guard, Gotcha: profile switches clear the workspace (+16 more)
 
 ### Community 56 - "Design Research: Layerhand Landing Page"
-Cohesion: 0.13
-Nodes (28): Design the Fallback First, Canvas UI shadcn Registry Install, Hugeicons by Halal Lab, Hugeicons Agent Skill (npx skills add), Hugeicons CDN Icon Font (use.hugeicons.com), Hugeicons MCP Server, Hugeicons Stroke Rounded Free Style, Why Hugeicons Fits (+20 more)
+Cohesion: 0.17
+Nodes (19): Design the Fallback First, Hugeicons CDN Icon Font (use.hugeicons.com), Hugeicons Stroke Rounded Free Style, Iconsax, from the Vuesax team, Iconsax Export Issues: hardcoded #ffffff and clip-path ids, Iconsax Free Set: 7,140 icons in six styles, Iconsax Linear and Bold Style Pairs, Isocons: isometric line art icons (+11 more)
 
 ### Community 57 - "proxyClient.ts"
 Cohesion: 0.16
 Nodes (23): AnthropicContentBlock, AnthropicMessageResponse, argmax(), assertNever(), buildAnswer(), buildAnswers(), buildChoiceAnswer(), buildNoulAnswer() (+15 more)
 
 ### Community 58 - "assistant/index.ts"
-Cohesion: 0.05
-Nodes (59): frontend/public/ai-mascot*.png, AskPanel (Dialog), AskTrigger (in AppNav), 503 { fallback: true } scripted fallback, Assistant area (server/src/assistant/), 30-second budget, max 4 rounds, askBrain (scripted fallback), buildAskContext (+51 more)
+Cohesion: 0.07
+Nodes (43): User messages fenced as untrusted data, packages_core_src_index_canaccessbooking, packages_core_src_index_createassignmentaccesscontext, canAccessBooking(), createAssignmentAccessContext(), ASSISTANT_TIMEOUT_MS, callGemini(), GeminiContent (+35 more)
 
 ### Community 59 - "Front-End Simulation"
 Cohesion: 0.12
 Nodes (17): First Build, Forecast And Backtest, Front-End Simulation, Generator, How The Simulation Works, Legal And Domain Notes, Messages And Proposed Updates, Open Questions (+9 more)
 
-### Community 60 - "API Reference"
-Cohesion: 0.14
-Nodes (25): Task Writes Share A Natural-Key Advisory Lock, API Reference, Event Status: disputed, Event Model And Evidence Lifecycle, event_reviews Append-Only Review Log, Unmapped Errors Become Generic 500, Manager Task Creation Under Booking Lock, maxRequestBodySize 2MB (+17 more)
+### Community 60 - "precompute.ts"
+Cohesion: 0.10
+Nodes (17): packages_core_src_index_jevcacheentry, packages_core_src_index_searchplaybooks, packages_core_src_index_task, JevCacheEntry, cache, caseData, client, CollectingCache (+9 more)
 
 ### Community 61 - "Gotcha: manager workflows"
-Cohesion: 0.19
-Nodes (19): currentCaseAssignee recipient resolution, Decisions For You (Manager's queue of overdue cases not yet followed up), Flagged department tasks (persist, notification bell, 30 s refresh), Follow-up responsibility rule (shared by server follow-ups and Follow-Up Owner), Follow-Ups You Sent (Closed, No Update Yet; Never Answered), Gotcha: manager workflows, Manager's home is Today (/chase), Trigger at 150% of expected duration (+11 more)
+Cohesion: 0.15
+Nodes (22): Busiest Desk shortcut, currentCaseAssignee recipient resolution, Decisions For You (Manager's queue of overdue cases not yet followed up), Flagged department tasks (persist, notification bell, 30 s refresh), Follow-up responsibility rule (shared by server follow-ups and Follow-Up Owner), Follow-Ups You Sent (Closed, No Update Yet; Never Answered), Gotcha: manager workflows, Manager's home is Today (/chase) (+14 more)
 
 ### Community 62 - "Deployment Workflow"
-Cohesion: 0.10
-Nodes (43): Build And Start Step, bun run check (ESLint + tsc + Vitest), bun run format (Prettier, 80-Column Markdown), Bun HTTP Server On Render, CI Gate Before Render Deploys, CI Postgres 17 Service Container, Client Boundary: No VITE_* Tokens, Render Environment-Tab Secrets (+35 more)
+Cohesion: 0.06
+Nodes (66): Architecture Topology Diagram, Build And Start Step, Docker Builder Stage (bun install + frontend build), bun run check (ESLint + tsc + Vitest), bun run format (Prettier, 80-Column Markdown), bun run test (Vitest), Bun HTTP Server On Render, CI Gate Before Render Deploys (+58 more)
 
-### Community 63 - "nextStep.ts"
-Cohesion: 0.13
-Nodes (22): 1. What The Previous Rounds Teach Us, Case Summary — Revised WaitingOnPanel, Every Existing Capability Has A Home, Ranked Critique Of The Supplied Screenshots, BALL_HOLDERS, MOVE_OWNER, CaseNextStep, CreateTaskPayload (+14 more)
+### Community 63 - "unitOverview.ts"
+Cohesion: 0.16
+Nodes (14): Floating Case Panel And Unit Island Implementation Plan, Global Constraints, Review Focus, Task 2: The Unit Overview, Task 3: The Unit Island On The Sales Chart, BookingRow, quickViewRow(), CASES (+6 more)
 
-### Community 64 - "Canvas UI: 35 WebGL/WebGPU effects over live HTML"
-Cohesion: 0.17
-Nodes (17): Canvas UI: 35 WebGL/WebGPU effects over live HTML, Canvas UI Browser Support and Origin Trial, David Haz, author of Canvas UI and React Bits, Glass Object (Three.js effect), html-in-canvas API, Peel Effect, Its Hover layers-icon Component Pattern, MotionSites: cinematic landing page prompts (+9 more)
+### Community 64 - "MotionSites: cinematic landing page prompts"
+Cohesion: 0.22
+Nodes (15): Glass Object (Three.js effect), Scroll-Driven Effects: Laser, Particle Scroll, Bend, Bottom Sheet Drawer Recipe, Interruptible Motion: transitions for toggles, keyframes for entrances, Staged Entrances: 100ms block stagger, 80ms per word, MotionSites: cinematic landing page prompts, MotionSites Academy Lessons, data-enter Entrance State Machine (+7 more)
 
 ### Community 65 - "slides/render.mjs (Slide PNG Renderer)"
 Cohesion: 0.12
@@ -574,8 +579,8 @@ Cohesion: 0.20
 Nodes (19): Do Not Say (Slide 2): Unbilled Sales Are Unsigned Bookings, 2. The Business — A, 1:30, Chang Tze Yoong (Group CEO, Property Division), CHGP Developments: Dawn, Avantro, Crown, Aricia, Ayanna, Botanica Hills, Chin Hin Group Berhad (Wider Group), Chin Hin Group Property Berhad (CHGP), Claim: RM2.2 Billion Unbilled Sales, 30 June 2026, Avoid: RM5.41 Billion Group Order Pipeline (Not Property Bookings) (+11 more)
 
 ### Community 69 - "SalesChartBuilding.tsx"
-Cohesion: 0.08
-Nodes (43): Task 2: Draw The Towers, Task 2: Draw The Site, Architecture, ControlButton(), ExpandableViewport(), ViewportMode, allFrame(), boxCorners() (+35 more)
+Cohesion: 0.11
+Nodes (34): Task 2: Draw The Site, Architecture, allFrame(), boxCorners(), CameraState, ContextRestore(), fitDistance(), Framing() (+26 more)
 
 ### Community 70 - "devDependencies"
 Cohesion: 0.17
@@ -585,25 +590,25 @@ Nodes (12): devDependencies, jsdom, tailwindcss, @tailwindcss/vite, @testing-lib
 Cohesion: 0.14
 Nodes (16): hashlib, os, chatterbox_cache_path(), chatterbox_runtime(), ChatterboxRenderer, in_chatterbox_venv(), KokoroRenderer, main() (+8 more)
 
-### Community 72 - "packages_core_src_index_casesummary"
-Cohesion: 0.10
-Nodes (13): Gotcha: closing a task records what happened, Your Tasks (Mine or Everyone switch), BookingRow, BOOKING, RISK, SUMMARY, TASK, LocationEcho() (+5 more)
+### Community 72 - "packages_core_src_index_booking"
+Cohesion: 0.09
+Nodes (28): BOOKING, RISK, SUMMARY, TASK, appointmentDate(), firmLoad, isLegalStall(), LEGAL_FIRST_DIR (+20 more)
 
 ### Community 73 - "Profile Menu"
 Cohesion: 0.13
 Nodes (29): App Shell, Authentication Theatre, Brand Mark (Kigumi Joint), Desk Colour: Manager, Desk Colours, Footer Specification, Footer Bottom Bar, Footer Brand Column (+21 more)
 
 ### Community 74 - "better-ui Skill: surfaces, icons, motion values"
-Cohesion: 0.33
-Nodes (10): Scroll-Driven Effects: Laser, Particle Scroll, Bend, Bottom Sheet Drawer Recipe, transitions.dev: UI transitions for AI agents, better-ui Skill: surfaces, icons, motion values, Concentric Radius: outer equals inner plus padding, Interruptible Motion: transitions for toggles, keyframes for entrances, Staged Entrances: 100ms block stagger, 80ms per word, Scroll-Scrubbed Video Recipe: lerp 0.12 and frame cache (+2 more)
+Cohesion: 0.32
+Nodes (8): Why Hugeicons Fits, Its Hover Mixed Fill and Stroke Conventions, Layered Card Surface: hairline ring and stacked shadow, better-ui Skill: surfaces, icons, motion values, Concentric Radius: outer equals inner plus padding, Icon Stroke Scale by Adjacent Text Weight, shadow-border Three-Layer Token, One Icon Library per Surface
 
 ### Community 75 - "POST /api/assistant"
-Cohesion: 0.16
-Nodes (27): assistant/tools.ts (five read-only tools), find_bookings tool, get_case tool, get_forecast_summary tool, get_my_queue tool, Gotcha: playbooks are illustrative until validated, search_playbooks tool, POST /api/assistant (+19 more)
+Cohesion: 0.27
+Nodes (18): POST /api/assistant, Architecture And Components, Scripted askBrain Answers, Grounded Operational Assistant (Ask MortarAI), 503 { fallback: true } And askBrain Fallback, Citations Link Only Tool-Returned Bookings, Assistant Limits (1,000 Chars, 6 Turns, 8/min, 300/day), Assistant Never Writes Or Decides (+10 more)
 
-### Community 76 - "Reviews And Merging"
-Cohesion: 0.14
-Nodes (19): Answer Every Comment Then Resolve The Thread, Branch Naming Convention <type>/<short-topic>, Check The Live Site After The Deploy, Commit Message Format type(scope): what changed, Delete The Branch After Merging, Merging Into main Deploys To The Live Site, Green Checks Only, The Journey Of A Change (+11 more)
+### Community 76 - "Bug Report Issue Form"
+Cohesion: 0.13
+Nodes (22): Answer Every Comment Then Resolve The Thread, Branch Naming Convention <type>/<short-topic>, Check The Live Site After The Deploy, Commit Message Format type(scope): what changed, Delete The Branch After Merging, Merging Into main Deploys To The Live Site, Green Checks Only, The Journey Of A Change (+14 more)
 
 ### Community 77 - "narrate.sh (Voice + Schedule + Subtitles)"
 Cohesion: 0.09
@@ -614,40 +619,40 @@ Cohesion: 0.11
 Nodes (22): case_overview Beat, /bookings/BK-9001 loan and legal tracks, evidence provenance, 16-bit PCM WAV Requirement, CPU Attention Trap (Silent All-NaN Audio), Recording Writes, Synthetic Data Only, Clean-Seed Check, Delete Demo Data Intentionally Keeps Filming Edits (+14 more)
 
 ### Community 79 - "Does Mortar Help Bookings Reach A Signed SPA?"
-Cohesion: 0.17
-Nodes (11): Do Not Build, Does Mortar Help Bookings Reach A Signed SPA?, Gaps, Ranked By SPA Impact, Malaysian Practice That Needs Care, Say These Four Lines, Stop Or Replace These Three Claims, The Pitch, Sharpened, Verdict (+3 more)
+Cohesion: 0.13
+Nodes (14): A Twelve-Week Pilot On One Project, Do Not Build, Does Mortar Help Bookings Reach A Signed SPA?, Gaps, Ranked By SPA Impact, Malaysian Practice That Needs Care, One Primary Number, With Guardrails, Proving It Worked, Say These Four Lines (+6 more)
 
-### Community 80 - "LegalMissedFirst.test.tsx"
-Cohesion: 0.05
-Nodes (14): PopoverState, BOOKING, CREST, MALAYAN, renderForm(), summary(), task, postEvent() (+6 more)
+### Community 80 - "RecordUpdateForm.test.tsx"
+Cohesion: 0.07
+Nodes (9): PopoverState, BOOKING, CREST, MALAYAN, renderForm(), summary(), task, LocationEcho() (+1 more)
 
 ### Community 81 - "Status Language"
 Cohesion: 0.20
 Nodes (21): Booking Row And Table Header, Chart Series Colours, Chase Card, Do And Do Not, Duration Formats, Elevation: Card, Landing Sample Ledger, No Row Tinting Or Zebra Stripes (+13 more)
 
-### Community 82 - "Documents Index"
-Cohesion: 0.10
-Nodes (19): Contributing (.github/CONTRIBUTING.md), Data Retention section (docs/TRD.md#data-retention), Design (docs/DESIGN.md), Documents Index, Feature Ideas (docs/research/feature-ideas/README.md), Markdown Style Guide (docs/markdown-style.md), Product Requirements Document (docs/PRD.md), Product Overview (docs/PRODUCT.md) (+11 more)
+### Community 82 - "Agent Skills"
+Cohesion: 0.20
+Nodes (9): Skills (docs/agents/skills.md), Agent Skills, Install And Update, leonxlnx/taste-skill, mattpocock/skills, obra/superpowers, On Windows, pbakaus/impeccable (+1 more)
 
 ### Community 83 - "ChasePage.tsx"
-Cohesion: 0.14
-Nodes (31): Decisions For You, ownerName(), BusiestDesk(), DuePill(), FollowUpsSent(), RecentBookings(), RecentLine(), TasksShortcut() (+23 more)
-
-### Community 84 - "GET /api/snapshot"
 Cohesion: 0.11
-Nodes (48): POST /api/bookings/import, GET /api/snapshot, Application State Derivation, Second Undecided Application To Same Bank (409), bookings.created_at Entry Time Semantics, bookings Table, Case Derivation Rules, CaseSummary (+40 more)
+Nodes (34): ownerName(), dueOrOverduePhrase(), missedAppointment(), DuePill(), EYEBROW, FollowUpsSent(), RecentBookings(), RecentLine() (+26 more)
+
+### Community 84 - "CaseSummary"
+Cohesion: 0.07
+Nodes (59): Application State Derivation, Second Undecided Application To Same Bank (409), PDPC Automated Decision Guidelines (May 2026), 72-Hour Breach Notification Groundwork, Case Derivation Rules, CaseSummary, Event Status: confirmed, packages/core/src/types.ts Domain Contract (+51 more)
 
 ### Community 85 - "How It Works section"
 Cohesion: 0.09
-Nodes (35): Funnel: booking fee to bank disbursement, 6 funnel stages tracked, Settings: demo dataset controls (seed, reference date, record counts), Closed Excel export from /bookings, Funnel stage 6: Bank disburses progressively, Funnel stage 3: Letter of Offer, Funnel stage 5: Loan agreement (panel solicitor), Funnel stage 2: Loan application(s), several banks at once (+27 more)
+Nodes (34): Funnel: booking fee to bank disbursement, 6 funnel stages tracked, Settings: demo dataset controls (seed, reference date, record counts), Closed Excel export from /bookings, Funnel stage 1: Booking (small fee), Funnel stage 6: Bank disburses progressively, Funnel stage 3: Letter of Offer, Funnel stage 5: Loan agreement (panel solicitor) (+26 more)
 
 ### Community 86 - "Radius Tokens"
 Cohesion: 0.24
 Nodes (11): Button Component, Checkbox Component, Density Decision (36px Controls, 44px Rows), Field Component, Focus Ring, Ink Is The Action Colour, Public-Page Radius Steps (2xl/3xl), Radius Tokens (+3 more)
 
 ### Community 87 - "Meet MortarAI. One Reads, One Answers."
-Cohesion: 0.15
-Nodes (27): Apex Bank, Ask MortarAI (feature), By Hand (staff record the update), Cached Answer (asked before, reused), Live Answer (typed, with a confidence), Gemini's Differentiator: Booking-Scoped, Read-Only Answers, Gemini (Google — answers staff questions), Gemini Used For — Staff Questions, Even About A Photo Of A Bank Letter (+19 more)
+Cohesion: 0.13
+Nodes (30): Apex Bank, Ask MortarAI (feature), BK-9001 (booking), By Hand (staff record the update), Cached Answer (asked before, reused), Live Answer (typed, with a confidence), Gemini's Differentiator: Booking-Scoped, Read-Only Answers, Gemini (Google — answers staff questions) (+22 more)
 
 ### Community 88 - "patch_docs.py"
 Cohesion: 0.19
@@ -658,20 +663,20 @@ Cohesion: 0.16
 Nodes (14): Data Formats, Date Format (19 Sep 2026), Empty Values Are Em Dashes, font-display: Swap, Geist, Geist Mono, Nine Text Styles, No Third Typeface, Body/Default (+6 more)
 
 ### Community 90 - "BookingsPage.tsx"
-Cohesion: 0.06
-Nodes (68): Task 3: The Page, Route, Navigation And Tour, App(), HomeRedirect(), Sort, SortKey, EYEBROW, STALLED_VALUE_DEFINITION, datasetFor() (+60 more)
+Cohesion: 0.07
+Nodes (67): Sales Admin Bookings Open On Every Holder, Task 3: The Page, Route, Navigation And Tour, App(), HomeRedirect(), ApplicationsCard(), BookingPipelineFlow(), BookingPipelineFlowProps, PipelineCounts (+59 more)
 
 ### Community 91 - "Markdown Style Guide"
 Cohesion: 0.05
 Nodes (40): Add Spacing To Headings, ATX-Style Headings, Avoid Relative Paths Unless Within The Same Directory, Better Is Better Than Best, Break Up Dense Text, Capitalization, Capitalization Of Titles And Headers, Character Line Limit (+32 more)
 
-### Community 92 - "packages_core_src_index_booking"
-Cohesion: 0.13
-Nodes (16): AWAITING_DOCUMENTS, BOOKING, RISK, WITH_BANK, actionIcon(), addDays(), DOCUMENT_LABELS, dueOnForUrgency() (+8 more)
+### Community 92 - "nextStep.ts"
+Cohesion: 0.07
+Nodes (34): AWAITING_DOCUMENTS, BOOKING, RISK, WITH_BANK, BALL_HOLDERS, MOVE_OWNER, CaseNextStep, CreateTaskPayload (+26 more)
 
 ### Community 93 - "BookingJourney.tsx"
-Cohesion: 0.09
-Nodes (30): Global Constraints, Illustrated Booking Journey Implementation Plan, Review Focus, Task 1: Road Geometry And Case Age, Task 2: Drawings, Copy And The Media Hook, Task 3: The Journey Styles, Task 4: The Journey Component, Task 5: Put It On The Case Page (+22 more)
+Cohesion: 0.11
+Nodes (23): Global Constraints, Illustrated Booking Journey Implementation Plan, DetailBody(), JourneyDuration, JourneyStopId, StationFace(), stationName(), BookingJourney() (+15 more)
 
 ### Community 94 - "Approved Glyph List"
 Cohesion: 0.13
@@ -681,33 +686,33 @@ Nodes (22): Accuracy And Cohort (Forecast), ArrowUpRight Glyph, Ask Panel, Brief
 Cohesion: 0.20
 Nodes (9): compilerOptions, jsx, lib, paths, types, exclude, extends, include (+1 more)
 
-### Community 96 - "Bug Report Issue Form"
-Cohesion: 0.13
-Nodes (22): Check For Duplicates And Conflicts Before Opening An Issue, Check Open Pull Requests For Overlap, Start With An Issue, Use A Form, Blank Issues Are Off, Area, Bug Report Issue Form, Duplicate And Conflict Check, What You Expected (+14 more)
+### Community 96 - "Feature Or Change Issue Form"
+Cohesion: 0.16
+Nodes (15): Never Bypass The Checks, Pre-Commit Hook Formats Staged Files, Run The Checks Locally Before Pushing, What You Expected, Steps To Reproduce, What Happened, Where: Live Site / Running Locally / Both, Area (+7 more)
 
 ### Community 97 - "core/package.json"
 Cohesion: 0.12
 Nodes (16): dependencies, minisearch, devDependencies, typescript, vitest, exports, typescript, vitest (+8 more)
 
 ### Community 98 - "import.ts"
-Cohesion: 0.13
-Nodes (28): ageOn(), checkBookingDraft(), DateOrder, detectDateOrder(), EXCEL_EPOCH, findHeader(), HEADER_NAMES, headerCandidates() (+20 more)
+Cohesion: 0.09
+Nodes (35): ageOn(), checkBookingDraft(), DateOrder, detectDateOrder(), EXCEL_EPOCH, findHeader(), HEADER_NAMES, headerCandidates() (+27 more)
 
-### Community 99 - "better-accessibility Skill: reduced motion, zoom, autoplay"
-Cohesion: 0.20
-Nodes (11): Porting Its Hover Motion without React, better-accessibility Skill: reduced motion, zoom, autoplay, better-colors Skill, better-interface Skill: orchestrated review, better-typography Skill, Keep the Typeface, Each Rule Has One Owner, Reduced Motion Kill Switch: 0.01ms not none (+3 more)
+### Community 99 - "Jakub Krehel's Interface Skills"
+Cohesion: 0.18
+Nodes (15): Hugeicons by Halal Lab, Hugeicons Agent Skill (npx skills add), Jakub Krehel's Interface Skills, better-colors Skill, better-interface Skill: orchestrated review, better-typography Skill, better-writing Skill, break Skill (+7 more)
 
-### Community 100 - "readSheetFile.test.ts"
-Cohesion: 0.15
-Nodes (15): DropZone(), accept(), clear(), readableSize(), readSheetFile(), sheetKind(), SheetReadError, DEFAULTS (+7 more)
+### Community 100 - "template.warnings.test.ts"
+Cohesion: 0.10
+Nodes (20): DropZone(), accept(), clear(), readableSize(), readSheetFile(), sheetKind(), SheetReadError, DEFAULTS (+12 more)
 
 ### Community 101 - "Design: Mortar (Visual Specification)"
 Cohesion: 0.16
 Nodes (15): docs/agents/notes.md, Mortar Agent Notes, Mortar Project Guidelines (AGENTS.md), Calculator Glyph (Financing Review), Canvas Dot Grid, Design: Mortar (Visual Specification), Mortar Design System In Figma, Flat Ledger Look (+7 more)
 
-### Community 102 - "6. Component Specifications"
+### Community 102 - "stepToTask"
 Cohesion: 0.05
-Nodes (36): 10. Build Plan, 10B. Component Tree, Ownership And Deletions, 10C. Final DESIGN.md Amendment Text, 2. The First Five Seconds, 3. Information Architecture, 4. Layout And Measured Rules, 5. Booking Journey Specification, 6. Component Specifications (+28 more)
+Nodes (38): 10. Build Plan, 10C. Final DESIGN.md Amendment Text, 1. What The Previous Rounds Teach Us, 2. The First Five Seconds, 3. Information Architecture, 4. Layout And Measured Rules, 5. Booking Journey Specification, 6. Component Specifications (+30 more)
 
 ### Community 103 - "components.json"
 Cohesion: 0.12
@@ -718,8 +723,8 @@ Cohesion: 0.13
 Nodes (16): legal_persona Beat, Legal Admin persona; /legal signing queue, Broadcast-Safe Slide Rendering, Capture Viewport 1440x900, $DEMO_DIR/capture.webm, $DEMO_DIR/demo.mp4, DEMO_DIR ($TMPDIR/mortar-demo), Scratch directory for captures, segments, slides and the MP4 (+8 more)
 
 ### Community 105 - "FR-8 Statistical Conversion Forecasting"
-Cohesion: 0.13
-Nodes (21): Accuracy Check In How This Is Counted, Backtest Shown As The Accuracy Check (How This Is Counted), Brown, Cai & DasGupta (2001) Wilson Interval, Forecast Document Stack (#54), Forecast Documents Panel Removed, FR-16 Leakage Analysis And Recovery Sizing, FR-8 Statistical Conversion Forecasting, FR-9 Historical Forecast Backtesting (+13 more)
+Cohesion: 0.12
+Nodes (24): Accuracy Check In How This Is Counted, Backtest Shown As The Accuracy Check (How This Is Counted), Brown, Cai & DasGupta (2001) Wilson Interval, FR-8 Statistical Conversion Forecasting, FR-9 Historical Forecast Backtesting, Live And Resolved Booking Definitions, Exact Independent-Outcome Count Range (10th-90th Percentile), Recoverable Share Estimate (+16 more)
 
 ### Community 106 - "compilerOptions"
 Cohesion: 0.14
@@ -734,120 +739,120 @@ Cohesion: 0.12
 Nodes (17): Music Bed Processing (loop, fade, duck), Bundled Chromium (or DEMO_CHANNEL=chrome), Ducked Music Bed, DEMO_BGM (""), Music file; looped, faded, ducked under the voice when set, DEMO_BGM_GAIN_DB (-20), Music gain before speech-triggered ducking, DEMO_CHANNEL (unset (bundled Chromium)) (+9 more)
 
 ### Community 109 - "render.mjs"
-Cohesion: 0.12
-Nodes (14): css, sources(), SRC, ref_node_fs, ref_node_module, ref_node_os, ref_node_path, failures (+6 more)
+Cohesion: 0.20
+Nodes (9): ref_node_module, ref_node_os, ref_node_url, failures, HERE, page, rawSlides, require (+1 more)
 
 ### Community 110 - "Mortar Notes For Agents"
 Cohesion: 0.15
 Nodes (19): Project Notes (docs/agents/notes.md), bun run check (ESLint + tsc + Vitest gate), bun run --filter <name-or-glob> <script>, bun run format, Bun workspaces (frontend + packages/*), Conventions, docs/README.md (human quickstart), bun run --filter '*' fans root scripts out (+11 more)
 
 ### Community 111 - "Getting Started"
-Cohesion: 0.15
-Nodes (19): Env var DATABASE_URL, .env.example copied to .env at repo root, Env var TEST_DATABASE_URL (dedicated test Postgres), Getting Started, Installation steps, Local Postgres 17 via docker run (mortar-pg), Prerequisites: Bun 1.3.14, Postgres 17, desktop browser, Schema applied and canonical dataset seeded on first boot (+11 more)
+Cohesion: 0.16
+Nodes (18): DB tables: bookings, loan_applications, events, messages, tasks, playbooks, jev_answers, meta, Env var DATABASE_URL, .env.example copied to .env at repo root, Env var TEST_DATABASE_URL (dedicated test Postgres), Getting Started, Installation steps, Local Postgres 17 via docker run (mortar-pg), Neon project mortar-test (+10 more)
 
 ### Community 112 - "UI Triage: The Signed-In App"
-Cohesion: 0.16
-Nodes (18): better-writing Skill, MotionSites Prompt Format: exact tokens and acceptance views, R7, the Dissenting Expert, UI Triage: The Signed-In App, Copy Rules: the drop and write table, Density Budget, The Desk Lens Becomes a Preset, Not a Banner, Three Stacked Filter Systems With Disagreeing Numbers (+10 more)
+Cohesion: 0.19
+Nodes (16): transitions.dev: UI transitions for AI agents, R7, the Dissenting Expert, UI Triage: The Signed-In App, Copy Rules: the drop and write table, Density Budget, The Desk Lens Becomes a Preset, Not a Banner, Three Stacked Filter Systems With Disagreeing Numbers, Four-Phase Implementation Plan (+8 more)
 
 ### Community 113 - "Case-free project aggregate for historical forecast rates"
-Cohesion: 0.24
-Nodes (13): Backtests train only on evidence available at their cutoff, createDatabase (shared snapshot), demo_seed provenance, DEMO_WEB disposable recording env, Missing history is unavailable, not a supported zero (a measured zero stays valid), Case-free project aggregate for historical forecast rates, meta key forecast_model_v1 (refreshed on next read after seven days), db.forgetSnapshot() (+5 more)
+Cohesion: 0.16
+Nodes (19): Backtests train only on evidence available at their cutoff, createDatabase (shared snapshot), demo_seed provenance, DEMO_WEB disposable recording env, forecastInsights() supplies forecast reports, Missing history is unavailable, not a supported zero (a measured zero stays valid), Case-free project aggregate for historical forecast rates, meta key forecast_model_v1 (refreshed on next read after seven days) (+11 more)
 
-### Community 114 - "TourProvider.tsx"
-Cohesion: 0.18
-Nodes (14): frontend_src_lib_persona_persona, Rect, Spotlight(), resolveRoute(), Harness(), mocks, renderTour(), TourContext (+6 more)
-
-### Community 115 - "The One Rule: a booking is never counted as cash at face value"
-Cohesion: 0.31
-Nodes (9): 48-hour screening of every booking, Forecast accuracy score sentence, Consequences worn openly, Forecast supporting document stack, Route /forecast, Screenshot: the forecast of projected signings, Stage conversion rate forecast, The One Rule: a booking is never counted as cash at face value (+1 more)
-
-### Community 116 - "FR-2 Case Summarization And Stall Detection"
+### Community 114 - "snapshotFixture.ts"
 Cohesion: 0.07
-Nodes (40): daysSinceLoanApproved / daysSinceSpaSet, Case Event Schema, Event Statuses (confirmed/provisional/disputed/superseded), FR-15 SPA Execution Desk, FR-19 Record An Update, FR-2 Case Summarization And Stall Detection, FR-4 Evidence Log And Multi-Party Verification, Goals And Non-Goals (+32 more)
+Nodes (24): RANKING, renderPanel(), SNAPSHOT, buildSnapshot(), EXTRACTION_9001, EXTRACTION_9001_3, EXTRACTION_9002, PROPOSAL_9001 (+16 more)
+
+### Community 115 - "Assistant area (server/src/assistant/)"
+Cohesion: 0.16
+Nodes (18): frontend/public/ai-mascot*.png, AskPanel (Dialog), AskTrigger (in AppNav), 503 { fallback: true } scripted fallback, Assistant area (server/src/assistant/), 30-second budget, max 4 rounds, assistant/tools.ts (five read-only tools), buildAskContext (+10 more)
+
+### Community 116 - "Deterministic Stall Rules"
+Cohesion: 0.11
+Nodes (23): daysSinceLoanApproved / daysSinceSpaSet, FR-15 SPA Execution Desk, Honest Accounting, JTBD: Closing Out Appointments, JTBD: Reading The Desks, JTBD: Seeing What Has Stopped, JTBD: Stall Resolution, Late-Delivery Damages Clock (PJD Regency) (+15 more)
 
 ### Community 117 - "Jev (Reading Engine)"
-Cohesion: 0.13
-Nodes (38): MortarAI (AI layer), 10. Technology Second — B, 1 Minute, 5. Solution Logic — B, 1:30, Slide 6: How Jev Works, 6. Meet MortarAI — B, 1 Minute, Slide 6: Why It Helps, AI Proposes; People Confirm; Every Blocker Gets An Owner, Archify (Diagramming Tool) (+30 more)
+Cohesion: 0.15
+Nodes (33): MortarAI (AI layer), 10. Technology Second — B, 1 Minute, 5. Solution Logic — B, 1:30, Slide 6: How Jev Works, 6. Meet MortarAI — B, 1 Minute, Slide 6: Why It Helps, AI Proposes; People Confirm; Every Blocker Gets An Owner, Archify (Diagramming Tool) (+25 more)
 
 ### Community 118 - "test_assemble.py"
 Cohesion: 0.24
 Nodes (10): AssembleMuxTests, AssemblePictureTests, color_video(), ff(), probe_duration(), CompletedProcess, Path, slide_png() (+2 more)
 
 ### Community 119 - "Sales Chart: Design"
-Cohesion: 0.11
-Nodes (18): Global Constraints, Acceptance, Access And Peer Visibility, Building, Delivery, Design System Exception, Figures And Filters, Grid (+10 more)
+Cohesion: 0.12
+Nodes (15): Acceptance, Access And Peer Visibility, Building, Delivery, Design System Exception, Figures And Filters, Grid, Out Of Scope (+7 more)
 
-### Community 120 - "Perch Sign-In Teardown"
-Cohesion: 0.16
-Nodes (15): Layered Card Surface: hairline ring and stacked shadow, shadow-border Three-Layer Token, Perch Sign-In Teardown, Authored Disabled States, Perch Fake Auth Flow: no session, no guard, isJoiner Entry-Path Check, Porting Plan: the persona folds into the guest button, Perch Storage Keys: perch.trip.v1, perch.theme.v1, perch.voter.v1 (+7 more)
+### Community 120 - "Perch Landing Teardown"
+Cohesion: 0.14
+Nodes (19): better-layout Skill, explain-interface Skill, Perch Sign-In Teardown, Authored Disabled States, Perch Fake Auth Flow: no session, no guard, isJoiner Entry-Path Check, Porting Plan: the persona folds into the guest button, Perch Storage Keys: perch.trip.v1, perch.theme.v1, perch.voter.v1 (+11 more)
 
 ### Community 121 - "Ask The Graph First"
-Cohesion: 0.29
-Nodes (8): graphify affected, Ask The Graph First, graphify explain, graphify god-nodes, GRAPH_REPORT.md, graphify path, graphify query, Graph First, Then Grep
+Cohesion: 0.15
+Nodes (14): graphify affected, Ask The Graph First, graphify explain, graphify god-nodes, GRAPH_REPORT.md, graphify path, graphify query, Graph First, Then Grep (+6 more)
 
-### Community 122 - "react-router-dom"
-Cohesion: 0.08
-Nodes (16): ScrollToTop(), renderAt(), frontend_src_globals, SnapshotProvider(), ProfileWorkspace(), openSubmittedToABank(), state, LocationEcho() (+8 more)
+### Community 122 - "PersonaProvider"
+Cohesion: 0.09
+Nodes (17): renderAsNamedSalesProfile(), renderImport(), SnapshotProvider(), PersonaProvider(), wrapper(), openSubmittedToABank(), state, renderDetail() (+9 more)
 
 ### Community 123 - "record.mjs"
-Cohesion: 0.20
+Cohesion: 0.18
 Nodes (8): auditCapture(), REQUIRED_BEATS, beats, errors, filmed, OUT, require, SHARED_HOSTS
 
-### Community 124 - "server/src/index.ts"
-Cohesion: 0.12
-Nodes (14): JevService, ref_bun, sql, applySchema(), deleteDemoData(), BUYER, app, db (+6 more)
+### Community 124 - "main.tsx"
+Cohesion: 0.19
+Nodes (6): AppErrorBoundary, isChunkLoadError(), ScrollToTop(), renderAt(), frontend_src_globals, ProfileWorkspace()
 
-### Community 125 - "reset.ts"
-Cohesion: 0.07
-Nodes (26): EXTRACTION, MESSAGE, PROPOSAL, APPLICATIONS, EXTRACTION, MESSAGE, PROPOSAL, renderPanel() (+18 more)
+### Community 125 - "packages_core_src_index_caseevent"
+Cohesion: 0.09
+Nodes (13): apps, EVENTS, APPLICATIONS, EXTRACTION, MESSAGE, PROPOSAL, renderPanel(), packages_core_src_index_caseevent (+5 more)
 
 ### Community 126 - "Keep It Current"
 Cohesion: 0.16
 Nodes (23): Agy Worker Doc Patching, Commit Everything graphify update Writes, --force Flag For Node-Count Regression, When To Do A Full Rebuild, Graphify, .graphifyignore, Install Line: uv tool install graphifyy[sql]==0.9.71, graphify install --platform claude (+15 more)
 
-### Community 127 - "AppSidebar.tsx"
-Cohesion: 0.08
-Nodes (25): MortarMark(), MortarMarkProps, AppFooter(), FooterLink, FooterLinkItem(), LINK_COLUMNS, AppLayout(), AppLayoutProps (+17 more)
+### Community 127 - "react-router-dom"
+Cohesion: 0.14
+Nodes (18): MortarMark(), MortarMarkProps, AppFooter(), FooterLink, FooterLinkItem(), LINK_COLUMNS, AppSidebarProps, NavGroup() (+10 more)
 
 ### Community 129 - "schema.sql"
 Cohesion: 0.16
 Nodes (20): booking_removals, bookings, event_reviews, event_reviews_event_idx, events, events_application_idx, events_booking_idx, events_message_idx (+12 more)
 
-### Community 130 - "Perch Landing Teardown"
-Cohesion: 0.13
-Nodes (22): Jakub Antalik Portfolio Study, libraries.dev: UI libraries for AI agents, LQIP Placeholder Behind Video Tiles, Restraint: one signature interaction, Thinking Orbs, better-layout Skill, explain-interface Skill, WCAG 2.2.2 Autoplay Pause Requirement (+14 more)
+### Community 130 - "Landing Video Pipeline"
+Cohesion: 0.17
+Nodes (16): LQIP Placeholder Behind Video Tiles, better-accessibility Skill: reduced motion, zoom, autoplay, Each Rule Has One Owner, Reduced Motion Kill Switch: 0.01ms not none, WCAG 2.2.2 Autoplay Pause Requirement, Landing Video Pipeline, The Agent's Video Checklist, Gemini Videos Composer at gemini.google.com/videos (+8 more)
 
 ### Community 131 - "Questions To Expect"
 Cohesion: 0.11
-Nodes (32): Mortar (product), Do Not Say (Slide 4): 87.5 Percent Or 7/8 Chin Hin Bookings Fail On Financing, 4. Evidence And Assumptions — B, 1:30, Do Not Say: The Forecast Is AI, Do Not Say: IFCA Is Chin Hin's System, Do Not Say: Mortar Sends WhatsApp Messages, Evidence And Assumptions, Assumption: Follow-Up Lifts Stalled Bookings 20% To 40% (+24 more)
+Nodes (31): Do Not Say (Slide 4): 87.5 Percent Or 7/8 Chin Hin Bookings Fail On Financing, 4. Evidence And Assumptions — B, 1:30, Do Not Say: The Forecast Is AI, Do Not Say: IFCA Is Chin Hin's System, Evidence And Assumptions, Assumption: Follow-Up Lifts Stalled Bookings 20% To 40%, Assumption: Chin Hin's Leaks Follow The Survey's Order, Claim: 21 Expected Signings, Range 17–25 (+23 more)
 
 ### Community 132 - "booking-template.mjs"
-Cohesion: 0.17
-Nodes (7): bookings, COLUMNS, howTo, merged(), OUT, SAMPLES, ref_node_url
+Cohesion: 0.18
+Nodes (6): bookings, COLUMNS, howTo, merged(), OUT, SAMPLES
 
 ### Community 133 - "today.ts"
+Cohesion: 0.16
+Nodes (17): Decisions For You, assignedTasksFor(), defaultOwnerFilter(), dueTodayCount(), headlineFor(), stalledFor(), TodayFigure, useTodayFigures() (+9 more)
+
+### Community 134 - "packages/core/src/sim.ts Generator + Forecasting"
 Cohesion: 0.15
-Nodes (17): assignedTasksFor(), defaultOwnerFilter(), dueOrOverduePhrase(), dueTodayCount(), headlineFor(), missedAppointment(), stalledFor(), TodayFigure (+9 more)
+Nodes (22): Brown, Cai & DasGupta (2001), Cohort -> Stage Aggregate -> Global Baseline, cohortResult (30-Day Verified SPA Rate), packages/core/src/sim.ts Generator + Forecasting, packages/core/src/__tests__/, Forecast And Backtest Method, forecast() Fallback Ladder Guarantee, Live Bookings Filter (+14 more)
 
-### Community 134 - "Technical Requirements Document: Mortar"
-Cohesion: 0.09
-Nodes (37): PDPC Automated Decision Guidelines (May 2026), Backtest Shown As The Accuracy Check (Not On Loan Or Legal Views), Backtest Cutoff At 2026-08-19, Strict Temporal Data Isolation, Backtest Validation, 72-Hour Breach Notification Groundwork, Brown, Cai & DasGupta (2001), Cohort -> Stage Aggregate -> Global Baseline (+29 more)
-
-### Community 135 - "@testing-library/react"
-Cohesion: 0.07
-Nodes (38): renderView(), row, OWES_PAYSLIP, renderPanel(), renderCard(), row(), waiting(), renderCard() (+30 more)
+### Community 135 - "Snapshot"
+Cohesion: 0.06
+Nodes (35): apps, summary, OWES_PAYSLIP, renderPanel(), renderCard(), row(), waiting(), SnapshotContext (+27 more)
 
 ### Community 136 - "questions.ts"
-Cohesion: 0.08
-Nodes (38): approvedAnswer(), conversionAnswer(), FORECAST_ASK_QUESTIONS, formatDay(), formatRm(), insightsFor(), lostAnswer(), money (+30 more)
+Cohesion: 0.10
+Nodes (27): FORECAST_ASK_QUESTIONS, count(), days(), isLive(), isOpen(), joinList(), percent(), ringgit (+19 more)
 
 ### Community 137 - "Gotchas"
-Cohesion: 0.15
-Nodes (17): BK-nnnn ids stop before BK-9001, .env.example (empty-not-commented convention), Gotcha: focus the sheet, not its first control, Gotcha: grid-cols-1 required on every responsive grid, Gotcha: imported bookings are born booked, dated to the desks' today, Gotcha: JEV_PROXY_MODEL falls back on || not ??, Gotcha: keyword score alone does not gate a question, Gotcha: Radix Popover stalls jsdom (14-24s) (+9 more)
+Cohesion: 0.16
+Nodes (16): blockPrefix legacy read alongside blocks, Atomic duplicate-unit protection, .env.example (empty-not-commented convention), Gotcha: focus the sheet, not its first control, Gotcha: grid-cols-1 required on every responsive grid, Gotcha: JEV_PROXY_MODEL falls back on || not ??, Gotcha: Radix Popover stalls jsdom (14-24s), Gotcha: shared settings and inventory (+8 more)
 
-### Community 138 - "Run Of Show"
-Cohesion: 0.14
-Nodes (18): 11. This Week — All, 1:45, The Bank Still Decides The Loan, Chin Hin Earns On Signed SPAs; Stalled Bookings Cost It, Do Not Say, Do Not Say: We Increased Conversion, Saved Inventory Days Or Brought Cash Forward, Do Not Say: Receiving A Document Approves A Loan Or Recovers A Sale, Do Not Say: The Seven Approved Bookings Only Need A Signing Date, Keep What We Know Apart From What We Assume (+10 more)
+### Community 138 - "Canvas UI: 35 WebGL/WebGPU effects over live HTML"
+Cohesion: 0.21
+Nodes (12): Canvas UI: 35 WebGL/WebGPU effects over live HTML, Canvas UI Browser Support and Origin Trial, David Haz, author of Canvas UI and React Bits, html-in-canvas API, Peel Effect, Canvas UI shadcn Registry Install, Hugeicons MCP Server, Jakub Antalik Portfolio Study (+4 more)
 
 ### Community 139 - "RTK Commands By Workflow"
 Cohesion: 0.14
@@ -861,41 +866,41 @@ Nodes (17): 1. Read The Thread, 2. Number Each New Suggestion, 3. Decide The Out
 Cohesion: 0.22
 Nodes (15): Chip Economy, Content Canvas, Landing Ledger Is Illustrative, Money Formats, One Focus Per Screen, Progressive Disclosure, Screen Density, Stat Tile (+7 more)
 
-### Community 142 - "Slide Talk Track"
-Cohesion: 0.11
-Nodes (23): 1. Cover — A, 45 Seconds, 3. The Workflow Today — A, 1:30, 8. Before And After — C, 1 Minute, 9. Adoption — A, 1:30, Inside The Brief's Rules: No New CRM, No Consultant, No Vendor, BK-9006 (Demo Booking), Booked Is Not Sold, Signed Is, Decisions For You (Manager's Today) (+15 more)
+### Community 142 - "Run Of Show"
+Cohesion: 0.09
+Nodes (34): 11. This Week — All, 1:45, 1. Cover — A, 45 Seconds, 3. The Workflow Today — A, 1:30, 8. Before And After — C, 1 Minute, 9. Adoption — A, 1:30, Inside The Brief's Rules: No New CRM, No Consultant, No Vendor, The Bank Still Decides The Loan, BK-9006 (Demo Booking) (+26 more)
 
 ### Community 143 - "towerModel.ts"
-Cohesion: 0.06
-Nodes (43): Global Constraints, Review Focus, Showhouse Site Implementation Plan, Task 1: The Site Model, Anchor, DeckSpot, EMPTY_SITE, NONE (+35 more)
+Cohesion: 0.08
+Nodes (25): Rect, towersFor(), noOverlaps(), overlaps(), BALCONY_DEPTH, BAY_DEPTH, BAY_WIDTH, CORE (+17 more)
 
 ### Community 144 - "Project Structure tree"
-Cohesion: 0.09
-Nodes (43): Archify architecture diagram: staff-to-service flow and tech stack, Architecture: staff personas, web app, API, shared core, AI, database, hosting, Bun API reading Postgres, Bun API and static file serving process, Case Messages And Documents From External Parties, CI checks gate the Render deploy, 1 backend service, 2 shared packages (+35 more)
+Cohesion: 0.08
+Nodes (43): AppLayout (mounts the tour), frontend/src/pages/ (one file per route), frontend/src/tour/ guided walkthrough, tourSteps.ts (data-tour anchors), Archify architecture diagram: staff-to-service flow and tech stack, Architecture: staff personas, web app, API, shared core, AI, database, hosting, Bun API reading Postgres, CI checks gate the Render deploy (+35 more)
 
 ### Community 145 - "assemble.sh Mux Phase"
 Cohesion: 0.11
 Nodes (18): Burned Subtitles, DEMO_FFPROBE (ffprobe on PATH), ffprobe executable, DEMO_MAX_DURATION (300), Reject a deliverable longer than this many seconds, DEMO_MAX_GAP_MS (1000), Max allowed gap between consecutive spoken lines (dead-air rule), DEMO_MIN_DURATION (240) (+10 more)
 
 ### Community 146 - "notificationStore.ts"
-Cohesion: 0.18
-Nodes (12): Gotcha: localStorage access is always wrapped in try/catch, Notification, emit(), Listener, listeners, loadNotifications(), notifications, profileId (+4 more)
+Cohesion: 0.19
+Nodes (11): Gotcha: localStorage access is always wrapped in try/catch, Notification, emit(), Listener, listeners, loadNotifications(), notifications, profileId (+3 more)
 
 ### Community 147 - "assistant.test.ts"
-Cohesion: 0.12
-Nodes (17): App, APPLICATIONS, ask(), BOOKING, chipsFor(), EVENTS, fakeJev(), makeApp() (+9 more)
+Cohesion: 0.11
+Nodes (19): packages_core_src_index_isodatetime, App, MAX_TOOL_ROUNDS, APPLICATIONS, ask(), BOOKING, chipsFor(), EVENTS (+11 more)
 
 ### Community 148 - "File Map"
-Cohesion: 0.11
-Nodes (26): AppLayout (mounts the tour), ballInCourt (who holds a case), buildClosedExportRows (pure, no DOM/network), Busiest Desk shortcut, components/case/ball.ts (labels, icons, owners), CaseQuickView.tsx (side sheet), ChartTooltipContent.tsx (recharts shell), createJevService / systemOne surface (+18 more)
+Cohesion: 0.16
+Nodes (17): ballInCourt (who holds a case), buildClosedExportRows (pure, no DOM/network), components/case/ball.ts (labels, icons, owners), CaseQuickView.tsx (side sheet), ChartTooltipContent.tsx (recharts shell), createJevService / systemOne surface, createProxySystemOne (Jev proxy client), DateField.tsx (shared Mortar date field) (+9 more)
 
 ### Community 149 - "Non-Functional Requirements"
-Cohesion: 0.12
-Nodes (31): Cache-First GET Routes, Scripted askBrain Fallback, Assistant Read-Only Tool Set, Demo Script As Acceptance, Design Standards Compliance, Direct Core ERP Integration (Out Of Scope), FR-12 High-Availability Offline Jev Fallback, FR-18 Jev Through A Local Model Proxy (+23 more)
+Cohesion: 0.16
+Nodes (23): Cache-First GET Routes, Demo Script As Acceptance, Design Standards Compliance, FR-12 High-Availability Offline Jev Fallback, FR-18 Jev Through A Local Model Proxy, FR-6 TypeSafe Jev Structured Message Extraction, JevMeta (source/stale/latencyMs), Jev Choice / Score / Noul Primitives (+15 more)
 
 ### Community 150 - "ChaseCard.tsx"
-Cohesion: 0.37
-Nodes (15): blockerIcon(), documentStepLabel(), AskAgain(), ChaseCard(), headlineBlocker(), ClockPill(), daysTitle(), ROW_GRID (+7 more)
+Cohesion: 0.20
+Nodes (23): OWNER_ROLE_LABELS, blockerIcon(), documentStepLabel(), AskAgain(), ChaseCard(), headlineBlocker(), ClockPill(), daysTitle() (+15 more)
 
 ### Community 151 - "jev/tsconfig.json"
 Cohesion: 0.33
@@ -906,28 +911,28 @@ Cohesion: 0.27
 Nodes (4): NarrateTests, CompletedProcess, Path, write_wav()
 
 ### Community 153 - "Personas"
-Cohesion: 0.17
-Nodes (20): Frontend Stack (React 19 + Vite + Tailwind 4 + shadcn/ui), Manager Persona (Home Route /chase), @mortar/core package, mortar.persona localStorage key, mortar.profile localStorage key, Personas, Mortar Product Definition, Route Map (+12 more)
-
-### Community 154 - "Mortar (Product Requirements)"
 Cohesion: 0.14
-Nodes (22): docs/DESIGN.md, Docs, frontend/src/globals.css (@theme tokens from DESIGN.md), docs/PRD.md, docs/PRODUCT.md, docs/TRD.md, Mortar (Product Requirements), Illustrative Impact, Not A Finding (+14 more)
+Nodes (23): Frontend Stack (React 19 + Vite + Tailwind 4 + shadcn/ui), Manager Persona (Home Route /chase), @mortar/core package, mortar.persona localStorage key, mortar.profile localStorage key, Personas, Mortar Product Definition, Route Map (+15 more)
+
+### Community 154 - "Technical Requirements Document: Mortar"
+Cohesion: 0.13
+Nodes (23): Data Retention section (docs/TRD.md#data-retention), Technical Requirements Document (docs/TRD.md), docs/DESIGN.md, Docs, frontend/src/globals.css (@theme tokens from DESIGN.md), docs/PRD.md, docs/PRODUCT.md, docs/TRD.md (+15 more)
 
 ### Community 155 - "Sales Chart: Showhouse Model"
 Cohesion: 0.14
 Nodes (13): Acceptance, Decisions, Delivery, Design System Amendments, Interaction, Out Of Scope, Sales Chart: Showhouse Model, Testing (+5 more)
 
-### Community 156 - "Agent Rules"
-Cohesion: 0.19
-Nodes (11): Run bun run check Then bun run format, GitHub Issues And Pull Requests (docs/agents/github.md), Read Existing Issues And PRs Rule, Graphify (docs/agents/graphify.md), Ask Graph Before Grepping / Refresh On Last Commit Rule, RTK (docs/agents/rtk.md), RTK Command Prefix Rule, Agent Rules (+3 more)
+### Community 156 - "Documents Index"
+Cohesion: 0.14
+Nodes (16): Run bun run check Then bun run format, Contributing (.github/CONTRIBUTING.md), Design (docs/DESIGN.md), Documents Index, Feature Ideas (docs/research/feature-ideas/README.md), Graphify (docs/agents/graphify.md), Ask Graph Before Grepping / Refresh On Last Commit Rule, Andrej Karpathy Skills (docs/agents/andrej-karpathy-skills.md) (+8 more)
 
-### Community 157 - "This Week. What We Need. (Synthetic-Data Boundary Before The Asks)"
-Cohesion: 0.06
-Nodes (57): A1 — Chin Hin's Leaks Follow The Same Order (test: rebuild loss reasons from closed files), A2 — Follow-Up Lifts Stalled Bookings From 20% To 40% Signed (test: assisted cohort vs ordinary follow-up), A3 — Staff Will Paste Banker Messages In Daily (test: one admin, two weeks), A4 — Bookings Can Start From A Spreadsheet Export (test: first upload, week one), BK-9001 (booking), BK-9006 (booking), Chin Hin Group Property (CHGP), Stale, Marked (shown with a stale tag) (+49 more)
+### Community 157 - "Sales Admin (persona)"
+Cohesion: 0.10
+Nodes (31): A3 — Staff Will Paste Banker Messages In Daily (test: one admin, two weeks), BK-9006 (booking), Stale, Marked (shown with a stale tag), Forecast (expected signings with a range — page rebuilt since 20 Sep), Live Demo — mortar-d18f.onrender.com, Decisions For You (Manager's Today — follow-up when a case runs past its expected time), 30-Day Verified SPA Rate (verified signed SPA within 30 days ÷ eligible bookings), Nurul Aina (Sales Admin staff, task owner) (+23 more)
 
-### Community 158 - "Industry Practitioner Survey (n=8)"
-Cohesion: 0.36
-Nodes (8): Booking Leakage, Evidence From Research And Industry, Inventory Lock, Ranked Causes Of Booking Leakage, Official And Industry Benchmarks, PJD Regency Sdn Bhd v Tribunal Tuntutan Pembeli Rumah (2021), Industry Practitioner Survey (n=8), The Problem And Its Cost
+### Community 158 - "Mortar Product Overview"
+Cohesion: 0.12
+Nodes (22): BK-nnnn ids stop before BK-9001, Gotcha: imported bookings are born booked, dated to the desks' today, simNow(REFERENCE_DATE), Beneficiaries Who Do Not Log In (Finance, Sales Director), Booking Leakage, Deliberately Not Users (buyers, agents, bankers, solicitors), Evidence From Research And Industry, Illustrative Impact, Not A Finding (+14 more)
 
 ### Community 160 - "server/tsconfig.json"
 Cohesion: 0.33
@@ -945,17 +950,17 @@ Nodes (12): booking-sheet-template.xlsx/.csv, checkBookingDraft, Add Bookings op
 Cohesion: 0.25
 Nodes (7): First Impression, Mortar: A Sales Director’s Roast, Report, Sharpenings, Ranked, The Roast, What Would Make Me Say Yes To A Pilot, Where The Demo Would Lose Me
 
-### Community 164 - "Functional Requirements"
-Cohesion: 0.16
-Nodes (17): Buyer Signals (responsiveness/hesitation), FR-20 Message Timing And Buyer Response, FR-24 Guided Walkthrough, FR-6 TypeSafe Jev Structured Message Extraction, FR-7 Next Action, Playbook Fit And Buyer Signals, Functional Requirements, Playbooks Illustrative Until A Named Reviewer Validates Them, JevMeta (source/stale/latencyMs) (+9 more)
+### Community 164 - "FR-7 Next Action, Playbook Fit And Buyer Signals"
+Cohesion: 0.27
+Nodes (10): Buyer Signals (responsiveness/hesitation), Assistant Read-Only Tool Set, FR-20 Message Timing And Buyer Response, FR-7 Next Action, Playbook Fit And Buyer Signals, Playbooks Illustrative Until A Named Reviewer Validates Them, JTBD: Guidance Retrieval, Message Sent On And Message Sent Time, MiniSearch Playbook Index (+2 more)
 
 ### Community 165 - "Persona: Legal Admin (home /legal)"
-Cohesion: 0.28
-Nodes (9): Legal queue section: Appointment Set, Not Signed, Funnel stage 4: SPA signed (buyer pays 10%), Legal queue section: No Appointment Yet, Persona: Legal Admin (home /legal), Demo profile: Legal Admin, Route /legal: SPA execution queue, Screenshot: the legal queue awaiting SPA execution, Sale & Purchase Agreement (SPA) (+1 more)
+Cohesion: 0.15
+Nodes (17): 48-hour screening of every booking, Forecast accuracy score sentence, Legal queue section: Appointment Set, Not Signed, Consequences worn openly, Forecast supporting document stack, Funnel stage 4: SPA signed (buyer pays 10%), Legal queue section: No Appointment Yet, Persona: Legal Admin (home /legal) (+9 more)
 
 ### Community 167 - "Checklist"
-Cohesion: 0.11
-Nodes (22): Fill In The Pull Request Template, Follow The Design Guide And Shared UI Components, Keep AI Agents On Task, Never Do These, Never Force-Push A Shared Branch, No Pushes Straight To main, Never Commit Real Buyer Data, Never Commit Secrets (+14 more)
+Cohesion: 0.16
+Nodes (16): Fill In The Pull Request Template, Follow The Design Guide And Shared UI Components, Never Do These, Never Force-Push A Shared Branch, No Pushes Straight To main, Never Commit Real Buyer Data, Never Commit Secrets, Show UI Changes With Screenshots (+8 more)
 
 ### Community 168 - "Acceptance Criteria (14)"
 Cohesion: 0.13
@@ -966,36 +971,36 @@ Cohesion: 0.25
 Nodes (7): First Impression, Mortar: A Finance Controller’s Roast, Report, Sharpenings, Ranked, The Roast, What Would Make Me Put It In The Board Pack, Where The Demo Would Lose Me
 
 ### Community 170 - "summarizeCases"
-Cohesion: 0.12
-Nodes (15): frontend_src_components_bookings_bookingjourney_bookingjourney, journeyOf(), modelFor(), b, booked, ev(), find(), FOUR (+7 more)
+Cohesion: 0.08
+Nodes (28): frontend_src_components_bookings_bookingjourney_bookingjourney, journeyOf(), modelFor(), b, booked, ev(), find(), FOUR (+20 more)
 
 ### Community 171 - "schedule.py"
 Cohesion: 0.47
 Nodes (5): deconflict(), duration_ms(), main(), Prevent narration collisions and reject speech that crosses a visual beat. A…, Push starts later so no line is still speaking when the next begins. Pure so it…
 
 ### Community 172 - "generate() Stage-Transition Monte Carlo"
-Cohesion: 0.12
-Nodes (33): Bank Application Chains (1-3 Per Booking), Baseline Bookings BK-0001..BK-0140, Demo Data Add/Delete Retention, Canonical 140 Generated Bookings Demo Seed, Four Demo `meta` Keys, demo_seed Provenance Flag, Synthetic Names, NRIC And Phone Numbers, Document Deficit Loop (~35%) (+25 more)
+Cohesion: 0.09
+Nodes (42): Baseline Bookings BK-0001..BK-0140, Demo Data Add/Delete Retention, Canonical 140 Generated Bookings Demo Seed, Four Demo `meta` Keys, demo_seed Provenance Flag, Synthetic Names, NRIC And Phone Numbers, Document Deficit Loop (~35%), Fixed Reference Time (REFERENCE_DATE = 2026-09-18) (+34 more)
 
 ### Community 173 - "Manager (persona)"
-Cohesion: 0.17
-Nodes (26): Manager (persona), Ask Mortar Renamed To Ask MortarAI, Closed, No Update Yet (A Ticked Box Is Never An Answer), Decisions For You (Manager Today Queue), Follow-Up Owner And Stalled Booking Value On Team, FR-14 Persona Navigation And Page Routing, FR-22 Add Bookings Intake, Header Profile Menu (+18 more)
+Cohesion: 0.13
+Nodes (34): Manager (persona), Ask Mortar Renamed To Ask MortarAI, Closed, No Update Yet (A Ticked Box Is Never An Answer), Scripted askBrain Fallback, Decisions For You (Manager Today Queue), Follow-Up Owner And Stalled Booking Value On Team, Forecast Document Stack (#54), Forecast Documents Panel Removed (+26 more)
 
 ### Community 174 - ".prettierrc.json"
 Cohesion: 0.29
 Nodes (6): overrides, printWidth, $schema, semi, singleQuote, trailingComma
 
-### Community 176 - "AskPanel.tsx"
-Cohesion: 0.14
-Nodes (16): AskPanel(), Citations(), IMAGE_TYPES, Mascot(), readableSize(), Turn, renderPanel(), strictPanel() (+8 more)
+### Community 176 - "usePersona"
+Cohesion: 0.09
+Nodes (47): askMortarAI(), AskPanel(), Citations(), IMAGE_TYPES, Mascot(), readableSize(), Turn, renderPanel() (+39 more)
 
-### Community 177 - "scopeSnapshot"
-Cohesion: 0.24
-Nodes (12): Review Focus, Sales Chart Plan 1: Core And Server, Task 1: Numbering And Layout, Task 4: Scoped Units In The Snapshot, Task 5: Server Settings And Demo Reset, Task 7: Docs, Verification And The Pull Request, Data Flow, scopeSnapshot() (+4 more)
+### Community 177 - "src/projectSettings.ts"
+Cohesion: 0.16
+Nodes (16): Review Focus, Sales Chart Plan 1: Core And Server, Task 1: Numbering And Layout, Task 4: Scoped Units In The Snapshot, Task 5: Server Settings And Demo Reset, Task 7: Docs, Verification And The Pull Request, Data Flow, scopeSnapshot() (+8 more)
 
 ### Community 178 - "proof.test.mjs"
-Cohesion: 0.14
-Nodes (8): ref_node_assert, ref_node_test, BK_MESSAGES, verifyCleanSeed(), openDemoSession(), cleanEvents, SEEDED_MESSAGES, WALK_BEATS
+Cohesion: 0.19
+Nodes (5): ref_node_assert, ref_node_test, cleanEvents, SEEDED_MESSAGES, WALK_BEATS
 
 ### Community 179 - "core/tsconfig.json"
 Cohesion: 0.50
@@ -1013,53 +1018,57 @@ Nodes (3): Path, SubtitleLayoutTests, write_silence()
 Cohesion: 0.20
 Nodes (10): 5. Component Specifications, Action Group And Mortar AI Alternative, Booking Details Disclosure, Manager Decision Row And Support, Queue Toolbar, Recent Bookings, Today Overview, Today Views (+2 more)
 
-### Community 184 - "BookingPipelineFlow.tsx"
+### Community 184 - "Read Existing Issues And PRs Rule"
 Cohesion: 0.22
-Nodes (8): BookingPipelineFlowProps, PipelineCounts, PipelineSelection, PipelineStageCounts, PipelineStageId, StepConfig, STEPS, MOCK_COUNTS
+Nodes (9): GitHub Issues And Pull Requests (docs/agents/github.md), Read Existing Issues And PRs Rule, Before Opening A Pull Request, Before Opening An Issue, GitHub Issues And Pull Requests, Check For Duplicates And Conflicts Before Opening An Issue, Check Open Pull Requests For Overlap, Duplicate And Conflict Check (+1 more)
 
-### Community 186 - "Gotcha: shared settings and inventory"
-Cohesion: 0.50
-Nodes (5): blockPrefix legacy read alongside blocks, Atomic duplicate-unit protection, Gotcha: shared settings and inventory, Inventory API (held project/unit pairs, no buyer names), Project settings (server-held, Manager-only)
+### Community 186 - "FR-1 Canonical Simulation Dataset Generation"
+Cohesion: 0.33
+Nodes (9): Cohort Result: 30-Day Verified SPA Rate For An Intake, DEFAULT_ASSUMPTIONS Generator Parameters (Not A Forecast Panel), FR-10 Booking-Backed Forecast Documents, FR-1 Canonical Simulation Dataset Generation, NFR-6 PRNG Repeatability, Assumption Source Tags, US-17 Where Bookings Are Waiting, US-18 Lost Bookings (+1 more)
 
-### Community 188 - "ChaseCard.test.tsx"
-Cohesion: 0.24
-Nodes (4): NextStep, booking(), jevMove(), renderCard()
+### Community 188 - "proof.mjs"
+Cohesion: 0.39
+Nodes (3): BK_MESSAGES, verifyCleanSeed(), openDemoSession()
 
-### Community 189 - "types.ts"
-Cohesion: 0.05
-Nodes (70): A Twelve-Week Pilot On One Project, One Primary Number, With Guardrails, Proving It Worked, What The Evidence Supports, buyerConcern And valuationShortfall On CaseSummary, notifications, STORIES, managerSuggestions() (+62 more)
+### Community 189 - "cases.ts"
+Cohesion: 0.07
+Nodes (56): What The Evidence Supports, managerSuggestions(), assumptions, booking, event(), snapshot(), canManageTaskStatus(), addFarahOverdueExample() (+48 more)
 
 ### Community 194 - "ChartTooltipContent.tsx"
 Cohesion: 0.28
 Nodes (6): ChartTooltipContentProps, TooltipEntry, currencyFormatter, formatCurrency(), formatTooltipCurrency(), numberFormatter
 
-### Community 201 - "forecastInsights() supplies forecast reports"
-Cohesion: 0.17
-Nodes (15): brain/helpers.ts isOpen filter, deriveCase (computes open and live), forecastInsights() supplies forecast reports, Forecast document card (Open Document, Ask MortarAI), Forecast document stack (#54/#61, chips, below headline figures), Gotcha: Forecast cohort and accuracy need the dataset and a full-reach view, Gotcha: forecast documents follow the figures, Gotcha: forecast reports read one calculation (+7 more)
+### Community 201 - "askBrain (scripted fallback)"
+Cohesion: 0.29
+Nodes (10): askBrain (scripted fallback), brain/helpers.ts isOpen filter, brain.test.ts pins Ask's stalled set, deriveCase (computes open and live), Gotcha: keyword score alone does not gate a question, Gotcha: open is not live, HORIZON_DAYS (30), matchQuestion (ranks on query coverage) (+2 more)
 
-### Community 203 - "managerQueue.ts"
-Cohesion: 0.22
-Nodes (8): ManagerCase, OverdueCase, packages_core_src_index_currentcaseassignee, packages_core_src_index_managersuggestions, packages_core_src_index_staffprofile, packages_core_src_index_waitingsuggestion, WaitingSuggestion, StaffProfile
+### Community 203 - "ExpandableViewport.tsx"
+Cohesion: 0.43
+Nodes (5): ControlButton(), ExpandableViewport(), ViewportMode, Harness(), react-dom
 
 ### Community 207 - "frontend/package.json"
 Cohesion: 0.07
-Nodes (26): @mortar/core, typescript, vitest, license, name, private, type, clsx (+18 more)
+Nodes (30): @mortar/core, typescript, vitest, license, name, private, type, clsx (+22 more)
 
-### Community 216 - "Tests area"
-Cohesion: 0.29
-Nodes (7): banks.test.ts (reversal, ledger, bank clocks), .github/workflows/ci.yml, Gotcha: DB integration tests require TEST_DATABASE_URL, mortar-test Neon project (team test DB), sim/order.test.ts (same-day event ordering), sim/stage.test.ts (SPA-gated progression), Tests area
+### Community 216 - "packages_core_src_index_persona"
+Cohesion: 0.22
+Nodes (8): banks.test.ts (reversal, ledger, bank clocks), .github/workflows/ci.yml, Gotcha: DB integration tests require TEST_DATABASE_URL, mortar-test Neon project (team test DB), sim/order.test.ts (same-day event ordering), sim/stage.test.ts (SPA-gated progression), Tests area, packages_core_src_index_persona
 
 ### Community 237 - "SalesChartPage.tsx"
-Cohesion: 0.06
-Nodes (51): Booking Owner picker (?soldBy=), Booking Owner Select (Never Sold By), Booking Owner Picker (AC-25.9), Task 3: The Unit Island On The Sales Chart, quickViewRow(), BuildingBoundary, activeUnsigned(), bookedAndSigned() (+43 more)
+Cohesion: 0.08
+Nodes (45): Booking Owner picker (?soldBy=), Step 2: Release Review Unit A-03A-03A (BK-0017), Hold A Financing Review, Booking Owner Select (Never Sold By), Booking Owner Picker (AC-25.9), Release Review Basis, Booking Price And Booked On, formatDays(), BuildingBoundary, activeUnsigned() (+37 more)
 
-### Community 238 - "Profile Sessions And Shared Configuration"
-Cohesion: 0.21
-Nodes (19): System Prompt Reflects Persona Desk, DELETE /api/session (Clear Cookie), Missing Sessions Fail Closed, Five Named Demo Profiles, frontend/src/lib/persona.tsx Persona Definitions, GET /api/session (Read Cookie), GET /api/settings, Manager Persona (Cross-Department Access) (+11 more)
+### Community 238 - "bookings Table"
+Cohesion: 0.13
+Nodes (33): POST /api/bookings/import, Gotcha: closing a task records what happened, Task Writes Share A Natural-Key Advisory Lock, System Prompt Reflects Persona Desk, ballInCourt First-Match Order, bookings.created_at Entry Time Semantics, bookings Table, currentCaseAssignee Responsibility Resolution (+25 more)
 
-### Community 239 - "Review Focus"
-Cohesion: 0.33
-Nodes (6): Global Constraints, Review Focus, Sales Chart Plan 3: The Building View, Task 1: Dependencies And Layout, Task 2: The Scene, The Switch And The Fallback, Task 3: The Design Exception, Docs And The Pull Request
+### Community 239 - "canUseWebGL"
+Cohesion: 0.22
+Nodes (7): Global Constraints, Review Focus, Sales Chart Plan 3: The Building View, Task 1: Dependencies And Layout, Task 2: The Scene, The Switch And The Fallback, Task 3: The Design Exception, Docs And The Pull Request, canUseWebGL()
+
+### Community 240 - "ProfileMenu.test.tsx"
+Cohesion: 0.40
+Nodes (3): LocationProbe(), mocks, renderMenu()
 
 ### Community 244 - "scripts"
 Cohesion: 0.29
@@ -1069,25 +1078,29 @@ Nodes (7): scripts, build, dev, preview, template:bookings, test, typecheck
 Cohesion: 0.25
 Nodes (7): First Impression, Mortar: A Sales Administration Executive’s Roast, Report, Sharpenings, Ranked, The Roast, What Would Make Me Use It Every Morning, Where My Day Would Snag
 
-### Community 246 - "Global Constraints"
-Cohesion: 0.25
-Nodes (7): Global Constraints, Global Constraints, Review Focus, Showhouse Towers Implementation Plan, Task 1: The Tower Model, project(), unit()
+### Community 246 - "Task 2: Draw The Towers"
+Cohesion: 0.22
+Nodes (7): Global Constraints, Review Focus, Showhouse Towers Implementation Plan, Task 2: Draw The Towers, sceneColors, TOKENS, modelKey()
 
 ### Community 247 - "api.ts"
-Cohesion: 0.10
-Nodes (27): addDemoData(), ApiError, askAssistant(), askAssistantStream(), AssistantAnswer, deleteBooking(), deleteDemoData(), extractMessage() (+19 more)
+Cohesion: 0.08
+Nodes (30): EXTRACTION, MESSAGE, PROPOSAL, addDemoData(), ApiError, askAssistant(), askAssistantStream(), AssistantAnswer (+22 more)
 
 ### Community 248 - "Andrej Karpathy Skills"
-Cohesion: 0.29
-Nodes (7): Andrej Karpathy Skills (docs/agents/andrej-karpathy-skills.md), Think Before Coding / Surgical Changes Rule, 1. Think Before Coding, 2. Simplicity First, 3. Surgical Changes, 4. Goal-Driven Execution, Andrej Karpathy Skills
+Cohesion: 0.40
+Nodes (5): 1. Think Before Coding, 2. Simplicity First, 3. Surgical Changes, 4. Goal-Driven Execution, Andrej Karpathy Skills
 
 ### Community 249 - "Gotcha: named profiles define data access"
-Cohesion: 0.31
-Nodes (11): canManageTaskStatus (exact owner name and department, Manager override, booking must be accessible), Gotcha: booking imports require Sales Admin or Manager (#80), Gotcha: named profiles define data access, Gotcha: task status changes require the named assignee or Manager (#81), Hiding the Add Bookings page is not the authorization boundary, A request body claiming another role does not widen access, Import API session-profile gate (403 for Loan and Legal Admin), Profile id header must match the session (+3 more)
+Cohesion: 0.23
+Nodes (14): canManageTaskStatus (exact owner name and department, Manager override, booking must be accessible), Gotcha: booking imports require Sales Admin or Manager (#80), Gotcha: named profiles define data access, Gotcha: task status changes require the named assignee or Manager (#81), Hiding the Add Bookings page is not the authorization boundary, A request body claiming another role does not widen access, Import API session-profile gate (403 for Loan and Legal Admin), Profile id header must match the session (+6 more)
 
-### Community 253 - "vite.config.ts"
+### Community 253 - "ref_node_fs"
+Cohesion: 0.33
+Nodes (4): css, sources(), SRC, ref_node_fs
+
+### Community 257 - "Forecast document stack (#54/#61, chips, below headline figures)"
 Cohesion: 0.40
-Nodes (4): ref_path, @tailwindcss/vite, vite, @vitejs/plugin-react
+Nodes (5): Forecast document card (Open Document, Ask MortarAI), Forecast document stack (#54/#61, chips, below headline figures), Gotcha: forecast documents follow the figures, Manager Suggestions view, Missed SPA appointment one-working-day grace (SPA_MISSED_AFTER_WORK_DAYS)
 
 ## Ambiguous Edges - Review These
 - `Do Not Say: IFCA Is Chin Hin's System` → `Claim: 7 Of 8 Name Loan Rejection The Biggest Cause`  [AMBIGUOUS]
@@ -1100,8 +1113,8 @@ Nodes (4): ref_path, @tailwindcss/vite, vite, @vitejs/plugin-react
   docs/demo/pitch-script.md · relation: conceptually_related_to
 
 ## Knowledge Gaps
-- **1162 isolated node(s):** `$schema`, `printWidth`, `singleQuote`, `semi`, `trailingComma` (+1157 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1659 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **1165 isolated node(s):** `$schema`, `printWidth`, `singleQuote`, `semi`, `trailingComma` (+1160 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1670 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **63 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
@@ -1115,9 +1128,9 @@ _Questions this graph is uniquely positioned to answer:_
   _Edge tagged AMBIGUOUS (relation: references) - confidence is low._
 - **What is the exact relationship between `Kabel DXP Weekly Check-In, 29 September 2026` and `Chin Hin Group Property Berhad (CHGP)`?**
   _Edge tagged AMBIGUOUS (relation: conceptually_related_to) - confidence is low._
-- **Why does `AGENTS.md` connect `Personas` to `Project Structure tree`, `About The Project section`, `Documents Index`, `Agent Rules`?**
-  _High betweenness centrality (0.070) - this node is a cross-community bridge._
-- **Why does `Documents Index` connect `Documents Index` to `Andrej Karpathy Skills`, `Personas`, `Agent Rules`, `Mortar Notes For Agents`?**
-  _High betweenness centrality (0.053) - this node is a cross-community bridge._
-- **Why does `Keep It Current` connect `Keep It Current` to `Checklist`?**
-  _High betweenness centrality (0.050) - this node is a cross-community bridge._
+- **Why does `AGENTS.md` connect `Personas` to `Project Structure tree`, `About The Project section`, `Documents Index`?**
+  _High betweenness centrality (0.059) - this node is a cross-community bridge._
+- **Why does `Documents Index` connect `Documents Index` to `Mortar Notes For Agents`, `Agent Skills`, `Read Existing Issues And PRs Rule`, `Personas`, `Technical Requirements Document: Mortar`?**
+  _High betweenness centrality (0.041) - this node is a cross-community bridge._
+- **Why does `Agent Rules` connect `Documents Index` to `Read Existing Issues And PRs Rule`, `Personas`?**
+  _High betweenness centrality (0.039) - this node is a cross-community bridge._
