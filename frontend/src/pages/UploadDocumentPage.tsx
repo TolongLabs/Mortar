@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils'
 
 const MAX_BYTES = 15 * 1024 * 1024
 const ALLOWED = /\.(pdf|jpe?g|png|docx)$/i
-const HAS_EXTENSION = /[^.]\.[^.]+$/
+const HAS_EXTENSION = /[^.]\.[^.\s]+$/
 const REFUSAL = 'Upload a JPG, PNG, PDF or Word file.'
 
 type Phase =
