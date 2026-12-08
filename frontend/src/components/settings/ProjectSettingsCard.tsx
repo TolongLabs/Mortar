@@ -18,10 +18,22 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { InfoTooltip } from '@/components/ui/InfoTooltip'
 import { notify } from '@/components/ui/toastConfig'
 
-export function ProjectSettingsCard() {
+// Trims, drops empty entries and repeats; used while typing (preview) and on blur (tidy).
+const parseBlocks = (text: string) => [
+  ...new Set(
+    text
+      .split(',')
+      .map((value) => value.trim())
+      .filter(Boolean)
+  )
+]
+
+export function ProjectSettingsCard({ onSaved }: { onSaved?: () => void | Promise<void> } = {}) {
   const { profile } = usePersona()
   const { settings, loading, error, updateSettings } = useProjectSettings()
   const [draftChanges, setDraftChanges] = useState<ProjectSettings | null>(null)
+  // Raw Blocks text while the user types, so commas and spaces are not reformatted under the cursor.
+  const [blocksText, setBlocksText] = useState<string | null>(null)
   const draft = draftChanges ?? settings
   const dirty = draftChanges !== null
   const [saving, setSaving] = useState(false)
@@ -51,7 +63,9 @@ export function ProjectSettingsCard() {
       normalized.blockPrefix = normalized.blocks[0] ?? ''
       await updateSettings(normalized)
       setDraftChanges(null)
+      setBlocksText(null)
       notify.success('Project Settings Saved.')
+      await onSaved?.()
     } catch (cause) {
       notify.error(cause instanceof Error ? cause.message : 'Project Settings Could Not Be Saved.')
     } finally {
@@ -59,6 +73,7 @@ export function ProjectSettingsCard() {
     }
   }
   const reset = () => {
+    setBlocksText(null)
     setDraftChanges({ ...DEFAULT_PROJECT_SETTINGS, projectName: settings.projectName })
   }
   const preview = formatUnitRangeDescription(draft)
@@ -101,13 +116,16 @@ export function ProjectSettingsCard() {
               <Label htmlFor="setting-blocks">Blocks</Label>
               <Input
                 id="setting-blocks"
-                value={(draft.blocks ?? (draft.blockPrefix ? [draft.blockPrefix] : [])).join(', ')}
-                onChange={(e) =>
-                  change(
-                    'blocks',
-                    e.target.value.split(',').map((value) => value.trim())
-                  )
-                }
+                value={blocksText ?? (draft.blocks ?? (draft.blockPrefix ? [draft.blockPrefix] : [])).join(', ')}
+                onChange={(e) => {
+                  setBlocksText(e.target.value)
+                  change('blocks', parseBlocks(e.target.value))
+                }}
+                onBlur={() => {
+                  if (blocksText === null) return
+                  change('blocks', parseBlocks(blocksText))
+                  setBlocksText(null)
+                }}
                 placeholder="A, B, C"
                 className="h-9"
               />
