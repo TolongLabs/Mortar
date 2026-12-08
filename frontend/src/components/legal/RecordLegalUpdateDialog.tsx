@@ -11,7 +11,7 @@
  */
 
 import type { Booking, CaseSummary } from '@mortar/core'
-import { RecordUpdateForm } from '@/components/bookings/RecordUpdateForm'
+import { RecordUpdateForm, type PartialSaveDetail } from '@/components/bookings/RecordUpdateForm'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
 /** The two legal updates a queue can offer, in the wording the button uses. */
@@ -31,6 +31,9 @@ export function RecordLegalUpdateDialog({
   reportedBy,
   onRecorded,
   onPartialSaved,
+  saving = false,
+  onSavingChange,
+  isTargetEligible,
   open,
   onOpenChange
 }: {
@@ -45,7 +48,12 @@ export function RecordLegalUpdateDialog({
   /** Clears selection, closes the dialog and re-reads the snapshot once saved. */
   onRecorded: () => Promise<void>
   /** Updates selection and refreshes if a multi-booking save stops partway through. */
-  onPartialSaved?: (savedIds: string[]) => Promise<void> | void
+  onPartialSaved?: (savedIds: string[], detail?: PartialSaveDetail) => Promise<void> | void
+  /** Held above the dialog while saving so Escape, outside click and Close do nothing. */
+  saving?: boolean
+  onSavingChange?: (saving: boolean) => void
+  /** Checked before each post in a batch so bookings that left this queue are skipped. */
+  isTargetEligible?: (bookingId: string) => boolean
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
@@ -55,8 +63,24 @@ export function RecordLegalUpdateDialog({
   const primary = bookings[0]
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && saving) return
+        onOpenChange(next)
+      }}
+    >
+      <DialogContent
+        onEscapeKeyDown={(e) => {
+          if (saving) e.preventDefault()
+        }}
+        onPointerDownOutside={(e) => {
+          if (saving) e.preventDefault()
+        }}
+        onInteractOutside={(e) => {
+          if (saving) e.preventDefault()
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{reschedule ? 'Reschedule The SPA Appointment' : copy.title}</DialogTitle>
           <DialogDescription>
@@ -66,7 +90,7 @@ export function RecordLegalUpdateDialog({
           </DialogDescription>
         </DialogHeader>
         <RecordUpdateForm
-          key={`${kind}-${reschedule}`}
+          key={`${kind}-${reschedule}-${bookings.map((b) => b.id).join(',')}`}
           booking={primary}
           bookings={bookings}
           applications={summary.applications}
@@ -76,6 +100,10 @@ export function RecordLegalUpdateDialog({
           onRecorded={onRecorded}
           onPartialSaved={onPartialSaved}
           initialKind={kind}
+          lockKind
+          saving={saving}
+          onSavingChange={onSavingChange}
+          isTargetEligible={isTargetEligible}
         />
       </DialogContent>
     </Dialog>

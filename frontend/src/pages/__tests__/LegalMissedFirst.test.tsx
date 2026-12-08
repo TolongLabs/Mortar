@@ -152,7 +152,9 @@ describe('LegalPage missed appointments (A37)', () => {
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('Reschedule The SPA Appointment')).toBeTruthy()
     expect(within(dialog).getByText('BK-MISSOLD · A-01-03 · Raymond Tan Wei Hong')).toBeTruthy()
-    expect(within(dialog).getByRole('combobox', { name: 'What Happened' }).textContent).toContain('SPA Appointment Set')
+    // The Legal dialog locks the update to the action chosen: it is shown, never a chooser.
+    expect(within(dialog).queryByRole('combobox', { name: 'What Happened' })).toBeNull()
+    expect(within(dialog).getByText('SPA Appointment Set')).toBeTruthy()
 
     fireEvent.click(within(dialog).getByLabelText('Appointment Date', { selector: 'button' }))
     fireEvent.click(await within(dialog).findByLabelText('Monday, September 21st, 2026'))
@@ -179,6 +181,8 @@ describe('LegalPage missed appointments (A37)', () => {
     dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('Record The SPA Signing')).toBeTruthy()
     expect(within(dialog).getByText('BK-MISSOLD · A-01-03 · Raymond Tan Wei Hong')).toBeTruthy()
-    expect(within(dialog).getByRole('combobox', { name: 'What Happened' }).textContent).toContain('SPA Signed')
+    // The Legal dialog locks the update to the action chosen: it is shown, never a chooser.
+    expect(within(dialog).queryByRole('combobox', { name: 'What Happened' })).toBeNull()
+    expect(within(dialog).getByText('SPA Signed')).toBeTruthy()
   })
 })

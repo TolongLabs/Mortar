@@ -8,7 +8,7 @@
  * a case that reaches `lo_issued` and stops had no clock on it at all, and the
  * longest-sitting ones were hidden behind the forecast's 30-day horizon.
  */
-import { useEffect, useMemo, useState, type ComponentProps } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react'
 import {
   Banknote,
   CalendarClock,
@@ -82,7 +82,13 @@ export function LegalPage() {
   const firms = useMemo(() => firmLoad(rows), [rows])
   const { selectedIds, toggle, toggleAll, clear } = useRowSelection()
   const [exporting, setExporting] = useState(false)
-  const [recording, setRecording] = useState<{ kind: LegalUpdateKind; reschedule: boolean } | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [recording, setRecording] = useState<{
+    kind: LegalUpdateKind
+    reschedule: boolean
+    bookingIds: string[]
+  } | null>(null)
+  const reconcileQueueRef = useRef<{ kind: LegalUpdateKind; reschedule: boolean } | null>(null)
 
   const validIds = useMemo(() => new Set(rows.map((r) => r.booking.id)), [rows])
   useEffect(() => {
@@ -111,6 +117,60 @@ export function LegalPage() {
     () => queueRows.filter((r) => selectedIds.includes(r.booking.id)),
     [queueRows, selectedIds]
   )
+  const noAppointmentIds = useMemo(() => new Set(noAppointmentRows.map((r) => r.booking.id)), [noAppointmentRows])
+  const appointmentSetIds = useMemo(() => new Set(appointmentSetRows.map((r) => r.booking.id)), [appointmentSetRows])
+  const queueIdsFor = useCallback(
+    (kind: LegalUpdateKind, reschedule: boolean) =>
+      kind === 'spa_appointment_set' && !reschedule ? noAppointmentIds : appointmentSetIds,
+    [noAppointmentIds, appointmentSetIds]
+  )
+  const queueIdsRef = useRef({ noAppointmentIds, appointmentSetIds })
+  useEffect(() => {
+    queueIdsRef.current = { noAppointmentIds, appointmentSetIds }
+  })
+
+  const isTargetInQueue = useCallback(
+    (bookingId: string) => {
+      if (!recording) return false
+      const ids =
+        recording.kind === 'spa_appointment_set' && !recording.reschedule
+          ? queueIdsRef.current.noAppointmentIds
+          : queueIdsRef.current.appointmentSetIds
+      return ids.has(bookingId)
+    },
+    [recording]
+  )
+
+  useEffect(() => {
+    if (!saving) return
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [saving])
+
+  // A pending action is only good for the rows it was opened on: drop it as
+  // soon as one leaves its queue or the selection changes, so it can never
+  // reopen on other bookings.
+  if (recording && !saving) {
+    const allowed = queueIdsFor(recording.kind, recording.reschedule)
+    const allInQueue = recording.bookingIds.every((id) => allowed.has(id))
+    const sameSelection =
+      selectedIds.length === recording.bookingIds.length && recording.bookingIds.every((id) => selectedIds.includes(id))
+    if (!allInQueue || !sameSelection) setRecording(null)
+  }
+
+  useEffect(() => {
+    if (saving || !reconcileQueueRef.current) return
+    const { kind, reschedule } = reconcileQueueRef.current
+    reconcileQueueRef.current = null
+    const allowed = queueIdsFor(kind, reschedule)
+    const leftQueue = selectedIds.filter((id) => !allowed.has(id))
+    if (leftQueue.length > 0) toggleAll(leftQueue, false)
+  }, [saving, queueIdsFor, selectedIds, toggleAll])
+
   const allNoAppointment = selectedRows.every((r) => r.summary.daysSinceSpaSet === null)
   const allAppointmentSet = selectedRows.every((r) => r.summary.daysSinceSpaSet !== null)
 
@@ -244,39 +304,66 @@ export function LegalPage() {
               </section>
             </>
           )}
-          <SelectionIsland count={selectedRows.length} label="Selected bookings actions" onClear={clear}>
+          <SelectionIsland
+            count={selectedRows.length}
+            label="Selected bookings actions"
+            onClear={() => {
+              if (!saving) clear()
+            }}
+          >
             <TooltipProvider delayDuration={300}>
               <IslandAction
-                disabled={exporting}
+                disabled={exporting || saving}
                 disabledReason={allNoAppointment ? undefined : 'Only For Bookings With No Appointment Yet'}
-                onClick={() => setRecording({ kind: 'spa_appointment_set', reschedule: false })}
+                onClick={() =>
+                  setRecording({
+                    kind: 'spa_appointment_set',
+                    reschedule: false,
+                    bookingIds: selectedRows.map((r) => r.booking.id)
+                  })
+                }
               >
                 <CalendarPlus aria-hidden="true" /> {LEGAL_UPDATES.spa_appointment_set.label}
               </IslandAction>
               <IslandAction
-                disabled={exporting}
+                disabled={exporting || saving}
                 disabledReason={allAppointmentSet ? undefined : 'Only For Bookings With An Appointment Set'}
-                onClick={() => setRecording({ kind: 'spa_signed', reschedule: false })}
+                onClick={() =>
+                  setRecording({
+                    kind: 'spa_signed',
+                    reschedule: false,
+                    bookingIds: selectedRows.map((r) => r.booking.id)
+                  })
+                }
               >
                 <FileSignature aria-hidden="true" /> {LEGAL_UPDATES.spa_signed.label}
               </IslandAction>
               <IslandAction
-                disabled={exporting}
+                disabled={exporting || saving}
                 disabledReason={allAppointmentSet ? undefined : 'Only For Bookings With An Appointment Set'}
-                onClick={() => setRecording({ kind: 'spa_appointment_set', reschedule: true })}
+                onClick={() =>
+                  setRecording({
+                    kind: 'spa_appointment_set',
+                    reschedule: true,
+                    bookingIds: selectedRows.map((r) => r.booking.id)
+                  })
+                }
               >
                 <CalendarClock aria-hidden="true" /> Reschedule
               </IslandAction>
             </TooltipProvider>
-            <Button size="sm" variant="secondary" disabled={exporting} onClick={() => void exportSelected()}>
+            <Button size="sm" variant="secondary" disabled={exporting || saving} onClick={() => void exportSelected()}>
               <Download aria-hidden="true" /> Export To Excel
             </Button>
           </SelectionIsland>
           {recording && selectedRows.length > 0 && (
             <RecordLegalUpdateDialog
               open
+              saving={saving}
+              onSavingChange={setSaving}
+              isTargetEligible={isTargetInQueue}
               onOpenChange={(next) => {
-                if (!next) setRecording(null)
+                if (!next && !saving) setRecording(null)
               }}
               bookings={selectedRows.map((r) => r.booking)}
               kind={recording.kind}
@@ -285,13 +372,17 @@ export function LegalPage() {
               referenceDate={referenceDate}
               reportedBy={reviewer}
               onRecorded={async () => {
+                await refresh()
                 clear()
                 setRecording(null)
-                await refresh()
               }}
-              onPartialSaved={async (savedIds) => {
-                toggleAll(savedIds, false)
+              onPartialSaved={async (savedIds, detail) => {
+                if (savedIds.length > 0) toggleAll(savedIds, false)
+                if (detail?.unknown && recording) {
+                  reconcileQueueRef.current = { kind: recording.kind, reschedule: recording.reschedule }
+                }
                 await refresh()
+                if (detail?.unknown) setRecording(null)
               }}
             />
           )}

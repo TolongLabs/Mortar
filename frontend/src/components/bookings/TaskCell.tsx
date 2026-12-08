@@ -2,7 +2,8 @@
  * The bookings table's last column: is anyone already chasing this booking?
  *
  * - An open task shows as Task Open, with what, when and who on hover.
- * - With none, the cell shows the empty-value mark. Create Tasks on the
+ * - With none for this step, any open tasks on other steps show as plain text.
+ * - With none at all, the cell shows the empty-value mark. Create Tasks on the
  *   action island is the one way to add tasks from the table.
  */
 
@@ -11,8 +12,17 @@ import { formatDate } from '@/components/case/format'
 import { StatusPill } from '@/components/ui/status-pill'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 
-export function TaskCell({ openTask }: { openTask: Task | null }) {
-  if (!openTask) return <span className="text-[13px] text-muted-foreground">—</span>
+export function TaskCell({ openTask, otherOpen = 0 }: { openTask: Task | null; otherOpen?: number }) {
+  if (!openTask) {
+    if (otherOpen > 0) {
+      return (
+        <span className="text-[13px] text-muted-foreground">
+          {otherOpen} Other {otherOpen === 1 ? 'Task' : 'Tasks'} Open
+        </span>
+      )
+    }
+    return <span className="text-[13px] text-muted-foreground">—</span>
+  }
 
   const detail = `${openTask.title} · Due ${formatDate(openTask.dueOn)} · ${openTask.ownerName}`
   return (

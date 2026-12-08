@@ -126,7 +126,7 @@ export function BookingsTable({
         </TableRow>
       </TableHeader>
       <TableBody>
-        {rows.map(({ booking, summary, confirmedKinds, openTask }) => {
+        {rows.map(({ booking, summary, confirmedKinds, openTask, otherOpen }) => {
           const bic = ballInCourt(summary)
           const isWaitingOnRed = bic.holder !== null && bic.stalled
           const isAgeRed = summary.stallReasons.length > 0 && !isWaitingOnRed
@@ -191,7 +191,7 @@ export function BookingsTable({
               </TableCell>
               <TableCell className="text-right tabular-nums">{formatRm(booking.priceRm)}</TableCell>
               <TableCell>
-                <TaskCell openTask={openTask} />
+                <TaskCell openTask={openTask} otherOpen={otherOpen} />
               </TableCell>
             </TableRow>
           )

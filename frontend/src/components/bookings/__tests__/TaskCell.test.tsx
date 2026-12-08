@@ -46,4 +46,16 @@ describe('TaskCell', () => {
     expect(screen.getByText('\u2014')).toBeTruthy()
     expect(screen.queryByRole('button')).toBeNull()
   })
+
+  it('shows other open tasks as plain text without a button when no task is open for the current step', () => {
+    const { rerender } = render(<TaskCell openTask={null} otherOpen={1} />)
+
+    expect(screen.getByText('1 Other Task Open')).toBeTruthy()
+    expect(screen.queryByRole('button')).toBeNull()
+
+    rerender(<TaskCell openTask={null} otherOpen={2} />)
+
+    expect(screen.getByText('2 Other Tasks Open')).toBeTruthy()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
 })

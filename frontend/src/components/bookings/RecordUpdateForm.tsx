@@ -20,12 +20,12 @@
  *   in a dialog, Cancel focused.
  * - `collapsible` opens the form closed behind a "Record An Update" button,
  *   so the case page does not carry three forms expanded on load.
- * - `initialKind` opens it already set to one update, as the Legal queue's row
- *   action does, so a legal admin writes down a decision rather than remaking
- *   it.
+ * - `initialKind` opens it already set to one update, and `lockKind` keeps
+ *   it fixed, as the Legal queue's island action does, so a legal admin
+ *   writes down a decision rather than remaking it.
  */
 
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { BANKS } from '@mortar/core'
 import type {
   ApplicationStatus,
@@ -256,6 +256,12 @@ const CONFIRM: Partial<Record<UpdateKind, { title: string; description: string; 
 
 const EYEBROW = 'text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground'
 
+/** Runs when a save stops partway through or leaves a target in doubt. */
+export type PartialSaveDetail = { unknown: boolean }
+
+const isDefiniteRefusal = (error: unknown): error is ApiError =>
+  error instanceof ApiError && error.status !== null && error.status >= 400 && error.status < 500
+
 export function RecordUpdateForm({
   booking,
   bookings,
@@ -267,6 +273,10 @@ export function RecordUpdateForm({
   onRecorded,
   onPartialSaved,
   initialKind,
+  lockKind = false,
+  saving = false,
+  onSavingChange,
+  isTargetEligible,
   collapsible = false,
   bare = false,
   className
@@ -286,14 +296,22 @@ export function RecordUpdateForm({
   reportedBy: string
   /** Re-reads the case once the update is saved. */
   onRecorded: () => Promise<void>
-  /** Runs when a multi-booking save stops partway through after saving at least one booking. */
-  onPartialSaved?: (savedIds: string[]) => Promise<void> | void
+  /** Runs when a multi-booking save stops partway through or hits an unknown result. */
+  onPartialSaved?: (savedIds: string[], detail?: PartialSaveDetail) => Promise<void> | void
   /**
    * Opens the form already set to this update, as the Legal queue's island
    * action does: a legal admin has already decided the appointment happened, and is
    * here only to write it down. Omitted, the form starts on the choice.
    */
   initialKind?: UpdateKind
+  /** Locks What Happened to `initialKind` as plain text instead of a chooser. */
+  lockKind?: boolean
+  /** External busy flag held above the dialog so dismissal and re-entry stay blocked. */
+  saving?: boolean
+  /** Notifies the parent when a save starts and ends (after refresh callbacks). */
+  onSavingChange?: (saving: boolean) => void
+  /** Checked right before each post in a batch so targets that left their queue are skipped. */
+  isTargetEligible?: (bookingId: string) => boolean
   /**
    * `true` on the case page, where the form opens closed behind a
    * "Record An Update" button. `false` leaves it open on load, for callers
@@ -305,7 +323,9 @@ export function RecordUpdateForm({
   /** Sits on the caller's own separator, where the form is not the last block. */
   className?: string
 }) {
-  const [kind, setKind] = useState<UpdateKind | ''>(initialKind ?? '')
+  const [selectedKind, setSelectedKind] = useState<UpdateKind | ''>(initialKind ?? '')
+  const lockedKind = lockKind ? initialKind : undefined
+  const kind = lockedKind ?? selectedKind
   const [open, setOpen] = useState(false)
   const [applicationId, setApplicationId] = useState('')
   const [bank, setBank] = useState('')
@@ -317,6 +337,13 @@ export function RecordUpdateForm({
   const [pending, setPending] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const cancelRef = useRef<HTMLButtonElement>(null)
+  const onSavingChangeRef = useRef(onSavingChange)
+  const isTargetEligibleRef = useRef(isTargetEligible)
+  useEffect(() => {
+    onSavingChangeRef.current = onSavingChange
+    isTargetEligibleRef.current = isTargetEligible
+  })
+  const busy = pending || saving
 
   const statusOf = new Map(summary.applications.map((a) => [a.id, a.status]))
   const status = (app: UpdateApplication): ApplicationStatus => statusOf.get(app.id) ?? 'submitted'
@@ -348,7 +375,8 @@ export function RecordUpdateForm({
   const offered = (value: UpdateKind) => summary.spaSigned || !AFTER_SPA.has(value)
 
   const choose = (next: UpdateKind) => {
-    setKind(next)
+    if (lockedKind) return
+    setSelectedKind(next)
     setDocumentKind('')
     setAppointmentOn('')
     setBank('')
@@ -365,7 +393,7 @@ export function RecordUpdateForm({
   }
 
   const reset = () => {
-    setKind(initialKind ?? '')
+    setSelectedKind(initialKind ?? '')
     setApplicationId('')
     setBank('')
     setBanker('')
@@ -375,22 +403,32 @@ export function RecordUpdateForm({
     setNote('')
   }
 
+  const targets = bookings ?? [booking]
+  const isBulk = targets.length > 1
+  const usesBankFields =
+    kind !== '' && (kind === 'loan_submitted' || BANK_REQUIRED.has(kind) || BANK_OPTIONAL.has(kind))
+  const bulkUsesBank = isBulk && usesBankFields
+
   const missing =
+    targets.length === 0 ||
     kind === '' ||
     !occurredOn ||
+    bulkUsesBank ||
     (kind === 'loan_submitted' && (!bank.trim() || !banker.trim() || bankAlreadyOpen)) ||
     (bankRequired && (!applicationId || applicationId === NO_BANK)) ||
     (takesDocument && !documentKind) ||
     (kind === 'spa_appointment_set' && !appointmentOn)
 
-  const targets = bookings && bookings.length > 0 ? bookings : [booking]
   const minBookingDate = targets.reduce(
     (latest, item) => (item.bookingDate > latest ? item.bookingDate : latest),
-    targets[0].bookingDate
+    targets[0]?.bookingDate ?? ''
   )
 
   const saveOne = async (targetBookingId: string, extra: string) => {
     if (kind === '') return
+    if (isBulk && usesBankFields) {
+      throw new ApiError('This Update Must Be Recorded One Booking At A Time.', 400)
+    }
     if (kind === 'loan_submitted') {
       await postApplication({
         bookingId: targetBookingId,
@@ -402,7 +440,7 @@ export function RecordUpdateForm({
       })
       return
     }
-    const application = applications.find((a) => a.id === applicationId)
+    const application = isBulk ? undefined : applications.find((a) => a.id === applicationId)
     const written = kind === 'spa_appointment_set' ? [`Appointment On ${appointmentOn}`, extra] : [extra]
     await postEvent({
       bookingId: targetBookingId,
@@ -417,14 +455,32 @@ export function RecordUpdateForm({
   }
 
   const save = async () => {
-    if (kind === '' || missing) return
+    if (bulkUsesBank) {
+      notify.error('This Update Must Be Recorded One Booking At A Time.')
+      return
+    }
+    if (kind === '' || missing || targets.length === 0) return
     setPending(true)
+    onSavingChangeRef.current?.(true)
     const extra = note.trim()
     const savedIds: string[] = []
     try {
       for (const target of targets) {
+        if (isTargetEligibleRef.current && !isTargetEligibleRef.current(target.id)) {
+          continue
+        }
         await saveOne(target.id, extra)
         savedIds.push(target.id)
+      }
+      if (savedIds.length < targets.length) {
+        setConfirming(false)
+        await onPartialSaved?.(savedIds, { unknown: false })
+        if (isBulk) {
+          notify.error(`Saved ${savedIds.length} Of ${targets.length} Bookings. The Rest Were Not Saved.`)
+        } else {
+          notify.error('This Booking Is No Longer In This Queue. It Was Not Saved.')
+        }
+        return
       }
       if (targets.length === 1) {
         const application = kind === 'loan_submitted' ? undefined : applications.find((a) => a.id === applicationId)
@@ -438,20 +494,34 @@ export function RecordUpdateForm({
       await onRecorded()
     } catch (e) {
       setConfirming(false)
-      if (targets.length > 1) {
-        if (savedIds.length > 0) await onPartialSaved?.(savedIds)
-        notify.error(`Saved ${savedIds.length} Of ${targets.length} Bookings. The Rest Were Not Saved.`)
+      if (isBulk) {
+        const definite = isDefiniteRefusal(e)
+        await onPartialSaved?.(savedIds, { unknown: !definite })
+        if (definite) {
+          notify.error(`Saved ${savedIds.length} Of ${targets.length} Bookings. The Rest Were Not Saved.`)
+        } else {
+          const prefix = savedIds.length > 0 ? `Saved ${savedIds.length} Of ${targets.length} Bookings. ` : ''
+          notify.error(`${prefix}The Last One May Or May Not Have Been Saved. Check It Before Trying Again.`)
+        }
+      } else if (onPartialSaved && !isDefiniteRefusal(e)) {
+        await onPartialSaved(savedIds, { unknown: true })
+        notify.error('The Last One May Or May Not Have Been Saved. Check It Before Trying Again.')
       } else {
         // The server's own words for a refusal it wants read (4xx); a plain sentence otherwise.
         notify.error(e instanceof ApiError ? e.message : 'Could not record the update. Try again.')
       }
     } finally {
       setPending(false)
+      onSavingChangeRef.current?.(false)
     }
   }
 
   const record = () => {
-    if (missing || pending) return
+    if (bulkUsesBank) {
+      notify.error('This Update Must Be Recorded One Booking At A Time.')
+      return
+    }
+    if (missing || busy) return
     if (confirmation) setConfirming(true)
     else void save()
   }
@@ -461,27 +531,36 @@ export function RecordUpdateForm({
     <>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="record-update-kind">What Happened</Label>
-          <Select value={kind} onValueChange={(next) => choose(next as UpdateKind)}>
-            <SelectTrigger id="record-update-kind" className="w-full">
-              <SelectValue placeholder="Choose What Happened" />
-            </SelectTrigger>
-            <SelectContent>
-              {GROUPS.map((group, i) => (
-                <SelectGroup key={group.track}>
-                  {i > 0 && <SelectSeparator />}
-                  <SelectLabel>{group.label}</SelectLabel>
-                  {group.kinds
-                    .filter(([value]) => offered(value))
-                    .map(([value, label]) => (
-                      <SelectItem key={value} value={value}>
-                        {label}
-                      </SelectItem>
-                    ))}
-                </SelectGroup>
-              ))}
-            </SelectContent>
-          </Select>
+          {lockedKind ? (
+            <>
+              <span className="text-xs font-medium leading-none">What Happened</span>
+              <p className="flex h-9 items-center text-sm text-foreground">{LABEL_OF[lockedKind]}</p>
+            </>
+          ) : (
+            <>
+              <Label htmlFor="record-update-kind">What Happened</Label>
+              <Select value={kind} onValueChange={(next) => choose(next as UpdateKind)}>
+                <SelectTrigger id="record-update-kind" className="w-full">
+                  <SelectValue placeholder="Choose What Happened" />
+                </SelectTrigger>
+                <SelectContent>
+                  {GROUPS.map((group, i) => (
+                    <SelectGroup key={group.track}>
+                      {i > 0 && <SelectSeparator />}
+                      <SelectLabel>{group.label}</SelectLabel>
+                      {group.kinds
+                        .filter(([value]) => offered(value))
+                        .map(([value, label]) => (
+                          <SelectItem key={value} value={value}>
+                            {label}
+                          </SelectItem>
+                        ))}
+                    </SelectGroup>
+                  ))}
+                </SelectContent>
+              </Select>
+            </>
+          )}
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="record-update-when">When It Happened</Label>
@@ -497,7 +576,13 @@ export function RecordUpdateForm({
         </div>
       </div>
 
-      {kind === 'loan_submitted' && (
+      {bulkUsesBank && (
+        <p role="alert" className="text-xs text-destructive">
+          This Update Must Be Recorded One Booking At A Time.
+        </p>
+      )}
+
+      {!bulkUsesBank && kind === 'loan_submitted' && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="record-update-bank-name">Bank</Label>
@@ -530,7 +615,7 @@ export function RecordUpdateForm({
         </div>
       )}
 
-      {(bankRequired || (bankOptional && applications.length > 0) || takesDocument) && (
+      {!bulkUsesBank && (bankRequired || (bankOptional && applications.length > 0) || takesDocument) && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {bankRequired && applications.length === 0 ? (
             <div className="flex flex-col gap-1.5">
@@ -612,8 +697,8 @@ export function RecordUpdateForm({
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" size="sm" variant="secondary" disabled={missing || pending} onClick={record}>
-          {pending ? 'Recording…' : 'Record Update'}
+        <Button type="button" size="sm" variant="secondary" disabled={missing || busy} onClick={record}>
+          {busy ? 'Recording…' : 'Record Update'}
         </Button>
         <span className="text-[13px] text-muted-foreground">Recorded As {reportedBy}</span>
       </div>
@@ -621,7 +706,7 @@ export function RecordUpdateForm({
       <Dialog
         open={confirming}
         onOpenChange={(next) => {
-          if (!pending) setConfirming(next)
+          if (!busy) setConfirming(next)
         }}
       >
         {confirmation && (
@@ -637,12 +722,12 @@ export function RecordUpdateForm({
             </DialogHeader>
             <DialogFooter className="gap-2">
               <DialogClose asChild>
-                <Button ref={cancelRef} type="button" variant="secondary" disabled={pending}>
+                <Button ref={cancelRef} type="button" variant="secondary" disabled={busy}>
                   Cancel
                 </Button>
               </DialogClose>
-              <Button type="button" variant="destructive" disabled={pending} onClick={() => void save()}>
-                {pending ? 'Recording…' : confirmation.action}
+              <Button type="button" variant="destructive" disabled={busy} onClick={() => void save()}>
+                {busy ? 'Recording…' : confirmation.action}
               </Button>
             </DialogFooter>
           </DialogContent>

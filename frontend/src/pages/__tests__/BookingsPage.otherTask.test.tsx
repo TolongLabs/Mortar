@@ -78,6 +78,7 @@ describe('BookingsPage Task column (A29)', () => {
     const row = screen.getByRole('row', { name: /Open Booking BK-9001/ })
     expect(within(row).queryByRole('button', { name: /Add Task/ })).toBeNull()
     expect(screen.queryByLabelText(/^Task Open: .*Request Latest Three Months Payslips/)).toBeNull()
+    expect(row.textContent).toContain('1 Other Task Open')
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-9001' }))
     fireEvent.click(screen.getByRole('button', { name: 'Create Tasks' }))
