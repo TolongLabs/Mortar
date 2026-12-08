@@ -2,7 +2,7 @@
  * Renovation Packages card (Manager): the fit-out packages a booking can pick and a viewer can preview in a
  * unit. Each is a name, a price and one furniture-and-finish set from the interior assets.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import { saveRenovationPackages, type RenovationPackage } from '@/lib/api'
 import { useRenovationPackages } from '@/lib/renovation'
@@ -43,18 +43,26 @@ const label = (id: string) =>
 export function RenovationPackagesCard() {
   const { profile } = usePersona()
   const canEdit = profile.persona === 'manager'
-  const { packages, set } = useRenovationPackages()
+  const { packages, loading, error, set } = useRenovationPackages()
   const sets = useSets()
   const [edited, setEdited] = useState<RenovationPackage[] | null>(null)
   const rows = edited ?? packages
   const dirty = edited !== null
   const [busy, setBusy] = useState(false)
+  // IDs are never handed out twice, even after the highest one is deleted before saving: bookings point at them.
+  const issued = useRef(0)
+  const locked = loading || error !== null
 
   const edit = (i: number, patch: Partial<RenovationPackage>) => {
     setEdited(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)))
   }
   const add = () => {
-    const n = rows.reduce((max, r) => Math.max(max, Number(/^RP-(\d+)$/.exec(r.id)?.[1] ?? 0)), 0) + 1
+    const highest = [...packages, ...rows].reduce(
+      (max, r) => Math.max(max, Number(/^RP-(\d+)$/.exec(r.id)?.[1] ?? 0)),
+      0
+    )
+    issued.current = Math.max(issued.current, highest) + 1
+    const n = issued.current
     const first = sets[0] ?? 'modern-warm'
     setEdited([...rows, { id: `RP-${n}`, name: '', priceRm: 0, packId: first, finishId: first }])
   }
@@ -81,12 +89,17 @@ export function RenovationPackagesCard() {
             Buyers Can Pick A Package On Their Booking. Viewers Can Preview Any Of Them Inside A Unit.
           </p>
         </div>
+        {error && (
+          <p role="alert" className="text-sm text-status-danger-fg">
+            {error} Reload The Page Before Changing Packages.
+          </p>
+        )}
         {!canEdit && (
           <p className="rounded-md border border-border p-3 text-sm text-muted-foreground">
             Only A Manager Can Change Renovation Packages.
           </p>
         )}
-        <fieldset disabled={!canEdit || busy} className="flex flex-col gap-2 disabled:opacity-60">
+        <fieldset disabled={!canEdit || busy || locked} className="flex flex-col gap-2 disabled:opacity-60">
           {rows.map((r, i) => (
             <div key={r.id} className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[1fr_9rem_11rem_auto]">
               <Input
@@ -137,7 +150,7 @@ export function RenovationPackagesCard() {
             <Button type="button" variant="secondary" size="sm" onClick={add}>
               <Plus /> Add Package
             </Button>
-            <Button type="button" size="sm" onClick={() => void save()} disabled={!dirty}>
+            <Button type="button" size="sm" onClick={() => void save()} disabled={!dirty || locked}>
               Save Packages
             </Button>
           </div>

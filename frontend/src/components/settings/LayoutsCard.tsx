@@ -28,6 +28,7 @@ import { Input } from '@/components/ui/input'
 import { StatusPill } from '@/components/ui/status-pill'
 import { InfoTooltip } from '@/components/ui/InfoTooltip'
 import { notify } from '@/components/ui/toastConfig'
+import { clearUnitLayoutCache } from '@/components/sales-chart/interior/layoutLookup'
 
 const EYEBROW = 'text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground'
 
@@ -73,9 +74,10 @@ export function LayoutsCard() {
     setDirty(false)
     setLoadError(null)
   }
-  const load = () =>
+  // After an upload the plans refresh, but ranges the Manager is still editing stay as typed.
+  const load = (keepEdits = false) =>
     fetchLayouts()
-      .then(apply)
+      .then((next) => (keepEdits && dirty ? setData(next) : apply(next)))
       .catch((cause) => setLoadError(cause instanceof Error ? cause.message : 'Layouts Could Not Be Loaded.'))
   useEffect(() => {
     let live = true
@@ -109,7 +111,8 @@ export function LayoutsCard() {
         await uploadLayoutPlan(to, file)
         notify.success(`Layout ${to} Plan Saved.`)
       }
-      await load()
+      clearUnitLayoutCache()
+      await load(true)
     } catch (cause) {
       setFailure({ file: file.name, message: cause instanceof Error ? cause.message : 'The File Could Not Be Read.' })
     } finally {
@@ -127,6 +130,7 @@ export function LayoutsCard() {
     try {
       await saveLayoutRules(rules)
       notify.success('Unit Ranges Saved.')
+      clearUnitLayoutCache()
       await load()
     } catch (cause) {
       notify.error(cause instanceof Error ? cause.message : 'Unit Ranges Could Not Be Saved.')
@@ -173,7 +177,10 @@ export function LayoutsCard() {
           aria-label="Choose a DXF file"
           onChange={(e) => void onFile(e.target.files?.[0])}
         />
-        <fieldset disabled={!canEdit || busy} className="grid grid-cols-1 gap-6 disabled:opacity-60 lg:grid-cols-2">
+        <fieldset
+          disabled={!canEdit || busy || data === null || loadError !== null}
+          className="grid grid-cols-1 gap-6 disabled:opacity-60 lg:grid-cols-2"
+        >
           <div className="flex flex-col gap-3">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
@@ -322,7 +329,12 @@ export function LayoutsCard() {
               >
                 <Plus /> Add A Range
               </Button>
-              <Button type="button" size="sm" disabled={!dirty} onClick={() => void save()}>
+              <Button
+                type="button"
+                size="sm"
+                disabled={!dirty || data === null || loadError !== null}
+                onClick={() => void save()}
+              >
                 Save Ranges
               </Button>
             </div>

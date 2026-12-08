@@ -156,12 +156,15 @@ function useUnmount(fn: () => void) {
   }, [])
 }
 
-function disposeTree(root: THREE.Object3D) {
+/** Frees a loaded model's own geometry, materials and textures. Never touches the shared environment map. */
+function disposeTree(root: THREE.Object3D, keep?: THREE.Texture | null) {
   root.traverse((o) => {
     const m = o as THREE.Mesh
     m.geometry?.dispose()
-    for (const mat of Array.isArray(m.material) ? m.material : m.material ? [m.material] : [])
-      for (const v of Object.values(mat)) if (v instanceof THREE.Texture) v.dispose()
+    for (const mat of Array.isArray(m.material) ? m.material : m.material ? [m.material] : []) {
+      for (const v of Object.values(mat)) if (v instanceof THREE.Texture && v !== keep) v.dispose()
+      mat.dispose()
+    }
   })
 }
 
@@ -493,29 +496,38 @@ function Furn({
   rotation: number
   url: string
   tier: Tier
-  onLoaded: () => void
+  onLoaded: (url: string, root: THREE.Object3D) => void
 }) {
   const gltf = useGLTF(url)
   const env = useContext(EnvCtx)
-  const scene = useMemo(() => {
+  // Each instance owns its materials (clones), so freeing one never breaks a sibling that shares the model.
+  const { scene, owned } = useMemo(() => {
     const s = gltf.scene.clone(true)
+    const owned: THREE.Material[] = []
     s.traverse((o) => {
       const m = o as THREE.Mesh
       if (!m.isMesh) return
       o.castShadow = o.receiveShadow = tier === 'desktop'
-      for (const mat of Array.isArray(m.material) ? m.material : [m.material])
-        if ((mat as THREE.MeshStandardMaterial).isMeshStandardMaterial) (mat as THREE.MeshStandardMaterial).envMap = env
+      const cloned = (Array.isArray(m.material) ? m.material : [m.material]).map((mat) => {
+        const c = mat.clone()
+        if ((c as THREE.MeshStandardMaterial).isMeshStandardMaterial) (c as THREE.MeshStandardMaterial).envMap = env
+        owned.push(c)
+        return c
+      })
+      m.material = Array.isArray(m.material) ? cloned : cloned[0]!
     })
-    return s
+    return { scene: s, owned }
   }, [gltf, tier, env])
   useEffect(() => {
-    onLoaded()
+    onLoaded(url, gltf.scene)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gltf])
-  useUnmount(() => {
-    disposeTree(gltf.scene)
-    useGLTF.clear(url)
-  })
+  useEffect(
+    () => () => {
+      owned.forEach((m) => m.dispose())
+    },
+    [owned]
+  )
   return (
     <primitive
       object={scene}
@@ -597,7 +609,10 @@ function Rig({
   ) => {
     const { camera, invalidate } = get()
     const c = ctl()
-    if (!c) return
+    if (!c) {
+      done?.()
+      return
+    }
     cancelAnimationFrame(raf.current)
     const cam = camera as THREE.PerspectiveCamera
     const [p0, t0, f0, z0] = [cam.position.clone(), c.target.clone(), cam.fov, cam.zoom]
@@ -699,8 +714,16 @@ function Rig({
   useEffect(() => {
     const tc = towerCam.current
     if (!leaving) return
-    if (!tc) return exit.current()
+    if (!tc) {
+      exit.current()
+      return
+    }
     fly({ pos: tc.position, target: tc.target, fov: tc.fov, zoom: tc.zoom }, 1000, () => exit.current())
+    // If leaving is undone mid-flight (another unit picked), the flight stops and never ejects the viewer.
+    return () => {
+      cancelAnimationFrame(raf.current)
+      flying.current = false
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leaving])
 
@@ -797,13 +820,16 @@ export default function UnitInterior(props: UnitInteriorProps) {
   const vps = useMemo(() => viewpoints(plan), [plan])
   const sky = useSky()
   const invalidate = useThree((s) => s.invalidate)
-  const [loaded, setLoaded] = useState(0)
+  // Furniture models loaded for the current pack, so the phone's baked shadow is redone once they are all in.
+  const [loaded, setLoaded] = useState({ key: '', n: 0 })
+  const models = useRef(new Map<string, THREE.Object3D>())
   const gl = useThree((st) => st.gl)
   // Image-based light for the interior's own materials only: a scene-wide environment would wash out the tower.
   const env = useMemo(() => {
     const pmrem = new THREE.PMREMGenerator(gl)
     const room = new RoomEnvironment()
     const texture = pmrem.fromScene(room, 0.04).texture
+    room.dispose()
     pmrem.dispose()
     return texture
   }, [gl])
@@ -826,7 +852,17 @@ export default function UnitInterior(props: UnitInteriorProps) {
       <Walls plan={plan} tex={null} tile={1200} tier={tier} sky={sky} />
     </>
   )
+  const setKey = `${mode}:${props.packId}`
+  const settled = loaded.key === setKey && loaded.n >= placed.length
   useEffect(() => invalidate(), [invalidate, placed, finish, loaded])
+  // Once the viewer really leaves: free every model this visit loaded and forget it.
+  useUnmount(() => {
+    for (const [url, root] of models.current) {
+      disposeTree(root, env)
+      useGLTF.clear(url)
+    }
+    models.current.clear()
+  })
 
   return (
     <>
@@ -844,7 +880,7 @@ export default function UnitInterior(props: UnitInteriorProps) {
         <group position={place.center} rotation-y={place.back ? Math.PI : 0}>
           {tier === 'phone' ? (
             <ContactShadows
-              key={loaded}
+              key={`${setKey}:${settled}`}
               frames={1}
               position={[0, 0.003, 0]}
               scale={[frame.diag * frame.s * 1.2, frame.diag * frame.s * 1.2]}
@@ -857,26 +893,38 @@ export default function UnitInterior(props: UnitInteriorProps) {
             {failed || !finish ? (
               flatShell
             ) : (
-              <Guard fallback={flatShell}>
+              <Guard key={`${props.finishId}:${mode}`} fallback={flatShell}>
                 <Suspense fallback={flatShell}>
-                  <Textured plan={plan} finish={finish} tier={tier} prefix={prefix} sky={sky} />
+                  <Textured
+                    key={`${props.finishId}:${mode}`}
+                    plan={plan}
+                    finish={finish}
+                    tier={tier}
+                    prefix={prefix}
+                    sky={sky}
+                  />
                 </Suspense>
               </Guard>
             )}
             {pack
               ? placed.map((p, i) => {
-                  const item = pack.items[p.slot]!
+                  const item = pack.items[p.slot]
+                  if (!item) return null
+                  const url = `/interior/${prefix}${item.glb}`
                   return (
-                    <Guard key={`${p.slot}${i}`} fallback={null}>
+                    <Guard key={`${p.slot}:${i}:${url}`} fallback={null}>
                       <Suspense fallback={null}>
                         <Furn
                           slot={p.slot}
                           item={item}
                           at={p.at}
                           rotation={p.rotation}
-                          url={`/interior/${prefix}${item.glb}`}
+                          url={url}
                           tier={tier}
-                          onLoaded={() => setLoaded((n) => n + 1)}
+                          onLoaded={(u, root) => {
+                            models.current.set(u, root)
+                            setLoaded((l) => (l.key === setKey ? { key: setKey, n: l.n + 1 } : { key: setKey, n: 1 }))
+                          }}
                         />
                       </Suspense>
                     </Guard>
@@ -970,7 +1018,7 @@ export function InteriorChrome({
               </button>
             ))}
           </div>
-          <Select value={renovation.packageId ?? undefined} onValueChange={renovation.onPackage}>
+          <Select value={renovation.packageId ?? ''} onValueChange={renovation.onPackage}>
             <SelectTrigger
               aria-label="Renovation package"
               className={cn(

@@ -18,3 +18,8 @@ export function fetchUnitLayout(unit: string): Promise<UnitLayout> {
   cache.set(unit, run)
   return run
 }
+
+/** Forget every answer, after plans or ranges changed in Settings, so the Sales Chart asks again. */
+export function clearUnitLayoutCache(): void {
+  cache.clear()
+}

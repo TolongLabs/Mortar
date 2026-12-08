@@ -967,6 +967,7 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
   const towerCam = useRef<TowerCam | null>(null)
   const tier = useMemo(() => detectTier(), [])
   const enter = (found: Inside) => {
+    if (!model.units.has(found.code)) return
     setOffer(null)
     setLeaving(false)
     setPreset({ id: '', n: 0 })
@@ -1013,6 +1014,7 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
       alive = false
       clearTimeout(timer)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected])
   const exited = () => {
     setOffer(inside)
@@ -1020,7 +1022,8 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
     setLeaving(false)
     towerCam.current = null
   }
-  const back = () => setLeaving(true)
+  // A unit the tower model has no box for cannot fly out: close it straight away instead of trapping the viewer.
+  const back = () => (model.units.has(inside?.code ?? '') ? setLeaving(true) : exited())
   // Bring the viewer, with its Bare / Renovated and package controls, fully on screen when a unit opens.
   const viewerRef = useRef<HTMLDivElement>(null)
   const insideCode = inside?.code
@@ -1029,11 +1032,16 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
       viewerRef.current?.scrollIntoView?.({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
   }, [insideCode])
   useEffect(() => onInteriorChange?.(inside !== null), [inside, onInteriorChange])
+  // A canvas that goes away while inside (an error boundary, a view change) leaves the page's card visible.
+  useEffect(() => () => onInteriorChange?.(false), [onInteriorChange])
   useEffect(() => {
     if (!inside || leaving) return
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
+      // An open package list closes first; a key someone else already took is theirs.
+      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('[role="listbox"]')) return
       event.preventDefault()
+      // Capture phase, so the page's own Escape (which would clear the selection) never also fires.
+      event.stopPropagation()
       setLeaving(true)
     }
     window.addEventListener('keydown', onKey, true)
