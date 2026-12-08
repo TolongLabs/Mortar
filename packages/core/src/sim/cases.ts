@@ -547,7 +547,7 @@ export function summarizeCases(data: CaseDataInput, asOf: IsoDate, assumptions: 
       bookingId: booking.id,
       stage: facts.stage,
       spaSigned: facts.signedOn !== null,
-      unknown: facts.live && facts.daysSinceEvidence >= unknownDays,
+      unknown: facts.open && facts.daysSinceEvidence >= unknownDays,
       bookingAgeDays: facts.ageDays,
       daysSinceEvidence: facts.daysSinceEvidence,
       daysSinceLoIssued,
