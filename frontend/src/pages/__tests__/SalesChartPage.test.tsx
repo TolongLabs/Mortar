@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
@@ -13,21 +13,30 @@ const state = vi.hoisted(() => ({ snapshot: null as Snapshot | null, webgl: fals
 
 vi.mock('@/components/sales-chart/webgl', () => ({ canUseWebGL: () => state.webgl }))
 // jsdom has no WebGL; the scene is checked in a real browser.
-vi.mock('@/components/sales-chart/SalesChartBuilding', () => ({
-  default: ({
+vi.mock('@/components/sales-chart/SalesChartBuilding', () => {
+  function MockSalesChartBuilding({
     units,
     lit,
+    selected,
     onSelect,
+    onCardReady,
+    unitCard,
     railHidden,
     onToggleRail
   }: {
     units: { code: string }[]
     lit: Set<string> | null
+    selected: string | null
     onSelect: (unit: { code: string }) => void
+    onCardReady?: (ready: boolean) => void
+    unitCard?: ReactNode
     railHidden?: boolean
     onToggleRail?: () => void
-  }) => {
+  }) {
     if (state.sceneFails) throw new Error('Error creating WebGL context.')
+    useEffect(() => {
+      onCardReady?.(Boolean(selected))
+    }, [selected, onCardReady])
     return (
       <div
         data-testid="building"
@@ -40,10 +49,12 @@ vi.mock('@/components/sales-chart/SalesChartBuilding', () => ({
         <button type="button" onClick={() => onSelect(units[0]!)}>
           Pick The First Unit
         </button>
+        {unitCard}
       </div>
     )
   }
-}))
+  return { default: MockSalesChartBuilding }
+})
 
 vi.mock('@/lib/api', async () => ({
   fetchSnapshot: vi.fn(async () => state.snapshot),
@@ -131,14 +142,14 @@ describe('SalesChartPage', () => {
     expect(chip.getAttribute('aria-pressed')).toBe('false')
 
     fireEvent.click(screen.getByRole('button', { name: label9001() }))
-    const island = screen.getByRole('region', { name: 'Selected Unit' })
-    expect(within(island).getByText('A-12-03')).toBeTruthy()
-    expect(within(island).getByText('Block A · Floor 12 · Unit 03')).toBeTruthy()
-    expect(within(island).getByText(/BK-9001/)).toBeTruthy()
-    // The island is not a modal: nothing opens until Open Case.
+    const card = screen.getByRole('region', { name: 'Selected Unit' })
+    expect(within(card).getByText('A-12-03')).toBeTruthy()
+    expect(within(card).getByText('Block A · Floor 12 · Unit 03')).toBeTruthy()
+    expect(within(card).getByText(/BK-9001/)).toBeTruthy()
+    // The card is not a modal: nothing opens until Open Case.
     expect(screen.queryByRole('dialog')).toBeNull()
 
-    fireEvent.click(within(island).getByRole('button', { name: 'Open Case' }))
+    fireEvent.click(within(card).getByRole('button', { name: 'Open Case' }))
     const panel = await screen.findByRole('dialog')
     expect(panel.getAttribute('data-side')).toBe('floating')
     expect(
@@ -153,9 +164,9 @@ describe('SalesChartPage', () => {
       units: [{ code: 'C-03-01', state: 'needs_action', bookingId: null, heldBy: 'Farah Izzati' }]
     })
     fireEvent.click(await screen.findByRole('button', { name: 'C-03-01, Needs Action' }))
-    const island = screen.getByRole('region', { name: 'Selected Unit' })
-    expect(within(island).getByText('Held By Farah Izzati’s Desk')).toBeTruthy()
-    expect(within(island).queryByRole('button', { name: 'Open Case' })).toBeNull()
+    const card = screen.getByRole('region', { name: 'Selected Unit' })
+    expect(within(card).getByText('Held By Farah Izzati’s Desk')).toBeTruthy()
+    expect(within(card).queryByRole('button', { name: 'Open Case' })).toBeNull()
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
@@ -209,10 +220,10 @@ describe('SalesChartPage', () => {
     })
     // The modal sheet hides the page from the accessibility tree while it is open.
     expect(await screen.findByRole('button', { name: 'A-12-03, SPA Signed', hidden: true })).toBeTruthy()
-    // The island outlives the save and reads the new state.
-    // The modal hides the island from the accessibility tree, and with it its name.
-    const island = document.querySelector<HTMLElement>('section[aria-label="Selected Unit"]')!
-    expect(within(island).getByText('SPA Signed')).toBeTruthy()
+    // The card outlives the save and reads the new state.
+    // The modal hides the card from the accessibility tree, and with it its name.
+    const card = document.querySelector<HTMLElement>('section[aria-label="Selected Unit"]')!
+    expect(within(card).getByText('SPA Signed')).toBeTruthy()
   })
 
   it('opens on the Building view where WebGL works, and remembers a switch to the Grid', async () => {
@@ -252,19 +263,19 @@ describe('SalesChartPage', () => {
     expect(window.localStorage.getItem('mortar.salesChart.view')).toBe('grid')
     quiet.mockRestore()
   })
-  it('swaps the island to the next unit clicked and closes it on Esc', async () => {
+  it('swaps the card to the next unit clicked and closes it on Esc', async () => {
     renderPage('manager', { units: [] })
     fireEvent.click(await screen.findByRole('button', { name: 'A-03-01, Available' }))
     expect(within(screen.getByRole('region', { name: 'Selected Unit' })).getByText('A-03-01')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'A-03-02, Available' }))
-    const island = screen.getByRole('region', { name: 'Selected Unit' })
-    expect(within(island).getByText('A-03-02')).toBeTruthy()
-    expect(within(island).getByText('Available · Not Booked')).toBeTruthy()
+    const card = screen.getByRole('region', { name: 'Selected Unit' })
+    expect(within(card).getByText('A-03-02')).toBeTruthy()
+    expect(within(card).getByText('Available · Not Booked')).toBeTruthy()
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(screen.queryByRole('region', { name: 'Selected Unit' })).toBeNull()
   })
 
-  it('closes the island from its close button', async () => {
+  it('closes the card from its close button', async () => {
     renderPage('manager', { units: [] })
     fireEvent.click(await screen.findByRole('button', { name: 'A-03-01, Available' }))
     fireEvent.click(
@@ -273,7 +284,7 @@ describe('SalesChartPage', () => {
     expect(screen.queryByRole('region', { name: 'Selected Unit' })).toBeNull()
   })
 
-  it('keeps the island when Esc closes the case panel', async () => {
+  it('keeps the card when Esc closes the case panel', async () => {
     renderPage('manager')
     fireEvent.click(await screen.findByRole('button', { name: label9001() }))
     fireEvent.click(
@@ -285,12 +296,16 @@ describe('SalesChartPage', () => {
     expect(screen.getByRole('region', { name: 'Selected Unit' })).toBeTruthy()
   })
 
-  it('does not leave a spacer below the chart for the island', async () => {
+  it('places the card inside the viewport panel without a spacer below the chart', async () => {
     renderPage('manager', { units: [] })
     fireEvent.click(await screen.findByRole('button', { name: 'A-03-01, Available' }))
     expect(document.querySelector('[data-island-spacer]')).toBeNull()
+    const viewport = screen.getByRole('region', { name: 'Units' })
+    const card = screen.getByRole('region', { name: 'Selected Unit' })
+    expect(viewport.contains(card)).toBe(true)
+    expect(card.parentElement).not.toBe(document.body)
   })
-  it('keeps the island when another layer has already handled Esc', async () => {
+  it('keeps the card when another layer has already handled Esc', async () => {
     renderPage('manager', { units: [] })
     fireEvent.click(await screen.findByRole('button', { name: 'A-03-01, Available' }))
     const handled = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, bubbles: true })
@@ -299,25 +314,33 @@ describe('SalesChartPage', () => {
     expect(screen.getByRole('region', { name: 'Selected Unit' })).toBeTruthy()
   })
 
-  it('keeps the island under the app shell at z-40 with no spacer below the chart', async () => {
+  it('places the card inside the viewport at z-[3] with no fixed positioning', async () => {
     renderPage('manager', { units: [] })
     fireEvent.click(await screen.findByRole('button', { name: 'A-03-01, Available' }))
     expect(document.querySelector('[data-island-spacer]')).toBeNull()
-    expect(screen.getByRole('region', { name: 'Selected Unit' }).className).toContain('z-40')
+    const card = screen.getByRole('region', { name: 'Selected Unit' })
+    expect(card.className).toContain('z-[3]')
+    expect(card.className).not.toMatch(/\bfixed\b/)
   })
 
-  it('keeps the island at z-40 and never z-[64] across Building and Grid views', async () => {
+  it('keeps the card inside the viewport panel across Building and Grid views', async () => {
     state.webgl = true
     renderPage('manager', { units: [] })
     fireEvent.click(await screen.findByRole('button', { name: 'Pick The First Unit' }))
-    const island = screen.getByRole('region', { name: 'Selected Unit' })
-    expect(island.parentElement).toBe(document.body)
-    expect(island.className).toContain('z-40')
-    expect(island.className).not.toContain('z-[64]')
+    const viewport = screen.getByRole('region', { name: 'Units' })
+    const card = screen.getByRole('region', { name: 'Selected Unit' })
+    expect(viewport.contains(card)).toBe(true)
+    expect(card.parentElement).not.toBe(document.body)
+    expect(card.className).toContain('z-[3]')
+    expect(card.className).not.toContain('z-40')
+    expect(card.className).not.toContain('z-[64]')
     fireEvent.click(within(screen.getByRole('group', { name: 'Chart view' })).getByRole('button', { name: 'Grid' }))
-    const gridIsland = screen.getByRole('region', { name: 'Selected Unit' })
-    expect(gridIsland.className).toContain('z-40')
-    expect(gridIsland.className).not.toContain('z-[64]')
+    const gridCard = screen.getByRole('region', { name: 'Selected Unit' })
+    expect(viewport.contains(gridCard)).toBe(true)
+    expect(gridCard.parentElement).not.toBe(document.body)
+    expect(gridCard.className).toContain('z-[3]')
+    expect(gridCard.className).not.toContain('z-40')
+    expect(gridCard.className).not.toContain('z-[64]')
   })
 
   it('announces only the selected unit in the polite live region, with no readout prompt', async () => {
@@ -339,7 +362,7 @@ describe('SalesChartPage', () => {
     expect(within(figures).queryByRole('button', { name: /Needs Action/ })).toBeNull()
   })
 
-  it('returns focus to the unit when the island closes from inside', async () => {
+  it('returns focus to the unit when the card closes from inside', async () => {
     renderPage('manager', { units: [] })
     fireEvent.click(await screen.findByRole('button', { name: 'A-03-02, Available' }))
     const close = within(screen.getByRole('region', { name: 'Selected Unit' })).getByRole('button', { name: 'Close' })

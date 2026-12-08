@@ -2,8 +2,8 @@
  * Sales Chart: every unit of the project by how far its booking has got
  * towards a signed SPA. A fit-to-window chart viewport paired with a summary
  * rail of four figures, the unit-state legend, and matched bookings. Clicking
- * a unit raises the unit island with its overview; Open Case brings up the
- * same case panel Today and Bookings use.
+ * a unit opens the unit card inside the viewport with its overview; Open Case
+ * brings up the same case panel Today and Bookings use.
  */
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -41,7 +41,7 @@ import {
 import { UNIT_FILL } from '@/components/sales-chart/unitTone'
 import { canUseWebGL } from '@/components/sales-chart/webgl'
 import { BuildingBoundary } from '@/components/sales-chart/BuildingBoundary'
-import { UnitIsland } from '@/components/sales-chart/UnitIsland'
+import { UnitCard } from '@/components/sales-chart/UnitCard'
 import { unitOverview } from '@/components/sales-chart/unitOverview'
 
 // three.js loads only when the Building view first draws.
@@ -74,12 +74,14 @@ export function SalesChartPage() {
   const [selected, setSelected] = useState<string | null>(null)
   const [inspecting, setInspecting] = useState<string | null>(null)
   const [railHidden, setRailHidden] = useState(false)
-  /** The camera is inside a unit: its name plate carries the card's job, so the card steps aside. */
+  /** The camera is inside a unit: Back To Building is the way out, so the card hides its close button. */
   const [insideUnit, setInsideUnit] = useState(false)
+  const [cardReady, setCardReady] = useState(false)
   const [webgl, setWebgl] = useState(canUseWebGL)
   const [sceneFailed, setSceneFailed] = useState(false)
   const [view, setViewState] = useState<ChartView>(() => initialView(webgl))
   const setView = (next: ChartView) => {
+    setCardReady(false)
     setViewState(next)
     try {
       window.localStorage.setItem(VIEW_KEY, next)
@@ -173,34 +175,43 @@ export function SalesChartPage() {
   }, [snapshot, cases, units, lit])
   const totals = useMemo(() => bookedAndSigned(cases), [cases])
 
-  const select = useCallback((unit: ChartUnit) => setSelected(unit.code), [])
+  const select = useCallback(
+    (unit: ChartUnit) => {
+      if (unit.code !== selected) setCardReady(false)
+      setSelected(unit.code)
+    },
+    [selected]
+  )
   const ignoreHover = useCallback(() => {}, [])
   // Esc clears the selection, but only while the case panel is shut: Esc on the
   // panel closes the panel alone.
-  const islandRef = useRef<HTMLElement | null>(null)
   const chartRef = useRef<HTMLElement | null>(null)
-  /** Clears the selection; when focus was on the island, hands it back to the unit's cell. */
-  const closeIsland = useCallback(() => {
-    if (selected && islandRef.current?.contains(document.activeElement)) {
+  /** Clears the selection; when focus was on the card in the Grid, hands it back to the unit's cell. */
+  const closeCard = useCallback(() => {
+    const active = document.activeElement
+    const inCard = active instanceof Element && active.closest('[aria-label="Selected Unit"]') !== null
+    if (selected && inCard) {
       const chart = chartRef.current
       const cell =
-        chart?.querySelector<HTMLElement>(`[aria-label^="${selected},"]`) ??
-        chart?.querySelector<HTMLElement>('[tabindex="0"]')
+        view === 'grid'
+          ? (chart?.querySelector<HTMLElement>(`[aria-label^="${selected},"]`) ??
+            chart?.querySelector<HTMLElement>('[tabindex="0"]'))
+          : null
       const target = cell ?? chart
-      const reachable = target && !target.closest('[inert]') ? target : null
-      ;(reachable ?? document.querySelector<HTMLElement>('[role="dialog"] button[aria-label="Collapse"]'))?.focus()
+      if (target && !target.closest('[inert]')) target.focus()
     }
+    setCardReady(false)
     setSelected(null)
-  }, [selected])
+  }, [selected, view])
   useEffect(() => {
     if (!selected || inspecting) return
     const onKey = (event: KeyboardEvent) => {
-      // A dialog, tooltip or menu that handled this Esc has called preventDefault.
-      if (event.key === 'Escape' && !event.defaultPrevented) closeIsland()
+      // A dialog, tooltip, menu or interior fly-out that handled this Esc has called preventDefault.
+      if (event.key === 'Escape' && !event.defaultPrevented) closeCard()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [selected, inspecting, closeIsland])
+  }, [selected, inspecting, closeCard])
 
   const figureRows = [
     {
@@ -230,6 +241,18 @@ export function SalesChartPage() {
       info: 'Your Units Whose Booking The Stall Rule Flagged, Release Reviews Aside.'
     }
   ]
+
+  const showCard = overview !== null && (view === 'grid' || cardReady)
+  const unitCard = showCard ? (
+    <UnitCard
+      overview={overview}
+      showClose={view === 'grid' || !insideUnit}
+      onOpenCase={() => {
+        if (selectedUnit?.bookingId) setInspecting(selectedUnit.bookingId)
+      }}
+      onClose={closeCard}
+    />
+  ) : null
 
   return (
     <PageContainer className="flex flex-col lg:h-[calc(100dvh-3.5rem)] lg:min-h-0 lg:max-w-none lg:overflow-hidden lg:py-6">
@@ -374,6 +397,9 @@ export function SalesChartPage() {
                       railHidden={railHidden}
                       onToggleRail={() => setRailHidden((hidden) => !hidden)}
                       onInteriorChange={setInsideUnit}
+                      onCardReady={setCardReady}
+                      onClearSelection={closeCard}
+                      unitCard={unitCard}
                       renovationPackageId={
                         snapshot?.bookings.find((b) => b.id === selectedUnit?.bookingId)?.renovationPackageId ?? null
                       }
@@ -381,7 +407,10 @@ export function SalesChartPage() {
                   </Suspense>
                 </BuildingBoundary>
               ) : (
-                <SalesChartGrid units={units} lit={lit} selected={selected} onSelect={select} onHover={ignoreHover} />
+                <>
+                  <SalesChartGrid units={units} lit={lit} selected={selected} onSelect={select} onHover={ignoreHover} />
+                  {unitCard}
+                </>
               )}
             </section>
 
@@ -447,17 +476,6 @@ export function SalesChartPage() {
           </div>
         </>
       )}
-
-      {overview && !(insideUnit && view === 'building') ? (
-        <UnitIsland
-          ref={islandRef}
-          overview={overview}
-          onOpenCase={() => {
-            if (selectedUnit?.bookingId) setInspecting(selectedUnit.bookingId)
-          }}
-          onClose={closeIsland}
-        />
-      ) : null}
 
       <CaseQuickView
         row={row}

@@ -2,8 +2,8 @@
  * The Sales Chart's Building view: the project as a sales-gallery scale model.
  * Each block is a real tower (a double-loaded plate, slab edges, fins,
  * balconies, a core and a roof) on a podium, every unit a box in its state's
- * tone. It takes the same props as the Grid, so filters, the readout and the
- * unit island work the same way.
+ * tone. It takes the same props as the Grid, so filters, the tooltip and the
+ * unit card work the same way.
  *
  * DESIGN.md names this the one 3D surface in the product. Colours come from
  * CSS tokens; a hemisphere light and one soft-shadowed sun shade it; with a
@@ -20,6 +20,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ReactNode,
   type RefObject
 } from 'react'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
@@ -27,7 +28,6 @@ import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import type { ChartUnit } from '@mortar/core'
 import { cn } from '@/lib/utils'
-import { Button } from '@/components/ui/button'
 import { modelKey, towerModel, type Box, type TowerModel, type Vec3 } from './towerModel'
 import { sceneColors, type SceneColors } from './sceneColors'
 import { siteModel, type SiteMaterial, type SiteModel } from './siteModel'
@@ -57,6 +57,7 @@ type InteriorState = {
   packId: string
   finishId: string
   mode: 'bare' | 'renovated'
+  onEntered: () => void
   onExit: () => void
 }
 
@@ -69,12 +70,17 @@ type SalesChartBuildingProps = {
   onHover: (unit: ChartUnit | null) => void
   /** Read out to screen readers in place of the canvas. */
   projectName?: string
-  /** Told when the camera is inside a unit's interior, so the page can lend its card to the name plate. */
+  /** Told when the camera is inside a unit's interior, so the page can hide the card's close button. */
   onInteriorChange?: (inside: boolean) => void
+  /** Told when the selected unit's card may appear (after fly-in, or after framing when no plan exists). */
+  onCardReady?: (ready: boolean) => void
+  /** Clears the page's unit selection when Back To Building or Esc leaves the interior. */
+  onClearSelection?: () => void
   /** The renovation package on the selected unit's booking, if it has one: such a unit opens Renovated. */
   renovationPackageId?: string | null
   railHidden: boolean
   onToggleRail: () => void
+  unitCard?: ReactNode
 }
 
 type Side = 'front' | 'back'
@@ -429,6 +435,10 @@ function UnitMesh({
         onHoverIndex
           ? (event: ThreeEvent<PointerEvent>) => {
               event.stopPropagation()
+              if (event.buttons !== 0) {
+                onHoverIndex(null)
+                return
+              }
               onHoverIndex(event.instanceId === undefined ? null : indices[event.instanceId]!)
             }
           : undefined
@@ -919,6 +929,7 @@ function Scene({
   site,
   zoomRef,
   resumeRef,
+  pointerDownRef,
   interior
 }: SalesChartBuildingProps & {
   interior: InteriorState | null
@@ -931,6 +942,7 @@ function Scene({
   labels: RefObject<Map<string, HTMLSpanElement>>
   zoomRef: RefObject<((factor: number) => void) | null>
   resumeRef: RefObject<CameraState | null>
+  pointerDownRef: RefObject<boolean>
   onTooltip: (tooltip: HoveredTooltip | null) => void
 }) {
   const colors = useSceneColors()
@@ -977,10 +989,11 @@ function Scene({
   }, [get])
 
   const hover = (index: number | null) => {
-    if (hovered.current === index) return
-    hovered.current = index
-    setHoverIndex(index)
-    const unit = index === null ? null : (units[index] ?? null)
+    const next = pointerDownRef.current ? null : index
+    if (hovered.current === next) return
+    hovered.current = next
+    setHoverIndex(next)
+    const unit = next === null ? null : (units[next] ?? null)
     if (!unit || unit.code === selected) onTooltip(null)
     onHover(unit)
   }
@@ -1073,6 +1086,7 @@ function Scene({
             finishId={interior.finishId}
             mode={interior.mode}
             tier={interior.tier}
+            onEntered={interior.onEntered}
             onExit={interior.onExit}
             leaving={interior.leaving}
             preset={interior.preset}
@@ -1088,7 +1102,7 @@ function Scene({
 
       <OrbitControls
         makeDefault
-        enablePan
+        enablePan={interior === null}
         screenSpacePanning={false}
         mouseButtons={{ LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }}
         touches={{ ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }}
@@ -1096,6 +1110,10 @@ function Scene({
         enableZoom={false}
         minPolarAngle={MIN_POLAR}
         maxPolarAngle={MAX_POLAR}
+        onStart={() => {
+          hover(null)
+          onTooltip(null)
+        }}
         onChange={handleControlsChange}
       />
       <WheelZoom />
@@ -1161,25 +1179,72 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
   const zoomRef = useRef<((factor: number) => void) | null>(null)
   const resumeRef = useRef<CameraState | null>(null)
   const [tooltip, setTooltip] = useState<HoveredTooltip | null>(null)
+  const [pointerDown, setPointerDown] = useState(false)
+  const pointerDownRef = useRef(false)
   const isLg = useMinWidthLg()
+
+  useEffect(() => {
+    const release = () => {
+      pointerDownRef.current = false
+      setPointerDown(false)
+    }
+    window.addEventListener('pointerup', release)
+    window.addEventListener('pointercancel', release)
+    window.addEventListener('blur', release)
+    return () => {
+      window.removeEventListener('pointerup', release)
+      window.removeEventListener('pointercancel', release)
+      window.removeEventListener('blur', release)
+    }
+  }, [])
 
   // Selecting a unit that has a floor plan flies the camera into it.
   const [inside, setInside] = useState<Inside | null>(null)
   const [leaving, setLeaving] = useState(false)
-  const [offer, setOffer] = useState<Inside | null>(null)
   const [preset, setPreset] = useState({ id: '', n: 0 })
   const towerCam = useRef<TowerCam | null>(null)
   const tier = useMemo(() => detectTier(), [])
-  const { selected, onInteriorChange, onHover } = props
+  const { selected, onInteriorChange, onHover, onCardReady, onClearSelection } = props
+  const modelRef = useRef(model)
+  const insideRef = useRef(inside)
+  const selectedRef = useRef(selected)
+  const leavingRef = useRef(leaving)
+  const onHoverRef = useRef(onHover)
+  const onCardReadyRef = useRef(onCardReady)
+  const onClearSelectionRef = useRef(onClearSelection)
+  const onInteriorChangeRef = useRef(onInteriorChange)
+  const pendingFrameRef = useRef<{ block: string; side: Side } | null>(null)
+  const noPlanCodeRef = useRef<string | null>(null)
+  useEffect(() => {
+    modelRef.current = model
+    insideRef.current = inside
+    selectedRef.current = selected
+    leavingRef.current = leaving
+    onHoverRef.current = onHover
+    onCardReadyRef.current = onCardReady
+    onClearSelectionRef.current = onClearSelection
+    onInteriorChangeRef.current = onInteriorChange
+  })
+
   const enter = (found: Inside) => {
-    if (!model.units.has(found.code)) return
-    setOffer(null)
+    if (!modelRef.current.units.has(found.code)) return
     setLeaving(false)
     setPreset({ id: '', n: 0 })
     setTooltip(null)
-    onHover(null)
+    onHoverRef.current(null)
     setInside(found)
   }
+  const enterRef = useRef(enter)
+  useEffect(() => {
+    enterRef.current = enter
+  })
+
+  const handleEntered = () => {
+    if (insideRef.current && insideRef.current.code === selectedRef.current && !leavingRef.current) {
+      onCardReadyRef.current?.(true)
+    }
+  }
+
   // Booked units with a package open Renovated, the rest Bare; the viewer's own pick holds for the selected unit.
   const { packages } = useRenovationPackages()
   const offerFor = useMemo(
@@ -1203,33 +1268,61 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
         onPackage: choosePackage
       }
     : null
+
   useEffect(() => {
+    onCardReadyRef.current?.(false)
+    noPlanCodeRef.current = null
+    pendingFrameRef.current = null
     if (!selected) return
     let alive = true
-    let slow = false
-    const timer = setTimeout(() => (slow = true), 1000)
     void fetchUnitLayout(selected).then((r) => {
-      clearTimeout(timer)
-      if (!alive || !r.plan) return
-      const found = { code: selected, plan: r.plan, layout: r.layout }
-      // A slow lookup never delays the card: it becomes a chip instead of a surprise fly-in.
-      if (slow) setOffer(found)
-      else enter(found)
+      if (!alive) return
+      if (r.plan && modelRef.current.units.has(selected)) {
+        enterRef.current({ code: selected, plan: r.plan, layout: r.layout })
+        return
+      }
+      noPlanCodeRef.current = selected
+      const box = modelRef.current.units.get(selected)
+      if (insideRef.current) {
+        pendingFrameRef.current = box ? { block: box.block, side: box.side } : null
+        return
+      }
+      if (box) {
+        setFocus(box.block)
+        setSide(box.side)
+        reframe()
+      }
+      onCardReadyRef.current?.(true)
     })
     return () => {
       alive = false
-      clearTimeout(timer)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected])
-  const exited = () => {
-    setOffer(inside)
+
+  const exited = useCallback(() => {
     setInside(null)
     setLeaving(false)
     towerCam.current = null
-  }
+    if (selectedRef.current && noPlanCodeRef.current === selectedRef.current) {
+      const pending = pendingFrameRef.current
+      pendingFrameRef.current = null
+      if (pending) {
+        setFocus(pending.block)
+        setSide(pending.side)
+        reframe()
+      }
+      onCardReadyRef.current?.(true)
+    }
+  }, [])
+
   // A unit the tower model has no box for cannot fly out: close it straight away instead of trapping the viewer.
-  const back = () => (model.units.has(inside?.code ?? '') ? setLeaving(true) : exited())
+  const back = useCallback(() => {
+    onCardReadyRef.current?.(false)
+    onClearSelectionRef.current?.()
+    if (modelRef.current.units.has(insideRef.current?.code ?? '')) setLeaving(true)
+    else exited()
+  }, [exited])
+
   // Bring the viewer, with its Bare / Renovated and package controls, fully on screen when a unit opens.
   const viewerRef = useRef<HTMLDivElement>(null)
   const insideCode = inside?.code
@@ -1238,21 +1331,32 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
       viewerRef.current?.scrollIntoView?.({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
   }, [insideCode])
   useEffect(() => onInteriorChange?.(inside !== null), [inside, onInteriorChange])
-  // A canvas that goes away while inside (an error boundary, a view change) leaves the page's card visible.
-  useEffect(() => () => onInteriorChange?.(false), [onInteriorChange])
+  // A canvas that goes away while inside (an error boundary, a view change) leaves the page's card ready.
+  useEffect(
+    () => () => {
+      onInteriorChangeRef.current?.(false)
+      onCardReadyRef.current?.(false)
+    },
+    []
+  )
   useEffect(() => {
     if (!inside || leaving) return
     const onKey = (event: KeyboardEvent) => {
-      // An open package list closes first; a key someone else already took is theirs.
-      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('[role="listbox"]')) return
+      // An open package list or case panel closes first; a key someone else already took is theirs.
+      if (
+        event.key !== 'Escape' ||
+        event.defaultPrevented ||
+        document.querySelector('[role="listbox"], [role="dialog"]')
+      )
+        return
       event.preventDefault()
-      // Capture phase, so the page's own Escape (which would clear the selection) never also fires.
+      // Capture phase, so the page's own Escape never also fires before the fly-out runs.
       event.stopPropagation()
-      setLeaving(true)
+      back()
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [inside, leaving])
+  }, [inside, leaving, back])
   const interior: InteriorState | null = inside
     ? {
         inside,
@@ -1264,12 +1368,22 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
         packId: shown?.packId ?? 'bare',
         finishId: shown?.finishId ?? 'bare',
         mode,
+        onEntered: handleEntered,
         onExit: exited
       }
     : null
 
   return (
-    <div ref={viewerRef} className="relative h-full">
+    <div
+      ref={viewerRef}
+      className="relative h-full"
+      onPointerDownCapture={() => {
+        pointerDownRef.current = true
+        setPointerDown(true)
+        setTooltip(null)
+        onHover(null)
+      }}
+    >
       {inside ? null : (
         <div className="absolute left-3 top-3 z-[1] flex flex-wrap gap-2">
           <Segmented
@@ -1295,20 +1409,6 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
           />
         </div>
       )}
-      {offer && offer.code === selected && !inside ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => enter(offer)}
-          className={cn(
-            'absolute right-3 top-3 z-[2] h-8 px-3 text-xs font-medium text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring',
-            BUILDING_OVERLAY_GLASS
-          )}
-        >
-          Enter Unit
-        </Button>
-      ) : null}
       <p className="sr-only">
         Building View Of {props.projectName ?? 'The Project'}. Use The Grid View To Move Between Units By Keyboard.
       </p>
@@ -1348,12 +1448,13 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
             labels={labels}
             zoomRef={zoomRef}
             resumeRef={resumeRef}
+            pointerDownRef={pointerDownRef}
             interior={interior}
             onTooltip={setTooltip}
           />
         </Canvas>
       </div>
-      {tooltip && !inside && tooltip.unit.code !== selected ? (
+      {tooltip && !pointerDown && !inside && tooltip.unit.code !== selected ? (
         <UnitTooltip unit={tooltip.unit} anchor={tooltip.anchor} panel={tooltip.panel} />
       ) : null}
       <ViewControls
@@ -1363,11 +1464,10 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
         onToggleRail={props.onToggleRail}
         showRailToggle={isLg && inside === null}
       />
+      {props.unitCard}
       {inside && tier === 'desktop' ? (
         <Suspense fallback={null}>
           <InteriorChrome
-            unit={inside.code}
-            layout={inside.layout}
             plan={inside.plan}
             active={preset.id}
             onPreset={(id) => setPreset((p) => ({ id, n: p.n + 1 }))}
@@ -1381,8 +1481,6 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
         <Suspense fallback={null}>
           <div className="pr-12">
             <InteriorChrome
-              unit={inside.code}
-              layout={inside.layout}
               plan={inside.plan}
               active={preset.id}
               onPreset={(id) => setPreset((p) => ({ id, n: p.n + 1 }))}

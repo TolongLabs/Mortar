@@ -155,12 +155,12 @@ describe('Sales Chart matched-units strip (A42)', () => {
     expect(strip.textContent).toMatch(/RM 550(\.0)?k|RM 550,000/)
   })
 
-  it('opens the unit’s island when a row is clicked, without hunting through the grid', async () => {
+  it('opens the unit’s card when a row is clicked, without hunting through the grid', async () => {
     renderPage('manager', PATCH, '/sales-chart?filter=release_review')
     const strip = await screen.findByRole('region', { name: 'Matched Units' })
     fireEvent.click(within(strip).getByRole('button', { name: /A-03-02/ }))
-    const island = screen.getByRole('region', { name: 'Selected Unit' })
-    expect(island.textContent).toContain('A-03-02')
+    const card = screen.getByRole('region', { name: 'Selected Unit' })
+    expect(card.textContent).toContain('A-03-02')
   })
 
   it('follows a legend state too', async () => {
