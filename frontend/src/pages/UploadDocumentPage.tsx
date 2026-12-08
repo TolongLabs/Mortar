@@ -104,9 +104,7 @@ export function UploadDocumentPage() {
                 {error}
               </p>
             ) : (
-              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                PDF, JPG, PNG Or Word (.docx). Up To 15 MB.
-              </p>
+              <p className="text-[13px] text-muted-foreground">PDF, JPG, PNG Or Word (.docx). Up to 15 MB.</p>
             )}
             <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
               <Button
