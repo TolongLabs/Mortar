@@ -28,7 +28,14 @@ import {
   DEFAULT_PROJECT_SETTINGS
 } from '@mortar/core'
 import type { RenovationPackage } from '@mortar/core/cad'
-import { CadLayerError, parseFloorPlan, parseSitePlan, resolveLayout } from '@mortar/core/cad'
+import {
+  CadDwgError,
+  CadLayerError,
+  CadReadError,
+  parseFloorPlan,
+  parseSitePlan,
+  resolveLayout
+} from '@mortar/core/cad'
 import { defaultPlaybookQuery } from '@mortar/jev'
 import type {
   Booking,
@@ -172,6 +179,11 @@ const CLOCK_SKEW_MS = 60_000
 /** A person's name, a note, a bank, a banker, or a task title: none needs more than this. */
 const MAX_NAME = 300
 const MAX_DXF_BYTES = 10 * 1024 * 1024
+/** Room for the multipart envelope around a file of `MAX_DXF_BYTES`. */
+const MAX_UPLOAD_OVERHEAD = 64 * 1024
+/** Ids and names typed into the renovation and layout settings. */
+const MAX_ID = 64
+const NUL = /\0/
 const MAX_LAYOUT_RULES = 200
 const MAX_RENOVATION_PACKAGES = 50
 const LAYOUT_NAME = /^[A-Za-z0-9][A-Za-z0-9 _-]{0,39}$/
@@ -184,6 +196,9 @@ const MAX_PLAYBOOK_QUERY = 200
 /** Why `occurredOn` cannot date an update on this booking, or `null` when it can. */
 /** The `file` of a multipart upload, as DXF text; a ready error response when it is not usable. */
 async function dxfUpload(req: Request): Promise<{ text: string; filename: string } | Response> {
+  // refuse an oversize body before it is buffered; a body with no length is checked after reading
+  if (Number(req.headers.get('content-length')) > MAX_DXF_BYTES + MAX_UPLOAD_OVERHEAD)
+    return error(400, 'That file is too large (10 MB at most).')
   let file: unknown
   try {
     file = (await req.formData()).get('file')
@@ -191,11 +206,14 @@ async function dxfUpload(req: Request): Promise<{ text: string; filename: string
     return error(400, 'send the drawing as a file upload')
   }
   if (!(file instanceof File)) return error(400, 'choose a DXF file to upload')
-  const lower = file.name.toLowerCase()
+  const name = file.name.replace(/\0/g, '') // Postgres text cannot hold NUL
+  const lower = name.toLowerCase()
   if (lower.endsWith('.dwg')) return error(415, DWG_MESSAGE)
   if (!lower.endsWith('.dxf')) return error(400, 'Only .dxf files can be uploaded.')
   if (file.size > MAX_DXF_BYTES) return error(400, 'That file is too large (10 MB at most).')
-  return { text: await file.text(), filename: file.name.slice(0, 200) }
+  const text = await file.text()
+  if (NUL.test(text)) return error(400, 'This is not a text DXF file. Save as ASCII DXF from AutoCAD and upload that.')
+  return { text, filename: name.slice(0, 200) }
 }
 
 /** Parses an uploaded drawing; a drawing that cannot be used is the uploader's problem (400, with the layers found). */
@@ -205,6 +223,8 @@ function parseDrawing<T>(parse: (text: string) => T, text: string): T | Response
   } catch (e) {
     if (e instanceof CadLayerError)
       return Response.json({ error: e.message, found: e.found, missing: e.missing }, { status: 400 })
+    if (e instanceof CadDwgError) return error(415, DWG_MESSAGE)
+    if (e instanceof CadReadError) return error(400, e.message)
     return error(400, 'That file could not be read as a DXF drawing.')
   }
 }
@@ -1136,6 +1156,16 @@ export function createApp(options: AppOptions): App {
             return error(400, `package ${i + 1}: price must be a whole number of RM, 0 or more`)
           const tooLongName = tooLong('name', name, MAX_NAME)
           if (tooLongName) return tooLongName
+          for (const [field, v] of [
+            ['id', id],
+            ['packId', packId],
+            ['finishId', finishId]
+          ] as const) {
+            const long = tooLong(field, v, MAX_ID)
+            if (long) return long
+          }
+          if ([id, name, packId, finishId].some((v) => NUL.test(v)))
+            return error(400, `package ${i + 1}: text cannot contain a NUL character`)
           if (packages.some((p) => p.id === id.trim())) return error(400, `package ${i + 1}: id ${id} is used twice`)
           packages.push({ id: id.trim(), name: name.trim(), priceRm, packId: packId.trim(), finishId: finishId.trim() })
         }
@@ -1190,6 +1220,9 @@ export function createApp(options: AppOptions): App {
           const { block, from, to, layout } = r ?? {}
           if (!isString(block) || !isString(from) || !isString(to) || !isString(layout))
             return error(400, `range ${i + 1}: block, from, to and layout are required`)
+          const long = tooLong('block', block, MAX_ID)
+          if (long) return long
+          if (NUL.test(block)) return error(400, `range ${i + 1}: text cannot contain a NUL character`)
           const a = labelNumber(from)
           const z = labelNumber(to)
           if (a === null || z === null) return error(400, `range ${i + 1}: unit numbers look like 01 or 03A`)

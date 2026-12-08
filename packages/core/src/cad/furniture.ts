@@ -81,6 +81,12 @@ function inside(pt: Pt, poly: Pt[]): boolean {
   return yes
 }
 
+/** True when segments p-q and r-s cross at a point inside both (touching and overlapping do not count). */
+function cross(p: Pt, q: Pt, r: Pt, s: Pt): boolean {
+  const side = (a: Pt, b: Pt, c: Pt) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
+  return side(p, q, r) * side(p, q, s) < 0 && side(r, s, p) * side(r, s, q) < 0
+}
+
 function segDist(p: Pt, a: Pt, b: Pt): number {
   const dx = b.x - a.x
   const dy = b.y - a.y
@@ -112,41 +118,57 @@ const wallBox = (w: Wall): Pt[] => {
 /**
  * Where each furniture item stands. An M-FURN anchor with the item's slot name wins; otherwise a
  * deterministic template puts the item in the first room of its type with room: against a wall,
- * inside the room, clear of walls and other items, and 900 mm from every door opening.
+ * inside the room, clear of walls and other items, and 900 mm from every door opening (measured from the wall face).
  * An item that finds no clear spot is left out rather than forced.
  */
 export function placeFurniture(plan: PlanJson, pack: { items: Record<string, PackItem> }): Placed[] {
   const out: Placed[] = []
-  const anchored = new Set<string>()
   for (const a of plan.anchors) {
     const it = pack.items[a.slot]
     if (!it) continue
-    anchored.add(a.slot)
     out.push({ slot: a.slot, at: a.at, rotation: a.rotation, w: it.w, d: it.d })
   }
+  const anchorSet = new Set(out)
   const walls = plan.walls.map(wallBox)
   const doors = plan.walls.flatMap((w) => {
     const len = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y) || 1
     const at = (s: number): Pt => ({ x: w.a.x + ((w.b.x - w.a.x) * s) / len, y: w.a.y + ((w.b.y - w.a.y) * s) / len })
-    return w.openings.filter((o) => o.kind === 'door').map((o) => [at(o.offset), at(o.offset + o.width)] as const)
+    return w.openings
+      .filter((o) => o.kind === 'door')
+      .map((o) => [at(o.offset), at(o.offset + o.width), w.thickness / 2] as const)
   })
 
   for (const room of plan.rooms) {
     const xs = room.outline.map((p) => p.x)
     const ys = room.outline.map((p) => p.y)
     const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+    // an anchor inside this room (or in no room at all) stands in for the template's item of that slot
+    const anchoredHere = new Set(
+      out
+        .filter(
+          (o) => anchorSet.has(o) && (inside(o.at, room.outline) || !plan.rooms.some((r) => inside(o.at, r.outline)))
+        )
+        .map((o) => o.slot)
+    )
     const items = Object.entries(pack.items)
-      .filter(([slot, it]) => it.room === room.type && !anchored.has(slot))
+      .filter(([slot, it]) => it.room === room.type && !anchoredHere.has(slot))
       .sort(([a], [b]) => rank(a) - rank(b) || (a < b ? -1 : 1))
     const mine: Placed[] = []
     const fits = (slot: string, at: Pt, rot: number, w: Mm, d: Mm): boolean => {
       const c = boxCorners(at, rot, w + MARGIN * 2, d + MARGIN * 2)
       const tight = boxCorners(at, rot, w, d)
       if (!tight.every((p) => inside(p, room.outline))) return false
+      // all four corners inside is not enough in an L or U room: the box can still bridge a notch
+      const ol = room.outline
+      const core = boxCorners(at, rot, w - 2, d - 2)
+      if (ol.some((v) => inside(v, core))) return false
+      for (let i = 0; i < 4; i++)
+        for (let j = 0; j < ol.length; j++)
+          if (cross(tight[i]!, tight[(i + 1) % 4]!, ol[j]!, ol[(j + 1) % ol.length]!)) return false
       if (slot === 'LAMP') return true
       if (walls.some((wb) => overlap(c, wb))) return false
-      if (doors.some(([a, b]) => polySegDist(tight, a, b) < CLEAR - 1)) return false
-      return !mine.some(
+      if (doors.some(([a, b, half]) => polySegDist(tight, a, b) < CLEAR + half - 1)) return false
+      return ![...out, ...mine].some(
         (o) =>
           o.slot !== 'RUG' && slot !== 'RUG' && o.slot !== 'LAMP' && overlap(c, boxCorners(o.at, o.rotation, o.w, o.d))
       )
@@ -161,7 +183,8 @@ export function placeFurniture(plan: PlanJson, pack: { items: Record<string, Pac
       if (CENTRE.has(slot)) put({ x: cx, y: cy }, 0)
       else {
         if (slot.endsWith('NIGHTSTAND')) {
-          const bed = mine.find((m) => m.slot === (slot === 'NIGHTSTAND' ? 'BED' : 'MASTER_BED'))
+          const bedSlot = slot === 'NIGHTSTAND' ? 'BED' : 'MASTER_BED'
+          const bed = [...mine, ...out].find((m) => m.slot === bedSlot && inside(m.at, room.outline))
           if (bed)
             for (const side of [1, -1]) {
               const gap = bed.w / 2 + it.w / 2 + 50
@@ -184,11 +207,16 @@ export function placeFurniture(plan: PlanJson, pack: { items: Record<string, Pac
         for (const s of sides) {
           const across = it.d
           const long = it.w
-          const lo = (s.along === 'x' ? x0 : y0) + long / 2
-          const hi = (s.along === 'x' ? x1 : y1) - long / 2
+          // fits() keeps MARGIN clear of the end walls, so start there; always try the middle and the far end
+          const lo = (s.along === 'x' ? x0 : y0) + long / 2 + MARGIN
+          const hi = (s.along === 'x' ? x1 : y1) - long / 2 - MARGIN
           const mid = (lo + hi) / 2
           const stops: number[] = []
-          for (let v = lo; v <= hi; v += STEP) stops.push(v)
+          if (lo <= hi) {
+            for (let v = lo; v <= hi; v += STEP) stops.push(v)
+            stops.push(mid, hi)
+            stops.sort((a, b) => a - b)
+          }
           if (!CORNER_FIRST.has(slot)) stops.sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid) || a - b)
           for (const v of stops)
             for (const push of PUSH) {
