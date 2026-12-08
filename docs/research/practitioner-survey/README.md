@@ -1,6 +1,6 @@
 # Industry Practitioner Survey Findings
 
-Findings from the Google Form "Property Booking-to-SPA Conversion: Industry Practitioner Survey", submitted anonymously by eight consenting practitioners between 18 and 22 September 2026 (n = 8). This provides practitioner evidence to rank booking leakage causes ([Problem Statement](/docs/source/problem-statement.md)) and informs the [Front-End Simulation](/docs/research/company-brain/simulation.md) assumptions panel. Findings reflect industry experience, not Chin Hin records.
+Findings from the Google Form "Property Booking-to-SPA Conversion: Industry Practitioner Survey", submitted anonymously by eight consenting practitioners between 18 and 22 September 2026 (n = 8). This provides practitioner evidence to rank booking leakage causes ([Problem Statement](/docs/research/source/problem-statement.md)) and informs the [Front-End Simulation](/docs/research/company-brain/simulation.md) assumptions panel. Findings reflect industry experience, not Chin Hin records.
 
 **Earlier Counts:** R1 to R5 answered on 18 September and R6 to R8 on 20 and 22 September. Documents written before this update may still cite the first five responses as n = 5.
 
@@ -156,5 +156,5 @@ Eight self-selected respondents, mixed roles, self-reported general experience r
 
 - [Company-Brain Concept](/docs/research/company-brain/README.md): the platform concept this survey informs.
 - [Front-End Simulation](/docs/research/company-brain/simulation.md): scope, seed values and assumptions panel for the first prototype.
-- [Problem Statement](/docs/source/problem-statement.md): the Chin Hin challenge brief.
-- [Practitioner Interview](/docs/source/interview.md): field interview notes and questionnaire template.
+- [Problem Statement](/docs/research/source/problem-statement.md): the Chin Hin challenge brief.
+- [Practitioner Interview](/docs/research/source/interview.md): field interview notes and questionnaire template.

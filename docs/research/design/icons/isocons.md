@@ -74,6 +74,6 @@ Before using one inline:
 
 ## See also
 
-- [Design research](/docs/design/README.md#iconography)
-- [Hugeicons](/docs/design/icons/hugeicons.md), for UI glyphs
+- [Design research](/docs/research/design/README.md#iconography)
+- [Hugeicons](/docs/research/design/icons/hugeicons.md), for UI glyphs
 - [Isocons](https://www.isocons.app/)

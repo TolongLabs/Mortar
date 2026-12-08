@@ -90,6 +90,6 @@ An npm package is listed as "coming soon".
 
 ## See also
 
-- [Design research](/docs/design/README.md#iconography)
-- [Hugeicons](/docs/design/icons/hugeicons.md), the recommendation
+- [Design research](/docs/research/design/README.md#iconography)
+- [Hugeicons](/docs/research/design/icons/hugeicons.md), the recommendation
 - [Iconsax icon browser](https://app.iconsax.io/)

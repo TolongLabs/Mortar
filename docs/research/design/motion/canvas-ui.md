@@ -176,6 +176,6 @@ These need `three` and `@types/three`, and nothing else. Each takes a `src` of G
 
 ## See also
 
-- [Design research](/docs/design/README.md)
-- [MotionSites](/docs/design/motion/motionsites.md), for video-based scroll effects
+- [Design research](/docs/research/design/README.md)
+- [MotionSites](/docs/research/design/motion/motionsites.md), for video-based scroll effects
 - [Canvas UI documentation](https://canvasui.dev/docs)
