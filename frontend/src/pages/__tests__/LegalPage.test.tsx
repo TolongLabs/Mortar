@@ -119,7 +119,7 @@ describe('LegalPage', () => {
   it('lists the waiting cases across the two sections and leaves the loan-stage one out', () => {
     renderPage()
     const rows = screen.getAllByRole('row', { name: /Open Booking/ })
-    const ids = rows.map((r) => within(r).getAllByRole('cell')[0].textContent)
+    const ids = rows.map((r) => within(r).getAllByRole('cell')[1].textContent)
     // The no-appointment section comes first on the page, then the set-but-unsigned one.
     expect(ids).toEqual(['BK-0500', 'BK-0600', 'BK-0024', 'BK-0113'])
     expect(ids).not.toContain('BK-0900')
@@ -143,7 +143,7 @@ describe('LegalPage', () => {
     // cell only ever left less room for the date.
     const appointmentCells = screen
       .getAllByRole('row', { name: /Open Booking/ })
-      .map((row) => within(row).getAllByRole('cell')[5].textContent)
+      .map((row) => within(row).getAllByRole('cell')[6].textContent)
     expect(appointmentCells).toEqual(['Not Set', 'Not Set', 'Was On 29 Jul 2026', '5 Oct 2026'])
   })
 
@@ -155,13 +155,13 @@ describe('LegalPage', () => {
     // real cell in each column needs: the slack lands on Buyer rather than
     // truncating somebody else's text.
     const widths = [...table.querySelectorAll('col')].map((col) => parseInt((col as HTMLTableElement).style.width, 10))
-    expect(widths.slice(0, 2)).toEqual([88, 88])
-    expect(widths[3]).toBe(200) // Firm: "Kuan & Teh Advocates", 172px of 14px text
-    expect(widths[5]).toBe(176) // Appointment: "Was On 29 Jul 2026"
-    expect(widths[6]).toBe(208) // Record: "Record Appointment", 152px plus the button's 24px
+    expect(widths.slice(0, 3)).toEqual([40, 88, 88])
+    expect(widths[4]).toBe(200) // Firm: "Kuan & Teh Advocates", 172px of 14px text
+    expect(widths[6]).toBe(148) // Appointment: "Was On 29 Jul 2026"
+    expect(widths[7]).toBe(216) // Record: leading secondary button plus More Actions trigger
     expect(200 - 24).toBeGreaterThanOrEqual(172)
-    expect(176 - 24).toBeGreaterThanOrEqual(124)
-    expect(208 - 24).toBeGreaterThanOrEqual(152)
+    expect(148 - 24).toBeGreaterThanOrEqual(124)
+    expect(216 - 24).toBeGreaterThanOrEqual(152)
     // The table is no wider than the narrowest desktop it has to fit, so
     // nothing scrolls sideways at 1280 either.
     expect(parseInt(table.style.minWidth, 10)).toBeLessThanOrEqual(1184)
@@ -222,8 +222,8 @@ describe('LegalPage', () => {
     const firmButton = within(firmHeader).getByRole('button', { name: 'Firm' })
 
     const queueRows = () => within(queueTable).getAllByRole('row', { name: /Open Booking/ })
-    const rowIds = () => queueRows().map((r) => within(r).getAllByRole('cell')[0].textContent)
-    const firmCells = () => queueRows().map((r) => within(r).getAllByRole('cell')[3].textContent)
+    const rowIds = () => queueRows().map((r) => within(r).getAllByRole('cell')[1].textContent)
+    const firmCells = () => queueRows().map((r) => within(r).getAllByRole('cell')[4].textContent)
 
     fireEvent.click(firmButton)
     expect(firmHeader.getAttribute('aria-sort')).toBe('ascending')
@@ -240,21 +240,44 @@ describe('LegalPage', () => {
     expect(rowIds()).toEqual(['BK-0500', 'BK-0600'])
   })
 
-  it('offers each section the update a legal admin makes on it, without the case page', () => {
+  it('offers each section the update a legal admin makes on it, without the case page', async () => {
     renderPage()
-    // The first queue records an appointment; every Appointment Set row offers
-    // Record Signing and Reschedule, the missed row (BK-0024) leading with Reschedule.
+    // The first queue records an appointment; every Appointment Set row leads
+    // with one button and keeps the second action in More Actions, with the
+    // missed row (BK-0024) leading with Reschedule.
     const buttons = screen.getAllByRole('button', { name: /Record (Appointment|Signing)|Reschedule/ })
     expect(buttons.map((b) => b.textContent)).toEqual([
       'Record Appointment',
       'Record Appointment',
       'Reschedule',
-      'Record Signing',
-      'Record Signing',
-      'Reschedule'
+      'Record Signing'
     ])
-    // Leading button is Primary on each Appointment Set row; the rest stay Secondary.
-    expect(buttons.map((b) => b.className.includes('border-input'))).toEqual([true, true, false, true, false, true])
+    expect(
+      within(screen.getByRole('row', { name: /BK-0500/ })).queryByRole('button', { name: /More Actions/ })
+    ).toBeNull()
+    expect(
+      within(screen.getByRole('row', { name: /BK-0600/ })).queryByRole('button', { name: /More Actions/ })
+    ).toBeNull()
+
+    for (const [id, secondary] of [
+      ['BK-0024', 'Record Signing'],
+      ['BK-0113', 'Reschedule']
+    ] as const) {
+      const row = screen.getByRole('row', { name: new RegExp(id) })
+      expect(within(row).queryByRole('button', { name: secondary })).toBeNull()
+      fireEvent.keyDown(within(row).getByRole('button', { name: `More Actions For ${id}` }), { key: 'ArrowDown' })
+      const menu = await screen.findByRole('menu')
+      expect(within(menu).getByRole('menuitem', { name: secondary })).toBeTruthy()
+      fireEvent.keyDown(menu, { key: 'Escape' })
+      await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+    }
+
+    // No button in either queue table carries the Primary variant.
+    for (const table of screen.getAllByRole('columnheader', { name: 'Booking' }).map((h) => h.closest('table')!)) {
+      for (const button of within(table).getAllByRole('button')) {
+        expect(button.className).not.toContain('bg-primary')
+      }
+    }
   })
 
   it('records an SPA appointment from the row, preset, without opening the case', async () => {

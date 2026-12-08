@@ -57,7 +57,7 @@ const WIDTHS = {
   unit: 88,
   firm: 200,
   days: 132,
-  appointment: 176,
+  appointment: 148,
   action: 216,
   value: 112
 } as const
