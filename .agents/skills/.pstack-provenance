@@ -1,0 +1,79 @@
+pstack (cursor/plugins, pstack/ v0.15.32), commit 99b609a72323b70204eab407c622f436e858e112.
+Copied into Mortar from SpeakWav's vendored copies (Nexmission-Tech/SpeakWav at 2fda4341), which made the local changes below. Source: https://github.com/cursor/plugins/tree/main/pstack
+
+pstack is a Cursor plugin and cannot be installed in Claude Code. Its router (poteto-mode), its
+multi-model skills (how, why, architect, arena, swarm, interrogate, reflect) and most playbooks
+overlap with gstack, Claude Code built-ins, or the skills above, or depend on Cursor's Task tool,
+Grok and GPT model slugs, ~/.cursor/rules, or the cursor-team-kit plugin. Only the model-agnostic
+pieces were taken:
+
+  principles/                    23 of the 24 principle skills, flattened into one index skill
+                                 (SKILL.md, adapted from poteto-mode's Principles section) plus
+                                 one reference file per principle
+  no-comments                    + .claude/agents/comment-sicko.md
+  blast-radius
+  create-verification-skill      (with references/feature-map-example/)
+  maintain-verification-skill
+
+Local changes:
+
+- principles/<name>.md: each was skills/principle-<name>/SKILL.md upstream. Content unchanged except
+  cross-links (../principle-<name>/SKILL.md became <name>.md) and prove-it-works dropping its pointer
+  to the show-me-your-work skill, which was not taken. Frontmatter kept so the upstream diff stays
+  trivial; it is inert here because these are reference files, not skills.
+- principles held at the v0.15.5 text (c47b128): encode-lessons-in-structure,
+  type-system-discipline, laziness-protocol, exhaust-the-design-space, guard-the-context-window and
+  migrate-callers-then-delete-legacy-apis. Upstream (cursor/plugins#571, #634) cut sections from
+  them to save tokens, and moved the TypeScript rules to typescript-best-practices, which is not
+  vendored here. The cut text is what this repo relies on: the strongest-mechanism ladder behind the
+  hooks and floor guard, and the discriminated-union, no-cast and exhaustiveness rules.
+- explain-the-number: not taken.
+- principles/SKILL.md: new. Index adapted from poteto-mode's Principles section, with the
+  never-block-on-the-human entry deferring to AGENTS.md on commits, pushes and merges.
+- no-comments/SKILL.md: model-invocable (disable-model-invocation removed, trigger added to the
+  description). Task + "Comment Sicko" became the Agent tool with subagent_type "comment-sicko".
+  /how and /why became call-site tracing plus git log -S and git blame. /architect became a shape
+  sketch per the codebase-design skill. Principle skill names became principles/ paths. Upstream's
+  sentence on picking each subagent's reasoning level per poteto-mode was not taken.
+- blast-radius/SKILL.md: model-invocable. how/why became reading the code, gh pr view and git log.
+  arena became a second opinion from the codex:codex-rescue agent, so upstream's "more than one
+  model" wording does not apply. The unslop line was dropped.
+- create-verification-skill/SKILL.md: output moved from .cursor/skills/verify-<app>/ to
+  .agents/skills/verify/ with a .claude/skills/ symlink, named verify rather than verify-<app> and
+  kept model-invocable, because a project skill named verify replaces Claude Code's bundled /verify
+  and Claude Code runs it before each commit. Em dashes became commas, colons or
+  periods. Still user-invoked.
+- maintain-verification-skill/SKILL.md: target moved to .agents/skills/verify/. Em dashes became
+  colons, commas or parentheses. Still user-invoked.
+- .claude/agents/comment-sicko.md: name "Comment Sicko" became "comment-sicko" (Claude Code agent
+  names are lowercase-hyphen), description extended, tools listed. /how and /why became call-site
+  tracing plus git history. Body otherwise unchanged.
+- references/feature-map-example/*: unchanged.
+
+Upgrade: diff the pinned SHA against upstream main for the paths above, apply what matters
+(for the held principles, only an edit that adds or rewrites reasoning, not one that deletes it),
+re-apply the changes above, and bump the SHA. Check that no upstream edit introduces an em dash,
+an emoji, a Cursor-only tool or path, or a pointer to a skill this repo does not have.
+AGENTS.md takes precedence on any conflict.
+
+MIT License
+
+Copyright (c) 2026 Lauren Tan
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

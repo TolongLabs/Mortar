@@ -1,5 +1,21 @@
 {
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ ! -f \"${CLAUDE_PROJECT_DIR}/.claude/hooks/env-drift.mjs\" ] || node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/env-drift.mjs\"",
+            "timeout": 5,
+            "statusMessage": "Checking .env against the repo"
+          }
+        ]
+      }
+    ]
+  },
   "enabledPlugins": {
     "context7@claude-plugins-official": true
-  }
+  },
+  "description": "Shared with all collaborators. What each hook does: docs/agents/hooks.md."
 }
