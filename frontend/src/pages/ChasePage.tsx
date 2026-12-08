@@ -538,7 +538,7 @@ function ManagerToday() {
   const decisions = queue.decisions
     .filter((c) => riskFilter === 'all' || c.summary.risk.level === riskFilter)
     .filter((c) => deskFilter === 'all' || c.ownerRole === deskFilter)
-  const overdue = queue.decisions.length + queue.sent.length
+  const overdue = queue.decisions.length + queue.sent.filter((c) => c.wait).length
   const awaiting = queue.sent.filter((c) => c.followUp?.status === 'open').length
   const noUpdate = queue.sent.length - awaiting
   const busiest = team?.rows.find((r) => r.overdue > 0 || r.stalled > 0)
