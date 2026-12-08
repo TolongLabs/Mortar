@@ -25,14 +25,14 @@ Contents:
 }
 ```
 
-| Field           | Meaning                                                                                                                        |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `ok`, `db`      | Whether `db.ping()` succeeded against Postgres (`jevAnswers` is `null` when the ping fails)                                    |
-| `jev`           | Whether a live Jev service (`TYPESAFE_API_KEY` or `JEV_PROXY_URL`) is configured, not whether the last call succeeded          |
-| `assistant`     | Whether `GEMINI_API_KEY` is configured                                                                                         |
-| `jevAnswers`    | Cached Jev answer count, or `null` when the database ping failed                                                                |
-| `jevLastError`  | The last live Jev error when using `JEV_PROXY_URL` (`null` in TypeSafe API-key mode) (`server/src/index.ts`)                   |
-| `commit`        | `RENDER_GIT_COMMIT` (or `null` locally), so a merge can be seen to be live                                                     |
+| Field          | Meaning                                                                                                               |
+| -------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `ok`, `db`     | Whether `db.ping()` succeeded against Postgres (`jevAnswers` is `null` when the ping fails)                           |
+| `jev`          | Whether a live Jev service (`TYPESAFE_API_KEY` or `JEV_PROXY_URL`) is configured, not whether the last call succeeded |
+| `assistant`    | Whether `GEMINI_API_KEY` is configured                                                                                |
+| `jevAnswers`   | Cached Jev answer count, or `null` when the database ping failed                                                      |
+| `jevLastError` | The last live Jev error when using `JEV_PROXY_URL` (`null` in TypeSafe API-key mode) (`server/src/index.ts`)          |
+| `commit`       | `RENDER_GIT_COMMIT` (or `null` locally), so a merge can be seen to be live                                            |
 
 Health never exposes configured credentials: it carries availability booleans, the answer count, the last proxy error and the commit only (`docs/architecture/security-privacy.md`). Check it directly after a deploy and while triaging an outage:
 
@@ -46,12 +46,12 @@ A cold Neon compute endpoint can take about a second after idle periods; retry o
 
 Render drains the server's stdout logs. The server logs internal errors server-side without exposing Postgres details to the browser (`server/src/app.ts`); never log buyer names, IC numbers, phone numbers, message bodies, document text or API keys (`docs/agents/notes.md`).
 
-| Surface              | What to read                                                                                                                            |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Surface              | What to read                                                                                                                             |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | Render Logs tab      | Startup errors, boot exits (`DATABASE_URL is not set`), SQL connection errors, `ask mortar:` upstream failures and document purge errors |
-| Render Events tab    | Failed Docker builds, timed-out health checks, deploy lifecycle for `mortar-server`                                                     |
-| Deploy list          | `render deploys list <service>` shows which commit is live; compare with the `commit` field in `/api/health`                            |
-| Neon project console | Production branch and endpoint state in `ap-southeast-1` when `/api/health` reports `{"ok":false,"db":false}`                           |
+| Render Events tab    | Failed Docker builds, timed-out health checks, deploy lifecycle for `mortar-server`                                                      |
+| Deploy list          | `render deploys list <service>` shows which commit is live; compare with the `commit` field in `/api/health`                             |
+| Neon project console | Production branch and endpoint state in `ap-southeast-1` when `/api/health` reports `{"ok":false,"db":false}`                            |
 
 The incident runbook (`docs/operations/incident-runbook.md`) orders the triage: post in the team chat first, then read `/api/health` and the Render logs, then revert rather than patch.
 
@@ -59,10 +59,10 @@ The incident runbook (`docs/operations/incident-runbook.md`) orders the triage: 
 
 Every workflow in `.github/workflows/` (full table in `docs/architecture/deploy-ci.md`):
 
-| Workflow                  | Trigger                                                   | What it watches                                                                                                                          |
-| ------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Workflow                  | Trigger                                                   | What it watches                                                                                                                         |
+| ------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `ci.yml` (`CI`)           | Push to `main`, all pull requests                         | Gitleaks secret scan, `bun run verify` (lint, format check, typecheck, tests with Postgres 17, floor guard), `bun run build`, PR header |
-| `audit.yml` (`Audit`)     | Weekly Mondays `00:17 UTC`, `workflow_dispatch` on `main` | `bun run audit` catches new advisories between pull requests                                                                             |
+| `audit.yml` (`Audit`)     | Weekly Mondays `00:17 UTC`, `workflow_dispatch` on `main` | `bun run audit` catches new advisories between pull requests                                                                            |
 | `release.yml` (`Release`) | Push to `main`, `workflow_dispatch`                       | Maintains the release PR, tags and `CHANGELOG.md`; deploys are not tied to releases                                                     |
 
 There is no scheduled uptime workflow in this repository: no file under `.github/workflows/` polls the live demo, and no external keep-awake pinger is configured here. A red `CI` run on `main` holds all subsequent Render deploys until it is green (`docs/operations/incident-runbook.md`).

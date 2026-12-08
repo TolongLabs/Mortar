@@ -22,12 +22,12 @@ Mutations run inside SQL transactions with per-booking or advisory locks (`serve
 
 ## Databases in use
 
-| Database   | Where                                                     | Connection string                                                                                       |
-| ---------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Local dev  | Postgres 17 container or a Neon dev branch                | `DATABASE_URL` in `.env` (`postgres://postgres:mortar@localhost:5432/mortar` for the container)  |
-| Test       | Empty Postgres 17 service container in `CI`               | `TEST_DATABASE_URL=postgres://mortar:mortar@localhost:5432/mortar_test` (`.github/workflows/ci.yml`)    |
-| Team test  | Separate Neon project `mortar-test` for local test runs   | `TEST_DATABASE_URL` in the local shell, never in `.env` against production (`docs/DEVELOPMENT.md`)      |
-| Production | Neon production branch, next to Render in Singapore       | `DATABASE_URL` in the Render Environment tab for `mortar-server` (`docs/operations/deployment.md`)      |
+| Database   | Where                                                   | Connection string                                                                                    |
+| ---------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Local dev  | Postgres 17 container or a Neon dev branch              | `DATABASE_URL` in `.env` (`postgres://postgres:mortar@localhost:5432/mortar` for the container)      |
+| Test       | Empty Postgres 17 service container in `CI`             | `TEST_DATABASE_URL=postgres://mortar:mortar@localhost:5432/mortar_test` (`.github/workflows/ci.yml`) |
+| Team test  | Separate Neon project `mortar-test` for local test runs | `TEST_DATABASE_URL` in the local shell, never in `.env` against production (`docs/DEVELOPMENT.md`)   |
+| Production | Neon production branch, next to Render in Singapore     | `DATABASE_URL` in the Render Environment tab for `mortar-server` (`docs/operations/deployment.md`)   |
 
 Database integration tests (`server/db/__tests__/integration.test.ts` and `server/src/documents/__tests__/`) read `TEST_DATABASE_URL` only, never `DATABASE_URL`, and skip cleanly when it is unset. Never point `TEST_DATABASE_URL` at production and never run `bun run db:reset` with `.env` pointing at a database holding real data (`docs/operations/demo-data.md`).
 

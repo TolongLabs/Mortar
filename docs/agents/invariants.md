@@ -13,7 +13,7 @@ These hold everywhere, from the first line of code.
 - **A booking that became a transaction is kept for 7 years** ([Data Retention](/docs/TRD.md#data-retention)). Read that section before deleting data.
 - **A merge to `main` deploys the live demo.**
 - **Read the area's rules before editing it.** `.claude/rules/frontend.md` covers `frontend/**`. `.claude/rules/server.md` covers `server/**`. `.claude/rules/core.md` covers `packages/**`. Claude Code loads them by path; other tools must open them.
-- **`buyer-data-auditor`** (`.claude/agents/buyer-data-auditor.md`) reviews any diff that touches these invariants.
+- **`buyer-data-auditor`** (`.claude/agents/buyer-data-auditor.md`) reviews any diff that touches these invariants, alongside `api-security-reviewer`, `ci-doctor`, `docs-maintainer`, `frontend-reviewer` and `test-engineer` on their surfaces.
 
 Contents:
 
