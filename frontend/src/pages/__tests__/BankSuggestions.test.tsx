@@ -77,12 +77,15 @@ async function openSubmittedToABank() {
   fireEvent.click(await screen.findByRole('option', { name: 'Submitted To A Bank' }))
 }
 
-/** The values offered by the datalist that an input points at with its `list` attribute. */
+/** The options of the suggestion listbox opened by focusing the input labelled `label`. */
 function suggestions(label: string): string[] {
   const input = screen.getByLabelText(label) as HTMLInputElement
-  const id = input.getAttribute('list')
-  if (!id) return []
-  return [...document.querySelectorAll(`datalist[id="${id}"] option`)].map((o) => o.getAttribute('value') ?? '')
+  fireEvent.focus(input)
+  fireEvent.change(input, { target: { value: input.value } })
+  const id = input.getAttribute('aria-controls')
+  const box = id ? document.getElementById(id) : screen.queryByRole('listbox')
+  if (!box) return []
+  return [...box.querySelectorAll('[role="option"]')].map((o) => (o.textContent ?? '').trim())
 }
 
 const recordButton = () => screen.getByRole('button', { name: 'Record Update' }) as HTMLButtonElement
@@ -97,9 +100,9 @@ describe('Submitted To A Bank suggestions (A38)', () => {
   it('suggests the panel banks: those already on applications plus the seeded panel', async () => {
     await openSubmittedToABank()
     const banks = suggestions('Bank')
-    expect(banks).toContain('Apex Bank')
+    expect(banks.some((b) => b.includes('Apex Bank'))).toBe(true)
     // A seeded panel bank that no BK-9001 application mentions.
-    expect(banks).toContain('Sri Muda Bank')
+    expect(banks.some((b) => b.includes('Sri Muda Bank'))).toBe(true)
     // Each bank is offered once.
     expect(new Set(banks.map((b) => b.toLowerCase())).size).toBe(banks.length)
   })
