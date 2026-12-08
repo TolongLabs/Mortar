@@ -6,7 +6,7 @@
  */
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import type { Booking, DocumentKind, LoanApplication } from '@mortar/core'
+import type { Booking, CaseSummary, DocumentKind, LoanApplication } from '@mortar/core'
 import { DOCUMENT_LABELS } from '@/components/bookings/labels'
 import { DateField } from '@/components/bookings/DateField'
 import { Button } from '@/components/ui/button'
@@ -38,6 +38,8 @@ type Props = {
   /** Only the bookings this profile may open (the snapshot is already scoped by the server). */
   bookings: Booking[]
   applications: LoanApplication[]
+  /** Case summaries, for each bank's status (derived from the log, never stored on the application). */
+  cases?: CaseSummary[]
   /** The desks' today (the snapshot's reference date), where the date picker opens. */
   today: string
   reviewer: string
@@ -61,6 +63,7 @@ export function UploadResultCard({
   result,
   bookings,
   applications,
+  cases = [],
   today,
   reviewer,
   onAnother,
@@ -80,7 +83,19 @@ export function UploadResultCard({
     return () => clearTimeout(t)
   }, [result.undoUntil])
   const [confirmUndo, setConfirmUndo] = useState(false)
-  const [picking, setPicking] = useState<'dismiss-first' | 'direct' | null>(null)
+  const [picking, setPickingRaw] = useState<'dismiss-first' | 'direct' | null>(null)
+  /** The proposal was dismissed on the server (Pick Another Booking): it is no longer a proposal. */
+  const [dismissed, setDismissed] = useState(false)
+  const outcome = dismissed ? 'no_match' : result.outcome
+  // A stale error from one flow must not show in the next.
+  const setPicking = (next: typeof picking) => {
+    setError(null)
+    setPickingRaw(next)
+  }
+  const askUndo = (open: boolean) => {
+    setError(null)
+    setConfirmUndo(open)
+  }
 
   const booking = bookings.find((b) => b.id === result.bookingId)
   const bookingLink = result.bookingId ? (
@@ -107,9 +122,9 @@ export function UploadResultCard({
 
   const header = (
     <div className="flex items-center justify-between gap-3">
-      {result.outcome === 'auto' ? (
+      {outcome === 'auto' ? (
         <StatusPill tone="positive">Updated Automatically</StatusPill>
-      ) : result.outcome === 'proposal' ? (
+      ) : outcome === 'proposal' ? (
         <StatusPill tone="warning">Needs Your Check</StatusPill>
       ) : (
         <StatusPill tone="neutral">Could Not Match</StatusPill>
@@ -148,16 +163,23 @@ export function UploadResultCard({
       <AttachPicker
         bookings={bookings}
         applications={applications}
+        cases={cases}
         docType={doc.docType ?? null}
         today={today}
         busy={busy}
         error={error}
+        clearError={() => setError(null)}
         onCancel={() => setPicking(null)}
         onAttach={(body) =>
           act(
             async () => {
-              if (picking === 'dismiss-first' && result.eventId) {
+              if (picking === 'dismiss-first' && !dismissed && result.eventId) {
                 await reviewEvent(result.eventId, { decision: 'dismiss', reviewer })
+                // The dismissal is final: a failed attach must retry as a plain attach, and Cancel
+                // must not go back to a proposal that no longer exists.
+                setDismissed(true)
+                setPickingRaw('direct')
+                await onChanged()
               }
               await linkDocument(doc.id, body)
             },
@@ -167,7 +189,7 @@ export function UploadResultCard({
         }
       />
     )
-  } else if (result.outcome === 'auto') {
+  } else if (outcome === 'auto') {
     const open = result.undoUntil !== null && new Date(result.undoUntil).getTime() > now
     body = (
       <>
@@ -181,13 +203,13 @@ export function UploadResultCard({
         </div>
         <div className="flex flex-wrap gap-2">
           {open ? (
-            <Button type="button" variant="secondary" size="sm" onClick={() => setConfirmUndo(true)}>
+            <Button type="button" variant="secondary" size="sm" onClick={() => askUndo(true)}>
               Undo
             </Button>
           ) : null}
           {bookingLink}
         </div>
-        <Dialog open={confirmUndo} onOpenChange={setConfirmUndo}>
+        <Dialog open={confirmUndo} onOpenChange={askUndo}>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>Undo This Update?</DialogTitle>
@@ -197,7 +219,7 @@ export function UploadResultCard({
             </DialogHeader>
             {error ? <p className="text-[13px] text-status-danger-fg">{error}</p> : null}
             <DialogFooter className="gap-2 sm:gap-0">
-              <Button type="button" variant="secondary" onClick={() => setConfirmUndo(false)}>
+              <Button type="button" variant="secondary" onClick={() => askUndo(false)}>
                 Keep It
               </Button>
               <Button
@@ -221,7 +243,7 @@ export function UploadResultCard({
         </Dialog>
       </>
     )
-  } else if (result.outcome === 'proposal') {
+  } else if (outcome === 'proposal') {
     body = (
       <>
         <div className="flex flex-col gap-1">
@@ -344,19 +366,23 @@ type LinkBody = { bookingId: string; kind: string; applicationId?: string; docum
 function AttachPicker({
   bookings,
   applications,
+  cases,
   docType,
   today,
   busy,
   error,
+  clearError,
   onCancel,
   onAttach
 }: {
   bookings: Booking[]
   applications: LoanApplication[]
+  cases: CaseSummary[]
   docType: string | null
   today: string
   busy: boolean
   error: string | null
+  clearError: () => void
   onCancel: () => void
   onAttach: (body: LinkBody) => void
 }) {
@@ -369,12 +395,18 @@ function AttachPicker({
   const [date, setDate] = useState('')
   const q = query.trim().toLowerCase()
   const shown = bookings.filter((b) => !q || `${b.unit} ${b.buyer.name} ${b.id}`.toLowerCase().includes(q))
-  const banks = applications.filter((a) => a.bookingId === bookingId)
+  // A bank that has decided takes no more updates, so only banks still deciding are offered.
+  const banks = applications.filter((a) => {
+    if (a.bookingId !== bookingId) return false
+    const status = cases.find((c) => c.bookingId === a.bookingId)?.applications.find((x) => x.id === a.id)?.status
+    return !status || status === 'submitted' || status === 'documents_pending'
+  })
+  const needsBank = kind === 'loan_approved' || (kind === 'documents_received' && banks.length > 1)
 
   const ready =
     !!bookingId &&
     !!kind &&
-    (kind !== 'loan_approved' || !!applicationId) &&
+    (!needsBank || !!applicationId) &&
     (kind !== 'documents_received' || !!document) &&
     (kind !== 'spa_appointment_set' || DAY.test(date))
 
@@ -437,7 +469,13 @@ function AttachPicker({
         'attach-kind',
         'What Does The File Record?',
         kind,
-        (v) => setKind(v as Record_),
+        (v) => {
+          setKind(v as Record_)
+          setApplicationId(null)
+          setDocument(v === preset?.kind ? (preset.document ?? null) : null)
+          setDate('')
+          clearError()
+        },
         'Choose What It Records',
         RECORDS.map((r) => [r.kind, r.label])
       )}
@@ -465,11 +503,19 @@ function AttachPicker({
             BUYER_DOCS.map((k) => [k, DOCUMENT_LABELS[k]])
           )
         : null}
+      {kind === 'documents_received' && needsBank
+        ? field(
+            'attach-bank',
+            'Which Bank Received It?',
+            applicationId,
+            setApplicationId,
+            'Choose The Bank',
+            banks.map((a) => [a.id, a.bank])
+          )
+        : null}
       {kind === 'spa_appointment_set' ? (
         <div className="flex flex-col gap-1">
-          <label htmlFor="appointment-date" className="text-sm font-semibold">
-            Appointment Date
-          </label>
+          <Label htmlFor="appointment-date">Appointment Date</Label>
           <DateField id="appointment-date" label="Appointment Date" value={date} onChange={setDate} today={today} />
         </div>
       ) : null}
@@ -483,7 +529,7 @@ function AttachPicker({
             onAttach({
               bookingId: bookingId!,
               kind: kind!,
-              ...(kind === 'loan_approved' ? { applicationId: applicationId! } : {}),
+              ...(needsBank ? { applicationId: applicationId! } : {}),
               ...(kind === 'documents_received' ? { document: document! } : {}),
               ...(kind === 'spa_appointment_set' ? { occurredOn: date } : {})
             })

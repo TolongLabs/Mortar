@@ -278,7 +278,11 @@ export function BookingDetailPage() {
                     <div className="flex min-w-0 flex-col gap-6">
                       <ApplicationsCard applications={data.applications} summary={data.summary} />
                       <LatestMessage messages={data.messages} onViewAll={() => show('messages')} />
-                      <DocumentsList bookingId={data.booking.id} />
+                      <DocumentsList
+                        bookingId={data.booking.id}
+                        refreshKey={`${refreshKey}-${data.events.length}`}
+                        onChanged={onChanged}
+                      />
                     </div>
                     <CaseDetails
                       booking={data.booking}

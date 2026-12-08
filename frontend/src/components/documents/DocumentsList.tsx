@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { fetchBookingDocuments, documentFileUrl, type BookingDocument } from '@/lib/api'
+import { fetchBookingDocuments, documentFileUrl, undoDocument, type BookingDocument } from '@/lib/api'
 
 export const DOC_TYPE_LABELS: Record<string, string> = {
   signed_spa: 'Signed SPA',
@@ -27,10 +27,27 @@ const day = (iso: string) =>
 
 function addedBy(doc: BookingDocument): string {
   if (doc.outcome === 'removed') return 'Removed'
+  if (doc.undoneAt) return `${day(doc.uploadedAt)} · Undone`
+  if (doc.outcome === 'proposal') return `${day(doc.uploadedAt)} · Pending your check`
   return `${day(doc.uploadedAt)} · ${doc.outcome === 'auto' ? 'Auto' : doc.uploadedBy}`
 }
 
-export function DocumentsList({ bookingId }: { bookingId: string }) {
+const undoOpen = (doc: BookingDocument) =>
+  doc.outcome === 'auto' && !doc.undoneAt && !!doc.undoUntil && new Date(doc.undoUntil).getTime() > Date.now()
+
+/** `refreshKey` changes when the booking's events do, so the list is read again. */
+export function DocumentsList({
+  bookingId,
+  refreshKey,
+  onChanged
+}: {
+  bookingId: string
+  refreshKey?: string | number
+  onChanged?: () => void | Promise<void>
+}) {
+  const [reload, setReload] = useState(0)
+  const [undoing, setUndoing] = useState<string | null>(null)
+  const [undoError, setUndoError] = useState<string | null>(null)
   // Tagged with its booking, so a booking change shows Loading without a reset inside the effect.
   const [loaded, setLoaded] = useState<{ id: string; documents: BookingDocument[] | null } | null>(null)
 
@@ -42,7 +59,7 @@ export function DocumentsList({ bookingId }: { bookingId: string }) {
     return () => {
       current = false
     }
-  }, [bookingId])
+  }, [bookingId, refreshKey, reload])
 
   const settled = loaded?.id === bookingId ? loaded : null
   const documents = settled?.documents ?? null
@@ -67,6 +84,7 @@ export function DocumentsList({ bookingId }: { bookingId: string }) {
           </p>
         ) : (
           <ul className="divide-y divide-border">
+            {undoError ? <li className="py-2 text-[13px] text-status-danger-fg">{undoError}</li> : null}
             {documents.map((doc) => (
               <li key={doc.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5">
                 <span className="min-w-0 flex-1 basis-48 truncate text-sm font-medium">{doc.fileName}</span>
@@ -74,6 +92,29 @@ export function DocumentsList({ bookingId }: { bookingId: string }) {
                   {doc.docType ? (DOC_TYPE_LABELS[doc.docType] ?? 'Document') : 'Document'}
                 </span>
                 <span className="w-40 text-[13px] text-muted-foreground tabular-nums">{addedBy(doc)}</span>
+                {undoOpen(doc) ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={undoing !== null}
+                    onClick={async () => {
+                      setUndoing(doc.id)
+                      setUndoError(null)
+                      try {
+                        await undoDocument(doc.id)
+                        await onChanged?.()
+                        setReload((n) => n + 1)
+                      } catch (e) {
+                        setUndoError(e instanceof Error ? e.message : 'Something Went Wrong. Try Again.')
+                      } finally {
+                        setUndoing(null)
+                      }
+                    }}
+                  >
+                    Undo
+                  </Button>
+                ) : null}
                 <span className="w-14 text-right">
                   {doc.canOpen && doc.outcome !== 'removed' ? (
                     <a
