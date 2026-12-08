@@ -266,20 +266,20 @@ describe('BookingDetailPage', () => {
     await waitFor(() => expect(document.activeElement).toBe(paste))
   })
 
-  it('sends a pasted message’s reading to Messages for review', async () => {
+  it('lets a pasted message’s reading be confirmed in the same panel', async () => {
     vi.mocked(postMessage).mockResolvedValueOnce({
       message: {},
       extraction: (await import('@/components/bookings/__tests__/snapshotFixture')).EXTRACTION_9001,
-      event: { id: 'EV-NEW' }
+      event: { id: 'EV-NEW', status: 'provisional', track: 'documents', kind: 'documents_requested' }
     } as never)
     renderDetail()
     fireEvent.click(await screen.findByRole('button', { name: 'Paste A Message' }))
     const dialog = screen.getByRole('dialog', { name: 'Paste A Message' })
     fireEvent.change(within(dialog).getByLabelText('Message'), { target: { value: 'Need the payslip please' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add Message' }))
-    fireEvent.click(await within(dialog).findByRole('button', { name: 'Review It In Messages' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(screen.getByRole('tab', { name: /^Messages/ }).getAttribute('aria-selected')).toBe('true')
+    expect(await within(dialog).findByRole('button', { name: 'Confirm' })).toBeTruthy()
+    expect(within(dialog).getByRole('button', { name: 'Dismiss' })).toBeTruthy()
+    expect(within(dialog).queryByRole('button', { name: 'Review It In Messages' })).toBeNull()
   })
 
   it('keeps What To Do on a closed case', async () => {

@@ -329,10 +329,8 @@ export function BookingDetailPage() {
                 referenceDate={referenceDate}
                 bare
                 onAdded={onChanged}
-                onReview={() => {
-                  closePanel()
-                  show('messages')
-                }}
+                applications={data.applications}
+                reviewer={reviewer}
               />
             ) : action === 'guidance' ? (
               <PlaybooksPanel
