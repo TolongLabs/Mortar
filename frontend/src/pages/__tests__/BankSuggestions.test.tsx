@@ -145,6 +145,7 @@ describe('Submitted To A Bank suggestions (A38)', () => {
     state.apexRejected = true
     await openSubmittedToABank()
     fireEvent.change(screen.getByLabelText('Bank'), { target: { value: 'Apex Bank' } })
+    fireEvent.change(screen.getByLabelText('Banker'), { target: { value: 'Lim Wei Jie' } })
     expect(screen.getByText(/previously rejected|rejected this booking|already rejected/i)).toBeTruthy()
     expect(screen.queryByText(/already (has )?(an )?open application/i)).toBeNull()
     expect(recordButton().disabled).toBe(false)
