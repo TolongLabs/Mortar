@@ -1,54 +1,32 @@
 # Sales Chart Plan 1: Core And Server
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans
-> to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax.
 
-**Goal:** Give `@mortar/core` a project layout with Malaysian numbering, unique
-demo units, unit states, and a scoped `snapshot.units`, so the Sales Chart page
-(plan 2) only has to draw.
+**Goal:** Give `@mortar/core` a project layout with Malaysian numbering, unique demo units, unit states, and a scoped `snapshot.units`, so the Sales Chart page (plan 2) only has to draw.
 
-**Architecture:** The layout is the existing `ProjectSettings` (blocks, floor
-range, units per floor) plus a new `numbering` field. A new pure module
-`packages/core/src/units.ts` turns settings into unit codes and bookings plus
-case summaries into unit states. The server attaches the stored settings to the
-snapshot; `scopeSnapshot` adds the held units, hiding booking IDs the viewer may
-not open. The client rebuilds the full layout from settings, so the snapshot
-carries only held units.
+**Architecture:** The layout is the existing `ProjectSettings` (blocks, floor range, units per floor) plus a new `numbering` field. A new pure module `packages/core/src/units.ts` turns settings into unit codes and bookings plus case summaries into unit states. The server attaches the stored settings to the snapshot; `scopeSnapshot` adds the held units, hiding booking IDs the viewer may not open. The client rebuilds the full layout from settings, so the snapshot carries only held units.
 
-**Tech Stack:** TypeScript, Bun workspaces, Vitest (core, frontend), Bun test
-(server).
+**Tech Stack:** TypeScript, Bun workspaces, Vitest (core, frontend), Bun test (server).
 
 **Spec:** [README.md](README.md)
 
 ## Global Constraints
 
 - Every number on screen stays simulated; no claim of real inventory.
-- Generated data must stay identical apart from `unit` and `project`: never add
-  or remove a random draw in `generateDataset`.
-- Story fixture units (`A-12-03`, `B-08-05`, `A-05-11`, `B-15-08`, `A-18-07`,
-  `A-23A-02`, `B-21-03A`, `A-28-01`) never change; their message text and the
-  Jev cache depend on them.
-- Unit states, in order: available, signed, release_review, needs_action,
-  loan_approved, booked.
-- Release Review thresholds: buyer withdrew; or two or more rejections with no
-  live application; or 30 days old with no live application. Live means
-  submitted, documents pending or approved.
+- Generated data must stay identical apart from `unit` and `project`: never add or remove a random draw in `generateDataset`.
+- Story fixture units (`A-12-03`, `B-08-05`, `A-05-11`, `B-15-08`, `A-18-07`, `A-23A-02`, `B-21-03A`, `A-28-01`) never change; their message text and the Jev cache depend on them.
+- Unit states, in order: available, signed, release_review, needs_action, loan_approved, booked.
+- Release Review thresholds: buyer withdrew; or two or more rejections with no live application; or 30 days old with no live application. Live means submitted, documents pending or approved.
 - `bun run check`, then `bun run format`, before every commit that ends a task.
-- Commit messages: `type(scope): what changed`, lowercase, imperative, ending
-  with the session trailer.
+- Commit messages: `type(scope): what changed`, lowercase, imperative, ending with the session trailer.
 
 ## Review Focus
 
-1.  A stored project-settings record from before this change (no `numbering`)
-    must still load, as plain numbering, and the chart must not crash on it.
-1.  An imported booking written with plain numbering (`A-24-02`) under skip-four
-    settings must land on the same slot as `A-23A-02`.
-1.  A booking on a unit outside the layout, or in another project, must not
-    break `heldUnits`; it is simply not on the chart.
-1.  The Jev cache must stay fresh: renaming the project and moving units must
-    not mark any cached `next_action` or `signals` answer stale.
-1.  A Sales Admin's scoped snapshot must hold every held unit, but booking IDs
-    only for her own bookings.
+1.  A stored project-settings record from before this change (no `numbering`) must still load, as plain numbering, and the chart must not crash on it.
+1.  An imported booking written with plain numbering (`A-24-02`) under skip-four settings must land on the same slot as `A-23A-02`.
+1.  A booking on a unit outside the layout, or in another project, must not break `heldUnits`; it is simply not on the chart.
+1.  The Jev cache must stay fresh: renaming the project and moving units must not mark any cached `next_action` or `signals` answer stale.
+1.  A Sales Admin's scoped snapshot must hold every held unit, but booking IDs only for her own bookings.
 
 ---
 
@@ -192,11 +170,9 @@ describe('normalizeProjectSettings', () => {
 
 - [ ] **Step 2: Run them to see them fail**
 
-Run: `cd packages/core && bunx vitest run src/units.test.ts` Expected: FAIL,
-`Cannot find module './units'`.
+Run: `cd packages/core && bunx vitest run src/units.test.ts` Expected: FAIL, `Cannot find module './units'`.
 
-- [ ] **Step 3: Implement.** In `projectSettings.ts`, add the type and field,
-      change the defaults, and normalize the field:
+- [ ] **Step 3: Implement.** In `projectSettings.ts`, add the type and field, change the defaults, and normalize the field:
 
 ```ts
 /** How floors and units are numbered. `skip-four` writes 4 as 03A, 14 as 13A, 24 as 23A. */
@@ -324,8 +300,7 @@ export function projectUnits(settings: ProjectSettings): ProjectUnit[] {
 }
 ```
 
-Add `export * from './units'` to `packages/core/src/index.ts` after
-`./projectSettings`.
+Add `export * from './units'` to `packages/core/src/index.ts` after `./projectSettings`.
 
 - [ ] **Step 4: Run the tests to see them pass**
 
@@ -333,11 +308,7 @@ Run: `cd packages/core && bunx vitest run src/units.test.ts` Expected: PASS.
 
 - [ ] **Step 5: Run the whole suite and fix what the new defaults break**
 
-Run: `bun run check` from the repo root. Expect failures in tests that assumed
-the old default (block A, floors 1 to 35, 12 units, `Residensi Cahaya Muda`),
-for example `frontend/src/components/import/__tests__/readSheetFile.test.ts:38`
-and any range description such as `A-01-01 to A-35-12 (420 units)`. Update each
-expectation to the new default; do not change behaviour to keep an old string.
+Run: `bun run check` from the repo root. Expect failures in tests that assumed the old default (block A, floors 1 to 35, 12 units, `Residensi Cahaya Muda`), for example `frontend/src/components/import/__tests__/readSheetFile.test.ts:38` and any range description such as `A-01-01 to A-35-12 (420 units)`. Update each expectation to the new default; do not change behaviour to keep an old string.
 
 - [ ] **Step 6: Commit**
 
@@ -351,19 +322,15 @@ git commit -m "feat(core): describe the project layout with Malaysian numbering"
 **Files:**
 
 - Modify: `packages/core/src/units.ts` (add `uniqueUnits`)
-- Modify: `packages/core/src/sim/generate.ts:66-69` (`drawUnit`) and the end of
-  `generateDataset`
+- Modify: `packages/core/src/sim/generate.ts:66-69` (`drawUnit`) and the end of `generateDataset`
 - Test: `packages/core/src/units.test.ts`, `packages/core/src/sim.test.ts`
 
 **Interfaces:**
 
 - Consumes: `projectUnits`, `unitCode`, `DEFAULT_PROJECT_SETTINGS`.
-- Produces:
-  `uniqueUnits(bookings: Booking[], settings: ProjectSettings, reserved?: Iterable<string>): Booking[]`
+- Produces: `uniqueUnits(bookings: Booking[], settings: ProjectSettings, reserved?: Iterable<string>): Booking[]`
 
-- [ ] **Step 1: Record the dataset before the change.** Write `$SCRATCH/dump.ts`
-      (the session scratchpad) and run it from the repo root with
-      `bun $SCRATCH/dump.ts > $SCRATCH/before.json`:
+- [ ] **Step 1: Record the dataset before the change.** Write `$SCRATCH/dump.ts` (the session scratchpad) and run it from the repo root with `bun $SCRATCH/dump.ts > $SCRATCH/before.json`:
 
 ```ts
 import { generate, DEFAULT_SEED, REFERENCE_DATE } from '/home/user/Documents/Mortar/packages/core/src/index'
@@ -446,13 +413,11 @@ describe('the canonical demo units', () => {
 })
 ```
 
-Use the file's existing imports for `generate`, `DEFAULT_SEED` and
-`REFERENCE_DATE`; add only what is missing.
+Use the file's existing imports for `generate`, `DEFAULT_SEED` and `REFERENCE_DATE`; add only what is missing.
 
 - [ ] **Step 3: Run them to see them fail**
 
-Run: `cd packages/core && bunx vitest run src/units.test.ts src/sim.test.ts`
-Expected: FAIL (`uniqueUnits` missing; duplicates and out-of-layout codes).
+Run: `cd packages/core && bunx vitest run src/units.test.ts src/sim.test.ts` Expected: FAIL (`uniqueUnits` missing; duplicates and out-of-layout codes).
 
 - [ ] **Step 4: Implement.** Append to `units.ts`:
 
@@ -491,11 +456,9 @@ export function uniqueUnits(
 }
 ```
 
-Move the `import type { Booking }` to the top of the file with the other
-imports.
+Move the `import type { Booking }` to the top of the file with the other imports.
 
-In `generate.ts`, replace `drawUnit` so it draws from the demo layout with the
-same three random calls as before (one pick, two ints):
+In `generate.ts`, replace `drawUnit` so it draws from the demo layout with the same three random calls as before (one pick, two ints):
 
 ```ts
 /** Same three draws as ever (block, floor, unit), now read from the demo layout. */
@@ -506,8 +469,7 @@ function drawUnit(rng: Rng): string {
 }
 ```
 
-At the end of `generateDataset`, replace
-`return { bookings, applications, events }` with:
+At the end of `generateDataset`, replace `return { bookings, applications, events }` with:
 
 ```ts
 // Random draws collide; give each booking its own unit without touching the
@@ -520,20 +482,15 @@ return {
 }
 ```
 
-Imports to add in `generate.ts`: `DEFAULT_PROJECT_SETTINGS` from
-`'../projectSettings'`, `projectBlocks, unitCode, uniqueUnits` from
-`'../units'`, `STORIES` from `'../fixtures/stories'`.
+Imports to add in `generate.ts`: `DEFAULT_PROJECT_SETTINGS` from `'../projectSettings'`, `projectBlocks, unitCode, uniqueUnits` from `'../units'`, `STORIES` from `'../fixtures/stories'`.
 
 - [ ] **Step 5: Run the tests to see them pass**
 
-Run: `cd packages/core && bunx vitest run` Expected: PASS, apart from
-expectations that pinned an old unit code; update those to the new codes.
+Run: `cd packages/core && bunx vitest run` Expected: PASS, apart from expectations that pinned an old unit code; update those to the new codes.
 
 - [ ] **Step 6: Prove the rest of the dataset is unchanged**
 
-Run:
-`bun $SCRATCH/dump.ts > $SCRATCH/after.json && cmp $SCRATCH/before.json $SCRATCH/after.json && echo SAME`
-Expected: `SAME`. If it differs, a random draw was added or removed; fix it.
+Run: `bun $SCRATCH/dump.ts > $SCRATCH/after.json && cmp $SCRATCH/before.json $SCRATCH/after.json && echo SAME` Expected: `SAME`. If it differs, a random draw was added or removed; fix it.
 
 - [ ] **Step 7: Commit**
 
@@ -736,13 +693,11 @@ describe('heldUnits and chartUnits', () => {
 })
 ```
 
-Check the `risk` literal against `FinancingRisk` in `types.ts` and fix field
-names if they differ; the test only needs a valid value.
+Check the `risk` literal against `FinancingRisk` in `types.ts` and fix field names if they differ; the test only needs a valid value.
 
 - [ ] **Step 2: Run them to see them fail**
 
-Run: `cd packages/core && bunx vitest run src/units.test.ts` Expected: FAIL,
-missing exports.
+Run: `cd packages/core && bunx vitest run src/units.test.ts` Expected: FAIL, missing exports.
 
 - [ ] **Step 3: Implement.** Append to `units.ts` (move imports to the top):
 
@@ -876,10 +831,7 @@ Run: `cd packages/core && bunx vitest run src/units.test.ts` Expected: PASS.
 bun -e "import {generate,STORIES,summarizeCases,heldUnits,DEFAULT_PROJECT_SETTINGS,DEFAULT_SEED,REFERENCE_DATE} from './packages/core/src/index'; const d=generate({seed:DEFAULT_SEED,referenceDate:REFERENCE_DATE,bookings:140}); const b=[...d.bookings,...STORIES.map(s=>s.booking)]; const data={bookings:b,applications:[...d.applications,...STORIES.flatMap(s=>s.applications)],events:[...d.events,...STORIES.flatMap(s=>s.events)],tasks:[]}; const h=heldUnits(DEFAULT_PROJECT_SETTINGS,b,summarizeCases(data,REFERENCE_DATE)); const c={}; for(const u of h)c[u.state]=(c[u.state]??0)+1; console.log(h.length,c)"
 ```
 
-Expected: about 100 to 148 held units, with signed, needs_action and booked all
-present and release_review under a fifth of the live units. Record the counts in
-the PR body. If release_review dominates, stop and report rather than tune the
-thresholds silently.
+Expected: about 100 to 148 held units, with signed, needs_action and booked all present and release_review under a fifth of the live units. Record the counts in the PR body. If release_review dominates, stop and report rather than tune the thresholds silently.
 
 - [ ] **Step 6: Commit**
 
@@ -899,11 +851,9 @@ git commit -m "feat(core): derive each unit's sales chart state"
 **Interfaces:**
 
 - Consumes: `heldUnits`, `DEFAULT_PROJECT_SETTINGS`.
-- Produces: `Snapshot.projectSettings?: ProjectSettings`,
-  `Snapshot.units?: HeldUnit[]` (set by `scopeSnapshot`).
+- Produces: `Snapshot.projectSettings?: ProjectSettings`, `Snapshot.units?: HeldUnit[]` (set by `scopeSnapshot`).
 
-- [ ] **Step 1: Write the failing test.** Add to `profiles.test.ts`, reusing the
-      file's existing snapshot builder (see the test at line 60):
+- [ ] **Step 1: Write the failing test.** Add to `profiles.test.ts`, reusing the file's existing snapshot builder (see the test at line 60):
 
 ```ts
 test('scoped snapshots carry every held unit but only the viewer’s booking ids', () => {
@@ -918,18 +868,13 @@ test('scoped snapshots carry every held unit but only the viewer’s booking ids
 })
 ```
 
-Make the fixture bookings use project `Aster Heights` and units inside the
-default layout (for example `A-03-01` and `A-03-02`), or the test proves
-nothing.
+Make the fixture bookings use project `Aster Heights` and units inside the default layout (for example `A-03-01` and `A-03-02`), or the test proves nothing.
 
 - [ ] **Step 2: Run it to see it fail**
 
-Run: `cd packages/core && bunx vitest run src/profiles.test.ts` Expected: FAIL,
-`units` is undefined.
+Run: `cd packages/core && bunx vitest run src/profiles.test.ts` Expected: FAIL, `units` is undefined.
 
-- [ ] **Step 3: Implement.** In `types.ts`, import the types with
-      `import type { ProjectSettings } from './projectSettings'` and
-      `import type { HeldUnit } from './units'`, then add to `Snapshot`:
+- [ ] **Step 3: Implement.** In `types.ts`, import the types with `import type { ProjectSettings } from './projectSettings'` and `import type { HeldUnit } from './units'`, then add to `Snapshot`:
 
 ```ts
   /** The stored project layout; absent means the default demo layout. */
@@ -947,14 +892,11 @@ const units = heldUnits(settings, snapshot.bookings, context.summaries).map((uni
 )
 ```
 
-and add `units` to the returned object. Import `DEFAULT_PROJECT_SETTINGS` from
-`'./projectSettings'` and `heldUnits` from `'./units'`.
+and add `units` to the returned object. Import `DEFAULT_PROJECT_SETTINGS` from `'./projectSettings'` and `heldUnits` from `'./units'`.
 
 - [ ] **Step 4: Run the core suite**
 
-Run: `cd packages/core && bunx vitest run` Expected: PASS. If an existing test
-deep-compares a scoped snapshot, add `units` to its expectation rather than
-dropping the field.
+Run: `cd packages/core && bunx vitest run` Expected: PASS. If an existing test deep-compares a scoped snapshot, add `units` to its expectation rather than dropping the field.
 
 - [ ] **Step 5: Commit**
 
@@ -969,59 +911,36 @@ git commit -m "feat(core): put the project's held units in every scoped snapshot
 
 - Modify: `server/db/index.ts:385` (`assembleSnapshot`)
 - Modify: `server/db/reset.ts:47` (`addDemoData`)
-- Test: `server/src/__tests__/app.test.ts`,
-  `server/db/__tests__/integration.test.ts`
+- Test: `server/src/__tests__/app.test.ts`, `server/db/__tests__/integration.test.ts`
 
 **Interfaces:**
 
-- Consumes: `normalizeProjectSettings`, `DEFAULT_PROJECT_SETTINGS`,
-  `scopeSnapshot` (already called at `server/src/app.ts:1034`).
+- Consumes: `normalizeProjectSettings`, `DEFAULT_PROJECT_SETTINGS`, `scopeSnapshot` (already called at `server/src/app.ts:1034`).
 - Produces: `/api/snapshot` responses with `projectSettings` and `units`.
 
 - [ ] **Step 1: Write the failing tests.**
-  - In `app.test.ts`, next to the existing `/api/snapshot` tests, add one that
-    signs in as `sales-nurul-aina`, requests `/api/snapshot`, and asserts that
-    `body.units` is an array and that every non-null `bookingId` is among
-    `body.bookings` ids. Follow the file's existing sign-in helper.
-  - In `integration.test.ts`, add: after `addDemoData`,
-    `db.getProjectSettings()` equals `DEFAULT_PROJECT_SETTINGS`, and
-    `(await db.snapshot()).projectSettings` equals it too.
+  - In `app.test.ts`, next to the existing `/api/snapshot` tests, add one that signs in as `sales-nurul-aina`, requests `/api/snapshot`, and asserts that `body.units` is an array and that every non-null `bookingId` is among `body.bookings` ids. Follow the file's existing sign-in helper.
+  - In `integration.test.ts`, add: after `addDemoData`, `db.getProjectSettings()` equals `DEFAULT_PROJECT_SETTINGS`, and `(await db.snapshot()).projectSettings` equals it too.
 
 - [ ] **Step 2: Run them to see them fail**
 
-Run: `cd server && bun --env-file=../.env test src/__tests__/app.test.ts`
-Expected: the new test FAILS. The integration test needs a database; if the
-local `.env` has none, it is skipped, and CI runs it.
+Run: `cd server && bun --env-file=../.env test src/__tests__/app.test.ts` Expected: the new test FAILS. The integration test needs a database; if the local `.env` has none, it is skipped, and CI runs it.
 
 - [ ] **Step 3: Implement.**
-  - In `assembleSnapshot`, read the stored settings with the same query
-    `getProjectSettings` uses, normalize it, and set
-    `projectSettings: normalizeProjectSettings(stored) ?? DEFAULT_PROJECT_SETTINGS`
-    on the returned snapshot. `setProjectSettings` is a write, so the snapshot
-    cache already forgets on save (`server/db/index.ts:856`).
-  - In `addDemoData`, inside its transaction, upsert `DEFAULT_PROJECT_SETTINGS`
-    into `meta` under `project_settings`, with the same SQL `setProjectSettings`
-    uses, so a demo reset restores the layout the demo bookings sit in. Leave
-    `deleteDemoData` alone: deleting demo data keeps a staff member's own
-    settings.
+  - In `assembleSnapshot`, read the stored settings with the same query `getProjectSettings` uses, normalize it, and set `projectSettings: normalizeProjectSettings(stored) ?? DEFAULT_PROJECT_SETTINGS` on the returned snapshot. `setProjectSettings` is a write, so the snapshot cache already forgets on save (`server/db/index.ts:856`).
+  - In `addDemoData`, inside its transaction, upsert `DEFAULT_PROJECT_SETTINGS` into `meta` under `project_settings`, with the same SQL `setProjectSettings` uses, so a demo reset restores the layout the demo bookings sit in. Leave `deleteDemoData` alone: deleting demo data keeps a staff member's own settings.
 
-- [ ] **Step 4: Prove the Jev cache stayed fresh.** With a local database, run
-      `bun run --cwd server db:reset` (or the reset script `server/db/cli.ts`
-      exposes), then:
+- [ ] **Step 4: Prove the Jev cache stayed fresh.** With a local database, run `bun run --cwd server db:reset` (or the reset script `server/db/cli.ts` exposes), then:
 
 ```bash
 bun -e "import {createDb} from './server/db/index'; const db=createDb(process.env.DATABASE_URL); const s=await db.snapshot(); console.log('stale next', s.nextActions.filter(a=>a.stale).length, 'stale signals', s.signals.filter(v=>v.stale).length); process.exit(0)"
 ```
 
-Compare with the same command on `main` before the change. Expected: equal
-counts. If no database is available, say so in the PR body instead of claiming
-it.
+Compare with the same command on `main` before the change. Expected: equal counts. If no database is available, say so in the PR body instead of claiming it.
 
 - [ ] **Step 5: Run the server suite**
 
-Run:
-`cd server && bun --env-file=../.env test src && bun --env-file=../.env test db`
-Expected: PASS (or database tests skipped locally).
+Run: `cd server && bun --env-file=../.env test src && bun --env-file=../.env test db` Expected: PASS (or database tests skipped locally).
 
 - [ ] **Step 6: Commit**
 
@@ -1039,14 +958,10 @@ git commit -m "feat(server): send the project layout and reset it with the demo 
 
 **Interfaces:**
 
-- Consumes: `projectUnits`, `parseUnitCode`, `unitCode`, `projectBlocks`,
-  `MAX_PROJECT_UNITS` from `@mortar/core`.
-- Produces: unchanged exports (`generateProjectInventoryUnits`, `isUnitInRange`,
-  `formatUnitRangeDescription`, `projectInventorySize`, `MAX_PROJECT_UNITS`),
-  now numbering-aware.
+- Consumes: `projectUnits`, `parseUnitCode`, `unitCode`, `projectBlocks`, `MAX_PROJECT_UNITS` from `@mortar/core`.
+- Produces: unchanged exports (`generateProjectInventoryUnits`, `isUnitInRange`, `formatUnitRangeDescription`, `projectInventorySize`, `MAX_PROJECT_UNITS`), now numbering-aware.
 
-- [ ] **Step 1: Write the failing tests** (in the file's existing test, or a new
-      `frontend/src/lib/__tests__/projectSettings.test.ts`):
+- [ ] **Step 1: Write the failing tests** (in the file's existing test, or a new `frontend/src/lib/__tests__/projectSettings.test.ts`):
 
 ```ts
 import { describe, expect, test } from 'vitest'
@@ -1079,8 +994,7 @@ describe('skip-four inventory', () => {
 
 Run: `cd frontend && bunx vitest run src/lib` Expected: FAIL.
 
-- [ ] **Step 3: Implement.** Rewrite the three helpers on top of core, keeping
-      their signatures:
+- [ ] **Step 3: Implement.** Rewrite the three helpers on top of core, keeping their signatures:
 
 ```ts
 import { MAX_PROJECT_UNITS, parseUnitCode, projectBlocks, projectUnits, unitCode } from '@mortar/core'
@@ -1126,14 +1040,11 @@ export function isUnitInRange(unit: string, settings: ProjectSettings): { inRang
 }
 ```
 
-Remove the local `MAX_PROJECT_UNITS` constant. With no blocks configured,
-`projectBlocks` returns `['']`, and `parseUnitCode('05-11')` gives block `''`,
-which matches, as before.
+Remove the local `MAX_PROJECT_UNITS` constant. With no blocks configured, `projectBlocks` returns `['']`, and `parseUnitCode('05-11')` gives block `''`, which matches, as before.
 
 - [ ] **Step 4: Run the frontend suite**
 
-Run: `cd frontend && bunx vitest run` Expected: PASS after updating tests that
-pinned the old default range.
+Run: `cd frontend && bunx vitest run` Expected: PASS after updating tests that pinned the old default range.
 
 - [ ] **Step 5: Commit**
 
@@ -1146,25 +1057,11 @@ git commit -m "feat(import): validate units with the project's numbering"
 
 **Files:**
 
-- Modify: `docs/TRD.md` (snapshot fields, units module), `docs/agents/notes.md`
-  (file map: `packages/core/src/units.ts`)
+- Modify: `docs/TRD.md` (snapshot fields, units module), `docs/agents/notes.md` (file map: `packages/core/src/units.ts`)
 - Modify: `graphify-out/` (refresh, last commit)
 
-- [ ] **Step 1: Document.** In `docs/TRD.md`, where `GET /api/snapshot` and
-      `scopeSnapshot` are described, add `projectSettings` and `units` with one
-      sentence each, and add `units.ts` to the core module list. In
-      `docs/agents/notes.md`, add `packages/core/src/units.ts` to the file map
-      and a gotcha: "Demo units come from `DEFAULT_PROJECT_SETTINGS`; Add Demo
-      Data rewrites the stored project settings."
-- [ ] **Step 2: Verify.** Run `bun run check` and `bun run build`; read the
-      output; both must pass. Then `bun run format`.
-- [ ] **Step 3: Issue and branch hygiene.** Open the issue "Feature: Sales
-      Chart" from the spec (the Feature Or Change form), linking #75 as related.
-      Work on branch `feat/sales-chart-core`.
-- [ ] **Step 4: Refresh the graph** with `graphify update .` and commit
-      `graphify-out/` as the last commit.
-- [ ] **Step 5: Open the PR** (`Refs #<issue>`), with the state distribution
-      from Task 3 and the Jev staleness result from Task 5. Watch CI with
-      `gh pr checks <n> --watch`; squash-merge when green with
-      `gh pr merge <n> --squash --delete-branch`. Then open the live app after
-      the Render deploy and confirm `/api/snapshot` carries `units`.
+- [ ] **Step 1: Document.** In `docs/TRD.md`, where `GET /api/snapshot` and `scopeSnapshot` are described, add `projectSettings` and `units` with one sentence each, and add `units.ts` to the core module list. In `docs/agents/notes.md`, add `packages/core/src/units.ts` to the file map and a gotcha: "Demo units come from `DEFAULT_PROJECT_SETTINGS`; Add Demo Data rewrites the stored project settings."
+- [ ] **Step 2: Verify.** Run `bun run check` and `bun run build`; read the output; both must pass. Then `bun run format`.
+- [ ] **Step 3: Issue and branch hygiene.** Open the issue "Feature: Sales Chart" from the spec (the Feature Or Change form), linking #75 as related. Work on branch `feat/sales-chart-core`.
+- [ ] **Step 4: Refresh the graph** with `graphify update .` and commit `graphify-out/` as the last commit.
+- [ ] **Step 5: Open the PR** (`Refs #<issue>`), with the state distribution from Task 3 and the Jev staleness result from Task 5. Watch CI with `gh pr checks <n> --watch`; squash-merge when green with `gh pr merge <n> --squash --delete-branch`. Then open the live app after the Render deploy and confirm `/api/snapshot` carries `units`.

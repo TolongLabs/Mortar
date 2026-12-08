@@ -1,0 +1,136 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "One Message, One Jev Fan-Out",
+    "quality_profile": "showcase",
+    "viewBox": [1000, 520],
+    "legend": {
+      "entries": {
+        "database": {
+          "label": "Cached in jev_answers"
+        },
+        "default": {
+          "label": "One fan-out request"
+        }
+      }
+    }
+  },
+  "stages": [
+    {
+      "label": "State"
+    },
+    {
+      "label": "Typed Questions"
+    },
+    {
+      "label": "Typed Answers"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "message",
+      "type": "external",
+      "label": "Message",
+      "sublabel": "sender, time, body",
+      "stage": 0,
+      "row": 0
+    },
+    {
+      "id": "case",
+      "type": "external",
+      "label": "Case Summary",
+      "sublabel": "stage, open documents",
+      "stage": 0,
+      "row": 1
+    },
+    {
+      "id": "version",
+      "type": "external",
+      "label": "Question Version",
+      "sublabel": "part of the cache key",
+      "stage": 0,
+      "row": 2
+    },
+    {
+      "id": "kind",
+      "type": "cloud",
+      "label": "Event Kind",
+      "sublabel": "choice",
+      "stage": 1,
+      "row": 0
+    },
+    {
+      "id": "doc",
+      "type": "cloud",
+      "label": "Document Kind",
+      "sublabel": "choice",
+      "stage": 1,
+      "row": 1
+    },
+    {
+      "id": "action",
+      "type": "cloud",
+      "label": "Needs Action?",
+      "sublabel": "probability",
+      "stage": 1,
+      "row": 2
+    },
+    {
+      "id": "a-kind",
+      "type": "database",
+      "label": "documents_requested",
+      "sublabel": "becomes a proposal",
+      "stage": 2,
+      "row": 0
+    },
+    {
+      "id": "a-doc",
+      "type": "database",
+      "label": "payslip",
+      "sublabel": "the document asked for",
+      "stage": 2,
+      "row": 1
+    },
+    {
+      "id": "a-action",
+      "type": "database",
+      "label": "0.96",
+      "sublabel": "raises a next step",
+      "stage": 2,
+      "row": 2
+    }
+  ],
+  "flows": [
+    {
+      "from": "message",
+      "to": "kind",
+      "label": "body"
+    },
+    {
+      "from": "case",
+      "to": "doc",
+      "label": "state"
+    },
+    {
+      "from": "version",
+      "to": "action",
+      "label": "extract: 2"
+    },
+    {
+      "from": "kind",
+      "to": "a-kind",
+      "label": "answer"
+    },
+    {
+      "from": "doc",
+      "to": "a-doc",
+      "label": "answer"
+    },
+    {
+      "from": "action",
+      "to": "a-action",
+      "label": "answer"
+    }
+  ]
+}

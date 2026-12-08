@@ -1,0 +1,162 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "How A Change Reaches The Live Demo",
+    "quality_profile": "showcase",
+    "legend": {
+      "entries": {
+        "frontend": {
+          "label": "Developer"
+        },
+        "backend": {
+          "label": "Check"
+        },
+        "security": {
+          "label": "Gate"
+        },
+        "cloud": {
+          "label": "Render"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "dev",
+      "label": "Developer"
+    },
+    {
+      "id": "github",
+      "label": "GitHub"
+    },
+    {
+      "id": "render",
+      "label": "Render, Singapore"
+    }
+  ],
+  "mainPath": ["branch", "pr", "ci", "review", "merge", "main-ci", "build", "live"],
+  "nodes": [
+    {
+      "id": "branch",
+      "lane": "dev",
+      "col": 0,
+      "type": "frontend",
+      "label": "Branch",
+      "sublabel": "hooks on each commit",
+      "width": 150
+    },
+    {
+      "id": "pr",
+      "lane": "github",
+      "col": 0,
+      "type": "backend",
+      "label": "Pull Request",
+      "sublabel": "header checked",
+      "width": 150
+    },
+    {
+      "id": "ci",
+      "lane": "github",
+      "col": 1,
+      "type": "security",
+      "label": "CI",
+      "sublabel": "verify, build, Gitleaks",
+      "width": 160
+    },
+    {
+      "id": "review",
+      "lane": "dev",
+      "col": 2,
+      "type": "security",
+      "label": "Merge Review",
+      "sublabel": "one pass, posted",
+      "width": 150
+    },
+    {
+      "id": "merge",
+      "lane": "github",
+      "col": 2,
+      "type": "backend",
+      "label": "Squash Merge",
+      "sublabel": "ruleset: PRs only",
+      "width": 150
+    },
+    {
+      "id": "main-ci",
+      "lane": "github",
+      "col": 3,
+      "type": "security",
+      "label": "CI On Main",
+      "sublabel": "Render waits on it",
+      "width": 150
+    },
+    {
+      "id": "build",
+      "lane": "render",
+      "col": 3,
+      "type": "cloud",
+      "label": "Docker Build",
+      "sublabel": "skips docs-only",
+      "width": 150
+    },
+    {
+      "id": "live",
+      "lane": "render",
+      "col": 4,
+      "type": "cloud",
+      "label": "Live Demo",
+      "sublabel": "/api/health",
+      "width": 150
+    }
+  ],
+  "edges": [
+    {
+      "id": "branch-pr",
+      "from": "branch",
+      "to": "pr",
+      "label": "push",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "pr-ci",
+      "from": "pr",
+      "to": "ci"
+    },
+    {
+      "id": "ci-review",
+      "from": "ci",
+      "to": "review",
+      "label": "green",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "review-merge",
+      "from": "review",
+      "to": "merge",
+      "label": "pass",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "merge-main",
+      "from": "merge",
+      "to": "main-ci"
+    },
+    {
+      "id": "main-build",
+      "from": "main-ci",
+      "to": "build",
+      "label": "checks pass",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "build-live",
+      "from": "build",
+      "to": "live"
+    }
+  ]
+}

@@ -1,54 +1,32 @@
 # Floating Case Panel And Unit Island Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use
-> superpowers:subagent-driven-development (recommended) or
-> superpowers:executing-plans to implement this plan task-by-task. Steps use
-> checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** The case quick view opens as a floating panel that rises from the
-bottom on every page, and a unit click on the Sales Chart raises a floating
-island with that unit's overview.
+**Goal:** The case quick view opens as a floating panel that rises from the bottom on every page, and a unit click on the Sales Chart raises a floating island with that unit's overview.
 
-**Architecture:** The Radix Sheet gains a `floating` side; `CaseQuickView`
-switches to it, so Bookings, Today and the Sales Chart all get the panel at
-once. A pure `unitOverview.ts` turns a chart unit and its case row into the
-island's facts, and `UnitIsland.tsx` draws them. The Sales Chart page shows the
-island on selection and opens the panel from its Open Case button.
+**Architecture:** The Radix Sheet gains a `floating` side; `CaseQuickView` switches to it, so Bookings, Today and the Sales Chart all get the panel at once. A pure `unitOverview.ts` turns a chart unit and its case row into the island's facts, and `UnitIsland.tsx` draws them. The Sales Chart page shows the island on selection and opens the panel from its Open Case button.
 
-**Tech Stack:** React 19, Radix Dialog (via `radix-ui`), Tailwind 4 with
-`tw-animate-css`, Vitest and Testing Library.
+**Tech Stack:** React 19, Radix Dialog (via `radix-ui`), Tailwind 4 with `tw-animate-css`, Vitest and Testing Library.
 
-**Spec:** `docs/research/sales-chart/showhouse-model.md` (The Unit Island, The
-Floating Case Panel, Design System Amendments).
+**Spec:** `docs/research/sales-chart/showhouse-model.md` (The Unit Island, The Floating Case Panel, Design System Amendments).
 
 ## Global Constraints
 
 - Title Case for every label and sentence-like UI string, as the app does today.
 - Radius: 6 px (`rounded-md`) at most in the app shell.
-- Panel: 16 px from the bottom and side edges, up to 720 px wide, centred, at
-  most 85% of the window tall, scrolling inside; rises over `motion/slow` (250
-  ms); fades only under reduced motion.
-- Island: 16 px above the bottom edge, up to 560 px wide, full width less 32 px
-  on a phone, glass like the Bookings bulk-action island (`bg-card/85`,
-  `backdrop-blur-md`, `border-border`, `shadow-[var(--shadow-overlay)]`).
+- Panel: 16 px from the bottom and side edges, up to 720 px wide, centred, at most 85% of the window tall, scrolling inside; rises over `motion/slow` (250 ms); fades only under reduced motion.
+- Island: 16 px above the bottom edge, up to 560 px wide, full width less 32 px on a phone, glass like the Bookings bulk-action island (`bg-card/85`, `backdrop-blur-md`, `border-border`, `shadow-[var(--shadow-overlay)]`).
 - The island is not a modal: no scrim, no focus trap, focus stays put.
 - Run commands with `rtk` when it is installed (`rtk bun run test`).
 - Finish with `bun run check`, then `bun run format`.
 
 ## Review Focus
 
-1. **Esc with the panel open:** Esc closes the panel only; the island and the
-   selection stay. Pinned in Task 3 Step 1
-   (`keeps the island when Esc closes the case panel`).
-2. **A unit on another desk:** the island names the holding desk and offers no
-   Open Case. Pinned in Task 3 Step 1 (updated `names the desk holding a unit`).
-3. **A refresh that recolours the selected unit:** the island stays open and
-   shows the new state. Pinned in Task 3 Step 1 (updated `recolours a unit`).
-4. **The last rows behind the island:** the page gains bottom space while the
-   island shows, so no unit hides behind it. Pinned in Task 3 Step 1
-   (`leaves room below the chart for the island`).
-5. **A closed case:** a cancelled or lapsed booking reads "Booking Cancelled" or
-   "Booking Lapsed" rather than a loan line. Pinned in Task 2 Step 1.
+1. **Esc with the panel open:** Esc closes the panel only; the island and the selection stay. Pinned in Task 3 Step 1 (`keeps the island when Esc closes the case panel`).
+2. **A unit on another desk:** the island names the holding desk and offers no Open Case. Pinned in Task 3 Step 1 (updated `names the desk holding a unit`).
+3. **A refresh that recolours the selected unit:** the island stays open and shows the new state. Pinned in Task 3 Step 1 (updated `recolours a unit`).
+4. **The last rows behind the island:** the page gains bottom space while the island shows, so no unit hides behind it. Pinned in Task 3 Step 1 (`leaves room below the chart for the island`).
+5. **A closed case:** a cancelled or lapsed booking reads "Booking Cancelled" or "Booking Lapsed" rather than a loan line. Pinned in Task 2 Step 1.
 
 ---
 
@@ -56,30 +34,20 @@ Floating Case Panel, Design System Amendments).
 
 **Files:**
 
-- Modify: `frontend/src/components/ui/sheet.tsx` (the `SIDE_STYLES` map and
-  `SheetContent`)
-- Modify: `frontend/src/components/bookings/CaseQuickView.tsx` (header comment,
-  `SheetContent` props)
+- Modify: `frontend/src/components/ui/sheet.tsx` (the `SIDE_STYLES` map and `SheetContent`)
+- Modify: `frontend/src/components/bookings/CaseQuickView.tsx` (header comment, `SheetContent` props)
 - Modify: `frontend/src/tour/tourSteps.ts:63` (copy)
-- Modify: `frontend/src/components/chase/ChaseCard.tsx:6,72,99`,
-  `frontend/src/pages/ChasePage.tsx:18,216,228,406`,
-  `frontend/src/pages/BookingDetailPage.tsx:159`,
-  `frontend/src/components/sales-chart/SalesChartBuilding.tsx:4`,
-  `frontend/src/pages/SalesChartPage.tsx:5` (comments only)
-- Modify: `docs/DESIGN.md`, `docs/PRODUCT.md:246-271`, `docs/PRD.md`,
-  `docs/TRD.md:81,137`, `docs/README.md:208`, `docs/agents/notes.md:203`
+- Modify: `frontend/src/components/chase/ChaseCard.tsx:6,72,99`, `frontend/src/pages/ChasePage.tsx:18,216,228,406`, `frontend/src/pages/BookingDetailPage.tsx:159`, `frontend/src/components/sales-chart/SalesChartBuilding.tsx:4`, `frontend/src/pages/SalesChartPage.tsx:5` (comments only)
+- Modify: `docs/DESIGN.md`, `docs/PRODUCT.md:246-271`, `docs/PRD.md`, `docs/TRD.md:81,137`, `docs/README.md:208`, `docs/agents/notes.md:203`
 - Test: `frontend/src/components/ui/__tests__/modal-scrim.test.tsx`
 
 **Interfaces:**
 
-- Produces: `SheetContent` accepts `side="floating"` and renders
-  `data-side={side}` on the content element. `CaseQuickView` renders
-  `<SheetContent side="floating">`; its props are unchanged.
+- Produces: `SheetContent` accepts `side="floating"` and renders `data-side={side}` on the content element. `CaseQuickView` renders `<SheetContent side="floating">`; its props are unchanged.
 
 - [ ] **Step 1: Write the failing test**
 
-Append to `frontend/src/components/ui/__tests__/modal-scrim.test.tsx`, inside
-the `describe`:
+Append to `frontend/src/components/ui/__tests__/modal-scrim.test.tsx`, inside the `describe`:
 
 ```tsx
 it('floats a sheet above the bottom edge, centred and capped in width', () => {
@@ -108,13 +76,11 @@ import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 
 - [ ] **Step 2: Run the test to verify it fails**
 
-Run: `rtk bun run --cwd frontend test -- modal-scrim` Expected: FAIL. TypeScript
-accepts the prop only after Step 3; at runtime `data-side` is `null`.
+Run: `rtk bun run --cwd frontend test -- modal-scrim` Expected: FAIL. TypeScript accepts the prop only after Step 3; at runtime `data-side` is `null`.
 
 - [ ] **Step 3: Implement the floating side**
 
-In `frontend/src/components/ui/sheet.tsx`, add the `floating` entry to
-`SIDE_STYLES` and the `data-side` attribute:
+In `frontend/src/components/ui/sheet.tsx`, add the `floating` entry to `SIDE_STYLES` and the `data-side` attribute:
 
 ```tsx
 const SIDE_STYLES = {
@@ -138,9 +104,7 @@ and in `SheetContent`, pass the side through:
         className={cn(
 ```
 
-Update the file's header comment to: "Sheet — a Dialog anchored to one edge of
-the screen, or floating above the bottom edge, for looking into a row without
-leaving the list."
+Update the file's header comment to: "Sheet — a Dialog anchored to one edge of the screen, or floating above the bottom edge, for looking into a row without leaving the list."
 
 - [ ] **Step 4: Run the test to verify it passes**
 
@@ -148,53 +112,31 @@ Run: `rtk bun run --cwd frontend test -- modal-scrim` Expected: PASS (3 tests).
 
 - [ ] **Step 5: Move `CaseQuickView` to the floating side**
 
-In `frontend/src/components/bookings/CaseQuickView.tsx`, change `<SheetContent`
-to `<SheetContent side="floating"`, and its header comment's first line to:
-"Case quick view — a floating panel that rises from the bottom, opened from the
-ledger's row, its Waiting On cell, a Today card or a Sales Chart unit, so a desk
-can see where a unit is, who holds it and what to do next without leaving the
-screen (its filters, sort and page stay put)."
+In `frontend/src/components/bookings/CaseQuickView.tsx`, change `<SheetContent` to `<SheetContent side="floating"`, and its header comment's first line to: "Case quick view — a floating panel that rises from the bottom, opened from the ledger's row, its Waiting On cell, a Today card or a Sales Chart unit, so a desk can see where a unit is, who holds it and what to do next without leaving the screen (its filters, sort and page stay put)."
 
 - [ ] **Step 6: Run the pages that open it**
 
-Run:
-`rtk bun run --cwd frontend test -- BookingsPage ChasePage SalesChartPage ManagerToday`
-Expected: PASS. They find the panel by `role="dialog"`, which has not changed.
+Run: `rtk bun run --cwd frontend test -- BookingsPage ChasePage SalesChartPage ManagerToday` Expected: PASS. They find the panel by `role="dialog"`, which has not changed.
 
 - [ ] **Step 7: Rename "side sheet" to "case panel" in copy, comments and docs**
 
-- `frontend/src/tour/tourSteps.ts:63`: "in its side sheet" becomes "in its case
-  panel".
-- The comments listed under **Files** say "case panel" where they say "side
-  sheet".
-- `docs/PRODUCT.md`: the heading "The Shared Side Sheet" becomes "The Shared
-  Case Panel", and "side sheet" becomes "case panel" in its paragraphs (lines
-  246-271).
-- `docs/PRD.md`, `docs/TRD.md`, `docs/README.md`, `docs/agents/notes.md`: each
-  "side sheet" becomes "case panel" ("Quick View Side Sheet" becomes "Quick View
-  Case Panel").
+- `frontend/src/tour/tourSteps.ts:63`: "in its side sheet" becomes "in its case panel".
+- The comments listed under **Files** say "case panel" where they say "side sheet".
+- `docs/PRODUCT.md`: the heading "The Shared Side Sheet" becomes "The Shared Case Panel", and "side sheet" becomes "case panel" in its paragraphs (lines 246-271).
+- `docs/PRD.md`, `docs/TRD.md`, `docs/README.md`, `docs/agents/notes.md`: each "side sheet" becomes "case panel" ("Quick View Side Sheet" becomes "Quick View Case Panel").
 - `docs/DESIGN.md`: add this entry directly after the `### Dialog` section:
 
 ```markdown
 ### Floating Panel
 
-- **Purpose:** The case quick view: one booking's state, who holds it and its
-  next step, opened over Bookings, Today and the Sales Chart without leaving
-  them.
-- **Anatomy:** a card 16px in from the bottom and side edges, up to 720px wide
-  and centred, at most 85% of the window tall and scrolling inside. Popover
-  fill, 1px `--border`, 6px radius (`--radius-md`), `Elevation/Overlay`. The
-  close button sits top right, as on Dialog.
-- **Behaviour:** modal. The shared scrim dims the page; Esc, a scrim click or
-  the close button closes it, and focus returns to what opened it.
-- **Motion:** rises from below the window over `motion/slow` and sinks on close;
-  under reduced motion it fades instead.
-- **Built on:** the Sheet primitive's `floating` side, so the focus trap and
-  scrim are the Dialog's.
+- **Purpose:** The case quick view: one booking's state, who holds it and its next step, opened over Bookings, Today and the Sales Chart without leaving them.
+- **Anatomy:** a card 16px in from the bottom and side edges, up to 720px wide and centred, at most 85% of the window tall and scrolling inside. Popover fill, 1px `--border`, 6px radius (`--radius-md`), `Elevation/Overlay`. The close button sits top right, as on Dialog.
+- **Behaviour:** modal. The shared scrim dims the page; Esc, a scrim click or the close button closes it, and focus returns to what opened it.
+- **Motion:** rises from below the window over `motion/slow` and sinks on close; under reduced motion it fades instead.
+- **Built on:** the Sheet primitive's `floating` side, so the focus trap and scrim are the Dialog's.
 ```
 
-Run: `rtk grep -rn "side sheet" docs frontend/src` and expect no hits outside
-test names and this plan's own folder.
+Run: `rtk grep -rn "side sheet" docs frontend/src` and expect no hits outside test names and this plan's own folder.
 
 - [ ] **Step 8: Commit**
 
@@ -216,10 +158,7 @@ Claude-Session: https://claude.ai/code/session_01W7s74co9WkbrhgkSJgxrZZ"
 
 **Interfaces:**
 
-- Consumes: `ChartUnit` and `UnitState` from `@mortar/core` (`code`, `block`,
-  `floorLabel`, `unitLabel`, `state`, `bookingId`, `heldBy`); `BookingRow` from
-  `@/components/bookings/BookingsTable` (`booking`, `summary`);
-  `quickViewRow(snapshot, cases, bookingId): BookingRow | null`.
+- Consumes: `ChartUnit` and `UnitState` from `@mortar/core` (`code`, `block`, `floorLabel`, `unitLabel`, `state`, `bookingId`, `heldBy`); `BookingRow` from `@/components/bookings/BookingsTable` (`booking`, `summary`); `quickViewRow(snapshot, cases, bookingId): BookingRow | null`.
 - Produces:
 
 ```ts
@@ -383,13 +322,11 @@ describe('unitOverview', () => {
 })
 ```
 
-If `C-03-01`'s floor label in the fixture is not `03`, read it with
-`unit('C-03-01').floorLabel` and use that value in the two expected strings.
+If `C-03-01`'s floor label in the fixture is not `03`, read it with `unit('C-03-01').floorLabel` and use that value in the two expected strings.
 
 - [ ] **Step 2: Run the test to verify it fails**
 
-Run: `rtk bun run --cwd frontend test -- unitOverview` Expected: FAIL with
-"Failed to resolve import ... unitOverview".
+Run: `rtk bun run --cwd frontend test -- unitOverview` Expected: FAIL with "Failed to resolve import ... unitOverview".
 
 - [ ] **Step 3: Implement**
 
@@ -492,8 +429,7 @@ export function unitOverview(unit: ChartUnit, row: BookingRow | null): UnitOverv
 
 - [ ] **Step 4: Run the test to verify it passes**
 
-Run: `rtk bun run --cwd frontend test -- unitOverview` Expected: PASS (10
-tests).
+Run: `rtk bun run --cwd frontend test -- unitOverview` Expected: PASS (10 tests).
 
 - [ ] **Step 5: Commit**
 
@@ -511,29 +447,20 @@ Claude-Session: https://claude.ai/code/session_01W7s74co9WkbrhgkSJgxrZZ"
 **Files:**
 
 - Create: `frontend/src/components/sales-chart/UnitIsland.tsx`
-- Modify: `frontend/src/pages/SalesChartPage.tsx` (`select`, the island, Esc,
-  the spacer, the readout copy, the header comment)
+- Modify: `frontend/src/pages/SalesChartPage.tsx` (`select`, the island, Esc, the spacer, the readout copy, the header comment)
 - Modify: `frontend/src/pages/__tests__/SalesChartPage.test.tsx`
-- Modify: `docs/DESIGN.md` (Look decision, Sales Chart anatomy and rules, a new
-  Unit Island entry), `docs/PRD.md` (the Sales Chart acceptance line at
-  `docs/PRD.md:925`), `docs/agents/notes.md:44`
+- Modify: `docs/DESIGN.md` (Look decision, Sales Chart anatomy and rules, a new Unit Island entry), `docs/PRD.md` (the Sales Chart acceptance line at `docs/PRD.md:925`), `docs/agents/notes.md:44`
 
 **Interfaces:**
 
-- Consumes: `unitOverview(unit, row)`, `UnitOverview` (Task 2); `quickViewRow`;
-  `<SheetContent side="floating">` in `CaseQuickView` (Task 1).
-- Produces:
-  `UnitIsland({ overview, onOpenCase, onClose }: { overview: UnitOverview; onOpenCase: () => void; onClose: () => void })`,
-  a `<section aria-label="Selected Unit">`.
+- Consumes: `unitOverview(unit, row)`, `UnitOverview` (Task 2); `quickViewRow`; `<SheetContent side="floating">` in `CaseQuickView` (Task 1).
+- Produces: `UnitIsland({ overview, onOpenCase, onClose }: { overview: UnitOverview; onOpenCase: () => void; onClose: () => void })`, a `<section aria-label="Selected Unit">`.
 
 - [ ] **Step 1: Write the failing tests**
 
 In `frontend/src/pages/__tests__/SalesChartPage.test.tsx`:
 
-Replace the end of
-`shows the figures, lights a filter, and opens a case from its unit` (from
-`fireEvent.click(screen.getByRole('button', { name: label9001() }))` to the end
-of the test) with:
+Replace the end of `shows the figures, lights a filter, and opens a case from its unit` (from `fireEvent.click(screen.getByRole('button', { name: label9001() }))` to the end of the test) with:
 
 ```tsx
 fireEvent.click(screen.getByRole('button', { name: label9001() }))
@@ -554,9 +481,7 @@ expect(
 ).toBe('/bookings/BK-9001')
 ```
 
-Replace the body of
-`names the desk holding a unit the viewer cannot open, and opens nothing` after
-its `renderPage(...)` call with:
+Replace the body of `names the desk holding a unit the viewer cannot open, and opens nothing` after its `renderPage(...)` call with:
 
 ```tsx
 fireEvent.click(await screen.findByRole('button', { name: 'C-03-01, Needs Action' }))
@@ -566,10 +491,7 @@ expect(within(island).queryByRole('button', { name: 'Open Case' })).toBeNull()
 expect(screen.queryByRole('dialog')).toBeNull()
 ```
 
-Replace
-`fireEvent.click(screen.getByRole('button', { name: 'A-12-03, Needs Action' }))`
-and the `const sheet = ...; expect(sheet)...` lines in
-`recolours a unit once a save refreshes the snapshot` with:
+Replace `fireEvent.click(screen.getByRole('button', { name: 'A-12-03, Needs Action' }))` and the `const sheet = ...; expect(sheet)...` lines in `recolours a unit once a save refreshes the snapshot` with:
 
 ```tsx
 fireEvent.click(screen.getByRole('button', { name: 'A-12-03, Needs Action' }))
@@ -635,8 +557,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 
 - [ ] **Step 2: Run the tests to verify they fail**
 
-Run: `rtk bun run --cwd frontend test -- SalesChartPage` Expected: FAIL. No
-region named "Selected Unit" exists yet.
+Run: `rtk bun run --cwd frontend test -- SalesChartPage` Expected: FAIL. No region named "Selected Unit" exists yet.
 
 - [ ] **Step 3: Write the island**
 
@@ -769,8 +690,7 @@ const overview = useMemo(
 )
 ```
 
-4. Close the island on Esc, but only while the case panel is shut, so Esc on the
-   panel closes the panel alone:
+4. Close the island on Esc, but only while the case panel is shut, so Esc on the panel closes the panel alone:
 
 ```tsx
 useEffect(() => {
@@ -803,61 +723,37 @@ useEffect(() => {
 
 6. In `Readout`, change `Click To Open The Case` to `Click To See Its Overview`.
 
-7. In the header comment, the sentence about the side sheet becomes: "Clicking a
-   unit raises the unit island with its overview; Open Case brings up the same
-   case panel Today and Bookings use."
+7. In the header comment, the sentence about the side sheet becomes: "Clicking a unit raises the unit island with its overview; Open Case brings up the same case panel Today and Bookings use."
 
 - [ ] **Step 5: Run the tests to verify they pass**
 
-Run: `rtk bun run --cwd frontend test -- SalesChartPage unitOverview` Expected:
-PASS.
+Run: `rtk bun run --cwd frontend test -- SalesChartPage unitOverview` Expected: PASS.
 
 - [ ] **Step 6: Document the island**
 
 In `docs/DESIGN.md`:
 
-- In the Decisions table's Look row, replace "The one glass surface is the
-  Bookings bulk-action island, which floats at the bottom centre while rows are
-  selected, with a translucent card fill and a backdrop blur." with "The glass
-  surfaces are the two floating islands: the Bookings bulk-action island while
-  rows are selected, and the Sales Chart's unit island while a unit is selected.
-  Both float at the bottom centre with a translucent card fill and a backdrop
-  blur."
+- In the Decisions table's Look row, replace "The one glass surface is the Bookings bulk-action island, which floats at the bottom centre while rows are selected, with a translucent card fill and a backdrop blur." with "The glass surfaces are the two floating islands: the Bookings bulk-action island while rows are selected, and the Sales Chart's unit island while a unit is selected. Both float at the bottom centre with a translucent card fill and a backdrop blur."
 - In the Sales Chart anatomy, add item 5:
 
 ```markdown
 5. Unit island: see [Unit Island](#unit-island).
 ```
 
-- In the Sales Chart rules, add: "Clicking a unit selects it and raises the unit
-  island. Open Case on the island opens the [Floating Panel](#floating-panel)."
+- In the Sales Chart rules, add: "Clicking a unit selects it and raises the unit island. Open Case on the island opens the [Floating Panel](#floating-panel)."
 - Add this entry after the Building View subsection:
 
 ```markdown
 #### Unit Island
 
 - **Purpose:** The selected unit's overview, while the chart stays live.
-- **Anatomy:** fixed 16px above the bottom edge, up to 560px wide and full width
-  less 32px on a phone; `--card` at 85% with a backdrop blur, 1px `--border`,
-  6px radius, `Elevation/Overlay`, 16px padding. The unit code in Geist Mono
-  semibold, its location in words below, a close button top right; the state's
-  swatch and word; for a case on the viewer's desk the Buyer, Price, Loan And
-  SPA and Next Step facts in two columns (one on a phone) and Open Case.
-- **States:** a case on the viewer's desk shows its facts and Open Case; a unit
-  on another desk reads "Held By {name}'s Desk" with no Open Case; an available
-  unit reads "Available · Not Booked".
-- **Behaviour:** not a modal. Nothing dims and focus stays put. Clicking another
-  unit swaps it; Esc or the close button clears the selection. Esc on an open
-  case panel closes the panel alone. The page gains bottom space while it shows,
-  so it never covers the chart's last rows.
-- **Motion:** rises and fades in over `motion/base`; only fades under reduced
-  motion.
+- **Anatomy:** fixed 16px above the bottom edge, up to 560px wide and full width less 32px on a phone; `--card` at 85% with a backdrop blur, 1px `--border`, 6px radius, `Elevation/Overlay`, 16px padding. The unit code in Geist Mono semibold, its location in words below, a close button top right; the state's swatch and word; for a case on the viewer's desk the Buyer, Price, Loan And SPA and Next Step facts in two columns (one on a phone) and Open Case.
+- **States:** a case on the viewer's desk shows its facts and Open Case; a unit on another desk reads "Held By {name}'s Desk" with no Open Case; an available unit reads "Available · Not Booked".
+- **Behaviour:** not a modal. Nothing dims and focus stays put. Clicking another unit swaps it; Esc or the close button clears the selection. Esc on an open case panel closes the panel alone. The page gains bottom space while it shows, so it never covers the chart's last rows.
+- **Motion:** rises and fades in over `motion/base`; only fades under reduced motion.
 ```
 
-In `docs/PRD.md:925`, "open the same side sheet on click" reads "raise the unit
-island on click, whose Open Case opens the same case panel". In
-`docs/agents/notes.md:44`, add `UnitIsland.tsx` and `unitOverview.ts` to the
-Sales Chart row.
+In `docs/PRD.md:925`, "open the same side sheet on click" reads "raise the unit island on click, whose Open Case opens the same case panel". In `docs/agents/notes.md:44`, add `UnitIsland.tsx` and `unitOverview.ts` to the Sales Chart row.
 
 - [ ] **Step 7: Run the full check**
 
@@ -874,9 +770,4 @@ Claude-Session: https://claude.ai/code/session_01W7s74co9WkbrhgkSJgxrZZ"
 
 - [ ] **Step 9: Check it in a real browser**
 
-Build and serve the app as plan 2 did (production build behind the API server on
-a local Postgres), sign in as Robert Khoo and Tan Mei Ling, and screenshot at
-1440px and 390px: the island for a case, for another desk's unit and for an
-available unit; the floating panel over the Sales Chart, Bookings and Today; and
-dark mode. Look for the island covering the help button or the chart's last row,
-and for the panel's close button clearing its header.
+Build and serve the app as plan 2 did (production build behind the API server on a local Postgres), sign in as Robert Khoo and Tan Mei Ling, and screenshot at 1440px and 390px: the island for a case, for another desk's unit and for an available unit; the floating panel over the Sales Chart, Bookings and Today; and dark mode. Look for the island covering the help button or the chart's last row, and for the panel's close button clearing its header.

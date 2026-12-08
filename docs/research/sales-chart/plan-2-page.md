@@ -1,61 +1,38 @@
 # Sales Chart Plan 2: The Page And The Grid
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans
-> to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax.
 
-**Goal:** Ship `/sales-chart`: four figures, three filters, a legend, the 2D
-Grid view of every unit, a readout of the hovered or selected unit, and the
-existing case side sheet on click.
+**Goal:** Ship `/sales-chart`: four figures, three filters, a legend, the 2D Grid view of every unit, a readout of the hovered or selected unit, and the existing case side sheet on click.
 
-**Architecture:** A pure module
-`frontend/src/components/sales-chart/salesChart.ts` holds state labels, filters,
-counts and figures. `SalesChartGrid.tsx` draws `ChartUnit[]` as one table per
-block with roving focus. `SalesChartPage.tsx` composes them with `StatCard`,
-`CaseQuickView` and the snapshot. The 3D Building view (plan 3) will plug into
-the same page props.
+**Architecture:** A pure module `frontend/src/components/sales-chart/salesChart.ts` holds state labels, filters, counts and figures. `SalesChartGrid.tsx` draws `ChartUnit[]` as one table per block with roving focus. `SalesChartPage.tsx` composes them with `StatCard`, `CaseQuickView` and the snapshot. The 3D Building view (plan 3) will plug into the same page props.
 
-**Tech Stack:** React 19, Tailwind 4 tokens, react-router 7, Vitest + Testing
-Library.
+**Tech Stack:** React 19, Tailwind 4 tokens, react-router 7, Vitest + Testing Library.
 
-**Spec:** [README.md](README.md) · builds on [plan 1](plan-1-core.md) (merged
-core: `chartUnits`, `heldUnits`, `needsAction`, `awaitingSpaAppointment`,
-`releaseReview`, `UnitState`, `ChartUnit`).
+**Spec:** [README.md](README.md) · builds on [plan 1](plan-1-core.md) (merged core: `chartUnits`, `heldUnits`, `needsAction`, `awaitingSpaAppointment`, `releaseReview`, `UnitState`, `ChartUnit`).
 
 ## Global Constraints
 
-- Colour only from the six status tokens; every state also has a word or a mark.
-  No hex values outside `globals.css`; no gradient, glass or glow.
+- Colour only from the six status tokens; every state also has a word or a mark. No hex values outside `globals.css`; no gradient, glass or glow.
 - No `title` tooltips and no native `<select>`; use the existing UI primitives.
 - Copy in Title Case for labels, as the rest of the app.
-- State labels: Available, Booked, Loan Approved, Needs Action, Release Review,
-  SPA Signed.
-- Tones: Available = card with border; Booked = `info`; Loan Approved =
-  `positive`; Needs Action = `warning` with a dot; Release Review = `danger`
-  with a dash; SPA Signed = `signed`.
+- State labels: Available, Booked, Loan Approved, Needs Action, Release Review, SPA Signed.
+- Tones: Available = card with border; Booked = `info`; Loan Approved = `positive`; Needs Action = `warning` with a dot; Release Review = `danger` with a dash; SPA Signed = `signed`.
 - Filters light only units the viewer may open (`bookingId !== null`).
 - Run `bun run check`, then `bun run format`, before each task's commit.
 
 ## Review Focus
 
-1.  A snapshot from a server without `units` (older deploy, or tests) must still
-    draw the chart, from the viewer's own bookings.
-1.  A unit held by another desk must say whose desk holds it and must not open a
-    sheet or a case link.
-1.  A filter that matches nothing must say so instead of showing a fully ghosted
-    tower with no explanation.
-1.  After Record An Update in the sheet, the unit's colour must change without a
-    reload (the page re-reads the refreshed snapshot).
-1.  The page must stay usable at 1280px wide and on a phone: the grid scrolls
-    horizontally inside its card, never the page.
+1.  A snapshot from a server without `units` (older deploy, or tests) must still draw the chart, from the viewer's own bookings.
+1.  A unit held by another desk must say whose desk holds it and must not open a sheet or a case link.
+1.  A filter that matches nothing must say so instead of showing a fully ghosted tower with no explanation.
+1.  After Record An Update in the sheet, the unit's colour must change without a reload (the page re-reads the refreshed snapshot).
+1.  The page must stay usable at 1280px wide and on a phone: the grid scrolls horizontally inside its card, never the page.
 
 ## Rulings Carried From The Spec
 
-- **No "Simulated data" chrome.** DESIGN.md's chip-economy rule states that fact
-  once, on `/settings`. The header reads "<project> · <N> units".
-- **One readout instead of per-cell tooltips.** A single strip under the chart
-  names the hovered, focused or selected unit; 936 tooltips would be heavy.
-- **Sales Chart is primary for every persona.** `PERSONA_PAGES` groups by page,
-  not by persona; a per-persona group would be new machinery for one entry.
+- **No "Simulated data" chrome.** DESIGN.md's chip-economy rule states that fact once, on `/settings`. The header reads "<project> · <N> units".
+- **One readout instead of per-cell tooltips.** A single strip under the chart names the hovered, focused or selected unit; 936 tooltips would be heavy.
+- **Sales Chart is primary for every persona.** `PERSONA_PAGES` groups by page, not by persona; a per-persona group would be new machinery for one entry.
 
 ---
 
@@ -68,9 +45,7 @@ core: `chartUnits`, `heldUnits`, `needsAction`, `awaitingSpaAppointment`,
 
 **Interfaces:**
 
-- Consumes: `ChartUnit`, `UnitState`, `CaseSummary`, `needsAction`,
-  `awaitingSpaAppointment`, `releaseReview`, `chartUnits`, `heldUnits`,
-  `DEFAULT_PROJECT_SETTINGS`, `Snapshot` from `@mortar/core`.
+- Consumes: `ChartUnit`, `UnitState`, `CaseSummary`, `needsAction`, `awaitingSpaAppointment`, `releaseReview`, `chartUnits`, `heldUnits`, `DEFAULT_PROJECT_SETTINGS`, `Snapshot` from `@mortar/core`.
 - Produces:
   - `UNIT_STATES: readonly UnitState[]` (legend order)
   - `STATE_LABELS: Record<UnitState, string>`
@@ -177,8 +152,7 @@ void ({} as Snapshot)
 
 - [ ] **Step 2: Run them to see them fail**
 
-Run: `cd frontend && bunx vitest run src/components/sales-chart` Expected: FAIL,
-module `../salesChart` not found.
+Run: `cd frontend && bunx vitest run src/components/sales-chart` Expected: FAIL, module `../salesChart` not found.
 
 - [ ] **Step 3: Implement** `salesChart.ts`:
 
@@ -285,12 +259,9 @@ export function activeUnsigned(cases: CaseSummary[]): number {
 
 - [ ] **Step 4: Run the tests to see them pass**
 
-Run: `cd frontend && bunx vitest run src/components/sales-chart` Expected: PASS.
-Remove the trailing `void ({} as Snapshot)` line if lint flags the unused import
-instead; it only keeps the type import used.
+Run: `cd frontend && bunx vitest run src/components/sales-chart` Expected: PASS. Remove the trailing `void ({} as Snapshot)` line if lint flags the unused import instead; it only keeps the type import used.
 
-- [ ] **Step 5: Commit**
-      `feat(sales-chart): add the chart's states, filters and counts`.
+- [ ] **Step 5: Commit** `feat(sales-chart): add the chart's states, filters and counts`.
 
 ### Task 2: The Grid
 
@@ -304,9 +275,7 @@ instead; it only keeps the type import used.
 
 - Consumes: `ChartUnit`, `STATE_LABELS`.
 - Produces:
-  - `UNIT_FILL: Record<UnitState, string>` and `UnitMark({ state })` in
-    `unitTone.ts` (shared with the legend and, later, nothing in 3D: the
-    Building view reads CSS variables).
+  - `UNIT_FILL: Record<UnitState, string>` and `UnitMark({ state })` in `unitTone.ts` (shared with the legend and, later, nothing in 3D: the Building view reads CSS variables).
   - `SalesChartGrid(props: { units: ChartUnit[]; lit: ReadonlySet<string> | null; selected: string | null; onSelect: (unit: ChartUnit) => void; onHover: (unit: ChartUnit | null) => void })`
 
 - [ ] **Step 1: Write the failing tests**
@@ -384,8 +353,7 @@ describe('SalesChartGrid', () => {
 
 - [ ] **Step 2: Run them to see them fail**
 
-Run: `cd frontend && bunx vitest run src/components/sales-chart` Expected: FAIL,
-module `../SalesChartGrid` not found.
+Run: `cd frontend && bunx vitest run src/components/sales-chart` Expected: FAIL, module `../SalesChartGrid` not found.
 
 - [ ] **Step 3: Implement** `unitTone.ts`:
 
@@ -574,18 +542,13 @@ export function SalesChartGrid({ units, lit, selected, onSelect, onHover }: Sale
 }
 ```
 
-The `<td />` in the header row needs `aria-hidden` or a visually hidden label
-("Floor") if the accessibility lint complains; prefer
-`<td><span className="sr-only">Floor</span></td>`.
+The `<td />` in the header row needs `aria-hidden` or a visually hidden label ("Floor") if the accessibility lint complains; prefer `<td><span className="sr-only">Floor</span></td>`.
 
 - [ ] **Step 4: Run the tests to see them pass**
 
-Run: `cd frontend && bunx vitest run src/components/sales-chart` Expected: PASS.
-Floors in the fixture are 3 and 4 (labelled 03 and 03A), so the first row header
-is `03A`.
+Run: `cd frontend && bunx vitest run src/components/sales-chart` Expected: PASS. Floors in the fixture are 3 and 4 (labelled 03 and 03A), so the first row header is `03A`.
 
-- [ ] **Step 5: Commit**
-      `feat(sales-chart): draw every unit as an accessible grid`.
+- [ ] **Step 5: Commit** `feat(sales-chart): draw every unit as an accessible grid`.
 
 ### Task 3: The Page, Route, Navigation And Tour
 
@@ -593,28 +556,15 @@ is `03A`.
 
 - Create: `frontend/src/pages/SalesChartPage.tsx`
 - Create: `frontend/src/components/bookings/quickViewRow.ts`
-- Modify: `frontend/src/App.tsx:60` (route), `frontend/src/lib/persona.tsx:54`
-  (`PERSONA_PAGES`), `frontend/src/components/layout/AppSidebar.tsx:22` (icon),
-  `frontend/src/components/layout/AppNav.tsx:17` (crumb),
-  `frontend/src/tour/tourSteps.ts` (manager and sales-admin step)
-- Test: `frontend/src/pages/__tests__/SalesChartPage.test.tsx`; the existing
-  `tourAnchors.test.tsx` covers the new tour targets.
+- Modify: `frontend/src/App.tsx:60` (route), `frontend/src/lib/persona.tsx:54` (`PERSONA_PAGES`), `frontend/src/components/layout/AppSidebar.tsx:22` (icon), `frontend/src/components/layout/AppNav.tsx:17` (crumb), `frontend/src/tour/tourSteps.ts` (manager and sales-admin step)
+- Test: `frontend/src/pages/__tests__/SalesChartPage.test.tsx`; the existing `tourAnchors.test.tsx` covers the new tour targets.
 
 **Interfaces:**
 
-- Consumes: Task 1 and 2 exports; `useSnapshot`, `useCases` (`@/lib/data`);
-  `forecast` (`@mortar/core`), `datasetFor` (`@/components/forecast/forecast`);
-  `CaseQuickView`, `StatCard`, `PageContainer`, `PageHeaderCard`, `Button`,
-  `EmptyState`, `Skeleton`, `RefreshErrorBanner`, `InfoTooltip`.
-- Produces:
-  `quickViewRow(snapshot: Snapshot, cases: CaseSummary[], bookingId: string): BookingRow | null`;
-  route `/sales-chart`; `data-tour="sales-chart-header"`.
+- Consumes: Task 1 and 2 exports; `useSnapshot`, `useCases` (`@/lib/data`); `forecast` (`@mortar/core`), `datasetFor` (`@/components/forecast/forecast`); `CaseQuickView`, `StatCard`, `PageContainer`, `PageHeaderCard`, `Button`, `EmptyState`, `Skeleton`, `RefreshErrorBanner`, `InfoTooltip`.
+- Produces: `quickViewRow(snapshot: Snapshot, cases: CaseSummary[], bookingId: string): BookingRow | null`; route `/sales-chart`; `data-tour="sales-chart-header"`.
 
-- [ ] **Step 1: Write the failing page test** (mock `@/lib/api` as
-      `tourAnchors.test.tsx` does, with `fetchSnapshot` returning
-      `buildSnapshot()`; render inside
-      `MemoryRouter initialEntries={['/sales-chart']}` with the providers
-      `ChasePage` tests use):
+- [ ] **Step 1: Write the failing page test** (mock `@/lib/api` as `tourAnchors.test.tsx` does, with `fetchSnapshot` returning `buildSnapshot()`; render inside `MemoryRouter initialEntries={['/sales-chart']}` with the providers `ChasePage` tests use):
 
 ```tsx
 test('shows the figures, lights a filter, opens a case, and names a foreign desk', async () => {
@@ -660,14 +610,11 @@ test('a filter that lights nothing says so', async () => {
 })
 ```
 
-Adjust `A-12-03, Needs Action` to BK-9001's actual state in the fixture (read it
-from `unitsForSnapshot` in the test if needed) rather than editing data.
+Adjust `A-12-03, Needs Action` to BK-9001's actual state in the fixture (read it from `unitsForSnapshot` in the test if needed) rather than editing data.
 
 - [ ] **Step 2: Run it to see it fail**
 
-Run:
-`cd frontend && bunx vitest run src/pages/__tests__/SalesChartPage.test.tsx`
-Expected: FAIL, page module missing.
+Run: `cd frontend && bunx vitest run src/pages/__tests__/SalesChartPage.test.tsx` Expected: FAIL, page module missing.
 
 - [ ] **Step 3: Implement.**
 
@@ -693,8 +640,7 @@ export function quickViewRow(snapshot: Snapshot, cases: CaseSummary[], bookingId
 }
 ```
 
-`SalesChartPage.tsx`, the composition (keep each block small; the readout and
-the filter bar may live in the same file as local components):
+`SalesChartPage.tsx`, the composition (keep each block small; the readout and the filter bar may live in the same file as local components):
 
 ```tsx
 export function SalesChartPage() {
@@ -751,38 +697,20 @@ export function SalesChartPage() {
 
 Render, in order:
 
-1.  `PageHeaderCard tourTarget="sales-chart-header"`: `h1` "Sales Chart" (same
-    classes as Forecast's), then
-    `{settings.projectName} · {units.length.toLocaleString()} Units · Every unit by how far its booking has got towards a signed SPA.`
-1.  `RefreshErrorBanner` / `EmptyState` / `Skeleton` exactly as Forecast does
-    for `error` and `loading && !snapshot`.
+1.  `PageHeaderCard tourTarget="sales-chart-header"`: `h1` "Sales Chart" (same classes as Forecast's), then `{settings.projectName} · {units.length.toLocaleString()} Units · Every unit by how far its booking has got towards a signed SPA.`
+1.  `RefreshErrorBanner` / `EmptyState` / `Skeleton` exactly as Forecast does for `error` and `loading && !snapshot`.
 1.  Figures, `grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4`:
     - `StatCard label="Active Unsigned" value={String(activeUnsigned(cases))} info="Your live bookings without a signed SPA."`
-    - `StatCard label="Expected SPAs In 30 Days"` with
-      `value={String(Math.round(outlook.expectedSignings))}`, `caption={`Range
-      ${outlook.rangeLow}–${outlook.rangeHigh}`}`,
-      `exact={outlook.expectedSignings.toFixed(1)}`; when
-      `outlook.support === 'insufficient-history'`, value `—` and caption
-      `Not Enough History Yet`.
+    - `StatCard label="Expected SPAs In 30 Days"` with `value={String(Math.round(outlook.expectedSignings))}`, `caption={`Range ${outlook.rangeLow}–${outlook.rangeHigh}`}`, `exact={outlook.expectedSignings.toFixed(1)}`; when `outlook.support === 'insufficient-history'`, value `—` and caption `Not Enough History Yet`.
     - `StatCard label="Needs Action" value={String(counts.needs_action)} onClick={() => setFilter(filter === 'needs_action' ? null : 'needs_action')}`
     - `StatCard label="Release Reviews" value={String(counts.release_review)} onClick={...release_review}`
-    - A one-line `text-xs text-muted-foreground` note under the row: "These
-      overlap: a booking can be unsigned, need action and be up for release
-      review at once."
+    - A one-line `text-xs text-muted-foreground` note under the row: "These overlap: a booking can be unsigned, need action and be up for release review at once."
 1.  A card (`rounded-md bg-card shadow-card p-4`, the Today rail's surface):
-    - Filter bar: `role="group" aria-label="Filter units"`, one `Button` per
-      `CHART_FILTERS` entry, `variant={on ? 'default' : 'outline'}`,
-      `size="sm"`, `aria-pressed={on}`, label `{f.label} · {counts[f.id]}`, plus
-      an `InfoTooltip text={f.info}` beside each.
-    - Legend: `ul aria-label="Unit states"`, one `li` per `UNIT_STATES` entry: a
-      `size-2.5 rounded-[2px]` swatch with `UNIT_FILL[state]`, the
-      `STATE_LABELS[state]`, and the count in `tabular-nums`.
-    - When `lit && lit.size === 0`: a `p role="status"` "No Units Match This
-      Filter." above the grid.
+    - Filter bar: `role="group" aria-label="Filter units"`, one `Button` per `CHART_FILTERS` entry, `variant={on ? 'default' : 'outline'}`, `size="sm"`, `aria-pressed={on}`, label `{f.label} · {counts[f.id]}`, plus an `InfoTooltip text={f.info}` beside each.
+    - Legend: `ul aria-label="Unit states"`, one `li` per `UNIT_STATES` entry: a `size-2.5 rounded-[2px]` swatch with `UNIT_FILL[state]`, the `STATE_LABELS[state]`, and the count in `tabular-nums`.
+    - When `lit && lit.size === 0`: a `p role="status"` "No Units Match This Filter." above the grid.
     - `SalesChartGrid units lit selected onSelect={select} onHover={setHovered}`.
-    - Readout strip, `aria-live="polite"`, min height 40px: when `shown` is
-      null, "Hover Or Select A Unit To See Its State." Otherwise the unit code
-      in `font-mono`, a swatch and `STATE_LABELS[shown.state]`, then:
+    - Readout strip, `aria-live="polite"`, min height 40px: when `shown` is null, "Hover Or Select A Unit To See Its State." Otherwise the unit code in `font-mono`, a swatch and `STATE_LABELS[shown.state]`, then:
       - available: "Available To Sell";
       - `bookingId` set: `Held By {heldBy}` and "Click To Open The Case";
       - `bookingId` null: `Held By {heldBy}'s Desk. Ask Them To Open It.`
@@ -790,26 +718,17 @@ Render, in order:
 
 Wiring:
 
-- `App.tsx`: `<Route path="/sales-chart" element={<SalesChartPage />} />` after
-  `/team`.
-- `persona.tsx` `PERSONA_PAGES`, after the Team entry:
-  `{ to: '/sales-chart', label: 'Sales Chart', group: 'primary', personas: ['sales-admin', 'loan-admin', 'legal-admin', 'manager'] }`.
+- `App.tsx`: `<Route path="/sales-chart" element={<SalesChartPage />} />` after `/team`.
+- `persona.tsx` `PERSONA_PAGES`, after the Team entry: `{ to: '/sales-chart', label: 'Sales Chart', group: 'primary', personas: ['sales-admin', 'loan-admin', 'legal-admin', 'manager'] }`.
 - `AppSidebar.tsx`: `'/sales-chart': Building2` (import from `lucide-react`).
 - `AppNav.tsx` `ROUTE_LABELS`: `'/sales-chart': 'Sales Chart'`.
-- `tourSteps.ts`: insert as the second step for `manager` and for `sales-admin`:
-  `{ label: 'Sales Chart', route: '/sales-chart', target: '[data-tour="sales-chart-header"]', caption: 'Sales Chart shows every unit by how far its booking has got. Click a unit to open its case.' }`.
+- `tourSteps.ts`: insert as the second step for `manager` and for `sales-admin`: `{ label: 'Sales Chart', route: '/sales-chart', target: '[data-tour="sales-chart-header"]', caption: 'Sales Chart shows every unit by how far its booking has got. Click a unit to open its case.' }`.
 
 - [ ] **Step 4: Run the page, tour and full frontend tests**
 
-Run: `cd frontend && bunx vitest run` Expected: PASS, including
-`tourAnchors.test.tsx` and any test that counts sidebar entries or tour steps
-(update those counts deliberately).
+Run: `cd frontend && bunx vitest run` Expected: PASS, including `tourAnchors.test.tsx` and any test that counts sidebar entries or tour steps (update those counts deliberately).
 
-- [ ] **Step 5: Look at it.** Start the app (`bun run dev` per README), sign in
-      as Robert Khoo, open `/sales-chart`, and take screenshots at 1440 and 1280
-      wide and at 390 (phone) with Playwright. Check: the grid fits or scrolls
-      inside its card; filters light units; a click opens the sheet; Record An
-      Update changes a cell after the sheet saves.
+- [ ] **Step 5: Look at it.** Start the app (`bun run dev` per README), sign in as Robert Khoo, open `/sales-chart`, and take screenshots at 1440 and 1280 wide and at 390 (phone) with Playwright. Check: the grid fits or scrolls inside its card; filters light units; a click opens the sheet; Record An Update changes a cell after the sheet saves.
 
 - [ ] **Step 6: Commit** `feat(sales-chart): add the Sales Chart page`.
 
@@ -818,38 +737,17 @@ Run: `cd frontend && bunx vitest run` Expected: PASS, including
 **Files:**
 
 - Modify: `frontend/src/components/settings/ProjectSettingsCard.tsx`
-- Test:
-  `frontend/src/components/settings/__tests__/ProjectSettingsCard.test.tsx`
+- Test: `frontend/src/components/settings/__tests__/ProjectSettingsCard.test.tsx`
 
-- [ ] **Step 1: Failing test:** render the card, find the control labelled
-      "Floor And Unit Numbering", expect it to show "Skip Four (3A, 13A, 23A)"
-      for the default settings, choose "Plain (04, 14, 24)", save, and expect
-      `saveProjectSettings` to have been called with `numbering: 'plain'`.
+- [ ] **Step 1: Failing test:** render the card, find the control labelled "Floor And Unit Numbering", expect it to show "Skip Four (3A, 13A, 23A)" for the default settings, choose "Plain (04, 14, 24)", save, and expect `saveProjectSettings` to have been called with `numbering: 'plain'`.
 - [ ] **Step 2: Run it; expect FAIL.**
-- [ ] **Step 3: Implement** with the app's Radix `Select` (as Today's filters
-      use it), wired through the card's existing `change('numbering', value)`.
-      Under the control, the inventory preview line already reflects the
-      numbering through `formatUnitRangeDescription`.
+- [ ] **Step 3: Implement** with the app's Radix `Select` (as Today's filters use it), wired through the card's existing `change('numbering', value)`. Under the control, the inventory preview line already reflects the numbering through `formatUnitRangeDescription`.
 - [ ] **Step 4: Run the settings tests; expect PASS.**
 - [ ] **Step 5: Commit** `feat(settings): choose floor and unit numbering`.
 
 ### Task 5: Docs, Verification And The Pull Request
 
-- [ ] **Step 1:** `docs/DESIGN.md`: add `### Sales Chart` under Components
-      (anatomy: figures row, filter bar, legend, grid cells 18px with 2px gaps
-      and 3px radius, the tone table from Global Constraints, the marks,
-      ghosting to `--muted`, the selected ring, the readout strip; rules: one
-      tab stop, arrow keys, filters light only openable units). Note that on the
-      chart Booked reads `info`, because the neutral grey is too close to
-      Available's white at cell size.
-- [ ] **Step 2:** `docs/PRD.md`: a new functional requirement for the Sales
-      Chart with acceptance criteria copied from the spec's Acceptance list
-      (items 1 to 5 and 7). `docs/PRODUCT.md`: a "Sales Chart" subsection under
-      What Mortar Does and one line in the Manager and Sales Admin persona
-      sections. `docs/agents/notes.md`: file map row for
-      `frontend/src/components/sales-chart/` and the page.
-- [ ] **Step 3:** `bun run check`, `bun run build`, `bun run format`; read the
-      output.
-- [ ] **Step 4:** Branch `feat/sales-chart-page` from the updated `main`; graph
-      refresh (`graphify update .`) as the last commit; PR with screenshots,
-      `Refs #93`; merge on green; confirm on the live site.
+- [ ] **Step 1:** `docs/DESIGN.md`: add `### Sales Chart` under Components (anatomy: figures row, filter bar, legend, grid cells 18px with 2px gaps and 3px radius, the tone table from Global Constraints, the marks, ghosting to `--muted`, the selected ring, the readout strip; rules: one tab stop, arrow keys, filters light only openable units). Note that on the chart Booked reads `info`, because the neutral grey is too close to Available's white at cell size.
+- [ ] **Step 2:** `docs/PRD.md`: a new functional requirement for the Sales Chart with acceptance criteria copied from the spec's Acceptance list (items 1 to 5 and 7). `docs/PRODUCT.md`: a "Sales Chart" subsection under What Mortar Does and one line in the Manager and Sales Admin persona sections. `docs/agents/notes.md`: file map row for `frontend/src/components/sales-chart/` and the page.
+- [ ] **Step 3:** `bun run check`, `bun run build`, `bun run format`; read the output.
+- [ ] **Step 4:** Branch `feat/sales-chart-page` from the updated `main`; graph refresh (`graphify update .`) as the last commit; PR with screenshots, `Refs #93`; merge on green; confirm on the live site.

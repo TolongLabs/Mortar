@@ -13,13 +13,13 @@ Read each document when its row applies. Paths are from the repo root.
 | Meeting a Mortar term across the booking-to-SPA workflow                | `docs/GLOSSARY.md`                            |
 | Running, testing or operating the app and Postgres day to day           | `docs/DEVELOPMENT.md`                         |
 | Building or restyling any UI                                            | `docs/DESIGN.md`                              |
-| Reading the competition brief, sponsor challenge and evidence rules     | `docs/brief.md`                               |
+| Reading the competition brief, sponsor challenge and evidence rules     | `docs/source/brief.md`                        |
 | Drawing AutoCAD DXF floor plans or site plans for the 3D unit view      | `docs/cad/README.md`                          |
 | Recording, narrating or verifying the demo video capture                | `scripts/demo/README.md`                      |
 | Designing the case page or booking journey                              | `docs/research/case-page/README.md`           |
 | Reading company brain research and frontend simulation seed rules       | `docs/research/company-brain/README.md`       |
 | Generating synthetic bookings or checking simulation seed values        | `docs/research/company-brain/simulation.md`   |
-| Reviewing design system research, icons and motion references           | `docs/research/design/README.md`              |
+| Reviewing design system research, icons and motion references           | `docs/design/README.md`                       |
 | Weighing feature ideas that are not built yet                           | `docs/research/feature-ideas/README.md`       |
 | Checking the practitioner survey behind leakage ranking                 | `docs/research/practitioner-survey/README.md` |
 | Designing or updating the Sales Chart and 3D showhouse view             | `docs/research/sales-chart/README.md`         |

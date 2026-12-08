@@ -1,12 +1,10 @@
 # Practitioner Interview
 
-Field notes from an industry practitioner, used as evidence for the proposal.
-The challenge brief is in [problem-statement.md](problem-statement.md).
+Field notes from an industry practitioner, used as evidence for the proposal. The challenge brief is in [problem-statement.md](problem-statement.md).
 
 ## Ground Rules
 
-- Cite as "property development practitioner, Penang, 20+ years". Never name the
-  person or their company.
+- Cite as "property development practitioner, Penang, 20+ years". Never name the person or their company.
 - No confidential figures. Rough ranges and "usually" answers are fine.
 - Record answers verbatim first, then interpret in **Notes**.
 - Tag every number as `interview`, `public` (BNM, NAPIC) or `assumption`.
@@ -24,8 +22,7 @@ The challenge brief is in [problem-statement.md](problem-statement.md).
 
 ### Q1. Conversion And Timing
 
-> Out of 10 bookings, roughly how many end up signing the SPA? Usually how long
-> from booking to SPA?
+> Out of 10 bookings, roughly how many end up signing the SPA? Usually how long from booking to SPA?
 
 **Answer:**
 
@@ -33,8 +30,7 @@ The challenge brief is in [problem-statement.md](problem-statement.md).
 
 ### Q2. Why Bookings Fail
 
-> Top 3 reasons bookings fail? (loan rejected, buyer backs out, documents stuck,
-> bank slow, valuation too low, others)
+> Top 3 reasons bookings fail? (loan rejected, buyer backs out, documents stuck, bank slow, valuation too low, others)
 
 **Answer:**
 
@@ -42,8 +38,7 @@ The challenge brief is in [problem-statement.md](problem-statement.md).
 
 ### Q3. Tracking And Who Notices First
 
-> Where is booking status tracked (system, Excel, WhatsApp groups)? When a case
-> gets stuck, who notices first: sales, loan admin or the lawyer?
+> Where is booking status tracked (system, Excel, WhatsApp groups)? When a case gets stuck, who notices first: sales, loan admin or the lawyer?
 
 **Answer:**
 
@@ -51,8 +46,7 @@ The challenge brief is in [problem-statement.md](problem-statement.md).
 
 ### Q4. Cancellation And Booking Fee
 
-> After how long do you cancel a stuck booking and release the unit? Is the
-> booking fee refunded if the loan is rejected?
+> After how long do you cancel a stuck booking and release the unit? Is the booking fee refunded if the loan is rejected?
 
 **Answer:**
 
@@ -60,8 +54,7 @@ The challenge brief is in [problem-statement.md](problem-statement.md).
 
 ### Q5. Loan Pre-Check Before Booking
 
-> Do you check the buyer's loan eligibility before accepting a booking? Why or
-> why not?
+> Do you check the buyer's loan eligibility before accepting a booking? Why or why not?
 
 **Answer:**
 

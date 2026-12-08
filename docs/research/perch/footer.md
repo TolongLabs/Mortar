@@ -1,12 +1,6 @@
 # Perch Footer And Chrome
 
-How Perch builds its footer and mounts it across the whole site, transcribed
-from `v2/`. The footer is a reveal: it is fixed to the viewport floor at
-`z-index: 0` and the page column is an opaque layer above it that reserves the
-footer's height as bottom margin, so the footer only becomes visible when the
-reader scrolls past the end of the page. Every route except `/sign-in` mounts
-it. Paths below are relative to the `v2` folder; `../docs/` is the Perch repo's
-documentation root.
+How Perch builds its footer and mounts it across the whole site, transcribed from `v2/`. The footer is a reveal: it is fixed to the viewport floor at `z-index: 0` and the page column is an opaque layer above it that reserves the footer's height as bottom margin, so the footer only becomes visible when the reader scrolls past the end of the page. Every route except `/sign-in` mounts it. Paths below are relative to the `v2` folder; `../docs/` is the Perch repo's documentation root.
 
 ## Files
 
@@ -33,9 +27,7 @@ documentation root.
 
 ## Footer Anatomy
 
-Rendered DOM, in order. `Link` is react-router's and renders an `<a>`; the
-`<footer>` itself is emitted by `Shell`, not by `Footer` — `Footer` returns only
-the `.foot-inner` div.
+Rendered DOM, in order. `Link` is react-router's and renders an `<a>`; the `<footer>` itself is emitted by `Shell`, not by `Footer` — `Footer` returns only the `.foot-inner` div.
 
 ```html
 <footer class="app-foot">
@@ -73,24 +65,14 @@ the `.foot-inner` div.
 
 Notes on the anatomy:
 
-- The mark is `/assets/mark.svg`, a 168×168 rounded square (`rx=28`) in
-  `#2E261F` carrying a cream branch line and three circles. It is rendered at
-  28px here, 24px in the rail, 36px on the landing.
-- The footer always uses `mark.svg`; the dark variant `mark-dark.svg` is only
-  swapped in on the rail (`.rail-mark[data-theme]`). On the dark theme's
-  `#26201b` plate the dark square all but disappears and only the cream glyphs
-  carry.
-- `.foot-name` and the rail's `.rail-name` are the same wordmark recipe stated
-  twice: `font-size: 20px; font-weight: 300; letter-spacing: 0.01em`.
-- There is no year line, no top border, and no `nav` landmark — the links row is
-  a plain `div`.
+- The mark is `/assets/mark.svg`, a 168×168 rounded square (`rx=28`) in `#2E261F` carrying a cream branch line and three circles. It is rendered at 28px here, 24px in the rail, 36px on the landing.
+- The footer always uses `mark.svg`; the dark variant `mark-dark.svg` is only swapped in on the rail (`.rail-mark[data-theme]`). On the dark theme's `#26201b` plate the dark square all but disappears and only the cream glyphs carry.
+- `.foot-name` and the rail's `.rail-name` are the same wordmark recipe stated twice: `font-size: 20px; font-weight: 300; letter-spacing: 0.01em`.
+- There is no year line, no top border, and no `nav` landmark — the links row is a plain `div`.
 
 ## Where It Renders
 
-Every route except `/sign-in` mounts `Shell`, and `footer` defaults to `true`,
-so the footer is sitewide. `footer={false}` is never passed anywhere in
-`src/App.tsx`; the prop exists only so the effect below knows whether it has an
-element to bind to.
+Every route except `/sign-in` mounts `Shell`, and `footer` defaults to `true`, so the footer is sitewide. `footer={false}` is never passed anywhere in `src/App.tsx`; the prop exists only so the effect below knows whether it has an element to bind to.
 
 | Route                 | Surface      | Shell Props                           | Footer | Islands    |
 | --------------------- | ------------ | ------------------------------------- | ------ | ---------- |
@@ -106,8 +88,7 @@ element to bind to.
 | `/t/:tripId`          | `Book`       | `islands`                             | yes    | yes        |
 | `*`                   | `Landing`    | none                                  | yes    | no         |
 
-Landing. The page is exactly one viewport tall, so its only scroll is the
-footer's reveal:
+Landing. The page is exactly one viewport tall, so its only scroll is the footer's reveal:
 
 ```tsx
 {
@@ -133,8 +114,7 @@ Sign-in. The single bare route — no `Shell`, no footer, no islands:
 ;<Route path="/sign-in" element={<SignIn />} />
 ```
 
-Signed-in surfaces. All identical in shape; the Deck is the only one whose
-`islands` prop is conditional (footer unaffected):
+Signed-in surfaces. All identical in shape; the Deck is the only one whose `islands` prop is conditional (footer unaffected):
 
 ```tsx
 <Route
@@ -193,16 +173,11 @@ return (
 )
 ```
 
-DOM order is therefore: rail, dock, topbar, scrim, page, footer. The footer is
-last, so tab order runs through the page and lands on the footer links at the
-end — which is why the reveal effect below exists.
+DOM order is therefore: rail, dock, topbar, scrim, page, footer. The footer is last, so tab order runs through the page and lands on the footer links at the end — which is why the reveal effect below exists.
 
 ## Layout And Type Values
 
-Every footer and shell rule from `src/chrome/chrome.css`, plus the island
-variables in `src/chrome/islands.css` that the footer's height and the page's
-padding resolve from, plus the two type roles and the focus ring the footer
-inherits from `src/styles/base.css`.
+Every footer and shell rule from `src/chrome/chrome.css`, plus the island variables in `src/chrome/islands.css` that the footer's height and the page's padding resolve from, plus the two type roles and the focus ring the footer inherits from `src/styles/base.css`.
 
 Custom properties:
 
@@ -275,27 +250,13 @@ Shell and footer rules:
 | `.foot-link:hover`, `.foot-link:focus-visible` | `color`, `border-bottom-color`           | `var(--ink)`                                                                                          | `--foreground`                                                                                           |
 | `:focus-visible` (base.css)                    | `outline`                                | `var(--outline)` = 3px `solid var(--open)` (#0b777e), `outline-offset: 2px`                           | mismatch — Mortar uses 2px `--ring` + a 4px 18% `--ring` glow; `--ring` is the colour equivalent         |
 
-Type roles used elsewhere in the footer: none beyond the two above. Body base is
-`font-size: 15px; line-height: 1.5; font-variant-numeric: tabular-nums` in
-Quicksand — Mortar's Geist base is 16px.
+Type roles used elsewhere in the footer: none beyond the two above. Body base is `font-size: 15px; line-height: 1.5; font-variant-numeric: tabular-nums` in Quicksand — Mortar's Geist base is 16px.
 
 ## Behaviour
 
-1. **The reveal.** `.app-foot` is `position: fixed` at the viewport floor,
-   `z-index: 0`. `.shell` is `position: relative`, `z-index: 1`, opaque
-   (`background: var(--paper)`), `min-height: 100dvh`, and carries
-   `margin-bottom: var(--foot-h)`. The footer is therefore painted behind the
-   page and uncovered only by scrolling to the document's end. Nothing animates;
-   the page simply slides off it.
-2. **Landing reservation.** `.land { min-height: 100dvh }` inside
-   `.shell { min-height: 100dvh }` means the document is exactly
-   `100dvh + foot-h` tall on `/` — the footer's reveal is the landing's only
-   scroll. Other surfaces scroll normally and the reveal happens at their end.
-3. **Focus reveal (WCAG 2.4.11).** The footer is last in DOM order but always
-   inside the viewport, so the browser's scroll-into-view is a no-op on it and a
-   focused footer link would ring under the page. `Shell` binds a native
-   `focusin` listener on the footer element that scrolls to the document floor.
-   Verbatim:
+1. **The reveal.** `.app-foot` is `position: fixed` at the viewport floor, `z-index: 0`. `.shell` is `position: relative`, `z-index: 1`, opaque (`background: var(--paper)`), `min-height: 100dvh`, and carries `margin-bottom: var(--foot-h)`. The footer is therefore painted behind the page and uncovered only by scrolling to the document's end. Nothing animates; the page simply slides off it.
+2. **Landing reservation.** `.land { min-height: 100dvh }` inside `.shell { min-height: 100dvh }` means the document is exactly `100dvh + foot-h` tall on `/` — the footer's reveal is the landing's only scroll. Other surfaces scroll normally and the reveal happens at their end.
+3. **Focus reveal (WCAG 2.4.11).** The footer is last in DOM order but always inside the viewport, so the browser's scroll-into-view is a no-op on it and a focused footer link would ring under the page. `Shell` binds a native `focusin` listener on the footer element that scrolls to the document floor. Verbatim:
 
    ```ts
    useEffect(() => {
@@ -307,96 +268,27 @@ Quicksand — Mortar's Geist base is 16px.
    }, [footer])
    ```
 
-   The effect re-runs when `footer` flips because the ref has no element to bind
-   to when it is false. Perch sets no `scroll-behavior`, so the jump is instant.
+   The effect re-runs when `footer` flips because the ref has no element to bind to when it is false. Perch sets no `scroll-behavior`, so the jump is instant.
 
-4. **Focus order.** DOM order: rail rows (island pages), topbar cluster, page
-   content, then the four footer links, last. On the landing the order is theme
-   toggle → "Start Planning" → the four links.
-5. **Scroll padding.** `:root:has(.island-top)` sets
-   `scroll-padding-top: var(--cluster-clear)` and below 900px
-   `:root:has(.island-dock)` sets `scroll-padding-bottom: var(--dock-clear)`, so
-   a keyboard-scrolled target never lands under fixed chrome.
-6. **Responsive.** Below 720px the footer is left-aligned and 196px tall; at
-   720px and up it flips to right-aligned
-   (`justify-items: end; text-align: right; justify-content: flex-end`) and
-   shrinks to 184px, and `.foot-inner` padding grows 24px → 48px. Below 900px on
-   island pages the dock occupies the floor the footer is fixed to, so
-   `:root:has(.island-dock)` adds `--foot-extra: var(--dock-clear)` (140px) to
-   the footer's height and `.foot-inner` gets
-   `padding-bottom: var(--dock-clear)` — the links ride up clear of the dock
-   instead of hiding under it.
-7. **No stickiness, no back-to-top.** The footer never moves and there is no
-   scroll affordance. `App.tsx` mounts a `ScrollToTop` that calls
-   `window.scrollTo(0, 0)` on every `pathname` change, so each route starts with
-   the footer fully covered.
-8. **Print.** `@media print` hides `.app-foot` and zeroes `.shell`'s padding,
-   margin and min-height (`!important`), `background: transparent`. `Book.css`
-   repeats the same exclusions so the Book prints as spreads alone.
-9. **Theme.** No footer code touches the theme. `lib/theme.ts` writes
-   `data-theme` on `<html>` and persists to `perch.theme.v1`; all footer colours
-   are tokens and re-derive automatically. Quirk: the footer's mark is always
-   `mark.svg` — unlike the rail it has no dark-variant swap.
-10. **Link motion.** Hover and `:focus-visible` swap `--ink-muted` → `--ink` on
-    colour and underline, at 120ms on `cubic-bezier(0.2, 0.7, 0.3, 1)`.
-    `prefers-reduced-motion` collapses all transitions to 0.01ms except
-    `.island` elements (the rail's width change is a recorded exception, not
-    footer-related).
+4. **Focus order.** DOM order: rail rows (island pages), topbar cluster, page content, then the four footer links, last. On the landing the order is theme toggle → "Start Planning" → the four links.
+5. **Scroll padding.** `:root:has(.island-top)` sets `scroll-padding-top: var(--cluster-clear)` and below 900px `:root:has(.island-dock)` sets `scroll-padding-bottom: var(--dock-clear)`, so a keyboard-scrolled target never lands under fixed chrome.
+6. **Responsive.** Below 720px the footer is left-aligned and 196px tall; at 720px and up it flips to right-aligned (`justify-items: end; text-align: right; justify-content: flex-end`) and shrinks to 184px, and `.foot-inner` padding grows 24px → 48px. Below 900px on island pages the dock occupies the floor the footer is fixed to, so `:root:has(.island-dock)` adds `--foot-extra: var(--dock-clear)` (140px) to the footer's height and `.foot-inner` gets `padding-bottom: var(--dock-clear)` — the links ride up clear of the dock instead of hiding under it.
+7. **No stickiness, no back-to-top.** The footer never moves and there is no scroll affordance. `App.tsx` mounts a `ScrollToTop` that calls `window.scrollTo(0, 0)` on every `pathname` change, so each route starts with the footer fully covered.
+8. **Print.** `@media print` hides `.app-foot` and zeroes `.shell`'s padding, margin and min-height (`!important`), `background: transparent`. `Book.css` repeats the same exclusions so the Book prints as spreads alone.
+9. **Theme.** No footer code touches the theme. `lib/theme.ts` writes `data-theme` on `<html>` and persists to `perch.theme.v1`; all footer colours are tokens and re-derive automatically. Quirk: the footer's mark is always `mark.svg` — unlike the rail it has no dark-variant swap.
+10. **Link motion.** Hover and `:focus-visible` swap `--ink-muted` → `--ink` on colour and underline, at 120ms on `cubic-bezier(0.2, 0.7, 0.3, 1)`. `prefers-reduced-motion` collapses all transitions to 0.01ms except `.island` elements (the rail's width change is a recorded exception, not footer-related).
 
 ## Porting Plan For Mortar
 
-What Mortar has today (`frontend/src/`): `AppLayout.tsx` renders the footer
-in-flow after `<main>` (`<div className="lg:ml-16"><AppFooter /></div>`), so it
-is a normal element at the bottom of the column, not a reveal. `App.tsx` uses
-one layout route (`<Route element={<AppShell />}>`) for all pages; `/` is a
-persona redirect and there is no landing or sign-in page. `AppFooter.tsx` is a
-`border-t bg-muted/30` bar with nav links, a `MortarMark`, and a year line.
+What Mortar has today (`frontend/src/`): `AppLayout.tsx` renders the footer in-flow after `<main>` (`<div className="lg:ml-16"><AppFooter /></div>`), so it is a normal element at the bottom of the column, not a reveal. `App.tsx` uses one layout route (`<Route element={<AppShell />}>`) for all pages; `/` is a persona redirect and there is no landing or sign-in page. `AppFooter.tsx` is a `border-t bg-muted/30` bar with nav links, a `MortarMark`, and a year line.
 
 To match Perch:
 
-1. **Tokens (`frontend/src/globals.css`).** Add
-   `--footer-h: calc(196px + var(--footer-extra, 0px))` with a
-   `@media (min-width: 720px)` override to
-   `calc(184px + var(--footer-extra, 0px))`, and a footer ground. Closest
-   existing token is `--accent` (#EDE6DA light / #292524 dark vs Perch's #f2ede0
-   / #26201b); it is semantically a hover tint, so a dedicated `--footer` is
-   cleaner. Perch's `--open` maps to `--ring`/`--primary`, `--ink` to
-   `--foreground`, `--ink-muted` to `--muted-foreground`, `--paper` to
-   `--background`. Keep Perch's 120ms and `cubic-bezier(0.2, 0.7, 0.3, 1)` as
-   literals or a `--ease` custom property.
-2. **`AppFooter.tsx` — rebuild to Perch's anatomy.** The `<footer>` becomes
-   `fixed inset-x-0 bottom-0 z-0 h-[var(--footer-h)]` on the new ground, no
-   `border-t` (Perch has no hairline there). Inner:
-   `grid h-full max-w-[1040px] mx-auto content-center gap-3 px-6`, and
-   `min-[720px]:justify-items-end min-[720px]:text-right min-[720px]:px-12`.
-   Brand: `Link to="/"` with `aria-label="Mortar home"`,
-   `<MortarMark size={28} className="text-foreground" />`, and a
-   `text-[20px] font-light tracking-[0.01em]` wordmark. Tagline:
-   `text-[13px] italic text-muted-foreground max-w-[40ch]` with Mortar copy.
-   Links:
-   `text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground no-underline border-b-2 pt-0.5 pb-1 transition-colors duration-[120ms]`,
-   with the underline colour
-   `color-mix(in oklab, var(--foreground) 18%, transparent)` and
-   `hover:text-foreground hover:border-foreground` (the border colour needs an
-   arbitrary value like `border-b-[color-mix(...)]` or a small CSS rule —
-   Tailwind has no utility for a partial-alpha border).
-3. **`AppLayout.tsx` — turn the page into the opaque cover.** The outer
-   `div.relative.flex.min-h-screen.flex-col` becomes
-   `relative z-[1] min-h-dvh flex flex-col bg-background mb-[var(--footer-h)]`.
-   Delete the decorative blob layer (`fixed inset-0 -z-10` gradient blurs):
-   under an opaque page it is invisible anyway, and at negative z-index it would
-   also sit behind the fixed footer. Move `<AppFooter />` out of the `lg:ml-16`
-   flow wrapper and render it as the last sibling, fixed, full viewport width —
-   Perch does not offset the footer for the rail; the centred 1040px column
-   keeps its content clear. Keep `lg:ml-16` on the page content only.
-4. **Focus reveal.** Copy `Shell`'s `focusin` effect onto the footer's own ref
-   inside `AppFooter` (or a tiny `useFooterReveal` hook), so it binds wherever
-   the footer mounts. Note Mortar's `html { scroll-behavior: smooth }` — the
-   reveal scroll will animate where Perch jumps instantly; pass
-   `behavior: 'instant'` to `scrollTo` to match, or keep smooth deliberately.
-5. **Routing (`frontend/src/App.tsx`) — one shell, sign-in bare.** Perch wraps
-   each route element in `<Shell>`; Mortar already has layout routes, so the
-   equivalent is a footer-owning layout route around everything except sign-in:
+1. **Tokens (`frontend/src/globals.css`).** Add `--footer-h: calc(196px + var(--footer-extra, 0px))` with a `@media (min-width: 720px)` override to `calc(184px + var(--footer-extra, 0px))`, and a footer ground. Closest existing token is `--accent` (#EDE6DA light / #292524 dark vs Perch's #f2ede0 / #26201b); it is semantically a hover tint, so a dedicated `--footer` is cleaner. Perch's `--open` maps to `--ring`/`--primary`, `--ink` to `--foreground`, `--ink-muted` to `--muted-foreground`, `--paper` to `--background`. Keep Perch's 120ms and `cubic-bezier(0.2, 0.7, 0.3, 1)` as literals or a `--ease` custom property.
+2. **`AppFooter.tsx` — rebuild to Perch's anatomy.** The `<footer>` becomes `fixed inset-x-0 bottom-0 z-0 h-[var(--footer-h)]` on the new ground, no `border-t` (Perch has no hairline there). Inner: `grid h-full max-w-[1040px] mx-auto content-center gap-3 px-6`, and `min-[720px]:justify-items-end min-[720px]:text-right min-[720px]:px-12`. Brand: `Link to="/"` with `aria-label="Mortar home"`, `<MortarMark size={28} className="text-foreground" />`, and a `text-[20px] font-light tracking-[0.01em]` wordmark. Tagline: `text-[13px] italic text-muted-foreground max-w-[40ch]` with Mortar copy. Links: `text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground no-underline border-b-2 pt-0.5 pb-1 transition-colors duration-[120ms]`, with the underline colour `color-mix(in oklab, var(--foreground) 18%, transparent)` and `hover:text-foreground hover:border-foreground` (the border colour needs an arbitrary value like `border-b-[color-mix(...)]` or a small CSS rule — Tailwind has no utility for a partial-alpha border).
+3. **`AppLayout.tsx` — turn the page into the opaque cover.** The outer `div.relative.flex.min-h-screen.flex-col` becomes `relative z-[1] min-h-dvh flex flex-col bg-background mb-[var(--footer-h)]`. Delete the decorative blob layer (`fixed inset-0 -z-10` gradient blurs): under an opaque page it is invisible anyway, and at negative z-index it would also sit behind the fixed footer. Move `<AppFooter />` out of the `lg:ml-16` flow wrapper and render it as the last sibling, fixed, full viewport width — Perch does not offset the footer for the rail; the centred 1040px column keeps its content clear. Keep `lg:ml-16` on the page content only.
+4. **Focus reveal.** Copy `Shell`'s `focusin` effect onto the footer's own ref inside `AppFooter` (or a tiny `useFooterReveal` hook), so it binds wherever the footer mounts. Note Mortar's `html { scroll-behavior: smooth }` — the reveal scroll will animate where Perch jumps instantly; pass `behavior: 'instant'` to `scrollTo` to match, or keep smooth deliberately.
+5. **Routing (`frontend/src/App.tsx`) — one shell, sign-in bare.** Perch wraps each route element in `<Shell>`; Mortar already has layout routes, so the equivalent is a footer-owning layout route around everything except sign-in:
 
    ```tsx
    <Route element={<SiteShell />}>            {/* opaque page column + fixed footer */}
@@ -410,57 +302,22 @@ To match Perch:
    <Route path="/sign-in" element={<SignInPage />} />
    ```
 
-   `AppLayout`/`AppShell` then stop rendering `AppFooter` themselves — the
-   footer lives in `SiteShell`, which is the port of Perch's `Shell` with
-   `islands` hard-coded off for public pages. The landing must be exactly
-   `min-h-dvh` with an opaque `--background` so its only scroll is the reveal,
-   matching `.land`. Any full-bleed landing media positions
-   `absolute inset-0 z-[-1]` against the page column, exactly like `.land-film`
-   against `.shell`.
+   `AppLayout`/`AppShell` then stop rendering `AppFooter` themselves — the footer lives in `SiteShell`, which is the port of Perch's `Shell` with `islands` hard-coded off for public pages. The landing must be exactly `min-h-dvh` with an opaque `--background` so its only scroll is the reveal, matching `.land`. Any full-bleed landing media positions `absolute inset-0 z-[-1]` against the page column, exactly like `.land-film` against `.shell`.
 
-6. **`/` decision.** Perch's `/` is the landing and the footer's "Landing" link
-   points there. Mortar's `/` is `HomeRedirect` to the persona home. Two
-   options: put the landing at `/` and move the persona entry elsewhere (e.g.
-   `/app`, with the footer's brand link going home), or keep the redirect and
-   put the landing at `/landing`. See Open Questions.
-7. **Sign-in.** New route rendered with no shell, matching Perch's named
-   exception. If Mortar's sign-in later needs the footer, wrap it in `SiteShell`
-   instead — but Perch deliberately omits it.
-8. **Print (optional).** Add the two `@media print` rules (hide `.app-foot`,
-   flatten the page column) if Mortar prints anything.
-9. **Breakpoints.** Perch uses 720px and 899/900px; Tailwind's nearest are `sm`
-   640 and `lg` 1024 — different numbers. For fidelity use arbitrary variants
-   (`min-[720px]:`, `max-[899px]:`) rather than remapping.
-10. **What not to port.** The `--foot-extra`/`--dock-clear` growth rule only
-    exists because Perch's mobile dock is fixed to the same floor. Mortar's
-    mobile sidebar is a drawer, not a floor dock — skip the rule unless a bottom
-    dock is added. Perch's `scroll-padding` rules exist for the same fixed
-    islands; Mortar's fixed topbar (56px) argues for `scroll-padding-top` if
-    in-page anchors are ever used.
+6. **`/` decision.** Perch's `/` is the landing and the footer's "Landing" link points there. Mortar's `/` is `HomeRedirect` to the persona home. Two options: put the landing at `/` and move the persona entry elsewhere (e.g. `/app`, with the footer's brand link going home), or keep the redirect and put the landing at `/landing`. See Open Questions.
+7. **Sign-in.** New route rendered with no shell, matching Perch's named exception. If Mortar's sign-in later needs the footer, wrap it in `SiteShell` instead — but Perch deliberately omits it.
+8. **Print (optional).** Add the two `@media print` rules (hide `.app-foot`, flatten the page column) if Mortar prints anything.
+9. **Breakpoints.** Perch uses 720px and 899/900px; Tailwind's nearest are `sm` 640 and `lg` 1024 — different numbers. For fidelity use arbitrary variants (`min-[720px]:`, `max-[899px]:`) rather than remapping.
+10. **What not to port.** The `--foot-extra`/`--dock-clear` growth rule only exists because Perch's mobile dock is fixed to the same floor. Mortar's mobile sidebar is a drawer, not a floor dock — skip the rule unless a bottom dock is added. Perch's `scroll-padding` rules exist for the same fixed islands; Mortar's fixed topbar (56px) argues for `scroll-padding-top` if in-page anchors are ever used.
 
 ## Open Questions
 
-1. **Footer copy.** Perch's specimen line ("Everything you didn’t choose is
-   still ranked, and still waiting.") is trip-planner copy. What is Mortar's
-   line, and does it keep the italic-serif register in Geist italic, or is a
-   serif face being added?
-2. **Link set.** Perch carries "Landing", "Your Trips" and two external links
-   (the v1 mockup, the team's GitHub). Mortar's current four are its app routes.
-   Which set ships — app routes, or landing + app routes + external?
-3. **`/` ownership.** Does the landing take `/` (breaking the persona redirect)
-   or does it live on its own path? Perch's footer brand and "Landing" link both
-   go to `/`.
-4. **Footer ground.** New `--footer` token, or reuse `--accent`/`--muted`?
-   Perch's plate is darker than its paper and is a ground, not a hover tint.
-5. **Sign-in footer.** Perch omits it as a named exception for exact viewport
-   fit. Does Mortar's sign-in keep the omission, or does the brief's "renders
-   sitewide (landing, sign-in and app)" override it?
-6. **Full-width vs offset footer.** Perch spans the viewport behind its rail;
-   Mortar's collapsed sidebar is 64px and opaque. Span full width
-   (Perch-faithful) or offset by `lg:ml-16` to match today's visual?
+1. **Footer copy.** Perch's specimen line ("Everything you didn’t choose is still ranked, and still waiting.") is trip-planner copy. What is Mortar's line, and does it keep the italic-serif register in Geist italic, or is a serif face being added?
+2. **Link set.** Perch carries "Landing", "Your Trips" and two external links (the v1 mockup, the team's GitHub). Mortar's current four are its app routes. Which set ships — app routes, or landing + app routes + external?
+3. **`/` ownership.** Does the landing take `/` (breaking the persona redirect) or does it live on its own path? Perch's footer brand and "Landing" link both go to `/`.
+4. **Footer ground.** New `--footer` token, or reuse `--accent`/`--muted`? Perch's plate is darker than its paper and is a ground, not a hover tint.
+5. **Sign-in footer.** Perch omits it as a named exception for exact viewport fit. Does Mortar's sign-in keep the omission, or does the brief's "renders sitewide (landing, sign-in and app)" override it?
+6. **Full-width vs offset footer.** Perch spans the viewport behind its rail; Mortar's collapsed sidebar is 64px and opaque. Span full width (Perch-faithful) or offset by `lg:ml-16` to match today's visual?
 7. **Year line.** Mortar's footer has `· {year}`; Perch has none. Keep or drop?
-8. **Mark in dark.** Perch ships the light mark in the footer on both themes
-   (the square nearly vanishes on the dark plate). MortarMark follows
-   `currentColor` — same quirk, or wrap it differently?
-9. **Print.** Does Mortar need the `@media print` exclusions now, or is print
-   out of scope?
+8. **Mark in dark.** Perch ships the light mark in the footer on both themes (the square nearly vanishes on the dark plate). MortarMark follows `currentColor` — same quirk, or wrap it differently?
+9. **Print.** Does Mortar need the `@media print` exclusions now, or is print out of scope?

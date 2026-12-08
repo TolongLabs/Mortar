@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": { "title": "How A Request Gets Only Its Profile's Bookings", "quality_profile": "showcase" },
+  "participants": [
+    { "id": "browser", "type": "frontend", "label": "Browser" },
+    { "id": "session", "type": "security", "label": "Session Check" },
+    { "id": "route", "type": "backend", "label": "API Route" },
+    { "id": "scope", "type": "security", "label": "scopeSnapshot" },
+    { "id": "db", "type": "database", "label": "PostgreSQL" }
+  ],
+  "messages": [
+    { "from": "browser", "to": "session", "y": 180, "label": "POST /api/session, demo profile" },
+    { "from": "session", "to": "browser", "y": 240, "label": "signed HttpOnly cookie", "variant": "return" },
+    { "from": "browser", "to": "session", "y": 300, "label": "GET /api/snapshot, X-Mortar-Profile" },
+    { "from": "session", "to": "route", "y": 360, "label": "cookie decides, header must match" },
+    { "from": "route", "to": "db", "y": 420, "label": "read the cached snapshot" },
+    { "from": "db", "to": "scope", "y": 480, "label": "every booking", "variant": "return" },
+    { "from": "scope", "to": "browser", "y": 540, "label": "this profile's bookings only", "variant": "return" }
+  ]
+}

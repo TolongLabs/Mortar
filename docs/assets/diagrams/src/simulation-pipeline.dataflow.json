@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "How The Demo Bookings Are Generated",
+    "quality_profile": "showcase",
+    "viewBox": [1000, 400],
+    "legend": { "entries": { "database": { "label": "Stored" }, "default": { "label": "Seeded, repeatable" } } }
+  },
+  "stages": [{ "label": "Seed 20260918" }, { "label": "Bookings" }, { "label": "History" }, { "label": "Ledger" }],
+  "nodes": [
+    {
+      "id": "prng",
+      "type": "external",
+      "label": "mulberry32",
+      "sublabel": "one seeded generator",
+      "stage": 0,
+      "row": 0
+    },
+    {
+      "id": "story-seed",
+      "type": "external",
+      "label": "Story Fixtures",
+      "sublabel": "hand-crafted cases",
+      "stage": 0,
+      "row": 1
+    },
+    {
+      "id": "generated",
+      "type": "backend",
+      "label": "140 Bookings",
+      "sublabel": "BK-0001 to BK-0140",
+      "stage": 1,
+      "row": 0
+    },
+    {
+      "id": "story",
+      "type": "backend",
+      "label": "8 Story Bookings",
+      "sublabel": "BK-9001 to BK-9008",
+      "stage": 1,
+      "row": 1
+    },
+    {
+      "id": "monte",
+      "type": "backend",
+      "label": "Stage Transitions",
+      "sublabel": "Monte Carlo dwell times",
+      "stage": 2,
+      "row": 0
+    },
+    {
+      "id": "written",
+      "type": "backend",
+      "label": "Written History",
+      "sublabel": "English, Malay, Manglish",
+      "stage": 2,
+      "row": 1
+    },
+    {
+      "id": "events",
+      "type": "database",
+      "label": "Generated Events",
+      "sublabel": "none after 2026-09-18",
+      "stage": 3,
+      "row": 0
+    },
+    {
+      "id": "messages",
+      "type": "database",
+      "label": "Story Events",
+      "sublabel": "same events table",
+      "stage": 3,
+      "row": 1
+    }
+  ],
+  "flows": [
+    { "from": "prng", "to": "generated", "label": "prices, buyers" },
+    { "from": "story-seed", "to": "story", "label": "edge cases" },
+    { "from": "generated", "to": "monte", "label": "each booking" },
+    { "from": "story", "to": "written", "label": "each booking" },
+    { "from": "monte", "to": "events", "label": "dated events" },
+    { "from": "written", "to": "messages", "label": "dated events" }
+  ]
+}

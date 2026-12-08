@@ -1,54 +1,29 @@
 # Illustrated Booking Journey Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use
-> superpowers:subagent-driven-development (recommended) or
-> superpowers:executing-plans to implement this plan task-by-task. Steps use
-> checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Replace the case page's five-bar journey strip with the approved
-illustrated roadmap: five ink drawings on one road, You Are Here at the awaited
-stop, a bank-rejection detour, factual details on hover, focus or tap, and a
-stacked phone layout.
+**Goal:** Replace the case page's five-bar journey strip with the approved illustrated roadmap: five ink drawings on one road, You Are Here at the awaited stop, a bank-rejection detour, factual details on hover, focus or tap, and a stacked phone layout.
 
-**Architecture:** Presentation over plan 1's `bookingJourney()` model. Three
-pure helpers (`journeyRoute.ts` road geometry, `details.ts` copy,
-`useMediaQuery`) and three view files (`MilestoneIllustrations.tsx`,
-`BookingJourney.tsx`, `journey.css`). Desktop details use the existing Radix
-`Tooltip`, controlled so a click pins it; phones use an inline disclosure. The
-page swaps `CaseJourney` for `BookingJourney`; the full layout redesign is
-plan 3.
+**Architecture:** Presentation over plan 1's `bookingJourney()` model. Three pure helpers (`journeyRoute.ts` road geometry, `details.ts` copy, `useMediaQuery`) and three view files (`MilestoneIllustrations.tsx`, `BookingJourney.tsx`, `journey.css`). Desktop details use the existing Radix `Tooltip`, controlled so a click pins it; phones use an inline disclosure. The page swaps `CaseJourney` for `BookingJourney`; the full layout redesign is plan 3.
 
-**Tech Stack:** React 19, Radix Tooltip, Vitest + Testing Library, plain CSS
-with theme tokens.
+**Tech Stack:** React 19, Radix Tooltip, Vitest + Testing Library, plain CSS with theme tokens.
 
-**Spec:** `docs/research/case-page/README.md` §5 (Booking Journey), §10B
-(component tree) and `mockup.html` (the journey markup and CSS this ports).
+**Spec:** `docs/research/case-page/README.md` §5 (Booking Journey), §10B (component tree) and `mockup.html` (the journey markup and CSS this ports).
 
 ## Global Constraints
 
-- Geometry from the spec: viewBox `0 0 1168 240`, nodes at x = 104, 320, 558,
-  804, 1064 on y = 100, stations at top 32px, 64px drawings (40px on phones),
-  map 240px (260px at 720–959px), phones below 720px.
-- Colours only through tokens (`--foreground`, `--card`, `--muted`, `--input`,
-  `--muted-foreground`, `--border`, `--card-border`, `--status-danger-fg`,
-  `--color-ink-800`). No raw hex in components or CSS.
-- No illustration class named `outline`; every drawing class starts
-  `journey-art`.
-- Only a filled, checked node means confirmed. The check needs
-  `state === 'done'` and no current wait on that stop.
-- The travelled road draws once on mount over 560ms; never on refresh, hover or
-  tab change; not at all under reduced motion.
+- Geometry from the spec: viewBox `0 0 1168 240`, nodes at x = 104, 320, 558, 804, 1064 on y = 100, stations at top 32px, 64px drawings (40px on phones), map 240px (260px at 720–959px), phones below 720px.
+- Colours only through tokens (`--foreground`, `--card`, `--muted`, `--input`, `--muted-foreground`, `--border`, `--card-border`, `--status-danger-fg`, `--color-ink-800`). No raw hex in components or CSS.
+- No illustration class named `outline`; every drawing class starts `journey-art`.
+- Only a filled, checked node means confirmed. The check needs `state === 'done'` and no current wait on that stop.
+- The travelled road draws once on mount over 560ms; never on refresh, hover or tab change; not at all under reduced motion.
 
 ## Review Focus
 
-1. **Detour must not open the Documents details:** pinned in Task 4
-   (`opens loan history from the detour without opening the Documents details`).
-2. **Pinning:** a click keeps details open after the pointer leaves; a second
-   click closes them. Pinned in Task 4.
-3. **Phone semantics:** `aria-expanded` and a `region` labelled by its trigger,
-   no tooltip role. Pinned in Task 4.
-4. **Closed case:** a cap at the last reached stop, no You Are Here. Pinned in
-   Tasks 1 and 4.
+1. **Detour must not open the Documents details:** pinned in Task 4 (`opens loan history from the detour without opening the Documents details`).
+2. **Pinning:** a click keeps details open after the pointer leaves; a second click closes them. Pinned in Task 4.
+3. **Phone semantics:** `aria-expanded` and a `region` labelled by its trigger, no tooltip role. Pinned in Task 4.
+4. **Closed case:** a cap at the last reached stop, no You Are Here. Pinned in Tasks 1 and 4.
 
 ---
 
@@ -57,8 +32,7 @@ with theme tokens.
 **Files:**
 
 - Create: `frontend/src/components/bookings/journey/journeyRoute.ts`
-- Create:
-  `frontend/src/components/bookings/journey/__tests__/journeyRoute.test.ts`
+- Create: `frontend/src/components/bookings/journey/__tests__/journeyRoute.test.ts`
 - Modify: `frontend/src/components/bookings/bookingJourney.ts` (add `ageDays`)
 - Modify: `frontend/src/components/bookings/__tests__/bookingJourney.test.ts`
 
@@ -99,8 +73,7 @@ describe('routePaths', () => {
 })
 ```
 
-Add to the BK-9002 case in `bookingJourney.test.ts`, after
-`expect(model.resolution).toBe('open')`:
+Add to the BK-9002 case in `bookingJourney.test.ts`, after `expect(model.resolution).toBe('open')`:
 
 ```ts
 expect(model.ageDays).toBe(17)
@@ -108,8 +81,7 @@ expect(model.ageDays).toBe(17)
 
 - [ ] **Step 2: Run to verify they fail**
 
-Run: `rtk bun run --cwd frontend test -- journeyRoute bookingJourney` Expected:
-FAIL (missing module; `ageDays` undefined).
+Run: `rtk bun run --cwd frontend test -- journeyRoute bookingJourney` Expected: FAIL (missing module; `ageDays` undefined).
 
 - [ ] **Step 3: Implement**
 
@@ -172,8 +144,7 @@ and to the returned object after `referenceDate: ref,`:
 
 - [ ] **Step 4: Run to verify they pass**
 
-Run: `rtk bun run --cwd frontend test -- journeyRoute bookingJourney` Expected:
-PASS (12 tests).
+Run: `rtk bun run --cwd frontend test -- journeyRoute bookingJourney` Expected: PASS (12 tests).
 
 - [ ] **Step 5: Commit**
 
@@ -268,8 +239,7 @@ describe('MilestoneIllustration', () => {
 
 - [ ] **Step 2: Run to verify they fail**
 
-Run: `rtk bun run --cwd frontend test -- details` Expected: FAIL (missing
-modules).
+Run: `rtk bun run --cwd frontend test -- details` Expected: FAIL (missing modules).
 
 - [ ] **Step 3: Implement**
 
@@ -332,8 +302,7 @@ export function journeyDetails(stop: JourneyStop, model: BookingJourneyModel): J
 }
 ```
 
-`MilestoneIllustrations.tsx`: the five drawings from
-`docs/research/case-page/assets/*-light.svg`, one shared frame.
+`MilestoneIllustrations.tsx`: the five drawings from `docs/research/case-page/assets/*-light.svg`, one shared frame.
 
 ```tsx
 /**
@@ -1104,8 +1073,7 @@ describe('BookingJourney', () => {
 
 - [ ] **Step 2: Run to verify they fail**
 
-Run: `rtk bun run --cwd frontend test -- BookingJourney` Expected: FAIL (missing
-module).
+Run: `rtk bun run --cwd frontend test -- BookingJourney` Expected: FAIL (missing module).
 
 - [ ] **Step 3: Implement**
 
@@ -1384,10 +1352,7 @@ export function BookingJourney({
 
 - [ ] **Step 4: Run to verify they pass**
 
-Run: `rtk bun run --cwd frontend test -- BookingJourney` Expected: PASS (6
-tests). If the pin test fails on the second click, check the order Radix runs
-`onPointerDownOutside` against the trigger's own handlers before changing the
-assertion.
+Run: `rtk bun run --cwd frontend test -- BookingJourney` Expected: PASS (6 tests). If the pin test fails on the second click, check the order Radix runs `onPointerDownOutside` against the trigger's own handlers before changing the assertion.
 
 - [ ] **Step 5: Typecheck, lint, commit**
 
@@ -1420,39 +1385,24 @@ it('draws the illustrated journey with You Are Here on the awaited stop', async 
 
 - [ ] **Step 2: Run to verify it fails**
 
-Run: `rtk bun run --cwd frontend test -- BookingDetailPage` Expected: FAIL (no
-list named "Booking journey").
+Run: `rtk bun run --cwd frontend test -- BookingDetailPage` Expected: FAIL (no list named "Booking journey").
 
 - [ ] **Step 3: Implement**
 
 In `BookingDetailPage.tsx`:
 
-1. Replace the `CaseJourney, WaitingOnPanel` import with `WaitingOnPanel`, drop
-   `ballInCourt` and `EventKind` from the core import, and import
-   `bookingJourney` and `BookingJourney`.
-2. Add
-   `journey: bookingJourney({ booking, summary, events, applications, referenceDate: snapshot.meta.referenceDate })`
-   to the `data` memo, using the filtered `events` and `applications` it already
-   builds.
-3. In the first card, render `WaitingOnPanel` first, then
-   `<div className="border-t border-border pt-4"><BookingJourney key={data.booking.id} model={data.journey} onShowHistory={showLoanHistory} /></div>`,
-   then the `RecordUpdateForm`.
-4. Give the `TrackTimelines` wrapper `id="case-tracks"` and add
-   `const showLoanHistory = useCallback(() => document.getElementById('case-tracks')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), [])`.
-   Plan 3 replaces this with the History view.
+1. Replace the `CaseJourney, WaitingOnPanel` import with `WaitingOnPanel`, drop `ballInCourt` and `EventKind` from the core import, and import `bookingJourney` and `BookingJourney`.
+2. Add `journey: bookingJourney({ booking, summary, events, applications, referenceDate: snapshot.meta.referenceDate })` to the `data` memo, using the filtered `events` and `applications` it already builds.
+3. In the first card, render `WaitingOnPanel` first, then `<div className="border-t border-border pt-4"><BookingJourney key={data.booking.id} model={data.journey} onShowHistory={showLoanHistory} /></div>`, then the `RecordUpdateForm`.
+4. Give the `TrackTimelines` wrapper `id="case-tracks"` and add `const showLoanHistory = useCallback(() => document.getElementById('case-tracks')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), [])`. Plan 3 replaces this with the History view.
 
 - [ ] **Step 4: Run to verify it passes, then the full check**
 
-Run: `rtk bun run --cwd frontend test -- BookingDetailPage` then
-`rtk bun run check`. Expected: PASS; the full check is green.
+Run: `rtk bun run --cwd frontend test -- BookingDetailPage` then `rtk bun run check`. Expected: PASS; the full check is green.
 
 - [ ] **Step 5: Look at it in a browser**
 
-Run the local stack, open `/bookings/BK-9002` at 1440, 960, 760, 390 and 320 px
-in light and dark. Check: one shared ground line and label baselines, the detour
-clear of every label, You Are Here above Loan Approved, the tooltip below the
-labels, the phone panel pushing later stops down, and the road drawing once on
-load.
+Run the local stack, open `/bookings/BK-9002` at 1440, 960, 760, 390 and 320 px in light and dark. Check: one shared ground line and label baselines, the detour clear of every label, You Are Here above Loan Approved, the tooltip below the labels, the phone panel pushing later stops down, and the road drawing once on load.
 
 - [ ] **Step 6: Commit**
 

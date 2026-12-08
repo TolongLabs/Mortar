@@ -1,0 +1,203 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "What Mortar AI Reads, Proposes And Leaves To A Person",
+    "quality_profile": "showcase",
+    "viewBox": [1070, 520],
+    "legend": {
+      "entries": {
+        "security": {
+          "label": "A person decides"
+        },
+        "database": {
+          "label": "Case history"
+        },
+        "dashed": {
+          "label": "No model, or read only"
+        },
+        "default": {
+          "label": "Data flow"
+        }
+      }
+    }
+  },
+  "stages": [
+    {
+      "label": "Input"
+    },
+    {
+      "label": "Read On The Server"
+    },
+    {
+      "label": "Proposal"
+    },
+    {
+      "label": "Person"
+    },
+    {
+      "label": "Case History"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "message",
+      "type": "external",
+      "label": "Pasted Message",
+      "sublabel": "banker, buyer, lawyer",
+      "stage": 0,
+      "row": 0
+    },
+    {
+      "id": "document",
+      "type": "external",
+      "label": "Uploaded Document",
+      "sublabel": "PDF, Word, scan",
+      "stage": 0,
+      "row": 1
+    },
+    {
+      "id": "question",
+      "type": "external",
+      "label": "Staff Question",
+      "sublabel": "Ask Mortar AI",
+      "stage": 0,
+      "row": 2
+    },
+    {
+      "id": "jev",
+      "type": "cloud",
+      "label": "Jev",
+      "sublabel": "typed questions",
+      "stage": 1,
+      "row": 0
+    },
+    {
+      "id": "extract",
+      "type": "backend",
+      "label": "Extract And Mask",
+      "sublabel": "IC and phone hidden",
+      "stage": 1,
+      "row": 1
+    },
+    {
+      "id": "gemini",
+      "type": "cloud",
+      "label": "Gemini",
+      "sublabel": "read-only tools",
+      "stage": 1,
+      "row": 2
+    },
+    {
+      "id": "provisional",
+      "type": "backend",
+      "label": "Proposal",
+      "sublabel": "provisional event",
+      "stage": 2,
+      "row": 0
+    },
+    {
+      "id": "decide",
+      "type": "backend",
+      "label": "decide()",
+      "sublabel": "sure, or a proposal",
+      "stage": 2,
+      "row": 1
+    },
+    {
+      "id": "answer",
+      "type": "backend",
+      "label": "Cited Answer",
+      "sublabel": "no write access",
+      "stage": 2,
+      "row": 2
+    },
+    {
+      "id": "review",
+      "type": "security",
+      "label": "Staff Review",
+      "sublabel": "confirm or dismiss",
+      "stage": 3,
+      "row": 0
+    },
+    {
+      "id": "confirmed",
+      "type": "database",
+      "label": "Confirmed Event",
+      "sublabel": "moves the stage",
+      "stage": 4,
+      "row": 0
+    },
+    {
+      "id": "nothing",
+      "type": "database",
+      "label": "Nothing Written",
+      "sublabel": "no record changes",
+      "stage": 4,
+      "row": 2
+    },
+    {
+      "id": "auto",
+      "type": "database",
+      "label": "Applied, With Undo",
+      "sublabel": "24 h to undo",
+      "stage": 4,
+      "row": 1
+    }
+  ],
+  "flows": [
+    {
+      "from": "message",
+      "to": "jev",
+      "label": "text"
+    },
+    {
+      "from": "document",
+      "to": "extract",
+      "label": "file"
+    },
+    {
+      "from": "question",
+      "to": "gemini",
+      "label": "question"
+    },
+    {
+      "from": "jev",
+      "to": "provisional",
+      "label": "event kind"
+    },
+    {
+      "from": "extract",
+      "to": "decide",
+      "label": "fields"
+    },
+    {
+      "from": "gemini",
+      "to": "answer",
+      "label": "citations"
+    },
+    {
+      "from": "provisional",
+      "to": "review",
+      "label": "awaits review"
+    },
+    {
+      "from": "decide",
+      "to": "auto",
+      "label": "sure match",
+      "variant": "dashed"
+    },
+    {
+      "from": "review",
+      "to": "confirmed",
+      "label": "confirm",
+      "variant": "security"
+    },
+    {
+      "from": "answer",
+      "to": "nothing",
+      "label": "read only",
+      "variant": "dashed"
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+# Decision records
+
+Each file here records one decision in force: what Mortar does, why, and what it costs. Read the record before you change what it covers.
+
+Contents:
+
+1.  [Format](#format)
+1.  [Writing a record](#writing-a-record)
+1.  [Changing a decision](#changing-a-decision)
+1.  [Index](#index)
+
+## Format
+
+Every record follows [`template.md`](template.md).
+
+| Section      | Holds                                                            |
+| ------------ | ---------------------------------------------------------------- |
+| Title        | The decision, as one present-tense sentence                      |
+| Contents     | Links to the five sections, right under the title                |
+| Context      | The problem and the forces, in at most five sentences            |
+| Decision     | What Mortar does, in one to three sentences                      |
+| Consequences | Three to five bullets: what it makes easier, costs and rules out |
+| Alternatives | One row per option not taken, with one sentence on why           |
+| References   | The issues, code paths and docs that hold the evidence           |
+
+- **A record in this folder is in force.** It carries no status, date or author. A proposed record lives in its pull request until it merges.
+- **Evidence stays on GitHub.** Measurements and discussion live on the issue; the record states the outcome and links it.
+- **Keep it short.** One decision per record, about 50 lines. A table cell holds one sentence.
+
+## Writing a record
+
+1. **When:** a change picks between options a later developer would ask "why" about, such as a service, a library, a protocol, a data shape or a rule the code enforces.
+2. **Number and name:** take the next free number and name the file after the topic, not the answer: `0006-single-bun-server.md`.
+3. **Title:** the decision as one sentence, so the index reads as a list of what is true.
+4. **Index:** add its row below in the same pull request.
+5. **Timing:** the record merges with the pull request that makes the change, or before it.
+
+## Changing a decision
+
+- **The answer changes:** rewrite the record in place, in the pull request that changes the code. The old choice becomes a row under Alternatives, with why it lost. The number and file name stay, so links keep working, and git keeps the old text.
+- **The question goes away:** delete the record and its index row. Its number is not reused.
+
+## Index
+
+| No.                                                | Decision                                                                                                                                           | Area     |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| [0001](0001-synthetic-buyer-data.md)               | Mortar holds synthetic buyer data only, with no real purchaser records                                                                             | Product  |
+| [0002](0002-single-developer-deployment.md)        | Each Mortar deployment serves one property developer instance                                                                                      | Product  |
+| [0003](0003-advisory-financing-risk.md)            | Financing risk stays advisory and does not gate bookings                                                                                           | Product  |
+| [0004](0004-spreadsheet-booking-intake.md)         | Booking intake imports spreadsheets beside existing systems and dates new bookings to the reference date                                           | Product  |
+| [0005](0005-existing-outreach-channels.md)         | Staff keep external outreach in existing buyer, banker and solicitor channels                                                                      | Product  |
+| [0006](0006-single-bun-server.md)                  | One Bun server process serves both the API and the compiled frontend                                                                               | Server   |
+| [0007](0007-shared-domain-core.md)                 | The browser and server share pure domain rules in `@mortar/core`                                                                                   | Server   |
+| [0008](0008-signed-profile-sessions.md)            | Signed server sessions enforce profile data access, booking imports and task status changes                                                        | Server   |
+| [0009](0009-shared-settings-and-inventory.md)      | Project settings are shared and Manager-owned, and inventory exposes held unit keys only                                                           | Server   |
+| [0010](0010-persona-routes-and-workspace-reset.md) | Public pages stay outside the app shell, `PERSONA_PAGES` drives navigation and guards, and profile switching clears workspace state                | Frontend |
+| [0011](0011-manager-today-queue.md)                | The Manager works one overdue queue on Today without percentages or Jev scores                                                                     | Frontend |
+| [0012](0012-confirmed-events-and-stalls.md)        | Confirmed events determine case stages, and confirmed crises stall on the same day                                                                 | Data     |
+| [0013](0013-task-close-out-followup.md)            | Closing a task records its result and raises any follow-up task in one transaction                                                                 | Data     |
+| [0014](0014-stage-weighted-poisson-forecast.md)    | The 30-day forecast weights live bookings by historical SPA conversion with an exact Poisson-binomial range                                        | Data     |
+| [0015](0015-weekly-forecast-rates-live-cases.md)   | Historical forecast rates refresh weekly while current case state stays live                                                                       | Data     |
+| [0016](0016-single-forecast-and-history-reach.md)  | Every surface reads one forecast calculation, counts open cases for stalls and live cases for forecasts, and gates cohort reports on history reach | Data     |
+| [0017](0017-snapshot-cache-invalidation.md)        | Database snapshots are cached until a write or explicit invalidation clears them                                                                   | Data     |
+| [0018](0018-separate-jev-and-gemini.md)            | Mortar AI keeps Jev classification separate from Gemini question answering                                                                         | AI       |
+| [0019](0019-ask-mortar-ai-read-only-tools.md)      | Ask Mortar AI reads the snapshot through five read-only tools and falls back to scripted answers                                                   | AI       |
+| [0020](0020-rule-based-default-next-step.md)       | Rule-based ball-in-court logic supplies the default next step when Jev disagrees                                                                   | AI       |
+| [0021](0021-validated-playbooks-and-coverage.md)   | Playbook guidance requires a named reviewer, and question matching gates on query coverage                                                         | AI       |
+| [0022](0022-flat-ledger-and-color-tokens.md)       | The interface uses a flat ledger system where ink carries actions and one token set serves light and dark modes                                    | Design   |
+| [0023](0023-typography-density-and-controls.md)    | The UI pairs Geist and Geist Mono with working-day table density, restyled Radix controls and Lucide icons                                         | Design   |
+| [0024](0024-bun-workspace-toolchain.md)            | Bun runs every workspace check, with server source and database tests in separate processes                                                        | Tooling  |
+| [0025](0025-isolated-test-database.md)             | Database integration tests require `TEST_DATABASE_URL` and never read `DATABASE_URL`                                                               | Tooling  |
+| [0026](0026-graph-built-locally.md)                | The Graphify graph is built locally and never committed                                                                                            | Tooling  |
+| [0027](0027-house-style-check.md)                  | No em dash and no emoji appear anywhere, held by `scripts/house-style.ts`                                                                          | Tooling  |
+| [0028](0028-archify-diagrams.md)                   | Diagrams are Archify sources rendered to light and dark SVG pairs with the tokens of `docs/DESIGN.md`                                              | Tooling  |
+| [0029](0029-pull-request-header.md)                | Every pull request opens with a header checked by `scripts/pr-header.ts`                                                                           | Process  |
+| [0030](0030-git-hooks-and-ci-enforcement.md)       | Claude Code runs no PreToolUse or PostToolUse hook, and git hooks with CI hold the rules                                                           | Process  |

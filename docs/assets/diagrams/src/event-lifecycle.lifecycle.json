@@ -1,0 +1,20 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": { "title": "How An Update Becomes A Fact", "quality_profile": "showcase" },
+  "mainPath": ["provisional", "confirmed", "disputed"],
+  "states": [
+    { "id": "provisional", "type": "start", "label": "Provisional", "sublabel": "Mortar AI read it" },
+    { "id": "confirmed", "type": "success", "label": "Confirmed", "sublabel": "moves the stage" },
+    { "id": "disputed", "type": "waiting", "label": "Disputed", "sublabel": "stalls the case" },
+    { "id": "entered", "type": "active", "label": "Recorded By Hand", "sublabel": "staff entered it" },
+    { "id": "superseded", "type": "neutral", "label": "Superseded", "sublabel": "kept for audit" }
+  ],
+  "transitions": [
+    { "id": "provisional-confirmed", "from": "provisional", "to": "confirmed", "label": "a person confirms" },
+    { "id": "confirmed-disputed", "from": "confirmed", "to": "disputed", "label": "contested" },
+    { "id": "entered-confirmed", "from": "entered", "to": "confirmed", "label": "saved" },
+    { "id": "provisional-superseded", "from": "provisional", "to": "superseded", "label": "dismissed" },
+    { "id": "confirmed-superseded", "from": "confirmed", "to": "superseded", "label": "later evidence" }
+  ]
+}
