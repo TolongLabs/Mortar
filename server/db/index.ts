@@ -36,6 +36,7 @@ import type {
   ProjectSettings,
   StaffProfile
 } from '@mortar/core'
+import type { PlanJson, SitePlanJson } from '@mortar/core/cad'
 import { QUESTION_VERSION, jevInputHash, nextActionJob, signalsJob } from '@mortar/jev'
 import {
   rowToApplication,
@@ -53,7 +54,27 @@ import {
 } from './mappers'
 import { FORECAST_MODEL_KEY, FORECAST_MODEL_TTL_MS, forecastModelExpired, isForecastModel } from './forecast-model'
 
+export interface LayoutRuleRow {
+  block: string
+  from: string
+  to: string
+  layout: string
+}
+
+/** Floor plans per layout and the unit -> layout tables. None of it is in the snapshot. */
+export interface LayoutStore {
+  listPlans(): Promise<{ name: string; filename: string; uploadedAt: string; rooms: number }[]>
+  getPlan(name: string): Promise<PlanJson | null>
+  setPlan(name: string, filename: string, plan: PlanJson): Promise<void>
+  getRules(): Promise<LayoutRuleRow[]>
+  setRules(rules: LayoutRuleRow[]): Promise<void>
+  getSiteUnits(): Promise<SitePlanJson['units']>
+  setSiteUnits(units: SitePlanJson['units']): Promise<void>
+}
+
 export interface Database {
+  /** Interior floor plans and unit mapping; absent in a bare test double. */
+  layouts?: LayoutStore
   /** `select 1`; throws when the connection is down. */
   ping(): Promise<void>
   /**
@@ -542,6 +563,60 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
       return Boolean(rows[0]?.any)
     },
 
+    layouts: {
+      async listPlans() {
+        const rows = await sql`select name, filename, uploaded_at, jsonb_array_length(plan->'rooms') as rooms
+          from layout_plans order by name`
+        return rows.map((r: Record<string, unknown>) => ({
+          name: r.name as string,
+          filename: r.filename as string,
+          uploadedAt: new Date(r.uploaded_at as string).toISOString(),
+          rooms: Number(r.rooms)
+        }))
+      },
+      async getPlan(name) {
+        const rows = await sql`select plan from layout_plans where name = ${name}`
+        return rows.length ? jsonb<PlanJson>(rows[0]!.plan) : null
+      },
+      async setPlan(name, filename, plan) {
+        await sql`insert into layout_plans (name, plan, filename, uploaded_at)
+          values (${name}, ${JSON.stringify(plan)}::jsonb, ${filename}, now())
+          on conflict (name) do update set plan = excluded.plan, filename = excluded.filename, uploaded_at = excluded.uploaded_at`
+      },
+      async getRules() {
+        const rows =
+          await sql`select block, from_unit, to_unit, layout from unit_layouts where source = 'settings' order by id`
+        return rows.map((r: Record<string, unknown>) => ({
+          block: r.block as string,
+          from: r.from_unit as string,
+          to: r.to_unit as string,
+          layout: r.layout as string
+        }))
+      },
+      async setRules(rules) {
+        await sql.begin(async (tx) => {
+          await tx`delete from unit_layouts where source = 'settings'`
+          for (const r of rules)
+            await tx`insert into unit_layouts (source, block, from_unit, to_unit, layout)
+              values ('settings', ${r.block}, ${r.from}, ${r.to}, ${r.layout})`
+        })
+      },
+      async getSiteUnits() {
+        const rows = await sql`select unit, layout from unit_layouts where source = 'site-plan' order by id`
+        return rows.map((r: Record<string, unknown>) => ({
+          unit: r.unit as string,
+          layout: r.layout as string,
+          outline: []
+        }))
+      },
+      async setSiteUnits(units) {
+        await sql.begin(async (tx) => {
+          await tx`delete from unit_layouts where source = 'site-plan'`
+          for (const u of units)
+            await tx`insert into unit_layouts (source, unit, layout) values ('site-plan', ${u.unit}, ${u.layout})`
+        })
+      }
+    },
     meta,
     async getProjectSettings() {
       const rows = await sql`select value from meta where key = 'project_settings'`

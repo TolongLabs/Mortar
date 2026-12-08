@@ -24,8 +24,10 @@ import {
   canManageTaskStatus,
   normalizeProjectSettings,
   layoutUnit,
+  labelNumber,
   DEFAULT_PROJECT_SETTINGS
 } from '@mortar/core'
+import { CadLayerError, parseFloorPlan, parseSitePlan, resolveLayout } from '@mortar/core/cad'
 import { defaultPlaybookQuery } from '@mortar/jev'
 import type {
   Booking,
@@ -167,12 +169,43 @@ const CLOCK_SKEW_MS = 60_000
 
 /** A person's name, a note, a bank, a banker, or a task title: none needs more than this. */
 const MAX_NAME = 300
+const MAX_DXF_BYTES = 10 * 1024 * 1024
+const MAX_LAYOUT_RULES = 200
+const LAYOUT_NAME = /^[A-Za-z0-9][A-Za-z0-9 _-]{0,39}$/
+const DWG_MESSAGE = 'Save as DXF from AutoCAD (File > Save As > DXF) and upload that.'
 /** A pasted buyer message; long enough for a real conversation turn, short of a pasted document. */
 const MAX_MESSAGE_BODY = 5_000
 /** The playbook search box. */
 const MAX_PLAYBOOK_QUERY = 200
 
 /** Why `occurredOn` cannot date an update on this booking, or `null` when it can. */
+/** The `file` of a multipart upload, as DXF text; a ready error response when it is not usable. */
+async function dxfUpload(req: Request): Promise<{ text: string; filename: string } | Response> {
+  let file: unknown
+  try {
+    file = (await req.formData()).get('file')
+  } catch {
+    return error(400, 'send the drawing as a file upload')
+  }
+  if (!(file instanceof File)) return error(400, 'choose a DXF file to upload')
+  const lower = file.name.toLowerCase()
+  if (lower.endsWith('.dwg')) return error(415, DWG_MESSAGE)
+  if (!lower.endsWith('.dxf')) return error(400, 'Only .dxf files can be uploaded.')
+  if (file.size > MAX_DXF_BYTES) return error(400, 'That file is too large (10 MB at most).')
+  return { text: await file.text(), filename: file.name.slice(0, 200) }
+}
+
+/** Parses an uploaded drawing; a drawing that cannot be used is the uploader's problem (400, with the layers found). */
+function parseDrawing<T>(parse: (text: string) => T, text: string): T | Response {
+  try {
+    return parse(text)
+  } catch (e) {
+    if (e instanceof CadLayerError)
+      return Response.json({ error: e.message, found: e.found, missing: e.missing }, { status: 400 })
+    return error(400, 'That file could not be read as a DXF drawing.')
+  }
+}
+
 function occurredOnProblem(occurredOn: IsoDate, booking: Booking): string | null {
   if (occurredOn > REFERENCE_DATE) return `occurredOn cannot be after today (${REFERENCE_DATE})`
   if (occurredOn < booking.bookingDate) {
@@ -1068,6 +1101,92 @@ export function createApp(options: AppOptions): App {
           db.forgetSnapshot()
         }
         return json({ ok: true })
+      }
+    ],
+    [
+      'GET',
+      '/api/layouts',
+      async () => {
+        if (!db.layouts) return error(503, 'interior layouts are not configured on this server')
+        const [plans, rules, siteUnits] = await Promise.all([
+          db.layouts.listPlans(),
+          db.layouts.getRules(),
+          db.layouts.getSiteUnits()
+        ])
+        return json({ plans, rules, siteUnits: siteUnits.length })
+      }
+    ],
+    [
+      'PUT',
+      '/api/layouts/mapping',
+      async ({ req, profile }) => {
+        if (profile.persona !== 'manager') return error(403, 'manager profile required')
+        if (!db.layouts) return error(503, 'interior layouts are not configured on this server')
+        const b = await body(req)
+        if (!b || !Array.isArray(b.rules)) return error(400, 'rules must be an array')
+        if (b.rules.length > MAX_LAYOUT_RULES) return error(400, `at most ${MAX_LAYOUT_RULES} ranges`)
+        const rules: { block: string; from: string; to: string; layout: string }[] = []
+        for (const [i, r] of (b.rules as Record<string, unknown>[]).entries()) {
+          const { block, from, to, layout } = r ?? {}
+          if (!isString(block) || !isString(from) || !isString(to) || !isString(layout))
+            return error(400, `range ${i + 1}: block, from, to and layout are required`)
+          const a = labelNumber(from)
+          const z = labelNumber(to)
+          if (a === null || z === null) return error(400, `range ${i + 1}: unit numbers look like 01 or 03A`)
+          if (a > z) return error(400, `range ${i + 1}: the first unit must not come after the last`)
+          if (!LAYOUT_NAME.test(layout.trim())) return error(400, `range ${i + 1}: layout name is not valid`)
+          rules.push({
+            block: block.trim().toUpperCase(),
+            from: from.trim().toUpperCase(),
+            to: to.trim().toUpperCase(),
+            layout: layout.trim()
+          })
+        }
+        await db.layouts.setRules(rules)
+        return json({ rules })
+      }
+    ],
+    [
+      'POST',
+      '/api/layouts/site-plan',
+      async ({ req, profile }) => {
+        if (profile.persona !== 'manager') return error(403, 'manager profile required')
+        if (!db.layouts) return error(503, 'interior layouts are not configured on this server')
+        const upload = await dxfUpload(req)
+        if (upload instanceof Response) return upload
+        const plan = parseDrawing(parseSitePlan, upload.text)
+        if (plan instanceof Response) return plan
+        await db.layouts.setSiteUnits(plan.units)
+        const rules = await db.layouts.getRules()
+        const kept = plan.units.filter((u) => resolveLayout(u.unit, rules, [])).length
+        return json({ found: plan.units.length, kept, warnings: plan.warnings })
+      }
+    ],
+    [
+      'POST',
+      '/api/layouts/:name/plan',
+      async ({ req, profile, params }) => {
+        if (profile.persona !== 'manager') return error(403, 'manager profile required')
+        if (!db.layouts) return error(503, 'interior layouts are not configured on this server')
+        const name = params.name!.trim()
+        if (!LAYOUT_NAME.test(name)) return error(400, 'layout name is not valid')
+        const upload = await dxfUpload(req)
+        if (upload instanceof Response) return upload
+        const plan = parseDrawing(parseFloorPlan, upload.text)
+        if (plan instanceof Response) return plan
+        await db.layouts.setPlan(name, upload.filename, plan)
+        return json({ name, rooms: plan.rooms.length, warnings: plan.warnings })
+      }
+    ],
+    [
+      'GET',
+      '/api/layouts/unit/:unit',
+      async ({ params }) => {
+        if (!db.layouts) return json({ layout: null, source: null, plan: null })
+        const [rules, siteUnits] = await Promise.all([db.layouts.getRules(), db.layouts.getSiteUnits()])
+        const found = resolveLayout(params.unit!, rules, siteUnits)
+        const plan = found ? await db.layouts.getPlan(found.layout) : null
+        return json({ layout: found?.layout ?? null, source: found?.source ?? null, plan })
       }
     ]
   ]

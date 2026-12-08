@@ -198,3 +198,21 @@ begin
   end if;
 end $$;
 create index if not exists jev_answers_key_idx on jev_answers (kind, subject_id, created_at desc);
+
+-- Walk-in interiors (C2): one parsed floor plan per layout name, and which layout each unit uses.
+-- source 'settings' rows are block + unit-number ranges (block, from_unit, to_unit); 'site-plan' rows are one unit each (unit).
+create table if not exists layout_plans (
+  name text primary key,
+  plan jsonb not null,
+  filename text not null,
+  uploaded_at timestamptz not null default now()
+);
+create table if not exists unit_layouts (
+  id bigint generated always as identity primary key,
+  source text not null check (source in ('settings', 'site-plan')),
+  block text,
+  from_unit text,
+  to_unit text,
+  unit text,
+  layout text not null
+);
