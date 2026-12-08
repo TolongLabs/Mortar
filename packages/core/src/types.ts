@@ -69,6 +69,8 @@ export interface Booking {
   salesOwner: string
   loanOwner: string
   legalFirm: string
+  /** The renovation package the buyer picked (walk-in interiors); absent when none. */
+  renovationPackageId?: string
 }
 
 /** An application's status is derived from the event log, never stored. */

@@ -20,6 +20,9 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { placeFurniture, type PlanJson, type Wall } from '@mortar/core'
+import type { RenovationPackage } from '@mortar/core/cad'
+import { formatRm } from '@/components/case/format'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import type { Tier } from './tier'
 import type { TowerCam } from './types'
@@ -859,6 +862,7 @@ export function InteriorChrome({
   active,
   onPreset,
   onBack,
+  renovation,
   variant
 }: {
   unit: string
@@ -867,6 +871,14 @@ export function InteriorChrome({
   active: string
   onPreset: (id: string) => void
   onBack: () => void
+  /** Bare / Renovated toggle and package picker; null when no packages are set up. */
+  renovation: {
+    mode: 'bare' | 'renovated'
+    packages: RenovationPackage[]
+    packageId: string | null
+    onMode: (mode: 'bare' | 'renovated') => void
+    onPackage: (id: string) => void
+  } | null
   variant: 'glass' | 'plain'
 }) {
   const vps = useMemo(() => viewpoints(plan), [plan])
@@ -897,6 +909,51 @@ export function InteriorChrome({
           {[layout ? `Layout ${layout}` : null, area ? `${area} m²` : null].filter(Boolean).join(' · ')}
         </span>
       </div>
+      {renovation ? (
+        <div
+          className={cn(
+            g ? 'absolute left-1/2 top-0 z-[2] flex -translate-x-1/2 items-start gap-2' : 'mt-2 flex flex-col gap-2'
+          )}
+        >
+          <div
+            role="group"
+            aria-label="Interior finish"
+            className={cn('flex gap-0.5 p-1', g ? glass : 'rounded-md bg-muted')}
+          >
+            {(['bare', 'renovated'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={renovation.mode === m}
+                onClick={() => renovation.onMode(m)}
+                className={btn(renovation.mode === m)}
+              >
+                {m === 'bare' ? 'Bare' : 'Renovated'}
+              </button>
+            ))}
+          </div>
+          <Select value={renovation.packageId ?? undefined} onValueChange={renovation.onPackage}>
+            <SelectTrigger
+              aria-label="Renovation package"
+              className={cn(
+                'text-xs',
+                g
+                  ? `h-9 w-auto min-w-40 border-white/[0.18] bg-[rgba(20,20,20,.62)] text-white backdrop-blur-[10px] dark:bg-[rgba(20,20,20,.62)] data-[placeholder]:text-white/85 [&_svg]:text-white/70`
+                  : 'h-11 w-full'
+              )}
+            >
+              <SelectValue placeholder="Preview a package" />
+            </SelectTrigger>
+            <SelectContent>
+              {renovation.packages.map((p) => (
+                <SelectItem key={p.id} value={p.id}>
+                  {p.name} · {formatRm(p.priceRm)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      ) : null}
       <button
         type="button"
         onClick={onBack}

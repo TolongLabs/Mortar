@@ -36,7 +36,7 @@ import type {
   ProjectSettings,
   StaffProfile
 } from '@mortar/core'
-import type { PlanJson, SitePlanJson } from '@mortar/core/cad'
+import type { PlanJson, RenovationPackage, SitePlanJson } from '@mortar/core/cad'
 import { QUESTION_VERSION, jevInputHash, nextActionJob, signalsJob } from '@mortar/jev'
 import {
   rowToApplication,
@@ -72,7 +72,16 @@ export interface LayoutStore {
   setSiteUnits(units: SitePlanJson['units']): Promise<void>
 }
 
+/** Renovation packages and which one a booking picked (C4). */
+export interface RenovationStore {
+  list(): Promise<RenovationPackage[]>
+  replace(packages: RenovationPackage[]): Promise<void>
+  /** False when the booking does not exist. */
+  setBookingPackage(bookingId: string, packageId: string | null): Promise<boolean>
+}
+
 export interface Database {
+  renovation?: RenovationStore
   /** Interior floor plans and unit mapping; absent in a bare test double. */
   layouts?: LayoutStore
   /** `select 1`; throws when the connection is down. */
@@ -561,6 +570,34 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
     async hasBookings() {
       const rows = await sql`select exists(select 1 from bookings) as any`
       return Boolean(rows[0]?.any)
+    },
+
+    renovation: {
+      async list() {
+        const rows = await sql`select * from renovation_packages order by price_rm, id`
+        return rows.map((r: Record<string, unknown>) => ({
+          id: r.id as string,
+          name: r.name as string,
+          priceRm: Number(r.price_rm),
+          packId: r.pack_id as string,
+          finishId: r.finish_id as string
+        }))
+      },
+      async replace(packages) {
+        await sql.begin(async (tx) => {
+          await tx`delete from renovation_packages`
+          for (const p of packages)
+            await tx`insert into renovation_packages (id, name, price_rm, pack_id, finish_id)
+              values (${p.id}, ${p.name}, ${p.priceRm}, ${p.packId}, ${p.finishId})`
+        })
+        database.forgetSnapshot()
+      },
+      async setBookingPackage(bookingId, packageId) {
+        const rows =
+          await sql`update bookings set renovation_package_id = ${packageId} where id = ${bookingId} returning id`
+        database.forgetSnapshot()
+        return rows.length > 0
+      }
     },
 
     layouts: {

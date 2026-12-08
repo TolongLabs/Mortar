@@ -34,6 +34,8 @@ import type { PlanJson } from '@mortar/core'
 import type { TowerCam } from './interior/types'
 import { detectTier } from './interior/tier'
 import { fetchUnitLayout } from './interior/layoutLookup'
+import { interiorOffer } from '@mortar/core/cad'
+import { useRenovationPackages } from '@/lib/renovation'
 
 // The walk-in interior and its chrome share one lazy chunk; nothing else imports it.
 const UnitInterior = lazy(() => import('./interior/InteriorScene'))
@@ -67,10 +69,8 @@ type SalesChartBuildingProps = {
   onExpandedChange?: (expanded: boolean) => void
   /** Told when the camera is inside a unit's interior, so the page can lend its card to the name plate. */
   onInteriorChange?: (inside: boolean) => void
-  /** Asset pack and finish for Renovated (C4 supplies them); Bare uses the bare pack. */
-  packId?: string
-  finishId?: string
-  mode?: 'bare' | 'renovated'
+  /** The renovation package on the selected unit's booking, if it has one: such a unit opens Renovated. */
+  renovationPackageId?: string | null
 }
 
 type Side = 'front' | 'back'
@@ -973,6 +973,29 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
     setInside(found)
   }
   const { selected, onInteriorChange } = props
+  // Booked units with a package open Renovated, the rest Bare; the viewer's own pick holds for the selected unit.
+  const { packages } = useRenovationPackages()
+  const offerFor = useMemo(
+    () => interiorOffer(packages, props.renovationPackageId),
+    [packages, props.renovationPackageId]
+  )
+  const [pick, setPick] = useState<{ code: string | null; mode: 'bare' | 'renovated'; id: string | null } | null>(null)
+  const mine = pick && pick.code === selected ? pick : null
+  const shown =
+    (mine?.id && packages.find((p) => p.id === mine.id)) || offerFor.renovated || offerFor.offered[0] || null
+  const mode: 'bare' | 'renovated' =
+    (mine?.mode ?? offerFor.defaultMode) === 'renovated' && shown ? 'renovated' : 'bare'
+  const chooseMode = (next: 'bare' | 'renovated') => setPick({ code: selected, mode: next, id: shown?.id ?? null })
+  const choosePackage = (id: string) => setPick({ code: selected, mode: 'renovated', id })
+  const renovation = packages.length
+    ? {
+        mode,
+        packages,
+        packageId: mode === 'renovated' ? (shown?.id ?? null) : null,
+        onMode: chooseMode,
+        onPackage: choosePackage
+      }
+    : null
   useEffect(() => {
     if (!selected) return
     let alive = true
@@ -1017,9 +1040,9 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
         preset,
         towerCam,
         tier,
-        packId: props.packId ?? 'bare',
-        finishId: props.finishId ?? 'bare',
-        mode: props.mode ?? 'bare',
+        packId: shown?.packId ?? 'bare',
+        finishId: shown?.finishId ?? 'bare',
+        mode,
         onExit: exited
       }
     : null
@@ -1137,6 +1160,7 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
                 active={preset.id}
                 onPreset={(id) => setPreset((p) => ({ id, n: p.n + 1 }))}
                 onBack={back}
+                renovation={renovation}
                 variant="glass"
               />
             </Suspense>
@@ -1151,6 +1175,7 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
                   active={preset.id}
                   onPreset={(id) => setPreset((p) => ({ id, n: p.n + 1 }))}
                   onBack={back}
+                  renovation={renovation}
                   variant="plain"
                 />
               </div>

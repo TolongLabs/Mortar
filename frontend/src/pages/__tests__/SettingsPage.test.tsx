@@ -29,6 +29,8 @@ vi.mock('@/lib/api', () => ({
   }),
   saveProjectSettings: vi.fn(async (settings: unknown) => ({ settings })),
   fetchLayouts: vi.fn(async () => ({ plans: [], rules: [], siteUnits: 0 })),
+  fetchRenovationPackages: vi.fn(async () => []),
+  saveRenovationPackages: vi.fn(),
   saveLayoutRules: vi.fn(),
   uploadLayoutPlan: vi.fn(),
   uploadSitePlan: vi.fn()

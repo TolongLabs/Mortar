@@ -29,6 +29,7 @@ import { CASE_VIEWS, CaseViews, type CaseView } from '@/components/bookings/Case
 import { LatestMessage } from '@/components/bookings/LatestMessage'
 import { MessagesPanel, readingsToReview } from '@/components/bookings/MessagesPanel'
 import { PlaybooksPanel } from '@/components/bookings/PlaybooksPanel'
+import { RenovationField } from '@/components/bookings/RenovationField'
 import { RecordUpdateForm } from '@/components/bookings/RecordUpdateForm'
 import { TasksPanel } from '@/components/bookings/TasksPanel'
 import { WaitingOnPanel } from '@/components/bookings/WaitingOn'
@@ -278,13 +279,16 @@ export function BookingDetailPage() {
                       <ApplicationsCard applications={data.applications} summary={data.summary} />
                       <LatestMessage messages={data.messages} onViewAll={() => show('messages')} />
                     </div>
-                    <CaseDetails
-                      booking={data.booking}
-                      summary={data.summary}
-                      signals={data.signals}
-                      hasBuyerMessages={data.messages.some((m) => m.senderRole === 'buyer')}
-                      signalsLoading={signalsLoadedFor !== data.booking.id}
-                    />
+                    <div className="flex min-w-0 flex-col gap-6">
+                      <CaseDetails
+                        booking={data.booking}
+                        summary={data.summary}
+                        signals={data.signals}
+                        hasBuyerMessages={data.messages.some((m) => m.senderRole === 'buyer')}
+                        signalsLoading={signalsLoadedFor !== data.booking.id}
+                      />
+                      <RenovationField booking={data.booking} onChanged={onChanged} />
+                    </div>
                   </div>
                 ),
                 messages: (

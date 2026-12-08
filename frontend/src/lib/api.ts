@@ -354,3 +354,21 @@ export const uploadLayoutPlan = (name: string, file: File) =>
   uploadDxf<{ name: string; rooms: number; warnings: string[] }>(`/api/layouts/${encodeURIComponent(name)}/plan`, file)
 export const uploadSitePlan = (file: File) =>
   uploadDxf<{ found: number; kept: number; warnings: string[] }>('/api/layouts/site-plan', file)
+
+// ---- Walk-in interiors: renovation packages (C4)
+
+export type { RenovationPackage } from '@mortar/core/cad'
+export const fetchRenovationPackages = () =>
+  request<{ packages: import('@mortar/core/cad').RenovationPackage[] }>('/api/renovation-packages').then(
+    (r) => r.packages
+  )
+export const saveRenovationPackages = (packages: import('@mortar/core/cad').RenovationPackage[]) =>
+  request<{ packages: import('@mortar/core/cad').RenovationPackage[] }>('/api/renovation-packages', {
+    method: 'PUT',
+    body: JSON.stringify({ packages })
+  }).then((r) => r.packages)
+export const setBookingRenovation = (bookingId: string, packageId: string | null) =>
+  request<{ id: string; renovationPackageId: string | null }>(
+    `/api/bookings/${encodeURIComponent(bookingId)}/renovation`,
+    { method: 'PUT', body: JSON.stringify({ packageId }) }
+  )

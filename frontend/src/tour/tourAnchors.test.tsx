@@ -29,6 +29,7 @@ vi.mock('@/lib/api', async (importOriginal) => {
   return {
     ApiError,
     fetchInventory: vi.fn(async () => ({ held: [] })),
+    fetchRenovationPackages: vi.fn(async () => []),
     fetchProjectSettings: vi.fn(async () => ({ settings: DEFAULT_PROJECT_SETTINGS })),
     saveProjectSettings: vi.fn(async (settings: unknown) => ({ settings })),
     fetchSnapshot: vi.fn(async () => BASE.snapshot),

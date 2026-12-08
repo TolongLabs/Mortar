@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { DemoDataCard } from '@/components/settings/DemoDataCard'
 import { ProjectSettingsCard } from '@/components/settings/ProjectSettingsCard'
 import { LayoutsCard } from '@/components/settings/LayoutsCard'
+import { RenovationPackagesCard } from '@/components/settings/RenovationPackagesCard'
 import { HealthCard } from '@/components/settings/HealthCard'
 
 export function SettingsPage() {
@@ -68,6 +69,9 @@ export function SettingsPage() {
           <ProjectSettingsCard />
           <div className="lg:col-span-2">
             <LayoutsCard />
+          </div>
+          <div className="lg:col-span-2">
+            <RenovationPackagesCard />
           </div>
           <div className="lg:col-span-2">
             <HealthCard health={health} failed={healthFailed} />

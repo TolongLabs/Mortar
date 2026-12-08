@@ -420,3 +420,5 @@ export function parseSitePlan(dxfText: string): SitePlanJson {
 }
 export { resolveLayout } from './layouts'
 export type { LayoutRule } from './layouts'
+export { interiorOffer } from './renovation'
+export type { RenovationPackage } from './renovation'

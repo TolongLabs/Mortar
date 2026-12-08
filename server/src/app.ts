@@ -27,6 +27,7 @@ import {
   labelNumber,
   DEFAULT_PROJECT_SETTINGS
 } from '@mortar/core'
+import type { RenovationPackage } from '@mortar/core/cad'
 import { CadLayerError, parseFloorPlan, parseSitePlan, resolveLayout } from '@mortar/core/cad'
 import { defaultPlaybookQuery } from '@mortar/jev'
 import type {
@@ -171,6 +172,7 @@ const CLOCK_SKEW_MS = 60_000
 const MAX_NAME = 300
 const MAX_DXF_BYTES = 10 * 1024 * 1024
 const MAX_LAYOUT_RULES = 200
+const MAX_RENOVATION_PACKAGES = 50
 const LAYOUT_NAME = /^[A-Za-z0-9][A-Za-z0-9 _-]{0,39}$/
 const DWG_MESSAGE = 'Save as DXF from AutoCAD (File > Save As > DXF) and upload that.'
 /** A pasted buyer message; long enough for a real conversation turn, short of a pasted document. */
@@ -1101,6 +1103,60 @@ export function createApp(options: AppOptions): App {
           db.forgetSnapshot()
         }
         return json({ ok: true })
+      }
+    ],
+    [
+      'GET',
+      '/api/renovation-packages',
+      async () => {
+        if (!db.renovation) return json({ packages: [] })
+        return json({ packages: await db.renovation.list() })
+      }
+    ],
+    [
+      'PUT',
+      '/api/renovation-packages',
+      async ({ req, profile }) => {
+        if (profile.persona !== 'manager') return error(403, 'manager profile required')
+        if (!db.renovation) return error(503, 'renovation packages are not configured on this server')
+        const b = await body(req)
+        if (!b || !Array.isArray(b.packages)) return error(400, 'packages must be an array')
+        if (b.packages.length > MAX_RENOVATION_PACKAGES)
+          return error(400, `at most ${MAX_RENOVATION_PACKAGES} packages`)
+        const packages: RenovationPackage[] = []
+        for (const [i, r] of (b.packages as Record<string, unknown>[]).entries()) {
+          const { id, name, priceRm, packId, finishId } = r ?? {}
+          if (!isString(id) || !isString(name) || !isString(packId) || !isString(finishId))
+            return error(400, `package ${i + 1}: id, name, packId and finishId are required`)
+          if (typeof priceRm !== 'number' || !Number.isInteger(priceRm) || priceRm < 0 || priceRm > 100_000_000)
+            return error(400, `package ${i + 1}: price must be a whole number of RM, 0 or more`)
+          const tooLongName = tooLong('name', name, MAX_NAME)
+          if (tooLongName) return tooLongName
+          if (packages.some((p) => p.id === id.trim())) return error(400, `package ${i + 1}: id ${id} is used twice`)
+          packages.push({ id: id.trim(), name: name.trim(), priceRm, packId: packId.trim(), finishId: finishId.trim() })
+        }
+        await db.renovation.replace(packages)
+        return json({ packages })
+      }
+    ],
+    [
+      'PUT',
+      '/api/bookings/:id/renovation',
+      async ({ req, profile, params }) => {
+        if (profile.persona !== 'sales-admin' && profile.persona !== 'manager')
+          return error(403, 'renovation packages are set by Sales Admin or Manager')
+        if (!db.renovation) return error(503, 'renovation packages are not configured on this server')
+        const booking = await db.getBooking(params.id!)
+        if (!booking || !(await canAccess(booking, profile))) return error(404, `booking ${params.id} not found`)
+        const b = await body(req)
+        if (!b || !('packageId' in b)) return error(400, 'packageId is required (or null for none)')
+        const packageId = b.packageId === null ? null : isString(b.packageId) ? b.packageId : undefined
+        if (packageId === undefined) return error(400, 'packageId must be a package id or null')
+        if (packageId !== null && !(await db.renovation.list()).some((p) => p.id === packageId))
+          return error(400, `package ${packageId} does not exist`)
+        if (!(await db.renovation.setBookingPackage(params.id!, packageId)))
+          return error(404, `booking ${params.id} not found`)
+        return json({ id: params.id, renovationPackageId: packageId })
       }
     ],
     [

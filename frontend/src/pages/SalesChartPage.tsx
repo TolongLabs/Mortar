@@ -368,6 +368,9 @@ export function SalesChartPage() {
                       projectName={settings.projectName}
                       onExpandedChange={setBuildingExpanded}
                       onInteriorChange={setInsideUnit}
+                      renovationPackageId={
+                        snapshot?.bookings.find((b) => b.id === selectedUnit?.bookingId)?.renovationPackageId ?? null
+                      }
                     />
                   </Suspense>
                 </BuildingBoundary>
