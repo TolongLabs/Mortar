@@ -157,6 +157,7 @@ export function BookingDetailPage() {
       booking,
       summary,
       applications,
+      panel: snapshot.applications,
       events,
       toReview: readingsToReview(
         snapshot.messages.filter((m) => m.bookingId === id),
@@ -316,6 +317,7 @@ export function BookingDetailPage() {
                 key={`record-${data.booking.id}`}
                 booking={data.booking}
                 applications={data.applications}
+                panel={data.panel}
                 summary={data.summary}
                 referenceDate={referenceDate}
                 reportedBy={reviewer}
