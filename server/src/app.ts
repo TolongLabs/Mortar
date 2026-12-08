@@ -64,6 +64,7 @@ import {
   type Database
 } from '../db/index'
 import { isoDateTime, withMaskedContact } from '../db/mappers'
+import { DemoUnitConflictError } from '../db/reset'
 import { cacheBodies } from '../db/snapshot-cache'
 import { createAssistant } from './assistant/index'
 import { documentRoutes } from './documents/routes'
@@ -1045,6 +1046,9 @@ export function createApp(options: AppOptions): App {
         if (!options.addDemoData) return error(503, 'demo data is not configured on this server')
         try {
           return json(await options.addDemoData())
+        } catch (e) {
+          if (e instanceof DemoUnitConflictError) return error(409, e.message)
+          throw e
         } finally {
           // Demo data is written with its own SQL, past the methods that forget the snapshot.
           db.forgetSnapshot()

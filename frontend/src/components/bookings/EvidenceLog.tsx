@@ -10,7 +10,7 @@
 
 import { useState } from 'react'
 import { cn } from '@/lib/utils'
-import { byOccurred, type CaseEvent } from '@mortar/core'
+import { byOccurred, type CaseEvent, type CaseSummary } from '@mortar/core'
 import { EvidencePill } from '@/components/case/EvidencePill'
 import { DOCUMENT_LABELS, EVENT_KIND_LABELS, formatDateTime } from './labels'
 import { displayNote } from './MessagesPanel'
@@ -39,16 +39,19 @@ const SOURCE_LABELS: Record<CaseEvent['source'], string> = {
 
 export function EvidenceLog({
   events,
+  applications = [],
   embedded = false
 }: {
   events: CaseEvent[]
+  /** Resolves each event's application to its bank, named beside the event. */
+  applications?: CaseSummary['applications']
   /** Inside the History view: no card or toggle, every entry shown, notes in full. */
   embedded?: boolean
 }) {
   const [open, setOpen] = useState(false)
   // The case rules' order, reversed: equal times list the later entry first.
   const sorted = [...events].sort((a, b) => byOccurred(b, a))
-  if (embedded) return <EvidenceTable events={sorted} wrapNotes />
+  if (embedded) return <EvidenceTable events={sorted} applications={applications} wrapNotes />
   return (
     <Card>
       <CardContent className="flex flex-col gap-3 p-4">
@@ -70,7 +73,7 @@ export function EvidenceLog({
         {sorted.length === 0 ? (
           <p className="text-sm text-muted-foreground">No Updates Yet.</p>
         ) : (
-          open && <EvidenceTable events={sorted} />
+          open && <EvidenceTable events={sorted} applications={applications} />
         )}
       </CardContent>
     </Card>
@@ -83,7 +86,16 @@ export function EvidenceLog({
  * show because a month-end cut-off needs both: an SPA signed on the 30th but
  * recorded on the 3rd changes the earlier month after the fact.
  */
-function EvidenceTable({ events, wrapNotes = false }: { events: CaseEvent[]; wrapNotes?: boolean }) {
+function EvidenceTable({
+  events,
+  applications,
+  wrapNotes = false
+}: {
+  events: CaseEvent[]
+  applications: CaseSummary['applications']
+  wrapNotes?: boolean
+}) {
+  const bankById = new Map(applications.map((a) => [a.id, a.bank]))
   return (
     <Table id="case-history-table">
       <TableHeader>
@@ -110,6 +122,9 @@ function EvidenceTable({ events, wrapNotes = false }: { events: CaseEvent[]; wra
             </TableCell>
             <TableCell className="text-[13px]">{TRACK_LABELS[event.track]}</TableCell>
             <TableCell>
+              {event.applicationId && bankById.has(event.applicationId) && (
+                <span className="text-sm font-medium">{bankById.get(event.applicationId)} · </span>
+              )}
               <span className="text-sm font-medium">{EVENT_KIND_LABELS[event.kind]}</span>
               {event.document && (
                 <span className="text-[13px] text-muted-foreground"> · {DOCUMENT_LABELS[event.document]}</span>

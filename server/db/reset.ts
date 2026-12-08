@@ -14,7 +14,9 @@ import {
   generate,
   proposalFromExtraction,
   simNow,
-  summarizeCases
+  summarizeCases,
+  unitKey,
+  uniqueUnits
 } from '@mortar/core'
 import type { CaseEvent, Extraction, JevCacheEntry, SimulationMeta } from '@mortar/core'
 import { newId } from '../src/util'
@@ -39,6 +41,13 @@ async function readJevCacheEntries(): Promise<JevCacheEntry[]> {
 function textArray(values: string[]): string {
   const quoted = values.map((v) => `"${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`)
   return `{${quoted.join(',')}}`
+}
+
+/** A story booking's unit is already held by an open visitor booking. */
+export class DemoUnitConflictError extends Error {
+  constructor(readonly unit: string) {
+    super(`unit ${unit} is already held by an open booking; resolve it before adding demo data`)
+  }
 }
 
 /**
@@ -74,9 +83,23 @@ export async function addDemoData(sql: SQL): Promise<SimulationMeta> {
 
   await sql.begin(async (tx) => {
     await tx`select pg_advisory_xact_lock(20_260_917)`
+    await tx`select pg_advisory_xact_lock(20_260_918)`
     await tx`delete from meta where key = 'forecast_model_v1'`
     const seeded = await tx`select exists(select 1 from bookings where demo_seed) as seeded`
     if (seeded[0]?.seeded) return
+    // Units held by open visitor bookings (no confirmed cancelled/lapsed/spa_signed). Raw strings,
+    // so a held unit written differently from the demo layout is matched by `unitKey` below.
+    const heldRows = await tx`select b.project, b.unit from bookings b
+      where not b.demo_seed and not exists (select 1 from events e where e.booking_id = b.id
+        and e.status = 'confirmed' and e.kind in ('cancelled', 'lapsed', 'spa_signed'))`
+    const held = new Set(
+      heldRows.map((r: { project: unknown; unit: unknown }) => unitKey(String(r.project), String(r.unit)))
+    )
+    const story = STORIES.map((s) => s.booking)
+    const clash = story.find((b) => held.has(unitKey(b.project, b.unit)))
+    if (clash) throw new DemoUnitConflictError(clash.unit)
+    const reserved = dataset.bookings.filter((b) => held.has(unitKey(b.project, b.unit))).map((b) => b.unit)
+    const placed = uniqueUnits(dataset.bookings, DEFAULT_PROJECT_SETTINGS, [...reserved, ...story.map((b) => b.unit)])
     // The demo bookings sit in the demo layout, so seeding restores it.
     await tx`insert into meta (key, value) values ('project_settings', ${JSON.stringify(DEFAULT_PROJECT_SETTINGS)}::jsonb)
       on conflict (key) do update set value = excluded.value`
@@ -87,7 +110,7 @@ export async function addDemoData(sql: SQL): Promise<SimulationMeta> {
       return out
     }
     for (const chunk of chunks(
-      bookings.map((b) => ({
+      [...placed, ...story].map((b) => ({
         id: b.id,
         project: b.project,
         unit: b.unit,

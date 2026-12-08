@@ -194,7 +194,17 @@ export interface CaseSummary {
   daysSinceLoIssued: number | null
   /** Days since the latest SPA appointment was recorded (a reschedule restarts it). `null` when none is on the log. */
   daysSinceSpaSet: number | null
-  applications: { id: string; bank: string; status: ApplicationStatus }[]
+  applications: {
+    id: string
+    bank: string
+    status: ApplicationStatus
+    /** Working days the bank has had the case; `null` when its clock is not running. */
+    pendingWorkDays?: number | null
+    /** Documents this bank asked for and has not received. */
+    outstandingDocuments?: DocumentKind[]
+    /** Note on this bank's latest rejection or valuation shortfall. */
+    note?: string | null
+  }[]
   outstandingDocuments: DocumentKind[]
   /**
    * The buyer's last word is a withdrawal: a confirmed `buyer_withdrew`, whatever

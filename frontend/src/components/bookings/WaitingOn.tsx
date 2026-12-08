@@ -16,7 +16,14 @@
 import { useState } from 'react'
 import type { KeyboardEvent, MouseEvent } from 'react'
 import { BookOpen, Plus } from 'lucide-react'
-import { ballInCourt, type BallInCourt, type Booking, type CaseSummary, type EventKind } from '@mortar/core'
+import {
+  ballInCourt,
+  currentCaseAssignee,
+  type BallInCourt,
+  type Booking,
+  type CaseSummary,
+  type EventKind
+} from '@mortar/core'
 import type { NextActionSuggestion } from '@mortar/core'
 import { BALL_HOLDER_ICONS, BALL_HOLDER_LABELS } from '@/components/case/ball'
 import { OwnerBadge } from '@/components/case/OwnerBadge'
@@ -27,6 +34,8 @@ import { Button } from '@/components/ui/button'
 import { StatusPill } from '@/components/ui/status-pill'
 import { notify } from '@/components/ui/toastConfig'
 import { postTask } from '@/lib/api'
+import { usePersonaSafe } from '@/lib/persona'
+import { recipientRole } from '@/components/manager/managerQueue'
 import { cn } from '@/lib/utils'
 import { SEGMENTS, STAGE_PROGRESS, progressFromKinds } from './StageTracker'
 
@@ -169,6 +178,7 @@ export function WaitingOnPanel({
   className?: string
 }) {
   const ball = ballInCourt(summary)
+  const { persona, profile } = usePersonaSafe()
   const next = nextStepFor(booking, summary, NEXT_ACTION_LABELS, suggestion)
   const task = waitingOnTask(booking, summary, referenceDate)
   const [adding, setAdding] = useState<'default' | 'alternative' | null>(null)
@@ -209,9 +219,19 @@ export function WaitingOnPanel({
   const alternativeTask = alternative
     ? stepToTask(alternative, booking, referenceDate, { daysUntilDue: ball.stalled ? 0 : 2, origin: 'jev' })
     : null
-  const ownerRole = defaultTask.ownerRole
-  const owner = defaultTask.ownerName
-  const taskKey = `${defaultTask.action}:${defaultTask.title}`
+  // A Manager with someone to send it to flags the task; Jev's alternative stays unflagged (the server refuses it).
+  const flagTo = persona === 'manager' ? currentCaseAssignee(booking, summary) : null
+  const flaggedTask = flagTo
+    ? {
+        ...stepToTask(next.defaultStep, booking, referenceDate, { daysUntilDue: 0 }),
+        ownerRole: recipientRole(flagTo),
+        ownerName: flagTo.name,
+        managerFlaggedBy: profile.name
+      }
+    : defaultTask
+  const ownerRole = flaggedTask.ownerRole
+  const owner = flaggedTask.ownerName
+  const taskKey = `${flaggedTask.action}:${flaggedTask.title}`
   const added = addedTaskKey === taskKey
   const addingDefault = adding === 'default'
   const addingAlternative = adding === 'alternative'
@@ -282,11 +302,11 @@ export function WaitingOnPanel({
           <Button
             type="button"
             size="sm"
-            onClick={() => void addTask(defaultTask, 'default')}
+            onClick={() => void addTask(flaggedTask, 'default')}
             disabled={adding !== null || added}
           >
             <Plus aria-hidden="true" />
-            {added ? 'Task Added' : addingDefault ? 'Adding…' : 'Add Task'}
+            {added ? 'Task Added' : addingDefault ? 'Adding…' : flagTo ? 'Request Follow-Up' : 'Add Task'}
           </Button>
           {alternative && alternativeTask ? (
             <Button
