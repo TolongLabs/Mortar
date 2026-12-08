@@ -74,6 +74,8 @@ export function SalesChartPage() {
   const [inspecting, setInspecting] = useState<string | null>(null)
   /** The Building view is open in its expanded modal; the island then rises above it. */
   const [buildingExpanded, setBuildingExpanded] = useState(false)
+  /** The camera is inside a unit: its name plate carries the card's job, so the card steps aside. */
+  const [insideUnit, setInsideUnit] = useState(false)
   const [webgl, setWebgl] = useState(canUseWebGL)
   const [sceneFailed, setSceneFailed] = useState(false)
   const [view, setViewState] = useState<ChartView>(() => initialView(webgl))
@@ -365,6 +367,7 @@ export function SalesChartPage() {
                       onHover={hover}
                       projectName={settings.projectName}
                       onExpandedChange={setBuildingExpanded}
+                      onInteriorChange={setInsideUnit}
                     />
                   </Suspense>
                 </BuildingBoundary>
@@ -376,7 +379,7 @@ export function SalesChartPage() {
         </>
       )}
 
-      {overview ? (
+      {overview && !(insideUnit && view === 'building') ? (
         <>
           {/* Room below the chart, so the island never covers its last rows. */}
           <div
