@@ -455,7 +455,9 @@ export function FollowUpsSent({ cases, onOpen }: { cases: readonly ManagerCase[]
                   </StatusPill>
                 )}
               </div>
-              <span className="text-[13px] text-muted-foreground">{summary.stallReasons[0] ?? wait.reason}</span>
+              <span className="text-[13px] text-muted-foreground">
+                {summary.stallReasons[0] ?? wait?.reason ?? 'Follow-Up Requested'}
+              </span>
               {followUp?.status === 'done' && followUp.result ? (
                 <span className="text-[13px]">
                   <span className="text-muted-foreground">Result: </span>
