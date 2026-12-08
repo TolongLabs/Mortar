@@ -18,6 +18,7 @@ import { usePersona } from '@/lib/persona'
 import { fetchSignals } from '@/lib/api'
 import { PageContainer } from '@/components/layout/PageContainer'
 import { AddMessageForm } from '@/components/bookings/AddMessageForm'
+import { DocumentsList } from '@/components/documents/DocumentsList'
 import { ApplicationsCard } from '@/components/bookings/ApplicationsCard'
 import { BookingJourney } from '@/components/bookings/BookingJourney'
 import { bookingJourney } from '@/components/bookings/bookingJourney'
@@ -279,6 +280,11 @@ export function BookingDetailPage() {
                     <div className="flex min-w-0 flex-col gap-6">
                       <ApplicationsCard applications={data.applications} summary={data.summary} />
                       <LatestMessage messages={data.messages} onViewAll={() => show('messages')} />
+                      <DocumentsList
+                        bookingId={data.booking.id}
+                        refreshKey={`${refreshKey}-${data.events.length}`}
+                        onChanged={onChanged}
+                      />
                     </div>
                     <div className="flex min-w-0 flex-col gap-6">
                       <CaseDetails

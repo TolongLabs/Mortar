@@ -33,7 +33,8 @@ const SOURCE_LABELS: Record<CaseEvent['source'], string> = {
   generator: 'Demo',
   story: 'Demo',
   staff: 'Staff',
-  jev: 'Mortar AI'
+  jev: 'Mortar AI',
+  document: 'Document'
 }
 
 export function EvidenceLog({

@@ -52,6 +52,7 @@ import {
   type JevAnswerRow,
   type StoredMeta
 } from './mappers'
+import { documentMethods, type DocumentStore } from './documents'
 import { FORECAST_MODEL_KEY, FORECAST_MODEL_TTL_MS, forecastModelExpired, isForecastModel } from './forecast-model'
 
 export interface LayoutRuleRow {
@@ -80,7 +81,7 @@ export interface RenovationStore {
   setBookingPackage(bookingId: string, packageId: string | null): Promise<boolean>
 }
 
-export interface Database {
+export interface Database extends DocumentStore {
   renovation?: RenovationStore
   /** Interior floor plans and unit mapping; absent in a bare test double. */
   layouts?: LayoutStore
@@ -132,12 +133,14 @@ export interface Database {
    * `disputed`, and not already `status`), so a stale screen never overturns a
    * settled update.
    */
+  /** `unlinkedAt` (default: now) is when a dismissed document proposal's file goes back to unlinked, written in the same transaction. */
   reviewEvent(
     id: string,
     status: EvidenceStatus,
     reviewer: string,
     at: IsoDateTime,
-    note?: string
+    note?: string,
+    unlinkedAt?: IsoDateTime
   ): Promise<CaseEvent | null>
   /**
    * Swaps a message's pending proposals (`provisional` or `disputed`) for
@@ -347,21 +350,36 @@ const SNAPSHOT_READS: ReadonlySet<keyof Database> = new Set<keyof Database>([
   'eventsForBooking',
   'listPlaybooks',
   'canUndoImport',
+  // Documents are not in the snapshot; only the two methods that write events change it.
+  'insertDocument',
+  'getDocument',
+  'getDocumentBytes',
+  'linkedDocumentsBySha',
+  'documentsForBooking',
+  'setDocumentRead',
+  'dismissDocument',
+  'purgeUnlinkedDocuments',
   'jevGet'
 ])
 
 export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): Database {
   const meta = async () => rowsToMeta(await sql`select key, value from meta`)
 
-  const caseData = async (): Promise<CaseData> => {
-    const [bookings, applications, events, tasks] = await Promise.all([
-      sql`select * from bookings order by id`,
-      sql`select * from loan_applications order by id`,
-      // Equal times keep the order the rows were stored in (`seq`), which is
-      // the order they were entered in.
-      sql`select * from events order by occurred_at, seq`,
-      sql`select * from tasks order by created_at, id`
-    ])
+  const caseData = async (q: SQL = sql): Promise<CaseData> => {
+    // Equal times keep the order the rows were stored in (`seq`), which is the order they were entered in.
+    const reads = [
+      () => q`select * from bookings order by id`,
+      () => q`select * from loan_applications order by id`,
+      () => q`select * from events order by occurred_at, seq`,
+      () => q`select * from tasks order by created_at, id`
+    ]
+    // Inside a transaction the reads go one after another: bun 1.3.14 can lose the reply of the last of several
+    // pipelined queries on one transaction connection and hang the transaction (seen in CI, not on bun 1.4).
+    type Rows = Record<string, unknown>[]
+    const rows: Rows[] = []
+    if (q === sql) rows.push(...(await Promise.all(reads.map((r) => r()))))
+    else for (const r of reads) rows.push(await r())
+    const [bookings, applications, events, tasks] = rows as [Rows, Rows, Rows, Rows]
     return {
       bookings: bookings.map(rowToBooking),
       applications: applications.map(rowToApplication),
@@ -572,6 +590,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
   }
 
   const database: Database = {
+    ...documentMethods(sql, { eventRow, rowToEvent, caseData }),
     async ping() {
       await sql`select 1`
     },
@@ -775,7 +794,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
       })
     },
 
-    async reviewEvent(id, status, reviewer, at, note) {
+    async reviewEvent(id, status, reviewer, at, note, unlinkedAt) {
       return sql.begin(async (tx) => {
         // Serialize confirmed handoffs with manager routing before locking the event.
         await tx`select id from bookings where id = (select booking_id from events where id = ${id}) for update`
@@ -784,7 +803,9 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
         const rows = await tx`select * from events where id = ${id} for update`
         if (rows.length === 0) return null
         const current = rowToEvent(rows[0])
-        const pending = current.source === 'jev' && (current.status === 'provisional' || current.status === 'disputed')
+        const pending =
+          (current.source === 'jev' || current.source === 'document') &&
+          (current.status === 'provisional' || current.status === 'disputed')
         if (!pending || current.status === status) throw new EventSettledError(current)
         const updated =
           await tx`update events set status = ${status}, verified_by = ${reviewer}, note = ${note ?? current.note}
@@ -796,6 +817,11 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
           reviewer,
           at
         })}`
+        // A dismissed document proposal sends its file back to unlinked, where the 72 h clock restarts.
+        if (status === 'superseded' && rows[0].source_document_id != null) {
+          await tx`update documents set booking_id = null, unlinked_at = ${unlinkedAt ?? clock().toISOString()}
+            where id = ${rows[0].source_document_id} and removed_at is null`
+        }
         return rowToEvent(updated[0])
       })
     },
@@ -974,6 +1000,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
           or exists (select 1 from loan_applications a where a.booking_id = b.id)
           or exists (select 1 from jev_answers j where j.subject_id = b.id and not j.demo_seed)
           or exists (select 1 from events e join event_reviews r on r.event_id = e.id where e.booking_id = b.id)
+          or exists (select 1 from documents d where d.booking_id = b.id)
         )`
         if (activity.length > 0) throw new BookingMovedOnError(id)
         const booking = rows[0]

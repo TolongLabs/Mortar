@@ -164,6 +164,61 @@ export const reviewEvent = (
   input: { decision: 'confirm' | 'dispute' | 'dismiss'; reviewer: string; appointmentOn?: string }
 ) => post<CaseEvent>(`/api/events/${eventId}/review`, input)
 
+/** What the server says about one uploaded file (contracts/B.md). */
+export interface UploadedDocument {
+  id: string
+  fileName: string
+  mime: string
+  size: number
+  bookingId: string | null
+  uploadedBy: string
+  uploadedAt: string
+  /** The kind of document the server read, when it read one. */
+  docType?: string | null
+}
+export interface UploadResult {
+  outcome: 'auto' | 'proposal' | 'no_match'
+  bookingId: string | null
+  eventId: string | null
+  undoUntil: string | null
+  message: string
+  reasons: string[]
+}
+export interface BookingDocument {
+  id: string
+  fileName: string
+  mime: string
+  size: number
+  docType: string | null
+  uploadedBy: string
+  uploadedAt: string
+  outcome: 'auto' | 'proposal' | 'linked' | 'removed'
+  eventId: string | null
+  undoUntil: string | null
+  undoneAt: string | null
+  canOpen: boolean
+}
+
+export const uploadDocument = (file: File) => {
+  const body = new FormData()
+  body.append('file', file)
+  return request<{ document: UploadedDocument; result: UploadResult }>(
+    '/api/documents',
+    { method: 'POST', body },
+    JEV_TIMEOUT_MS
+  )
+}
+export const undoDocument = (id: string) => post<{ event: CaseEvent }>(`/api/documents/${id}/undo`)
+export const linkDocument = (
+  id: string,
+  body: { bookingId: string; kind: string; applicationId?: string; document?: string; occurredOn?: string }
+) => post<{ document: UploadedDocument; event: CaseEvent }>(`/api/documents/${id}/link`, body)
+export const dismissDocument = (id: string) => post<{ document: UploadedDocument }>(`/api/documents/${id}/dismiss`)
+export const fetchBookingDocuments = (bookingId: string) =>
+  request<{ documents: BookingDocument[] }>(`/api/bookings/${bookingId}/documents`)
+/** The plain file route: the browser sends the session cookie with it. */
+export const documentFileUrl = (id: string) => `/api/documents/${id}/file`
+
 export const fetchNextAction = (bookingId: string) =>
   post<NextActionSuggestion>(`/api/bookings/${bookingId}/next-action`, undefined, JEV_TIMEOUT_MS)
 

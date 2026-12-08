@@ -12,7 +12,11 @@
   },
   "dependencies": {
     "@mortar/core": "workspace:*",
-    "@mortar/jev": "workspace:*"
+    "@mortar/jev": "workspace:*",
+    "@napi-rs/canvas": "^1.2.1",
+    "mammoth": "^1.13.1",
+    "tesseract.js": "^7.0.0",
+    "unpdf": "^3.0.0"
   },
   "devDependencies": {
     "bun-types": "^1.3.4",

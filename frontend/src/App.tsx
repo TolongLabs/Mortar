@@ -15,6 +15,7 @@ import { SiteShell } from './components/layout/SiteShell'
 import { usePersona } from './lib/persona'
 import { BookingsPage } from './pages/BookingsPage'
 import { BookingDetailPage } from './pages/BookingDetailPage'
+import { UploadDocumentPage } from './pages/UploadDocumentPage'
 import { ChasePage } from './pages/ChasePage'
 import { FaqPage } from './pages/FaqPage'
 import { ForecastPage } from './pages/ForecastPage'
@@ -59,6 +60,7 @@ export function App() {
                 {/* The old Manager page became Team; keep its links working. */}
                 <Route path="/manager" element={<Navigate to="/team" replace />} />
                 <Route path="/bookings" element={<BookingsPage />} />
+                <Route path="/documents/upload" element={<UploadDocumentPage />} />
                 <Route path="/chase" element={<ChasePage />} />
                 <Route path="/legal" element={<LegalPage />} />
                 <Route path="/forecast" element={<ForecastPage />} />

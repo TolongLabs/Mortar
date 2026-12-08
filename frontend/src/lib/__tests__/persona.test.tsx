@@ -59,6 +59,7 @@ describe('persona pages', () => {
       '/chase',
       '/sales-chart',
       '/bookings',
+      '/documents/upload',
       '/import',
       '/forecast',
       '/settings'
@@ -67,6 +68,7 @@ describe('persona pages', () => {
       '/bookings',
       '/chase',
       '/sales-chart',
+      '/documents/upload',
       '/forecast',
       '/settings'
     ])
@@ -75,6 +77,7 @@ describe('persona pages', () => {
       '/chase',
       '/sales-chart',
       '/bookings',
+      '/documents/upload',
       '/forecast',
       '/settings'
     ])

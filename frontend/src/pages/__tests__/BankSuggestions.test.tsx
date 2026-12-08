@@ -41,7 +41,8 @@ vi.mock('@/lib/api', async () => {
     postMessage: vi.fn(async () => ({})),
     postEvent: vi.fn(async () => ({})),
     postApplication: vi.fn(async () => ({})),
-    updateTask: vi.fn(async () => ({}))
+    updateTask: vi.fn(async () => ({})),
+    fetchBookingDocuments: vi.fn(async () => ({ documents: [] }))
   }
 })
 
