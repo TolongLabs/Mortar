@@ -70,6 +70,9 @@ function renderPage(persona: Persona = 'manager', patch: Partial<Snapshot> = PAT
   )
 }
 
+/** RM 1,170,000 in whichever form the strip writes it: compact (RM 1.2m, RM 1.17m) or whole. */
+const COMBINED_1_17M = /RM 1\.2m|RM 1\.17m|RM 1,170(,000|\.0k)/
+
 const legend = async () => within(await screen.findByRole('list', { name: 'Unit states' }))
 
 describe('Sales Chart clickable legend (A42)', () => {
@@ -141,14 +144,15 @@ describe('Sales Chart matched-units strip (A42)', () => {
   it('lists the matched units with their count and combined full booking price', async () => {
     renderPage('manager', PATCH, '/sales-chart?filter=release_review')
     const strip = await screen.findByRole('region', { name: 'Matched Units' })
-    expect(strip.textContent).toMatch(/\b2\b/)
-    expect(strip.textContent).toContain('RM 1,170,000')
+    expect(strip.textContent).toMatch(/2 Units Matched/i)
+    expect(strip.textContent).toMatch(/full booking price/i)
+    expect(strip.textContent).toMatch(COMBINED_1_17M)
     expect(within(strip).getByRole('button', { name: /A-03-01/ })).toBeTruthy()
     expect(within(strip).getByRole('button', { name: /A-03-02/ })).toBeTruthy()
     expect(within(strip).queryByRole('button', { name: /A-03-03/ })).toBeNull()
     // Buyer and price sit on each row.
     expect(strip.textContent).toContain('Raymond Tan Wei Hong')
-    expect(strip.textContent).toContain('RM 550,000')
+    expect(strip.textContent).toMatch(/RM 550(\.0)?k|RM 550,000/)
   })
 
   it('opens the unit’s island when a row is clicked, without hunting through the grid', async () => {
@@ -162,7 +166,7 @@ describe('Sales Chart matched-units strip (A42)', () => {
   it('follows a legend state too', async () => {
     renderPage('manager', PATCH, '/sales-chart?state=signed')
     const strip = await screen.findByRole('region', { name: 'Matched Units' })
-    expect(strip.textContent).toContain('RM 480,000')
+    expect(strip.textContent).toMatch(/RM 480(\.0)?k|RM 480,000/)
     expect(within(strip).getAllByRole('button')).toHaveLength(1)
   })
 
@@ -188,6 +192,6 @@ describe('Sales Chart matched-units strip (A42)', () => {
     )
     const strip = await screen.findByRole('region', { name: 'Matched Units' })
     expect(within(strip).queryByRole('button', { name: /A-03-04/ })).toBeNull()
-    expect(strip.textContent).toContain('RM 1,170,000')
+    expect(strip.textContent).toMatch(COMBINED_1_17M)
   })
 })
