@@ -606,7 +606,8 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
 
     layouts: {
       async listPlans() {
-        const rows = await sql`select name, filename, uploaded_at, jsonb_array_length(plan->'rooms') as rooms
+        const rows =
+          await sql`select name, filename, uploaded_at, jsonb_array_length((case when jsonb_typeof(plan) = 'string' then (plan #>> '{}')::jsonb else plan end)->'rooms') as rooms
           from layout_plans order by name`
         return rows.map((r: Record<string, unknown>) => ({
           name: r.name as string,
@@ -621,7 +622,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
       },
       async setPlan(name, filename, plan) {
         await sql`insert into layout_plans (name, plan, filename, uploaded_at)
-          values (${name}, ${JSON.stringify(plan)}::jsonb, ${filename}, now())
+          values (${name}, ${JSON.stringify(plan)}::text::jsonb, ${filename}, now())
           on conflict (name) do update set plan = excluded.plan, filename = excluded.filename, uploaded_at = excluded.uploaded_at`
       },
       async getRules() {
