@@ -52,8 +52,8 @@ element.innerHTML = userInput;
 // GOOD: React auto-escapes by default
 return <div>{userInput}</div>;
 
-// GOOD: model output lands as text, never markup
-container.textContent = await assistant.reply(userMessage);
+// GOOD: model output from POST /api/assistant lands as text, never markup
+container.textContent = answer.answer;
 ```
 
 ### Broken access control
@@ -61,8 +61,9 @@ container.textContent = await assistant.reply(userMessage);
 ```typescript
 // Always check authorization, not just authentication.
 // A hidden booking answers 404, whatever the caller guessed.
-const booking = await db.findBooking(params.id);
-if (!booking || !canAccessBooking(profile, booking)) {
+const booking = await db.getBooking(params.id);
+// canAccess wraps canAccessBooking(booking, profile, context)
+if (!booking || !(await canAccess(booking, profile))) {
   return error(404, 'Booking not found');
 }
 if (profile.persona !== 'manager') {
@@ -96,30 +97,27 @@ return json(withMaskedContact(booking));
 return json({ held: pairs.map(({ project, unit }) => ({ project, unit })) });
 ```
 
-The closed-bookings export omits IC and phone by type (`ClosedExportRow` in `frontend/src/components/bookings/closedExport.ts`). Server keys (`DATABASE_URL`, `TYPESAFE_API_KEY`, `JEV_PROXY_KEY`, `GEMINI_API_KEY`) are read in `server/src/index.ts` only, and `GET /api/health` reports availability booleans, never the values.
+The closed-bookings export omits IC and phone by type (`ClosedExportRow` in `frontend/src/components/bookings/closedExport.ts`). Server keys (`DATABASE_URL`, `TYPESAFE_API_KEY`, `JEV_PROXY_KEY`, `GEMINI_API_KEY`) are read only on the server and workspace CLI scripts (`server/src/index.ts`, `server/db/cli.ts`, `packages/jev/scripts/precompute.ts`, `server/src/assistant/live-check.ts`), and `GET /api/health` reports availability booleans, never the values.
 
 ## Input validation patterns
 
 ### Schema validation at boundaries
 
-Cap the size before parsing, parse with the guards in `server/src/util.ts`, and answer a failure with a code and field names only. Internals never cross the boundary.
+Cap the size before parsing, parse with the guards in `server/src/util.ts`, and answer a failure with an HTTP status, field names, and plain `{ error: message }` text only. Internals never cross the boundary.
 
 ```typescript
 import { body, error, isString, json, tooLong } from '../util';
 
-const MAX_NOTE = 300;
+const MAX_NAME = 300;
 
 const parsed = await body(req);
-if (!parsed) return error(400, 'Request body must be a JSON object');
-const { note } = parsed;
-if (note !== undefined) {
-  if (!isString(note)) return error(400, 'note must be a non-empty string');
-  const over = tooLong('note', note, MAX_NOTE);
-  if (over) return over;
-}
+if (!parsed) return error(400, 'expected a JSON object body');
+if (!isString(parsed.title)) return error(400, 'title is required');
+const titleTooLong = tooLong('title', parsed.title, MAX_NAME);
+if (titleTooLong) return titleTooLong;
 // Only the checked value flows downstream
-const task = await db.insertTask({ ...fields, note });
-return json(task, 201);
+const task = await db.insertTask({ ...fields, title: parsed.title.trim() });
+return json(task);
 ```
 
 The enforced caps live in one table (`docs/architecture/api.md`): 16 MiB request bodies, 1,000 import rows, 15 MB documents, 10 MB DXF plans, 5,000 message characters, 300 free-text characters, and 1,000 assistant characters with 6 history turns and 4 MB images.
@@ -127,16 +125,18 @@ The enforced caps live in one table (`docs/architecture/api.md`): 16 MiB request
 ### File upload safety
 
 ```typescript
-// server/src/documents/routes.ts caps bytes before reading them
+// server/src/documents/routes.ts caps bytes before sniffing the kind
 export const MAX_FILE_BYTES = 15 * 1024 * 1024;
 
-function validateUpload(file: UploadedFile) {
-  if (file.size > MAX_FILE_BYTES) {
-    throw new ValidationError('That file is too big. Upload a file of 15 MB or less.');
-  }
-  // Sniff magic bytes (JPG, PNG, PDF, DOCX) and require the extension to match.
-  // The extension proves nothing on its own.
-  verifyMagicBytesAndExtension(file);
+if (file.size > MAX_FILE_BYTES) return error(413, 'That file is too big. Upload a file of 15 MB or less.');
+if (file.size === 0) return error(400, 'That file is empty.');
+const bytes = new Uint8Array(await file.arrayBuffer());
+const kind = sniff(bytes);
+if (!kind) return error(415, REFUSED_TYPE);
+const fileName = safeFileName(file.name);
+const extension = fileName.includes('.') ? fileName.split('.').pop()!.toLowerCase() : null;
+if (extension !== null && !EXTENSIONS[kind].includes(extension)) {
+  return error(415, `The file name ends in .${extension} but the file is not that kind. ${REFUSED_TYPE}`);
 }
 ```
 
@@ -155,7 +155,7 @@ bun audit reports a vulnerability
 │   └── Is a fix available?
 │       ├── YES --> Update to the patched version
 │       └── NO --> Check for workarounds, consider replacing the dependency, or document
-│                  the deferral with a reason, an issue, and a review date
+│                  the deferral in scripts/audit.ts IGNORED with an id, a reason, and an issue
 ├── Severity: moderate
 │   ├── Reachable in production? --> Fix in the next release cycle
 │   └── Dev-only? --> Fix when convenient, track in backlog
@@ -222,12 +222,14 @@ The export type (`ClosedExportRow`) omits IC and phone; `booking_removals` keeps
 
 ```typescript
 // BAD: model output straight into a confirmed event
-await db.insertConfirmedEvent(extraction);
+await db.insertEvent({ ...event, status: 'confirmed' });
 
 // GOOD: model output is data: stage it provisional, then a person confirms
-const proposal = proposalFromExtraction(extraction);
-await db.stageProposal(proposal); // decided later by reviewEvent, never auto-confirmed
-container.textContent = await assistant.reply(userMessage);
+const proposal = proposalFromExtraction(extraction, message, summary);
+if (proposal) {
+  await db.replaceProposal(message.id, { ...proposal, id: newId('EV'), recordedAt: simNow(REFERENCE_DATE) }); // decided later by reviewEvent
+}
+container.textContent = answer.answer; // render text from POST /api/assistant, never markup
 ```
 
-Jev extractions and document readings stage `provisional` events; a person confirms each one (`POST /api/events/:id/review`), and document AI backup reads masked values with `ai: true` so `decide()` caps at a proposal (`packages/core/src/documents/decide.ts`, `.claude/rules/core.md`). Ask MortarAI tools are read-only over `scopeSnapshot`, message bodies reach the model fenced as untrusted data, and every call runs under one 30-second deadline across at most 4 tool rounds.
+Jev extractions and AI-assisted document readings stage `provisional` events for a person to confirm (`POST /api/events/:id/review`), while deterministic script-read documents that pass all six sure-rule checks auto-apply with a 24-hour undo window. Document AI backup reads masked values with `ai: true` so `decide()` caps at a proposal (`packages/core/src/documents/decide.ts`, `.claude/rules/core.md`). Ask MortarAI tools are read-only over `scopeSnapshot`, message bodies reach the model fenced as untrusted data, and every call runs under one 30-second deadline across at most 4 tool rounds.

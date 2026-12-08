@@ -27,10 +27,10 @@ Do not invent `services/` or global Redux stores. State flows from `SnapshotProv
 | Directory | Contents |
 | --- | --- |
 | `frontend/src/pages/` | One component per route (`LandingPage`, `FaqPage`, `SignInPage`, `ChasePage`, `BookingsPage`, `BookingDetailPage`, `UploadDocumentPage`, `TeamPage`, `SalesChartPage`, `LegalPage`, `ForecastPage`, `ImportPage`, `SettingsPage`, `NotFoundPage`) |
-| `frontend/src/components/` | Feature folders (`bookings/`, `brain/`, `brand/`, `case/`, `charts/`, `chase/`, `documents/`, `forecast/`, `import/`, `landing/`, `layout/`, `legal/`, `manager/`, `people/`, `sales-chart/`, `settings/`) plus `StatCard.tsx` |
+| `frontend/src/components/` | Feature folders (`bookings/`, `brain/`, `brand/`, `case/`, `charts/`, `chase/`, `documents/`, `forecast/`, `import/`, `landing/`, `layout/` including `useCanvasGlow.ts`, `legal/`, `manager/`, `people/`, `sales-chart/`, `settings/`) plus `StatCard.tsx` |
 | `frontend/src/components/ui/` | Restyled shadcn/Radix primitives (`button`, `dialog`, `popover`, `select`, `DropdownMenu`, `table`, etc.) plus `status-pill.tsx`, `EmptyState`, `RefreshErrorBanner`, `NotificationPopover`, `SortHeader` |
 | `frontend/src/lib/` | `api.ts`, `data.tsx`, `persona.tsx`, `session.ts`, `notificationStore.ts`, `formatters.ts`, `utils.ts` |
-| `frontend/src/hooks/` | `useTheme.tsx`, `useCanvasGlow.ts` |
+| `frontend/src/hooks/` | `useTheme.tsx`, `useMediaQuery.ts` |
 | `frontend/src/tour/` | `TourProvider.tsx`, `TourButton.tsx`, `Spotlight.tsx`, `tourSteps.ts` |
 
 ## When invoked
@@ -59,7 +59,7 @@ Do not invent `services/` or global Redux stores. State flows from `SnapshotProv
 - **Domain surfaces:** `stallReasons` filters on `open` (`isOpen`), never `isLive`; Manager Today shows no percentages or Jev scores (`TodayRail.tsx`); `nextStep.ts` keeps one rule-based default next step per case; `SalesChartBuilding` uses `frameloop="demand"` and must call `invalidate()` when drawn data changes; `frontend/src/lib/api.ts` maps 5xx/timeout/network failures to plain messages without raw status codes or routes.
 - **No unsafe DOM or code eval:** Zero `dangerouslySetInnerHTML`, `eval(`, `new Function`, or `indexedDB` in `frontend/src`. Any introduction is a BLOCKER.
 - **No secrets in `VITE_*`:** `GEMINI_API_KEY`, `TYPESAFE_API_KEY`, `JEV_PROXY_KEY`, and `DATABASE_URL` stay server-only. Any secret in `VITE_*` or `frontend/vite.config.ts` is a BLOCKER.
-- **Storage and exports:** `localStorage` is always wrapped in `try/catch` and holds only UI/session preferences (`theme`, `mortar.profile`, `mortar.persona`, `mortar.salesChart.view`, `notificationStore`); `sessionStorage` holds only `app-chunk-recovery-ts` in `AppErrorBoundary.tsx`. Never store buyer details, message bodies, document bytes, or session secrets in web storage. `ClosedExportRow` (`frontend/src/components/bookings/closedExport.ts`) must never include `ic` or `phone` (BLOCKER).
+- **Storage and exports:** Wrap every `localStorage` read and write in `try/catch` (note `frontend/src/hooks/useTheme.tsx` is currently unwrapped) and store only UI/session preferences (`theme`, `mortar.profile`, `mortar.persona`, `mortar.salesChart.view`, `notificationStore`); `sessionStorage` holds only `app-chunk-recovery-ts` in `AppErrorBoundary.tsx`. Never store buyer details, message bodies, document bytes, or session secrets in web storage. `ClosedExportRow` (`frontend/src/components/bookings/closedExport.ts`) must never include `ic` or `phone` (BLOCKER).
 
 ## Testing reality
 

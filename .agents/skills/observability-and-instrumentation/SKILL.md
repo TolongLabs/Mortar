@@ -111,9 +111,9 @@ console.error({
 - API keys, session secrets, or database URLs
 - request or response bodies
 
-Log a failure as its name, status, and code only, never its message: a message can quote a message body or document text, and Postgres error text stays server-side (`server/src/app.ts` maps SQLSTATE classes to statuses instead of returning them). The assistant already follows this: `server/src/assistant/index.ts` logs only the error message, and the key, images, and message bodies are never logged (`docs/agents/notes.md`). Allowlist fields; never spread a request, a response, or an error object into a log line. Byte counts and durations are sizes, not content, and are fine.
+Log a failure as its name, status, and code only, never its message: a message can quote a message body or document text, and Postgres error text stays server-side (`server/src/app.ts` maps SQLSTATE classes to statuses instead of returning them). Currently `server/src/assistant/index.ts` logs `e.message` while keeping keys, images, and message bodies out of logs (`docs/agents/notes.md`); new instrumentation should log name, status, and code instead. Allowlist fields; never spread a request, a response, or an error object into a log line. Byte counts and durations are sizes, not content, and are fine.
 
-**Mortar has no metrics store, no tracing backend, and no error tracker.** Do not add a client library, SDK, or vendor sink for any of them inside this change; that is a separate decision with its own privacy review. A take that crosses the browser, the server, and one AI call is followed with the request ID across the server logs, plus each AI call's status and code.
+**Mortar has no metrics store, no tracing backend, and no error tracker.** Do not add a client library, SDK, or vendor sink for any of them inside this change; that is a separate decision with its own privacy review. A request that crosses the browser, the server, and one AI call is followed with a server-generated request ID once request ID logging is added, plus each AI call's status and code.
 
 ### 4. Runbooks
 
@@ -122,9 +122,9 @@ Every recurring failure mode earns three lines: what it is, the first check, and
 **Minimum viable runbook (three lines):**
 
 ```markdown
-# Runbook: uploads failing with 503
-**Means:** the document pipeline or the AI backup behind it is erroring.
-**First check:** Render Logs filtered by `document_pipeline_failed`, grouped by `errorName`; then `curl -sS https://mortar-d18f.onrender.com/api/health` for `ok` and `commit`.
+# Runbook: document uploads returning no_match after pipeline error
+**Means:** `POST /api/documents` (`server/src/documents/routes.ts`) caught an error in the document pipeline, logged `document pipeline failed`, and answered `201` with `outcome: 'no_match'`.
+**First check:** Render Logs filtered for `document pipeline failed`; then `curl -sS https://mortar-d18f.onrender.com/api/health` for `ok` and `commit`.
 **Tell:** the team chat with a screenshot and the failing page link.
 ```
 

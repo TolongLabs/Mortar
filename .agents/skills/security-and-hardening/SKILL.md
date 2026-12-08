@@ -103,7 +103,7 @@ If you cannot name the trust boundaries for a feature, you are not ready to secu
 - **Never derive access from an AI suggestion** or a law firm's name: only confirmed case data decides (`scopeSnapshot`, `canAccessBooking`, `currentCaseAssignee`)
 - **Never use `eval()` or `innerHTML`** with user-provided data
 - **Never expose stack traces** or raw database errors to users (SQLSTATE classes map to statuses; Postgres text stays server-side)
-- **Never put a server key in the frontend or a `VITE_*` variable** (`DATABASE_URL`, `TYPESAFE_API_KEY`, `JEV_PROXY_KEY`, `GEMINI_API_KEY` are read by the Bun server only)
+- **Never put a server key in the frontend or a `VITE_*` variable** (`DATABASE_URL`, `TYPESAFE_API_KEY`, `JEV_PROXY_KEY`, `GEMINI_API_KEY` are read only by the Bun server and workspace CLI scripts, never in the frontend)
 
 ## Hardening controls
 
@@ -129,14 +129,14 @@ Pattern: [Authentication](references/hardening-patterns.md#broken-authentication
 
 - Security headers on every response; document file bytes send `content-security-policy: sandbox` with `cache-control: private, no-store` (`docs/architecture/api.md`). Start any CSP from `default-src 'self'` and tighten it, never loosen it.
 - One Bun process serves the SPA and `/api/*` on the same origin (`docs/architecture/system.md`). Keep it that way: no wildcard origins, no credentials for origins from configuration you do not control.
-- Strip sensitive fields before any response (`withMaskedContact`, anonymous inventory, the export type). Error bodies are a code; internals go to server logs only, and only as names, statuses, and codes.
+- Strip sensitive fields before any response (`withMaskedContact`, anonymous inventory, the export type). Error bodies carry an HTTP status and plain `{ error: message }` text; internals go to server logs only, and only as names, statuses, and codes.
 
 Patterns: [Misconfiguration](references/hardening-patterns.md#security-misconfiguration), [Sensitive data exposure](references/hardening-patterns.md#sensitive-data-exposure).
 
 ### Input validation and uploads
 
-- Validate at the boundary with explicit guards: allowlisted shape, lengths, enums, date formats. Reject with a `400` and a code; downstream code uses only the checked value.
-- Never return raw internals in a validation error: answer with field names and a code only.
+- Validate at the boundary with explicit guards: allowlisted shape, lengths, enums, date formats. Reject with `400` and plain `{ error: message }` text; downstream code uses only the checked value.
+- Never return raw internals in a validation error: answer with an HTTP status, field names, and plain `{ error: message }` text only.
 - Cap every size before parsing it, not after: 1,000 import rows, 15 MB documents, 10 MB DXF plans, 5,000 message characters, 1,000 assistant characters with 6 history turns and 4 MB images (`docs/architecture/api.md`).
 - Uploads: sniff magic bytes and require the extension to match (JPG, PNG, PDF, DOCX; layouts take `.dxf` only), cap size, keep unlinked bytes 72 hours at most.
 
@@ -150,7 +150,7 @@ Pattern: [Rate limiting](references/hardening-patterns.md#rate-limiting).
 
 ### Secrets
 
-Secrets come from the environment or the Render Environment tab, never from code (`.github/CONTRIBUTING.md`, `docs/operations/deployment.md`). `.env.example` is committed with placeholders; real `.env*` files and key material are gitignored; grep the staged diff before committing (`docs/architecture/security-privacy.md`). Nothing secret is prefixed `VITE_` or sent to the browser. **A secret that reaches a remote is compromised the moment it lands: rotate it first, then purge history.**
+Secrets come from the environment or the Render Environment tab, never from code (`.github/CONTRIBUTING.md`, `docs/operations/deployment.md`). `.env.example` is committed with placeholders; real `.env*` files are gitignored; never commit key files such as `*.pem` or `*.key`; grep the staged diff before committing (`docs/architecture/security-privacy.md`). Nothing secret is prefixed `VITE_` or sent to the browser. **A secret that reaches a remote is compromised the moment it lands: rotate it first, then purge history.**
 
 Pattern: [Secrets management](references/hardening-patterns.md#secrets-management).
 
@@ -158,7 +158,7 @@ Pattern: [Secrets management](references/hardening-patterns.md#secrets-managemen
 
 1. **Find the installation boundary and manager.** Here that is Bun at the workspace root, pinned by `packageManager` in `package.json`, with `bun.lock` as the one lockfile and `bun install --frozen-lockfile` in CI. Stop on any disagreement or a competing lockfile.
 2. **Read a package before adding it there.** Review new dependencies, lockfile diffs, and `overrides` changes together: ownership, maintenance, release age, provenance, transitive graph (A06, LLM03).
-3. **Run `bun run audit` before every merge.** `scripts/audit.ts` fails on any high or critical advisory outside `IGNORED`, and fails when an ignored advisory stops being reported so stale entries leave. Document every deferral with a reason, an issue, and a review date. Never apply forced remediation blindly: preview, read changelogs, test each upgrade.
+3. **Run `bun run audit` before every merge.** `scripts/audit.ts` fails on any high or critical advisory outside `IGNORED`, and fails when an ignored advisory stops being reported so stale entries leave. Document every deferral in `IGNORED` with an `id`, a `reason`, and a tracking `issue` (`scripts/audit.ts`). Never apply forced remediation blindly: preview, read changelogs, test each upgrade.
 4. **Audits only match known advisories.** They do not catch a newly malicious or typosquatted package. The weekly `Audit` workflow (`docs/architecture/deploy-ci.md`) catches new advisories between pull requests; Dependabot opens one grouped update a month (`.github/CONTRIBUTING.md`).
 
 Triage decision tree: [Dependency audit triage](references/hardening-patterns.md#dependency-audit-triage).
@@ -180,7 +180,7 @@ Classification table: [Data classification](references/hardening-patterns.md#dat
 
 Calling a model (Jev, Gemini, document backup) adds a new attack surface; map it to the [OWASP Top 10 for LLM Applications (2025)](https://genai.owasp.org/llm-top-10/):
 
-- **Model output is untrusted input** (LLM05). A Jev extraction or a document reading stages a provisional event, never a confirmed one. Never pass model output into `eval`, SQL, a shell, `innerHTML`, or a file path; parse defensively, validate against the domain rules, then encode.
+- **Model output is untrusted input** (LLM05). A Jev extraction or an AI-assisted document reading (`ai: true` in `decide()`) stages a provisional event, never a confirmed one; only deterministic script-read documents that pass all six sure-rule checks auto-apply with a 24-hour undo window. Never pass model output into `eval`, SQL, a shell, `innerHTML`, or a file path; parse defensively, validate against the domain rules, then encode.
 - **Prompts can be hijacked** (LLM01). Untrusted text in the context (a message body, a document, a fetched page) can carry instructions. The system prompt is not a security boundary; enforce permissions in code. Assistant tools read through `scopeSnapshot`, and message bodies reach the model fenced as untrusted data.
 - **Keep secrets, other profiles' data, and the full system prompt out of the context window** (LLM02, LLM07); scope tool permissions, validate every tool argument, and confirm destructive actions (LLM06); cap the assistant at 4 tool rounds under one 30-second deadline with per-IP and per-day rate limits (LLM10).
 
@@ -235,7 +235,7 @@ After implementing security-relevant code:
 - [ ] All user input validated at system boundaries, with sizes capped before parsing
 - [ ] Session checked on every protected endpoint, on the server, with a test for the refused case
 - [ ] Role and booking access checked on every gated route, with a test for the refused case
-- [ ] Error responses expose codes, never internal details
+- [ ] Error responses return an HTTP status and plain `{ error: message }` text, never internal details
 - [ ] Uploaded bytes checked (type, size, extension match) and purged on schedule
 - [ ] Model output validated and encoded before use, and staged as provisional
 - [ ] Buyer data classified, minimized to a stated purpose, with a retention limit

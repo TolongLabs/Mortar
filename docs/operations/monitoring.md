@@ -59,13 +59,17 @@ The incident runbook (`docs/operations/incident-runbook.md`) orders the triage: 
 
 Every workflow in `.github/workflows/` (full table in `docs/architecture/deploy-ci.md`):
 
-| Workflow                  | Trigger                                                   | What it watches                                                                                                                         |
-| ------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `ci.yml` (`CI`)           | Push to `main`, all pull requests                         | Gitleaks secret scan, `bun run verify` (lint, format check, typecheck, tests with Postgres 17, floor guard), `bun run build`, PR header |
-| `audit.yml` (`Audit`)     | Weekly Mondays `00:17 UTC`, `workflow_dispatch` on `main` | `bun run audit` catches new advisories between pull requests                                                                            |
-| `release.yml` (`Release`) | Push to `main`, `workflow_dispatch`                       | Maintains the release PR, tags and `CHANGELOG.md`; deploys are not tied to releases                                                     |
+| Workflow                                    | Trigger                                                     | What it watches                                                                                                                         |
+| ------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `ci.yml` (`CI`)                             | Push to `main`, all pull requests                           | Gitleaks secret scan, `bun run verify` (lint, format check, typecheck, tests with Postgres 17, floor guard), `bun run build`, PR header |
+| `audit.yml` (`Audit`)                       | Weekly Mondays `00:17 UTC`, `workflow_dispatch` on `main`   | `bun run audit` catches new advisories between pull requests                                                                            |
+| `release.yml` (`Release`)                   | Push to `main`, `workflow_dispatch`                         | Maintains the release PR, tags and `CHANGELOG.md`; deploys are not tied to releases                                                     |
+| `pr-header.yml` (`PR header`)               | Non-draft pull request `edited` targeting `main`            | Re-checks the pull request body with `bun scripts/pr-header.ts`                                                                         |
+| `uptime.yml` (`Uptime`)                     | Every 6 hours (`cron: '17 */6 * * *'`), `workflow_dispatch` | Polls `/` and `/api/health` and checks `.ok == true and .db == true`                                                                    |
+| `assign-issues.yml` (`Assign issues`)       | Issue `opened` or `reopened` with no assignee               | Assigns `area:*` issues to `AlaskanTuna`, or to the author when assignable                                                              |
+| `milestone-issues.yml` (`Milestone issues`) | Issue `opened`, `reopened`, `milestoned`, `demilestoned`    | Adds `needs-milestone` and lists open milestones on unmilestoned open issues; removes it once milestoned                                |
 
-There is no scheduled uptime workflow in this repository: no file under `.github/workflows/` polls the live demo, and no external keep-awake pinger is configured here. A red `CI` run on `main` holds all subsequent Render deploys until it is green (`docs/operations/incident-runbook.md`).
+`.github/workflows/uptime.yml` polls `https://mortar-d18f.onrender.com/` and `https://mortar-d18f.onrender.com/api/health` every 6 hours (`cron: '17 */6 * * *'`) and checks `.ok == true and .db == true`. No external third-party keep-awake pinger is configured in this repository. A red `CI` run on `main` holds all subsequent Render deploys until it is green (`docs/operations/incident-runbook.md`).
 
 ## What is not monitored
 
@@ -73,5 +77,4 @@ State only what the repository shows; each gap below is enforced by nothing and 
 
 - **Backup freshness.** The database host keeps days of point-in-time history rather than years; the 7-year retention rule needs regular external backups, and no job takes or verifies them (`docs/architecture/security-privacy.md`).
 - **Retention timers.** The application enforces no 7-year timer or automated archival; unlinked document bytes purge after 72 hours via `purgeUnlinkedDocuments` (`server/src/index.ts`), which is the only scheduled sweep in the server.
-- **Audit chain integrity.** Event rows form a hash chain with no scheduled verification command; rows written before chain support carry null hashes (`docs/architecture/security-privacy.md`).
-- **Provider quotas.** Gemini free-tier `429` rate limits and Jev timeouts surface as `503` fallbacks with scripted answers, not as alerts; the `RateLimiter` in `server/src/assistant/guardrails.ts` returns `429` until the window resets (`docs/operations/incident-runbook.md`).
+- **Provider quotas.** Jev timeouts fall back silently to cached or neutral `200` answers (`packages/jev/src/service.ts`), while Gemini `429` errors return `503` on `POST /api/assistant` or an SSE `error` event on `POST /api/assistant/stream` and fall back to scripted `askBrain` answers in `AskPanel`, not alerts; the `RateLimiter` in `server/src/assistant/guardrails.ts` returns `429` until the window resets (`docs/operations/incident-runbook.md`).

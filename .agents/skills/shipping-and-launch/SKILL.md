@@ -42,7 +42,7 @@ Merging and rolling back are outward-facing. An agent prepares them and says exa
 - [ ] Code reviewed and approved
 - [ ] No TODO comments that should be resolved before launch (the floor guard fails on a new TODO: `docs/agents/rules.md`)
 - [ ] No debugging output in production code
-- [ ] Error handling covers expected failure modes, and error bodies carry a code, never internals (`server/src/util.ts`, `docs/architecture/api.md`)
+- [ ] Error handling covers expected failure modes, and error bodies carry a plain `{ error: message }` string, never internals (`server/src/util.ts`, `docs/architecture/api.md`)
 
 ### Privacy
 
@@ -117,14 +117,14 @@ Health (/api/health):
 Render (Logs and Events tabs):
 ├── Startup errors and failed health checks
 ├── Postgres errors
-└── Structured server log lines by requestId and event name
+└── Server console lines (`jev:` boot mode, `ask mortar:` errors, document purge and pipeline errors)
 ```
 
 The `observability-and-instrumentation` skill covers how each signal is emitted without buyer data.
 
 ### Error reporting
 
-There is no error tracker. The server answers with an `{ error }` code and logs internals server-side only (`docs/architecture/api.md`); raw Postgres errors and stack traces never reach the browser (`.claude/rules/server.md`). Report an error, never the context around it.
+There is no error tracker. The server answers with a plain `{ error: message }` string and logs internals server-side only (`docs/architecture/api.md`); raw Postgres errors and stack traces never reach the browser (`.claude/rules/server.md`). Report an error, never the context around it.
 
 ### Post-merge verification
 
@@ -170,7 +170,7 @@ Schema migrations apply idempotently on startup, so a bad migration is fixed for
 - What to do when the live demo breaks: `docs/operations/incident-runbook.md`
 - Add and Delete Demo Data: `docs/operations/demo-data.md`
 - The journey of a change, branches, and merging: `.github/CONTRIBUTING.md`
-- The alerting rules and how each signal is emitted: `observability-and-instrumentation`
+- How signals are emitted without buyer data: `observability-and-instrumentation`
 - Security checks before launch: `security-and-hardening`
 
 ## Common rationalizations
@@ -201,7 +201,7 @@ Before merging:
 - [ ] The pre-merge checklist above is green
 - [ ] The rollback plan names the revert path for what ships
 - [ ] Logging is in place for the changed flow
-- [ ] The other founder knows (for high-risk changes)
+- [ ] The team knows in team chat (for high-risk changes)
 
 After merging:
 

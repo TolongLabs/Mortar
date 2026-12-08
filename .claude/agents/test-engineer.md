@@ -38,7 +38,7 @@ Root `bun run test` (`package.json`) runs `bun run --filter '*' test && bun run 
 
 ## Writing tests here
 
-- **Synthetic data only (`docs/agents/invariants.md`):** Use synthetic ICs (`000000-00-XXXX`), phones (`+60 00-000 XXXX`), and existing fixtures (`generate` in `packages/core/src/sim/generate.ts`, `STORIES` in `packages/core/src/fixtures/stories.ts`, `PLAYBOOKS` in `packages/core/src/fixtures/playbooks.ts`, `server/src/documents/__tests__/files.ts` and `harness.ts`). Never put real buyer records in tests or assertions.
+- **Synthetic data only (`docs/agents/invariants.md`):** Use synthetic ICs (`000000-00-XXXX`), phones (`+60 00-000 XXXX`), and existing fixtures (`generate` in `packages/core/src/sim.ts` or `generateDataset` in `packages/core/src/sim/generate.ts`, `STORIES` in `packages/core/src/fixtures/stories.ts`, `PLAYBOOKS` in `packages/core/src/fixtures/playbooks.ts`, `server/src/documents/__tests__/files.ts` and `harness.ts`). Never put real buyer records in tests or assertions.
 - **No live network or LLM calls:** Route tests in `server/src/__tests__/app.test.ts` pass an in-memory `Database` fake and stub `JevService`; assistant tests (`server/src/assistant/__tests__/assistant.test.ts`) inject `fetchImpl`; Jev tests (`packages/jev/src/`) stub `client`.
 - **Determinism and temporal bounds:** `packages/core` tests pin `REFERENCE_DATE` (`2026-09-18`), assert no generated event has `occurredAt` or `recordedAt` after `REFERENCE_DATE`, verify `backtest` isolation at `cutoffDate`, and assert exact Wilson/Poisson-binomial values and missing-history handling (`sim.test.ts`, `sim/*.test.ts`).
 - **Frontend jsdom boundaries (`docs/agents/notes.md`):**
