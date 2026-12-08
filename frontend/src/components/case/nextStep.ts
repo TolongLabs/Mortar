@@ -13,7 +13,7 @@
  * what a button raises when a person picks the other.
  */
 
-import { ballInCourt } from '@mortar/core'
+import { SPA_APPOINTMENT_MISSED, ballInCourt } from '@mortar/core'
 import { currentCaseAssignee } from '@mortar/core'
 import type {
   Booking,
@@ -84,9 +84,12 @@ export function nextStepFor(
     }
   }
 
+  // shortcut: a missed SPA appointment is the one legal case that names its own recovery move.
+  const missed =
+    ball.nextMove === 'escalate_legal' && summary.stallReasons.some((r) => r.startsWith(SPA_APPOINTMENT_MISSED))
   const defaultStep = stepFor(
     ball.nextMove,
-    labels[ball.nextMove],
+    missed ? 'Reschedule Missed SPA Signing' : labels[ball.nextMove],
     defaultOwnerRole(booking, summary, ball.nextMove),
     document
   )
