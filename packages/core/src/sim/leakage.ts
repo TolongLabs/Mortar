@@ -62,7 +62,7 @@ export interface Leakage {
  * motion. The order is a judgement, stated here rather than buried, and it is
  * the only judgement in this module.
  */
-const CAUSE_RULES: { cause: string; hit: (kinds: ReadonlySet<CaseEvent['kind']>) => boolean }[] = [
+export const CAUSE_RULES: { cause: string; hit: (kinds: ReadonlySet<CaseEvent['kind']>) => boolean }[] = [
   { cause: 'Loan Rejected', hit: (k) => k.has('loan_rejected') },
   { cause: 'Buyer Withdrew', hit: (k) => k.has('buyer_withdrew') },
   { cause: 'Valuation Shortfall', hit: (k) => k.has('valuation_shortfall') },

@@ -173,7 +173,13 @@ export function blockerIcon(stallReasons: readonly string[], document?: Document
   if (text.includes('concern')) return UserRound
   if (document) return FileWarning
   if (text.includes('document') || text.includes('payslip') || text.includes('outstanding')) return FileWarning
-  if (text.includes('bank') || text.includes('application') || text.includes('undecided') || text.includes('valuation'))
+  if (
+    text.includes('bank') ||
+    text.includes('not decided') ||
+    text.includes('application') ||
+    text.includes('undecided') ||
+    text.includes('valuation')
+  )
     return Landmark
   if (text.includes('spa') || text.includes('appointment')) return FileSignature
   return Clock
