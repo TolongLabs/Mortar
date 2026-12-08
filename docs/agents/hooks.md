@@ -27,7 +27,7 @@ Mortar has no `PreToolUse`, `PostToolUse`, `Stop` or `UserPromptExpansion` hooks
 
 Husky (`.husky/`) runs two git hooks on every commit. `bun install` sets them up.
 
-- **pre-commit** refuses a commit that stages `graphify-out/`, unless it is a merge commit whose copy equals the merged commit's (`scripts/graph-in-commit.sh`). It then scans staged changes with Gitleaks when Gitleaks is installed, and runs `lint-staged` (ESLint `--fix` and Prettier).
+- **pre-commit** scans staged changes with Gitleaks when Gitleaks is installed, and runs `lint-staged` (ESLint `--fix` and Prettier).
 - **commit-msg** runs commitlint against Conventional Commits.
 
 CI runs `bun run verify` on every pull request. Still run it before every push, and rely on the hooks for commits.

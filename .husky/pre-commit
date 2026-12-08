@@ -1,4 +1,3 @@
-sh scripts/graph-in-commit.sh || exit 1
 
 # Scan staged changes for secrets. CI scans every pull request too, so a
 # machine without Gitleaks warns here instead of blocking the commit.

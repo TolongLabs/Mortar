@@ -2,4 +2,3 @@
 # command line, and vendored skills stay byte-diffable against upstream, so a
 # CRLF checkout on Windows would break all three.
 * text=auto eol=lf
-graphify-out/** linguist-generated

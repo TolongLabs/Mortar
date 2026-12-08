@@ -34,7 +34,7 @@ A missing part of the spec counts as Important when it is one of these, or when 
 
 - What `bun run check` already checks: lint, formatting, house style, types and tests.
 - A name, file name or wording that differs from the plan while the behaviour matches it.
-- Generated files: `graphify-out/` and `bun.lock`.
+- Generated files: `bun.lock` and `CHANGELOG.md`.
 
 ## Evidence and the summary
 
