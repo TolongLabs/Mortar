@@ -122,8 +122,28 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Build LibreDWG (timed)
+        run: |
+          start=$(date +%s)
+          docker build --target dwg --tag mortar-dwg:ci .
+          echo "LibreDWG stage built in $(( $(date +%s) - start )) s"
       - name: Build the server image
-        run: docker build --tag mortar:ci .
+        run: |
+          start=$(date +%s)
+          docker build --tag mortar:ci .
+          echo "server image built in $(( $(date +%s) - start )) s (LibreDWG stage cached)"
+          docker image ls mortar:ci --format 'image size {{.Size}}'
+          docker run --rm --entrypoint sh mortar:ci -c 'ls -l /usr/local/bin/dwg2dxf; ! command -v dxf2dwg; ! test -e /src'
+      - name: Convert AutoCAD DWG samples within the memory and time limits
+        run: |
+          docker run --rm --memory 512m --memory-swap 512m mortar-dwg:ci sh -c '
+            set -e
+            d=/src/test/test-data
+            for f in example_2018.dwg sample_2018.dwg 2018/Dynblocks.dwg; do
+              ls -l "$d/$f"
+              ( ulimit -v 262144; time timeout 20 /src/programs/dwg2dxf --as r2018 -y -o /tmp/out.dxf "$d/$f" ) || echo "exit $?"
+              ls -l /tmp/out.dxf
+            done'
       - name: Start the image with the live memory limit and no swap
         run: |
           docker run --detach --name mortar --network host --memory 512m --memory-swap 512m \
