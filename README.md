@@ -259,7 +259,7 @@ Every push to `main` deploys automatically to Render, in Singapore, once its CI 
 | Frontend | React 19, react-router 7, Vite 6, TypeScript               |
 | Backend  | Bun HTTP server, `@mortar/core` and `@mortar/jev`          |
 | Database | Postgres, schema and seed applied on first boot            |
-| Tooling  | Bun 1.3.14 workspaces (`frontend`, `packages/*`, `server`) |
+| Tooling  | Bun 1.4.2 workspaces (`frontend`, `packages/*`, `server`)  |
 | Styling  | Tailwind CSS 4, shadcn/ui (Radix)                          |
 | Charts   | Recharts 3                                                 |
 | 3D       | three.js 0.186, React Three Fiber 9, drei 10 (Sales Chart) |
@@ -367,7 +367,7 @@ Released under the [MIT License](LICENSE).
 [React-url]: https://react.dev/
 [Vite-badge]: https://img.shields.io/badge/Vite_6-646CFF?style=for-the-badge&logo=vite&logoColor=white
 [Vite-url]: https://vite.dev/
-[Bun-badge]: https://img.shields.io/badge/Bun_1.3.14-000000?style=for-the-badge&logo=bun&logoColor=white
+[Bun-badge]: https://img.shields.io/badge/Bun_1.4.2-000000?style=for-the-badge&logo=bun&logoColor=white
 [Bun-url]: https://bun.sh/
 [Tailwind-badge]: https://img.shields.io/badge/Tailwind_CSS_4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white
 [Tailwind-url]: https://tailwindcss.com/

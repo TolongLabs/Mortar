@@ -18,10 +18,10 @@ Contents:
   </picture>
 </p>
 
-The root `Dockerfile` uses a multi-stage build based on `oven/bun:1.3.14-alpine`:
+The root `Dockerfile` uses a multi-stage build based on `oven/bun:1.4.2-alpine`:
 
 ```dockerfile
-FROM oven/bun:1.3.14-alpine AS build
+FROM oven/bun:1.4.2-alpine AS build
 WORKDIR /app
 # The prepare script installs git hooks; there is no .git in the image, so skip it.
 ENV HUSKY=0
@@ -35,7 +35,7 @@ RUN bun install --frozen-lockfile
 COPY . .
 RUN bun run build
 
-FROM oven/bun:1.3.14-alpine
+FROM oven/bun:1.4.2-alpine
 WORKDIR /app
 ENV NODE_ENV=production
 # node_modules carries the @mortar/* workspace symlinks; all of packages/ ships so a
@@ -72,14 +72,14 @@ Secrets are never passed through GitHub Actions or command-line arguments.
 
 Every workflow in `.github/workflows/`:
 
-| Workflow                                    | Triggers                                                                | Job                                                                                                                                                                                                                                                                  |
-| ------------------------------------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ci.yml` (`CI`)                             | Push to `main`, all pull requests                                       | Runs with a `postgres:17` service container (`TEST_DATABASE_URL`); runs Gitleaks `8.30.1` commit scan (`.gitleaks.toml`), `bun install --frozen-lockfile`, `bun run audit` (PRs only), `bun run verify`, `bun run build`, and `bun scripts/pr-header.ts` (PRs only). |
-| `audit.yml` (`Audit`)                       | Weekly Mondays `00:17 UTC` (`08:17 MYT`), `workflow_dispatch` on `main` | Runs `bun run audit` (`scripts/audit.ts`) against `main` to catch new advisories between pull requests.                                                                                                                                                              |
-| `release.yml` (`Release`)                   | Push to `main`, `workflow_dispatch`                                     | Runs `googleapis/release-please-action` (`release-please-config.json`, `.release-please-manifest.json`) to maintain the release PR, tag `vX.Y.Z`, and update `CHANGELOG.md`. Deploys are not tied to releases; merges to `main` deploy via `ci.yml`.                 |
-| `pr-header.yml` (`PR header`)               | Pull request `edited` on `main` (non-draft)                             | Re-checks the pull request body with `bun scripts/pr-header.ts`.                                                                                                                                                                                                     |
-| `assign-issues.yml` (`Assign issues`)       | Issue `opened` or `reopened` with no assignee                           | Assigns `area:*` issues to `AlaskanTuna`, or otherwise to the issue author when assignable.                                                                                                                                                                          |
-| `milestone-issues.yml` (`Milestone issues`) | Issue `opened`, `reopened`, `milestoned`, `demilestoned`                | Adds `needs-milestone` and lists open milestones on unmilestoned open issues; removes the label once a milestone is assigned.                                                                                                                                        |
+| Workflow                                    | Triggers                                                                | Job                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ------------------------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ci.yml` (`CI`)                             | Push to `main`, all pull requests                                       | Runs with a `postgres:17` service container (`TEST_DATABASE_URL`); runs Gitleaks `8.30.1` commit scan (`.gitleaks.toml`), `bun install --frozen-lockfile`, `bun run audit` (PRs only), `bun run verify`, `bun run build`, and `bun scripts/pr-header.ts` (PRs only). A second job, `image`, builds the root `Dockerfile`, starts it with 512 MB and no swap as the live instance runs, and uploads scanned documents with `scripts/image-smoke.sh`. |
+| `audit.yml` (`Audit`)                       | Weekly Mondays `00:17 UTC` (`08:17 MYT`), `workflow_dispatch` on `main` | Runs `bun run audit` (`scripts/audit.ts`) against `main` to catch new advisories between pull requests.                                                                                                                                                                                                                                                                                                                                             |
+| `release.yml` (`Release`)                   | Push to `main`, `workflow_dispatch`                                     | Runs `googleapis/release-please-action` (`release-please-config.json`, `.release-please-manifest.json`) to maintain the release PR, tag `vX.Y.Z`, and update `CHANGELOG.md`. Deploys are not tied to releases; merges to `main` deploy via `ci.yml`.                                                                                                                                                                                                |
+| `pr-header.yml` (`PR header`)               | Pull request `edited` on `main` (non-draft)                             | Re-checks the pull request body with `bun scripts/pr-header.ts`.                                                                                                                                                                                                                                                                                                                                                                                    |
+| `assign-issues.yml` (`Assign issues`)       | Issue `opened` or `reopened` with no assignee                           | Assigns `area:*` issues to `AlaskanTuna`, or otherwise to the issue author when assignable.                                                                                                                                                                                                                                                                                                                                                         |
+| `milestone-issues.yml` (`Milestone issues`) | Issue `opened`, `reopened`, `milestoned`, `demilestoned`                | Adds `needs-milestone` and lists open milestones on unmilestoned open issues; removes the label once a milestone is assigned.                                                                                                                                                                                                                                                                                                                       |
 
 ## Technical risks
 

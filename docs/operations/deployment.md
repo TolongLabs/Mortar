@@ -26,7 +26,7 @@ Render uses a build filter that ignores `docs/**` and `**/*.md`, so a commit tha
 
 ## Render service settings
 
-The live demo runs as a single Render web service, `mortar-server`, built from the root `Dockerfile` (`oven/bun:1.3.14-alpine` build and runtime stages). One Bun process (`bun server/src/index.ts`) serves both `/api/*` and the compiled `frontend/dist` assets on port `8080`.
+The live demo runs as a single Render web service, `mortar-server`, built from the root `Dockerfile` (`oven/bun:1.4.2-alpine` build and runtime stages). One Bun process (`bun server/src/index.ts`) serves both `/api/*` and the compiled `frontend/dist` assets on port `8080`.
 
 | Setting                    | Value                                                                                             |
 | -------------------------- | ------------------------------------------------------------------------------------------------- |
