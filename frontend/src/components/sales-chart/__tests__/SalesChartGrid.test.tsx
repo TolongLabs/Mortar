@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, test, vi } from 'vitest'
 import { chartUnits, DEFAULT_PROJECT_SETTINGS } from '@mortar/core'
 import { SalesChartGrid } from '../SalesChartGrid'
@@ -32,7 +32,9 @@ describe('SalesChartGrid', () => {
     expect(buttons.filter((b) => b.tabIndex === 0)).toHaveLength(1)
     const first = buttons.find((b) => b.tabIndex === 0)!
     expect(first.getAttribute('aria-label')).toBe('A-03A-01, Available')
-    first.focus()
+    act(() => {
+      first.focus()
+    })
     fireEvent.keyDown(first, { key: 'ArrowRight' })
     expect(document.activeElement?.getAttribute('aria-label')).toBe('A-03A-02, Available')
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' })
@@ -71,7 +73,9 @@ describe('SalesChartGrid', () => {
       <SalesChartGrid units={units} lit={null} selected={null} onSelect={vi.fn()} onHover={vi.fn()} />
     )
     const last = screen.getByRole('button', { name: 'B-03-02, Available' })
-    last.focus()
+    act(() => {
+      last.focus()
+    })
     const smaller = units.filter((u) => u.block === 'A')
     rerender(<SalesChartGrid units={smaller} lit={null} selected={null} onSelect={vi.fn()} onHover={vi.fn()} />)
     expect(screen.getAllByRole('button').filter((b) => b.tabIndex === 0)).toHaveLength(1)
@@ -80,5 +84,29 @@ describe('SalesChartGrid', () => {
   test('tells a phone that more blocks sit to the side', () => {
     setup()
     expect(screen.getByText('Swipe Sideways For More Blocks.')).toBeTruthy()
+  })
+
+  test('shows a tooltip on hover or focus and holds it across the cell gap', () => {
+    vi.useFakeTimers()
+    try {
+      setup()
+      const a = screen.getByRole('button', { name: 'A-03-01, Needs Action' })
+      const b = screen.getByRole('button', { name: 'A-03-02, Available' })
+      fireEvent.mouseEnter(a)
+      expect(screen.getByRole('tooltip').textContent).toContain('A-03-01')
+      expect(screen.getByRole('tooltip').textContent).toContain('Nurul Aina’s Desk')
+      fireEvent.mouseLeave(a)
+      expect(screen.getByRole('tooltip').textContent).toContain('A-03-01')
+      fireEvent.mouseEnter(b)
+      expect(screen.getByRole('tooltip').textContent).toContain('A-03-02')
+      expect(screen.getByRole('tooltip').textContent).toContain('No Booking Holds This Unit')
+      fireEvent.mouseLeave(b)
+      act(() => {
+        vi.advanceTimersByTime(150)
+      })
+      expect(screen.queryByRole('tooltip')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

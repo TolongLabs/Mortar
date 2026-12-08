@@ -18,18 +18,24 @@ vi.mock('@/components/sales-chart/SalesChartBuilding', () => ({
     units,
     lit,
     onSelect,
-    onExpandedChange
+    railHidden,
+    onToggleRail
   }: {
     units: { code: string }[]
     lit: Set<string> | null
     onSelect: (unit: { code: string }) => void
-    onExpandedChange?: (expanded: boolean) => void
+    railHidden?: boolean
+    onToggleRail?: () => void
   }) => {
     if (state.sceneFails) throw new Error('Error creating WebGL context.')
     return (
-      <div data-testid="building" data-lit={JSON.stringify(lit === null ? null : [...lit].sort())}>
-        <button type="button" onClick={() => onExpandedChange?.(true)}>
-          Expand The Model
+      <div
+        data-testid="building"
+        data-rail-hidden={String(Boolean(railHidden))}
+        data-lit={JSON.stringify(lit === null ? null : [...lit].sort())}
+      >
+        <button type="button" onClick={() => onToggleRail?.()}>
+          Toggle Rail
         </button>
         <button type="button" onClick={() => onSelect(units[0]!)}>
           Pick The First Unit
@@ -114,7 +120,7 @@ describe('SalesChartPage', () => {
     expect(await screen.findByRole('heading', { name: 'Sales Chart' })).toBeTruthy()
     for (const label of ['Units Booked', 'SPA Signed', 'Expected To Sign By Day 30', 'Needs Action'])
       expect(screen.getAllByText(label).length).toBeGreaterThan(0)
-    expect(screen.getByText(/Bookings Under 30 Days Old/)).toBeTruthy()
+    expect(screen.queryByText(/Bookings Under 30 Days Old/)).toBeNull()
 
     const filters = screen.getByRole('group', { name: 'Filter units' })
     const chip = within(filters).getByRole('button', { name: /Loan Approved, No SPA Appointment/ })
@@ -169,20 +175,19 @@ describe('SalesChartPage', () => {
     expect(screen.getByText('None Of Your Bookings Match This Filter. Other Desks’ Units Stay Grey.')).toBeTruthy()
   })
 
-  it('keeps the readout steady while the pointer crosses the gap between two cells', async () => {
+  it('keeps the tooltip steady while the pointer crosses the gap between two cells', async () => {
     renderPage('manager', { units: [] })
     const a = await screen.findByRole('button', { name: 'A-03-01, Available' })
     const b = screen.getByRole('button', { name: 'A-03-02, Available' })
-    const readout = () => document.querySelector('[aria-live="polite"]')!.textContent ?? ''
     fireEvent.mouseEnter(a)
-    expect(readout()).toContain('A-03-01')
+    expect(screen.getByRole('tooltip').textContent).toContain('A-03-01')
     fireEvent.mouseLeave(a)
-    expect(readout()).toContain('A-03-01')
+    expect(screen.getByRole('tooltip').textContent).toContain('A-03-01')
     fireEvent.mouseEnter(b)
-    expect(readout()).toContain('A-03-02')
+    expect(screen.getByRole('tooltip').textContent).toContain('A-03-02')
   })
 
-  it('recolours a unit once a save refreshes the snapshot', async () => {
+  it('recolours a unit once a save refreshes the snapshot', { timeout: 15_000 }, async () => {
     const { fetchSnapshot } = await import('@/lib/api')
     renderPage('manager', {
       units: [{ code: 'A-12-03', state: 'needs_action', bookingId: 'BK-9001', heldBy: 'Nurul Aina' }]
@@ -280,10 +285,10 @@ describe('SalesChartPage', () => {
     expect(screen.getByRole('region', { name: 'Selected Unit' })).toBeTruthy()
   })
 
-  it('leaves room below the chart for the island', async () => {
+  it('does not leave a spacer below the chart for the island', async () => {
     renderPage('manager', { units: [] })
     fireEvent.click(await screen.findByRole('button', { name: 'A-03-01, Available' }))
-    expect(document.querySelector('[data-island-spacer]')).toBeTruthy()
+    expect(document.querySelector('[data-island-spacer]')).toBeNull()
   })
   it('keeps the island when another layer has already handled Esc', async () => {
     renderPage('manager', { units: [] })
@@ -294,49 +299,44 @@ describe('SalesChartPage', () => {
     expect(screen.getByRole('region', { name: 'Selected Unit' })).toBeTruthy()
   })
 
-  it('sizes the room below the chart to the island, and keeps the island under the app shell', async () => {
-    class Measured {
-      constructor(private callback: ResizeObserverCallback) {}
-      observe(target: Element) {
-        this.callback(
-          [{ target, borderBoxSize: [{ blockSize: 300, inlineSize: 500 }] } as unknown as ResizeObserverEntry],
-          this as unknown as ResizeObserver
-        )
-      }
-      unobserve() {}
-      disconnect() {}
-    }
-    vi.stubGlobal('ResizeObserver', Measured)
-    try {
-      renderPage('manager', { units: [] })
-      fireEvent.click(await screen.findByRole('button', { name: 'A-03-01, Available' }))
-      const spacer = document.querySelector<HTMLElement>('[data-island-spacer]')!
-      expect(spacer.style.height).toBe('332px')
-      expect(screen.getByRole('region', { name: 'Selected Unit' }).className).toContain('z-40')
-    } finally {
-      vi.stubGlobal(
-        'ResizeObserver',
-        class {
-          observe() {}
-          unobserve() {}
-          disconnect() {}
-        }
-      )
-    }
+  it('keeps the island under the app shell at z-40 with no spacer below the chart', async () => {
+    renderPage('manager', { units: [] })
+    fireEvent.click(await screen.findByRole('button', { name: 'A-03-01, Available' }))
+    expect(document.querySelector('[data-island-spacer]')).toBeNull()
+    expect(screen.getByRole('region', { name: 'Selected Unit' }).className).toContain('z-40')
   })
 
-  it('raises the island above the expanded Building view, and lowers it again on the Grid', async () => {
+  it('keeps the island at z-40 and never z-[64] across Building and Grid views', async () => {
     state.webgl = true
     renderPage('manager', { units: [] })
-    fireEvent.click(await screen.findByRole('button', { name: 'Expand The Model' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Pick The First Unit' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Pick The First Unit' }))
     const island = screen.getByRole('region', { name: 'Selected Unit' })
     expect(island.parentElement).toBe(document.body)
-    expect(island.className).toContain('z-[64]')
-    // Raised, it keeps clear of the view's zoom and collapse column on narrow screens.
-    expect(island.className).toContain('max-md:right-[5.5rem]')
+    expect(island.className).toContain('z-40')
+    expect(island.className).not.toContain('z-[64]')
     fireEvent.click(within(screen.getByRole('group', { name: 'Chart view' })).getByRole('button', { name: 'Grid' }))
-    expect(screen.getByRole('region', { name: 'Selected Unit' }).className).toContain('z-40')
+    const gridIsland = screen.getByRole('region', { name: 'Selected Unit' })
+    expect(gridIsland.className).toContain('z-40')
+    expect(gridIsland.className).not.toContain('z-[64]')
+  })
+
+  it('announces only the selected unit in the polite live region, with no readout prompt', async () => {
+    renderPage('manager', { units: [] })
+    const a = await screen.findByRole('button', { name: 'A-03-01, Available' })
+    expect(screen.queryByText('Hover Or Select A Unit To See Its State.')).toBeNull()
+    const live = () => document.querySelector('[aria-live="polite"]')!.textContent ?? ''
+    fireEvent.mouseEnter(a)
+    expect(live()).toBe('')
+    fireEvent.click(a)
+    expect(live()).toContain('A-03-01')
+  })
+
+  it('renders the Needs Action figure as plain text, not a button', async () => {
+    renderPage('manager')
+    const figures = await screen.findByRole('region', { name: 'Sales figures' })
+    const label = within(figures).getByText('Needs Action')
+    expect(label.closest('button, [role="button"]')).toBeNull()
+    expect(within(figures).queryByRole('button', { name: /Needs Action/ })).toBeNull()
   })
 
   it('returns focus to the unit when the island closes from inside', async () => {

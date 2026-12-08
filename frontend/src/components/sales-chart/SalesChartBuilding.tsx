@@ -19,6 +19,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type RefObject
 } from 'react'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
@@ -26,10 +27,13 @@ import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import type { ChartUnit } from '@mortar/core'
 import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
 import { modelKey, towerModel, type Box, type TowerModel, type Vec3 } from './towerModel'
 import { sceneColors, type SceneColors } from './sceneColors'
 import { siteModel, type SiteMaterial, type SiteModel } from './siteModel'
-import { ExpandableViewport } from './ExpandableViewport'
+import { BUILDING_OVERLAY_GLASS, ViewControls } from './ViewControls'
+import { clampToBounds } from './panClamp'
+import { UnitTooltip, type TooltipAnchor } from './UnitTooltip'
 import type { PlanJson } from '@mortar/core'
 import type { TowerCam } from './interior/types'
 import { detectTier } from './interior/tier'
@@ -65,12 +69,12 @@ type SalesChartBuildingProps = {
   onHover: (unit: ChartUnit | null) => void
   /** Read out to screen readers in place of the canvas. */
   projectName?: string
-  /** Told when the view opens in, or returns from, its expanded modal. */
-  onExpandedChange?: (expanded: boolean) => void
   /** Told when the camera is inside a unit's interior, so the page can lend its card to the name plate. */
   onInteriorChange?: (inside: boolean) => void
   /** The renovation package on the selected unit's booking, if it has one: such a unit opens Renovated. */
   renovationPackageId?: string | null
+  railHidden: boolean
+  onToggleRail: () => void
 }
 
 type Side = 'front' | 'back'
@@ -85,9 +89,25 @@ const TWEEN_MS = 200
 const DRAG_PX = 4
 const GHOST_OPACITY = 0.1
 const STRUCTURE_GHOST_OPACITY = 0.16
-/** The camera stays between 15° and 75° above the deck. */
-const MIN_POLAR = (15 * Math.PI) / 180
-const MAX_POLAR = (75 * Math.PI) / 180
+/** The camera stays from straight above down to ground level, never below the ground. */
+const MIN_POLAR = 0.01
+const MAX_POLAR = Math.PI / 2 - 0.02
+const LG_MEDIA_QUERY = '(min-width: 1024px)'
+
+function isWideViewport(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia(LG_MEDIA_QUERY).matches
+}
+
+function subscribeWideViewport(onChange: () => void): () => void {
+  if (typeof window.matchMedia !== 'function') return () => {}
+  const list = window.matchMedia(LG_MEDIA_QUERY)
+  list.addEventListener('change', onChange)
+  return () => list.removeEventListener('change', onChange)
+}
+
+function useMinWidthLg(): boolean {
+  return useSyncExternalStore(subscribeWideViewport, isWideViewport, () => false)
+}
 
 /** The colours, re-read whenever the theme class on `<html>` changes. */
 function useSceneColors(): SceneColors {
@@ -165,7 +185,7 @@ type OrbitLike = { target: THREE.Vector3; update: () => void }
  * through the building. A data refresh that only recolours units leaves the
  * camera where the viewer put it.
  */
-/** Where the camera stood when its canvas went away, so Expand and Collapse keep the view. */
+/** Where the camera stood when its canvas went away. */
 type CameraState = { position: THREE.Vector3; target: THREE.Vector3; zoom: number }
 
 function Framing({
@@ -175,6 +195,7 @@ function Framing({
   side,
   nonce,
   resumeRef,
+  tweeningRef,
   paused
 }: {
   paused: boolean
@@ -186,6 +207,8 @@ function Framing({
   nonce: number
   /** Saved on unmount; the next canvas starts from it instead of the preset. */
   resumeRef: RefObject<CameraState | null>
+  /** True while a preset frame or tween is updating the camera, so pan clamping stays out of the way. */
+  tweeningRef: RefObject<boolean>
 }) {
   const shape = modelKey(model)
   const latest = useRef(model)
@@ -244,31 +267,49 @@ function Framing({
       first.current = false
       const saved = resumeRef.current
       resumeRef.current = null
-      camera.position.copy(saved.position)
-      camera.zoom = saved.zoom
-      camera.updateProjectionMatrix()
-      if (controls) {
-        controls.target.copy(saved.target)
-        controls.update()
-      } else camera.lookAt(saved.target)
-      invalidate()
+      tweeningRef.current = true
+      try {
+        camera.position.copy(saved.position)
+        camera.zoom = saved.zoom
+        camera.updateProjectionMatrix()
+        if (controls) {
+          controls.target.copy(saved.target)
+          controls.update()
+        } else camera.lookAt(saved.target)
+        invalidate()
+      } finally {
+        tweeningRef.current = false
+      }
       return
     }
     if (first.current || prefersReducedMotion()) {
       first.current = false
-      apply(1)
+      tweeningRef.current = true
+      try {
+        apply(1)
+      } finally {
+        tweeningRef.current = false
+      }
       return
     }
+    tweeningRef.current = true
     let raf = 0
     const start = performance.now()
     const step = (now: number) => {
       const t = Math.min(1, (now - start) / TWEEN_MS)
       apply(1 - (1 - t) * (1 - t))
-      if (t < 1) raf = requestAnimationFrame(step)
+      if (t < 1) {
+        raf = requestAnimationFrame(step)
+      } else {
+        tweeningRef.current = false
+      }
     }
     raf = requestAnimationFrame(step)
-    return () => cancelAnimationFrame(raf)
-  }, [shape, focus, side, nonce, width, height, get, resumeRef])
+    return () => {
+      cancelAnimationFrame(raf)
+      tweeningRef.current = false
+    }
+  }, [shape, focus, side, nonce, width, height, get, resumeRef, tweeningRef])
 
   useEffect(
     () => () => {
@@ -556,23 +597,140 @@ function LabelProjector({ anchors, labels }: { anchors: Anchor[]; labels: RefObj
   return null
 }
 
+type HoveredTooltip = {
+  unit: ChartUnit
+  anchor: TooltipAnchor
+  panel: { width: number; height: number }
+}
+
+/** Projects the hovered unit's eight corners to screen pixels so a DOM tooltip anchors cleanly over it. */
+function TooltipProjector({
+  unit,
+  box,
+  onProject
+}: {
+  unit: ChartUnit | null
+  box: Box | undefined
+  onProject: (next: HoveredTooltip | null) => void
+}) {
+  const invalidate = useThree((s) => s.invalidate)
+  const point = useMemo(() => new THREE.Vector3(), [])
+  const lastRef = useRef<HoveredTooltip | null>(null)
+  const unitRef = useRef(unit)
+  const boxRef = useRef(box)
+  useEffect(() => {
+    unitRef.current = unit
+    boxRef.current = box
+    if (!unit || !box) lastRef.current = null
+    else invalidate()
+  }, [unit, box, invalidate])
+  useEffect(
+    () => () => {
+      lastRef.current = null
+      onProject(null)
+    },
+    [onProject]
+  )
+  useFrame(({ camera, size }) => {
+    const currentUnit = unitRef.current
+    const currentBox = boxRef.current
+    if (!currentUnit || !currentBox) return
+    let minX = Infinity
+    let maxX = -Infinity
+    let minY = Infinity
+    let maxY = -Infinity
+    let allBehind = true
+    for (const sx of [-1, 1]) {
+      for (const sy of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          point.set(
+            currentBox.center[0] + (sx * currentBox.size[0]) / 2,
+            currentBox.center[1] + (sy * currentBox.size[1]) / 2,
+            currentBox.center[2] + (sz * currentBox.size[2]) / 2
+          )
+          point.project(camera)
+          if (point.z <= 1) allBehind = false
+          const x = ((point.x + 1) / 2) * size.width
+          const y = ((1 - point.y) / 2) * size.height
+          minX = Math.min(minX, x)
+          maxX = Math.max(maxX, x)
+          minY = Math.min(minY, y)
+          maxY = Math.max(maxY, y)
+        }
+      }
+    }
+    if (allBehind) {
+      if (lastRef.current !== null) {
+        lastRef.current = null
+        onProject(null)
+      }
+      return
+    }
+    const next: HoveredTooltip = {
+      unit: currentUnit,
+      anchor: { x: (minX + maxX) / 2, top: minY, bottom: maxY },
+      panel: { width: size.width, height: size.height }
+    }
+    const prev = lastRef.current
+    if (
+      prev &&
+      prev.unit === next.unit &&
+      prev.anchor.x === next.anchor.x &&
+      prev.anchor.top === next.anchor.top &&
+      prev.anchor.bottom === next.anchor.bottom &&
+      prev.panel.width === next.panel.width &&
+      prev.panel.height === next.panel.height
+    ) {
+      return
+    }
+    lastRef.current = next
+    onProject(next)
+  })
+  return null
+}
+
 const MIN_ZOOM = 0.7
 const MAX_ZOOM = 8
 
 /**
- * Zooms only with Ctrl or ⌘ held (a trackpad pinch sends the same), so a plain
- * scroll over the canvas still scrolls the page, as a presenter expects.
+ * Zooms on plain wheel at desktop widths (1024px+), and only with Ctrl or Meta
+ * below that so page scrolling still works. Shifts the target and camera
+ * together so the ground point under the pointer stays fixed.
  */
 function WheelZoom() {
   const get = useThree((s) => s.get)
   const element = useThree((s) => s.gl.domElement)
   useEffect(() => {
+    const raycaster = new THREE.Raycaster()
+    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
+    const ndc = new THREE.Vector2()
+    const before = new THREE.Vector3()
+    const after = new THREE.Vector3()
     const onWheel = (event: WheelEvent) => {
-      if (!event.ctrlKey && !event.metaKey) return
+      if (!isWideViewport() && !event.ctrlKey && !event.metaKey) return
       event.preventDefault()
       const { camera, invalidate } = get()
+      const controls = get().controls as unknown as OrbitLike | null
+      const rect = element.getBoundingClientRect()
+      let hitBefore = false
+      if (controls && rect.width > 0 && rect.height > 0) {
+        ndc.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1)
+        plane.constant = -controls.target.y
+        raycaster.setFromCamera(ndc, camera)
+        hitBefore = raycaster.ray.intersectPlane(plane, before) !== null
+      }
       camera.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, camera.zoom * Math.exp(-event.deltaY * 0.002)))
       camera.updateProjectionMatrix()
+      if (controls && hitBefore) {
+        raycaster.setFromCamera(ndc, camera)
+        if (raycaster.ray.intersectPlane(plane, after) !== null) {
+          before.sub(after)
+          before.y = 0
+          controls.target.add(before)
+          camera.position.add(before)
+          controls.update()
+        }
+      }
       invalidate()
     }
     element.addEventListener('wheel', onWheel, { passive: false })
@@ -754,6 +912,7 @@ function Scene({
   side,
   onSelect,
   onHover,
+  onTooltip,
   nonce,
   anchors,
   labels,
@@ -772,6 +931,7 @@ function Scene({
   labels: RefObject<Map<string, HTMLSpanElement>>
   zoomRef: RefObject<((factor: number) => void) | null>
   resumeRef: RefObject<CameraState | null>
+  onTooltip: (tooltip: HoveredTooltip | null) => void
 }) {
   const colors = useSceneColors()
   const cube = useUnitCube()
@@ -785,18 +945,53 @@ function Scene({
   const insideBox = interior ? model.units.get(interior.inside.code) : undefined
   const indexOf = useMemo(() => new Map(units.map((unit, i) => [unit.code, i])), [units])
   const selectedUnit = selected !== null ? units[indexOf.get(selected) ?? -1] : undefined
-  const hoveredUnit = hoverIndex !== null ? units[hoverIndex] : undefined
+  const hoveredUnit = !interior && hoverIndex !== null ? units[hoverIndex] : undefined
+  const activeHoverUnit = hoveredUnit && hoveredUnit.code !== selected ? hoveredUnit : null
+  const activeHoverBox = activeHoverUnit ? model.units.get(activeHoverUnit.code) : undefined
   const filtering = lit !== null
   const hovered = useRef<number | null>(null)
+  const get = useThree((s) => s.get)
+  const boundsRef = useRef(site.bounds)
+  const interiorRef = useRef(interior)
+  const tweeningRef = useRef(false)
+  useEffect(() => {
+    boundsRef.current = site.bounds
+    interiorRef.current = interior
+  }, [site.bounds, interior])
+
+  const handleControlsChange = useCallback(() => {
+    if (interiorRef.current !== null || tweeningRef.current) return
+    const { camera, invalidate } = get()
+    const controls = get().controls as unknown as OrbitLike | null
+    if (!controls) return
+    const clamped = clampToBounds(controls.target, boundsRef.current)
+    const dx = clamped.x - controls.target.x
+    const dz = clamped.z - controls.target.z
+    if (dx === 0 && dz === 0) return
+    controls.target.x = clamped.x
+    controls.target.z = clamped.z
+    camera.position.x += dx
+    camera.position.z += dz
+    camera.updateMatrixWorld()
+    invalidate()
+  }, [get])
 
   const hover = (index: number | null) => {
     if (hovered.current === index) return
     hovered.current = index
-    document.body.style.cursor = index === null ? '' : 'pointer'
     setHoverIndex(index)
-    onHover(index === null ? null : (units[index] ?? null))
+    const unit = index === null ? null : (units[index] ?? null)
+    if (!unit || unit.code === selected) onTooltip(null)
+    onHover(unit)
   }
-  useEffect(() => () => void (document.body.style.cursor = ''), [])
+  useEffect(() => {
+    if (interior && hovered.current !== null) hovered.current = null
+    const canvas = get().gl.domElement
+    canvas.style.cursor = !interior && hoverIndex !== null ? 'pointer' : ''
+    return () => {
+      canvas.style.cursor = ''
+    }
+  }, [get, interior, hoverIndex])
   // A canvas that goes away under the pointer clears the page's hover readout.
   useEffect(
     () => () => {
@@ -833,7 +1028,10 @@ function Scene({
               ? undefined
               : (index) => {
                   const unit = units[index]
-                  if (unit) onSelect(unit)
+                  if (unit) {
+                    onTooltip(null)
+                    onSelect(unit)
+                  }
                 }
           }
         />
@@ -864,6 +1062,7 @@ function Scene({
       ) : null}
 
       <LabelProjector anchors={anchors} labels={labels} />
+      <TooltipProjector unit={activeHoverUnit} box={activeHoverBox} onProject={onTooltip} />
       {interior && insideBox ? (
         <Suspense fallback={null}>
           <UnitInterior
@@ -889,11 +1088,15 @@ function Scene({
 
       <OrbitControls
         makeDefault
-        enablePan={false}
+        enablePan
+        screenSpacePanning={false}
+        mouseButtons={{ LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }}
+        touches={{ ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }}
         enableDamping={false}
         enableZoom={false}
         minPolarAngle={MIN_POLAR}
         maxPolarAngle={MAX_POLAR}
+        onChange={handleControlsChange}
       />
       <WheelZoom />
       <ZoomBridge zoomRef={zoomRef} />
@@ -905,6 +1108,7 @@ function Scene({
         side={side}
         nonce={nonce}
         resumeRef={resumeRef}
+        tweeningRef={tweeningRef}
         paused={interior !== null}
       />
     </>
@@ -923,7 +1127,7 @@ function Segmented<T extends string | null>({
   onPick: (id: T) => void
 }) {
   return (
-    <div role="group" aria-label={label} className="flex rounded-md bg-muted p-0.5">
+    <div role="group" aria-label={label} className={cn('flex p-0.5', BUILDING_OVERLAY_GLASS)}>
       {options.map((option) => (
         <button
           key={option.label}
@@ -956,8 +1160,8 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
 
   const zoomRef = useRef<((factor: number) => void) | null>(null)
   const resumeRef = useRef<CameraState | null>(null)
-  const [expanded, setExpanded] = useState(false)
-  const { onExpandedChange } = props
+  const [tooltip, setTooltip] = useState<HoveredTooltip | null>(null)
+  const isLg = useMinWidthLg()
 
   // Selecting a unit that has a floor plan flies the camera into it.
   const [inside, setInside] = useState<Inside | null>(null)
@@ -966,14 +1170,16 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
   const [preset, setPreset] = useState({ id: '', n: 0 })
   const towerCam = useRef<TowerCam | null>(null)
   const tier = useMemo(() => detectTier(), [])
+  const { selected, onInteriorChange, onHover } = props
   const enter = (found: Inside) => {
     if (!model.units.has(found.code)) return
     setOffer(null)
     setLeaving(false)
     setPreset({ id: '', n: 0 })
+    setTooltip(null)
+    onHover(null)
     setInside(found)
   }
-  const { selected, onInteriorChange } = props
   // Booked units with a package open Renovated, the rest Bare; the viewer's own pick holds for the selected unit.
   const { packages } = useRenovationPackages()
   const offerFor = useMemo(
@@ -1062,152 +1268,132 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
       }
     : null
 
-  const changeExpanded = useCallback(
-    (next: boolean) => {
-      setExpanded(next)
-      onExpandedChange?.(next)
-    },
-    [onExpandedChange]
-  )
-
   return (
-    <ExpandableViewport
-      label={`Building View Of ${props.projectName ?? 'The Project'}`}
-      expanded={expanded}
-      onExpandedChange={changeExpanded}
-      // A selected unit owns the first Escape: it closes the unit, the next one collapses.
-      escapeEnabled={props.selected === null && inside === null}
-      onZoom={(factor) => zoomRef.current?.(factor)}
-    >
-      {(mode) => (
-        <div ref={viewerRef} className={cn('relative', mode === 'expanded' && 'flex h-full flex-col')}>
-          {inside ? null : (
-            <div className="absolute left-0 top-0 z-[1] flex flex-wrap gap-2">
-              <Segmented
-                label="Frame the building"
-                options={blocks}
-                value={focus}
-                onPick={(id) => {
-                  setFocus(id)
-                  reframe()
-                }}
-              />
-              <Segmented
-                label="Side of the building"
-                options={[
-                  { id: 'front' as Side, label: 'Front' },
-                  { id: 'back' as Side, label: 'Back' }
-                ]}
-                value={side}
-                onPick={(id) => {
-                  setSide(id)
-                  reframe()
-                }}
-              />
-            </div>
-          )}
-          {inside || (offer && offer.code === selected) ? null : (
-            <p className="absolute right-0 top-0 z-[1] flex h-8 items-center rounded-md bg-muted px-2.5 text-xs text-muted-foreground max-sm:hidden">
-              Drag To Turn · Ctrl Or ⌘ And Scroll To Zoom
-            </p>
-          )}
-          {offer && offer.code === selected && !inside ? (
-            <button
-              type="button"
-              onClick={() => enter(offer)}
-              className="absolute right-0 top-0 z-[2] h-8 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground outline-none hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              Enter Unit
-            </button>
-          ) : null}
-          <p className="sr-only">
-            Building View Of {props.projectName ?? 'The Project'}. Use The Grid View To Move Between Units By Keyboard.
-          </p>
-          <div
-            aria-hidden="true"
-            className={cn(
-              'relative w-full overflow-hidden',
-              mode === 'expanded'
-                ? 'min-h-0 flex-1'
-                : inside
-                  ? tier === 'phone'
-                    ? 'aspect-[4/3]'
-                    : 'h-[min(70vh,640px)]'
-                  : 'h-[620px]'
-            )}
-          >
-            <div className={cn('pointer-events-none absolute inset-0 z-[1] select-none', inside && 'hidden')}>
-              {anchors.map((anchor) => (
-                <span
-                  key={anchor.key}
-                  ref={(node) => {
-                    if (node) labels.current.set(anchor.key, node)
-                    else labels.current.delete(anchor.key)
-                  }}
-                  className={cn('absolute left-0 top-0 whitespace-nowrap', anchor.className)}
-                  style={{ transform: 'translate(-9999px, -9999px)' }}
-                >
-                  {anchor.text}
-                </span>
-              ))}
-            </div>
-            <Canvas
-              flat
-              shadows="percentage"
-              frameloop="demand"
-              dpr={inside && tier === 'phone' ? [1, 1.5] : [1, 2]}
-              // Measured without transforms, so the expanded modal's zoom-in does not shrink the canvas.
-              resize={{ offsetSize: true }}
-              camera={{ fov: FOV, near: 1, far: 5000, position: [-300, 220, 400] }}
-            >
-              <Scene
-                {...props}
-                model={model}
-                site={site}
-                focus={focus}
-                side={side}
-                nonce={nonce}
-                anchors={anchors}
-                labels={labels}
-                zoomRef={zoomRef}
-                resumeRef={resumeRef}
-                interior={interior}
-              />
-            </Canvas>
-          </div>
-          {inside && tier === 'desktop' ? (
-            <Suspense fallback={null}>
-              <InteriorChrome
-                unit={inside.code}
-                layout={inside.layout}
-                plan={inside.plan}
-                active={preset.id}
-                onPreset={(id) => setPreset((p) => ({ id, n: p.n + 1 }))}
-                onBack={back}
-                renovation={renovation}
-                variant="glass"
-              />
-            </Suspense>
-          ) : null}
-          {inside && tier === 'phone' ? (
-            <Suspense fallback={null}>
-              <div className="pr-12">
-                <InteriorChrome
-                  unit={inside.code}
-                  layout={inside.layout}
-                  plan={inside.plan}
-                  active={preset.id}
-                  onPreset={(id) => setPreset((p) => ({ id, n: p.n + 1 }))}
-                  onBack={back}
-                  renovation={renovation}
-                  variant="plain"
-                />
-              </div>
-            </Suspense>
-          ) : null}
+    <div ref={viewerRef} className="relative h-full">
+      {inside ? null : (
+        <div className="absolute left-3 top-3 z-[1] flex flex-wrap gap-2">
+          <Segmented
+            label="Frame the building"
+            options={blocks}
+            value={focus}
+            onPick={(id) => {
+              setFocus(id)
+              reframe()
+            }}
+          />
+          <Segmented
+            label="Side of the building"
+            options={[
+              { id: 'front' as Side, label: 'Front' },
+              { id: 'back' as Side, label: 'Back' }
+            ]}
+            value={side}
+            onPick={(id) => {
+              setSide(id)
+              reframe()
+            }}
+          />
         </div>
       )}
-    </ExpandableViewport>
+      {offer && offer.code === selected && !inside ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => enter(offer)}
+          className={cn(
+            'absolute right-3 top-3 z-[2] h-8 px-3 text-xs font-medium text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring',
+            BUILDING_OVERLAY_GLASS
+          )}
+        >
+          Enter Unit
+        </Button>
+      ) : null}
+      <p className="sr-only">
+        Building View Of {props.projectName ?? 'The Project'}. Use The Grid View To Move Between Units By Keyboard.
+      </p>
+      <div aria-hidden="true" className="relative h-full w-full overflow-hidden">
+        <div className={cn('pointer-events-none absolute inset-0 z-[1] select-none', inside && 'hidden')}>
+          {anchors.map((anchor) => (
+            <span
+              key={anchor.key}
+              ref={(node) => {
+                if (node) labels.current.set(anchor.key, node)
+                else labels.current.delete(anchor.key)
+              }}
+              className={cn('absolute left-0 top-0 whitespace-nowrap', anchor.className)}
+              style={{ transform: 'translate(-9999px, -9999px)' }}
+            >
+              {anchor.text}
+            </span>
+          ))}
+        </div>
+        <Canvas
+          flat
+          shadows="percentage"
+          frameloop="demand"
+          dpr={inside && tier === 'phone' ? [1, 1.5] : [1, 2]}
+          resize={{ offsetSize: true }}
+          camera={{ fov: FOV, near: 1, far: 5000, position: [-300, 220, 400] }}
+          onContextMenu={(event) => event.preventDefault()}
+        >
+          <Scene
+            {...props}
+            model={model}
+            site={site}
+            focus={focus}
+            side={side}
+            nonce={nonce}
+            anchors={anchors}
+            labels={labels}
+            zoomRef={zoomRef}
+            resumeRef={resumeRef}
+            interior={interior}
+            onTooltip={setTooltip}
+          />
+        </Canvas>
+      </div>
+      {tooltip && !inside && tooltip.unit.code !== selected ? (
+        <UnitTooltip unit={tooltip.unit} anchor={tooltip.anchor} panel={tooltip.panel} />
+      ) : null}
+      <ViewControls
+        onZoom={(factor) => zoomRef.current?.(factor)}
+        onReset={reframe}
+        railHidden={props.railHidden}
+        onToggleRail={props.onToggleRail}
+        showRailToggle={isLg && inside === null}
+      />
+      {inside && tier === 'desktop' ? (
+        <Suspense fallback={null}>
+          <InteriorChrome
+            unit={inside.code}
+            layout={inside.layout}
+            plan={inside.plan}
+            active={preset.id}
+            onPreset={(id) => setPreset((p) => ({ id, n: p.n + 1 }))}
+            onBack={back}
+            renovation={renovation}
+            variant="glass"
+          />
+        </Suspense>
+      ) : null}
+      {inside && tier === 'phone' ? (
+        <Suspense fallback={null}>
+          <div className="pr-12">
+            <InteriorChrome
+              unit={inside.code}
+              layout={inside.layout}
+              plan={inside.plan}
+              active={preset.id}
+              onPreset={(id) => setPreset((p) => ({ id, n: p.n + 1 }))}
+              onBack={back}
+              renovation={renovation}
+              variant="plain"
+            />
+          </div>
+        </Suspense>
+      ) : null}
+    </div>
   )
 }
 
