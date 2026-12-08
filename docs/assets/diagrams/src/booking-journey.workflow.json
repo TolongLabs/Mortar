@@ -1,0 +1,166 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "A Booking From Deposit To Signed SPA",
+    "quality_profile": "showcase",
+    "legend": {
+      "entries": {
+        "frontend": {
+          "label": "Sales desk"
+        },
+        "backend": {
+          "label": "Loan desk"
+        },
+        "security": {
+          "label": "Legal desk"
+        },
+        "cloud": {
+          "label": "Outside the developer"
+        },
+        "database": {
+          "label": "After signing"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "sales",
+      "label": "Sales Admin"
+    },
+    {
+      "id": "loan",
+      "label": "Loan Admin"
+    },
+    {
+      "id": "outside",
+      "label": "Bank And Buyer"
+    },
+    {
+      "id": "legal",
+      "label": "Legal Admin"
+    }
+  ],
+  "mainPath": ["booked", "applied", "decision", "lo", "appointment", "signed"],
+  "nodes": [
+    {
+      "id": "booked",
+      "lane": "sales",
+      "col": 0,
+      "type": "frontend",
+      "label": "Booked",
+      "sublabel": "deposit paid",
+      "width": 140
+    },
+    {
+      "id": "applied",
+      "lane": "loan",
+      "col": 1,
+      "type": "backend",
+      "label": "Loan Application",
+      "sublabel": "one per bank",
+      "width": 150
+    },
+    {
+      "id": "docs",
+      "lane": "outside",
+      "col": 1,
+      "type": "cloud",
+      "label": "Documents",
+      "sublabel": "requested, received",
+      "width": 150
+    },
+    {
+      "id": "decision",
+      "lane": "outside",
+      "col": 2,
+      "type": "cloud",
+      "label": "Bank Decision",
+      "sublabel": "approved or rejected",
+      "width": 150
+    },
+    {
+      "id": "lo",
+      "lane": "loan",
+      "col": 3,
+      "type": "backend",
+      "label": "Letter Of Offer",
+      "sublabel": "LO issued",
+      "width": 150
+    },
+    {
+      "id": "appointment",
+      "lane": "legal",
+      "col": 3,
+      "type": "security",
+      "label": "SPA Appointment",
+      "sublabel": "date set",
+      "width": 150
+    },
+    {
+      "id": "signed",
+      "lane": "legal",
+      "col": 4,
+      "type": "security",
+      "label": "SPA Signed",
+      "sublabel": "the sale is real",
+      "width": 150
+    },
+    {
+      "id": "after",
+      "lane": "loan",
+      "col": 5,
+      "type": "database",
+      "label": "Loan Agreement",
+      "sublabel": "then disbursement",
+      "width": 150
+    }
+  ],
+  "edges": [
+    {
+      "id": "booked-applied",
+      "from": "booked",
+      "to": "applied",
+      "label": "hand over"
+    },
+    {
+      "id": "applied-docs",
+      "from": "applied",
+      "to": "docs",
+      "label": "chase",
+      "role": "branch"
+    },
+    {
+      "id": "applied-decision",
+      "from": "applied",
+      "to": "decision",
+      "label": "submitted"
+    },
+    {
+      "id": "decision-lo",
+      "from": "decision",
+      "to": "lo",
+      "label": "approved"
+    },
+    {
+      "id": "lo-appointment",
+      "from": "lo",
+      "to": "appointment",
+      "label": "to legal"
+    },
+    {
+      "id": "appointment-signed",
+      "from": "appointment",
+      "to": "signed",
+      "label": "buyer signs"
+    },
+    {
+      "id": "signed-after",
+      "from": "signed",
+      "to": "after",
+      "label": "confirmed",
+      "role": "branch"
+    }
+  ]
+}

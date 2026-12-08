@@ -58,7 +58,12 @@ Synthetic records describe no identifiable natural person, so the demo dataset h
 
 ## Profile sessions and shared configuration
 
-<!-- diagram: access-and-session -->
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/access-and-session-dark.svg" />
+    <img src="../assets/diagrams/access-and-session-light.svg" alt="How a request gets only its profile's bookings. The browser posts a demo profile to /api/session and receives a signed HttpOnly cookie. On GET /api/snapshot the cookie alone decides who is asking, and the X-Mortar-Profile header must match it. The route reads the cached snapshot from PostgreSQL, scopeSnapshot filters every booking down to this profile's, and only those return to the browser." width="100%" />
+  </picture>
+</p>
 
 - **Signed session cookie:** `POST /api/session` (`server/src/app.ts`) selects one of `DEMO_PROFILES` and issues an `HttpOnly`, `SameSite=Lax` cookie (`mortar_session`, `Max-Age=43200`, plus `Secure` when `x-forwarded-proto === 'https'` or the URL protocol is `https:`) signed with HMAC-SHA256 using `db.sessionSecret()`. `GET /api/session` returns the active profile and available profiles; `DELETE /api/session` clears the cookie.
 - **Fail-closed authorization and tab-switch check:** Every `/api/*` route except `/api/session` and `GET /api/health` fails closed with `401` when no valid `mortar_session` cookie is present. If a client sends `X-Mortar-Profile` that differs from the signed session profile, the server returns `409` so switching profiles in another tab cannot silently widen or change access.

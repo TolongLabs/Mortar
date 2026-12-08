@@ -11,6 +11,13 @@ Contents:
 
 ## Containerization
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/deploy-pipeline-dark.svg" />
+    <img src="../assets/diagrams/deploy-pipeline-light.svg" alt="How a change reaches the live demo. A developer commits on a branch, where git hooks run, and pushes a pull request whose header is checked. CI runs verify, the build and Gitleaks. After a posted merge review passes, the pull request is squash-merged, because the ruleset accepts pull requests only. CI runs again on main, Render waits for it, builds the Docker image unless the commit is docs-only, and serves the live demo, whose /api/health names the commit." width="100%" />
+  </picture>
+</p>
+
 The root `Dockerfile` uses a multi-stage build based on `oven/bun:1.3.14-alpine`:
 
 ```dockerfile

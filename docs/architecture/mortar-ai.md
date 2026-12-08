@@ -22,7 +22,12 @@ Contents:
 
 Both Mortar AI engines run only on the Bun server (`server/src/index.ts`), read access-scoped case data, and never write confirmed business state without human action (or, for deterministic script-read documents that pass all six sure-rule checks, a 24-hour undo window).
 
-<!-- diagram: mortar-ai -->
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/mortar-ai-dark.svg" />
+    <img src="../assets/diagrams/mortar-ai-light.svg" alt="What Mortar AI reads, proposes and leaves to a person. A pasted message goes to Jev, which answers typed questions and produces a proposal, a provisional event that awaits staff review; only when a person confirms it does it become a confirmed event that moves the stage. An uploaded document is extracted with IC and phone numbers masked, then decide() either applies a sure match with no AI used, which can be undone for 24 hours, or stops at a proposal. A staff question goes to Gemini through read-only tools and returns a cited answer that changes no record." width="100%" />
+  </picture>
+</p>
 
 ## Jev integration
 
@@ -38,31 +43,12 @@ In `server/src/index.ts`, Jev starts in one of three modes:
 
 Every Jev task dispatches one fan-out request (`packages/jev/src/jobs.ts`) containing a `state` object and multiple typed questions (`choice`, `score`, `noul`). Each job carries a `QUESTION_VERSION` integer (`extract: 2`, `next_action: 1`, `playbooks: 1`, `signals: 1`) that feeds the cache key.
 
-```text
-┌────────────────────────────────────────────────────────────────────────┐
-│                        Jev Fan-Out Pipeline                            │
-│                                                                        │
-│   Input State Context                                                  │
-│   ┌────────────────────────────────────────────────────────────────┐   │
-│   │ Sender: Banker (Apex Bank) | Time: 2026-09-16 15:30:00         │   │
-│   │ Body: "Still need latest 3 months slip gaji ah, current one    │   │
-│   │  only got June. Can get from buyer asap?"                      │   │
-│   │ Case Summary: Loan submitted, 0 docs pending                   │   │
-│   └────────────────────────────────────────────────────────────────┘   │
-│                 │                                                      │
-│                 ├──────────────────┬──────────────────┐                │
-│                 ▼                  ▼                  ▼                │
-│          Question 1 (Choice) Question 2 (Choice) Question 3 (Noul)     │
-│          Event Classification Document Kind      Needs Action?         │
-│          [documents_requested] [payslip]         [Probability: 0.96]   │
-│                 │                  │                  │                │
-│                 └──────────────────┼──────────────────┘                │
-│                                    ▼                                   │
-│                        Combined Extraction Object                      │
-│                        Confidence: 0.94 (Above 0.60)                   │
-│                        Meta: { source: 'live', latencyMs: 412 }        │
-└────────────────────────────────────────────────────────────────────────┘
-```
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/jev-fan-out-dark.svg" />
+    <img src="../assets/diagrams/jev-fan-out-light.svg" alt="One message, one Jev fan-out. The message, the case summary and the question version form one request with three typed questions: the event kind as a choice, the document kind as a choice, and whether action is needed as a probability. The answers here are documents_requested, payslip and 0.96, and each is cached in jev_answers." width="100%" />
+  </picture>
+</p>
 
 | Job name      | Execution   | State context supplied                                                                       | Target questions and primitives                                                                                                                                                                |
 | ------------- | ----------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

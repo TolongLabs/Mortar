@@ -44,6 +44,9 @@
         <li><a href="#project-structure">Project Structure</a></li>
       </ul>
     </li>
+    <li><a href="#everyday-commands">Everyday Commands</a></li>
+    <li><a href="#documentation">Documentation</a></li>
+    <li><a href="#contributing">Contributing</a></li>
     <li><a href="#team">Team</a></li>
     <li><a href="#license">License</a></li>
     <li><a href="#acknowledgments">Acknowledgments</a></li>
@@ -147,14 +150,14 @@ Every shot below is the running app on the seeded demo dataset. The data is simu
 
 ### How It Works
 
-The funnel runs from booking fee to bank disbursement:
+The funnel runs from booking fee to bank disbursement, and each desk holds one part of it:
 
-1.  Booking (small fee)
-1.  Loan application(s), often several banks at once
-1.  Letter of Offer
-1.  SPA signed (buyer pays 10%)
-1.  Loan agreement (panel solicitor)
-1.  Bank disburses progressively
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagrams/booking-journey-dark.svg" />
+    <img src="docs/assets/diagrams/booking-journey-light.svg" alt="A booking from deposit to signed SPA, by desk. Sales Admin records the booking once the deposit is paid and hands over to Loan Admin, who files one loan application per bank and chases the documents each bank requests. The bank decides. On approval the Letter Of Offer is issued and the case goes to Legal Admin, who sets the SPA appointment. When the buyer signs, the SPA is signed and the sale is real. The loan agreement and disbursement follow." width="100%" />
+  </picture>
+</p>
 
 Sales, Credit/Loan Admin and Legal each hold one slice of that funnel and no existing tool shows the whole. Mortar's input is the booking spreadsheet the team already maintains — intake, not migration — and its rules push the daily Today queue instead of waiting for somebody to open a report.
 
@@ -228,31 +231,12 @@ The shell, routes, and profile menu are built and deployed, and the screens walk
 
 Four staff personas handle case messages from buyers, bankers and lawyers in one web app. A single Bun process serves the frontend and API, while `@mortar/core` keeps the browser and server on the same rules. Mortar AI runs on two engines: the server sends classifications to Jev through TypeSafe and answers staff questions with Google Gemini. Case history lives in Neon PostgreSQL. Render hosts the service after GitHub Actions checks pass.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-dark.svg">
-  <img alt="Mortar architecture: buyers, bankers and lawyers send case messages to four staff personas, who use a web app and API backed by shared core, Neon PostgreSQL, Jev and Gemini; GitHub Actions gates Render deployment. The technology stack follows." src="docs/assets/architecture-light.svg" width="100%">
-</picture>
-
-<details>
-  <summary>Text version</summary>
-
-```text
-Buyers · bankers · lawyers
-        |  case messages and documents
-        v
-Sales · Loan · Legal · Manager
-        |  work queues and case review
-        v
-Mortar web app (React SPA)  ── GET snapshot · POST writes ──>  Bun API
-        |                                                       |  one process also serves frontend/dist
-        | @mortar/core                                          +── SQL ──> Neon PostgreSQL
-        | (same rules in browser + server)                      +── classify ──> Jev (TypeSafe)
-        |                                                       +── answers ──> Gemini (Google)
-
-GitHub Actions checks gate deployment to Render in Singapore.
-```
-
-</details>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagrams/system-overview-dark.svg" />
+    <img src="docs/assets/diagrams/system-overview-light.svg" alt="Mortar system overview. The React single-page app in the browser derives every view with @mortar/core from one snapshot. It reaches the Bun server on Render in Singapore over HTTPS, where a signed HttpOnly session cookie names the profile. The Bun.serve API passes every read through scopeSnapshot, which takes access from confirmed case data, and reads PostgreSQL. The API also sends typed questions to @mortar/jev, which calls TypeSafe Jev with a server key, and passes staff questions to Ask Mortar AI, whose five read-only tools call Google Gemini with simulated data only." width="100%" />
+  </picture>
+</p>
 
 | Piece            | Runs                     | Job                                                       |
 | ---------------- | ------------------------ | --------------------------------------------------------- |
@@ -298,6 +282,38 @@ Every push to `main` deploys automatically to Render, in Singapore, once its CI 
 5. Run `bun run verify` before opening a pull request.
 
 See [docs/GETTING-STARTED.md](docs/GETTING-STARTED.md) for prerequisites, environment variables, and verification steps.
+
+<p align="right"><a href="#readme-top">&uarr;</a></p>
+
+---
+
+## Everyday Commands
+
+| Command          | What it does                                             |
+| ---------------- | -------------------------------------------------------- |
+| `bun run dev`    | Start the Bun server and the Vite dev server together    |
+| `bun run verify` | Lint, format check, typecheck, tests and the floor guard |
+| `bun run format` | Format every file with Prettier                          |
+| `bun run build`  | Build the frontend into `frontend/dist`                  |
+| `bun run graph`  | Build the local Graphify code graph in `graphify-out/`   |
+
+Every command, flag and recipe is in [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md).
+
+<p align="right"><a href="#readme-top">&uarr;</a></p>
+
+---
+
+## Documentation
+
+Start at the [docs map](docs/README.md). It sends each question to the one file that answers it: [architecture](docs/architecture/README.md), [decisions](docs/decisions/README.md), the [glossary](docs/GLOSSARY.md), [operations](docs/operations/README.md) and the [diagrams](docs/assets/diagrams/README.md).
+
+<p align="right"><a href="#readme-top">&uarr;</a></p>
+
+---
+
+## Contributing
+
+Read [`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md) before your first pull request: issue first, then a branch, then a pull request with the header. Coding agents start at [`AGENTS.md`](AGENTS.md).
 
 <p align="right"><a href="#readme-top">&uarr;</a></p>
 

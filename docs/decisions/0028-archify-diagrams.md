@@ -14,7 +14,7 @@ Technical and README documentation needs architecture and flow diagrams that sta
 
 ## Decision
 
-Diagrams are authored as Archify sources and rendered into paired light and dark SVGs using the colour and typeface tokens of `docs/DESIGN.md` (`scripts/diagrams/render.mjs`, `docs/assets/diagrams/`). Markdown pages embed each pair with `<picture>` and `<source media="(prefers-color-scheme: dark)">` so GitHub switches theme automatically, as `README.md` already does for `docs/assets/architecture-light.svg` and `docs/assets/architecture-dark.svg`.
+Diagrams are authored as Archify sources and rendered into paired light and dark SVGs using the colour and typeface tokens of `docs/DESIGN.md` (`scripts/diagrams/render.mjs`, `docs/assets/diagrams/`). Markdown pages embed each pair with `<picture>` and `<source media="(prefers-color-scheme: dark)">` so GitHub switches theme automatically, as `README.md` already does for `docs/assets/diagrams/system-overview-light.svg` and `docs/assets/diagrams/system-overview-dark.svg`.
 
 ## Consequences
 
@@ -35,4 +35,4 @@ Diagrams are authored as Archify sources and rendered into paired light and dark
 - #195: repository diagram pipeline decision.
 - [`docs/DESIGN.md`](/docs/DESIGN.md): colour, typeface and surface tokens for diagrams.
 - [`docs/README.md`](/docs/README.md): reference to `docs/assets/diagrams/README.md`.
-- [`README.md`](/README.md): `<picture>` embedding of `docs/assets/architecture-light.svg` and `docs/assets/architecture-dark.svg`.
+- [`README.md`](/README.md): `<picture>` embedding of `docs/assets/diagrams/system-overview-light.svg` and `docs/assets/diagrams/system-overview-dark.svg`.

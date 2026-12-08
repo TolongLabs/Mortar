@@ -13,31 +13,12 @@ Contents:
 
 `computeFinancingRisk` in `packages/core/src/sim/risk.ts` computes the financing margin, loan principal, monthly annuity instalment and debt service ratio (DSR) from the buyer profile and configurable parameters in `DEFAULT_ASSUMPTIONS` (`packages/core/src/sim/assumptions.ts`). `summarizeCases` (`packages/core/src/sim/cases.ts`) then raises `low` risk to `medium` while any income document is outstanding.
 
-```text
-┌────────────────────────────────────────────────────────────────────────┐
-│                        Financing Risk Pipeline                         │
-│                                                                        │
-│   Buyer Profile                    Statutory Caps                      │
-│   • Age                            • Max Tenure: max(1, min(35, 70-age))│
-│   • Gross Monthly Income           • Margin Cap: 70% if homes >= 2,    │
-│   • Monthly Commitments                          90% otherwise         │
-│   • Properties Owned                                                   │
-│                 │                                │                     │
-│                 ▼                                ▼                     │
-│   Loan Amount = round(Price * Margin)                                  │
-│   Monthly Instalment = round(Annuity(Loan, Rate = 4.2%, Tenure))       │
-│                                                                        │
-│   Debt Service Ratio (DSR) = (Commitments + Instalment) / Gross Income │
-│                                                                        │
-│                 ┌────────────────────────────────┐                     │
-│                 ▼                                ▼                     │
-│   DSR > 40%                  DSR in (35%, 40%]           DSR <= 35%    │
-│                              or Income Doc Missing       and Complete  │
-│         │                                │                     │       │
-│         ▼                                ▼                     ▼       │
-│    [HIGH RISK]                    [MEDIUM RISK]           [LOW RISK]   │
-└────────────────────────────────────────────────────────────────────────┘
-```
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/financing-risk-dark.svg" />
+    <img src="../assets/diagrams/financing-risk-light.svg" alt="How a booking's financing risk is scored. From the buyer's age, income and homes owned, the margin cap is 90 percent, or 70 percent from the third home. The loan amount is the price times the margin, the instalment is an annuity at 4.2 percent, and the debt service ratio is debts including the instalment over income. Over 40 percent is high, 35 to 40 percent or missing income proof is medium, and 35 percent or less is low. The flag is advisory and never blocks a booking." width="100%" />
+  </picture>
+</p>
 
 ### Risk calculation steps
 

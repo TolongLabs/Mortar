@@ -12,27 +12,12 @@ Contents:
 
 The synthetic simulation generates realistic operational history for a property development project without exposing real consumer information.
 
-```text
-┌────────────────────────────────────────────────────────────────────────┐
-│                        Generator Pipeline                              │
-│                                                                        │
-│  Seed: 20260918                                                        │
-│  PRNG: mulberry32                                                      │
-│                                                                        │
-│  140 Bookings (BK-0001..0140)       8 Story Bookings (BK-9001..9008)   │
-│  [Price: RM 350k - RM 900k]         [Hand-crafted edge cases]          │
-│  [DSR: 40% threshold]               [1-3 Bank applications]            │
-│               │                                    │                   │
-│               ▼                                    ▼                   │
-│     Stage-Transition Monte Carlo        Coherent Chronological History │
-│     (Dwell times: 2-9 bank days)        (Manglish, Malay, Chinese)     │
-│               │                                    │                   │
-│               └─────────────────┬──────────────────┘                   │
-│                                 ▼                                      │
-│                     Unified Event Ledger (events)                      │
-│                     Strictly occurredAt <= 2026-09-18                  │
-└────────────────────────────────────────────────────────────────────────┘
-```
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/simulation-pipeline-dark.svg" />
+    <img src="../assets/diagrams/simulation-pipeline-light.svg" alt="How the demo bookings are generated. One mulberry32 generator seeded with 20260918 produces 140 bookings, BK-0001 to BK-0140, whose stage transitions come from Monte Carlo dwell times. Eight hand-crafted story bookings, BK-9001 to BK-9008, carry written histories in English, Malay and Manglish. Both become dated events in the same events table, none after 2026-09-18." width="100%" />
+  </picture>
+</p>
 
 ## Generator architecture
 

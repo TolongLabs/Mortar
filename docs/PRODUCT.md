@@ -177,19 +177,12 @@ Mortar adheres to the strict interface rules defined in the [Design Specificatio
 
 ### Core Operational Capabilities
 
-```text
-┌────────────────────────────────────────────────────────────────────────┐
-│                        Mortar Workspace Engine                         │
-├───────────────────┬───────────────────┬────────────────────────────────┤
-│  Bookings Ledger  │    Today Queue    │       Forecast Engine          │
-│   (/bookings)     │     (/chase)      │         (/forecast)            │
-├───────────────────┼───────────────────┼────────────────────────────────┤
-│ • Parallel tracks │ • Plain blockers  │ • 30-day conversion horizon    │
-│ • Evidence audits │ • Next-step verbs │ • Wilson 95% confidence bands  │
-│ • Document status │ • One-click tasks │ • Monte Carlo percentile range │
-│ • Multi-bank logs │ • Desk-based view │ • Historical backtest audits   │
-└───────────────────┴───────────────────┴────────────────────────────────┘
-```
+| Bookings Ledger (`/bookings`) | Today Queue (`/chase`) | Forecast Engine (`/forecast`) |
+| ----------------------------- | ---------------------- | ----------------------------- |
+| Parallel tracks               | Plain blockers         | 30-day conversion horizon     |
+| Evidence audits               | Next-step verbs        | Wilson 95% confidence bands   |
+| Document status               | One-click tasks        | Monte Carlo percentile range  |
+| Multi-bank logs               | Desk-based view        | Historical backtest audits    |
 
 The system includes a searchable library of staff playbooks. When a booking encounters an obstacle—such as an income shortfall or a slow panel banker—Mortar surfaces guidance tagged with English, Malay, and Manglish search terms (`slip gaji`, `LO`, `surat tawaran`). A playbook shows its action and limits only once a named Loan or Legal reviewer validates it; until then it reads Illustrative, Not Yet Reviewed, as every seeded demo playbook does.
 
@@ -254,16 +247,12 @@ The architectural boundary is absolute:
 
 Jev, MortarAI's classification engine, runs TypeSafe server-side for classification and scoring. Jev accepts plain text and returns structured, typed TypeScript objects with probabilities and confidence values; it never generates arbitrary text.
 
-```text
-Incoming Message ──► Jev Fan-Out Request ──► Structured Output
-(English, Malay,     (Single API call with   (Event Choice, Document Choice,
-Chinese, Manglish)    typed questions)        Urgency Score, Confidence)
-                             │
-            ┌────────────────┴────────────────┐
-            ▼                                 ▼
-   Confidence >= 0.60                Confidence < 0.60
-   Staff Confirms Proposal           Flagged "Needs Review"
-```
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/message-triage-dark.svg" />
+    <img src="assets/diagrams/message-triage-light.svg" alt="From a pasted message to a confirmed update. An incoming message in English, Malay or Manglish and the case state go to Jev in one fan-out request with typed questions. Structured output with confidence 0.60 or more becomes a proposal a staff member confirms. Under 0.60 it is flagged Needs Review, and staff read the message first, then confirm or dismiss." width="100%" />
+  </picture>
+</p>
 
 To keep the product working through demo presentations and network outages, Jev interactions follow a multi-tier fallback hierarchy:
 

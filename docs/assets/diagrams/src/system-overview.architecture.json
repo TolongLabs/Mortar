@@ -1,0 +1,132 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Mortar System Overview",
+    "quality_profile": "showcase",
+    "legend": {
+      "entries": {
+        "frontend": { "label": "Browser" },
+        "backend": { "label": "Server module" },
+        "database": { "label": "Database" },
+        "cloud": { "label": "Third-party model" },
+        "security": { "label": "Access gate" }
+      }
+    }
+  },
+  "components": [
+    {
+      "id": "spa",
+      "type": "frontend",
+      "label": "React SPA",
+      "sublabel": "SnapshotProvider, Vite",
+      "pos": [0, 120],
+      "size": [190, 64]
+    },
+    {
+      "id": "core-client",
+      "type": "frontend",
+      "label": "@mortar/core",
+      "sublabel": "derives every view",
+      "pos": [0, 290],
+      "size": [190, 64]
+    },
+    {
+      "id": "session",
+      "type": "security",
+      "label": "Session Cookie",
+      "sublabel": "signed, HttpOnly",
+      "pos": [310, 120],
+      "size": [170, 64]
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "Bun.serve API",
+      "sublabel": "/api/*, static assets",
+      "pos": [590, 120],
+      "size": [180, 64]
+    },
+    {
+      "id": "scope",
+      "type": "security",
+      "label": "scopeSnapshot",
+      "sublabel": "access from confirmed data",
+      "pos": [590, 290],
+      "size": [180, 64]
+    },
+    {
+      "id": "jev",
+      "type": "backend",
+      "label": "@mortar/jev",
+      "sublabel": "cache first, then live",
+      "pos": [900, 30],
+      "size": [180, 64]
+    },
+    {
+      "id": "assistant",
+      "type": "backend",
+      "label": "Ask Mortar AI",
+      "sublabel": "five read-only tools",
+      "pos": [900, 210],
+      "size": [180, 64]
+    },
+    {
+      "id": "typesafe",
+      "type": "cloud",
+      "label": "TypeSafe Jev",
+      "sublabel": "classification",
+      "pos": [1240, 30],
+      "size": [160, 64]
+    },
+    {
+      "id": "gemini",
+      "type": "cloud",
+      "label": "Google Gemini",
+      "sublabel": "grounded answers",
+      "pos": [1240, 210],
+      "size": [160, 64]
+    },
+    {
+      "id": "db",
+      "type": "database",
+      "label": "PostgreSQL",
+      "sublabel": "bookings, events, tasks",
+      "pos": [590, 460],
+      "size": [180, 64]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Bun Server On Render, Singapore",
+      "wraps": ["session", "api", "scope", "jev", "assistant"]
+    }
+  ],
+  "connections": [
+    { "id": "spa-session", "from": "spa", "to": "session", "label": "HTTPS", "variant": "emphasis" },
+    { "id": "session-api", "from": "session", "to": "api", "label": "profile", "variant": "security" },
+    {
+      "id": "spa-core",
+      "from": "spa",
+      "to": "core-client",
+      "label": "snapshot",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "api-scope",
+      "from": "api",
+      "to": "scope",
+      "label": "every read",
+      "variant": "security",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    { "id": "scope-db", "from": "scope", "to": "db", "label": "SQL", "fromSide": "bottom", "toSide": "top" },
+    { "id": "api-jev", "from": "api", "to": "jev", "label": "questions" },
+    { "id": "api-assistant", "from": "api", "to": "assistant", "label": "ask" },
+    { "id": "jev-typesafe", "from": "jev", "to": "typesafe", "label": "server key", "variant": "dashed" },
+    { "id": "assistant-gemini", "from": "assistant", "to": "gemini", "label": "simulated data", "variant": "dashed" }
+  ]
+}

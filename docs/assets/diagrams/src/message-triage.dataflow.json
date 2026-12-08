@@ -1,0 +1,137 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "From A Pasted Message To A Confirmed Update",
+    "quality_profile": "showcase",
+    "viewBox": [1000, 400],
+    "legend": {
+      "entries": {
+        "security": {
+          "label": "A person decides"
+        },
+        "dashed": {
+          "label": "Low confidence"
+        },
+        "default": {
+          "label": "Data flow"
+        }
+      }
+    }
+  },
+  "stages": [
+    {
+      "label": "Message"
+    },
+    {
+      "label": "Jev"
+    },
+    {
+      "label": "Confidence"
+    },
+    {
+      "label": "Staff"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "message",
+      "type": "external",
+      "label": "Incoming Message",
+      "sublabel": "English, Malay, Manglish",
+      "stage": 0,
+      "row": 0
+    },
+    {
+      "id": "state",
+      "type": "external",
+      "label": "Case State",
+      "sublabel": "stage, open documents",
+      "stage": 0,
+      "row": 1
+    },
+    {
+      "id": "fanout",
+      "type": "cloud",
+      "label": "One Fan-Out",
+      "sublabel": "typed questions",
+      "stage": 1,
+      "row": 0
+    },
+    {
+      "id": "cache",
+      "type": "cloud",
+      "label": "Same Fan-Out",
+      "sublabel": "one request, many answers",
+      "stage": 1,
+      "row": 1
+    },
+    {
+      "id": "sure",
+      "type": "backend",
+      "label": "0.60 Or More",
+      "sublabel": "event and document kind",
+      "stage": 2,
+      "row": 0
+    },
+    {
+      "id": "unsure",
+      "type": "backend",
+      "label": "Under 0.60",
+      "sublabel": "flagged Needs Review",
+      "stage": 2,
+      "row": 1
+    },
+    {
+      "id": "confirm",
+      "type": "security",
+      "label": "Confirms Proposal",
+      "sublabel": "becomes a confirmed event",
+      "stage": 3,
+      "row": 0
+    },
+    {
+      "id": "review",
+      "type": "security",
+      "label": "Reads It First",
+      "sublabel": "then confirms or dismisses",
+      "stage": 3,
+      "row": 1
+    }
+  ],
+  "flows": [
+    {
+      "from": "message",
+      "to": "fanout",
+      "label": "one request"
+    },
+    {
+      "from": "state",
+      "to": "cache",
+      "label": "state"
+    },
+    {
+      "from": "fanout",
+      "to": "sure",
+      "label": "structured output"
+    },
+    {
+      "from": "cache",
+      "to": "unsure",
+      "label": "structured output",
+      "variant": "dashed"
+    },
+    {
+      "from": "sure",
+      "to": "confirm",
+      "label": "proposal",
+      "variant": "security"
+    },
+    {
+      "from": "unsure",
+      "to": "review",
+      "label": "proposal",
+      "variant": "dashed"
+    }
+  ]
+}

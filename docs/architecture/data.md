@@ -194,6 +194,13 @@ Renovation packages configured by a Manager in Settings (`server/db/schema.sql`)
 
 ## Event model and evidence lifecycle
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/event-lifecycle-dark.svg" />
+    <img src="../assets/diagrams/event-lifecycle-light.svg" alt="How an update becomes a fact. An update Mortar AI read starts as provisional. A person confirms it, or staff record one by hand, and it becomes confirmed, which moves the booking's stage. A confirmed event can be disputed, which stalls the case. A dismissed proposal, or an event replaced by later evidence, is superseded and kept for audit." width="100%" />
+  </picture>
+</p>
+
 Events represent facts observed on one of three parallel tracks: `'sales'`, `'loan'`, or `'legal'`. Every event maintains an explicit verification state (`EvidenceStatus`):
 
 - `confirmed`: Verified by authorized staff, auto-applied from a sure document match (`source: 'document'`), or emitted by baseline generation. Only confirmed events advance the booking funnel stage (`summarizeCases` in `packages/core/src/sim/cases.ts`).

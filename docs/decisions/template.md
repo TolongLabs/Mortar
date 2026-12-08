@@ -31,4 +31,4 @@ What Mortar does. One to three sentences, in the active voice.
 ## References
 
 - #NN: what the issue or pull request holds.
-- [`docs/path.md`](/docs/path.md): what the doc holds.
+- [`docs/path.md`](/docs/README.md): what the doc holds.

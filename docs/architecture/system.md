@@ -9,7 +9,12 @@ Contents:
 
 ## Architecture and components
 
-<!-- diagram: system-overview -->
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/system-overview-dark.svg" />
+    <img src="../assets/diagrams/system-overview-light.svg" alt="Mortar system overview. The React single-page app in the browser derives every view with @mortar/core from one snapshot. It reaches the Bun server on Render in Singapore over HTTPS, where a signed HttpOnly session cookie names the profile. The Bun.serve API passes every read through scopeSnapshot, which takes access from confirmed case data, and reads PostgreSQL. The API also sends typed questions to @mortar/jev, which calls TypeSafe Jev with a server key, and passes staff questions to Ask Mortar AI, whose five read-only tools call Google Gemini with simulated data only." width="100%" />
+  </picture>
+</p>
 
 The system topology separates high-frequency client interactions from asynchronous classification and document workflows:
 

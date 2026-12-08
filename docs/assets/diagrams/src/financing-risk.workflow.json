@@ -1,0 +1,106 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "How A Booking's Financing Risk Is Scored",
+    "quality_profile": "showcase",
+    "legend": {
+      "entries": {
+        "external": { "label": "Buyer input" },
+        "backend": { "label": "Calculation" },
+        "security": { "label": "High" },
+        "cloud": { "label": "Medium" },
+        "messagebus": { "label": "Low" }
+      }
+    }
+  },
+  "lanes": [
+    { "id": "buyer", "label": "Buyer Profile" },
+    { "id": "calc", "label": "Calculation" },
+    { "id": "flag", "label": "Advisory Flag, Never Blocks A Booking" }
+  ],
+  "mainPath": ["profile", "caps", "loan", "instalment", "dsr", "medium"],
+  "nodes": [
+    {
+      "id": "profile",
+      "lane": "buyer",
+      "col": 0,
+      "type": "external",
+      "label": "Buyer",
+      "sublabel": "age, income, homes owned",
+      "width": 170
+    },
+    {
+      "id": "caps",
+      "lane": "calc",
+      "col": 0,
+      "type": "backend",
+      "label": "Caps",
+      "sublabel": "margin 90% or 70%",
+      "width": 150
+    },
+    {
+      "id": "loan",
+      "lane": "calc",
+      "col": 1,
+      "type": "backend",
+      "label": "Loan Amount",
+      "sublabel": "price times margin",
+      "width": 150
+    },
+    {
+      "id": "instalment",
+      "lane": "calc",
+      "col": 2,
+      "type": "backend",
+      "label": "Instalment",
+      "sublabel": "annuity at 4.2%",
+      "width": 150
+    },
+    {
+      "id": "dsr",
+      "lane": "calc",
+      "col": 3,
+      "type": "backend",
+      "label": "DSR",
+      "sublabel": "debts over income",
+      "width": 150
+    },
+    {
+      "id": "high",
+      "lane": "flag",
+      "col": 2,
+      "type": "security",
+      "label": "High",
+      "sublabel": "DSR over 40%",
+      "width": 150
+    },
+    {
+      "id": "medium",
+      "lane": "flag",
+      "col": 3,
+      "type": "cloud",
+      "label": "Medium",
+      "sublabel": "35% to 40%, or no proof",
+      "width": 170
+    },
+    {
+      "id": "low",
+      "lane": "flag",
+      "col": 4,
+      "type": "messagebus",
+      "label": "Low",
+      "sublabel": "35% or less",
+      "width": 150
+    }
+  ],
+  "edges": [
+    { "id": "profile-caps", "from": "profile", "to": "caps", "label": "homes, age" },
+    { "id": "caps-loan", "from": "caps", "to": "loan", "label": "margin" },
+    { "id": "loan-instalment", "from": "loan", "to": "instalment", "label": "tenure" },
+    { "id": "instalment-dsr", "from": "instalment", "to": "dsr", "label": "plus commitments" },
+    { "id": "dsr-high", "from": "dsr", "to": "high", "label": "over 40%", "role": "branch" },
+    { "id": "dsr-medium", "from": "dsr", "to": "medium", "label": "watch" },
+    { "id": "dsr-low", "from": "dsr", "to": "low", "label": "healthy", "role": "branch" }
+  ]
+}
