@@ -10,7 +10,7 @@ import { PageHeaderCard } from '@/components/layout/PageHeaderCard'
 import { UploadResultCard } from '@/components/documents/UploadResult'
 import { Button } from '@/components/ui/button'
 import { uploadDocument, type UploadedDocument, type UploadResult } from '@/lib/api'
-import { useSnapshot } from '@/lib/data'
+import { useCases, useSnapshot } from '@/lib/data'
 import { usePersona } from '@/lib/persona'
 import { cn } from '@/lib/utils'
 
@@ -25,6 +25,7 @@ type Phase =
 
 export function UploadDocumentPage() {
   const { snapshot, refresh } = useSnapshot()
+  const cases = useCases()
   const { profile } = usePersona()
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' })
   const [dragging, setDragging] = useState(false)
@@ -32,19 +33,27 @@ export function UploadDocumentPage() {
   const photoRef = useRef<HTMLInputElement>(null)
   const touch = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
 
+  // A ref, so a second drop in the same tick as the first is also ignored.
+  const reading = useRef(false)
+
   async function take(file: File | undefined) {
-    if (!file) return
+    if (!file || reading.current) return
     if (!ALLOWED.test(file.name)) return setPhase({ kind: 'idle', error: REFUSAL })
     if (file.size > MAX_BYTES) {
-      const mb = Math.round(file.size / (1024 * 1024))
+      // Rounded up to one decimal, so 15.02 MB never reads as "15 MB. Limit Is 15 MB."
+      const mb = Math.ceil((file.size / (1024 * 1024)) * 10) / 10
       return setPhase({ kind: 'idle', error: `Too Big: ${mb} MB. Limit Is 15 MB.` })
     }
+    reading.current = true
     setPhase({ kind: 'reading', name: file.name })
     try {
       const { document, result } = await uploadDocument(file)
       setPhase({ kind: 'result', document, result })
+      if (result.outcome !== 'no_match') void refresh()
     } catch (e) {
       setPhase({ kind: 'idle', error: e instanceof Error ? e.message : 'Something Went Wrong. Try Again.' })
+    } finally {
+      reading.current = false
     }
   }
 
@@ -71,6 +80,7 @@ export function UploadDocumentPage() {
             result={phase.result}
             bookings={snapshot?.bookings ?? []}
             applications={snapshot?.applications ?? []}
+            cases={cases}
             today={snapshot?.meta.referenceDate ?? new Date().toLocaleDateString('en-CA')}
             reviewer={profile.name}
             onAnother={reset}
@@ -146,7 +156,7 @@ export function UploadDocumentPage() {
           <input
             ref={photoRef}
             type="file"
-            accept="image/*"
+            accept="image/jpeg,image/png"
             capture="environment"
             className="sr-only"
             tabIndex={-1}
