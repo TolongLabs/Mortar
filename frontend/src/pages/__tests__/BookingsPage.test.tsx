@@ -8,6 +8,7 @@ import {
   ballInCourt,
   currentCaseAssignee,
   generate,
+  profileForPersona,
   summarizeCases,
   type CaseEvent,
   type Booking,
@@ -239,7 +240,7 @@ describe('BookingsPage', () => {
     )
     const confirmation = await screen.findByRole('dialog', { name: 'Delete Selected Bookings?' })
     fireEvent.click(within(confirmation).getByRole('button', { name: 'Delete Bookings' }))
-    await waitFor(() => expect(deleteBooking).toHaveBeenCalledWith('BK-9001', 'loan-admin'))
+    await waitFor(() => expect(deleteBooking).toHaveBeenCalledWith('BK-9001', profileForPersona('loan-admin').name))
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Selected bookings actions' })).toBeNull())
   })
 

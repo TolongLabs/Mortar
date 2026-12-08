@@ -94,7 +94,7 @@ function defaultHolderForPersona(persona: Persona): PipelineStageId | null {
 export function BookingsPage() {
   const { snapshot, loading, error, refresh } = useSnapshot()
   const cases = useCases()
-  const { persona } = usePersona()
+  const { persona, profile } = usePersona()
   const [searchParams, setSearchParams] = useSearchParams()
   const waitingOn = DEMO_PROFILES.find((p) => p.id === searchParams.get('waitingOn')) ?? null
   const clearWaitingOn = () =>
@@ -390,7 +390,7 @@ export function BookingsPage() {
     setConfirmDelete(false)
     setBulkWorking(true)
     try {
-      const outcomes = await Promise.allSettled(selectedRows.map((row) => deleteBooking(row.booking.id, persona)))
+      const outcomes = await Promise.allSettled(selectedRows.map((row) => deleteBooking(row.booking.id, profile.name)))
       const removed = outcomes.filter((outcome) => outcome.status === 'fulfilled').length
       const refused = outcomes.length - removed
       if (removed > 0) notify.success(`${removed} Bookings Deleted`)
