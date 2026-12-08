@@ -278,6 +278,9 @@ const IMPORT_LOCK = 20_260_918
  */
 const MESSAGE_LOCK = 20_260_919
 const BOOKING_APPLICATIONS_LOCK = 20_260_920
+/** One-key advisory locks that serialise the delete-then-insert replaces of renovation packages and layout mappings. */
+const RENOVATION_LOCK = 20_260_921
+const LAYOUTS_LOCK = 20_260_922
 /** Highest imported booking number; the story fixtures start at `BK-9001`. */
 const LAST_IMPORT_NUMBER = 8999
 
@@ -585,6 +588,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
       },
       async replace(packages) {
         await sql.begin(async (tx) => {
+          await tx`select pg_advisory_xact_lock(${RENOVATION_LOCK})`
           await tx`delete from renovation_packages`
           for (const p of packages)
             await tx`insert into renovation_packages (id, name, price_rm, pack_id, finish_id)
@@ -632,6 +636,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
       },
       async setRules(rules) {
         await sql.begin(async (tx) => {
+          await tx`select pg_advisory_xact_lock(${LAYOUTS_LOCK})`
           await tx`delete from unit_layouts where source = 'settings'`
           for (const r of rules)
             await tx`insert into unit_layouts (source, block, from_unit, to_unit, layout)
@@ -648,6 +653,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
       },
       async setSiteUnits(units) {
         await sql.begin(async (tx) => {
+          await tx`select pg_advisory_xact_lock(${LAYOUTS_LOCK})`
           await tx`delete from unit_layouts where source = 'site-plan'`
           for (const u of units)
             await tx`insert into unit_layouts (source, unit, layout) values ('site-plan', ${u.unit}, ${u.layout})`

@@ -59,6 +59,21 @@ export class CadLayerError extends Error {
   }
 }
 
+/** A file that is the wrong kind of drawing (binary DWG): the uploader should save it as DXF. */
+export class CadDwgError extends Error {
+  constructor() {
+    super('This is a binary DWG file. Save as DXF from AutoCAD (File > Save As > DXF) and upload that.')
+    this.name = 'CadDwgError'
+  }
+}
+/** A DXF that cannot be used for a reason the uploader can fix; the message says what. */
+export class CadReadError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'CadReadError'
+  }
+}
+
 const ROOM_TYPES: RoomType[] = ['LIVING', 'DINING', 'KITCHEN', 'BED', 'MASTER BED', 'BATH', 'YARD', 'BALCONY']
 const WALL_HEIGHT = 2800
 const MIN_T = 75
@@ -111,13 +126,12 @@ const round = (v: number) => Math.round(v * 100) / 100
 const P = (x: number, y: number, k: number): Pt => ({ x: round(x * k), y: round(y * k) })
 
 function readDxf(text: string): Raw {
-  if (/^AC10\d\d/.test(text))
-    throw new Error('This is a binary DWG file. Save as DXF from AutoCAD (File > Save As > DXF) and upload that.')
+  if (/^AC10\d\d/.test(text)) throw new CadDwgError()
   let parsed: Parsed
   try {
     parsed = (new Helper(text) as { parsed: Parsed }).parsed
   } catch {
-    throw new Error('This file is not a readable DXF drawing. Save as DXF from AutoCAD and upload that.')
+    throw new CadReadError('This file is not a readable DXF drawing. Save as DXF from AutoCAD and upload that.')
   }
   const warnings: string[] = []
   const iu = parsed.header?.insUnits
@@ -125,7 +139,7 @@ function readDxf(text: string): Raw {
   if (iu === undefined || iu === 0) warnings.push('The drawing has no unit setting ($INSUNITS); assuming millimetres.')
   else if (UNIT_SCALE[iu]) k = UNIT_SCALE[iu]!
   else
-    throw new Error(
+    throw new CadReadError(
       `The drawing uses a unit this tool cannot convert ($INSUNITS ${iu}). Use millimetres, centimetres, metres, inches or feet.`
     )
 
@@ -144,7 +158,7 @@ function readDxf(text: string): Raw {
         pts.push(P(v.x, v.y, k))
         const w = vs[(i + 1) % n]!
         const last = i === n - 1
-        if (v.bulge && (!last || e.closed)) {
+        if (v.bulge && (!last || e.closed) && Math.hypot(w.x - v.x, w.y - v.y) > 1e-6) {
           const th = 4 * Math.atan(v.bulge)
           const steps = Math.max(2, Math.ceil(Math.abs(th) / (Math.PI / 12)))
           const dx = w.x - v.x,
@@ -294,22 +308,42 @@ function decompose(shapes: Shape[], warnings: string[]): Wall[] {
         openings: []
       })
     }
-    const cov = (e: Edge) => e.covered.reduce((s, [a, b]) => s + (b - a), 0)
-    const paired = E.filter((e) => cov(e) >= 0.5 * e.len)
+    const paired = E.filter((e) => e.covered.length > 0)
     const ends = paired.flatMap((e) => [e.a, e.b])
     const near = (p: Pt) => ends.some((q) => Math.hypot(p.x - q.x, p.y - q.y) < 1)
     let arcWarned = false
-    for (const e of E) {
-      if (cov(e) >= 0.5 * e.len || e.len < 1) continue
-      if (e.len < END_CAP && near(e.a) && near(e.b)) continue // end cap
+    const fallback = (e: Edge, from: number, to: number) => {
+      const a = pt(e, from),
+        b = pt(e, to)
       if (e.arc) {
         if (!arcWarned) warnings.push('A curved wall was approximated by 100 mm straight walls.')
         arcWarned = true
       } else
         warnings.push(
-          `A wall edge near (${Math.round(e.a.x)}, ${Math.round(e.a.y)}) could not be paired with an opposite face; drawn as a ${FALLBACK_T} mm wall.`
+          `A wall edge near (${Math.round(a.x)}, ${Math.round(a.y)}) could not be paired with an opposite face; drawn as a ${FALLBACK_T} mm wall.`
         )
-      walls.push({ a: e.a, b: e.b, thickness: FALLBACK_T, height: WALL_HEIGHT, openings: [] })
+      walls.push({ a, b, thickness: FALLBACK_T, height: WALL_HEIGHT, openings: [] })
+    }
+    for (const e of E) {
+      if (e.len < 1) continue
+      if (!e.covered.length) {
+        if (e.len < END_CAP && near(e.a) && near(e.b)) continue // end cap
+        fallback(e, 0, e.len)
+        continue
+      }
+      // part-paired edge: draw only the stretches left over, except a corner square at either end
+      const merged: [number, number][] = []
+      for (const [a, b] of [...e.covered].sort((p, q) => p[0] - q[0])) {
+        const last = merged[merged.length - 1]
+        if (last && a <= last[1]) last[1] = Math.max(last[1], b)
+        else merged.push([a, b])
+      }
+      let at = 0
+      for (const [a, b] of [...merged, [e.len, e.len] as [number, number]]) {
+        const corner = (at === 0 || a === e.len) && a - at <= MAX_T + 1
+        if (a - at >= OPENING_TOL && !corner) fallback(e, at, a)
+        at = Math.max(at, b)
+      }
     }
   }
   return walls
@@ -341,6 +375,7 @@ function attach(
 ) {
   for (const { a, b } of openingEnds(raw, layer)) {
     let best: { w: Wall; score: number; lo: number; hi: number } | null = null
+    const room = (c: { lo: number; hi: number }) => c.hi - c.lo
     for (const w of walls) {
       const len = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y)
       const ux = (w.b.x - w.a.x) / len,
@@ -350,8 +385,11 @@ function attach(
       const lo = Math.min(t(a), t(b)),
         hi = Math.max(t(a), t(b))
       const score = Math.max(perp(a), perp(b))
-      if (score > w.thickness / 2 + OPENING_TOL || hi < -OPENING_TOL || lo > len + OPENING_TOL) continue
-      if (!best || score < best.score) best = { w, score, lo: Math.max(0, lo), hi: Math.min(len, hi) }
+      if (score > w.thickness / 2 + OPENING_TOL) continue
+      const cand = { w, score, lo: Math.max(0, lo), hi: Math.min(len, hi) }
+      if (room(cand) < OPENING_TOL) continue // past the end of this wall, or only touching it
+      // nearer wins; on a tie (a split wall) the wall with more of the opening on it
+      if (!best || score < best.score - 1e-6 || (score <= best.score + 1e-6 && room(cand) > room(best))) best = cand
     }
     if (best) best.w.openings.push({ kind, offset: round(best.lo), width: round(best.hi - best.lo), sill, head })
     else warnings.push(`A ${kind} near (${Math.round(a.x)}, ${Math.round(a.y)}) does not cut any wall and was ignored.`)
@@ -393,9 +431,13 @@ export function parseFloorPlan(dxfText: string): PlanJson {
     .map((n) => ({ slot: n.name, at: n.at, rotation: n.rot }))
 
   const all = [...walls0.flatMap((s) => s.pts), ...rooms.flatMap((r) => r.outline), ...anchors.map((a) => a.at)]
-  const bounds = {
-    min: { x: Math.min(...all.map((p) => p.x)), y: Math.min(...all.map((p) => p.y)) },
-    max: { x: Math.max(...all.map((p) => p.x)), y: Math.max(...all.map((p) => p.y)) }
+  // a loop, not Math.min(...): a detailed drawing has more points than a call can take as arguments
+  const bounds = { min: { x: Infinity, y: Infinity }, max: { x: -Infinity, y: -Infinity } }
+  for (const p of all) {
+    bounds.min.x = Math.min(bounds.min.x, p.x)
+    bounds.min.y = Math.min(bounds.min.y, p.y)
+    bounds.max.x = Math.max(bounds.max.x, p.x)
+    bounds.max.y = Math.max(bounds.max.y, p.y)
   }
   return { version: 1, units: 'mm', bounds, walls, rooms, anchors, warnings }
 }
