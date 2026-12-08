@@ -30,6 +30,9 @@ Contents:
 | How `main` reaches the live demo                         | [architecture/deploy-ci.md](/docs/architecture/deploy-ci.md)               |
 | How to run, test or operate anything day to day          | [DEVELOPMENT.md](DEVELOPMENT.md)                                           |
 | How to deploy, reset the demo or roll back               | [operations/](/docs/operations/README.md)                                  |
+| How local, CI and live environments differ               | [operations/environments.md](/docs/operations/environments.md)             |
+| What to watch: health, logs, workflows, and gaps         | [operations/monitoring.md](/docs/operations/monitoring.md)                 |
+| Schema on boot, databases, reset, backups, retention     | [operations/database.md](/docs/operations/database.md)                     |
 | What to do when the live demo breaks                     | [operations/incident-runbook.md](/docs/operations/incident-runbook.md)     |
 | How a change goes from an issue to `main`                | [CONTRIBUTING.md](/.github/CONTRIBUTING.md)                                |
 | How to draw or update a diagram                          | [assets/diagrams/](/docs/assets/diagrams/README.md)                        |
@@ -41,6 +44,7 @@ Contents:
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | What problem Mortar solves, and for whom             | [PRODUCT.md](PRODUCT.md)                                                                                                        |
 | What Mortar must do, screen by screen                | [PRD.md](PRD.md)                                                                                                                |
+| What each persona sees and clicks, screen by screen  | [USER-GUIDE.md](USER-GUIDE.md)                                                                                                  |
 | Which technical document holds what                  | [TRD.md](TRD.md)                                                                                                                |
 | How every screen looks                               | [DESIGN.md](DESIGN.md)                                                                                                          |
 | Design references: icons, motion, the video pipeline | [design/](/docs/design/README.md)                                                                                               |

@@ -1,0 +1,35 @@
+# Checks the live demo from GitHub every 6 hours, so an outage before the presentation
+# raises an alert instead of being found in the room (#206). A failed scheduled run emails
+# whoever last changed this schedule. Render's free instance may sleep, so each address gets
+# three tries.
+name: Uptime
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the landing page and the health endpoint
+        run: |
+          status=0
+          for url in https://mortar-d18f.onrender.com/ https://mortar-d18f.onrender.com/api/health; do
+            if curl --fail --silent --show-error --output /dev/null --max-time 30 --retry 3 --retry-delay 15 --retry-all-errors "$url"; then
+              echo "up: $url"
+            else
+              echo "::error::down: $url"
+              status=1
+            fi
+          done
+          exit "$status"
+      - name: Check that the app and its database answer
+        run: |
+          health=$(curl --fail --silent --show-error --max-time 30 https://mortar-d18f.onrender.com/api/health)
+          echo "$health" | jq '{ok, db, jev, assistant, commit}'
+          echo "$health" | jq --exit-status '.ok == true and .db == true' > /dev/null || { echo '::error::the health endpoint reports the app or the database down'; exit 1; }
