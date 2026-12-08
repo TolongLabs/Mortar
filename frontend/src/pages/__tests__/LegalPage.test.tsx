@@ -4,6 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CaseEvent, CaseSummary, Snapshot } from '@mortar/core'
 import { booking, snapshot, stalledCase } from './mockSnapshot'
 import { postEvent } from '@/lib/api'
+import { notify } from '@/components/ui/toastConfig'
+
+const refreshMock = vi.hoisted(() => vi.fn(async () => {}))
 
 const appointmentFor = (bookingId: string, note: string): CaseEvent => ({
   id: `EV-${bookingId}`,
@@ -52,7 +55,7 @@ const CASES: CaseSummary[] = [
 ]
 
 vi.mock('@/lib/data', () => ({
-  useSnapshot: () => ({ snapshot: SNAP, loading: false, error: null, refresh: vi.fn() }),
+  useSnapshot: () => ({ snapshot: SNAP, loading: false, error: null, refresh: refreshMock }),
   useCases: () => CASES
 }))
 
@@ -155,15 +158,14 @@ describe('LegalPage', () => {
     // real cell in each column needs: the slack lands on Buyer rather than
     // truncating somebody else's text.
     const widths = [...table.querySelectorAll('col')].map((col) => parseInt((col as HTMLTableElement).style.width, 10))
+    expect(widths).toHaveLength(8)
     expect(widths.slice(0, 3)).toEqual([40, 80, 80])
     expect(widths[4]).toBe(196) // Firm: "Kuan & Teh Advocates", 172px of 14px text
     expect(widths[5]).toBe(116) // Days Since Loan Approved
     expect(widths[6]).toBe(148) // Appointment: "Was On 29 Jul 2026"
-    expect(widths[7]).toBe(204) // Record: leading secondary button plus More Actions trigger
-    expect(widths[8]).toBe(108) // Value: "RM 778,000"
+    expect(widths[7]).toBe(108) // Value: "RM 778,000"
     expect(widths[4] - 24).toBeGreaterThanOrEqual(172)
     expect(widths[6] - 24).toBeGreaterThanOrEqual(124)
-    expect(widths[7] - 24).toBeGreaterThanOrEqual(152)
     // The table fits inside the 1150px card width at 1280px, so nothing
     // scrolls sideways at 1280 either.
     expect(parseInt(table.style.minWidth, 10)).toBeLessThanOrEqual(1150)
@@ -242,58 +244,90 @@ describe('LegalPage', () => {
     expect(rowIds()).toEqual(['BK-0500', 'BK-0600'])
   })
 
-  it('offers each section the update a legal admin makes on it, without the case page', async () => {
+  it('puts queue actions on the island in order with queue-specific availability and no row buttons', async () => {
     renderPage()
-    // The first queue records an appointment; every Appointment Set row leads
-    // with one button and keeps the second action in More Actions, with the
-    // missed row (BK-0024) leading with Reschedule.
-    const buttons = screen.getAllByRole('button', { name: /Record (Appointment|Signing)|Reschedule/ })
-    expect(buttons.map((b) => b.textContent)).toEqual([
-      'Record Appointment',
-      'Record Appointment',
-      'Reschedule',
-      'Record Signing'
-    ])
-    expect(
-      within(screen.getByRole('row', { name: /BK-0500/ })).queryByRole('button', { name: /More Actions/ })
-    ).toBeNull()
-    expect(
-      within(screen.getByRole('row', { name: /BK-0600/ })).queryByRole('button', { name: /More Actions/ })
-    ).toBeNull()
 
-    for (const [id, secondary] of [
-      ['BK-0024', 'Record Signing'],
-      ['BK-0113', 'Reschedule']
-    ] as const) {
-      const row = screen.getByRole('row', { name: new RegExp(id) })
-      expect(within(row).queryByRole('button', { name: secondary })).toBeNull()
-      fireEvent.keyDown(within(row).getByRole('button', { name: `More Actions For ${id}` }), { key: 'ArrowDown' })
-      const menu = await screen.findByRole('menu')
-      expect(within(menu).getByRole('menuitem', { name: secondary })).toBeTruthy()
-      fireEvent.keyDown(menu, { key: 'Escape' })
-      await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
-    }
-
-    // Every leading action button in both queues is Secondary, and no button in either table is Primary.
-    for (const button of buttons) {
-      expect(button.className).toContain('border-input')
-      expect(button.className).not.toContain('bg-primary')
-    }
+    // Neither queue table carries any button inside tbody.
     for (const table of screen.getAllByRole('columnheader', { name: 'Booking' }).map((h) => h.closest('table')!)) {
+      expect(within(table.querySelector('tbody')!).queryAllByRole('button')).toHaveLength(0)
       for (const button of within(table).getAllByRole('button')) {
         expect(button.className).not.toContain('bg-primary')
       }
     }
+
+    // Selecting a No Appointment Yet row enables Record Appointment and disables signing/reschedule.
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-0500' }))
+    const island = screen.getByRole('region', { name: 'Selected bookings actions' })
+    const buttons = within(island).getAllByRole('button')
+    expect(buttons.map((b) => b.textContent?.trim())).toEqual([
+      'Record Appointment',
+      'Record Signing',
+      'Reschedule',
+      'Export To Excel',
+      'Clear Selection'
+    ])
+    for (const button of buttons.slice(0, 4)) {
+      expect(button.className).toContain('border-input')
+      expect(button.className).not.toContain('bg-primary')
+    }
+    expect((within(island).getByRole('button', { name: 'Record Appointment' }) as HTMLButtonElement).disabled).toBe(
+      false
+    )
+    const signingBtn = within(island).getByRole('button', { name: 'Record Signing' }) as HTMLButtonElement
+    expect(signingBtn.disabled).toBe(true)
+    expect((within(island).getByRole('button', { name: 'Reschedule' }) as HTMLButtonElement).disabled).toBe(true)
+
+    fireEvent.focus(signingBtn.parentElement!)
+    expect(await screen.findByRole('tooltip')).toHaveProperty(
+      'textContent',
+      'Only For Bookings With An Appointment Set'
+    )
+
+    // Switching to an Appointment Set row flips which actions are enabled.
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Selection' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-0024' }))
+    const updatedIsland = screen.getByRole('region', { name: 'Selected bookings actions' })
+    const apptBtn = within(updatedIsland).getByRole('button', { name: 'Record Appointment' }) as HTMLButtonElement
+    expect(apptBtn.disabled).toBe(true)
+    expect((within(updatedIsland).getByRole('button', { name: 'Record Signing' }) as HTMLButtonElement).disabled).toBe(
+      false
+    )
+    expect((within(updatedIsland).getByRole('button', { name: 'Reschedule' }) as HTMLButtonElement).disabled).toBe(
+      false
+    )
+
+    fireEvent.focus(apptBtn.parentElement!)
+    expect(await screen.findByRole('tooltip')).toHaveProperty(
+      'textContent',
+      'Only For Bookings With No Appointment Yet'
+    )
   })
 
-  it('records an SPA appointment from the row, preset, without opening the case', async () => {
+  it('disables Record Signing with its reason when a No Appointment Yet row is in the selection', async () => {
     renderPage()
 
-    const row = screen.getByRole('row', { name: /BK-0500/ })
-    fireEvent.click(within(row).getByRole('button', { name: 'Record Appointment' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-0500' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-0113' }))
+
+    const island = screen.getByRole('region', { name: 'Selected bookings actions' })
+    const signingBtn = within(island).getByRole('button', { name: 'Record Signing' }) as HTMLButtonElement
+    expect(signingBtn.disabled).toBe(true)
+    fireEvent.focus(signingBtn.parentElement!)
+    expect(await screen.findByRole('tooltip')).toHaveProperty(
+      'textContent',
+      'Only For Bookings With An Appointment Set'
+    )
+  })
+
+  it('records an SPA appointment from the island, preset, without opening the case', async () => {
+    renderPage()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-0500' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Record Appointment' }))
 
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('Record The SPA Appointment')).toBeTruthy()
+    expect(within(dialog).getByText('BK-0500 · C-08-02 · Raymond Tan Wei Hong')).toBeTruthy()
     // Preset, so the reader writes down the call they already took.
     expect(within(dialog).getByRole('combobox', { name: 'What Happened' }).textContent).toContain('SPA Appointment Set')
 
@@ -307,18 +341,21 @@ describe('LegalPage', () => {
         expect.objectContaining({ bookingId: 'BK-0500', track: 'legal', kind: 'spa_appointment_set' })
       )
     )
-    // Saved, so the dialog stands down and the queue re-reads.
+    // Saved, so the dialog stands down, selection clears and the queue re-reads once.
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.queryByRole('region', { name: 'Selected bookings actions' })).toBeNull()
+    expect(refreshMock).toHaveBeenCalledTimes(1)
   })
 
-  it('records an SPA signing from the row, preset, without opening the case', async () => {
+  it('records an SPA signing from the island, preset, without opening the case', async () => {
     renderPage()
 
-    const row = screen.getByRole('row', { name: /BK-0113/ })
-    fireEvent.click(within(row).getByRole('button', { name: 'Record Signing' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-0113' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Record Signing' }))
 
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('Record The SPA Signing')).toBeTruthy()
+    expect(within(dialog).getByText('BK-0113 · B-04-01 · Raymond Tan Wei Hong')).toBeTruthy()
     expect(within(dialog).getByRole('combobox', { name: 'What Happened' }).textContent).toContain('SPA Signed')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Record Update' }))
 
@@ -327,5 +364,59 @@ describe('LegalPage', () => {
         expect.objectContaining({ bookingId: 'BK-0113', track: 'legal', kind: 'spa_signed' })
       )
     )
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.queryByRole('region', { name: 'Selected bookings actions' })).toBeNull()
+    expect(refreshMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('saving with two rows selected makes two saves in queue order and clears the selection', async () => {
+    renderPage()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-0600' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-0500' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Record Appointment' }))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Record The SPA Appointment')).toBeTruthy()
+    expect(within(dialog).getByText('2 Bookings')).toBeTruthy()
+
+    fireEvent.click(within(dialog).getByLabelText('Appointment Date', { selector: 'button' }))
+    fireEvent.click(await within(dialog).findByLabelText('Monday, September 21st, 2026'))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Record Update' }))
+
+    await waitFor(() => expect(vi.mocked(postEvent)).toHaveBeenCalledTimes(2))
+    expect(vi.mocked(postEvent).mock.calls.map(([input]) => input.bookingId)).toEqual(['BK-0500', 'BK-0600'])
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.queryByRole('region', { name: 'Selected bookings actions' })).toBeNull()
+    expect(refreshMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops on a failed second save, keeps that booking selected, and reports one saved', async () => {
+    const errorSpy = vi.spyOn(notify, 'error')
+    vi.mocked(postEvent)
+      .mockResolvedValueOnce({} as never)
+      .mockRejectedValueOnce(new Error('Network error'))
+
+    renderPage()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-0500' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-0600' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Record Appointment' }))
+
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByLabelText('Appointment Date', { selector: 'button' }))
+    fireEvent.click(await within(dialog).findByLabelText('Monday, September 21st, 2026'))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Record Update' }))
+
+    await waitFor(() => expect(errorSpy).toHaveBeenCalledWith('Saved 1 Of 2 Bookings. The Rest Were Not Saved.'))
+    expect(vi.mocked(postEvent)).toHaveBeenCalledTimes(2)
+
+    fireEvent.keyDown(dialog, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    expect(screen.getByRole('checkbox', { name: 'Select BK-0500' }).getAttribute('aria-checked')).toBe('false')
+    expect(screen.getByRole('checkbox', { name: 'Select BK-0600' }).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByRole('region', { name: 'Selected bookings actions' }).textContent).toContain('1 Selected')
+    errorSpy.mockRestore()
   })
 })

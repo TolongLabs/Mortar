@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { booking, REFERENCE_DATE, stalledCase } from '@/pages/__tests__/mockSnapshot'
 import { useRowSelection } from '@/components/ui/RowSelection'
 import type { LegalRow } from '../legal'
-import type { LegalUpdateKind } from '../RecordLegalUpdateDialog'
 import { LegalQueueTable } from '../LegalQueueTable'
 
 vi.mock('@/components/ui/popover', () => import('@/components/bookings/__tests__/inlinePopover'))
@@ -39,7 +38,7 @@ const makeRows = (count: number, appointmentNote: string | null = null): LegalRo
     }
   })
 
-function StatefulTable({ rows, kind = 'spa_appointment_set' }: { rows: LegalRow[]; kind?: LegalUpdateKind }) {
+function StatefulTable({ rows }: { rows: LegalRow[] }) {
   const { selectedIds, toggle, toggleAll } = useRowSelection()
   return (
     <MemoryRouter initialEntries={['/legal']}>
@@ -52,10 +51,7 @@ function StatefulTable({ rows, kind = 'spa_appointment_set' }: { rows: LegalRow[
               <span data-testid="selected-ids">{selectedIds.join(',')}</span>
               <LegalQueueTable
                 rows={rows}
-                kind={kind}
                 referenceDate={REFERENCE_DATE}
-                reportedBy="Arvind Raj"
-                onRecorded={async () => {}}
                 selectedIds={selectedIds}
                 onToggleSelected={toggle}
                 onToggleAll={toggleAll}
@@ -91,12 +87,11 @@ describe('LegalQueueTable', () => {
     expect(screen.getByTestId('location').textContent).toBe('/legal')
   })
 
-  it('does not navigate when Enter is pressed on the leading action button', () => {
+  it('does not navigate when Enter is pressed on the row checkbox', () => {
     render(<StatefulTable rows={makeRows(2)} />)
 
-    const row1 = screen.getByRole('row', { name: /Open Booking BK-1001/ })
-    const button = within(row1).getByRole('button', { name: 'Record Appointment' })
-    fireEvent.keyDown(button, { key: 'Enter' })
+    const checkbox = screen.getByRole('checkbox', { name: 'Select BK-1001' })
+    fireEvent.keyDown(checkbox, { key: 'Enter' })
 
     expect(screen.getByTestId('location').textContent).toBe('/legal')
   })
@@ -119,7 +114,7 @@ describe('LegalQueueTable', () => {
     expect(screen.getByTestId('selected-ids').textContent).not.toContain('BK-1016')
   })
 
-  it('shows one button on the row and puts the second action in More Actions', async () => {
+  it('renders passed and upcoming appointment dates with no row action buttons or More Actions menu', () => {
     const rows = [
       {
         booking: booking('BK-1001', { unit: 'A-01-01' }),
@@ -132,46 +127,33 @@ describe('LegalQueueTable', () => {
         appointmentNote: 'Appointment On 2026-10-05'
       }
     ]
-    render(<StatefulTable rows={rows} kind="spa_signed" />)
+    render(<StatefulTable rows={rows} />)
 
     const missedRow = screen.getByRole('row', { name: /Open Booking BK-1001/ })
-    expect(within(missedRow).getByRole('button', { name: 'Reschedule' })).toBeTruthy()
-    expect(within(missedRow).queryByRole('button', { name: 'Record Signing' })).toBeNull()
+    expect(within(missedRow).getByText('Was On 10 Sep 2026').className).toContain('text-status-danger-fg')
+    expect(within(missedRow).queryByRole('button')).toBeNull()
 
     const upcomingRow = screen.getByRole('row', { name: /Open Booking BK-1002/ })
-    expect(within(upcomingRow).getByRole('button', { name: 'Record Signing' })).toBeTruthy()
-    expect(within(upcomingRow).queryByRole('button', { name: 'Reschedule' })).toBeNull()
+    expect(within(upcomingRow).getByText('5 Oct 2026').className).not.toContain('text-status-danger-fg')
+    expect(within(upcomingRow).queryByRole('button')).toBeNull()
 
-    fireEvent.keyDown(within(missedRow).getByRole('button', { name: 'More Actions For BK-1001' }), { key: 'ArrowDown' })
-    const menu = await screen.findByRole('menu')
-    const menuItem = within(menu).getByRole('menuitem', { name: 'Record Signing' })
-    fireEvent.click(menuItem)
-
-    expect(await screen.findByRole('dialog')).toBeTruthy()
-    expect(screen.getByText('Record The SPA Signing')).toBeTruthy()
-    expect(screen.getByTestId('location').textContent).toBe('/legal')
+    expect(screen.queryByRole('button', { name: /Record (Appointment|Signing)|Reschedule|More Actions/ })).toBeNull()
+    fireEvent.click(missedRow)
+    expect(screen.getByTestId('location').textContent).toBe('/bookings/BK-1001')
   })
 
-  it('uses the Secondary variant on leading action buttons and renders no Primary button anywhere inside the table', () => {
-    const { rerender } = render(<StatefulTable rows={makeRows(2)} kind="spa_appointment_set" />)
-
-    const firstQueueButtons = screen.getAllByRole('button', { name: 'Record Appointment' })
-    expect(firstQueueButtons).toHaveLength(2)
-    for (const button of firstQueueButtons) {
-      expect(button.className).toContain('border-input')
-      expect(button.className).not.toContain('bg-primary')
-    }
-
-    rerender(<StatefulTable rows={makeRows(2, 'Appointment On 2026-10-05')} kind="spa_signed" />)
-
-    const secondQueueButtons = screen.getAllByRole('button', { name: 'Record Signing' })
-    expect(secondQueueButtons).toHaveLength(2)
-    for (const button of secondQueueButtons) {
-      expect(button.className).toContain('border-input')
-      expect(button.className).not.toContain('bg-primary')
-    }
+  it('renders no buttons inside tbody and no Primary button anywhere inside the table', () => {
+    const { rerender } = render(<StatefulTable rows={makeRows(2)} />)
 
     const table = screen.getByRole('table')
+    expect(within(table.querySelector('tbody')!).queryAllByRole('button')).toHaveLength(0)
+    for (const button of within(table).getAllByRole('button')) {
+      expect(button.className).not.toContain('bg-primary')
+    }
+
+    rerender(<StatefulTable rows={makeRows(2, 'Appointment On 2026-10-05')} />)
+
+    expect(within(table.querySelector('tbody')!).queryAllByRole('button')).toHaveLength(0)
     for (const button of within(table).getAllByRole('button')) {
       expect(button.className).not.toContain('bg-primary')
     }

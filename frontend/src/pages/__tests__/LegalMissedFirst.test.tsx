@@ -102,58 +102,56 @@ describe('LegalPage missed appointments (A37)', () => {
     const today = screen.getByRole('row', { name: /BK-TODAY/ })
     expect(within(today).queryByText(/Was On/)).toBeNull()
     expect(within(today).getByText('18 Sep 2026').className).not.toContain('text-status-danger-fg')
-    const leadingButton = within(today).getByRole('button', { name: 'Record Signing' })
-    expect(leadingButton.className).toContain('border-input')
-    expect(leadingButton.className).not.toContain('bg-primary')
+    expect(within(today).queryByRole('button')).toBeNull()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-TODAY' }))
+    const signingButton = screen.getByRole('button', { name: 'Record Signing' })
+    expect(signingButton.className).toContain('border-input')
+    expect(signingButton.className).not.toContain('bg-primary')
   })
 
-  it('offers Reschedule and Record Signing on every Appointment Set row, with the second action in More Actions', async () => {
+  it('offers Reschedule and Record Signing on the island for any Appointment Set row with no row buttons', () => {
     renderPage()
-    for (const [id, leading, secondary] of [
-      ['BK-MISSOLD', 'Reschedule', 'Record Signing'],
-      ['BK-MISSNEW', 'Reschedule', 'Record Signing'],
-      ['BK-UPLONG', 'Record Signing', 'Reschedule'],
-      ['BK-TODAY', 'Record Signing', 'Reschedule']
-    ] as const) {
-      const row = screen.getByRole('row', { name: new RegExp(id) })
-      const leadingButton = within(row).getByRole('button', { name: leading })
-      expect(leadingButton).toBeTruthy()
-      expect(leadingButton.className).toContain('border-input')
-      expect(leadingButton.className).not.toContain('bg-primary')
-      expect(within(row).queryByRole('button', { name: secondary })).toBeNull()
-      fireEvent.keyDown(within(row).getByRole('button', { name: `More Actions For ${id}` }), { key: 'ArrowDown' })
-      const menu = await screen.findByRole('menu')
-      expect(within(menu).getByRole('menuitem', { name: secondary })).toBeTruthy()
-      fireEvent.keyDown(menu, { key: 'Escape' })
-      await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+    const tbody = document.querySelector('[data-tour="legal-appointment-set"] tbody')!
+    expect(within(tbody as HTMLElement).queryAllByRole('button')).toHaveLength(0)
+
+    for (const id of ['BK-MISSOLD', 'BK-MISSNEW', 'BK-UPLONG', 'BK-TODAY'] as const) {
+      fireEvent.click(screen.getByRole('checkbox', { name: `Select ${id}` }))
+      const island = screen.getByRole('region', { name: 'Selected bookings actions' })
+      const reschedule = within(island).getByRole('button', { name: 'Reschedule' }) as HTMLButtonElement
+      const signing = within(island).getByRole('button', { name: 'Record Signing' }) as HTMLButtonElement
+      expect(reschedule.disabled).toBe(false)
+      expect(signing.disabled).toBe(false)
+      expect(reschedule.className).toContain('border-input')
+      expect(signing.className).toContain('border-input')
+      expect(reschedule.className).not.toContain('bg-primary')
+      expect(signing.className).not.toContain('bg-primary')
+      fireEvent.click(within(island).getByRole('button', { name: 'Clear Selection' }))
     }
-    expect(screen.getAllByRole('button', { name: 'Reschedule' })).toHaveLength(2)
-    expect(screen.getAllByRole('button', { name: 'Record Signing' })).toHaveLength(2)
   })
 
-  it('leads with Reschedule on a missed row and with Record Signing on an upcoming one', async () => {
+  it('marks missed appointments as Was On before upcoming dates and keeps both actions on the island', () => {
     renderPage()
-    const actionsFor = async (id: string) => {
-      const row = screen.getByRole('row', { name: new RegExp(id) })
-      const leading = within(row).getByRole('button', { name: /^(Reschedule|Record Signing)$/ }).textContent
-      fireEvent.keyDown(within(row).getByRole('button', { name: `More Actions For ${id}` }), { key: 'ArrowDown' })
-      const menu = await screen.findByRole('menu')
-      const secondary = within(menu).getByRole('menuitem', { name: /^(Reschedule|Record Signing)$/ }).textContent
-      fireEvent.keyDown(menu, { key: 'Escape' })
-      await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
-      return [leading, secondary]
-    }
-    expect(await actionsFor('BK-MISSOLD')).toEqual(['Reschedule', 'Record Signing'])
-    expect(await actionsFor('BK-UPLONG')).toEqual(['Record Signing', 'Reschedule'])
+    const missed = screen.getByRole('row', { name: /BK-MISSOLD/ })
+    const upcoming = screen.getByRole('row', { name: /BK-UPLONG/ })
+    expect(within(missed).getByText('Was On 1 Aug 2026').className).toContain('text-status-danger-fg')
+    expect(within(upcoming).getByText('30 Oct 2026').className).not.toContain('text-status-danger-fg')
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-MISSOLD' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-UPLONG' }))
+    const island = screen.getByRole('region', { name: 'Selected bookings actions' })
+    expect((within(island).getByRole('button', { name: 'Reschedule' }) as HTMLButtonElement).disabled).toBe(false)
+    expect((within(island).getByRole('button', { name: 'Record Signing' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
-  it('opens Reschedule preset to SPA Appointment Set and posts an appointment, never a signing', async () => {
+  it('opens Reschedule preset to SPA Appointment Set from the island and posts an appointment, never a signing', async () => {
     renderPage()
-    const row = screen.getByRole('row', { name: /BK-MISSOLD/ })
-    fireEvent.click(within(row).getByRole('button', { name: 'Reschedule' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-MISSOLD' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Reschedule' }))
 
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('Reschedule The SPA Appointment')).toBeTruthy()
+    expect(within(dialog).getByText('BK-MISSOLD · A-01-03 · Raymond Tan Wei Hong')).toBeTruthy()
     expect(within(dialog).getByRole('combobox', { name: 'What Happened' }).textContent).toContain('SPA Appointment Set')
 
     fireEvent.click(within(dialog).getByLabelText('Appointment Date', { selector: 'button' }))
@@ -170,20 +168,17 @@ describe('LegalPage missed appointments (A37)', () => {
 
   it('switches the dialog preset when Record Signing follows Reschedule on the same booking', async () => {
     renderPage()
-    const row = () => screen.getByRole('row', { name: /BK-MISSOLD/ })
-    fireEvent.click(within(row()).getByRole('button', { name: 'Reschedule' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-MISSOLD' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Reschedule' }))
     let dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('Reschedule The SPA Appointment')).toBeTruthy()
     fireEvent.keyDown(dialog, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
-    fireEvent.keyDown(within(row()).getByRole('button', { name: 'More Actions For BK-MISSOLD' }), {
-      key: 'ArrowDown'
-    })
-    const menu = await screen.findByRole('menu')
-    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Record Signing' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Record Signing' }))
     dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('Record The SPA Signing')).toBeTruthy()
+    expect(within(dialog).getByText('BK-MISSOLD · A-01-03 · Raymond Tan Wei Hong')).toBeTruthy()
     expect(within(dialog).getByRole('combobox', { name: 'What Happened' }).textContent).toContain('SPA Signed')
   })
 })

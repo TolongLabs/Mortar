@@ -568,8 +568,6 @@ export function BookingsPage() {
                   sort={sort}
                   onSort={toggleSort}
                   onInspect={setInspecting}
-                  referenceDate={snapshot?.meta.referenceDate ?? ''}
-                  onChanged={refresh}
                   selectedIds={selectedIds}
                   onToggleSelected={toggle}
                   onToggleAll={(checked) =>

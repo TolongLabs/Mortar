@@ -15,8 +15,8 @@
  * Columns have fixed widths (table-layout: fixed), sized from the widest real
  * content across the seeded ledger. Buyer takes whatever width is left and truncates.
  *
- * Task, the last column, says whether anyone is already chasing the booking and
- * offers Add Task when nobody is (see TaskCell).
+ * Task, the last column, says whether someone is already chasing the booking
+ * (see TaskCell).
  */
 
 import {
@@ -78,8 +78,6 @@ export function BookingsTable({
   sort = null,
   onSort,
   onInspect,
-  referenceDate,
-  onChanged,
   selectedIds = [],
   onToggleSelected,
   onToggleAll
@@ -89,10 +87,6 @@ export function BookingsTable({
   onSort?: (key: SortKey) => void
   /** Opens the quick view for a booking; without it the Waiting On cell is not a button. */
   onInspect?: (bookingId: string) => void
-  /** The desks' today; a task added from the Task column falls due from it. */
-  referenceDate: string
-  /** Reloads the data after the Task column adds a task. */
-  onChanged: () => Promise<void>
   selectedIds?: string[]
   onToggleSelected?: (bookingId: string) => void
   onToggleAll?: (checked: boolean) => void
@@ -132,7 +126,7 @@ export function BookingsTable({
         </TableRow>
       </TableHeader>
       <TableBody>
-        {rows.map(({ booking, summary, confirmedKinds, openTask, otherOpen }) => {
+        {rows.map(({ booking, summary, confirmedKinds, openTask }) => {
           const bic = ballInCourt(summary)
           const isWaitingOnRed = bic.holder !== null && bic.stalled
           const isAgeRed = summary.stallReasons.length > 0 && !isWaitingOnRed
@@ -197,14 +191,7 @@ export function BookingsTable({
               </TableCell>
               <TableCell className="text-right tabular-nums">{formatRm(booking.priceRm)}</TableCell>
               <TableCell>
-                <TaskCell
-                  booking={booking}
-                  summary={summary}
-                  openTask={openTask}
-                  otherOpen={otherOpen}
-                  referenceDate={referenceDate}
-                  onChanged={onChanged}
-                />
+                <TaskCell openTask={openTask} />
               </TableCell>
             </TableRow>
           )

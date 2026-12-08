@@ -520,8 +520,8 @@ Below 720px, use a disclosure instead of a tooltip. Each 72px station button has
 - **Purpose:** One behaviour for every table, so a desk learns it once.
 - **Paging:** A table shows 15 rows a page at most. Past 15 rows, a bar under the table reads "Showing 1 To 15 Of 80" on the left and carries Previous Page and Next Page at the bottom right. A table of 15 rows or fewer has no bar, and there is no rows-per-page control.
 - **Selection:** A table whose rows a person can act on has a 40px first column of [Checkbox](#checkbox)es, with select all in the header for the rows on the page. Ticking a row never opens it. Bookings and both Legal queues carry it.
-- **Action island:** Selecting any row raises the bulk-action island: fixed 20px above the bottom edge and centred, `--card` at 85% with a backdrop blur, 1px `--border`, 6px radius (`--radius-md`), `Elevation/Overlay`. It reads the count ("3 Selected"), then the table's actions, then Clear Selection. Bookings offers Delete, Create Tasks and Export To Excel; Legal offers Export To Excel.
-- **Row actions:** A row carries one action button at most, and never a Primary. A second action sits behind a More Actions menu, so the row keeps its 44px.
+- **Action island:** Selecting any row raises the bulk-action island: fixed 20px above the bottom edge and centred, `--card` at 85% with a backdrop blur, 1px `--border`, 6px radius (`--radius-md`), `Elevation/Overlay`. It reads the count ("3 Selected"), then the table's actions, then Clear Selection. Bookings offers Delete, Create Tasks and Export To Excel; Legal offers Record Appointment, Record Signing, Reschedule and Export To Excel.
+- **Row actions:** Rows carry no action button; a table's actions live on the action island; an action that does not fit every selected row is disabled and says why.
 
 ### Today Worklist Row
 

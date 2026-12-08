@@ -258,18 +258,22 @@ const EYEBROW = 'text-[11px] font-semibold uppercase tracking-[0.08em] text-mute
 
 export function RecordUpdateForm({
   booking,
+  bookings,
   applications,
   panel = [],
   summary,
   referenceDate,
   reportedBy,
   onRecorded,
+  onPartialSaved,
   initialKind,
   collapsible = false,
   bare = false,
   className
 }: {
   booking: Booking
+  /** When set for bulk updates, records the same update on each booking in order. */
+  bookings?: Booking[]
   /** This booking's bank applications. */
   applications: UpdateApplication[]
   /** Every application in the snapshot: the known banks and their bankers, offered as suggestions. */
@@ -282,9 +286,11 @@ export function RecordUpdateForm({
   reportedBy: string
   /** Re-reads the case once the update is saved. */
   onRecorded: () => Promise<void>
+  /** Runs when a multi-booking save stops partway through after saving at least one booking. */
+  onPartialSaved?: (savedIds: string[]) => Promise<void> | void
   /**
-   * Opens the form already set to this update, as the Legal queue's row action
-   * does: a legal admin has already decided the appointment happened, and is
+   * Opens the form already set to this update, as the Legal queue's island
+   * action does: a legal admin has already decided the appointment happened, and is
    * here only to write it down. Omitted, the form starts on the choice.
    */
   initialKind?: UpdateKind
@@ -377,47 +383,68 @@ export function RecordUpdateForm({
     (takesDocument && !documentKind) ||
     (kind === 'spa_appointment_set' && !appointmentOn)
 
+  const targets = bookings && bookings.length > 0 ? bookings : [booking]
+  const minBookingDate = targets.reduce(
+    (latest, item) => (item.bookingDate > latest ? item.bookingDate : latest),
+    targets[0].bookingDate
+  )
+
+  const saveOne = async (targetBookingId: string, extra: string) => {
+    if (kind === '') return
+    if (kind === 'loan_submitted') {
+      await postApplication({
+        bookingId: targetBookingId,
+        bank: bank.trim(),
+        banker: banker.trim(),
+        occurredOn,
+        note: extra || undefined,
+        reportedBy
+      })
+      return
+    }
+    const application = applications.find((a) => a.id === applicationId)
+    const written = kind === 'spa_appointment_set' ? [`Appointment On ${appointmentOn}`, extra] : [extra]
+    await postEvent({
+      bookingId: targetBookingId,
+      track: TRACK_OF[kind],
+      kind,
+      applicationId: (bankRequired || bankOptional) && application ? application.id : undefined,
+      document: takesDocument ? (documentKind === ALL_DOCUMENTS ? null : (documentKind as DocumentKind)) : undefined,
+      occurredOn,
+      note: written.filter(Boolean).join(' · ') || undefined,
+      reportedBy
+    })
+  }
+
   const save = async () => {
     if (kind === '' || missing) return
     setPending(true)
     const extra = note.trim()
+    const savedIds: string[] = []
     try {
-      if (kind === 'loan_submitted') {
-        await postApplication({
-          bookingId: booking.id,
-          bank: bank.trim(),
-          banker: banker.trim(),
-          occurredOn,
-          note: extra || undefined,
-          reportedBy
-        })
-        notify.success(`Recorded: ${LABEL_OF[kind]}, ${bank.trim()}.`)
+      for (const target of targets) {
+        await saveOne(target.id, extra)
+        savedIds.push(target.id)
+      }
+      if (targets.length === 1) {
+        const application = kind === 'loan_submitted' ? undefined : applications.find((a) => a.id === applicationId)
+        const detail = kind === 'loan_submitted' ? `, ${bank.trim()}` : application ? `, ${application.bank}` : ''
+        notify.success(`Recorded: ${LABEL_OF[kind]}${detail}.`)
       } else {
-        const application = applications.find((a) => a.id === applicationId)
-        const written = kind === 'spa_appointment_set' ? [`Appointment On ${appointmentOn}`, extra] : [extra]
-        await postEvent({
-          bookingId: booking.id,
-          track: TRACK_OF[kind],
-          kind,
-          applicationId: (bankRequired || bankOptional) && application ? application.id : undefined,
-          document: takesDocument
-            ? documentKind === ALL_DOCUMENTS
-              ? null
-              : (documentKind as DocumentKind)
-            : undefined,
-          occurredOn,
-          note: written.filter(Boolean).join(' · ') || undefined,
-          reportedBy
-        })
-        notify.success(`Recorded: ${LABEL_OF[kind]}${application ? `, ${application.bank}` : ''}.`)
+        notify.success(`Recorded ${LABEL_OF[kind]} For ${targets.length} Bookings.`)
       }
       setConfirming(false)
       reset()
       await onRecorded()
     } catch (e) {
-      // The server's own words for a refusal it wants read (4xx); a plain sentence otherwise.
       setConfirming(false)
-      notify.error(e instanceof ApiError ? e.message : 'Could not record the update. Try again.')
+      if (targets.length > 1) {
+        if (savedIds.length > 0) await onPartialSaved?.(savedIds)
+        notify.error(`Saved ${savedIds.length} Of ${targets.length} Bookings. The Rest Were Not Saved.`)
+      } else {
+        // The server's own words for a refusal it wants read (4xx); a plain sentence otherwise.
+        notify.error(e instanceof ApiError ? e.message : 'Could not record the update. Try again.')
+      }
     } finally {
       setPending(false)
     }
@@ -463,7 +490,7 @@ export function RecordUpdateForm({
             label="When It Happened"
             value={occurredOn}
             onChange={setOccurredOn}
-            min={booking.bookingDate}
+            min={minBookingDate}
             max={referenceDate}
             today={referenceDate}
           />
@@ -566,7 +593,7 @@ export function RecordUpdateForm({
               label="Appointment Date"
               value={appointmentOn}
               onChange={setAppointmentOn}
-              min={booking.bookingDate}
+              min={minBookingDate}
               today={referenceDate}
             />
           </div>

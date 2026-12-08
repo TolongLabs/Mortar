@@ -54,7 +54,7 @@ export function SelectionIsland({
       role="region"
       aria-label={label}
     >
-      <span className="pr-2 text-sm font-medium">{count} Selected</span>
+      <span className="whitespace-nowrap pr-2 text-sm font-medium">{count} Selected</span>
       {children}
       <Button size="sm" variant="ghost" aria-label="Clear Selection" onClick={onClear}>
         <X aria-hidden="true" /> Clear Selection

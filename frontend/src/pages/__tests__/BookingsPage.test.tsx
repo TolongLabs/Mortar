@@ -460,26 +460,30 @@ describe('BookingsPage', () => {
     expect(cols.filter((col) => !col.style.width)).toHaveLength(1)
   })
 
-  it('says Task Open on a booking someone is chasing, and adds a task from the row without leaving the table', async () => {
+  it('shows no Add Task row button and adds tasks from the island without leaving the table', async () => {
     renderBookings()
     await screen.findByText('BK-9001')
 
-    // BK-9001's open task is for a different step than its current one, so it
-    // keeps Add Task and only notes the other task.
+    const tbody = document.querySelector('tbody')!
+    const bodyButtons = within(tbody).queryAllByRole('button')
+    expect(
+      bodyButtons.every(
+        (button) =>
+          /^(Quick View |Task Open: )/.test(button.getAttribute('aria-label') ?? '') ||
+          /^(Medium|High|Low) Risk$/.test(button.textContent?.trim() ?? '')
+      )
+    ).toBe(true)
     expect(screen.queryByLabelText(/^Task Open:/)).toBeNull()
-    const row = screen.getByLabelText(/^Add Task For BK-9001/).closest('tr')!
-    expect(row.textContent).toContain('1 Other Task Open')
+    expect(screen.queryByRole('button', { name: /Add Task/ })).toBeNull()
 
     vi.mocked(postTask).mockClear()
-    const add = screen.getAllByLabelText(/^Add Task For BK-/)[0]
-    const bookingId = /Add Task For (BK-\d+)/.exec(add.getAttribute('aria-label')!)![1]
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-9001' }))
     await act(async () => {
-      fireEvent.click(add)
+      fireEvent.click(screen.getByRole('button', { name: 'Create Tasks' }))
     })
 
     expect(postTask).toHaveBeenCalledTimes(1)
-    expect(vi.mocked(postTask).mock.calls[0][0]).toMatchObject({ bookingId, origin: 'staff' })
-    // The row click opens quick view; the button must not.
+    expect(vi.mocked(postTask).mock.calls[0][0]).toMatchObject({ bookingId: 'BK-9001', origin: 'staff' })
     expect(screen.queryByTestId('location')).toBeNull()
   })
 

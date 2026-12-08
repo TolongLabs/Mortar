@@ -8,8 +8,17 @@
  * a case that reaches `lo_issued` and stops had no clock on it at all, and the
  * longest-sitting ones were hidden behind the forecast's 30-day horizon.
  */
-import { useEffect, useMemo, useState } from 'react'
-import { Banknote, CalendarClock, Download, FileSignature, Hourglass, ScrollText, SearchX } from 'lucide-react'
+import { useEffect, useMemo, useState, type ComponentProps } from 'react'
+import {
+  Banknote,
+  CalendarClock,
+  CalendarPlus,
+  Download,
+  FileSignature,
+  Hourglass,
+  ScrollText,
+  SearchX
+} from 'lucide-react'
 import { PERSONA_STAFF } from '@mortar/core'
 import { useCases, useSnapshot } from '@/lib/data'
 import { usePersona } from '@/lib/persona'
@@ -22,12 +31,46 @@ import { InfoTooltip } from '@/components/ui/InfoTooltip'
 import { RefreshErrorBanner } from '@/components/ui/RefreshErrorBanner'
 import { SelectionIsland, useRowSelection } from '@/components/ui/RowSelection'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { notify } from '@/components/ui/toastConfig'
 import { formatRm, formatRmCompact } from '@/components/case'
 import { exportSelectedBookings } from '@/components/bookings/closedExport'
 import { LegalQueueTable } from '@/components/legal/LegalQueueTable'
+import {
+  LEGAL_UPDATES,
+  RecordLegalUpdateDialog,
+  type LegalUpdateKind
+} from '@/components/legal/RecordLegalUpdateDialog'
 import { FirmLoadCard } from '@/components/legal/FirmLoadCard'
 import { firmLoad, isLegalStall, legalQueue, missedFirst } from '@/components/legal/legal'
+
+function IslandAction({
+  disabledReason,
+  disabled,
+  children,
+  ...props
+}: ComponentProps<typeof Button> & { disabledReason?: string }) {
+  if (!disabledReason) {
+    return (
+      <Button size="sm" variant="secondary" disabled={disabled} {...props}>
+        {children}
+      </Button>
+    )
+  }
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        {/* Disabled buttons have pointer-events-none, so a focusable span hosts the tooltip. */}
+        <span tabIndex={0} className="inline-flex rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <Button size="sm" variant="secondary" disabled {...props}>
+            {children}
+          </Button>
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>{disabledReason}</TooltipContent>
+    </Tooltip>
+  )
+}
 
 export function LegalPage() {
   const { persona, profile } = usePersona()
@@ -39,26 +82,13 @@ export function LegalPage() {
   const firms = useMemo(() => firmLoad(rows), [rows])
   const { selectedIds, toggle, toggleAll, clear } = useRowSelection()
   const [exporting, setExporting] = useState(false)
+  const [recording, setRecording] = useState<{ kind: LegalUpdateKind; reschedule: boolean } | null>(null)
 
   const validIds = useMemo(() => new Set(rows.map((r) => r.booking.id)), [rows])
   useEffect(() => {
     const stale = selectedIds.filter((id) => !validIds.has(id))
     if (stale.length > 0) toggleAll(stale, false)
   }, [selectedIds, validIds, toggleAll])
-
-  const selectedRows = useMemo(() => rows.filter((r) => selectedIds.includes(r.booking.id)), [rows, selectedIds])
-
-  const exportSelected = async () => {
-    if (!snapshot) return
-    setExporting(true)
-    try {
-      await exportSelectedBookings(selectedRows, snapshot.events, snapshot.meta.referenceDate)
-    } catch {
-      notify.error('Could Not Export The Selected Bookings. Try Again.')
-    } finally {
-      setExporting(false)
-    }
-  }
 
   const flagged = rows.filter((r) => r.summary.stallReasons.some(isLegalStall)).length
   const longest = rows.reduce((max, r) => Math.max(max, r.summary.daysSinceLoIssued ?? 0), 0)
@@ -73,6 +103,28 @@ export function LegalPage() {
       ),
     [rows, referenceDate]
   )
+  const queueRows = useMemo(
+    () => [...noAppointmentRows, ...appointmentSetRows],
+    [noAppointmentRows, appointmentSetRows]
+  )
+  const selectedRows = useMemo(
+    () => queueRows.filter((r) => selectedIds.includes(r.booking.id)),
+    [queueRows, selectedIds]
+  )
+  const allNoAppointment = selectedRows.every((r) => r.summary.daysSinceSpaSet === null)
+  const allAppointmentSet = selectedRows.every((r) => r.summary.daysSinceSpaSet !== null)
+
+  const exportSelected = async () => {
+    if (!snapshot) return
+    setExporting(true)
+    try {
+      await exportSelectedBookings(selectedRows, snapshot.events, snapshot.meta.referenceDate)
+    } catch {
+      notify.error('Could Not Export The Selected Bookings. Try Again.')
+    } finally {
+      setExporting(false)
+    }
+  }
 
   return (
     <PageContainer>
@@ -156,10 +208,7 @@ export function LegalPage() {
                   <div className="mt-3 rounded-md border border-card-border bg-card shadow-card">
                     <LegalQueueTable
                       rows={noAppointmentRows}
-                      kind="spa_appointment_set"
                       referenceDate={referenceDate}
-                      reportedBy={reviewer}
-                      onRecorded={refresh}
                       selectedIds={selectedIds}
                       onToggleSelected={toggle}
                       onToggleAll={toggleAll}
@@ -181,10 +230,7 @@ export function LegalPage() {
                   <div className="mt-3 rounded-md border border-card-border bg-card shadow-card">
                     <LegalQueueTable
                       rows={appointmentSetRows}
-                      kind="spa_signed"
                       referenceDate={referenceDate}
-                      reportedBy={reviewer}
-                      onRecorded={refresh}
                       selectedIds={selectedIds}
                       onToggleSelected={toggle}
                       onToggleAll={toggleAll}
@@ -199,10 +245,56 @@ export function LegalPage() {
             </>
           )}
           <SelectionIsland count={selectedRows.length} label="Selected bookings actions" onClear={clear}>
+            <TooltipProvider delayDuration={300}>
+              <IslandAction
+                disabled={exporting}
+                disabledReason={allNoAppointment ? undefined : 'Only For Bookings With No Appointment Yet'}
+                onClick={() => setRecording({ kind: 'spa_appointment_set', reschedule: false })}
+              >
+                <CalendarPlus aria-hidden="true" /> {LEGAL_UPDATES.spa_appointment_set.label}
+              </IslandAction>
+              <IslandAction
+                disabled={exporting}
+                disabledReason={allAppointmentSet ? undefined : 'Only For Bookings With An Appointment Set'}
+                onClick={() => setRecording({ kind: 'spa_signed', reschedule: false })}
+              >
+                <FileSignature aria-hidden="true" /> {LEGAL_UPDATES.spa_signed.label}
+              </IslandAction>
+              <IslandAction
+                disabled={exporting}
+                disabledReason={allAppointmentSet ? undefined : 'Only For Bookings With An Appointment Set'}
+                onClick={() => setRecording({ kind: 'spa_appointment_set', reschedule: true })}
+              >
+                <CalendarClock aria-hidden="true" /> Reschedule
+              </IslandAction>
+            </TooltipProvider>
             <Button size="sm" variant="secondary" disabled={exporting} onClick={() => void exportSelected()}>
               <Download aria-hidden="true" /> Export To Excel
             </Button>
           </SelectionIsland>
+          {recording && selectedRows.length > 0 && (
+            <RecordLegalUpdateDialog
+              open
+              onOpenChange={(next) => {
+                if (!next) setRecording(null)
+              }}
+              bookings={selectedRows.map((r) => r.booking)}
+              kind={recording.kind}
+              reschedule={recording.reschedule}
+              summary={selectedRows[0].summary}
+              referenceDate={referenceDate}
+              reportedBy={reviewer}
+              onRecorded={async () => {
+                clear()
+                setRecording(null)
+                await refresh()
+              }}
+              onPartialSaved={async (savedIds) => {
+                toggleAll(savedIds, false)
+                await refresh()
+              }}
+            />
+          )}
         </>
       )}
     </PageContainer>
