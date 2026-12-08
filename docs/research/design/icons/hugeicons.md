@@ -138,6 +138,6 @@ Other routes: a Figma free demo file, a Figma plugin, a Framer plugin, a VS Code
 
 ## See also
 
-- [Design research](/docs/design/README.md#iconography)
-- [Isocons](/docs/design/icons/isocons.md), for large illustrative icons
+- [Design research](/docs/research/design/README.md#iconography)
+- [Isocons](/docs/research/design/icons/isocons.md), for large illustrative icons
 - [Hugeicons Stroke Rounded](https://hugeicons.com/icons/stroke-rounded)

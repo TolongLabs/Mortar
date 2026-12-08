@@ -131,12 +131,12 @@ The Backgrounds page loaded 46 clips from CloudFront, Mux (HLS) and R2. The thre
 ## What to use for the landing page
 
 - **Take the techniques, not the pages.** Every prompt pins a font, copy and hosted video that are not ours. The scroll-scrub recipe, the parallax layer order and the entrance state machine all port to our plain TypeScript page.
-- **Scrub the layer reveal.** A Gemini clip of a photo separating into layers, drawn to canvas by scroll, is the sticky-scroll section. The [video pipeline](/docs/design/video/video-pipeline.md) covers making it.
+- **Scrub the layer reveal.** A Gemini clip of a photo separating into layers, drawn to canvas by scroll, is the sticky-scroll section. The [video pipeline](/docs/research/design/video/video-pipeline.md) covers making it.
 - **Borrow the prompt format** for our own agents: exact tokens, exact copy, a do-and-do-not list and two acceptance viewports.
 - **Do not spend copies casually.** The account's free allowance is used up, and the lessons already cover the three techniques we need.
 
 ## See also
 
-- [Design research](/docs/design/README.md)
-- [Canvas UI](/docs/design/motion/canvas-ui.md), for scroll effects that need no video
+- [Design research](/docs/research/design/README.md)
+- [Canvas UI](/docs/research/design/motion/canvas-ui.md), for scroll effects that need no video
 - [MotionSites Academy](https://motionsites.ai/academy)

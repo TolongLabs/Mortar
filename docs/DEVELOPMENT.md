@@ -85,7 +85,7 @@ bun run --filter @mortar/jev typecheck
 
 - Prettier settings live in `.prettierrc.json` (120 print width, single quotes, no semicolons, no trailing commas). Run `bun run format` before committing.
 - Markdown documents follow [markdown-style.md](/docs/agents/markdown-style.md) (one line per paragraph, `Contents:` list, sentence case headings, explicit `/docs/...` cross-folder links).
-- `bun run house-style` runs `scripts/house-style.ts` and fails on any em dash or emoji outside `bun.lock`, `graphify-out/`, `.agents/skills/`, `.claude/skills/`, `docs/source/`, and `.html`/`.pdf` files in `docs/demo/`.
+- `bun run house-style` runs `scripts/house-style.ts` and fails on any em dash or emoji outside `bun.lock`, `graphify-out/`, `.agents/skills/`, `.claude/skills/`, `docs/research/source/`, and `.html`/`.pdf` files in `docs/demo/`.
 
 ## The floor guard
 

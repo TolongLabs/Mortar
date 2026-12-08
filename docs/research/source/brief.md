@@ -192,7 +192,7 @@ The [product overview](/docs/PRODUCT.md#how-it-works-in-one-flow) follows one bo
 
 ## The Practitioner Interview
 
-[The interview template](/docs/source/interview.md) holds field notes from one industry practitioner, and those notes were meant to serve as evidence for the proposal. The interview runs over WhatsApp, by text or voice note. The practitioner stays anonymous throughout.
+[The interview template](/docs/research/source/interview.md) holds field notes from one industry practitioner, and those notes were meant to serve as evidence for the proposal. The interview runs over WhatsApp, by text or voice note. The practitioner stays anonymous throughout.
 
 ### Interview Ground Rules
 
@@ -241,8 +241,8 @@ As of 27 September 2026, the team has no property sales practitioner available t
 
 The following documents provide additional context, requirements and research for the Mortar project.
 
-- The [problem statement](/docs/source/problem-statement.md) contains the challenge, transcribed verbatim from the Kabel DXP project page.
-- The [practitioner interview template](/docs/source/interview.md) provides the field note structure and ground rules for practitioner interviews.
+- The [problem statement](/docs/research/source/problem-statement.md) contains the challenge, transcribed verbatim from the Kabel DXP project page.
+- The [practitioner interview template](/docs/research/source/interview.md) provides the field note structure and ground rules for practitioner interviews.
 - The [product overview](/docs/PRODUCT.md) covers the operational problem, the user personas and what Mortar does.
 - The [product requirements document](/docs/PRD.md) details the functional requirements and acceptance criteria for the application.
 - The [technical requirements document](/docs/TRD.md) outlines the system architecture, data model and APIs.

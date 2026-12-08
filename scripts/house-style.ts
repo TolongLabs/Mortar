@@ -46,7 +46,7 @@ export function isExempt(path: string): boolean {
   if (file === 'bun.lock') return true
   if (file.startsWith('graphify-out/')) return true
   if (file.startsWith('.agents/skills/') || file.startsWith('.claude/skills/')) return true
-  if (file.startsWith('docs/source/')) return true
+  if (file.startsWith('docs/research/source/')) return true
   if (file.startsWith('docs/demo/') && /\.(?:html|pdf)$/i.test(file)) return true
   return false
 }

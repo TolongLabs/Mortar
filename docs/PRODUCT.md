@@ -391,4 +391,4 @@ Weeks 9–12: Audit & Rollout  ◄── Weeks 5–8: Live Intervention
 - [Front-End Simulation](research/company-brain/simulation.md): Seed parameters, legal notes, and rules for honest presentation of simulated data.
 - [Practitioner Survey](research/practitioner-survey/README.md): Empirical findings on conversion bottlenecks and leakage causes from Malaysian industry professionals (n = 8).
 - [Feature Ideas](research/feature-ideas/README.md): Features written up but not built yet, with their worked figures and what each one rests on.
-- [Problem Statement](source/problem-statement.md): Original Chin Hin Group hackathon challenge brief for booking-to-SPA conversion intelligence.
+- [Problem Statement](research/source/problem-statement.md): Original Chin Hin Group hackathon challenge brief for booking-to-SPA conversion intelligence.

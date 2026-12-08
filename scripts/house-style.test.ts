@@ -62,7 +62,7 @@ describe('isExempt', () => {
     expect(isExempt('.agents/skills/animate/SKILL.md')).toBe(true)
     expect(isExempt('.claude/skills/impeccable/scripts/x.mjs')).toBe(true)
     expect(isExempt('bun.lock')).toBe(true)
-    expect(isExempt('docs/source/interview.md')).toBe(true)
+    expect(isExempt('docs/research/source/interview.md')).toBe(true)
     expect(isExempt('docs/demo/mortar-pitch-deck.html')).toBe(true)
     expect(isExempt('docs/demo/mortar-pitch-deck.pdf')).toBe(true)
     expect(isExempt('docs/demo/slides/render.HTML')).toBe(true)
@@ -78,7 +78,7 @@ describe('isExempt', () => {
 
   it('reads a Windows path the same way', () => {
     expect(isExempt('.agents\\skills\\animate\\SKILL.md')).toBe(true)
-    expect(isExempt('docs\\source\\problem-statement.md')).toBe(true)
+    expect(isExempt('docs\\research\\source\\problem-statement.md')).toBe(true)
   })
 
   it('keeps the allowlist empty', () => {
