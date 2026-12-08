@@ -56,8 +56,11 @@ Reply with one JSON object only, no other text, with exactly these keys:
  "appointmentDate": "YYYY-MM-DD" or null}
 Use null or [] when unsure. Never guess.`
 
-const realDate = (s: unknown): s is string =>
-  typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s
+const realDate = (s: unknown): s is string => {
+  if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false
+  const d = new Date(`${s}T00:00:00Z`)
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s
+}
 
 export interface DocumentAiOptions {
   text: string

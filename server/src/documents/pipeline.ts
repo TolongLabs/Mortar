@@ -160,14 +160,14 @@ export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
     // Under the booking's lock, an automatic update is judged once more on the case as it is now: if
     // another update landed since, it is recorded as a proposal, or not at all, instead.
     const last = { decision: decision as Decision }
-    const recheck =
-      decision.kind === 'auto'
-        ? (fresh: CaseData) => {
-            const now = visibleFor(fresh, profile)
-            last.decision = decide(reading, now, { persona: profile.persona, ai: usedAi })
-            return last.decision.kind === 'no_match' ? null : buildEvent(last.decision, now)
-          }
-        : undefined
+    // A proposal is re-judged too (a duplicate or a closed booking may have landed during OCR or the AI call),
+    // but with `ai: true` so the fresh case can never upgrade it to an automatic update.
+    const capped = usedAi || decision.kind === 'proposal'
+    const recheck = (fresh: CaseData) => {
+      const now = visibleFor(fresh, profile)
+      last.decision = decide(reading, now, { persona: profile.persona, ai: capped })
+      return last.decision.kind === 'no_match' ? null : buildEvent(last.decision, now)
+    }
     const event = await db.attachDocumentEvent(
       doc.id,
       buildEvent(decision, visible),

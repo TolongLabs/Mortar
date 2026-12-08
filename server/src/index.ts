@@ -110,10 +110,10 @@ const app = createApp({
   }
 })
 // Unlinked documents go 72 h after upload; the document routes also purge on each call.
-setInterval(
-  () => void db.purgeUnlinkedDocuments(new Date().toISOString()).catch((e) => console.error('document purge', e)),
-  3_600_000
-).unref()
+const purgeDocuments = () =>
+  void db.purgeUnlinkedDocuments(new Date().toISOString()).catch((e) => console.error('document purge', e))
+purgeDocuments()
+setInterval(purgeDocuments, 3_600_000).unref()
 const serveStatic = staticHandler(path.resolve(import.meta.dir, '../../frontend/dist'))
 
 Bun.serve({

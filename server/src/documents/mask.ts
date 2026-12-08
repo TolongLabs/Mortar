@@ -116,12 +116,17 @@ export function maskForAi(text: string, knownValues: KnownValue[] = []): Masked 
       if (!v) continue
       if (k.kind === 'name') {
         const words = v.split(/[\s,]+/).filter(Boolean)
-        const t = put('NAME', nameKey(v), v)
-        const re = (ws: string[]) => new RegExp(ws.map(esc).join('[\\s,.]+'), 'gi')
-        out = out.replace(re(words), t)
+        // Whole words only, and the token is made only when something matched, so a short name never cuts into other words.
+        const re = (ws: string[]) =>
+          new RegExp(`(?<![\\p{L}\\p{N}])${ws.map(esc).join('[\\s,.]+')}(?![\\p{L}\\p{N}])`, 'giu')
+        const swap = (ws: string[]) => {
+          out = out.replace(re(ws), () => put('NAME', nameKey(v), v))
+        }
+        if (words.length > 1 || !VOCAB.has(words[0]!.toLowerCase())) swap(words)
         for (let i = 0; words.length > 2 && i < words.length - 1; i++) {
           const pair = words.slice(i, i + 2)
-          if (pair.every((w) => w.length >= 3)) out = out.replace(re(pair), t)
+          if (pair.every((w) => w.length >= 3 && !VOCAB.has(w.toLowerCase()) && !/^(?:bin|binti|bte)$/i.test(w)))
+            swap(pair)
         }
       } else if (k.kind === 'ic') {
         const d = digitsOnly(v)
@@ -154,8 +159,8 @@ export function maskForAi(text: string, knownValues: KnownValue[] = []): Masked 
   // 1. email
   sub(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, (m) => put('EMAIL', m.toLowerCase(), m))
   // 2. IC, with spaces, dashes and O/0, I/l/1 confusions inside the digit groups
-  sub(/(?<![0-9A-Za-z])[0-9OoIl]{6}[\s-]{0,2}[0-9OoIl]{2}[\s-]{0,2}[0-9OoIl]{4}(?![0-9A-Za-z])/g, (m) =>
-    (ocrDigits(m).match(/\d/g) ?? []).length >= 8 ? put('IC', canonicalIc(m), canonicalIc(m)) : m
+  sub(/(?<![0-9A-Za-z])[0-9OoIl]{6}[\s-]{0,3}[0-9OoIl]{2}[\s-]{0,3}[0-9OoIl]{4}(?![0-9A-Za-z])/g, (m) =>
+    (m.match(/\d/g) ?? []).length >= 8 ? put('IC', canonicalIc(m), canonicalIc(m)) : m
   )
   // 3. phones
   sub(/(?<!\d)(?:\+?60|0)[\s-]?1\d[\s-]?\d{3,4}[\s-]?\d{4}(?!\d)/g, (m) => put('PHONE', phoneKey(m), m))
@@ -171,7 +176,7 @@ export function maskForAi(text: string, knownValues: KnownValue[] = []): Masked 
     /^(\s*(?:(?:Mailing|Correspondence|Permanent|Residential|Property|Registered|Business)\s+)?(?:Address|Alamat)[^:\n]{0,25}:\s*)(.*)$/i
   const anotherLabel = /^\s*[A-Za-z][A-Za-z ./]{1,30}:(?:\s|$)/
   const street =
-    /(?:(?:No\.?\s*\d+[A-Za-z]?,?\s*)?\b(?:Jalan|Jln|Lorong|Lrg|Taman|Tmn|Persiaran|Lebuh|Lot)\b.*|\b\d{5}\s+[A-Z][A-Za-z]+.*)$/
+    /(?:(?:No\.?\s*\d+[A-Za-z]?,?\s*)?\b(?:Jalan|Jln|Lorong|Lrg|Taman|Tmn|Persiaran|Lebuh|Lot)\b.*|\b\d{5}\s+[A-Z][A-Za-z]+.*)$/i
   const res: string[] = []
   for (let i = 0; i < lines.length; i++) {
     const m = label.exec(lines[i]!)

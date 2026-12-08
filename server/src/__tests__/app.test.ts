@@ -173,7 +173,6 @@ class FakeDb implements Database {
   attachDocumentEvent = noDocuments
   dismissDocument = noDocuments
   undoDocumentEvent = noDocuments
-  restampUnlinked = noDocuments
   purgeUnlinkedDocuments = noDocuments
   projectSettings: realCore.ProjectSettings | null = null
   snapshotsForgotten = 0
