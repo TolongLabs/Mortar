@@ -287,7 +287,7 @@ describe('an update staff record by hand', () => {
     const out = summarize([...before, approved])
     expect(out.stage).toBe('lo_issued')
     expect(out.daysSinceLoIssued).toBe(2)
-    expect(out.applications).toEqual([
+    expect(out.applications.map(({ id, bank, status }) => ({ id, bank, status }))).toEqual([
       { id: apex.id, bank: 'Apex Bank', status: 'submitted' },
       { id: crest.id, bank: 'Crestline Bank', status: 'approved' }
     ])
