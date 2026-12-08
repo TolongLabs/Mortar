@@ -13,20 +13,9 @@
     forecast that only counts bookings likely to sign.
   </p>
 
-[![TypeScript][TypeScript-badge]][TypeScript-url]
-[![React][React-badge]][React-url] [![Vite][Vite-badge]][Vite-url]
-[![Bun][Bun-badge]][Bun-url] [![Tailwind][Tailwind-badge]][Tailwind-url]
-[![shadcn/ui][shadcn-badge]][shadcn-url]
-[![Recharts][Recharts-badge]][Recharts-url]
-[![three.js][three-badge]][three-url] [![Vitest][Vitest-badge]][Vitest-url]
-[![MIT][MIT-badge]][LICENSE]
+[![TypeScript][TypeScript-badge]][TypeScript-url] [![React][React-badge]][React-url] [![Vite][Vite-badge]][Vite-url] [![Bun][Bun-badge]][Bun-url] [![Tailwind][Tailwind-badge]][Tailwind-url] [![shadcn/ui][shadcn-badge]][shadcn-url] [![Recharts][Recharts-badge]][Recharts-url] [![three.js][three-badge]][three-url] [![Vitest][Vitest-badge]][Vitest-url] [![MIT][MIT-badge]][LICENSE]
 
-<a href="https://mortar-d18f.onrender.com"><strong>Live Demo »</strong></a>
-&middot;
-<a href="https://github.com/NexTechnologies-MY/Mortar/issues/new/choose">Report
-A Bug</a> &middot;
-<a href="https://github.com/NexTechnologies-MY/Mortar/issues/new/choose">Request
-A Feature</a> <br />
+<a href="https://mortar-d18f.onrender.com"><strong>Live Demo »</strong></a> &middot; <a href="https://github.com/NexTechnologies-MY/Mortar/issues/new/choose">Report A Bug</a> &middot; <a href="https://github.com/NexTechnologies-MY/Mortar/issues/new/choose">Request A Feature</a> <br />
 </div>
 
 ## Table of Contents
@@ -63,29 +52,15 @@ A Feature</a> <br />
 
 ## About The Project
 
-A property project launches, Sales books units in the first month, and the
-launch is reported as a success. But a meaningful share of those bookings never
-reaches a signed Sale & Purchase Agreement (SPA): loans are rejected, buyers
-withdraw, paperwork stalls, or the case sits with a panel banker and quietly
-dies.
+A property project launches, Sales books units in the first month, and the launch is reported as a success. But a meaningful share of those bookings never reaches a signed Sale & Purchase Agreement (SPA): loans are rejected, buyers withdraw, paperwork stalls, or the case sits with a panel banker and quietly dies.
 
-Each booking can hold a unit off the market for six to twelve weeks while it
-consumes marketing spend, agent commission accruals, and legal panel time.
-Nobody can say, for a live project, how many booked units are likely to convert
-— and the developer's cash flow forecast is built on bookings.
+Each booking can hold a unit off the market for six to twelve weeks while it consumes marketing spend, agent commission accruals, and legal panel time. Nobody can say, for a live project, how many booked units are likely to convert — and the developer's cash flow forecast is built on bookings.
 
-**Illustrative only:** 200 launch bookings at RM600k with 20% never converting
-is RM24M of reported sales that is not real.
+**Illustrative only:** 200 launch bookings at RM600k with 20% never converting is RM24M of reported sales that is not real.
 
-Built by **NexTechnologies** for the YEI 3.0 Youth Innovation Sandbox by Kabel
-(Premium track), tackling the Chin Hin Group property booking conversion
-challenge. The final pitch to Chin Hin Group is in October 2026.
+Built by **NexTechnologies** for the YEI 3.0 Youth Innovation Sandbox by Kabel (Premium track), tackling the Chin Hin Group property booking conversion challenge. The final pitch to Chin Hin Group is in October 2026.
 
-Read next: [Design Spec](DESIGN.md) ·
-[Problem Statement](source/problem-statement.md) ·
-[Interview](source/interview.md) · [AGENTS](../AGENTS.md) ·
-[Product Overview](PRODUCT.md) · [Product Requirements](PRD.md) ·
-[Technical Requirements](TRD.md)
+Read next: [Design Spec](DESIGN.md) · [Problem Statement](source/problem-statement.md) · [Interview](source/interview.md) · [AGENTS](../AGENTS.md) · [Product Overview](PRODUCT.md) · [Product Requirements](PRD.md) · [Technical Requirements](TRD.md)
 
 <p align="right"><a href="#readme-top">&uarr;</a></p>
 
@@ -93,8 +68,7 @@ Read next: [Design Spec](DESIGN.md) ·
 
 ### Screenshots
 
-Every shot below is the running app on the seeded demo dataset. The data is
-simulated; the screens are not mockups.
+Every shot below is the running app on the seeded demo dataset. The data is simulated; the screens are not mockups.
 
 <table>
   <tr>
@@ -182,15 +156,9 @@ The funnel runs from booking fee to bank disbursement:
 1.  Loan agreement (panel solicitor)
 1.  Bank disburses progressively
 
-Sales, Credit/Loan Admin and Legal each hold one slice of that funnel and no
-existing tool shows the whole. Mortar's input is the booking spreadsheet the
-team already maintains — intake, not migration — and its rules push the daily
-Today queue instead of waiting for somebody to open a report.
+Sales, Credit/Loan Admin and Legal each hold one slice of that funnel and no existing tool shows the whole. Mortar's input is the booking spreadsheet the team already maintains — intake, not migration — and its rules push the daily Today queue instead of waiting for somebody to open a report.
 
-The app is used as four personas, switched from the profile menu in the header
-and persisted in `localStorage` under `mortar.profile` (with `mortar.persona`
-still written alongside it). Five named demo profiles sit behind the four
-personas: two Sales Admins, one Loan Admin, one Legal Admin and one Manager.
+The app is used as four personas, switched from the profile menu in the header and persisted in `localStorage` under `mortar.profile` (with `mortar.persona` still written alongside it). Five named demo profiles sit behind the four personas: two Sales Admins, one Loan Admin, one Legal Admin and one Manager.
 
 | Persona     | Home Route  | Job                                                        |
 | ----------- | ----------- | ---------------------------------------------------------- |
@@ -223,40 +191,19 @@ personas: two Sales Admins, one Loan Admin, one Legal Admin and one Manager.
 
 **A booking is never counted as cash at face value.**
 
-Every booking enters the forecast at the historical conversion rate of its
-current stage — enforced in `@mortar/core`, not in a dashboard label somebody
-could forget to apply. The consequences are worn openly:
+Every booking enters the forecast at the historical conversion rate of its current stage — enforced in `@mortar/core`, not in a dashboard label somebody could forget to apply. The consequences are worn openly:
 
-- The forecast can only move toward honesty as evidence arrives; a stalled
-  booking drags the number down instead of inflating it
-- Success is one number, readable within a quarter: the percentage of bookings
-  that sign the SPA within 30 days — a cash outcome, not a dashboard
-- Every booking is screened within 48 hours; the salvageable get chased and
-  doomed units are released early, rather than blocking bookings upstream with
-  stricter pre-qualification
+- The forecast can only move toward honesty as evidence arrives; a stalled booking drags the number down instead of inflating it
+- Success is one number, readable within a quarter: the percentage of bookings that sign the SPA within 30 days — a cash outcome, not a dashboard
+- Every booking is screened within 48 hours; the salvageable get chased and doomed units are released early, rather than blocking bookings upstream with stricter pre-qualification
 
-Every persona gets the same Today; Sales Admin and the Manager land on it, and
-Loan Admin and Legal Admin on their own queues. The desk colours mark the role
-and the avatar, never a status, and the top bar carries only a silhouette
-avatar, so the signed-in profile, its figures and the switcher live in one
-popover.
+Every persona gets the same Today; Sales Admin and the Manager land on it, and Loan Admin and Legal Admin on their own queues. The desk colours mark the role and the avatar, never a status, and the top bar carries only a silhouette avatar, so the signed-in profile, its figures and the switcher live in one popover.
 
-The **Sales Chart** draws the whole project the way a sales gallery would: three
-towers on a landscaped showhouse model, every unit coloured by where its booking
-stands, from Available to SPA Signed. One filter, Loan Approved, No SPA
-Appointment, lights the closing list. Clicking a unit raises its booking, and
-the same units also read as a flat grid.
+The **Sales Chart** draws the whole project the way a sales gallery would: three towers on a landscaped showhouse model, every unit coloured by where its booking stands, from Available to SPA Signed. One filter, Loan Approved, No SPA Appointment, lights the closing list. Clicking a unit raises its booking, and the same units also read as a flat grid.
 
-Each **case page** opens on the decision, not the record. It says who holds the
-case, what they owe and who acts next, and draws the booking journey as an
-illustrated road: Booked, Documents, Loan Submitted, Loan Approved, SPA Signed,
-with You Are Here at the milestone being waited on. Only confirmed evidence
-checks a milestone. Messages, history and tasks sit one click below, and forms
-open in a floating panel.
+Each **case page** opens on the decision, not the record. It says who holds the case, what they owe and who acts next, and draws the booking journey as an illustrated road: Booked, Documents, Loan Submitted, Loan Approved, SPA Signed, with You Are Here at the milestone being waited on. Only confirmed evidence checks a milestone. Messages, history and tasks sit one click below, and forms open in a floating panel.
 
-**Mortar AI** reads every buyer, banker and solicitor message and proposes the
-update in words, never as a percentage, and nothing is recorded until a person
-confirms it.
+**Mortar AI** reads every buyer, banker and solicitor message and proposes the update in words, never as a percentage, and nothing is recorded until a person confirms it.
 
 Measured, not estimated.
 
@@ -271,10 +218,7 @@ Measured, not estimated.
 | Backend services              | **1**  |
 | Real buyer records in the app | **0**  |
 
-The shell, routes, and profile menu are built and deployed, and the screens walk
-the primary flows on seeded bookings. The `@mortar/core` domain rules — stage
-tracking, risk flags, Today queue, risk-weighted forecast — are in place behind
-a Bun API reading Postgres.
+The shell, routes, and profile menu are built and deployed, and the screens walk the primary flows on seeded bookings. The `@mortar/core` domain rules — stage tracking, risk flags, Today queue, risk-weighted forecast — are in place behind a Bun API reading Postgres.
 
 <p align="right"><a href="#readme-top">&uarr;</a></p>
 
@@ -282,12 +226,7 @@ a Bun API reading Postgres.
 
 ### Architecture
 
-Four staff personas handle case messages from buyers, bankers and lawyers in one
-web app. A single Bun process serves the frontend and API, while `@mortar/core`
-keeps the browser and server on the same rules. Mortar AI runs on two engines:
-the server sends classifications to Jev through TypeSafe and answers staff
-questions with Google Gemini. Case history lives in Neon PostgreSQL. Render
-hosts the service after GitHub Actions checks pass.
+Four staff personas handle case messages from buyers, bankers and lawyers in one web app. A single Bun process serves the frontend and API, while `@mortar/core` keeps the browser and server on the same rules. Mortar AI runs on two engines: the server sends classifications to Jev through TypeSafe and answers staff questions with Google Gemini. Case history lives in Neon PostgreSQL. Render hosts the service after GitHub Actions checks pass.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-dark.svg">
@@ -323,8 +262,7 @@ GitHub Actions checks gate deployment to Render in Singapore.
 | `packages/jev/`  | Server only              | `@mortar/jev`: TypeSafe Jev client, questions, fallbacks  |
 | `docs/`          | Repo                     | This file, the design spec, sources, agent notes          |
 
-Every push to `main` deploys automatically to Render, in Singapore, once its CI
-checks pass.
+Every push to `main` deploys automatically to Render, in Singapore, once its CI checks pass.
 
 <p align="right"><a href="#readme-top">&uarr;</a></p>
 
@@ -353,9 +291,7 @@ checks pass.
 
 ## Getting Started
 
-The app needs Postgres. Copy `.env.example` to `.env` at the repo root and set
-`DATABASE_URL`; an empty database is fine, because the server applies the schema
-and seeds the canonical dataset on first boot.
+The app needs Postgres. Copy `.env.example` to `.env` at the repo root and set `DATABASE_URL`; an empty database is fine, because the server applies the schema and seeds the canonical dataset on first boot.
 
 <p align="right"><a href="#readme-top">&uarr;</a></p>
 
@@ -376,8 +312,7 @@ and seeds the canonical dataset on first boot.
     cd Mortar
     ```
 
-1.  Start Postgres, and copy `.env.example` to `.env` at the repo root with
-    `DATABASE_URL` pointing at it.
+1.  Start Postgres, and copy `.env.example` to `.env` at the repo root with `DATABASE_URL` pointing at it.
 
     ```sh
     docker run -d --name mortar-pg -e POSTGRES_PASSWORD=mortar \
@@ -403,10 +338,7 @@ bun run db:reset   # Re-seed the database deterministically
 
 ### Run Jev Locally
 
-Without `TYPESAFE_API_KEY` set, Jev serves only precomputed answers. Setting
-`JEV_PROXY_URL` (with `TYPESAFE_API_KEY` still unset) points Jev at a local
-Anthropic-Messages-compatible model proxy, such as CLIProxyAPI, instead, so
-Jev's live path can be exercised without a TypeSafe key.
+Without `TYPESAFE_API_KEY` set, Jev serves only precomputed answers. Setting `JEV_PROXY_URL` (with `TYPESAFE_API_KEY` still unset) points Jev at a local Anthropic-Messages-compatible model proxy, such as CLIProxyAPI, instead, so Jev's live path can be exercised without a TypeSafe key.
 
 ```sh
 JEV_PROXY_URL=http://127.0.0.1:PORT     # base URL, no trailing /v1/messages
@@ -414,45 +346,32 @@ JEV_PROXY_KEY=                          # the proxy's x-api-key
 JEV_PROXY_MODEL=gemini-3.5-flash-lite   # model to route to (default shown)
 ```
 
-**Warning:** case data is sent as a prompt to whatever model sits behind the
-proxy. Use this only with made-up demo data, never with real buyer or booking
-information.
+**Warning:** case data is sent as a prompt to whatever model sits behind the proxy. Use this only with made-up demo data, never with real buyer or booking information.
 
 <p align="right"><a href="#readme-top">&uarr;</a></p>
 
 ### Ask Mortar AI (Mortar AI's Gemini Engine)
 
-Mortar AI is Mortar's AI layer: Jev classifies messages, and Gemini answers
-staff questions in Ask Mortar AI. Ask Mortar AI connects to Google's Gemini API
-over `fetch` (`POST /api/assistant`) to answer questions grounded in the live
-snapshot using five read-only tools. Set `GEMINI_API_KEY` in `.env` to enable
-it:
+Mortar AI is Mortar's AI layer: Jev classifies messages, and Gemini answers staff questions in Ask Mortar AI. Ask Mortar AI connects to Google's Gemini API over `fetch` (`POST /api/assistant`) to answer questions grounded in the live snapshot using five read-only tools. Set `GEMINI_API_KEY` in `.env` to enable it:
 
 ```sh
 GEMINI_API_KEY=                         # Google Gemini API key
 GEMINI_MODEL=gemini-3.5-flash-lite      # Optional model (default shown)
 ```
 
-Without a key, the endpoint returns 503 and the UI falls back to scripted
-answers. **Data caveat:** On Gemini's free tier, prompts and answers may be used
-by Google to improve products; use only with simulated demo data. Real buyer
-data requires a paid tier or Vertex AI under a PDPA data processing agreement.
+Without a key, the endpoint returns 503 and the UI falls back to scripted answers. **Data caveat:** On Gemini's free tier, prompts and answers may be used by Google to improve products; use only with simulated demo data. Real buyer data requires a paid tier or Vertex AI under a PDPA data processing agreement.
 
 <p align="right"><a href="#readme-top">&uarr;</a></p>
 
 ### Test Database
 
-The database integration test suite (`server/db/__tests__/integration.test.ts`)
-reads `TEST_DATABASE_URL`:
+The database integration test suite (`server/db/__tests__/integration.test.ts`) reads `TEST_DATABASE_URL`:
 
 ```sh
 TEST_DATABASE_URL=postgres://...        # Dedicated test Postgres connection
 ```
 
-Tests skip when unset and never read `DATABASE_URL`, which often points at
-production. The suite seeds an empty test database once on first boot and cleans
-up its test rows. Never point `TEST_DATABASE_URL` at production. The team test
-database is the separate Neon project `mortar-test`.
+Tests skip when unset and never read `DATABASE_URL`, which often points at production. The suite seeds an empty test database once on first boot and cleans up its test rows. Never point `TEST_DATABASE_URL` at production. The team test database is the separate Neon project `mortar-test`.
 
 <p align="right"><a href="#readme-top">&uarr;</a></p>
 
@@ -514,14 +433,10 @@ Released under the [MIT License](../LICENSE).
 
 ## Acknowledgments
 
-- The YEI 3.0 Youth Innovation Sandbox by [Kabel](https://kabel.my) and
-  [Chin Hin Group](https://chinhin.com/), for the challenge and the sponsor
-- [shadcn/ui](https://ui.shadcn.com/), [Radix UI](https://www.radix-ui.com/),
-  and [Lucide](https://lucide.dev/)
-- [TypeSafe](https://docs.typesafe.ai/) and
-  [Google Gemini](https://ai.google.dev/), for Mortar AI's two engines
-- Everyone who answered the anonymous practitioner survey behind the leakage
-  ranking
+- The YEI 3.0 Youth Innovation Sandbox by [Kabel](https://kabel.my) and [Chin Hin Group](https://chinhin.com/), for the challenge and the sponsor
+- [shadcn/ui](https://ui.shadcn.com/), [Radix UI](https://www.radix-ui.com/), and [Lucide](https://lucide.dev/)
+- [TypeSafe](https://docs.typesafe.ai/) and [Google Gemini](https://ai.google.dev/), for Mortar AI's two engines
+- Everyone who answered the anonymous practitioner survey behind the leakage ranking
 
 <p align="right"><a href="#readme-top">&uarr;</a></p>
 

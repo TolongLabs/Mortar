@@ -2,25 +2,13 @@
 
 ## First Impression
 
-The blocker and named next step are useful; I can stop rebuilding the whole file
-from three WhatsApp chats whenever the director calls. But your quickest booking
-form supplies made-up buyer finances, and your booking search can hide my own
-unit because it has reached Legal. After eight years at this desk, I will give
-you a trial, but I am keeping Excel open until I trust what a hurried click
-records.
+The blocker and named next step are useful; I can stop rebuilding the whole file from three WhatsApp chats whenever the director calls. But your quickest booking form supplies made-up buyer finances, and your booking search can hide my own unit because it has reached Legal. After eight years at this desk, I will give you a trial, but I am keeping Excel open until I trust what a hurried click records.
 
 ## The Roast
 
-Rank means how much the answer affects my pilot decision. This is a desk-role
-walkthrough of the supplied screens and current rules, not an observed morning
-with Chin Hin staff. **Already Raised** names the operations review or earlier
-roasts; those gaps do not become fresh recommendations here.
+Rank means how much the answer affects my pilot decision. This is a desk-role walkthrough of the supplied screens and current rules, not an observed morning with Chin Hin staff. **Already Raised** names the operations review or earlier roasts; those gaps do not become fresh recommendations here.
 
-The sponsor asks for “something a Sales Administration Executive could actually
-use in their day-to-day work”. Sales needs to keep taking bookings without being
-blamed for bank decisions; Finance needs to stop treating those bookings as
-certain sales. I am the person who must keep the shared record current while
-both teams ask questions, so extra recording work matters.
+The sponsor asks for “something a Sales Administration Executive could actually use in their day-to-day work”. Sales needs to keep taking bookings without being blamed for bank decisions; Finance needs to stop treating those bookings as certain sales. I am the person who must keep the shared record current while both teams ask questions, so extra recording work matters.
 
 | Rank | Question                                                                                                                          | Verdict        | Where Mortar Answers It                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Sharpening Or Verbal Answer                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ---- | --------------------------------------------------------------------------------------------------------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -35,15 +23,7 @@ both teams ask questions, so extra recording work matters.
 | 9    | **I called twice and nobody answered. Do I tick Complete, leave it overdue, or expect somebody else to close it for me?**         | Already Raised | **Operations Gap 5 — Task Completion Does Not Close The Follow-Up Loop.** **Your Tasks → Mine** lists open tasks, Manager follow-ups first and then due date. **Complete** writes a done status and completion time; it does not capture the call’s result, create a callback or confirm a case milestone. Only the named owner in the matching desk, or a Manager, may complete it. **Everyone** broadens viewing within accessible cases, not completion permission.                                                                                                                              | **Answer Verbally:** “Complete means the task was marked done, not that a buyer replied, a document arrived or an SPA was signed. Leave an unresolved chase open and record any genuine case outcome separately; this build does not capture a follow-up result or next promise when you tick the task.”                                                                                                                                                                                                                                                                      |
 | 10   | **A buyer phones me, then hands over a payslip at the counter. Can I record both without inventing a WhatsApp message?**          | Answered       | **Record An Update** works in the full case and the quick panel. For the buyer call, select **What Happened → Buyer Contacted**, check **When It Happened**, add what was said in **Note**, then **Record Update**. For the paper, select **Documents Received**, the relevant **Which Bank** and **Document → Payslip**; one still-open application is preselected. Otherwise check **Not For One Bank** carefully. The update is immediately confirmed under my profile and refreshes the case’s derived state.                                                                                   | Keep this route prominent: it is a practical answer that does not depend on Mortar AI. Write the month and what was handed over in Note, and choose the particular document rather than **All Outstanding Documents** for one payslip. Receipt versus a bank-ready pack is **Already Raised — Operations Gap 2**; this records receipt, not bank acceptance.                                                                                                                                                                                                                  |
 
-**Desk Effort Check:** As an illustration, ten straightforward buyer messages
-from already-open full cases use 40 workflow-button clicks. Five buyer-call
-records use another 20 control clicks: open Record An Update, open What
-Happened, select Buyer Contacted, save. That is **60 clicks**, ten message
-pastes and five notes before case navigation, input focus, date corrections,
-reading or the calls themselves; the numbers describe a chosen workload, not an
-observed day or a time saving. Excel still wins the single-cell edit; Mortar
-earns its place only if the shared blocker, owner and history reduce repeat
-status enquiries and duplicate chasing.
+**Desk Effort Check:** As an illustration, ten straightforward buyer messages from already-open full cases use 40 workflow-button clicks. Five buyer-call records use another 20 control clicks: open Record An Update, open What Happened, select Buyer Contacted, save. That is **60 clicks**, ten message pastes and five notes before case navigation, input focus, date corrections, reading or the calls themselves; the numbers describe a chosen workload, not an observed day or a time saving. Excel still wins the single-cell edit; Mortar earns its place only if the shared blocker, owner and history reduce repeat status enquiries and duplicate chasing.
 
 ## Where My Day Would Snag
 
@@ -66,10 +46,7 @@ status enquiries and duplicate chasing.
 
 ## Sharpenings, Ranked
 
-These are the four fresh changes from the table, deduplicated. **S** means a
-focused label, default or helper-text change; **M** means a coordinated display
-change using facts already held. None supplies new business data, a new screen
-or a new workflow. Earlier-review gaps remain **Already Raised**.
+These are the four fresh changes from the table, deduplicated. **S** means a focused label, default or helper-text change; **M** means a coordinated display change using facts already held. None supplies new business data, a new screen or a new workflow. Earlier-review gaps remain **Already Raised**.
 
 | Rank | Sharpening                                                                                                                                                         | Existing Screen Or Rule It Changes                                                                                                                                                                  | Cost |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
@@ -80,28 +57,12 @@ or a new workflow. Earlier-review gaps remain **Already Raised**.
 
 ## Report
 
-**Pilot Verdict:** Yes to a supervised, one-project rehearsal with synthetic
-bookings today; no to making this build my sole live daily tracker. The
-real-data boundary is **Already Raised — Finance Controller, Rank 5**.
+**Pilot Verdict:** Yes to a supervised, one-project rehearsal with synthetic bookings today; no to making this build my sole live daily tracker. The real-data boundary is **Already Raised — Finance Controller, Rank 5**.
 
-The three questions Mortar answers worst are **which bank a hurried confirmation
-changes and how to reverse it** (Rank 1), **who covers me on leave** (Rank 4),
-and **whether this costs less staff time than Excel** (Rank 5). Reversal and
-delegation remain verbal limitations; staff effort still needs observation.
+The three questions Mortar answers worst are **which bank a hurried confirmation changes and how to reverse it** (Rank 1), **who covers me on leave** (Rank 4), and **whether this costs less staff time than Excel** (Rank 5). Reversal and delegation remain verbal limitations; staff effort still needs observation.
 
-The sponsor’s **How Do You Know It Worked?** test requires “one number that can
-be read within one quarter”. Keep **30-Day Verified SPA Rate**, including
-cancelled and lapsed bookings in the eligible denominator, and mark improvement
-**Not Yet Measured**. Forecast estimates and task ticks do not prove that
-outcome: **Already Raised — Operations Gap 8**.
+The sponsor’s **How Do You Know It Worked?** test requires “one number that can be read within one quarter”. Keep **30-Day Verified SPA Rate**, including cancelled and lapsed bookings in the eligible denominator, and mark improvement **Not Yet Measured**. Forecast estimates and task ticks do not prove that outcome: **Already Raised — Operations Gap 8**.
 
-**Verification Limits:** Screens, supplied documents and code were inspected;
-isolated rule checks reproduced the unit, permissions, intake and proposal
-findings. Live Mortar AI accuracy, browser timings, real workbook compatibility,
-staff effort and business outcomes remain unverified. The root project overview
-was absent; I read its relocated copy. Full checks stopped at the missing
-TypeScript compiler; the formatter was also unavailable.
+**Verification Limits:** Screens, supplied documents and code were inspected; isolated rule checks reproduced the unit, permissions, intake and proposal findings. Live Mortar AI accuracy, browser timings, real workbook compatibility, staff effort and business outcomes remain unverified. The root project overview was absent; I read its relocated copy. Full checks stopped at the missing TypeScript compiler; the formatter was also unavailable.
 
-**Next Action:** Spend two minutes rehearsing Rank 1 with two synthetic bank
-applications: identify the proposed bank, dismiss the wrong proposal and record
-the correct bank’s update by hand.
+**Next Action:** Spend two minutes rehearsing Rank 1 with two synthetic bank applications: identify the proposed bank, dismiss the wrong proposal and record the correct bank’s update by hand.

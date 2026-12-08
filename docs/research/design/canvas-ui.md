@@ -1,9 +1,6 @@
 # Canvas UI
 
-Canvas UI is a library of 35 visual effects that run in WebGL or WebGPU over a
-live, still-interactive page. Its author, David Haz, also made React Bits. This
-page records how it works, every component and its controls, and which effects
-suit the landing page. Read on September 16, 2026.
+Canvas UI is a library of 35 visual effects that run in WebGL or WebGPU over a live, still-interactive page. Its author, David Haz, also made React Bits. This page records how it works, every component and its controls, and which effects suit the landing page. Read on September 16, 2026.
 
 Contents:
 
@@ -22,18 +19,11 @@ Contents:
 
 ## How it works
 
-Most effects use the **html-in-canvas API**, an experimental Chrome feature. A
-`<canvas layoutsubtree>` lays out real DOM children, and
-`drawElementImage(element, x, y)` paints them into the canvas. The effect
-uploads that canvas as a texture with `texImage2D` in WebGL or
-`copyExternalImageToTexture` in WebGPU, and a shader distorts it. The content
-underneath stays selectable and clickable.
+Most effects use the **html-in-canvas API**, an experimental Chrome feature. A `<canvas layoutsubtree>` lays out real DOM children, and `drawElementImage(element, x, y)` paints them into the canvas. The effect uploads that canvas as a texture with `texImage2D` in WebGL or `copyExternalImageToTexture` in WebGPU, and a shader distorts it. The content underneath stays selectable and clickable.
 
-The six object effects skip that API. They are Three.js scenes that render a
-GLB, glTF, SVG or image, and they work in every browser.
+The six object effects skip that API. They are Three.js scenes that render a GLB, glTF, SVG or image, and they work in every browser.
 
-Every effect ships in six flavours (React, Solid, Preact, Vue, Svelte and
-vanilla TypeScript) and two renderers:
+Every effect ships in six flavours (React, Solid, Preact, Vue, Svelte and vanilla TypeScript) and two renderers:
 
 |                  | WebGL                               | WebGPU                                         |
 | ---------------- | ----------------------------------- | ---------------------------------------------- |
@@ -45,18 +35,14 @@ vanilla TypeScript) and two renderers:
 
 ## Installing
 
-Components install through a shadcn registry, so the source file lands in the
-project to read and edit:
+Components install through a shadcn registry, so the source file lands in the project to read and edit:
 
 ```sh
 npx shadcn@latest add @canvas-ui/liquid-react
 npx shadcn@latest add @canvas-ui/liquid-react-webgpu
 ```
 
-Swap `liquid` for the component and `react` for `solid`, `preact`, `vue`,
-`svelte` or `vanilla`. Files land in `components/canvasui/`. Vanilla builds
-export a factory, such as `createLiquid()` from `LiquidVanilla.ts`, or
-`LiquidWebGPU.ts` for WebGPU.
+Swap `liquid` for the component and `react` for `solid`, `preact`, `vue`, `svelte` or `vanilla`. Files land in `components/canvasui/`. Vanilla builds export a factory, such as `createLiquid()` from `LiquidVanilla.ts`, or `LiquidWebGPU.ts` for WebGPU.
 
 To pin the registry, add it to `components.json`:
 
@@ -84,35 +70,23 @@ Each docs page also has a "Copy for AI" menu, and the Playground has another.
 | Everything else                         | Plain HTML fallback    | Full effect    |
 
 - **Local testing** needs `chrome://flags/#canvas-draw-element`.
-- **Production** needs an origin-trial token registered to our own domain and
-  served as a meta tag or HTTP header. canvasui.dev runs on its own token, which
-  is why the demos work there in plain Chrome.
-- **Unsupported browsers** get the content as ordinary HTML with no errors. No
-  effect may be the only way a message or action reaches a visitor.
+- **Production** needs an origin-trial token registered to our own domain and served as a meta tag or HTTP header. canvasui.dev runs on its own token, which is why the demos work there in plain Chrome.
+- **Unsupported browsers** get the content as ordinary HTML with no errors. No effect may be the only way a message or action reaches a visitor.
 
 ## How an effect is built
 
 Reading Peel's full WebGL source shows the pattern every engine follows:
 
-- **API.** `create<Name>(elements, options)` returns `setOptions()`, `resize()`
-  and `destroy()`, or `null` when the context is unavailable.
-- **Elements.** A `source` canvas with `layoutsubtree`, the `content` element
-  captured inside it, an `output` canvas the shader draws to, and for Peel an
-  `under` element.
-- **Budget.** Device pixel ratio is capped at 2. An IntersectionObserver stops
-  the animation frame loop off-screen, a ResizeObserver resizes, and the loop
-  stops once motion settles.
-- **Reduced motion.** Smoothing collapses to an instant snap under
-  `prefers-reduced-motion`.
-- **Theme.** A MutationObserver on the root's `class`, `style` and `data-theme`
-  re-resolves any `"auto"` colours.
-- **Clicks.** Pointer events on the content turn off only where the effect
-  covers it.
+- **API.** `create<Name>(elements, options)` returns `setOptions()`, `resize()` and `destroy()`, or `null` when the context is unavailable.
+- **Elements.** A `source` canvas with `layoutsubtree`, the `content` element captured inside it, an `output` canvas the shader draws to, and for Peel an `under` element.
+- **Budget.** Device pixel ratio is capped at 2. An IntersectionObserver stops the animation frame loop off-screen, a ResizeObserver resizes, and the loop stops once motion settles.
+- **Reduced motion.** Smoothing collapses to an instant snap under `prefers-reduced-motion`.
+- **Theme.** A MutationObserver on the root's `class`, `style` and `data-theme` re-resolves any `"auto"` colours.
+- **Clicks.** Pointer events on the content turn off only where the effect covers it.
 
 ## Components
 
-Every component below except the object effects is html-in-canvas. None of those
-need a dependency.
+Every component below except the object effects is html-in-canvas. None of those need a dependency.
 
 ### Scroll-driven effects
 
@@ -124,9 +98,7 @@ need a dependency.
 
 ### Peel
 
-Peel lifts the page from one edge like a sticker and reveals whatever sits
-beneath. For a product whose point is a layer beneath the surface, it is the
-most on-message effect in the library.
+Peel lifts the page from one edge like a sticker and reveals whatever sits beneath. For a product whose point is a layer beneath the surface, it is the most on-message effect in the library.
 
 | Prop          | Default    | Meaning                                                  |
 | ------------- | ---------- | -------------------------------------------------------- |
@@ -176,11 +148,7 @@ most on-message effect in the library.
 
 ### Three.js objects
 
-These need `three` and `@types/three`, and nothing else. Each takes a `src` of
-GLB, glTF, SVG, PNG, JPEG, WebP or GIF, sniffed from the bytes, with Draco
-decoding fetched on demand. They share studio lighting with a `#066aff` ring
-light, float and rock animation, drag to orbit, optional zoom and turntable, and
-`onLoad` and `onError` callbacks.
+These need `three` and `@types/three`, and nothing else. Each takes a `src` of GLB, glTF, SVG, PNG, JPEG, WebP or GIF, sniffed from the bytes, with Draco decoding fetched on demand. They share studio lighting with a `#066aff` ring light, float and rock animation, drag to orbit, optional zoom and turntable, and `onLoad` and `onError` callbacks.
 
 | Component       | What it renders                                                                         | Distinctive props and defaults                                                              |
 | --------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -193,31 +161,18 @@ light, float and rock animation, drag to orbit, optional zoom and turntable, and
 
 ## The site itself
 
-- **Docs.** A sidebar lists Introduction, Installation, Rendering and MCP, then
-  every component, with a dot on new ones.
-- **Component pages.** Each has tags, a live demo (often the page itself), a
-  Controls drawer, install tabs, dependencies, the full source, the API table,
-  and previous and next links.
-- **Playground.** A component picker with Low, Medium and High quality presets,
-  sliders for every prop, Copy for AI and Share. It runs over a sample SaaS
-  landing page ("Ship in days, not quarters."), which makes it a fast way to
-  judge an effect on a page shaped like ours.
+- **Docs.** A sidebar lists Introduction, Installation, Rendering and MCP, then every component, with a dot on new ones.
+- **Component pages.** Each has tags, a live demo (often the page itself), a Controls drawer, install tabs, dependencies, the full source, the API table, and previous and next links.
+- **Playground.** A component picker with Low, Medium and High quality presets, sliders for every prop, Copy for AI and Share. It runs over a sample SaaS landing page ("Ship in days, not quarters."), which makes it a fast way to judge an effect on a page shaped like ours.
 
 ## What to use for the landing page
 
-1.  **Peel on the hero result.** The retouched image peels back to reveal its
-    layer list beneath. It says "there are layers under this" without words.
-1.  **Glass Object for the Three.js moment.** Point it at our wordmark SVG or a
-    stacked-layers SVG. It works in every browser and only needs `three`.
-1.  **Particle Scroll or Laser for one sticky section.** Either prints the next
-    section in as the visitor scrolls. Pick one, not both.
-1.  **Use the vanilla builds.** `src/web` has no framework, and the vanilla
-    factories need none.
-1.  **Design the fallback first.** Outside Chrome with the origin trial,
-    html-in-canvas effects are plain HTML. The page must read completely that
-    way.
-1.  **Skip the novelty effects** (VHS, Glitch, Blaze, Glyph Rain) on a page
-    selling professional retouching.
+1.  **Peel on the hero result.** The retouched image peels back to reveal its layer list beneath. It says "there are layers under this" without words.
+1.  **Glass Object for the Three.js moment.** Point it at our wordmark SVG or a stacked-layers SVG. It works in every browser and only needs `three`.
+1.  **Particle Scroll or Laser for one sticky section.** Either prints the next section in as the visitor scrolls. Pick one, not both.
+1.  **Use the vanilla builds.** `src/web` has no framework, and the vanilla factories need none.
+1.  **Design the fallback first.** Outside Chrome with the origin trial, html-in-canvas effects are plain HTML. The page must read completely that way.
+1.  **Skip the novelty effects** (VHS, Glitch, Blaze, Glyph Rain) on a page selling professional retouching.
 
 ## See also
 

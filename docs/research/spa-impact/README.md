@@ -2,39 +2,17 @@
 
 ## Verdict
 
-As built, Mortar mainly makes delay visible and follow-up accountable, with a
-credible mechanism for shortening avoidable waits; it has not established that
-more bookings reach a signed SPA sooner. Its document chasing, named tasks and
-legal queue can move real work, but financing rescue and the hand-off from loan
-approval to an executable SPA remain incomplete. Refine those existing
-workflows, then prove the change on one project's booking cohort; another screen
-will not turn the answer into an unambiguous yes.
+As built, Mortar mainly makes delay visible and follow-up accountable, with a credible mechanism for shortening avoidable waits; it has not established that more bookings reach a signed SPA sooner. Its document chasing, named tasks and legal queue can move real work, but financing rescue and the hand-off from loan approval to an executable SPA remain incomplete. Refine those existing workflows, then prove the change on one project's booking cohort; another screen will not turn the answer into an unambiguous yes.
 
 ## Where Bookings Really Die
 
 ### What The Evidence Supports
 
-The sponsor asks, verbatim: “How might you improve booking-to-SPA conversion and
-give the business a clearer view of which bookings are likely to convert?” Its
-success test is equally clear: “Success should be measured through one number
-that can be read within one quarter. It must represent a real business outcome,
-behaviour, or cash movement — not a dashboard or a report that someone has to
-open.” Visibility fulfils only part of that mission. **Source: Sponsor
-Challenge, Your Mission And How Do You Know It Worked?**
+The sponsor asks, verbatim: “How might you improve booking-to-SPA conversion and give the business a clearer view of which bookings are likely to convert?” Its success test is equally clear: “Success should be measured through one number that can be read within one quarter. It must represent a real business outcome, behaviour, or cash movement — not a dashboard or a report that someone has to open.” Visibility fulfils only part of that mission. **Source: Sponsor Challenge, Your Mission And How Do You Know It Worked?**
 
-The practitioner interview is an unanswered template, not interview evidence.
-The survey has eight self-selected respondents; only one covers loan
-administration and legal. Its counts rank investigation priorities, not shares
-of Chin Hin's failed bookings. Four respondents report typical booking-to-SPA
-times of three to four weeks; three report seven weeks or longer. **Source:
-Practitioner Survey, Respondents, Typical Time And Limitations.**
+The practitioner interview is an unanswered template, not interview evidence. The survey has eight self-selected respondents; only one covers loan administration and legal. Its counts rank investigation priorities, not shares of Chin Hin's failed bookings. Four respondents report typical booking-to-SPA times of three to four weeks; three report seven weeks or longer. **Source: Practitioner Survey, Respondents, Typical Time And Limitations.**
 
-The ranking below combines that evidence with **industry knowledge and
-operational judgement**, explicitly identified. The delay ranges are rough
-planning estimates for an affected case, not measured Malaysian medians or
-promised savings. Days mean calendar days unless stated. Causes overlap: a
-valuation gap can become a withdrawal, and a single-bank strategy magnifies a
-rejection. Do not add these rows into a national leakage rate.
+The ranking below combines that evidence with **industry knowledge and operational judgement**, explicitly identified. The delay ranges are rough planning estimates for an affected case, not measured Malaysian medians or promised savings. Days mean calendar days unless stated. Causes overlap: a valuation gap can become a withdrawal, and a single-bank strategy magnifies a rejection. Do not add these rows into a national leakage rate.
 
 | Rank | Cause                                                                               | How Common And Evidence                                                                                                                                                                     | Typical Operational Cost To Test                                                                                                                                      | Mortar Today                                                                                                                                                                                                                                                                                                                                                          |
 | ---- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -51,30 +29,11 @@ rejection. Do not add these rows into a national leakage rate.
 
 ### Malaysian Practice That Needs Care
 
-Mortar's nine-working-day threshold comes from ABM's **2017** statement of two
-to nine working days with complete documents. ABM's published revised customer
-charter instead lists five working days for an individual mortgage application
-from receipt of full documents and information. These are reference points, not
-a verified Chin Hin panel SLA or a credit-approval promise; agree the current
-bank commitment and working calendar in the pilot.
-[ABM's 2017 Statement](https://www.abm.org.my/press-releases/commercial-banks-housing-loan-applications-processed-on-timely-basis/),
-[ABM Customer Service Charter, Commitment 2.5](https://www.abm.org.my/wp-content/uploads/2022/11/Revised-Customer-Service-Charter-EN.pdf).
+Mortar's nine-working-day threshold comes from ABM's **2017** statement of two to nine working days with complete documents. ABM's published revised customer charter instead lists five working days for an individual mortgage application from receipt of full documents and information. These are reference points, not a verified Chin Hin panel SLA or a credit-approval promise; agree the current bank commitment and working calendar in the pilot. [ABM's 2017 Statement](https://www.abm.org.my/press-releases/commercial-banks-housing-loan-applications-processed-on-timely-basis/), [ABM Customer Service Charter, Commitment 2.5](https://www.abm.org.my/wp-content/uploads/2022/11/Revised-Customer-Service-Charter-EN.pdf).
 
-KPKT's enforcement FAQ states that housing developers may not collect payment
-before the SPA is signed under Regulation 11(2). Do not present collecting a
-booking fee as a required lawful first step for an HDA project. Project
-coverage, jurisdiction, refund treatment, lawful reservation terms and any
-claimed signing deadline remain **to verify** with the project's solicitor.
-Mortar's 30-day measurement horizon and 45–95-day simulated lapse assumptions
-are not Malaysian statutory deadlines.
-[KPKT Enforcement FAQ, Questions 1 And 5](https://ehome.kpkt.gov.my/index.php/pages/view/220).
+KPKT's enforcement FAQ states that housing developers may not collect payment before the SPA is signed under Regulation 11(2). Do not present collecting a booking fee as a required lawful first step for an HDA project. Project coverage, jurisdiction, refund treatment, lawful reservation terms and any claimed signing deadline remain **to verify** with the project's solicitor. Mortar's 30-day measurement horizon and 45–95-day simulated lapse assumptions are not Malaysian statutory deadlines. [KPKT Enforcement FAQ, Questions 1 And 5](https://ehome.kpkt.gov.my/index.php/pages/view/220).
 
-ABM lists legal fees, stamp duties and other incidental costs, but their timing
-cannot be collapsed into one universal “pay everything before SPA” rule. Obtain
-the actual buyer contribution and solicitor's advice for this project. Any LAD
-exposure, stamp-duty exemption, quota/consent prerequisite or mandatory 14-day
-signing claim is **to verify**; none should become an automatic release rule.
-[ABM Housing 101, Other Costs Involved](https://www.abm.org.my/for-banking-customer/individual/housing-101/).
+ABM lists legal fees, stamp duties and other incidental costs, but their timing cannot be collapsed into one universal “pay everything before SPA” rule. Obtain the actual buyer contribution and solicitor's advice for this project. Any LAD exposure, stamp-duty exemption, quota/consent prerequisite or mandatory 14-day signing claim is **to verify**; none should become an automatic release rule. [ABM Housing 101, Other Costs Involved](https://www.abm.org.my/for-banking-customer/individual/housing-101/).
 
 ## What Mortar Already Does That Truly Moves A Booking
 
@@ -86,19 +45,11 @@ signing claim is **to verify**; none should become an automatic release rule.
 | Legal's two queues and the Sales Chart's direct case access | Unscheduled approvals and scheduled-but-unsigned cases require different calls. Older open cases remain visible beyond day 30. An appointment changes the appointment list; only a confirmed signing establishes the SPA milestone.                                                 | The “Loan Approved, No SPA Appointment” filter identifies an absence of scheduling evidence, not verified readiness to sign.                           |
 | Manager follow-ups and existing outcome reports             | Manager requests create or flag internal work. Completed follow-ups without later confirmed evidence remain visible. Forecast already reports completed booking-to-signing and approval-to-signing medians, exits and observed second-bank outcomes.                                | Follow-ups labelled Answered can mean task completion without an external reply. Reports describe recorded outcomes, not Mortar's causal contribution. |
 
-The recent Today and Case Page designs put the booking, blocker, owner and
-action together. Preserve that improvement. The Sales Chart is a familiar way
-into a case; its visual polish is not the intervention. **Sources: Today Design,
-Ranking And Time; Case Page Design, Information Architecture; Sales Chart
-Design, Figures And Filters; inspected page implementations.**
+The recent Today and Case Page designs put the booking, blocker, owner and action together. Preserve that improvement. The Sales Chart is a familiar way into a case; its visual polish is not the intervention. **Sources: Today Design, Ranking And Time; Case Page Design, Information Architecture; Sales Chart Design, Figures And Filters; inspected page implementations.**
 
 ## Gaps, Ranked By SPA Impact
 
-Rank means expected contribution to additional or earlier signings, not visual
-importance. Effects below are **pilot hypotheses on affected cases**, not
-observed gains; they overlap and must not be added. Cost: **S** means a focused
-rule, copy or report refinement; **M** means coordinated form, evidence and rule
-changes; **L** means a new subsystem. No recommendation needs L.
+Rank means expected contribution to additional or earlier signings, not visual importance. Effects below are **pilot hypotheses on affected cases**, not observed gains; they overlap and must not be added. Cost: **S** means a focused rule, copy or report refinement; **M** means coordinated form, evidence and rule changes; **L** means a new subsystem. No recommendation needs L.
 
 | Rank | Gap And Evidence                                                                                                                                                                                                                                                                                                                                          | One Smallest Change In The Existing App                                                                                                                                                                                                                                                                                                                                                                                                       | Expected Effect To Test                                                                                                                                                                                             | Cost | New Data Needed?                                                                                                                                                                                                                                                             |
 | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -113,33 +64,17 @@ changes; **L** means a new subsystem. No recommendation needs L.
 
 ### What To Refine Before Next Week
 
-Protect the current screen structure. Prioritise rank 1's immediate financing
-cue and rank 4's missed-appointment rule, then rehearse them against explicit
-case examples. Ranks 2 and 3 are the next product work: use honest, manually
-recorded evidence in the current panel until the structured checks are built. Do
-not attempt all eight refinements during pitch week.
+Protect the current screen structure. Prioritise rank 1's immediate financing cue and rank 4's missed-appointment rule, then rehearse them against explicit case examples. Ranks 2 and 3 are the next product work: use honest, manually recorded evidence in the current panel until the structured checks are built. Do not attempt all eight refinements during pitch week.
 
-The demo should end one synthetic case at **SPA Signed**, using the existing
-Record An Update action and naming the solicitor's simulated execution
-confirmation. Replace a secondary navigation step with this endpoint. Clearing a
-document or removing a unit from the appointment filter is progress; neither is
-the sponsor's result.
+The demo should end one synthetic case at **SPA Signed**, using the existing Record An Update action and naming the solicitor's simulated execution confirmation. Replace a secondary navigation step with this endpoint. Clearing a document or removing a unit from the appointment filter is progress; neither is the sponsor's result.
 
 ## Proving It Worked
 
 ### One Primary Number, With Guardrails
 
-Use **30-Day Verified SPA Rate**: bookings with a legally audited, fully
-executed SPA by booking day 30, divided by every eligible booking enrolled in
-that intake cohort. Agree the meaning of fully executed with Legal, including
-all required parties; a buyer's attendance or signature alone must not be
-silently counted as completion. Use the agreed reservation/booking date, not the
-import date or an assumed lawful fee date.
+Use **30-Day Verified SPA Rate**: bookings with a legally audited, fully executed SPA by booking day 30, divided by every eligible booking enrolled in that intake cohort. Agree the meaning of fully executed with Legal, including all required parties; a buyer's attendance or signature alone must not be silently counted as completion. Use the agreed reservation/booking date, not the import date or an assumed lawful fee date.
 
-Keep rejected, withdrawn, cancelled and lapsed bookings in the denominator. Show
-cohorts awaiting their full 30-day observation separately. A day-31 signing
-misses this timing measure but remains a successful later conversion. Keep
-working older bookings; a measurement horizon is not a release instruction.
+Keep rejected, withdrawn, cancelled and lapsed bookings in the denominator. Show cohorts awaiting their full 30-day observation separately. A day-31 signing misses this timing measure but remains a successful later conversion. Keep working older bookings; a measurement horizon is not a release instruction.
 
 | Measure                                              | What A Director Should See                                                                                                             | What Existing Data Can Support, And Its Limit                                                                                                                                                                                                                                                                                                                            |
 | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -151,86 +86,35 @@ working older bookings; a measurement horizon is not a release instruction.
 
 ### A Twelve-Week Pilot On One Project
 
-1. **Days 1–14 — Establish The Baseline.** Name one Sales Admin coordinator and
-   existing Loan/Legal counterparts. Audit the same project's preceding
-   comparable intake with at least 30 days of follow-up. Rebuild cause counts
-   from closed files and distinguish overlapping causes. Agree eligibility,
-   legal proof, panel commitments and a worthwhile uplift before seeing results.
-   Start with mortgage-financed bookings; cash and specialist cases need an
-   explicit workflow and must be reported outside this pilot's claim.
-2. **Days 15–44 — Enrol Prospectively.** Allocate eligible new bookings by a
-   pre-agreed lottery within booking-week and financing-profile groups to
-   Mortar-assisted or ordinary follow-up. Retain ordinary service for both.
-   Freeze the register at entry; never exclude a later rejection or a buyer who
-   stops responding. Do not compare staff-selected “rescue candidates” with
-   every other buyer.
-3. **Days 15–74 — Run The Intervention.** Hold a 15-minute daily chase review:
-   confirm the blocker, owner, promised next date and subsequent evidence. Log
-   whether the Mortar action was actually used, including missed follow-ups.
-   Keep the same promotions and record bank, staff or policy changes. Log
-   spill-over where staff apply Mortar's process to comparison cases.
-4. **Days 75–84 — Reconcile And Compare.** Legal checks execution evidence for
-   every claimed signing and audits a sample of unsigned/exited files. All
-   day-44 entrants have reached day 30 by day 74. Present the historical
-   before/after result beside the simultaneous comparison; use the latter to
-   separate the intervention from launch phase or bank turnaround changes.
-5. **Day 84 — Decide On Evidence.** Publish counts, rates, the percentage-point
-   difference and a 95% interval. Estimate additional timely SPAs as assisted
-   bookings multiplied by the comparison-adjusted rate difference, with its
-   uncertainty. Analyse by original allocation, including cases staff did not
-   chase. A small or imbalanced sample is inconclusive, not permission to call
-   the forecast a result.
+1. **Days 1–14 — Establish The Baseline.** Name one Sales Admin coordinator and existing Loan/Legal counterparts. Audit the same project's preceding comparable intake with at least 30 days of follow-up. Rebuild cause counts from closed files and distinguish overlapping causes. Agree eligibility, legal proof, panel commitments and a worthwhile uplift before seeing results. Start with mortgage-financed bookings; cash and specialist cases need an explicit workflow and must be reported outside this pilot's claim.
+2. **Days 15–44 — Enrol Prospectively.** Allocate eligible new bookings by a pre-agreed lottery within booking-week and financing-profile groups to Mortar-assisted or ordinary follow-up. Retain ordinary service for both. Freeze the register at entry; never exclude a later rejection or a buyer who stops responding. Do not compare staff-selected “rescue candidates” with every other buyer.
+3. **Days 15–74 — Run The Intervention.** Hold a 15-minute daily chase review: confirm the blocker, owner, promised next date and subsequent evidence. Log whether the Mortar action was actually used, including missed follow-ups. Keep the same promotions and record bank, staff or policy changes. Log spill-over where staff apply Mortar's process to comparison cases.
+4. **Days 75–84 — Reconcile And Compare.** Legal checks execution evidence for every claimed signing and audits a sample of unsigned/exited files. All day-44 entrants have reached day 30 by day 74. Present the historical before/after result beside the simultaneous comparison; use the latter to separate the intervention from launch phase or bank turnaround changes.
+5. **Day 84 — Decide On Evidence.** Publish counts, rates, the percentage-point difference and a 95% interval. Estimate additional timely SPAs as assisted bookings multiplied by the comparison-adjusted rate difference, with its uncertainty. Analyse by original allocation, including cases staff did not chase. A small or imbalanced sample is inconclusive, not permission to call the forecast a result.
 
-Read longer-term conversion at a common follow-up age. At day 84, only pilot
-entrants booked by day 24 have a complete 60-day window; do not compare their
-day-60 result with the whole younger cohort. If the sponsor cannot support a
-credible comparison, report before/after as an association and explain the
-remaining confounding.
+Read longer-term conversion at a common follow-up age. At day 84, only pilot entrants booked by day 24 have a complete 60-day window; do not compare their day-60 result with the whole younger cohort. If the sponsor cannot support a credible comparison, report before/after as an association and explain the remaining confounding.
 
 ### What The Demo Can And Cannot Claim
 
-The demo can show a functioning chain from evidence to a named action, updated
-bank/document state, an appointment and a recorded signing. Five read-only
-behaviour checks also reproduced the important gaps: fresh rejection and
-hesitation without a stall, approval taking precedence over an outstanding
-approving-bank document, a missed appointment absent from Today/Manager, and an
-older unsigned booking remaining actionable outside the forecast horizon.
+The demo can show a functioning chain from evidence to a named action, updated bank/document state, an appointment and a recorded signing. Five read-only behaviour checks also reproduced the important gaps: fresh rejection and hesitation without a stall, approval taking precedence over an outstanding approving-bank document, a missed appointment absent from Today/Manager, and an older unsigned booking remaining actionable outside the forecast horizon.
 
-It cannot claim recovered Chin Hin sales, fewer lapses, days saved, real-world
-forecast accuracy or cash brought forward. The forecast sums stage-and-age
-probabilities, falls back to broader rates with fewer than eight comparable
-cases, and estimates signing **by each booking's day 30**, not during the next
-30 calendar days. Its 10th–90th percentile count range assumes independent
-outcomes and does not include all model or common bank-delay uncertainty.
-**Sources: `forecast`, `probability`, `exactCountRange`; Pitch, Evidence And
-Assumptions.**
+It cannot claim recovered Chin Hin sales, fewer lapses, days saved, real-world forecast accuracy or cash brought forward. The forecast sums stage-and-age probabilities, falls back to broader rates with fewer than eight comparable cases, and estimates signing **by each booking's day 30**, not during the next 30 calendar days. Its 10th–90th percentile count range assumes independent outcomes and does not include all model or common bank-delay uncertainty. **Sources: `forecast`, `probability`, `exactCountRange`; Pitch, Evidence And Assumptions.**
 
-The existing example of 40 stalled bookings improving from 20% to 40% gives
-eight additional timely SPAs: `40 × (0.40 − 0.20) = 8`. This is assumption-led
-planning arithmetic. A five-point improvement would give two. Neither figure is
-a finding, and multiplying either by unit price does not establish cash
-received. **Source: Product Overview, Illustrative Impact, Not A Finding.**
+The existing example of 40 stalled bookings improving from 20% to 40% gives eight additional timely SPAs: `40 × (0.40 − 0.20) = 8`. This is assumption-led planning arithmetic. A five-point improvement would give two. Neither figure is a finding, and multiplying either by unit price does not establish cash received. **Source: Product Overview, Illustrative Impact, Not A Finding.**
 
 ## The Pitch, Sharpened
 
 ### Say These Four Lines
 
-> “Mortar helps your existing teams turn a recorded blocker into an owned, dated
-> next move, while keeping the booking open until its outcome is known.”
+> “Mortar helps your existing teams turn a recorded blocker into an owned, dated next move, while keeping the booking open until its outcome is known.”
 
-> “We can show the document request, the bank hand-over and the signing record;
-> the bank still decides credit, and Legal verifies execution.”
+> “We can show the document request, the bank hand-over and the signing record; the bank still decides credit, and Legal verifies execution.”
 
-> “These records are simulated. Today we demonstrate the workflow, not extra
-> Chin Hin sales.”
+> “These records are simulated. Today we demonstrate the workflow, not extra Chin Hin sales.”
 
-> “Give us one project and a comparable cohort: in twelve weeks, judge the
-> change in the 30-day verified SPA rate, with cancellations kept in the count.”
+> “Give us one project and a comparable cohort: in twelve weeks, judge the change in the 30-day verified SPA rate, with cancellations kept in the count.”
 
-Use the bank hand-over line only with explicit acknowledgement evidence in the
-case note; the present receipt event does not prove that step by itself. Keep
-the chart opening to about 45 seconds, then spend the demo on the action and its
-evidence. Show Your Tasks in its current tab, not the retired right rail.
+Use the bank hand-over line only with explicit acknowledgement evidence in the case note; the present receipt event does not prove that step by itself. Keep the chart opening to about 45 seconds, then spend the demo on the action and its evidence. Show Your Tasks in its current tab, not the retired right rail.
 
 ### Stop Or Replace These Three Claims
 
@@ -240,10 +124,7 @@ evidence. Show Your Tasks in its current tab, not the retired right rail.
 | “Mortar makes sure every booking has a named person on its next step until it signs.” | The rules recommend a desk, but Today does not admit every fresh risk and an owned task still depends on staff action. Some bookings properly exit.    | “Mortar shows who should act next and lets staff assign dated work. Our pilot will test whether that follow-through produces more timely SPAs.” |
 | “Nobody retypes WhatsApp into Mortar, and a person confirms with one click.”          | Staff must select, paste and review messages. Confirmation records an interpretation; the real document or signing still needs evidence.               | “Staff paste the message. Mortar AI proposes the update, and staff check it against the evidence before confirming.”                            |
 
-The script already disclaims conversion uplift and cash claims; retain those
-boundaries. Correct any remaining “cash forecast” description to “SPA signing
-outlook”. Align Team's “Expected Signings In 30 Days” label with the actual
-booking-day-30 horizon already stated in Forecast and Sales Chart.
+The script already disclaims conversion uplift and cash claims; retain those boundaries. Correct any remaining “cash forecast” description to “SPA signing outlook”. Align Team's “Expected Signings In 30 Days” label with the actual booking-day-30 horizon already stated in Forecast and Sales Chart.
 
 ## Do Not Build
 
@@ -255,7 +136,4 @@ booking-day-30 horizon already stated in Forecast and Sales Chart.
 | Full ERP write-back, automatic WhatsApp outreach, OCR pipelines or external-party portals | Defer to a demonstrated pilot bottleneck. Spreadsheet intake and selective pasted evidence already test the process. Extra integration and adoption dependencies are poor pitch-week work under the sponsor's time and authority limits.                                 |
 | More 3D polish, journey illustrations, new dashboards or another closing screen           | Freeze the visual structure. Today, the case panel, Legal and Forecast already provide the required places. Invest the remaining effort in the correctness of the next move and its evidence.                                                                            |
 
-These decisions follow the parked Feature Ideas while recognising what has since
-shipped: advisory financing risk, Release Review, multi-bank tracking and
-outcome reports already exist. The missing work is dependable follow-through and
-proof of impact, not another catalogue of features.
+These decisions follow the parked Feature Ideas while recognising what has since shipped: advisory financing risk, Release Review, multi-bank tracking and outcome reports already exist. The missing work is dependable follow-through and proof of impact, not another catalogue of features.

@@ -1,61 +1,33 @@
 # Showhouse Towers Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use
-> superpowers:subagent-driven-development (recommended) or
-> superpowers:executing-plans to implement this plan task-by-task. Steps use
-> checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** The Building view draws each block as a real tower (a double-loaded
-floor plate with slab edges, fins, balconies, a core and a roof) on a podium,
-seen through a perspective camera that turns all the way round, with Front and
-Back presets and see-through filtering.
+**Goal:** The Building view draws each block as a real tower (a double-loaded floor plate with slab edges, fins, balconies, a core and a roof) on a podium, seen through a perspective camera that turns all the way round, with Front and Back presets and see-through filtering.
 
-**Architecture:** A pure `towerModel.ts` turns the chart units into boxes in
-metres: one per unit, plus every structure piece and the podium. The scene draws
-units in two instanced meshes (solid and ghost) and all structure in one more,
-under a hemisphere light and one soft-shadowed sun. `buildingLayout.ts` and its
-test are deleted.
+**Architecture:** A pure `towerModel.ts` turns the chart units into boxes in metres: one per unit, plus every structure piece and the podium. The scene draws units in two instanced meshes (solid and ghost) and all structure in one more, under a hemisphere light and one soft-shadowed sun. `buildingLayout.ts` and its test are deleted.
 
-**Tech Stack:** three 0.186.1, @react-three/fiber 9.8.1, @react-three/drei
-10.7.9, Vitest.
+**Tech Stack:** three 0.186.1, @react-three/fiber 9.8.1, @react-three/drei 10.7.9, Vitest.
 
-**Spec:** `docs/research/sales-chart/showhouse-model.md` (The Towers, The Look,
-Interaction).
+**Spec:** `docs/research/sales-chart/showhouse-model.md` (The Towers, The Look, Interaction).
 
 ## Global Constraints
 
-- One scene unit is one metre. Bay 9 m wide and 11 m deep; corridor 2.4 m; floor
-  to floor 3.15 m; slab 0.3 m; panel recess 0.4 m; end-unit projection 1.2 m;
-  balcony 1.5 m; podium 8 m; towers 30 m apart; the middle of an odd row of
-  three or more set back 12 m; parapet 1.2 m; lift overrun 6 m.
-- Numbering: the first half of a floor's units, rounded up, run left to right
-  along the front; the rest run right to left along the back.
-- Camera: perspective, 30° field of view, starting from the front left about 30°
-  above the deck; turns all the way round; 15° to 75° above the deck; no pan;
-  zoom only with Ctrl or ⌘ and the wheel.
-- Filter on: lit units solid; every other unit and all structure see-through and
-  unclickable; the podium stays solid.
-- Tone mapping off (`flat`); one hemisphere light and one directional sun with a
-  soft shadow map; no tinted light, reflections or bloom.
-- Budgets: under 60 draw calls and 300k triangles at 936 units; the Building
-  chunk under 300 kB gzip; render on demand only.
+- One scene unit is one metre. Bay 9 m wide and 11 m deep; corridor 2.4 m; floor to floor 3.15 m; slab 0.3 m; panel recess 0.4 m; end-unit projection 1.2 m; balcony 1.5 m; podium 8 m; towers 30 m apart; the middle of an odd row of three or more set back 12 m; parapet 1.2 m; lift overrun 6 m.
+- Numbering: the first half of a floor's units, rounded up, run left to right along the front; the rest run right to left along the back.
+- Camera: perspective, 30° field of view, starting from the front left about 30° above the deck; turns all the way round; 15° to 75° above the deck; no pan; zoom only with Ctrl or ⌘ and the wheel.
+- Filter on: lit units solid; every other unit and all structure see-through and unclickable; the podium stays solid.
+- Tone mapping off (`flat`); one hemisphere light and one directional sun with a soft shadow map; no tinted light, reflections or bloom.
+- Budgets: under 60 draw calls and 300k triangles at 936 units; the Building chunk under 300 kB gzip; render on demand only.
 - Colours come only from CSS tokens in `frontend/src/globals.css`.
-- Run commands with `rtk` when it is installed; finish with `bun run check`,
-  then `bun run format`.
+- Run commands with `rtk` when it is installed; finish with `bun run check`, then `bun run format`.
 
 ## Review Focus
 
-1. **One unit per floor, or one block:** a project with 1 unit a floor has no
-   back row and no projection; one block has no setback. Pinned in Task 1
-   (`lays out any units per floor and any block count`).
-2. **Front and Back twice in a row:** the camera turns the short way round and
-   does not swing through the building. Checked in Task 2 Step 6 in a browser.
-3. **A filter with lit units on the back:** they show through the see-through
-   front and can be clicked. Checked in Task 2 Step 6.
-4. **Dark mode:** white SPA Signed units stay visible against the structure.
-   Pinned by the token values in Task 2 Step 1 and checked in Step 6.
-5. **A data refresh while turned:** the camera stays where the viewer put it.
-   Pinned in Task 1 (`modelKey ignores unit states`).
+1. **One unit per floor, or one block:** a project with 1 unit a floor has no back row and no projection; one block has no setback. Pinned in Task 1 (`lays out any units per floor and any block count`).
+2. **Front and Back twice in a row:** the camera turns the short way round and does not swing through the building. Checked in Task 2 Step 6 in a browser.
+3. **A filter with lit units on the back:** they show through the see-through front and can be clicked. Checked in Task 2 Step 6.
+4. **Dark mode:** white SPA Signed units stay visible against the structure. Pinned by the token values in Task 2 Step 1 and checked in Step 6.
+5. **A data refresh while turned:** the camera stays where the viewer put it. Pinned in Task 1 (`modelKey ignores unit states`).
 
 ---
 
@@ -65,14 +37,11 @@ Interaction).
 
 - Create: `frontend/src/components/sales-chart/towerModel.ts`
 - Create: `frontend/src/components/sales-chart/__tests__/towerModel.test.ts`
-- Delete: `frontend/src/components/sales-chart/buildingLayout.ts`,
-  `frontend/src/components/sales-chart/__tests__/buildingLayout.test.ts` (in
-  Task 2, once the scene no longer imports them)
+- Delete: `frontend/src/components/sales-chart/buildingLayout.ts`, `frontend/src/components/sales-chart/__tests__/buildingLayout.test.ts` (in Task 2, once the scene no longer imports them)
 
 **Interfaces:**
 
-- Consumes: `ChartUnit` from `@mortar/core` (`code`, `block`, `floor`,
-  `floorLabel`, `unit`).
+- Consumes: `ChartUnit` from `@mortar/core` (`code`, `block`, `floor`, `floorLabel`, `unit`).
 - Produces:
 
 ```ts
@@ -106,9 +75,7 @@ export function towerModel(units: ChartUnit[]): TowerModel
 export function modelKey(model: TowerModel): string
 ```
 
-`TowerFrame.center` and `size` box the whole tower from the ground to the top of
-its crown; `roof` is the roof slab's top; `left` is the plate's left edge in
-world x; `front` is the front frame plane in world z.
+`TowerFrame.center` and `size` box the whole tower from the ground to the top of its crown; `roof` is the roof slab's top; `left` is the plate's left edge in world x; `front` is the front frame plane in world z.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -243,8 +210,7 @@ describe('towerModel', () => {
 
 - [ ] **Step 2: Run the test to verify it fails**
 
-Run: `rtk bun run --cwd frontend test -- towerModel` Expected: FAIL with "Failed
-to resolve import ... towerModel".
+Run: `rtk bun run --cwd frontend test -- towerModel` Expected: FAIL with "Failed to resolve import ... towerModel".
 
 - [ ] **Step 3: Implement**
 
@@ -479,10 +445,7 @@ export function modelKey(model: TowerModel): string {
 
 - [ ] **Step 4: Run the test to verify it passes**
 
-Run: `rtk bun run --cwd frontend test -- towerModel` Expected: PASS (10 tests).
-If the overlap check for 12 units a floor fails at a projected end unit, the
-projection pushes a unit into its neighbour's slab: check `faceOf` against the
-test, never loosen `overlaps`.
+Run: `rtk bun run --cwd frontend test -- towerModel` Expected: PASS (10 tests). If the overlap check for 12 units a floor fails at a projected end unit, the projection pushes a unit into its neighbour's slab: check `faceOf` against the test, never loosen `overlaps`.
 
 - [ ] **Step 5: Commit**
 
@@ -503,23 +466,17 @@ Claude-Session: https://claude.ai/code/session_01W7s74co9WkbrhgkSJgxrZZ"
 - Modify: `frontend/src/components/sales-chart/sceneColors.ts`
 - Modify: `frontend/src/components/sales-chart/__tests__/sceneColors.test.ts`
 - Rewrite: `frontend/src/components/sales-chart/SalesChartBuilding.tsx`
-- Delete: `frontend/src/components/sales-chart/buildingLayout.ts`,
-  `frontend/src/components/sales-chart/__tests__/buildingLayout.test.ts`
-- Modify: `docs/DESIGN.md` (Building View), `docs/agents/notes.md` (Sales Chart
-  row)
+- Delete: `frontend/src/components/sales-chart/buildingLayout.ts`, `frontend/src/components/sales-chart/__tests__/buildingLayout.test.ts`
+- Modify: `docs/DESIGN.md` (Building View), `docs/agents/notes.md` (Sales Chart row)
 
 **Interfaces:**
 
-- Consumes: `towerModel`, `modelKey`, `TowerModel`, `Vec3` (Task 1). The page's
-  props to `SalesChartBuilding` are unchanged:
-  `{ units, lit, selected, onSelect, onHover, projectName }`.
-- Produces: `SceneColors` gains `structure` and `podium` reads `--model-podium`;
-  `available` reads `--model-glass`.
+- Consumes: `towerModel`, `modelKey`, `TowerModel`, `Vec3` (Task 1). The page's props to `SalesChartBuilding` are unchanged: `{ units, lit, selected, onSelect, onHover, projectName }`.
+- Produces: `SceneColors` gains `structure` and `podium` reads `--model-podium`; `available` reads `--model-glass`.
 
 - [ ] **Step 1: Write the failing colour test and add the tokens**
 
-In `frontend/src/components/sales-chart/__tests__/sceneColors.test.ts`, add to
-`vars`:
+In `frontend/src/components/sales-chart/__tests__/sceneColors.test.ts`, add to `vars`:
 
 ```ts
     '--model-glass': 'rgb(11, 11, 11)',
@@ -527,12 +484,9 @@ In `frontend/src/components/sales-chart/__tests__/sceneColors.test.ts`, add to
     '--model-podium': 'rgb(13, 13, 13)',
 ```
 
-and change the expectations `available: 'rgb(6, 6, 6)'` to
-`available: 'rgb(11, 11, 11)'`, `podium: 'rgb(7, 7, 7)'` to
-`podium: 'rgb(13, 13, 13)'`, and add `structure: 'rgb(12, 12, 12)'`.
+and change the expectations `available: 'rgb(6, 6, 6)'` to `available: 'rgb(11, 11, 11)'`, `podium: 'rgb(7, 7, 7)'` to `podium: 'rgb(13, 13, 13)'`, and add `structure: 'rgb(12, 12, 12)'`.
 
-Run: `rtk bun run --cwd frontend test -- sceneColors` Expected: FAIL (available
-is still `rgb(6, 6, 6)`).
+Run: `rtk bun run --cwd frontend test -- sceneColors` Expected: FAIL (available is still `rgb(6, 6, 6)`).
 
 In `frontend/src/globals.css`, after the Desk colours group in `:root`, add:
 
@@ -553,8 +507,7 @@ and in `.dark`, after its Desk colours group:
 --model-podium: #262523;
 ```
 
-In `frontend/src/components/sales-chart/sceneColors.ts`, change the type and the
-token map:
+In `frontend/src/components/sales-chart/sceneColors.ts`, change the type and the token map:
 
 ```ts
 export type SceneColors = Record<
@@ -584,8 +537,7 @@ Run: `rtk bun run --cwd frontend test -- sceneColors` Expected: PASS.
 
 - [ ] **Step 2: Rewrite the scene**
 
-Replace the whole of
-`frontend/src/components/sales-chart/SalesChartBuilding.tsx` with:
+Replace the whole of `frontend/src/components/sales-chart/SalesChartBuilding.tsx` with:
 
 ```tsx
 /**
@@ -1230,67 +1182,38 @@ export default SalesChartBuilding
 
 - [ ] **Step 3: Delete the old layout**
 
-Run:
-`rtk git rm frontend/src/components/sales-chart/buildingLayout.ts frontend/src/components/sales-chart/__tests__/buildingLayout.test.ts`
-Then: `rtk grep -rn "buildingLayout" frontend/src` — expect no hits.
+Run: `rtk git rm frontend/src/components/sales-chart/buildingLayout.ts frontend/src/components/sales-chart/__tests__/buildingLayout.test.ts` Then: `rtk grep -rn "buildingLayout" frontend/src` — expect no hits.
 
 - [ ] **Step 4: Lint, types and tests**
 
-Run: `rtk bun run check` Expected: PASS. The React Compiler lint may flag
-mutating a three.js object read from a hook; read it from the store inside an
-effect (`get()`), as `Framing` does, rather than disabling the rule.
+Run: `rtk bun run check` Expected: PASS. The React Compiler lint may flag mutating a three.js object read from a hook; read it from the store inside an effect (`get()`), as `Framing` does, rather than disabling the rule.
 
 - [ ] **Step 5: Document the towers**
 
-In `docs/DESIGN.md`'s Building View section, replace the **Scene**, **Shading**,
-**Colour** and **Labels** bullets with:
+In `docs/DESIGN.md`'s Building View section, replace the **Scene**, **Shading**, **Colour** and **Labels** bullets with:
 
 ```markdown
-- **Scene:** a sales-gallery scale model. Each block is a real tower: a
-  double-loaded plate, units 01 onwards left to right along the front and back
-  right to left along the rear, end units projecting 1.2m; a white slab edge at
-  every floor, fins between bays and a balcony on every unit; a core, water
-  tanks and a crown frame on the roof. The towers stand 30m apart on a podium,
-  the middle of three set back. A perspective camera with a 30° field of view
-  starts from the front left, about 30° above the deck.
-- **Shading:** a hemisphere light and one sun from the upper left front cast one
-  soft shadow. Tone mapping is off, so a lit top face shows its token's own
-  colour. No tinted light, reflections, glow or bloom.
-- **Colour:** units read the status tokens; available units read
-  `--model-glass`, a pale cool glazing; structure reads `--model-structure` and
-  the podium `--model-podium`. In dark mode the model turns to a night model
-  with dark structure, so white SPA Signed units stand out. With a filter on,
-  the units it does not light and all structure turn see-through and take no
-  clicks; the podium stays solid.
-- **Labels:** a pill above each roof names its block; every fifth floor and the
-  top floor are numbered up the left end of the framed block, in Geist Mono,
-  drawn in the DOM over the canvas.
+- **Scene:** a sales-gallery scale model. Each block is a real tower: a double-loaded plate, units 01 onwards left to right along the front and back right to left along the rear, end units projecting 1.2m; a white slab edge at every floor, fins between bays and a balcony on every unit; a core, water tanks and a crown frame on the roof. The towers stand 30m apart on a podium, the middle of three set back. A perspective camera with a 30° field of view starts from the front left, about 30° above the deck.
+- **Shading:** a hemisphere light and one sun from the upper left front cast one soft shadow. Tone mapping is off, so a lit top face shows its token's own colour. No tinted light, reflections, glow or bloom.
+- **Colour:** units read the status tokens; available units read `--model-glass`, a pale cool glazing; structure reads `--model-structure` and the podium `--model-podium`. In dark mode the model turns to a night model with dark structure, so white SPA Signed units stand out. With a filter on, the units it does not light and all structure turn see-through and take no clicks; the podium stays solid.
+- **Labels:** a pill above each roof names its block; every fifth floor and the top floor are numbered up the left end of the framed block, in Geist Mono, drawn in the DOM over the canvas.
 ```
 
-and in its **Motion** bullet, after "Dragging turns the building", replace
-"within limits" with "all the way round, between 15° and 75° above the deck",
-and after "The All and Block presets" add "and the Front and Back switch".
+and in its **Motion** bullet, after "Dragging turns the building", replace "within limits" with "all the way round, between 15° and 75° above the deck", and after "The All and Block presets" add "and the Front and Back switch".
 
-In `docs/agents/notes.md`'s Sales Chart row, replace `buildingLayout.ts` with
-`towerModel.ts` (the towers in metres).
+In `docs/agents/notes.md`'s Sales Chart row, replace `buildingLayout.ts` with `towerModel.ts` (the towers in metres).
 
 - [ ] **Step 6: Check it in a real browser**
 
-Build and serve the app on a local database, sign in as Robert Khoo, open
-`/sales-chart` on the Building view, and screenshot:
+Build and serve the app on a local database, sign in as Robert Khoo, open `/sales-chart` on the Building view, and screenshot:
 
-1. All, Front: three towers with slab edges, balconies, fins, cores and crowns;
-   unit colours legible.
+1. All, Front: three towers with slab edges, balconies, fins, cores and crowns; unit colours legible.
 2. Back: units 07 to 12 face the camera; the turn went the short way round.
 3. Block B: one tower fills the canvas.
-4. The Loan Approved, No SPA Appointment filter, Front and Back: the 7 lit units
-   show through the see-through structure and open the island on click.
+4. The Loan Approved, No SPA Appointment filter, Front and Back: the 7 lit units show through the see-through structure and open the island on click.
 5. Dark mode, All: white SPA Signed units stand out.
 
-Read the draw calls and triangles with `renderer.info.render` (`window.__r3f` is
-not exposed; log `gl.info.render` from `onCreated` once, temporarily, and remove
-it). Expected: under 60 calls and 300k triangles. Confirm `bun run build` keeps
-the Building chunk under 300 kB gzip.
+Read the draw calls and triangles with `renderer.info.render` (`window.__r3f` is not exposed; log `gl.info.render` from `onCreated` once, temporarily, and remove it). Expected: under 60 calls and 300k triangles. Confirm `bun run build` keeps the Building chunk under 300 kB gzip.
 
 - [ ] **Step 7: Commit**
 

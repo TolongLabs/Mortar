@@ -1,19 +1,10 @@
 # Showhouse Site Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use
-> superpowers:subagent-driven-development (recommended) or
-> superpowers:executing-plans to implement this plan task-by-task. Steps use
-> checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** The Building view becomes the whole sales-gallery model: a timber
-plinth with roads, an arrival with a guardhouse and drop-off, a landscaped
-facility deck on the podium, trees, quiet neighbours and labels, round the
-towers from plan 5.
+**Goal:** The Building view becomes the whole sales-gallery model: a timber plinth with roads, an arrival with a guardhouse and drop-off, a landscaped facility deck on the podium, trees, quiet neighbours and labels, round the towers from plan 5.
 
-**Architecture:** A pure `siteModel.ts` turns the tower model into site boxes
-grouped by material, trees and label anchors, all in metres. The scene draws
-each material group as one instanced mesh and the trees as three instanced
-meshes, so the site adds about 15 draw calls. The All framing fits the plinth.
+**Architecture:** A pure `siteModel.ts` turns the tower model into site boxes grouped by material, trees and label anchors, all in metres. The scene draws each material group as one instanced mesh and the trees as three instanced meshes, so the site adds about 15 draw calls. The All framing fits the plinth.
 
 **Tech Stack:** three 0.186.1, @react-three/fiber 9.8.1, Vitest.
 
@@ -21,35 +12,21 @@ meshes, so the site adds about 15 draw calls. The All framing fits the plinth.
 
 ## Global Constraints
 
-- One scene unit is one metre. Sizes from the spec: guardhouse 4 by 6 m between
-  two 3.5 m barrier lanes; drop-off canopy 15 by 8 m; water feature 8 by 3 m;
-  lap pool 25 by 8 m on a terrace; children's pool 6 by 6 m; lawn 15 by 20 m;
-  playground 10 by 12 m; two BBQ pavilions 5 by 4 m; gym 15 by 12 m in glass;
-  hall 18 by 12 m; jogging loop 2 m wide; shade tree canopies 4.4 to 6.8 m
-  across; palms at the arrival.
+- One scene unit is one metre. Sizes from the spec: guardhouse 4 by 6 m between two 3.5 m barrier lanes; drop-off canopy 15 by 8 m; water feature 8 by 3 m; lap pool 25 by 8 m on a terrace; children's pool 6 by 6 m; lawn 15 by 20 m; playground 10 by 12 m; two BBQ pavilions 5 by 4 m; gym 15 by 12 m in glass; hall 18 by 12 m; jogging loop 2 m wide; shade tree canopies 4.4 to 6.8 m across; palms at the arrival.
 - Deterministic: no `Math.random`; variation comes from each item's index.
 - Landscape colours are muted tokens; status colours stay the loudest thing.
-- Facility labels show in the All framing only; the name plate and north arrow
-  show in All too. Labels are DOM over the canvas.
+- Facility labels show in the All framing only; the name plate and north arrow show in All too. Labels are DOM over the canvas.
 - No cars or people.
-- Budgets after both plans: under 60 draw calls and 300k triangles; the Building
-  chunk under 300 kB gzip.
-- Run commands with `rtk` when it is installed; finish with `bun run check`,
-  then `bun run format`.
+- Budgets after both plans: under 60 draw calls and 300k triangles; the Building chunk under 300 kB gzip.
+- Run commands with `rtk` when it is installed; finish with `bun run check`, then `bun run format`.
 
 ## Review Focus
 
-1. **One block, or four:** the deck features fall back to the front deck when
-   there are no gaps between towers, and nothing overlaps a tower. Pinned in
-   Task 1 (`fits any block count`).
-2. **The setback middle tower:** the walkway and deck clear its front, which is
-   12 m further back. Pinned in Task 1 (`keeps the deck clear of every tower`).
-3. **Trees in the road or the driveway:** none. Pinned in Task 1
-   (`keeps trees off roads, the driveway and the podium`).
-4. **A refresh while framed on All:** the plinth-sized frame is still keyed by
-   the model's shape, so a recolour does not reframe. Checked in Task 2 Step 5.
-5. **Dark mode:** the landscape stays a night model, darker than the units.
-   Checked in Task 2 Step 5.
+1. **One block, or four:** the deck features fall back to the front deck when there are no gaps between towers, and nothing overlaps a tower. Pinned in Task 1 (`fits any block count`).
+2. **The setback middle tower:** the walkway and deck clear its front, which is 12 m further back. Pinned in Task 1 (`keeps the deck clear of every tower`).
+3. **Trees in the road or the driveway:** none. Pinned in Task 1 (`keeps trees off roads, the driveway and the podium`).
+4. **A refresh while framed on All:** the plinth-sized frame is still keyed by the model's shape, so a recolour does not reframe. Checked in Task 2 Step 5.
+5. **Dark mode:** the landscape stays a night model, darker than the units. Checked in Task 2 Step 5.
 
 ---
 
@@ -59,13 +36,11 @@ meshes, so the site adds about 15 draw calls. The All framing fits the plinth.
 
 - Create: `frontend/src/components/sales-chart/siteModel.ts`
 - Create: `frontend/src/components/sales-chart/__tests__/siteModel.test.ts`
-- Modify: `frontend/src/components/sales-chart/towerModel.ts` (`Box` gains an
-  optional `tilt`)
+- Modify: `frontend/src/components/sales-chart/towerModel.ts` (`Box` gains an optional `tilt`)
 
 **Interfaces:**
 
-- Consumes: `towerModel`, `TowerModel`, `Box`, `Vec3`, `PODIUM_HEIGHT` from
-  `./towerModel`.
+- Consumes: `towerModel`, `TowerModel`, `Box`, `Vec3`, `PODIUM_HEIGHT` from `./towerModel`.
 - Produces:
 
 ```ts
@@ -111,8 +86,7 @@ export interface SiteModel {
 export function siteModel(towers: TowerModel, projectName: string): SiteModel
 ```
 
-`Box` in `towerModel.ts` gains `tilt?: number`, a rotation in radians about the
-x axis (positive tips the +z end down), used by the car park ramp.
+`Box` in `towerModel.ts` gains `tilt?: number`, a rotation in radians about the x axis (positive tips the +z end down), used by the car park ramp.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -234,8 +208,7 @@ describe('siteModel', () => {
 
 - [ ] **Step 2: Run the test to verify it fails**
 
-Run: `rtk bun run --cwd frontend test -- siteModel` Expected: FAIL with "Failed
-to resolve import ... siteModel".
+Run: `rtk bun run --cwd frontend test -- siteModel` Expected: FAIL with "Failed to resolve import ... siteModel".
 
 - [ ] **Step 3: Implement**
 
@@ -539,9 +512,7 @@ export function siteModel(towers: TowerModel, projectName: string): SiteModel {
 
 - [ ] **Step 4: Run the test to verify it passes**
 
-Run: `rtk bun run --cwd frontend test -- siteModel towerModel` Expected: PASS.
-If `keeps trees off roads...` fails on a palm, move the palm row, never the
-road.
+Run: `rtk bun run --cwd frontend test -- siteModel towerModel` Expected: PASS. If `keeps trees off roads...` fails on a palm, move the palm row, never the road.
 
 - [ ] **Step 5: Commit**
 
@@ -562,14 +533,12 @@ Claude-Session: https://claude.ai/code/session_01W7s74co9WkbrhgkSJgxrZZ"
 - Modify: `frontend/src/components/sales-chart/sceneColors.ts` and its test
 - Modify: `frontend/src/components/sales-chart/SalesChartBuilding.tsx`
 - Modify: `docs/DESIGN.md` (Building View), `docs/agents/notes.md`
-- Modify: `docs/demo/mortar-pitch-deck.html` and
-  `docs/demo/mortar-pitch-deck.pdf` (slide 7's screenshot)
+- Modify: `docs/demo/mortar-pitch-deck.html` and `docs/demo/mortar-pitch-deck.pdf` (slide 7's screenshot)
 
 **Interfaces:**
 
 - Consumes: `siteModel`, `SiteModel`, `SiteMaterial` (Task 1).
-- Produces: `SceneColors` gains one key per `SiteMaterial` except `structure`
-  and `glass`, which reuse `structure` and `available`.
+- Produces: `SceneColors` gains one key per `SiteMaterial` except `structure` and `glass`, which reuse `structure` and `available`.
 
 - [ ] **Step 1: Tokens and colours, test first**
 
@@ -647,9 +616,7 @@ and in `.dark`, after its model tokens:
 --model-trunk: #3a3128;
 ```
 
-In `sceneColors.ts`, extend the `SceneColors` key union with
-`'plinth' | 'ground' | 'paving' | 'stone' | 'road' | 'lane' | 'lawn' | 'water' | 'foliage' | 'track' | 'neighbour' | 'band' | 'trunk'`
-and add to `TOKENS`:
+In `sceneColors.ts`, extend the `SceneColors` key union with `'plinth' | 'ground' | 'paving' | 'stone' | 'road' | 'lane' | 'lawn' | 'water' | 'foliage' | 'track' | 'neighbour' | 'band' | 'trunk'` and add to `TOKENS`:
 
 ```ts
   plinth: '--model-plinth',
@@ -818,11 +785,7 @@ function Site({ site, colors }: { site: SiteModel; colors: SceneColors }) {
 }
 ```
 
-4. In `Scene`, take a `site: SiteModel` prop, delete the podium `<mesh>` (the
-   site's podium bands sit on the tower model's podium, so keep drawing that one
-   podium box but colour it `colors.podium`), and render
-   `<Site site={site} colors={colors} />` after `<Lights />`. Pass `site` to
-   `Lights` and size the shadow from `site.bounds` instead of the tower bounds.
+4. In `Scene`, take a `site: SiteModel` prop, delete the podium `<mesh>` (the site's podium bands sit on the tower model's podium, so keep drawing that one podium box but colour it `colors.podium`), and render `<Site site={site} colors={colors} />` after `<Lights />`. Pass `site` to `Lights` and size the shadow from `site.bounds` instead of the tower bounds.
 
 5. In `SalesChartBuilding`, build the site and pass it down:
 
@@ -830,9 +793,7 @@ function Site({ site, colors }: { site: SiteModel; colors: SceneColors }) {
 const site = useMemo(() => siteModel(model, props.projectName ?? 'The Project'), [model, props.projectName])
 ```
 
-6. In `Framing`, frame All on the site: take a `site` prop and use `site.bounds`
-   for the All frame (keep `modelKey(model)` as the reframe key; the site
-   follows the model's shape).
+6. In `Framing`, frame All on the site: take a `site` prop and use `site.bounds` for the All frame (keep `modelKey(model)` as the reframe key; the site follows the model's shape).
 
 7. In `labelAnchors`, add the site's labels when `focus === null`:
 
@@ -844,9 +805,7 @@ const NORTH_LABEL =
   'flex size-6 items-center justify-center rounded-full border border-border bg-card text-[10px] font-semibold text-foreground'
 ```
 
-and append, only for `focus === null`,
-`site.labels.map((l) => ({ key: l.key, text: l.kind === 'north' ? 'N' : l.text, at: l.at, className: l.kind === 'facility' ? FACILITY_LABEL : l.kind === 'nameplate' ? NAMEPLATE_LABEL : NORTH_LABEL }))`.
-`labelAnchors` takes `site` as a fourth argument.
+and append, only for `focus === null`, `site.labels.map((l) => ({ key: l.key, text: l.kind === 'north' ? 'N' : l.text, at: l.at, className: l.kind === 'facility' ? FACILITY_LABEL : l.kind === 'nameplate' ? NAMEPLATE_LABEL : NORTH_LABEL }))`. `labelAnchors` takes `site` as a fourth argument.
 
 - [ ] **Step 3: Lint, types and tests**
 
@@ -857,37 +816,18 @@ Run: `rtk bun run check` Expected: PASS.
 In `docs/DESIGN.md`'s Building View section, after the **Scene** bullet, add:
 
 ```markdown
-- **Site:** the towers stand on a timber plinth with a main road and a side
-  road, lane markings and street trees; an arrival with a guardhouse between two
-  barrier lanes, a drop-off canopy, a water feature and palms; a car park ramp
-  up the podium's side; ventilation bands and a planted edge on the podium; a
-  facility deck with a lap pool and a children's pool on a stone terrace, a lawn
-  and a playground between the towers, two BBQ pavilions, a glass gym, a hall, a
-  jogging loop and a covered walkway; shade trees round the boundary; and quiet
-  neighbours across the road. Facility labels, the name plate and a north mark
-  show in the All framing only. No cars or people.
+- **Site:** the towers stand on a timber plinth with a main road and a side road, lane markings and street trees; an arrival with a guardhouse between two barrier lanes, a drop-off canopy, a water feature and palms; a car park ramp up the podium's side; ventilation bands and a planted edge on the podium; a facility deck with a lap pool and a children's pool on a stone terrace, a lawn and a playground between the towers, two BBQ pavilions, a glass gym, a hall, a jogging loop and a covered walkway; shade trees round the boundary; and quiet neighbours across the road. Facility labels, the name plate and a north mark show in the All framing only. No cars or people.
 ```
 
-and in **Colour**, after `--model-podium`, add: "the site reads the `--model-*`
-landscape tokens (plinth, ground, paving, stone, road, lane, lawn, water,
-foliage, track, neighbour, band, trunk), all muted below the status tones". In
-`docs/agents/notes.md`'s Sales Chart row, add `siteModel.ts` (the plinth, roads,
-arrival and deck).
+and in **Colour**, after `--model-podium`, add: "the site reads the `--model-*` landscape tokens (plinth, ground, paving, stone, road, lane, lawn, water, foliage, track, neighbour, band, trunk), all muted below the status tones". In `docs/agents/notes.md`'s Sales Chart row, add `siteModel.ts` (the plinth, roads, arrival and deck).
 
 - [ ] **Step 5: Check it in a real browser**
 
-Build, serve on a local database, sign in as Robert Khoo and screenshot at
-1440px: All (Front and Back), Block B, the closing-list filter, and dark mode.
-Read the draw calls and triangles as plan 5 did (expect under 60 and 300k), and
-confirm the Building chunk stays under 300 kB gzip.
+Build, serve on a local database, sign in as Robert Khoo and screenshot at 1440px: All (Front and Back), Block B, the closing-list filter, and dark mode. Read the draw calls and triangles as plan 5 did (expect under 60 and 300k), and confirm the Building chunk stays under 300 kB gzip.
 
 - [ ] **Step 6: Refresh slide 7**
 
-Replace the Sales Chart screenshot on slide 7 of
-`docs/demo/mortar-pitch-deck.html` with a fresh 1440px capture of the All
-framing (as a WebP data URI, the way the slide embeds its image today), then
-rebuild `docs/demo/mortar-pitch-deck.pdf` with headless Chrome's
-`--print-to-pdf` and check it still has 11 pages.
+Replace the Sales Chart screenshot on slide 7 of `docs/demo/mortar-pitch-deck.html` with a fresh 1440px capture of the All framing (as a WebP data URI, the way the slide embeds its image today), then rebuild `docs/demo/mortar-pitch-deck.pdf` with headless Chrome's `--print-to-pdf` and check it still has 11 pages.
 
 - [ ] **Step 7: Commit**
 

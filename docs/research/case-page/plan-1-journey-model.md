@@ -1,54 +1,30 @@
 # Booking Journey View Model Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use
-> superpowers:subagent-driven-development (recommended) or
-> superpowers:executing-plans to implement this plan task-by-task. Steps use
-> checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A pure `bookingJourney()` that turns one booking's snapshot into the
-roadmap's five milestones, the current stop, the bank attempts and the rejection
-detour, so the illustrated journey and the case page can render it without any
-business rules of their own.
+**Goal:** A pure `bookingJourney()` that turns one booking's snapshot into the roadmap's five milestones, the current stop, the bank attempts and the rejection detour, so the illustrated journey and the case page can render it without any business rules of their own.
 
-**Architecture:** One pure module in the frontend,
-`frontend/src/components/bookings/bookingJourney.ts`, over `@mortar/core`'s
-`CaseSummary`, `CaseEvent`, `LoanApplication`, `ballInCourt` and `byOccurred`.
-Achievements come only from confirmed evidence on or before the reference date;
-the current stop comes only from `ballInCourt`; nothing is inferred that was not
-recorded. Table-driven tests pin every case in the design's build plan.
+**Architecture:** One pure module in the frontend, `frontend/src/components/bookings/bookingJourney.ts`, over `@mortar/core`'s `CaseSummary`, `CaseEvent`, `LoanApplication`, `ballInCourt` and `byOccurred`. Achievements come only from confirmed evidence on or before the reference date; the current stop comes only from `ballInCourt`; nothing is inferred that was not recorded. Table-driven tests pin every case in the design's build plan.
 
 **Tech Stack:** TypeScript, Vitest, `@mortar/core`.
 
-**Spec:** `docs/research/case-page/README.md` (section 5, Booking Journey, and
-section 10A, Pure View Model And Evidence Rules).
+**Spec:** `docs/research/case-page/README.md` (section 5, Booking Journey, and section 10A, Pure View Model And Evidence Rules).
 
 ## Global Constraints
 
 - No React, DOM, `Date.now()`, timezone or network use in the module.
-- Calendar days are UTC day ordinals of `YYYY-MM-DD` prefixes, never millisecond
-  maths across time zones.
-- Only `status === 'confirmed'` events whose `occurredAt` and `recordedAt` dates
-  are on or before the reference date count. Input arrays are never mutated, and
-  their order does not change the output.
-- A missing fact stays `null` or `—`; it is never defaulted (no default bank
-  status, no inferred receipt, no SPA from an appointment).
-- Labels in Title Case: Booked, Documents, Loan Submitted, Loan Approved, SPA
-  Signed.
+- Calendar days are UTC day ordinals of `YYYY-MM-DD` prefixes, never millisecond maths across time zones.
+- Only `status === 'confirmed'` events whose `occurredAt` and `recordedAt` dates are on or before the reference date count. Input arrays are never mutated, and their order does not change the output.
+- A missing fact stays `null` or `—`; it is never defaulted (no default bank status, no inferred receipt, no SPA from an appointment).
+- Labels in Title Case: Booked, Documents, Loan Submitted, Loan Approved, SPA Signed.
 
 ## Review Focus
 
-1. **Closed after progress:** a cancelled case freezes at its cancellation
-   event; a later approval does not advance it, and the rest read Not Reached.
-   Pinned in Task 1 (`freezes a cancelled case at its cancellation`).
-2. **Evidence not yet known:** an event that occurred before the reference date
-   but was recorded after it does not count. Pinned in Task 1
-   (`counts only confirmed evidence known by the reference date`).
-3. **Two banks at once:** two live applications read "2 Banks Reviewing" and no
-   detour. Pinned in Task 1 (`reads two live banks as reviewing`).
-4. **A rejection repeated on one application:** counts once. Pinned in Task 1
-   (`counts each rejected application once`).
-5. **Buyer withdrew:** Release Review with no current stop and no closure.
-   Pinned in Task 1 (`puts a withdrawn buyer in release review`).
+1. **Closed after progress:** a cancelled case freezes at its cancellation event; a later approval does not advance it, and the rest read Not Reached. Pinned in Task 1 (`freezes a cancelled case at its cancellation`).
+2. **Evidence not yet known:** an event that occurred before the reference date but was recorded after it does not count. Pinned in Task 1 (`counts only confirmed evidence known by the reference date`).
+3. **Two banks at once:** two live applications read "2 Banks Reviewing" and no detour. Pinned in Task 1 (`reads two live banks as reviewing`).
+4. **A rejection repeated on one application:** counts once. Pinned in Task 1 (`counts each rejected application once`).
+5. **Buyer withdrew:** Release Review with no current stop and no closure. Pinned in Task 1 (`puts a withdrawn buyer in release review`).
 
 ---
 
@@ -61,17 +37,8 @@ section 10A, Pure View Model And Evidence Rules).
 
 **Interfaces:**
 
-- Consumes: `ballInCourt`, `byOccurred`, `REFERENCE_DATE`, `STORIES`,
-  `summarizeCases` and the types `ApplicationStatus`, `Booking`, `CaseEvent`,
-  `CaseSummary`, `DocumentKind`, `EventKind`, `IsoDate`, `IsoDateTime`,
-  `LoanApplication`, `NextAction` from `@mortar/core`; `formatDate` from
-  `@/components/case/format`.
-- Produces: the types in the spec's section 10A (`JourneyStopId`,
-  `JourneyStopState`, `JourneyEvidence`, `JourneyDuration`, `JourneyStop`,
-  `JourneyApplication`, `JourneyRejection`, `JourneyDetour`,
-  `BookingJourneyModel`, `BookingJourneyInput`), with one addition:
-  `JourneyStop.note: string | null`, a factual sentence for the tooltip; and
-  `bookingJourney(input: BookingJourneyInput): BookingJourneyModel`.
+- Consumes: `ballInCourt`, `byOccurred`, `REFERENCE_DATE`, `STORIES`, `summarizeCases` and the types `ApplicationStatus`, `Booking`, `CaseEvent`, `CaseSummary`, `DocumentKind`, `EventKind`, `IsoDate`, `IsoDateTime`, `LoanApplication`, `NextAction` from `@mortar/core`; `formatDate` from `@/components/case/format`.
+- Produces: the types in the spec's section 10A (`JourneyStopId`, `JourneyStopState`, `JourneyEvidence`, `JourneyDuration`, `JourneyStop`, `JourneyApplication`, `JourneyRejection`, `JourneyDetour`, `BookingJourneyModel`, `BookingJourneyInput`), with one addition: `JourneyStop.note: string | null`, a factual sentence for the tooltip; and `bookingJourney(input: BookingJourneyInput): BookingJourneyModel`.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -348,13 +315,11 @@ describe('bookingJourney', () => {
 
 - [ ] **Step 2: Run the tests to verify they fail**
 
-Run: `rtk bun run --cwd frontend test -- bookingJourney` Expected: FAIL with
-"Failed to resolve import ... bookingJourney".
+Run: `rtk bun run --cwd frontend test -- bookingJourney` Expected: FAIL with "Failed to resolve import ... bookingJourney".
 
 - [ ] **Step 3: Implement**
 
-Create `frontend/src/components/bookings/bookingJourney.ts` with the code in the
-next block. It keeps the spec's types and adds `note` to `JourneyStop`.
+Create `frontend/src/components/bookings/bookingJourney.ts` with the code in the next block. It keeps the spec's types and adds `note` to `JourneyStop`.
 
 ```ts
 /**
@@ -770,16 +735,11 @@ export function bookingJourney({
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
-Run: `rtk bun run --cwd frontend test -- bookingJourney` Expected: PASS (8
-tests). If BK-9002's Approved stop is not stalled, read `summarizeCases`'s stall
-reasons for it as of the reference date and check the story still stalls at 8
-days; never weaken the assertion to make it pass without a ruling.
+Run: `rtk bun run --cwd frontend test -- bookingJourney` Expected: PASS (8 tests). If BK-9002's Approved stop is not stalled, read `summarizeCases`'s stall reasons for it as of the reference date and check the story still stalls at 8 days; never weaken the assertion to make it pass without a ruling.
 
 - [ ] **Step 5: Typecheck and lint**
 
-Run: `rtk bun run --cwd frontend typecheck` and
-`rtk bunx eslint frontend/src/components/bookings/bookingJourney.ts` Expected:
-no errors.
+Run: `rtk bun run --cwd frontend typecheck` and `rtk bunx eslint frontend/src/components/bookings/bookingJourney.ts` Expected: no errors.
 
 - [ ] **Step 6: Commit**
 

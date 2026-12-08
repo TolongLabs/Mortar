@@ -1,9 +1,6 @@
 # Mortar Demo Recorder
 
-Records the deployed Mortar site (`https://mortar-d18f.onrender.com`),
-interleaves it with rendered pitch-deck slides, dubs the result with synthesized
-or supplied narration, burns synchronized subtitles, adds a ducked music bed,
-and muxes everything into a 1920x1080 H.264/AAC MP4 for the submission video.
+Records the deployed Mortar site (`https://mortar-d18f.onrender.com`), interleaves it with rendered pitch-deck slides, dubs the result with synthesized or supplied narration, burns synchronized subtitles, adds a ducked music bed, and muxes everything into a 1920x1080 H.264/AAC MP4 for the submission video.
 
 ```
 narration.txt ──► manifest.py ──► speak.py ──► seg/*.wav ──► schedule.py ──┐
@@ -14,54 +11,32 @@ walk.mjs ──► record.mjs ──► capture.webm ──► assemble.sh (pict
 slides/render.mjs ──► slide-sXX.png ─────────┘
 ```
 
-- **Single source of truth**: `narration.txt` feeds both the voice segments and
-  the burned subtitles through `lines.json`. What is spoken and what is
-  displayed cannot diverge.
-- **Beat-keyed timing**: Narration anchors to UI beats measured during the
-  browser recording, not static timestamps. If production is slow, narration
-  follows the picture.
-- **Picture fits voice**: `assemble.sh` trims each beat segment to its last
-  narrated line instead of padding audio. No stretch of video goes unremarked
-  for more than `DEMO_MUTE_SEG_MS`.
-- **No dead air**: The mux rejects any gap between spoken lines over
-  `DEMO_MAX_GAP_MS` (1s).
-- **Disposable target**: The walk creates a task, confirms two Jev proposals and
-  posts a message. `record.mjs` requires an explicit disposable deployment; demo
-  deletion preserves those visitor edits, so the target is used once.
-- **Profile sessions**: Setup and clean-seed checks open a Manager demo session
-  so their snapshot covers all departments. The recorded browser independently
-  starts as the named Sales Admin profile and follows normal UI access rules.
-- **Swappable voice**: The pipeline runs end to end on the placeholder Kokoro
-  voice. Another lane can replace the audio by dropping wavs into
-  `$DEMO_DIR/seg/` and re-running with `DEMO_SEGMENTS=external`.
-- **Target runtime**: 4:00–4:45, hard ceiling 5:00
-  (`DEMO_MIN_DURATION`/`DEMO_MAX_DURATION`).
+- **Single source of truth**: `narration.txt` feeds both the voice segments and the burned subtitles through `lines.json`. What is spoken and what is displayed cannot diverge.
+- **Beat-keyed timing**: Narration anchors to UI beats measured during the browser recording, not static timestamps. If production is slow, narration follows the picture.
+- **Picture fits voice**: `assemble.sh` trims each beat segment to its last narrated line instead of padding audio. No stretch of video goes unremarked for more than `DEMO_MUTE_SEG_MS`.
+- **No dead air**: The mux rejects any gap between spoken lines over `DEMO_MAX_GAP_MS` (1s).
+- **Disposable target**: The walk creates a task, confirms two Jev proposals and posts a message. `record.mjs` requires an explicit disposable deployment; demo deletion preserves those visitor edits, so the target is used once.
+- **Profile sessions**: Setup and clean-seed checks open a Manager demo session so their snapshot covers all departments. The recorded browser independently starts as the named Sales Admin profile and follows normal UI access rules.
+- **Swappable voice**: The pipeline runs end to end on the placeholder Kokoro voice. Another lane can replace the audio by dropping wavs into `$DEMO_DIR/seg/` and re-running with `DEMO_SEGMENTS=external`.
+- **Target runtime**: 4:00–4:45, hard ceiling 5:00 (`DEMO_MIN_DURATION`/`DEMO_MAX_DURATION`).
 
 ---
 
 ## Provenance
 
-This harness was carried across from `~/CS/Layak/scripts/demo`, which was itself
-adapted from `TolongLabs/codenection-dev/scripts/demo` (earlier origin
-`TolongLabs/MakanLah`, August 2026). It is shared team tooling — a camera and
-dubber, not an application feature. Nothing in `scripts/demo/` ships to users.
+This harness was carried across from `~/CS/Layak/scripts/demo`, which was itself adapted from `TolongLabs/codenection-dev/scripts/demo` (earlier origin `TolongLabs/MakanLah`, August 2026). It is shared team tooling — a camera and dubber, not an application feature. Nothing in `scripts/demo/` ships to users.
 
 ---
 
 ## The Cut
 
-The video follows the spine: pitch-deck slides frame the argument, then an
-eight-step live walkthrough, then closing slides. `DEMO_SLIDES` orders them with
-`@capture` marking where the product capture sits:
+The video follows the spine: pitch-deck slides frame the argument, then an eight-step live walkthrough, then closing slides. `DEMO_SLIDES` orders them with `@capture` marking where the product capture sits:
 
 ```bash
 export DEMO_SLIDES="s01:20 s02:25 s04:34 s05:26 @capture s10:25 s17:19 s18:13 s20:10"
 ```
 
-Slide names pin deck slide numbers in `docs/demo/mortar-pitch-deck.html` (`s01`
-= slide 1). The seconds are first-draft holds; the mux trims each to its last
-narrated line plus `DEMO_FIT_TAIL_MS`, so the values only need to be long enough
-to cover the voice.
+Slide names pin deck slide numbers in `docs/demo/mortar-pitch-deck.html` (`s01` = slide 1). The seconds are first-draft holds; the mux trims each to its last narrated line plus `DEMO_FIT_TAIL_MS`, so the values only need to be long enough to cover the voice.
 
 The capture's beat sequence (see `contract.mjs`):
 
@@ -106,8 +81,7 @@ The capture's beat sequence (see `contract.mjs`):
 
 ## Install
 
-Browser and audio dependencies stay in scratch directories and virtualenvs. **Do
-not add them to `package.json` or the app workspaces.**
+Browser and audio dependencies stay in scratch directories and virtualenvs. **Do not add them to `package.json` or the app workspaces.**
 
 ### 1. Playwright (Scratch Directory)
 
@@ -144,10 +118,7 @@ cp /path/to/reference_sample.wav "$CHATTERBOX_HOME/reference.wav"
 
 ### 4. Music Bed
 
-`assemble.sh` expects a music file when `DEMO_BGM` is set. The suite carries
-`lofi-bgm.mp3` (see `lofi-bgm-track-list.txt`), looped to the cut's length,
-faded in/out, held at `DEMO_BGM_GAIN_DB` (-20 dB), and sidechain-ducked further
-whenever a line is speaking.
+`assemble.sh` expects a music file when `DEMO_BGM` is set. The suite carries `lofi-bgm.mp3` (see `lofi-bgm-track-list.txt`), looped to the cut's length, faded in/out, held at `DEMO_BGM_GAIN_DB` (-20 dB), and sidechain-ducked further whenever a line is speaking.
 
 ### System Tools
 
@@ -167,16 +138,9 @@ export DEMO_WEB="https://your-disposable-mortar.example"
 node scripts/demo/record.mjs
 ```
 
-`record.mjs` adds demo data if the disposable target is empty, then refuses to
-film unless the seed is clean (exactly 27 messages, 0 tasks, the four
-`MSG-9001-*` fixtures on BK-9001, one provisional payslip proposal, no
-`documents_received`, no confirmed Jev events). It then warms `/chase`,
-`/bookings/BK-9001` and `/forecast` off-camera (retrying once), and records the
-walk at 1440x900. Discard the disposable deployment after capture; Delete Demo
-Data intentionally keeps the edits made during filming.
+`record.mjs` adds demo data if the disposable target is empty, then refuses to film unless the seed is clean (exactly 27 messages, 0 tasks, the four `MSG-9001-*` fixtures on BK-9001, one provisional payslip proposal, no `documents_received`, no confirmed Jev events). It then warms `/chase`, `/bookings/BK-9001` and `/forecast` off-camera (retrying once), and records the walk at 1440x900. Discard the disposable deployment after capture; Delete Demo Data intentionally keeps the edits made during filming.
 
-Outputs `$DEMO_DIR/capture.webm` and `$DEMO_DIR/beats.json`. The runner exits
-non-zero unless every required beat was marked in order.
+Outputs `$DEMO_DIR/capture.webm` and `$DEMO_DIR/beats.json`. The runner exits non-zero unless every required beat was marked in order.
 
 ### 2. Slides + Picture Timeline
 
@@ -186,17 +150,9 @@ node scripts/demo/slides/render.mjs
 bash scripts/demo/assemble.sh
 ```
 
-`render.mjs` loads the deck from `docs/demo/mortar-pitch-deck.html` (`DEMO_DECK`
-overrides), navigates each named slide, and screenshots at 1920x1080. Every
-slide is rendered broadcast-safe: the canvas is scaled so its bottom edge ends
-at the subtitle plate top (852px) and the band below stays deck-black for
-captions.
+`render.mjs` loads the deck from `docs/demo/mortar-pitch-deck.html` (`DEMO_DECK` overrides), navigates each named slide, and screenshots at 1920x1080. Every slide is rendered broadcast-safe: the canvas is scaled so its bottom edge ends at the subtitle plate top (852px) and the band below stays deck-black for captions.
 
-`assemble.sh` (picture phase, no `lines.json` yet) normalizes the capture to
-1920x1080, loops each slide PNG for its seconds, concatenates them in
-`DEMO_SLIDES` order with `@capture` marking the capture's position, and rewrites
-`beats.json` so slide names are narratable beats (`s01`, `s02`, ...). If
-`DEMO_SLIDES` is empty it just normalizes the capture.
+`assemble.sh` (picture phase, no `lines.json` yet) normalizes the capture to 1920x1080, loops each slide PNG for its seconds, concatenates them in `DEMO_SLIDES` order with `@capture` marking the capture's position, and rewrites `beats.json` so slide names are narratable beats (`s01`, `s02`, ...). If `DEMO_SLIDES` is empty it just normalizes the capture.
 
 ### 3. Voice + Mux
 
@@ -211,11 +167,7 @@ DEMO_SEGMENTS=external bash scripts/demo/narrate.sh
 DEMO_BGM=scripts/demo/lofi-bgm.mp3 bash scripts/demo/assemble.sh
 ```
 
-The second `assemble.sh` (mux phase) trims every beat segment to its last
-narrated line plus `DEMO_FIT_TAIL_MS`, re-anchors the schedule and subtitles to
-the fitted timeline, rejects any narration gap over `DEMO_MAX_GAP_MS`, mixes the
-voice with the ducked music bed, burns subtitles, and writes
-`$DEMO_DIR/demo.mp4`.
+The second `assemble.sh` (mux phase) trims every beat segment to its last narrated line plus `DEMO_FIT_TAIL_MS`, re-anchors the schedule and subtitles to the fitted timeline, rejects any narration gap over `DEMO_MAX_GAP_MS`, mixes the voice with the ducked music bed, burns subtitles, and writes `$DEMO_DIR/demo.mp4`.
 
 ### 4. Verify the Deliverable
 
@@ -283,39 +235,14 @@ python3 -m unittest discover -s tests -p 'test_*.py'   # pipeline tests (need ff
 
 ## Preserved Technical Cautions
 
-- **Chatterbox variants**: Nano is the CPU default; `turbo` is a larger model;
-  `base` is impractically slow without a GPU. The reference embedding and model
-  load once per script and content-addressed audio caches outside the
-  repository.
-- **CPU attention trap**: Fused paths in both Nano and the base model emit
-  silent all-NaN audio on this host. `speak.py` disables MKL-DNN before every
-  Chatterbox import and forces `SDPBackend.MATH`; keep those intact.
-- **Perth/setuptools compatibility**: `chatterbox-requirements.txt` pins
-  `setuptools<81` because older Perth builds import `pkg_resources`. Do not
-  loosen that bound without a voice smoke test.
-- **16-bit PCM audio**: Speech segments are 16-bit signed PCM WAVs; Python's
-  `wave` module rejects 32-bit float (`unknown format: 3`).
-- **Beat deconfliction**: A beat marks when a moment appears, not how long the
-  line about it takes. `schedule.py` may move a line only to clear prior speech,
-  then fails if it would cross into the next visual beat — retime the capture or
-  the slide seconds instead.
-- **Pacing and scrolling**: Camera moves use constant-speed
-  `requestAnimationFrame` interpolation from `motion.mjs`; do not restore
-  `scrollIntoViewIfNeeded`. Beat intervals are floored against the measured
-  Kokoro placeholder lines (see `MIN_BEAT_INTERVAL_MS` in `walk.mjs`), so each
-  line finishes inside its own picture.
-- **16:10 to 16:9 canvas**: The capture viewport is 1440x900. It is scaled to
-  1728x1080 and padded to 1920x1080 with `DEMO_PAD` (`#ffffff`, matching
-  Mortar's paper background).
-- **Subtitle layout**: Geist at `FontSize=10.5`, `MarginV=10`, translucent
-  `BorderStyle=3` scrim, `Outline=0.75`; cards wrap at 36 characters over at
-  most two rows.
-- **Slide subtitle clearance**: `slides/render.mjs` scales the deck canvas so no
-  slide content can reach below `SUBTITLE_TOP` (852px) — the deck's own
-  foot-lines would otherwise sit under the burned captions.
-- **Recording writes**: The walk creates a task, confirms two proposals and
-  posts a message. Use a fresh disposable deployment for each capture, and never
-  narrate beats that the audit marked `NOT FILMED`.
-- **Synthetic data only**: The buyer reply, banker message and all on-screen
-  records are seeded fixtures. No real people or brands appear in the narration
-  or the capture.
+- **Chatterbox variants**: Nano is the CPU default; `turbo` is a larger model; `base` is impractically slow without a GPU. The reference embedding and model load once per script and content-addressed audio caches outside the repository.
+- **CPU attention trap**: Fused paths in both Nano and the base model emit silent all-NaN audio on this host. `speak.py` disables MKL-DNN before every Chatterbox import and forces `SDPBackend.MATH`; keep those intact.
+- **Perth/setuptools compatibility**: `chatterbox-requirements.txt` pins `setuptools<81` because older Perth builds import `pkg_resources`. Do not loosen that bound without a voice smoke test.
+- **16-bit PCM audio**: Speech segments are 16-bit signed PCM WAVs; Python's `wave` module rejects 32-bit float (`unknown format: 3`).
+- **Beat deconfliction**: A beat marks when a moment appears, not how long the line about it takes. `schedule.py` may move a line only to clear prior speech, then fails if it would cross into the next visual beat — retime the capture or the slide seconds instead.
+- **Pacing and scrolling**: Camera moves use constant-speed `requestAnimationFrame` interpolation from `motion.mjs`; do not restore `scrollIntoViewIfNeeded`. Beat intervals are floored against the measured Kokoro placeholder lines (see `MIN_BEAT_INTERVAL_MS` in `walk.mjs`), so each line finishes inside its own picture.
+- **16:10 to 16:9 canvas**: The capture viewport is 1440x900. It is scaled to 1728x1080 and padded to 1920x1080 with `DEMO_PAD` (`#ffffff`, matching Mortar's paper background).
+- **Subtitle layout**: Geist at `FontSize=10.5`, `MarginV=10`, translucent `BorderStyle=3` scrim, `Outline=0.75`; cards wrap at 36 characters over at most two rows.
+- **Slide subtitle clearance**: `slides/render.mjs` scales the deck canvas so no slide content can reach below `SUBTITLE_TOP` (852px) — the deck's own foot-lines would otherwise sit under the burned captions.
+- **Recording writes**: The walk creates a task, confirms two proposals and posts a message. Use a fresh disposable deployment for each capture, and never narrate beats that the audit marked `NOT FILMED`.
+- **Synthetic data only**: The buyer reply, banker message and all on-screen records are seeded fixtures. No real people or brands appear in the narration or the capture.

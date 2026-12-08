@@ -314,8 +314,7 @@ Lack of spacing makes it a little harder to read in source:
 ```markdown
 ...text before.
 
-##Heading 2
-Text after... DO NOT DO THIS.
+##Heading 2 Text after... DO NOT DO THIS.
 ```
 
 ### Use a single H1 heading
@@ -518,8 +517,7 @@ You don't need to use the entire qualified URL:
 Relative paths are fairly safe within the same directory. For example:
 
 ```markdown
-[...](other-page-in-same-dir.md)
-[...](/path/to/another/dir/other-page.md)
+[...](other-page-in-same-dir.md) [...](/path/to/another/dir/other-page.md)
 ```
 
 Avoid relative links if you need to specify other directories with `../`:

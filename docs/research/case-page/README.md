@@ -1,21 +1,12 @@
 # Mortar Case Page — A Decision, Then The Record
 
-**Recommendation:** Make `/bookings/:id` a case summary with four working views.
-Lead with the external party holding the case and the internal person who acts
-next. Put an illustrated, evidence-aware journey directly below that decision.
-Default to Overview; keep Messages, History and Tasks one click away.
+**Recommendation:** Make `/bookings/:id` a case summary with four working views. Lead with the external party holding the case and the internal person who acts next. Put an illustrated, evidence-aware journey directly below that decision. Default to Overview; keep Messages, History and Tasks one click away.
 
-This is a design handoff and a static preview, not a change to the Mortar
-repository. The supplied brief authorizes both artifacts. `mockup.html` is the
-review surface for this proposal. All proposed departures from `docs/DESIGN.md`
-are named below; none is silently applied to the production system.
+This is a design handoff and a static preview, not a change to the Mortar repository. The supplied brief authorizes both artifacts. `mockup.html` is the review surface for this proposal. All proposed departures from `docs/DESIGN.md` are named below; none is silently applied to the production system.
 
 ## 1. What The Previous Rounds Teach Us
 
-I read `docs/DESIGN.md`, `docs/PRODUCT.md`, `docs/research/ui-triage/README.md`,
-`BookingDetailPage.tsx`, its bookings/case components and their local
-dependencies, and the page history. Paths below are relative to
-`/home/user/Documents/Mortar`.
+I read `docs/DESIGN.md`, `docs/PRODUCT.md`, `docs/research/ui-triage/README.md`, `BookingDetailPage.tsx`, its bookings/case components and their local dependencies, and the page history. Paths below are relative to `/home/user/Documents/Mortar`.
 
 | Revision                            | What Actually Changed                                                                                                                                                    | What To Preserve / What Remains                                                                                                                                           |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -23,10 +14,7 @@ dependencies, and the page history. Paths below are relative to
 | `0f17ec0` — A Quieter Case Page     | Replaced header pills with one sentence; collapsed both forms; removed probability bars; showed one guidance result; folded full history; added recording to quick view. | Preserve closed forms, words instead of scores, and the history audit. A long sentence still contains several competing questions. The track card still pushes work down. |
 | `213b309` — One Shared Case Sheet   | Shared the default next action and its differing AI alternative across contexts; changed document action labels; connected the open case to the assistant.               | Preserve `nextStepFor`, `stepToTask` and shared case context. Do not create a second action engine for this redesign.                                                     |
 
-The earlier triage explicitly kept all tracks visible and deferred phones. This
-brief supersedes both decisions. Keeping the three tracks permanently expanded
-is the biggest remaining layout cost. This round changes the page hierarchy,
-while keeping their records intact.
+The earlier triage explicitly kept all tracks visible and deferred phones. This brief supersedes both decisions. Keeping the three tracks permanently expanded is the biggest remaining layout cost. This round changes the page hierarchy, while keeping their records intact.
 
 ### Ranked Critique Of The Supplied Screenshots
 
@@ -52,26 +40,15 @@ while keeping their records intact.
 | Legal Admin — Arvind Raj  | Check readiness for handoff, schedule or record signing.     | Loan approval has not been confirmed. Zainal & Co is assigned. No legal event is recorded.                                                       | Record An Update; History, with Legal available as a track filter.                                                   |
 | Manager — Robert Khoo     | Understand the blockage and who will move it.                | RM 620,000 remains booked, not signed. The case is 17 days old, with eight days of silence. Loan Admin owns the next action; no task exists yet. | Add Task under existing permissions; History for the audit. Financing risk is a separate fact, not the stall itself. |
 
-Keep the same structure for all personas. Do not make tabs jump when the profile
-changes. Respect existing access scoping and task-status permissions. If a
-persona cannot perform an action, preserve the context and explain that specific
-restriction beside the action; do not claim buyer-data masking that does not
-exist.
+Keep the same structure for all personas. Do not make tabs jump when the profile changes. Respect existing access scoping and task-status permissions. If a persona cannot perform an action, preserve the context and explain that specific restriction beside the action; do not claim buyer-data masking that does not exist.
 
 ## 3. Information Architecture
 
-**Primary:** identity, current wait, stall reason, owner, next action, Record An
-Update and Paste A Message. All are on the surface. Add Task remains the only
-filled page action.
+**Primary:** identity, current wait, stall reason, owner, next action, Record An Update and Paste A Message. All are on the surface. Add Task remains the only filled page action.
 
-**Secondary:** the journey, active bank application, latest message, assigned
-team, risk and buyer response. These explain the primary decision. Overview is
-the default for a fresh case visit.
+**Secondary:** the journey, active bank application, latest message, assigned team, risk and buyer response. These explain the primary decision. Overview is the default for a fresh case visit.
 
-**Tertiary:** complete message history and AI readings, all case events, task
-history, and the guidance library. Named tabs or a direct button reveal each in
-one click. A full case is still auditable; it is no longer an expanded audit by
-default.
+**Tertiary:** complete message history and AI readings, all case events, task history, and the guidance library. Named tabs or a direct button reveal each in one click. A full case is still auditable; it is no longer an expanded audit by default.
 
 ### Every Existing Capability Has A Home
 
@@ -101,19 +78,11 @@ default.
 | Open and completed tasks                              | Tasks tab, total count                                                          | 1                   | Open first, due-date order, owner, due date, origin, manager flag and permitted Complete action.                                                          |
 | Global assistant, notifications, theme, profile, help | Existing shell                                                                  | 0 / 1               | Preserve production shell and help. Preview shell buttons are illustrative.                                                                               |
 
-The journey return-path control is an additional shortcut: it opens History with
-Loan already selected. It does not add another layer. Switching a tab preserves
-form drafts and scroll within that case; changing booking resets local state. A
-link to a message selects Messages and focuses the relevant item. Support
-shareable `?view=messages#message-ID` / `?view=history&track=loan` in
-production.
+The journey return-path control is an additional shortcut: it opens History with Loan already selected. It does not add another layer. Switching a tab preserves form drafts and scroll within that case; changing booking resets local state. A link to a message selects Messages and focuses the relevant item. Support shareable `?view=messages#message-ID` / `?view=history&track=loan` in production.
 
 ## 4. Layout And Measured Rules
 
-The mockup uses existing semantic colors as custom properties. Tailwind CDN and
-Google Fonts are for this artifact only. Production continues to use local
-tokens and existing components. No marketing typography, gradient, illustration
-wash or arbitrary accent.
+The mockup uses existing semantic colors as custom properties. Tailwind CDN and Google Fonts are for this artifact only. Production continues to use local tokens and existing components. No marketing typography, gradient, illustration wash or arbitrary accent.
 
 ### Desktop — 1440px
 
@@ -168,23 +137,9 @@ wash or arbitrary accent.
 └──────┴──────────────────────────────────────────────────────────────────────┘
 ```
 
-The container calculation is: remaining canvas = 1376; centered container =
-1280; outer margins = 48 each; container padding = 32 each; usable width =
-**1216**, beginning at viewport x=144 and ending at x=1360. The support grid is
-**848 + 24 + 344 = 1216**.
+The container calculation is: remaining canvas = 1376; centered container = 1280; outer margins = 48 each; container padding = 32 each; usable width = **1216**, beginning at viewport x=144 and ending at x=1360. The support grid is **848 + 24 + 344 = 1216**.
 
-The ASCII drawing is schematic vertically. Exact sizing is content-driven.
-Header: 24px identity gap to summary. Summary: 24px padding and 32px
-inter-column gap. Journey: 20px top / 24px sides / 16px bottom. The 1166px inner
-map is 240px tall. Five 64px drawings share one ground line; both text rows
-share fixed baselines. Road bends remain between stations. A 44px-wide return
-branch passes through the gap between the Documents and Loan Submitted labels;
-its single-line flag sits below those labels. The journey footer has 12px top
-padding. At 720–959px reserve a two-line station-name row and use a 260px map;
-art stays 64px. Below 720px the journey uses normal document flow. When the
-review URL pins desktop details below a station, the mockup reserves their
-measured height, so they do not cover the next view. No fixed card height and no
-vertical blank space reserved for an empty track.
+The ASCII drawing is schematic vertically. Exact sizing is content-driven. Header: 24px identity gap to summary. Summary: 24px padding and 32px inter-column gap. Journey: 20px top / 24px sides / 16px bottom. The 1166px inner map is 240px tall. Five 64px drawings share one ground line; both text rows share fixed baselines. Road bends remain between stations. A 44px-wide return branch passes through the gap between the Documents and Loan Submitted labels; its single-line flag sits below those labels. The journey footer has 12px top padding. At 720–959px reserve a two-line station-name row and use a 260px map; art stays 64px. Below 720px the journey uses normal document flow. When the review URL pins desktop details below a station, the mockup reserves their measured height, so they do not cover the next view. No fixed card height and no vertical blank space reserved for an empty track.
 
 ### Phone — 390px
 
@@ -241,15 +196,7 @@ vertical blank space reserved for an empty track.
 └──────────────────────────────────────┘
 ```
 
-At 390px: 358px page content; card inner width 324px after borders and 16px
-padding. The closed phone roadmap has five 72px rows, a 64px indented branch
-after Documents, and 8px extra space before the current stop: 432px total.
-Opening a stop adds its natural detail height plus 16px bottom margin. The route
-connectors grow with those rows; no absolute y positions are used for phone
-stops. Both header actions remain visible. The complete next-action block
-precedes the journey. No fixed bottom action bar covers the case. Tapping a
-phone stop expands its factual details directly below that stop; desktop hover
-and focus open a tooltip below the station.
+At 390px: 358px page content; card inner width 324px after borders and 16px padding. The closed phone roadmap has five 72px rows, a 64px indented branch after Documents, and 8px extra space before the current stop: 432px total. Opening a stop adds its natural detail height plus 16px bottom margin. The route connectors grow with those rows; no absolute y positions are used for phone stops. Both header actions remain visible. The complete next-action block precedes the journey. No fixed bottom action bar covers the case. Tapping a phone stop expands its factual details directly below that stop; desktop hover and focus open a tooltip below the station.
 
 ### Type, Spacing And Breakpoints
 
@@ -272,22 +219,13 @@ and focus open a tooltip below the station.
 
 ### Meaning Before Decoration
 
-The journey is **milestones, not percent complete and not five exclusive
-workflow stages**. Loan and legal work can overlap. The active marker means “the
-milestone we are currently waiting to confirm.” It does not mean that milestone
-happened. `aria-current="step"` and the accessible name say this explicitly.
+The journey is **milestones, not percent complete and not five exclusive workflow stages**. Loan and legal work can overlap. The active marker means “the milestone we are currently waiting to confirm.” It does not mean that milestone happened. `aria-current="step"` and the accessible name say this explicitly.
 
-Do not build this from `progressFromKinds` alone. That function is intentionally
-a coarse count and paints earlier milestones complete when a later event exists.
-The new view model needs individual confirmed events, per-application histories,
-outstanding documents, derived case state, reference date and `ballInCourt`. It
-is a presentation derivation, not a replacement business rules engine.
+Do not build this from `progressFromKinds` alone. That function is intentionally a coarse count and paints earlier milestones complete when a later event exists. The new view model needs individual confirmed events, per-application histories, outstanding documents, derived case state, reference date and `ballInCourt`. It is a presentation derivation, not a replacement business rules engine.
 
 ### Anatomy — Final Illustrated Roadmap
 
-The road stays gently drawn, but its stations now share one ground line. Both
-label rows are aligned for scanning. The rejection branch is a narrow return off
-the road, with no stroke passing through a station label.
+The road stays gently drawn, but its stations now share one ground line. Both label rows are aligned for scanning. The rejection branch is a narrow return off the road, with no stroke passing through a station label.
 
 | Piece             | Final Specification                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -302,11 +240,7 @@ the road, with no stroke passing through a station label.
 | Details           | Desktop: inverse factual tooltip below the station’s label rows, 12px gap, 280px max width, 16px viewport collision padding; flip above only when below will not fit and above will. Phone: one inline disclosure at a time, muted solid fill, default border, 12px padding, 44px left indent.                                                                                                                                                                                                                                                                            |
 | Review URL        | `?tip=approved` opens the approval tooltip on desktop or the approval disclosure on phone. `?theme=dark` selects the dark palette. SVG is the sole renderer; no format switch.                                                                                                                                                                                                                                                                                                                                                                                            |
 
-The ink road means the case has reached this part of the journey. **Only a
-checked route node means a milestone is confirmed.** Passing Documents does not
-assert a receipt. Its dashed folder, dashed unfilled node and Receipt Not
-Recorded label remain. The active approval node is unfilled; the letter and
-stamp name its subject, not its status.
+The ink road means the case has reached this part of the journey. **Only a checked route node means a milestone is confirmed.** Passing Documents does not assert a receipt. Its dashed folder, dashed unfilled node and Receipt Not Recorded label remain. The active approval node is unfilled; the letter and stamp name its subject, not its status.
 
 ### All States And Precedence
 
@@ -322,17 +256,11 @@ stamp name its subject, not its status.
 | Cancelled / lapsed    | Freeze achievements; header gets Cancelled / Lapsed pill. Summary says case closed with recorded date, author and reason. Show a small terminal cap at the exit; remaining stops say Not Reached. | No running wait/overdue timer or Add Task. Hide Record An Update, matching current closed-case restrictions. Keep evidence/messages/history access and existing message permissions.    |
 | SPA signed            | SPA stop completed, signed label in signed tone; no active target. Summary says SPA Signed with actual date and verifier.                                                                         | `summary.spaSigned`, not merely a later loan-agreement stage. Keep permitted post-SPA Loan Agreement Signed and Disbursed updates.                                                      |
 
-Precedence: confirmed closure or signed SPA resolves the active wait; otherwise
-use `ballInCourt` for the owner/action and determine the waiting milestone.
-Independently render each achievement’s evidence. Closure does not erase
-history. Replaced events cannot advance or rewind the displayed journey. Ties
-follow the existing `byOccurred` ordering.
+Precedence: confirmed closure or signed SPA resolves the active wait; otherwise use `ballInCourt` for the owner/action and determine the waiting milestone. Independently render each achievement’s evidence. Closure does not erase history. Replaced events cannot advance or rewind the displayed journey. Ties follow the existing `byOccurred` ordering.
 
 ### BK-9002: Exact Stop Details
 
-The frozen case reference date is **18 Sep 2026**, inferred consistently from 1
-Sep + 17 days and 10 Sep + 8 days. All fixture timestamps are MYT (+08:00). The
-preview must not age itself to the browser’s October date.
+The frozen case reference date is **18 Sep 2026**, inferred consistently from 1 Sep + 17 days and 10 Sep + 8 days. All fixture timestamps are MYT (+08:00). The preview must not age itself to the browser’s October date.
 
 | Stop           | Surface                           | Hover / Focus / Tap Details                                                                                                                                                                                                                                                 |
 | -------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -344,107 +272,31 @@ preview must not age itself to the browser’s October date.
 
 ### Loops And Parallel Applications
 
-Treat each bank application as an attempt, not as a new sixth milestone. For
-this case, the ordered story is **Malayan Trust submitted → rejected → Crestline
-submitted → awaiting decision**. Draw a real detour attached to the submission
-road, with its bank/date flag on the loop. Keep the original rejected bank
-visible in Overview. Desktop path departs at x=410, turns at y=218 and returns
-at x=454, both before the submission station. Both legs run through the gap
-between labels. On phone the branch occupies its own indented row between
-Documents and Loan Submitted, after any open document details. A small return
-arrow makes the attempt sequence clear without suggesting another stage. Do not
-rewind Booked or silently replace the bank name.
+Treat each bank application as an attempt, not as a new sixth milestone. For this case, the ordered story is **Malayan Trust submitted → rejected → Crestline submitted → awaiting decision**. Draw a real detour attached to the submission road, with its bank/date flag on the loop. Keep the original rejected bank visible in Overview. Desktop path departs at x=410, turns at y=218 and returns at x=454, both before the submission station. Both legs run through the gap between labels. On phone the branch occupies its own indented row between Documents and Loan Submitted, after any open document details. A small return arrow makes the attempt sequence clear without suggesting another stage. Do not rewind Booked or silently replace the bank name.
 
-For up to three parallel applications, list each independently, active first.
-The route says “2 Applications With Banks” if two are pending; it must not call
-parallel submissions a resubmission unless the event sequence supports it. For
-repeated rejections, use one aggregate detour and a flag reading “2 Rejections ·
-1 Application With Bank”; opening it reveals all attempts. Never add an extra
-illustrated station per bank. Multiple concurrent pending banks do not receive a
-rejection loop unless a confirmed rejection exists. The shortcut opens the full
-attempt list. One bank’s rejection never closes the booking or makes an approved
-application disappear.
+For up to three parallel applications, list each independently, active first. The route says “2 Applications With Banks” if two are pending; it must not call parallel submissions a resubmission unless the event sequence supports it. For repeated rejections, use one aggregate detour and a flag reading “2 Rejections · 1 Application With Bank”; opening it reveals all attempts. Never add an extra illustrated station per bank. Multiple concurrent pending banks do not receive a rejection loop unless a confirmed rejection exists. The shortcut opens the full attempt list. One bank’s rejection never closes the booking or makes an approved application disappear.
 
-After all banks reject, keep their completed submission history and move the
-action to the developer’s next step from `ballInCourt`; display “Another Bank
-Needed” at the submission target. A buyer withdrawal uses the existing
-release-review state until an actual cancellation/lapse is confirmed. Do not
-draw a terminal cap for one bank rejection or a proposed withdrawal.
+After all banks reject, keep their completed submission history and move the action to the developer’s next step from `ballInCourt`; display “Another Bank Needed” at the submission target. A buyer withdrawal uses the existing release-review state until an actual cancellation/lapse is confirmed. Do not draw a terminal cap for one bank rejection or a proposed withdrawal.
 
 ### Tooltip, Focus And Motion
 
-Desktop Journey Tooltip uses the inverse surface, 280px maximum width, 12px
-padding, Body/Small and no arrow. It contains factual rows with no controls.
-Position below the complete station label block with a 12px gap; clamp to 16px
-from the viewport edges. Flip above only when there is insufficient room below
-and sufficient room above. Production uses the existing Radix `TooltipContent`
-with `side="bottom"`, `sideOffset={12}`, `collisionPadding={16}` and collision
-avoidance. This changes only journey tooltips, not global tooltip defaults.
+Desktop Journey Tooltip uses the inverse surface, 280px maximum width, 12px padding, Body/Small and no arrow. It contains factual rows with no controls. Position below the complete station label block with a 12px gap; clamp to 16px from the viewport edges. Flip above only when there is insufficient room below and sufficient room above. Production uses the existing Radix `TooltipContent` with `side="bottom"`, `sideOffset={12}`, `collisionPadding={16}` and collision avoidance. This changes only journey tooltips, not global tooltip defaults.
 
-Tab reaches each station button. On desktop, focus opens immediately and hover
-waits 300ms; hovering the tooltip keeps it open, including across the 12px
-pointer bridge. Escape dismisses without moving focus. The separate rejection
-flag opens Loan history and **must not trigger the Documents tooltip** merely
-because it sits in that list item. Clicking can pin the detail; outside tap or
-Escape dismisses it. Position is updated on scroll and resize. `?tip=approved`
-pins details on load without moving focus. The mockup reserves the pinned
-panel’s height under the road for a clear review screenshot; normal hover
-remains an overlay and does not reflow the page.
+Tab reaches each station button. On desktop, focus opens immediately and hover waits 300ms; hovering the tooltip keeps it open, including across the 12px pointer bridge. Escape dismisses without moving focus. The separate rejection flag opens Loan history and **must not trigger the Documents tooltip** merely because it sits in that list item. Clicking can pin the detail; outside tap or Escape dismisses it. Position is updated on scroll and resize. `?tip=approved` pins details on load without moving focus. The mockup reserves the pinned panel’s height under the road for a clear review screenshot; normal hover remains an overlay and does not reflow the page.
 
-Below 720px, tapping or pressing Enter/Space on a station toggles a single
-inline disclosure directly below its 72px row. The button has `aria-expanded`
-and `aria-controls`; its factual panel has `role="region"` and `aria-labelledby`
-referencing the trigger. Remove `aria-describedby`/`role="tooltip"` in this
-mode. One panel is open at a time. Focus alone does not expand it. Escape closes
-it and leaves focus at the trigger. Outside taps do not collapse inline content.
-The panel uses muted/card ledger styling, rather than a floating inverse block.
-It grows normally and pushes every later station and the view tabs down. On
-breakpoint changes, preserve the selected stop while switching the presentation
-and ARIA semantics.
+Below 720px, tapping or pressing Enter/Space on a station toggles a single inline disclosure directly below its 72px row. The button has `aria-expanded` and `aria-controls`; its factual panel has `role="region"` and `aria-labelledby` referencing the trigger. Remove `aria-describedby`/`role="tooltip"` in this mode. One panel is open at a time. Focus alone does not expand it. Escape closes it and leaves focus at the trigger. Outside taps do not collapse inline content. The panel uses muted/card ledger styling, rather than a floating inverse block. It grows normally and pushes every later station and the view tabs down. On breakpoint changes, preserve the selected stop while switching the presentation and ARIA semantics.
 
-The ordered list contains exactly five milestones. Illustrations, ground marks
-and route paths are `aria-hidden`. The detour is part of Documents’ list item
-after its disclosure, so keyboard and reading order match the phone layout. No
-dates, blockers, deadlines or required action exist only in these supplementary
-details.
+The ordered list contains exactly five milestones. Illustrations, ground marks and route paths are `aria-hidden`. The detour is part of Documents’ list item after its disclosure, so keyboard and reading order match the phone layout. No dates, blockers, deadlines or required action exist only in these supplementary details.
 
-On first load only, draw the already-travelled centerline once over 560ms with
-ease-out (hard maximum 600ms), using normalized `pathLength=1` and
-stroke-dashoffset 1→0. Its endpoints and state are final from first paint; this
-is an entrance, not simulated operational progress. Do not replay it on hover,
-tab changes or opening a panel. `prefers-reduced-motion: reduce` disables the
-entrance completely and renders the final route immediately. Marker, artwork,
-detour and future road remain static. Interaction opacity changes may use 120ms.
-Never pulse, bounce or loop. On a saved update, change the specific affected
-state and announce a brief `aria-live="polite"` sentence. The floating panel
-uses 250ms entry; reduced motion removes translation and keeps at most a 120ms
-fade.
+On first load only, draw the already-travelled centerline once over 560ms with ease-out (hard maximum 600ms), using normalized `pathLength=1` and stroke-dashoffset 1→0. Its endpoints and state are final from first paint; this is an entrance, not simulated operational progress. Do not replay it on hover, tab changes or opening a panel. `prefers-reduced-motion: reduce` disables the entrance completely and renders the final route immediately. Marker, artwork, detour and future road remain static. Interaction opacity changes may use 120ms. Never pulse, bounce or loop. On a saved update, change the specific affected state and announce a brief `aria-live="polite"` sentence. The floating panel uses 250ms entry; reduced motion removes translation and keeps at most a 120ms fade.
 
 ### Exact Visual Assets — Chosen Ink Family
 
-**Choose the ink-drawing direction, rendered as inline SVG in production.**
-Round 2 used the image generation tool to create a three-direction board: Ink
-Engravings, Flat Duotone and Matte Objects. The first direction best fits the
-ledger: it gives each milestone a tangible subject while remaining monochrome.
-The duotone direction makes low-value objects too emphatic; matte clay imports a
-lighting/material system the rest of Mortar does not use. The selected final
-drawings simplify the board’s line work and remove its background, lettering and
-ambient shadows.
+**Choose the ink-drawing direction, rendered as inline SVG in production.** Round 2 used the image generation tool to create a three-direction board: Ink Engravings, Flat Duotone and Matte Objects. The first direction best fits the ledger: it gives each milestone a tangible subject while remaining monochrome. The duotone direction makes low-value objects too emphatic; matte clay imports a lighting/material system the rest of Mortar does not use. The selected final drawings simplify the board’s line work and remove its background, lettering and ambient shadows.
 
-The final five are hand-drawn inline SVG, refined for 64px. They use one 2-unit
-stroke in a `0 0 96 96` viewBox, round joins/caps, clean paper planes and sparse
-interior lines. Booked pairs a form with a key and unit tag. Approved pairs a
-letter of offer with a physical rubber stamp; it has no completed-approval
-check. The other subjects are a document folder, a three-column bank and a
-signed agreement with a pen. All share comparable bounds and the same faint
-grounding ellipse. No raster milestone assets ship.
+The final five are hand-drawn inline SVG, refined for 64px. They use one 2-unit stroke in a `0 0 96 96` viewBox, round joins/caps, clean paper planes and sparse interior lines. Booked pairs a form with a key and unit tag. Approved pairs a letter of offer with a physical rubber stamp; it has no completed-approval check. The other subjects are a document folder, a three-column bank and a signed agreement with a pen. All share comparable bounds and the same faint grounding ellipse. No raster milestone assets ship.
 
-**Avoid the class name `outline`.** Tailwind defines `.outline` as a CSS outline
-utility. In Round 2 it drew rectangles around individual SVG path bounds, making
-the illustrations look overprinted. Final artwork classes are scoped:
-`journey-art-line`, `journey-art-paper`, `journey-art-shade`,
-`journey-art-ground`. Every SVG line is stroke-width 2; state comes from the
-wrapper, route node and explicit label.
+**Avoid the class name `outline`.** Tailwind defines `.outline` as a CSS outline utility. In Round 2 it drew rectangles around individual SVG path bounds, making the illustrations look overprinted. Final artwork classes are scoped: `journey-art-line`, `journey-art-paper`, `journey-art-shade`, `journey-art-ground`. Every SVG line is stroke-width 2; state comes from the wrapper, route node and explicit label.
 
 | Subject                                       | Light SVG                    | Dark SVG                                | Size                             |
 | --------------------------------------------- | ---------------------------- | --------------------------------------- | -------------------------------- |
@@ -456,12 +308,7 @@ wrapper, route node and explicit label.
 | Three-direction concept board, reference only | `assets/style-board.png`     | No dark board; never loaded by the page | 1536×1024                        |
 | Generation provenance                         | `assets/image-generation.md` | Theme-independent text                  | Exact prompt and final selection |
 
-The handoff contains **12 asset files**: ten SVG exports and two reference
-files. The ten previous milestone PNGs are deleted. The mockup embeds the five
-adaptive SVG bodies, using semantic CSS variables for both themes. Light/dark
-exported files are standalone review assets; production uses one theme-adaptive
-component per subject, not ten components. Render at 64px desktop and 40px
-phone. The generated PNG style board remains documentation only.
+The handoff contains **12 asset files**: ten SVG exports and two reference files. The ten previous milestone PNGs are deleted. The mockup embeds the five adaptive SVG bodies, using semantic CSS variables for both themes. Light/dark exported files are standalone review assets; production uses one theme-adaptive component per subject, not ten components. Render at 64px desktop and 40px phone. The generated PNG style board remains documentation only.
 
 | Plane              | Light                      | Dark                                           |
 | ------------------ | -------------------------- | ---------------------------------------------- |
@@ -470,206 +317,87 @@ phone. The generated PNG style board remains documentation only.
 | Quiet plane        | Muted `#F5F5F5`            | Ink/800 `#262626` (existing neutral primitive) |
 | Fine detail        | Muted foreground `#6B6B6B` | Muted foreground `#A1A1A1`                     |
 
-Dark SVG exports use the deliberate token palette; inline SVG recolors from the
-same variables. The low-opacity Signed illustration identifies an upcoming
-contract; the full-color label still says Upcoming. The approval stamp is a
-subject drawing, not proof of approval. A completed node always requires the
-existing confirmed-event rule.
+Dark SVG exports use the deliberate token palette; inline SVG recolors from the same variables. The low-opacity Signed illustration identifies an upcoming contract; the full-color label still says Upcoming. The approval stamp is a subject drawing, not proof of approval. A completed node always requires the existing confirmed-event rule.
 
-For closed cases, terminate the travelled route immediately after the last
-reached node with a 12px cross-road ink cap; remove You Are Here and stop
-elapsed-wait wording. Retain the future road and quiet illustrations with Not
-Reached labels. The Cancelled / Lapsed reason and timestamp stay in the summary.
-No illustration changes into a red failure mascot; cancellation is a case state,
-not a failed bank attempt.
+For closed cases, terminate the travelled route immediately after the last reached node with a 12px cross-road ink cap; remove You Are Here and stop elapsed-wait wording. Retain the future road and quiet illustrations with Not Reached labels. The Cancelled / Lapsed reason and timestamp stay in the summary. No illustration changes into a red failure mascot; cancellation is a case state, not a failed bank attempt.
 
 ## 6. Component Specifications
 
-These entries use DESIGN.md’s Purpose / Anatomy / States And Tokens / Rules
-structure.
+These entries use DESIGN.md’s Purpose / Anatomy / States And Tokens / Rules structure.
 
 ### Case Header — Revised
 
-- **Purpose:** Identify the record and expose the two ways staff add
-  information.
-- **Anatomy:** Unit in Mono/Data and project in Body/Small; stage pill; buyer
-  Display/Page 24/32; price/date Body/Small. Right-aligned pair of 36px
-  Secondary buttons. 24px separation from summary.
-- **States And Tokens:** Existing stage tones. Long names wrap. Closed cases
-  retain identity and replace current-state wording. Use `.case-header h1` at
-  24px/32px, weight 600: class specificity must win over the CDN/reset’s
-  `h1 { font-size: inherit }` rule. Unit and stage remain on the line above,
-  price/date below. Error refresh banners keep the last good data visible.
-- **Rules:** No owner paragraph, repeated stall sentence or 32px title. Keep the
-  production header’s outstanding-document functionality in the summary, not in
-  hidden details. Currency in a header sentence uses tabular numerals; numeric
-  ledger columns remain right-aligned.
+- **Purpose:** Identify the record and expose the two ways staff add information.
+- **Anatomy:** Unit in Mono/Data and project in Body/Small; stage pill; buyer Display/Page 24/32; price/date Body/Small. Right-aligned pair of 36px Secondary buttons. 24px separation from summary.
+- **States And Tokens:** Existing stage tones. Long names wrap. Closed cases retain identity and replace current-state wording. Use `.case-header h1` at 24px/32px, weight 600: class specificity must win over the CDN/reset’s `h1 { font-size: inherit }` rule. Unit and stage remain on the line above, price/date below. Error refresh banners keep the last good data visible.
+- **Rules:** No owner paragraph, repeated stall sentence or 32px title. Keep the production header’s outstanding-document functionality in the summary, not in hidden details. Currency in a header sentence uses tabular numerals; numeric ledger columns remain right-aligned.
 
 ### Case Summary — Revised WaitingOnPanel
 
-- **Purpose:** Answer who holds the case, what they owe, and who must act
-  internally.
-- **Anatomy:** One Card. First row: two equal areas, 24px padding, 32px gap.
-  Left has 40px neutral bank plate and wait text. Right has next-step label,
-  16/24 action, Role Label, Add Task, What To Do and open-task count. Journey is
-  the lower region, separated by a 1px border.
-- **States And Tokens:** Stalled uses a danger pill and the actual reason.
-  Normal wait uses neutral prose. An outstanding document uses warning only for
-  the obligation. Add Task follows existing idle / adding / added / error
-  behavior.
-- **Rules:** `nextStepFor` and `stepToTask` remain the sources. In the API
-  implementation, prevent duplicate submissions while adding; show an existing
-  matching open task rather than creating duplicates. A differing AI alternative
-  remains one muted sentence, attributed to Mortar AI, with a Secondary “Use
-  This Action” control. Do not make it a second large recommendation card. On
-  phones, the person’s name sits below the Role Label rather than disappearing.
+- **Purpose:** Answer who holds the case, what they owe, and who must act internally.
+- **Anatomy:** One Card. First row: two equal areas, 24px padding, 32px gap. Left has 40px neutral bank plate and wait text. Right has next-step label, 16/24 action, Role Label, Add Task, What To Do and open-task count. Journey is the lower region, separated by a 1px border.
+- **States And Tokens:** Stalled uses a danger pill and the actual reason. Normal wait uses neutral prose. An outstanding document uses warning only for the obligation. Add Task follows existing idle / adding / added / error behavior.
+- **Rules:** `nextStepFor` and `stepToTask` remain the sources. In the API implementation, prevent duplicate submissions while adding; show an existing matching open task rather than creating duplicates. A differing AI alternative remains one muted sentence, attributed to Mortar AI, with a Secondary “Use This Action” control. Do not make it a second large recommendation card. On phones, the person’s name sits below the Role Label rather than disappearing.
 
 ### Booking Journey — New Full Variant
 
-- **Purpose:** Explain achieved, awaited and unrecorded milestones, including
-  bank attempts.
-- **Anatomy:** Five 64px illustrated stations with aligned name/date baselines,
-  a low-amplitude road, a static You Are Here flag, semantic nodes, and the
-  narrow pre-submission detour. Phone details expand in flow. No boxed icon
-  plates or renderer switch.
-- **States And Tokens:** Done / Current / Stalled / Upcoming / Record Missing /
-  Reopened / Closed / Signed. Ink paths; status words use the existing tones.
-- **Rules:** Compact table tracker remains unchanged. No percentages. Never
-  convert the highest achieved milestone into fictitious dates or receipts at
-  earlier stops.
+- **Purpose:** Explain achieved, awaited and unrecorded milestones, including bank attempts.
+- **Anatomy:** Five 64px illustrated stations with aligned name/date baselines, a low-amplitude road, a static You Are Here flag, semantic nodes, and the narrow pre-submission detour. Phone details expand in flow. No boxed icon plates or renderer switch.
+- **States And Tokens:** Done / Current / Stalled / Upcoming / Record Missing / Reopened / Closed / Signed. Ink paths; status words use the existing tones.
+- **Rules:** Compact table tracker remains unchanged. No percentages. Never convert the highest achieved milestone into fictitious dates or receipts at earlier stops.
 
 ### Case Views — New
 
 - **Purpose:** Separate work modes without removing access to the record.
-- **Anatomy:** Overview / Messages N / History N / Tasks N. Label/Default 14/20
-  desktop; Body/Small 13/18 medium weight on phones. 2px ink active underline,
-  56px desktop / 48px phone row. Sticky below 56px app bar. Neutral 12/16
-  counts.
-- **States And Tokens:** Active ink; inactive muted; focus standard ring. If
-  real pending proposals exist, Messages gains an explicit “N To Review” notice
-  in the summary linking directly to them; do not hide an obligation behind an
-  unlabeled dot.
-- **Rules:** ARIA tablist/tabs/panels, one tab in the keyboard sequence;
-  Left/Right/Home/End move and activate. No reload on tab selection. Focused
-  controls cannot be covered by sticky chrome. Counts are authoritative, not
-  inferred from cached extractions.
+- **Anatomy:** Overview / Messages N / History N / Tasks N. Label/Default 14/20 desktop; Body/Small 13/18 medium weight on phones. 2px ink active underline, 56px desktop / 48px phone row. Sticky below 56px app bar. Neutral 12/16 counts.
+- **States And Tokens:** Active ink; inactive muted; focus standard ring. If real pending proposals exist, Messages gains an explicit “N To Review” notice in the summary linking directly to them; do not hide an obligation behind an unlabeled dot.
+- **Rules:** ARIA tablist/tabs/panels, one tab in the keyboard sequence; Left/Right/Home/End move and activate. No reload on tab selection. Focused controls cannot be covered by sticky chrome. Counts are authoritative, not inferred from cached extractions.
 
 ### Bank Applications — Revised
 
-- **Purpose:** Show each bank’s current position and make the fallback attempt
-  understandable.
-- **Anatomy:** One card with 20px vertical / 24px horizontal header, 24px
-  horizontal row padding. 80px minimum two-line rows; date/elapsed column
-  right-aligned; status at right. Active applications precede rejected/withdrawn
-  attempts. Phone rows use explicit grid placement: bank identity column 1 / row
-  1, status column 2 / row 1 with `justify-self:end`, `align-self:start`,
-  `width:max-content`; date/elapsed metadata column 1 / -1, row 2. Use 12px
-  vertical padding and 4px row gap. Status never stretches across the full row.
-- **States And Tokens:** Submitted info, Documents Pending warning, Approved
-  positive, Rejected danger, Withdrawn neutral. No row tint.
-- **Rules:** Derive from `summary.applications`, join labels/contact by
-  application ID. Joint Application in this fixture is supported by the banker’s
-  message, not a structured field. In production distinguish source-derived
-  detail from confirmed update facts; do not make a new persisted application
-  type for this label. Keep all parallel applications and full bank names. A
-  total of zero uses No Applications Yet.
+- **Purpose:** Show each bank’s current position and make the fallback attempt understandable.
+- **Anatomy:** One card with 20px vertical / 24px horizontal header, 24px horizontal row padding. 80px minimum two-line rows; date/elapsed column right-aligned; status at right. Active applications precede rejected/withdrawn attempts. Phone rows use explicit grid placement: bank identity column 1 / row 1, status column 2 / row 1 with `justify-self:end`, `align-self:start`, `width:max-content`; date/elapsed metadata column 1 / -1, row 2. Use 12px vertical padding and 4px row gap. Status never stretches across the full row.
+- **States And Tokens:** Submitted info, Documents Pending warning, Approved positive, Rejected danger, Withdrawn neutral. No row tint.
+- **Rules:** Derive from `summary.applications`, join labels/contact by application ID. Joint Application in this fixture is supported by the banker’s message, not a structured field. In production distinguish source-derived detail from confirmed update facts; do not make a new persisted application type for this label. Keep all parallel applications and full bank names. A total of zero uses No Applications Yet.
 
 ### Case Details — New Grouping
 
-- **Purpose:** Keep team, financing and buyer context available without three
-  extra cards.
-- **Anatomy:** 344px desktop rail, 24px padding; 20px vertical separation with
-  hairlines. Team is a two-column definition list. Financing Risk uses existing
-  RiskChip; Buyer Response uses existing signal semantics.
-- **States And Tokens:** Risk at low / medium / high. Buyer response has known /
-  reading / unavailable / stale / needs review. No green positive reading when
-  there is no buyer-message input.
-- **Rules:** Show source attribution once per response block. Keep actual risk
-  figures in the tooltip: on fixture defaults repayments 58% of income, 90%
-  financing margin, estimated monthly repayment RM 2,571, tenure 34 years. These
-  are calculated screening values, not the bank’s underwriting result. Source is
-  `financingRiskFor` with the fixture and default assumptions. Preserve
-  warning/error explanation when AI did not check.
+- **Purpose:** Keep team, financing and buyer context available without three extra cards.
+- **Anatomy:** 344px desktop rail, 24px padding; 20px vertical separation with hairlines. Team is a two-column definition list. Financing Risk uses existing RiskChip; Buyer Response uses existing signal semantics.
+- **States And Tokens:** Risk at low / medium / high. Buyer response has known / reading / unavailable / stale / needs review. No green positive reading when there is no buyer-message input.
+- **Rules:** Show source attribution once per response block. Keep actual risk figures in the tooltip: on fixture defaults repayments 58% of income, 90% financing margin, estimated monthly repayment RM 2,571, tenure 34 years. These are calculated screening values, not the bank’s underwriting result. Source is `financingRiskFor` with the fixture and default assumptions. Preserve warning/error explanation when AI did not check.
 
 ### Messages And Proposal Review — Revised
 
 - **Purpose:** Let staff compare a raw message with a proposed event and decide.
-- **Anatomy:** Newest-first messages with sender, role, sent timestamp and full
-  original text. A 1px separator introduces the Mortar AI reading, document,
-  owner and verbal certainty. Review actions sit immediately underneath; no
-  nested gray card for every settled reading.
-- **States And Tokens:** Pending shows Confirm (Secondary), Dispute and Dismiss
-  (Ghost). Queried keeps Confirm and Dismiss. Confirmed shows status/verifier;
-  Replaced is muted. Confidence below `JEV_REVIEW_THRESHOLD` adds Needs Review.
-  No-update reading is one line.
-- **Rules:** Keep the current `currentProposal` matching by message, kind and
-  document. **For BK-9002, only Faridah’s rejection has a matching confirmed
-  proposal event. The other three cached readings do not have corresponding
-  receipt/rejection proposal events.** Show Not Recorded, offer rerun and Record
-  An Update; do not fabricate three pending proposals or enable Confirm on a
-  nonexistent event. Retain conflict refresh, errors and per-message mutual
-  exclusion of rerun/review. Sender role for Tan Mei Ling’s historical message
-  remains Sales Agent because that is what the fixture records, even though her
-  assigned desk is Loan Admin.
+- **Anatomy:** Newest-first messages with sender, role, sent timestamp and full original text. A 1px separator introduces the Mortar AI reading, document, owner and verbal certainty. Review actions sit immediately underneath; no nested gray card for every settled reading.
+- **States And Tokens:** Pending shows Confirm (Secondary), Dispute and Dismiss (Ghost). Queried keeps Confirm and Dismiss. Confirmed shows status/verifier; Replaced is muted. Confidence below `JEV_REVIEW_THRESHOLD` adds Needs Review. No-update reading is one line.
+- **Rules:** Keep the current `currentProposal` matching by message, kind and document. **For BK-9002, only Faridah’s rejection has a matching confirmed proposal event. The other three cached readings do not have corresponding receipt/rejection proposal events.** Show Not Recorded, offer rerun and Record An Update; do not fabricate three pending proposals or enable Confirm on a nonexistent event. Retain conflict refresh, errors and per-message mutual exclusion of rerun/review. Sender role for Tan Mei Ling’s historical message remains Sales Agent because that is what the fixture records, even though her assigned desk is Loan Admin.
 
 ### Case History / Tracks — Consolidated
 
 - **Purpose:** One complete auditable story, optionally narrowed to a desk.
-- **Anatomy:** Default All Tracks, optional Loan / Legal / Sales filters.
-  Newest-first entries, each showing event, occurrence, full note, reporter,
-  verifier, recorded-at, source, review state, application/message references.
-  Minimum 44px for compact rows; expanded records size to content.
-- **States And Tokens:** Confirmed is quiet but labeled; Unconfirmed warning,
-  Queried danger, Replaced neutral. Legal empty state is one short section,
-  never a reserved half-page.
-- **Rules:** Every record appears when History opens. A filtered track can be
-  changed in the same view. Do not truncate notes in the only full-history
-  representation. A duplicate occurrence time is resolved with existing
-  ordering. Keep original notes intact rather than rewriting audit evidence for
-  copy polish.
+- **Anatomy:** Default All Tracks, optional Loan / Legal / Sales filters. Newest-first entries, each showing event, occurrence, full note, reporter, verifier, recorded-at, source, review state, application/message references. Minimum 44px for compact rows; expanded records size to content.
+- **States And Tokens:** Confirmed is quiet but labeled; Unconfirmed warning, Queried danger, Replaced neutral. Legal empty state is one short section, never a reserved half-page.
+- **Rules:** Every record appears when History opens. A filtered track can be changed in the same view. Do not truncate notes in the only full-history representation. A duplicate occurrence time is resolved with existing ordering. Keep original notes intact rather than rewriting audit evidence for copy polish.
 
 ### Floating Case Panel — New Shared Variant
 
-- **Purpose:** Keep forms, guidance and longer milestone details in the current
-  case context.
-- **Anatomy:** Bottom centered; inset 16px; max width 720px; max height
-  `calc(100dvh - 32px)` with safe-area allowance; solid card fill; 6px radius;
-  Overlay shadow; existing scrim and 3px scrim blur. 24px desktop / 16px phone
-  content padding. Fixed panel header has unit/ID, title and Close.
-- **States And Tokens:** 250ms rise with opacity, no bounce. Reduced motion
-  removes rise. Busy save prevents duplicate writes. Error remains beside the
-  form and retains entered values. Form submit becomes the one Primary action
-  while background is modal/inert.
-- **Rules:** Reuse the new quick-view bottom-panel primitive described in the
-  brief, rather than the current repository side-sheet geometry. Reuse the Sales
-  Chart island’s inset/alignment, **not** translucent glass. Trap focus;
-  background inert; Escape/backdrop/Close dismiss and return focus to the
-  opener. Destructive update confirmation retains the existing explicit warning
-  and Cancel focus. Date/select controls remain Mortar components in production.
+- **Purpose:** Keep forms, guidance and longer milestone details in the current case context.
+- **Anatomy:** Bottom centered; inset 16px; max width 720px; max height `calc(100dvh - 32px)` with safe-area allowance; solid card fill; 6px radius; Overlay shadow; existing scrim and 3px scrim blur. 24px desktop / 16px phone content padding. Fixed panel header has unit/ID, title and Close.
+- **States And Tokens:** 250ms rise with opacity, no bounce. Reduced motion removes rise. Busy save prevents duplicate writes. Error remains beside the form and retains entered values. Form submit becomes the one Primary action while background is modal/inert.
+- **Rules:** Reuse the new quick-view bottom-panel primitive described in the brief, rather than the current repository side-sheet geometry. Reuse the Sales Chart island’s inset/alignment, **not** translucent glass. Trap focus; background inert; Escape/backdrop/Close dismiss and return focus to the opener. Destructive update confirmation retains the existing explicit warning and Cancel focus. Date/select controls remain Mortar components in production.
 
 ### What To Do — Revised Placement
 
 - **Purpose:** Provide reviewed instructions at the moment an action is chosen.
-- **Anatomy:** Floating panel with visible Search Guidance label, 36px search
-  input/action, the top match fully expanded, fit pill and Situation / Action /
-  Limits. Show N More reveals full remaining guidance without navigation.
-- **States And Tokens:** Applies positive; May Apply warning; Does Not Apply
-  neutral; draft/retired/replaced labels preserved. Loading, no results and
-  unavailable reads use plain text.
-- **Rules:** Retain current-blocker query and existing stale-ranking fallback to
-  keyword matches. Do not show prior-fit badges as current after the blocker
-  changes. For BK-9002, PB-021 remains May Apply; nine-working-day escalation
-  and acknowledged-complete documents are conditions, not established facts
-  about this case.
+- **Anatomy:** Floating panel with visible Search Guidance label, 36px search input/action, the top match fully expanded, fit pill and Situation / Action / Limits. Show N More reveals full remaining guidance without navigation.
+- **States And Tokens:** Applies positive; May Apply warning; Does Not Apply neutral; draft/retired/replaced labels preserved. Loading, no results and unavailable reads use plain text.
+- **Rules:** Retain current-blocker query and existing stale-ranking fallback to keyword matches. Do not show prior-fit badges as current after the blocker changes. For BK-9002, PB-021 remains May Apply; nine-working-day escalation and acknowledged-complete documents are conditions, not established facts about this case.
 
 ## 7. Exact DESIGN.md Amendments
 
-The final, paste-ready replacements are consolidated in **section 10C**. They
-supersede the earlier A1–A5 wording. The scoped changes are: one assistant name;
-the full case illustration, ground mark and motion exception; desktop details
-below / phone details inline; the case canvas, header and views; and reuse of
-the existing floating Sheet. Compact table trackers and the quick-view strip
-stay outside the illustration exception.
+The final, paste-ready replacements are consolidated in **section 10C**. They supersede the earlier A1–A5 wording. The scoped changes are: one assistant name; the full case illustration, ground mark and motion exception; desktop details below / phone details inline; the case canvas, header and views; and reuse of the existing floating Sheet. Compact table trackers and the quick-view strip stay outside the illustration exception.
 
 ## 8. Copy And Branding Audit
 
@@ -690,15 +418,11 @@ stay outside the illustration exception.
 | Responsiveness Confidence 98% · Hesitation Confidence 100%                          | “Mortar AI is sure about reply speed and commitment.” Keep existing numerical data internally. |
 | Do That Instead                                                                     | Use This Action.                                                                               |
 
-Dates, names and original messages keep their own case. Preserve raw quoted
-messages, including “DSR” and “Credit underwriting,” rather than rewriting
-evidence. Translate technical wording in UI summaries only. Labels use Title
-Case; sentences in tooltips/toasts use sentence case with a full stop.
+Dates, names and original messages keep their own case. Preserve raw quoted messages, including “DSR” and “Credit underwriting,” rather than rewriting evidence. Translate technical wording in UI summaries only. Labels use Title Case; sentences in tooltips/toasts use sentence case with a full stop.
 
 ### Every User-Facing Jev Occurrence Found In UI Source
 
-Line numbers are from the inspected checkout; paths remain the authoritative
-handoff. Internal names and comments are not UI renames.
+Line numbers are from the inspected checkout; paths remain the authoritative handoff. Internal names and comments are not UI renames.
 
 | File                                                         | Occurrences / Exact Replacement Direction                                                                                                                                                                               |
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -725,13 +449,7 @@ handoff. Internal names and comments are not UI renames.
 | `frontend/src/components/landing/WhyMortar.tsx:47,50`        | Jev Proposes. People Decide. → Mortar AI Proposes. People Decide.; body Jev reads → Mortar AI reads.                                                                                                                    |
 | `frontend/src/tour/tourSteps.ts:108,114`                     | Jev’s alternative / message here for Jev to read → Mortar AI’s alternative / message here for Mortar AI to read.                                                                                                        |
 
-`AddMessageForm`, `SignalsPanel` and `PlaybooksPanel` also render the shared
-`JevTag`; changing its labels covers those occurrences. `TrackTimelines` and
-`EvidenceLog` consume `displayNote` from MessagesPanel; updating `certainty()`
-covers their generated confidence wording. `BookingDetailPage`, `CaseQuickView`,
-`RecordUpdateForm`, `nextStep.ts` and `case/index.ts` contain internal Jev
-references but no additional directly rendered Jev string beyond these shared
-components.
+`AddMessageForm`, `SignalsPanel` and `PlaybooksPanel` also render the shared `JevTag`; changing its labels covers those occurrences. `TrackTimelines` and `EvidenceLog` consume `displayNote` from MessagesPanel; updating `certainty()` covers their generated confidence wording. `BookingDetailPage`, `CaseQuickView`, `RecordUpdateForm`, `nextStep.ts` and `case/index.ts` contain internal Jev references but no additional directly rendered Jev string beyond these shared components.
 
 ### Gemini And MortarAI Spelling
 
@@ -745,24 +463,11 @@ components.
 | `frontend/src/pages/FaqPage.tsx:56`                          | Ask MortarAI in explanation → Ask Mortar AI.                                                                                                                                                             |
 | `frontend/src/tour/tourSteps.ts:26,29,84,87,144,147`         | All tour labels and captions Ask MortarAI → Ask Mortar AI.                                                                                                                                               |
 
-Do not rename service directories, JSON keys, `JevMeta`, stored `origin`, API
-routes, internal function names, cache fixtures or imports as part of this
-visual task. Update UI assertions and run a case-insensitive rendered-string
-audit, including tooltips, alt text and ARIA labels. Server-supplied error text
-and assistant fallback answers also need a presentation-boundary audit before
-claiming the whole product is free of provider names; the table above covers the
-inspected UI source.
+Do not rename service directories, JSON keys, `JevMeta`, stored `origin`, API routes, internal function names, cache fixtures or imports as part of this visual task. Update UI assertions and run a case-insensitive rendered-string audit, including tooltips, alt text and ARIA labels. Server-supplied error text and assistant fallback answers also need a presentation-boundary audit before claiming the whole product is free of provider names; the table above covers the inspected UI source.
 
 ## 9. Data Integrity And Acceptance
 
-Source of case identity, applications, original messages and five confirmed
-events: `packages/core/src/fixtures/stories.ts`, BK-9002, lines 128–286. Source
-of the four AI readings and buyer response: `server/fixtures/jev-cache.json`,
-records with subject IDs MSG-9002-1 through MSG-9002-4 and BK-9002. Source of
-top guidance: `packages/core/src/fixtures/playbooks.ts`, PB-021. Risk values
-were checked by executing `financingRiskFor` against the actual fixture and
-default assumptions. Reference date and zero tasks are frozen to the supplied
-screenshots.
+Source of case identity, applications, original messages and five confirmed events: `packages/core/src/fixtures/stories.ts`, BK-9002, lines 128–286. Source of the four AI readings and buyer response: `server/fixtures/jev-cache.json`, records with subject IDs MSG-9002-1 through MSG-9002-4 and BK-9002. Source of top guidance: `packages/core/src/fixtures/playbooks.ts`, PB-021. Risk values were checked by executing `financingRiskFor` against the actual fixture and default assumptions. Reference date and zero tasks are frozen to the supplied screenshots.
 
 ### Review Checklist
 
@@ -776,64 +481,25 @@ screenshots.
 
 ### Artifact Scope
 
-`mockup.html` contains the real case content and local interactions for tabs,
-track filters, full records, tooltips, a floating guidance panel, forms and an
-in-memory task. No action writes to Mortar. Form controls inside the preview
-demonstrate layout; production must reuse the complete existing RecordUpdateForm
-/ AddMessageForm, including every field and event kind. The seeded case has no
-actionable pending proposal, so the preview does not invent one to showcase
-review buttons; their exact placement and states are specified above.
+`mockup.html` contains the real case content and local interactions for tabs, track filters, full records, tooltips, a floating guidance panel, forms and an in-memory task. No action writes to Mortar. Form controls inside the preview demonstrate layout; production must reuse the complete existing RecordUpdateForm / AddMessageForm, including every field and event kind. The seeded case has no actionable pending proposal, so the preview does not invent one to showcase review buttons; their exact placement and states are specified above.
 
 ### Round 3 Preview Controls And Verification
 
-Open `mockup.html?tip=approved` for light mode with approval details open. Use
-`mockup.html?theme=dark&tip=approved` for dark. Desktop details prefer below;
-phone details expand inline. SVG is the only artwork renderer. The `assets`
-query parameter is no longer used.
+Open `mockup.html?tip=approved` for light mode with approval details open. Use `mockup.html?theme=dark&tip=approved` for dark. Desktop details prefer below; phone details expand inline. SVG is the only artwork renderer. The `assets` query parameter is no longer used.
 
-The supplied Round 2 screenshots verified the header and bank-row fixes and
-exposed the label alignment, tooltip placement and SVG class collision addressed
-in this round. Local browser rendering remains unavailable: the browser
-connector requires unavailable approval, and the local headless browser fails
-its sandbox-host check. New browser screenshots are still required; structural
-checks are not a substitute for rendered layout and
-keyboard/assistive-technology verification.
+The supplied Round 2 screenshots verified the header and bank-row fixes and exposed the label alignment, tooltip placement and SVG class collision addressed in this round. Local browser rendering remains unavailable: the browser connector requires unavailable approval, and the local headless browser fails its sandbox-host check. New browser screenshots are still required; structural checks are not a substitute for rendered layout and keyboard/assistive-technology verification.
 
-Round 3 verification passed **12 structural/interaction checks** covering five
-SVG stations, private artwork classes, valid IDs/ARIA, branch placement/order,
-real data, retained actions, theme/query presets, inline toggle behavior,
-breakpoint state transfer, Escape, bottom/flip/clamp logic, shared label offsets
-and reduced motion. All ten SVG files parse at 64×64 with the common 96×96
-viewBox and 2-unit stroke. The PNG milestone set is absent; the 12-file manifest
-matches disk. The proposed TypeScript contract was extracted from this document
-and passed `tsc --noEmit --strict` against the actual domain types. This
-validates the contract only; the production function and its table-driven tests
-are implementation work. Final HTML/Markdown pass Prettier. The light/dark
-artwork was visually inspected as vector exports; browser pixel layout remains
-unverified.
+Round 3 verification passed **12 structural/interaction checks** covering five SVG stations, private artwork classes, valid IDs/ARIA, branch placement/order, real data, retained actions, theme/query presets, inline toggle behavior, breakpoint state transfer, Escape, bottom/flip/clamp logic, shared label offsets and reduced motion. All ten SVG files parse at 64×64 with the common 96×96 viewBox and 2-unit stroke. The PNG milestone set is absent; the 12-file manifest matches disk. The proposed TypeScript contract was extracted from this document and passed `tsc --noEmit --strict` against the actual domain types. This validates the contract only; the production function and its table-driven tests are implementation work. Final HTML/Markdown pass Prettier. The light/dark artwork was visually inspected as vector exports; browser pixel layout remains unverified.
 
 ## 10. Build Plan
 
 ### 10A. Pure View Model And Evidence Rules
 
-Implement `frontend/src/components/bookings/bookingJourney.ts`. This is a
-frontend presentation derivation over the existing domain contract, not a new
-stage engine. Read `CaseSummary`, `CaseEvent` and `LoanApplication` from
-`@mortar/core`; use `ballInCourt` and exported `byOccurred`. Do not use
-`progressFromKinds`, `STAGE_PROGRESS` or the highest event rank to fill earlier
-stops.
+Implement `frontend/src/components/bookings/bookingJourney.ts`. This is a frontend presentation derivation over the existing domain contract, not a new stage engine. Read `CaseSummary`, `CaseEvent` and `LoanApplication` from `@mortar/core`; use `ballInCourt` and exported `byOccurred`. Do not use `progressFromKinds`, `STAGE_PROGRESS` or the highest event rank to fill earlier stops.
 
-The input deliberately includes **`booking: Booking`**: `CaseSummary` does not
-contain sales/loan owner names, legal firm or booking date. `LoanApplication`
-has `id`, `bookingId`, `bank`, `banker` and **no status or dates**. Application
-statuses come from `summary.applications`; submission/decision dates come from
-confirmed events. These distinctions are required by
-`packages/core/src/types.ts` and the current `WaitingOn.tsx` implementation.
+The input deliberately includes **`booking: Booking`**: `CaseSummary` does not contain sales/loan owner names, legal firm or booking date. `LoanApplication` has `id`, `bookingId`, `bank`, `banker` and **no status or dates**. Application statuses come from `summary.applications`; submission/decision dates come from confirmed events. These distinctions are required by `packages/core/src/types.ts` and the current `WaitingOn.tsx` implementation.
 
-Return one model rather than only a stop array. Closure, attempt history, the
-branch and a release review belong to the whole journey. The `declare` below
-specifies the implementation contract; it does not claim an implementation
-already exists.
+Return one model rather than only a stop array. Closure, attempt history, the branch and a release review belong to the whole journey. The `declare` below specifies the implementation contract; it does not claim an implementation already exists.
 
 ```ts
 import type {
@@ -950,26 +616,9 @@ export interface BookingJourneyInput {
 export declare function bookingJourney(input: BookingJourneyInput): BookingJourneyModel
 ```
 
-**Deterministic input boundary.** The page passes booking, summary, events,
-applications and `snapshot.meta.referenceDate` from one snapshot. Require
-`booking.id === summary.bookingId`; reject mismatched inputs in development
-rather than merge cases. Filter events/applications to that booking. Accept
-events only when `status === 'confirmed'` and both `occurredAt.slice(0, 10)` and
-`recordedAt.slice(0, 10)` are on/before `referenceDate`, matching `deriveCase`.
-Sort a copy with `byOccurred`; never mutate supplied arrays. The existing
-comparator uses occurrence, `seq`, recording time and ID. Ignore provisional,
-disputed and superseded records for route state; History still shows all of
-them.
+**Deterministic input boundary.** The page passes booking, summary, events, applications and `snapshot.meta.referenceDate` from one snapshot. Require `booking.id === summary.bookingId`; reject mismatched inputs in development rather than merge cases. Filter events/applications to that booking. Accept events only when `status === 'confirmed'` and both `occurredAt.slice(0, 10)` and `recordedAt.slice(0, 10)` are on/before `referenceDate`, matching `deriveCase`. Sort a copy with `byOccurred`; never mutate supplied arrays. The existing comparator uses occurrence, `seq`, recording time and ID. Ignore provisional, disputed and superseded records for route state; History still shows all of them.
 
-**Calendar arithmetic.** No `Date.now()`, browser timezone or network access.
-Derive calendar dates with the same date-prefix convention as core. Subtract UTC
-day ordinals of those date-only strings for durations; do not subtract timestamp
-milliseconds and round across local timezones. `diffDays`/`dateOf` live under
-`packages/core/src/sim/dates.ts` and are not public exports; do not deep-import
-them from frontend. A tiny local date-only helper with equivalent behavior is
-sufficient; its tests cover month boundaries. Return null for an unknown start
-date, not zero. This model does not calculate working-day overdue thresholds.
-`stalled` and reasons come from `ballInCourt(summary)` / `summary.stallReasons`.
+**Calendar arithmetic.** No `Date.now()`, browser timezone or network access. Derive calendar dates with the same date-prefix convention as core. Subtract UTC day ordinals of those date-only strings for durations; do not subtract timestamp milliseconds and round across local timezones. `diffDays`/`dateOf` live under `packages/core/src/sim/dates.ts` and are not public exports; do not deep-import them from frontend. A tiny local date-only helper with equivalent behavior is sufficient; its tests cover month boundaries. Return null for an unknown start date, not zero. This model does not calculate working-day overdue thresholds. `stalled` and reasons come from `ballInCourt(summary)` / `summary.stallReasons`.
 
 | Stop           | Matching Evidence / Display Date                                                                                                                                                                                                 | Visible State And Detail                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -979,11 +628,7 @@ date, not zero. This model does not calculate working-day overdue thresholds.
 | Loan Approved  | First eligible `loan_approved` as date; retain all confirmed approval evidence.                                                                                                                                                  | No approval event means no Done node, even if a summary label is later. A current target says Awaiting Decision. Banker names join on application ID; loan follow-up owner is `booking.loanOwner`.                                                                                                                                                                                                                                                                         |
 | SPA Signed     | First eligible `spa_signed`; `spa_appointment_set` is supplementary evidence only.                                                                                                                                               | An appointment, loan agreement or disbursement never proves signing. Use `summary.spaSigned` to resolve the case; the event supplies the date and verifier. Missing signed-event detail stays unknown and is flagged by the same-snapshot contract test. Legal firm is `booking.legalFirm`.                                                                                                                                                                                |
 
-**Current location is independent of achievement.** Evaluate
-`ballInCourt(summary)` once. This preserves its exact priority, including
-`summary.buyerWithdrew` triggering release review and an approved loan
-outranking a different bank’s document request. The current marker is the next
-obligation; the node’s historic evidence does not invent its outcome.
+**Current location is independent of achievement.** Evaluate `ballInCourt(summary)` once. This preserves its exact priority, including `summary.buyerWithdrew` triggering release review and an approved loan outranking a different bank’s document request. The current marker is the next obligation; the node’s historic evidence does not invent its outcome.
 
 | `ball.nextMove` / Case Condition                   | Current Stop / Behavior                                                                                                                       |
 | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -994,66 +639,19 @@ obligation; the node’s historic evidence does not invent its outcome.
 | `review_release`                                   | No current milestone; `releaseReview=true`, summary says Release Review. Preserve reached route. Buyer withdrawal alone is not a closed case. |
 | Closed / `summary.spaSigned` / `nextMove === null` | No current marker or elapsed wait. Closure takes precedence over a signed summary when `stage` is cancelled/lapsed.                           |
 
-The model's `state`, `current`, `stalled` and `reopened` are orthogonal on
-purpose. A previously achieved submission can be the current location for
-another attempt. A prior document receipt can coexist with an outstanding
-obligation. Render priority: closed Not Reached → current marker and hollow node
-→ outstanding document state → confirmed check → missing outline → upcoming.
-`stalled` may be true only on the current stop. `reopened` means the documents
-phase has prior receipts and a current outstanding obligation; it does not
-assert that a particular file was requested twice. `outstandingDocuments` is
-copied from summary, without recreating core’s private document ledger.
+The model's `state`, `current`, `stalled` and `reopened` are orthogonal on purpose. A previously achieved submission can be the current location for another attempt. A prior document receipt can coexist with an outstanding obligation. Render priority: closed Not Reached → current marker and hollow node → outstanding document state → confirmed check → missing outline → upcoming. `stalled` may be true only on the current stop. `reopened` means the documents phase has prior receipts and a current outstanding obligation; it does not assert that a particular file was requested twice. `outstandingDocuments` is copied from summary, without recreating core’s private document ledger.
 
-**Gaps and closed cases.** A missing event before the furthest individually
-evidenced stop uses Record Missing; an unachieved later stop uses Upcoming. A
-current stop always shows the awaited wording, even if its underlying state is
-Upcoming. For Cancelled/Lapsed, locate the first eligible terminal event in core
-order and freeze milestone achievements at that event’s occurrence/order.
-Records that occurred later remain in History but do not extend the route.
-Unknown closure dates remain null. Preserve earlier gaps as Record Missing; only
-genuinely unreached later stops say Not Reached. Draw a terminal cap after
-`routeThrough`. Signed cases retain gaps, complete the evidenced SPA node and
-have no live wait. Do not treat `loan_agreement` or `disbursed` alone as signed;
-use `summary.spaSigned`.
+**Gaps and closed cases.** A missing event before the furthest individually evidenced stop uses Record Missing; an unachieved later stop uses Upcoming. A current stop always shows the awaited wording, even if its underlying state is Upcoming. For Cancelled/Lapsed, locate the first eligible terminal event in core order and freeze milestone achievements at that event’s occurrence/order. Records that occurred later remain in History but do not extend the route. Unknown closure dates remain null. Preserve earlier gaps as Record Missing; only genuinely unreached later stops say Not Reached. Draw a terminal cap after `routeThrough`. Signed cases retain gaps, complete the evidenced SPA node and have no live wait. Do not treat `loan_agreement` or `disbursed` alone as signed; use `summary.spaSigned`.
 
-**Attempts and detours.** Join application metadata and derived summary statuses
-by ID. Keep a null status or banker when missing, never default to Submitted.
-Select the first confirmed decision (`loan_approved`/`loan_rejected`) per
-application in core order, matching `deriveApplication`. A rejected decision
-creates one `JourneyRejection`; extra rejection messages for the same
-application do not add attempts. Pick the earliest later submission of a
-different application as `nextSubmission`; a bank already live before the
-rejection is parallel, not a resubmission. With no confirmed rejection,
-`detour=null`, even if two banks are live. Multiple rejected applications
-produce one aggregated branch, e.g. “2 Rejections”; opening it filters History
-to Loan and exposes every application. One rejected bank never closes the
-booking. A rejected outcome with missing submission evidence may still appear on
-the branch, but the missing submission/date remains explicit.
+**Attempts and detours.** Join application metadata and derived summary statuses by ID. Keep a null status or banker when missing, never default to Submitted. Select the first confirmed decision (`loan_approved`/`loan_rejected`) per application in core order, matching `deriveApplication`. A rejected decision creates one `JourneyRejection`; extra rejection messages for the same application do not add attempts. Pick the earliest later submission of a different application as `nextSubmission`; a bank already live before the rejection is parallel, not a resubmission. With no confirmed rejection, `detour=null`, even if two banks are live. Multiple rejected applications produce one aggregated branch, e.g. “2 Rejections”; opening it filters History to Loan and exposes every application. One rejected bank never closes the booking. A rejected outcome with missing submission evidence may still appear on the branch, but the missing submission/date remains explicit.
 
-For the compact singular flag, the view may omit only a trailing generic “ Bank”
-from the bank label (Malayan Trust Bank → Malayan Trust); full names remain in
-`JourneyRejection`, Applications and details. Dates use the existing case date
-formatter. Both desktop and phone detour activation call the same
-`onShowHistory('loan')`; it does not navigate to a new stage.
+For the compact singular flag, the view may omit only a trailing generic “ Bank” from the bank label (Malayan Trust Bank → Malayan Trust); full names remain in `JourneyRejection`, Applications and details. Dates use the existing case date formatter. Both desktop and phone detour activation call the same `onShowHistory('loan')`; it does not navigate to a new stage.
 
-**Durations and sources.** Booked → first submission is a completed interval. An
-application’s confirmed submission → first decision is a completed interval; a
-still-live submission → reference date is elapsed. BK-9002 gives 2, 5 and 8
-calendar days respectively. Resubmission gap is 8 Sep → 10 Sep, 2 days. No
-document receipt means document duration null. No signed date means signing
-duration null. Never turn silence into overdue days. Copy event IDs, timestamps,
-reporter, nullable verifier, message ID and notes into `JourneyEvidence`; format
-null detail as — / Not Recorded. Do not extract new facts from message prose in
-this function. Model `facts` are deterministic labels and formatted values from
-that evidence, not AI narration.
+**Durations and sources.** Booked → first submission is a completed interval. An application’s confirmed submission → first decision is a completed interval; a still-live submission → reference date is elapsed. BK-9002 gives 2, 5 and 8 calendar days respectively. Resubmission gap is 8 Sep → 10 Sep, 2 days. No document receipt means document duration null. No signed date means signing duration null. Never turn silence into overdue days. Copy event IDs, timestamps, reporter, nullable verifier, message ID and notes into `JourneyEvidence`; format null detail as — / Not Recorded. Do not extract new facts from message prose in this function. Model `facts` are deterministic labels and formatted values from that evidence, not AI narration.
 
 #### View-Model Test Cases
 
-Use real `STORIES` data for BK-9002 and constructed domain objects for edge
-cases. A test must check values and evidence IDs, not just count rendered nodes.
-Place tests in
-`frontend/src/components/bookings/__tests__/bookingJourney.test.ts` and use the
-repository's existing test runner.
+Use real `STORIES` data for BK-9002 and constructed domain objects for edge cases. A test must check values and evidence IDs, not just count rendered nodes. Place tests in `frontend/src/components/bookings/__tests__/bookingJourney.test.ts` and use the repository's existing test runner.
 
 | Case / Input                                                          | Exact Expected Result                                                                                                                                                                                                                                                                                                                   |
 | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1070,11 +668,7 @@ repository's existing test runner.
 
 ### 10B. Component Tree, Ownership And Deletions
 
-Keep the approved four-view architecture. The page owns fetching, permissions
-and coordination; the journey owns presentation only. Use existing Radix Tabs,
-Tooltip and floating `SheetContent side="floating"` primitives.
-`CaseQuickView.tsx` already uses that floating Sheet; do not build another
-overlay primitive.
+Keep the approved four-view architecture. The page owns fetching, permissions and coordination; the journey owns presentation only. Use existing Radix Tabs, Tooltip and floating `SheetContent side="floating"` primitives. `CaseQuickView.tsx` already uses that floating Sheet; do not build another overlay primitive.
 
 ```text
 BookingDetailPage
@@ -1119,131 +713,54 @@ BookingDetailPage
 | `components/bookings/CaseActionSheet.tsx`                                                | Create the thin coordinator around existing `SheetContent side="floating"`, 16px inset / max720. Host complete existing RecordUpdateForm, AddMessageForm and PlaybooksPanel. Preserve every form field, event kind, permission, concurrency/error state and callback. Return focus to its opening trigger; retain drafts when switching views.                                                     |
 | Existing `MessagesPanel.tsx`, `PlaybooksPanel.tsx`, `SignalsPanel.tsx`, `TasksPanel.tsx` | Adjust embedding/layout only where required; retain data/review behavior. Apply the visible Mortar AI copy audit from section 8. No stored origin, API or provider identifier renames.                                                                                                                                                                                                             |
 
-**Delete or retire:** Remove the full page's `confirmedKinds` Set and
-`CaseJourney` call; remove its always-visible TrackTimelines block, footer-only
-EvidenceLog wrapper, stacked secondary card rail and inline collapsible form
-wrappers. `TrackTimelines.tsx` can be deleted only after confirming no other
-imports/tests need it; its records are now in CaseHistory. Remove raster
-imports, PNG milestone assets and renderer controls. **Do not delete
-`WaitingOn.tsx`’s `CaseJourney` export yet:** `CaseQuickView.tsx` imports it.
-`StageTracker.tsx`, `SEGMENTS`, `STAGE_PROGRESS` and `progressFromKinds` remain
-for their compact consumers; the new full journey does not call them. Reuse the
-existing floating Sheet rather than replacing its focus/portal machinery.
+**Delete or retire:** Remove the full page's `confirmedKinds` Set and `CaseJourney` call; remove its always-visible TrackTimelines block, footer-only EvidenceLog wrapper, stacked secondary card rail and inline collapsible form wrappers. `TrackTimelines.tsx` can be deleted only after confirming no other imports/tests need it; its records are now in CaseHistory. Remove raster imports, PNG milestone assets and renderer controls. **Do not delete `WaitingOn.tsx`’s `CaseJourney` export yet:** `CaseQuickView.tsx` imports it. `StageTracker.tsx`, `SEGMENTS`, `STAGE_PROGRESS` and `progressFromKinds` remain for their compact consumers; the new full journey does not call them. Reuse the existing floating Sheet rather than replacing its focus/portal machinery.
 
 **Build sequence and acceptance:**
 
-1. Implement the pure model and the table-driven cases above. Verify frozen
-   as-of filtering, closed/reopened behavior and distinct application attempts
-   before styling.
-2. Build the five SVGs, station/road and responsive detail behavior against
-   model fixtures. Check 1440, 960, 720, 390 and 320px; identical desktop label
-   baselines; no branch/label intersection; phone panels push all later nodes
-   down. Inspect light/dark at 100% and 200% zoom.
-3. Wire the header, summary, four views, CaseDetails and existing floating
-   Sheet. Verify every capability in section 3 remains one click away; preserve
-   unknown/error/loading, closed-case restrictions, proposal review and task
-   mutation states.
-4. Verify keyboard focus, Enter/Space disclosure, Escape, viewport flip/clamp,
-   tooltip hover persistence, no detour-triggered document tooltip, breakpoint
-   state transfer and reduced motion. Check route animation plays once per
-   booking entry and never on tab changes or refresh.
-5. Apply the documentation/copy changes below, run frontend typecheck and the
-   repository’s existing relevant component tests, then capture final light/dark
-   screenshots with and without open details. Remove mockup-only query plumbing
-   from product code unless retained in a development story.
+1. Implement the pure model and the table-driven cases above. Verify frozen as-of filtering, closed/reopened behavior and distinct application attempts before styling.
+2. Build the five SVGs, station/road and responsive detail behavior against model fixtures. Check 1440, 960, 720, 390 and 320px; identical desktop label baselines; no branch/label intersection; phone panels push all later nodes down. Inspect light/dark at 100% and 200% zoom.
+3. Wire the header, summary, four views, CaseDetails and existing floating Sheet. Verify every capability in section 3 remains one click away; preserve unknown/error/loading, closed-case restrictions, proposal review and task mutation states.
+4. Verify keyboard focus, Enter/Space disclosure, Escape, viewport flip/clamp, tooltip hover persistence, no detour-triggered document tooltip, breakpoint state transfer and reduced motion. Check route animation plays once per booking entry and never on tab changes or refresh.
+5. Apply the documentation/copy changes below, run frontend typecheck and the repository’s existing relevant component tests, then capture final light/dark screenshots with and without open details. Remove mockup-only query plumbing from product code unless retained in a development story.
 
 ### 10C. Final DESIGN.md Amendment Text
 
-Apply these targeted replacements to `docs/DESIGN.md`. The code blocks are the
-final text, ready to paste. These supersede the earlier A1–A5 proposals; they do
-not introduce another font, chromatic palette or global icon set.
+Apply these targeted replacements to `docs/DESIGN.md`. The code blocks are the final text, ready to paste. These supersede the earlier A1–A5 proposals; they do not introduce another font, chromatic palette or global icon set.
 
-**Plain Language:** replace the user-facing Jev paragraph and its naming
-exceptions with:
+**Plain Language:** replace the user-facing Jev paragraph and its naming exceptions with:
 
 ```md
-Mortar AI is the only user-facing assistant name. Write “Mortar AI Suggests,”
-“Ask Mortar AI Again,” and “Mortar AI could not check. Try again.” Provider and
-model names never appear in visible copy, tooltips, accessible names, alt text
-or toasts. Internal service identifiers and stored origins do not change. Use
-“Ask Mortar AI,” with a space, throughout the shell, help and tours. The
-assistant names its sources and never changes a case without an explicit
-supported staff action.
+Mortar AI is the only user-facing assistant name. Write “Mortar AI Suggests,” “Ask Mortar AI Again,” and “Mortar AI could not check. Try again.” Provider and model names never appear in visible copy, tooltips, accessible names, alt text or toasts. Internal service identifiers and stored origins do not change. Use “Ask Mortar AI,” with a space, throughout the shell, help and tours. The assistant names its sources and never changes a case without an explicit supported staff action.
 ```
 
-Apply this vocabulary to the named labels in Icons, Ask Panel, Manager Card, App
-Shell and Do And Do Not; remove the Ask Panel's obsolete scripted-only claim.
-Section 8 lists the inspected source strings.
+Apply this vocabulary to the named labels in Icons, Ask Panel, Manager Card, App Shell and Do And Do Not; remove the Ask Panel's obsolete scripted-only claim. Section 8 lists the inspected source strings.
 
-**Decisions → Look:** append “The full Booking Journey on `/bookings/:id` is the
-one scoped ink-illustration surface; see Full Case Journey Illustration
-Exception.” **Decisions → Icons:** append “Except the five subject drawings in
-that named component.” **Icons:** replace the opening exclusivity sentence and
-Approved Components lead-in, then add the exception:
+**Decisions → Look:** append “The full Booking Journey on `/bookings/:id` is the one scoped ink-illustration surface; see Full Case Journey Illustration Exception.” **Decisions → Icons:** append “Except the five subject drawings in that named component.” **Icons:** replace the opening exclusivity sentence and Approved Components lead-in, then add the exception:
 
 ```md
-Controls and general-purpose icons use Lucide (`lucide-react`). The approved
-glyph list applies to controls and chrome. The five subject drawings below
-belong only to Full Case Journey and are not a general-purpose icon set.
+Controls and general-purpose icons use Lucide (`lucide-react`). The approved glyph list applies to controls and chrome. The five subject drawings below belong only to Full Case Journey and are not a general-purpose icon set.
 
 ### Full Case Journey Illustration Exception
 
-Only the full Booking Journey on `/bookings/:id` may use bespoke ink drawings:
-booking form with unit key tag, document folder, bank, letter of offer with
-stamp, and signed agreement with pen. Use one 2-unit stroke in a 96×96 viewBox,
-flat paper planes, clean silhouettes and sparse interior lines. Render at
-64×64px desktop and 40×40px below 720px. Use inline SVG with foreground, card,
-muted and existing neutral tokens; provide both themes.
+Only the full Booking Journey on `/bookings/:id` may use bespoke ink drawings: booking form with unit key tag, document folder, bank, letter of offer with stamp, and signed agreement with pen. Use one 2-unit stroke in a 96×96 viewBox, flat paper planes, clean silhouettes and sparse interior lines. Render at 64×64px desktop and 40×40px below 720px. Use inline SVG with foreground, card, muted and existing neutral tokens; provide both themes.
 
-One unblurred ground ellipse per drawing is permitted: cx48 cy89 rx34 ry3,
-foreground at 7% in light mode and 10% in dark mode. No other illustration
-shadow, glow, gradient, lighting effect, hatch texture or raster asset is
-permitted. Use component-scoped class names; generic utility names such as
-`outline` must not be applied to drawing paths.
+One unblurred ground ellipse per drawing is permitted: cx48 cy89 rx34 ry3, foreground at 7% in light mode and 10% in dark mode. No other illustration shadow, glow, gradient, lighting effect, hatch texture or raster asset is permitted. Use component-scoped class names; generic utility names such as `outline` must not be applied to drawing paths.
 
-This exception does not apply to navigation, tables, compact trackers, quick
-view, forms, empty states or other cards. It does not widen the Sales Chart's
-separate Building View 3D exception. All other icons remain Lucide.
+This exception does not apply to navigation, tables, compact trackers, quick view, forms, empty states or other cards. It does not widen the Sales Chart's separate Building View 3D exception. All other icons remain Lucide.
 ```
 
-Append to **Do And Do Not → Do Not** after the secondary-icon-set prohibition:
-“The five subject drawings and faint ground ellipses in Full Case Journey are
-governed only by their named exception.”
+Append to **Do And Do Not → Do Not** after the secondary-icon-set prohibition: “The five subject drawings and faint ground ellipses in Full Case Journey are governed only by their named exception.”
 
-**Stage Tracker:** preserve the compact tracker bullet. Replace its shared “Five
-equal segments” anatomy line with “Five milestones. Compact trackers use equal
-segments; the full case uses the roadmap below.” Replace the full tracker bullet
-with “Full tracker: use Full Case Journey.” Add under **Components**:
+**Stage Tracker:** preserve the compact tracker bullet. Replace its shared “Five equal segments” anatomy line with “Five milestones. Compact trackers use equal segments; the full case uses the roadmap below.” Replace the full tracker bullet with “Full tracker: use Full Case Journey.” Add under **Components**:
 
 ```md
 ### Full Case Journey
 
-- **Purpose:** Show confirmed, awaited and missing case milestones, including
-  repeated bank attempts, without treating the journey as percent complete.
-- **Anatomy:** Five illustrated stations on a gently curved neutral road. All
-  desktop station nodes share one ground line; names share one baseline and
-  dates/states share a second baseline. Curves remain between stations, with no
-  more than 6px visible displacement. Use an 8px muted road bed, a 1.75px
-  foreground travelled centerline and a 1.5px dashed input future line. A static
-  You Are Here flag marks the awaited outcome, not a completed one.
-- **States:** Confirmed achievements get a checked route node. Current waits get
-  a hollow ring and explicit awaited wording. Missing records have a dashed
-  illustration/node and literal missing-record text. Upcoming drawings use 40%
-  opacity; missing drawings use 68%; labels remain fully readable. Reopened
-  documents retain prior receipt evidence and show the outstanding obligation.
-  Stalled uses the existing summary reason and status tone.
-- **Attempts:** Rejected applications form one compact return branch before Loan
-  Submitted, with a bank/outcome/date flag opening Loan history. Keep every
-  branch stroke clear of label bounds. On phones, place the indented branch
-  between Documents and Loan Submitted, after any open document detail. Parallel
-  submissions are attempts, never additional stages.
-- **Rules:** Each node requires its own confirmed evidence. Later progress
-  cannot fill an earlier receipt or date. Paths and drawings stay neutral;
-  status words carry status color. Closure freezes achievements, removes the
-  current marker and wait clock, caps the reached route and labels remaining
-  stops Not Reached. A signed SPA uses its own evidence, not an appointment or a
-  later loan-agreement label. Do not calculate overdue working days from
-  calendar silence.
+- **Purpose:** Show confirmed, awaited and missing case milestones, including repeated bank attempts, without treating the journey as percent complete.
+- **Anatomy:** Five illustrated stations on a gently curved neutral road. All desktop station nodes share one ground line; names share one baseline and dates/states share a second baseline. Curves remain between stations, with no more than 6px visible displacement. Use an 8px muted road bed, a 1.75px foreground travelled centerline and a 1.5px dashed input future line. A static You Are Here flag marks the awaited outcome, not a completed one.
+- **States:** Confirmed achievements get a checked route node. Current waits get a hollow ring and explicit awaited wording. Missing records have a dashed illustration/node and literal missing-record text. Upcoming drawings use 40% opacity; missing drawings use 68%; labels remain fully readable. Reopened documents retain prior receipt evidence and show the outstanding obligation. Stalled uses the existing summary reason and status tone.
+- **Attempts:** Rejected applications form one compact return branch before Loan Submitted, with a bank/outcome/date flag opening Loan history. Keep every branch stroke clear of label bounds. On phones, place the indented branch between Documents and Loan Submitted, after any open document detail. Parallel submissions are attempts, never additional stages.
+- **Rules:** Each node requires its own confirmed evidence. Later progress cannot fill an earlier receipt or date. Paths and drawings stay neutral; status words carry status color. Closure freezes achievements, removes the current marker and wait clock, caps the reached route and labels remaining stops Not Reached. A signed SPA uses its own evidence, not an appointment or a later loan-agreement label. Do not calculate overdue working days from calendar silence.
 ```
 
 **Tooltip:** retain the standard tooltip rules; append:
@@ -1251,33 +768,15 @@ with “Full tracker: use Full Case Journey.” Add under **Components**:
 ```md
 ### Journey Details
 
-Full Case Journey may use factual multi-row tooltips: maximum width 280px,
-padding 12px, Body/Small, inverse fill, radius 4px, no caret or controls. Place
-them below the full station label block with a 12px gap and 16px viewport
-clearance; flip above only when below cannot fit. Hover opens after 300ms, focus
-immediately. Details stay open under the pointer; Escape dismisses without
-moving focus. A detour flag does not open station details.
+Full Case Journey may use factual multi-row tooltips: maximum width 280px, padding 12px, Body/Small, inverse fill, radius 4px, no caret or controls. Place them below the full station label block with a 12px gap and 16px viewport clearance; flip above only when below cannot fit. Hover opens after 300ms, focus immediately. Details stay open under the pointer; Escape dismisses without moving focus. A detour flag does not open station details.
 
-Below 720px, use a disclosure instead of a tooltip. Each 72px station button has
-aria-expanded and aria-controls. Its factual region follows it in normal flow
-with 44px left indent, 12px padding, muted fill, default border and 4px radius.
-One region may be open. Enter/Space or tap toggles; Escape closes. Later
-stations move down, and route connectors grow with their rows. Keep the selected
-station when switching between desktop and phone presentations. All essential
-blockers, dates and required actions stay visible outside supplementary details.
+Below 720px, use a disclosure instead of a tooltip. Each 72px station button has aria-expanded and aria-controls. Its factual region follows it in normal flow with 44px left indent, 12px padding, muted fill, default border and 4px radius. One region may be open. Enter/Space or tap toggles; Escape closes. Later stations move down, and route connectors grow with their rows. Keep the selected station when switching between desktop and phone presentations. All essential blockers, dates and required actions stay visible outside supplementary details.
 ```
 
-**Motion:** replace “There are no decorative entrance flourishes” with “The sole
-exception is Full Case Journey's one-time route entrance.” Append:
+**Motion:** replace “There are no decorative entrance flourishes” with “The sole exception is Full Case Journey's one-time route entrance.” Append:
 
 ```md
-Full Case Journey may draw its already-travelled line once on initial case
-entry, over 560ms ease-out, never more than 600ms. Do not replay on hover, tab
-changes, panel opening, saved updates or snapshot refresh. Future route,
-drawings, detour and current marker stay still. No pulsing or looping. Under
-prefers-reduced-motion: reduce, render the final line immediately; disable the
-entrance entirely. Phone detail expansion uses normal flow without height
-animation.
+Full Case Journey may draw its already-travelled line once on initial case entry, over 560ms ease-out, never more than 600ms. Do not replay on hover, tab changes, panel opening, saved updates or snapshot refresh. Future route, drawings, detour and current marker stay still. No pulsing or looping. Under prefers-reduced-motion: reduce, render the final line immediately; disable the entrance entirely. Phone detail expansion uses normal flow without height animation.
 ```
 
 **App Shell / Screen Density:** append this route-specific block:
@@ -1285,34 +784,13 @@ animation.
 ```md
 ### Full Case Page
 
-`/bookings/:id` uses a solid page ground. Keep unit/project/stage above a
-Display/Page buyer h1 (Geist 600, 24/32, -2%); price and booking date follow.
-The current wait and next action lead the summary, followed by the roadmap. The
-four work views are Overview, Messages, History and Tasks. All loan, legal and
-sales events remain in one filterable History view; do not place empty track
-cards before operational detail. Group team, financing risk and buyer response
-in Case Details. Keep required document obligations visible in the summary and
-preserve closed-case restrictions.
+`/bookings/:id` uses a solid page ground. Keep unit/project/stage above a Display/Page buyer h1 (Geist 600, 24/32, -2%); price and booking date follow. The current wait and next action lead the summary, followed by the roadmap. The four work views are Overview, Messages, History and Tasks. All loan, legal and sales events remain in one filterable History view; do not place empty track cards before operational detail. Group team, financing risk and buyer response in Case Details. Keep required document obligations visible in the summary and preserve closed-case restrictions.
 
-Below 720px, use 16px page gutters, a stacked summary, 48px tab row with 13/18
-medium labels, and the vertical roadmap/disclosures. Keep Record An Update and
-Paste A Message visible when permitted. Bank rows place identity in column 1,
-status in column 2 with intrinsic width, and dates beneath; status pills never
-stretch across a row. Every daily capability is at most one action away. Verify
-390px and 320px without page-level horizontal scroll. Phone form fields may use
-the existing 16/24 step at regular weight to avoid input zoom; this introduces
-no new type size.
+Below 720px, use 16px page gutters, a stacked summary, 48px tab row with 13/18 medium labels, and the vertical roadmap/disclosures. Keep Record An Update and Paste A Message visible when permitted. Bank rows place identity in column 1, status in column 2 with intrinsic width, and dates beneath; status pills never stretch across a row. Every daily capability is at most one action away. Verify 390px and 320px without page-level horizontal scroll. Phone form fields may use the existing 16/24 step at regular weight to avoid input zoom; this introduces no new type size.
 ```
 
-**Floating Panel:** add the case use to the existing component rather than
-defining another overlay:
+**Floating Panel:** add the case use to the existing component rather than defining another overlay:
 
 ```md
-Case actions reuse the floating Sheet: inset 16px, maximum width 720px, 6px
-radius, solid card fill, Overlay elevation and existing scrim/blur. It hosts
-full record-update, message-intake and What To Do interfaces. Retain every form
-field, permission and error state. Keep long content scrollable inside; trap
-focus and return it to the opening trigger. Use motion/slow entry; remove
-translation under reduced motion. No new glass treatment or separate case-modal
-primitive is introduced.
+Case actions reuse the floating Sheet: inset 16px, maximum width 720px, 6px radius, solid card fill, Overlay elevation and existing scrim/blur. It hosts full record-update, message-intake and What To Do interfaces. Retain every form field, permission and error state. Keep long content scrollable inside; trap focus and return it to the opening trigger. Use motion/slow entry; remove translation under reduced motion. No new glass treatment or separate case-modal primitive is introduced.
 ```
