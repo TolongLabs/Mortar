@@ -15,11 +15,20 @@
  */
 
 import { useState } from 'react'
-import { simNow, type Booking, type CaseEvent, type Extraction, type Message, type SenderRole } from '@mortar/core'
+import {
+  simNow,
+  type Booking,
+  type CaseEvent,
+  type Extraction,
+  type LoanApplication,
+  type Message,
+  type SenderRole
+} from '@mortar/core'
 import { JevTag } from '@/components/case/JevTag'
 import { DOCUMENT_LABELS, EXTRACTED_EVENT_LABELS, SENDER_ROLE_LABELS } from './labels'
 import { DateField } from './DateField'
-import { ApiError, postMessage } from '@/lib/api'
+import { ApiError, postMessage, reviewEvent } from '@/lib/api'
+import { DECISION_TOASTS, ProposalBlock } from './MessagesPanel'
 import { notify } from '@/components/ui/toastConfig'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -56,7 +65,8 @@ export function AddMessageForm({
   onAdded,
   collapsible = false,
   bare = false,
-  onReview
+  applications,
+  reviewer
 }: {
   booking: Booking
   /** The latest application's banker, used to prefill the sender name. */
@@ -72,8 +82,9 @@ export function AddMessageForm({
   collapsible?: boolean
   /** Inside the case panel, whose title already names the form: no heading or divider of its own. */
   bare?: boolean
-  /** Inside the case panel, where the proposal is not on screen: opens it in Messages. */
-  onReview?: () => void
+  /** Inside the case panel, where the proposal is not on screen: with both, Confirm, Dispute and Dismiss show here. */
+  applications?: readonly LoanApplication[]
+  reviewer?: string
 }) {
   const [role, setRole] = useState<SenderRole>('buyer')
   const [open, setOpen] = useState(false)
@@ -88,6 +99,7 @@ export function AddMessageForm({
   const [result, setResult] = useState<{ message: Message; extraction: Extraction; event: CaseEvent | null } | null>(
     null
   )
+  const [reviewing, setReviewing] = useState(false)
 
   const time = normalTime(sentTime)
 
@@ -231,7 +243,7 @@ export function AddMessageForm({
         >
           {pending ? 'Sending…' : 'Add Message'}
         </Button>
-        {result && (
+        {result && !(result.event && reviewer) && (
           <p className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
             <JevTag meta={result.extraction.meta} />
             <span>
@@ -239,16 +251,33 @@ export function AddMessageForm({
               {result.extraction.document.value !== 'none'
                 ? ` · ${DOCUMENT_LABELS[result.extraction.document.value]}`
                 : ''}
-              {result.event && !onReview ? ' — Review The Proposal Above.' : ''}
+              {result.event ? ' — Review The Proposal Above.' : ''}
             </span>
-            {result.event && onReview ? (
-              <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-[13px]" onClick={onReview}>
-                Review It In Messages
-              </Button>
-            ) : null}
           </p>
         )}
       </div>
+      {result?.event && reviewer && (
+        <ProposalBlock
+          body={result.message.body}
+          bookingDate={booking.bookingDate}
+          referenceDate={referenceDate}
+          extraction={result.extraction}
+          proposal={result.event}
+          applications={applications ?? []}
+          pending={reviewing}
+          onReview={(eventId, decision, appointmentOn) => {
+            setReviewing(true)
+            reviewEvent(eventId, { decision, reviewer, appointmentOn })
+              .then(async (event) => {
+                setResult((r) => r && { ...r, event })
+                notify.success(DECISION_TOASTS[decision])
+                await onAdded()
+              })
+              .catch((e) => notify.error(e instanceof ApiError ? e.message : 'Something Went Wrong. Try Again.'))
+              .finally(() => setReviewing(false))
+          }}
+        />
+      )}
     </>
   )
 

@@ -30,7 +30,7 @@ import { DateField } from './DateField'
 
 type Decision = 'confirm' | 'dispute' | 'dismiss'
 
-const DECISION_TOASTS: Record<Decision, string> = {
+export const DECISION_TOASTS: Record<Decision, string> = {
   confirm: 'Proposal confirmed.',
   dispute: 'Proposal marked as disputed.',
   dismiss: 'Proposal dismissed.'
@@ -164,7 +164,7 @@ export function dayInBody(body: string): string {
   return d.toISOString().slice(0, 10)
 }
 
-function ProposalBlock({
+export function ProposalBlock({
   body,
   bookingDate,
   referenceDate,
@@ -394,22 +394,24 @@ export function MessagesPanel({
           <p className="text-sm text-muted-foreground">No Messages Yet.</p>
         ) : (
           <ul className="divide-y divide-border">
-            {messages.map((message) => {
-              const extraction = extractions.get(message.id) ?? null
-              return (
-                <MessageItem
-                  key={message.id}
-                  message={message}
-                  extraction={extraction}
-                  proposal={currentProposal(events, message.id, extraction)}
-                  applications={applications}
-                  reviewer={reviewer}
-                  bookingDate={bookingDate}
-                  referenceDate={referenceDate}
-                  onChanged={onChanged}
-                />
-              )
-            })}
+            {[...messages]
+              .sort((a, b) => b.sentAt.localeCompare(a.sentAt) || b.id.localeCompare(a.id))
+              .map((message) => {
+                const extraction = extractions.get(message.id) ?? null
+                return (
+                  <MessageItem
+                    key={message.id}
+                    message={message}
+                    extraction={extraction}
+                    proposal={currentProposal(events, message.id, extraction)}
+                    applications={applications}
+                    reviewer={reviewer}
+                    bookingDate={bookingDate}
+                    referenceDate={referenceDate}
+                    onChanged={onChanged}
+                  />
+                )
+              })}
           </ul>
         )}
         {footer}
