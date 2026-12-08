@@ -111,7 +111,7 @@ Figma's own skills for its MCP server, at https://github.com/figma/mcp-server-gu
 
 ## Hand-vendored skills
 
-`principles`, `blast-radius`, `no-comments`, `observability-and-instrumentation`, `shipping-and-launch`, and `security-and-hardening` are not in `skills-lock.json`. They were adapted by hand, so the house style covers them. `.agents/skills/README.md` says when to reach for each, and `.agents/skills/.pstack-provenance` (the first three) and `.agents/skills/.addyosmani-provenance` (the last three) record where each came from and every local change. Mortar has no `verify` skill: `bun run verify` and running the app with `bun run dev` are the proof.
+`principles`, `blast-radius`, `no-comments`, `create-verification-skill`, `maintain-verification-skill`, `observability-and-instrumentation`, `shipping-and-launch`, and `security-and-hardening` are not in `skills-lock.json`. They were adapted by hand, so the house style covers them. `.agents/skills/README.md` says when to reach for each, and `.agents/skills/.pstack-provenance` (the first five) and `.agents/skills/.addyosmani-provenance` (the last three) record where each came from and every local change. Mortar has no `verify` skill: `bun run verify` and running the app with `bun run dev` are the proof.
 
 ## pbakaus/impeccable
 
