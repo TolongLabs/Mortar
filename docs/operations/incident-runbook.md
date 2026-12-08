@@ -12,6 +12,7 @@ Contents:
 1.  [Open a bug issue](#open-a-bug-issue)
 1.  [Failed deploy](#failed-deploy)
 1.  [Red CI on main](#red-ci-on-main)
+1.  [A green merge does not deploy](#a-green-merge-does-not-deploy)
 1.  [Database will not connect](#database-will-not-connect)
 1.  [Mortar AI keys missing or rate-limited](#mortar-ai-keys-missing-or-rate-limited)
 
@@ -84,6 +85,16 @@ Render auto-deploys `main` only after `.github/workflows/ci.yml` passes, so a re
 - Do not disable a lint rule, test, or hook to make `CI` green.
 
 **Over when.** The latest `CI` run on `main` is green and `/api/health` shows the updated `commit`.
+
+## A green merge does not deploy
+
+`CI` is green on `main` and `/api/health` still names an older commit after ten minutes.
+
+1.  **Check that Render saw the push:** `render deploys list srv-daskfqnpn0mc738qj1bg` shows no deploy for the commit.
+1.  **Check the build filter:** a commit that changes only `docs/**` or `**/*.md` is skipped on purpose.
+1.  **Check the GitHub App:** in the TolongLabs organization, Settings, GitHub Apps, Render, Configure, `Mortar` must be in the repository list. Without it Render receives no push and no check result, and deploys nothing.
+1.  **Check the repository URL:** the service must point at `https://github.com/TolongLabs/Mortar`, not a former owner's URL.
+1.  **Deploy by hand meanwhile:** Manual Deploy in the dashboard, then check `/api/health` for the commit.
 
 ## Database will not connect
 
