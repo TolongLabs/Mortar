@@ -6,6 +6,10 @@ Read each document when its row applies. Paths are from the repo root.
 | ----------------------------------------------------------------------- | --------------------------------------------- |
 | Understanding product context, personas, business case and the pilot    | `docs/PRODUCT.md`                             |
 | Proposing a feature, or checking user stories and acceptance criteria   | `docs/PRD.md`                                 |
+| Learning what each persona sees and clicks, screen by screen            | `docs/USER-GUIDE.md`                          |
+| Checking local, CI and live configuration                              | `docs/operations/environments.md`             |
+| Watching health, logs and workflows, and naming the gaps               | `docs/operations/monitoring.md`               |
+| Working with the schema, databases, resets and retention               | `docs/operations/database.md`                 |
 | Inspecting technical architecture, data model, APIs and deployment      | `docs/TRD.md`                                 |
 | Deleting data, or deploying with real buyer data                        | `docs/TRD.md#data-retention`                  |
 | Finding how a piece works, where a rule is enforced, or a contract      | `docs/architecture/README.md`                 |

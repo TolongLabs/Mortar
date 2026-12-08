@@ -1,0 +1,143 @@
+# User Guide
+
+What each persona sees and does in Mortar, in the order a booking travels from intake to signed SPA. All data in the app is synthetic; identity numbers use `000000-00-XXXX` and phone numbers use `+60 00-000 XXXX` (`packages/core/src/sim/names.ts`).
+
+Contents:
+
+1.  [Signing in and switching profile](#signing-in-and-switching-profile)
+1.  [Add Bookings](#add-bookings)
+1.  [Today](#today)
+1.  [Bookings and the case page](#bookings-and-the-case-page)
+1.  [Upload A Document](#upload-a-document)
+1.  [Sales Chart](#sales-chart)
+1.  [Legal](#legal)
+1.  [Forecast](#forecast)
+1.  [Team](#team)
+1.  [Settings](#settings)
+1.  [Ask Mortar AI](#ask-mortar-ai)
+
+## Signing in and switching profile
+
+1. Open `/sign-in`. `Email` and `Password` are disabled; the only working control is the demo profile picker.
+2. Under `Sign In As`, pick one of the five named profiles: `Nurul Aina` or `Farah Izzati` (Sales Admin), `Tan Mei Ling` (Loan Admin), `Arvind Raj` (Legal Admin), or `Robert Khoo` (Manager) (`packages/core/src/profiles.ts`).
+3. Select `Sign In As Guest`. The app lands on that persona's home: `/chase` for Sales Admin and Manager, `/bookings` for Loan Admin, `/legal` for Legal Admin (`frontend/src/lib/persona.tsx`).
+4. The note under the picker states the access rule: `Access to all cases` for the Manager, `Access to your assigned cases only` for everyone else.
+5. Switch profile later from the header. The choice persists in `localStorage` under `mortar.profile`, so a workstation reopens with the same named profile (`frontend/src/lib/persona.tsx`).
+
+**Notes:** The sidebar lists only the pages the active persona can open, and the route guard enforces the same map (`PERSONA_PAGES` in `frontend/src/lib/persona.tsx`). The case page (`/bookings/:id`) is open to every persona.
+
+## Add Bookings
+
+Who can open it: Sales Admin, Manager (`/import` in `frontend/src/App.tsx`).
+
+1. Open `Add Bookings` from the sidebar. The page opens on the `Upload A Sheet` tab; `Demo Entry` types rows in made-up buyer finances by hand instead.
+2. In the `Booking Sheet` card, drop a file onto `Drop A File Here, Or Pick One`. The sheet is read in the browser; only the rows you import are sent to Mortar.
+3. The `What The Sheet Needs` card lists the required columns: Unit, Buyer Name, IC Number, Phone, Price, Booking Date and Gross Monthly Income, plus optional Monthly Commitments, Properties Owned, Project, Sales Agent and Solicitor. Use `Download The Excel Template` or `Or The CSV Version` for the expected shape.
+4. Each row is shown with what is wrong with it. Rows with problems carry `To Review`; when every row is ready the page shows `All Ready`.
+5. Select the import action to send the ready rows as one batch to `POST /api/bookings/import`. A unit an open booking already holds is refused here and again on the server (`frontend/src/pages/ImportPage.tsx`).
+6. The confirmation card can undo the batch while none of its bookings has moved on (`frontend/src/components/import/ImportedCard.tsx`).
+
+**Notes:** `Demo Entry` fills in made-up buyer finances and never opens first. `Booking Settings` on the `Demo Entry` tab shows the current project, unit range and default law firm with a `View Settings` link.
+
+## Today
+
+Who can open it: every persona (`/chase` in `frontend/src/App.tsx`). Sales Admin and Manager see the whole chase; Loan Admin and Legal Admin open on their own desk.
+
+1. Read the figures strip first: stalled counts and `Stalled Booking Value` (full booking prices of stalled bookings, not a loss estimate or collected revenue), plus your tasks due today.
+2. Work the `Actions` view (`Recommended Actions`). Each card names the booking, what blocks it, and the next step; `Create Task` raises that step as a task, and the unit and buyer name open the same case panel the ledger uses.
+3. Where Mortar AI disagrees with the rule-based step, the card shows the alternative as one muted line starting `Mortar AI Suggests`. Select the ask control (`Ask Mortar AI again`) to re-check one booking; if Mortar AI cannot be reached the card keeps the usual step and warns once.
+4. Open `Your Tasks` for tasks assigned to you, with a Mine/Everyone switch, and `Recent Bookings` for bookings created in the last seven days.
+5. Managers see a different desk: `Decisions` (overdue cases still waiting on a follow-up, with `Request Follow-Up`) and `Follow-Ups` (open follow-ups and cases with `No Update Yet`), under `Overdue Cases`, `Stalled Booking Value` and the busiest desk (`frontend/src/pages/ChasePage.tsx`).
+6. Filter with `Risk` (`All Risk`, `Low Risk`, `Medium Risk`, `High Risk`) and `Desk` (`All Desks`, `Sales`, `Sales Admin`, `Loan Admin`, `Legal Admin`).
+
+**Notes:** The queue ranks missed SPA appointments first, then updates awaiting review, then longest time without an update, booking value and age. A recommendation with an open task already covering it leaves the queue. Every list is complete; nothing folds behind a Show More.
+
+## Bookings and the case page
+
+Who can open the ledger: every persona (`/bookings`). The case page (`/bookings/:id`) is open to every persona.
+
+1. The ledger opens on the `Active` tab; `Closed` holds `disbursed`, `cancelled` and `lapsed` bookings (`spa_signed` stays Active because its legal file is still open). Closed never leaves the database under the 7-year rule; it only leaves the Active list.
+2. Narrow the list with search and the filters for stage, holder, risk, `Stalled Only` and the no-recent-update flag. A Team row can open the ledger pre-filtered to one follow-up owner or to stalled cases only.
+3. Select a row to open its quick view over the table; `Open Case` (or the unit link) opens the full case page.
+4. On the `Closed` tab, `Export To Excel` downloads exactly what the tab currently shows. The export never includes IC or phone numbers (`frontend/src/components/bookings/closedExport.ts`).
+5. `Add Booking` enters one booking by hand, validated the same way an imported sheet row is.
+6. On the case page, the header names the booking with `Record An Update` and `Paste A Message` at the right. One summary card names who holds the case, the next step and its owner, with the illustrated booking journey beneath.
+7. Four views hold the record: `Overview` (bank applications, the latest message, Case Details), `Messages` (with Mortar AI readings to review), `History` (the evidence log by loan, legal and sales tracks) and `Tasks`.
+8. In `Messages`, each reading carries `Confirm`, `Dispute` or `Dismiss`; low-confidence reads carry a `Needs Review` marker and collapse into `Readings To Review`. In `Paste A Message`, pick `Sender Role` and `Sender Name`, then `Add Message`; confirming a reading posts it as a proposal for a person to confirm, never as a fact.
+
+**Notes:** `DELETE /api/bookings/:id` refuses once a booking has moved past its initial `booked` event, and `POST /api/imports/:id/undo` removes an import batch only while none of its bookings has progressed (`server/db/index.ts`).
+
+## Upload A Document
+
+Who can open it: every persona (`/documents/upload` in `frontend/src/App.tsx`).
+
+1. Open `Upload Document`. The page states that Mortar reads the file and, when the match is clear, updates the booking for you; matching only searches bookings you can open.
+2. Drop a file onto `Drop A File Here, Or Pick One` or pick one with the file control. Accepted types are PDF, JPG, PNG or Word (`.docx`), up to 15 MB; anything else is refused in the browser with `Upload a JPG, PNG, PDF or Word file` and nothing is sent.
+3. Read the result card: `Updated Automatically` (clear match, applied with `Undo` available for 24 hours), `Needs Your Check` (matched but uncertain, with `Confirm`, `Pick Another Booking` or `Dismiss`), or `Could Not Match` (with `Upload Another`).
+4. Select `Open Booking` to see the updated case. `Dismiss` removes the file bytes at once and leaves a metadata stub.
+
+**Notes:** Files that can never be read (type, size) are refused before upload in plain words. AI-assisted reads only ever stage proposals for a person to confirm (`ai: true` caps at proposal in `packages/core/src/documents/decide.ts`).
+
+## Sales Chart
+
+Who can open it: every persona (`/sales-chart` in `frontend/src/App.tsx`).
+
+1. Open `Sales Chart`. Four figures summarize the project, then the legend, the chart, and a readout of the unit under the pointer.
+2. Switch `Building` and `Grid` views. `Building` needs WebGL; when the browser cannot draw 3D the page says so and the grid shows the same units.
+3. Filter by block, floor, availability state and sales agent (the filters in `frontend/src/components/sales-chart/salesChart.ts`).
+4. Select a unit to raise its island with its overview; `Open Case` brings up the same case panel Today and Bookings use.
+
+**Notes:** The grid and the building read the same unit answers, so the counts match. The scene renders on demand.
+
+## Legal
+
+Who can open it: Legal Admin, Manager (`/legal` in `frontend/src/App.tsx`). Legal Admin lands here after signing in.
+
+1. Read the figures: `Awaiting SPA` (approved loan, no signed SPA), `Past The Threshold` (bookings that tripped a legal stall rule), `Longest Wait` (days since approval on the oldest case) and `Value Held` (full prices, not a loss).
+2. Work the queue table: how long each case has sat, which panel firm holds it, and what it is holding up. Cases past the threshold sort first.
+3. Read `Panel Load` for how the waiting cases split across panel firms (`frontend/src/components/legal/FirmLoadCard.tsx`).
+
+**Notes:** This desk exists because the stretch between `lo_issued` and a signed SPA had no clock on it; the forecast's 30-day horizon hides the longest-sitting cases.
+
+## Forecast
+
+Who can open it: every persona (`/forecast` in `frontend/src/App.tsx`).
+
+1. Read the answer cards: `Estimated SPAs By Booking Day 30`, `Estimated Signing Range` and `Bookings In The Estimate`, as of the reference date named under the title.
+2. When history is too thin, the page says the booking-day-30 estimate is unavailable because there is not enough resolved booking history; the operational reports stay available.
+3. Use the reports below: upcoming, overdue and date-missing signings with an `Expected` column; the cohort table (`Booked From`, `Booked To`, `Enrolled`, `Signed By Day 30`, `Signed Later`, `Exited`, `Still Unsigned`); and the medians (`Median Booking-To-SPA`, `Median Approval-To-SPA`) (`frontend/src/components/forecast/ForecastReports.tsx`).
+4. Reach (whose history counts) follows the persona: Manager sees all, Sales Admin keeps their own, Loan and Legal hold a booking only while it is theirs to move (`frontend/src/pages/ForecastPage.tsx`).
+
+**Notes:** Every figure is computed from recorded bookings through `forecastInsights()` in `packages/core`; unconfirmed events, post-cutoff history and placeholder assumptions never feed it.
+
+## Team
+
+Who can open it: Manager only (`/team` in `frontend/src/App.tsx`; `/manager` redirects here).
+
+1. Read the four figures: `Open Bookings`, `Overdue Cases`, `Stalled Booking Value` (full prices, never a loss) and `Estimated SPAs By Booking Day` with its horizon. Each figure links into the view behind its number.
+2. Read the desks table: one row per staff profile, most overdue first, counting the open bookings whose next move sits with that person (`currentCaseAssignee` in `packages/core/src/profiles.ts`).
+3. Columns are `Stalled`, `Overdue`, `Longest Wait`, `Stalled Booking Value` and `Open Tasks`; money beside a name is the full price of the stalled cases that person follows up.
+4. Select a row to open Bookings narrowed to that person's bookings (`?waitingOn=<profile id`); the stalled-value figure narrows to `?stalled=1`.
+
+**Notes:** The follow-up owner owns the chase, not the delay; the stalled-value definition sits one hover away wherever the two meet (`STALLED_VALUE_DEFINITION` in `frontend/src/components/chase/TodayRail.tsx`).
+
+## Settings
+
+Who can open it: every persona (`/settings`). Only a Manager profile can save or run demo data actions; the buttons are disabled for other personas (`frontend/src/components/settings/DemoDataCard.tsx`).
+
+1. In the `Demo Data` card, `Add Demo Data` loads the canonical synthetic dataset (148 bookings plus applications, events, messages, playbooks and precomputed answers) and `Delete Demo Data` removes it after the `Delete Demo Data?` confirmation. The card states `Only A Manager Can Add Or Delete Shared Demo Data`.
+2. In `Project Settings`, set the project name, blocks, unit range, numbering (`plain` or `skip-four`, where floors or units containing `4` become `3A`, `13A`, `23A` or `03A`), layouts and the default law firm, then save (`Project Settings Saved`). Only a Manager save persists (`PUT /api/settings` in `server/src/app.ts`).
+3. In `Layouts`, upload or replace a DXF floor plan per layout (`Choose a DXF file`); in the renovation card, name each package, set its price in RM and furniture set, or remove it.
+4. In `System Status`, read whether each engine is `Configured` or `Missing`: `Mortar AI Readings` (Jev) and `Ask Mortar AI` (Gemini) (`frontend/src/components/settings/HealthCard.tsx`).
+
+**Notes:** Visitor-created bookings and their records survive Delete Demo Data; any visitor work attached directly to a demo booking is deleted with it so the next Add restores the canonical fixtures (`server/db/reset.ts`). Any server holding real data must set `MORTAR_DEMO_RESET=off` (or `false`, `0`, `no`), which turns both demo endpoints to `403` (`server/src/util.ts`).
+
+## Ask Mortar AI
+
+Who can open it: every signed-in persona, from the top bar on any page.
+
+1. Select `Ask Mortar AI` in the top bar (or press its shortcut). The panel opens with the current case as context when opened from a case page.
+2. Type into `Ask about your bookings` and send. Suggested questions offer starting points; the conversation is grounded in the signed-in profile's scoped snapshot, so it answers only from bookings that profile can open.
+3. When `GEMINI_API_KEY` is missing or the engine fails, the endpoint answers `503` `{ fallback: true }` and the panel falls back to scripted `askBrain` answers over the same snapshot (`frontend/src/components/brain/AskPanel.tsx`).
+
+**Notes:** Ask Mortar AI reads through five read-only tools and cannot change case state; every status change still needs a person to confirm it (`server/src/assistant/`). On Gemini's free tier, use it with simulated demo data only; real buyer data needs a paid tier or Vertex AI under a data processing agreement (`.env.example`).
