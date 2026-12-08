@@ -6,13 +6,13 @@
 
 import { useMemo } from 'react'
 import { SPA_APPOINTMENT_MISSED } from '@mortar/core'
-import type { CaseSummary, OwnerRole, Snapshot, StaffProfile, Task } from '@mortar/core'
+import type { Booking, CaseSummary, OwnerRole, Snapshot, StaffProfile, Task } from '@mortar/core'
 import { DESK_LABELS, DESK_OF_ROLE } from '@/components/people/RoleLabel'
-import { nextStepFor } from '@/components/case/nextStep'
+import { nextStepFor, type NextStep } from '@/components/case/nextStep'
 import { managerQueue } from '@/components/manager/managerQueue'
 import { useCases, useSnapshot } from '@/lib/data'
 import { PERSONA_DESK_ROLE, usePersona, type Persona } from '@/lib/persona'
-import { NEXT_ACTION_LABELS } from './chase'
+import { NEXT_ACTION_LABELS, ownerName as resolveOwnerName } from './chase'
 
 /**
  * The owner filter Today opens on. Sales Admin coordinates every booking to a
@@ -135,4 +135,29 @@ export function useTodayFigures(): [TodayFigure, TodayFigure] | null {
       }
     ]
   }, [snapshot, cases, profile])
+}
+
+/** Whether an open task is the very step (action and owner) the case now needs. */
+export function matchesSuggestedTask(task: Task, booking: Booking, step: NextStep): boolean {
+  const normalizeRole = (role: OwnerRole) => (role === 'sales' ? 'sales_admin' : role)
+  return (
+    task.bookingId === booking.id &&
+    task.action === step.action &&
+    task.ownerName === resolveOwnerName(step.ownerRole, booking) &&
+    normalizeRole(task.ownerRole) === normalizeRole(step.ownerRole)
+  )
+}
+
+/**
+ * A booking's open tasks against its current step: the soonest-due task for
+ * that step (which covers it) and how many open tasks are for something else.
+ */
+export function coverOfStep(tasks: readonly Task[], booking: Booking, step: NextStep) {
+  let openTask: Task | null = null
+  let otherOpen = 0
+  for (const task of tasks) {
+    if (!matchesSuggestedTask(task, booking, step)) otherOpen++
+    else if (!openTask || task.dueOn < openTask.dueOn) openTask = task
+  }
+  return { openTask, otherOpen }
 }

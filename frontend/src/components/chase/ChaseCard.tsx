@@ -39,6 +39,7 @@ export function ChaseCard({
   step,
   alternativeStep,
   openTask = null,
+  otherOpen = 0,
   suggesting,
   creating,
   onInspect,
@@ -51,7 +52,10 @@ export function ChaseCard({
   step: NextStep
   /** Mortar AI's differing move, when there is one. */
   alternativeStep?: NextStep
+  /** The open task that already covers `step`. */
   openTask?: Task | null
+  /** Open tasks for a different step; they do not cover this one. */
+  otherOpen?: number
   suggesting?: boolean
   creating?: boolean
   tourTarget?: string
@@ -131,18 +135,25 @@ export function ChaseCard({
                   </span>
                 </p>
               ) : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="max-md:mr-auto"
-                  aria-label={`Create Task For ${booking.unit}`}
-                  disabled={creating}
-                  onClick={() => onCreateTask(step)}
-                >
-                  <Plus aria-hidden="true" />
-                  {creating ? 'Creating…' : 'Create Task'}
-                </Button>
+                <>
+                  {otherOpen > 0 ? (
+                    <span className="mr-1 text-[13px] text-muted-foreground max-md:mr-auto">
+                      {otherOpen} Other {otherOpen === 1 ? 'Task' : 'Tasks'} Open
+                    </span>
+                  ) : null}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="max-md:mr-auto"
+                    aria-label={`Create Task For ${booking.unit}`}
+                    disabled={creating}
+                    onClick={() => onCreateTask(step)}
+                  >
+                    <Plus aria-hidden="true" />
+                    {creating ? 'Creating…' : 'Create Task'}
+                  </Button>
+                </>
               )}
               <span className="flex items-center gap-1">
                 <AskAgain unit={booking.unit} suggesting={suggesting} onSuggest={onSuggest} />

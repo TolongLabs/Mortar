@@ -24,6 +24,9 @@ import { useSearchParams } from 'react-router-dom'
 import { AlertTriangle, ClipboardList, HelpCircle, Search, Trash2, ListPlus, Download, X } from 'lucide-react'
 import { DEMO_PROFILES, ballInCourt, currentCaseAssignee, type EventKind, type Stage, type Task } from '@mortar/core'
 import { useCases, useSnapshot } from '@/lib/data'
+import { coverOfStep } from '@/components/chase/today'
+import { NEXT_ACTION_LABELS } from '@/components/chase/chase'
+import { nextStepFor } from '@/components/case/nextStep'
 import { usePersona, type Persona } from '@/lib/persona'
 import { DESK_OF_PERSONA, RoleLabel } from '@/components/people/RoleLabel'
 import { STAGE_LABELS } from '@/components/case/StagePill'
@@ -144,13 +147,11 @@ export function BookingsPage() {
 
   const signalsByBooking = useMemo(() => new Map((snapshot?.signals ?? []).map((s) => [s.bookingId, s])), [snapshot])
 
-  /** Each booking's open task due soonest, for the Task column. */
-  const openTaskByBooking = useMemo(() => {
-    const map = new Map<string, Task>()
+  /** Each booking's open tasks, for the Task column. */
+  const openTasksByBooking = useMemo(() => {
+    const map = new Map<string, Task[]>()
     for (const task of snapshot?.tasks ?? []) {
-      if (task.status !== 'open') continue
-      const held = map.get(task.bookingId)
-      if (!held || task.dueOn < held.dueOn) map.set(task.bookingId, task)
+      if (task.status === 'open') map.set(task.bookingId, [...(map.get(task.bookingId) ?? []), task])
     }
     return map
   }, [snapshot])
@@ -170,7 +171,11 @@ export function BookingsPage() {
           summary,
           signals: signalsByBooking.get(booking.id) ?? null,
           confirmedKinds: confirmedKinds.get(booking.id) ?? new Set<EventKind>(),
-          openTask: openTaskByBooking.get(booking.id) ?? null,
+          ...coverOfStep(
+            openTasksByBooking.get(booking.id) ?? [],
+            booking,
+            nextStepFor(booking, summary, NEXT_ACTION_LABELS).defaultStep
+          ),
           stalled,
           live,
           closed
@@ -184,7 +189,7 @@ export function BookingsPage() {
           b.summary.daysSinceEvidence - a.summary.daysSinceEvidence ||
           a.booking.id.localeCompare(b.booking.id)
       )
-  }, [snapshot, cases, confirmedKinds, signalsByBooking, openTaskByBooking])
+  }, [snapshot, cases, confirmedKinds, signalsByBooking, openTasksByBooking])
 
   // Active and Closed are two separate ledgers sharing one filter/sort state
   // (issue #23): a closed booking is never deleted, per the 7-year retention

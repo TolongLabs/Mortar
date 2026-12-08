@@ -27,6 +27,7 @@ export function TaskCell({
   booking,
   summary,
   openTask,
+  otherOpen = 0,
   referenceDate,
   onChanged
 }: {
@@ -34,6 +35,8 @@ export function TaskCell({
   summary: CaseSummary
   /** The open task due soonest, when there is one. */
   openTask: Task | null
+  /** Open tasks for a different step; they do not cover the current one. */
+  otherOpen?: number
   /** The desks' today; a new task falls due from it. */
   referenceDate: string
   onChanged: () => Promise<void>
@@ -78,7 +81,7 @@ export function TaskCell({
     }
   }
 
-  return (
+  const button = (
     <Button
       type="button"
       variant="ghost"
@@ -98,5 +101,15 @@ export function TaskCell({
       <Plus aria-hidden="true" />
       {adding ? 'Adding…' : 'Add Task'}
     </Button>
+  )
+  if (!otherOpen) return button
+  // The Task column is a fixed 108px, so the note is one small truncating line.
+  return (
+    <div className="flex min-w-0 flex-col items-start">
+      {button}
+      <span className="max-w-full truncate px-2 text-[11px] leading-4 text-muted-foreground">
+        {otherOpen} Other {otherOpen === 1 ? 'Task' : 'Tasks'} Open
+      </span>
+    </div>
   )
 }
