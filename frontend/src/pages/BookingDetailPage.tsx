@@ -297,7 +297,14 @@ export function BookingDetailPage() {
                     onChanged={onChanged}
                   />
                 ),
-                history: <CaseHistory events={data.events} track={track} onTrackChange={(t) => show('history', t)} />,
+                history: (
+                  <CaseHistory
+                    events={data.events}
+                    applications={data.summary.applications}
+                    track={track}
+                    onTrackChange={(t) => show('history', t)}
+                  />
+                ),
                 tasks: <TasksPanel tasks={data.tasks} referenceDate={referenceDate} onChanged={onChanged} />
               }}
             />
