@@ -18,7 +18,7 @@ RUN bun run build
 FROM oven/bun:1.4.2-alpine AS dwg
 ARG LIBREDWG_VERSION=0.15
 ARG LIBREDWG_SHA256=fa24ad4798fcb68ac3432bc6658f037a58d094bde764fa2ca32d86a25266b48d
-RUN apk add --no-cache build-base curl xz
+RUN apk add --no-cache build-base curl pkgconf xz
 WORKDIR /src
 RUN curl --fail --location --silent --show-error --output libredwg.tar.xz \
       "https://github.com/LibreDWG/libredwg/releases/download/${LIBREDWG_VERSION}/libredwg-${LIBREDWG_VERSION}.tar.xz" \
