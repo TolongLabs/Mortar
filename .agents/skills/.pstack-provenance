@@ -12,8 +12,6 @@ pieces were taken:
                                  one reference file per principle
   no-comments                    + .claude/agents/comment-sicko.md
   blast-radius
-  create-verification-skill      (with references/feature-map-example/)
-  maintain-verification-skill
 
 Local changes:
 
@@ -38,17 +36,11 @@ Local changes:
 - blast-radius/SKILL.md: model-invocable. how/why became reading the code, gh pr view and git log.
   arena became a second opinion from the codex:codex-rescue agent, so upstream's "more than one
   model" wording does not apply. The unslop line was dropped.
-- create-verification-skill/SKILL.md: output moved from .cursor/skills/verify-<app>/ to
-  .agents/skills/verify/ with a .claude/skills/ symlink, named verify rather than verify-<app> and
-  kept model-invocable, because a project skill named verify replaces Claude Code's bundled /verify
-  and Claude Code runs it before each commit. Em dashes became commas, colons or
-  periods. Still user-invoked.
-- maintain-verification-skill/SKILL.md: target moved to .agents/skills/verify/. Em dashes became
-  colons, commas or parentheses. Still user-invoked.
+
+
 - .claude/agents/comment-sicko.md: name "Comment Sicko" became "comment-sicko" (Claude Code agent
   names are lowercase-hyphen), description extended, tools listed. /how and /why became call-site
   tracing plus git history. Body otherwise unchanged.
-- references/feature-map-example/*: unchanged.
 
 Upgrade: diff the pinned SHA against upstream main for the paths above, apply what matters
 (for the held principles, only an edit that adds or rewrites reasoning, not one that deletes it),

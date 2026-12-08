@@ -111,7 +111,7 @@ Figma's own skills for its MCP server, at https://github.com/figma/mcp-server-gu
 
 ## Hand-vendored skills
 
-`principles`, `blast-radius`, `no-comments`, `create-verification-skill` and `maintain-verification-skill` are not in `skills-lock.json`. They were adapted by hand, so the house style covers them. `.agents/skills/README.md` says when to reach for each, and `.agents/skills/.pstack-provenance` records where each came from and every local change. This repo has no `verify` skill of its own yet: `/create-verification-skill` generates it.
+`principles`, `blast-radius` and `no-comments` are not in `skills-lock.json`. They were adapted by hand, so the house style covers them. `.agents/skills/README.md` says when to reach for each, and `.agents/skills/.pstack-provenance` records where each came from and every local change. Mortar has no `verify` skill: `bun run verify` and running the app with `bun run dev` are the proof.
 
 ## pbakaus/impeccable
 

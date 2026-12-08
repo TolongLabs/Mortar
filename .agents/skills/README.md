@@ -18,8 +18,6 @@ Most skills here are installed from skills.sh and pinned in `skills-lock.json`; 
 | `principles`                  | model or `/principles`              | choosing a data shape or types, wiring validation, writing a test, debugging, sequencing a change, reviewing a diff |
 | `blast-radius`                | model or `/blast-radius`            | "what could this break" for a small diff you don't trust                                                             |
 | `no-comments`                 | model or `/no-comments`             | before review; spawns the `comment-sicko` agent                                                                      |
-| `create-verification-skill`   | `/create-verification-skill` only   | generating this repo's own `verify` skill, which does not exist yet                                                  |
-| `maintain-verification-skill` | `/maintain-verification-skill` only | the verify skill's feature map has drifted from the app                                                              |
 
 Where each came from, and every local change, is recorded in `.pstack-provenance`. Update it when you change a vendored skill.
 
