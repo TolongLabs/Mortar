@@ -115,6 +115,16 @@ describe('LegalPage missed appointments (A37)', () => {
     expect(screen.getAllByRole('button', { name: 'Reschedule' })).toHaveLength(4)
   })
 
+  it('leads with Reschedule on a missed row and with Record Signing on an upcoming one', () => {
+    renderPage()
+    const order = (id: string) =>
+      within(screen.getByRole('row', { name: new RegExp(id) }))
+        .getAllByRole('button', { name: /^(Reschedule|Record Signing)$/ })
+        .map((b) => b.textContent)
+    expect(order('BK-MISSOLD')).toEqual(['Reschedule', 'Record Signing'])
+    expect(order('BK-UPLONG')).toEqual(['Record Signing', 'Reschedule'])
+  })
+
   it('opens Reschedule preset to SPA Appointment Set and posts an appointment, never a signing', async () => {
     renderPage()
     const row = screen.getByRole('row', { name: /BK-MISSOLD/ })
