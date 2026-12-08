@@ -24,8 +24,18 @@ import {
   canManageTaskStatus,
   normalizeProjectSettings,
   layoutUnit,
+  labelNumber,
   DEFAULT_PROJECT_SETTINGS
 } from '@mortar/core'
+import type { RenovationPackage } from '@mortar/core/cad'
+import {
+  CadDwgError,
+  CadLayerError,
+  CadReadError,
+  parseFloorPlan,
+  parseSitePlan,
+  resolveLayout
+} from '@mortar/core/cad'
 import { defaultPlaybookQuery } from '@mortar/jev'
 import type {
   Booking,
@@ -168,12 +178,57 @@ const CLOCK_SKEW_MS = 60_000
 
 /** A person's name, a note, a bank, a banker, or a task title: none needs more than this. */
 const MAX_NAME = 300
+const MAX_DXF_BYTES = 10 * 1024 * 1024
+/** Room for the multipart envelope around a file of `MAX_DXF_BYTES`. */
+const MAX_UPLOAD_OVERHEAD = 64 * 1024
+/** Ids and names typed into the renovation and layout settings. */
+const MAX_ID = 64
+const NUL = /\0/
+const MAX_LAYOUT_RULES = 200
+const MAX_RENOVATION_PACKAGES = 50
+const LAYOUT_NAME = /^[A-Za-z0-9][A-Za-z0-9 _-]{0,39}$/
+const DWG_MESSAGE = 'Save as DXF from AutoCAD (File > Save As > DXF) and upload that.'
 /** A pasted buyer message; long enough for a real conversation turn, short of a pasted document. */
 const MAX_MESSAGE_BODY = 5_000
 /** The playbook search box. */
 const MAX_PLAYBOOK_QUERY = 200
 
 /** Why `occurredOn` cannot date an update on this booking, or `null` when it can. */
+/** The `file` of a multipart upload, as DXF text; a ready error response when it is not usable. */
+async function dxfUpload(req: Request): Promise<{ text: string; filename: string } | Response> {
+  // refuse an oversize body before it is buffered; a body with no length is checked after reading
+  if (Number(req.headers.get('content-length')) > MAX_DXF_BYTES + MAX_UPLOAD_OVERHEAD)
+    return error(400, 'That file is too large (10 MB at most).')
+  let file: unknown
+  try {
+    file = (await req.formData()).get('file')
+  } catch {
+    return error(400, 'send the drawing as a file upload')
+  }
+  if (!(file instanceof File)) return error(400, 'choose a DXF file to upload')
+  const name = file.name.replace(/\0/g, '') // Postgres text cannot hold NUL
+  const lower = name.toLowerCase()
+  if (lower.endsWith('.dwg')) return error(415, DWG_MESSAGE)
+  if (!lower.endsWith('.dxf')) return error(400, 'Only .dxf files can be uploaded.')
+  if (file.size > MAX_DXF_BYTES) return error(400, 'That file is too large (10 MB at most).')
+  const text = await file.text()
+  if (NUL.test(text)) return error(400, 'This is not a text DXF file. Save as ASCII DXF from AutoCAD and upload that.')
+  return { text, filename: name.slice(0, 200) }
+}
+
+/** Parses an uploaded drawing; a drawing that cannot be used is the uploader's problem (400, with the layers found). */
+function parseDrawing<T>(parse: (text: string) => T, text: string): T | Response {
+  try {
+    return parse(text)
+  } catch (e) {
+    if (e instanceof CadLayerError)
+      return Response.json({ error: e.message, found: e.found, missing: e.missing }, { status: 400 })
+    if (e instanceof CadDwgError) return error(415, DWG_MESSAGE)
+    if (e instanceof CadReadError) return error(400, e.message)
+    return error(400, 'That file could not be read as a DXF drawing.')
+  }
+}
+
 function occurredOnProblem(occurredOn: IsoDate, booking: Booking): string | null {
   if (occurredOn > REFERENCE_DATE) return `occurredOn cannot be after today (${REFERENCE_DATE})`
   if (occurredOn < booking.bookingDate) {
@@ -1080,6 +1135,159 @@ export function createApp(options: AppOptions): App {
           db.forgetSnapshot()
         }
         return json({ ok: true })
+      }
+    ],
+    [
+      'GET',
+      '/api/renovation-packages',
+      async () => {
+        if (!db.renovation) return json({ packages: [] })
+        return json({ packages: await db.renovation.list() })
+      }
+    ],
+    [
+      'PUT',
+      '/api/renovation-packages',
+      async ({ req, profile }) => {
+        if (profile.persona !== 'manager') return error(403, 'manager profile required')
+        if (!db.renovation) return error(503, 'renovation packages are not configured on this server')
+        const b = await body(req)
+        if (!b || !Array.isArray(b.packages)) return error(400, 'packages must be an array')
+        if (b.packages.length > MAX_RENOVATION_PACKAGES)
+          return error(400, `at most ${MAX_RENOVATION_PACKAGES} packages`)
+        const packages: RenovationPackage[] = []
+        for (const [i, r] of (b.packages as Record<string, unknown>[]).entries()) {
+          const { id, name, priceRm, packId, finishId } = r ?? {}
+          if (!isString(id) || !isString(name) || !isString(packId) || !isString(finishId))
+            return error(400, `package ${i + 1}: id, name, packId and finishId are required`)
+          if (typeof priceRm !== 'number' || !Number.isInteger(priceRm) || priceRm < 0 || priceRm > 100_000_000)
+            return error(400, `package ${i + 1}: price must be a whole number of RM, 0 or more`)
+          const tooLongName = tooLong('name', name, MAX_NAME)
+          if (tooLongName) return tooLongName
+          for (const [field, v] of [
+            ['id', id],
+            ['packId', packId],
+            ['finishId', finishId]
+          ] as const) {
+            const long = tooLong(field, v, MAX_ID)
+            if (long) return long
+          }
+          if ([id, name, packId, finishId].some((v) => NUL.test(v)))
+            return error(400, `package ${i + 1}: text cannot contain a NUL character`)
+          if (packages.some((p) => p.id === id.trim())) return error(400, `package ${i + 1}: id ${id} is used twice`)
+          packages.push({ id: id.trim(), name: name.trim(), priceRm, packId: packId.trim(), finishId: finishId.trim() })
+        }
+        await db.renovation.replace(packages)
+        return json({ packages })
+      }
+    ],
+    [
+      'PUT',
+      '/api/bookings/:id/renovation',
+      async ({ req, profile, params }) => {
+        if (profile.persona !== 'sales-admin' && profile.persona !== 'manager')
+          return error(403, 'renovation packages are set by Sales Admin or Manager')
+        if (!db.renovation) return error(503, 'renovation packages are not configured on this server')
+        const booking = await db.getBooking(params.id!)
+        if (!booking || !(await canAccess(booking, profile))) return error(404, `booking ${params.id} not found`)
+        const b = await body(req)
+        if (!b || !('packageId' in b)) return error(400, 'packageId is required (or null for none)')
+        const packageId = b.packageId === null ? null : isString(b.packageId) ? b.packageId : undefined
+        if (packageId === undefined) return error(400, 'packageId must be a package id or null')
+        if (packageId !== null && !(await db.renovation.list()).some((p) => p.id === packageId))
+          return error(400, `package ${packageId} does not exist`)
+        if (!(await db.renovation.setBookingPackage(params.id!, packageId)))
+          return error(404, `booking ${params.id} not found`)
+        return json({ id: params.id, renovationPackageId: packageId })
+      }
+    ],
+    [
+      'GET',
+      '/api/layouts',
+      async () => {
+        if (!db.layouts) return error(503, 'interior layouts are not configured on this server')
+        const [plans, rules, siteUnits] = await Promise.all([
+          db.layouts.listPlans(),
+          db.layouts.getRules(),
+          db.layouts.getSiteUnits()
+        ])
+        return json({ plans, rules, siteUnits: siteUnits.length })
+      }
+    ],
+    [
+      'PUT',
+      '/api/layouts/mapping',
+      async ({ req, profile }) => {
+        if (profile.persona !== 'manager') return error(403, 'manager profile required')
+        if (!db.layouts) return error(503, 'interior layouts are not configured on this server')
+        const b = await body(req)
+        if (!b || !Array.isArray(b.rules)) return error(400, 'rules must be an array')
+        if (b.rules.length > MAX_LAYOUT_RULES) return error(400, `at most ${MAX_LAYOUT_RULES} ranges`)
+        const rules: { block: string; from: string; to: string; layout: string }[] = []
+        for (const [i, r] of (b.rules as Record<string, unknown>[]).entries()) {
+          const { block, from, to, layout } = r ?? {}
+          if (!isString(block) || !isString(from) || !isString(to) || !isString(layout))
+            return error(400, `range ${i + 1}: block, from, to and layout are required`)
+          const long = tooLong('block', block, MAX_ID)
+          if (long) return long
+          if (NUL.test(block)) return error(400, `range ${i + 1}: text cannot contain a NUL character`)
+          const a = labelNumber(from)
+          const z = labelNumber(to)
+          if (a === null || z === null) return error(400, `range ${i + 1}: unit numbers look like 01 or 03A`)
+          if (a > z) return error(400, `range ${i + 1}: the first unit must not come after the last`)
+          if (!LAYOUT_NAME.test(layout.trim())) return error(400, `range ${i + 1}: layout name is not valid`)
+          rules.push({
+            block: block.trim().toUpperCase(),
+            from: from.trim().toUpperCase(),
+            to: to.trim().toUpperCase(),
+            layout: layout.trim()
+          })
+        }
+        await db.layouts.setRules(rules)
+        return json({ rules })
+      }
+    ],
+    [
+      'POST',
+      '/api/layouts/site-plan',
+      async ({ req, profile }) => {
+        if (profile.persona !== 'manager') return error(403, 'manager profile required')
+        if (!db.layouts) return error(503, 'interior layouts are not configured on this server')
+        const upload = await dxfUpload(req)
+        if (upload instanceof Response) return upload
+        const plan = parseDrawing(parseSitePlan, upload.text)
+        if (plan instanceof Response) return plan
+        await db.layouts.setSiteUnits(plan.units)
+        const rules = await db.layouts.getRules()
+        const kept = plan.units.filter((u) => resolveLayout(u.unit, rules, [])).length
+        return json({ found: plan.units.length, kept, warnings: plan.warnings })
+      }
+    ],
+    [
+      'POST',
+      '/api/layouts/:name/plan',
+      async ({ req, profile, params }) => {
+        if (profile.persona !== 'manager') return error(403, 'manager profile required')
+        if (!db.layouts) return error(503, 'interior layouts are not configured on this server')
+        const name = params.name!.trim()
+        if (!LAYOUT_NAME.test(name)) return error(400, 'layout name is not valid')
+        const upload = await dxfUpload(req)
+        if (upload instanceof Response) return upload
+        const plan = parseDrawing(parseFloorPlan, upload.text)
+        if (plan instanceof Response) return plan
+        await db.layouts.setPlan(name, upload.filename, plan)
+        return json({ name, rooms: plan.rooms.length, warnings: plan.warnings })
+      }
+    ],
+    [
+      'GET',
+      '/api/layouts/unit/:unit',
+      async ({ params }) => {
+        if (!db.layouts) return json({ layout: null, source: null, plan: null })
+        const [rules, siteUnits] = await Promise.all([db.layouts.getRules(), db.layouts.getSiteUnits()])
+        const found = resolveLayout(params.unit!, rules, siteUnits)
+        const plan = found ? await db.layouts.getPlan(found.layout) : null
+        return json({ layout: found?.layout ?? null, source: found?.source ?? null, plan })
       }
     ]
   ]

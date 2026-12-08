@@ -198,3 +198,43 @@ begin
   end if;
 end $$;
 create index if not exists jev_answers_key_idx on jev_answers (kind, subject_id, created_at desc);
+
+-- Walk-in interiors (C2): one parsed floor plan per layout name, and which layout each unit uses.
+-- source 'settings' rows are block + unit-number ranges (block, from_unit, to_unit); 'site-plan' rows are one unit each (unit).
+create table if not exists layout_plans (
+  name text primary key,
+  plan jsonb not null,
+  filename text not null,
+  uploaded_at timestamptz not null default now()
+);
+create table if not exists unit_layouts (
+  id bigint generated always as identity primary key,
+  source text not null check (source in ('settings', 'site-plan')),
+  block text,
+  from_unit text,
+  to_unit text,
+  unit text,
+  layout text not null
+);
+
+-- Walk-in interiors (C4): renovation packages a Manager edits in Settings; a booking may pick one.
+-- pack_id / finish_id name entries in frontend/public/interior/manifest.json.
+create table if not exists renovation_packages (
+  id text primary key,
+  name text not null,
+  price_rm integer not null check (price_rm >= 0),
+  pack_id text not null,
+  finish_id text not null
+);
+alter table bookings add column if not exists renovation_package_id text;
+-- Synthetic demo packages, once: a Manager who deletes them is not given them back on restart.
+do $$
+begin
+  if not exists (select 1 from schema_migrations where name = 'renovation_demo_packages_v1') then
+    insert into renovation_packages (id, name, price_rm, pack_id, finish_id) values
+      ('RP-1', 'Scandi Light', 38000, 'scandi-light', 'scandi-light'),
+      ('RP-2', 'Modern Warm', 45000, 'modern-warm', 'modern-warm')
+    on conflict do nothing;
+    insert into schema_migrations (name) values ('renovation_demo_packages_v1');
+  end if;
+end $$;

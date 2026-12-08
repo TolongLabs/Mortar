@@ -59,7 +59,8 @@ export function rowToBooking(row: Row): Booking {
     buyer: jsonb<Booking['buyer']>(row.buyer),
     salesOwner: String(row.sales_owner),
     loanOwner: String(row.loan_owner),
-    legalFirm: String(row.legal_firm)
+    legalFirm: String(row.legal_firm),
+    ...(row.renovation_package_id == null ? {} : { renovationPackageId: String(row.renovation_package_id) })
   }
 }
 
