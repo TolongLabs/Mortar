@@ -129,7 +129,7 @@ describe('Manager follow-ups closed without an update (A39)', () => {
     fireEvent.mouseDown(screen.getByRole('tab', { name: /^Follow-Ups/ }))
     const sent = screen.getByRole('region', { name: 'Follow-ups you sent' })
     expect(within(sent).getByText('Closed, No Update Yet')).toBeTruthy()
-    expect(within(sent).getByText(/25 Sep 2026/)).toBeTruthy()
+    expect(within(sent).getByText(/Next Follow-Up 25 Sep 2026/)).toBeTruthy()
   })
 
   it('re-flags the case from the row with Request Follow-Up Again, under the Manager’s name', async () => {
