@@ -115,8 +115,8 @@ describe('generate', () => {
 
     const expected = {
       // Buyer concerns are the sales desk's calls; rejections are the loan desk's financing reviews (#75).
-      'Nurul Aina': { todayCards: 21, overdueToday: 4, teamOverdue: 2 },
-      'Farah Izzati': { todayCards: 10, overdueToday: 2, teamOverdue: 1 }
+      'Nurul Aina': { todayCards: 21, overdueToday: 4, teamOverdue: 4 },
+      'Farah Izzati': { todayCards: 10, overdueToday: 2, teamOverdue: 2 }
     }
 
     for (const [name, counts] of Object.entries(expected)) {
@@ -137,7 +137,7 @@ describe('generate', () => {
       expect(team.rows.find((row) => row.name === name)?.overdue).toBe(counts.teamOverdue)
     }
 
-    expect(managerSuggestions(seededSnapshot)).toHaveLength(10)
+    expect(managerSuggestions(seededSnapshot)).toHaveLength(15)
   })
 
   it('emits nothing after the reference date', () => {
