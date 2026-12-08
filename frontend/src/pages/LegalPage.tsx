@@ -24,7 +24,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { formatRm, formatRmCompact } from '@/components/case'
 import { LegalQueueTable } from '@/components/legal/LegalQueueTable'
 import { FirmLoadCard } from '@/components/legal/FirmLoadCard'
-import { firmLoad, isLegalStall, legalQueue } from '@/components/legal/legal'
+import { firmLoad, isLegalStall, legalQueue, missedFirst } from '@/components/legal/legal'
 
 export function LegalPage() {
   const { persona, profile } = usePersona()
@@ -40,7 +40,14 @@ export function LegalPage() {
   const valueHeld = rows.reduce((sum, r) => sum + r.booking.priceRm, 0)
   const referenceDate = snapshot?.meta.referenceDate ?? ''
   const noAppointmentRows = useMemo(() => rows.filter((r) => r.summary.daysSinceSpaSet === null), [rows])
-  const appointmentSetRows = useMemo(() => rows.filter((r) => r.summary.daysSinceSpaSet !== null), [rows])
+  const appointmentSetRows = useMemo(
+    () =>
+      missedFirst(
+        rows.filter((r) => r.summary.daysSinceSpaSet !== null),
+        referenceDate
+      ),
+    [rows, referenceDate]
+  )
 
   return (
     <PageContainer>
@@ -136,7 +143,7 @@ export function LegalPage() {
               <section data-tour="legal-appointment-set" className="mt-8">
                 <h2 className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
                   Appointment Set, Not Signed ({appointmentSetRows.length})
-                  <InfoTooltip text="Longest Wait First Until You Sort A Column. Rows Open The Case File." />
+                  <InfoTooltip text="Missed Appointments First, Then Longest Wait, Until You Sort A Column. Rows Open The Case File." />
                 </h2>
                 {appointmentSetRows.length === 0 ? (
                   <p className="mt-2 text-xs text-muted-foreground">
