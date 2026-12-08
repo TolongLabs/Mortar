@@ -115,8 +115,8 @@ describe('generate', () => {
 
     const expected = {
       // Buyer concerns are the sales desk's calls; rejections are the loan desk's financing reviews (#75).
-      'Nurul Aina': { todayCards: 21, overdueToday: 4, teamOverdue: 2 },
-      'Farah Izzati': { todayCards: 10, overdueToday: 2, teamOverdue: 1 }
+      'Nurul Aina': { todayCards: 21, overdueToday: 4, teamOverdue: 4 },
+      'Farah Izzati': { todayCards: 10, overdueToday: 2, teamOverdue: 2 }
     }
 
     for (const [name, counts] of Object.entries(expected)) {
@@ -137,7 +137,7 @@ describe('generate', () => {
       expect(team.rows.find((row) => row.name === name)?.overdue).toBe(counts.teamOverdue)
     }
 
-    expect(managerSuggestions(seededSnapshot)).toHaveLength(10)
+    expect(managerSuggestions(seededSnapshot)).toHaveLength(15)
   })
 
   it('emits nothing after the reference date', () => {
@@ -287,7 +287,7 @@ describe('an update staff record by hand', () => {
     const out = summarize([...before, approved])
     expect(out.stage).toBe('lo_issued')
     expect(out.daysSinceLoIssued).toBe(2)
-    expect(out.applications).toEqual([
+    expect(out.applications.map(({ id, bank, status }) => ({ id, bank, status }))).toEqual([
       { id: apex.id, bank: 'Apex Bank', status: 'submitted' },
       { id: crest.id, bank: 'Crestline Bank', status: 'approved' }
     ])

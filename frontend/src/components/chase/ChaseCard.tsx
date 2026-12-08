@@ -23,6 +23,7 @@ import { Plus, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { StatusPill } from '@/components/ui/status-pill'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { ReadingsToReviewLink } from '@/components/bookings/MessagesPanel'
 import { blockerIcon, documentStepLabel } from './chase'
 import { headlineBlocker } from './today'
 import { ClockPill, RowBlocker, RowFacts, RowIdentity, WorklistRow, daysTitle, useDetails } from './worklist'
@@ -39,8 +40,10 @@ export function ChaseCard({
   step,
   alternativeStep,
   openTask = null,
+  otherOpen = 0,
   suggesting,
   creating,
+  readingsToReview,
   onInspect,
   onSuggest,
   onCreateTask
@@ -51,9 +54,14 @@ export function ChaseCard({
   step: NextStep
   /** Mortar AI's differing move, when there is one. */
   alternativeStep?: NextStep
+  /** The open task that already covers `step`. */
   openTask?: Task | null
+  /** Open tasks for a different step; they do not cover this one. */
+  otherOpen?: number
   suggesting?: boolean
   creating?: boolean
+  /** Mortar AI readings of this case still waiting for review. */
+  readingsToReview?: number
   tourTarget?: string
   actionsTarget?: string
   quickViewTarget?: string
@@ -93,8 +101,9 @@ export function ChaseCard({
           text={headline?.text ?? 'No Stall Recorded'}
           generic={headline?.generic ?? true}
           pills={
-            overdue || highRisk ? (
+            overdue || highRisk || readingsToReview ? (
               <>
+                <ReadingsToReviewLink bookingId={booking.id} count={readingsToReview} />
                 {overdue ? (
                   <ClockPill
                     tone="danger"
@@ -131,18 +140,25 @@ export function ChaseCard({
                   </span>
                 </p>
               ) : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="max-md:mr-auto"
-                  aria-label={`Create Task For ${booking.unit}`}
-                  disabled={creating}
-                  onClick={() => onCreateTask(step)}
-                >
-                  <Plus aria-hidden="true" />
-                  {creating ? 'Creating…' : 'Create Task'}
-                </Button>
+                <>
+                  {otherOpen > 0 ? (
+                    <span className="mr-1 text-[13px] text-muted-foreground max-md:mr-auto">
+                      {otherOpen} Other {otherOpen === 1 ? 'Task' : 'Tasks'} Open
+                    </span>
+                  ) : null}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="max-md:mr-auto"
+                    aria-label={`Create Task For ${booking.unit}`}
+                    disabled={creating}
+                    onClick={() => onCreateTask(step)}
+                  >
+                    <Plus aria-hidden="true" />
+                    {creating ? 'Creating…' : 'Create Task'}
+                  </Button>
+                </>
               )}
               <span className="flex items-center gap-1">
                 <AskAgain unit={booking.unit} suggesting={suggesting} onSuggest={onSuggest} />

@@ -128,8 +128,12 @@ function lostAnswer(context: AskContext): AskReply {
     result.secondBank.followUp.length === 0
       ? 'No open rejected bookings are waiting for a financing review.'
       : `${result.secondBank.followUp.length} open rejected booking${result.secondBank.followUp.length === 1 ? ' needs' : 's need'} a financing review.`
+  const topCause = result.exits.causes[0]
+  const causeText = topCause
+    ? ` The most common confirmed cause is ${topCause.cause} (${topCause.count}), and exited bookings held units off the market for ${result.exits.unitDaysHeld} unit-days.`
+    : ''
   return report(
-    `Recorded exits: ${result.exits.cancelledCount} cancellation${result.exits.cancelledCount === 1 ? '' : 's'} and ${result.exits.lapsedCount} lapse${result.exits.lapsedCount === 1 ? '' : 's'}, ${result.exits.count} exited bookings with ${formatRm(result.exits.valueRm)} in booked value. This is not recognized revenue lost or permanent stock loss. Second-bank outcomes: ${result.secondBank.attemptedCount} bookings that went to another bank after a rejection, ${result.secondBank.resolvedCount} completed booking${result.secondBank.resolvedCount === 1 ? '' : 's'}, ${result.secondBank.signedCount} signed, and ${result.secondBank.pendingCount} still open. ${retrySummary} ${reviewText} No recoverable money or units are forecast, and the observed outcomes do not guarantee future results`,
+    `Recorded exits: ${result.exits.cancelledCount} cancellation${result.exits.cancelledCount === 1 ? '' : 's'} and ${result.exits.lapsedCount} lapse${result.exits.lapsedCount === 1 ? '' : 's'}, ${result.exits.count} exited bookings with ${formatRm(result.exits.valueRm)} in booked value. This is not recognized revenue lost or permanent stock loss.${causeText} Second-bank outcomes: ${result.secondBank.attemptedCount} bookings that went to another bank after a rejection, ${result.secondBank.resolvedCount} completed booking${result.secondBank.resolvedCount === 1 ? '' : 's'}, ${result.secondBank.signedCount} signed, and ${result.secondBank.pendingCount} still open. ${retrySummary} ${reviewText} No recoverable money or units are forecast, and the observed outcomes do not guarantee future results`,
     [
       ...result.secondBank.followUp.map((row) => row.bookingId),
       ...result.exits.rows.map((row) => row.bookingId),

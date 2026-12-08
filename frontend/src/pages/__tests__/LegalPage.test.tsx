@@ -242,16 +242,19 @@ describe('LegalPage', () => {
 
   it('offers each section the update a legal admin makes on it, without the case page', () => {
     renderPage()
-    // Two queues, two different actions, and every row in a queue gets the same
-    // one: never a filled button on the first row only.
-    const buttons = screen.getAllByRole('button', { name: /Record (Appointment|Signing)/ })
+    // The first queue records an appointment; every Appointment Set row offers
+    // Record Signing and Reschedule, the missed row (BK-0024) leading with Reschedule.
+    const buttons = screen.getAllByRole('button', { name: /Record (Appointment|Signing)|Reschedule/ })
     expect(buttons.map((b) => b.textContent)).toEqual([
       'Record Appointment',
       'Record Appointment',
+      'Reschedule',
       'Record Signing',
-      'Record Signing'
+      'Record Signing',
+      'Reschedule'
     ])
-    for (const button of buttons) expect(button.className).toContain('border-input')
+    // Leading button is Primary on each Appointment Set row; the rest stay Secondary.
+    expect(buttons.map((b) => b.className.includes('border-input'))).toEqual([true, true, false, true, false, true])
   })
 
   it('records an SPA appointment from the row, preset, without opening the case', async () => {

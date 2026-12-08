@@ -47,6 +47,8 @@ export interface BookingRow {
   confirmedKinds: ReadonlySet<EventKind>
   /** The open task due soonest; `null` when nobody is chasing the booking. */
   openTask: Task | null
+  /** Open tasks for some other step than the case's current one. */
+  otherOpen?: number
 }
 
 /** Sortable columns. The rest of the ledger keeps the caller's ranking. */
@@ -130,7 +132,7 @@ export function BookingsTable({
         </TableRow>
       </TableHeader>
       <TableBody>
-        {rows.map(({ booking, summary, confirmedKinds, openTask }) => {
+        {rows.map(({ booking, summary, confirmedKinds, openTask, otherOpen }) => {
           const bic = ballInCourt(summary)
           const isWaitingOnRed = bic.holder !== null && bic.stalled
           const isAgeRed = summary.stallReasons.length > 0 && !isWaitingOnRed
@@ -199,6 +201,7 @@ export function BookingsTable({
                   booking={booking}
                   summary={summary}
                   openTask={openTask}
+                  otherOpen={otherOpen}
                   referenceDate={referenceDate}
                   onChanged={onChanged}
                 />

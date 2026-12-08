@@ -42,7 +42,7 @@ describe('TeamPage', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Team' })).toBeTruthy()
     expect(screen.getByRole('link', { name: /Open Bookings/ }).getAttribute('href')).toBe('/bookings')
     expect(screen.getByRole('link', { name: /Overdue Cases/ }).getAttribute('href')).toBe('/chase')
-    expect(screen.getByRole('link', { name: /Stalled Booking Value/ }).getAttribute('href')).toBe('/bookings')
+    expect(screen.getByRole('link', { name: /Stalled Booking Value/ }).getAttribute('href')).toBe('/bookings?stalled=1')
     // The booking-day-30 wording Forecast uses, not "in the next 30 days".
     expect(screen.getByRole('link', { name: /Estimated SPAs By Booking Day 30/ }).getAttribute('href')).toBe(
       '/forecast'
