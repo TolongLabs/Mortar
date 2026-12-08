@@ -22,17 +22,27 @@ function RowStatus({ row }: { row: SheetRow }) {
   if (row.draft) {
     return (
       <div className="flex flex-col items-start gap-1">
-        <StatusPill tone="positive">Ready</StatusPill>
         {row.warnings.length > 0 ? (
-          <span className="text-[13px] text-muted-foreground">{row.warnings.join(' · ')}</span>
-        ) : null}
+          <StatusPill tone="warning">{`Ready, ${plural(row.warnings.length, 'Warning', 'Warnings')}`}</StatusPill>
+        ) : (
+          <StatusPill tone="positive">Ready</StatusPill>
+        )}
+        {row.warnings.map((warning) => (
+          <span key={warning} className="text-[13px] text-status-warning-fg">
+            {warning}
+          </span>
+        ))}
       </div>
     )
   }
   return (
     <div className="flex flex-col items-start gap-1">
       <StatusPill tone="danger">To Fix</StatusPill>
-      <span className="text-[13px] text-status-danger-fg">{row.errors.join(' · ')}</span>
+      {row.errors.map((error) => (
+        <span key={error} className="text-[13px] text-status-danger-fg">
+          {error}
+        </span>
+      ))}
     </div>
   )
 }
