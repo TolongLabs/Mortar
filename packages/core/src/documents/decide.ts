@@ -81,7 +81,7 @@ export function decide(reading: Reading, visible: VisibleBooking[], ctx: { perso
     (e) =>
       (e.status === 'confirmed' || e.status === 'provisional') &&
       e.kind === draft.kind &&
-      e.applicationId === draft.applicationId &&
+      (draft.kind === 'documents_received' || e.applicationId === draft.applicationId) &&
       e.document === draft.document &&
       (draft.kind !== 'spa_appointment_set' || sameDay(e.occurredAt, draft.occurredOn))
   )

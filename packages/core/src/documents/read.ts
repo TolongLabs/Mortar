@@ -18,7 +18,8 @@ const DOC_TYPES: [DocType, RegExp][] = [
 ]
 
 /** An agreement only counts as signed when the file says so; a letter about signing it does not. */
-const SIGNED = /(?<!to be |will be )signed by|duly signed|executed|ditandatangani|tandatangan/i
+// A blank "Tandatangan Pembeli:" label or a future "will be executed" is not signing.
+const SIGNED = /(?<!to be |will be |akan )\b(?:signed by|duly signed|executed|ditandatangani)\b/i
 
 /** Which types the text holds; a heading beats a mention in the body, and an appointment letter is never a signed SPA. */
 function typesIn(raw: string): DocType[] {
@@ -30,14 +31,14 @@ function typesIn(raw: string): DocType[] {
     .slice(0, 3)
     .join('\n')
   const found = (t: string) =>
-    DOC_TYPES.filter(([type, re]) => re.test(t) && (type !== 'signed_spa' || SIGNED.test(text) || t === heading)).map(
-      ([type]) => type
-    )
+    DOC_TYPES.filter(
+      ([type, re]) => re.test(t) && ((type !== 'signed_spa' && type !== 'loan_agreement_signed') || SIGNED.test(text))
+    ).map(([type]) => type)
   const titled = found(heading)
   if (titled.length === 1) return titled
-  const all = found(text)
-  // Appointment cues without explicit signed wording make it an appointment letter; with both, two types are reported (low confidence).
-  return all.includes('spa_appointment_letter') && !SIGNED.test(text) ? all.filter((t) => t !== 'signed_spa') : all
+  // Signed types need signed wording anywhere in the file, so an appointment letter is never a signed SPA;
+  // with both cues, two types are reported (low confidence).
+  return found(text)
 }
 
 const BANKS = [
@@ -60,22 +61,30 @@ const BANKS = [
   'Bank Muamalat'
 ]
 
-const MONTHS = ['jan', 'feb', 'ma', 'apr', 'me', 'jun', 'jul', 'og', 'sep', 'ok', 'nov', 'di']
-// 'ma' = Mar/Mac and 'me' = Mei, so each month is found by its first two or three letters.
-const monthOf = (word: string) =>
-  MONTHS.findIndex((m, i) =>
-    i === 2 || i === 4
-      ? word.slice(0, 3) === (i === 2 ? 'mar' : 'mei') || word.slice(0, 3) === (i === 2 ? 'mac' : 'may')
-      : word.startsWith(m)
-  )
+// Whole words only, English and Malay, so "okay" or "direct" are not months.
+const MONTHS = [
+  /^jan(uary|uari)?$/,
+  /^feb(ruary|ruari)?$/,
+  /^(mar(ch)?|mac)$/,
+  /^apr(il)?$/,
+  /^(may|mei)$/,
+  /^jun[e]?$/,
+  /^jul(y|ai)?$/,
+  /^(aug(ust)?|ogos)$/,
+  /^sep(t|tember)?$/,
+  /^(oct(ober)?|okt(ober)?)$/,
+  /^nov(ember)?$/,
+  /^(dec(ember)?|dis(ember)?)$/
+]
+const monthOf = (word: string) => MONTHS.findIndex((m) => m.test(word))
 
 const pad = (n: number | string) => String(n).padStart(2, '0')
 
 /** Shape only: 12 digits, with OCR O/0 and I/l/1 swaps and dash or space separators. No calendar or state check. */
-const IC_SHAPE = /(?<![0-9A-Za-z])([0-9OoIl]{6})([-\s]?)([0-9OoIl]{2})([-\s]?)([0-9OoIl]{4})(?![0-9A-Za-z])/g
+const IC_SHAPE = /(?<![0-9A-Za-z])([0-9OoIl]{6})([- ]?)([0-9OoIl]{2})([- ]?)([0-9OoIl]{4})(?![0-9A-Za-z])/g
 
 export function normaliseIc(raw: string): string | null {
-  const m = /^([0-9OoIl]{6})[-\s]?([0-9OoIl]{2})[-\s]?([0-9OoIl]{4})$/.exec(raw.trim())
+  const m = /^([0-9OoIl]{6})[- ]?([0-9OoIl]{2})[- ]?([0-9OoIl]{4})$/.exec(raw.trim())
   if (!m) return null
   const fix = (s: string) => s.replace(/[Oo]/g, '0').replace(/[Il]/g, '1')
   return `${fix(m[1])}-${fix(m[2])}-${fix(m[3])}`
@@ -87,8 +96,13 @@ function readIcs(text: string): Found<string>[] {
     const digits = m[0].replace(/[^0-9]/g, '').length
     if (digits < 6) continue // words such as "Illinois" are not numbers
     const value = normaliseIc(m[0])
-    if (!value || out.some((f) => f.value === value)) continue
+    if (!value) continue
     const clean = /^\d{6}-\d{2}-\d{4}$/.test(m[0])
+    const seen = out.find((f) => f.value === value)
+    if (seen) {
+      if (!clean) seen.confidence = 'low' // a later unclear copy makes the reading unsure
+      continue
+    }
     out.push({ value, confidence: clean ? 'high' : 'low' })
   }
   return out
@@ -123,7 +137,7 @@ export function readDocument(text: string): Reading {
   )
   const unit = unitMatch ? { value: unitMatch[1].toUpperCase(), confidence: 'high' as const } : null
 
-  const labelled = /\bbank\s*[:\-]\s*([^\n,;]+)/i.exec(text)
+  const labelled = /(?:^|\n)[ \t]*bank[ \t]*[:\-][ \t]*([^\n,;]+)/i.exec(text)
   const known = BANKS.find((b) => new RegExp(`\\b${b}\\b`, 'i').test(text))
   const bank = labelled
     ? { value: labelled[1].trim(), confidence: 'high' as const }

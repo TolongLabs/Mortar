@@ -164,3 +164,42 @@ describe('unit, name, dates, bank (AC-B4)', () => {
     }
   })
 })
+
+describe('hardening after the final review (#190)', () => {
+  const type = (t: string) => readDocument(t).docType
+  test.each([
+    'SALE AND PURCHASE AGREEMENT\nDraft only. To be signed by the Purchaser.',
+    'SALE AND PURCHASE AGREEMENT\nThis agreement will be executed on 2 May 2026.',
+    'SALE AND PURCHASE AGREEMENT\nTandatangan Pembeli:\nTandatangan Penjual:',
+    'LOAN AGREEMENT\nPlease sign and return the Loan Agreement enclosed.'
+  ])('unsigned wording is not a signed agreement: %s', (text) => {
+    const t = type(text)
+    expect(t === null || t.confidence === 'low' || !/signed/.test(t.value)).toBe(true)
+  })
+  test('an appointment letter headed with the SPA name stays an appointment letter', () => {
+    const t = type('Sale and Purchase Agreement\nAppointment for signing is fixed on 25 April 2026')
+    expect(t?.value).toBe('spa_appointment_letter')
+  })
+  test.each([
+    ['15 August 2026', '2026-08-15'],
+    ['3 Oct 2026', '2026-10-03'],
+    ['20 December 2026', '2026-12-20'],
+    ['4 Ogos 2026', '2026-08-04'],
+    ['5 Disember 2026', '2026-12-05']
+  ])('reads %s', (d, iso) => {
+    expect(readDocument(`Appointment on ${d}`).appointmentDate?.value).toBe(iso)
+  })
+  test('words like okay and direct are not months', () => {
+    expect(readDocument('Appointment 3 okay 2026, 4 direct 2026').appointmentDate).toBeNull()
+  })
+  test('a bank name before a dash is not a label', () => {
+    expect(readDocument('Apex Bank - Letter of Offer\nNRIC 000000-00-9001').bank?.value).toBe('Apex Bank')
+    expect(readDocument('Bank: Maybank Berhad\nx').bank?.value).toBe('Maybank Berhad')
+  })
+  test('IC digits on separate lines are not merged', () => {
+    expect(readDocument('000000\n00\n9001').ics).toEqual([])
+  })
+  test('a later unclear copy downgrades a clean IC', () => {
+    expect(readDocument('000000-00-9001\n00000O 00 9001').ics).toEqual([{ value: '000000-00-9001', confidence: 'low' }])
+  })
+})

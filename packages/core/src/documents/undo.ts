@@ -19,10 +19,18 @@ export function canUndo(args: {
 }): { ok: true } | { ok: false; reason: string } {
   const { event, laterEvents, autoAppliedAt, now } = args
   if (event.status !== 'confirmed') return { ok: false, reason: 'This update was already undone.' }
-  if (now.getTime() - Date.parse(autoAppliedAt) > DAY_MS)
+  const applied = Date.parse(autoAppliedAt)
+  if (!Number.isFinite(applied) || now.getTime() - applied > DAY_MS)
     return { ok: false, reason: 'Undo is only open for 24 hours after the automatic update.' }
   const dependent = laterEvents.some((e) => e.id !== event.id && e.status === 'confirmed' && e.track === event.track)
   if (dependent)
+    return { ok: false, reason: 'Later updates on this booking depend on this one, so it can no longer be undone.' }
+  // The signed SPA also carries the loan track and any later close-out, whatever track those are on.
+  const rests = (k: string) =>
+    k === 'cancelled' ||
+    k === 'lapsed' ||
+    (event.kind === 'spa_signed' && (k === 'loan_agreement_signed' || k === 'disbursed'))
+  if (laterEvents.some((e) => e.id !== event.id && e.status === 'confirmed' && rests(e.kind)))
     return { ok: false, reason: 'Later updates on this booking depend on this one, so it can no longer be undone.' }
   return { ok: true }
 }
