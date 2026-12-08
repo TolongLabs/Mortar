@@ -61,6 +61,16 @@ const reading = (
   note: null
 })
 
+const extraction = (messageId: string) => ({
+  messageId,
+  event: { value: 'documents_received' as const, probabilities: { documents_received: 0.98 }, confidence: 0.98 },
+  document: { value: 'payslip' as const, probabilities: { payslip: 0.97 }, confidence: 0.9 },
+  owner: { value: 'loan_admin' as const, probabilities: { loan_admin: 0.9 }, confidence: 0.88 },
+  withdrawalRisk: 0.04,
+  needsAction: 0.3,
+  meta: { source: 'cache' as const, stale: false, latencyMs: null }
+})
+
 function renderPage() {
   return render(
     <MemoryRouter>
@@ -82,6 +92,7 @@ describe('ChasePage readings to review', () => {
         booking('BK-0041', { unit: 'A-16-05' }),
         booking('BK-0042', { unit: 'A-17-05' })
       ],
+      extractions: [extraction('MSG-1'), extraction('MSG-2'), extraction('MSG-3')],
       messages: [message('MSG-1', 'BK-9001'), message('MSG-2', 'BK-0041'), message('MSG-3', 'BK-0042')],
       events: [
         reading('EV-1', 'BK-9001', 'MSG-1'),
