@@ -1,1 +1,11 @@
-@AGENTS.md
+@docs/agents/project.md
+@docs/agents/invariants.md
+@docs/agents/rules.md
+@docs/agents/documents.md
+@docs/agents/issue-tracker.md
+@docs/agents/domain.md
+@docs/agents/frontend-design.md
+@docs/agents/andrej-karpathy-skills.md
+@docs/agents/graphify.md
+@docs/agents/rtk.md
+@REVIEW.md

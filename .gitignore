@@ -50,6 +50,9 @@ Temporary Items
 node_modules/
 .env
 
+# Graphify's knowledge graph: built locally with `bun run graph`, never committed
+graphify-out/
+
 # Builds
 dist/
 *.tsbuildinfo

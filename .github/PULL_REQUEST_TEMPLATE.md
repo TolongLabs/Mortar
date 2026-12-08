@@ -19,7 +19,7 @@ Images go up with `gh pr create --body-file body.md --attach ./screenshot.png`, 
 | **Door**          | <!-- One-way or two-way. -->                                                                                                                                                                                                                   |
 | **Blast radius**  | <!-- What a bad merge reaches. -->                                                                                                                                                                                                             |
 | **How to revert** | <!-- Medium or High: how to undo it after the merge, such as reverting the squash commit, and any data, setting or release to put back. -->                                                                                                    |
-| **Start at**      | <!-- One or two files, and the real size without graphify-out. -->                                                                                                                                                                             |
+| **Start at**      | <!-- One or two files, and the real size without lockfiles.    -->                                                                                                                                                                             |
 | **Introduced by** | <!-- Fix only: the #pull request that caused the bug, older than tracking, outside cause (a dependency, platform or requirement change) or not a bug (wording, hardening, new behaviour under a fix title). Delete on other pull requests. --> |
 
 <!--

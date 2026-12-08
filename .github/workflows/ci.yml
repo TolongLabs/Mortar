@@ -1,4 +1,4 @@
-# Runs the graph guard, secret scan, dependency audit, verify gate, frontend build and
+# Runs the secret scan, dependency audit, verify gate, frontend build and
 # pull request header check on every push to main and every pull request (#195). Render
 # deploys main only after this workflow passes. Each run gets its own empty Postgres 17
 # container so two runs never share a test database.
@@ -45,21 +45,6 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Keep the graph out of the pull request
-        if: ${{ github.event_name == 'pull_request' }}
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          # The Graph workflow rebuilds graphify-out/ on main (#195).
-          merge_base=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
-          changed=$(git diff --name-only "$merge_base" "$HEAD_SHA" -- graphify-out)
-          if [ -n "$changed" ]; then
-            while IFS= read -r file; do
-              echo "::error file=$file::CI rebuilds graphify-out/ on main. Run: git restore --source \"\$(git merge-base origin/main HEAD)\" -- graphify-out, then commit."
-            done <<<"$changed"
-            exit 1
-          fi
       - name: Install Gitleaks 8.30.1
         run: |
           archive="$RUNNER_TEMP/gitleaks_8.30.1_linux_x64.tar.gz"

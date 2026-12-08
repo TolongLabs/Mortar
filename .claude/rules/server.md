@@ -1,0 +1,41 @@
+---
+paths:
+  - 'server/**'
+---
+
+# Server rules
+
+The Bun HTTP server and Postgres layer in `server/`. Every route, database transaction, AI call and log boundary here is checkable in the code.
+
+Contents:
+
+1.  [Sessions, authorization and masking](#sessions-authorization-and-masking)
+1.  [Transactions, locks and snapshot cache](#transactions-locks-and-snapshot-cache)
+1.  [Test databases and demo provenance](#test-databases-and-demo-provenance)
+1.  [AI boundaries, secrets and logs](#ai-boundaries-secrets-and-logs)
+
+## Sessions, authorization and masking
+
+- **Fail closed on every protected route.** In `server/src/app.ts`, only `GET /api/health` and `/api/session` (`GET`, `POST`, `DELETE`) are public. Every other `/api/*` route requires a valid HMAC-SHA256 `mortar_session` cookie (`sessionProfile(req)`), returning 401 when absent or invalid and 409 when `X-Mortar-Profile` disagrees with it.
+- **Enforce `canAccessBooking` and `scopeSnapshot` on every case read and write.** Never widen access from an AI suggestion or a law firm's name. Inaccessible bookings, messages, events, tasks and linked documents return 404; unlinked documents are visible only to their uploader and Managers (`server/src/documents/routes.ts`).
+- **Enforce role checks on server mutations.** `PUT /api/settings`, `POST /api/admin/demo/add`, `POST /api/admin/demo/delete`, `PUT /api/renovation-packages`, layout endpoints (`POST /api/layouts/*`), and `managerFlaggedBy` task flags require `profile.persona === 'manager'` (403 otherwise). `POST /api/bookings/import` and `PUT /api/bookings/:id/renovation` allow only `sales-admin` or `manager`, and `sales-admin` imports force `salesOwner = profile.name`. `PATCH /api/tasks/:id` enforces `canManageTaskStatus`.
+- **Mask contact details and keep inventory anonymous.** `GET /api/snapshot` (`server/db/index.ts`) and `POST /api/bookings/import` (`server/src/app.ts`) mask IC and phone via `withMaskedContact` (`server/db/mappers.ts`). `GET /api/inventory` returns `{ project, unit }` pairs only, never buyer names or booking IDs.
+
+## Transactions, locks and snapshot cache
+
+- **Keep mutations atomic under row or advisory locks.** `insertApplication`, `reviewEvent`, `replaceProposal`, `insertTask`, `flagManagerTask`, `updateTaskStatus`, `importBookings`, `undoImport`, `deleteBooking`, and `addDemoData`/`deleteDemoData` run inside SQL transactions with per-booking or advisory locks (`server/db/index.ts`, `server/db/reset.ts`).
+- **Keep `SNAPSHOT_READS` and `forgetSnapshot()` accurate.** `createDatabase` caches the snapshot across reads and drops it on any `Database` method not listed in `SNAPSHOT_READS` (`server/db/index.ts`). Add new read-only methods to `SNAPSHOT_READS`, and call `db.forgetSnapshot()` after any raw SQL write such as demo reset.
+- **Map Postgres errors safely.** Catch `SQL.PostgresError` in `server/src/app.ts` (SQLSTATE class `22` to 400, class `23` to 409) and never expose raw database error text to the browser.
+
+## Test databases and demo provenance
+
+- **Read `TEST_DATABASE_URL` only in database tests.** Integration suites (`server/db/__tests__/integration.test.ts` and `server/src/documents/__tests__/*.test.ts`) skip when `TEST_DATABASE_URL` is unset and never read `DATABASE_URL`.
+- **Preserve visitor records during demo deletion.** `addDemoData` marks inserted rows `demo_seed = true`; `deleteDemoData` (`server/db/reset.ts`) removes only `demo_seed` bookings and rows attached to them, `demo_seed` playbooks, and the four demo `meta` keys plus `forecast_model_v1`. Respect `MORTAR_DEMO_RESET=off` (`isResetEnabled` in `server/src/util.ts`), returning 403 on real-data deployments.
+- **Keep `src` and `db` test runs in separate Bun processes.** `server/package.json` runs `bun --env-file=../.env test src && bun --env-file=../.env test db` because `mock.module('@mortar/core', ...)` in `server/src/__tests__/app.test.ts` leaks across a single process. Do not merge them into one `bun test` call.
+
+## AI boundaries, secrets and logs
+
+- **Keep secrets server-side and handle empty env defaults with `||`.** `DATABASE_URL`, `TYPESAFE_API_KEY`, `JEV_PROXY_KEY` and `GEMINI_API_KEY` are read only in `server/src/index.ts`. Read `JEV_PROXY_MODEL` and `GEMINI_MODEL` with `||`, not `??`, because `.env.example` ships them empty.
+- **Never log buyer data or secrets.** Never log buyer names, IC numbers, phone numbers, message bodies, document text, or API keys.
+- **Keep Ask MortarAI read-only and bounded.** `server/src/assistant/` queries `scopeSnapshot` through five read-only tools, fences message bodies as untrusted data, and enforces a shared 30 s (`ASSISTANT_TIMEOUT_MS`) deadline across up to 4 rounds (`MAX_TOOL_ROUNDS`), returning 503 `{ fallback: true }` on missing key or error.
+- **Mask text before document AI backup and keep AI results provisional.** `askDocumentAi` (`server/src/documents/ai.ts`) masks values with `maskForAi` (`server/src/documents/mask.ts`), and `createDocumentPipeline` (`server/src/documents/pipeline.ts`) passes `ai: true` to `decide()` so AI-assisted readings only ever stage proposals. Unlinked documents purge after 72 hours.
