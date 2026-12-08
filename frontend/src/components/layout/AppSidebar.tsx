@@ -7,7 +7,7 @@
  * down the rail: Primary, where the persona's own desk leads, and More.
  */
 
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect, useRef, type FocusEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import type { LucideIcon } from 'lucide-react'
 import {
@@ -55,12 +55,14 @@ function SectionHeading({
     <div className={`relative mb-1 flex h-5 items-center ${first ? '' : 'mt-4'}`}>
       <div
         className={`absolute inset-x-0 h-px bg-border transition-opacity duration-150 ${
-          alwaysExpanded ? 'opacity-0' : 'group-hover/sidebar:opacity-0'
+          alwaysExpanded ? 'opacity-0' : 'group-hover/sidebar:opacity-0 group-focus-within/sidebar:opacity-0'
         }`}
       />
       <p
         className={`whitespace-nowrap px-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground transition-opacity duration-150 ${
-          alwaysExpanded ? 'opacity-100' : 'opacity-0 group-hover/sidebar:opacity-100'
+          alwaysExpanded
+            ? 'opacity-100'
+            : 'opacity-0 group-hover/sidebar:opacity-100 group-focus-within/sidebar:opacity-100'
         }`}
       >
         {title}
@@ -89,7 +91,7 @@ function NavLink({
     <Link
       to={to}
       onClick={onClick}
-      className={`group relative flex h-12 items-center gap-2.5 rounded-md px-2 text-sm transition-colors duration-[var(--motion-fast)] ${
+      className={`group relative flex h-12 items-center gap-2.5 rounded-md px-2 text-sm outline-none transition-colors duration-[var(--motion-fast)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
         active
           ? 'bg-selected font-medium text-foreground'
           : 'text-muted-foreground hover:bg-accent hover:text-foreground'
@@ -104,7 +106,9 @@ function NavLink({
       </span>
       <span
         className={`flex-1 truncate whitespace-nowrap transition-opacity duration-150 ${
-          alwaysExpanded ? 'opacity-100' : 'opacity-0 group-hover/sidebar:opacity-100'
+          alwaysExpanded
+            ? 'opacity-100'
+            : 'opacity-0 group-hover/sidebar:opacity-100 group-focus-within/sidebar:opacity-100'
         }`}
       >
         {label}
@@ -162,8 +166,16 @@ export function AppSidebar({ mobileOpen = false, onMobileClose }: AppSidebarProp
   const { pathname } = useLocation()
   const { persona } = usePersona()
 
+  const drawerRef = useRef<HTMLElement>(null)
   const handleMouseEnter = useCallback(() => setCollapsed(false), [])
-  const handleMouseLeave = useCallback(() => setCollapsed(true), [])
+  // Keep the rail open while a keyboard user is still inside it.
+  const handleMouseLeave = useCallback((e: React.MouseEvent<HTMLElement>) => {
+    if (!e.currentTarget.contains(document.activeElement)) setCollapsed(true)
+  }, [])
+  const handleFocus = useCallback(() => setCollapsed(false), [])
+  const handleBlur = useCallback((e: FocusEvent<HTMLElement>) => {
+    if (!e.currentTarget.contains(e.relatedTarget)) setCollapsed(true)
+  }, [])
 
   // Each persona sees only its own pages, its own desk first.
   const pages = pagesForPersona(persona)
@@ -180,6 +192,34 @@ export function AppSidebar({ mobileOpen = false, onMobileClose }: AppSidebarProp
     }
   }, [mobileOpen])
 
+  // Open drawer: Escape closes it, Tab stays inside it, and focus goes back to the menu button on close.
+  useEffect(() => {
+    if (!mobileOpen) return
+    const returnTo = document.activeElement as HTMLElement | null
+    const items = () => [...(drawerRef.current?.querySelectorAll<HTMLElement>('a[href], button') ?? [])]
+    items()[0]?.focus()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onMobileClose?.()
+      if (e.key !== 'Tab') return
+      const list = items()
+      const first = list[0]
+      const last = list[list.length - 1]
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      returnTo?.focus()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mobileOpen])
+
   // Close mobile drawer on route change
   useEffect(() => {
     if (mobileOpen && onMobileClose) onMobileClose()
@@ -193,6 +233,8 @@ export function AppSidebar({ mobileOpen = false, onMobileClose }: AppSidebarProp
         data-sidebar
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
+        onFocus={handleFocus}
+        onBlur={handleBlur}
         style={{ width: collapsed ? SIDEBAR_COLLAPSED : SIDEBAR_EXPANDED }}
         className="group/sidebar fixed inset-y-0 left-0 z-[60] hidden flex-col overflow-hidden border-r border-border bg-sidebar lg:flex"
       >
@@ -201,7 +243,7 @@ export function AppSidebar({ mobileOpen = false, onMobileClose }: AppSidebarProp
           <Link to="/" className="flex shrink-0 items-center gap-2 transition-opacity hover:opacity-80">
             <MortarMark className="text-foreground" />
           </Link>
-          <span className="whitespace-nowrap font-heading text-sm font-semibold tracking-tight opacity-0 transition-opacity duration-150 group-hover/sidebar:opacity-100">
+          <span className="whitespace-nowrap font-heading text-sm font-semibold tracking-tight opacity-0 transition-opacity duration-150 group-hover/sidebar:opacity-100 group-focus-within/sidebar:opacity-100">
             Mortar
           </span>
         </div>
@@ -230,11 +272,16 @@ export function AppSidebar({ mobileOpen = false, onMobileClose }: AppSidebarProp
       <div
         className={`fixed inset-0 z-[70] lg:hidden ${mobileOpen ? '' : 'pointer-events-none'}`}
         aria-hidden={!mobileOpen}
+        inert={!mobileOpen}
       >
         {/* Backdrop — same scrim look as the desktop sidebar's, but clickable */}
         <div onClick={onMobileClose} className="sidebar-scrim drawer-scrim" data-open={mobileOpen} />
         {/* Drawer panel */}
         <aside
+          ref={drawerRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigation"
           className={`relative flex h-full w-64 max-w-[80vw] flex-col overflow-hidden border-r border-border bg-sidebar shadow-[var(--shadow-overlay)] transition-transform duration-200 ease-out ${
             mobileOpen ? 'translate-x-0' : '-translate-x-full'
           }`}

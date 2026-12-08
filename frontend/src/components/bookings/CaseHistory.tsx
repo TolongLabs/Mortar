@@ -4,7 +4,7 @@
  * bank detour opens it on Loan.
  */
 
-import type { CaseEvent, Track } from '@mortar/core'
+import type { CaseEvent, CaseSummary, Track } from '@mortar/core'
 import { EvidenceLog } from './EvidenceLog'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -20,10 +20,12 @@ const TRACKS: readonly { value: HistoryTrack; label: string }[] = [
 
 export function CaseHistory({
   events,
+  applications,
   track,
   onTrackChange
 }: {
   events: CaseEvent[]
+  applications?: CaseSummary['applications']
   track: HistoryTrack
   onTrackChange: (track: HistoryTrack) => void
 }) {
@@ -54,7 +56,7 @@ export function CaseHistory({
             {track === 'all' ? 'No Updates Yet.' : `No ${label} Updates Yet.`}
           </p>
         ) : (
-          <EvidenceLog events={shown} embedded />
+          <EvidenceLog events={shown} applications={applications} embedded />
         )}
       </CardContent>
     </Card>

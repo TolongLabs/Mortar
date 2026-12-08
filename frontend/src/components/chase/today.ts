@@ -120,7 +120,7 @@ export function useTodayFigures(): [TodayFigure, TodayFigure] | null {
     if (profile.persona === 'manager') {
       const { decisions, sent } = managerQueue(snapshot, cases)
       return [
-        { label: 'Overdue Cases', value: decisions.length + sent.length },
+        { label: 'Overdue Cases', value: decisions.length + sent.filter((c) => c.wait).length },
         { label: 'Awaiting Reply', value: sent.filter((c) => c.followUp?.status === 'open').length }
       ]
     }
