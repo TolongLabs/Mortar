@@ -6,7 +6,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/dwg-upload] # TEMP spike trigger, remove before handoff
   pull_request:
 
 concurrency:
