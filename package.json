@@ -27,7 +27,7 @@
     "typecheck": "bun run --filter '*' typecheck && tsc --noEmit -p scripts/tsconfig.json",
     "test": "bun run --filter '*' test && bun run test:scripts",
     "test:scripts": "vitest run",
-    "check": "bun run lint && bun run format:check",
+    "check": "bun run lint && bun run format:check && bun run house-style",
     "house-style": "bun scripts/house-style.ts",
     "floor-guard": "bun scripts/floor-guard.ts --diff",
     "verify": "bun run check && bun run typecheck && bun run test && bun run floor-guard",

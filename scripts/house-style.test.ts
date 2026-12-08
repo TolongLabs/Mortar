@@ -11,6 +11,19 @@ const GUILLEMET = String.fromCodePoint(0x203a)
 const FLAG_MY = String.fromCodePoint(0x1f1f2, 0x1f1fe)
 
 describe('findings', () => {
+  it('passes the copyright, registered and trademark signs', () => {
+    expect(findings(String.fromCodePoint(0xa9, 0x20, 0xae, 0x20, 0x2122))).toEqual([])
+  })
+
+  it('passes a lone em dash as the empty-value glyph, and no other', () => {
+    expect(findings(`row.name ?? '${EM_DASH}'`)).toEqual([])
+    expect(findings(`<span>${EM_DASH}</span>`)).toEqual([])
+    expect(findings(`Empty values: \`${EM_DASH}\`, never 0`)).toEqual([])
+    expect(findings(`'a ${EM_DASH} b'`)).toEqual([{ rule: 'em dash', line: 1, column: 4 }])
+    expect(findings(`'${EM_DASH} b'`)).toEqual([{ rule: 'em dash', line: 1, column: 2 }])
+    expect(findings(`a ${EM_DASH}'`)).toEqual([{ rule: 'em dash', line: 1, column: 3 }])
+  })
+
   it('finds an em dash and an emoji with line and column', () => {
     expect(findings(`one\ntwo ${EM_DASH} three\n${ROCKET} go`)).toEqual([
       { rule: 'em dash', line: 2, column: 5 },
