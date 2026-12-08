@@ -50,8 +50,8 @@ const metered: Pick<TypeSafeClient, 'systemOne'> = {
     void promise.then(
       (result) => {
         stats.calls += 1
-        stats.inputTokens += result.usage.input_tokens
-        stats.outputTokens += result.usage.output_tokens
+        stats.inputTokens += result.usage.input_tokens ?? 0
+        stats.outputTokens += result.usage.output_tokens ?? 0
       },
       () => {
         stats.failures += 1
