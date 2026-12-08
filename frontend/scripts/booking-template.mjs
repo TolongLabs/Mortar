@@ -29,7 +29,7 @@ const COLUMNS = [
     required: true,
     width: 12,
     what: "The unit's number, as your project writes it.",
-    example: 'D-05-01'
+    example: 'A-05-01'
   },
   {
     header: 'Buyer Name',
@@ -109,7 +109,7 @@ const count = (value) => ({ value, type: Number, format: '0' })
 
 const SAMPLES = [
   [
-    'D-05-01',
+    'A-05-01',
     'Siti Hajar Binti Omar',
     '920311-00-0001',
     '+60 00-000 0101',
@@ -122,7 +122,7 @@ const SAMPLES = [
     'Wong Rahman Chambers'
   ],
   [
-    'D-09-04',
+    'A-09-05',
     'Lim Jia Hui',
     '880726-00-0002',
     '+60 00-000 0102',
@@ -135,7 +135,7 @@ const SAMPLES = [
     'Kuan & Teh Advocates'
   ],
   [
-    'D-14-02',
+    'A-13A-02',
     'Arjun Pillai',
     '950102-00-0003',
     '+60 00-000 0103',
