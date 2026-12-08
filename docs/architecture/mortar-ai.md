@@ -1,0 +1,175 @@
+# Mortar AI
+
+Mortar AI is advisory: a person confirms every proposal before it becomes confirmed case history. Mortar AI has two server-side engines: Jev (`packages/jev/`), which turns case state and messages into typed classifications and scores (`jev-latest` or a local proxy), and Google Gemini (`server/src/assistant/` and `server/src/documents/ai.ts`), which answers staff questions in Ask Mortar AI and backs up the document reader.
+
+Contents:
+
+1.  [Overview](#overview)
+1.  [Jev integration](#jev-integration)
+    1.  [Fan-out job specifications](#fan-out-job-specifications)
+    1.  [Question design rules](#question-design-rules)
+    1.  [Fallback and caching ladder](#fallback-and-caching-ladder)
+    1.  [Local model proxy](#local-model-proxy)
+1.  [Ask Mortar AI](#ask-mortar-ai)
+    1.  [Read-only tools](#read-only-tools)
+    1.  [Guardrails, budget and fallback](#guardrails-budget-and-fallback)
+1.  [Document reading pipeline](#document-reading-pipeline)
+    1.  [Text extraction](#text-extraction)
+    1.  [Masking before the AI backup](#masking-before-the-ai-backup)
+    1.  [Proposals, `decide()` and undo](#proposals-decide-and-undo)
+
+## Overview
+
+Both Mortar AI engines run only on the Bun server (`server/src/index.ts`), read access-scoped case data, and never write confirmed business state without human action (or, for deterministic script-read documents that pass all six sure-rule checks, a 24-hour undo window).
+
+<!-- diagram: mortar-ai -->
+
+## Jev integration
+
+`@mortar/jev` (`packages/jev/src/service.ts`) implements `JevService` over the TypeSafe SDK (`@typesafe-ai/sdk`, model `jev-latest`) or a local Anthropic-Messages-compatible proxy. Jev is a probabilistic reasoning engine: it reads structured state and text and emits typed Choice, Score and Noul probability distributions rather than free-form prose.
+
+In `server/src/index.ts`, Jev starts in one of three modes:
+
+- **TypeSafe API mode:** When `TYPESAFE_API_KEY` is set, `createJevService` calls the TypeSafe API directly.
+- **Local proxy mode:** When `TYPESAFE_API_KEY` is unset and `JEV_PROXY_URL` is set, `createProxySystemOne` (`packages/jev/src/proxyClient.ts`) routes calls to the proxy using `JEV_PROXY_KEY` and `JEV_PROXY_MODEL` (default `gemini-3.5-flash-lite` via `||`), tracking the last failed live message in `jevLastError` for `GET /api/health`.
+- **Cache-only mode:** When neither variable is set, `createJevService` skips live calls and serves only cached rows from `jev_answers` or neutral `unavailable` responses.
+
+### Fan-out job specifications
+
+Every Jev task dispatches one fan-out request (`packages/jev/src/jobs.ts`) containing a `state` object and multiple typed questions (`choice`, `score`, `noul`). Each job carries a `QUESTION_VERSION` integer (`extract: 2`, `next_action: 1`, `playbooks: 1`, `signals: 1`) that feeds the cache key.
+
+```text
+┌────────────────────────────────────────────────────────────────────────┐
+│                        Jev Fan-Out Pipeline                            │
+│                                                                        │
+│   Input State Context                                                  │
+│   ┌────────────────────────────────────────────────────────────────┐   │
+│   │ Sender: Banker (Apex Bank) | Time: 2026-09-16 15:30:00         │   │
+│   │ Body: "Still need latest 3 months slip gaji ah, current one    │   │
+│   │  only got June. Can get from buyer asap?"                      │   │
+│   │ Case Summary: Loan submitted, 0 docs pending                   │   │
+│   └────────────────────────────────────────────────────────────────┘   │
+│                 │                                                      │
+│                 ├──────────────────┬──────────────────┐                │
+│                 ▼                  ▼                  ▼                │
+│          Question 1 (Choice) Question 2 (Choice) Question 3 (Noul)     │
+│          Event Classification Document Kind      Needs Action?         │
+│          [documents_requested] [payslip]         [Probability: 0.96]   │
+│                 │                  │                  │                │
+│                 └──────────────────┼──────────────────┘                │
+│                                    ▼                                   │
+│                        Combined Extraction Object                      │
+│                        Confidence: 0.94 (Above 0.60)                   │
+│                        Meta: { source: 'live', latencyMs: 412 }        │
+└────────────────────────────────────────────────────────────────────────┘
+```
+
+| Job name      | Execution   | State context supplied                                                                       | Target questions and primitives                                                                                                                                                                |
+| ------------- | ----------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `extract`     | Live-first  | Message body, `sender_role`, `sender_name`, `sent_at`, `caseState(summary)`                  | `event` (Choice: 9 event kinds or `no_update`), `document` (Choice: 6 `DocumentKind` values or `none`), `owner` (Choice: `OwnerRole` or `none`), `withdrawalRisk` (Noul), `needsAction` (Noul) |
+| `next_action` | Live-first  | `caseState(summary)`, last 3 chronological messages                                          | `action` (Choice: 7 actions or `wait`), `owner` (Choice: `OwnerRole`), `urgency` (Score: 0 to 2)                                                                                               |
+| `playbooks`   | Cache-first | `caseState(summary)`, current `blocker`, `query`, candidate playbooks from `searchPlaybooks` | `fit_<playbookId>` (Score: 0 = does not apply, 1 = partly applies, 2 = directly applies) per candidate                                                                                         |
+| `signals`     | Cache-first | Buyer messages sorted by `sentAt` with `hours_since_previous_message` computed in code       | `responsiveness` (Score: 0 = unresponsive, 1 = slow, 2 = prompt), `hesitation` (Score: 0 = committed, 1 = some doubts, 2 = strong doubts)                                                      |
+
+When `extract` returns anything other than `no_update` on an open booking, `proposalFromExtraction` (`packages/core/src/jev.ts`) converts it into a `provisional` `CaseEvent` (`source: 'jev'`, `reportedBy: 'Jev'`, `verifiedBy: null`) for staff review. For `playbooks`, `playbookValidated` (`status === 'approved'` and non-empty `reviewer`) gates whether a playbook's action and limits are shown as validated guidance; draft playbooks remain illustrative.
+
+### Question design rules
+
+- **Self-contained criteria:** Question IDs are not relied on by the underlying model. Every prompt in `packages/jev/src/jobs.ts` carries its full definition, criteria and distinction rules (such as distinguishing an SPA signing from a booking form or Letter of Offer).
+- **Explicit fallbacks:** Every Choice question includes an explicit no-match option (`'no_update'`, `'none'`, `'wait'`) to avoid forced misclassification.
+- **Confidence threshold:** Extractions below `JEV_REVIEW_THRESHOLD = 0.6` (`packages/core/src/jev.ts`) render a visible `"Needs Review"` tag in the UI.
+
+### Fallback and caching ladder
+
+`createJevService` (`packages/jev/src/service.ts`) runs a four-tier ladder backed by `DbJevCache` (`server/src/jev.ts`, reading and writing the `jev_answers` table):
+
+```text
+Request Dispatched
+        │
+        ▼
+  [cacheFirst & exact hash hit?] ──Yes──► Return Cached (source: 'cache')
+        │
+       No (or live-first)
+        │
+        ▼
+  [Client configured?] ──No──► [Exact / latest cache lookup] ──Miss──► Neutral (source: 'unavailable')
+        │
+       Yes
+        │
+        ▼
+  Call Jev Live (timeout 3000 ms for SDK, 45000 ms for proxy)
+   ├── Success ──► Write jev_answers ──► Return Live (source: 'live')
+   └── Timeout / Error
+           │
+           ▼
+     Check stale fallback / exact input_hash / latest subject answer
+      ├── Exact hit ──► Return Cached (source: 'cache', stale: false)
+      ├── Subject hit ──► Return Stale (source: 'cache', stale: true)
+      └── Miss ──► Return Neutral (source: 'unavailable')
+```
+
+- **Input hash:** `jevInputHash` (`packages/jev/src/hash.ts`) computes the SHA-256 hex digest of canonical sorted JSON for `{ kind, state, version }`.
+- **Precomputed fixtures:** `bun run jev:precompute` writes `server/fixtures/jev-cache.json`, which `addDemoData` (`server/db/reset.ts`) loads into `jev_answers` with `source: 'precomputed'`.
+- **Two sources of `stale: true`:** `DbJevCache` marks a response `stale: true` when the exact `input_hash` is absent and it falls back to the latest saved answer for the same `subject_id`. Separately, `GET /api/snapshot` (`server/src/app.ts`) serves the latest saved `next_action` and `signals` answers and recomputes today's input hash, setting `stale: true` if the case state changed after the answer was saved.
+
+### Local model proxy
+
+`createProxySystemOne` (`packages/jev/src/proxyClient.ts`) adapts any local Anthropic-Messages-compatible proxy (such as CLIProxyAPI) to the `systemOne` interface expected by `createJevService`, allowing Jev jobs to run without `TYPESAFE_API_KEY`:
+
+- **Request and timeout:** Sends `POST {url}/v1/messages` with `x-api-key`, `anthropic-version: 2023-06-01`, `max_tokens: 4096`, and a default timeout of `45,000` ms (`DEFAULT_TIMEOUT_MS`).
+- **Channel separation:** Developer-written framing, untrusted-data rules, and question criteria go in the `system` field. The serialized `state` (which contains verbatim buyer, banker, solicitor and staff messages) goes alone inside `<state>...</state>` in the `user` message so untrusted text never shares the instruction channel.
+- **Validation and normalization:** Reads all `text` blocks (skipping `thinking` blocks), parses the JSON object, verifies every question key is present, discards unknown labels, clamps negatives to `0`, and renormalizes each probability distribution to sum to `1`. If a question's probabilities sum to `0` or less, it throws rather than defaulting to the first declared option, triggering `createJevService`'s cache and neutral fallbacks (`no_update` for `extract`).
+
+## Ask Mortar AI
+
+Ask Mortar AI (`server/src/assistant/index.ts`) handles `POST /api/assistant` and `POST /api/assistant/stream` (SSE events `tool_call`, `tool_result`, `answer`, `follow_ups` and `error`). It calls Google Gemini's `generateContent` endpoint (`server/src/assistant/gemini.ts`) using `GEMINI_API_KEY` and `GEMINI_MODEL` (default `gemini-3.5-flash-lite`, `DEFAULT_GEMINI_MODEL`).
+
+### Read-only tools
+
+Every tool in `server/src/assistant/tools.ts` starts by calling `scopeSnapshot(await db.snapshot(), profile)` (`packages/core/src/profiles.ts`), so Ask Mortar AI can read only bookings the caller's signed session profile may open. None of the tools writes to the database:
+
+| Tool                   | Purpose and behaviour                                                                                                                                                                                                                  | Output caps                         |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `find_bookings`        | Filters accessible cases by `text` (unit, project, buyer, owners, law firm, banks), `waitingOn` (`buyer`, `bank`, `solicitor`, `developer`), `stage` and `stalled`; sorts largest `priceRm` first                                      | Default 6, max 12 (`RESULT_LIMIT`)  |
+| `get_case`             | Returns one booking's summary, owners, outstanding documents, bank applications, financing risk, confirmed events, open tasks and messages; wraps the output and message bodies in untrusted-data fences                               | Up to 8 events, 3 messages          |
+| `get_my_queue`         | Returns stalled bookings whose next move belongs to the caller's desk (oldest first) plus open tasks; Manager may pass `desk` (`sales-admin`, `loan-admin`, `legal-admin`)                                                             | Default 8, max 12 (`RESULT_LIMIT`)  |
+| `get_forecast_summary` | Runs `forecastInsights` (`packages/core/src/sim/insights.ts`) over the scoped snapshot (using `snapshot.forecastModel` where present) for outlook, approvals, appointments, waiting groups, turnaround, exits and second-bank outcomes | Up to 12 booking references         |
+| `search_playbooks`     | Runs `searchPlaybooks` (`packages/core/src/jev.ts`) over `snapshot.playbooks`; exposes `reviewer`, `action`, `rationale` and `limits` only when `playbookValidated` passes, otherwise marks the entry illustrative and unreviewed      | Default 3, max 3 (`PLAYBOOK_LIMIT`) |
+
+### Guardrails, budget and fallback
+
+- **Input validation (`server/src/assistant/guardrails.ts`):** `readAssistantRequest` requires a non-empty `question` of at most `1,000` characters (`MAX_QUESTION_CHARS`), a valid `persona`, an optional `bookingId` matching `/^bk-\d{3,6}$/i` (authorized via `canAccess`, returning `404` if inaccessible), `history` truncated to the latest `6` turns (`MAX_HISTORY_TURNS`, max `1,000` chars per question and `2,000` per answer), and an optional `image` (`image/png`, `image/jpeg` or `image/webp`, decoded size up to `4` MB).
+- **Rate limits (`RateLimiter`):** Enforces two in-memory limits in order, returning `429` on breach: `300` requests per day per server instance (`REQUESTS_PER_DAY`) first, then `8` requests per minute per client IP (`REQUESTS_PER_MINUTE`, using `cf-connecting-ip` or the first `x-forwarded-for` entry).
+- **Timeout and tool rounds:** A single `30,000` ms (`ASSISTANT_TIMEOUT_MS`) `AbortController` covers the entire request across up to `4` tool rounds (`MAX_TOOL_ROUNDS`) and aborts immediately if the HTTP caller disconnects. Reaching the round cap without a final text response returns `NO_ANSWER` (`"Mortar's data does not hold the answer to that..."`).
+- **Prompt fencing and citation grounding:** `systemPrompt` (`server/src/assistant/prompt.ts`) frames the caller's desk, requires tool lookup before stating facts, caps answers at roughly 150 plain-text words, forbids credit, loan or legal decisions, and instructs the model to treat fenced message bodies as untrusted data. `shape` (`server/src/assistant/index.ts`) replaces any booking ID not returned by a tool or matching `input.bookingId` with `[unavailable booking]`. API keys, images and message bodies are never logged.
+- **Fallback:** When `GEMINI_API_KEY` is unset, `POST /api/assistant` and `/api/assistant/stream` return `503` `{ fallback: true }`; on Gemini API timeout or error, `POST /api/assistant` returns `503` via `modelErrorResponse`. The frontend `AskPanel` (`frontend/src/components/brain/AskPanel.tsx`) falls back client-side to `askBrain` (`packages/core/src/brain/index.ts`), which matches scripted `ASK_QUESTIONS` via MiniSearch with a `0.5` content-word coverage threshold (`MIN_COVERAGE`).
+
+## Document reading pipeline
+
+`POST /api/documents` (`server/src/documents/routes.ts`) accepts a single multipart `file` up to `15` MiB (`MAX_FILE_BYTES`), verifies its magic bytes (`pdf`, `jpeg`, `png`, or `docx` containing `word/document.xml`) and file extension, deduplicates by SHA-256 against accessible linked documents, stores the bytes in `document_files`, and invokes `createDocumentPipeline` (`server/src/documents/pipeline.ts`).
+
+### Text extraction
+
+`extractText` (`server/src/documents/extract.ts`) enforces a `60,000` ms (`EXTRACT_TIMEOUT_MS`) deadline:
+
+- **PDF (`pdf-text` or `ocr`):** Reads text per page with `unpdf`. Any page with fewer than `20` characters (`SCANNED_PAGE_CHARS`) is treated as a scan: up to `10` scanned pages (`MAX_OCR_PAGES`) are rendered at scale 2 with `@napi-rs/canvas` and passed to local `tesseract.js`.
+- **Images (`ocr`):** JPEG and PNG files run through `tesseract.js` using local English and Malay trained data (`eng` and `msa` in `server/tessdata`, never fetched over the network), serialized through a 2-job queue (`MAX_OCR_JOBS = 2`).
+- **Word (`docx`):** Inspects the zip central directory first to reject archives unpacking past `50` MiB (`DOCX_MAX_UNCOMPRESSED`), then extracts raw text with `mammoth`.
+
+### Masking before the AI backup
+
+`readDocument` (`packages/core/src/documents/read.ts`) runs deterministic pattern extraction first, identifying `ics` (normalizing `O`/`0` and `I`/`l`/`1` OCR swaps), `name`, `unit`, `docType` (10 document types, requiring signed wording for `signed_spa` and `loan_agreement_signed`), `bank`, `dates` and `appointmentDate`.
+
+Only when the script reader lacks both a high-confidence `docType` and a high-confidence IC, and `GEMINI_API_KEY` is set, does `createDocumentPipeline` call `askDocumentAi` (`server/src/documents/ai.ts`, `15,000` ms `AI_TIMEOUT_MS`, JSON mode). Before calling Gemini, `maskForAi` (`server/src/documents/mask.ts`) scrubs personal data:
+
+- **Known booking values:** Replaces buyer names (and 2-word sub-phrases), ICs and phone numbers from the uploader's accessible bookings (`visibleFor`) with indexed placeholders (`[NAME_1]`, `[IC_1]`, `[PHONE_1]`).
+- **Pattern scrubbing:** Replaces emails (`EMAIL`), 12-digit ICs with OCR swaps (`IC`), Malaysian mobile and landline numbers (`PHONE`), `RM`/`MYR` amounts (`AMOUNT`), labelled or street/postcode addresses (`ADDR`), labelled account/EPF/tax/loan/reference numbers (`ACCOUNT`, `REF`), labelled, titled or connector-linked names (`NAME`), non-vocabulary capitalized word runs (`NAME`), and 5+ digit runs (`REF`).
+- **Bounds and re-hydration:** Truncates masked text to `4,000` characters (`MAX_MASKED_CHARS`) without splitting a placeholder token, fences it in `<doc>...</doc>`, and keeps the placeholder map in server memory only. `askDocumentAi` accepts only placeholders it issued (plus `unit` and `bank` strings that appear in the masked text), returning every field as `low` confidence. `withAi` fills only gaps left by `readDocument`.
+
+### Proposals, `decide()` and undo
+
+`decide(reading, visible, { persona, ai })` (`packages/core/src/documents/decide.ts`) matches the extracted IC against the uploader's accessible bookings (`visible`), validates `docType`, derives the event draft, and enforces `caseRuleProblem`, `signedSpaProblem` (`packages/core/src/caseRules.ts`) and duplicate-event checks.
+
+- **Automatic updates (`outcome: 'auto'`):** Permitted only when all six sure-rule conditions hold: one accessible booking matches the IC with high confidence; `docType` is high confidence; no case rule or duplicate blocks the event; `ai` is `false`; the case is open for that track (`!isClosed` and either `track === 'loan'` or `!spaSigned`); and any extracted buyer name or unit matches the booking.
+- **Proposals (`outcome: 'proposal'`):** Whenever one booking and valid event are found but any sure-rule condition fails (including any AI-assisted read, unclear IC scan, post-SPA update, or mismatched name/unit), `decide` returns `proposal` and writes a `provisional` event (`source: 'document'`, `verifiedBy: null`) for human review.
+- **Row-locked recheck and 24-hour undo:** `attachDocumentEvent` (`server/db/documents.ts`) locks the booking and document rows and re-runs `decide` against fresh database state (keeping `capped = usedAi || decision.kind === 'proposal'`, so an AI or proposal decision can never upgrade under the lock). Automatic updates can be undone within 24 hours via `POST /api/documents/:id/undo` (`canUndo` in `packages/core/src/documents/undo.ts`) if still `confirmed` and no later confirmed event on the same track (or dependent close-out) relies on it, marking the event `superseded` and writing an `event_reviews` row.

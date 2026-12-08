@@ -291,108 +291,13 @@ Every push to `main` deploys automatically to Render, in Singapore, once its CI 
 
 ## Getting Started
 
-The app needs Postgres. Copy `.env.example` to `.env` at the repo root and set `DATABASE_URL`; an empty database is fine, because the server applies the schema and seeds the canonical dataset on first boot.
+1. Clone and install: `git clone https://github.com/TolongLabs/Mortar.git && cd Mortar && bun install`.
+2. Start Postgres 17, copy `.env.example` to `.env`, and set `DATABASE_URL`.
+3. Start the server and frontend: `bun run dev` (frontend `:5173`, API `:8787`).
+4. Sign in as **Robert Khoo · Manager** at `/sign-in` and click **Add Demo Data** on `/settings`.
+5. Run `bun run verify` before opening a pull request.
 
-<p align="right"><a href="#readme-top">&uarr;</a></p>
-
-### Prerequisites
-
-- [Bun 1.3.14](https://bun.sh/), pinned by `packageManager` in `package.json`
-- Postgres 17
-- A modern desktop browser
-
-<p align="right"><a href="#readme-top">&uarr;</a></p>
-
-### Installation
-
-1.  Clone the repository.
-
-    ```sh
-    git clone https://github.com/NexTechnologies-MY/Mortar.git
-    cd Mortar
-    ```
-
-1.  Start Postgres, and copy `.env.example` to `.env` at the repo root with `DATABASE_URL` pointing at it.
-
-    ```sh
-    docker run -d --name mortar-pg -e POSTGRES_PASSWORD=mortar \
-      -e POSTGRES_DB=mortar -p 5432:5432 postgres:17-alpine
-    ```
-
-1.  Install the workspaces and start the app.
-
-    ```sh
-    bun install
-    bun run dev        # frontend :5173, API :8787
-    ```
-
-```sh
-bun run dev        # Start the Bun API and the Vite dev server together
-bun run check      # Lint, typecheck, and test across workspaces
-bun run format     # Prettier formatting across the repository
-bun run build      # tsc -b && vite build → frontend/dist/
-bun run db:reset   # Re-seed the database deterministically
-```
-
-<p align="right"><a href="#readme-top">&uarr;</a></p>
-
-### Run Jev Locally
-
-Without `TYPESAFE_API_KEY` set, Jev serves only precomputed answers. Setting `JEV_PROXY_URL` (with `TYPESAFE_API_KEY` still unset) points Jev at a local Anthropic-Messages-compatible model proxy, such as CLIProxyAPI, instead, so Jev's live path can be exercised without a TypeSafe key.
-
-```sh
-JEV_PROXY_URL=http://127.0.0.1:PORT     # base URL, no trailing /v1/messages
-JEV_PROXY_KEY=                          # the proxy's x-api-key
-JEV_PROXY_MODEL=gemini-3.5-flash-lite   # model to route to (default shown)
-```
-
-**Warning:** case data is sent as a prompt to whatever model sits behind the proxy. Use this only with made-up demo data, never with real buyer or booking information.
-
-<p align="right"><a href="#readme-top">&uarr;</a></p>
-
-### Ask Mortar AI (Mortar AI's Gemini Engine)
-
-Mortar AI is Mortar's AI layer: Jev classifies messages, and Gemini answers staff questions in Ask Mortar AI. Ask Mortar AI connects to Google's Gemini API over `fetch` (`POST /api/assistant`) to answer questions grounded in the live snapshot using five read-only tools. Set `GEMINI_API_KEY` in `.env` to enable it:
-
-```sh
-GEMINI_API_KEY=                         # Google Gemini API key
-GEMINI_MODEL=gemini-3.5-flash-lite      # Optional model (default shown)
-```
-
-Without a key, the endpoint returns 503 and the UI falls back to scripted answers. **Data caveat:** On Gemini's free tier, prompts and answers may be used by Google to improve products; use only with simulated demo data. Real buyer data requires a paid tier or Vertex AI under a PDPA data processing agreement.
-
-<p align="right"><a href="#readme-top">&uarr;</a></p>
-
-### Test Database
-
-The database integration test suite (`server/db/__tests__/integration.test.ts`) reads `TEST_DATABASE_URL`:
-
-```sh
-TEST_DATABASE_URL=postgres://...        # Dedicated test Postgres connection
-```
-
-Tests skip when unset and never read `DATABASE_URL`, which often points at production. The suite seeds an empty test database once on first boot and cleans up its test rows. Never point `TEST_DATABASE_URL` at production. The team test database is the separate Neon project `mortar-test`.
-
-<p align="right"><a href="#readme-top">&uarr;</a></p>
-
-### Project Structure
-
-```text
-docs/            This file, DESIGN.md, sources, agent notes
-frontend/        The app: React 19 + Vite SPA
-  src/pages/     One file per route
-  src/components/bookings/ (case page, journey), sales-chart/ (grid, 3D
-                 model), layout/, ui/ (shadcn), charts/
-  src/lib/       Persona context, stores, formatters
-packages/core/   @mortar/core: shared TypeScript domain rules
-packages/jev/    @mortar/jev: proposals, playbooks, answer cache
-server/          Bun API over Postgres; also serves frontend/dist
-  db/            Schema, seed, and row mappers
-  src/           Routes, Jev cache, static handler, assistant/
-.github/         CI workflow, contributor guide and templates
-Dockerfile       Bun build → Bun alpine runtime
-AGENTS.md        Agent instructions: stack, routes, rules
-```
+See [docs/GETTING-STARTED.md](docs/GETTING-STARTED.md) for prerequisites, environment variables, and verification steps.
 
 <p align="right"><a href="#readme-top">&uarr;</a></p>
 
