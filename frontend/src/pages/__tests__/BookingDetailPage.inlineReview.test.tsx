@@ -18,7 +18,11 @@ vi.mock('@/lib/api', async () => {
     fetchSnapshot: vi.fn(async () => snapshot),
     fetchSignals: vi.fn(async () => fixture.SIGNALS_9001),
     fetchPlaybooks: vi.fn(async () => fixture.RANKING_9001),
-    reviewEvent: vi.fn(async () => ({})),
+    reviewEvent: vi.fn(async (_id: string, { decision }: { decision: string }) => ({
+      ...fixture.PROPOSAL_9001,
+      id: 'EV-NEW',
+      status: decision === 'confirm' ? 'confirmed' : decision === 'dispute' ? 'disputed' : 'superseded'
+    })),
     extractMessage: vi.fn(async () => ({})),
     postMessage: vi.fn(),
     postEvent: vi.fn(async () => ({})),
@@ -103,7 +107,7 @@ describe('Paste A Message, inline review', () => {
     await waitFor(() => expect(reviewEvent).toHaveBeenCalledOnce())
     expect(vi.mocked(reviewEvent).mock.calls[0]![0]).toBe('EV-NEW')
     expect(vi.mocked(reviewEvent).mock.calls[0]![1]).toMatchObject({ decision })
-    expect(screen.getByRole('tab', { name: /^Messages/ }).getAttribute('aria-selected')).not.toBe('true')
+    expect(screen.getByRole('tab', { name: /^Messages/, hidden: true }).getAttribute('aria-selected')).not.toBe('true')
   })
 
   it('offers nothing to review when Mortar AI made no proposal', async () => {
