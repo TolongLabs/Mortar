@@ -540,6 +540,7 @@ function ManagerToday() {
     .filter((c) => deskFilter === 'all' || c.ownerRole === deskFilter)
   const overdue = queue.decisions.length + queue.sent.length
   const awaiting = queue.sent.filter((c) => c.followUp?.status === 'open').length
+  const noUpdate = queue.sent.length - awaiting
   const busiest = team?.rows.find((r) => r.overdue > 0 || r.stalled > 0)
 
   return (
@@ -584,7 +585,7 @@ function ManagerToday() {
         onValueChange={setView}
         views={[
           { id: 'decisions', label: 'Decisions', count: String(decisions.length) },
-          { id: 'followups', label: 'Follow-Ups', count: `${awaiting} Awaiting Reply` }
+          { id: 'followups', label: 'Follow-Ups', count: `${awaiting} Open · ${noUpdate} No Update Yet` }
         ]}
         panels={{
           decisions: (
@@ -664,7 +665,15 @@ function ManagerToday() {
               )}
             </section>
           ),
-          followups: <FollowUpsSent cases={queue.sent} onOpen={setInspecting} />
+          followups: (
+            <FollowUpsSent
+              cases={queue.sent}
+              onOpen={setInspecting}
+              referenceDate={snapshot?.meta.referenceDate ?? ''}
+              managerName={profile.name}
+              onSent={refresh}
+            />
+          )
         }}
       />
 
