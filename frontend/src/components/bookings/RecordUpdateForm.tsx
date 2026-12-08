@@ -35,7 +35,7 @@ import type {
   LoanApplication,
   Track
 } from '@mortar/core'
-import { postApplication, postEvent } from '@/lib/api'
+import { ApiError, postApplication, postEvent } from '@/lib/api'
 import { notify } from '@/components/ui/toastConfig'
 import { Button } from '@/components/ui/button'
 import {
@@ -308,9 +308,10 @@ export function RecordUpdateForm({
       setConfirming(false)
       reset()
       await onRecorded()
-    } catch {
+    } catch (e) {
+      // The server's own words for a refusal it wants read (4xx); a plain sentence otherwise.
       setConfirming(false)
-      notify.error('Could not record the update. Try again.')
+      notify.error(e instanceof ApiError ? e.message : 'Could not record the update. Try again.')
     } finally {
       setPending(false)
     }

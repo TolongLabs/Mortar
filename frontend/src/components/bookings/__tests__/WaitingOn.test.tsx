@@ -5,6 +5,9 @@ import { WaitingOnPanel, waitingOnTask } from '@/components/bookings/WaitingOn'
 import { postTask } from '@/lib/api'
 
 vi.mock('@/lib/api', () => ({
+  ApiError: class ApiError extends Error {
+    status: number | null = null
+  },
   postTask: vi.fn(async () => ({}))
 }))
 
