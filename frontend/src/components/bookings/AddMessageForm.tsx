@@ -258,13 +258,16 @@ export function AddMessageForm({
       </div>
       {result?.event && reviewer && (
         <ProposalBlock
+          body={result.message.body}
+          bookingDate={booking.bookingDate}
+          referenceDate={referenceDate}
           extraction={result.extraction}
           proposal={result.event}
           applications={applications ?? []}
           pending={reviewing}
-          onReview={(eventId, decision) => {
+          onReview={(eventId, decision, appointmentOn) => {
             setReviewing(true)
-            reviewEvent(eventId, { decision, reviewer })
+            reviewEvent(eventId, { decision, reviewer, appointmentOn })
               .then(async (event) => {
                 setResult((r) => r && { ...r, event })
                 notify.success(DECISION_TOASTS[decision])
