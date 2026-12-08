@@ -1,7 +1,7 @@
-# Graph Report - prmerge  (2026-12-08)
+# Graph Report - f186  (2026-12-08)
 
 ## Corpus Check
-- 486 files · ~510,581 words
+- 486 files · ~510,608 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 16 file(s) not represented in the graph (top: (none) 9, .css 4, .example 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `c75e7f85`
+- Built from commit: `6dd84c51`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -1096,12 +1096,12 @@ Nodes (5): ControlButton(), ExpandableViewport(), ViewportMode, Harness(), react
 ## Ambiguous Edges - Review These
 - `Claim: 7 Of 8 Name Loan Rejection The Biggest Cause` → `Do Not Say: IFCA Is Chin Hin's System`  [AMBIGUOUS]
   docs/demo/pitch-script.md · relation: conceptually_related_to
-- `Kabel DXP Weekly Check-In, 29 September 2026` → `Chin Hin Group Property Berhad (CHGP)`  [AMBIGUOUS]
-  docs/demo/pitch-script.md · relation: conceptually_related_to
-- `GET /api/settings` → `meta Key-Value Table`  [AMBIGUOUS]
+- `meta Key-Value Table` → `GET /api/settings`  [AMBIGUOUS]
   docs/TRD.md · relation: references
 - `meta Key-Value Table` → `PUT /api/settings (Manager Only)`  [AMBIGUOUS]
   docs/TRD.md · relation: references
+- `Kabel DXP Weekly Check-In, 29 September 2026` → `Chin Hin Group Property Berhad (CHGP)`  [AMBIGUOUS]
+  docs/demo/pitch-script.md · relation: conceptually_related_to
 
 ## Knowledge Gaps
 - **1180 isolated node(s):** `$schema`, `printWidth`, `singleQuote`, `semi`, `trailingComma` (+1175 more)
@@ -1113,15 +1113,15 @@ _Questions this graph is uniquely positioned to answer:_
 
 - **What is the exact relationship between `Claim: 7 Of 8 Name Loan Rejection The Biggest Cause` and `Do Not Say: IFCA Is Chin Hin's System`?**
   _Edge tagged AMBIGUOUS (relation: conceptually_related_to) - confidence is low._
-- **What is the exact relationship between `Kabel DXP Weekly Check-In, 29 September 2026` and `Chin Hin Group Property Berhad (CHGP)`?**
-  _Edge tagged AMBIGUOUS (relation: conceptually_related_to) - confidence is low._
-- **What is the exact relationship between `GET /api/settings` and `meta Key-Value Table`?**
+- **What is the exact relationship between `meta Key-Value Table` and `GET /api/settings`?**
   _Edge tagged AMBIGUOUS (relation: references) - confidence is low._
 - **What is the exact relationship between `meta Key-Value Table` and `PUT /api/settings (Manager Only)`?**
   _Edge tagged AMBIGUOUS (relation: references) - confidence is low._
+- **What is the exact relationship between `Kabel DXP Weekly Check-In, 29 September 2026` and `Chin Hin Group Property Berhad (CHGP)`?**
+  _Edge tagged AMBIGUOUS (relation: conceptually_related_to) - confidence is low._
 - **Why does `AGENTS.md` connect `Personas` to `Project Structure tree`, `About The Project section`, `Documents Index`?**
-  _High betweenness centrality (0.065) - this node is a cross-community bridge._
+  _High betweenness centrality (0.079) - this node is a cross-community bridge._
 - **Why does `Documents Index` connect `Documents Index` to `Personas`, `Mortar Notes For Agents`, `Agent Skills`, `Technical Requirements Document: Mortar`?**
-  _High betweenness centrality (0.052) - this node is a cross-community bridge._
+  _High betweenness centrality (0.060) - this node is a cross-community bridge._
 - **Why does `Route Map` connect `Personas` to `BookingsPage.tsx`?**
-  _High betweenness centrality (0.039) - this node is a cross-community bridge._
+  _High betweenness centrality (0.047) - this node is a cross-community bridge._
