@@ -90,7 +90,7 @@ describe('Paste A Message, inline review', () => {
   it('names the bank a loan proposal will update, before Confirm', async () => {
     const dialog = await pasteMessage(true)
     await within(dialog).findByRole('button', { name: 'Confirm' })
-    expect(within(dialog).getByText('Updates')).toBeTruthy()
+    expect(within(dialog).getByText(/Updates/)).toBeTruthy()
   })
 
   it.each([
