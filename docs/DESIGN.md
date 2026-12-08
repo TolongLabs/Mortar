@@ -828,7 +828,7 @@ A screen or component ships when all fourteen criteria hold across both light an
 - [Perch Landing Research](/docs/research/perch/landing.md): study of Perch's landing surface and its responsive breakpoints. Mortar's landing no longer copies Perch's background layer.
 - [Perch Footer And Chrome Research](/docs/research/perch/footer.md): historical record only. It documents the fixed reveal footer and its keyboard focus handling, both of which Mortar has since dropped for a static footer.
 - [Perch Sign-In Research](/docs/research/perch/auth.md): two-pane layout, guest sign-in flow, and simulated authentication.
-- [Landing Video Pipeline](/docs/design/video-pipeline.md): historical record only. The landing no longer ships a hero film; this page keeps the Gemini generation, watermark removal and encoding procedure for the superseded clip.
+- [Landing Video Pipeline](/docs/design/video/video-pipeline.md): historical record only. The landing no longer ships a hero film; this page keeps the Gemini generation, watermark removal and encoding procedure for the superseded clip.
 - [House Markdown Style Guide](/docs/agents/markdown-style.md): rules for ATX headings, line limits, and table formatting.
 - [Mortar Project Guidelines](/AGENTS.md): engineering conventions and Bun workspace scripts.
 - [Mortar Agent Notes](/docs/agents/notes.md): developer architecture and agent implementation notes.

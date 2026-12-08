@@ -62,7 +62,7 @@ export function createJevService(options: JevServiceOptions): JevService {
     kind: JevKind
     subjectId: string
     cacheFirst: boolean
-    state: EntryType
+    state: NonNullable<EntryType>
     questions: Q
     map: (answers: AnswersOf<Q>, meta: JevMeta) => A
     neutral: () => A

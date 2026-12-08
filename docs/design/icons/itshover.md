@@ -88,6 +88,6 @@ Use this for a handful of accents, such as the upload and layers icons in the he
 
 ## See also
 
-- [Design research](README.md#iconography)
-- [Jakub Krehel's interface skills](jakubkrehel-skills.md#ui-polish), for icon motion values
+- [Design research](/docs/design/README.md#iconography)
+- [Jakub Krehel's interface skills](/docs/design/skills/jakubkrehel-skills.md#ui-polish), for icon motion values
 - [Its Hover icons](https://www.itshover.com/icons)

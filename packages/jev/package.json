@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@mortar/core": "workspace:*",
-    "@typesafe-ai/sdk": "0.6.0"
+    "@typesafe-ai/sdk": "0.7.0"
   },
   "devDependencies": {
     "@types/node": "^24.3.1",

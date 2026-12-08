@@ -1,0 +1,34 @@
+# A local Postgres 17 for development and for the database tests (#206).
+#
+# The image and credentials match the Postgres service in .github/workflows/ci.yml, so a
+# suite that passes locally runs against the server version CI uses.
+#
+#   docker compose up -d
+#   DATABASE_URL=postgres://mortar:mortar@localhost:5434/mortar
+#   TEST_DATABASE_URL=postgres://mortar:mortar@localhost:5434/mortar_test
+#
+# Port 5434, so it starts beside a Postgres you already run on 5432. Override with
+# POSTGRES_PORT. The server applies the schema on boot; nothing here seeds data.
+
+services:
+  postgres:
+    image: postgres:17
+    container_name: mortar-dev-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mortar
+      POSTGRES_PASSWORD: mortar
+      POSTGRES_DB: mortar
+    ports:
+      - '${POSTGRES_PORT:-5434}:5432'
+    volumes:
+      - mortar-dev-db:/var/lib/postgresql/data
+      - ./scripts/postgres-init.sql:/docker-entrypoint-initdb.d/10-test-database.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U mortar -d mortar']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  mortar-dev-db:

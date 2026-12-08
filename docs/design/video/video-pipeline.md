@@ -37,7 +37,7 @@ Measured from a clip already in the account's history:
 - **A visible watermark:** a small four-point sparkle in the bottom-right corner.
 - **Actions:** Download video, Share video and a volume toggle on hover.
 
-720p sits below the 1920x1080 clips on [MotionSites](motionsites.md#animated-backgrounds). Keep the video out of full-bleed hero use on large screens, or accept softness under a grain or glass layer.
+720p sits below the 1920x1080 clips on [MotionSites](/docs/design/motion/motionsites.md#animated-backgrounds). Keep the video out of full-bleed hero use on large screens, or accept softness under a grain or glass layer.
 
 ## Removing the watermark
 
@@ -86,10 +86,10 @@ ffmpeg -i clean.mp4 -frames:v 1 -q:v 3 loop-poster.jpg
 ```
 
 - `-an` strips the sound, since the page plays muted anyway, and `+faststart` lets playback begin before the file finishes downloading.
-- Use `autoplay muted loop playsinline` with the poster. Put a blurred low-quality placeholder behind it, as [jakubantalik.com does](jakub-antalik.md#selected-work).
+- Use `autoplay muted loop playsinline` with the poster. Put a blurred low-quality placeholder behind it, as [jakubantalik.com does](/docs/design/motion/jakub-antalik.md#selected-work).
 - A loop running past five seconds needs a visible pause button (WCAG 2.2.2). Under `prefers-reduced-motion`, show the poster and do not autoplay.
 
-**A scroll-scrubbed section**, following the [MotionSites recipe](motionsites.md#scroll-scrubbed-video):
+**A scroll-scrubbed section**, following the [MotionSites recipe](/docs/design/motion/motionsites.md#scroll-scrubbed-video):
 
 ```sh
 ffmpeg -i clean.mp4 -an -c:v libx264 -g 1 -crf 20 \
@@ -129,6 +129,6 @@ Example prompts in that shape:
 
 ## See also
 
-- [Design research](README.md#video)
-- [MotionSites](motionsites.md), for the scrub and loop recipes
+- [Design research](/docs/design/README.md#video)
+- [MotionSites](/docs/design/motion/motionsites.md), for the scrub and loop recipes
 - [gemini-watermark-remover on GitHub](https://github.com/GargantuaX/gemini-watermark-remover)
