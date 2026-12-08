@@ -1,32 +1,22 @@
 /**
  * `bun run jev:precompute`: call Jev live for the canonical dataset and write
  * `server/fixtures/jev-cache.json` (`JevCacheEntry[]`), which the reset route
- * loads as `precomputed` answers. Covers every fixture message (extract), each
- * story booking (signals, next action, default-query playbooks) and up to 25
- * stalled generated bookings (next action).
+ * loads as `precomputed` answers. The calls are `precomputeSteps`. With
+ * `JEV_PROXY_URL` set it calls the local model proxy; otherwise it calls
+ * TypeSafe with `TYPESAFE_API_KEY`. It writes nothing when a call fails.
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { TypeSafeClient } from '@typesafe-ai/sdk'
-import type { Questions, SystemOneRequest } from '@typesafe-ai/sdk'
-import {
-  DEFAULT_SEED,
-  PLAYBOOKS,
-  REFERENCE_DATE,
-  STORIES,
-  generate,
-  searchPlaybooks,
-  summarizeCases
-} from '@mortar/core'
-import type { CaseSummary, JevCache, JevCacheEntry, JevKind, Task } from '@mortar/core'
-import { createJevService, defaultPlaybookQuery } from '../src/index'
+import type { JevCache, JevCacheEntry, JevKind } from '@mortar/core'
+import { createJevService, createProxySystemOne } from '../src/index'
+import { precomputeSteps } from '../src/precomputePlan'
 
-const MAX_CALLS = 120
-const STALLED_NEXT_ACTION_LIMIT = 25
+const DEFAULT_PROXY_MODEL = 'gemini-3.5-flash-lite'
+const LIVE_TIMEOUT_MS = 15000
 
 const scriptDir = dirname(fileURLToPath(import.meta.url))
-if (!process.env.TYPESAFE_API_KEY) {
+if (!process.env.TYPESAFE_API_KEY && !process.env.JEV_PROXY_URL) {
   try {
     for (const line of (await readFile(join(scriptDir, '..', '..', '..', '.env'), 'utf8')).split('\n')) {
       const match = line.match(/^\s*([A-Z_]+)\s*=\s*(.*)\s*$/)
@@ -37,29 +27,13 @@ if (!process.env.TYPESAFE_API_KEY) {
   }
 }
 const apiKey = process.env.TYPESAFE_API_KEY
-if (!apiKey) {
-  console.error('jev:precompute needs TYPESAFE_API_KEY in the environment or .env')
+const proxyUrl = process.env.JEV_PROXY_URL
+if (!apiKey && !proxyUrl) {
+  console.error('jev:precompute needs TYPESAFE_API_KEY or JEV_PROXY_URL in the environment or .env')
   process.exit(1)
 }
-
-const stats = { calls: 0, failures: 0, inputTokens: 0, outputTokens: 0 }
-const client = new TypeSafeClient({ apiKey, retry: { maxRetries: 0 } })
-const metered: Pick<TypeSafeClient, 'systemOne'> = {
-  systemOne: <Q extends Questions>(request: SystemOneRequest<Q>) => {
-    const promise = client.systemOne(request)
-    void promise.then(
-      (result) => {
-        stats.calls += 1
-        stats.inputTokens += result.usage.input_tokens ?? 0
-        stats.outputTokens += result.usage.output_tokens ?? 0
-      },
-      () => {
-        stats.failures += 1
-      }
-    )
-    return promise
-  }
-}
+const proxyModel = process.env.JEV_PROXY_MODEL || DEFAULT_PROXY_MODEL
+console.log(proxyUrl ? `jev:precompute: local proxy, model ${proxyModel}` : 'jev:precompute: TypeSafe API')
 
 class CollectingCache implements JevCache {
   readonly entries: JevCacheEntry[] = []
@@ -72,72 +46,32 @@ class CollectingCache implements JevCache {
   }
 }
 
-const generated = generate({ seed: DEFAULT_SEED, referenceDate: REFERENCE_DATE, bookings: 140 })
-const caseData = {
-  bookings: [...generated.bookings, ...STORIES.map((story) => story.booking)],
-  applications: [...generated.applications, ...STORIES.flatMap((story) => story.applications)],
-  events: [...generated.events, ...STORIES.flatMap((story) => story.events)],
-  tasks: [] as Task[]
-}
-const summaries = new Map(summarizeCases(caseData, REFERENCE_DATE).map((summary) => [summary.bookingId, summary]))
-
-function summaryOf(bookingId: string): CaseSummary {
-  const summary = summaries.get(bookingId)
-  if (!summary) throw new Error(`no case summary for ${bookingId}`)
-  return summary
-}
-
 const cache = new CollectingCache()
-const jev = createJevService({ client: metered, cache })
+const jev = proxyUrl
+  ? createJevService({
+      cache,
+      client: createProxySystemOne({ url: proxyUrl, apiKey: process.env.JEV_PROXY_KEY ?? '', model: proxyModel })
+    })
+  : createJevService({ cache, apiKey, timeoutMs: LIVE_TIMEOUT_MS })
 
-async function logged(label: string, run: () => Promise<unknown>) {
+const missed: string[] = []
+for (const step of precomputeSteps(jev)) {
   const before = cache.entries.length
-  const startedAt = Date.now()
-  const result = await run()
+  let result = await step.run()
+  // One more try: a proxy call now and then returns an answer that does not parse.
+  if (result.meta.source !== 'live') result = await step.run()
+  if (result.meta.source !== 'live') missed.push(step.label)
   const entry = cache.entries[before]
-  const ms = entry ? entry.latencyMs : Date.now() - startedAt
-  const meta = (result as { meta?: { source?: string } }).meta
-  console.log(`${label} → ${meta?.source ?? 'done'} ${ms ?? '?'}ms`)
+  console.log(`${step.label} → ${result.meta.source} ${entry ? entry.latencyMs : '?'}ms`)
 }
 
-for (const story of STORIES) {
-  const summary = summaryOf(story.booking.id)
-  for (const message of story.messages) {
-    await logged(`extract ${message.id} (${story.booking.id})`, () => jev.extract({ message, summary }))
-  }
-}
-
-for (const story of STORIES) {
-  const summary = summaryOf(story.booking.id)
-  const query = defaultPlaybookQuery(summary)
-  await logged(`signals ${story.booking.id}`, () =>
-    jev.signals({ bookingId: story.booking.id, messages: story.messages })
-  )
-  await logged(`next_action ${story.booking.id}`, () =>
-    jev.nextAction({ summary, recentMessages: story.messages.slice(-3) })
-  )
-  await logged(`playbooks ${story.booking.id} "${query}"`, () =>
-    jev.rankPlaybooks({ summary, query, candidates: searchPlaybooks(PLAYBOOKS, query) })
-  )
-}
-
-const stalledGenerated = [...summaries.values()]
-  .filter((summary) => summary.bookingId < 'BK-9000' && summary.stallReasons.length > 0)
-  .slice(0, STALLED_NEXT_ACTION_LIMIT)
-for (const summary of stalledGenerated) {
-  await logged(`next_action ${summary.bookingId}`, () => jev.nextAction({ summary, recentMessages: [] }))
+if (missed.length > 0) {
+  console.error(`no live answer for ${missed.join(', ')}; the cache file is left as it was`)
+  process.exit(1)
 }
 
 const outPath = join(scriptDir, '..', '..', '..', 'server', 'fixtures', 'jev-cache.json')
 await mkdir(dirname(outPath), { recursive: true })
 await writeFile(outPath, `${JSON.stringify(cache.entries, null, 2)}\n`)
 
-console.log(
-  `wrote ${cache.entries.length} entries to ${relative(process.cwd(), outPath)}; ` +
-    `${stats.calls} calls, ${stats.inputTokens} input + ${stats.outputTokens} output tokens` +
-    (stats.failures > 0 ? `; ${stats.failures} calls failed` : '')
-)
-if (stats.calls > MAX_CALLS) {
-  console.warn(`call budget exceeded: ${stats.calls} > ${MAX_CALLS}`)
-  process.exit(1)
-}
+console.log(`wrote ${cache.entries.length} entries to ${relative(process.cwd(), outPath)}`)
