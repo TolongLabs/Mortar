@@ -31,6 +31,11 @@ const asManager = {
   salesProfiles: SALES
 } as ReadSheetOptions
 
+// The eyeball ends its warning lines with a full stop and the proposal with a comma mid-sentence; accept both.
+const ASSIGNED = /^Assigned To Nurul Aina On Import\.?$/
+const OUTSIDE = /^Outside Project Layout[,.] Will Not Show On Sales Chart\.?$/
+const has = (warnings: string[], pattern: RegExp) => warnings.some((w) => pattern.test(w))
+
 const HEADER =
   'Unit No,Purchaser Name,IC Number,Phone,SPA Price (RM),Booking Date,Gross Monthly Income (RM),Sales Agent'
 const row = (unit: string, agent: string, n = 1) =>
@@ -51,7 +56,7 @@ describe('sales agent column', () => {
       asSalesAdmin
     ).rows
     expect(other!.draft).not.toBeNull()
-    expect(other!.warnings).toContain('Assigned To Nurul Aina On Import')
+    expect(has(other!.warnings, ASSIGNED)).toBe(true)
     expect(own!.warnings.join(' ')).not.toContain('Assigned To')
     expect(blank!.warnings.join(' ')).not.toContain('Assigned To')
   })
@@ -76,17 +81,16 @@ describe('sales agent column', () => {
 })
 
 describe('units outside the project layout', () => {
-  const OUTSIDE = 'Outside Project Layout, Will Not Show On Sales Chart'
   it('warns for any viewer when the unit is not in the layout, and keeps the row Ready', () => {
     for (const options of [asSalesAdmin, asManager]) {
       const [out] = readBookingSheet(sheet(row('D-05-01', '')), options).rows
       expect(out!.draft).not.toBeNull()
-      expect(out!.warnings).toContain(OUTSIDE)
+      expect(has(out!.warnings, OUTSIDE)).toBe(true)
     }
   })
   it('does not warn for a unit inside the layout', () => {
     const [inside] = readBookingSheet(sheet(row(IN_LAYOUT, '')), asManager).rows
-    expect(inside!.warnings).not.toContain(OUTSIDE)
+    expect(has(inside!.warnings, OUTSIDE)).toBe(false)
   })
 })
 
@@ -114,11 +118,11 @@ describe('the downloadable CSV template', () => {
 
   it('as Sales Admin Nurul Aina, warns only on the rows that name Farah Izzati', () => {
     const reading = readBookingSheet(template, { ...asSalesAdmin, held })
-    const farah = reading.rows.filter((r) => r.warnings.includes('Assigned To Nurul Aina On Import'))
+    const farah = reading.rows.filter((r) => has(r.warnings, ASSIGNED))
     expect(farah.length).toBeGreaterThanOrEqual(1)
     for (const r of reading.rows) {
       expect(r.draft).not.toBeNull()
-      expect(r.warnings.filter((w) => !w.startsWith('Assigned To'))).toEqual([])
+      expect(r.warnings.filter((w) => !ASSIGNED.test(w))).toEqual([])
     }
   })
 })

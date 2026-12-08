@@ -83,7 +83,7 @@ describe('ImportPage sheet warnings', () => {
     drop(SHEET)
     // The unrecognised row is not Ready, so it cannot make the server refuse the batch.
     expect(await screen.findByText('1 To Review')).toBeTruthy()
-    expect(screen.getByText('1 Ready')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Import 1 Booking' })).toBeTruthy()
     // It names who the agent could have been.
     expect(screen.getAllByText(/Farah Izzati/).length).toBeGreaterThan(0)
   })
