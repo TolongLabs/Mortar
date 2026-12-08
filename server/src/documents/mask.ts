@@ -128,15 +128,23 @@ export function maskForAi(text: string, knownValues: KnownValue[] = []): Masked 
           if (pair.every((w) => w.length >= 3 && !VOCAB.has(w.toLowerCase()) && !/^(?:bin|binti|bte)$/i.test(w)))
             swap(pair)
         }
-        // A lone word of the name (a surname in a scanned letter), Title Case or ALL CAPS only. Connectors and
-        // document words are never masked alone; `(?<!\[)` keeps placeholder text safe.
+        // A lone word of the name (a surname in a scanned letter), as written, Title Case or ALL CAPS only.
+        // Connectors and document words are never masked alone. Underscore counts as a word character, so the
+        // NAME in a `[NAME_1]` placeholder is never matched but `[Tan]` is.
         for (const raw of words) {
           const w = raw.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')
-          if (w.length < 2 || VOCAB.has(w.toLowerCase()) || new RegExp(`^${CONN}$`, 'i').test(raw)) continue
-          const title = w[0]!.toUpperCase() + w.slice(1).toLowerCase()
-          out = out.replace(
-            new RegExp(`(?<![\\p{L}\\p{N}])(?<!\\[)(?:${esc(title)}|${esc(w.toUpperCase())})(?![\\p{L}\\p{N}])`, 'gu'),
-            () => put('NAME', nameKey(v), v)
+          const connector = new RegExp(`^${CONN}$`, 'i')
+          if (
+            (w.match(/\p{L}/gu)?.length ?? 0) < 2 ||
+            VOCAB.has(w.toLowerCase()) ||
+            connector.test(raw) ||
+            connector.test(w)
+          )
+            continue
+          const title = w.toLowerCase().replace(/(^|[-'’])(\p{L})/gu, (_m, a: string, b: string) => a + b.toUpperCase())
+          const forms = [...new Set([w, title, w.toUpperCase()])].map(esc).join('|')
+          out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}_])(?:${forms})(?![\\p{L}\\p{N}_])`, 'gu'), () =>
+            put('NAME', nameKey(v), v)
           )
         }
       } else if (k.kind === 'ic') {
