@@ -1,0 +1,295 @@
+{
+  "version": 1,
+  "note": "glTF units are metres; scale turns them into mm. w, d, h are the item box in mm. lift = mm above the floor. Phone files: same path under phonePrefix.",
+  "phonePrefix": "phone/",
+  "packs": {
+    "bare": {
+      "name": "Bare",
+      "items": {}
+    },
+    "modern-warm": {
+      "name": "Modern warm",
+      "items": {
+        "SOFA": {
+          "glb": "models/sofa_02.glb",
+          "w": 1807,
+          "d": 818,
+          "h": 709,
+          "scale": 1000,
+          "room": "LIVING"
+        },
+        "COFFEE_TABLE": {
+          "glb": "models/modern_coffee_table_01.glb",
+          "w": 1202,
+          "d": 600,
+          "h": 390,
+          "scale": 1000,
+          "room": "LIVING"
+        },
+        "RUG": {
+          "glb": "models/rug-warm.glb",
+          "w": 2400,
+          "d": 1600,
+          "h": 15,
+          "scale": 1000,
+          "room": "LIVING"
+        },
+        "PLANT": {
+          "glb": "models/potted_plant_04.glb",
+          "w": 377,
+          "d": 414,
+          "h": 600,
+          "scale": 1000,
+          "room": "LIVING"
+        },
+        "LAMP": {
+          "glb": "models/modern_ceiling_lamp_01.glb",
+          "w": 432,
+          "d": 432,
+          "h": 952,
+          "scale": 1000,
+          "room": "LIVING",
+          "lift": 1848
+        },
+        "DINING_SET": {
+          "glb": "models/dining-set.glb",
+          "w": 1955,
+          "d": 1901,
+          "h": 973,
+          "scale": 1000,
+          "room": "DINING"
+        },
+        "KITCHEN_RUN": {
+          "glb": "models/kitchen-run-warm.glb",
+          "w": 3000,
+          "d": 620,
+          "h": 2100,
+          "scale": 1000,
+          "room": "KITCHEN"
+        },
+        "MASTER_BED": {
+          "glb": "models/bed-master-warm.glb",
+          "w": 1600,
+          "d": 2050,
+          "h": 1000,
+          "scale": 1000,
+          "room": "MASTER BED"
+        },
+        "MASTER_WARDROBE": {
+          "glb": "models/wardrobe-warm.glb",
+          "w": 1800,
+          "d": 620,
+          "h": 2100,
+          "scale": 1000,
+          "room": "MASTER BED"
+        },
+        "MASTER_NIGHTSTAND": {
+          "glb": "models/nightstand-warm.glb",
+          "w": 450,
+          "d": 420,
+          "h": 500,
+          "scale": 1000,
+          "room": "MASTER BED"
+        },
+        "BED": {
+          "glb": "models/bed-single-warm.glb",
+          "w": 1100,
+          "d": 2000,
+          "h": 1000,
+          "scale": 1000,
+          "room": "BED"
+        },
+        "WARDROBE": {
+          "glb": "models/wardrobe-warm.glb",
+          "w": 1800,
+          "d": 620,
+          "h": 2100,
+          "scale": 1000,
+          "room": "BED"
+        },
+        "NIGHTSTAND": {
+          "glb": "models/nightstand-warm.glb",
+          "w": 450,
+          "d": 420,
+          "h": 500,
+          "scale": 1000,
+          "room": "BED"
+        },
+        "VANITY": {
+          "glb": "models/vanity-warm.glb",
+          "w": 800,
+          "d": 450,
+          "h": 870,
+          "scale": 1000,
+          "room": "BATH"
+        },
+        "TV_UNIT": {
+          "glb": "models/modern_wooden_cabinet.glb",
+          "w": 1800,
+          "d": 384,
+          "h": 502,
+          "scale": 1000,
+          "room": "LIVING"
+        }
+      }
+    },
+    "scandi-light": {
+      "name": "Scandi light",
+      "items": {
+        "SOFA": {
+          "glb": "models/sofa_02.glb",
+          "w": 1807,
+          "d": 818,
+          "h": 709,
+          "scale": 1000,
+          "room": "LIVING"
+        },
+        "COFFEE_TABLE": {
+          "glb": "models/modern_coffee_table_01.glb",
+          "w": 1202,
+          "d": 600,
+          "h": 390,
+          "scale": 1000,
+          "room": "LIVING"
+        },
+        "RUG": {
+          "glb": "models/rug-light.glb",
+          "w": 2400,
+          "d": 1600,
+          "h": 15,
+          "scale": 1000,
+          "room": "LIVING"
+        },
+        "PLANT": {
+          "glb": "models/potted_plant_04.glb",
+          "w": 377,
+          "d": 414,
+          "h": 600,
+          "scale": 1000,
+          "room": "LIVING"
+        },
+        "LAMP": {
+          "glb": "models/modern_ceiling_lamp_01.glb",
+          "w": 432,
+          "d": 432,
+          "h": 952,
+          "scale": 1000,
+          "room": "LIVING",
+          "lift": 1848
+        },
+        "DINING_SET": {
+          "glb": "models/dining-set.glb",
+          "w": 1955,
+          "d": 1901,
+          "h": 973,
+          "scale": 1000,
+          "room": "DINING"
+        },
+        "KITCHEN_RUN": {
+          "glb": "models/kitchen-run-light.glb",
+          "w": 3000,
+          "d": 620,
+          "h": 2100,
+          "scale": 1000,
+          "room": "KITCHEN"
+        },
+        "MASTER_BED": {
+          "glb": "models/bed-master-light.glb",
+          "w": 1600,
+          "d": 2050,
+          "h": 1000,
+          "scale": 1000,
+          "room": "MASTER BED"
+        },
+        "MASTER_WARDROBE": {
+          "glb": "models/wardrobe-light.glb",
+          "w": 1800,
+          "d": 620,
+          "h": 2100,
+          "scale": 1000,
+          "room": "MASTER BED"
+        },
+        "MASTER_NIGHTSTAND": {
+          "glb": "models/nightstand-light.glb",
+          "w": 450,
+          "d": 420,
+          "h": 500,
+          "scale": 1000,
+          "room": "MASTER BED"
+        },
+        "BED": {
+          "glb": "models/bed-single-light.glb",
+          "w": 1100,
+          "d": 2000,
+          "h": 1000,
+          "scale": 1000,
+          "room": "BED"
+        },
+        "WARDROBE": {
+          "glb": "models/wardrobe-light.glb",
+          "w": 1800,
+          "d": 620,
+          "h": 2100,
+          "scale": 1000,
+          "room": "BED"
+        },
+        "NIGHTSTAND": {
+          "glb": "models/nightstand-light.glb",
+          "w": 450,
+          "d": 420,
+          "h": 500,
+          "scale": 1000,
+          "room": "BED"
+        },
+        "VANITY": {
+          "glb": "models/vanity-light.glb",
+          "w": 800,
+          "d": 450,
+          "h": 870,
+          "scale": 1000,
+          "room": "BATH"
+        },
+        "ARMCHAIR": {
+          "glb": "models/modern_arm_chair_01.glb",
+          "w": 820,
+          "d": 987,
+          "h": 1023,
+          "scale": 1000,
+          "room": "LIVING"
+        }
+      }
+    }
+  },
+  "finishes": {
+    "bare": {
+      "name": "Bare cement",
+      "floor": "textures/scuffed_cement_diff.webp",
+      "floorNormal": "textures/scuffed_cement_nor.webp",
+      "wall": "textures/white_plaster_02_diff.webp",
+      "wallNormal": "textures/white_plaster_02_nor.webp",
+      "wet": "textures/scuffed_cement_diff.webp",
+      "wetNormal": "textures/scuffed_cement_nor.webp",
+      "tileMm": 1200
+    },
+    "modern-warm": {
+      "name": "Modern warm",
+      "floor": "textures/wood_floor_diff.webp",
+      "floorNormal": "textures/wood_floor_nor.webp",
+      "wall": "textures/beige_wall_001_diff.webp",
+      "wallNormal": "textures/beige_wall_001_nor.webp",
+      "wet": "textures/interior_tiles_diff.webp",
+      "wetNormal": "textures/interior_tiles_nor.webp",
+      "tileMm": 1200
+    },
+    "scandi-light": {
+      "name": "Scandi light",
+      "floor": "textures/laminate_floor_02_diff.webp",
+      "floorNormal": "textures/laminate_floor_02_nor.webp",
+      "wall": "textures/white_plaster_02_diff.webp",
+      "wallNormal": "textures/white_plaster_02_nor.webp",
+      "wet": "textures/long_white_tiles_diff.webp",
+      "wetNormal": "textures/long_white_tiles_nor.webp",
+      "tileMm": 1200
+    }
+  }
+}
