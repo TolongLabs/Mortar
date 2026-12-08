@@ -13,7 +13,8 @@
 
 import { useState, type ReactNode } from 'react'
 import { Check } from 'lucide-react'
-import type { CaseEvent, EventKind, Extraction, ExtractedEvent, LoanApplication, Message } from '@mortar/core'
+import { Link } from 'react-router-dom'
+import type { CaseEvent, EventKind, Extraction, ExtractedEvent, LoanApplication, Message, Snapshot } from '@mortar/core'
 import { JEV_REVIEW_THRESHOLD } from '@mortar/core'
 import { JevTag } from '@/components/case/JevTag'
 import { EvidencePill } from '@/components/case/EvidencePill'
@@ -93,6 +94,34 @@ export function readingsToReview(
     const proposal = currentProposal(events, m.id, extractions.get(m.id) ?? null)
     return proposal?.status === 'provisional' || proposal?.status === 'disputed'
   }).length
+}
+
+/** Readings waiting for review per booking, for the bookings that have any. */
+export function readingsByBooking(snapshot: Snapshot | null): Map<string, number> {
+  const out = new Map<string, number>()
+  if (!snapshot) return out
+  const extractions = new Map(snapshot.extractions.map((e) => [e.messageId, e]))
+  for (const booking of snapshot.bookings) {
+    const n = readingsToReview(
+      snapshot.messages.filter((m) => m.bookingId === booking.id),
+      extractions,
+      snapshot.events.filter((e) => e.bookingId === booking.id)
+    )
+    if (n > 0) out.set(booking.id, n)
+  }
+  return out
+}
+
+/** Status button on Today and in the case panel: jumps to the case's Messages tab. */
+export function ReadingsToReviewLink({ bookingId, count }: { bookingId: string; count?: number }) {
+  if (!count || count <= 0) return null
+  return (
+    <Button variant="outline" size="sm" className="h-7" asChild>
+      <Link to={`/bookings/${bookingId}?view=messages`}>
+        {count} {count === 1 ? 'Reading' : 'Readings'} To Review
+      </Link>
+    </Button>
+  )
 }
 
 /**
