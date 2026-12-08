@@ -128,6 +128,17 @@ export function maskForAi(text: string, knownValues: KnownValue[] = []): Masked 
           if (pair.every((w) => w.length >= 3 && !VOCAB.has(w.toLowerCase()) && !/^(?:bin|binti|bte)$/i.test(w)))
             swap(pair)
         }
+        // A lone word of the name (a surname in a scanned letter), Title Case or ALL CAPS only. Connectors and
+        // document words are never masked alone; `(?<!\[)` keeps placeholder text safe.
+        for (const raw of words) {
+          const w = raw.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')
+          if (w.length < 2 || VOCAB.has(w.toLowerCase()) || new RegExp(`^${CONN}$`, 'i').test(raw)) continue
+          const title = w[0]!.toUpperCase() + w.slice(1).toLowerCase()
+          out = out.replace(
+            new RegExp(`(?<![\\p{L}\\p{N}])(?<!\\[)(?:${esc(title)}|${esc(w.toUpperCase())})(?![\\p{L}\\p{N}])`, 'gu'),
+            () => put('NAME', nameKey(v), v)
+          )
+        }
       } else if (k.kind === 'ic') {
         const d = digitsOnly(v)
         if (d.length < 6) continue
