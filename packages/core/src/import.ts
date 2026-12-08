@@ -7,7 +7,7 @@
  */
 import type { ProjectSettings } from './projectSettings'
 import type { Booking, Buyer, IsoDate, Persona } from './types'
-import { isLayoutUnit, layoutUnit } from './units'
+import { layoutUnit, parseUnitCode, projectBlocks } from './units'
 import { diffDays } from './sim/dates'
 
 /** One cell as a reader hands it over: text from CSV; text, numbers or dates from XLSX. */
@@ -124,6 +124,19 @@ export interface ReadSheetOptions {
   viewer?: { persona: Persona; name: string }
   /** The sales profiles a Manager may assign; an agent name outside them is refused by the server, so the row is To Fix. */
   salesProfiles?: readonly string[]
+}
+
+/** Whether a unit lies in the layout's blocks, floors and units: the ones the Sales Chart draws. */
+function inLayout(code: string, settings: ProjectSettings): boolean {
+  const at = parseUnitCode(code)
+  return (
+    !!at &&
+    projectBlocks(settings).some((b) => b.toUpperCase() === at.block) &&
+    at.floor >= settings.minFloor &&
+    at.floor <= settings.maxFloor &&
+    at.unit >= 1 &&
+    at.unit <= settings.unitsPerFloor
+  )
 }
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
@@ -332,7 +345,7 @@ export function readBookingSheet(cells: SheetCell[][], options: ReadSheetOptions
       if ('problem' in placed) errors.push(placed.problem)
       else {
         unit = placed.code
-        if (!isLayoutUnit(unit, options.settings)) warnings.push('Outside Project Layout, Will Not Show On Sales Chart')
+        if (!inLayout(unit, options.settings)) warnings.push('Outside Project Layout, Will Not Show On Sales Chart')
       }
     }
     const name = text(cell('buyerName'))

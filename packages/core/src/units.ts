@@ -82,26 +82,6 @@ export function projectUnits(settings: ProjectSettings): ProjectUnit[] {
   return units
 }
 
-/** Whether a unit's floor and number lie inside the layout (its block is checked by the caller). */
-function inLayout(position: UnitPosition, settings: ProjectSettings): boolean {
-  return (
-    position.floor >= settings.minFloor &&
-    position.floor <= settings.maxFloor &&
-    position.unit >= 1 &&
-    position.unit <= settings.unitsPerFloor
-  )
-}
-
-/** Whether a unit code names a unit the layout holds (the units the Sales Chart draws). */
-export function isLayoutUnit(code: string, settings: ProjectSettings): boolean {
-  const position = parseUnitCode(code)
-  return (
-    !!position &&
-    projectBlocks(settings).some((b) => b.toUpperCase() === position.block) &&
-    inLayout(position, settings)
-  )
-}
-
 /**
  * A unit code as the layout writes it: ` a-12-3 ` → `A-12-03`. A code outside
  * the layout's blocks, floors or units comes back as written. A label the
@@ -112,7 +92,15 @@ export function layoutUnit(code: string, settings: ProjectSettings): { code: str
   const written = code.trim()
   const position = parseUnitCode(written)
   const block = position ? projectBlocks(settings).find((b) => b.toUpperCase() === position.block) : undefined
-  if (!position || block === undefined || !inLayout(position, settings)) return { code: written }
+  if (
+    !position ||
+    block === undefined ||
+    position.floor < settings.minFloor ||
+    position.floor > settings.maxFloor ||
+    position.unit < 1 ||
+    position.unit > settings.unitsPerFloor
+  )
+    return { code: written }
   const numbering = settings.numbering ?? 'plain'
   const canonical = unitCode(block, position.floor, position.unit, numbering)
   const bare = (label: string) => label.toUpperCase().replace(/^0+(?=\d)/, '')

@@ -92,7 +92,7 @@ const COLUMNS = [
     required: false,
     width: 20,
     what: 'The salesperson who took the booking. Blank shows as Unassigned.',
-    example: 'Nurul Aina'
+    example: 'Farah Izzati'
   },
   {
     header: 'Solicitor',
@@ -118,7 +118,7 @@ const SAMPLES = [
     rm(7200),
     rm(650),
     count(0),
-    'Nurul Aina',
+    'Farah Izzati',
     'Wong Rahman Chambers'
   ],
   [
@@ -131,7 +131,7 @@ const SAMPLES = [
     rm(9800),
     rm(1450),
     count(1),
-    'Nurul Aina',
+    'Farah Izzati',
     'Kuan & Teh Advocates'
   ],
   [
