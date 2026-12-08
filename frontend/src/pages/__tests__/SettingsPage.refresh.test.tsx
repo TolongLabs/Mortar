@@ -20,7 +20,9 @@ vi.mock('@/lib/api', () => ({
     const { DEFAULT_PROJECT_SETTINGS } = await import('@mortar/core')
     return { settings: DEFAULT_PROJECT_SETTINGS }
   }),
-  saveProjectSettings: mocks.saveProjectSettings
+  saveProjectSettings: mocks.saveProjectSettings,
+  fetchLayouts: vi.fn(async () => ({ plans: [], rules: [], siteUnits: 0 })),
+  fetchRenovationPackages: vi.fn(async () => [])
 }))
 vi.mock('@/components/ui/toastConfig', () => ({ notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }))
 
