@@ -50,7 +50,7 @@ EXPOSE 8080
 CMD ["bun", "server/src/index.ts"]
 ```
 
-The final image packages the compiled `frontend/dist` static assets alongside `server/` and `packages/`, so one Bun process serves both the SPA and `/api/*` endpoints. `server/src/index.ts` reads `PORT` (defaulting to `8787` locally, `8080` exposed in the container).
+The final image packages the compiled `frontend/dist` static assets alongside `server/` and `packages/`, so one Bun process serves both the SPA and `/api/*` endpoints. `server/src/index.ts` reads `PORT` (defaulting to `8787` in every environment; the image exposes `8080`, so set `PORT=8080` to serve on that container port).
 
 ## Deployment workflow
 

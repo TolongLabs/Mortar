@@ -14,7 +14,7 @@ Staff asking operational questions in Ask Mortar AI expect accurate counts, RM t
 
 ## Decision
 
-`server/src/assistant/index.ts` runs `POST /api/assistant` with Google Gemini (`DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite'`), scoping `db.snapshot()` to the session profile, capping tool loops at `MAX_TOOL_ROUNDS = 4` inside a shared 30-second budget, fencing message text as untrusted data, and exposing only five read-only tools in `server/src/assistant/tools.ts` (`find_bookings`, `get_case`, `get_my_queue`, `get_forecast_summary`, `search_playbooks`). When `GEMINI_API_KEY` is missing or a model call fails, the route returns `503` with `{ fallback: true }` so `AskPanel` falls back to the scripted `askBrain` engine in `packages/core/src/brain/index.ts`.
+`server/src/assistant/index.ts` runs `POST /api/assistant` with Google Gemini (`DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite'`), scoping `db.snapshot()` to the session profile, capping tool loops at `MAX_TOOL_ROUNDS = 4` inside a shared 30-second budget, fencing message text as untrusted data, and exposing only five read-only tools in `server/src/assistant/tools.ts` (`find_bookings`, `get_case`, `get_my_queue`, `get_forecast_summary`, `search_playbooks`). The JSON assistant returns `503` with `fallback: true` when the key is missing, and `503` with an error message when a model call fails, so `AskPanel` falls back to the scripted `askBrain` engine in `packages/core/src/brain/index.ts`.
 
 ## Consequences
 

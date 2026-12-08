@@ -10,11 +10,11 @@ Contents:
 
 ## Context
 
-Mortar is a monorepo with `frontend`, `server`, `packages/core`, `packages/jev` and `scripts`. Running checks only at the root would miss workspace suites, while running all server tests in a single `bun test` process caused `mock.module('@mortar/core', ...)` in `server/src/__tests__/app.test.ts` to leak mocked bindings into database tests.
+Mortar is a monorepo with `frontend`, `server`, `packages/core`, `packages/jev` and `scripts`. Running checks only at the root would miss workspace suites. Server source and database tests run in separate Bun processes to isolate process-wide module mocks.
 
 ## Decision
 
-Bun (`packageManager: "bun@1.3.14"`) installs, builds, lints and runs every workspace via `bun run --filter '*' <script>` in `package.json`, and `server/package.json` executes its tests as two separate invocations (`bun --env-file=../.env test src && bun --env-file=../.env test db`). Adding a script of the same name to a new workspace joins root `typecheck` and `test` runs automatically.
+Bun (`packageManager: "bun@1.3.14"`) installs the workspaces; root `typecheck` and `test` fan out with `bun run --filter '*' <script>` in `package.json`, `build` targets `frontend`, and `lint` runs ESLint from the root. `server/package.json` executes its tests as two separate invocations (`bun --env-file=../.env test src && bun --env-file=../.env test db`). Adding a script of the same name to a new workspace joins root `typecheck` and `test` runs automatically.
 
 ## Consequences
 
@@ -24,10 +24,10 @@ Bun (`packageManager: "bun@1.3.14"`) installs, builds, lints and runs every work
 
 ## Alternatives
 
-| Option                                          | Why not                                                                                            |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Run root checks only without workspace fanout   | Workspace typecheck or test regressions would stay invisible unless every package ran explicitly.  |
-| Combine server `src` and `db` in one `bun test` | Bun's `mock.module` mutates bindings process-wide and broke downstream database integration tests. |
+| Option                                          | Why not                                                                                           |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Run root checks only without workspace fanout   | Workspace typecheck or test regressions would stay invisible unless every package ran explicitly. |
+| Combine server `src` and `db` in one `bun test` | Process-wide `mock.module` bindings would leak into downstream database integration tests.        |
 
 ## References
 

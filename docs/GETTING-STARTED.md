@@ -58,7 +58,7 @@ Set `DATABASE_URL=postgres://postgres:mortar@localhost:5432/mortar` in `.env`. A
 | `GEMINI_API_KEY`    | No       | `POST /api/assistant` returns `503` `{ fallback: true }`, Ask Mortar AI falls back to scripted `askBrain` answers, and Settings System Status shows `Missing` for Ask Mortar AI |
 | `GEMINI_MODEL`      | No       | Defaults to `gemini-3.5-flash-lite` in `server/src/assistant/index.ts`                                                                                                          |
 | `TEST_DATABASE_URL` | No       | Database integration tests (`server/db/__tests__/integration.test.ts` and `server/src/documents/__tests__/`) skip without touching `DATABASE_URL`                               |
-| `PORT`              | No       | Bun API listens on `8787` locally (`8080` in `Dockerfile`)                                                                                                                      |
+| `PORT`              | No       | Bun API defaults to port `8787` in every environment; Docker exposes `8080`, so set `PORT=8080` when serving on that container port                                             |
 | `FRONTEND_PORT`     | No       | Vite dev server listens on `5173` (`frontend/vite.config.ts`)                                                                                                                   |
 
 ## 3. Start the app

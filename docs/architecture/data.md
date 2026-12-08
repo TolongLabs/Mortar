@@ -11,9 +11,9 @@ Contents:
 
 ## Data model and schema
 
-`applySchema` (`server/db/reset.ts`) executes `server/db/schema.sql` idempotently on every server boot without seeding demo rows. Every domain table linked to bookings cascades on delete from `bookings(id)`, while audit trails (`event_reviews`, `booking_removals`, `imports`, and stub rows in `documents`) outlive removed records.
+`applySchema` (`server/db/reset.ts`) executes `server/db/schema.sql` idempotently on every server boot without seeding demo rows. Every domain table linked to bookings cascades on delete from `bookings(id)`, while imports and booking-removal traces survive booking deletion; linked document rows cascade with bookings, and Delete Demo Data explicitly removes reviews belonging to demo-booking events.
 
-A `demo_seed` boolean column (`default false`) on `bookings`, `loan_applications`, `messages`, `events`, `documents`, `playbooks`, `tasks`, and `jev_answers` separates seed-owned fixtures from visitor records. Deleting demo data (`deleteDemoData` in `server/db/reset.ts`) removes only `demo_seed` rows and demo `meta` keys (`seed`, `referenceDate`, `resetAt`, `resetAtWall`, `forecast_model_v1`), leaving visitor bookings and non-demo `meta` keys intact.
+A `demo_seed` boolean column (`default false`) on `bookings`, `loan_applications`, `messages`, `events`, `documents`, `playbooks`, `tasks`, and `jev_answers` separates seed-owned fixtures from visitor records. Deleting demo data (`deleteDemoData` in `server/db/reset.ts`) removes seed records and all records attached to demo bookings, including visitor-created work on those bookings, while preserving visitor bookings and non-demo `meta` keys.
 
 ## Table definitions
 
@@ -98,27 +98,27 @@ Indexed on `(booking_id, occurred_at)` (`events_booking_idx`), `(message_id)` (`
 
 Metadata lives in `documents` and raw binary payloads live in `document_files` so list and snapshot queries never load `bytea` data (`server/db/documents.ts`).
 
-| Column (`documents`) | Type          | Meaning                                                                                      |
-| -------------------- | ------------- | -------------------------------------------------------------------------------------------- |
-| `id`                 | `text`        | Primary key (`DOC-*`).                                                                       |
-| `booking_id`         | `text`        | `references bookings (id) on delete cascade`. Nullable while unlinked.                       |
-| `file_name`          | `text`        | Sanitized upload file name.                                                                  |
-| `mime`               | `text`        | Sniffed MIME type (`application/pdf`, `image/jpeg`, `image/png`, or DOCX).                   |
-| `size`               | `integer`     | Byte size.                                                                                   |
-| `sha256`             | `text`        | Hex SHA-256 digest used to deduplicate linked uploads.                                       |
-| `uploaded_by`        | `text`        | Uploader display name.                                                                       |
-| `uploaded_by_id`     | `text`        | Uploader profile ID (`StaffProfile.id`), used to scope unlinked visibility.                  |
-| `uploaded_at`        | `timestamptz` | Wall-clock upload timestamp.                                                                 |
-| `method`             | `text`        | Extraction method (e.g. `pdf`, `ocr`, `docx`, with `+ai` suffix when Gemini assisted).       |
-| `doc_type`           | `text`        | Detected document type. Nullable.                                                            |
-| `auto_event_id`      | `text`        | ID of the auto-applied confirmed event, if any.                                              |
-| `auto_applied_at`    | `timestamptz` | Wall-clock time of auto-application (starts the 24-hour Undo window).                        |
-| `undone_at`          | `timestamptz` | Wall-clock time the auto-update was undone. Nullable.                                        |
-| `undone_by`          | `text`        | Staff member who undid the auto-update. Nullable.                                            |
-| `dismissed_at`       | `timestamptz` | Wall-clock time an unlinked document was dismissed. Nullable.                                |
-| `removed_at`         | `timestamptz` | Wall-clock time `document_files` bytes were purged; the stub metadata row remains. Nullable. |
-| `unlinked_at`        | `timestamptz` | Wall-clock time a dismissed proposal returned the file to unlinked (restarts 72 h purge).    |
-| `demo_seed`          | `boolean`     | Provenance flag (`false` by default).                                                        |
+| Column (`documents`) | Type          | Meaning                                                                                                                   |
+| -------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `id`                 | `text`        | Primary key (`DOC-*`).                                                                                                    |
+| `booking_id`         | `text`        | `references bookings (id) on delete cascade`. Nullable while unlinked.                                                    |
+| `file_name`          | `text`        | Sanitized upload file name.                                                                                               |
+| `mime`               | `text`        | Sniffed MIME type (`application/pdf`, `image/jpeg`, `image/png`, or DOCX).                                                |
+| `size`               | `integer`     | Byte size.                                                                                                                |
+| `sha256`             | `text`        | Hex SHA-256 digest used to deduplicate linked uploads.                                                                    |
+| `uploaded_by`        | `text`        | Uploader display name.                                                                                                    |
+| `uploaded_by_id`     | `text`        | Uploader profile ID (`StaffProfile.id`), used to scope unlinked visibility.                                               |
+| `uploaded_at`        | `timestamptz` | Wall-clock upload timestamp.                                                                                              |
+| `method`             | `text`        | Extraction method (`pdf-text`, `ocr` or `docx`, with `+ai` suffix when Gemini assisted); `failed` when extraction failed. |
+| `doc_type`           | `text`        | Detected document type. Nullable.                                                                                         |
+| `auto_event_id`      | `text`        | ID of the auto-applied confirmed event, if any.                                                                           |
+| `auto_applied_at`    | `timestamptz` | Wall-clock time of auto-application (starts the 24-hour Undo window).                                                     |
+| `undone_at`          | `timestamptz` | Wall-clock time the auto-update was undone. Nullable.                                                                     |
+| `undone_by`          | `text`        | Staff member who undid the auto-update. Nullable.                                                                         |
+| `dismissed_at`       | `timestamptz` | Wall-clock time an unlinked document was dismissed. Nullable.                                                             |
+| `removed_at`         | `timestamptz` | Wall-clock time `document_files` bytes were purged; the stub metadata row remains. Nullable.                              |
+| `unlinked_at`        | `timestamptz` | Wall-clock time a dismissed proposal returned the file to unlinked (restarts 72 h purge).                                 |
+| `demo_seed`          | `boolean`     | Provenance flag (`false` by default).                                                                                     |
 
 `documents` has indexes `documents_booking_idx` on `(booking_id)`, partial `documents_unlinked_idx` on `(uploaded_at) where booking_id is null and removed_at is null`, and partial `documents_sha256_idx` on `(sha256) where booking_id is not null and removed_at is null`. `document_files` holds `(document_id text primary key references documents (id) on delete cascade, bytes bytea not null)`.
 
@@ -205,7 +205,7 @@ Events represent facts observed on one of three parallel tracks: `'sales'`, `'lo
 
 - `confirmed`: Verified by authorized staff, auto-applied from a sure document match (`source: 'document'`), or emitted by baseline generation. Only confirmed events advance the booking funnel stage (`summarizeCases` in `packages/core/src/sim/cases.ts`).
 - `provisional`: Unverified proposal emitted by Jev message extraction (`source: 'jev'`) or uncertain document reading (`source: 'document'`). Provisional events appear on case pages for human confirmation.
-- `disputed`: Contested by staff during review. Disputed events halt automatic progression and raise the `"Unresolved Disputed Event"` stall reason.
+- `disputed`: Contested by staff during review. Disputed events do not advance case state and raise `Disputed Evidence Awaits Review` on open cases; other confirmed evidence can still advance the case.
 - `superseded`: Dismissed during review, replaced by a re-extraction of the same message, or undone from an automatic document update (`undoDocumentEvent`). Superseded events remain in the ledger for auditability without influencing case state.
 
 Only a pending proposal (`source` in `'jev'` or `'document'`, `status` in `'provisional'` or `'disputed'`) may be reviewed (`isPendingProposal` in `server/src/app.ts`). `db.reviewEvent` checks this under booking and event `for update` locks and throws `EventSettledError` (`409`) if the proposal already settled. Every review or document undo appends a record to `event_reviews` (`from_status`, `to_status`, `reviewer`, `at`). When a proposal with a `source_document_id` is dismissed (`to_status = 'superseded'`), `reviewEvent` sets `documents.booking_id = null` and `unlinked_at` to wall-clock now so the 72-hour unlinked purge clock restarts.

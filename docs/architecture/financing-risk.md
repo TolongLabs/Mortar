@@ -1,6 +1,6 @@
 # Financing risk
 
-How `financingRisk` (`packages/core/src/sim/risk.ts`, re-exported from `packages/core/src/sim.ts`) calculates an advisory credit flag for each buyer. It operates as an early warning for sales and loan staff rather than a blocking gate on bookings.
+How `financingRisk` (defined in `packages/core/src/sim.ts`, delegating to `financingRiskFor` in `packages/core/src/sim/risk.ts`) calculates an advisory credit flag for each buyer. It operates as an early warning for sales and loan staff rather than a blocking gate on bookings.
 
 Contents:
 

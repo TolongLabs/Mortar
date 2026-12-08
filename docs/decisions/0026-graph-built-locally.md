@@ -10,7 +10,7 @@ Contents:
 
 ## Context
 
-Agents query a Graphify knowledge graph of the code before they grep. A committed `graphify-out/` rewrote thousands of lines of `graph.json` on every refresh, so two branches that both refreshed it conflicted, and every pull request carried a manual last step. The ruleset "main: pull requests only" lets nothing push to `main` outside a pull request, and the organization has deploy keys switched off, so a workflow cannot commit a rebuilt graph either. The graph holds code only, which makes a build free and repeatable.
+Agents query a Graphify knowledge graph of the code before they grep. The code graph is generated locally with `bun run graph` and stays outside version control; historical conflicts belong in the linked issue. The ruleset "main: pull requests only" lets nothing push to `main` outside a pull request, and the organization has deploy keys switched off, so a workflow cannot commit a rebuilt graph either. The graph holds code only, which makes a build free and repeatable.
 
 ## Decision
 

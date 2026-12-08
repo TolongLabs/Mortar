@@ -10,7 +10,7 @@ Contents:
 
 ## Context
 
-Staff playbooks guide Loan and Legal admins on bank rejections, documents and legal rules, while scripted Ask Mortar AI matches typed staff questions against `ASK_QUESTIONS`. Seeded playbooks are illustrative drafts, so presenting unreviewed actions or limits as approved policy could mislead staff in front of bankers or solicitors. Meanwhile, MiniSearch keyword scoring alone allowed unrelated keyword-heavy prompts (such as "What is the weather") to outscore valid paraphrases.
+Staff playbooks guide Loan and Legal admins on bank rejections, documents and legal rules, while scripted Ask Mortar AI matches typed staff questions against `ASK_QUESTIONS`. Seeded playbooks are illustrative drafts, so presenting unreviewed actions or limits as approved policy could mislead staff in front of bankers or solicitors. Scripted question matching requires at least 50% content-word coverage so isolated keyword matches cannot determine the answer.
 
 ## Decision
 

@@ -19,7 +19,7 @@ Each Mortar deployment serves one property developer instance with a single Post
 ## Consequences
 
 - Every query, snapshot build and forecast model aggregate runs across one shared project dataset without tenant joins.
-- Project settings, panel law firms and unit layout rules live once per deployment in `meta`.
+- Shared project settings live in `meta`, unit layout rules live in `unit_layouts`, and the panel law-firm catalog is a source-code constant.
 - Supporting multiple independent developers requires separate deployments or adding a tenant column across `server/db/schema.sql` and `packages/core/src/profiles.ts`.
 
 ## Alternatives

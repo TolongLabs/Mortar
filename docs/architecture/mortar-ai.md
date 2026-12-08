@@ -62,7 +62,7 @@ When `extract` returns anything other than `no_update` on an open booking, `prop
 ### Question design rules
 
 - **Self-contained criteria:** Question IDs are not relied on by the underlying model. Every prompt in `packages/jev/src/jobs.ts` carries its full definition, criteria and distinction rules (such as distinguishing an SPA signing from a booking form or Letter of Offer).
-- **Explicit fallbacks:** Every Choice question includes an explicit no-match option (`'no_update'`, `'none'`, `'wait'`) to avoid forced misclassification.
+- **Explicit fallbacks:** Extraction Choice questions and the next-action action question include no-match options; the next-action owner question always selects one of `sales`, `sales_admin`, `loan_admin` or `legal`.
 - **Confidence threshold:** Extractions below `JEV_REVIEW_THRESHOLD = 0.6` (`packages/core/src/jev.ts`) render a visible `"Needs Review"` tag in the UI.
 
 ### Fallback and caching ladder
@@ -146,7 +146,7 @@ Every tool in `server/src/assistant/tools.ts` starts by calling `scopeSnapshot(a
 
 `readDocument` (`packages/core/src/documents/read.ts`) runs deterministic pattern extraction first, identifying `ics` (normalizing `O`/`0` and `I`/`l`/`1` OCR swaps), `name`, `unit`, `docType` (10 document types, requiring signed wording for `signed_spa` and `loan_agreement_signed`), `bank`, `dates` and `appointmentDate`.
 
-Only when the script reader lacks both a high-confidence `docType` and a high-confidence IC, and `GEMINI_API_KEY` is set, does `createDocumentPipeline` call `askDocumentAi` (`server/src/documents/ai.ts`, `15,000` ms `AI_TIMEOUT_MS`, JSON mode). Before calling Gemini, `maskForAi` (`server/src/documents/mask.ts`) scrubs personal data:
+With a Gemini key configured, the AI backup runs when either the high-confidence document type or a high-confidence IC is missing, and `createDocumentPipeline` calls `askDocumentAi` (`server/src/documents/ai.ts`, `15,000` ms `AI_TIMEOUT_MS`, JSON mode). Before calling Gemini, `maskForAi` (`server/src/documents/mask.ts`) scrubs personal data:
 
 - **Known booking values:** Replaces buyer names (and 2-word sub-phrases), ICs and phone numbers from the uploader's accessible bookings (`visibleFor`) with indexed placeholders (`[NAME_1]`, `[IC_1]`, `[PHONE_1]`).
 - **Pattern scrubbing:** Replaces emails (`EMAIL`), 12-digit ICs with OCR swaps (`IC`), Malaysian mobile and landline numbers (`PHONE`), `RM`/`MYR` amounts (`AMOUNT`), labelled or street/postcode addresses (`ADDR`), labelled account/EPF/tax/loan/reference numbers (`ACCOUNT`, `REF`), labelled, titled or connector-linked names (`NAME`), non-vocabulary capitalized word runs (`NAME`), and 5+ digit runs (`REF`).
@@ -157,5 +157,5 @@ Only when the script reader lacks both a high-confidence `docType` and a high-co
 `decide(reading, visible, { persona, ai })` (`packages/core/src/documents/decide.ts`) matches the extracted IC against the uploader's accessible bookings (`visible`), validates `docType`, derives the event draft, and enforces `caseRuleProblem`, `signedSpaProblem` (`packages/core/src/caseRules.ts`) and duplicate-event checks.
 
 - **Automatic updates (`outcome: 'auto'`):** Permitted only when all six sure-rule conditions hold: one accessible booking matches the IC with high confidence; `docType` is high confidence; no case rule or duplicate blocks the event; `ai` is `false`; the case is open for that track (`!isClosed` and either `track === 'loan'` or `!spaSigned`); and any extracted buyer name or unit matches the booking.
-- **Proposals (`outcome: 'proposal'`):** Whenever one booking and valid event are found but any sure-rule condition fails (including any AI-assisted read, unclear IC scan, post-SPA update, or mismatched name/unit), `decide` returns `proposal` and writes a `provisional` event (`source: 'document'`, `verifiedBy: null`) for human review.
+- **Proposals (`outcome: 'proposal'`):** A proposal requires a unique accessible booking, a high-confidence document type and a complete event that passes case, SPA and duplicate checks; AI assistance, unclear IC, post-SPA track closure or mismatched name or unit then caps it at `proposal`, and failed prerequisites return `no_match`. `decide` writes the `provisional` event (`source: 'document'`, `verifiedBy: null`) for human review.
 - **Row-locked recheck and 24-hour undo:** `attachDocumentEvent` (`server/db/documents.ts`) locks the booking and document rows and re-runs `decide` against fresh database state (keeping `capped = usedAi || decision.kind === 'proposal'`, so an AI or proposal decision can never upgrade under the lock). Automatic updates can be undone within 24 hours via `POST /api/documents/:id/undo` (`canUndo` in `packages/core/src/documents/undo.ts`) if still `confirmed` and no later confirmed event on the same track (or dependent close-out) relies on it, marking the event `superseded` and writing an `event_reviews` row.

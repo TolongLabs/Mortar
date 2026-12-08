@@ -18,7 +18,7 @@ A finding is **Important** only when the diff can cause one of these. Name which
 - **An AI output that becomes a confirmed record with no person confirming it:** Mortar AI or Jev writing a confirmed event or status change directly without human confirmation, or document AI backup (`askDocumentAi`) reaching `decide()` without `ai: true` to keep it at a proposal.
 - **A figure shown to a manager that its evidence does not support:** a forecast, count or cash number computed from unconfirmed events, post-cutoff history, missing-history zeros or placeholder assumptions instead of `forecastInsights()`.
 - **A lost or wrong booking event:** a race on a booking update, application submission, proposal review, task close-out or import without the per-booking or advisory lock, an out-of-order or duplicate event, or an event created past `REFERENCE_DATE`.
-- **Delete Demo Data touching what a visitor created:** `deleteDemoData` removing bookings, messages, applications or `meta` keys without `demo_seed` provenance.
+- **Delete Demo Data touching a visitor-created booking:** `deleteDemoData` removing a visitor-created booking or any record attached to one.
 - **A check that cannot fail:** a new or changed test, lint rule, hook or gate that still passes when the mistake it guards against is planted.
 - **Needless code:** a fallback that hides a failure, an abstraction or error path nothing needs yet, a second helper for one job, a test that pins wording, a check on a check, or far more code than the task needs. Say what to cut.
 

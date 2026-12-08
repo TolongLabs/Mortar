@@ -14,12 +14,12 @@ Coding agent harnesses can wire `PreToolUse` and `PostToolUse` hooks to intercep
 
 ## Decision
 
-`.claude/settings.json` defines only a `SessionStart` hook (`.claude/hooks/env-drift.mjs` reporting local `.env` key drift) and runs zero `PreToolUse`, `PostToolUse`, `Stop` or `UserPromptExpansion` hooks. Repository rules are enforced at commit time by Husky git hooks (`.husky/pre-commit` running Gitleaks when installed and `lint-staged`; `.husky/commit-msg` running `commitlint`) and on every branch and `main` push by `.github/workflows/ci.yml`.
+`.claude/settings.json` defines only a `SessionStart` hook (`.claude/hooks/env-drift.mjs` reporting local `.env` key drift) and runs zero `PreToolUse`, `PostToolUse`, `Stop` or `UserPromptExpansion` hooks. Repository rules are enforced at commit time by Husky git hooks (`.husky/pre-commit` running Gitleaks when installed and `lint-staged`; `.husky/commit-msg` running `commitlint`) and by `.github/workflows/ci.yml` on pushes to `main` and pull-request events.
 
 ## Consequences
 
 - Coding sessions run uninterrupted without modal tool-use approval prompts.
-- Every commit and pull request passes the exact same git hooks and CI checks regardless of which editor or agent wrote the change.
+- Local commits run Husky hooks when enabled, with Gitleaks skipped when unavailable; CI disables Husky and runs its own scan, audit, verify, build and pull-request header steps.
 - Pull request header formatting is checked in CI rather than blocked locally before `gh pr create` runs.
 
 ## Alternatives

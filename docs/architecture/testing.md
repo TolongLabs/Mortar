@@ -68,7 +68,7 @@ Located in `frontend/src/` under `__tests__/` subdirectories and `frontend/src/t
 `scripts/floor-guard.ts --diff` diffs `origin/main`'s merge base against the working tree and untracked files (`.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.sql`, skipping `.agents/`, `.claude/skills/`, `graphify-out/`, `node_modules/`, and `scripts/floor-guard*.ts`) and exits `1` on any violation (or `2` if no merge base exists):
 
 - New suppressions: `@ts-ignore`, `@ts-expect-error`, `@ts-nocheck`, `eslint-disable`, `oxlint-disable`, or coverage ignores (`c8`, `v8`, `istanbul`).
-- Skipped or focused tests: `skip`, `only`, `todo`, `todo_start`, `xit`, `xdescribe`, or `xtest`.
+- Skipped or focused tests: `skip`, `only`, `todo`, `xit`, `xdescribe`, or `xtest`.
 - Net removal of assertions in test files.
 - New empty `catch` blocks.
 - New `TODO` or `FIXME` markers.
