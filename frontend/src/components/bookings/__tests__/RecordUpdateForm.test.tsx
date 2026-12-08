@@ -5,6 +5,9 @@ import { RecordUpdateForm } from '@/components/bookings/RecordUpdateForm'
 import { postEvent } from '@/lib/api'
 
 vi.mock('@/lib/api', () => ({
+  ApiError: class ApiError extends Error {
+    status: number | null = null
+  },
   postEvent: vi.fn(async () => ({})),
   postApplication: vi.fn(async () => ({}))
 }))

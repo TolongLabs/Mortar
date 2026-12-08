@@ -254037,7 +254037,12 @@
     {
       "id": "docs_trd_mortarai_engine_hyperedge",
       "label": "MortarAI's Two Engines (Jev Classification + Gemini Answers)",
-      "nodes": ["docs_trd_mortar_ai", "docs_trd_mortar_jev_package", "docs_trd_gemini_model", "docs_trd_ask_mortar_ai"],
+      "nodes": [
+        "docs_trd_mortar_ai",
+        "docs_trd_mortar_jev_package",
+        "docs_trd_gemini_model",
+        "docs_trd_ask_mortar_ai"
+      ],
       "relation": "participate_in",
       "confidence": "EXTRACTED",
       "confidence_score": 1,
