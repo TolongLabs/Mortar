@@ -3,6 +3,10 @@
 # so node_modules/, dist/, .env etc. need no repeating here — listed anyway
 # where harmless for clarity.)
 
+# Documents: the graph is code only, so CI can rebuild it with no model.
+*.md
+docs/
+
 # Raster + vector images (brand marks, heroes, favicons — presentational)
 *.png
 *.jpg

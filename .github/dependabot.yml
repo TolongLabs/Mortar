@@ -1,0 +1,28 @@
+# Version updates once a month, one grouped PR per ecosystem, so Dependabot's
+# PRs cost few Actions minutes on the free plan (#195). Rebasing is off: a PR is
+# rebased only when someone asks with "@dependabot rebase".
+version: 2
+updates:
+  - package-ecosystem: bun
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    rebase-strategy: disabled
+    groups:
+      bun:
+        patterns:
+          - '*'
+        update-types:
+          - minor
+          - patch
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    rebase-strategy: disabled
+    groups:
+      github-actions:
+        patterns:
+          - '*'

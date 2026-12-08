@@ -1,0 +1,48 @@
+# Every issue has an owner (#195). One opened or reopened with no assignee goes to its
+# area's usual owner, or to whoever opened it when it has no area label. Whoever opens an
+# issue still picks the right person (docs/agents/github.md); this only catches a miss.
+name: Assign issues
+
+on:
+  issues:
+    types: [opened, reopened]
+
+permissions: {}
+
+jobs:
+  assign:
+    if: ${{ !github.event.issue.assignees[0] }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Assign the area's owner, or the author
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.issue.number }}
+          AUTHOR: ${{ github.event.issue.user.login }}
+          LABELS: ${{ join(github.event.issue.labels.*.name, ' ') }}
+        run: |
+          # Someone may have assigned it since the event fired.
+          if [ "$(gh issue view "$NUMBER" --json assignees --jq '.assignees | length')" != 0 ]; then
+            echo "already assigned"
+            exit 0
+          fi
+          owner=""
+          for label in $LABELS; do
+            case "$label" in
+              area:*) owner=AlaskanTuna ;;
+            esac
+          done
+          # No area label: the author, when GitHub lets them be assigned here.
+          if [ -z "$owner" ]; then
+            if gh api "repos/$GH_REPO/assignees/$AUTHOR" --silent 2>/dev/null; then
+              owner="$AUTHOR"
+            else
+              owner=AlaskanTuna
+            fi
+          fi
+          gh issue edit "$NUMBER" --add-assignee "$owner"
+          echo "assigned $owner"

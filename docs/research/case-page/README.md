@@ -847,12 +847,10 @@ import type {
   LoanApplication
 } from '@mortar/core'
 
-export type JourneyStopId =
-  'booked' | 'documents' | 'loan_submitted' | 'loan_approved' | 'spa_signed'
+export type JourneyStopId = 'booked' | 'documents' | 'loan_submitted' | 'loan_approved' | 'spa_signed'
 
 // Evidence/obligation and the current wait are independent dimensions.
-export type JourneyStopState =
-  'done' | 'upcoming' | 'record_missing' | 'outstanding' | 'not_reached'
+export type JourneyStopState = 'done' | 'upcoming' | 'record_missing' | 'outstanding' | 'not_reached'
 
 export type JourneyEvidence = Pick<
   CaseEvent,
@@ -929,13 +927,7 @@ export interface BookingJourneyModel {
   resolution: 'open' | 'signed' | 'cancelled' | 'lapsed'
   releaseReview: boolean
   // Exact fixed order: booked, documents, submitted, approved, signed.
-  stops: readonly [
-    JourneyStop,
-    JourneyStop,
-    JourneyStop,
-    JourneyStop,
-    JourneyStop
-  ]
+  stops: readonly [JourneyStop, JourneyStop, JourneyStop, JourneyStop, JourneyStop]
   applications: readonly JourneyApplication[]
   detour: JourneyDetour | null
   // The road's location, independent of which earlier nodes have proof.
@@ -955,9 +947,7 @@ export interface BookingJourneyInput {
 }
 
 // Signature to implement in frontend/src/components/bookings/bookingJourney.ts.
-export declare function bookingJourney(
-  input: BookingJourneyInput
-): BookingJourneyModel
+export declare function bookingJourney(input: BookingJourneyInput): BookingJourneyModel
 ```
 
 **Deterministic input boundary.** The page passes booking, summary, events,

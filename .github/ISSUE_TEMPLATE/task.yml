@@ -1,0 +1,78 @@
+name: Task
+description: A unit of work, whether a feature, refactor, chore, or documentation.
+title: '<area>: <imperative summary>'
+labels: ['type:task']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Keep it scoped to one deliverable. If it needs more than one PR, split it.
+
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Outcome
+      description: What is true after this is done? One or two sentences, no implementation detail.
+      placeholder: Sales Admin sees the stall reason and next action on each Today card.
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria
+      description: Verifiable checks. Each must be objectively pass/fail; this is what review is judged against.
+      value: |
+        - [ ]
+        - [ ]
+        - [ ]
+    validations:
+      required: true
+
+  - type: input
+    id: scope
+    attributes:
+      label: File Scope
+      description: Directories or files expected to change. Enables parallel work without collisions.
+      placeholder: frontend/src/pages/, packages/core/src/
+    validations:
+      required: true
+
+  - type: input
+    id: depends
+    attributes:
+      label: Depends On
+      description: Issue numbers that must land first, or "none".
+      placeholder: '#12, #14'
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - frontend (React UI, pages, persona routes, components)
+        - server (Bun HTTP API, Postgres schema, session auth, assistant)
+        - core (@mortar/core domain types, simulation, forecasting, profiles)
+        - jev (@mortar/jev TypeSafe client, questions, cache fallbacks)
+        - docs (architecture, decisions, guides, agent docs)
+        - infra (CI, tooling, scripts, Render deploy, agent harness)
+        - demo (seeded dataset, fixtures, presentation deck, demo flow)
+    validations:
+      required: true
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Constraints, prior art, links, or anything that would otherwise be rediscovered. Optional.
+
+  - type: checkboxes
+    id: duplicates
+    attributes:
+      label: Duplicate And Conflict Check
+      description: Search first, for example `gh issue list --state all --search "<keywords>"` and `gh pr list --state all --search "<keywords>"`.
+      options:
+        - label: I searched open and closed issues and pull requests, and linked any that overlap or conflict with this one.
+          required: true

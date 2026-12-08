@@ -148,8 +148,7 @@ Content.
 1.  `## See also`: Put miscellaneous links at the bottom for the user who wants
     to know more or didn't find what they needed.
 
-[TOC-docs]:
-  https://gerrit.googlesource.com/gitiles/+/HEAD/Documentation/markdown.md#Table-of-contents
+[TOC-docs]: https://gerrit.googlesource.com/gitiles/+/HEAD/Documentation/markdown.md#Table-of-contents
 
 ## Table Of Contents
 

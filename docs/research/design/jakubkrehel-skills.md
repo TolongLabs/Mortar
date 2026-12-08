@@ -84,9 +84,7 @@ Surfaces:
   shadow instead of a border:
 
   ```css
-  --shadow-border:
-    0 0 0 1px oklch(0 0 0 / 0.06), 0 1px 2px -1px oklch(0 0 0 / 0.06),
-    0 2px 4px 0 oklch(0 0 0 / 0.04);
+  --shadow-border: 0 0 0 1px oklch(0 0 0 / 0.06), 0 1px 2px -1px oklch(0 0 0 / 0.06), 0 2px 4px 0 oklch(0 0 0 / 0.04);
   ```
 
   Hover raises the three alphas to 0.08, 0.08 and 0.06. Dark mode uses one ring,

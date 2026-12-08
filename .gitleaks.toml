@@ -1,0 +1,4 @@
+title = "Mortar Gitleaks configuration"
+
+[extend]
+useDefault = true

@@ -81,23 +81,20 @@ carries only held units.
 
 ```ts
 import { describe, expect, test } from 'vitest'
-import {
-  DEFAULT_PROJECT_SETTINGS,
-  normalizeProjectSettings
-} from './projectSettings'
-import {
-  labelNumber,
-  numberLabel,
-  parseUnitCode,
-  projectUnits,
-  unitCode
-} from './units'
+import { DEFAULT_PROJECT_SETTINGS, normalizeProjectSettings } from './projectSettings'
+import { labelNumber, numberLabel, parseUnitCode, projectUnits, unitCode } from './units'
 
 describe('numbering', () => {
   test('skip-four renames every number containing a 4', () => {
-    expect(
-      [3, 4, 12, 13, 14, 24, 28].map((n) => numberLabel(n, 'skip-four'))
-    ).toEqual(['03', '03A', '12', '13', '13A', '23A', '28'])
+    expect([3, 4, 12, 13, 14, 24, 28].map((n) => numberLabel(n, 'skip-four'))).toEqual([
+      '03',
+      '03A',
+      '12',
+      '13',
+      '13A',
+      '23A',
+      '28'
+    ])
   })
 
   test('plain numbering only pads', () => {
@@ -162,16 +159,7 @@ describe('the demo layout', () => {
   test('holds every story fixture unit, once each', () => {
     const codes = new Set(units.map((u) => u.code))
     expect(codes.size).toBe(units.length)
-    for (const code of [
-      'A-12-03',
-      'B-08-05',
-      'A-05-11',
-      'B-15-08',
-      'A-18-07',
-      'A-23A-02',
-      'B-21-03A',
-      'A-28-01'
-    ])
+    for (const code of ['A-12-03', 'B-08-05', 'A-05-11', 'B-15-08', 'A-18-07', 'A-23A-02', 'B-21-03A', 'A-28-01'])
       expect(codes.has(code)).toBe(true)
   })
 
@@ -194,14 +182,10 @@ describe('the demo layout', () => {
 
 describe('normalizeProjectSettings', () => {
   test('keeps skip-four and reads a missing numbering as plain', () => {
-    expect(normalizeProjectSettings(DEFAULT_PROJECT_SETTINGS)?.numbering).toBe(
-      'skip-four'
-    )
+    expect(normalizeProjectSettings(DEFAULT_PROJECT_SETTINGS)?.numbering).toBe('skip-four')
     const { numbering: _dropped, ...legacy } = DEFAULT_PROJECT_SETTINGS
     expect(normalizeProjectSettings(legacy)?.numbering).toBe('plain')
-    expect(
-      normalizeProjectSettings({ ...legacy, numbering: 'roman' })?.numbering
-    ).toBe('plain')
+    expect(normalizeProjectSettings({ ...legacy, numbering: 'roman' })?.numbering).toBe('plain')
   })
 })
 ```
@@ -271,13 +255,8 @@ const pad = (n: number) => String(n).padStart(2, '0')
  * A floor or unit number as staff write it. Under `skip-four`, a number that
  * contains a 4 takes the number below with an A: 4 → 03A, 14 → 13A, 24 → 23A.
  */
-export function numberLabel(
-  n: number,
-  numbering: UnitNumbering = 'plain'
-): string {
-  return numbering === 'skip-four' && String(n).includes('4')
-    ? `${pad(n - 1)}A`
-    : pad(n)
+export function numberLabel(n: number, numbering: UnitNumbering = 'plain'): string {
+  return numbering === 'skip-four' && String(n).includes('4') ? `${pad(n - 1)}A` : pad(n)
 }
 
 /** A label read back to its number: `23A` → 24, `07` → 7; `null` when it is not a label. */
@@ -287,12 +266,7 @@ export function labelNumber(label: string): number | null {
   return Number.parseInt(match[1]!, 10) + (match[2] ? 1 : 0)
 }
 
-export function unitCode(
-  block: string,
-  floor: number,
-  unit: number,
-  numbering: UnitNumbering = 'plain'
-): string {
+export function unitCode(block: string, floor: number, unit: number, numbering: UnitNumbering = 'plain'): string {
   const tail = `${numberLabel(floor, numbering)}-${numberLabel(unit, numbering)}`
   return block ? `${block}-${tail}` : tail
 }
@@ -332,10 +306,7 @@ export function projectBlocks(settings: ProjectSettings): string[] {
 export function projectUnits(settings: ProjectSettings): ProjectUnit[] {
   const blocks = projectBlocks(settings)
   const numbering = settings.numbering ?? 'plain'
-  const size =
-    blocks.length *
-    (settings.maxFloor - settings.minFloor + 1) *
-    settings.unitsPerFloor
+  const size = blocks.length * (settings.maxFloor - settings.minFloor + 1) * settings.unitsPerFloor
   if (size > MAX_PROJECT_UNITS) return []
   const units: ProjectUnit[] = []
   for (const block of blocks)
@@ -395,11 +366,7 @@ git commit -m "feat(core): describe the project layout with Malaysian numbering"
       `bun $SCRATCH/dump.ts > $SCRATCH/before.json`:
 
 ```ts
-import {
-  generate,
-  DEFAULT_SEED,
-  REFERENCE_DATE
-} from '/home/user/Documents/Mortar/packages/core/src/index'
+import { generate, DEFAULT_SEED, REFERENCE_DATE } from '/home/user/Documents/Mortar/packages/core/src/index'
 const d = generate({
   seed: DEFAULT_SEED,
   referenceDate: REFERENCE_DATE,
@@ -436,9 +403,7 @@ describe('uniqueUnits', () => {
   })
 
   test('skips reserved units and wraps at the end of the layout', () => {
-    const out = uniqueUnits([at('x', 'A-01-03'), at('y', 'A-01-03')], tiny, [
-      'A-01-01'
-    ])
+    const out = uniqueUnits([at('x', 'A-01-03'), at('y', 'A-01-03')], tiny, ['A-01-01'])
     expect(out.map((b) => b.unit)).toEqual(['A-01-03', 'A-01-02'])
   })
 
@@ -450,18 +415,8 @@ describe('uniqueUnits', () => {
   })
 
   test('leaves the duplicate when the layout is full', () => {
-    const full = [
-      at('a', 'A-01-01'),
-      at('b', 'A-01-02'),
-      at('c', 'A-01-03'),
-      at('d', 'A-01-01')
-    ]
-    expect(uniqueUnits(full, tiny).map((b) => b.unit)).toEqual([
-      'A-01-01',
-      'A-01-02',
-      'A-01-03',
-      'A-01-01'
-    ])
+    const full = [at('a', 'A-01-01'), at('b', 'A-01-02'), at('c', 'A-01-03'), at('d', 'A-01-01')]
+    expect(uniqueUnits(full, tiny).map((b) => b.unit)).toEqual(['A-01-01', 'A-01-02', 'A-01-03', 'A-01-01'])
   })
 })
 ```
@@ -477,9 +432,7 @@ describe('the canonical demo units', () => {
     referenceDate: REFERENCE_DATE,
     bookings: 140
   })
-  const layout = new Set(
-    projectUnits(DEFAULT_PROJECT_SETTINGS).map((u) => u.code)
-  )
+  const layout = new Set(projectUnits(DEFAULT_PROJECT_SETTINGS).map((u) => u.code))
   const all = [...data.bookings, ...STORIES.map((s) => s.booking)]
 
   test('no two bookings share a unit, story fixtures included', () => {
@@ -547,15 +500,9 @@ same three random calls as before (one pick, two ints):
 ```ts
 /** Same three draws as ever (block, floor, unit), now read from the demo layout. */
 function drawUnit(rng: Rng): string {
-  const { minFloor, maxFloor, unitsPerFloor, numbering } =
-    DEFAULT_PROJECT_SETTINGS
+  const { minFloor, maxFloor, unitsPerFloor, numbering } = DEFAULT_PROJECT_SETTINGS
   const block = rng.pick(projectBlocks(DEFAULT_PROJECT_SETTINGS))
-  return unitCode(
-    block,
-    rng.int(minFloor, maxFloor),
-    rng.int(1, unitsPerFloor),
-    numbering
-  )
+  return unitCode(block, rng.int(minFloor, maxFloor), rng.int(1, unitsPerFloor), numbering)
 }
 ```
 
@@ -620,14 +567,7 @@ git commit -m "fix(core): give every demo booking its own unit"
 
 ```ts
 import type { CaseSummary } from './types'
-import {
-  awaitingSpaAppointment,
-  chartUnits,
-  heldUnits,
-  needsAction,
-  releaseReview,
-  unitState
-} from './units'
+import { awaitingSpaAppointment, chartUnits, heldUnits, needsAction, releaseReview, unitState } from './units'
 
 const summary = (patch: Partial<CaseSummary> = {}): CaseSummary => ({
   bookingId: 'BK-1',
@@ -653,8 +593,7 @@ const summary = (patch: Partial<CaseSummary> = {}): CaseSummary => ({
 })
 
 describe('releaseReview', () => {
-  test('flags a withdrawn buyer', () =>
-    expect(releaseReview(summary({ buyerWithdrew: true }))).toBe(true))
+  test('flags a withdrawn buyer', () => expect(releaseReview(summary({ buyerWithdrew: true }))).toBe(true))
   test('flags two rejections with nothing live', () =>
     expect(
       releaseReview(
@@ -667,9 +606,7 @@ describe('releaseReview', () => {
       )
     ).toBe(true))
   test('flags 30 days with no live application', () =>
-    expect(
-      releaseReview(summary({ bookingAgeDays: 30, applications: [] }))
-    ).toBe(true))
+    expect(releaseReview(summary({ bookingAgeDays: 30, applications: [] }))).toBe(true))
   test('spares a booking with a live or approved application', () => {
     expect(releaseReview(summary({ bookingAgeDays: 60 }))).toBe(false)
     expect(
@@ -685,51 +622,25 @@ describe('releaseReview', () => {
     ).toBe(false)
   })
   test('spares one rejection inside 30 days', () =>
-    expect(
-      releaseReview(
-        summary({ applications: [{ id: 'a', bank: 'X', status: 'rejected' }] })
-      )
-    ).toBe(false))
+    expect(releaseReview(summary({ applications: [{ id: 'a', bank: 'X', status: 'rejected' }] }))).toBe(false))
   test('never flags a signed, cancelled or lapsed booking', () => {
-    expect(
-      releaseReview(
-        summary({ buyerWithdrew: true, spaSigned: true, stage: 'spa_signed' })
-      )
-    ).toBe(false)
-    expect(
-      releaseReview(summary({ buyerWithdrew: true, stage: 'cancelled' }))
-    ).toBe(false)
-    expect(
-      releaseReview(summary({ buyerWithdrew: true, stage: 'lapsed' }))
-    ).toBe(false)
+    expect(releaseReview(summary({ buyerWithdrew: true, spaSigned: true, stage: 'spa_signed' }))).toBe(false)
+    expect(releaseReview(summary({ buyerWithdrew: true, stage: 'cancelled' }))).toBe(false)
+    expect(releaseReview(summary({ buyerWithdrew: true, stage: 'lapsed' }))).toBe(false)
   })
 })
 
 describe('unitState', () => {
   test('follows the spec order', () => {
-    expect(
-      unitState(
-        summary({ spaSigned: true, stage: 'spa_signed', stallReasons: ['x'] })
-      )
-    ).toBe('signed')
-    expect(
-      unitState(summary({ buyerWithdrew: true, stallReasons: ['x'] }))
-    ).toBe('release_review')
-    expect(
-      unitState(summary({ stallReasons: ['No Update For 12 Days'] }))
-    ).toBe('needs_action')
-    expect(
-      unitState(summary({ stage: 'lo_issued', daysSinceLoIssued: 3 }))
-    ).toBe('loan_approved')
+    expect(unitState(summary({ spaSigned: true, stage: 'spa_signed', stallReasons: ['x'] }))).toBe('signed')
+    expect(unitState(summary({ buyerWithdrew: true, stallReasons: ['x'] }))).toBe('release_review')
+    expect(unitState(summary({ stallReasons: ['No Update For 12 Days'] }))).toBe('needs_action')
+    expect(unitState(summary({ stage: 'lo_issued', daysSinceLoIssued: 3 }))).toBe('loan_approved')
     expect(unitState(summary())).toBe('booked')
   })
 
   test('awaitingSpaAppointment matches the Legal desk split', () => {
-    expect(
-      awaitingSpaAppointment(
-        summary({ stage: 'lo_issued', daysSinceLoIssued: 3 })
-      )
-    ).toBe(true)
+    expect(awaitingSpaAppointment(summary({ stage: 'lo_issued', daysSinceLoIssued: 3 }))).toBe(true)
     expect(
       awaitingSpaAppointment(
         summary({
@@ -748,21 +659,13 @@ describe('unitState', () => {
         })
       )
     ).toBe(false)
-    expect(
-      awaitingSpaAppointment(
-        summary({ stage: 'lo_issued', daysSinceLoIssued: null })
-      )
-    ).toBe(false)
+    expect(awaitingSpaAppointment(summary({ stage: 'lo_issued', daysSinceLoIssued: null }))).toBe(false)
   })
 
   test('needsAction is a live, unsigned booking with stall reasons', () => {
     expect(needsAction(summary({ stallReasons: ['x'] }))).toBe(true)
-    expect(needsAction(summary({ stallReasons: ['x'], spaSigned: true }))).toBe(
-      false
-    )
-    expect(
-      needsAction(summary({ stallReasons: ['x'], stage: 'cancelled' }))
-    ).toBe(false)
+    expect(needsAction(summary({ stallReasons: ['x'], spaSigned: true }))).toBe(false)
+    expect(needsAction(summary({ stallReasons: ['x'], stage: 'cancelled' }))).toBe(false)
   })
 })
 
@@ -774,21 +677,14 @@ describe('heldUnits and chartUnits', () => {
     maxFloor: 24,
     unitsPerFloor: 2
   }
-  const booking = (
-    id: string,
-    unit: string,
-    bookingDate = '2026-09-01',
-    project = 'Aster Heights'
-  ) => ({ id, unit, bookingDate, project, salesOwner: 'Nurul Aina' }) as Booking
+  const booking = (id: string, unit: string, bookingDate = '2026-09-01', project = 'Aster Heights') =>
+    ({ id, unit, bookingDate, project, salesOwner: 'Nurul Aina' }) as Booking
 
   test('a live booking holds its unit; a cancelled one frees it', () => {
     const held = heldUnits(
       settings,
       [booking('BK-1', 'A-23A-01'), booking('BK-2', 'A-23A-02')],
-      [
-        summary({ bookingId: 'BK-1' }),
-        summary({ bookingId: 'BK-2', stage: 'cancelled' })
-      ]
+      [summary({ bookingId: 'BK-1' }), summary({ bookingId: 'BK-2', stage: 'cancelled' })]
     )
     expect(held).toEqual([
       {
@@ -801,21 +697,14 @@ describe('heldUnits and chartUnits', () => {
   })
 
   test('plain-numbered codes land on their skip-four slot', () => {
-    const held = heldUnits(
-      settings,
-      [booking('BK-1', 'A-24-02')],
-      [summary({ bookingId: 'BK-1' })]
-    )
+    const held = heldUnits(settings, [booking('BK-1', 'A-24-02')], [summary({ bookingId: 'BK-1' })])
     expect(held[0]?.code).toBe('A-23A-02')
   })
 
   test('the latest live booking wins a shared unit', () => {
     const held = heldUnits(
       settings,
-      [
-        booking('BK-1', 'A-23A-01', '2026-08-01'),
-        booking('BK-2', 'A-23A-01', '2026-09-01')
-      ],
+      [booking('BK-1', 'A-23A-01', '2026-08-01'), booking('BK-2', 'A-23A-01', '2026-09-01')],
       [summary({ bookingId: 'BK-1' }), summary({ bookingId: 'BK-2' })]
     )
     expect(held.map((h) => h.bookingId)).toEqual(['BK-2'])
@@ -824,11 +713,7 @@ describe('heldUnits and chartUnits', () => {
   test('other projects, unknown units and unsummarised bookings are ignored', () => {
     const held = heldUnits(
       settings,
-      [
-        booking('BK-1', 'A-23A-01', '2026-09-01', 'Elsewhere'),
-        booking('BK-2', 'Z-99-99'),
-        booking('BK-3', 'A-23A-02')
-      ],
+      [booking('BK-1', 'A-23A-01', '2026-09-01', 'Elsewhere'), booking('BK-2', 'Z-99-99'), booking('BK-3', 'A-23A-02')],
       [summary({ bookingId: 'BK-1' }), summary({ bookingId: 'BK-2' })]
     )
     expect(held).toEqual([])
@@ -864,26 +749,15 @@ missing exports.
 ```ts
 import type { ApplicationStatus, Booking, CaseSummary } from './types'
 
-export type UnitState =
-  | 'available'
-  | 'signed'
-  | 'release_review'
-  | 'needs_action'
-  | 'loan_approved'
-  | 'booked'
+export type UnitState = 'available' | 'signed' | 'release_review' | 'needs_action' | 'loan_approved' | 'booked'
 
 /** Release Review triggers, after the 48-Hour Clean Exit idea. */
 export const RELEASE_REVIEW_AGE_DAYS = 30
 export const RELEASE_REVIEW_REJECTIONS = 2
 
-const LIVE_APPLICATIONS: ReadonlySet<ApplicationStatus> = new Set([
-  'submitted',
-  'documents_pending',
-  'approved'
-])
+const LIVE_APPLICATIONS: ReadonlySet<ApplicationStatus> = new Set(['submitted', 'documents_pending', 'approved'])
 
-const terminal = (s: CaseSummary) =>
-  s.stage === 'cancelled' || s.stage === 'lapsed'
+const terminal = (s: CaseSummary) => s.stage === 'cancelled' || s.stage === 'lapsed'
 const liveUnsigned = (s: CaseSummary) => !terminal(s) && !s.spaSigned
 
 /**
@@ -894,15 +768,9 @@ const liveUnsigned = (s: CaseSummary) => !terminal(s) && !s.spaSigned
 export function releaseReview(summary: CaseSummary): boolean {
   if (!liveUnsigned(summary)) return false
   if (summary.buyerWithdrew) return true
-  if (summary.applications.some((a) => LIVE_APPLICATIONS.has(a.status)))
-    return false
-  const rejections = summary.applications.filter(
-    (a) => a.status === 'rejected'
-  ).length
-  return (
-    rejections >= RELEASE_REVIEW_REJECTIONS ||
-    summary.bookingAgeDays >= RELEASE_REVIEW_AGE_DAYS
-  )
+  if (summary.applications.some((a) => LIVE_APPLICATIONS.has(a.status))) return false
+  const rejections = summary.applications.filter((a) => a.status === 'rejected').length
+  return rejections >= RELEASE_REVIEW_REJECTIONS || summary.bookingAgeDays >= RELEASE_REVIEW_AGE_DAYS
 }
 
 /** A live, unsigned booking the stall rule flagged: the same rule that fills Today. */
@@ -911,10 +779,7 @@ export function needsAction(summary: CaseSummary): boolean {
 }
 
 const loanApproved = (s: CaseSummary) =>
-  liveUnsigned(s) &&
-  s.stage === 'lo_issued' &&
-  s.daysSinceLoIssued !== null &&
-  !s.buyerWithdrew
+  liveUnsigned(s) && s.stage === 'lo_issued' && s.daysSinceLoIssued !== null && !s.buyerWithdrew
 
 /** Loan through, no SPA appointment on record: the Legal desk's No Appointment Yet rows. */
 export function awaitingSpaAppointment(summary: CaseSummary): boolean {
@@ -922,9 +787,7 @@ export function awaitingSpaAppointment(summary: CaseSummary): boolean {
 }
 
 /** The state of a unit a booking holds, first match wins. */
-export function unitState(
-  summary: CaseSummary
-): Exclude<UnitState, 'available'> {
+export function unitState(summary: CaseSummary): Exclude<UnitState, 'available'> {
   if (summary.spaSigned) return 'signed'
   if (releaseReview(summary)) return 'release_review'
   if (needsAction(summary)) return 'needs_action'
@@ -944,8 +807,7 @@ export interface HeldUnit {
 }
 
 /** Case-blind position key: `parseUnitCode` upper-cases blocks, settings may not. */
-const slot = (p: UnitPosition) =>
-  `${p.block.toUpperCase()}|${p.floor}|${p.unit}`
+const slot = (p: UnitPosition) => `${p.block.toUpperCase()}|${p.floor}|${p.unit}`
 
 /**
  * The units bookings hold in this project. A cancelled or lapsed booking frees
@@ -953,18 +815,11 @@ const slot = (p: UnitPosition) =>
  * Bookings in other projects, on units outside the layout, or without a
  * summary are not on the chart.
  */
-export function heldUnits(
-  settings: ProjectSettings,
-  bookings: Booking[],
-  summaries: CaseSummary[]
-): HeldUnit[] {
+export function heldUnits(settings: ProjectSettings, bookings: Booking[], summaries: CaseSummary[]): HeldUnit[] {
   const byBooking = new Map(summaries.map((s) => [s.bookingId, s]))
   const layout = new Map(projectUnits(settings).map((u) => [slot(u), u]))
   const project = settings.projectName.trim().toUpperCase()
-  const holders = new Map<
-    string,
-    { booking: Booking; summary: CaseSummary; code: string }
-  >()
+  const holders = new Map<string, { booking: Booking; summary: CaseSummary; code: string }>()
   for (const booking of bookings) {
     if (booking.project.trim().toUpperCase() !== project) continue
     const summary = byBooking.get(booking.id)
@@ -976,8 +831,7 @@ export function heldUnits(
     const later =
       !seen ||
       booking.bookingDate > seen.booking.bookingDate ||
-      (booking.bookingDate === seen.booking.bookingDate &&
-        booking.id > seen.booking.id)
+      (booking.bookingDate === seen.booking.bookingDate && booking.id > seen.booking.id)
     if (later) holders.set(key, { booking, summary, code: unit.code })
   }
   return [...layout.values()].flatMap((unit) => {
@@ -1001,10 +855,7 @@ export interface ChartUnit extends ProjectUnit {
 }
 
 /** The whole layout in order, each unit with its state: held units as given, the rest available. */
-export function chartUnits(
-  settings: ProjectSettings,
-  held: HeldUnit[]
-): ChartUnit[] {
+export function chartUnits(settings: ProjectSettings, held: HeldUnit[]): ChartUnit[] {
   const byCode = new Map(held.map((h) => [h.code, h]))
   return projectUnits(settings).map((unit) => {
     const h = byCode.get(unit.code)
@@ -1091,11 +942,8 @@ In `scopeSnapshot`, after `bookingIds` is built, compute and return the units:
 
 ```ts
 const settings = snapshot.projectSettings ?? DEFAULT_PROJECT_SETTINGS
-const units = heldUnits(settings, snapshot.bookings, context.summaries).map(
-  (unit) =>
-    unit.bookingId && !bookingIds.has(unit.bookingId)
-      ? { ...unit, bookingId: null }
-      : unit
+const units = heldUnits(settings, snapshot.bookings, context.summaries).map((unit) =>
+  unit.bookingId && !bookingIds.has(unit.bookingId) ? { ...unit, bookingId: null } : unit
 )
 ```
 
@@ -1203,11 +1051,7 @@ git commit -m "feat(server): send the project layout and reset it with the demo 
 ```ts
 import { describe, expect, test } from 'vitest'
 import { DEFAULT_PROJECT_SETTINGS } from '@mortar/core'
-import {
-  formatUnitRangeDescription,
-  generateProjectInventoryUnits,
-  isUnitInRange
-} from '@/lib/projectSettings'
+import { formatUnitRangeDescription, generateProjectInventoryUnits, isUnitInRange } from '@/lib/projectSettings'
 
 describe('skip-four inventory', () => {
   test('lists 3A, 13A and 23A floors and 03A units', () => {
@@ -1221,18 +1065,12 @@ describe('skip-four inventory', () => {
     expect(isUnitInRange('B-21-03A', DEFAULT_PROJECT_SETTINGS)).toEqual({
       inRange: true
     })
-    expect(isUnitInRange('A-24-02', DEFAULT_PROJECT_SETTINGS).inRange).toBe(
-      false
-    )
-    expect(isUnitInRange('D-05-01', DEFAULT_PROJECT_SETTINGS).inRange).toBe(
-      false
-    )
+    expect(isUnitInRange('A-24-02', DEFAULT_PROJECT_SETTINGS).inRange).toBe(false)
+    expect(isUnitInRange('D-05-01', DEFAULT_PROJECT_SETTINGS).inRange).toBe(false)
   })
 
   test('describes the range with skip-four labels', () => {
-    expect(formatUnitRangeDescription(DEFAULT_PROJECT_SETTINGS)).toBe(
-      'A-03-01 to C-28-12 (936 units)'
-    )
+    expect(formatUnitRangeDescription(DEFAULT_PROJECT_SETTINGS)).toBe('A-03-01 to C-28-12 (936 units)')
   })
 })
 ```
@@ -1245,18 +1083,10 @@ Run: `cd frontend && bunx vitest run src/lib` Expected: FAIL.
       their signatures:
 
 ```ts
-import {
-  MAX_PROJECT_UNITS,
-  parseUnitCode,
-  projectBlocks,
-  projectUnits,
-  unitCode
-} from '@mortar/core'
+import { MAX_PROJECT_UNITS, parseUnitCode, projectBlocks, projectUnits, unitCode } from '@mortar/core'
 export { MAX_PROJECT_UNITS }
 
-export function generateProjectInventoryUnits(
-  settings: ProjectSettings
-): string[] {
+export function generateProjectInventoryUnits(settings: ProjectSettings): string[] {
   return projectUnits(settings).map((unit) => unit.code)
 }
 
@@ -1264,19 +1094,11 @@ export function formatUnitRangeDescription(settings: ProjectSettings): string {
   const blocks = projectBlocks(settings)
   const numbering = settings.numbering ?? 'plain'
   const first = unitCode(blocks[0] ?? '', settings.minFloor, 1, numbering)
-  const last = unitCode(
-    blocks[blocks.length - 1] ?? '',
-    settings.maxFloor,
-    settings.unitsPerFloor,
-    numbering
-  )
+  const last = unitCode(blocks[blocks.length - 1] ?? '', settings.maxFloor, settings.unitsPerFloor, numbering)
   return `${first} to ${last} (${projectInventorySize(settings).toLocaleString()} units)`
 }
 
-export function isUnitInRange(
-  unit: string,
-  settings: ProjectSettings
-): { inRange: boolean; reason?: string } {
+export function isUnitInRange(unit: string, settings: ProjectSettings): { inRange: boolean; reason?: string } {
   const normalized = unit.trim().toUpperCase()
   if (!normalized) return { inRange: false, reason: 'Choose A Unit' }
   const blocks = projectBlocks(settings)
@@ -1287,17 +1109,8 @@ export function isUnitInRange(
       reason: 'Enter A Unit Number In The Configured Format'
     }
   const block = blocks.find((b) => b.toUpperCase() === position.block)
-  if (block === undefined)
-    return { inRange: false, reason: `Choose A Unit In ${blocks.join(', ')}` }
-  if (
-    normalized !==
-    unitCode(
-      block,
-      position.floor,
-      position.unit,
-      settings.numbering ?? 'plain'
-    ).toUpperCase()
-  )
+  if (block === undefined) return { inRange: false, reason: `Choose A Unit In ${blocks.join(', ')}` }
+  if (normalized !== unitCode(block, position.floor, position.unit, settings.numbering ?? 'plain').toUpperCase())
     return { inRange: false, reason: 'Choose A Unit In The Configured Format' }
   if (position.floor < settings.minFloor || position.floor > settings.maxFloor)
     return {

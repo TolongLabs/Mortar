@@ -181,9 +181,7 @@ drawn to something that is not the argument".
 **Reduced motion.** Answered by not fetching the clip at all:
 
 ```ts
-const still =
-  typeof window !== 'undefined' &&
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const still = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 ```
 
 Computed once at module scope ("a 1.4 MB video downloaded and held still is the
@@ -216,11 +214,7 @@ bottom-up one:
       color-mix(in oklab, var(--paper) 58%, transparent) 56%,
       transparent 76%
     ),
-    linear-gradient(
-      to top,
-      color-mix(in oklab, var(--paper) 92%, transparent) 0%,
-      transparent 34%
-    );
+    linear-gradient(to top, color-mix(in oklab, var(--paper) 92%, transparent) 0%, transparent 34%);
 }
 
 @media (min-width: 720px) {

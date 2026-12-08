@@ -1,0 +1,79 @@
+import { execFileSync } from 'node:child_process'
+import { lstatSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+const EM_DASH = String.fromCodePoint(0x2014)
+const VARIATION_SELECTOR = String.fromCodePoint(0xfe0f)
+
+export const RULES = [
+  {
+    rule: 'em dash',
+    pattern: new RegExp(EM_DASH, 'gu'),
+    fix: 'use a comma, colon, parentheses or a full stop instead'
+  },
+  {
+    rule: 'emoji',
+    pattern: new RegExp(`\\p{Extended_Pictographic}${VARIATION_SELECTOR}?|${VARIATION_SELECTOR}`, 'gu'),
+    fix: 'remove it'
+  }
+] as const
+
+export type Finding = { rule: (typeof RULES)[number]['rule']; line: number; column: number }
+
+export const ALLOWLIST: readonly string[] = []
+
+export function findings(text: string): Finding[] {
+  const found: Finding[] = []
+  text.split('\n').forEach((line, index) => {
+    for (const { rule, pattern } of RULES) {
+      for (const match of line.matchAll(pattern)) {
+        found.push({ rule, line: index + 1, column: [...line.slice(0, match.index)].length + 1 })
+      }
+    }
+  })
+  return found.sort((a, b) => a.line - b.line || a.column - b.column)
+}
+
+export function isExempt(path: string): boolean {
+  const file = path.replace(/\\/g, '/')
+  if (ALLOWLIST.includes(file)) return true
+  if (file === 'bun.lock') return true
+  if (file.startsWith('graphify-out/')) return true
+  if (file.startsWith('.agents/skills/') || file.startsWith('.claude/skills/')) return true
+  if (file.startsWith('docs/source/')) return true
+  if (file.startsWith('docs/demo/') && /\.(?:html|pdf)$/i.test(file)) return true
+  return false
+}
+
+export const isBinary = (bytes: Uint8Array): boolean => bytes.subarray(0, 8000).includes(0)
+
+const fixFor = (rule: Finding['rule']) => RULES.find((each) => each.rule === rule)?.fix
+
+function main(): void {
+  const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()
+  const files = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024
+  }).split('\0')
+  let count = 0
+  for (const file of new Set(files)) {
+    if (file === '' || isExempt(file)) continue
+    const path = join(root, file)
+    if (!lstatSync(path, { throwIfNoEntry: false })?.isFile()) continue
+    const bytes = readFileSync(path)
+    if (isBinary(bytes)) continue
+    for (const { rule, line, column } of findings(bytes.toString('utf8'))) {
+      console.log(`${file}:${line}:${column} ${rule}, ${fixFor(rule)}`)
+      count++
+    }
+  }
+  if (count === 0) {
+    console.log('house-style: no em dash or emoji')
+    return
+  }
+  console.log(`house-style: ${count} em dash or emoji to fix`)
+  process.exitCode = 1
+}
+
+if (process.argv[1]?.replace(/\\/g, '/').endsWith('scripts/house-style.ts')) main()

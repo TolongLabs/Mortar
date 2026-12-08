@@ -64,29 +64,13 @@ Render tree of `src/surfaces/SignIn.tsx`, in document order.
    below 900px. Contains one decorative SVG, also `aria-hidden`:
 
    ```tsx
-   <svg
-     className="auth-plate"
-     viewBox="0 0 640 900"
-     preserveAspectRatio="xMidYMid slice"
-     aria-hidden="true"
-   >
+   <svg className="auth-plate" viewBox="0 0 640 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
      <rect width="640" height="900" fill="var(--ground-day-3)" />
      <circle cx="440" cy="250" r="82" fill="var(--paper)" />
 
-     <path
-       d="M0 900 L150 420 L268 620 L360 470 L640 900 Z"
-       fill="var(--day-3)"
-       opacity="0.26"
-     />
-     <path
-       d="M0 900 L80 560 L232 720 L420 500 L640 900 Z"
-       fill="var(--day-1)"
-       opacity="0.42"
-     />
-     <path
-       d="M0 900 L120 700 L300 820 L470 690 L640 860 L640 900 Z"
-       fill="var(--day-1)"
-     />
+     <path d="M0 900 L150 420 L268 620 L360 470 L640 900 Z" fill="var(--day-3)" opacity="0.26" />
+     <path d="M0 900 L80 560 L232 720 L420 500 L640 900 Z" fill="var(--day-1)" opacity="0.42" />
+     <path d="M0 900 L120 700 L300 820 L470 690 L640 860 L640 900 Z" fill="var(--day-1)" />
 
      <g>
        <rect x="88" y="690" width="464" height="6" rx="3" fill="var(--ink)" />
@@ -130,11 +114,7 @@ writes.
    button does exactly this:
 
    ```tsx
-   <button
-     type="button"
-     className="auth-go t-label"
-     onClick={() => navigate('/trips')}
-   >
+   <button type="button" className="auth-go t-label" onClick={() => navigate('/trips')}>
      Sign In As Guest
    </button>
    ```
@@ -175,17 +155,8 @@ writes.
    (`src/chrome/TopbarIsland.tsx`):
 
    ```tsx
-   <button
-     type="button"
-     className="top-out t-label"
-     onClick={() => navigate('/sign-in')}
-   >
-     <LogOut
-       className="top-out-icon"
-       size={20}
-       strokeWidth={1.75}
-       aria-hidden="true"
-     />
+   <button type="button" className="top-out t-label" onClick={() => navigate('/sign-in')}>
+     <LogOut className="top-out-icon" size={20} strokeWidth={1.75} aria-hidden="true" />
      Sign Out
    </button>
    ```

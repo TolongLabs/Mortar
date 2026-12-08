@@ -525,31 +525,22 @@ Released under the [MIT License](../LICENSE).
 
 <p align="right"><a href="#readme-top">&uarr;</a></p>
 
-[TypeScript-badge]:
-  https://img.shields.io/badge/TypeScript_Strict-3178C6?style=for-the-badge&logo=typescript&logoColor=white
+[TypeScript-badge]: https://img.shields.io/badge/TypeScript_Strict-3178C6?style=for-the-badge&logo=typescript&logoColor=white
 [TypeScript-url]: https://www.typescriptlang.org/
-[React-badge]:
-  https://img.shields.io/badge/React_19-20232A?style=for-the-badge&logo=react&logoColor=61DAFB
+[React-badge]: https://img.shields.io/badge/React_19-20232A?style=for-the-badge&logo=react&logoColor=61DAFB
 [React-url]: https://react.dev/
-[Vite-badge]:
-  https://img.shields.io/badge/Vite_6-646CFF?style=for-the-badge&logo=vite&logoColor=white
+[Vite-badge]: https://img.shields.io/badge/Vite_6-646CFF?style=for-the-badge&logo=vite&logoColor=white
 [Vite-url]: https://vite.dev/
-[Bun-badge]:
-  https://img.shields.io/badge/Bun_1.3.14-000000?style=for-the-badge&logo=bun&logoColor=white
+[Bun-badge]: https://img.shields.io/badge/Bun_1.3.14-000000?style=for-the-badge&logo=bun&logoColor=white
 [Bun-url]: https://bun.sh/
-[Tailwind-badge]:
-  https://img.shields.io/badge/Tailwind_CSS_4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white
+[Tailwind-badge]: https://img.shields.io/badge/Tailwind_CSS_4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white
 [Tailwind-url]: https://tailwindcss.com/
-[shadcn-badge]:
-  https://img.shields.io/badge/shadcn%2Fui-000000?style=for-the-badge&logo=shadcnui&logoColor=white
+[shadcn-badge]: https://img.shields.io/badge/shadcn%2Fui-000000?style=for-the-badge&logo=shadcnui&logoColor=white
 [shadcn-url]: https://ui.shadcn.com/
-[Recharts-badge]:
-  https://img.shields.io/badge/Recharts_3-FF6384?style=for-the-badge
+[Recharts-badge]: https://img.shields.io/badge/Recharts_3-FF6384?style=for-the-badge
 [Recharts-url]: https://recharts.org/
-[three-badge]:
-  https://img.shields.io/badge/three.js_0.186-000000?style=for-the-badge&logo=threedotjs&logoColor=white
+[three-badge]: https://img.shields.io/badge/three.js_0.186-000000?style=for-the-badge&logo=threedotjs&logoColor=white
 [three-url]: https://threejs.org/
-[Vitest-badge]:
-  https://img.shields.io/badge/Vitest_3-6E9F18?style=for-the-badge&logo=vitest&logoColor=white
+[Vitest-badge]: https://img.shields.io/badge/Vitest_3-6E9F18?style=for-the-badge&logo=vitest&logoColor=white
 [Vitest-url]: https://vitest.dev/
 [MIT-badge]: https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge

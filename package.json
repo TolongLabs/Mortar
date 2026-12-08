@@ -5,6 +5,9 @@
   "description": "Internal sales administration for unit bookings through SPA signing",
   "license": "MIT",
   "packageManager": "bun@1.3.14",
+  "overrides": {
+    "shell-quote@<1.11.0": "1.12.0"
+  },
   "workspaces": [
     "frontend",
     "packages/*",
@@ -16,11 +19,17 @@
     "db:reset": "bun run --filter server db:reset",
     "jev:precompute": "bun run --filter @mortar/jev jev:precompute",
     "lint": "eslint --max-warnings 0",
-    "typecheck": "bun run --filter '*' typecheck",
-    "test": "bun run --filter '*' test",
-    "check": "bun run lint && bun run typecheck && bun run test",
+    "typecheck": "bun run --filter '*' typecheck && tsc --noEmit -p scripts/tsconfig.json",
+    "test": "bun run --filter '*' test && bun run test:scripts",
+    "test:scripts": "vitest run",
+    "check": "bun run lint && bun run format:check",
+    "house-style": "bun scripts/house-style.ts",
+    "floor-guard": "bun scripts/floor-guard.ts --diff",
+    "verify": "bun run check && bun run typecheck && bun run test && bun run floor-guard",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "audit": "bun scripts/audit.ts",
+    "graph": "graphify update .",
     "prepare": "husky"
   },
   "lint-staged": {
@@ -28,11 +37,14 @@
     "*": "prettier --write --ignore-unknown"
   },
   "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
     "@eslint/js": "^10.0.1",
     "@gltf-transform/cli": "^4.5.1",
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",
     "@gltf-transform/functions": "^4.5.1",
+    "@types/node": "^24.3.1",
     "concurrently": "^9.2.1",
     "eslint": "^10.10.0",
     "eslint-config-prettier": "^10.1.8",
@@ -43,6 +55,8 @@
     "meshoptimizer": "^1.3.0",
     "prettier": "^3.9.7",
     "sharp": "^0.35.6",
-    "typescript-eslint": "^8.70.0"
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.70.0",
+    "vitest": "^3.1.3"
   }
 }

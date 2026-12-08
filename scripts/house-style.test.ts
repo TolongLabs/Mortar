@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest'
+import { ALLOWLIST, findings, isBinary, isExempt } from './house-style'
+
+const EM_DASH = String.fromCodePoint(0x2014)
+const EN_DASH = String.fromCodePoint(0x2013)
+const ROCKET = String.fromCodePoint(0x1f680)
+const HEART = String.fromCodePoint(0x2764)
+const VARIATION = String.fromCodePoint(0xfe0f)
+const ARROW = String.fromCodePoint(0x2197)
+const GUILLEMET = String.fromCodePoint(0x203a)
+
+describe('findings', () => {
+  it('finds an em dash and an emoji with line and column', () => {
+    expect(findings(`one\ntwo ${EM_DASH} three\n${ROCKET} go`)).toEqual([
+      { rule: 'em dash', line: 2, column: 5 },
+      { rule: 'emoji', line: 3, column: 1 }
+    ])
+  })
+
+  it('counts an emoji and its variation selector once, and a lone selector too', () => {
+    expect(findings(`a ${HEART}${VARIATION} b`)).toEqual([{ rule: 'emoji', line: 1, column: 3 }])
+    expect(findings(`a${VARIATION}`)).toEqual([{ rule: 'emoji', line: 1, column: 2 }])
+  })
+
+  it('counts columns in characters, past an astral emoji', () => {
+    expect(findings(`${ROCKET}x${EM_DASH}`)).toEqual([
+      { rule: 'emoji', line: 1, column: 1 },
+      { rule: 'em dash', line: 1, column: 3 }
+    ])
+  })
+
+  it('takes a pictographic arrow for an emoji', () => {
+    expect(findings(`Sign in ${ARROW}`)).toEqual([{ rule: 'emoji', line: 1, column: 9 }])
+  })
+
+  it('lets an en dash, a guillemet, plain ASCII and a CRLF line through', () => {
+    expect(findings(`1${EN_DASH}2 A ${GUILLEMET} B\r\n-- (c) <-> ok`)).toEqual([])
+  })
+})
+
+describe('isExempt', () => {
+  it('exempts skills, graph output, bun.lock, verbatim source docs and demo deck renders', () => {
+    expect(isExempt('graphify-out/GRAPH_REPORT.md')).toBe(true)
+    expect(isExempt('.agents/skills/animate/SKILL.md')).toBe(true)
+    expect(isExempt('.claude/skills/impeccable/scripts/x.mjs')).toBe(true)
+    expect(isExempt('bun.lock')).toBe(true)
+    expect(isExempt('docs/source/interview.md')).toBe(true)
+    expect(isExempt('docs/demo/mortar-pitch-deck.html')).toBe(true)
+    expect(isExempt('docs/demo/mortar-pitch-deck.pdf')).toBe(true)
+    expect(isExempt('docs/demo/slides/render.HTML')).toBe(true)
+  })
+
+  it('holds demo markdown, agent docs, product code and scripts to the rule', () => {
+    expect(isExempt('docs/demo/pitch-script.md')).toBe(false)
+    expect(isExempt('docs/PRD.md')).toBe(false)
+    expect(isExempt('.claude/agents/impeccable-documenter.md')).toBe(false)
+    expect(isExempt('frontend/src/App.tsx')).toBe(false)
+    expect(isExempt('scripts/house-style.ts')).toBe(false)
+  })
+
+  it('reads a Windows path the same way', () => {
+    expect(isExempt('.agents\\skills\\animate\\SKILL.md')).toBe(true)
+    expect(isExempt('docs\\source\\problem-statement.md')).toBe(true)
+  })
+
+  it('keeps the allowlist empty', () => {
+    expect(ALLOWLIST).toEqual([])
+  })
+})
+
+describe('isBinary', () => {
+  it('treats buffers with a NUL byte in the first 8000 bytes as binary', () => {
+    expect(isBinary(new Uint8Array([0x25, 0x50, 0x00, 0x46]))).toBe(true)
+    expect(isBinary(Buffer.from('plain utf8 text\n'))).toBe(false)
+  })
+})

@@ -75,12 +75,7 @@ centred on the origin in x and z.
 ```ts
 import { describe, expect, test } from 'vitest'
 import { chartUnits, DEFAULT_PROJECT_SETTINGS } from '@mortar/core'
-import {
-  buildingLayout,
-  FLOOR_HEIGHT,
-  PODIUM_HEIGHT,
-  UNIT_SIZE
-} from '../buildingLayout'
+import { buildingLayout, FLOOR_HEIGHT, PODIUM_HEIGHT, UNIT_SIZE } from '../buildingLayout'
 
 const units = chartUnits(DEFAULT_PROJECT_SETTINGS, [])
 
@@ -89,11 +84,7 @@ describe('buildingLayout', () => {
 
   test('places every unit once, never two in the same spot', () => {
     expect(layout.positions.size).toBe(936)
-    const spots = new Set(
-      [...layout.positions.values()].map((p) =>
-        p.map((v) => v.toFixed(3)).join(',')
-      )
-    )
+    const spots = new Set([...layout.positions.values()].map((p) => p.map((v) => v.toFixed(3)).join(',')))
     expect(spots.size).toBe(936)
   })
 
@@ -119,9 +110,7 @@ describe('buildingLayout', () => {
 
   test('puts the blocks side by side, centred on the origin', () => {
     expect(layout.towers.map((t) => t.block)).toEqual(['A', 'B', 'C'])
-    expect(layout.towers[0]!.center[0]).toBeLessThan(
-      layout.towers[1]!.center[0]
-    )
+    expect(layout.towers[0]!.center[0]).toBeLessThan(layout.towers[1]!.center[0])
     expect(layout.towers[1]!.center[0]).toBeCloseTo(0)
     expect(layout.floors[0]).toMatchObject({ label: '03' })
     expect(layout.floors.at(-1)).toMatchObject({ label: '28' })
@@ -182,23 +171,16 @@ export function buildingLayout(units: ChartUnit[]): BuildingLayout {
   const perFloor = Math.max(...units.map((u) => u.unit))
   const cols = Math.ceil(perFloor / 2)
   const towerWidth = cols
-  const totalWidth =
-    blocks.length * towerWidth + (blocks.length - 1) * TOWER_GAP
-  const yOf = (floor: number) =>
-    PODIUM_HEIGHT + (floor - lowest) * FLOOR_HEIGHT + UNIT_SIZE.h / 2
-  const towerLeft = (i: number) =>
-    -totalWidth / 2 + i * (towerWidth + TOWER_GAP)
+  const totalWidth = blocks.length * towerWidth + (blocks.length - 1) * TOWER_GAP
+  const yOf = (floor: number) => PODIUM_HEIGHT + (floor - lowest) * FLOOR_HEIGHT + UNIT_SIZE.h / 2
+  const towerLeft = (i: number) => -totalWidth / 2 + i * (towerWidth + TOWER_GAP)
 
   const positions = new Map<string, [number, number, number]>()
   for (const unit of units) {
     const i = blocks.indexOf(unit.block)
     const front = unit.unit <= cols
     const col = front ? unit.unit - 1 : perFloor - unit.unit
-    positions.set(unit.code, [
-      towerLeft(i) + col + 0.5,
-      yOf(unit.floor),
-      front ? 0.5 : -0.5
-    ])
+    positions.set(unit.code, [towerLeft(i) + col + 0.5, yOf(unit.floor), front ? 0.5 : -0.5])
   }
   const height = yOf(highest) + UNIT_SIZE.h / 2
   return {
@@ -209,9 +191,7 @@ export function buildingLayout(units: ChartUnit[]): BuildingLayout {
       size: [towerWidth, height, 2]
     })),
     size: [totalWidth, height, 2],
-    floors: [...floorsByNumber.entries()]
-      .sort(([a], [b]) => a - b)
-      .map(([floor, label]) => ({ label, y: yOf(floor) }))
+    floors: [...floorsByNumber.entries()].sort(([a], [b]) => a - b).map(([floor, label]) => ({ label, y: yOf(floor) }))
   }
 }
 ```
