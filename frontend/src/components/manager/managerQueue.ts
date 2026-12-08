@@ -31,6 +31,8 @@ export type ManagerCase = {
   step: NextStep
   /** The Manager's follow-up on this case, while it still stands. */
   followUp: Task | null
+  /** Due date of the desk's open replacement task, scheduled by a close-out's next date. */
+  nextDueOn: string | null
 }
 
 /** The owner role a follow-up to this person is raised under. */
@@ -51,22 +53,32 @@ export function recipientRole(recipient: StaffProfile | null): OwnerRole {
  * tasks flagged before that column existed fall back to `createdAt`.
  */
 function standingFollowUp(snapshot: Snapshot, booking: Booking, recipient: StaffProfile | null, step: NextStep) {
+  const standing = snapshot.tasks.filter(
+    (t) =>
+      t.bookingId === booking.id &&
+      !!t.managerFlaggedBy &&
+      t.ownerName === recipient?.name &&
+      t.action === step.action &&
+      (t.status === 'open' ||
+        (t.status === 'done' &&
+          !snapshot.events.some(
+            (e) =>
+              e.bookingId === booking.id &&
+              e.status === 'confirmed' &&
+              e.recordedAt > (t.managerFlaggedAt ?? t.createdAt)
+          )))
+  )
+  // Rows run oldest first: an open flag beats a closed one, then the newest wins.
+  return standing.reverse().find((t) => t.status === 'open') ?? standing[0] ?? null
+}
+
+/** The desk's open task for this step, which a close-out's next date raises unflagged. */
+function scheduledNext(snapshot: Snapshot, booking: Booking, recipient: StaffProfile | null, step: NextStep) {
   return (
     snapshot.tasks.find(
       (t) =>
-        t.bookingId === booking.id &&
-        !!t.managerFlaggedBy &&
-        t.ownerName === recipient?.name &&
-        t.action === step.action &&
-        (t.status === 'open' ||
-          (t.status === 'done' &&
-            !snapshot.events.some(
-              (e) =>
-                e.bookingId === booking.id &&
-                e.status === 'confirmed' &&
-                e.recordedAt > (t.managerFlaggedAt ?? t.createdAt)
-            )))
-    ) ?? null
+        t.bookingId === booking.id && t.status === 'open' && t.ownerName === recipient?.name && t.action === step.action
+    )?.dueOn ?? null
   )
 }
 
@@ -86,7 +98,8 @@ export function managerQueue(
     const recipient = currentCaseAssignee(booking, summary)
     const step = nextStepFor(booking, summary, NEXT_ACTION_LABELS).defaultStep
     const followUp = standingFollowUp(snapshot, booking, recipient, step)
-    const item = { booking, summary, wait, recipient, ownerRole: recipientRole(recipient), step, followUp }
+    const nextDueOn = followUp?.status === 'done' ? scheduledNext(snapshot, booking, recipient, step) : null
+    const item = { booking, summary, wait, recipient, ownerRole: recipientRole(recipient), step, followUp, nextDueOn }
     ;(followUp ? sent : decisions).push(item)
   }
   return { decisions, sent }
