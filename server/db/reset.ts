@@ -1,7 +1,7 @@
 /**
  * Demo data actions: `applySchema` runs `schema.sql` idempotently; `addDemoData`
- * inserts the canonical demo dataset in one transaction — the generator's 140
- * bookings, the story fixtures, the playbooks and the precomputed Jev cache —
+ * inserts the canonical demo dataset in one transaction, the generator's 140
+ * bookings, the story fixtures, the playbooks and the precomputed Jev cache,
  * then writes `meta`. The server boots empty; the Settings action calls this.
  */
 import { SQL } from 'bun'

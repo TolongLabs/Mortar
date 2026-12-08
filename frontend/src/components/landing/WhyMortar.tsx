@@ -1,5 +1,5 @@
 /**
- * "Why Use Mortar" — the concrete gains, grounded in the product overview and
+ * "Why Use Mortar": the concrete gains, grounded in the product overview and
  * the practitioner survey (n = 8). Every number reads as "n of 8"; nothing is
  * invented. A block, not a sheet: LandingPage folds it into the single drawer
  * it shares with Pricing.
@@ -10,7 +10,7 @@ const STATS: { figure: string; label: string }[] = [
   {
     figure: '8 of 8',
     label:
-      'Practitioners rank financing eligibility the best signal that a booking will reach a signed SPA — survey, n = 8.'
+      'Practitioners rank financing eligibility the best signal that a booking will reach a signed SPA (survey, n = 8).'
   },
   {
     figure: '7 of 8',
@@ -48,7 +48,7 @@ export function WhyMortar({ className }: { className?: string }) {
           <p className="land-cell-body">
             Practitioners asked for AI on next actions (4 of 8), document checks (3 of 8), and summarising WhatsApp and
             banker updates (3 of 8); only one respondent would let AI score conversion. So Mortar AI reads and proposes,
-            a person confirms — and the forecast stays statistics, not vibes.
+            a person confirms. The forecast stays statistics, not vibes.
           </p>
         </div>
         <div className="land-cell">

@@ -1,5 +1,5 @@
 /**
- * Case history — every event on the case, newest first: what happened, who
+ * Case history: every event on the case, newest first: what happened, who
  * reported it, who verified it and where it stands. Provisional Jev proposals
  * become confirmed here when a reviewer accepts them. A note that is only Jev's
  * own confidence reads as the words a person uses for it, never as a

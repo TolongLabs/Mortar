@@ -71,7 +71,7 @@ describe('the question set', () => {
   /**
    * `stallReasons` is derived from `open`, which has no age ceiling, while
    * `isLive` stops at the 30-day horizon. An answer that reads stall reasons
-   * through `isLive` silently drops the longest-sitting cases — exactly the
+   * through `isLive` silently drops the longest-sitting cases, exactly the
    * ones at the top of the chase list. This pins the two together.
    */
   it('names held-up bookings by the same rule the chase list uses', () => {

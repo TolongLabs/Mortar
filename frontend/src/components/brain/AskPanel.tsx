@@ -1,5 +1,5 @@
 /**
- * Ask MortarAI — the panel that answers a question about today's bookings, from
+ * Ask MortarAI: the panel that answers a question about today's bookings, from
  * any app screen. The server runs a model grounded in Mortar's own data: it
  * asks for facts through read-only tools, never writes, and cites every booking
  * it names. When no model is configured, or a call fails, the panel falls back

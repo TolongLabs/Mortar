@@ -184,7 +184,7 @@ Mortar adheres to the strict interface rules defined in the [Design Specificatio
 | Document status               | One-click tasks        | Monte Carlo percentile range  |
 | Multi-bank logs               | Desk-based view        | Historical backtest audits    |
 
-The system includes a searchable library of staff playbooks. When a booking encounters an obstacle—such as an income shortfall or a slow panel banker—Mortar surfaces guidance tagged with English, Malay, and Manglish search terms (`slip gaji`, `LO`, `surat tawaran`). A playbook shows its action and limits only once a named Loan or Legal reviewer validates it; until then it reads Illustrative, Not Yet Reviewed, as every seeded demo playbook does.
+The system includes a searchable library of staff playbooks. When a booking encounters an obstacle, such as an income shortfall or a slow panel banker, Mortar surfaces guidance tagged with English, Malay, and Manglish search terms (`slip gaji`, `LO`, `surat tawaran`). A playbook shows its action and limits only once a named Loan or Legal reviewer validates it; until then it reads Illustrative, Not Yet Reviewed, as every seeded demo playbook does.
 
 ## How It Works In One Flow
 
@@ -205,7 +205,7 @@ To understand Mortar in practice, consider the lifecycle of booking `BK-9001`, s
 2.  **Information Intake:** The panel banker (Apex Bank) sends a Manglish message: "Still need latest 3 months slip gaji ah, current one only got June. Can get from buyer asap?"
 3.  **Fast Extraction:** The embedded Jev service processes the message text. It identifies the event as `documents_requested`, flags the document as `payslip`, designates `loan_admin` as the recipient owner, and attaches confidence scores.
 4.  **Human Verification:** Sales Admin Nurul Aina reviews the proposal in the case evidence log. She clicks Confirm. Mortar records a confirmed event, updates the loan track to "Documents pending", and shows who reported and who verified it.
-5.  **Today Queue Activation:** The bank application passes nine working days without a decision, so Mortar's stall rule flags the case. It surfaces at the top of Today (`/chase`). The rule-based next step leads — Ask For Payslip, owner Loan Admin, due today — with Jev's suggestion displayed alongside if it differs. Loan Admin Tan Mei Ling clicks Create Task; Sales Admin Nurul Aina coordinates the booking.
+5.  **Today Queue Activation:** The bank application passes nine working days without a decision, so Mortar's stall rule flags the case. It surfaces at the top of Today (`/chase`). The rule-based next step leads, Ask For Payslip, owner Loan Admin, due today, with Jev's suggestion displayed alongside if it differs. Loan Admin Tan Mei Ling clicks Create Task; Sales Admin Nurul Aina coordinates the booking.
 6.  **Playbook Guidance:** Mei Ling queries the playbooks panel for "slip gaji". Mortar returns the "Missing Income Documents" playbook. Once a named reviewer has validated it, it advises asking the buyer for the exact missing month's payslip through the company HR portal and alerting the banker on receipt; until then it reads Illustrative, Not Yet Reviewed.
 7.  **Live Resolution:** The buyer responds in Malay: "Salam, saya dah emailkan slip gaji 3 bulan terkini kepada banker semalam." Mei Ling pastes the text into the case message box. Jev analyzes the Malay text live in under three seconds, returning `documents_received` for `payslip`. Mei Ling confirms the extraction, which names the bank it updates. The outstanding requirement clears, and the stall flag is removed.
 8.  **Execution And Forecast:** The bank issues its Letter of Offer, the panel solicitor sets the SPA appointment, and the buyer signs the SPA, paying the 10% sum due on signing less the booking fee. Each milestone lands in the log as a confirmed event, and the resolved case feeds the stage conversion rates on `/forecast`.
@@ -269,7 +269,7 @@ Mortar's architectural priorities and simulation assumptions rest on empirical d
 
 ### Industry Practitioner Survey Findings
 
-Between 18 and 22 September 2026, eight industry practitioners (n = 8) across mixed roles — sales and project marketing, project management, finance, construction, sales administration, and legal conveyancing — answered an anonymous survey on conversion bottlenecks. Full survey responses are documented in the [Practitioner Survey](research/practitioner-survey/README.md).
+Between 18 and 22 September 2026, eight industry practitioners (n = 8) across mixed roles, sales and project marketing, project management, finance, construction, sales administration, and legal conveyancing, answered an anonymous survey on conversion bottlenecks. Full survey responses are documented in the [Practitioner Survey](research/practitioner-survey/README.md).
 
 ```text
 Ranked Causes Of Booking Leakage (n = 8):
@@ -357,7 +357,7 @@ Ideas beyond this roadmap, written up but not built, are collected in [Feature I
 | Intelligence layer | TypeSafe Jev client with local cache fallbacks                   | Hybrid cloud deployment with dedicated VPC endpoints                    |
 | Document intake    | Structured spreadsheet parser (`/import`)                        | Bidirectional API integration with developer ERP systems (such as IFCA) |
 | Communications     | Staff paste messages; simulated and live threads                 | Automated WhatsApp Business Cloud API webhook synchronization           |
-| Document scanning  | None — messages and updates arrive as pasted text                | Automated OCR ingestion pipeline (Docling / RAGFlow) for PDF pay slips  |
+| Document scanning  | None: messages and updates arrive as pasted text                 | Automated OCR ingestion pipeline (Docling / RAGFlow) for PDF pay slips  |
 
 ### The 12-Week Implementation Plan
 
@@ -379,7 +379,7 @@ Weeks 9–12: Audit & Rollout  ◄── Weeks 5–8: Live Intervention
 - **Weeks 1–2 (Intake And Baseline):** Connect existing booking spreadsheet exports. Reconcile a sample of closed cases, identify the largest evidenced operational gap, and deploy the case ledger and action queue for one active project and one Sales Administration Executive. Capture a few reviewed staff playbooks.
 - **Weeks 3–4 (Assisted Queue Operation):** Run the daily chase queue with one administrator. Introduce Jev message extraction where it removes a demonstrated burden. Reconcile imported records and correct matching errors without altering existing external workflows.
 - **Weeks 5–8 (Live Intervention Cohort):** Enroll bookings made between day 15 and day 44, applying Jev-suggested next actions and playbook guidance while a comparable group stays on ordinary follow-up. Review failed and successful cases together and record actions and outcomes.
-- **Weeks 9–12 (Verification And Evaluation):** Close the 30-day observation window for all enrolled cohort bookings. Work with Legal to audit verified, executed SPAs. Compare the assisted group against ordinary follow-up and quantify additional executed agreements and inventory days released — without converting signed SPAs into cash, which needs payment amounts and dates — to decide whether broader rollout is justified.
+- **Weeks 9–12 (Verification And Evaluation):** Close the 30-day observation window for all enrolled cohort bookings. Work with Legal to audit verified, executed SPAs. Compare the assisted group against ordinary follow-up and quantify additional executed agreements and inventory days released, without converting signed SPAs into cash, which needs payment amounts and dates, to decide whether broader rollout is justified.
 
 ## See Also
 

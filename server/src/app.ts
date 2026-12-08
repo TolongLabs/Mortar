@@ -1337,7 +1337,7 @@ export function createApp(options: AppOptions): App {
             // SQLSTATE class (the first two digits): 22 is data exception (bad
             // input Postgres itself rejected, e.g. a value out of range), 23 is
             // integrity constraint violation (a foreign key, unique or check
-            // failure — including the undo/insert race in `undoImport`).
+            // failure, including the undo/insert race in `undoImport`).
             const sqlStateClass = e.code.slice(0, 2)
             if (sqlStateClass === '22') return error(400, 'the request has invalid input')
             if (sqlStateClass === '23') return error(409, 'the request conflicts with existing data')

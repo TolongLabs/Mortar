@@ -1,5 +1,5 @@
 /* The public landing. Loaded by LandingPage.tsx inside the SiteShell page
-   column — the shell owns the fixed glass bar and the fold-over footer; this
+   column; the shell owns the fixed glass bar and the fold-over footer; this
    file owns the one-viewport hero (dotted sketch paper with a pointer bloom)
    and the drawer stack of sheets that slide up over one another after it.
    Strictly monochrome; the only chromatic marks are the brand's own #c2410c. */
@@ -12,7 +12,7 @@
 /* ---------- the hero: one viewport, exactly ---------- */
 
 /* Sticky at the top so the stack slides over it like the first drawer.
-   Exactly 100dvh and overflow clipped — nothing below the fold may peek into
+   Exactly 100dvh and overflow clipped: nothing below the fold may peek into
    the first screen. */
 .land-hero {
   position: sticky;
@@ -39,7 +39,7 @@
 /* The pointer bloom: a stronger copy of the dot field plus a soft wash,
    masked to a circle that trails the pointer. Coordinates arrive as
    --land-spot-x/y, written once per animation frame by the page. The layer
-   only exists for fine-pointer users who allow motion — the JS checks the
+   only exists for fine-pointer users who allow motion: the JS checks the
    same gates. */
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .land-hero::before {
@@ -217,7 +217,7 @@
   font-weight: 600;
 }
 
-/* Column and row shedding — the plate keeps the stalled row and the signed
+/* Column and row shedding: the plate keeps the stalled row and the signed
    row to the last, since together they are the whole story. */
 @media (max-width: 1024px) {
   .land-c-evid {
@@ -319,7 +319,7 @@
 
 /* globals sets `html { scroll-behavior: smooth }` unconditionally and loads
    after this sheet, so the shell's `html` rule under reduced motion loses the
-   cascade. `:root` outranks the element selector — instant scrolling for
+   cascade. `:root` outranks the element selector: instant scrolling for
    reduced-motion users survives the order. */
 @media (prefers-reduced-motion: reduce) {
   :root {
@@ -389,7 +389,7 @@
 }
 
 /* Why Use Mortar and Pricing ride one sheet as two blocks: the gap between
-   them is the section rhythm, not a rule — the page draws no dividers. */
+   them is the section rhythm, not a rule; the page draws no dividers. */
 .land-block + .land-block {
   margin-top: clamp(72px, 9vw, 120px);
 }
@@ -686,7 +686,7 @@
 /* ---------- questions ---------- */
 
 /* The last sheet runs taller than the rest. At desktop widths the cards sit
-   in the left column beside a quiet motif — the kigumi joint drawn as a
+   in the left column beside a quiet motif: the kigumi joint drawn as a
    construction sketch over a vignette of the hero's dot paper. Under 1024px
    the motif folds away and the cards take the full column. */
 .land-sect-in.land-faq-sect {

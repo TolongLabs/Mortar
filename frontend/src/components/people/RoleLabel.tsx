@@ -3,7 +3,7 @@
  *
  * Each desk carries one muted colour pair (`--desk-*-fg` / `--desk-*-bg`) and a
  * Lucide icon. The colour says whose work something is, never how it is doing,
- * so it only ever appears here and always beside the role's word — status keeps
+ * so it only ever appears here and always beside the role's word; status keeps
  * the six status tones (DESIGN.md: Desk Colours).
  */
 

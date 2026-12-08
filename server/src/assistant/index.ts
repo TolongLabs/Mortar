@@ -25,8 +25,8 @@ import { body, json } from '../util'
  */
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite'
 /**
- * Four rounds of tools. In practice one does it — a question that needs two is
- * a question with a second part — but the cap is what stops a model that keeps
+ * Four rounds of tools. In practice one does it, a question that needs two is
+ * a question with a second part, but the cap is what stops a model that keeps
  * asking from running the clock out on the caller.
  */
 export const MAX_TOOL_ROUNDS = 4
@@ -253,7 +253,7 @@ const CHIP_COUNT = 4
 /**
  * The four questions offered under an answer, in the tools' own order of
  * specificity: whatever the answer cited first, then the best general question
- * for each tool it used, and finally the general case queue — never fewer, so a
+ * for each tool it used, and finally the general case queue, never fewer, so a
  * model that called nothing at all still offers something to ask.
  *
  * A chip that named a booking the answer did not mention would be a guess at

@@ -1,5 +1,5 @@
 /**
- * Owner badge — who owns a case or task: `Loan Admin · Tan Mei Ling`.
+ * Owner badge: who owns a case or task: `Loan Admin · Tan Mei Ling`.
  * Name alone is enough context in grouped lists, so it is optional. It wears
  * the owner's desk colour, the same label the profile menu and Team use.
  */

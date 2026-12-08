@@ -1,5 +1,5 @@
 /**
- * Add Message form — paste a new message onto the case (sender role, name,
+ * Add Message form: paste a new message onto the case (sender role, name,
  * when it was sent, body). Posting runs Jev live-first; the reply panel shows
  * the extraction and its source tag once the snapshot refreshes.
  *
@@ -251,7 +251,7 @@ export function AddMessageForm({
               {result.extraction.document.value !== 'none'
                 ? ` · ${DOCUMENT_LABELS[result.extraction.document.value]}`
                 : ''}
-              {result.event ? ' — Review The Proposal Above.' : ''}
+              {result.event ? ': Review The Proposal Above.' : ''}
             </span>
           </p>
         )}

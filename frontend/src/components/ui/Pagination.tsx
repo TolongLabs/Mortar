@@ -1,5 +1,5 @@
 /**
- * Pagination — shared page controls for tables that can exceed one page.
+ * Pagination: shared page controls for tables that can exceed one page.
  * `usePagination` holds the state and slices the rows; the caller returns to
  * page one from its filter-change handler via `pagination.onPageChange(1)`
  * (the page also clamps itself when the row count shrinks).

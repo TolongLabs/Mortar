@@ -22,7 +22,7 @@ interface RateCell {
 }
 
 interface RateModel {
-  /** Key `${stageRank}:${ageBucket}` — resolved bookings that occupied that stage during that age band. */
+  /** Key `${stageRank}:${ageBucket}`: resolved bookings that occupied that stage during that age band. */
   groups: Map<string, RateCell>
   stages: RateCell[]
   overall: RateCell

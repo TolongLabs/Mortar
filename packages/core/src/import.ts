@@ -244,7 +244,7 @@ export function detectDateOrder(cells: SheetCell[]): {
  * pre-stringified: a MyKad born 2000 or later starts with `0`, which Excel
  * drops when the column is a number rather than text (`050101145678` reads
  * back as `50101145678`), so an 11-digit value is padded back to 12 only when
- * the cell was actually numeric — an 11-digit *text* value is left alone,
+ * the cell was actually numeric, an 11-digit *text* value is left alone,
  * since that is what was actually written.
  */
 export function readIc(raw: SheetCell, referenceDate: IsoDate): { ic: string; birthDate: IsoDate | null } {

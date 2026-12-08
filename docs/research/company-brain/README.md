@@ -225,7 +225,7 @@ Enrol bookings made between day 15 and day 44, once the case list and queue are 
 
 This measures additional executed agreements. Dashboard visits and the number of AI answers are not the success measure. With a small cohort, report uncertainty rather than declaring success from a small apparent difference.
 
-### Illustrative Impact Calculation — Not A Chin Hin Finding
+### Illustrative Impact Calculation: Not A Chin Hin Finding
 
 Suppose an audit identifies 40 eligible, stalled bookings. Assume a targeted document-completion and follow-up intervention raises their 30-day conversion rate from 20% to 40%:
 

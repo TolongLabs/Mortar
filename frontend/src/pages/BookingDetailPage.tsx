@@ -1,5 +1,5 @@
 /**
- * Booking detail route — the case page for one unit booking, read as a
+ * Booking detail route: the case page for one unit booking, read as a
  * decision, then the record. The header names the booking and offers Record An
  * Update and Paste A Message. One summary card says who holds the case, the
  * next step and its owner, with the illustrated booking journey beneath. Four

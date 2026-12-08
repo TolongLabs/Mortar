@@ -1,5 +1,5 @@
 /**
- * Profile menu — the top bar's round avatar and the panel it opens.
+ * Profile menu: the top bar's round avatar and the panel it opens.
  *
  * The trigger is the avatar alone, tinted in the desk colour; its accessible
  * name carries the person and the role, which no longer sit in the top bar. The
@@ -26,7 +26,7 @@ import { signOut } from '@/lib/session'
 
 const EYEBROW = 'text-[11px] font-semibold uppercase leading-[14px] tracking-[0.08em] text-muted-foreground'
 
-/** "Nurul Aina, Sales Admin" — the name and role the avatar stands for. */
+/** "Nurul Aina, Sales Admin": the name and role the avatar stands for. */
 function who(profile: StaffProfile) {
   return `${profile.name}, ${DESK_LABELS[DESK_OF_PERSONA[profile.persona]]}`
 }

@@ -1,5 +1,5 @@
 /**
- * Case header — which booking this is and the two ways staff add to it: the
+ * Case header: which booking this is and the two ways staff add to it: the
  * unit, project and stage on one line, the buyer as the title, price and
  * booking date beneath, and Record An Update and Paste A Message at the right.
  * The wait, owners, risk and outstanding documents are said once, in the

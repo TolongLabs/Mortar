@@ -1,5 +1,5 @@
 /**
- * Accuracy check — what the forecast said at the cutoff against what actually
+ * Accuracy check: what the forecast said at the cutoff against what actually
  * happened afterwards: forecast vs actual signings, the accuracy
  * score, and a four-bucket calibration table with a paired chart.
  */

@@ -192,7 +192,7 @@ export interface CaseSummary {
   unknown: boolean
   bookingAgeDays: number
   daysSinceEvidence: number
-  /** Days since the loan was approved — the legal waiting room's clock. `null` when never approved. */
+  /** Days since the loan was approved: the legal waiting room's clock. `null` when never approved. */
   daysSinceLoIssued: number | null
   /** Days since the latest SPA appointment was recorded (a reschedule restarts it). `null` when none is on the log. */
   daysSinceSpaSet: number | null
@@ -439,7 +439,7 @@ export interface StaffProfile {
 // Ask -----------------------------------------------------------------------
 
 /**
- * Everything a scripted answer may read. Built once per snapshot — the
+ * Everything a scripted answer may read. Built once per snapshot: the
  * forecast is computed once so every answer uses the same count range.
  */
 export interface AskContext {
@@ -450,7 +450,7 @@ export interface AskContext {
 }
 
 /**
- * The follow-through an answer may offer. Domain only — the panel maps this
+ * The follow-through an answer may offer. Domain only: the panel maps this
  * onto `POST /api/tasks`, so core never encodes the transport.
  */
 export interface AskAction {
@@ -484,7 +484,7 @@ export interface AskQuestion {
   desk: Persona | 'all'
   answer: (context: AskContext) => AskReply
   /**
-   * The set the answer claims. `null` when an answer names no set — a summary
+   * The set the answer claims. `null` when an answer names no set: a summary
    * over every booking rather than a filtered list.
    */
   predicate: ((context: AskContext, bookingId: string) => boolean) | null

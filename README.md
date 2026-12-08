@@ -8,7 +8,7 @@
 
   <p>
     <b>Know which bookings will really become sales.</b><br />
-    One live view of every booking across Sales, Loan Admin and Legal — a Sales
+    One live view of every booking across Sales, Loan Admin and Legal: a Sales
     Chart of every unit, the daily Today queue for the stuck ones, and a cash
     forecast that only counts bookings likely to sign.
   </p>
@@ -57,7 +57,7 @@
 
 A property project launches, Sales books units in the first month, and the launch is reported as a success. But a meaningful share of those bookings never reaches a signed Sale & Purchase Agreement (SPA): loans are rejected, buyers withdraw, paperwork stalls, or the case sits with a panel banker and quietly dies.
 
-Each booking can hold a unit off the market for six to twelve weeks while it consumes marketing spend, agent commission accruals, and legal panel time. Nobody can say, for a live project, how many booked units are likely to convert — and the developer's cash flow forecast is built on bookings.
+Each booking can hold a unit off the market for six to twelve weeks while it consumes marketing spend, agent commission accruals, and legal panel time. Nobody can say, for a live project, how many booked units are likely to convert, and the developer's cash flow forecast is built on bookings.
 
 **Illustrative only:** 200 launch bookings at RM600k with 20% never converting is RM24M of reported sales that is not real.
 
@@ -159,7 +159,7 @@ The funnel runs from booking fee to bank disbursement, and each desk holds one p
   </picture>
 </p>
 
-Sales, Credit/Loan Admin and Legal each hold one slice of that funnel and no existing tool shows the whole. Mortar's input is the booking spreadsheet the team already maintains — intake, not migration — and its rules push the daily Today queue instead of waiting for somebody to open a report.
+Sales, Credit/Loan Admin and Legal each hold one slice of that funnel and no existing tool shows the whole. Mortar's input is the booking spreadsheet the team already maintains, intake, not migration, and its rules push the daily Today queue instead of waiting for somebody to open a report.
 
 The app is used as four personas, switched from the profile menu in the header and persisted in `localStorage` under `mortar.profile` (with `mortar.persona` still written alongside it). Five named demo profiles sit behind the four personas: two Sales Admins, one Loan Admin, one Legal Admin and one Manager.
 
@@ -194,10 +194,10 @@ The app is used as four personas, switched from the profile menu in the header a
 
 **A booking is never counted as cash at face value.**
 
-Every booking enters the forecast at the historical conversion rate of its current stage — enforced in `@mortar/core`, not in a dashboard label somebody could forget to apply. The consequences are worn openly:
+Every booking enters the forecast at the historical conversion rate of its current stage: enforced in `@mortar/core`, not in a dashboard label somebody could forget to apply. The consequences are worn openly:
 
 - The forecast can only move toward honesty as evidence arrives; a stalled booking drags the number down instead of inflating it
-- Success is one number, readable within a quarter: the percentage of bookings that sign the SPA within 30 days — a cash outcome, not a dashboard
+- Success is one number, readable within a quarter: the percentage of bookings that sign the SPA within 30 days: a cash outcome, not a dashboard
 - Every booking is screened within 48 hours; the salvageable get chased and doomed units are released early, rather than blocking bookings upstream with stricter pre-qualification
 
 Every persona gets the same Today; Sales Admin and the Manager land on it, and Loan Admin and Legal Admin on their own queues. The desk colours mark the role and the avatar, never a status, and the top bar carries only a silhouette avatar, so the signed-in profile, its figures and the switcher live in one popover.
@@ -221,7 +221,7 @@ Measured, not estimated.
 | Backend services              | **1**  |
 | Real buyer records in the app | **0**  |
 
-The shell, routes, and profile menu are built and deployed, and the screens walk the primary flows on seeded bookings. The `@mortar/core` domain rules — stage tracking, risk flags, Today queue, risk-weighted forecast — are in place behind a Bun API reading Postgres.
+The shell, routes, and profile menu are built and deployed, and the screens walk the primary flows on seeded bookings. The `@mortar/core` domain rules, stage tracking, risk flags, Today queue, risk-weighted forecast, are in place behind a Bun API reading Postgres.
 
 <p align="right"><a href="#readme-top">&uarr;</a></p>
 

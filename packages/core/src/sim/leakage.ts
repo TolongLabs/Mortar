@@ -140,7 +140,7 @@ export function leakage(data: Dataset, asOf: IsoDate): Leakage {
   const missed = dead.filter((d) => d.kinds.has('loan_rejected') && d.apps <= 1)
   const missedValueRm = missed.reduce((sum, d) => sum + d.priceRm, 0)
   const secondBankRate = retriedResolved === 0 ? 0 : retriedSigned / retriedResolved
-  // n is small here — single digits on the canonical seed. The interval is not
+  // n is small here, single digits on the canonical seed. The interval is not
   // decoration: it is the difference between a finding and a guess, and the
   // screen must show it beside the point estimate.
   const { low, high } = wilsonInterval(retriedSigned, retriedResolved)

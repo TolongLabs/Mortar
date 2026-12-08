@@ -2,7 +2,7 @@
  * The public landing. The hero is exactly one viewport: the claim, the ledger
  * plate and a scroll cue, over a field of sketch-paper dots whose bloom trails
  * the pointer. The sections after it are sheets that slide up over one another
- * like drawers — each pins while the next covers it — alternating surfaces, on
+ * like drawers, each pins while the next covers it, alternating surfaces, on
  * the model of a ledger being leafed through. The middle sheet is a pair: Why
  * Use Mortar and Pricing ride up in a single drawer.
  *

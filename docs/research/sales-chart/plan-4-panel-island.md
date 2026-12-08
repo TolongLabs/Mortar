@@ -104,7 +104,7 @@ and in `SheetContent`, pass the side through:
         className={cn(
 ```
 
-Update the file's header comment to: "Sheet — a Dialog anchored to one edge of the screen, or floating above the bottom edge, for looking into a row without leaving the list."
+Update the file's header comment to: "Sheet: a Dialog anchored to one edge of the screen, or floating above the bottom edge, for looking into a row without leaving the list."
 
 - [ ] **Step 4: Run the test to verify it passes**
 
@@ -112,7 +112,7 @@ Run: `rtk bun run --cwd frontend test -- modal-scrim` Expected: PASS (3 tests).
 
 - [ ] **Step 5: Move `CaseQuickView` to the floating side**
 
-In `frontend/src/components/bookings/CaseQuickView.tsx`, change `<SheetContent` to `<SheetContent side="floating"`, and its header comment's first line to: "Case quick view — a floating panel that rises from the bottom, opened from the ledger's row, its Waiting On cell, a Today card or a Sales Chart unit, so a desk can see where a unit is, who holds it and what to do next without leaving the screen (its filters, sort and page stay put)."
+In `frontend/src/components/bookings/CaseQuickView.tsx`, change `<SheetContent` to `<SheetContent side="floating"`, and its header comment's first line to: "Case quick view: a floating panel that rises from the bottom, opened from the ledger's row, its Waiting On cell, a Today card or a Sales Chart unit, so a desk can see where a unit is, who holds it and what to do next without leaving the screen (its filters, sort and page stay put)."
 
 - [ ] **Step 6: Run the pages that open it**
 

@@ -1,5 +1,5 @@
 /* Public site chrome: the fixed glass bar and the fold-over footer. Loaded by
-   SiteShell.tsx, which mounts on `/` and `/faq` only — nothing here reaches the
+   SiteShell.tsx, which mounts on `/` and `/faq` only; nothing here reaches the
    app shell. The glass bar is the public pages' one translucent surface, the
    same exception the sidebar scrim carries inside the app. */
 
@@ -33,8 +33,8 @@
 
 /* globals sets smooth scrolling unconditionally and imports after this file,
    so a bare `html` selector here would lose the cascade. `:has(.site)` both
-   outranks it and scopes the override to the public pages — the only pages
-   with a scroll cue anchor — under reduced motion. */
+   outranks it and scopes the override to the public pages, the only pages
+   with a scroll cue anchor, under reduced motion. */
 @media (prefers-reduced-motion: reduce) {
   html:has(.site) {
     scroll-behavior: auto;
@@ -144,7 +144,7 @@
 /* ---------- the footer's content ---------- */
 
 /* Brand cell, then the Product / Company / Code columns. Below 720px the
-   brand runs full width and the three columns share one row — the drawer is
+   brand runs full width and the three columns share one row; the drawer is
    fixed to the viewport floor, so a stacked single column would make it
    deeper than a phone screen. No divider lines anywhere: the fold-over seam
    is the reveal itself. */
@@ -216,8 +216,8 @@
   min-width: 0;
 }
 
-/* The column title is 14px SemiBold prose, not an Eyebrow — uppercase is
-   reserved for that one style — and not a heading element, so the columns
+/* The column title is 14px SemiBold prose, not an Eyebrow, uppercase is
+   reserved for that one style, and not a heading element, so the columns
    never inject "Product" or "Company" into the FAQ's question outline. */
 .foot-head {
   font-size: 14px;

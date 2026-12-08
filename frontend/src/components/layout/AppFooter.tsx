@@ -1,9 +1,9 @@
 /**
- * Site footer content — the drawer the page column folds away to reveal.
+ * Site footer content: the drawer the page column folds away to reveal.
  * SiteShell emits the fixed <footer> element; this renders the brand cell and
  * the Product, Company and Code link columns inside it, aligned to the public
  * container's edge. There is no divider and no bottom bar: the copyright line
- * sits directly under the brand lockup, and every destination is real — no
+ * sits directly under the brand lockup, and every destination is real: no
  * Changelog, no Status.
  */
 

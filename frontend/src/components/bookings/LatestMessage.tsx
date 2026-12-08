@@ -1,5 +1,5 @@
 /**
- * Latest Message — the newest message on the case in its original words, with
+ * Latest Message: the newest message on the case in its original words, with
  * who sent it and when, and a way to every message and Mortar AI's readings.
  */
 

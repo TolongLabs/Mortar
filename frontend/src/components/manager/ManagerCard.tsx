@@ -1,5 +1,5 @@
 /**
- * Manager row — one overdue case in the Manager's Decisions For You, drawn as
+ * Manager row: one overdue case in the Manager's Decisions For You, drawn as
  * a Today worklist row: unit and buyer (which open the case panel), the
  * blocker and how far past its expected wait the case is, then the next step,
  * the person it waits on and Request Follow-Up. No percentages and no Mortar

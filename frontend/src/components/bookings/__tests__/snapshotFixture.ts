@@ -2,7 +2,7 @@
  * A mocked snapshot for the bookings page tests: a small generated dataset
  * plus the eight story fixtures, a cached Jev extraction and its provisional
  * proposal on the BK-9001 banker message, one open task, buyer signals and a
- * playbook ranking — everything the pages need without a server.
+ * playbook ranking: everything the pages need without a server.
  */
 
 import {
@@ -35,7 +35,7 @@ export const EXTRACTION_9001: Extraction = {
 
 /**
  * Jev read `documents_received` on the BK-9002 buyer message, but the only
- * event the message carries is the story `booked` — the extraction must not
+ * event the message carries is the story `booked`. The extraction must not
  * borrow that event's confirmed status.
  */
 export const EXTRACTION_9002: Extraction = {

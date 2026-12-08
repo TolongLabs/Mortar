@@ -353,11 +353,11 @@ describe('BookingsPage', () => {
     ensureFiltersOpen()
     expect(await screen.findByText('27 Bookings')).toBeTruthy()
 
-    // Active: Booked is a real Active-tab stage — filtering by it narrows, not empties.
+    // Active: Booked is a real Active-tab stage: filtering by it narrows, not empties.
     fireEvent.click(screen.getByRole('checkbox', { name: 'Booked' }))
     expect(await screen.findByText('1 Of 27 Bookings')).toBeTruthy()
 
-    // Switching to Closed must not carry Booked over — it would show "0 Of 18",
+    // Switching to Closed must not carry Booked over: it would show "0 Of 18",
     // same shape as the reported bug, since no closed booking is ever Booked.
     ensureFiltersOpen()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Closed (18)' }))

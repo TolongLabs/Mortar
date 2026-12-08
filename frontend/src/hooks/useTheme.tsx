@@ -2,13 +2,13 @@
  * Theme provider + hook for light / dark / system mode.
  *
  * Persists the user's choice in localStorage and syncs the `dark` class on
- * `<html>`. The sitewide default is light — the OS preference is consulted only
+ * `<html>`. The sitewide default is light; the OS preference is consulted only
  * for a stored `system` choice, never for a first-time visitor. When the theme
  * is `system`, listens to the OS `prefers-color-scheme` media query and
  * switches with the OS.
  *
  * One non-obvious detail: theme switching disables CSS transitions for one
- * frame to avoid a laggy colour cascade — without this, every component
+ * frame to avoid a laggy colour cascade, without this, every component
  * fades through the in-between colour values which looks terrible on
  * complex pages like the analysis dashboard.
  */

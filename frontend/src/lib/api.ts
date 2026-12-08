@@ -4,7 +4,7 @@ import { activeProfileId, ensureSession, invalidateSession } from './session'
  * `/api` to `localhost:8787`; in production the same origin serves both. Every
  * fetcher throws an `ApiError` on failure: the server's own text for a 4xx
  * refusal (the desk needs to read those), a plain sentence for a 5xx, a
- * network drop or a timeout — never a raw status code or route.
+ * network drop or a timeout: never a raw status code or route.
  */
 import type { PlanJson } from '@mortar/core/cad'
 import type {

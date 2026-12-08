@@ -269,7 +269,7 @@ Only the existing shell is fixed. Tabs and filters scroll normally. Keep 120ms h
 
 **States And Tokens:** Closed by default; open at natural height. Divider in `--border`; label 12/16 muted; value 13/18 foreground. Money and durations use tabular numerals. Right-align monetary fields at desktop and phone alike.
 
-**Rules:** `aria-expanded` and a unique `aria-controls`. Enter/Space toggle; focus stays on the same trigger. Multiple rows may remain open. Retain expansion by booking ID when an unrelated case changes. Missing facts read “—”; do not substitute zero or derive creation time from booking date.
+**Rules:** `aria-expanded` and a unique `aria-controls`. Enter/Space toggle; focus stays on the same trigger. Multiple rows may remain open. Retain expansion by booking ID when an unrelated case changes. Missing facts read "—"; do not substitute zero or derive creation time from booking date.
 
 ### Action Group And Mortar AI Alternative
 

@@ -1,4 +1,4 @@
-/** Settings page — demo data actions, project defaults and server status. */
+/** Settings page: demo data actions, project defaults and server status. */
 import { useCallback, useEffect, useState } from 'react'
 import { SearchX } from 'lucide-react'
 import { useSnapshot } from '@/lib/data'

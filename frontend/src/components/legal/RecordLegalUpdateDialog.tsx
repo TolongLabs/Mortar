@@ -1,5 +1,5 @@
 /**
- * Record a legal update from the queue row itself — the two things a legal
+ * Record a legal update from the queue row itself: the two things a legal
  * admin does all day, an appointment set and an SPA signed, without opening
  * the case page at all.
  *

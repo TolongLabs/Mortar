@@ -1,5 +1,5 @@
 /**
- * Case quick view — a floating panel that rises from the bottom, opened from
+ * Case quick view: a floating panel that rises from the bottom, opened from
  * the ledger's row, its Waiting On cell, a Today card or a Sales Chart unit, so
  * a desk can see where a unit is, who holds it and what to do next without
  * leaving the screen (its filters, sort and page stay put). Record An

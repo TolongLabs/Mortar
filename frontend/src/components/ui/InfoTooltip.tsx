@@ -3,7 +3,7 @@
  *
  * Used beside form labels to expose explanatory copy without crowding the
  * label. The button itself has `tabIndex={-1}` so keyboard users tab past
- * it — the surrounding label is the focusable element.
+ * it: the surrounding label is the focusable element.
  */
 
 import { type ReactNode } from 'react'

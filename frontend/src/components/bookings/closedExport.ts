@@ -1,12 +1,12 @@
 /**
- * Closed-cases export (issue #23) — retention keeps every closed booking for
+ * Closed-cases export (issue #23): retention keeps every closed booking for
  * seven years (docs/TRD.md, Data Retention), so Closed never deletes a row; this is the
  * record a desk can pull out of Mortar for that file. Row-building is pure
  * and DOM/network-free so it is unit-testable on its own; only
  * `downloadClosedExport` touches the browser, and it lazy-loads
  * `write-excel-file/browser` the same way `readSheetFile.ts` lazy-loads
  * `read-excel-file/browser`, so the library stays out of every other page's
- * bundle. Never includes IC or phone — this is a closed-case ledger, not a
+ * bundle. Never includes IC or phone: this is a closed-case ledger, not a
  * buyer contact list.
  */
 import type { Booking, CaseEvent, CaseSummary, Stage } from '@mortar/core'

@@ -1,5 +1,5 @@
 /**
- * Case Details — the context beside the work, in one card: the assigned team
+ * Case Details: the context beside the work, in one card: the assigned team
  * by desk, the financing risk, and the buyer's response read from their
  * messages. Risk shows at every level, because a case that reads as carrying
  * no risk signal at all is a worse reading than one that reads Low.

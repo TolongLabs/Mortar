@@ -1,5 +1,5 @@
 /**
- * Imported card — the confirmation after a sheet lands: how many bookings, a
+ * Imported card: the confirmation after a sheet lands: how many bookings, a
  * link to each, and Undo This Import behind a confirming Dialog (DESIGN.md
  * Dialog: destructive, Cancel focused first). Undo removes exactly this batch,
  * and the server refuses it once any booking in it has had an update, a

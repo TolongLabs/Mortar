@@ -1,6 +1,6 @@
 /**
- * Ball in court: who has to move next on a case — the buyer, a panel bank, the
- * solicitor, or the developer's own staff — and the move that unblocks it.
+ * Ball in court: who has to move next on a case, the buyer, a panel bank, the
+ * solicitor, or the developer's own staff, and the move that unblocks it.
  * Read from the same `CaseSummary` the chase queue and the stall rules use, so
  * the answer cannot drift from them. Confirmed updates only, like the summary.
  */

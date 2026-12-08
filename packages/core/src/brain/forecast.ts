@@ -98,7 +98,7 @@ function conversionAnswer(context: AskContext): AskReply {
       (row) =>
         `${stageNames[row.stage]} ${row.signed}/${row.resolved} known outcomes, ${
           row.resolved === 0
-            ? 'rate —, range —'
+            ? 'rate \u2014, range \u2014'
             : `rate ${Math.round(row.rate * 100)}%, range ${Math.round(row.low * 100)}–${Math.round(row.high * 100)}%`
         }`
     )

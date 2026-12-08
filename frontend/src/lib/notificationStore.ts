@@ -41,7 +41,7 @@ function saveNotifications(notifications: Notification[]) {
   }
 }
 
-/** Subscriber callback type — receives the full notifications list. */
+/** Subscriber callback type: receives the full notifications list. */
 type Listener = (notifications: Notification[]) => void
 
 let notifications: Notification[] = loadNotifications()
@@ -92,7 +92,7 @@ export const notificationStore = {
 
   /**
    * Prepends a new notification. Truncates to the 50-most-recent so the
-   * bell never grows unbounded — older notifications drop off silently.
+   * bell never grows unbounded: older notifications drop off silently.
    */
   push: (title: string, description: string) => {
     notifications = [

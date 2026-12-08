@@ -1,5 +1,5 @@
 /**
- * Filter bar for the bookings list — Active/Closed tabs, stage and financing-risk
+ * Filter bar for the bookings list: Active/Closed tabs, stage and financing-risk
  * selects, "Stalled Only" and "No Update 10+ Days" toggles. The count of visible
  * rows sits at the right edge.
  */

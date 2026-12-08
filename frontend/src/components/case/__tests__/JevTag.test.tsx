@@ -30,7 +30,7 @@ describe('JevTag', () => {
 
     expect(container.textContent).toBe('')
     // Keyboard focus opens the tooltip just as hover does, and unlike hover it
-    // takes no animation frame — jsdom never runs one.
+    // takes no animation frame. jsdom never runs one.
     fireEvent.focus(screen.getByLabelText(OUT_OF_DATE))
     expect(await screen.findByText(OUT_OF_DATE)).toBeTruthy()
   })

@@ -27,7 +27,7 @@ function renderAt(entry: string) {
 }
 
 describe('SiteShell', () => {
-  it('pins the site bar with the brand and the way in — no FAQ link', () => {
+  it('pins the site bar with the brand and the way in: no FAQ link', () => {
     renderAt('/')
     const bar = screen.getByRole('banner')
 

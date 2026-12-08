@@ -1,5 +1,5 @@
 /**
- * "Pricing" — honest for a prototype. The free card lists what the demo
+ * "Pricing": honest for a prototype. The free card lists what the demo
  * actually does today; the Pro card is an expression of interest, not a price,
  * and the form says out loud that this build stores nothing. A block, not a
  * sheet: LandingPage folds it into the drawer it shares with Why Use Mortar.
@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 
 const FREE_FEATURES = [
-  'The three desks — Chase, Bookings, Forecast',
+  'The three desks: Chase, Bookings, Forecast',
   'Mortar AI proposals, each confirmed by a person',
   'The 30-day SPA forecast, with its accuracy check',
   'Simulated data, resettable in one click'
@@ -79,7 +79,7 @@ export function Pricing({ className }: { className?: string }) {
           </ul>
           {sent ? (
             <p className="land-plan-note" role="status">
-              Noted — this build stores nothing, so keep the address; the pilot decides what Pro becomes.
+              Noted: this build stores nothing, so keep the address; the pilot decides what Pro becomes.
             </p>
           ) : (
             <form className="land-plan-form" onSubmit={register}>

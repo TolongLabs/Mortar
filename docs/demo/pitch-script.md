@@ -31,53 +31,53 @@ Speak to the room, not the slide. Every slide carries one idea; the lines below 
 
 Three voices tell one story. Fill in the names before rehearsal:
 
-| Role                            | Slides         | Name |
-| ------------------------------- | -------------- | ---- |
-| A — Business And Adoption       | 1, 2, 3, 9, 11 |      |
-| B — Evidence, Logic, Technology | 4, 5, 6, 10    |      |
-| C — Live Walkthrough            | Glimpse, 7, 8  |      |
+| Role                           | Slides         | Name |
+| ------------------------------ | -------------- | ---- |
+| A: Business And Adoption       | 1, 2, 3, 9, 11 |      |
+| B: Evidence, Logic, Technology | 4, 5, 6, 10    |      |
+| C: Live Walkthrough            | Glimpse, 7, 8  |      |
 
 Kabel will ask outside each person's area, so everyone rehearses the whole script and every answer in [Questions To Expect](#questions-to-expect). If you do not know, say so and say how we would find out.
 
 ## Slide Talk Track
 
-### 1. Cover — A, 45 Seconds
+### 1. Cover: A, 45 Seconds
 
 **Say:** "We are Team NexTechnologies, and this is Mortar. One sentence: a booking is a promise, and only a signed SPA is a sale. Mortar shows who should act next and lets staff assign dated work; the pilot tests whether that produces more timely SPAs. Before the slides, one booking."
 
-### Live Glimpse: One Case — C, 1 Minute
+### Live Glimpse: One Case: C, 1 Minute
 
 The room sees a named owner before it hears a single claim about ownership. Mortar AI's part comes later, on slide 6.
 
 **Do:** as Tan Mei Ling (Loan Admin), on her Bookings, search **A-12-03** and open BK-9001: Waiting On names Apex Bank, and the Next Step names Tan Mei Ling.
 
-**Say:** "This is BK-9001, booked 16 days ago. Apex Bank is still deciding, and its banker has just asked for the latest payslips. Tan Mei Ling in Loan Admin owns the next move — the case names her — and Nurul coordinates the booking. Hold that picture: the next twenty minutes are how it got there, and what we have not proved yet."
+**Say:** "This is BK-9001, booked 16 days ago. Apex Bank is still deciding, and its banker has just asked for the latest payslips. Tan Mei Ling in Loan Admin owns the next move, the case names her, and Nurul coordinates the booking. Hold that picture: the next twenty minutes are how it got there, and what we have not proved yet."
 
-### 2. The Business — A, 1:15
+### 2. The Business: A, 1:15
 
 **Say:** "Start with Chin Hin, not with us. Chin Hin Group Property reported RM2.2 billion of unbilled sales at 30 June. Those are signed SPAs waiting to be billed as construction moves, so every ringgit of it passed the gate we care about: booking to signed SPA. The brief says a stalled booking can hold a unit off the market for six to twelve weeks, and REHDA puts loan rejections for RM500,000 to RM700,000 homes at 38 percent. The brief's sharpest line is that nobody in the group can say how many live bookings will sign."
 
 **Do Not Say:** that unbilled sales are unsigned bookings, or multiply them by any conversion rate.
 
-### 3. The Workflow Today — A, 1:15
+### 3. The Workflow Today: A, 1:15
 
 **Say:** "This is the workflow from the brief and our survey. Sales books and chases documents, Loan Admin works the bank, Legal gets the SPA drafted and signed. The red lines are where bookings die. Status lives in a CRM, spreadsheets, WhatsApp, email and property software. So a file can read 'with bank' for weeks when the real next move is a buyer's missing payslip, and nobody is assigned to it."
 
 **Land:** the gap is ownership, not information.
 
-### 4. Evidence And Assumptions — B, 1:30
+### 4. Evidence And Assumptions: B, 1:30
 
 **Say:** "We keep what we know apart from what we assume. Seven of eight practitioners we surveyed name loan rejection as the single biggest cause, five of eight say bookings stall at bank credit assessment, and seven of eight call an early financing check the most helpful change. REHDA's 38 percent comes from a published industry survey. On the right are four assumptions, each with the pilot test that would prove it wrong. Eight people rank causes; they do not measure Chin Hin."
 
 **Do Not Say:** "87.5 percent", or that seven of eight Chin Hin bookings fail on financing.
 
-### 5. Solution Logic — B, 1:15
+### 5. Solution Logic: B, 1:15
 
-**Say:** "Our logic in five steps. A banker's message is pasted in. Mortar AI reads it and proposes a payslip request. The black step is the rule: a person confirms, and only confirmed evidence moves the case. The blocker becomes a task with a named owner and a date — for a document the bank wants, that is Loan Admin — and the forecast counts expected signings, not bookings."
+**Say:** "Our logic in five steps. A banker's message is pasted in. Mortar AI reads it and proposes a payslip request. The black step is the rule: a person confirms, and only confirmed evidence moves the case. The blocker becomes a task with a named owner and a date, for a document the bank wants, that is Loan Admin, and the forecast counts expected signings, not bookings."
 
 **Land:** AI proposes; people confirm; every blocker gets an owner.
 
-### 6. Meet Mortar AI — B, 2 Minutes
+### 6. Meet Mortar AI: B, 2 Minutes
 
 **Say:** "Mortar AI does two jobs: it reads, and it answers."
 
@@ -89,15 +89,15 @@ The room sees a named owner before it hears a single claim about ownership. Mort
 
 **Land:** Mortar AI picks from a fixed list and cannot invent a status; it answers only from authorised bookings and cannot change records; a person still confirms. The answer on the slide is worded from BK-9001's case page, not captured live, so do not call it a live answer. If someone asks what runs it, use the Q&A answer "What Runs Mortar AI?".
 
-### 7. Live Walkthrough — C, 7 Minutes
+### 7. Live Walkthrough: C, 7 Minutes
 
 Say "let me show you the project the way your sales gallery sees it" and switch to the browser. Follow [Live Walkthrough](#live-walkthrough) below, then come back to slide 8.
 
-### 8. Before And After — C, 1 Minute
+### 8. Before And After: C, 1 Minute
 
 **Say:** "Same booking, before and after. Before Mortar, a booking like BK-9001 sits 16 days old, marked with bank, and the missing payslip belongs to nobody. With Mortar, the case says who waits on whom, Tan Mei Ling in Loan Admin owns the chase with a date, and each update is a staff-confirmed record showing when it happened and when it was recorded; Legal's execution audit is separate. Finance reads expected signings with a range. What we do not claim: the bank still decides the loan."
 
-### 9. Adoption — A, 1:45
+### 9. Adoption: A, 1:45
 
 **Say:** "Adoption starts small, and your launch queue does not change. Keep taking bookings through your existing process. Admins import them into Mortar once the sheet's required fields are there. A row missing one, like gross monthly income, is held back until it is filled in. Mortar never stops you taking a booking, and the financing-risk flag only advises follow-up. Day one, upload the booking sheet: seven columns, matched loosely to whatever exports it today. Each desk opens its own queue, and bankers and lawyers change nothing because staff paste their messages in. Then twelve weeks on one project with one Sales Admin: a baseline, one admin, a live cohort beside ordinary follow-up, and an audit with Legal. One number judges it: the 30-day verified SPA rate, with cancellations kept in the count."
 
@@ -105,13 +105,13 @@ Say "let me show you the project the way your sales gallery sees it" and switch 
 
 **Land:** inside the brief's rules: no new CRM, no consultant, no vendor, and no gate in front of taking a booking.
 
-### 10. Technology Second — B, 1 Minute
+### 10. Technology Second: B, 1 Minute
 
 **Say:** "Read the diagram left to right. Four desks share one React app that runs the same rules as the server. One Bun server on Render holds the signed session and the only AI keys, and Neon Postgres keeps one case history. Mortar AI sits behind the server: reading gets three seconds, answering thirty. The choice that matters is the strip at the bottom: the desk never waits on AI. Reading falls back to a cached answer, then a stale one, then none, and staff record the update by hand; Ask Mortar AI switches to answers counted from your bookings. 948 automated tests pass, and every deploy waits for CI."
 
 The diagram was drawn with [Archify](https://github.com/tt-a1i/archify) from the repository and recoloured to the deck's design system.
 
-### 11. This Week — All, 2 Minutes
+### 11. This Week: All, 2 Minutes
 
 **Say:** "Since the check-in on 29 September we shipped the Sales Chart you just saw: every unit of the project by how far its booking has got, in 3D and as a grid, with the closing list one click away. The project now has one layout with the floor numbering your buyers know, and imports refuse a unit that is already held. Before that came the Manager desk, scoped staff profiles and Ask Mortar AI. One boundary before we ask for anything: this build is for synthetic data. Real buyer data needs agreed identity, processing and retention arrangements first. For a pilot we need three things: one project and the admin who would run it, an anonymised booking export with the unit register, and two practitioner interviews. Thank you. Any of us can take any question."
 

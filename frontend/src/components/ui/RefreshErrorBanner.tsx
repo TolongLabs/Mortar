@@ -1,6 +1,6 @@
 /**
  * Non-blocking notice for any screen backed by `useSnapshot`. A mutation can
- * save fine and still have its follow-up refresh fail — the snapshot context
+ * save fine and still have its follow-up refresh fail: the snapshot context
  * keeps the last good data and only sets `error`, so the page must not vanish
  * behind a blocking empty state (that path is reserved for a first load that
  * never lands, i.e. `error && !snapshot`). This banner is the shared "shown

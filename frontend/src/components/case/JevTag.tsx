@@ -1,5 +1,5 @@
 /**
- * Jev tag — where an answer came from, said in words a sales officer uses.
+ * Jev tag: where an answer came from, said in words a sales officer uses.
  * Jev keeps its name because attribution is the point: someone reading a
  * suggested action should know who suggested it. What it never shows is the
  * machine state behind the answer, so no cache states and no latency figure

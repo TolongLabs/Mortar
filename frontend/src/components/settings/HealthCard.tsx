@@ -1,5 +1,5 @@
 /**
- * Status card — the server's own health report: the API itself, the database
+ * Status card: the server's own health report: the API itself, the database
  * connection, whether a TypeSafe key is configured for Jev, and whether the
  * Ask MortarAI assistant has a Gemini key to work with. The page owns the
  * `GET /api/health` fetch and re-checks after demo data changes.

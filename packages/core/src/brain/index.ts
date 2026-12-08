@@ -5,7 +5,7 @@
  * "what is the weather" scores roughly twice a correct paraphrase, because
  * MiniSearch sums per-term scores with no length normalisation and a long
  * off-topic query beats a short on-topic one. So the gate is how much of the
- * question actually matched — the score is only a secondary filter — and a
+ * question actually matched, the score is only a secondary filter, and a
  * miss returns null rather than the best weak guess.
  */
 import MiniSearch from 'minisearch'

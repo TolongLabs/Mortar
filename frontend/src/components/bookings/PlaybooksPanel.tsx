@@ -1,5 +1,5 @@
 /**
- * Playbooks panel — ranked staff guidance for the case's current blocker.
+ * Playbooks panel: ranked staff guidance for the case's current blocker.
  * The default query mirrors the route's blocker rule (an outstanding document
  * first, then stall reasons, then the stage); Jev scores each candidate's fit
  * and the list re-ranks by it. A search box re-queries on submit.

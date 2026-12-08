@@ -1,5 +1,5 @@
 /**
- * Bookings table — the streamlined ledger of every unit booking.
+ * Bookings table: the streamlined ledger of every unit booking.
  * Columns: unit (with booking ID), buyer, age, stage, waiting on, risk,
  * value, and task. Rows navigate to the case page; the Waiting On cell
  * opens the quick view instead, so the table keeps its place.

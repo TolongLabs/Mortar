@@ -1,5 +1,5 @@
 /**
- * Record An Update — staff record what happened on a case by hand ("loan
+ * Record An Update: staff record what happened on a case by hand ("loan
  * approved", "SPA signed") and move it on without waiting for a message for
  * Jev to read. The update is confirmed as it is saved, so the stage, Waiting
  * On, the bank list and the Chase List all move as soon as the snapshot
@@ -579,7 +579,7 @@ export function RecordUpdateForm({
           id="record-update-note"
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder="Optional — what the bank, buyer or solicitor said"
+          placeholder="Optional: what the bank, buyer or solicitor said"
           autoComplete="off"
         />
       </div>

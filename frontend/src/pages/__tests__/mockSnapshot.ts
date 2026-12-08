@@ -1,5 +1,5 @@
 /**
- * Mock snapshot builders for page tests — a tiny canonical-shaped dataset:
+ * Mock snapshot builders for page tests: a tiny canonical-shaped dataset:
  * BK-9001 stalled with Jev's request-payslip suggestion, one loan-admin-owned
  * stall, and the seed/reference metadata the pages render.
  */

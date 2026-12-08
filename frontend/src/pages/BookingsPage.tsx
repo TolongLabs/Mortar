@@ -1,5 +1,5 @@
 /**
- * Bookings list route — the Loan Admin desk.
+ * Bookings list route: the Loan Admin desk.
  * Every unit booking with its age, stage, who it is waiting on, financing
  * risk, buyer response and value. Stalled bookings sort first until the reader
  * sorts a column; filters cover stage, who holds the ball, risk, stalled only
@@ -7,7 +7,7 @@
  * over the table.
  *
  * Active / Closed (issue #23): a closed booking (`disbursed`, `cancelled` or
- * `lapsed` — `spa_signed` stays Active) never leaves the database, per the
+ * `lapsed`; `spa_signed` stays Active) never leaves the database, per the
  * 7-year retention rule (docs/TRD.md, Data Retention); it only leaves the Active list,
  * behind its own tab with its own filtered, sorted, paginated view. Closed
  * carries an Export To Excel button so a desk can pull that record out of
@@ -354,7 +354,7 @@ export function BookingsPage() {
   }
 
   // Export To Excel (issue #23) takes exactly what Closed is currently
-  // showing — filtered and sorted, before pagination — never IC or phone.
+  // showing, filtered and sorted, before pagination, never IC or phone.
   const exportClosed = async () => {
     if (!snapshot) return
     setExporting(true)
@@ -482,7 +482,7 @@ export function BookingsPage() {
             />
           </div>
 
-          {/* Who Holds Each Booking — Pipeline Flow Strip */}
+          {/* Who Holds Each Booking: Pipeline Flow Strip */}
           {view === 'active' && (
             <div data-tour="booking-holder" className="mt-4">
               <BookingPipelineFlow

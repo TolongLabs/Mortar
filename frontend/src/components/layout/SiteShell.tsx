@@ -1,5 +1,5 @@
 /**
- * Public site shell — the chrome around `/` and `/faq`: a fixed top bar whose
+ * Public site shell: the chrome around `/` and `/faq`: a fixed top bar whose
  * glass surface fades in on scroll, over the opaque page column that folds up
  * off the fixed footer. The fold-over is recovered from the pre-palette
  * SiteShell (Perch's chrome/Shell.tsx); the app routes, `/sign-in` and the 404
@@ -7,7 +7,7 @@
  *
  * Three behaviours live here because the fixed layers need them:
  *
- * - The bar starts transparent — background and hairline at opacity 0. A 1px
+ * - The bar starts transparent: background and hairline at opacity 0. A 1px
  *   sentinel at the document top reports to an IntersectionObserver, and the
  *   `site-bar--solid` class fades both in together; CSS owns the transition so
  *   reduced motion collapses it to an instant swap. Without observer support

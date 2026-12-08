@@ -1,5 +1,5 @@
 /**
- * Date field — the Mortar date picker (DESIGN.md Field `Date` variant): a
+ * Date field: the Mortar date picker (DESIGN.md Field `Date` variant): a
  * field-styled trigger reading `18 Sep 2026` beside the Calendar glyph, which
  * opens the Calendar in a Popover. Values are `YYYY-MM-DD` strings. Days
  * outside `min`–`max` are struck through and cannot be picked, and `today`

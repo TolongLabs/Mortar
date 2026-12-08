@@ -1,5 +1,5 @@
 /**
- * Compact stage tracker — five 10px × 4px bars for Booked, Documents,
+ * Compact stage tracker: five 10px × 4px bars for Booked, Documents,
  * Loan Submitted, Loan Approved and SPA Signed, beside the stage name in
  * table rows. Completed and current bars use --inverse; upcoming --input.
  * Cancelled and lapsed bookings freeze at the last confirmed milestone, so

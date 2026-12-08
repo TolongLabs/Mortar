@@ -2,7 +2,7 @@
  * Every tour step, pointed at the real page it walks through.
  *
  * `tourSteps.test.ts` can only tell that a target is shaped like a selector.
- * This mounts the app the way `main.tsx` does — router, persona, snapshot — with
+ * This mounts the app the way `main.tsx` does, router, persona, snapshot, with
  * a mocked snapshot carrying enough for every step to draw the thing it names,
  * and asks `document.querySelector` for each step's own target. A renamed
  * attribute, a target left on a card that only renders with data, or a step
@@ -159,7 +159,7 @@ function breadcrumbs() {
 /**
  * One mocked snapshot, built to draw every anchor: the shared bookings fixture
  * for the ledger and the case page, then the few records the other pages hold
- * back until there is something to show — two stalled cases with next steps for
+ * back until there is something to show: two stalled cases with next steps for
  * Today's cards, an open task per persona for Open Tasks, and two approved,
  * unsigned cases with a panel firm each, one appointment set and one not.
  */

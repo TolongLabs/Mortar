@@ -97,7 +97,7 @@ describe('persona pages', () => {
     expect(canPersonaOpen('sales-admin', '/chase')).toBe(true)
     expect(canPersonaOpen('sales-admin', '/legal')).toBe(false)
     expect(canPersonaOpen('loan-admin', '/import')).toBe(false)
-    // Anything not on the map — the case page, `/app`, a public route — is open.
+    // Anything not on the map (the case page, `/app`, a public route) is open.
     expect(canPersonaOpen('sales-admin', '/bookings/BK-9001')).toBe(true)
     expect(canPersonaOpen('sales-admin', '/app')).toBe(true)
   })

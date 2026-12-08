@@ -1,7 +1,7 @@
 /**
  * FAQ page tests. jsdom lacks matchMedia and requestAnimationFrame, which the
  * theme hook behind the header's ThemeToggle calls, so the hoisted block stubs
- * them — matchMedia answers false, resolving the light theme.
+ * them: matchMedia answers false, resolving the light theme.
  */
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'

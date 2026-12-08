@@ -1,16 +1,16 @@
 /**
- * Today (`/chase`) — every persona's home desk, the Manager's included. One
+ * Today (`/chase`): every persona's home desk, the Manager's included. One
  * strip of figures, then named views: Actions, Your Tasks and Recent Bookings
  * (Decisions and Follow-Ups for the Manager). Actions is one ordered worklist,
  * a row per booking, read across as which booking, what blocks it, and what
  * to do next. Every list is complete; nothing folds behind a Show More.
  *
  * Sales Admin coordinates every booking to a signed SPA, so their home opens
- * on the whole chase — every desk, every owner. Loan Admin and Legal Admin open
+ * on the whole chase: every desk, every owner. Loan Admin and Legal Admin open
  * on their own desk. The first figure follows the desk filter rather than the
  * persona, so choosing a desk relabels it with the list it counts.
  *
- * Each row's next step is the rule-based move from `ballInCourt` — the same
+ * Each row's next step is the rule-based move from `ballInCourt`: the same
  * move Waiting On and the table's Task column raise, so one click anywhere
  * creates one task. Mortar AI's cached answer appears only where it differs,
  * as one muted line. Clicking the unit and buyer opens the same case panel a
@@ -158,7 +158,7 @@ function AdminToday() {
   /** The queue ranks by what clears a stall soonest: a missed SPA appointment
    * first, since its slot is already lost, then evidence awaiting review, then
    * how long each case has sat still, then by booking price, then by age.
-   * Jev's urgency score is not in it — asking Jev must never move a card, or
+   * Jev's urgency score is not in it: asking Jev must never move a card, or
    * the queue reshuffles under the person reading it. */
   const stalled = useMemo(() => {
     // The owner filter's match for a case is the desk that makes its next step.
@@ -284,7 +284,7 @@ function AdminToday() {
     }
   }
 
-  /** Raises whichever step the person picked — the default or Jev's alternative. */
+  /** Raises whichever step the person picked: the default or Jev's alternative. */
   const createTask = async (bookingId: string, step: NextStep) => {
     const booking = bookings.get(bookingId)
     if (!booking || !snapshot) return

@@ -1,5 +1,5 @@
 /**
- * Sheet review — what Mortar read from a booking sheet, before anything is
+ * Sheet review: what Mortar read from a booking sheet, before anything is
  * stored. States the columns it could not find, the sheet-wide assumptions,
  * then every row in sheet order: Ready, or To Fix with each reason. Only the
  * ready rows are imported; a row to fix is corrected in the sheet and the

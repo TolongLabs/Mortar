@@ -1,7 +1,7 @@
 /**
- * Status pill — the spec's single way to show state.
+ * Status pill: the spec's single way to show state.
  * Six tones (neutral, info, positive, warning, danger, signed); the tone's
- * 6px solid dot always sits next to a word — never colour alone.
+ * 6px solid dot always sits next to a word: never colour alone.
  */
 
 import type { ReactNode } from 'react'
@@ -15,7 +15,7 @@ const TONE_STYLES: Record<StatusPillTone, { pill: string; dot: string }> = {
   positive: { pill: 'bg-status-positive-bg text-status-positive-fg', dot: 'bg-status-positive' },
   warning: { pill: 'bg-status-warning-bg text-status-warning-fg', dot: 'bg-status-warning' },
   danger: { pill: 'bg-status-danger-bg text-status-danger-fg', dot: 'bg-status-danger' },
-  // Signed is the only solid pill — its dot uses the tone's fg colour.
+  // Signed is the only solid pill: its dot uses the tone's fg colour.
   signed: { pill: 'bg-status-signed-bg text-status-signed-fg', dot: 'bg-status-signed-fg' }
 }
 
