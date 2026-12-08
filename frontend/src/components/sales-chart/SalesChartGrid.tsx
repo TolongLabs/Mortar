@@ -17,7 +17,6 @@ type SalesChartGridProps = {
   lit: ReadonlySet<string> | null
   selected: string | null
   onSelect: (unit: ChartUnit) => void
-  onHover: (unit: ChartUnit | null) => void
 }
 
 interface BlockGrid {
@@ -51,14 +50,8 @@ function toBlocks(units: ChartUnit[]): BlockGrid[] {
   })
 }
 
-/** Memoised: hovering re-renders the page, and 936 cells need not follow when their props hold still. */
-export const SalesChartGrid = memo(function SalesChartGrid({
-  units,
-  lit,
-  selected,
-  onSelect,
-  onHover
-}: SalesChartGridProps) {
+/** Memoised: 936 cells need not re-render when their props hold still. */
+export const SalesChartGrid = memo(function SalesChartGrid({ units, lit, selected, onSelect }: SalesChartGridProps) {
   const blocks = useMemo(() => toBlocks(units), [units])
   const [focus, setFocus] = useState<string | null>(null)
   const [tooltip, setTooltip] = useState<{
@@ -68,20 +61,67 @@ export const SalesChartGrid = memo(function SalesChartGrid({
   } | null>(null)
   const refs = useRef(new Map<string, HTMLButtonElement>())
   const scrollRef = useRef<HTMLDivElement | null>(null)
-  const activeTarget = useRef<{ unit: ChartUnit; cell: HTMLButtonElement } | null>(null)
+  const hoveredTarget = useRef<{ unit: ChartUnit; cell: HTMLButtonElement } | null>(null)
+  const focusedTarget = useRef<{ unit: ChartUnit; cell: HTMLButtonElement } | null>(null)
+  const unitsRef = useRef(units)
+  const pointerDownRef = useRef(false)
   const clearTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  useEffect(() => () => void (clearTimer.current && clearTimeout(clearTimer.current)), [])
+
+  const cancelClearTimer = () => {
+    if (clearTimer.current) {
+      clearTimeout(clearTimer.current)
+      clearTimer.current = null
+    }
+  }
+
+  useEffect(() => {
+    unitsRef.current = units
+    const codes = new Set(units.map((u) => u.code))
+    if (hoveredTarget.current && !codes.has(hoveredTarget.current.unit.code)) hoveredTarget.current = null
+    if (focusedTarget.current && !codes.has(focusedTarget.current.unit.code)) focusedTarget.current = null
+    setTooltip((current) => (current && !codes.has(current.unit.code) ? null : current))
+  }, [units])
+
+  useEffect(() => {
+    const suppress = () => {
+      pointerDownRef.current = true
+      cancelClearTimer()
+      hoveredTarget.current = null
+      focusedTarget.current = null
+      setTooltip(null)
+    }
+    const clearDrag = () => {
+      cancelClearTimer()
+      hoveredTarget.current = null
+      focusedTarget.current = null
+      setTooltip(null)
+    }
+    const release = (event: PointerEvent) => {
+      if ((event.buttons ?? 0) === 0) pointerDownRef.current = false
+    }
+    const reset = () => {
+      pointerDownRef.current = false
+    }
+    window.addEventListener('pointerdown', suppress, true)
+    window.addEventListener('pointerup', release)
+    window.addEventListener('pointercancel', reset)
+    window.addEventListener('blur', reset)
+    window.addEventListener('dragstart', clearDrag, true)
+    return () => {
+      cancelClearTimer()
+      window.removeEventListener('pointerdown', suppress, true)
+      window.removeEventListener('pointerup', release)
+      window.removeEventListener('pointercancel', reset)
+      window.removeEventListener('blur', reset)
+      window.removeEventListener('dragstart', clearDrag, true)
+    }
+  }, [])
 
   // A focused unit that left the layout (settings changed) falls back to the first cell.
   const known = focus !== null && units.some((u) => u.code === focus)
   const focusCode = (known ? focus : null) ?? blocks[0]?.rows[0]?.cells[0]?.code ?? null
 
   const showTooltip = (unit: ChartUnit, cell: HTMLButtonElement) => {
-    if (clearTimer.current) {
-      clearTimeout(clearTimer.current)
-      clearTimer.current = null
-    }
-    activeTarget.current = { unit, cell }
     const container = scrollRef.current
     if (!container) return
     const cellRect = cell.getBoundingClientRect()
@@ -101,18 +141,34 @@ export const SalesChartGrid = memo(function SalesChartGrid({
   }
 
   // Leaving one cell for the next crosses a 2px gap; wait a beat before clearing so the tooltip does not blink.
-  const scheduleClearTooltip = () => {
-    if (clearTimer.current) clearTimeout(clearTimer.current)
+  const scheduleClearPointerTooltip = (code: string) => {
+    if (hoveredTarget.current?.unit.code !== code) return
+    cancelClearTimer()
     clearTimer.current = setTimeout(() => {
-      activeTarget.current = null
+      hoveredTarget.current = null
+      const activeFocus = focusedTarget.current
+      if (activeFocus && !pointerDownRef.current && document.activeElement === activeFocus.cell) {
+        const live = unitsRef.current.find((u) => u.code === activeFocus.unit.code)
+        if (live) {
+          showTooltip(live, activeFocus.cell)
+          return
+        }
+      }
       setTooltip(null)
     }, 150)
   }
 
   const handleScroll = () => {
-    const active = activeTarget.current
+    const active = hoveredTarget.current ?? focusedTarget.current
     const container = scrollRef.current
     if (!active || !container) {
+      setTooltip(null)
+      return
+    }
+    const live = unitsRef.current.find((u) => u.code === active.unit.code)
+    if (!live) {
+      if (hoveredTarget.current?.unit.code === active.unit.code) hoveredTarget.current = null
+      if (focusedTarget.current?.unit.code === active.unit.code) focusedTarget.current = null
       setTooltip(null)
       return
     }
@@ -129,13 +185,13 @@ export const SalesChartGrid = memo(function SalesChartGrid({
       return
     }
     setTooltip({
-      unit: active.unit,
+      unit: live,
       anchor: { x: left + cellRect.width / 2, top, bottom },
       panel: { width, height }
     })
   }
 
-  const liveUnit = tooltip ? (units.find((u) => u.code === tooltip.unit.code) ?? tooltip.unit) : null
+  const liveUnit = tooltip ? (units.find((u) => u.code === tooltip.unit.code) ?? null) : null
 
   const move = (b: number, r: number, c: number, event: KeyboardEvent) => {
     const delta = STEPS[event.key]
@@ -205,21 +261,31 @@ export const SalesChartGrid = memo(function SalesChartGrid({
                           onClick={() => onSelect(unit)}
                           onFocus={(event) => {
                             setFocus(unit.code)
-                            onHover(unit)
+                            if (pointerDownRef.current) return
+                            cancelClearTimer()
+                            focusedTarget.current = { unit, cell: event.currentTarget }
                             showTooltip(unit, event.currentTarget)
                           }}
                           onBlur={() => {
-                            onHover(null)
-                            scheduleClearTooltip()
+                            if (focusedTarget.current?.unit.code !== unit.code) return
+                            focusedTarget.current = null
+                            const activeHover = hoveredTarget.current
+                            if (activeHover && !pointerDownRef.current) {
+                              const live = unitsRef.current.find((u) => u.code === activeHover.unit.code)
+                              if (live) {
+                                showTooltip(live, activeHover.cell)
+                                return
+                              }
+                            }
+                            setTooltip(null)
                           }}
                           onMouseEnter={(event) => {
-                            onHover(unit)
+                            if ((event.buttons ?? 0) !== 0 || pointerDownRef.current) return
+                            cancelClearTimer()
+                            hoveredTarget.current = { unit, cell: event.currentTarget }
                             showTooltip(unit, event.currentTarget)
                           }}
-                          onMouseLeave={() => {
-                            onHover(null)
-                            scheduleClearTooltip()
-                          }}
+                          onMouseLeave={() => scheduleClearPointerTooltip(unit.code)}
                           onKeyDown={(event) => move(b, r, c, event)}
                           className={cn(
                             'flex size-[18px] items-center justify-center rounded-[3px] outline-none transition-colors duration-[var(--motion-fast)] focus-visible:ring-2 focus-visible:ring-ring',

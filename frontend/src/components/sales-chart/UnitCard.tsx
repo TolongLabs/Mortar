@@ -88,9 +88,7 @@ export function UnitCard({
         </>
       ) : overview.kind === 'held' ? (
         <p className="mt-3 text-sm text-muted-foreground">{`Held By ${overview.heldBy}’s Desk`}</p>
-      ) : (
-        <p className="mt-3 text-sm text-muted-foreground">Available · Not Booked</p>
-      )}
+      ) : null}
     </section>
   )
 }

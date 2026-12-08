@@ -47,6 +47,20 @@ describe('tooltipPosition', () => {
       top: 124
     })
   })
+
+  test('clamps top to 8px when a projected box sits above the panel', () => {
+    expect(tooltipPosition({ x: 250, top: -30, bottom: -12 }, size, panel)).toEqual({
+      left: 170,
+      top: 8
+    })
+  })
+
+  test('clamps top to stay 8px inside the bottom edge', () => {
+    expect(tooltipPosition({ x: 250, top: 430, bottom: 448 }, size, panel)).toEqual({
+      left: 170,
+      top: 344
+    })
+  })
 })
 
 describe('UnitTooltip', () => {
@@ -58,16 +72,18 @@ describe('UnitTooltip', () => {
     expect(tip.textContent).toContain('No Booking Holds This Unit')
   })
 
-  test('renders held units with the desk owner name', () => {
+  test('renders held units with the desk owner name and allows wrapping within the capped panel width', () => {
     render(
       <UnitTooltip
-        unit={makeUnit({ state: 'needs_action', bookingId: 'BK-1', heldBy: 'Nurul Aina' })}
+        unit={makeUnit({ state: 'needs_action', bookingId: 'BK-1', heldBy: 'Nurul Aina Binti Mohamad Azhar' })}
         anchor={{ x: 250, top: 180, bottom: 198 }}
-        panel={panel}
+        panel={{ width: 220, height: 400 }}
       />
     )
     const tip = screen.getByRole('tooltip')
     expect(tip.textContent).toContain('Needs Action')
-    expect(tip.textContent).toContain('Nurul Aina’s Desk')
+    expect(tip.textContent).toContain('Nurul Aina Binti Mohamad Azhar’s Desk')
+    expect(tip.style.maxWidth).toBe('204px')
+    expect(tip.querySelector('p')?.className).not.toContain('whitespace-nowrap')
   })
 })

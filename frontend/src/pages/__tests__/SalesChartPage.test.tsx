@@ -35,7 +35,7 @@ vi.mock('@/components/sales-chart/SalesChartBuilding', () => {
   }) {
     if (state.sceneFails) throw new Error('Error creating WebGL context.')
     useEffect(() => {
-      onCardReady?.(Boolean(selected))
+      onCardReady?.(false)
     }, [selected, onCardReady])
     return (
       <div
@@ -48,6 +48,9 @@ vi.mock('@/components/sales-chart/SalesChartBuilding', () => {
         </button>
         <button type="button" onClick={() => onSelect(units[0]!)}>
           Pick The First Unit
+        </button>
+        <button type="button" onClick={() => onCardReady?.(true)}>
+          Finish Landing
         </button>
         {unitCard}
       </div>
@@ -270,7 +273,8 @@ describe('SalesChartPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'A-03-02, Available' }))
     const card = screen.getByRole('region', { name: 'Selected Unit' })
     expect(within(card).getByText('A-03-02')).toBeTruthy()
-    expect(within(card).getByText('Available · Not Booked')).toBeTruthy()
+    expect(within(card).getByText('Available')).toBeTruthy()
+    expect(within(card).queryByText('Available · Not Booked')).toBeNull()
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(screen.queryByRole('region', { name: 'Selected Unit' })).toBeNull()
   })
@@ -327,6 +331,8 @@ describe('SalesChartPage', () => {
     state.webgl = true
     renderPage('manager', { units: [] })
     fireEvent.click(await screen.findByRole('button', { name: 'Pick The First Unit' }))
+    expect(screen.queryByRole('region', { name: 'Selected Unit' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Finish Landing' }))
     const viewport = screen.getByRole('region', { name: 'Units' })
     const card = screen.getByRole('region', { name: 'Selected Unit' })
     expect(viewport.contains(card)).toBe(true)
@@ -334,6 +340,8 @@ describe('SalesChartPage', () => {
     expect(card.className).toContain('z-[3]')
     expect(card.className).not.toContain('z-40')
     expect(card.className).not.toContain('z-[64]')
+    fireEvent.click(within(screen.getByRole('group', { name: 'Chart view' })).getByRole('button', { name: 'Building' }))
+    expect(screen.getByRole('region', { name: 'Selected Unit' })).toBeTruthy()
     fireEvent.click(within(screen.getByRole('group', { name: 'Chart view' })).getByRole('button', { name: 'Grid' }))
     const gridCard = screen.getByRole('region', { name: 'Selected Unit' })
     expect(viewport.contains(gridCard)).toBe(true)
@@ -341,6 +349,49 @@ describe('SalesChartPage', () => {
     expect(gridCard.className).toContain('z-[3]')
     expect(gridCard.className).not.toContain('z-40')
     expect(gridCard.className).not.toContain('z-[64]')
+  })
+
+  it('applies the hidden-rail preference only in Building view at lg and up', async () => {
+    state.webgl = true
+    const original = Object.getOwnPropertyDescriptor(window, 'matchMedia')
+    let isLg = true
+    const listeners = new Set<() => void>()
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: (query: string) => ({
+        matches: query.includes('1024px') ? isLg : false,
+        media: query,
+        addEventListener: (_: string, fn: () => void) => listeners.add(fn),
+        removeEventListener: (_: string, fn: () => void) => listeners.delete(fn)
+      })
+    })
+    try {
+      renderPage('manager')
+      expect(await screen.findByRole('region', { name: 'Sales figures' })).toBeTruthy()
+      fireEvent.click(screen.getByRole('button', { name: 'Toggle Rail' }))
+      expect(screen.queryByRole('region', { name: 'Sales figures' })).toBeNull()
+      expect(screen.queryByRole('list', { name: 'Unit states' })).toBeNull()
+
+      fireEvent.click(within(screen.getByRole('group', { name: 'Chart view' })).getByRole('button', { name: 'Grid' }))
+      expect(screen.getByRole('region', { name: 'Sales figures' })).toBeTruthy()
+      expect(screen.getByRole('list', { name: 'Unit states' })).toBeTruthy()
+
+      fireEvent.click(
+        within(screen.getByRole('group', { name: 'Chart view' })).getByRole('button', { name: 'Building' })
+      )
+      expect(screen.queryByRole('region', { name: 'Sales figures' })).toBeNull()
+
+      act(() => {
+        isLg = false
+        listeners.forEach((fn) => fn())
+      })
+      expect(screen.getByRole('region', { name: 'Sales figures' })).toBeTruthy()
+      expect(screen.getByRole('list', { name: 'Unit states' })).toBeTruthy()
+    } finally {
+      if (original) Object.defineProperty(window, 'matchMedia', original)
+      else Reflect.deleteProperty(window, 'matchMedia')
+    }
   })
 
   it('announces only the selected unit in the polite live region, with no readout prompt', async () => {

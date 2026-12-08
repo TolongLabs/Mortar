@@ -19,7 +19,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type ReactNode,
   type RefObject
 } from 'react'
@@ -27,6 +26,7 @@ import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import type { ChartUnit } from '@mortar/core'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { cn } from '@/lib/utils'
 import { modelKey, towerModel, type Box, type TowerModel, type Vec3 } from './towerModel'
 import { sceneColors, type SceneColors } from './sceneColors'
@@ -67,7 +67,6 @@ type SalesChartBuildingProps = {
   lit: ReadonlySet<string> | null
   selected: string | null
   onSelect: (unit: ChartUnit) => void
-  onHover: (unit: ChartUnit | null) => void
   /** Read out to screen readers in place of the canvas. */
   projectName?: string
   /** Told when the camera is inside a unit's interior, so the page can hide the card's close button. */
@@ -102,17 +101,6 @@ const LG_MEDIA_QUERY = '(min-width: 1024px)'
 
 function isWideViewport(): boolean {
   return typeof window.matchMedia === 'function' && window.matchMedia(LG_MEDIA_QUERY).matches
-}
-
-function subscribeWideViewport(onChange: () => void): () => void {
-  if (typeof window.matchMedia !== 'function') return () => {}
-  const list = window.matchMedia(LG_MEDIA_QUERY)
-  list.addEventListener('change', onChange)
-  return () => list.removeEventListener('change', onChange)
-}
-
-function useMinWidthLg(): boolean {
-  return useSyncExternalStore(subscribeWideViewport, isWideViewport, () => false)
 }
 
 /** The colours, re-read whenever the theme class on `<html>` changes. */
@@ -194,7 +182,7 @@ type OrbitLike = { target: THREE.Vector3; update: () => void }
 /** Where the camera stood when its canvas went away. */
 type CameraState = { position: THREE.Vector3; target: THREE.Vector3; zoom: number }
 
-function Framing({
+export function Framing({
   model,
   site,
   focus,
@@ -202,7 +190,9 @@ function Framing({
   nonce,
   resumeRef,
   tweeningRef,
-  paused
+  paused,
+  onFramed,
+  onCameraChange
 }: {
   paused: boolean
   model: TowerModel
@@ -215,14 +205,20 @@ function Framing({
   resumeRef: RefObject<CameraState | null>
   /** True while a preset frame or tween is updating the camera, so pan clamping stays out of the way. */
   tweeningRef: RefObject<boolean>
+  onFramed?: () => void
+  onCameraChange?: () => void
 }) {
   const shape = modelKey(model)
   const latest = useRef(model)
   const latestSite = useRef(site)
+  const onFramedRef = useRef(onFramed)
+  const onCameraChangeRef = useRef(onCameraChange)
   useEffect(() => {
     latest.current = model
     latestSite.current = site
-  }, [model, site])
+    onFramedRef.current = onFramed
+    onCameraChangeRef.current = onCameraChange
+  })
   const width = useThree((s) => s.size.width)
   const height = useThree((s) => s.size.height)
   const get = useThree((s) => s.get)
@@ -235,6 +231,7 @@ function Framing({
   useEffect(() => {
     // Inside a unit the interior owns the camera.
     if (pausedRef.current) return
+    onCameraChangeRef.current?.()
     const { camera, invalidate } = get()
     const controls = get().controls as unknown as OrbitLike | null
     const current = latest.current
@@ -286,6 +283,7 @@ function Framing({
       } finally {
         tweeningRef.current = false
       }
+      onFramedRef.current?.()
       return
     }
     if (first.current || prefersReducedMotion()) {
@@ -296,6 +294,7 @@ function Framing({
       } finally {
         tweeningRef.current = false
       }
+      onFramedRef.current?.()
       return
     }
     tweeningRef.current = true
@@ -308,6 +307,7 @@ function Framing({
         raf = requestAnimationFrame(step)
       } else {
         tweeningRef.current = false
+        onFramedRef.current?.()
       }
     }
     raf = requestAnimationFrame(step)
@@ -435,7 +435,7 @@ function UnitMesh({
         onHoverIndex
           ? (event: ThreeEvent<PointerEvent>) => {
               event.stopPropagation()
-              if (event.buttons !== 0) {
+              if ((event.buttons ?? 0) !== 0) {
                 onHoverIndex(null)
                 return
               }
@@ -707,9 +707,13 @@ const MAX_ZOOM = 8
  * below that so page scrolling still works. Shifts the target and camera
  * together so the ground point under the pointer stays fixed.
  */
-function WheelZoom() {
+export function WheelZoom({ onCameraChange }: { onCameraChange?: () => void }) {
   const get = useThree((s) => s.get)
   const element = useThree((s) => s.gl.domElement)
+  const onCameraChangeRef = useRef(onCameraChange)
+  useEffect(() => {
+    onCameraChangeRef.current = onCameraChange
+  })
   useEffect(() => {
     const raycaster = new THREE.Raycaster()
     const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
@@ -719,13 +723,13 @@ function WheelZoom() {
     const onWheel = (event: WheelEvent) => {
       if (!isWideViewport() && !event.ctrlKey && !event.metaKey) return
       event.preventDefault()
+      onCameraChangeRef.current?.()
       const { camera, invalidate } = get()
       const controls = get().controls as unknown as OrbitLike | null
       const rect = element.getBoundingClientRect()
       let hitBefore = false
       if (controls && rect.width > 0 && rect.height > 0) {
         ndc.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1)
-        plane.constant = -controls.target.y
         raycaster.setFromCamera(ndc, camera)
         hitBefore = raycaster.ray.intersectPlane(plane, before) !== null
       }
@@ -750,10 +754,21 @@ function WheelZoom() {
 }
 
 /** Hands the zoom buttons outside the canvas a way to zoom the camera inside it, within the wheel's limits. */
-function ZoomBridge({ zoomRef }: { zoomRef: RefObject<((factor: number) => void) | null> }) {
+function ZoomBridge({
+  zoomRef,
+  onCameraChange
+}: {
+  zoomRef: RefObject<((factor: number) => void) | null>
+  onCameraChange?: () => void
+}) {
   const get = useThree((s) => s.get)
+  const onCameraChangeRef = useRef(onCameraChange)
+  useEffect(() => {
+    onCameraChangeRef.current = onCameraChange
+  })
   useEffect(() => {
     const zoom = (factor: number) => {
+      onCameraChangeRef.current?.()
       const { camera, invalidate } = get()
       camera.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, camera.zoom * factor))
       camera.updateProjectionMatrix()
@@ -921,14 +936,15 @@ function Scene({
   focus,
   side,
   onSelect,
-  onHover,
   onTooltip,
+  onFramed,
   nonce,
   anchors,
   labels,
   site,
   zoomRef,
   resumeRef,
+  pointerDown,
   pointerDownRef,
   interior
 }: SalesChartBuildingProps & {
@@ -942,8 +958,10 @@ function Scene({
   labels: RefObject<Map<string, HTMLSpanElement>>
   zoomRef: RefObject<((factor: number) => void) | null>
   resumeRef: RefObject<CameraState | null>
+  pointerDown: boolean
   pointerDownRef: RefObject<boolean>
   onTooltip: (tooltip: HoveredTooltip | null) => void
+  onFramed: () => void
 }) {
   const colors = useSceneColors()
   const cube = useUnitCube()
@@ -971,7 +989,23 @@ function Scene({
     interiorRef.current = interior
   }, [site.bounds, interior])
 
+  const clearHover = useCallback(() => {
+    if (hovered.current === null) return
+    hovered.current = null
+    setHoverIndex(null)
+    onTooltip(null)
+  }, [onTooltip])
+
+  useEffect(() => {
+    if (pointerDown) clearHover()
+  }, [pointerDown, clearHover])
+
+  useEffect(() => {
+    clearHover()
+  }, [lit, units, clearHover])
+
   const handleControlsChange = useCallback(() => {
+    clearHover()
     if (interiorRef.current !== null || tweeningRef.current) return
     const { camera, invalidate } = get()
     const controls = get().controls as unknown as OrbitLike | null
@@ -986,7 +1020,7 @@ function Scene({
     camera.position.z += dz
     camera.updateMatrixWorld()
     invalidate()
-  }, [get])
+  }, [get, clearHover])
 
   const hover = (index: number | null) => {
     const next = pointerDownRef.current ? null : index
@@ -995,7 +1029,6 @@ function Scene({
     setHoverIndex(next)
     const unit = next === null ? null : (units[next] ?? null)
     if (!unit || unit.code === selected) onTooltip(null)
-    onHover(unit)
   }
   useEffect(() => {
     if (interior && hovered.current !== null) hovered.current = null
@@ -1005,13 +1038,6 @@ function Scene({
       canvas.style.cursor = ''
     }
   }, [get, interior, hoverIndex])
-  // A canvas that goes away under the pointer clears the page's hover readout.
-  useEffect(
-    () => () => {
-      if (hovered.current !== null) onHover(null)
-    },
-    [onHover]
-  )
 
   return (
     <>
@@ -1110,14 +1136,11 @@ function Scene({
         enableZoom={false}
         minPolarAngle={MIN_POLAR}
         maxPolarAngle={MAX_POLAR}
-        onStart={() => {
-          hover(null)
-          onTooltip(null)
-        }}
+        onStart={clearHover}
         onChange={handleControlsChange}
       />
-      <WheelZoom />
-      <ZoomBridge zoomRef={zoomRef} />
+      <WheelZoom onCameraChange={clearHover} />
+      <ZoomBridge zoomRef={zoomRef} onCameraChange={clearHover} />
       <ContextRestore />
       <Framing
         model={model}
@@ -1128,6 +1151,8 @@ function Scene({
         resumeRef={resumeRef}
         tweeningRef={tweeningRef}
         paused={interior !== null}
+        onFramed={onFramed}
+        onCameraChange={clearHover}
       />
     </>
   )
@@ -1181,20 +1206,38 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
   const [tooltip, setTooltip] = useState<HoveredTooltip | null>(null)
   const [pointerDown, setPointerDown] = useState(false)
   const pointerDownRef = useRef(false)
-  const isLg = useMinWidthLg()
+  const isLg = useMediaQuery(LG_MEDIA_QUERY)
 
   useEffect(() => {
-    const release = () => {
+    const press = () => {
+      pointerDownRef.current = true
+      setPointerDown(true)
+      setTooltip(null)
+    }
+    const clearDrag = () => {
+      setTooltip(null)
+    }
+    const release = (event: PointerEvent) => {
+      if ((event.buttons ?? 0) === 0) {
+        pointerDownRef.current = false
+        setPointerDown(false)
+      }
+    }
+    const reset = () => {
       pointerDownRef.current = false
       setPointerDown(false)
     }
+    window.addEventListener('pointerdown', press, true)
     window.addEventListener('pointerup', release)
-    window.addEventListener('pointercancel', release)
-    window.addEventListener('blur', release)
+    window.addEventListener('pointercancel', reset)
+    window.addEventListener('blur', reset)
+    window.addEventListener('dragstart', clearDrag, true)
     return () => {
+      window.removeEventListener('pointerdown', press, true)
       window.removeEventListener('pointerup', release)
-      window.removeEventListener('pointercancel', release)
-      window.removeEventListener('blur', release)
+      window.removeEventListener('pointercancel', reset)
+      window.removeEventListener('blur', reset)
+      window.removeEventListener('dragstart', clearDrag, true)
     }
   }, [])
 
@@ -1204,23 +1247,22 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
   const [preset, setPreset] = useState({ id: '', n: 0 })
   const towerCam = useRef<TowerCam | null>(null)
   const tier = useMemo(() => detectTier(), [])
-  const { selected, onInteriorChange, onHover, onCardReady, onClearSelection } = props
+  const { selected, onInteriorChange, onCardReady, onClearSelection } = props
   const modelRef = useRef(model)
   const insideRef = useRef(inside)
   const selectedRef = useRef(selected)
   const leavingRef = useRef(leaving)
-  const onHoverRef = useRef(onHover)
   const onCardReadyRef = useRef(onCardReady)
   const onClearSelectionRef = useRef(onClearSelection)
   const onInteriorChangeRef = useRef(onInteriorChange)
   const pendingFrameRef = useRef<{ block: string; side: Side } | null>(null)
   const noPlanCodeRef = useRef<string | null>(null)
+  const awaitingFrameForRef = useRef<string | null>(null)
   useEffect(() => {
     modelRef.current = model
     insideRef.current = inside
     selectedRef.current = selected
     leavingRef.current = leaving
-    onHoverRef.current = onHover
     onCardReadyRef.current = onCardReady
     onClearSelectionRef.current = onClearSelection
     onInteriorChangeRef.current = onInteriorChange
@@ -1231,7 +1273,6 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
     setLeaving(false)
     setPreset({ id: '', n: 0 })
     setTooltip(null)
-    onHoverRef.current(null)
     setInside(found)
   }
   const enterRef = useRef(enter)
@@ -1244,6 +1285,14 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
       onCardReadyRef.current?.(true)
     }
   }
+
+  const handleFramed = useCallback(() => {
+    const code = awaitingFrameForRef.current
+    if (code && selectedRef.current === code && noPlanCodeRef.current === code && !insideRef.current) {
+      awaitingFrameForRef.current = null
+      onCardReadyRef.current?.(true)
+    }
+  }, [])
 
   // Booked units with a package open Renovated, the rest Bare; the viewer's own pick holds for the selected unit.
   const { packages } = useRenovationPackages()
@@ -1269,8 +1318,12 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
       }
     : null
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     onCardReadyRef.current?.(false)
+  }, [selected])
+
+  useEffect(() => {
+    awaitingFrameForRef.current = null
     noPlanCodeRef.current = null
     pendingFrameRef.current = null
     if (!selected) return
@@ -1288,9 +1341,11 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
         return
       }
       if (box) {
+        awaitingFrameForRef.current = selected
         setFocus(box.block)
         setSide(box.side)
         reframe()
+        return
       }
       onCardReadyRef.current?.(true)
     })
@@ -1307,13 +1362,23 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
       const pending = pendingFrameRef.current
       pendingFrameRef.current = null
       if (pending) {
+        awaitingFrameForRef.current = selectedRef.current
         setFocus(pending.block)
         setSide(pending.side)
         reframe()
+        return
       }
       onCardReadyRef.current?.(true)
     }
   }, [])
+
+  const resetView = () => {
+    if (inside) {
+      setPreset((p) => ({ id: '__entry__', n: p.n + 1 }))
+      return
+    }
+    reframe()
+  }
 
   // A unit the tower model has no box for cannot fly out: close it straight away instead of trapping the viewer.
   const back = useCallback(() => {
@@ -1376,110 +1441,113 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
   return (
     <div
       ref={viewerRef}
-      className="relative h-full"
+      className="relative flex h-full flex-col"
       onPointerDownCapture={() => {
         pointerDownRef.current = true
         setPointerDown(true)
         setTooltip(null)
-        onHover(null)
       }}
     >
-      {inside ? null : (
-        <div className="absolute left-3 top-3 z-[1] flex flex-wrap gap-2">
-          <Segmented
-            label="Frame the building"
-            options={blocks}
-            value={focus}
-            onPick={(id) => {
-              setFocus(id)
-              reframe()
-            }}
-          />
-          <Segmented
-            label="Side of the building"
-            options={[
-              { id: 'front' as Side, label: 'Front' },
-              { id: 'back' as Side, label: 'Back' }
-            ]}
-            value={side}
-            onPick={(id) => {
-              setSide(id)
-              reframe()
-            }}
-          />
-        </div>
-      )}
       <p className="sr-only">
         Building View Of {props.projectName ?? 'The Project'}. Use The Grid View To Move Between Units By Keyboard.
       </p>
-      <div aria-hidden="true" className="relative h-full w-full overflow-hidden">
-        <div className={cn('pointer-events-none absolute inset-0 z-[1] select-none', inside && 'hidden')}>
-          {anchors.map((anchor) => (
-            <span
-              key={anchor.key}
-              ref={(node) => {
-                if (node) labels.current.set(anchor.key, node)
-                else labels.current.delete(anchor.key)
+      <div className="relative min-h-0 flex-1 w-full overflow-hidden">
+        {inside ? null : (
+          <div className="absolute left-3 top-3 z-[1] flex flex-wrap gap-2">
+            <Segmented
+              label="Frame the building"
+              options={blocks}
+              value={focus}
+              onPick={(id) => {
+                setFocus(id)
+                reframe()
               }}
-              className={cn('absolute left-0 top-0 whitespace-nowrap', anchor.className)}
-              style={{ transform: 'translate(-9999px, -9999px)' }}
-            >
-              {anchor.text}
-            </span>
-          ))}
+            />
+            <Segmented
+              label="Side of the building"
+              options={[
+                { id: 'front' as Side, label: 'Front' },
+                { id: 'back' as Side, label: 'Back' }
+              ]}
+              value={side}
+              onPick={(id) => {
+                setSide(id)
+                reframe()
+              }}
+            />
+          </div>
+        )}
+        <div aria-hidden="true" className="relative h-full w-full overflow-hidden">
+          <div className={cn('pointer-events-none absolute inset-0 z-[1] select-none', inside && 'hidden')}>
+            {anchors.map((anchor) => (
+              <span
+                key={anchor.key}
+                ref={(node) => {
+                  if (node) labels.current.set(anchor.key, node)
+                  else labels.current.delete(anchor.key)
+                }}
+                className={cn('absolute left-0 top-0 whitespace-nowrap', anchor.className)}
+                style={{ transform: 'translate(-9999px, -9999px)' }}
+              >
+                {anchor.text}
+              </span>
+            ))}
+          </div>
+          <Canvas
+            flat
+            shadows="percentage"
+            frameloop="demand"
+            dpr={inside && tier === 'phone' ? [1, 1.5] : [1, 2]}
+            resize={{ offsetSize: true }}
+            camera={{ fov: FOV, near: 1, far: 5000, position: [-300, 220, 400] }}
+            onContextMenu={(event) => event.preventDefault()}
+          >
+            <Scene
+              {...props}
+              model={model}
+              site={site}
+              focus={focus}
+              side={side}
+              nonce={nonce}
+              anchors={anchors}
+              labels={labels}
+              zoomRef={zoomRef}
+              resumeRef={resumeRef}
+              pointerDown={pointerDown}
+              pointerDownRef={pointerDownRef}
+              interior={interior}
+              onTooltip={setTooltip}
+              onFramed={handleFramed}
+            />
+          </Canvas>
         </div>
-        <Canvas
-          flat
-          shadows="percentage"
-          frameloop="demand"
-          dpr={inside && tier === 'phone' ? [1, 1.5] : [1, 2]}
-          resize={{ offsetSize: true }}
-          camera={{ fov: FOV, near: 1, far: 5000, position: [-300, 220, 400] }}
-          onContextMenu={(event) => event.preventDefault()}
-        >
-          <Scene
-            {...props}
-            model={model}
-            site={site}
-            focus={focus}
-            side={side}
-            nonce={nonce}
-            anchors={anchors}
-            labels={labels}
-            zoomRef={zoomRef}
-            resumeRef={resumeRef}
-            pointerDownRef={pointerDownRef}
-            interior={interior}
-            onTooltip={setTooltip}
-          />
-        </Canvas>
+        {tooltip && !pointerDown && !inside && tooltip.unit.code !== selected ? (
+          <UnitTooltip unit={tooltip.unit} anchor={tooltip.anchor} panel={tooltip.panel} />
+        ) : null}
+        <ViewControls
+          onZoom={(factor) => zoomRef.current?.(factor)}
+          onReset={resetView}
+          railHidden={props.railHidden}
+          onToggleRail={props.onToggleRail}
+          showRailToggle={isLg && inside === null}
+        />
+        {props.unitCard}
+        {inside && tier === 'desktop' ? (
+          <Suspense fallback={null}>
+            <InteriorChrome
+              plan={inside.plan}
+              active={preset.id}
+              onPreset={(id) => setPreset((p) => ({ id, n: p.n + 1 }))}
+              onBack={back}
+              renovation={renovation}
+              variant="glass"
+            />
+          </Suspense>
+        ) : null}
       </div>
-      {tooltip && !pointerDown && !inside && tooltip.unit.code !== selected ? (
-        <UnitTooltip unit={tooltip.unit} anchor={tooltip.anchor} panel={tooltip.panel} />
-      ) : null}
-      <ViewControls
-        onZoom={(factor) => zoomRef.current?.(factor)}
-        onReset={reframe}
-        railHidden={props.railHidden}
-        onToggleRail={props.onToggleRail}
-        showRailToggle={isLg && inside === null}
-      />
-      {props.unitCard}
-      {inside && tier === 'desktop' ? (
-        <Suspense fallback={null}>
-          <InteriorChrome
-            plan={inside.plan}
-            active={preset.id}
-            onPreset={(id) => setPreset((p) => ({ id, n: p.n + 1 }))}
-            onBack={back}
-            renovation={renovation}
-            variant="glass"
-          />
-        </Suspense>
-      ) : null}
       {inside && tier === 'phone' ? (
         <Suspense fallback={null}>
-          <div className="pr-12">
+          <div className="shrink-0 border-t border-border bg-card p-3">
             <InteriorChrome
               plan={inside.plan}
               active={preset.id}

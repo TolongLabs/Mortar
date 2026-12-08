@@ -9,6 +9,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -565,7 +566,7 @@ function useSky() {
 }
 
 /** Flies the camera in, between rooms and back out; keeps the eye inside a loose box round the unit. */
-function Rig({
+export function Rig({
   frame,
   plan,
   vps,
@@ -586,18 +587,23 @@ function Rig({
 }) {
   const get = useThree((s) => s.get)
   const raf = useRef(0)
+  const entryWait = useRef(0)
   const flying = useRef(false)
   const entered = useRef(onEntered)
   const exit = useRef(onExit)
   const frameRef = useRef(frame)
   const vpsRef = useRef(vps)
-  const prevPan = useRef<boolean | null>(null)
+  const leavingRef = useRef(leaving)
+  const hasEntered = useRef(false)
+  const wasLeaving = useRef(false)
+  const savedCam = useRef<TowerCam | null>(null)
   const dir = useMemo(() => new THREE.Vector3(), [])
   useEffect(() => {
     entered.current = onEntered
     exit.current = onExit
     frameRef.current = frame
     vpsRef.current = vps
+    leavingRef.current = leaving
   })
 
   type Ctl = {
@@ -607,7 +613,6 @@ function Rig({
     maxPolarAngle: number
     minAzimuthAngle: number
     maxAzimuthAngle: number
-    enablePan: boolean
     addEventListener: (e: string, f: () => void) => void
     removeEventListener: (e: string, f: () => void) => void
   }
@@ -666,63 +671,67 @@ function Rig({
   })
   const land = () => {
     const c = ctl()
-    if (!c) return
-    c.minPolarAngle = 0.25
-    c.maxPolarAngle = 1.85
-    c.minAzimuthAngle = -Infinity
-    c.maxAzimuthAngle = Infinity
-    const { camera, invalidate } = get()
-    camera.getWorldDirection(dir)
-    c.target.copy(camera.position).addScaledVector(dir, 0.5)
-    c.update()
-    invalidate()
+    if (c) {
+      c.minPolarAngle = 0.25
+      c.maxPolarAngle = 1.85
+      c.minAzimuthAngle = -Infinity
+      c.maxAzimuthAngle = Infinity
+      const { camera, invalidate } = get()
+      camera.getWorldDirection(dir)
+      c.target.copy(camera.position).addScaledVector(dir, 0.5)
+      c.update()
+      invalidate()
+    }
+    if (!hasEntered.current && !leavingRef.current) {
+      hasEntered.current = true
+      entered.current?.()
+    }
   }
 
-  // Entry: remember the tower camera, fly in. The controls may mount a frame after this does.
-  useEffect(() => {
+  const startEntry = () => {
     let tries = 0
-    let wait = 0
+    cancelAnimationFrame(entryWait.current)
     const begin = () => {
+      if (leavingRef.current) return
       const c = ctl()
       if (!c) {
-        if (tries++ < 30) wait = requestAnimationFrame(begin)
+        if (tries++ < 30) entryWait.current = requestAnimationFrame(begin)
         return
       }
       const cam = get().camera as THREE.PerspectiveCamera
-      towerCam.current ??= {
+      const tc = (towerCam.current ??= {
         position: cam.position.clone(),
         target: c.target.clone(),
         zoom: cam.zoom,
         fov: cam.fov,
         minPolar: c.minPolarAngle,
         maxPolar: c.maxPolarAngle
-      }
-      prevPan.current ??= c.enablePan
-      c.enablePan = false
+      })
+      savedCam.current = tc
       c.minAzimuthAngle = -Infinity
       c.maxAzimuthAngle = Infinity
       cam.near = 0.05
-      fly(pose(entryViewpoint(vpsRef.current, plan)), 1300, () => {
-        land()
-        entered.current?.()
-      })
+      hasEntered.current = false
+      fly(pose(entryViewpoint(vpsRef.current, plan)), 1300, land)
     }
     begin()
+  }
+
+  // Entry: remember the tower camera, fly in. The controls may mount a frame after this does.
+  useEffect(() => {
+    startEntry()
     return () => {
-      cancelAnimationFrame(wait)
+      cancelAnimationFrame(entryWait.current)
       cancelAnimationFrame(raf.current)
-      const tc = towerCam.current
+      const tc = towerCam.current ?? savedCam.current
       const c = ctl()
       const cam = get().camera as THREE.PerspectiveCamera
       cam.near = 1
       cam.fov = tc?.fov ?? 30
       cam.updateProjectionMatrix()
-      if (c) {
-        if (prevPan.current !== null) c.enablePan = prevPan.current
-        if (tc) {
-          c.minPolarAngle = tc.minPolar
-          c.maxPolarAngle = tc.maxPolar
-        }
+      if (c && tc) {
+        c.minPolarAngle = tc.minPolar
+        c.maxPolarAngle = tc.maxPolar
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -734,23 +743,32 @@ function Rig({
       first.current = false
       return
     }
-    const v = vpsRef.current.find((x) => x.id === preset.id)
+    const v =
+      preset.id === '__entry__' ? entryViewpoint(vpsRef.current, plan) : vpsRef.current.find((x) => x.id === preset.id)
     if (v && !leaving) fly(pose(v), 900, land)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preset.n])
 
   useEffect(() => {
-    const tc = towerCam.current
-    if (!leaving) return
-    if (!tc) {
-      exit.current()
-      return
+    if (leaving) {
+      wasLeaving.current = true
+      cancelAnimationFrame(entryWait.current)
+      const tc = towerCam.current ?? savedCam.current
+      if (!tc) {
+        exit.current()
+        return
+      }
+      savedCam.current = tc
+      fly({ pos: tc.position, target: tc.target, fov: tc.fov, zoom: tc.zoom }, 1000, () => exit.current())
+      // If leaving is undone mid-flight (another unit picked), the flight stops and never ejects the viewer.
+      return () => {
+        cancelAnimationFrame(raf.current)
+        flying.current = false
+      }
     }
-    fly({ pos: tc.position, target: tc.target, fov: tc.fov, zoom: tc.zoom }, 1000, () => exit.current())
-    // If leaving is undone mid-flight (another unit picked), the flight stops and never ejects the viewer.
-    return () => {
-      cancelAnimationFrame(raf.current)
-      flying.current = false
+    if (wasLeaving.current) {
+      wasLeaving.current = false
+      startEntry()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leaving])
@@ -995,9 +1013,47 @@ export function InteriorChrome({
 }) {
   const vps = useMemo(() => viewpoints(plan), [plan])
   const g = variant === 'glass'
+  const backRef = useRef<HTMLButtonElement | null>(null)
+  const switchRef = useRef<HTMLDivElement | null>(null)
+  const selectRef = useRef<HTMLButtonElement | null>(null)
+  const roomsRef = useRef<HTMLDivElement | null>(null)
+  const [hudFit, setHudFit] = useState({ stackFinish: false, roomsAlignLeft: false })
+
+  const hasRenovation = Boolean(renovation)
+  const renovationMode = renovation?.mode
+  const renovationPackageId = renovation?.packageId
+
+  useLayoutEffect(() => {
+    if (!g) return
+    const panel = (backRef.current?.offsetParent ?? backRef.current?.parentElement) as HTMLElement | null
+    if (!panel) return
+    const measure = () => {
+      const panelW = panel.clientWidth
+      if (panelW <= 0) return
+      const backW = backRef.current?.offsetWidth ?? 0
+      const switchW = switchRef.current?.offsetWidth ?? 0
+      const selectW = selectRef.current?.offsetWidth ?? 0
+      const finishW = switchW + (selectW > 0 ? 8 + selectW : 0)
+      const roomsW = roomsRef.current?.scrollWidth ?? 0
+      const stackFinish =
+        finishW > 0 && (panelW / 2 - finishW / 2 < 12 + backW + 12 || panelW / 2 + finishW / 2 > panelW - 296)
+      const roomsAlignLeft = roomsW > panelW - 120
+      setHudFit((current) =>
+        current.stackFinish === stackFinish && current.roomsAlignLeft === roomsAlignLeft
+          ? current
+          : { stackFinish, roomsAlignLeft }
+      )
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(panel)
+    return () => observer.disconnect()
+  }, [g, hasRenovation, renovationMode, renovationPackageId, vps.length])
+
   const btn = (on: boolean) =>
     cn(
-      'rounded-sm px-2.5 text-xs font-medium outline-none transition-colors duration-[var(--motion-fast)] focus-visible:ring-2 focus-visible:ring-ring',
+      'shrink-0 whitespace-nowrap rounded-sm px-2.5 text-xs font-medium outline-none transition-colors duration-[var(--motion-fast)] focus-visible:ring-2 focus-visible:ring-ring',
       g ? 'h-7' : 'h-11 border border-border',
       g
         ? on
@@ -1010,28 +1066,34 @@ export function InteriorChrome({
   return (
     <>
       <button
+        ref={backRef}
         type="button"
         onClick={onBack}
         className={cn(
-          'inline-flex items-center justify-center gap-1.5 font-medium outline-none transition-colors duration-[var(--motion-fast)] focus-visible:ring-2 focus-visible:ring-ring',
+          'inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-medium outline-none transition-colors duration-[var(--motion-fast)] focus-visible:ring-2 focus-visible:ring-ring',
           g
             ? `absolute left-3 top-3 z-[2] h-9 px-3 text-xs hover:bg-accent ${GLASS}`
-            : 'mt-2 h-11 w-full rounded-md border border-border bg-card text-sm'
+            : 'h-11 w-full rounded-md border border-border bg-card text-sm'
         )}
       >
-        <ArrowLeft className="size-4" aria-hidden="true" />
+        <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />
         <span>Back To Building</span>
       </button>
       {renovation ? (
         <div
           className={cn(
-            g ? 'absolute left-1/2 top-3 z-[2] flex -translate-x-1/2 items-start gap-2' : 'mt-2 flex flex-col gap-2'
+            g
+              ? hudFit.stackFinish
+                ? 'absolute left-3 top-14 z-[2] flex max-w-[calc(100%-18.5rem)] flex-wrap items-start gap-2'
+                : 'absolute left-1/2 top-3 z-[2] flex -translate-x-1/2 items-start gap-2'
+              : 'mt-2 flex flex-col gap-2'
           )}
         >
           <div
+            ref={switchRef}
             role="group"
             aria-label="Interior finish"
-            className={cn('flex gap-0.5 p-1', g ? GLASS : 'rounded-md bg-muted')}
+            className={cn('flex shrink-0 gap-0.5 p-1', g ? GLASS : 'rounded-md bg-muted')}
           >
             {(['bare', 'renovated'] as const).map((m) => (
               <button
@@ -1048,8 +1110,9 @@ export function InteriorChrome({
           {renovation.mode === 'renovated' ? (
             <Select value={renovation.packageId ?? ''} onValueChange={renovation.onPackage}>
               <SelectTrigger
+                ref={selectRef}
                 aria-label="Renovation package"
-                className={cn('text-xs', g ? `h-9 w-auto min-w-40 ${GLASS}` : 'h-11 w-full')}
+                className={cn('text-xs', g ? `h-9 w-auto min-w-40 max-w-full ${GLASS}` : 'h-11 w-full')}
               >
                 <SelectValue placeholder="Preview a package" />
               </SelectTrigger>
@@ -1065,12 +1128,15 @@ export function InteriorChrome({
         </div>
       ) : null}
       <div
+        ref={roomsRef}
         role="group"
         aria-label="Rooms"
         className={cn(
           g
-            ? `absolute bottom-3 left-1/2 z-[2] flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 gap-0.5 overflow-x-auto p-1 ${GLASS}`
-            : 'mt-2 flex flex-wrap gap-2'
+            ? hudFit.roomsAlignLeft
+              ? `absolute bottom-3 left-3 right-[60px] z-[2] flex gap-0.5 overflow-x-auto p-1 ${GLASS}`
+              : `absolute bottom-3 left-1/2 z-[2] flex max-w-[calc(100%-7.5rem)] -translate-x-1/2 gap-0.5 overflow-x-auto p-1 ${GLASS}`
+            : 'mt-2 flex max-w-full gap-2 overflow-x-auto'
         )}
       >
         {vps.map((v) => (

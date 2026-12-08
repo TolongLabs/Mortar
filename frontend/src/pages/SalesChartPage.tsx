@@ -10,6 +10,7 @@ import { useSearchParams } from 'react-router-dom'
 import { SearchX } from 'lucide-react'
 import { DEFAULT_PROJECT_SETTINGS, forecast, type ChartUnit, type UnitState } from '@mortar/core'
 import { useCases, useSnapshot } from '@/lib/data'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { usePersona } from '@/lib/persona'
 import { cn } from '@/lib/utils'
 import { PageContainer } from '@/components/layout/PageContainer'
@@ -79,8 +80,10 @@ export function SalesChartPage() {
   const [cardReady, setCardReady] = useState(false)
   const [webgl, setWebgl] = useState(canUseWebGL)
   const [sceneFailed, setSceneFailed] = useState(false)
+  const isLg = useMediaQuery('(min-width: 1024px)')
   const [view, setViewState] = useState<ChartView>(() => initialView(webgl))
   const setView = (next: ChartView) => {
+    if (next === view) return
     setCardReady(false)
     setViewState(next)
     try {
@@ -182,7 +185,6 @@ export function SalesChartPage() {
     },
     [selected]
   )
-  const ignoreHover = useCallback(() => {}, [])
   // Esc clears the selection, but only while the case panel is shut: Esc on the
   // panel closes the panel alone.
   const chartRef = useRef<HTMLElement | null>(null)
@@ -242,6 +244,7 @@ export function SalesChartPage() {
     }
   ]
 
+  const hideRail = railHidden && view === 'building' && isLg
   const showCard = overview !== null && (view === 'grid' || cardReady)
   const unitCard = showCard ? (
     <UnitCard
@@ -392,7 +395,6 @@ export function SalesChartPage() {
                       lit={lit}
                       selected={selected}
                       onSelect={select}
-                      onHover={ignoreHover}
                       projectName={settings.projectName}
                       railHidden={railHidden}
                       onToggleRail={() => setRailHidden((hidden) => !hidden)}
@@ -408,13 +410,13 @@ export function SalesChartPage() {
                 </BuildingBoundary>
               ) : (
                 <>
-                  <SalesChartGrid units={units} lit={lit} selected={selected} onSelect={select} onHover={ignoreHover} />
+                  <SalesChartGrid units={units} lit={lit} selected={selected} onSelect={select} />
                   {unitCard}
                 </>
               )}
             </section>
 
-            {!railHidden ? (
+            {!hideRail ? (
               <aside className="flex w-full shrink-0 flex-col gap-3 lg:w-[304px] lg:overflow-y-auto">
                 <section
                   aria-label="Sales figures"

@@ -8,13 +8,9 @@ const CASE_OVERVIEW: UnitOverview = {
   code: 'A-12-03',
   location: 'Block A · Floor 12 · Unit 03',
   state: 'needs_action',
-  age: '18 Days Old',
-  stalled: true,
   buyer: 'Raymond Tan Wei Hong',
   bookingId: 'BK-9001',
   price: 'RM 550,000',
-  bookedOn: '12 Aug 2026',
-  position: 'Waiting On Crestline Bank To Decide',
   nextStep: 'Follow Up With Bank · Loan Admin · Tan Mei Ling'
 }
 
@@ -66,14 +62,14 @@ describe('UnitCard', () => {
     expect(within(card).queryByRole('button', { name: 'Open Case' })).toBeNull()
   })
 
-  it('renders an available unit with swatch, word, and Available · Not Booked', () => {
+  it('renders an available unit with swatch and word once, with no second state line', () => {
     render(<UnitCard overview={AVAILABLE_OVERVIEW} onOpenCase={vi.fn()} onClose={vi.fn()} showClose />)
 
     const card = screen.getByRole('region', { name: 'Selected Unit' })
     expect(within(card).getByText('A-03-01')).toBeTruthy()
-    expect(within(card).getByText('Available')).toBeTruthy()
+    expect(within(card).getAllByText(/Available/)).toHaveLength(1)
     expect(within(card).getByText('Block A · Floor 03 · Unit 01')).toBeTruthy()
-    expect(within(card).getByText('Available · Not Booked')).toBeTruthy()
+    expect(within(card).queryByText('Available · Not Booked')).toBeNull()
     expect(within(card).queryByRole('button', { name: 'Open Case' })).toBeNull()
   })
 

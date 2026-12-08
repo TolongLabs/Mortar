@@ -6,9 +6,9 @@ import { ViewControls } from '@/components/sales-chart/ViewControls'
 function Harness({
   initialRailHidden = false,
   showRailToggle = true,
-  onZoom = () => {},
-  onReset = () => {},
-  onToggleRail = () => {}
+  onZoom,
+  onReset,
+  onToggleRail
 }: {
   initialRailHidden?: boolean
   showRailToggle?: boolean
@@ -17,17 +17,28 @@ function Harness({
   onToggleRail?: () => void
 }) {
   const [railHidden, setRailHidden] = useState(initialRailHidden)
+  const [zoom, setZoom] = useState(1)
   return (
-    <ViewControls
-      onZoom={onZoom}
-      onReset={onReset}
-      railHidden={railHidden}
-      onToggleRail={() => {
-        setRailHidden((hidden) => !hidden)
-        onToggleRail()
-      }}
-      showRailToggle={showRailToggle}
-    />
+    <div>
+      <span data-testid="camera-zoom">{zoom}</span>
+      <span data-testid="rail-state">{railHidden ? 'hidden' : 'shown'}</span>
+      <ViewControls
+        onZoom={(factor) => {
+          setZoom((z) => z * factor)
+          onZoom?.(factor)
+        }}
+        onReset={() => {
+          setZoom(1)
+          onReset?.()
+        }}
+        railHidden={railHidden}
+        onToggleRail={() => {
+          setRailHidden((hidden) => !hidden)
+          onToggleRail?.()
+        }}
+        showRailToggle={showRailToggle}
+      />
+    </div>
   )
 }
 
@@ -36,19 +47,24 @@ describe('ViewControls', () => {
     const onZoom = vi.fn()
     render(<Harness onZoom={onZoom} />)
     fireEvent.click(screen.getByRole('button', { name: 'Zoom In' }))
+    expect(screen.getByTestId('camera-zoom').textContent).toBe('1.25')
     fireEvent.click(screen.getByRole('button', { name: 'Zoom Out' }))
+    expect(screen.getByTestId('camera-zoom').textContent).toBe('1')
     expect(onZoom).toHaveBeenCalledTimes(2)
-    expect(onZoom.mock.calls[0]?.[0]).toBeGreaterThan(1)
-    expect(onZoom.mock.calls[1]?.[0]).toBeLessThan(1)
+    expect(onZoom.mock.calls[0]?.[0]).toBe(1.25)
+    expect(onZoom.mock.calls[1]?.[0]).toBe(1 / 1.25)
   })
 
   it('resets the view when Reset View is clicked', () => {
     const onReset = vi.fn()
     render(<Harness onReset={onReset} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom In' }))
+    expect(screen.getByTestId('camera-zoom').textContent).toBe('1.25')
     const button = screen.getByRole('button', { name: 'Reset View' })
     expect(button.getAttribute('aria-label')).toBe('Reset View')
     fireEvent.click(button)
     expect(onReset).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('camera-zoom').textContent).toBe('1')
   })
 
   it('toggles between Hide Panel and Show Panel and calls onToggleRail', () => {
@@ -59,11 +75,13 @@ describe('ViewControls', () => {
     expect(screen.queryByRole('button', { name: 'Show Panel' })).toBeNull()
     fireEvent.click(hideButton)
     expect(onToggleRail).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('rail-state').textContent).toBe('hidden')
     const showButton = screen.getByRole('button', { name: 'Show Panel' })
     expect(showButton).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Hide Panel' })).toBeNull()
     fireEvent.click(showButton)
     expect(onToggleRail).toHaveBeenCalledTimes(2)
+    expect(screen.getByTestId('rail-state').textContent).toBe('shown')
   })
 
   it('omits the panel toggle button when showRailToggle is false', () => {
