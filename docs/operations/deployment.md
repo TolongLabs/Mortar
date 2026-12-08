@@ -28,15 +28,17 @@ Render uses a build filter that ignores `docs/**` and `**/*.md`, so a commit tha
 
 The live demo runs as a single Render web service, `mortar-server`, built from the root `Dockerfile` (`oven/bun:1.3.14-alpine` build and runtime stages). One Bun process (`bun server/src/index.ts`) serves both `/api/*` and the compiled `frontend/dist` assets on port `8080`.
 
-| Setting                    | Value                                                   |
-| -------------------------- | ------------------------------------------------------- |
-| Service name               | `mortar-server`                                         |
-| Runtime                    | Docker (root `Dockerfile`)                              |
-| Region                     | Singapore (next to Neon PostgreSQL in `ap-southeast-1`) |
-| Branch                     | `main`                                                  |
-| Auto-deploy                | After CI checks pass                                    |
-| Build filter ignored paths | `docs/**`, `**/*.md`                                    |
-| Health check path          | `/api/health`                                           |
+| Setting                    | Value                                                                                             |
+| -------------------------- | ------------------------------------------------------------------------------------------------- |
+| Service name               | `mortar-server`                                                                                   |
+| Runtime                    | Docker (root `Dockerfile`)                                                                        |
+| Region                     | Singapore (next to Neon PostgreSQL in `ap-southeast-1`)                                           |
+| Branch                     | `main`                                                                                            |
+| Auto-deploy                | After CI checks pass                                                                              |
+| Repository                 | `https://github.com/TolongLabs/Mortar`, branch `main`                                             |
+| GitHub access              | Render's GitHub App in the TolongLabs organization must list `Mortar` under its repository access |
+| Build filter ignored paths | `docs/**`, `**/*.md`                                                                              |
+| Health check path          | `/api/health`                                                                                     |
 
 On startup, `server/src/index.ts` runs `applySchema` (`server/db/schema.sql`) idempotently before serving traffic.
 
