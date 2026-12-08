@@ -81,7 +81,7 @@ describe('AppSidebar keyboard and drawer accessibility', () => {
   it('reveals the labels on keyboard focus, not on hover alone', () => {
     const { container } = renderSidebar(false)
     const rail = desktopAside(container).outerHTML
-    expect(rail).toContain('group-focus-within/sidebar:opacity-100')
+    expect(rail).toContain('group-has-[:focus-visible]/sidebar:opacity-100')
   })
 
   it('takes the closed mobile drawer out of the tab order and the accessibility tree', () => {
