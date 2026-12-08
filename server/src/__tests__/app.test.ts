@@ -159,7 +159,22 @@ const OTHER_APPLICATION: LoanApplication = {
   banker: 'Aida Rahman'
 }
 
+const noDocuments = async (): Promise<never> => {
+  throw new Error('FakeDb does not store documents; the document routes are tested against Postgres')
+}
+
 class FakeDb implements Database {
+  insertDocument = noDocuments
+  getDocument = noDocuments
+  getDocumentBytes = noDocuments
+  linkedDocumentsBySha = noDocuments
+  documentsForBooking = noDocuments
+  setDocumentRead = noDocuments
+  attachDocumentEvent = noDocuments
+  dismissDocument = noDocuments
+  undoDocumentEvent = noDocuments
+  restampUnlinked = noDocuments
+  purgeUnlinkedDocuments = noDocuments
   projectSettings: realCore.ProjectSettings | null = null
   snapshotsForgotten = 0
   forgetSnapshot() {

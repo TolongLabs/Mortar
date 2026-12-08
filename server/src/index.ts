@@ -109,6 +109,11 @@ const app = createApp({
     model: process.env.GEMINI_MODEL || undefined
   }
 })
+// Unlinked documents go 72 h after upload; the document routes also purge on each call.
+setInterval(
+  () => void db.purgeUnlinkedDocuments(new Date().toISOString()).catch((e) => console.error('document purge', e)),
+  3_600_000
+).unref()
 const serveStatic = staticHandler(path.resolve(import.meta.dir, '../../frontend/dist'))
 
 Bun.serve({
@@ -116,10 +121,9 @@ Bun.serve({
   // The default 10s kills slow requests; adding demo data can outlive it, and
   // so can a model call, which is why the assistant's own 30s budget is tighter.
   idleTimeout: 120,
-  // A launch sheet import is the largest legitimate body, and a photographed
-  // bank letter runs to 5.6MB as base64; 8MB covers both and refuses anything
-  // wildly oversized.
-  maxRequestBodySize: 8 * 1024 * 1024,
+  // A document upload is the largest legitimate body: 15 MiB of file plus the
+  // multipart framing (the route itself refuses a bigger file with a 413).
+  maxRequestBodySize: 16 * 1024 * 1024,
   async fetch(req) {
     return (await app.fetch(req)) ?? serveStatic(req)
   }

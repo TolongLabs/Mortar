@@ -63,7 +63,7 @@ create table if not exists events (
   reported_by text not null,
   verified_by text,
   status text not null check (status in ('confirmed', 'provisional', 'disputed', 'superseded')),
-  source text not null check (source in ('generator', 'story', 'staff', 'jev')),
+  source text not null check (source in ('generator', 'story', 'staff', 'jev', 'document')),
   message_id text references messages (id) on delete set null,
   document text,
   note text,
@@ -77,6 +77,51 @@ alter sequence events_seq owned by events.seq;
 create index if not exists events_booking_idx on events (booking_id, occurred_at);
 create index if not exists events_message_idx on events (message_id);
 create index if not exists events_application_idx on events (application_id);
+
+-- 'document' joins the sources once, on databases made before Upload A Document.
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'events_source_check'
+      and conrelid = 'events'::regclass and pg_get_constraintdef(oid) like '%document%') then
+    alter table events drop constraint if exists events_source_check;
+    alter table events add constraint events_source_check
+      check (source in ('generator', 'story', 'staff', 'jev', 'document'));
+  end if;
+end $$;
+
+-- A booking document (docs/TRD.md, Data Retention). Metadata only: the bytes live
+-- in `document_files`, so no list or snapshot query can carry them by accident.
+-- `booking_id` is null while the file is unmatched (visible to its uploader and
+-- Managers only); a stub row (`removed_at`) outlives its deleted bytes.
+create table if not exists documents (
+  id text primary key,
+  booking_id text references bookings (id) on delete cascade,
+  file_name text not null,
+  mime text not null,
+  size integer not null,
+  sha256 text not null,
+  uploaded_by text not null,
+  uploaded_by_id text not null,
+  uploaded_at timestamptz not null,
+  method text,
+  doc_type text,
+  auto_event_id text,
+  auto_applied_at timestamptz,
+  undone_at timestamptz,
+  undone_by text,
+  dismissed_at timestamptz,
+  removed_at timestamptz,
+  unlinked_at timestamptz,
+  demo_seed boolean not null default false
+);
+create index if not exists documents_booking_idx on documents (booking_id);
+create index if not exists documents_unlinked_idx on documents (uploaded_at) where booking_id is null and removed_at is null;
+create table if not exists document_files (
+  document_id text primary key references documents (id) on delete cascade,
+  bytes bytea not null
+);
+alter table events add column if not exists source_document_id text references documents (id) on delete set null;
+create index if not exists events_source_document_idx on events (source_document_id) where source_document_id is not null;
 
 -- Every staff review of a Jev proposal (confirm, dispute, dismiss), append-only:
 -- who moved which update from what to what, and when. No foreign key, so the

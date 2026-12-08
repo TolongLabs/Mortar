@@ -1,0 +1,196 @@
+/**
+ * Upload pipeline: read the file's text, read the text with the script reader,
+ * ask the AI backup only when the script is not sure of the type or the person,
+ * decide with the core sure rule, and record. Only `decide` may choose
+ * `auto`; anything the AI helped read is passed with `ai: true`, so it can only
+ * ever become a proposal a person confirms.
+ */
+import {
+  REFERENCE_DATE,
+  canUndo,
+  createAssignmentAccessContext,
+  canAccessBooking,
+  decide,
+  readDocument,
+  simNow
+} from '@mortar/core'
+import type {
+  CaseData,
+  CaseEvent,
+  Decision,
+  IsoDate,
+  IsoDateTime,
+  Reading,
+  StaffProfile,
+  VisibleBooking
+} from '@mortar/core'
+import type { Database } from '../../db/index'
+import { isoDateTime } from '../../db/mappers'
+import { askDocumentAi } from './ai'
+import { extractText } from './extract'
+import type { KnownValue } from './mask'
+import type { Pipeline, UploadResult } from './routes'
+import { newId } from '../util'
+
+export { canUndo }
+
+const UNDO_WINDOW_MS = 24 * 60 * 60 * 1000
+
+export interface PipelineDeps {
+  db: Database
+  assistant?: { apiKey: string | null; model?: string; timeoutMs?: number; fetchImpl?: typeof fetch }
+  occurredAtFor(occurredOn: IsoDate | null, now: IsoDateTime, onRecord: CaseEvent[]): IsoDateTime
+}
+
+const noMatch = (message: string, reasons: string[]): UploadResult => ({
+  outcome: 'no_match',
+  bookingId: null,
+  eventId: null,
+  undoUntil: null,
+  message,
+  reasons
+})
+
+/** Fills what the script left empty from the AI's reading; the script's own findings always win. */
+function withAi(script: Reading, ai: Reading): Reading {
+  // The AI marks its own answers low; `ai: true` already caps the outcome at a proposal, so lift them to high
+  // only where the script found nothing, which lets `decide` build a proposal for a person to check.
+  const lift = <T>(f: { value: T; confidence: 'high' | 'low' } | null) =>
+    f ? { ...f, confidence: 'high' as const } : null
+  return {
+    ics: [...script.ics, ...ai.ics.filter((a) => !script.ics.some((s) => s.value === a.value))],
+    name: script.name ?? ai.name,
+    unit: script.unit ?? ai.unit,
+    docType: script.docType ?? lift(ai.docType),
+    bank: script.bank ?? ai.bank,
+    dates: script.dates.length > 0 ? script.dates : ai.dates,
+    appointmentDate: script.appointmentDate ?? lift(ai.appointmentDate)
+  }
+}
+
+/** The bookings `profile` may open, each with what the sure rule needs, by the rule every booking route uses. */
+function visibleFor(data: CaseData, profile: StaffProfile): VisibleBooking[] {
+  const access = createAssignmentAccessContext(data, REFERENCE_DATE)
+  return data.bookings
+    .filter((b) => canAccessBooking(b, profile, access))
+    .flatMap((booking) => {
+      const summary = access.summaries.find((s) => s.bookingId === booking.id)
+      if (!summary) return []
+      return [
+        {
+          booking,
+          summary,
+          applications: data.applications.filter((a) => a.bookingId === booking.id),
+          events: data.events.filter(
+            (e) => e.bookingId === booking.id && (e.status === 'confirmed' || e.status === 'provisional')
+          )
+        }
+      ]
+    })
+}
+
+export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
+  const { db } = deps
+  return async ({ doc, bytes, mime, profile, now: clockNow }) => {
+    let text: string
+    let method: string
+    try {
+      ;({ text, method } = await extractText(bytes, mime))
+    } catch {
+      await db.setDocumentRead(doc.id, 'failed', null)
+      return noMatch('Mortar could not read this file. Pick the booking yourself.', ['The file could not be read.'])
+    }
+    if (!text.trim()) {
+      await db.setDocumentRead(doc.id, method, null)
+      return noMatch('Mortar found no text in this file. Pick the booking yourself.', [
+        'No text could be read from the file.'
+      ])
+    }
+
+    // Only bookings this person may open take part, by the same rule every booking route uses.
+    const visible = visibleFor(await db.caseData(), profile)
+
+    let reading = readDocument(text)
+    let usedAi = false
+    const sure = reading.docType?.confidence === 'high' && reading.ics.some((i) => i.confidence === 'high')
+    if (!sure && deps.assistant?.apiKey) {
+      const known: KnownValue[] = visible.flatMap(({ booking: { buyer } }) => [
+        { kind: 'name' as const, value: buyer.name },
+        { kind: 'ic' as const, value: buyer.ic },
+        { kind: 'phone' as const, value: buyer.phone }
+      ])
+      const ai = await askDocumentAi({ text, known, assistant: deps.assistant })
+      if (ai) {
+        reading = withAi(reading, ai)
+        usedAi = true
+      }
+    }
+
+    const decision = decide(reading, visible, { persona: profile.persona, ai: usedAi })
+    await db.setDocumentRead(doc.id, usedAi ? `${method}+ai` : method, reading.docType?.value ?? null)
+    if (decision.kind === 'no_match') {
+      return noMatch('Mortar could not match this document to a booking. Pick the booking yourself.', decision.reasons)
+    }
+
+    const buildEvent = (d: Exclude<Decision, { kind: 'no_match' }>, onRecord: VisibleBooking[]): CaseEvent => {
+      const auto = d.kind === 'auto'
+      const appointment =
+        d.event.kind === 'spa_appointment_set' && d.event.occurredOn ? ` Appointment On ${d.event.occurredOn}` : ''
+      const now = simNow(REFERENCE_DATE)
+      return {
+        id: newId('EV'),
+        bookingId: d.bookingId,
+        applicationId: d.event.applicationId,
+        track: d.event.track,
+        kind: d.event.kind,
+        occurredAt: deps.occurredAtFor(null, now, onRecord.find((v) => v.booking.id === d.bookingId)?.events ?? []),
+        recordedAt: now,
+        reportedBy: profile.name,
+        verifiedBy: auto ? `Mortar (from ${doc.fileName})` : null,
+        status: auto ? 'confirmed' : 'provisional',
+        source: 'document',
+        messageId: null,
+        document: d.event.document,
+        note: `${auto ? 'Updated automatically from' : 'Read from'} ${doc.fileName}.${appointment}`.replace(/\.$/, '')
+      }
+    }
+    // Under the booking's lock, an automatic update is judged once more on the case as it is now: if
+    // another update landed since, it is recorded as a proposal, or not at all, instead.
+    const last = { decision: decision as Decision }
+    const recheck =
+      decision.kind === 'auto'
+        ? (fresh: CaseData) => {
+            const now = visibleFor(fresh, profile)
+            last.decision = decide(reading, now, { persona: profile.persona, ai: usedAi })
+            return last.decision.kind === 'no_match' ? null : buildEvent(last.decision, now)
+          }
+        : undefined
+    const event = await db.attachDocumentEvent(
+      doc.id,
+      buildEvent(decision, visible),
+      decision.kind === 'auto' ? clockNow.toISOString() : null,
+      recheck
+    )
+    if (!event) {
+      return noMatch(
+        'Mortar could not match this document to a booking. Pick the booking yourself.',
+        last.decision.kind === 'no_match' ? last.decision.reasons : []
+      )
+    }
+    const auto = event.status === 'confirmed'
+    const stored = auto ? await db.getDocument(doc.id) : null
+    const undoUntil = stored?.autoAppliedAt
+      ? isoDateTime(new Date(Date.parse(stored.autoAppliedAt) + UNDO_WINDOW_MS))
+      : null
+    return {
+      outcome: auto ? 'auto' : 'proposal',
+      bookingId: event.bookingId,
+      eventId: event.id,
+      undoUntil,
+      message: auto
+        ? `Updated automatically from ${doc.fileName}. You can undo it for 24 hours.`
+        : `Mortar read ${doc.fileName} but is not sure enough to update the booking. Please check the proposal.`,
+      reasons: last.decision.kind === 'proposal' ? last.decision.reasons : []
+    }
+  }
+}

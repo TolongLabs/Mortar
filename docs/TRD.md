@@ -975,6 +975,16 @@ What Mortar does today:
   everything on it and only the demo `meta` keys; bookings a visitor created are
   left alone. A server holding real data must set `MORTAR_DEMO_RESET` to `off`,
   `false`, `0` or `no`; both admin demo endpoints then refuse with 403.
+- **Booking Documents:** A document uploaded to Mortar (a signed SPA, a payslip,
+  a Letter of Offer) is stored in `document_files`, its details in `documents`.
+  Once linked to a booking it is kept with that booking's record and follows the
+  booking's retention above; removing the booking removes it. A file that was
+  never linked is visible only to its uploader and Managers, and its bytes are
+  deleted automatically 72 hours after upload (or after a dismissed proposal
+  freed it), or at once when the uploader dismisses it. The row stays as a stub
+  (name, uploader, times, removed), without the file. An automatic update made
+  from a document is never deleted: Undo marks the event `superseded` and keeps
+  it, with its review row, in the history.
 - **Backups:** The database host keeps days of history, not years. A 7-year
   guarantee needs regular database exports, kept for 7 years outside the app,
   which is a hosting task.

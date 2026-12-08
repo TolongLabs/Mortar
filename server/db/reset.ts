@@ -210,6 +210,8 @@ export async function deleteDemoData(sql: SQL): Promise<void> {
       or subject_id in (select e.id from events e join bookings b on b.id = e.booking_id where b.demo_seed)`
     await tx`delete from event_reviews where event_id in
       (select e.id from events e join bookings b on b.id = e.booking_id where b.demo_seed)`
+    // Documents of demo bookings go with them (bytes cascade); a visitor's own unmatched upload stays.
+    await tx`delete from documents where demo_seed or booking_id in (select id from bookings where demo_seed)`
     await tx`delete from events where demo_seed`
     await tx`delete from messages where demo_seed`
     await tx`delete from tasks where booking_id in (select id from bookings where demo_seed)`

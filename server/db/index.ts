@@ -51,9 +51,10 @@ import {
   type JevAnswerRow,
   type StoredMeta
 } from './mappers'
+import { documentMethods, type DocumentStore } from './documents'
 import { FORECAST_MODEL_KEY, FORECAST_MODEL_TTL_MS, forecastModelExpired, isForecastModel } from './forecast-model'
 
-export interface Database {
+export interface Database extends DocumentStore {
   /** `select 1`; throws when the connection is down. */
   ping(): Promise<void>
   /**
@@ -308,20 +309,30 @@ const SNAPSHOT_READS: ReadonlySet<keyof Database> = new Set<keyof Database>([
   'eventsForBooking',
   'listPlaybooks',
   'canUndoImport',
+  // Documents are not in the snapshot; only the two methods that write events change it.
+  'insertDocument',
+  'getDocument',
+  'getDocumentBytes',
+  'linkedDocumentsBySha',
+  'documentsForBooking',
+  'setDocumentRead',
+  'dismissDocument',
+  'restampUnlinked',
+  'purgeUnlinkedDocuments',
   'jevGet'
 ])
 
 export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): Database {
   const meta = async () => rowsToMeta(await sql`select key, value from meta`)
 
-  const caseData = async (): Promise<CaseData> => {
+  const caseData = async (q: SQL = sql): Promise<CaseData> => {
     const [bookings, applications, events, tasks] = await Promise.all([
-      sql`select * from bookings order by id`,
-      sql`select * from loan_applications order by id`,
+      q`select * from bookings order by id`,
+      q`select * from loan_applications order by id`,
       // Equal times keep the order the rows were stored in (`seq`), which is
       // the order they were entered in.
-      sql`select * from events order by occurred_at, seq`,
-      sql`select * from tasks order by created_at, id`
+      q`select * from events order by occurred_at, seq`,
+      q`select * from tasks order by created_at, id`
     ])
     return {
       bookings: bookings.map(rowToBooking),
@@ -533,6 +544,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
   }
 
   const database: Database = {
+    ...documentMethods(sql, { eventRow, rowToEvent, caseData }),
     async ping() {
       await sql`select 1`
     },
@@ -659,7 +671,9 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
         const rows = await tx`select * from events where id = ${id} for update`
         if (rows.length === 0) return null
         const current = rowToEvent(rows[0])
-        const pending = current.source === 'jev' && (current.status === 'provisional' || current.status === 'disputed')
+        const pending =
+          (current.source === 'jev' || current.source === 'document') &&
+          (current.status === 'provisional' || current.status === 'disputed')
         if (!pending || current.status === status) throw new EventSettledError(current)
         const updated = await tx`update events set status = ${status}, verified_by = ${reviewer}
           where id = ${id} returning *`
@@ -670,6 +684,11 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
           reviewer,
           at
         })}`
+        // A dismissed document proposal sends its file back to unlinked, where the 72 h clock restarts.
+        if (status === 'superseded' && rows[0].source_document_id != null) {
+          await tx`update documents set booking_id = null, unlinked_at = ${clock().toISOString()}
+            where id = ${rows[0].source_document_id} and removed_at is null`
+        }
         return rowToEvent(updated[0])
       })
     },
@@ -849,6 +868,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
           or exists (select 1 from loan_applications a where a.booking_id = b.id)
           or exists (select 1 from jev_answers j where j.subject_id = b.id and not j.demo_seed)
           or exists (select 1 from events e join event_reviews r on r.event_id = e.id where e.booking_id = b.id)
+          or exists (select 1 from documents d where d.booking_id = b.id)
         )`
         if (activity.length > 0) throw new BookingMovedOnError(id)
         const booking = rows[0]

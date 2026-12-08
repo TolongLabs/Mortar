@@ -24,7 +24,11 @@ import {
   canManageTaskStatus,
   normalizeProjectSettings,
   layoutUnit,
-  DEFAULT_PROJECT_SETTINGS
+  DEFAULT_PROJECT_SETTINGS,
+  NEEDS_APPLICATION,
+  isClosed,
+  caseRuleProblem,
+  signedSpaProblem
 } from '@mortar/core'
 import { defaultPlaybookQuery } from '@mortar/jev'
 import type {
@@ -62,6 +66,8 @@ import {
 import { isoDateTime, withMaskedContact } from '../db/mappers'
 import { cacheBodies } from '../db/snapshot-cache'
 import { createAssistant } from './assistant/index'
+import { documentRoutes } from './documents/routes'
+import { createDocumentPipeline, canUndo as coreCanUndo } from './documents/pipeline'
 import {
   body,
   detectLanguage,
@@ -106,6 +112,11 @@ export interface AppOptions {
    * still serves every desk.
    */
   assistant?: { apiKey: string | null; model?: string; timeoutMs?: number; fetchImpl?: typeof fetch }
+  /**
+   * The wall clock, used only for upload time, the 24 h Undo window and the 72 h
+   * purge of unlinked documents. Never `simNow`, which keeps the reference date.
+   */
+  now?: () => Date
 }
 
 export interface App {
@@ -195,42 +206,12 @@ function cookieValue(req: Request, name: string): string {
   }
 }
 
-/** Updates that belong to one bank's application; without it they cannot mark the bank. */
-const NEEDS_APPLICATION: ReadonlySet<EventKind> = new Set(['loan_approved', 'loan_rejected', 'valuation_shortfall'])
-
-/** A cancelled or lapsed booking takes no more updates and no more Jev proposals. */
-function isClosed(summary: CaseSummary): boolean {
-  return summary.stage === 'cancelled' || summary.stage === 'lapsed'
-}
-
-/**
- * Why the case as it stands refuses a `kind` update on `applicationId`, or
- * `null` when it takes it. The forms enforce the same rules; this is the
- * server's copy, so a stale screen or a hand-made request cannot skip them.
- */
-function caseRuleProblem(summary: CaseSummary, kind: EventKind, applicationId: string | null): string | null {
-  if (isClosed(summary)) return `This booking is ${summary.stage}, so it takes no more updates.`
-  // A bank decides an application once, and a valuation shortfall is part of
-  // that decision: after it, neither changes anything, and a shortfall left on
-  // a decided application could never be settled.
-  if (kind === 'loan_approved' || kind === 'loan_rejected' || kind === 'valuation_shortfall') {
-    const application = summary.applications.find((a) => a.id === applicationId)
-    if (application && (application.status === 'approved' || application.status === 'rejected')) {
-      return `${application.bank} has already ${application.status} this application.`
-    }
-  }
-  // One bank's receipt is not another's: with two banks still deciding, a
-  // receipt names the bank it reached, or no bank's request would clear.
-  if (kind === 'documents_received' && applicationId === null) {
-    const deciding = summary.applications.filter((a) => a.status === 'submitted' || a.status === 'documents_pending')
-    if (deciding.length > 1) return 'More than one bank is deciding. Say which bank received the document.'
-  }
-  return null
-}
-
 /** A Jev proposal still waiting for staff: the only kind of event a review may change. */
 function isPendingProposal(event: CaseEvent): boolean {
-  return event.source === 'jev' && (event.status === 'provisional' || event.status === 'disputed')
+  return (
+    (event.source === 'jev' || event.source === 'document') &&
+    (event.status === 'provisional' || event.status === 'disputed')
+  )
 }
 
 /** Why confirming the pending proposal `event` would break the case rules, or `null` when it may be confirmed. */
@@ -245,7 +226,8 @@ function confirmProblem(summary: CaseSummary, event: CaseEvent): string | null {
 
 /** Why a review cannot change `event`, which is no longer a Jev proposal waiting for one. */
 function settledMessage(event: CaseEvent): string {
-  if (event.source !== 'jev') return 'This update is already on record, so there is nothing to review.'
+  if (event.source !== 'jev' && event.source !== 'document')
+    return 'This update is already on record, so there is nothing to review.'
   if (event.status === 'confirmed') return 'This update was already reviewed and confirmed.'
   if (event.status === 'superseded') {
     return 'This update was already dismissed, or replaced when Mortar AI read the message again.'
@@ -421,6 +403,23 @@ export function createApp(options: AppOptions): App {
   }
 
   const routes: [string, string, Handler][] = [
+    ...documentRoutes({
+      db,
+      now: options.now ?? (() => new Date()),
+      canAccess,
+      summaryFor,
+      pipeline: createDocumentPipeline({ db, assistant: options.assistant, occurredAtFor }),
+      canUndo: coreCanUndo,
+      rules: {
+        eventKinds: EVENT_KINDS,
+        documentKinds: DOCUMENT_KINDS,
+        needsApplication: NEEDS_APPLICATION,
+        maxName: MAX_NAME,
+        caseRuleProblem,
+        occurredOnProblem,
+        occurredAtFor
+      }
+    }),
     ['POST', '/api/assistant', (ctx) => assistant(ctx)],
     [
       'POST',
@@ -606,14 +605,9 @@ export function createApp(options: AppOptions): App {
         if (!summary) return error(500, `no case summary for ${booking.id}`)
         const refused = caseRuleProblem(summary, b.kind, applicationId)
         if (refused) return error(409, refused)
-        // A loan agreement or a disbursement stands on a signed SPA; recorded
-        // before one, the case would read as past a signing that is not on the log.
         if (b.kind === 'loan_agreement_signed' || b.kind === 'disbursed') {
-          const { events } = await db.caseData()
-          const signed = events.some(
-            (e) => e.bookingId === booking.id && e.kind === 'spa_signed' && e.status === 'confirmed'
-          )
-          if (!signed) return error(400, `${b.kind} needs a signed SPA: record spa_signed on ${booking.id} first`)
+          const noSpa = signedSpaProblem(b.kind, booking.id, (await db.caseData()).events)
+          if (noSpa) return error(400, noSpa)
         }
         const now = simNow(REFERENCE_DATE)
         const occurredAt = occurredAtFor(occurredOn, now, await db.eventsForBooking(booking.id))
@@ -736,6 +730,10 @@ export function createApp(options: AppOptions): App {
           // and keeps the change in `event_reviews`.
           const event = await db.reviewEvent(params.id, status, profile.name, simNow(REFERENCE_DATE))
           if (!event) return error(404, `event ${params.id} not found`)
+          // A dismissed document proposal frees its file; the 72 h clock starts now, on the real clock.
+          if (event.source === 'document' && status === 'superseded') {
+            await db.restampUnlinked(event.id, (options.now?.() ?? new Date()).toISOString())
+          }
           return json(event)
         } catch (e) {
           if (e instanceof EventSettledError) return error(409, settledMessage(e.event))
