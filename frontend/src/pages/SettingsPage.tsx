@@ -64,7 +64,7 @@ export function SettingsPage() {
       ) : snapshot ? (
         <div className="grid grid-cols-1 items-stretch gap-4 py-4 lg:grid-cols-2">
           <DemoDataCard snapshot={snapshot} jevAnswers={health?.jevAnswers ?? null} onChange={onDemoDataChange} />
-          <ProjectSettingsCard />
+          <ProjectSettingsCard onSaved={refresh} />
           <div className="lg:col-span-2">
             <HealthCard health={health} failed={healthFailed} />
           </div>
