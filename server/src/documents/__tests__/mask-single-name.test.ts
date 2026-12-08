@@ -106,6 +106,52 @@ describe('a single word of a known name is masked (#212)', () => {
   })
 })
 
+describe('edge cases found in the final review (#212)', () => {
+  test.each([
+    ['in square brackets, Title Case', 'See [Wexley] attached.'],
+    ['in square brackets, ALL CAPS', 'See [WEXLEY] attached.'],
+    ['in both bracket forms and bare', 'See [Wexley], [WEXLEY] and Wexley.']
+  ])('a lone known name word %s is masked', (_label, text) => {
+    const { masked } = maskForAi(text, name('Alis Wexley'))
+    expect(masked).not.toMatch(/wexley/i)
+    expect(tokens(masked).length).toBeGreaterThan(0)
+  })
+
+  test('an existing placeholder is never rewritten, even when a known name word equals its label', () => {
+    const text = 'Address: No. 1, Jalan Contoh, 50000 Kuala Lumpur\nRefer to Wexley.'
+    const { masked, placeholders } = maskForAi(text, name('Addr Wexley'))
+    expect(masked).toContain('[ADDR_1]')
+    expect(placeholders['[ADDR_1]']).toContain('Jalan Contoh')
+    expect(masked).not.toMatch(/wexley/i)
+  })
+
+  test.each(['Al-Qorvan', "O'Zellan", 'McVorrin', "D'Quell"])(
+    'a known name word with inner capitals or separators (%s) is masked alone, as written and in ALL CAPS',
+    (word) => {
+      const known = name(`${word} Kelmar`)
+      for (const written of [word, word.toUpperCase()]) {
+        const { masked } = maskForAi(`We refer to ${written} regarding the unit.`, known)
+        expect(masked, written).not.toContain(written)
+        expect(masked.toLowerCase(), written).not.toContain(word.toLowerCase())
+        expect(tokens(masked).length, written).toBeGreaterThan(0)
+        expect(masked).toContain('regarding the unit.')
+      }
+    }
+  )
+
+  test('the two-letter minimum counts letters: a one-letter word with punctuation is not masked', () => {
+    const text = 'the plan K. applies, and (K) too, and K, again.'
+    expect(maskForAi(text, name('Wong K. Lee')).masked).toBe(text)
+  })
+
+  test('a connector wrapped in punctuation is still skipped', () => {
+    const text = 'the (binti) and (BINTI) and "bin" and [BIN] here.'
+    const known = name('Aminah (binti) "bin" [BIN] Zeller')
+    const { masked } = maskForAi(text, known)
+    for (const piece of ['(binti)', '(BINTI)', '"bin"', '[BIN]']) expect(masked).toContain(piece)
+  })
+})
+
 describe.skipIf(!TEST_DATABASE_URL)('the masked text, not the original, is what the AI receives (#212)', () => {
   let env: Env
   beforeAll(async () => {
