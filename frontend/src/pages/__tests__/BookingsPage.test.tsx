@@ -51,7 +51,7 @@ vi.mock('@/components/bookings/closedExport', async (importOriginal) => {
 
 /**
  * A bigger, story-free snapshot: enough generated bookings that Active alone
- * spans two pages (25 per page), so the view-switch-resets-to-page-one
+ * spans two pages (15 per page), so the view-switch-resets-to-page-one
  * behaviour (issue #23) can be exercised without touching the smaller,
  * shared `buildSnapshot()` fixture other bookings tests rely on.
  */
@@ -327,19 +327,19 @@ describe('BookingsPage', () => {
     // Clear the Loan Admin's preset Bank holder to show all Active bookings.
     fireEvent.click(screen.getByRole('button', { name: /Who Holds Each Booking/i }))
     fireEvent.click(screen.getByRole('button', { name: /Filter by Bank/i }))
-    expect(screen.getByText('Showing 1 To 25 Of 27')).toBeTruthy()
+    expect(screen.getByText('Showing 1 To 15 Of 27')).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Next Page' }))
-    expect(screen.getByText('Showing 26 To 27 Of 27')).toBeTruthy()
+    expect(screen.getByText('Showing 16 To 27 Of 27')).toBeTruthy()
 
     ensureFiltersOpen()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Closed (18)' }))
-    expect(screen.getByText('Showing 1 To 18 Of 18')).toBeTruthy()
+    expect(screen.getByText('Showing 1 To 15 Of 18')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Export To Excel' })).toBeTruthy()
 
     ensureFiltersOpen()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Active (27)' }))
-    expect(screen.getByText('Showing 1 To 25 Of 27')).toBeTruthy()
+    expect(screen.getByText('Showing 1 To 15 Of 27')).toBeTruthy()
   })
 
   it('offers only the current tab’s stages, and resets Stage to All when switching tabs (issue M10)', async () => {

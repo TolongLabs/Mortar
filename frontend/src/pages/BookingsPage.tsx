@@ -46,6 +46,7 @@ import { CaseQuickView } from '@/components/bookings/CaseQuickView'
 import { readingsByBooking } from '@/components/bookings/MessagesPanel'
 import { buildClosedExportRows, downloadClosedExport } from '@/components/bookings/closedExport'
 import { Pagination, usePagination } from '@/components/ui/Pagination'
+import { SelectionIsland, useRowSelection } from '@/components/ui/RowSelection'
 import { nextSort } from '@/components/ui/SortHeader'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { RefreshErrorBanner } from '@/components/ui/RefreshErrorBanner'
@@ -135,7 +136,7 @@ export function BookingsPage() {
   const [view, setView] = useState<View>('active')
   const [exporting, setExporting] = useState(false)
   const [search, setSearch] = useState('')
-  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const { selectedIds, toggle, toggleAll, clear } = useRowSelection()
   const [bulkWorking, setBulkWorking] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [stripHolder, setStripHolder] = useState<PipelineStageId | null>(() =>
@@ -327,7 +328,7 @@ export function BookingsPage() {
   /** A changed filter always returns the table to page one. */
   const applyFilter = (next: BookingFilter) => {
     setFilter(next)
-    setSelectedIds([])
+    clear()
     pagination.onPageChange(1)
   }
 
@@ -336,20 +337,20 @@ export function BookingsPage() {
    * tab would just show a confusing "0 Of N" (issue M10). */
   const changeView = (next: View) => {
     setView(next)
-    setSelectedIds([])
+    clear()
     setFilter((prev) => (prev.stage === 'all' ? prev : { ...prev, stage: 'all' }))
     pagination.onPageChange(1)
   }
 
   const handlePipelineSelect = (next: PipelineSelection) => {
     setStripHolder(next.stageId)
-    setSelectedIds([])
+    clear()
     pagination.onPageChange(1)
   }
 
   const handlePipelineClear = () => {
     setStripHolder(null)
-    setSelectedIds([])
+    clear()
     pagination.onPageChange(1)
   }
 
@@ -382,7 +383,7 @@ export function BookingsPage() {
       })
       await Promise.all(tasks.map((task) => postTask(task)))
       notify.success(`${tasks.length} Tasks Created`)
-      setSelectedIds([])
+      clear()
       await refresh()
     } catch {
       notify.error('Could Not Create All Tasks. Try Again.')
@@ -418,7 +419,7 @@ export function BookingsPage() {
       if (removed > 0) notify.success(`${removed} Bookings Deleted`)
       if (refused > 0)
         notify.error(`${refused} Bookings Could Not Be Deleted Because They Have Transaction Or Progression Data.`)
-      setSelectedIds([])
+      clear()
       await refresh()
     } catch {
       notify.error('Could Not Delete The Selected Bookings. Try Again.')
@@ -545,7 +546,7 @@ export function BookingsPage() {
                 placeholder="Search unit, buyer, booking, bank or solicitor"
                 value={search}
                 onChange={(event) => {
-                  setSelectedIds([])
+                  clear()
                   setSearch(event.target.value)
                   pagination.onPageChange(1)
                 }}
@@ -574,16 +575,11 @@ export function BookingsPage() {
                   referenceDate={snapshot?.meta.referenceDate ?? ''}
                   onChanged={refresh}
                   selectedIds={selectedIds}
-                  onToggleSelected={(id) =>
-                    setSelectedIds((current) =>
-                      current.includes(id) ? current.filter((value) => value !== id) : [...current, id]
-                    )
-                  }
+                  onToggleSelected={toggle}
                   onToggleAll={(checked) =>
-                    setSelectedIds((current) =>
+                    toggleAll(
+                      pageRows.map((row) => row.booking.id),
                       checked
-                        ? [...new Set([...current, ...pageRows.map((row) => row.booking.id)])]
-                        : current.filter((id) => !pageRows.some((row) => row.booking.id === id))
                     )
                   }
                 />
@@ -598,27 +594,17 @@ export function BookingsPage() {
             onClose={() => setInspecting(null)}
             onChanged={refresh}
           />
-          {selectedIds.length > 0 && (
-            <div
-              className="fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-md border border-border bg-card/85 px-3 py-2 shadow-[var(--shadow-overlay)] backdrop-blur-md"
-              role="region"
-              aria-label="Selected bookings actions"
-            >
-              <span className="pr-2 text-sm font-medium">{selectedIds.length} Selected</span>
-              <Button size="sm" variant="destructive" disabled={bulkWorking} onClick={() => setConfirmDelete(true)}>
-                <Trash2 aria-hidden="true" /> Delete
-              </Button>
-              <Button size="sm" variant="secondary" disabled={bulkWorking} onClick={() => void createSelectedTasks()}>
-                <ListPlus aria-hidden="true" /> Create Tasks
-              </Button>
-              <Button size="sm" variant="secondary" disabled={bulkWorking} onClick={() => void exportSelected()}>
-                <Download aria-hidden="true" /> Export To Excel
-              </Button>
-              <Button size="sm" variant="ghost" aria-label="Clear Selection" onClick={() => setSelectedIds([])}>
-                <X aria-hidden="true" /> Clear Selection
-              </Button>
-            </div>
-          )}
+          <SelectionIsland count={selectedIds.length} label="Selected bookings actions" onClear={clear}>
+            <Button size="sm" variant="destructive" disabled={bulkWorking} onClick={() => setConfirmDelete(true)}>
+              <Trash2 aria-hidden="true" /> Delete
+            </Button>
+            <Button size="sm" variant="secondary" disabled={bulkWorking} onClick={() => void createSelectedTasks()}>
+              <ListPlus aria-hidden="true" /> Create Tasks
+            </Button>
+            <Button size="sm" variant="secondary" disabled={bulkWorking} onClick={() => void exportSelected()}>
+              <Download aria-hidden="true" /> Export To Excel
+            </Button>
+          </SelectionIsland>
           <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
             <DialogContent>
               <DialogHeader>

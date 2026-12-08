@@ -8,8 +8,8 @@
  * a case that reaches `lo_issued` and stops had no clock on it at all, and the
  * longest-sitting ones were hidden behind the forecast's 30-day horizon.
  */
-import { useMemo } from 'react'
-import { Banknote, CalendarClock, FileSignature, Hourglass, ScrollText, SearchX } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { Banknote, CalendarClock, Download, FileSignature, Hourglass, ScrollText, SearchX } from 'lucide-react'
 import { PERSONA_STAFF } from '@mortar/core'
 import { useCases, useSnapshot } from '@/lib/data'
 import { usePersona } from '@/lib/persona'
@@ -20,8 +20,11 @@ import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { InfoTooltip } from '@/components/ui/InfoTooltip'
 import { RefreshErrorBanner } from '@/components/ui/RefreshErrorBanner'
+import { SelectionIsland, useRowSelection } from '@/components/ui/RowSelection'
 import { Skeleton } from '@/components/ui/skeleton'
+import { notify } from '@/components/ui/toastConfig'
 import { formatRm, formatRmCompact } from '@/components/case'
+import { buildClosedExportRows, downloadClosedExport } from '@/components/bookings/closedExport'
 import { LegalQueueTable } from '@/components/legal/LegalQueueTable'
 import { FirmLoadCard } from '@/components/legal/FirmLoadCard'
 import { firmLoad, isLegalStall, legalQueue, missedFirst } from '@/components/legal/legal'
@@ -34,6 +37,32 @@ export function LegalPage() {
 
   const rows = useMemo(() => legalQueue(snapshot?.bookings ?? [], cases, snapshot?.events ?? []), [snapshot, cases])
   const firms = useMemo(() => firmLoad(rows), [rows])
+  const { selectedIds, toggle, toggleAll, clear } = useRowSelection()
+  const [exporting, setExporting] = useState(false)
+
+  const validIds = useMemo(() => new Set(rows.map((r) => r.booking.id)), [rows])
+  useEffect(() => {
+    const stale = selectedIds.filter((id) => !validIds.has(id))
+    if (stale.length > 0) toggleAll(stale, false)
+  }, [selectedIds, validIds, toggleAll])
+
+  const selectedRows = useMemo(() => rows.filter((r) => selectedIds.includes(r.booking.id)), [rows, selectedIds])
+
+  const exportSelected = async () => {
+    if (!snapshot) return
+    setExporting(true)
+    try {
+      const exportRows = buildClosedExportRows(
+        selectedRows.map((r) => ({ booking: r.booking, summary: r.summary })),
+        snapshot.events
+      )
+      await downloadClosedExport(exportRows, snapshot.meta.referenceDate)
+    } catch {
+      notify.error('Could Not Export The Selected Bookings. Try Again.')
+    } finally {
+      setExporting(false)
+    }
+  }
 
   const flagged = rows.filter((r) => r.summary.stallReasons.some(isLegalStall)).length
   const longest = rows.reduce((max, r) => Math.max(max, r.summary.daysSinceLoIssued ?? 0), 0)
@@ -135,6 +164,9 @@ export function LegalPage() {
                       referenceDate={referenceDate}
                       reportedBy={reviewer}
                       onRecorded={refresh}
+                      selectedIds={selectedIds}
+                      onToggleSelected={toggle}
+                      onToggleAll={toggleAll}
                     />
                   </div>
                 )}
@@ -157,6 +189,9 @@ export function LegalPage() {
                       referenceDate={referenceDate}
                       reportedBy={reviewer}
                       onRecorded={refresh}
+                      selectedIds={selectedIds}
+                      onToggleSelected={toggle}
+                      onToggleAll={toggleAll}
                     />
                   </div>
                 )}
@@ -167,6 +202,11 @@ export function LegalPage() {
               </section>
             </>
           )}
+          <SelectionIsland count={selectedRows.length} label="Selected bookings actions" onClear={clear}>
+            <Button size="sm" variant="secondary" disabled={exporting} onClick={() => void exportSelected()}>
+              <Download aria-hidden="true" /> Export To Excel
+            </Button>
+          </SelectionIsland>
         </>
       )}
     </PageContainer>
