@@ -18,6 +18,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { InfoTooltip } from '@/components/ui/InfoTooltip'
 import { notify } from '@/components/ui/toastConfig'
 
+// Trims, drops empty entries and repeats; used while typing (preview) and on blur (tidy).
+const parseBlocks = (text: string) => [
+  ...new Set(
+    text
+      .split(',')
+      .map((value) => value.trim())
+      .filter(Boolean)
+  )
+]
+
 export function ProjectSettingsCard({ onSaved }: { onSaved?: () => void | Promise<void> } = {}) {
   const { profile } = usePersona()
   const { settings, loading, error, updateSettings } = useProjectSettings()
@@ -109,10 +119,12 @@ export function ProjectSettingsCard({ onSaved }: { onSaved?: () => void | Promis
                 value={blocksText ?? (draft.blocks ?? (draft.blockPrefix ? [draft.blockPrefix] : [])).join(', ')}
                 onChange={(e) => {
                   setBlocksText(e.target.value)
-                  change(
-                    'blocks',
-                    e.target.value.split(',').map((value) => value.trim())
-                  )
+                  change('blocks', parseBlocks(e.target.value))
+                }}
+                onBlur={() => {
+                  if (blocksText === null) return
+                  change('blocks', parseBlocks(blocksText))
+                  setBlocksText(null)
                 }}
                 placeholder="A, B, C"
                 className="h-9"
