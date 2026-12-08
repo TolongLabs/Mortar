@@ -103,7 +103,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # CI above runs on Ubuntu; the live service runs the Alpine image from the root
-    # Dockerfile with 512 MB. This job is the only place that image is exercised (#205).
+    # Dockerfile with 512 MB and no swap. This job is the only place that image is exercised (#205).
     services:
       postgres:
         image: postgres:17
@@ -124,9 +124,9 @@ jobs:
           persist-credentials: false
       - name: Build the server image
         run: docker build --tag mortar:ci .
-      - name: Start the image with the live memory limit
+      - name: Start the image with the live memory limit and no swap
         run: |
-          docker run --detach --name mortar --network host --memory 512m \
+          docker run --detach --name mortar --network host --memory 512m --memory-swap 512m \
             --env PORT=8080 \
             --env DATABASE_URL=postgres://mortar:mortar@localhost:5432/mortar_test \
             mortar:ci
@@ -137,28 +137,6 @@ jobs:
           exit 1
       - name: Upload scanned documents
         run: bash scripts/image-smoke.sh http://localhost:8080
-      - name: '[DEBUG-205] memory per upload at 0.1 CPU (temporary)'
-        if: ${{ always() }}
-        run: |
-          docker rm --force mortar
-          docker run --detach --name mortar --network host --memory 512m --cpus 0.1 \
-            --env PORT=8080 --env GEMINI_API_KEY=debug-205 --env TYPESAFE_API_KEY=debug-205 \
-            --env DATABASE_URL=postgres://mortar:mortar@localhost:5432/mortar_test \
-            mortar:ci
-          for _ in $(seq 1 150); do curl --fail --silent --output /dev/null http://localhost:8080/api/health && break; sleep 2; done
-          mem() { echo "[DEBUG-205] $1: now $(docker stats --no-stream --format '{{.MemUsage}}' mortar), peak $(( $(docker exec mortar cat /sys/fs/cgroup/memory.peak) / 1048576 )) MB"; }
-          grep -m1 'model name' /proc/cpuinfo; grep -m1 -o -w -E 'avx2|avx512f' /proc/cpuinfo | sort -u | tr '\n' ' '; echo
-          mem start
-          jar=$(mktemp)
-          curl --silent --cookie-jar "$jar" --output /dev/null --header 'content-type: application/json' --data '{"profileId":"manager"}' http://localhost:8080/api/session
-          curl --silent --cookie "$jar" --output /dev/null http://localhost:8080/api/snapshot; mem snapshot
-          for file in ocr-sample.pdf ocr-sample.png ocr-12pages.pdf; do
-            type=application/pdf; [ "${file##*.}" = png ] && type=image/png
-            code=$(curl --silent --max-time 600 --cookie "$jar" --output /dev/null --write-out '%{http_code} in %{time_total}s' --form "file=@server/src/documents/__tests__/$file;type=$type" http://localhost:8080/api/documents)
-            mem "$file -> $code"
-          done
-          docker inspect --format '[DEBUG-205] exit code {{.State.ExitCode}}, out of memory {{.State.OOMKilled}}, running {{.State.Running}}' mortar
-          docker logs mortar 2>&1 | tail -n 30
       - name: Show the server log
         if: ${{ failure() }}
         run: |
