@@ -54,6 +54,24 @@ export function legalQueue(bookings: Booking[], cases: CaseSummary[], events: Ca
     )
 }
 
+/**
+ * Appointment Set rows with the missed ones first, oldest missed date first.
+ * "Missed" is strictly before the reference date; the rest keep their order
+ * (longest wait first), since the sort is stable.
+ */
+export function missedFirst(rows: LegalRow[], referenceDate: string): LegalRow[] {
+  const missedDate = (row: LegalRow) => {
+    const date = appointmentDate(row)
+    return date && date < referenceDate ? date : null
+  }
+  return [...rows].sort((a, b) => {
+    const da = missedDate(a)
+    const db = missedDate(b)
+    if (da && db) return da < db ? -1 : da > db ? 1 : 0
+    return da ? -1 : db ? 1 : 0
+  })
+}
+
 /** Columns the legal queue sorts by. */
 export type LegalSortKey = 'booking' | 'unit' | 'buyer' | 'firm' | 'days' | 'appointment' | 'value'
 

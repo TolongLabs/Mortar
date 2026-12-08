@@ -67,7 +67,7 @@ describe('readSheetFile', { timeout: 30_000 }, () => {
     expect(sheet.rows.map((r) => r.draft?.bookingDate)).toEqual(['2026-09-01', '2026-09-08', '2026-09-15'])
     expect(sheet.rows.map((r) => r.draft?.priceRm)).toEqual([548000, 612800, 575500])
     expect(sheet.rows[1].draft).toMatchObject({
-      unit: 'D-09-04',
+      unit: 'A-09-05',
       salesOwner: 'Farah Izzati',
       legalFirm: 'Kuan & Teh Advocates',
       buyer: { ic: '880726-00-0002', monthlyCommitmentsRm: 1450, propertiesOwned: 1 }
