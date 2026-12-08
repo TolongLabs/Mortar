@@ -333,14 +333,20 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
   const meta = async () => rowsToMeta(await sql`select key, value from meta`)
 
   const caseData = async (q: SQL = sql): Promise<CaseData> => {
-    const [bookings, applications, events, tasks] = await Promise.all([
-      q`select * from bookings order by id`,
-      q`select * from loan_applications order by id`,
-      // Equal times keep the order the rows were stored in (`seq`), which is
-      // the order they were entered in.
-      q`select * from events order by occurred_at, seq`,
-      q`select * from tasks order by created_at, id`
-    ])
+    // Equal times keep the order the rows were stored in (`seq`), which is the order they were entered in.
+    const reads = [
+      () => q`select * from bookings order by id`,
+      () => q`select * from loan_applications order by id`,
+      () => q`select * from events order by occurred_at, seq`,
+      () => q`select * from tasks order by created_at, id`
+    ]
+    // Inside a transaction the reads go one after another: bun 1.3.14 can lose the reply of the last of several
+    // pipelined queries on one transaction connection and hang the transaction (seen in CI, not on bun 1.4).
+    type Rows = Record<string, unknown>[]
+    const rows: Rows[] = []
+    if (q === sql) rows.push(...(await Promise.all(reads.map((r) => r()))))
+    else for (const r of reads) rows.push(await r())
+    const [bookings, applications, events, tasks] = rows as [Rows, Rows, Rows, Rows]
     return {
       bookings: bookings.map(rowToBooking),
       applications: applications.map(rowToApplication),
