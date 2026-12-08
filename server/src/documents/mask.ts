@@ -1,0 +1,258 @@
+/**
+ * Masking for the AI backup reader. The model sees text only, with every
+ * personal value swapped for an indexed placeholder; the map back to the real
+ * values never leaves this process.
+ *
+ * shortcut: a name with no label, no title word, no bin/binti-style connector
+ * and no match in `known` cannot be found by pattern and will leak. The
+ * fail-safe is the 4,000 character cap and that nothing but text is sent;
+ * upgrade to a name-entity model only if that ever proves not enough.
+ */
+
+export type MaskKind = 'IC' | 'NAME' | 'PHONE' | 'ADDR' | 'AMOUNT' | 'ACCOUNT' | 'EMAIL' | 'REF'
+export interface KnownValue {
+  kind: 'name' | 'ic' | 'phone' | 'address'
+  value: string
+}
+export interface Masked {
+  masked: string
+  /** `[IC_1]` -> the real value. Server side only. */
+  placeholders: Record<string, string>
+}
+
+export const MAX_MASKED_CHARS = 4_000
+
+const TITLES = [
+  'Encik',
+  'En',
+  'Puan',
+  'Pn',
+  'Cik',
+  'Mr',
+  'Mrs',
+  'Ms',
+  'Miss',
+  'Dr',
+  "Dato'",
+  'Datuk',
+  'Datin',
+  'Tan Sri',
+  'Tuan',
+  'Haji',
+  'Hajjah'
+]
+const TITLE_RE = [...TITLES, ...TITLES.map((t) => t.toUpperCase())]
+  .map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  .join('|')
+const CONN = '(?:binti|bin|bte|bt|b\\.|a\\/l|a\\/p|s\\/o|d\\/o|BINTI|BIN|BTE|BT|A\\/L|A\\/P|S\\/O|D\\/O)'
+const WORD = "[A-Z][A-Za-z'’@.-]*"
+// Same, but a word glued to digits (a unit like A-12-03) is not a word.
+const WORD_NOD = "[A-Z][A-Za-z'’@.]*(?:-[A-Za-z]+)*(?![A-Za-z0-9-])"
+
+// Words that belong to documents, not to people. Anything else in a run of capitalised words is masked.
+// The panel bank names are listed here because core has no bank list to import.
+const VOCAB = new Set(
+  `letter offer sale and purchase agreement spa payslip pay slip statement employees provident fund kwsp epf socso eis pcb lhdn borang ea be
+  lembaga hasil dalam negeri jabatan appointment solicitor solicitors messrs advocates sdn bhd berhad bank banking islamic malaysia malayan
+  maybank cimb public hong leong rhb ambank muamalat rakyat ocbc uob hsbc standard chartered affin alliance bsn agrobank mbsb citibank
+  january february march april may june july august september october november december januari februari mac mei jun julai ogos disember
+  johor kedah kelantan melaka malacca negeri sembilan pahang perak perlis penang pulau pinang sabah sarawak selangor terengganu labuan
+  kuala lumpur putrajaya unit block blok level floor lot tower jalan jln taman lorong persiaran ringgit rm myr dear sir madam yours faithfully
+  sincerely date tarikh ref no number tel phone fax email name nama ic nric mykad address alamat amount total loan facility tenure rate
+  interest property project developer price purchaser vendor buyer borrower applicant employee employer company month year basic salary
+  gross net tax balance deposit withdrawal credit debit account akaun branch page of signed signature witness dated the dan bagi untuk yang
+  di ke surat tawaran perjanjian jual beli cukai pendapatan penyata gaji slip pinjaman rumah hartanah pembeli penjual pemaju bulan kumpulan
+  wang simpanan pekerja approved approval status reference confirmation notice receipt invoice schedule clause part annexure appendix
+  encik puan cik mr mrs ms miss dr datuk datin sri tuan haji hajjah financing housing mortgage legal fees stamp duty insurance valuation title strata completion delivery vacant possession`.split(
+    /\s+/
+  )
+)
+const vocabWord = (w: string) => VOCAB.has(w.toLowerCase().replace(/^[^a-z]+|[^a-z]+$/g, ''))
+
+const OCR_DIGIT: Record<string, string> = { O: '0', o: '0', I: '1', l: '1' }
+const ocrDigits = (s: string) => s.replace(/[OoIl]/g, (c) => OCR_DIGIT[c] ?? c)
+const digitsOnly = (s: string) => ocrDigits(s).replace(/\D/g, '')
+/** `dddddd-dd-dddd`, the same shape the reader normalises to. */
+const canonicalIc = (s: string) => {
+  const d = digitsOnly(s)
+  return d.length === 12 ? `${d.slice(0, 6)}-${d.slice(6, 8)}-${d.slice(8)}` : d
+}
+const phoneKey = (s: string) => digitsOnly(s).replace(/^(?:60|0)/, '')
+const nameKey = (s: string) =>
+  s
+    .toUpperCase()
+    .replace(/[^A-Z0-9/@]+/g, ' ')
+    .trim()
+const isDate = (s: string) => /^(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{4})$/.test(s.trim())
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+export function maskForAi(text: string, knownValues: KnownValue[] = []): Masked {
+  const counts: Record<string, number> = {}
+  const tokens = new Map<string, string>()
+  const placeholders: Record<string, string> = {}
+  const put = (kind: MaskKind, key: string, real: string): string => {
+    const id = `${kind}\u0000${key}`
+    let t = tokens.get(id)
+    if (!t) {
+      counts[kind] = (counts[kind] ?? 0) + 1
+      t = `[${kind}_${counts[kind]}]`
+      tokens.set(id, t)
+      placeholders[t] = real.trim()
+    }
+    return t
+  }
+  const sub = (re: RegExp, fn: (...m: string[]) => string) => {
+    out = out.replace(re, fn as never)
+  }
+
+  let out = text
+    .normalize('NFKC')
+    .replace(/[^\S\n]+/g, ' ')
+    .replace(/[\u0000-\u0008\u000b-\u001f]/g, '')
+
+  const scrubKnown = () => {
+    for (const k of knownValues) {
+      const v = k.value.trim()
+      if (!v) continue
+      if (k.kind === 'name') {
+        const words = v.split(/[\s,]+/).filter(Boolean)
+        const t = put('NAME', nameKey(v), v)
+        const re = (ws: string[]) => new RegExp(ws.map(esc).join('[\\s,.]+'), 'gi')
+        out = out.replace(re(words), t)
+        for (let i = 0; words.length > 2 && i < words.length - 1; i++) {
+          const pair = words.slice(i, i + 2)
+          if (pair.every((w) => w.length >= 3)) out = out.replace(re(pair), t)
+        }
+      } else if (k.kind === 'ic') {
+        const d = digitsOnly(v)
+        if (d.length < 6) continue
+        const t = put('IC', canonicalIc(v), canonicalIc(v))
+        out = out.replace(new RegExp(`(?<!\\d)${[...d].join('[\\s-]*')}(?!\\d)`, 'g'), t)
+      } else if (k.kind === 'phone') {
+        const d = phoneKey(v)
+        if (d.length < 7) continue
+        const t = put('PHONE', d, v)
+        out = out.replace(new RegExp(`(?<!\\d)(?:\\+?60|0)?[\\s-]*${[...d].join('[\\s-]*')}(?!\\d)`, 'g'), t)
+      } else {
+        const t = put('ADDR', nameKey(v), v)
+        out = out.replace(
+          new RegExp(
+            v
+              .split(/[\s,]+/)
+              .filter(Boolean)
+              .map(esc)
+              .join('[\\s,]+'),
+            'gi'
+          ),
+          t
+        )
+      }
+    }
+  }
+  scrubKnown()
+
+  // 1. email
+  sub(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, (m) => put('EMAIL', m.toLowerCase(), m))
+  // 2. IC, with spaces, dashes and O/0, I/l/1 confusions inside the digit groups
+  sub(/(?<![0-9A-Za-z])[0-9OoIl]{6}[\s-]{0,2}[0-9OoIl]{2}[\s-]{0,2}[0-9OoIl]{4}(?![0-9A-Za-z])/g, (m) =>
+    (ocrDigits(m).match(/\d/g) ?? []).length >= 8 ? put('IC', canonicalIc(m), canonicalIc(m)) : m
+  )
+  // 3. phones
+  sub(/(?<!\d)(?:\+?60|0)[\s-]?1\d[\s-]?\d{3,4}[\s-]?\d{4}(?!\d)/g, (m) => put('PHONE', phoneKey(m), m))
+  sub(/(?<![\d+])(?:\+?60[\s-]?|0)[3-9][\s-]?\d{3,4}[\s-]?\d{4}(?!\d)/g, (m) => put('PHONE', phoneKey(m), m))
+  // 4. money
+  sub(
+    /(?:RM|MYR)\s*[\d,]+(?:\.\d{1,2})?|(?<![\d.,])\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?(?!\d)|(?<![\d.])\d+\.\d{2}(?!\d|\.\d)/gi,
+    (m) => put('AMOUNT', m.replace(/[^\d.]/g, ''), m)
+  )
+  // 5. addresses: a label and the lines under it, then street / postcode lines
+  const lines = out.split('\n')
+  const label =
+    /^(\s*(?:(?:Mailing|Correspondence|Permanent|Residential|Property|Registered|Business)\s+)?(?:Address|Alamat)[^:\n]{0,25}:\s*)(.*)$/i
+  const anotherLabel = /^\s*[A-Za-z][A-Za-z ./]{1,30}:(?:\s|$)/
+  const street =
+    /(?:(?:No\.?\s*\d+[A-Za-z]?,?\s*)?\b(?:Jalan|Jln|Lorong|Lrg|Taman|Tmn|Persiaran|Lebuh|Lot)\b.*|\b\d{5}\s+[A-Z][A-Za-z]+.*)$/
+  const res: string[] = []
+  for (let i = 0; i < lines.length; i++) {
+    const m = label.exec(lines[i]!)
+    if (m) {
+      const parts = [m[2]!]
+      let n = 0
+      while (n < 4 && i + 1 < lines.length && lines[i + 1]!.trim() && !anotherLabel.test(lines[i + 1]!)) {
+        i++
+        parts.push(lines[i]!.trim())
+        n++
+      }
+      const real = parts.filter(Boolean).join(', ')
+      res.push(real ? m[1]! + put('ADDR', nameKey(real), real) : lines[i]!)
+      continue
+    }
+    const s = street.exec(lines[i]!)
+    res.push(s ? lines[i]!.slice(0, s.index) + put('ADDR', nameKey(s[0]), s[0]) : lines[i]!)
+  }
+  out = res.join('\n')
+  // 6. labelled account / EPF / tax / passport / loan reference numbers
+  sub(
+    /\b(Account|Akaun|A\/C|Acct|EPF|KWSP|Tax|Cukai|TIN|Passport|Pasport|Loan|Pinjaman|Reference|Ref|Rujukan|Fail|Member|Ahli|Agreement|Perjanjian)\b((?:\s*(?:No\.?|Number|Num))?\s*[:#.-]?\s*)([A-Z]{0,4}\d[\d-]*(?: \d[\d-]*)*)/gi,
+    (all, lab: string, sep: string, val: string) => {
+      if ((val.match(/\d/g) ?? []).length < 5 || isDate(val)) return all
+      const kind = /^(account|akaun|a\/c|acct|epf|kwsp|tax|cukai|tin)$/i.test(lab) ? 'ACCOUNT' : 'REF'
+      return lab + sep + put(kind, val.replace(/[\s-]/g, ''), val)
+    }
+  )
+  // 7. names: after a label, after a title word, or around bin/binti-style connectors
+  sub(
+    new RegExp(
+      `(?<!Bank |Company |Project |Developer )\\b(Full Name|Name|Nama Penuh|Nama|Buyer|Pembeli|Purchaser|Borrower|Peminjam|Applicant|Pemohon|Employee|Pekerja|Customer|Pelanggan|Guarantor|Penjamin|Spouse)\\b(\\s*:\\s*)([^\\n\\[]+?)(?=\\s{2,}|\\s(?:IC|NRIC|MyKad|No\\.?|Tel|Phone|Unit|Address|Alamat)\\b|\\n|$)`,
+      'gi'
+    ),
+    (_a, lab: string, sep: string, val: string) => lab + sep + put('NAME', nameKey(val), val)
+  )
+  const nameTail = `(?:[ \\t]+(?:${WORD}|${CONN})){0,5}`
+  sub(
+    new RegExp(`\\b(${TITLE_RE})(\\.?[ \\t]+)(${WORD}${nameTail})`, 'g'),
+    (_a, t: string, sep: string, n: string) => t + sep + put('NAME', nameKey(n), n)
+  )
+  sub(new RegExp(`\\b((?:${WORD}[ \\t]+){1,3}${CONN}[ \\t]+${WORD}(?:[ \\t]+${WORD}){0,2})`, 'g'), (m) =>
+    put('NAME', nameKey(m), m)
+  )
+  // 8a. fail-safe for names with no label: in any run of 2+ capitalised words, mask every word that is not
+  // document vocabulary (over-masking is fine, leaking is not)
+  sub(new RegExp(`\\b${WORD_NOD}(?:[ \\t]+(?:${WORD_NOD}|${CONN}|@))+`, 'g'), (run) => {
+    const words = run.split(/[ \t]+/)
+    const isConn = (w: string) => new RegExp(`^${CONN}$|^@$`).test(w)
+    const hit = words.map((w) => !isConn(w) && !vocabWord(w))
+    const m = words.map((w, i) => hit[i] || (isConn(w) && (hit[i - 1] || hit[i + 1])))
+    if (!m.some(Boolean)) return run
+    const parts: string[] = []
+    for (let i = 0; i < words.length;) {
+      if (!m[i]) {
+        parts.push(words[i]!)
+        i++
+        continue
+      }
+      let j = i
+      while (j < words.length && m[j]) j++
+      const real = words.slice(i, j).join(' ')
+      parts.push(put('NAME', nameKey(real), real))
+      i = j
+    }
+    return parts.join(' ')
+  })
+  // 8. any other run of 5+ digits that is not a date (units like A-12-03 have none)
+  sub(/(?<![\d\[])\d{3,}(?:[- ]\d{2,}){2,}(?!\d)|(?<![\d\[])\d{5,}(?!\d)/g, (m) =>
+    isDate(m) || (m.match(/\d/g) ?? []).length < 5 ? m : put('REF', m.replace(/[\s-]/g, ''), m)
+  )
+  // 9. final scrub of everything the server knows
+  scrubKnown()
+
+  let masked = out.replace(/\n{3,}/g, '\n\n').trim()
+  if (masked.length > MAX_MASKED_CHARS) {
+    masked = masked.slice(0, MAX_MASKED_CHARS)
+    const open = masked.lastIndexOf('[')
+    if (open > masked.lastIndexOf(']')) masked = masked.slice(0, open)
+  }
+  const kept: Record<string, string> = {}
+  for (const t of masked.match(/\[[A-Z]+_\d+\]/g) ?? []) if (placeholders[t] !== undefined) kept[t] = placeholders[t]!
+  return { masked, placeholders: kept }
+}

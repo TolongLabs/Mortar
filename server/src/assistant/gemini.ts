@@ -46,6 +46,8 @@ export interface GeminiOptions {
   systemInstruction: string
   contents: GeminiContent[]
   tools: unknown[]
+  /** Text-only JSON answer: no tools, JSON mime type, a larger output cap. Off by default. */
+  json?: boolean
   /** The request's own deadline. Required: the timeout belongs to the request, not to one turn. */
   signal: AbortSignal
   fetchImpl?: typeof fetch
@@ -66,12 +68,14 @@ export async function callGemini(options: GeminiOptions): Promise<GeminiResponse
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: options.systemInstruction }] },
         contents: options.contents,
-        tools: [{ functionDeclarations: options.tools }],
+        ...(options.json ? {} : { tools: [{ functionDeclarations: options.tools }] }),
         // `AUTO`, not `ANY`: `ANY` requires a function call on every turn, so
         // the model could never sit down and write the answer. It asks for
         // facts until it has enough, then answers.
-        toolConfig: { functionCallingConfig: { mode: 'AUTO' } },
-        generationConfig: { maxOutputTokens: 1_024, temperature: 0.2 }
+        ...(options.json ? {} : { toolConfig: { functionCallingConfig: { mode: 'AUTO' } } }),
+        generationConfig: options.json
+          ? { maxOutputTokens: 1_024, temperature: 0, responseMimeType: 'application/json' }
+          : { maxOutputTokens: 1_024, temperature: 0.2 }
       }),
       signal: options.signal
     })
