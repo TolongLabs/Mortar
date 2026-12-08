@@ -157,6 +157,7 @@ export function BookingDetailPage() {
       booking,
       summary,
       applications,
+      panel: snapshot.applications,
       events,
       toReview: readingsToReview(
         snapshot.messages.filter((m) => m.bookingId === id),
@@ -299,7 +300,14 @@ export function BookingDetailPage() {
                     onChanged={onChanged}
                   />
                 ),
-                history: <CaseHistory events={data.events} track={track} onTrackChange={(t) => show('history', t)} />,
+                history: (
+                  <CaseHistory
+                    events={data.events}
+                    applications={data.summary.applications}
+                    track={track}
+                    onTrackChange={(t) => show('history', t)}
+                  />
+                ),
                 tasks: <TasksPanel tasks={data.tasks} referenceDate={referenceDate} onChanged={onChanged} />
               }}
             />
@@ -311,6 +319,7 @@ export function BookingDetailPage() {
                 key={`record-${data.booking.id}`}
                 booking={data.booking}
                 applications={data.applications}
+                panel={data.panel}
                 summary={data.summary}
                 referenceDate={referenceDate}
                 reportedBy={reviewer}

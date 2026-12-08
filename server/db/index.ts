@@ -850,7 +850,6 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
           or
           (select count(*) from events e where e.booking_id = b.id) > 1
           or exists (select 1 from events e where e.booking_id = b.id and e.kind <> 'booked')
-          or exists (select 1 from events e where e.booking_id = b.id and e.kind = 'booked' and nullif(trim(e.note), '') is not null)
           or exists (select 1 from messages m where m.booking_id = b.id)
           or exists (select 1 from tasks t where t.booking_id = b.id)
           or exists (select 1 from loan_applications a where a.booking_id = b.id)

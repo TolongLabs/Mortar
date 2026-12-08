@@ -662,11 +662,55 @@ function LostReport({ insights }: { insights: ForecastInsights }) {
         </p>
         {insights.exits.rows.length > 0 ? (
           <>
+            <dl className="flex flex-wrap gap-x-8 gap-y-3">
+              <div>
+                <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  Unit-Days Held Off Market
+                </dt>{' '}
+                <dd className="text-3xl font-semibold tabular-nums text-foreground">
+                  {insights.exits.unitDaysHeld}
+                </dd>{' '}
+              </div>
+              <div>
+                <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  Median Days To Exit
+                </dt>{' '}
+                <dd className="text-3xl font-semibold tabular-nums text-foreground">
+                  {insights.exits.medianDaysToExit ?? '—'}
+                </dd>{' '}
+              </div>
+            </dl>
             <TableFrame>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead>Confirmed Cause</TableHead>
+                  <TableHead>Count</TableHead>
+                  <TableHead className="text-right">Booked Value</TableHead>
+                  <TableHead className="text-right">Days Held</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {insights.exits.causes.map((cause) => (
+                  <TableRow key={cause.cause}>
+                    <TableCell>{cause.cause}</TableCell>
+                    <TableCell className="tabular-nums">{cause.count}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatRm(cause.valueRm)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{cause.unitDaysHeld}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </TableFrame>
+            <p className="text-sm leading-5 text-muted-foreground">
+              Causes use confirmed events only. A booking is counted under the first that applies: Loan Rejected, Buyer
+              Withdrew, Valuation Shortfall, Buyer Went Hesitant, Documents Never Returned, Approved Then Stalled, No
+              Bank Decision. No recoverable money or units are forecast.
+            </p>
+            <TableFrame minWidth="min-w-[720px] [&_td]:px-3 [&_th]:px-3">
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead>Unit / Booking</TableHead>
                   <TableHead>Recorded Outcome</TableHead>
+                  <TableHead>Cause</TableHead>
                   <TableHead>Exit Date</TableHead>
                   <TableHead>Days To Exit</TableHead>
                   <TableHead className="text-right">Booking Value</TableHead>
@@ -679,6 +723,7 @@ function LostReport({ insights }: { insights: ForecastInsights }) {
                       <BookingReference bookingId={row.bookingId} unit={row.unit} />
                     </TableCell>
                     <TableCell>{STAGE_LABELS[row.outcome]}</TableCell>
+                    <TableCell className="max-w-[7rem] whitespace-normal">{row.cause}</TableCell>
                     <TableCell>{formatDate(row.closedOn)}</TableCell>
                     <TableCell>{formatDaysLong(row.daysToExit)}</TableCell>
                     <TableCell className="text-right tabular-nums">{formatRm(row.priceRm)}</TableCell>

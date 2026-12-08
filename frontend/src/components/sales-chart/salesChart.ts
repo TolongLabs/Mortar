@@ -114,12 +114,14 @@ export function highlightedUnits(
   units: ChartUnit[],
   cases: CaseSummary[],
   filter: ChartFilter | null,
-  soldBy: string | null
+  soldBy: string | null,
+  state: UnitState | null = null
 ): Set<string> | null {
-  const filtered = filter ? litUnits(units, cases, filter) : null
-  if (soldBy === null) return filtered
-  const owned = soldByUnits(units, soldBy)
-  return filtered ? new Set([...owned].filter((code) => filtered.has(code))) : owned
+  let lit: Set<string> | null = filter ? litUnits(units, cases, filter) : null
+  const narrow = (codes: Set<string>) => (lit = lit ? new Set([...lit].filter((code) => codes.has(code))) : codes)
+  if (soldBy !== null) narrow(soldByUnits(units, soldBy))
+  if (state !== null) narrow(new Set(units.filter((unit) => unit.state === state).map((unit) => unit.code)))
+  return lit
 }
 
 export function legendCounts(units: ChartUnit[]): Record<UnitState, number> {

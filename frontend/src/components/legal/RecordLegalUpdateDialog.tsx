@@ -25,6 +25,7 @@ export type LegalUpdateKind = keyof typeof LEGAL_UPDATES
 export function RecordLegalUpdateDialog({
   booking,
   kind,
+  reschedule = false,
   summary,
   referenceDate,
   reportedBy,
@@ -35,6 +36,8 @@ export function RecordLegalUpdateDialog({
   /** The case the row belongs to; names the dialog so a screen reader says which. */
   booking: Booking
   kind: LegalUpdateKind
+  /** Rebooking an appointment already set: same preset, its own title. */
+  reschedule?: boolean
   summary: CaseSummary
   referenceDate: string
   reportedBy: string
@@ -47,14 +50,14 @@ export function RecordLegalUpdateDialog({
   // Remount on every open so the preset form starts clean rather than holding
   // the last booking's appointment date and note.
   const [shown, setShown] = useState<{ bookingId: string; kind: EventKind } | null>(null)
-  if (open && shown?.bookingId !== booking.id) setShown({ bookingId: booking.id, kind })
+  if (open && (shown?.bookingId !== booking.id || shown.kind !== kind)) setShown({ bookingId: booking.id, kind })
   if (!open || shown?.kind !== kind) return null
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{copy.title}</DialogTitle>
+          <DialogTitle>{reschedule ? 'Reschedule The SPA Appointment' : copy.title}</DialogTitle>
           <DialogDescription>
             {booking.id} · {booking.unit} · {booking.buyer.name}
           </DialogDescription>
