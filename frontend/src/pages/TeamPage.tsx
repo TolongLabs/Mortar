@@ -1,5 +1,5 @@
 /**
- * Team (`/team`, Manager only) — who owns each booking's follow-up, desk by desk.
+ * Team (`/team`, Manager only): who owns each booking's follow-up, desk by desk.
  *
  * Four figures open the page, each a way into the view behind its number. The
  * desks table follows: one row per staff profile, most overdue first, counting

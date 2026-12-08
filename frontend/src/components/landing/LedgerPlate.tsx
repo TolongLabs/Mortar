@@ -1,6 +1,6 @@
 /**
  * The hero's exhibit: a fragment of the Bookings ledger, one row visibly
- * stalled. Fixed copy, never fetched — the sr-only figcaption says so, so the
+ * stalled. Fixed copy, never fetched: the sr-only figcaption says so, so the
  * figures are never mistaken for a reading of the real book.
  */
 import { StatusPill } from '@/components/ui/status-pill'

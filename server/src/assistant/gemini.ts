@@ -1,7 +1,7 @@
 /**
  * The Gemini client: one `generateContent` call over `fetch`, with no new
  * dependency. The key travels in the `x-goog-api-key` header and reaches
- * nothing else — not the browser, not the log, not the tool results.
+ * nothing else: not the browser, not the log, not the tool results.
  *
  * The shapes below are the parts of the REST API the assistant uses. Anything
  * it does not recognise is ignored rather than guessed at, so a new field in a

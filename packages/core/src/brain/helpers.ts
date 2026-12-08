@@ -1,7 +1,7 @@
 /**
  * Shared helpers for the Ask question set: the live-booking test every answer
  * filters on, and the number and list formats the prose is written in.
- * Formats follow DESIGN.md Data Formats — money carries no sen, and durations
+ * Formats follow DESIGN.md Data Formats: money carries no sen, and durations
  * use the conversational form because answers are sentences, not table cells.
  */
 import type { CaseSummary } from '../types'
@@ -21,7 +21,7 @@ export function isLive(summary: CaseSummary): boolean {
 }
 
 /**
- * A booking still in play with no age ceiling — `isLive` minus the horizon.
+ * A booking still in play with no age ceiling: `isLive` minus the horizon.
  * Mirrors the `open` flag `deriveCase` computes, which is what `stallReasons`
  * is derived from. Any answer that reads `stallReasons` must filter on this:
  * filtering those on `isLive` would drop every case that has sat past 30 days,
@@ -33,24 +33,24 @@ export function isOpen(summary: CaseSummary): boolean {
 
 const ringgit = new Intl.NumberFormat('en-MY', { maximumFractionDigits: 0 })
 
-/** `RM 612,800` — the exact form, for a single booking. */
+/** `RM 612,800`: the exact form, for a single booking. */
 export function rm(value: number): string {
   return `RM ${ringgit.format(value)}`
 }
 
-/** `RM 7.4m` — the abbreviated form, for portfolio totals. */
+/** `RM 7.4m`: the abbreviated form, for portfolio totals. */
 export function rmCompact(value: number): string {
   if (Math.abs(value) >= 1_000_000) return `RM ${(value / 1_000_000).toFixed(1)}m`
   if (Math.abs(value) >= 1_000) return `RM ${(value / 1_000).toFixed(1)}k`
   return rm(value)
 }
 
-/** `21 days` / `1 day` — the sentence form. */
+/** `21 days` / `1 day`: the sentence form. */
 export function days(value: number): string {
   return `${value} ${value === 1 ? 'day' : 'days'}`
 }
 
-/** `3 bookings` / `1 booking` — a count with its noun. */
+/** `3 bookings` / `1 booking`: a count with its noun. */
 export function count(value: number, noun: string, plural = `${noun}s`): string {
   return `${value} ${value === 1 ? noun : plural}`
 }
@@ -60,7 +60,7 @@ export function percent(value: number): string {
   return `${Math.round(value * 100)}%`
 }
 
-/** `a, b and c` — the sentence form for a short list. */
+/** `a, b and c`: the sentence form for a short list. */
 export function joinList(parts: string[]): string {
   if (parts.length <= 1) return parts[0] ?? ''
   return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`

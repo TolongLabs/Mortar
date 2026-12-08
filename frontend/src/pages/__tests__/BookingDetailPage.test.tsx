@@ -192,7 +192,7 @@ describe('BookingDetailPage', () => {
     closeOutTask()
 
     expect(await screen.findByText('Could Not Refresh. Showing The Last Loaded Data.')).toBeTruthy()
-    // The case stays on screen — it does not vanish behind a blocking error.
+    // The case stays on screen; it does not vanish behind a blocking error.
     expect(screen.getByText('A-12-03')).toBeTruthy()
     expect(screen.getByRole('tab', { name: /^History/ })).toBeTruthy()
 
@@ -329,7 +329,7 @@ describe('BookingDetailPage', () => {
     const body = await screen.findByText(/Very keen to sign once the loan is approved/)
     const item = body.closest('li')!
     expect(within(item).getByText('No Case Update In This Message.')).toBeTruthy()
-    // The no-update read collapses to one muted line — no proposal panel.
+    // The no-update read collapses to one muted line: no proposal panel.
     expect(within(item).queryByText('Mortar AI Suggests')).toBeNull()
     expect(within(item).queryByText('Confirmed')).toBeNull()
   })

@@ -97,7 +97,7 @@ describe('createProxySystemOne', () => {
     expect(sentBody.system).toContain('color')
     expect(sentBody.system).toContain('Respond with ONLY one JSON object')
     expect(sentBody.system).toContain('untrusted data')
-    // The state — which can carry a buyer's own words — is alone in the user
+    // The state, which can carry a buyer's own words, is alone in the user
     // message, fenced so it reads as data rather than instructions.
     expect(sentBody.messages[0].content).toContain('<state>')
     expect(sentBody.messages[0].content).toContain('red-ish')

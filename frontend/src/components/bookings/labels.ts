@@ -1,6 +1,6 @@
 /**
- * Shared Title Case labels for the bookings screens — event kinds, documents,
- * application status, sender and task roles — plus the timestamp format the
+ * Shared Title Case labels for the bookings screens, event kinds, documents,
+ * application status, sender and task roles, plus the timestamp format the
  * message and evidence views share.
  */
 
@@ -75,7 +75,7 @@ export const SENDER_ROLE_LABELS: Record<SenderRole, string> = {
   sales_agent: 'Sales Agent'
 }
 
-/** `16 Sep 2026 · 15:30` — date in house format plus the +08:00 wall-clock time. */
+/** `16 Sep 2026 · 15:30`: date in house format plus the +08:00 wall-clock time. */
 export function formatDateTime(value: string | null | undefined): string {
   if (!value) return '—'
   const time = value.slice(11, 16)

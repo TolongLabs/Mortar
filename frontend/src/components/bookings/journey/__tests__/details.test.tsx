@@ -28,7 +28,7 @@ describe('journeyDetails', () => {
   it('words the awaited approval without claiming it happened', () => {
     const copy = journeyDetails(stop('loan_approved'), model)
     expect(copy.title).toBe('Loan Approved · Awaiting Decision')
-    expect(copy.lines).toContain('Approval Date: —')
+    expect(copy.lines).toContain('Approval Date: \u2014')
     expect(copy.lines.some((l) => l.startsWith('Banker: ') && l.includes('Crestline Bank'))).toBe(true)
     expect(copy.lines.some((l) => l.startsWith('Desk: '))).toBe(false)
     expect(copy.lines).toContain(`Follow-Up: ${story.booking.loanOwner}`)

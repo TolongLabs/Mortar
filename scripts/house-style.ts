@@ -8,13 +8,16 @@ const VARIATION_SELECTOR = String.fromCodePoint(0xfe0f)
 export const RULES = [
   {
     rule: 'em dash',
-    pattern: new RegExp(EM_DASH, 'gu'),
+    // docs/DESIGN.md makes a lone em dash the empty-value glyph, so one that stands alone
+    // between quotes, backticks or JSX tags passes. Any em dash inside prose does not.
+    pattern: new RegExp(`(?<!['"\`>])${EM_DASH}|${EM_DASH}(?!['"\`<])`, 'gu'),
     fix: 'use a comma, colon, parentheses or a full stop instead'
   },
   {
     rule: 'emoji',
+    // The copyright, registered and trademark signs are text, not emoji.
     pattern: new RegExp(
-      `\\p{Extended_Pictographic}${VARIATION_SELECTOR}?|\\p{Regional_Indicator}+|${VARIATION_SELECTOR}`,
+      `(?![\\u00a9\\u00ae\\u2122])\\p{Extended_Pictographic}${VARIATION_SELECTOR}?|\\p{Regional_Indicator}+|${VARIATION_SELECTOR}`,
       'gu'
     ),
     fix: 'remove it'

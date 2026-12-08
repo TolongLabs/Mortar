@@ -129,7 +129,7 @@ export function readAssistantRequest(body: Record<string, unknown> | null): Assi
 /**
  * In-memory limits, in the order they are checked: the whole server's daily
  * budget first, because that is the one that protects the free tier, then the
- * address's own minute. In process memory on purpose — a restart clearing the
+ * address's own minute. In process memory on purpose: a restart clearing the
  * count is the right trade against running a store for it.
  */
 export class RateLimiter {

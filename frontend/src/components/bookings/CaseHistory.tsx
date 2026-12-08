@@ -1,5 +1,5 @@
 /**
- * Case history — the whole evidence log with every entry on view, narrowed to
+ * Case history: the whole evidence log with every entry on view, narrowed to
  * one desk's track when asked. Opening History shows All Tracks; the journey's
  * bank detour opens it on Loan.
  */

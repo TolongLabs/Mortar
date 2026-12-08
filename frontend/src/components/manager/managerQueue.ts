@@ -1,7 +1,7 @@
 /**
  * The Manager's queue: every overdue case (a wait at or beyond 150% of its
  * expected time), split into the ones still waiting on a decision and the ones
- * already followed up. The two lists never overlap, so a case shows once — in
+ * already followed up. The two lists never overlap, so a case shows once: in
  * Decisions For You on Today, or in Follow-Ups You Sent in its rail.
  */
 

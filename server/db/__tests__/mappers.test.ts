@@ -1,7 +1,7 @@
 /**
  * Row-mapping tests: Bun's SQL driver hands back `Date` for `date` and
  * `timestamptz`, `string[]` for `text[]`, and jsonb either parsed or as raw
- * text — every shape has to land on the contract type.
+ * text: every shape has to land on the contract type.
  */
 import { describe, expect, test } from 'bun:test'
 import {

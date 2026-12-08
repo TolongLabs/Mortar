@@ -1,5 +1,5 @@
 /**
- * Forecast documents — the detail behind the forecast as a stack of documents
+ * Forecast documents: the detail behind the forecast as a stack of documents
  * (#54). The chips above the stack pick a document; the front card shows its
  * title and summary beside a square motif, and the cards behind it peek out
  * underneath. Previous and next buttons, the arrow keys and a swipe move

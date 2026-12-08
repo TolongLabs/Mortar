@@ -3,7 +3,7 @@
  * is carrying. Kept component-free so the page and its tests share them.
  *
  * The queue is every case sitting at `lo_issued` with a letter of offer on the
- * log — loan approved, SPA unsigned.
+ * log: loan approved, SPA unsigned.
  * It deliberately ignores the 30-day forecast horizon: the cases worth showing
  * a legal admin are precisely the ones that have sat longest.
  */

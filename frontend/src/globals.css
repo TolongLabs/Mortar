@@ -28,7 +28,7 @@
   --color-paper-400: #e5e5e5;
   --color-paper-500: #d4d4d4;
 
-  /* Radius — spec is 4px small / 6px medium; lg and xl land on 6px too */
+  /* Radius: spec is 4px small / 6px medium; lg and xl land on 6px too */
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 6px;
@@ -43,10 +43,10 @@
   /* Motion easing */
   --ease-out: cubic-bezier(0.2, 0.7, 0.3, 1);
 
-  /* Elevation — overlay surfaces (menus, popovers, pickers, dialogs) */
+  /* Elevation: overlay surfaces (menus, popovers, pickers, dialogs) */
   --shadow-overlay: 0 1px 2px rgba(10, 10, 10, 0.06), 0 8px 24px -4px rgba(10, 10, 10, 0.12);
 
-  /* Elevation — card surfaces. The page ground stays white, so the shadow is
+  /* Elevation: card surfaces. The page ground stays white, so the shadow is
      what separates a card from the page. Values flip per mode in :root/.dark. */
   --shadow-card: var(--elev-card);
   --shadow-card-hover: var(--elev-card-hover);
@@ -106,7 +106,7 @@
   --color-card-border: var(--card-border);
   --color-skeleton: var(--skeleton);
 
-  /* Status tones — solid (dot, bar, chart series), fg (text/icon), bg (pill fill) */
+  /* Status tones: solid (dot, bar, chart series), fg (text/icon), bg (pill fill) */
   --color-status-positive: var(--status-positive);
   --color-status-positive-fg: var(--status-positive-fg);
   --color-status-positive-bg: var(--status-positive-bg);
@@ -126,7 +126,7 @@
   --color-status-signed-fg: var(--status-signed-fg);
   --color-status-signed-bg: var(--status-signed-bg);
 
-  /* Desk colour tokens — identity, never status; role labels and avatars only */
+  /* Desk colour tokens: identity, never status; role labels and avatars only */
   --color-desk-sales-fg: var(--desk-sales-fg);
   --color-desk-sales-bg: var(--desk-sales-bg);
   --color-desk-loan-fg: var(--desk-loan-fg);
@@ -149,7 +149,7 @@
 
 /* LIGHT MODE */
 :root {
-  /* Surfaces — a white ground throughout; structure comes from the hairline,
+  /* Surfaces: a white ground throughout; structure comes from the hairline,
      not from a grey page behind the cards. */
   --background: #ffffff;
   --foreground: #0a0a0a;
@@ -190,7 +190,7 @@
   --disabled: #f0f0f0;
   --disabled-foreground: #8a8a8a;
 
-  /* Borders & Input — 1.43:1 against white, the weight the cream ground used
+  /* Borders & Input: 1.43:1 against white, the weight the cream ground used
      to supply. A fainter line loses the ledger on a white page. */
   --border: #d8d8d8;
   /* Card hairline. Softer than --border because a full #d8d8d8 line sitting
@@ -212,7 +212,7 @@
   --scrollbar-thumb: #d8d8d8;
   --scrollbar-thumb-hover: #c9c9c9;
 
-  /* Landing panel — the one chromatic surface in the product, and the only
+  /* Landing panel: the one chromatic surface in the product, and the only
      sanctioned gradient. Public pages only: the desks never reference these.
      Held as space-separated channels so the landing can vary the alpha. */
   --land-hue-a: 118 106 246;
@@ -242,7 +242,7 @@
   --status-signed-fg: #ffffff;
   --status-signed-bg: #0a0a0a;
 
-  /* Desk colours — who a label or avatar belongs to, never a state. Muted hues
+  /* Desk colours: who a label or avatar belongs to, never a state. Muted hues
      kept clear of the status tones; each always travels with its word. */
   --desk-sales-fg: #0e5a55;
   --desk-sales-bg: #e6f2f0;
@@ -253,7 +253,7 @@
   --desk-manager-fg: #782a69;
   --desk-manager-bg: #f8ecf5;
 
-  /* Model — the Sales Chart's Building view, a sales-gallery scale model.
+  /* Model: the Sales Chart's Building view, a sales-gallery scale model.
      Muted, so a unit's status colour is always the loudest thing in it. */
   --model-structure: #f4f2ee;
   --model-glass: #c3ccd4;
@@ -276,15 +276,15 @@
   --model-band: #8f8b84;
   --model-trunk: #8a7a64;
 
-  /* Canvas — the faint dot grid behind the cards on every signed-in page */
+  /* Canvas: the faint dot grid behind the cards on every signed-in page */
   --canvas-dot: color-mix(in oklab, var(--color-ink-950) 12%, transparent);
   /* The pointer bloom: brighter dots and a faint wash, under the pointer only. */
   --canvas-dot-lit: color-mix(in oklab, var(--color-ink-950) 42%, transparent);
   --canvas-glow: color-mix(in oklab, var(--color-ink-950) 5%, transparent);
 
-  /* Charts — status solids as series colours (signed, info, positive, warning, danger) */
+  /* Charts: status solids as series colours (signed, info, positive, warning, danger) */
 
-  /* Sidebar (aliases — follow the semantic tokens in both modes) */
+  /* Sidebar (aliases: follow the semantic tokens in both modes) */
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);
@@ -303,7 +303,7 @@
   --motion-base: 200ms;
   --motion-slow: 250ms;
 
-  /* Scrim — the one sanctioned backdrop blur: sidebar expand + mobile drawer */
+  /* Scrim: the one sanctioned backdrop blur: sidebar expand + mobile drawer */
   --scrim: color-mix(in oklab, var(--color-ink-950) 14%, transparent);
   --scrim-blur: 3px;
 }
@@ -325,7 +325,7 @@
   --inverse: #fafafa;
   --inverse-foreground: #0a0a0a;
 
-  /* Brand — the white button inverts on dark, as the reference does */
+  /* Brand: the white button inverts on dark, as the reference does */
   --primary: #fafafa;
   --primary-hover: #e5e5e5;
   --primary-foreground: #0a0a0a;
@@ -334,7 +334,7 @@
   /* Neutral */
   --muted-foreground: #a1a1a1;
 
-  /* Feedback — ink on the dark destructive reads 5.23:1; white would be 3.79:1 */
+  /* Feedback: ink on the dark destructive reads 5.23:1; white would be 3.79:1 */
   --destructive: #e05260;
   --destructive-foreground: #0a0a0a;
   --disabled: #1c1c1c;
@@ -395,7 +395,7 @@
   --desk-manager-fg: #e9b1dd;
   --desk-manager-bg: #2a1426;
 
-  /* Model — a night model: dark structure, so white SPA Signed units stand out. */
+  /* Model: a night model: dark structure, so white SPA Signed units stand out. */
   --model-structure: #3b3a37;
   --model-glass: #2b3239;
   --model-podium: #262523;
@@ -461,7 +461,7 @@ h3 {
   letter-spacing: -0.015em;
 }
 
-/* FOCUS RING — 2px --ring outline at a 2px offset, keyboard focus only, no glow. */
+/* FOCUS RING: 2px --ring outline at a 2px offset, keyboard focus only, no glow. */
 button:focus-visible,
 [role='button']:focus-visible,
 a:focus-visible,
@@ -485,7 +485,7 @@ select:focus-visible,
   }
 }
 
-/* CUSTOM SCROLLBAR — transparent track; 6px thumb in --scrollbar-thumb growing to 8px in
+/* CUSTOM SCROLLBAR: transparent track; 6px thumb in --scrollbar-thumb growing to 8px in
    --scrollbar-thumb-hover on hover (the transparent border + background-clip trick on WebKit). */
 * {
   scrollbar-width: thin;
@@ -514,7 +514,7 @@ select:focus-visible,
   border-width: 2px;
 }
 
-/* Sidebar logo strip — draws the 1px divider via ::after at bottom: -1px so it sits at the same
+/* Sidebar logo strip: draws the 1px divider via ::after at bottom: -1px so it sits at the same
    y as the topbar's appended border-bottom (nav has auto height + border-bottom; strip has
    explicit h-14 with border-box, which would put an inline border 1px higher). Fades on expand. */
 .sidebar-logo-divider {
@@ -537,7 +537,7 @@ select:focus-visible,
   opacity: 0;
 }
 
-/* CANVAS — the signed-in page ground: a faint dot grid behind the cards, like a
+/* CANVAS: the signed-in page ground: a faint dot grid behind the cards, like a
    sketchbook page. The one sanctioned pattern in the application; cards, the
    sidebar, the top bar and every overlay stay solid over it. The FAQ and
    sign-in pages share the same ground. */
@@ -594,7 +594,7 @@ select:focus-visible,
   }
 }
 
-/* SIDEBAR TRANSITION — defined in CSS so it's never re-set by React renders */
+/* SIDEBAR TRANSITION: defined in CSS so it's never re-set by React renders */
 [data-sidebar] {
   transition: width var(--motion-base) var(--ease-out);
 }
@@ -606,7 +606,7 @@ select:focus-visible,
   visibility: hidden;
 }
 
-/* SIDEBAR SCRIM — dims and blurs every layer under the expanded desktop sidebar
+/* SIDEBAR SCRIM: dims and blurs every layer under the expanded desktop sidebar
    (top bar z-50, content, footer). Sits one step under the sidebar (z-[60]).
    Never interactive: it only marks the layer the eye should ignore. */
 .sidebar-scrim {

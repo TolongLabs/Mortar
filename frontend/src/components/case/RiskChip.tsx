@@ -1,5 +1,5 @@
 /**
- * Risk chip — the financing-risk flag as a status pill, with a tooltip that
+ * Risk chip: the financing-risk flag as a status pill, with a tooltip that
  * explains the risk in plain words: monthly repayments compared with income,
  * the margin, the instalment, and the reasons. The trigger is a button so the
  * tooltip is reachable by keyboard focus.

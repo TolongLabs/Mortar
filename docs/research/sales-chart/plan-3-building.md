@@ -188,9 +188,9 @@ Note: with an odd `perFloor` the back row is one shorter; `col` for the back row
 
 **Interfaces:**
 
-- `SalesChartBuilding(props: { units: ChartUnit[]; lit: ReadonlySet<string> | null; selected: string | null; onSelect: (unit: ChartUnit) => void; onHover: (unit: ChartUnit | null) => void })` — the same props as `SalesChartGrid`; default export too, for `React.lazy`.
+- `SalesChartBuilding(props: { units: ChartUnit[]; lit: ReadonlySet<string> | null; selected: string | null; onSelect: (unit: ChartUnit) => void; onHover: (unit: ChartUnit | null) => void }`): the same props as `SalesChartGrid`; default export too, for `React.lazy`.
 - `sceneColors(read: (name: string) => string): Record<UnitState | 'ghost' | 'podium' | 'ink', string>` reads `--status-info`, `--status-positive`, `--status-warning`, `--status-danger`, `--status-signed`, `--card`, `--muted`, `--border`, `--foreground`.
-- `canUseWebGL(): boolean` — creates a canvas and asks for `webgl2`, then `webgl`; false on any throw.
+- `canUseWebGL(): boolean`: creates a canvas and asks for `webgl2`, then `webgl`; false on any throw.
 
 Scene, in `SalesChartBuilding.tsx`:
 

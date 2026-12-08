@@ -1,5 +1,5 @@
 /**
- * Sheet — a Dialog anchored to one edge of the screen, or floating above the
+ * Sheet: a Dialog anchored to one edge of the screen, or floating above the
  * bottom edge, for looking into a row without leaving the list. Same surface, overlay and focus trap as Dialog:
  * solid popover ground with the shared token-backed scrim behind it.
  */

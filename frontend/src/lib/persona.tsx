@@ -182,7 +182,7 @@ export function PersonaProvider({ children, initialPersona }: { children: ReactN
       try {
         window.localStorage.setItem(PERSONA_STORAGE_KEY, next)
       } catch {
-        // localStorage unavailable — the in-memory switch still applies
+        // localStorage unavailable: the in-memory switch still applies
       }
     },
     [setProfile]

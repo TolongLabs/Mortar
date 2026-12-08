@@ -1,5 +1,5 @@
 /**
- * UnitAutocompleteInput — Searchable dropdown input for selecting unsold project units.
+ * UnitAutocompleteInput: Searchable dropdown input for selecting unsold project units.
  *
  * Requirements:
  * - Drops down all units in the building range that have not been sold/booked yet.

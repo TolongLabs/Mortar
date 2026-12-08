@@ -1,5 +1,5 @@
 /**
- * Import route — bringing existing bookings into Mortar from a spreadsheet.
+ * Import route: bringing existing bookings into Mortar from a spreadsheet.
  * The sheet is read in the browser (`readSheetFile`, then `readBookingSheet`
  * from `@mortar/core`), every row is shown with what is wrong with it, and
  * only the ready rows are sent, as one batch, to `POST /api/bookings/import`.

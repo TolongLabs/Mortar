@@ -1,5 +1,5 @@
 /**
- * Drop zone — the file target for bringing a booking sheet into Mortar.
+ * Drop zone: the file target for bringing a booking sheet into Mortar.
  * Built to the spec's Drop Zone anatomy: 6px radius, dashed --input at rest,
  * a 2px --ring dashed edge while a file is over it, and a solid hairline once
  * a file is held. Replaces a native <input type="file">, which is banned.

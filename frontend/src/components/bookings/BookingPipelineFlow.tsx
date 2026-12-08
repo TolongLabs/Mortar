@@ -1,5 +1,5 @@
 /**
- * Who Holds Each Booking — Pipeline and holder filter strip.
+ * Who Holds Each Booking: Pipeline and holder filter strip.
  *
  * Visualizes the 5 milestones and holders:
  * 1. Buyer

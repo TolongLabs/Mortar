@@ -578,7 +578,7 @@ and to the expectations:
       trunk: 'rgb(32, 32, 32)',
 ```
 
-Run: `rtk bun run --cwd frontend test -- sceneColors` — Expected: FAIL.
+Run: `rtk bun run --cwd frontend test -- sceneColors`: Expected: FAIL.
 
 In `globals.css` `:root`, after the plan 5 model tokens, add:
 
@@ -634,7 +634,7 @@ In `sceneColors.ts`, extend the `SceneColors` key union with `'plinth' | 'ground
   trunk: '--model-trunk',
 ```
 
-Run: `rtk bun run --cwd frontend test -- sceneColors` — Expected: PASS.
+Run: `rtk bun run --cwd frontend test -- sceneColors`: Expected: PASS.
 
 - [ ] **Step 2: Draw the site**
 

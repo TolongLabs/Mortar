@@ -521,7 +521,7 @@ describe('POST /api/assistant', () => {
   })
 
   test('cites every booking the answer names, and only those a tool handed over', async () => {
-    // The model names a booking no tool returned. The words stay as written —
+    // The model names a booking no tool returned. The words stay as written.
     // only the link is withheld, so nothing dead is ever clickable.
     const gemini = scriptedFetch([
       { call: { name: 'get_case', args: { bookingId: 'BK-9001' } } },

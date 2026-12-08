@@ -1,5 +1,5 @@
 /**
- * Stat tile — the spec's KPI tile.
+ * Stat tile: the spec's KPI tile.
  * --card surface lifted by --shadow-card: an optional Lucide glyph beside the
  * Eyebrow label, the Display/Figure value, then a Body/Small caption. Alert
  * colours only the figure. An optional `exact` value shows in a tooltip

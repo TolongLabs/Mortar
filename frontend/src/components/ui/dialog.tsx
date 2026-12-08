@@ -37,7 +37,7 @@ const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        // z-[71] above the overlay. Solid popover surface with the overlay shadow —
+        // z-[71] above the overlay. Solid popover surface with the overlay shadow:
         // flat spec, no blur or gradient.
         'fixed left-[50%] top-[50%] z-[71] grid w-[calc(100vw-2rem)] max-w-lg max-h-[calc(100vh-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 overflow-y-auto rounded-md border border-border bg-popover p-6 shadow-[var(--shadow-overlay)] duration-[var(--motion-slow)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:slide-out-to-bottom-8 data-[state=open]:slide-in-from-bottom-8',
         className

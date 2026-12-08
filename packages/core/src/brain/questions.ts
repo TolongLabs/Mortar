@@ -8,7 +8,7 @@
  * bookings, expected signings and value at risk are deliberately absent: the
  * chase and forecast tiles already state them.
  *
- * Copy follows DESIGN.md Plain Language — desk words, no machine vocabulary —
+ * Copy follows DESIGN.md Plain Language, desk words, no machine vocabulary,
  * and answer prose is sentence case ending in a full stop.
  */
 import type { AskContext, AskQuestion, AskReply, CaseSummary, DocumentKind } from '../types'
@@ -70,7 +70,7 @@ const onlyRejected = (c: CaseSummary) =>
 const stalled = (c: CaseSummary) => isOpen(c) && c.stallReasons.length > 0
 /**
  * The legal waiting room: loan approved, SPA unsigned, not exited. Note these
- * two claims deliberately skip `isLive` — a case that has sat past the 30-day
+ * two claims deliberately skip `isLive`, a case that has sat past the 30-day
  * horizon is the one most worth naming, and `isLive` would drop exactly those.
  */
 const awaitingSpa = (c: CaseSummary) => c.stage === 'lo_issued' && c.daysSinceLoIssued !== null
@@ -205,7 +205,7 @@ export const ASK_QUESTIONS: AskQuestion[] = [
       const citations = cite(ctx, cases)
       return {
         text:
-          `${count(cases.length, 'booking')} are waiting on a document — ${joinList(kinds)}. ` +
+          `${count(cases.length, 'booking')} are waiting on a document: ${joinList(kinds)}. ` +
           `The quietest is ${unitOf(ctx, quietest.bookingId)}, with no update for ` +
           `${days(quietest.daysSinceEvidence)}.`,
         citations,
@@ -315,7 +315,7 @@ export const ASK_QUESTIONS: AskQuestion[] = [
       return {
         text:
           `${count(cases.length, 'booking')} were turned down with nothing else in flight, ` +
-          `${rmCompact(value)} in all. One rejection does not fail a booking — a financing review decides whether ` +
+          `${rmCompact(value)} in all. One rejection does not fail a booking; a financing review decides whether ` +
           'another panel bank can still take it.',
         citations,
         action: {

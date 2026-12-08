@@ -7,7 +7,7 @@
  */
 
 type ShotProps = {
-  /** Basename under /public/landing — the files are `<base>-light.webp` and `<base>-dark.webp`. */
+  /** Basename under /public/landing: the files are `<base>-light.webp` and `<base>-dark.webp`. */
   base: string
   /** Natural dimensions of the capture, for aspect ratio before load. */
   width: number

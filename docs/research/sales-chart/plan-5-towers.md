@@ -491,7 +491,7 @@ Run: `rtk bun run --cwd frontend test -- sceneColors` Expected: FAIL (available 
 In `frontend/src/globals.css`, after the Desk colours group in `:root`, add:
 
 ```css
-/* Model — the Sales Chart's Building view, a sales-gallery scale model.
+/* Model: the Sales Chart's Building view, a sales-gallery scale model.
      Muted, so a unit's status colour is always the loudest thing in it. */
 --model-structure: #f4f2ee;
 --model-glass: #c3ccd4;
@@ -501,7 +501,7 @@ In `frontend/src/globals.css`, after the Desk colours group in `:root`, add:
 and in `.dark`, after its Desk colours group:
 
 ```css
-/* Model — a night model: dark structure, so white SPA Signed units stand out. */
+/* Model: a night model: dark structure, so white SPA Signed units stand out. */
 --model-structure: #3b3a37;
 --model-glass: #2b3239;
 --model-podium: #262523;
@@ -1182,7 +1182,7 @@ export default SalesChartBuilding
 
 - [ ] **Step 3: Delete the old layout**
 
-Run: `rtk git rm frontend/src/components/sales-chart/buildingLayout.ts frontend/src/components/sales-chart/__tests__/buildingLayout.test.ts` Then: `rtk grep -rn "buildingLayout" frontend/src` — expect no hits.
+Run: `rtk git rm frontend/src/components/sales-chart/buildingLayout.ts frontend/src/components/sales-chart/__tests__/buildingLayout.test.ts` Then: `rtk grep -rn "buildingLayout" frontend/src`. Expect no hits.
 
 - [ ] **Step 4: Lint, types and tests**
 

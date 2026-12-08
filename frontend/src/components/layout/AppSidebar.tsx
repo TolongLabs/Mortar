@@ -73,7 +73,7 @@ function SectionHeading({
   )
 }
 
-/** Sidebar nav link — icon always at fixed w-8 center, label fades in on expand */
+/** Sidebar nav link: icon always at fixed w-8 center, label fades in on expand */
 function NavLink({
   to,
   icon: Icon,
@@ -271,7 +271,7 @@ export function AppSidebar({ mobileOpen = false, onMobileClose }: AppSidebarProp
         </div>
       </aside>
 
-      {/* Scrim — dims everything under the expanded desktop sidebar */}
+      {/* Scrim: dims everything under the expanded desktop sidebar */}
       <div className="sidebar-scrim" data-open={!collapsed} />
 
       {/* Mobile drawer (slide-in from left, always expanded labels) */}
@@ -280,7 +280,7 @@ export function AppSidebar({ mobileOpen = false, onMobileClose }: AppSidebarProp
         aria-hidden={!mobileOpen}
         inert={!mobileOpen}
       >
-        {/* Backdrop — same scrim look as the desktop sidebar's, but clickable */}
+        {/* Backdrop: same scrim look as the desktop sidebar's, but clickable */}
         <div onClick={onMobileClose} className="sidebar-scrim drawer-scrim" data-open={mobileOpen} />
         {/* Drawer panel */}
         <aside

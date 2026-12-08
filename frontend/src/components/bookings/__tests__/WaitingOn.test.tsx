@@ -83,7 +83,7 @@ describe('WaitingOnPanel', () => {
       expect.objectContaining({ bookingId: BOOKING.id, action: 'request_document' })
     )
 
-    // Recording the update the button just proposed changes the next move —
+    // Recording the update the button just proposed changes the next move,
     // same booking, so the panel keeps its React state (it is keyed by
     // booking id in BookingDetailPage), but the task on offer is a new one.
     rerender(<WaitingOnPanel booking={BOOKING} summary={WITH_BANK} referenceDate="2026-09-18" onChanged={noop} />)

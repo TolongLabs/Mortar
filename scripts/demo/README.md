@@ -24,7 +24,7 @@ slides/render.mjs ──► slide-sXX.png ─────────┘
 
 ## Provenance
 
-This harness was carried across from `~/CS/Layak/scripts/demo`, which was itself adapted from `TolongLabs/codenection-dev/scripts/demo` (earlier origin `TolongLabs/MakanLah`, August 2026). It is shared team tooling — a camera and dubber, not an application feature. Nothing in `scripts/demo/` ships to users.
+This harness was carried across from `~/CS/Layak/scripts/demo`, which was itself adapted from `TolongLabs/codenection-dev/scripts/demo` (earlier origin `TolongLabs/MakanLah`, August 2026). It is shared team tooling: a camera and dubber, not an application feature. Nothing in `scripts/demo/` ships to users.
 
 ---
 
@@ -239,10 +239,10 @@ python3 -m unittest discover -s tests -p 'test_*.py'   # pipeline tests (need ff
 - **CPU attention trap**: Fused paths in both Nano and the base model emit silent all-NaN audio on this host. `speak.py` disables MKL-DNN before every Chatterbox import and forces `SDPBackend.MATH`; keep those intact.
 - **Perth/setuptools compatibility**: `chatterbox-requirements.txt` pins `setuptools<81` because older Perth builds import `pkg_resources`. Do not loosen that bound without a voice smoke test.
 - **16-bit PCM audio**: Speech segments are 16-bit signed PCM WAVs; Python's `wave` module rejects 32-bit float (`unknown format: 3`).
-- **Beat deconfliction**: A beat marks when a moment appears, not how long the line about it takes. `schedule.py` may move a line only to clear prior speech, then fails if it would cross into the next visual beat — retime the capture or the slide seconds instead.
+- **Beat deconfliction**: A beat marks when a moment appears, not how long the line about it takes. `schedule.py` may move a line only to clear prior speech, then fails if it would cross into the next visual beat: retime the capture or the slide seconds instead.
 - **Pacing and scrolling**: Camera moves use constant-speed `requestAnimationFrame` interpolation from `motion.mjs`; do not restore `scrollIntoViewIfNeeded`. Beat intervals are floored against the measured Kokoro placeholder lines (see `MIN_BEAT_INTERVAL_MS` in `walk.mjs`), so each line finishes inside its own picture.
 - **16:10 to 16:9 canvas**: The capture viewport is 1440x900. It is scaled to 1728x1080 and padded to 1920x1080 with `DEMO_PAD` (`#ffffff`, matching Mortar's paper background).
 - **Subtitle layout**: Geist at `FontSize=10.5`, `MarginV=10`, translucent `BorderStyle=3` scrim, `Outline=0.75`; cards wrap at 36 characters over at most two rows.
-- **Slide subtitle clearance**: `slides/render.mjs` scales the deck canvas so no slide content can reach below `SUBTITLE_TOP` (852px) — the deck's own foot-lines would otherwise sit under the burned captions.
+- **Slide subtitle clearance**: `slides/render.mjs` scales the deck canvas so no slide content can reach below `SUBTITLE_TOP` (852px): the deck's own foot-lines would otherwise sit under the burned captions.
 - **Recording writes**: The walk creates a task, confirms two proposals and posts a message. Use a fresh disposable deployment for each capture, and never narrate beats that the audit marked `NOT FILMED`.
 - **Synthetic data only**: The buyer reply, banker message and all on-screen records are seeded fixtures. No real people or brands appear in the narration or the capture.

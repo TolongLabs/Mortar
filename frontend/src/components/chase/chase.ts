@@ -23,7 +23,7 @@ import { OWNER_ROLE_LABELS } from '@/components/case'
 
 /**
  * What each next action is called on screen: a verb a person says at work.
- * "Call The Banker", not "Chase Banker" — the user acts on the thing, the
+ * "Call The Banker", not "Chase Banker". The user acts on the thing, the
  * record type is ours (DESIGN.md Plain Language).
  *
  * `request_document` reads "Ask For The Missing Document" rather than "Ask For

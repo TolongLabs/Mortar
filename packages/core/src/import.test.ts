@@ -76,7 +76,7 @@ describe('cell readers', () => {
 describe('readBookingSheet', () => {
   it('finds the header under a title row and reads a clean row into a draft', () => {
     const cells: SheetCell[][] = [
-      ['Residensi Cahaya Muda — Bookings September'],
+      ['Residensi Cahaya Muda - Bookings September'],
       [],
       HEADER,
       ['a-12-03', 'Nur Aisyah Binti Kamal', '900514-00-0001', '+60 00-000 0001', 'RM 612,800', '2/9/2026', '8,500']
@@ -191,7 +191,7 @@ describe('readBookingSheet', () => {
 
   // Issue #M13: the XLSX reader hands a number-formatted IC column back as a
   // JS number, which has already dropped the leading zero by the time it
-  // reaches the sheet — the row must still read as the right MyKad.
+  // reaches the sheet: the row must still read as the right MyKad.
   it('reads a numeric IC cell missing its leading zero as the MyKad it is', () => {
     const reading = readBookingSheet(
       [HEADER, ['A-1', 'Lee', 50101145678, '012', '600000', '1/9/2026', '5000']],

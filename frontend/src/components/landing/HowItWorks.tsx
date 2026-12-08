@@ -1,5 +1,5 @@
 /**
- * "How It Works" — the landing's sticky scroll. A rail on the left holds the
+ * "How It Works": the landing's sticky scroll. A rail on the left holds the
  * section title and the four moment names; cards on the right carry a real
  * screenshot each and drive the rail's highlight as they cross the viewport's
  * middle band. Under 900px the rail goes static and the cards stack in order.
@@ -26,7 +26,7 @@ const MOMENTS: Moment[] = [
     width: 920,
     height: 620,
     title: 'The Stall Is Named',
-    body: 'Every morning the Today list holds the stalled bookings — the blocker in plain words, the financing risk, and Mortar AI’s suggested next action with its owner. Nothing waits to be noticed.',
+    body: 'Every morning the Today list holds the stalled bookings: the blocker in plain words, the financing risk, and Mortar AI’s suggested next action with its owner. Nothing waits to be noticed.',
     alt: 'A stalled booking on Today: unit, buyer, blocker and the suggested next action.',
     caption: 'One stalled booking on Today. Simulated data.'
   },
@@ -35,7 +35,7 @@ const MOMENTS: Moment[] = [
     width: 1848,
     height: 412,
     title: 'A Message Becomes A Proposal',
-    body: 'A banker’s message — English, Malay, Chinese or Manglish — is read by Mortar AI into a typed proposal: the event, the document, the owner, with a probability and a confidence. Nothing moves the case until a person confirms it.',
+    body: 'A banker’s message, English, Malay, Chinese or Manglish, is read by Mortar AI into a typed proposal: the event, the document, the owner, with a probability and a confidence. Nothing moves the case until a person confirms it.',
     alt: "A banker's message on a booking's evidence log, with Mortar AI's proposed reading beside it.",
     caption: 'A banker’s message, read by Mortar AI, awaiting confirmation. Simulated data.'
   },
@@ -65,7 +65,7 @@ export function HowItWorks({ className }: { className?: string }) {
   const cardsRef = useRef<HTMLDivElement>(null)
 
   // The step in the rail lights when its card crosses the viewport's middle
-  // band. IntersectionObserver only — no scroll listener.
+  // band. IntersectionObserver only: no scroll listener.
   useEffect(() => {
     const cards = cardsRef.current
     if (!cards || !('IntersectionObserver' in window)) return

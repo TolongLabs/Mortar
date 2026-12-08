@@ -1,5 +1,5 @@
 /**
- * Assumptions panel — every DEFAULT_ASSUMPTIONS entry with its value, source
+ * Assumptions panel: every DEFAULT_ASSUMPTIONS entry with its value, source
  * tag and source note, folded behind one control that names the count.
  * Marked as a placeholder until real company data calibrates it.
  */

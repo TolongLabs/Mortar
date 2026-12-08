@@ -1,7 +1,7 @@
 /**
  * Landing page tests. The page's interactive chrome is the FAQ accordion, the
- * waitlist form and the back-to-top control — the theme switch lives in the
- * app shell only — so it renders under MemoryRouter alone. jsdom has no
+ * waitlist form and the back-to-top control, the theme switch lives in the
+ * app shell only, so it renders under MemoryRouter alone. jsdom has no
  * matchMedia, so the pointer-bloom effect simply stands down.
  */
 import { describe, expect, it } from 'vitest'
@@ -22,7 +22,7 @@ describe('landing page', () => {
     expect(screen.getByRole('heading', { level: 1, name: /Booked Is Not Sold/ })).toBeTruthy()
   })
 
-  it('carries no theme switcher — that lives in the app shell only', () => {
+  it('carries no theme switcher: that lives in the app shell only', () => {
     renderLanding()
     expect(screen.queryByRole('button', { name: /theme/i })).toBeNull()
     expect(screen.queryByRole('radio')).toBeNull()

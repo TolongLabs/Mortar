@@ -1,5 +1,5 @@
 /**
- * Signals panel — Jev's read on the buyer from their messages: responsiveness
+ * Signals panel: Jev's read on the buyer from their messages: responsiveness
  * and hesitation as status chips with the source tag. The confidence sentence
  * sits in an InfoTooltip beside the heading.
  */
@@ -42,7 +42,7 @@ export function SignalsPanel({
   embedded = false
 }: {
   signals: BuyerSignals | null
-  /** `false` when the buyer has never messaged — Jev is never asked, so there is no read to show. */
+  /** `false` when the buyer has never messaged; Jev is never asked, so there is no read to show. */
   hasBuyerMessages: boolean
   /** The read is in flight and has not landed (or come from the snapshot) yet. */
   loading?: boolean

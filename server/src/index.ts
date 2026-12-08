@@ -5,9 +5,9 @@
  * three ways: with `TYPESAFE_API_KEY` against the real TypeSafe API; with no
  * key but `JEV_PROXY_URL` set, against a local Anthropic-Messages-compatible
  * model proxy (see `.env.example`); or, with neither, cache-only. Whichever
- * key or proxy secret is configured reaches the Jev service only — never the
+ * key or proxy secret is configured reaches the Jev service only: never the
  * browser, and never the log. `MORTAR_DEMO_RESET=off` (also `false`, `0` or
- * `no`, case-insensitively — see `isResetEnabled`) turns off demo data actions,
+ * `no`, case-insensitively, see `isResetEnabled`) turns off demo data actions,
  * as any server holding real data must.
  */
 import { SQL } from 'bun'
@@ -46,7 +46,7 @@ const jevProxyUrl = process.env.JEV_PROXY_URL
 // The last message from a live Jev call that failed, for `/api/health`.
 // `createJevService` swallows the error internally (falling back to the cache
 // or a neutral answer), so this only reaches outside code that builds the
-// `systemOne` client itself — which today is the proxy client below. Wiring
+// `systemOne` client itself, which today is the proxy client below. Wiring
 // the same tracking for TypeSafe API-key mode would mean constructing our own
 // `TypeSafeClient`, which needs `@typesafe-ai/sdk` as a real dependency of
 // this package rather than `@mortar/jev`'s; left out rather than reaching
@@ -102,7 +102,7 @@ const app = createApp({
   commit: process.env.RENDER_GIT_COMMIT || null,
   // The Ask panel's model. With no key the route answers 503 and the panel falls
   // back to its scripted answers, so the server still serves every desk. The
-  // key reaches this call and nothing else — not the browser, not the log.
+  // key reaches this call and nothing else: not the browser, not the log.
   // `||`, not `??`, because .env.example ships GEMINI_MODEL empty.
   assistant: {
     apiKey: process.env.GEMINI_API_KEY || null,

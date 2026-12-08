@@ -1,9 +1,9 @@
 /**
- * The landing's questions section — the five most worth answering, taken from
+ * The landing's questions section: the five most worth answering, taken from
  * the FAQ page. Collapsed by default; each row is a button that expands on
  * click, keyboard operable, with a "View All" route to the full list at /faq.
  * The section runs taller than the rest of the stack, and at desktop widths a
- * quiet motif — the kigumi joint as a construction sketch — sits to the right
+ * quiet motif, the kigumi joint as a construction sketch, sits to the right
  * of the cards. Under 1024px the motif folds away.
  */
 import { useId, useState } from 'react'
@@ -15,8 +15,8 @@ const QUESTIONS: { q: string; a: string[] }[] = [
   {
     q: 'What Is Mortar?',
     a: [
-      'Mortar is an internal operations tool for a property developer’s sales, loan and finance staff. It tracks every unit booking from the booking fee to the Sale & Purchase Agreement — the point where a unit is actually sold.',
-      'Bookings stall quietly — a rejected loan, a missing payslip, a buyer gone quiet — while the unit sits off the market. Mortar keeps one shared case record and surfaces every stall for a person to chase. This is a prototype: everything in it runs on simulated data.'
+      'Mortar is an internal operations tool for a property developer’s sales, loan and finance staff. It tracks every unit booking from the booking fee to the Sale & Purchase Agreement: the point where a unit is actually sold.',
+      'Bookings stall quietly, a rejected loan, a missing payslip, a buyer gone quiet, while the unit sits off the market. Mortar keeps one shared case record and surfaces every stall for a person to chase. This is a prototype: everything in it runs on simulated data.'
     ]
   },
   {
@@ -29,20 +29,20 @@ const QUESTIONS: { q: string; a: string[] }[] = [
     q: 'When Does A Booking Land On Today?',
     a: [
       'When it goes quiet. A live booking with no confirmed evidence for ten days is treated as stalled: its stage pill reads Unknown, the blocker is named in plain words, and the Today list holds it for the right desk.',
-      'The limits are defaults listed on the forecast page’s assumptions panel — placeholders to calibrate on company data. Mortar AI suggests the next action and owner for each stalled case.'
+      'The limits are defaults listed on the forecast page’s assumptions panel: placeholders to calibrate on company data. Mortar AI suggests the next action and owner for each stalled case.'
     ]
   },
   {
     q: 'What Does Mortar AI Do?',
     a: [
-      'Mortar AI reads your messages for you. Paste a buyer’s or banker’s message — English, Malay, Chinese or Manglish — and it proposes what happened, such as Documents Requested for a payslip, with a probability and a confidence. It also suggests next actions on Today and ranks the staff playbooks by fit.',
+      'Mortar AI reads your messages for you. Paste a buyer’s or banker’s message, English, Malay, Chinese or Manglish, and it proposes what happened, such as Documents Requested for a payslip, with a probability and a confidence. It also suggests next actions on Today and ranks the staff playbooks by fit.',
       'Mortar AI only proposes. A person confirms, disputes or dismisses every suggestion before it moves a case, and anything under 60% confidence is flagged Needs Review. The forecast is calculated from recorded case outcomes.'
     ]
   },
   {
     q: 'How Does The Forecast Work?',
     a: [
-      'It counts signed SPAs, not bookings. A booking is a promise; only a signed SPA — with 10% of the price due on signing — makes the unit sold. The headline is expected signings within 30 days of booking, with a range around it.',
+      'It counts signed SPAs, not bookings. A booking is a promise; only a signed SPA, with 10% of the price due on signing, makes the unit sold. The headline is expected signings within 30 days of booking, with a range around it.',
       'Each live booking is weighted by its stage and financing risk, the stage conversion rates and their sample sizes sit beside the figure, and an accuracy check against the book’s own history is on the same page.'
     ]
   }

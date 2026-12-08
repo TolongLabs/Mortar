@@ -1,6 +1,6 @@
 /**
  * Jev wiring for the server. `DbJevCache` is the `JevCache` contract backed by
- * the `jev_answers` table — W3 passes it to `createJevService`. Until that
+ * the `jev_answers` table. W3 passes it to `createJevService`. Until that
  * package lands, `unavailableJevService` stands in and answers every job with
  * `source: 'unavailable'`, so routes and tests exercise the fallback path.
  */

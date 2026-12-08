@@ -1,10 +1,10 @@
 /**
- * Legal page — the Legal Admin home desk. Everything sitting between loan
+ * Legal page: the Legal Admin home desk. Everything sitting between loan
  * approval and a signed SPA: how long it has sat, which panel firm has it, and
  * what it is holding up.
  *
  * This desk exists because the stretch it covers was measured nowhere. The
- * loan side is well instrumented — outstanding documents, undecided banks — but
+ * loan side is well instrumented, outstanding documents, undecided banks, but
  * a case that reaches `lo_issued` and stops had no clock on it at all, and the
  * longest-sitting ones were hidden behind the forecast's 30-day horizon.
  */

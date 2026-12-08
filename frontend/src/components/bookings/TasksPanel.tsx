@@ -1,5 +1,5 @@
 /**
- * Tasks panel — the case's open and completed follow-up tasks, each with its
+ * Tasks panel: the case's open and completed follow-up tasks, each with its
  * owner, due date and origin. Complete opens the task's close-out in place:
  * what happened, then the update recorded or a next date. A completed task
  * shows what its close-out said.

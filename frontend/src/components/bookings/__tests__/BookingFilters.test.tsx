@@ -21,7 +21,7 @@ describe('BookingFilters', () => {
     expect(within(menu).getByRole('checkbox', { name: 'Disbursed' })).toBeTruthy()
     expect(within(menu).getByRole('checkbox', { name: 'Cancelled' })).toBeTruthy()
     expect(within(menu).getByRole('checkbox', { name: 'Lapsed' })).toBeTruthy()
-    // Only reachable through the Active tab — must not appear while Closed is showing.
+    // Only reachable through the Active tab; must not appear while Closed is showing.
     expect(within(menu).queryByRole('checkbox', { name: 'Booked' })).toBeNull()
   })
 

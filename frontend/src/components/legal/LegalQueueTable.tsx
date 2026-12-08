@@ -1,5 +1,5 @@
 /**
- * The SPA execution queue — every case sitting between loan approval and a
+ * The SPA execution queue: every case sitting between loan approval and a
  * signed SPA, longest wait first. Rows navigate to the case page, and each
  * carries the one update a legal admin makes on it most, so the case page is
  * never in the way.
@@ -17,7 +17,7 @@
  * carries the only emphasis in the row: past the stall threshold it turns
  * danger-coloured. In the set-but-unsigned queue, an appointment whose date
  * has passed says so in the danger tone, because that is the case to chase.
- * Everything else stays plain text, per DESIGN.md Screen Density — a pill on
+ * Everything else stays plain text, per DESIGN.md Screen Density: a pill on
  * every row would discriminate between nothing.
  */
 

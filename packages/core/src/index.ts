@@ -2,7 +2,7 @@
  * The `@mortar/core` surface: the domain contract, the seeded simulation and
  * case rules, who holds the ball on a case, booking sheet intake, the Jev
  * helpers, the Ask question set, and the demo fixtures.
- * Resolves straight to source — there is no build step.
+ * Resolves straight to source; there is no build step.
  */
 export type * from './types'
 export * from './profiles'

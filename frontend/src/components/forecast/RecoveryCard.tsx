@@ -5,7 +5,7 @@
  * bank. Cases that did resubmit signed often enough to be worth the effort, so
  * the recoverable figure is that rate applied to the ones nobody resubmitted.
  *
- * The sample behind the rate is small — single digits — so the estimate is
+ * The sample behind the rate is small, single digits, so the estimate is
  * never shown as a bare number. The Wilson interval sits beside it in the same
  * type size, and the live list below turns the claim into work someone can do
  * this afternoon rather than a figure in a deck.
@@ -80,7 +80,7 @@ export function RecoveryCard({ leakage }: { leakage: Leakage }) {
         <p className="text-xs text-muted-foreground">
           {r.missedUnits} &times; {formatPercent(r.secondBankRate)} = {r.recoverableUnits} units, or{' '}
           {formatRm(r.recoverableValueRm)}. The rate comes from {r.secondBankSample} resolved cases, which is a small
-          sample — read the range, not the single figure.
+          sample: read the range, not the single figure.
         </p>
 
         {r.liveBookingIds.length > 0 ? (

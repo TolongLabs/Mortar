@@ -2,7 +2,7 @@
  * The database module. One `Database` interface for every route handler, backed
  * by Bun's built-in `SQL` client on `DATABASE_URL`; tests substitute an
  * in-memory fake. Every function here maps rows to contract types via
- * `mappers.ts` — handlers never see snake_case.
+ * `mappers.ts`: handlers never see snake_case.
  */
 import { SQL } from 'bun'
 import { cacheSnapshot, forgetOnWrite } from './snapshot-cache'
@@ -172,7 +172,7 @@ export interface Database extends DocumentStore {
    * on") or is blocked until this transaction ends and then fails its own
    * foreign key check, rather than being cascade-deleted after its own 200.
    * Stamps the import as undone by `undoneBy` at `undoneAt` and records a
-   * `removed` snapshot of each booking (id, unit, project, buyer name, price —
+   * `removed` snapshot of each booking (id, unit, project, buyer name, price,
    * no IC or phone); the import row itself stays. `null` when the import does
    * not exist or was already undone; throws `ImportMovedOnError` naming the
    * bookings that have moved on.
@@ -197,7 +197,7 @@ export interface Database extends DocumentStore {
   ): Promise<Task | null>
   /** Latest `jev_answers` rows for `extract`, `next_action` and `signals`, for the snapshot. */
   latestJevAnswers(): Promise<JevAnswerRow[]>
-  /** Total stored `jev_answers` rows — the real count behind the settings figure. */
+  /** Total stored `jev_answers` rows: the real count behind the settings figure. */
   jevAnswerCount(): Promise<number>
   /** Exact-hash cache read, else the latest answer for the subject with `stale: true`. */
   jevGet(
@@ -475,7 +475,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
 
     // One summarizeCases pass for the whole snapshot, then compare each
     // next_action/signals answer's stored hash against the hash of the
-    // subject's current state — the same job state builders and question
+    // subject's current state: the same job state builders and question
     // version the live jobs.ts path hashes, so a match here means the cached
     // answer is still what Jev would say today. extract is keyed by an
     // immutable message, so a cached extraction can never go stale.
@@ -866,7 +866,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
         // one already used, pointing the old import's `booking_ids` (and its
         // `removed` snapshot) at a different buyer. `imports.booking_ids`
         // keeps every id an import ever assigned, undone or not (it is never
-        // deleted — see `imports` in schema.sql), so the floor is the higher
+        // deleted, see `imports` in schema.sql), so the floor is the higher
         // of the two.
         const rows = await tx`select greatest(
             140,
@@ -946,7 +946,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
         // staff update that references one of these ids either finishes and
         // commits first (this select then blocks until it does, and sees it
         // in the check below) or starts after this lock and blocks on its own
-        // foreign key check until this transaction ends — at which point the
+        // foreign key check until this transaction ends: at which point the
         // booking is gone and that insert fails with a foreign key violation
         // instead of the row being cascade-deleted out from under a request
         // that already got a 200 (the catch-all in app.ts turns that failure

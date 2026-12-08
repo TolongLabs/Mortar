@@ -6,8 +6,8 @@
  * rule-based move from `ballInCourt`. One booking could end up with two open
  * tasks for two different people.
  *
- * This module picks the rule-based move as the default — it is the answer the
- * app can always produce, from the same summary the stall rules read — and
+ * This module picks the rule-based move as the default, since it is the answer the
+ * app can always produce, from the same summary the stall rules read, and
  * keeps Jev's action as an alternative only when the two actually differ. The
  * rules in `@mortar/core` are untouched; this only decides which one leads and
  * what a button raises when a person picks the other.

@@ -1,5 +1,5 @@
 /**
- * Applications card — the booking's bank applications with their derived
+ * Applications card: the booking's bank applications with their derived
  * status (submitted, documents pending, approved, rejected, withdrawn).
  */
 

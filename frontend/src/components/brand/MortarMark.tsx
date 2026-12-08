@@ -1,7 +1,7 @@
 /**
  * Mortar "Kigumi Joint" brand mark.
  *
- * Inline SVG — no image asset, so it works in both themes and at any size.
+ * Inline SVG: no image asset, so it works in both themes and at any size.
  * The two interlocking uprights and the joint inherit `currentColor`; wrap in
  * `text-foreground` to follow light/dark mode. The crosspiece carries the fixed
  * brand colour, Mortar's original orange, in both themes. `role="img"` +

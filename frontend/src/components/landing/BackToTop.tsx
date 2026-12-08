@@ -1,6 +1,6 @@
 /**
  * Back-to-top control, fixed bottom right. The hero is sticky, so it never
- * leaves the viewport — "the hero is out of view" is measured by scroll
+ * leaves the viewport: "the hero is out of view" is measured by scroll
  * position instead: the button appears once the stack has covered the hero,
  * and stays out of the tab order while hidden. Under reduced motion it jumps
  * rather than scrolling smoothly.

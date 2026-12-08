@@ -1,5 +1,5 @@
 /**
- * Update pill — the review status of a case event, or how current a case's
+ * Update pill: the review status of a case event, or how current a case's
  * updates are (`fresh` / `unknown`, for the list's Last Update column).
  * Wording follows DESIGN.md Plain Language: no "evidence", no "provisional".
  */

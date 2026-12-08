@@ -1,5 +1,5 @@
 /**
- * Stage pill — a booking's pipeline stage as a status pill.
+ * Stage pill: a booking's pipeline stage as a status pill.
  * Terminal exits (cancelled, lapsed) read danger; the rest follow the
  * spec's status words (Booked, With Bank, SPA Signed).
  */

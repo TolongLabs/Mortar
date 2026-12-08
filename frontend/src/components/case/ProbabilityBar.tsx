@@ -1,5 +1,5 @@
 /**
- * Probability bar — a signing probability as a thin meter plus its whole
+ * Probability bar: a signing probability as a thin meter plus its whole
  * percentage. Ink fill by default; pass `tone` to bind a status solid.
  */
 

@@ -878,13 +878,13 @@ describe.skipIf(!TEST_DATABASE_URL)('database integration', () => {
     test('undoImport locks its bookings before checking whether they moved on, not just before the eventual delete', async () => {
       // A blind concurrent race (fire undoImport and a racing insert together
       // and hope to land inside the old window) is too fast and too flaky in
-      // practice — `undoImport`'s final `delete from bookings` needs the same
+      // practice, `undoImport`'s final `delete from bookings` needs the same
       // kind of lock a racing insert's foreign key check does, so the two
       // block on each other eventually either way. What the fix changes is
       // *when* undo joins that queue: with the fix, undo queues immediately
       // (its own `select ... for update`), before its moved-on check runs; without
       // it, undo's moved-on check is a plain select that never waits, so undo
-      // races straight through and only queues later, at the delete — giving
+      // races straight through and only queues later, at the delete, giving
       // a racing insert every chance to land first, be cascade-deleted, and
       // still have already told its caller "200".
       //
@@ -892,7 +892,7 @@ describe.skipIf(!TEST_DATABASE_URL)('database integration', () => {
       // insert's own FK check would), starts both undo and a real insert
       // referencing it while the hold is up, then releases: with the fix,
       // undo is already queued for the very same lock, so it and the insert
-      // are strictly ordered — one wins outright, the other is refused or
+      // are strictly ordered: one wins outright, the other is refused or
       // fails cleanly, but never both "succeed" with the row now missing.
       const [booking] = await db.importBookings(batch('I'), [draft('T-60')], booked('I'))
 

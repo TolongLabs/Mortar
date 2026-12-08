@@ -16,7 +16,7 @@ export function addDays(isoDate: string, days: number): IsoDate {
   return d.toISOString().slice(0, 10)
 }
 
-/** `1 day` / `2 days` — drop the plural s on a value of one. */
+/** `1 day` / `2 days`: drop the plural s on a value of one. */
 export function formatAssumptionValue(a: Assumption): string {
   const unit = a.value === 1 && a.unit.endsWith('s') ? a.unit.slice(0, -1) : a.unit
   return `${a.value} ${unit}`

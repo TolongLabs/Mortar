@@ -62,7 +62,7 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 /**
  * A real calendar day as `YYYY-MM-DD`; `2026-02-30` fails, where `Date.parse`
  * alone would roll it over. Year `0000` (1 BC in the proleptic calendar) is
- * refused too — nothing in the business predates year 1.
+ * refused too: nothing in the business predates year 1.
  */
 export function isIsoDate(value: unknown): value is string {
   if (typeof value !== 'string' || !ISO_DATE.test(value)) return false
@@ -96,7 +96,7 @@ export function detectLanguage(text: string): Language {
 const RESET_DISABLED_VALUES = new Set(['off', 'false', '0', 'no'])
 /**
  * Whether `MORTAR_DEMO_RESET` leaves the demo reset on: `off`, `false`, `0`
- * and `no`, case-insensitively, turn it off; anything else — including unset —
+ * and `no`, case-insensitively, turn it off; anything else, including unset,
  * leaves it on. A pure parse of the raw env value, so the boot seed and
  * `POST /api/admin/reset` agree and the rule is testable without a process.
  */

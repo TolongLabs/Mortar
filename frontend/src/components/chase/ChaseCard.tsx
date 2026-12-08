@@ -1,5 +1,5 @@
 /**
- * Chase row — one stalled live booking in Today's worklist.
+ * Chase row: one stalled live booking in Today's worklist.
  *
  * Read across, it answers three questions in order: which booking (unit, buyer
  * and ID, which open the case panel), what blocks it (the first specific

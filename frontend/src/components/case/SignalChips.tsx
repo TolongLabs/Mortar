@@ -1,5 +1,5 @@
 /**
- * Signal chips — Jev's read on the buyer: responsiveness and hesitation as a
+ * Signal chips: Jev's read on the buyer: responsiveness and hesitation as a
  * pair of status pills, with a Tooltip (as `RiskChip` carries one) naming
  * where the read comes from and how to update it (issue #21). Scores are 0–2
  * and clamped in case a model answers out of range. With no messages yet

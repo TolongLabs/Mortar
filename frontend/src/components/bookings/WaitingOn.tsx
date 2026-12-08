@@ -1,5 +1,5 @@
 /**
- * Waiting On — who holds the ball on a case and the move that unblocks it,
+ * Waiting On: who holds the ball on a case and the move that unblocks it,
  * from `ballInCourt` in `@mortar/core`. Three pieces share it:
  *
  * - `WaitingOnCell`: the ledger cell. Plain text while the case is moving; a

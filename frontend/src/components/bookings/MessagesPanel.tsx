@@ -1,5 +1,5 @@
 /**
- * Messages panel — the case's message log, each message with Jev's proposal
+ * Messages panel: the case's message log, each message with Jev's proposal
  * on one line: what Jev suggests, the document and who it lands on, and how
  * sure Jev is in words, with the Needs Review marker under the 0.6 threshold,
  * the JevTag source line, and Confirm, Dispute and Dismiss actions on the
@@ -72,7 +72,7 @@ const EXTRACTED_EVENT_KIND: Partial<Record<ExtractedEvent, EventKind>> = {
 /**
  * The proposal event attached to a message: the newest one still standing that
  * records Jev's extraction. An event linked to the message but recording a
- * different claim — say a story `booked` — never passes for its proposal, so
+ * different claim, say a story `booked`, never passes for its proposal, so
  * the extraction is not dressed in another event's status.
  */
 function currentProposal(events: CaseEvent[], messageId: string, extraction: Extraction | null): CaseEvent | null {
@@ -381,7 +381,7 @@ export function MessagesPanel({
   applications: readonly LoanApplication[]
   reviewer: string
   onChanged: () => Promise<void>
-  /** Rendered under the list — the Add Message form. */
+  /** Rendered under the list: the Add Message form. */
   footer?: ReactNode
 }) {
   return (

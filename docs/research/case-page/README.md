@@ -1,4 +1,4 @@
-# Mortar Case Page — A Decision, Then The Record
+# Mortar Case Page: A Decision, Then The Record
 
 **Recommendation:** Make `/bookings/:id` a case summary with four working views. Lead with the external party holding the case and the internal person who acts next. Put an illustrated, evidence-aware journey directly below that decision. Default to Overview; keep Messages, History and Tasks one click away.
 
@@ -8,11 +8,11 @@ This is a design handoff and a static preview, not a change to the Mortar reposi
 
 I read `docs/DESIGN.md`, `docs/PRODUCT.md`, `docs/research/ui-triage/README.md`, `BookingDetailPage.tsx`, its bookings/case components and their local dependencies, and the page history. Paths below are relative to `/home/user/Documents/Mortar`.
 
-| Revision                            | What Actually Changed                                                                                                                                                    | What To Preserve / What Remains                                                                                                                                           |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `07880c4` — Rebalance The Case Page | Moved applications into the right rail; reduced no-update AI readings; exposed rerun on hover/focus; folded low-fit guidance; put buyer certainty in a tooltip.          | Preserve concise readings and progressive disclosure. Balancing column heights did not establish a reading order.                                                         |
-| `0f17ec0` — A Quieter Case Page     | Replaced header pills with one sentence; collapsed both forms; removed probability bars; showed one guidance result; folded full history; added recording to quick view. | Preserve closed forms, words instead of scores, and the history audit. A long sentence still contains several competing questions. The track card still pushes work down. |
-| `213b309` — One Shared Case Sheet   | Shared the default next action and its differing AI alternative across contexts; changed document action labels; connected the open case to the assistant.               | Preserve `nextStepFor`, `stepToTask` and shared case context. Do not create a second action engine for this redesign.                                                     |
+| Revision                           | What Actually Changed                                                                                                                                                    | What To Preserve / What Remains                                                                                                                                           |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `07880c4`: Rebalance The Case Page | Moved applications into the right rail; reduced no-update AI readings; exposed rerun on hover/focus; folded low-fit guidance; put buyer certainty in a tooltip.          | Preserve concise readings and progressive disclosure. Balancing column heights did not establish a reading order.                                                         |
+| `0f17ec0`: A Quieter Case Page     | Replaced header pills with one sentence; collapsed both forms; removed probability bars; showed one guidance result; folded full history; added recording to quick view. | Preserve closed forms, words instead of scores, and the history audit. A long sentence still contains several competing questions. The track card still pushes work down. |
+| `213b309`: One Shared Case Sheet   | Shared the default next action and its differing AI alternative across contexts; changed document action labels; connected the open case to the assistant.               | Preserve `nextStepFor`, `stepToTask` and shared case context. Do not create a second action engine for this redesign.                                                     |
 
 The earlier triage explicitly kept all tracks visible and deferred phones. This brief supersedes both decisions. Keeping the three tracks permanently expanded is the biggest remaining layout cost. This round changes the page hierarchy, while keeping their records intact.
 
@@ -33,12 +33,12 @@ The earlier triage explicitly kept all tracks visible and deferred phones. This 
 
 ## 2. The First Five Seconds
 
-| Persona                   | Why They Open A Full Case                                    | The First Answer For BK-9002                                                                                                                     | Next Reach                                                                                                           |
-| ------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| Sales Admin — Nurul Aina  | A buyer asks for progress, or the Today queue flags a stall. | This is Hafiz’s B-08-05. Crestline is deciding. No update for eight days. Tan Mei Ling owns the bank follow-up.                                  | Record An Update or Paste A Message; Buyer Response on Overview.                                                     |
-| Loan Admin — Tan Mei Ling | A banker replies, or a pending application needs chasing.    | Crestline is the live application; Bernard Lim is the banker. Malayan Trust rejected the first attempt. Call the banker.                         | Add Task; Messages for the actual wording and proposal review.                                                       |
-| Legal Admin — Arvind Raj  | Check readiness for handoff, schedule or record signing.     | Loan approval has not been confirmed. Zainal & Co is assigned. No legal event is recorded.                                                       | Record An Update; History, with Legal available as a track filter.                                                   |
-| Manager — Robert Khoo     | Understand the blockage and who will move it.                | RM 620,000 remains booked, not signed. The case is 17 days old, with eight days of silence. Loan Admin owns the next action; no task exists yet. | Add Task under existing permissions; History for the audit. Financing risk is a separate fact, not the stall itself. |
+| Persona                  | Why They Open A Full Case                                    | The First Answer For BK-9002                                                                                                                     | Next Reach                                                                                                           |
+| ------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| Sales Admin: Nurul Aina  | A buyer asks for progress, or the Today queue flags a stall. | This is Hafiz’s B-08-05. Crestline is deciding. No update for eight days. Tan Mei Ling owns the bank follow-up.                                  | Record An Update or Paste A Message; Buyer Response on Overview.                                                     |
+| Loan Admin: Tan Mei Ling | A banker replies, or a pending application needs chasing.    | Crestline is the live application; Bernard Lim is the banker. Malayan Trust rejected the first attempt. Call the banker.                         | Add Task; Messages for the actual wording and proposal review.                                                       |
+| Legal Admin: Arvind Raj  | Check readiness for handoff, schedule or record signing.     | Loan approval has not been confirmed. Zainal & Co is assigned. No legal event is recorded.                                                       | Record An Update; History, with Legal available as a track filter.                                                   |
+| Manager: Robert Khoo     | Understand the blockage and who will move it.                | RM 620,000 remains booked, not signed. The case is 17 days old, with eight days of silence. Loan Admin owns the next action; no task exists yet. | Add Task under existing permissions; History for the audit. Financing risk is a separate fact, not the stall itself. |
 
 Keep the same structure for all personas. Do not make tabs jump when the profile changes. Respect existing access scoping and task-status permissions. If a persona cannot perform an action, preserve the context and explain that specific restriction beside the action; do not claim buyer-data masking that does not exist.
 
@@ -84,7 +84,7 @@ The journey return-path control is an additional shortcut: it opens History with
 
 The mockup uses existing semantic colors as custom properties. Tailwind CDN and Google Fonts are for this artifact only. Production continues to use local tokens and existing components. No marketing typography, gradient, illustration wash or arbitrary accent.
 
-### Desktop — 1440px
+### Desktop: 1440px
 
 ```text
       64px fixed sidebar              56px fixed top bar
@@ -141,7 +141,7 @@ The container calculation is: remaining canvas = 1376; centered container = 1280
 
 The ASCII drawing is schematic vertically. Exact sizing is content-driven. Header: 24px identity gap to summary. Summary: 24px padding and 32px inter-column gap. Journey: 20px top / 24px sides / 16px bottom. The 1166px inner map is 240px tall. Five 64px drawings share one ground line; both text rows share fixed baselines. Road bends remain between stations. A 44px-wide return branch passes through the gap between the Documents and Loan Submitted labels; its single-line flag sits below those labels. The journey footer has 12px top padding. At 720–959px reserve a two-line station-name row and use a 260px map; art stays 64px. Below 720px the journey uses normal document flow. When the review URL pins desktop details below a station, the mockup reserves their measured height, so they do not cover the next view. No fixed card height and no vertical blank space reserved for an empty track.
 
-### Phone — 390px
+### Phone: 390px
 
 ```text
 ┌──────────────────────────────────────┐
@@ -223,7 +223,7 @@ The journey is **milestones, not percent complete and not five exclusive workflo
 
 Do not build this from `progressFromKinds` alone. That function is intentionally a coarse count and paints earlier milestones complete when a later event exists. The new view model needs individual confirmed events, per-application histories, outstanding documents, derived case state, reference date and `ballInCourt`. It is a presentation derivation, not a replacement business rules engine.
 
-### Anatomy — Final Illustrated Roadmap
+### Anatomy: Final Illustrated Roadmap
 
 The road stays gently drawn, but its stations now share one ground line. Both label rows are aligned for scanning. The rejection branch is a narrow return off the road, with no stroke passing through a station label.
 
@@ -265,10 +265,10 @@ The frozen case reference date is **18 Sep 2026**, inferred consistently from 1 
 | Stop           | Surface                           | Hover / Focus / Tap Details                                                                                                                                                                                                                                                 |
 | -------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Booked         | Done; 1 Sep 2026                  | Event `EV-9002-1`; occurred 1 Sep 11:00, recorded 11:05; Nurul Aina reported and verified; note “Booking confirmed”; linked `MSG-9002-1` at 14:10. Two calendar days to first submission. The later message time is not silently made the booking time.                     |
-| Documents      | Receipt Not Recorded              | No confirmed `documents_received` event or date. Tan Mei Ling owns the loan paperwork. Buyer’s 1 Sep message mentions payslips and bank statement. Extraction proposes a payslip receipt but has no matching recorded receipt event. Duration is —.                         |
+| Documents      | Receipt Not Recorded              | No confirmed `documents_received` event or date. Tan Mei Ling owns the loan paperwork. Buyer’s 1 Sep message mentions payslips and bank statement. Extraction proposes a payslip receipt but has no matching recorded receipt event. Duration is not recorded.              |
 | Loan Submitted | Done; 10 Sep 2026 · Resubmitted   | Crestline, `APP-9002-2`; `EV-9002-4`, occurred 10 Sep 16:15, recorded 16:30; Tan Mei Ling reported and verified; linked Bernard Lim message. First submission: Malayan Trust, 3 Sep 10:00; rejection 8 Sep 11:20, five calendar days; resubmission two calendar days later. |
 | Loan Approved  | Current target; Awaiting Decision | No approval date. Bernard Lim at Crestline holds decision; Tan Mei Ling follows up. Last confirmed event 10 Sep. Eight calendar days since second submission; stall reason is No Update For 8 Days. Do not label it approved or nine working days late.                     |
-| SPA Signed     | Upcoming                          | No appointment, signing date or legal event. Assigned firm Zainal & Co. Reporter, verifier and duration — until recorded. Legal activity can still be logged before bank approval.                                                                                          |
+| SPA Signed     | Upcoming                          | No appointment, signing date or legal event. Assigned firm Zainal & Co. Reporter, verifier and duration, until recorded. Legal activity can still be logged before bank approval.                                                                                           |
 
 ### Loops And Parallel Applications
 
@@ -290,7 +290,7 @@ The ordered list contains exactly five milestones. Illustrations, ground marks a
 
 On first load only, draw the already-travelled centerline once over 560ms with ease-out (hard maximum 600ms), using normalized `pathLength=1` and stroke-dashoffset 1→0. Its endpoints and state are final from first paint; this is an entrance, not simulated operational progress. Do not replay it on hover, tab changes or opening a panel. `prefers-reduced-motion: reduce` disables the entrance completely and renders the final route immediately. Marker, artwork, detour and future road remain static. Interaction opacity changes may use 120ms. Never pulse, bounce or loop. On a saved update, change the specific affected state and announce a brief `aria-live="polite"` sentence. The floating panel uses 250ms entry; reduced motion removes translation and keeps at most a 120ms fade.
 
-### Exact Visual Assets — Chosen Ink Family
+### Exact Visual Assets: Chosen Ink Family
 
 **Choose the ink-drawing direction, rendered as inline SVG in production.** Round 2 used the image generation tool to create a three-direction board: Ink Engravings, Flat Duotone and Matte Objects. The first direction best fits the ledger: it gives each milestone a tangible subject while remaining monochrome. The duotone direction makes low-value objects too emphatic; matte clay imports a lighting/material system the rest of Mortar does not use. The selected final drawings simplify the board’s line work and remove its background, lettering and ambient shadows.
 
@@ -325,70 +325,70 @@ For closed cases, terminate the travelled route immediately after the last reach
 
 These entries use DESIGN.md’s Purpose / Anatomy / States And Tokens / Rules structure.
 
-### Case Header — Revised
+### Case Header: Revised
 
 - **Purpose:** Identify the record and expose the two ways staff add information.
 - **Anatomy:** Unit in Mono/Data and project in Body/Small; stage pill; buyer Display/Page 24/32; price/date Body/Small. Right-aligned pair of 36px Secondary buttons. 24px separation from summary.
 - **States And Tokens:** Existing stage tones. Long names wrap. Closed cases retain identity and replace current-state wording. Use `.case-header h1` at 24px/32px, weight 600: class specificity must win over the CDN/reset’s `h1 { font-size: inherit }` rule. Unit and stage remain on the line above, price/date below. Error refresh banners keep the last good data visible.
 - **Rules:** No owner paragraph, repeated stall sentence or 32px title. Keep the production header’s outstanding-document functionality in the summary, not in hidden details. Currency in a header sentence uses tabular numerals; numeric ledger columns remain right-aligned.
 
-### Case Summary — Revised WaitingOnPanel
+### Case Summary: Revised WaitingOnPanel
 
 - **Purpose:** Answer who holds the case, what they owe, and who must act internally.
 - **Anatomy:** One Card. First row: two equal areas, 24px padding, 32px gap. Left has 40px neutral bank plate and wait text. Right has next-step label, 16/24 action, Role Label, Add Task, What To Do and open-task count. Journey is the lower region, separated by a 1px border.
 - **States And Tokens:** Stalled uses a danger pill and the actual reason. Normal wait uses neutral prose. An outstanding document uses warning only for the obligation. Add Task follows existing idle / adding / added / error behavior.
 - **Rules:** `nextStepFor` and `stepToTask` remain the sources. In the API implementation, prevent duplicate submissions while adding; show an existing matching open task rather than creating duplicates. A differing AI alternative remains one muted sentence, attributed to Mortar AI, with a Secondary “Use This Action” control. Do not make it a second large recommendation card. On phones, the person’s name sits below the Role Label rather than disappearing.
 
-### Booking Journey — New Full Variant
+### Booking Journey: New Full Variant
 
 - **Purpose:** Explain achieved, awaited and unrecorded milestones, including bank attempts.
 - **Anatomy:** Five 64px illustrated stations with aligned name/date baselines, a low-amplitude road, a static You Are Here flag, semantic nodes, and the narrow pre-submission detour. Phone details expand in flow. No boxed icon plates or renderer switch.
 - **States And Tokens:** Done / Current / Stalled / Upcoming / Record Missing / Reopened / Closed / Signed. Ink paths; status words use the existing tones.
 - **Rules:** Compact table tracker remains unchanged. No percentages. Never convert the highest achieved milestone into fictitious dates or receipts at earlier stops.
 
-### Case Views — New
+### Case Views: New
 
 - **Purpose:** Separate work modes without removing access to the record.
 - **Anatomy:** Overview / Messages N / History N / Tasks N. Label/Default 14/20 desktop; Body/Small 13/18 medium weight on phones. 2px ink active underline, 56px desktop / 48px phone row. Sticky below 56px app bar. Neutral 12/16 counts.
 - **States And Tokens:** Active ink; inactive muted; focus standard ring. If real pending proposals exist, Messages gains an explicit “N To Review” notice in the summary linking directly to them; do not hide an obligation behind an unlabeled dot.
 - **Rules:** ARIA tablist/tabs/panels, one tab in the keyboard sequence; Left/Right/Home/End move and activate. No reload on tab selection. Focused controls cannot be covered by sticky chrome. Counts are authoritative, not inferred from cached extractions.
 
-### Bank Applications — Revised
+### Bank Applications: Revised
 
 - **Purpose:** Show each bank’s current position and make the fallback attempt understandable.
 - **Anatomy:** One card with 20px vertical / 24px horizontal header, 24px horizontal row padding. 80px minimum two-line rows; date/elapsed column right-aligned; status at right. Active applications precede rejected/withdrawn attempts. Phone rows use explicit grid placement: bank identity column 1 / row 1, status column 2 / row 1 with `justify-self:end`, `align-self:start`, `width:max-content`; date/elapsed metadata column 1 / -1, row 2. Use 12px vertical padding and 4px row gap. Status never stretches across the full row.
 - **States And Tokens:** Submitted info, Documents Pending warning, Approved positive, Rejected danger, Withdrawn neutral. No row tint.
 - **Rules:** Derive from `summary.applications`, join labels/contact by application ID. Joint Application in this fixture is supported by the banker’s message, not a structured field. In production distinguish source-derived detail from confirmed update facts; do not make a new persisted application type for this label. Keep all parallel applications and full bank names. A total of zero uses No Applications Yet.
 
-### Case Details — New Grouping
+### Case Details: New Grouping
 
 - **Purpose:** Keep team, financing and buyer context available without three extra cards.
 - **Anatomy:** 344px desktop rail, 24px padding; 20px vertical separation with hairlines. Team is a two-column definition list. Financing Risk uses existing RiskChip; Buyer Response uses existing signal semantics.
 - **States And Tokens:** Risk at low / medium / high. Buyer response has known / reading / unavailable / stale / needs review. No green positive reading when there is no buyer-message input.
 - **Rules:** Show source attribution once per response block. Keep actual risk figures in the tooltip: on fixture defaults repayments 58% of income, 90% financing margin, estimated monthly repayment RM 2,571, tenure 34 years. These are calculated screening values, not the bank’s underwriting result. Source is `financingRiskFor` with the fixture and default assumptions. Preserve warning/error explanation when AI did not check.
 
-### Messages And Proposal Review — Revised
+### Messages And Proposal Review: Revised
 
 - **Purpose:** Let staff compare a raw message with a proposed event and decide.
 - **Anatomy:** Newest-first messages with sender, role, sent timestamp and full original text. A 1px separator introduces the Mortar AI reading, document, owner and verbal certainty. Review actions sit immediately underneath; no nested gray card for every settled reading.
 - **States And Tokens:** Pending shows Confirm (Secondary), Dispute and Dismiss (Ghost). Queried keeps Confirm and Dismiss. Confirmed shows status/verifier; Replaced is muted. Confidence below `JEV_REVIEW_THRESHOLD` adds Needs Review. No-update reading is one line.
 - **Rules:** Keep the current `currentProposal` matching by message, kind and document. **For BK-9002, only Faridah’s rejection has a matching confirmed proposal event. The other three cached readings do not have corresponding receipt/rejection proposal events.** Show Not Recorded, offer rerun and Record An Update; do not fabricate three pending proposals or enable Confirm on a nonexistent event. Retain conflict refresh, errors and per-message mutual exclusion of rerun/review. Sender role for Tan Mei Ling’s historical message remains Sales Agent because that is what the fixture records, even though her assigned desk is Loan Admin.
 
-### Case History / Tracks — Consolidated
+### Case History / Tracks: Consolidated
 
 - **Purpose:** One complete auditable story, optionally narrowed to a desk.
 - **Anatomy:** Default All Tracks, optional Loan / Legal / Sales filters. Newest-first entries, each showing event, occurrence, full note, reporter, verifier, recorded-at, source, review state, application/message references. Minimum 44px for compact rows; expanded records size to content.
 - **States And Tokens:** Confirmed is quiet but labeled; Unconfirmed warning, Queried danger, Replaced neutral. Legal empty state is one short section, never a reserved half-page.
 - **Rules:** Every record appears when History opens. A filtered track can be changed in the same view. Do not truncate notes in the only full-history representation. A duplicate occurrence time is resolved with existing ordering. Keep original notes intact rather than rewriting audit evidence for copy polish.
 
-### Floating Case Panel — New Shared Variant
+### Floating Case Panel: New Shared Variant
 
 - **Purpose:** Keep forms, guidance and longer milestone details in the current case context.
 - **Anatomy:** Bottom centered; inset 16px; max width 720px; max height `calc(100dvh - 32px)` with safe-area allowance; solid card fill; 6px radius; Overlay shadow; existing scrim and 3px scrim blur. 24px desktop / 16px phone content padding. Fixed panel header has unit/ID, title and Close.
 - **States And Tokens:** 250ms rise with opacity, no bounce. Reduced motion removes rise. Busy save prevents duplicate writes. Error remains beside the form and retains entered values. Form submit becomes the one Primary action while background is modal/inert.
 - **Rules:** Reuse the new quick-view bottom-panel primitive described in the brief, rather than the current repository side-sheet geometry. Reuse the Sales Chart island’s inset/alignment, **not** translucent glass. Trap focus; background inert; Escape/backdrop/Close dismiss and return focus to the opener. Destructive update confirmation retains the existing explicit warning and Cancel focus. Date/select controls remain Mortar components in production.
 
-### What To Do — Revised Placement
+### What To Do: Revised Placement
 
 - **Purpose:** Provide reviewed instructions at the moment an action is chosen.
 - **Anatomy:** Floating panel with visible Search Guidance label, 36px search input/action, the top match fully expanded, fit pill and Situation / Action / Limits. Show N More reveals full remaining guidance without navigation.
@@ -432,7 +432,7 @@ Line numbers are from the inspected checkout; paths remain the authoritative han
 | `frontend/src/components/bookings/MessagesPanel.tsx:222`     | Jev Has Not Looked At This Yet. → Mortar AI Has Not Checked This Message Yet.                                                                                                                                           |
 | `frontend/src/components/bookings/WaitingOn.tsx:257`         | Jev Suggests: … Instead → Mortar AI Suggests: …; secondary Use This Action.                                                                                                                                             |
 | `frontend/src/components/bookings/EvidenceLog.tsx:31`        | Source label `jev: 'Jev'` → `jev: 'Mortar AI'`. Keep the stored source value.                                                                                                                                           |
-| `frontend/src/components/bookings/PlaybooksPanel.tsx:155`    | Jev’s Ranking May Be Out Of Date — Keyword Matches For… → “Mortar AI’s suggestions may be out of date. Showing matches for ‘…’.”                                                                                        |
+| `frontend/src/components/bookings/PlaybooksPanel.tsx:155`    | Jev’s Ranking May Be Out Of Date: Keyword Matches For… → “Mortar AI’s suggestions may be out of date. Showing matches for ‘…’.”                                                                                         |
 | `frontend/src/components/bookings/TasksPanel.tsx:64`         | Visible origin Jev → Mortar AI. Keep `origin === 'jev'`.                                                                                                                                                                |
 | `frontend/src/components/case/JevTag.tsx:24`                 | Tooltip and accessible copy → “Mortar AI read this before the latest update. Ask Mortar AI again to refresh.”                                                                                                           |
 | `frontend/src/components/case/JevTag.tsx:28–29`              | Jev Could Not Check / Jev Checked Just Now → Mortar AI Could Not Check / Mortar AI Checked Just Now.                                                                                                                    |
@@ -647,7 +647,7 @@ The model's `state`, `current`, `stalled` and `reopened` are orthogonal on purpo
 
 For the compact singular flag, the view may omit only a trailing generic “ Bank” from the bank label (Malayan Trust Bank → Malayan Trust); full names remain in `JourneyRejection`, Applications and details. Dates use the existing case date formatter. Both desktop and phone detour activation call the same `onShowHistory('loan')`; it does not navigate to a new stage.
 
-**Durations and sources.** Booked → first submission is a completed interval. An application’s confirmed submission → first decision is a completed interval; a still-live submission → reference date is elapsed. BK-9002 gives 2, 5 and 8 calendar days respectively. Resubmission gap is 8 Sep → 10 Sep, 2 days. No document receipt means document duration null. No signed date means signing duration null. Never turn silence into overdue days. Copy event IDs, timestamps, reporter, nullable verifier, message ID and notes into `JourneyEvidence`; format null detail as — / Not Recorded. Do not extract new facts from message prose in this function. Model `facts` are deterministic labels and formatted values from that evidence, not AI narration.
+**Durations and sources.** Booked → first submission is a completed interval. An application’s confirmed submission → first decision is a completed interval; a still-live submission → reference date is elapsed. BK-9002 gives 2, 5 and 8 calendar days respectively. Resubmission gap is 8 Sep → 10 Sep, 2 days. No document receipt means document duration null. No signed date means signing duration null. Never turn silence into overdue days. Copy event IDs, timestamps, reporter, nullable verifier, message ID and notes into `JourneyEvidence`; format null detail as Not recorded / Not Recorded. Do not extract new facts from message prose in this function. Model `facts` are deterministic labels and formatted values from that evidence, not AI narration.
 
 #### View-Model Test Cases
 

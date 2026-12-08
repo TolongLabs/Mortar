@@ -1,6 +1,6 @@
 /**
  * Flat page header used above the working list on every page.
- * Spec: no card, gradient, blobs or artwork — just the title (Display/Large:
+ * Spec: no card, gradient, blobs or artwork, just the title (Display/Large:
  * 32px semibold, -0.02em tracking) and one line of supporting copy.
  * The title styles live on the h1 at each call site, not on a descendant
  * selector here: `[&_h1]:*` outranks a class on the child and silently beat
@@ -14,9 +14,9 @@ type PageHeaderCardProps = {
   children: ReactNode
   className?: string
   tourTarget?: string
-  /** @deprecated Flat spec — artwork is ignored. Kept so existing callers compile. */
+  /** @deprecated Flat spec: artwork is ignored. Kept so existing callers compile. */
   artSrc?: string
-  /** @deprecated Flat spec — artwork is ignored. Kept so existing callers compile. */
+  /** @deprecated Flat spec: artwork is ignored. Kept so existing callers compile. */
   artAlt?: string
 }
 
