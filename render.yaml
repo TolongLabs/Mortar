@@ -1,0 +1,26 @@
+# A record of the live Render service, as its dashboard holds it. The service
+# is not synced from this file, so the dashboard stays the authority: change
+# both together. Secret values live only in the Render Environment tab.
+services:
+  - type: web
+    name: mortar-server
+    runtime: docker
+    region: singapore
+    repo: https://github.com/TolongLabs/Mortar
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    # Render waits for the CI checks on main before it deploys.
+    autoDeployTrigger: checksPass
+    buildFilter:
+      ignoredPaths:
+        - docs/**
+        - '**/*.md'
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: TYPESAFE_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
