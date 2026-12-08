@@ -37,7 +37,7 @@ export const NEXT_ACTION_LABELS: Record<NextAction, string> = {
   review_financing: 'Hold A Financing Review',
   call_buyer: 'Call The Buyer',
   schedule_spa: 'Book The SPA Signing',
-  escalate_legal: 'Ask The Solicitor For A Date',
+  escalate_legal: 'Follow Up On SPA Signing',
   review_release: 'Decide Whether To Release The Unit',
   wait: 'Wait For The Bank'
 }
@@ -129,7 +129,7 @@ export function taskTitle(action: NextAction, booking: Booking, document?: Docum
     case 'schedule_spa':
       return `Book The SPA Signing For ${booking.unit}`
     case 'escalate_legal':
-      return `Ask The Solicitor For A Date For ${booking.unit}`
+      return `Follow Up On SPA Signing For ${booking.unit}`
     case 'review_release':
       return `Decide Whether To Release ${booking.unit}`
     case 'wait':
@@ -173,7 +173,13 @@ export function blockerIcon(stallReasons: readonly string[], document?: Document
   if (text.includes('concern')) return UserRound
   if (document) return FileWarning
   if (text.includes('document') || text.includes('payslip') || text.includes('outstanding')) return FileWarning
-  if (text.includes('bank') || text.includes('application') || text.includes('undecided') || text.includes('valuation'))
+  if (
+    text.includes('bank') ||
+    text.includes('not decided') ||
+    text.includes('application') ||
+    text.includes('undecided') ||
+    text.includes('valuation')
+  )
     return Landmark
   if (text.includes('spa') || text.includes('appointment')) return FileSignature
   return Clock

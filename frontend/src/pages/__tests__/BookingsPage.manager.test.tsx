@@ -1,0 +1,93 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { summarizeCases } from '@mortar/core'
+import { PersonaProvider, type Persona } from '@/lib/persona'
+import { SnapshotProvider } from '@/lib/data'
+import { BookingsPage } from '@/pages/BookingsPage'
+
+// A27 (#75 suggestion 27): Manager's Bookings opens with no holder filter, and
+// `/bookings?stalled=1` (Team's Stalled Booking Value link) starts Stalled Only on.
+Element.prototype.scrollIntoView = vi.fn()
+
+vi.mock('@/lib/api', async () => {
+  const fixture = await import('@/components/bookings/__tests__/snapshotFixture')
+  const snapshot = fixture.buildSnapshot()
+  return {
+    fetchSnapshot: vi.fn(async () => snapshot),
+    fetchSignals: vi.fn(async () => fixture.SIGNALS_9001),
+    fetchPlaybooks: vi.fn(async () => fixture.RANKING_9001),
+    reviewEvent: vi.fn(async () => ({})),
+    extractMessage: vi.fn(async () => ({})),
+    postMessage: vi.fn(async () => ({})),
+    postTask: vi.fn(async () => ({})),
+    deleteBooking: vi.fn(async () => ({})),
+    updateTask: vi.fn(async () => ({})),
+    importBookings: vi.fn(async () => ({ importId: 'IMP-TEST', bookings: [] }))
+  }
+})
+
+function renderAt(url: string, persona: Persona) {
+  return render(
+    <MemoryRouter initialEntries={[url]}>
+      <PersonaProvider initialPersona={persona}>
+        <SnapshotProvider>
+          <Routes>
+            <Route path="/bookings" element={<BookingsPage />} />
+          </Routes>
+        </SnapshotProvider>
+      </PersonaProvider>
+    </MemoryRouter>
+  )
+}
+
+/** The booking ids on the table's current page, in order. */
+const shownIds = () =>
+  [...document.querySelectorAll('tbody tr')]
+    .map((tr) => /BK-\d{4}/.exec(tr.textContent ?? '')?.[0])
+    .filter((id): id is string => Boolean(id))
+
+async function stalledIds(): Promise<Set<string>> {
+  const fixture = await import('@/components/bookings/__tests__/snapshotFixture')
+  const snapshot = fixture.buildSnapshot()
+  const cases = summarizeCases(snapshot, snapshot.meta.referenceDate)
+  return new Set(cases.filter((c) => c.stallReasons.length > 0).map((c) => c.bookingId))
+}
+
+describe('BookingsPage for a Manager (A27)', () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+    vi.clearAllMocks()
+  })
+
+  it('opens on every holder, so a unit held by the buyer, solicitor or developer is found', async () => {
+    renderAt('/bookings', 'manager')
+    await screen.findByText('BK-9001')
+    // The fixture has 20 active bookings; the Bank default used to leave 12 of them.
+    expect(shownIds().length).toBe(20)
+  })
+
+  it('?stalled=1 shows every stalled active booking across all holders', async () => {
+    const stalled = await stalledIds()
+    renderAt('/bookings', 'manager')
+    await screen.findByText('BK-9001')
+    const expected = shownIds().filter((id) => stalled.has(id))
+    cleanup()
+
+    renderAt('/bookings?stalled=1', 'manager')
+    await waitFor(() => expect(shownIds().length).toBeGreaterThan(0))
+    expect(expected.length).toBeGreaterThan(0)
+    expect(expected.length).toBeLessThan(20)
+    expect(shownIds().sort()).toEqual(expected.sort())
+  })
+
+  it('Stalled Only from the link is the same switch as the Filters menu', async () => {
+    renderAt('/bookings?stalled=1', 'manager')
+    await waitFor(() => expect(shownIds().length).toBeGreaterThan(0))
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    const box = await screen.findByRole('checkbox', { name: 'Stalled Only' })
+    expect(box.getAttribute('aria-checked') ?? (box as HTMLInputElement).checked.toString()).toMatch(/true/)
+    fireEvent.click(box)
+    await waitFor(() => expect(shownIds().length).toBe(20))
+  })
+})

@@ -86,7 +86,7 @@ export const DOCUMENT_LABELS: Record<DocumentKind, string> = {
 const INCOME_DOCUMENTS: DocumentKind[] = ['payslip', 'epf_statement', 'bank_statement', 'employment_letter', 'tax_form']
 
 /** An application a bank is still deciding, or one it approved. */
-const LIVE_OR_APPROVED: ReadonlySet<ApplicationStatus> = new Set(['submitted', 'documents_pending', 'approved'])
+export const LIVE_OR_APPROVED: ReadonlySet<ApplicationStatus> = new Set(['submitted', 'documents_pending', 'approved'])
 
 /** How a missed-appointment stall reason begins, so a queue can lead with it. */
 export const SPA_APPOINTMENT_MISSED = 'SPA Appointment Missed'
@@ -113,6 +113,10 @@ export interface ApplicationFacts {
    * (documents pending), once decided, or once withdrawn.
    */
   pendingSince: IsoDate | null
+  /** Documents this bank has asked for and not yet received. */
+  outstandingDocuments: DocumentKind[]
+  /** Note on the latest rejection or valuation shortfall for this bank; `null` when there is none. */
+  note: string | null
 }
 
 export interface CaseFacts {
@@ -156,6 +160,11 @@ export interface CaseFacts {
   buyerConcern: boolean
   /** A confirmed `valuation_shortfall` with no later submission or bank decision. */
   valuationShortfall: boolean
+  /** Days of the latest confirmed `buyer_withdrew`, `loan_rejected`, `buyer_hesitant`, `valuation_shortfall`; `null` when none. */
+  withdrewOn: IsoDate | null
+  rejectedOn: IsoDate | null
+  concernOn: IsoDate | null
+  shortfallOn: IsoDate | null
   /**
    * Still in play: booked, not signed, not exited. Unlike `live` there is no
    * age ceiling, so a case that has sat past the horizon stays visible. Stall
@@ -278,8 +287,10 @@ function deriveApplication(
 ): ApplicationFacts {
   let submittedOn: IsoDate | null = null
   let decidedKind: 'approved' | 'rejected' | null = null
+  let note: string | null = null
   for (const e of events) {
     if (e.applicationId !== app.id) continue
+    if (e.kind === 'loan_rejected' || e.kind === 'valuation_shortfall') note = e.note
     if (e.kind === 'loan_submitted' && submittedOn === null) submittedOn = dateOf(e.occurredAt)
     else if (e.kind === 'loan_approved' && decidedKind === null) decidedKind = 'approved'
     else if (e.kind === 'loan_rejected' && decidedKind === null) decidedKind = 'rejected'
@@ -295,7 +306,17 @@ function deriveApplication(
   // A receipt back-dated before the submission cannot start the clock early.
   const receivedOn = ledger.receivedOn.get(app.id) ?? null
   const since = submittedOn === null || (receivedOn !== null && receivedOn > submittedOn) ? receivedOn : submittedOn
-  return { id: app.id, bank: app.bank, status, pendingSince: status === 'submitted' ? since : null }
+  const outstandingDocuments = ledger.open.flatMap((r) =>
+    r.applicationId === app.id && r.document !== null ? [r.document] : []
+  )
+  return {
+    id: app.id,
+    bank: app.bank,
+    status,
+    pendingSince: status === 'submitted' ? since : null,
+    outstandingDocuments,
+    note
+  }
 }
 
 /**
@@ -429,6 +450,10 @@ export function deriveCase(
     buyerWithdrew,
     buyerConcern,
     valuationShortfall,
+    withdrewOn,
+    rejectedOn: lastDayOf(confirmed, 'loan_rejected'),
+    concernOn: lastDayOf(confirmed, 'buyer_hesitant'),
+    shortfallOn: lastDayOf(confirmed, 'valuation_shortfall'),
     open,
     resolved,
     signedWithinHorizon,
@@ -485,7 +510,7 @@ export function summarizeCases(data: CaseDataInput, asOf: IsoDate, assumptions: 
       for (const app of facts.loIssuedOn === null ? facts.applications : []) {
         if (app.pendingSince !== null) {
           const wd = workDaysBetween(app.pendingSince, asOf)
-          if (wd >= undecidedWorkDays) stallReasons.push(`Bank Has Not Decided After ${wd} Working Days`)
+          if (wd >= undecidedWorkDays) stallReasons.push(`${app.bank} Has Not Decided After ${wd} Working Days`)
         }
       }
       // The legal waiting room: approved, unsigned, and either never scheduled
@@ -531,12 +556,19 @@ export function summarizeCases(data: CaseDataInput, asOf: IsoDate, assumptions: 
       bookingId: booking.id,
       stage: facts.stage,
       spaSigned: facts.signedOn !== null,
-      unknown: facts.live && facts.daysSinceEvidence >= unknownDays,
+      unknown: facts.open && facts.daysSinceEvidence >= unknownDays,
       bookingAgeDays: facts.ageDays,
       daysSinceEvidence: facts.daysSinceEvidence,
       daysSinceLoIssued,
       daysSinceSpaSet,
-      applications: facts.applications.map((a) => ({ id: a.id, bank: a.bank, status: a.status })),
+      applications: facts.applications.map((a) => ({
+        id: a.id,
+        bank: a.bank,
+        status: a.status,
+        pendingWorkDays: a.pendingSince === null ? null : workDaysBetween(a.pendingSince, asOf),
+        outstandingDocuments: a.outstandingDocuments,
+        note: a.note
+      })),
       outstandingDocuments: facts.outstandingDocuments.map((d) => d.document),
       buyerWithdrew: facts.buyerWithdrew,
       buyerConcern: facts.buyerConcern,
