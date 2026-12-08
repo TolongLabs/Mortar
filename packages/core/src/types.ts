@@ -39,7 +39,7 @@ export type EventKind =
   | 'spa_signed'
 
 export type EvidenceStatus = 'confirmed' | 'provisional' | 'disputed' | 'superseded'
-export type EventSource = 'generator' | 'story' | 'staff' | 'jev'
+export type EventSource = 'generator' | 'story' | 'staff' | 'jev' | 'document'
 export type DocumentKind = 'payslip' | 'epf_statement' | 'bank_statement' | 'ic_copy' | 'employment_letter' | 'tax_form'
 export type OwnerRole = 'sales' | 'sales_admin' | 'loan_admin' | 'legal'
 
@@ -69,6 +69,8 @@ export interface Booking {
   salesOwner: string
   loanOwner: string
   legalFirm: string
+  /** The renovation package the buyer picked (walk-in interiors); absent when none. */
+  renovationPackageId?: string
 }
 
 /** An application's status is derived from the event log, never stored. */

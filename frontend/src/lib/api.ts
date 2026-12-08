@@ -6,6 +6,7 @@ import { activeProfileId, ensureSession, invalidateSession } from './session'
  * refusal (the desk needs to read those), a plain sentence for a 5xx, a
  * network drop or a timeout — never a raw status code or route.
  */
+import type { PlanJson } from '@mortar/core/cad'
 import type {
   ProjectSettings,
   Booking,
@@ -59,7 +60,7 @@ async function request<T>(path: string, init?: RequestInit, timeoutMs = DEFAULT_
     res = await fetch(path, {
       ...init,
       headers: {
-        ...(init?.body ? { 'content-type': 'application/json' } : {}),
+        ...(typeof init?.body === 'string' ? { 'content-type': 'application/json' } : {}),
         ...init?.headers,
         'X-Mortar-Profile': profileId
       },
@@ -162,6 +163,61 @@ export const reviewEvent = (
   eventId: string,
   input: { decision: 'confirm' | 'dispute' | 'dismiss'; reviewer: string; appointmentOn?: string }
 ) => post<CaseEvent>(`/api/events/${eventId}/review`, input)
+
+/** What the server says about one uploaded file (contracts/B.md). */
+export interface UploadedDocument {
+  id: string
+  fileName: string
+  mime: string
+  size: number
+  bookingId: string | null
+  uploadedBy: string
+  uploadedAt: string
+  /** The kind of document the server read, when it read one. */
+  docType?: string | null
+}
+export interface UploadResult {
+  outcome: 'auto' | 'proposal' | 'no_match'
+  bookingId: string | null
+  eventId: string | null
+  undoUntil: string | null
+  message: string
+  reasons: string[]
+}
+export interface BookingDocument {
+  id: string
+  fileName: string
+  mime: string
+  size: number
+  docType: string | null
+  uploadedBy: string
+  uploadedAt: string
+  outcome: 'auto' | 'proposal' | 'linked' | 'removed'
+  eventId: string | null
+  undoUntil: string | null
+  undoneAt: string | null
+  canOpen: boolean
+}
+
+export const uploadDocument = (file: File) => {
+  const body = new FormData()
+  body.append('file', file)
+  return request<{ document: UploadedDocument; result: UploadResult }>(
+    '/api/documents',
+    { method: 'POST', body },
+    JEV_TIMEOUT_MS
+  )
+}
+export const undoDocument = (id: string) => post<{ event: CaseEvent }>(`/api/documents/${id}/undo`)
+export const linkDocument = (
+  id: string,
+  body: { bookingId: string; kind: string; applicationId?: string; document?: string; occurredOn?: string }
+) => post<{ document: UploadedDocument; event: CaseEvent }>(`/api/documents/${id}/link`, body)
+export const dismissDocument = (id: string) => post<{ document: UploadedDocument }>(`/api/documents/${id}/dismiss`)
+export const fetchBookingDocuments = (bookingId: string) =>
+  request<{ documents: BookingDocument[] }>(`/api/bookings/${bookingId}/documents`)
+/** The plain file route: the browser sends the session cookie with it. */
+export const documentFileUrl = (id: string) => `/api/documents/${id}/file`
 
 export const fetchNextAction = (bookingId: string) =>
   post<NextActionSuggestion>(`/api/bookings/${bookingId}/next-action`, undefined, JEV_TIMEOUT_MS)
@@ -313,3 +369,61 @@ export async function askAssistantStream(
     clearTimeout(timer)
   }
 }
+
+// ---- Walk-in interiors: layouts (C2)
+
+export interface LayoutRule {
+  block: string
+  from: string
+  to: string
+  layout: string
+}
+export interface LayoutPlanInfo {
+  name: string
+  filename: string
+  uploadedAt: string
+  rooms: number
+}
+export interface LayoutsOverview {
+  plans: LayoutPlanInfo[]
+  rules: LayoutRule[]
+  siteUnits: number
+}
+export interface UnitLayout {
+  layout: string | null
+  source: 'settings' | 'site-plan' | null
+  plan: PlanJson | null
+}
+
+export const fetchLayouts = () => request<LayoutsOverview>('/api/layouts')
+export const fetchUnitLayout = (unit: string) => request<UnitLayout>(`/api/layouts/unit/${encodeURIComponent(unit)}`)
+export const saveLayoutRules = (rules: LayoutRule[]) =>
+  request<{ rules: LayoutRule[] }>('/api/layouts/mapping', { method: 'PUT', body: JSON.stringify({ rules }) })
+
+const uploadDxf = <T>(path: string, file: File) => {
+  const form = new FormData()
+  form.append('file', file)
+  return request<T>(path, { method: 'POST', body: form }, 60_000)
+}
+export const uploadLayoutPlan = (name: string, file: File) =>
+  uploadDxf<{ name: string; rooms: number; warnings: string[] }>(`/api/layouts/${encodeURIComponent(name)}/plan`, file)
+export const uploadSitePlan = (file: File) =>
+  uploadDxf<{ found: number; kept: number; warnings: string[] }>('/api/layouts/site-plan', file)
+
+// ---- Walk-in interiors: renovation packages (C4)
+
+export type { RenovationPackage } from '@mortar/core/cad'
+export const fetchRenovationPackages = () =>
+  request<{ packages: import('@mortar/core/cad').RenovationPackage[] }>('/api/renovation-packages').then(
+    (r) => r.packages
+  )
+export const saveRenovationPackages = (packages: import('@mortar/core/cad').RenovationPackage[]) =>
+  request<{ packages: import('@mortar/core/cad').RenovationPackage[] }>('/api/renovation-packages', {
+    method: 'PUT',
+    body: JSON.stringify({ packages })
+  }).then((r) => r.packages)
+export const setBookingRenovation = (bookingId: string, packageId: string | null) =>
+  request<{ id: string; renovationPackageId: string | null }>(
+    `/api/bookings/${encodeURIComponent(bookingId)}/renovation`,
+    { method: 'PUT', body: JSON.stringify({ packageId }) }
+  )

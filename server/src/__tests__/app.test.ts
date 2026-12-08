@@ -4,7 +4,7 @@
  * file mocks `@mortar/core` with fakes for the same signatures; when the real
  * implementations land the routes exercise them unchanged.
  */
-import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test'
+import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from 'bun:test'
 import { SQL } from 'bun'
 import * as realCore from '../../../packages/core/src/index'
 
@@ -48,6 +48,11 @@ const SUMMARY: realCore.CaseSummary = {
 let deriveCases = false
 // Held before `mock.module`, which rewrites the namespace's bindings in place.
 const deriveSummaries = realCore.summarizeCases
+const realCoreExports = { ...realCore }
+// bun keeps a module mock for the whole test run, so every file after this one would see the fakes below.
+afterAll(() => {
+  mock.module('@mortar/core', () => realCoreExports)
+})
 
 mock.module('@mortar/core', () => ({
   ...realCore,
@@ -159,7 +164,21 @@ const OTHER_APPLICATION: LoanApplication = {
   banker: 'Aida Rahman'
 }
 
+const noDocuments = async (): Promise<never> => {
+  throw new Error('FakeDb does not store documents; the document routes are tested against Postgres')
+}
+
 class FakeDb implements Database {
+  insertDocument = noDocuments
+  getDocument = noDocuments
+  getDocumentBytes = noDocuments
+  linkedDocumentsBySha = noDocuments
+  documentsForBooking = noDocuments
+  setDocumentRead = noDocuments
+  attachDocumentEvent = noDocuments
+  dismissDocument = noDocuments
+  undoDocumentEvent = noDocuments
+  purgeUnlinkedDocuments = noDocuments
   projectSettings: realCore.ProjectSettings | null = null
   snapshotsForgotten = 0
   forgetSnapshot() {

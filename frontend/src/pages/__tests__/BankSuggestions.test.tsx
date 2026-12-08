@@ -33,6 +33,7 @@ vi.mock('@/lib/api', async () => {
   const rejected: Snapshot = { ...base, events: [...base.events, rejection] }
   return {
     fetchSnapshot: vi.fn(async () => (state.apexRejected ? rejected : base)),
+    fetchRenovationPackages: vi.fn(async () => []),
     fetchSignals: vi.fn(async () => fixture.SIGNALS_9001),
     fetchPlaybooks: vi.fn(async () => fixture.RANKING_9001),
     reviewEvent: vi.fn(async () => ({})),
@@ -40,7 +41,8 @@ vi.mock('@/lib/api', async () => {
     postMessage: vi.fn(async () => ({})),
     postEvent: vi.fn(async () => ({})),
     postApplication: vi.fn(async () => ({})),
-    updateTask: vi.fn(async () => ({}))
+    updateTask: vi.fn(async () => ({})),
+    fetchBookingDocuments: vi.fn(async () => ({ documents: [] }))
   }
 })
 

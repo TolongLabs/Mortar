@@ -1,0 +1,352 @@
+[
+  {
+    "file": "signed_spa.typed.pdf",
+    "docType": "signed_spa",
+    "format": "typed-pdf",
+    "ic": "000000-00-9001",
+    "name": "DEMO BUYER ONE"
+  },
+  {
+    "file": "signed_spa.scanned.pdf",
+    "docType": "signed_spa",
+    "format": "scanned-pdf",
+    "ic": "000000-00-9001",
+    "name": "DEMO BUYER ONE"
+  },
+  {
+    "file": "signed_spa.jpg",
+    "docType": "signed_spa",
+    "format": "jpg",
+    "ic": "000000-00-9001",
+    "name": "DEMO BUYER ONE"
+  },
+  {
+    "file": "signed_spa.png",
+    "docType": "signed_spa",
+    "format": "png",
+    "ic": "000000-00-9001",
+    "name": "DEMO BUYER ONE"
+  },
+  {
+    "file": "signed_spa.docx",
+    "docType": "signed_spa",
+    "format": "docx",
+    "ic": "000000-00-9001",
+    "name": "DEMO BUYER ONE"
+  },
+  {
+    "file": "letter_of_offer.typed.pdf",
+    "docType": "letter_of_offer",
+    "format": "typed-pdf",
+    "ic": "000000-00-9002",
+    "name": "DEMO BUYER TWO"
+  },
+  {
+    "file": "letter_of_offer.scanned.pdf",
+    "docType": "letter_of_offer",
+    "format": "scanned-pdf",
+    "ic": "000000-00-9002",
+    "name": "DEMO BUYER TWO"
+  },
+  {
+    "file": "letter_of_offer.jpg",
+    "docType": "letter_of_offer",
+    "format": "jpg",
+    "ic": "000000-00-9002",
+    "name": "DEMO BUYER TWO"
+  },
+  {
+    "file": "letter_of_offer.png",
+    "docType": "letter_of_offer",
+    "format": "png",
+    "ic": "000000-00-9002",
+    "name": "DEMO BUYER TWO"
+  },
+  {
+    "file": "letter_of_offer.docx",
+    "docType": "letter_of_offer",
+    "format": "docx",
+    "ic": "000000-00-9002",
+    "name": "DEMO BUYER TWO"
+  },
+  {
+    "file": "payslip.typed.pdf",
+    "docType": "payslip",
+    "format": "typed-pdf",
+    "ic": "000000-00-9003",
+    "name": "DEMO BUYER THREE"
+  },
+  {
+    "file": "payslip.scanned.pdf",
+    "docType": "payslip",
+    "format": "scanned-pdf",
+    "ic": "000000-00-9003",
+    "name": "DEMO BUYER THREE"
+  },
+  {
+    "file": "payslip.jpg",
+    "docType": "payslip",
+    "format": "jpg",
+    "ic": "000000-00-9003",
+    "name": "DEMO BUYER THREE"
+  },
+  {
+    "file": "payslip.png",
+    "docType": "payslip",
+    "format": "png",
+    "ic": "000000-00-9003",
+    "name": "DEMO BUYER THREE"
+  },
+  {
+    "file": "payslip.docx",
+    "docType": "payslip",
+    "format": "docx",
+    "ic": "000000-00-9003",
+    "name": "DEMO BUYER THREE"
+  },
+  {
+    "file": "epf_statement.typed.pdf",
+    "docType": "epf_statement",
+    "format": "typed-pdf",
+    "ic": "000000-00-9004",
+    "name": "DEMO BUYER FOUR"
+  },
+  {
+    "file": "epf_statement.scanned.pdf",
+    "docType": "epf_statement",
+    "format": "scanned-pdf",
+    "ic": "000000-00-9004",
+    "name": "DEMO BUYER FOUR"
+  },
+  {
+    "file": "epf_statement.jpg",
+    "docType": "epf_statement",
+    "format": "jpg",
+    "ic": "000000-00-9004",
+    "name": "DEMO BUYER FOUR"
+  },
+  {
+    "file": "epf_statement.png",
+    "docType": "epf_statement",
+    "format": "png",
+    "ic": "000000-00-9004",
+    "name": "DEMO BUYER FOUR"
+  },
+  {
+    "file": "epf_statement.docx",
+    "docType": "epf_statement",
+    "format": "docx",
+    "ic": "000000-00-9004",
+    "name": "DEMO BUYER FOUR"
+  },
+  {
+    "file": "bank_statement.typed.pdf",
+    "docType": "bank_statement",
+    "format": "typed-pdf",
+    "ic": "000000-00-9005",
+    "name": "DEMO BUYER FIVE"
+  },
+  {
+    "file": "bank_statement.scanned.pdf",
+    "docType": "bank_statement",
+    "format": "scanned-pdf",
+    "ic": "000000-00-9005",
+    "name": "DEMO BUYER FIVE"
+  },
+  {
+    "file": "bank_statement.jpg",
+    "docType": "bank_statement",
+    "format": "jpg",
+    "ic": "000000-00-9005",
+    "name": "DEMO BUYER FIVE"
+  },
+  {
+    "file": "bank_statement.png",
+    "docType": "bank_statement",
+    "format": "png",
+    "ic": "000000-00-9005",
+    "name": "DEMO BUYER FIVE"
+  },
+  {
+    "file": "bank_statement.docx",
+    "docType": "bank_statement",
+    "format": "docx",
+    "ic": "000000-00-9005",
+    "name": "DEMO BUYER FIVE"
+  },
+  {
+    "file": "ic_copy.typed.pdf",
+    "docType": "ic_copy",
+    "format": "typed-pdf",
+    "ic": "000000-00-9006",
+    "name": "DEMO BUYER SIX"
+  },
+  {
+    "file": "ic_copy.scanned.pdf",
+    "docType": "ic_copy",
+    "format": "scanned-pdf",
+    "ic": "000000-00-9006",
+    "name": "DEMO BUYER SIX"
+  },
+  {
+    "file": "ic_copy.jpg",
+    "docType": "ic_copy",
+    "format": "jpg",
+    "ic": "000000-00-9006",
+    "name": "DEMO BUYER SIX"
+  },
+  {
+    "file": "ic_copy.png",
+    "docType": "ic_copy",
+    "format": "png",
+    "ic": "000000-00-9006",
+    "name": "DEMO BUYER SIX"
+  },
+  {
+    "file": "ic_copy.docx",
+    "docType": "ic_copy",
+    "format": "docx",
+    "ic": "000000-00-9006",
+    "name": "DEMO BUYER SIX"
+  },
+  {
+    "file": "employment_letter.typed.pdf",
+    "docType": "employment_letter",
+    "format": "typed-pdf",
+    "ic": "000000-00-9007",
+    "name": "DEMO BUYER SEVEN"
+  },
+  {
+    "file": "employment_letter.scanned.pdf",
+    "docType": "employment_letter",
+    "format": "scanned-pdf",
+    "ic": "000000-00-9007",
+    "name": "DEMO BUYER SEVEN"
+  },
+  {
+    "file": "employment_letter.jpg",
+    "docType": "employment_letter",
+    "format": "jpg",
+    "ic": "000000-00-9007",
+    "name": "DEMO BUYER SEVEN"
+  },
+  {
+    "file": "employment_letter.png",
+    "docType": "employment_letter",
+    "format": "png",
+    "ic": "000000-00-9007",
+    "name": "DEMO BUYER SEVEN"
+  },
+  {
+    "file": "employment_letter.docx",
+    "docType": "employment_letter",
+    "format": "docx",
+    "ic": "000000-00-9007",
+    "name": "DEMO BUYER SEVEN"
+  },
+  {
+    "file": "tax_form.typed.pdf",
+    "docType": "tax_form",
+    "format": "typed-pdf",
+    "ic": "000000-00-9008",
+    "name": "DEMO BUYER EIGHT"
+  },
+  {
+    "file": "tax_form.scanned.pdf",
+    "docType": "tax_form",
+    "format": "scanned-pdf",
+    "ic": "000000-00-9008",
+    "name": "DEMO BUYER EIGHT"
+  },
+  {
+    "file": "tax_form.jpg",
+    "docType": "tax_form",
+    "format": "jpg",
+    "ic": "000000-00-9008",
+    "name": "DEMO BUYER EIGHT"
+  },
+  {
+    "file": "tax_form.png",
+    "docType": "tax_form",
+    "format": "png",
+    "ic": "000000-00-9008",
+    "name": "DEMO BUYER EIGHT"
+  },
+  {
+    "file": "tax_form.docx",
+    "docType": "tax_form",
+    "format": "docx",
+    "ic": "000000-00-9008",
+    "name": "DEMO BUYER EIGHT"
+  },
+  {
+    "file": "loan_agreement_signed.typed.pdf",
+    "docType": "loan_agreement_signed",
+    "format": "typed-pdf",
+    "ic": "000000-00-9009",
+    "name": "DEMO BUYER NINE"
+  },
+  {
+    "file": "loan_agreement_signed.scanned.pdf",
+    "docType": "loan_agreement_signed",
+    "format": "scanned-pdf",
+    "ic": "000000-00-9009",
+    "name": "DEMO BUYER NINE"
+  },
+  {
+    "file": "loan_agreement_signed.jpg",
+    "docType": "loan_agreement_signed",
+    "format": "jpg",
+    "ic": "000000-00-9009",
+    "name": "DEMO BUYER NINE"
+  },
+  {
+    "file": "loan_agreement_signed.png",
+    "docType": "loan_agreement_signed",
+    "format": "png",
+    "ic": "000000-00-9009",
+    "name": "DEMO BUYER NINE"
+  },
+  {
+    "file": "loan_agreement_signed.docx",
+    "docType": "loan_agreement_signed",
+    "format": "docx",
+    "ic": "000000-00-9009",
+    "name": "DEMO BUYER NINE"
+  },
+  {
+    "file": "spa_appointment_letter.typed.pdf",
+    "docType": "spa_appointment_letter",
+    "format": "typed-pdf",
+    "ic": "000000-00-9010",
+    "name": "DEMO BUYER TEN"
+  },
+  {
+    "file": "spa_appointment_letter.scanned.pdf",
+    "docType": "spa_appointment_letter",
+    "format": "scanned-pdf",
+    "ic": "000000-00-9010",
+    "name": "DEMO BUYER TEN"
+  },
+  {
+    "file": "spa_appointment_letter.jpg",
+    "docType": "spa_appointment_letter",
+    "format": "jpg",
+    "ic": "000000-00-9010",
+    "name": "DEMO BUYER TEN"
+  },
+  {
+    "file": "spa_appointment_letter.png",
+    "docType": "spa_appointment_letter",
+    "format": "png",
+    "ic": "000000-00-9010",
+    "name": "DEMO BUYER TEN"
+  },
+  {
+    "file": "spa_appointment_letter.docx",
+    "docType": "spa_appointment_letter",
+    "format": "docx",
+    "ic": "000000-00-9010",
+    "name": "DEMO BUYER TEN"
+  }
+]

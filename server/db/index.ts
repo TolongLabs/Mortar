@@ -36,6 +36,7 @@ import type {
   ProjectSettings,
   StaffProfile
 } from '@mortar/core'
+import type { PlanJson, RenovationPackage, SitePlanJson } from '@mortar/core/cad'
 import { QUESTION_VERSION, jevInputHash, nextActionJob, signalsJob } from '@mortar/jev'
 import {
   rowToApplication,
@@ -51,9 +52,39 @@ import {
   type JevAnswerRow,
   type StoredMeta
 } from './mappers'
+import { documentMethods, type DocumentStore } from './documents'
 import { FORECAST_MODEL_KEY, FORECAST_MODEL_TTL_MS, forecastModelExpired, isForecastModel } from './forecast-model'
 
-export interface Database {
+export interface LayoutRuleRow {
+  block: string
+  from: string
+  to: string
+  layout: string
+}
+
+/** Floor plans per layout and the unit -> layout tables. None of it is in the snapshot. */
+export interface LayoutStore {
+  listPlans(): Promise<{ name: string; filename: string; uploadedAt: string; rooms: number }[]>
+  getPlan(name: string): Promise<PlanJson | null>
+  setPlan(name: string, filename: string, plan: PlanJson): Promise<void>
+  getRules(): Promise<LayoutRuleRow[]>
+  setRules(rules: LayoutRuleRow[]): Promise<void>
+  getSiteUnits(): Promise<SitePlanJson['units']>
+  setSiteUnits(units: SitePlanJson['units']): Promise<void>
+}
+
+/** Renovation packages and which one a booking picked (C4). */
+export interface RenovationStore {
+  list(): Promise<RenovationPackage[]>
+  replace(packages: RenovationPackage[]): Promise<void>
+  /** False when the booking does not exist. */
+  setBookingPackage(bookingId: string, packageId: string | null): Promise<boolean>
+}
+
+export interface Database extends DocumentStore {
+  renovation?: RenovationStore
+  /** Interior floor plans and unit mapping; absent in a bare test double. */
+  layouts?: LayoutStore
   /** `select 1`; throws when the connection is down. */
   ping(): Promise<void>
   /**
@@ -102,12 +133,14 @@ export interface Database {
    * `disputed`, and not already `status`), so a stale screen never overturns a
    * settled update.
    */
+  /** `unlinkedAt` (default: now) is when a dismissed document proposal's file goes back to unlinked, written in the same transaction. */
   reviewEvent(
     id: string,
     status: EvidenceStatus,
     reviewer: string,
     at: IsoDateTime,
-    note?: string
+    note?: string,
+    unlinkedAt?: IsoDateTime
   ): Promise<CaseEvent | null>
   /**
    * Swaps a message's pending proposals (`provisional` or `disputed`) for
@@ -254,6 +287,9 @@ const IMPORT_LOCK = 20_260_918
  */
 const MESSAGE_LOCK = 20_260_919
 const BOOKING_APPLICATIONS_LOCK = 20_260_920
+/** One-key advisory locks that serialise the delete-then-insert replaces of renovation packages and layout mappings. */
+const RENOVATION_LOCK = 20_260_921
+const LAYOUTS_LOCK = 20_260_922
 /** Highest imported booking number; the story fixtures start at `BK-9001`. */
 const LAST_IMPORT_NUMBER = 8999
 
@@ -314,21 +350,36 @@ const SNAPSHOT_READS: ReadonlySet<keyof Database> = new Set<keyof Database>([
   'eventsForBooking',
   'listPlaybooks',
   'canUndoImport',
+  // Documents are not in the snapshot; only the two methods that write events change it.
+  'insertDocument',
+  'getDocument',
+  'getDocumentBytes',
+  'linkedDocumentsBySha',
+  'documentsForBooking',
+  'setDocumentRead',
+  'dismissDocument',
+  'purgeUnlinkedDocuments',
   'jevGet'
 ])
 
 export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): Database {
   const meta = async () => rowsToMeta(await sql`select key, value from meta`)
 
-  const caseData = async (): Promise<CaseData> => {
-    const [bookings, applications, events, tasks] = await Promise.all([
-      sql`select * from bookings order by id`,
-      sql`select * from loan_applications order by id`,
-      // Equal times keep the order the rows were stored in (`seq`), which is
-      // the order they were entered in.
-      sql`select * from events order by occurred_at, seq`,
-      sql`select * from tasks order by created_at, id`
-    ])
+  const caseData = async (q: SQL = sql): Promise<CaseData> => {
+    // Equal times keep the order the rows were stored in (`seq`), which is the order they were entered in.
+    const reads = [
+      () => q`select * from bookings order by id`,
+      () => q`select * from loan_applications order by id`,
+      () => q`select * from events order by occurred_at, seq`,
+      () => q`select * from tasks order by created_at, id`
+    ]
+    // Inside a transaction the reads go one after another: bun 1.3.14 can lose the reply of the last of several
+    // pipelined queries on one transaction connection and hang the transaction (seen in CI, not on bun 1.4).
+    type Rows = Record<string, unknown>[]
+    const rows: Rows[] = []
+    if (q === sql) rows.push(...(await Promise.all(reads.map((r) => r()))))
+    else for (const r of reads) rows.push(await r())
+    const [bookings, applications, events, tasks] = rows as [Rows, Rows, Rows, Rows]
     return {
       bookings: bookings.map(rowToBooking),
       applications: applications.map(rowToApplication),
@@ -539,6 +590,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
   }
 
   const database: Database = {
+    ...documentMethods(sql, { eventRow, rowToEvent, caseData }),
     async ping() {
       await sql`select 1`
     },
@@ -548,6 +600,92 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
       return Boolean(rows[0]?.any)
     },
 
+    renovation: {
+      async list() {
+        const rows = await sql`select * from renovation_packages order by price_rm, id`
+        return rows.map((r: Record<string, unknown>) => ({
+          id: r.id as string,
+          name: r.name as string,
+          priceRm: Number(r.price_rm),
+          packId: r.pack_id as string,
+          finishId: r.finish_id as string
+        }))
+      },
+      async replace(packages) {
+        await sql.begin(async (tx) => {
+          await tx`select pg_advisory_xact_lock(${RENOVATION_LOCK})`
+          await tx`delete from renovation_packages`
+          for (const p of packages)
+            await tx`insert into renovation_packages (id, name, price_rm, pack_id, finish_id)
+              values (${p.id}, ${p.name}, ${p.priceRm}, ${p.packId}, ${p.finishId})`
+        })
+        database.forgetSnapshot()
+      },
+      async setBookingPackage(bookingId, packageId) {
+        const rows =
+          await sql`update bookings set renovation_package_id = ${packageId} where id = ${bookingId} returning id`
+        database.forgetSnapshot()
+        return rows.length > 0
+      }
+    },
+
+    layouts: {
+      async listPlans() {
+        const rows =
+          await sql`select name, filename, uploaded_at, jsonb_array_length((case when jsonb_typeof(plan) = 'string' then (plan #>> '{}')::jsonb else plan end)->'rooms') as rooms
+          from layout_plans order by name`
+        return rows.map((r: Record<string, unknown>) => ({
+          name: r.name as string,
+          filename: r.filename as string,
+          uploadedAt: new Date(r.uploaded_at as string).toISOString(),
+          rooms: Number(r.rooms)
+        }))
+      },
+      async getPlan(name) {
+        const rows = await sql`select plan from layout_plans where name = ${name}`
+        return rows.length ? jsonb<PlanJson>(rows[0]!.plan) : null
+      },
+      async setPlan(name, filename, plan) {
+        await sql`insert into layout_plans (name, plan, filename, uploaded_at)
+          values (${name}, ${JSON.stringify(plan)}::text::jsonb, ${filename}, now())
+          on conflict (name) do update set plan = excluded.plan, filename = excluded.filename, uploaded_at = excluded.uploaded_at`
+      },
+      async getRules() {
+        const rows =
+          await sql`select block, from_unit, to_unit, layout from unit_layouts where source = 'settings' order by id`
+        return rows.map((r: Record<string, unknown>) => ({
+          block: r.block as string,
+          from: r.from_unit as string,
+          to: r.to_unit as string,
+          layout: r.layout as string
+        }))
+      },
+      async setRules(rules) {
+        await sql.begin(async (tx) => {
+          await tx`select pg_advisory_xact_lock(${LAYOUTS_LOCK})`
+          await tx`delete from unit_layouts where source = 'settings'`
+          for (const r of rules)
+            await tx`insert into unit_layouts (source, block, from_unit, to_unit, layout)
+              values ('settings', ${r.block}, ${r.from}, ${r.to}, ${r.layout})`
+        })
+      },
+      async getSiteUnits() {
+        const rows = await sql`select unit, layout from unit_layouts where source = 'site-plan' order by id`
+        return rows.map((r: Record<string, unknown>) => ({
+          unit: r.unit as string,
+          layout: r.layout as string,
+          outline: []
+        }))
+      },
+      async setSiteUnits(units) {
+        await sql.begin(async (tx) => {
+          await tx`select pg_advisory_xact_lock(${LAYOUTS_LOCK})`
+          await tx`delete from unit_layouts where source = 'site-plan'`
+          for (const u of units)
+            await tx`insert into unit_layouts (source, unit, layout) values ('site-plan', ${u.unit}, ${u.layout})`
+        })
+      }
+    },
     meta,
     async getProjectSettings() {
       const rows = await sql`select value from meta where key = 'project_settings'`
@@ -656,7 +794,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
       })
     },
 
-    async reviewEvent(id, status, reviewer, at, note) {
+    async reviewEvent(id, status, reviewer, at, note, unlinkedAt) {
       return sql.begin(async (tx) => {
         // Serialize confirmed handoffs with manager routing before locking the event.
         await tx`select id from bookings where id = (select booking_id from events where id = ${id}) for update`
@@ -665,7 +803,9 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
         const rows = await tx`select * from events where id = ${id} for update`
         if (rows.length === 0) return null
         const current = rowToEvent(rows[0])
-        const pending = current.source === 'jev' && (current.status === 'provisional' || current.status === 'disputed')
+        const pending =
+          (current.source === 'jev' || current.source === 'document') &&
+          (current.status === 'provisional' || current.status === 'disputed')
         if (!pending || current.status === status) throw new EventSettledError(current)
         const updated =
           await tx`update events set status = ${status}, verified_by = ${reviewer}, note = ${note ?? current.note}
@@ -677,6 +817,11 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
           reviewer,
           at
         })}`
+        // A dismissed document proposal sends its file back to unlinked, where the 72 h clock restarts.
+        if (status === 'superseded' && rows[0].source_document_id != null) {
+          await tx`update documents set booking_id = null, unlinked_at = ${unlinkedAt ?? clock().toISOString()}
+            where id = ${rows[0].source_document_id} and removed_at is null`
+        }
         return rowToEvent(updated[0])
       })
     },
@@ -855,6 +1000,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
           or exists (select 1 from loan_applications a where a.booking_id = b.id)
           or exists (select 1 from jev_answers j where j.subject_id = b.id and not j.demo_seed)
           or exists (select 1 from events e join event_reviews r on r.event_id = e.id where e.booking_id = b.id)
+          or exists (select 1 from documents d where d.booking_id = b.id)
         )`
         if (activity.length > 0) throw new BookingMovedOnError(id)
         const booking = rows[0]

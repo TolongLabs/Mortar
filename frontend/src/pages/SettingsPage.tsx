@@ -9,6 +9,8 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DemoDataCard } from '@/components/settings/DemoDataCard'
 import { ProjectSettingsCard } from '@/components/settings/ProjectSettingsCard'
+import { LayoutsCard } from '@/components/settings/LayoutsCard'
+import { RenovationPackagesCard } from '@/components/settings/RenovationPackagesCard'
 import { HealthCard } from '@/components/settings/HealthCard'
 
 export function SettingsPage() {
@@ -65,6 +67,12 @@ export function SettingsPage() {
         <div className="grid grid-cols-1 items-stretch gap-4 py-4 lg:grid-cols-2">
           <DemoDataCard snapshot={snapshot} jevAnswers={health?.jevAnswers ?? null} onChange={onDemoDataChange} />
           <ProjectSettingsCard onSaved={refresh} />
+          <div className="lg:col-span-2">
+            <LayoutsCard />
+          </div>
+          <div className="lg:col-span-2">
+            <RenovationPackagesCard />
+          </div>
           <div className="lg:col-span-2">
             <HealthCard health={health} failed={healthFailed} />
           </div>

@@ -24,8 +24,22 @@ import {
   canManageTaskStatus,
   normalizeProjectSettings,
   layoutUnit,
-  DEFAULT_PROJECT_SETTINGS
+  labelNumber,
+  DEFAULT_PROJECT_SETTINGS,
+  NEEDS_APPLICATION,
+  isClosed,
+  caseRuleProblem,
+  signedSpaProblem
 } from '@mortar/core'
+import type { RenovationPackage } from '@mortar/core/cad'
+import {
+  CadDwgError,
+  CadLayerError,
+  CadReadError,
+  parseFloorPlan,
+  parseSitePlan,
+  resolveLayout
+} from '@mortar/core/cad'
 import { defaultPlaybookQuery } from '@mortar/jev'
 import type {
   Booking,
@@ -63,6 +77,8 @@ import { isoDateTime, withMaskedContact } from '../db/mappers'
 import { DemoUnitConflictError } from '../db/reset'
 import { cacheBodies } from '../db/snapshot-cache'
 import { createAssistant } from './assistant/index'
+import { documentRoutes } from './documents/routes'
+import { createDocumentPipeline, canUndo as coreCanUndo } from './documents/pipeline'
 import {
   body,
   detectLanguage,
@@ -107,6 +123,11 @@ export interface AppOptions {
    * still serves every desk.
    */
   assistant?: { apiKey: string | null; model?: string; timeoutMs?: number; fetchImpl?: typeof fetch }
+  /**
+   * The wall clock, used only for upload time, the 24 h Undo window and the 72 h
+   * purge of unlinked documents. Never `simNow`, which keeps the reference date.
+   */
+  now?: () => Date
 }
 
 export interface App {
@@ -168,12 +189,57 @@ const CLOCK_SKEW_MS = 60_000
 
 /** A person's name, a note, a bank, a banker, or a task title: none needs more than this. */
 const MAX_NAME = 300
+const MAX_DXF_BYTES = 10 * 1024 * 1024
+/** Room for the multipart envelope around a file of `MAX_DXF_BYTES`. */
+const MAX_UPLOAD_OVERHEAD = 64 * 1024
+/** Ids and names typed into the renovation and layout settings. */
+const MAX_ID = 64
+const NUL = /\0/
+const MAX_LAYOUT_RULES = 200
+const MAX_RENOVATION_PACKAGES = 50
+const LAYOUT_NAME = /^[A-Za-z0-9][A-Za-z0-9 _-]{0,39}$/
+const DWG_MESSAGE = 'Save as DXF from AutoCAD (File > Save As > DXF) and upload that.'
 /** A pasted buyer message; long enough for a real conversation turn, short of a pasted document. */
 const MAX_MESSAGE_BODY = 5_000
 /** The playbook search box. */
 const MAX_PLAYBOOK_QUERY = 200
 
 /** Why `occurredOn` cannot date an update on this booking, or `null` when it can. */
+/** The `file` of a multipart upload, as DXF text; a ready error response when it is not usable. */
+async function dxfUpload(req: Request): Promise<{ text: string; filename: string } | Response> {
+  // refuse an oversize body before it is buffered; a body with no length is checked after reading
+  if (Number(req.headers.get('content-length')) > MAX_DXF_BYTES + MAX_UPLOAD_OVERHEAD)
+    return error(400, 'That file is too large (10 MB at most).')
+  let file: unknown
+  try {
+    file = (await req.formData()).get('file')
+  } catch {
+    return error(400, 'send the drawing as a file upload')
+  }
+  if (!(file instanceof File)) return error(400, 'choose a DXF file to upload')
+  const name = file.name.replace(/\0/g, '') // Postgres text cannot hold NUL
+  const lower = name.toLowerCase()
+  if (lower.endsWith('.dwg')) return error(415, DWG_MESSAGE)
+  if (!lower.endsWith('.dxf')) return error(400, 'Only .dxf files can be uploaded.')
+  if (file.size > MAX_DXF_BYTES) return error(400, 'That file is too large (10 MB at most).')
+  const text = await file.text()
+  if (NUL.test(text)) return error(400, 'This is not a text DXF file. Save as ASCII DXF from AutoCAD and upload that.')
+  return { text, filename: name.slice(0, 200) }
+}
+
+/** Parses an uploaded drawing; a drawing that cannot be used is the uploader's problem (400, with the layers found). */
+function parseDrawing<T>(parse: (text: string) => T, text: string): T | Response {
+  try {
+    return parse(text)
+  } catch (e) {
+    if (e instanceof CadLayerError)
+      return Response.json({ error: e.message, found: e.found, missing: e.missing }, { status: 400 })
+    if (e instanceof CadDwgError) return error(415, DWG_MESSAGE)
+    if (e instanceof CadReadError) return error(400, e.message)
+    return error(400, 'That file could not be read as a DXF drawing.')
+  }
+}
+
 function occurredOnProblem(occurredOn: IsoDate, booking: Booking): string | null {
   if (occurredOn > REFERENCE_DATE) return `occurredOn cannot be after today (${REFERENCE_DATE})`
   if (occurredOn < booking.bookingDate) {
@@ -196,42 +262,12 @@ function cookieValue(req: Request, name: string): string {
   }
 }
 
-/** Updates that belong to one bank's application; without it they cannot mark the bank. */
-const NEEDS_APPLICATION: ReadonlySet<EventKind> = new Set(['loan_approved', 'loan_rejected', 'valuation_shortfall'])
-
-/** A cancelled or lapsed booking takes no more updates and no more Jev proposals. */
-function isClosed(summary: CaseSummary): boolean {
-  return summary.stage === 'cancelled' || summary.stage === 'lapsed'
-}
-
-/**
- * Why the case as it stands refuses a `kind` update on `applicationId`, or
- * `null` when it takes it. The forms enforce the same rules; this is the
- * server's copy, so a stale screen or a hand-made request cannot skip them.
- */
-function caseRuleProblem(summary: CaseSummary, kind: EventKind, applicationId: string | null): string | null {
-  if (isClosed(summary)) return `This booking is ${summary.stage}, so it takes no more updates.`
-  // A bank decides an application once, and a valuation shortfall is part of
-  // that decision: after it, neither changes anything, and a shortfall left on
-  // a decided application could never be settled.
-  if (kind === 'loan_approved' || kind === 'loan_rejected' || kind === 'valuation_shortfall') {
-    const application = summary.applications.find((a) => a.id === applicationId)
-    if (application && (application.status === 'approved' || application.status === 'rejected')) {
-      return `${application.bank} has already ${application.status} this application.`
-    }
-  }
-  // One bank's receipt is not another's: with two banks still deciding, a
-  // receipt names the bank it reached, or no bank's request would clear.
-  if (kind === 'documents_received' && applicationId === null) {
-    const deciding = summary.applications.filter((a) => a.status === 'submitted' || a.status === 'documents_pending')
-    if (deciding.length > 1) return 'More than one bank is deciding. Say which bank received the document.'
-  }
-  return null
-}
-
 /** A Jev proposal still waiting for staff: the only kind of event a review may change. */
 function isPendingProposal(event: CaseEvent): boolean {
-  return event.source === 'jev' && (event.status === 'provisional' || event.status === 'disputed')
+  return (
+    (event.source === 'jev' || event.source === 'document') &&
+    (event.status === 'provisional' || event.status === 'disputed')
+  )
 }
 
 /** Why confirming the pending proposal `event` would break the case rules, or `null` when it may be confirmed. */
@@ -246,7 +282,8 @@ function confirmProblem(summary: CaseSummary, event: CaseEvent): string | null {
 
 /** Why a review cannot change `event`, which is no longer a Jev proposal waiting for one. */
 function settledMessage(event: CaseEvent): string {
-  if (event.source !== 'jev') return 'This update is already on record, so there is nothing to review.'
+  if (event.source !== 'jev' && event.source !== 'document')
+    return 'This update is already on record, so there is nothing to review.'
   if (event.status === 'confirmed') return 'This update was already reviewed and confirmed.'
   if (event.status === 'superseded') {
     return 'This update was already dismissed, or replaced when Mortar AI read the message again.'
@@ -422,6 +459,23 @@ export function createApp(options: AppOptions): App {
   }
 
   const routes: [string, string, Handler][] = [
+    ...documentRoutes({
+      db,
+      now: options.now ?? (() => new Date()),
+      canAccess,
+      summaryFor,
+      pipeline: createDocumentPipeline({ db, assistant: options.assistant, occurredAtFor }),
+      canUndo: coreCanUndo,
+      rules: {
+        eventKinds: EVENT_KINDS,
+        documentKinds: DOCUMENT_KINDS,
+        needsApplication: NEEDS_APPLICATION,
+        maxName: MAX_NAME,
+        caseRuleProblem,
+        occurredOnProblem,
+        occurredAtFor
+      }
+    }),
     ['POST', '/api/assistant', (ctx) => assistant(ctx)],
     [
       'POST',
@@ -607,14 +661,9 @@ export function createApp(options: AppOptions): App {
         if (!summary) return error(500, `no case summary for ${booking.id}`)
         const refused = caseRuleProblem(summary, b.kind, applicationId)
         if (refused) return error(409, refused)
-        // A loan agreement or a disbursement stands on a signed SPA; recorded
-        // before one, the case would read as past a signing that is not on the log.
         if (b.kind === 'loan_agreement_signed' || b.kind === 'disbursed') {
-          const { events } = await db.caseData()
-          const signed = events.some(
-            (e) => e.bookingId === booking.id && e.kind === 'spa_signed' && e.status === 'confirmed'
-          )
-          if (!signed) return error(400, `${b.kind} needs a signed SPA: record spa_signed on ${booking.id} first`)
+          const noSpa = signedSpaProblem(b.kind, booking.id, (await db.caseData()).events)
+          if (noSpa) return error(400, noSpa)
         }
         const now = simNow(REFERENCE_DATE)
         const occurredAt = occurredAtFor(occurredOn, now, await db.eventsForBooking(booking.id))
@@ -743,7 +792,16 @@ export function createApp(options: AppOptions): App {
         try {
           // The database checks the proposal is still waiting, under a row lock,
           // and keeps the change in `event_reviews`.
-          const event = await db.reviewEvent(params.id, status, profile.name, simNow(REFERENCE_DATE), note)
+          // A dismissed document proposal frees its file; its 72 h clock starts now, on the real clock,
+          // written in the same transaction as the dismissal.
+          const event = await db.reviewEvent(
+            params.id,
+            status,
+            profile.name,
+            simNow(REFERENCE_DATE),
+            note,
+            (options.now?.() ?? new Date()).toISOString()
+          )
           if (!event) return error(404, `event ${params.id} not found`)
           return json(event)
         } catch (e) {
@@ -1080,6 +1138,159 @@ export function createApp(options: AppOptions): App {
           db.forgetSnapshot()
         }
         return json({ ok: true })
+      }
+    ],
+    [
+      'GET',
+      '/api/renovation-packages',
+      async () => {
+        if (!db.renovation) return json({ packages: [] })
+        return json({ packages: await db.renovation.list() })
+      }
+    ],
+    [
+      'PUT',
+      '/api/renovation-packages',
+      async ({ req, profile }) => {
+        if (profile.persona !== 'manager') return error(403, 'manager profile required')
+        if (!db.renovation) return error(503, 'renovation packages are not configured on this server')
+        const b = await body(req)
+        if (!b || !Array.isArray(b.packages)) return error(400, 'packages must be an array')
+        if (b.packages.length > MAX_RENOVATION_PACKAGES)
+          return error(400, `at most ${MAX_RENOVATION_PACKAGES} packages`)
+        const packages: RenovationPackage[] = []
+        for (const [i, r] of (b.packages as Record<string, unknown>[]).entries()) {
+          const { id, name, priceRm, packId, finishId } = r ?? {}
+          if (!isString(id) || !isString(name) || !isString(packId) || !isString(finishId))
+            return error(400, `package ${i + 1}: id, name, packId and finishId are required`)
+          if (typeof priceRm !== 'number' || !Number.isInteger(priceRm) || priceRm < 0 || priceRm > 100_000_000)
+            return error(400, `package ${i + 1}: price must be a whole number of RM, 0 or more`)
+          const tooLongName = tooLong('name', name, MAX_NAME)
+          if (tooLongName) return tooLongName
+          for (const [field, v] of [
+            ['id', id],
+            ['packId', packId],
+            ['finishId', finishId]
+          ] as const) {
+            const long = tooLong(field, v, MAX_ID)
+            if (long) return long
+          }
+          if ([id, name, packId, finishId].some((v) => NUL.test(v)))
+            return error(400, `package ${i + 1}: text cannot contain a NUL character`)
+          if (packages.some((p) => p.id === id.trim())) return error(400, `package ${i + 1}: id ${id} is used twice`)
+          packages.push({ id: id.trim(), name: name.trim(), priceRm, packId: packId.trim(), finishId: finishId.trim() })
+        }
+        await db.renovation.replace(packages)
+        return json({ packages })
+      }
+    ],
+    [
+      'PUT',
+      '/api/bookings/:id/renovation',
+      async ({ req, profile, params }) => {
+        if (profile.persona !== 'sales-admin' && profile.persona !== 'manager')
+          return error(403, 'renovation packages are set by Sales Admin or Manager')
+        if (!db.renovation) return error(503, 'renovation packages are not configured on this server')
+        const booking = await db.getBooking(params.id!)
+        if (!booking || !(await canAccess(booking, profile))) return error(404, `booking ${params.id} not found`)
+        const b = await body(req)
+        if (!b || !('packageId' in b)) return error(400, 'packageId is required (or null for none)')
+        const packageId = b.packageId === null ? null : isString(b.packageId) ? b.packageId : undefined
+        if (packageId === undefined) return error(400, 'packageId must be a package id or null')
+        if (packageId !== null && !(await db.renovation.list()).some((p) => p.id === packageId))
+          return error(400, `package ${packageId} does not exist`)
+        if (!(await db.renovation.setBookingPackage(params.id!, packageId)))
+          return error(404, `booking ${params.id} not found`)
+        return json({ id: params.id, renovationPackageId: packageId })
+      }
+    ],
+    [
+      'GET',
+      '/api/layouts',
+      async () => {
+        if (!db.layouts) return error(503, 'interior layouts are not configured on this server')
+        const [plans, rules, siteUnits] = await Promise.all([
+          db.layouts.listPlans(),
+          db.layouts.getRules(),
+          db.layouts.getSiteUnits()
+        ])
+        return json({ plans, rules, siteUnits: siteUnits.length })
+      }
+    ],
+    [
+      'PUT',
+      '/api/layouts/mapping',
+      async ({ req, profile }) => {
+        if (profile.persona !== 'manager') return error(403, 'manager profile required')
+        if (!db.layouts) return error(503, 'interior layouts are not configured on this server')
+        const b = await body(req)
+        if (!b || !Array.isArray(b.rules)) return error(400, 'rules must be an array')
+        if (b.rules.length > MAX_LAYOUT_RULES) return error(400, `at most ${MAX_LAYOUT_RULES} ranges`)
+        const rules: { block: string; from: string; to: string; layout: string }[] = []
+        for (const [i, r] of (b.rules as Record<string, unknown>[]).entries()) {
+          const { block, from, to, layout } = r ?? {}
+          if (!isString(block) || !isString(from) || !isString(to) || !isString(layout))
+            return error(400, `range ${i + 1}: block, from, to and layout are required`)
+          const long = tooLong('block', block, MAX_ID)
+          if (long) return long
+          if (NUL.test(block)) return error(400, `range ${i + 1}: text cannot contain a NUL character`)
+          const a = labelNumber(from)
+          const z = labelNumber(to)
+          if (a === null || z === null) return error(400, `range ${i + 1}: unit numbers look like 01 or 03A`)
+          if (a > z) return error(400, `range ${i + 1}: the first unit must not come after the last`)
+          if (!LAYOUT_NAME.test(layout.trim())) return error(400, `range ${i + 1}: layout name is not valid`)
+          rules.push({
+            block: block.trim().toUpperCase(),
+            from: from.trim().toUpperCase(),
+            to: to.trim().toUpperCase(),
+            layout: layout.trim()
+          })
+        }
+        await db.layouts.setRules(rules)
+        return json({ rules })
+      }
+    ],
+    [
+      'POST',
+      '/api/layouts/site-plan',
+      async ({ req, profile }) => {
+        if (profile.persona !== 'manager') return error(403, 'manager profile required')
+        if (!db.layouts) return error(503, 'interior layouts are not configured on this server')
+        const upload = await dxfUpload(req)
+        if (upload instanceof Response) return upload
+        const plan = parseDrawing(parseSitePlan, upload.text)
+        if (plan instanceof Response) return plan
+        await db.layouts.setSiteUnits(plan.units)
+        const rules = await db.layouts.getRules()
+        const kept = plan.units.filter((u) => resolveLayout(u.unit, rules, [])).length
+        return json({ found: plan.units.length, kept, warnings: plan.warnings })
+      }
+    ],
+    [
+      'POST',
+      '/api/layouts/:name/plan',
+      async ({ req, profile, params }) => {
+        if (profile.persona !== 'manager') return error(403, 'manager profile required')
+        if (!db.layouts) return error(503, 'interior layouts are not configured on this server')
+        const name = params.name!.trim()
+        if (!LAYOUT_NAME.test(name)) return error(400, 'layout name is not valid')
+        const upload = await dxfUpload(req)
+        if (upload instanceof Response) return upload
+        const plan = parseDrawing(parseFloorPlan, upload.text)
+        if (plan instanceof Response) return plan
+        await db.layouts.setPlan(name, upload.filename, plan)
+        return json({ name, rooms: plan.rooms.length, warnings: plan.warnings })
+      }
+    ],
+    [
+      'GET',
+      '/api/layouts/unit/:unit',
+      async ({ params }) => {
+        if (!db.layouts) return json({ layout: null, source: null, plan: null })
+        const [rules, siteUnits] = await Promise.all([db.layouts.getRules(), db.layouts.getSiteUnits()])
+        const found = resolveLayout(params.unit!, rules, siteUnits)
+        const plan = found ? await db.layouts.getPlan(found.layout) : null
+        return json({ layout: found?.layout ?? null, source: found?.source ?? null, plan })
       }
     ]
   ]

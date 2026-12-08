@@ -27,7 +27,13 @@ vi.mock('@/lib/api', () => ({
     const { DEFAULT_PROJECT_SETTINGS } = await import('@mortar/core')
     return { settings: DEFAULT_PROJECT_SETTINGS }
   }),
-  saveProjectSettings: vi.fn(async (settings: unknown) => ({ settings }))
+  saveProjectSettings: vi.fn(async (settings: unknown) => ({ settings })),
+  fetchLayouts: vi.fn(async () => ({ plans: [], rules: [], siteUnits: 0 })),
+  fetchRenovationPackages: vi.fn(async () => []),
+  saveRenovationPackages: vi.fn(),
+  saveLayoutRules: vi.fn(),
+  uploadLayoutPlan: vi.fn(),
+  uploadSitePlan: vi.fn()
 }))
 
 vi.mock('@/components/ui/toastConfig', () => ({

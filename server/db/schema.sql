@@ -63,7 +63,7 @@ create table if not exists events (
   reported_by text not null,
   verified_by text,
   status text not null check (status in ('confirmed', 'provisional', 'disputed', 'superseded')),
-  source text not null check (source in ('generator', 'story', 'staff', 'jev')),
+  source text not null check (source in ('generator', 'story', 'staff', 'jev', 'document')),
   message_id text references messages (id) on delete set null,
   document text,
   note text,
@@ -77,6 +77,52 @@ alter sequence events_seq owned by events.seq;
 create index if not exists events_booking_idx on events (booking_id, occurred_at);
 create index if not exists events_message_idx on events (message_id);
 create index if not exists events_application_idx on events (application_id);
+
+-- 'document' joins the sources once, on databases made before Upload A Document.
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'events_source_check'
+      and conrelid = 'events'::regclass and pg_get_constraintdef(oid) like '%document%') then
+    alter table events drop constraint if exists events_source_check;
+    alter table events add constraint events_source_check
+      check (source in ('generator', 'story', 'staff', 'jev', 'document'));
+  end if;
+end $$;
+
+-- A booking document (docs/TRD.md, Data Retention). Metadata only: the bytes live
+-- in `document_files`, so no list or snapshot query can carry them by accident.
+-- `booking_id` is null while the file is unmatched (visible to its uploader and
+-- Managers only); a stub row (`removed_at`) outlives its deleted bytes.
+create table if not exists documents (
+  id text primary key,
+  booking_id text references bookings (id) on delete cascade,
+  file_name text not null,
+  mime text not null,
+  size integer not null,
+  sha256 text not null,
+  uploaded_by text not null,
+  uploaded_by_id text not null,
+  uploaded_at timestamptz not null,
+  method text,
+  doc_type text,
+  auto_event_id text,
+  auto_applied_at timestamptz,
+  undone_at timestamptz,
+  undone_by text,
+  dismissed_at timestamptz,
+  removed_at timestamptz,
+  unlinked_at timestamptz,
+  demo_seed boolean not null default false
+);
+create index if not exists documents_booking_idx on documents (booking_id);
+create index if not exists documents_unlinked_idx on documents (uploaded_at) where booking_id is null and removed_at is null;
+create index if not exists documents_sha256_idx on documents (sha256) where booking_id is not null and removed_at is null;
+create table if not exists document_files (
+  document_id text primary key references documents (id) on delete cascade,
+  bytes bytea not null
+);
+alter table events add column if not exists source_document_id text references documents (id) on delete set null;
+create index if not exists events_source_document_idx on events (source_document_id) where source_document_id is not null;
 
 -- Every staff review of a Jev proposal (confirm, dispute, dismiss), append-only:
 -- who moved which update from what to what, and when. No foreign key, so the
@@ -198,3 +244,43 @@ begin
   end if;
 end $$;
 create index if not exists jev_answers_key_idx on jev_answers (kind, subject_id, created_at desc);
+
+-- Walk-in interiors (C2): one parsed floor plan per layout name, and which layout each unit uses.
+-- source 'settings' rows are block + unit-number ranges (block, from_unit, to_unit); 'site-plan' rows are one unit each (unit).
+create table if not exists layout_plans (
+  name text primary key,
+  plan jsonb not null,
+  filename text not null,
+  uploaded_at timestamptz not null default now()
+);
+create table if not exists unit_layouts (
+  id bigint generated always as identity primary key,
+  source text not null check (source in ('settings', 'site-plan')),
+  block text,
+  from_unit text,
+  to_unit text,
+  unit text,
+  layout text not null
+);
+
+-- Walk-in interiors (C4): renovation packages a Manager edits in Settings; a booking may pick one.
+-- pack_id / finish_id name entries in frontend/public/interior/manifest.json.
+create table if not exists renovation_packages (
+  id text primary key,
+  name text not null,
+  price_rm integer not null check (price_rm >= 0),
+  pack_id text not null,
+  finish_id text not null
+);
+alter table bookings add column if not exists renovation_package_id text;
+-- Synthetic demo packages, once: a Manager who deletes them is not given them back on restart.
+do $$
+begin
+  if not exists (select 1 from schema_migrations where name = 'renovation_demo_packages_v1') then
+    insert into renovation_packages (id, name, price_rm, pack_id, finish_id) values
+      ('RP-1', 'Scandi Light', 38000, 'scandi-light', 'scandi-light'),
+      ('RP-2', 'Modern Warm', 45000, 'modern-warm', 'modern-warm')
+    on conflict do nothing;
+    insert into schema_migrations (name) values ('renovation_demo_packages_v1');
+  end if;
+end $$;

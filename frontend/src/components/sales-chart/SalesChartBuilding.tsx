@@ -10,7 +10,17 @@
  * filter on, the units it does not light and all structure turn see-through.
  * The scene renders on demand, never in a loop.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject
+} from 'react'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
@@ -20,6 +30,31 @@ import { modelKey, towerModel, type Box, type TowerModel, type Vec3 } from './to
 import { sceneColors, type SceneColors } from './sceneColors'
 import { siteModel, type SiteMaterial, type SiteModel } from './siteModel'
 import { ExpandableViewport } from './ExpandableViewport'
+import type { PlanJson } from '@mortar/core'
+import type { TowerCam } from './interior/types'
+import { detectTier } from './interior/tier'
+import { fetchUnitLayout } from './interior/layoutLookup'
+import { interiorOffer } from '@mortar/core'
+import { useRenovationPackages } from '@/lib/renovation'
+
+// The walk-in interior and its chrome share one lazy chunk; nothing else imports it.
+const UnitInterior = lazy(() => import('./interior/InteriorScene'))
+const InteriorChrome = lazy(() => import('./interior/InteriorScene').then((m) => ({ default: m.InteriorChrome })))
+
+/** A unit the viewer is inside, or can enter: its code, drawing and layout name. */
+type Inside = { code: string; plan: PlanJson; layout: string | null }
+/** What the open canvas needs to draw the interior. */
+type InteriorState = {
+  inside: Inside
+  leaving: boolean
+  preset: { id: string; n: number }
+  towerCam: RefObject<TowerCam | null>
+  tier: 'phone' | 'desktop'
+  packId: string
+  finishId: string
+  mode: 'bare' | 'renovated'
+  onExit: () => void
+}
 
 type SalesChartBuildingProps = {
   units: ChartUnit[]
@@ -32,6 +67,10 @@ type SalesChartBuildingProps = {
   projectName?: string
   /** Told when the view opens in, or returns from, its expanded modal. */
   onExpandedChange?: (expanded: boolean) => void
+  /** Told when the camera is inside a unit's interior, so the page can lend its card to the name plate. */
+  onInteriorChange?: (inside: boolean) => void
+  /** The renovation package on the selected unit's booking, if it has one: such a unit opens Renovated. */
+  renovationPackageId?: string | null
 }
 
 type Side = 'front' | 'back'
@@ -135,8 +174,10 @@ function Framing({
   focus,
   side,
   nonce,
-  resumeRef
+  resumeRef,
+  paused
 }: {
+  paused: boolean
   model: TowerModel
   /** The All framing fits the whole model on its plinth. */
   site: SiteModel
@@ -157,8 +198,14 @@ function Framing({
   const height = useThree((s) => s.size.height)
   const get = useThree((s) => s.get)
   const first = useRef(true)
+  const pausedRef = useRef(paused)
+  useEffect(() => {
+    pausedRef.current = paused
+  })
 
   useEffect(() => {
+    // Inside a unit the interior owns the camera.
+    if (pausedRef.current) return
     const { camera, invalidate } = get()
     const controls = get().controls as unknown as OrbitLike | null
     const current = latest.current
@@ -712,8 +759,10 @@ function Scene({
   labels,
   site,
   zoomRef,
-  resumeRef
+  resumeRef,
+  interior
 }: SalesChartBuildingProps & {
+  interior: InteriorState | null
   model: TowerModel
   site: SiteModel
   focus: string | null
@@ -731,6 +780,9 @@ function Scene({
   const outerRing = useOutlineGeometry(unitSize, 1.12)
   const [hoverIndex, setHoverIndex] = useState<number | null>(null)
   const { solid, ghost } = useMemo(() => splitUnits(units, lit), [units, lit])
+  const insideIndex = interior ? units.findIndex((u) => u.code === interior.inside.code) : -1
+  const solidBody = useMemo(() => solid.filter((i) => i !== insideIndex), [solid, insideIndex])
+  const insideBox = interior ? model.units.get(interior.inside.code) : undefined
   const indexOf = useMemo(() => new Map(units.map((unit, i) => [unit.code, i])), [units])
   const selectedUnit = selected !== null ? units[indexOf.get(selected) ?? -1] : undefined
   const hoveredUnit = hoverIndex !== null ? units[hoverIndex] : undefined
@@ -768,18 +820,22 @@ function Scene({
         <UnitMesh
           key={part}
           units={units}
-          indices={solid}
+          indices={solidBody}
           model={model}
           colors={colors}
           ghost={false}
           part={part}
           onTop={filtering}
           cube={cube}
-          onHoverIndex={hover}
-          onPick={(index) => {
-            const unit = units[index]
-            if (unit) onSelect(unit)
-          }}
+          onHoverIndex={interior ? undefined : hover}
+          onPick={
+            interior
+              ? undefined
+              : (index) => {
+                  const unit = units[index]
+                  if (unit) onSelect(unit)
+                }
+          }
         />
       ))}
       {(['body', 'balcony'] as const).map((part) => (
@@ -808,6 +864,28 @@ function Scene({
       ) : null}
 
       <LabelProjector anchors={anchors} labels={labels} />
+      {interior && insideBox ? (
+        <Suspense fallback={null}>
+          <UnitInterior
+            key={interior.inside.code}
+            unit={interior.inside.code}
+            plan={interior.inside.plan}
+            packId={interior.packId}
+            finishId={interior.finishId}
+            mode={interior.mode}
+            tier={interior.tier}
+            onExit={interior.onExit}
+            leaving={interior.leaving}
+            preset={interior.preset}
+            towerCam={interior.towerCam}
+            place={{
+              center: [insideBox.center[0], insideBox.center[1] - insideBox.size[1] / 2, insideBox.center[2]],
+              size: [insideBox.size[0], insideBox.size[2]],
+              back: insideBox.side === 'back'
+            }}
+          />
+        </Suspense>
+      ) : null}
 
       <OrbitControls
         makeDefault
@@ -820,7 +898,15 @@ function Scene({
       <WheelZoom />
       <ZoomBridge zoomRef={zoomRef} />
       <ContextRestore />
-      <Framing model={model} site={site} focus={focus} side={side} nonce={nonce} resumeRef={resumeRef} />
+      <Framing
+        model={model}
+        site={site}
+        focus={focus}
+        side={side}
+        nonce={nonce}
+        resumeRef={resumeRef}
+        paused={interior !== null}
+      />
     </>
   )
 }
@@ -872,6 +958,110 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
   const resumeRef = useRef<CameraState | null>(null)
   const [expanded, setExpanded] = useState(false)
   const { onExpandedChange } = props
+
+  // Selecting a unit that has a floor plan flies the camera into it.
+  const [inside, setInside] = useState<Inside | null>(null)
+  const [leaving, setLeaving] = useState(false)
+  const [offer, setOffer] = useState<Inside | null>(null)
+  const [preset, setPreset] = useState({ id: '', n: 0 })
+  const towerCam = useRef<TowerCam | null>(null)
+  const tier = useMemo(() => detectTier(), [])
+  const enter = (found: Inside) => {
+    if (!model.units.has(found.code)) return
+    setOffer(null)
+    setLeaving(false)
+    setPreset({ id: '', n: 0 })
+    setInside(found)
+  }
+  const { selected, onInteriorChange } = props
+  // Booked units with a package open Renovated, the rest Bare; the viewer's own pick holds for the selected unit.
+  const { packages } = useRenovationPackages()
+  const offerFor = useMemo(
+    () => interiorOffer(packages, props.renovationPackageId),
+    [packages, props.renovationPackageId]
+  )
+  const [pick, setPick] = useState<{ code: string | null; mode: 'bare' | 'renovated'; id: string | null } | null>(null)
+  const mine = pick && pick.code === selected ? pick : null
+  const shown =
+    (mine?.id && packages.find((p) => p.id === mine.id)) || offerFor.renovated || offerFor.offered[0] || null
+  const mode: 'bare' | 'renovated' =
+    (mine?.mode ?? offerFor.defaultMode) === 'renovated' && shown ? 'renovated' : 'bare'
+  const chooseMode = (next: 'bare' | 'renovated') => setPick({ code: selected, mode: next, id: shown?.id ?? null })
+  const choosePackage = (id: string) => setPick({ code: selected, mode: 'renovated', id })
+  const renovation = packages.length
+    ? {
+        mode,
+        packages,
+        packageId: mode === 'renovated' ? (shown?.id ?? null) : null,
+        onMode: chooseMode,
+        onPackage: choosePackage
+      }
+    : null
+  useEffect(() => {
+    if (!selected) return
+    let alive = true
+    let slow = false
+    const timer = setTimeout(() => (slow = true), 1000)
+    void fetchUnitLayout(selected).then((r) => {
+      clearTimeout(timer)
+      if (!alive || !r.plan) return
+      const found = { code: selected, plan: r.plan, layout: r.layout }
+      // A slow lookup never delays the card: it becomes a chip instead of a surprise fly-in.
+      if (slow) setOffer(found)
+      else enter(found)
+    })
+    return () => {
+      alive = false
+      clearTimeout(timer)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected])
+  const exited = () => {
+    setOffer(inside)
+    setInside(null)
+    setLeaving(false)
+    towerCam.current = null
+  }
+  // A unit the tower model has no box for cannot fly out: close it straight away instead of trapping the viewer.
+  const back = () => (model.units.has(inside?.code ?? '') ? setLeaving(true) : exited())
+  // Bring the viewer, with its Bare / Renovated and package controls, fully on screen when a unit opens.
+  const viewerRef = useRef<HTMLDivElement>(null)
+  const insideCode = inside?.code
+  useEffect(() => {
+    if (insideCode)
+      viewerRef.current?.scrollIntoView?.({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+  }, [insideCode])
+  useEffect(() => onInteriorChange?.(inside !== null), [inside, onInteriorChange])
+  // A canvas that goes away while inside (an error boundary, a view change) leaves the page's card visible.
+  useEffect(() => () => onInteriorChange?.(false), [onInteriorChange])
+  useEffect(() => {
+    if (!inside || leaving) return
+    const onKey = (event: KeyboardEvent) => {
+      // An open package list closes first; a key someone else already took is theirs.
+      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('[role="listbox"]')) return
+      event.preventDefault()
+      // Capture phase, so the page's own Escape (which would clear the selection) never also fires.
+      event.stopPropagation()
+      setLeaving(true)
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [inside, leaving])
+  const interior: InteriorState | null = inside
+    ? {
+        inside,
+        // Selecting another unit, or none, flies out of this one.
+        leaving: leaving || inside.code !== selected,
+        preset,
+        towerCam,
+        tier,
+        packId: shown?.packId ?? 'bare',
+        finishId: shown?.finishId ?? 'bare',
+        mode,
+        onExit: exited
+      }
+    : null
+
   const changeExpanded = useCallback(
     (next: boolean) => {
       setExpanded(next)
@@ -886,45 +1076,67 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
       expanded={expanded}
       onExpandedChange={changeExpanded}
       // A selected unit owns the first Escape: it closes the unit, the next one collapses.
-      escapeEnabled={props.selected === null}
+      escapeEnabled={props.selected === null && inside === null}
       onZoom={(factor) => zoomRef.current?.(factor)}
     >
       {(mode) => (
-        <div className={cn('relative', mode === 'expanded' && 'flex h-full flex-col')}>
-          <div className="absolute left-0 top-0 z-[1] flex flex-wrap gap-2">
-            <Segmented
-              label="Frame the building"
-              options={blocks}
-              value={focus}
-              onPick={(id) => {
-                setFocus(id)
-                reframe()
-              }}
-            />
-            <Segmented
-              label="Side of the building"
-              options={[
-                { id: 'front' as Side, label: 'Front' },
-                { id: 'back' as Side, label: 'Back' }
-              ]}
-              value={side}
-              onPick={(id) => {
-                setSide(id)
-                reframe()
-              }}
-            />
-          </div>
-          <p className="absolute right-0 top-0 z-[1] flex h-8 items-center rounded-md bg-muted px-2.5 text-xs text-muted-foreground max-sm:hidden">
-            Drag To Turn · Ctrl Or ⌘ And Scroll To Zoom
-          </p>
+        <div ref={viewerRef} className={cn('relative', mode === 'expanded' && 'flex h-full flex-col')}>
+          {inside ? null : (
+            <div className="absolute left-0 top-0 z-[1] flex flex-wrap gap-2">
+              <Segmented
+                label="Frame the building"
+                options={blocks}
+                value={focus}
+                onPick={(id) => {
+                  setFocus(id)
+                  reframe()
+                }}
+              />
+              <Segmented
+                label="Side of the building"
+                options={[
+                  { id: 'front' as Side, label: 'Front' },
+                  { id: 'back' as Side, label: 'Back' }
+                ]}
+                value={side}
+                onPick={(id) => {
+                  setSide(id)
+                  reframe()
+                }}
+              />
+            </div>
+          )}
+          {inside || (offer && offer.code === selected) ? null : (
+            <p className="absolute right-0 top-0 z-[1] flex h-8 items-center rounded-md bg-muted px-2.5 text-xs text-muted-foreground max-sm:hidden">
+              Drag To Turn · Ctrl Or ⌘ And Scroll To Zoom
+            </p>
+          )}
+          {offer && offer.code === selected && !inside ? (
+            <button
+              type="button"
+              onClick={() => enter(offer)}
+              className="absolute right-0 top-0 z-[2] h-8 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground outline-none hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Enter Unit
+            </button>
+          ) : null}
           <p className="sr-only">
             Building View Of {props.projectName ?? 'The Project'}. Use The Grid View To Move Between Units By Keyboard.
           </p>
           <div
             aria-hidden="true"
-            className={cn('relative w-full overflow-hidden', mode === 'expanded' ? 'min-h-0 flex-1' : 'h-[620px]')}
+            className={cn(
+              'relative w-full overflow-hidden',
+              mode === 'expanded'
+                ? 'min-h-0 flex-1'
+                : inside
+                  ? tier === 'phone'
+                    ? 'aspect-[4/3]'
+                    : 'h-[min(70vh,640px)]'
+                  : 'h-[620px]'
+            )}
           >
-            <div className="pointer-events-none absolute inset-0 z-[1] select-none">
+            <div className={cn('pointer-events-none absolute inset-0 z-[1] select-none', inside && 'hidden')}>
               {anchors.map((anchor) => (
                 <span
                   key={anchor.key}
@@ -943,7 +1155,7 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
               flat
               shadows="percentage"
               frameloop="demand"
-              dpr={[1, 2]}
+              dpr={inside && tier === 'phone' ? [1, 1.5] : [1, 2]}
               // Measured without transforms, so the expanded modal's zoom-in does not shrink the canvas.
               resize={{ offsetSize: true }}
               camera={{ fov: FOV, near: 1, far: 5000, position: [-300, 220, 400] }}
@@ -959,9 +1171,40 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
                 labels={labels}
                 zoomRef={zoomRef}
                 resumeRef={resumeRef}
+                interior={interior}
               />
             </Canvas>
           </div>
+          {inside && tier === 'desktop' ? (
+            <Suspense fallback={null}>
+              <InteriorChrome
+                unit={inside.code}
+                layout={inside.layout}
+                plan={inside.plan}
+                active={preset.id}
+                onPreset={(id) => setPreset((p) => ({ id, n: p.n + 1 }))}
+                onBack={back}
+                renovation={renovation}
+                variant="glass"
+              />
+            </Suspense>
+          ) : null}
+          {inside && tier === 'phone' ? (
+            <Suspense fallback={null}>
+              <div className="pr-12">
+                <InteriorChrome
+                  unit={inside.code}
+                  layout={inside.layout}
+                  plan={inside.plan}
+                  active={preset.id}
+                  onPreset={(id) => setPreset((p) => ({ id, n: p.n + 1 }))}
+                  onBack={back}
+                  renovation={renovation}
+                  variant="plain"
+                />
+              </div>
+            </Suspense>
+          ) : null}
         </div>
       )}
     </ExpandableViewport>
