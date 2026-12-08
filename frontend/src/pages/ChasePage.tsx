@@ -19,7 +19,7 @@
 import { useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { AlertTriangle, Banknote, BellRing, SearchX, SlidersHorizontal, Users } from 'lucide-react'
 import { teamSummary } from '@mortar/core'
-import type { Booking, CaseSummary, EventKind, NextActionSuggestion, OwnerRole, RiskLevel, Task } from '@mortar/core'
+import type { CaseSummary, EventKind, NextActionSuggestion, OwnerRole, RiskLevel, Task } from '@mortar/core'
 import { useCases, useSnapshot } from '@/lib/data'
 import { ApiError, fetchNextAction, postTask, updateTask, type TaskCloseOut } from '@/lib/api'
 import { notify } from '@/components/ui/toastConfig'
@@ -48,13 +48,15 @@ import { Worklist } from '@/components/chase/worklist'
 import {
   assignedTasksFor,
   defaultOwnerFilter,
+  coverOfStep,
   dueTodayCount,
+  matchesSuggestedTask,
   headlineFor,
   missedAppointment
 } from '@/components/chase/today'
 import { ManagerCard } from '@/components/manager/ManagerCard'
 import { managerQueue } from '@/components/manager/managerQueue'
-import { NEXT_ACTION_LABELS, ownerName as resolveOwnerName } from '@/components/chase/chase'
+import { NEXT_ACTION_LABELS } from '@/components/chase/chase'
 import { formatDate, formatRm, formatRmCompact } from '@/components/case'
 import { nextStepFor, stepToTask, type NextStep } from '@/components/case/nextStep'
 import { PERSONA_DESK_ROLE, usePersona } from '@/lib/persona'
@@ -92,16 +94,6 @@ function createdWithinLastSevenDays(createdAt: string | null | undefined, refere
   const firstDate = new Date(reference)
   firstDate.setUTCDate(firstDate.getUTCDate() - 6)
   return created >= firstDate && created <= reference
-}
-
-function matchesSuggestedTask(task: Task, booking: Booking, step: NextStep): boolean {
-  const normalizeRole = (role: OwnerRole) => (role === 'sales' ? 'sales_admin' : role)
-  return (
-    task.bookingId === booking.id &&
-    task.action === step.action &&
-    task.ownerName === resolveOwnerName(step.ownerRole, booking) &&
-    normalizeRole(task.ownerRole) === normalizeRole(step.ownerRole)
-  )
 }
 
 /**
@@ -208,13 +200,10 @@ function AdminToday() {
   const headline = headlineFor(ownerFilter, deskRole, stalled.length)
   const dueToday = snapshot ? dueTodayCount(assignedTasks, snapshot.meta.referenceDate) : 0
 
-  /** Each booking's open task due soonest. */
-  const openTaskByBooking = useMemo(() => {
-    const map = new Map<string, Task>()
-    for (const task of openTasks) {
-      const held = map.get(task.bookingId)
-      if (!held || task.dueOn < held.dueOn) map.set(task.bookingId, task)
-    }
+  /** Each booking's open tasks. */
+  const openTasksByBooking = useMemo(() => {
+    const map = new Map<string, Task[]>()
+    for (const task of openTasks) map.set(task.bookingId, [...(map.get(task.bookingId) ?? []), task])
     return map
   }, [openTasks])
 
@@ -265,9 +254,13 @@ function AdminToday() {
       summary,
       signals: null,
       confirmedKinds: confirmedKinds.get(booking.id) ?? new Set<EventKind>(),
-      openTask: openTaskByBooking.get(booking.id) ?? null
+      ...coverOfStep(
+        openTasksByBooking.get(booking.id) ?? [],
+        booking,
+        nextStepFor(booking, summary, NEXT_ACTION_LABELS).defaultStep
+      )
     }
-  }, [inspecting, bookings, cases, confirmedKinds, openTaskByBooking])
+  }, [inspecting, bookings, cases, confirmedKinds, openTasksByBooking])
 
   const setFlag = (set: Dispatch<SetStateAction<ReadonlySet<string>>>, id: string, on: boolean) =>
     set((prev) => {
@@ -454,7 +447,7 @@ function AdminToday() {
                         summary={summary}
                         step={next.defaultStep}
                         alternativeStep={next.alternativeStep}
-                        openTask={openTaskByBooking.get(summary.bookingId) ?? null}
+                        {...coverOfStep(openTasksByBooking.get(summary.bookingId) ?? [], booking, next.defaultStep)}
                         suggesting={suggesting.has(summary.bookingId)}
                         creating={creating.has(summary.bookingId)}
                         readingsToReview={readings.get(summary.bookingId)}
