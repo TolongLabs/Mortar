@@ -397,7 +397,7 @@ Weeks 9–12: Audit & Rollout  ◄── Weeks 5–8: Live Intervention
 - [Product Requirements Document](PRD.md): Detailed functional requirements, screen specifications, and acceptance criteria.
 - [Technical Requirements Document](TRD.md): System architecture, database schema, Jev integration design, and deployment infrastructure.
 - [Design Specification](DESIGN.md): Visual tokens, component specifications, and layout rules for the Mortar interface.
-- [Project Overview](README.md): Repository architecture, developer quickstart, and container runtime details.
+- [Project Overview](/README.md): Repository architecture, developer quickstart, and container runtime details.
 - [Company-Brain Concept](research/company-brain/README.md): Foundational platform research on case records, playbooks, and knowledge capture.
 - [Front-End Simulation](research/company-brain/simulation.md): Seed parameters, legal notes, and rules for honest presentation of simulated data.
 - [Practitioner Survey](research/practitioner-survey/README.md): Empirical findings on conversion bottlenecks and leakage causes from Malaysian industry professionals (n = 8).

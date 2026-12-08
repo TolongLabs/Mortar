@@ -643,7 +643,7 @@ This section documents operational risks and flags specific architectural areas 
 - [Company-Brain Platform Concept](research/company-brain/README.md): Platform architecture evaluation and open-source benchmarks.
 - [Practitioner Survey Findings](research/practitioner-survey/README.md): Empirical survey evidence from industry practitioners (n = 8).
 - [Problem Statement](source/problem-statement.md): Original Chin Hin challenge brief and mission requirements.
-- [Project README](README.md): Project overview and setup instructions.
+- [Project README](/README.md): Project overview and setup instructions.
 
 ## Sources
 

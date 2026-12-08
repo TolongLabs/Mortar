@@ -2,7 +2,7 @@
 
 <br />
 <div align="center">
-  <img src="assets/hero.jpg" alt="Mortar" width="100%">
+  <img src="docs/assets/hero.jpg" alt="Mortar" width="100%">
 
   <h3>Mortar</h3>
 
@@ -60,7 +60,7 @@ Each booking can hold a unit off the market for six to twelve weeks while it con
 
 Built by **NexTechnologies** for the YEI 3.0 Youth Innovation Sandbox by Kabel (Premium track), tackling the Chin Hin Group property booking conversion challenge. The final pitch to Chin Hin Group is in October 2026.
 
-Read next: [Design Spec](DESIGN.md) · [Problem Statement](source/problem-statement.md) · [Interview](source/interview.md) · [AGENTS](../AGENTS.md) · [Product Overview](PRODUCT.md) · [Product Requirements](PRD.md) · [Technical Requirements](TRD.md)
+Read next: [Design Spec](docs/DESIGN.md) · [Problem Statement](docs/source/problem-statement.md) · [Interview](docs/source/interview.md) · [AGENTS](AGENTS.md) · [Product Overview](docs/PRODUCT.md) · [Product Requirements](docs/PRD.md) · [Technical Requirements](docs/TRD.md)
 
 <p align="right"><a href="#readme-top">&uarr;</a></p>
 
@@ -73,68 +73,68 @@ Every shot below is the running app on the seeded demo dataset. The data is simu
 <table>
   <tr>
     <td width="33%">
-      <img src="assets/screens/landing.webp" alt="The Mortar landing page" width="100%">
+      <img src="docs/assets/screens/landing.webp" alt="The Mortar landing page" width="100%">
       <br /><strong>Landing</strong>
       <br />The public entry point: booked is not sold, and how the desks fit together.
     </td>
     <td width="33%">
-      <img src="assets/screens/today.webp" alt="The Today desk as Sales Admin" width="100%">
+      <img src="docs/assets/screens/today.webp" alt="The Today desk as Sales Admin" width="100%">
       <br /><strong>Today · Sales Admin</strong>
       <br />Nurul Aina's daily desk. Stalled bookings first, each with the next step and Mortar AI's alternative, beside her figures and tasks.
     </td>
     <td width="33%">
-      <img src="assets/screens/today-manager.webp" alt="The Today desk as Manager" width="100%">
+      <img src="docs/assets/screens/today-manager.webp" alt="The Today desk as Manager" width="100%">
       <br /><strong>Today · Manager</strong>
       <br />Robert Khoo's desk: the overdue cases nobody has followed up yet, and the busiest desk.
     </td>
   </tr>
   <tr>
     <td width="33%">
-      <img src="assets/screens/sales-chart.webp" alt="The Sales Chart as a 3D showhouse model" width="100%">
+      <img src="docs/assets/screens/sales-chart.webp" alt="The Sales Chart as a 3D showhouse model" width="100%">
       <br /><strong>Sales Chart</strong>
       <br />Every unit of the project in its booking-to-SPA state, as a showhouse scale model or a flat grid, with the closing list one click away.
     </td>
     <td width="33%">
-      <img src="assets/screens/team.webp" alt="The Team page of desk loads" width="100%">
+      <img src="docs/assets/screens/team.webp" alt="The Team page of desk loads" width="100%">
       <br /><strong>Team</strong>
       <br />One row per staff profile: who is holding bookings up, how long, and what that wait is worth.
     </td>
     <td width="33%">
-      <img src="assets/screens/bookings.webp" alt="The bookings ledger" width="100%">
+      <img src="docs/assets/screens/bookings.webp" alt="The bookings ledger" width="100%">
       <br /><strong>Bookings</strong>
       <br />Loan Admin's desk. Every booking with age, stage, who it is waiting on, and financing risk.
     </td>
   </tr>
   <tr>
     <td width="33%">
-      <img src="assets/screens/case.webp" alt="A single booking case page" width="100%">
+      <img src="docs/assets/screens/case.webp" alt="A single booking case page" width="100%">
       <br /><strong>Case Page</strong>
       <br />Who holds the case and the next step, the illustrated booking journey, then Overview, Messages, History and Tasks.
     </td>
     <td width="33%">
-      <img src="assets/screens/proposal.webp" alt="Mortar AI proposing a case update from a banker's message" width="100%">
+      <img src="docs/assets/screens/proposal.webp" alt="Mortar AI proposing a case update from a banker's message" width="100%">
       <br /><strong>Mortar AI Proposal</strong>
       <br />Mortar AI reads each message and proposes an update in words. Staff confirm, dispute or dismiss.
     </td>
     <td width="33%">
-      <img src="assets/screens/legal.webp" alt="The legal queue awaiting SPA execution" width="100%">
+      <img src="docs/assets/screens/legal.webp" alt="The legal queue awaiting SPA execution" width="100%">
       <br /><strong>Legal</strong>
       <br />What sits between an approved loan and a signed SPA, with whom, and for how long.
     </td>
   </tr>
   <tr>
     <td width="33%">
-      <img src="assets/screens/forecast.webp" alt="The forecast of SPA signings" width="100%">
+      <img src="docs/assets/screens/forecast.webp" alt="The forecast of SPA signings" width="100%">
       <br /><strong>Forecast</strong>
       <br />Estimated SPAs by booking day 30 with a range, over five reports laid out as documents.
     </td>
     <td width="33%">
-      <img src="assets/screens/import.webp" alt="The Add Bookings intake page" width="100%">
+      <img src="docs/assets/screens/import.webp" alt="The Add Bookings intake page" width="100%">
       <br /><strong>Add Bookings</strong>
       <br />Upload a booking sheet or type bookings in, review row by row, and send them to the desks.
     </td>
     <td width="33%">
-      <img src="assets/screens/settings.webp" alt="The settings and demo data page" width="100%">
+      <img src="docs/assets/screens/settings.webp" alt="The settings and demo data page" width="100%">
       <br /><strong>Settings</strong>
       <br />The project layout and unit numbering, and the demo dataset with its reset.
     </td>
@@ -229,8 +229,8 @@ The shell, routes, and profile menu are built and deployed, and the screens walk
 Four staff personas handle case messages from buyers, bankers and lawyers in one web app. A single Bun process serves the frontend and API, while `@mortar/core` keeps the browser and server on the same rules. Mortar AI runs on two engines: the server sends classifications to Jev through TypeSafe and answers staff questions with Google Gemini. Case history lives in Neon PostgreSQL. Render hosts the service after GitHub Actions checks pass.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-dark.svg">
-  <img alt="Mortar architecture: buyers, bankers and lawyers send case messages to four staff personas, who use a web app and API backed by shared core, Neon PostgreSQL, Jev and Gemini; GitHub Actions gates Render deployment. The technology stack follows." src="assets/architecture-light.svg" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-dark.svg">
+  <img alt="Mortar architecture: buyers, bankers and lawyers send case messages to four staff personas, who use a web app and API backed by shared core, Neon PostgreSQL, Jev and Gemini; GitHub Actions gates Render deployment. The technology stack follows." src="docs/assets/architecture-light.svg" width="100%">
 </picture>
 
 <details>
@@ -403,10 +403,10 @@ AGENTS.md        Agent instructions: stack, routes, rules
 Built by **NexTechnologies**.
 
 <p align="center">
-  <a href="https://github.com/AlaskanTuna"><img src="assets/team/AlaskanTuna.png" width="72" alt="AlaskanTuna"></a>
-  <a href="https://github.com/Andersonnn7788"><img src="assets/team/Andersonnn7788.png" width="72" alt="Andersonnn7788"></a>
-  <a href="https://github.com/DrxgClanPC"><img src="assets/team/DrxgClanPC.png" width="72" alt="DrxgClanPC"></a>
-  <a href="https://github.com/chaosiris"><img src="assets/team/chaosiris.png" width="72" alt="chaosiris"></a>
+  <a href="https://github.com/AlaskanTuna"><img src="docs/assets/team/AlaskanTuna.png" width="72" alt="AlaskanTuna"></a>
+  <a href="https://github.com/Andersonnn7788"><img src="docs/assets/team/Andersonnn7788.png" width="72" alt="Andersonnn7788"></a>
+  <a href="https://github.com/DrxgClanPC"><img src="docs/assets/team/DrxgClanPC.png" width="72" alt="DrxgClanPC"></a>
+  <a href="https://github.com/chaosiris"><img src="docs/assets/team/chaosiris.png" width="72" alt="chaosiris"></a>
 </p>
 
 <p align="center">
@@ -425,7 +425,7 @@ Built by **NexTechnologies**.
 
 ## License
 
-Released under the [MIT License](../LICENSE).
+Released under the [MIT License](LICENSE).
 
 <p align="right"><a href="#readme-top">&uarr;</a></p>
 

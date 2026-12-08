@@ -1,6 +1,6 @@
 # Design: Mortar
 
-The visual specification for Mortar, an internal operations tool for a Malaysian property developer. It turns the [design research](/docs/research/design/README.md) into binding values: how the application looks and moves, with exact tokens for typeface, colour, layout, motion, and every component across the system. Where this document and a research page disagree, this one wins. Conventions for code live in [AGENTS.md](/AGENTS.md) and [docs/agents/notes.md](/docs/agents/notes.md). This document covers only how the application looks and moves.
+The visual specification for Mortar, an internal operations tool for a Malaysian property developer. It turns the [design research](/docs/design/README.md) into binding values: how the application looks and moves, with exact tokens for typeface, colour, layout, motion, and every component across the system. Where this document and a research page disagree, this one wins. Conventions for code live in [AGENTS.md](/AGENTS.md) and [docs/agents/notes.md](/docs/agents/notes.md). This document covers only how the application looks and moves.
 
 The [Mortar Design System](https://www.figma.com/design/CTy3FDK15W2QLQmB3h5f1I/Mortar-Design-System?node-id=0-1&t=BmfrHmxUj0uuvRDc-1) in Figma (public, view only) and this document use the same token and style names, so a design and its build compare line by line.
 
@@ -824,11 +824,11 @@ A screen or component ships when all fourteen criteria hold across both light an
 ## See Also
 
 - [Mortar Design System In Figma](https://www.figma.com/design/CTy3FDK15W2QLQmB3h5f1I/Mortar-Design-System?node-id=0-1&t=BmfrHmxUj0uuvRDc-1) — the public Figma file. Source of truth for token names, component variants, and layout specifications.
-- [Design Research Index](/docs/research/design/README.md) — index of design sources and foundational studies.
+- [Design Research Index](/docs/design/README.md) — index of design sources and foundational studies.
 - [Perch Landing Research](/docs/research/perch/landing.md) — study of Perch's landing surface and its responsive breakpoints. Mortar's landing no longer copies Perch's background layer.
 - [Perch Footer And Chrome Research](/docs/research/perch/footer.md) — historical record only. It documents the fixed reveal footer and its keyboard focus handling, both of which Mortar has since dropped for a static footer.
 - [Perch Sign-In Research](/docs/research/perch/auth.md) — two-pane layout, guest sign-in flow, and simulated authentication.
-- [Landing Video Pipeline](/docs/research/design/video-pipeline.md) — historical record only. The landing no longer ships a hero film; this page keeps the Gemini generation, watermark removal and encoding procedure for the superseded clip.
-- [House Markdown Style Guide](/docs/markdown-style.md) — rules for ATX headings, line limits, and table formatting.
+- [Landing Video Pipeline](/docs/design/video-pipeline.md) — historical record only. The landing no longer ships a hero film; this page keeps the Gemini generation, watermark removal and encoding procedure for the superseded clip.
+- [House Markdown Style Guide](/docs/agents/markdown-style.md) — rules for ATX headings, line limits, and table formatting.
 - [Mortar Project Guidelines](/AGENTS.md) — engineering conventions and Bun workspace scripts.
 - [Mortar Agent Notes](/docs/agents/notes.md) — developer architecture and agent implementation notes.

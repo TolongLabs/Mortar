@@ -18,7 +18,7 @@ Contents:
 
 ## Scope
 
-Front-end only: no server, no database, no live AI calls and no real buyer data. Everything runs in the React app and `@mortar/core`, which matches the browser-only architecture in the [project README](/docs/README.md).
+Front-end only: no server, no database, no live AI calls and no real buyer data. Everything runs in the React app and `@mortar/core`, which matches the browser-only architecture in the [project README](/README.md).
 
 **In Scope:**
 
@@ -57,7 +57,7 @@ A live Gemini call has the same problem. Google's guidance is never to expose an
 
 ### Stages
 
-Use the funnel from the [project README](/docs/README.md): booking, loan application, Letter of Offer, SPA signed, loan agreement and disbursement, plus cancelled and lapsed as exits. Conversion means reaching SPA signed.
+Use the funnel from the [project README](/README.md): booking, loan application, Letter of Offer, SPA signed, loan agreement and disbursement, plus cancelled and lapsed as exits. Conversion means reaching SPA signed.
 
 Follow the concept's case model:
 
@@ -76,7 +76,7 @@ Follow the concept's case model:
 
 ### Forecast And Backtest
 
-- **Horizon:** 30 days from booking, the success number in the [project README](/docs/README.md). A booking signing on day 31 counts as a miss.
+- **Horizon:** 30 days from booking, the success number in the [project README](/README.md). A booking signing on day 31 counts as a miss.
 - **Stage Rate:** bookings that signed within the horizon, divided by resolved bookings that reached that stage, counting only cases resolved before the forecast date.
 - **Small Samples:** give each rate a Wilson or Jeffreys interval. Brown, Cai and DasGupta (2001) recommend these for samples of 40 or fewer; the textbook Wald interval is unreliable there.
 - **Expected Signings:** the sum of each live booking's probability. Give a range from repeated random draws of those bookings' outcomes.

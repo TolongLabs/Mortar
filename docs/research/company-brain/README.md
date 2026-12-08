@@ -219,7 +219,7 @@ Secure a willing pilot sponsor and participating staff. Use existing communicati
 
 ### One Business Outcome To Read Within The Quarter
 
-Use **the percentage of bookings that sign a verified SPA within 30 days of booking**, the success number in the [project README](/docs/README.md). Compare bookings receiving the intervention with bookings on ordinary follow-up.
+Use **the percentage of bookings that sign a verified SPA within 30 days of booking**, the success number in the [project README](/README.md). Compare bookings receiving the intervention with bookings on ordinary follow-up.
 
 Enrol bookings made between day 15 and day 44, once the case list and queue are running. Where feasible, randomly allocate the additional assistance within comparable project and booking-week groups; both groups continue to receive normal service. Read each booking 30 days after its booking date, so the last bookings close on day 74, and reconcile by day 84. Keep cancellations and unresolved cases in the original denominators, count each booking once, and define the SPA execution milestone with Legal before starting. If randomized allocation is impractical, use a comparable concurrent group and acknowledge the weaker causal inference.
 
