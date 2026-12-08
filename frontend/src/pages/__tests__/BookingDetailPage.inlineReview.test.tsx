@@ -18,6 +18,8 @@ vi.mock('@/lib/api', async () => {
     fetchSnapshot: vi.fn(async () => snapshot),
     fetchSignals: vi.fn(async () => fixture.SIGNALS_9001),
     fetchPlaybooks: vi.fn(async () => fixture.RANKING_9001),
+    fetchBookingDocuments: vi.fn(async () => ({ documents: [] })),
+    fetchRenovationPackages: vi.fn(async () => []),
     reviewEvent: vi.fn(async (_id: string, { decision }: { decision: string }) => ({
       ...fixture.PROPOSAL_9001,
       id: 'EV-NEW',
