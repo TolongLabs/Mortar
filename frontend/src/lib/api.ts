@@ -160,7 +160,7 @@ export const postApplication = (input: {
 
 export const reviewEvent = (
   eventId: string,
-  input: { decision: 'confirm' | 'dispute' | 'dismiss'; reviewer: string }
+  input: { decision: 'confirm' | 'dispute' | 'dismiss'; reviewer: string; appointmentOn?: string }
 ) => post<CaseEvent>(`/api/events/${eventId}/review`, input)
 
 export const fetchNextAction = (bookingId: string) =>

@@ -126,7 +126,7 @@ export function TeamPage() {
               label="Stalled Booking Value"
               value={formatRmCompact(team.valueAtRisk)}
               exact={formatRm(team.valueAtRisk)}
-              to="/bookings"
+              to="/bookings?stalled=1"
             />
             <Figure
               label={`Estimated SPAs By Booking Day ${outlook.horizonDays}`}
