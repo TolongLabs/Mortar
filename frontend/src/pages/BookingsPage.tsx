@@ -39,6 +39,7 @@ import {
 } from '@/components/bookings/BookingPipelineFlow'
 import { BookingsTable, type BookingRow, type Sort, type SortKey } from '@/components/bookings/BookingsTable'
 import { CaseQuickView } from '@/components/bookings/CaseQuickView'
+import { readingsByBooking } from '@/components/bookings/MessagesPanel'
 import { buildClosedExportRows, downloadClosedExport } from '@/components/bookings/closedExport'
 import { Pagination, usePagination } from '@/components/ui/Pagination'
 import { nextSort } from '@/components/ui/SortHeader'
@@ -94,7 +95,7 @@ function defaultHolderForPersona(persona: Persona): PipelineStageId | null {
 export function BookingsPage() {
   const { snapshot, loading, error, refresh } = useSnapshot()
   const cases = useCases()
-  const { persona } = usePersona()
+  const { persona, profile } = usePersona()
   const [searchParams, setSearchParams] = useSearchParams()
   const waitingOn = DEMO_PROFILES.find((p) => p.id === searchParams.get('waitingOn')) ?? null
   const clearWaitingOn = () =>
@@ -142,6 +143,7 @@ export function BookingsPage() {
     return map
   }, [snapshot])
 
+  const readings = useMemo(() => readingsByBooking(snapshot), [snapshot])
   const signalsByBooking = useMemo(() => new Map((snapshot?.signals ?? []).map((s) => [s.bookingId, s])), [snapshot])
 
   /** Each booking's open task due soonest, for the Task column. */
@@ -390,7 +392,7 @@ export function BookingsPage() {
     setConfirmDelete(false)
     setBulkWorking(true)
     try {
-      const outcomes = await Promise.allSettled(selectedRows.map((row) => deleteBooking(row.booking.id, persona)))
+      const outcomes = await Promise.allSettled(selectedRows.map((row) => deleteBooking(row.booking.id, profile.name)))
       const removed = outcomes.filter((outcome) => outcome.status === 'fulfilled').length
       const refused = outcomes.length - removed
       if (removed > 0) notify.success(`${removed} Bookings Deleted`)
@@ -562,6 +564,7 @@ export function BookingsPage() {
           <CaseQuickView
             row={rows.find((r) => r.booking.id === inspecting) ?? null}
             referenceDate={snapshot?.meta.referenceDate ?? ''}
+            readingsToReview={inspecting ? readings.get(inspecting) : undefined}
             onClose={() => setInspecting(null)}
             onChanged={refresh}
           />

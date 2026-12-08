@@ -29,7 +29,7 @@ import { DESK_OF_PERSONA, RoleLabel } from '@/components/people/RoleLabel'
 import { Button } from '@/components/ui/button'
 import { notify } from '@/components/ui/toastConfig'
 import { postTask } from '@/lib/api'
-import { overdueBy, type ManagerCase } from './managerQueue'
+import { overdueBy, type OverdueCase } from './managerQueue'
 
 export function ManagerCard({
   item,
@@ -39,7 +39,7 @@ export function ManagerCard({
   onInspect,
   tourTarget
 }: {
-  item: ManagerCase
+  item: OverdueCase
   referenceDate: string
   managerName: string
   /** Called after a send, to refresh the queue; `sent` is false when it failed. */
