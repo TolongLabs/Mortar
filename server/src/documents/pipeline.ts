@@ -51,8 +51,8 @@ const noMatch = (message: string, reasons: string[]): UploadResult => ({
   reasons
 })
 
-/** Fills what the script left empty from the AI's reading; the script's own findings always win. */
-function withAi(script: Reading, ai: Reading): Reading {
+/** Fills what the script left empty from the AI's reading; the script's own sure findings win. */
+export function withAi(script: Reading, ai: Reading): Reading {
   // The AI marks its own answers low; `ai: true` already caps the outcome at a proposal, so lift them to high
   // only where the script found nothing, which lets `decide` build a proposal for a person to check.
   const lift = <T>(f: { value: T; confidence: 'high' | 'low' } | null) =>
@@ -61,10 +61,13 @@ function withAi(script: Reading, ai: Reading): Reading {
     ics: [...script.ics, ...ai.ics.filter((a) => !script.ics.some((s) => s.value === a.value))],
     name: script.name ?? ai.name,
     unit: script.unit ?? ai.unit,
-    docType: script.docType ?? lift(ai.docType),
+    docType: script.docType?.confidence === 'high' ? script.docType : (lift(ai.docType) ?? script.docType),
     bank: script.bank ?? ai.bank,
     dates: script.dates.length > 0 ? script.dates : ai.dates,
-    appointmentDate: script.appointmentDate ?? lift(ai.appointmentDate)
+    appointmentDate:
+      script.appointmentDate?.confidence === 'high'
+        ? script.appointmentDate
+        : (lift(ai.appointmentDate) ?? script.appointmentDate)
   }
 }
 

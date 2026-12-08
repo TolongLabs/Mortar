@@ -429,10 +429,41 @@ describe('canUndo (AC-B6, pure)', () => {
     expect(canUndo(args({ laterEvents: others })).ok).toBe(true)
   })
 
+  test('a later confirmed loan agreement, disbursal, cancel or lapse blocks undoing spa_signed', () => {
+    for (const kind of ['loan_agreement_signed', 'disbursed', 'cancelled', 'lapsed'] as const) {
+      const later = event(b1, { id: 'EV-x', kind, track: kind === 'cancelled' || kind === 'lapsed' ? 'sales' : 'loan' })
+      expect(canUndo(args({ laterEvents: [later] })).ok).toBe(false)
+    }
+  })
+
+  test('an unparseable autoAppliedAt refuses undo', () => {
+    expect(canUndo(args({ autoAppliedAt: 'not a date' })).ok).toBe(false)
+  })
+
   test('does not mutate its arguments', () => {
     const a = args({ laterEvents: [event(b1, { id: 'E9', track: 'loan' })] })
     const before = JSON.stringify(a)
     canUndo(a)
     expect(JSON.stringify(a)).toBe(before)
+  })
+})
+
+describe('documents_received duplicate ignores the application (review B2 #9)', () => {
+  test('an existing documents_received with an applicationId still counts as a duplicate', () => {
+    const apps = [app(b1, 'Maybank')]
+    const prior = event(b1, {
+      id: 'EV-p',
+      kind: 'documents_received',
+      track: 'loan',
+      applicationId: apps[0].id,
+      document: 'payslip',
+      status: 'confirmed'
+    })
+    const d = decide(
+      reading({ docType: { value: 'payslip', confidence: 'high' } }),
+      [visible(b1, apps, {}, [event(b1), prior])],
+      ctx()
+    )
+    expect(d.kind).toBe('no_match')
   })
 })
