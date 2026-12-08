@@ -80,7 +80,7 @@ describe("The Manager's Today", () => {
   it('draws an overdue case as a worklist row, with no percentage or AI score, and routes the follow-up', async () => {
     show()
     expect(screen.getByText('Unblock The Cases Waiting On Your Team')).toBeTruthy()
-    expect(screen.getByRole('tab', { name: 'Follow-Ups 0 Awaiting Reply' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Follow-Ups 0 Open · 0 No Update Yet' })).toBeTruthy()
 
     const card = screen.getByTestId('manager-card-BK-9001')
     expect(within(card).getByText('Overdue 8 Days')).toBeTruthy()
@@ -104,7 +104,7 @@ describe("The Manager's Today", () => {
 
     expect(screen.queryByTestId('manager-card-BK-9001')).toBeNull()
     expect(screen.getByText('Every Overdue Case Already Has A Follow-Up.')).toBeTruthy()
-    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Follow-Ups 1 Awaiting Reply' }))
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Follow-Ups 1 Open · 0 No Update Yet' }))
     const sent = screen.getByRole('region', { name: 'Follow-ups you sent' })
     expect(within(sent).getByText('Awaiting Reply')).toBeTruthy()
   })

@@ -11,6 +11,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Download } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import {
+  DEMO_PROFILES,
   PERSONA_STAFF,
   readBookingSheet,
   unitKey,
@@ -37,6 +38,9 @@ import { InfoTooltip } from '@/components/ui/InfoTooltip'
 import { notify } from '@/components/ui/toastConfig'
 
 /** The project most bookings belong to: where a sheet without a Project column lands. */
+/** The profiles a Manager may assign a booking to, the same ones the server accepts. */
+const SALES_PROFILES = DEMO_PROFILES.filter((p) => p.persona === 'sales-admin').map((p) => p.name)
+
 export function mainProject(bookings: Booking[]): string {
   const counts = new Map<string, number>()
   for (const b of bookings) counts.set(b.project, (counts.get(b.project) ?? 0) + 1)
@@ -128,9 +132,16 @@ export function ImportPage() {
   const sheet = useMemo(
     () =>
       cells && snapshot && defaults && inventory && !settingsLoading && !settingsError
-        ? readBookingSheet(cells, { referenceDate: snapshot.meta.referenceDate, defaults, held, settings })
+        ? readBookingSheet(cells, {
+            referenceDate: snapshot.meta.referenceDate,
+            defaults,
+            held,
+            settings,
+            viewer: { persona, name: profile.name },
+            salesProfiles: SALES_PROFILES
+          })
         : null,
-    [cells, snapshot, defaults, held, inventory, settings, settingsLoading, settingsError]
+    [cells, snapshot, defaults, held, inventory, settings, settingsLoading, settingsError, persona, profile.name]
   )
 
   const ready = useMemo(() => (sheet ? sheet.rows.flatMap((r) => (r.draft ? [r.draft] : [])) : []), [sheet])
