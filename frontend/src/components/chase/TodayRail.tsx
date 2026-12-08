@@ -17,7 +17,11 @@ import { canManageTaskStatus } from '@mortar/core'
 import { OWNER_ROLE_LABELS, formatDate, formatRm, formatRmCompact } from '@/components/case'
 import { DESK_OF_PERSONA, DESK_OF_ROLE, RoleLabel } from '@/components/people/RoleLabel'
 import { InfoTooltip } from '@/components/ui/InfoTooltip'
+import { Button } from '@/components/ui/button'
+import { notify } from '@/components/ui/toastConfig'
 import { StatusPill } from '@/components/ui/status-pill'
+import { postTask } from '@/lib/api'
+import { stepToTask } from '@/components/case/nextStep'
 import { cn } from '@/lib/utils'
 import type { ManagerCase } from '@/components/manager/managerQueue'
 import type { TaskCloseOut as TaskCloseOutValue } from '@/lib/api'
@@ -422,7 +426,38 @@ function RecentLine({ booking }: { booking: Booking }) {
  * so a closed task listed here was closed without one: it never reads Answered,
  * and shows what its close-out said instead.
  */
-export function FollowUpsSent({ cases, onOpen }: { cases: readonly ManagerCase[]; onOpen: (id: string) => void }) {
+export function FollowUpsSent({
+  cases,
+  onOpen,
+  referenceDate,
+  managerName,
+  onSent
+}: {
+  cases: readonly ManagerCase[]
+  onOpen: (id: string) => void
+  referenceDate: string
+  managerName: string
+  onSent: () => Promise<void> | void
+}) {
+  const [sending, setSending] = useState<string | null>(null)
+  const reflag = async ({ booking, step, recipient, ownerRole }: ManagerCase) => {
+    if (!recipient || sending) return
+    setSending(booking.id)
+    try {
+      await postTask({
+        ...stepToTask(step, booking, referenceDate, { daysUntilDue: 0 }),
+        ownerRole,
+        ownerName: recipient.name,
+        managerFlaggedBy: managerName
+      })
+      notify.success(`Follow-up sent to ${recipient.name}.`)
+    } catch (e) {
+      notify.error(e instanceof Error ? e.message : 'Could not send the follow-up. Try again.')
+    } finally {
+      setSending(null)
+      await onSent()
+    }
+  }
   return (
     <section aria-label="Follow-ups you sent" className="flex flex-col gap-3">
       <ViewHeader title="Follow-Ups You Sent" detail="Awaiting Reply Until The Desk Records New Information" />
@@ -433,44 +468,59 @@ export function FollowUpsSent({ cases, onOpen }: { cases: readonly ManagerCase[]
         </div>
       ) : (
         <ul className={cn(SURFACE, 'divide-y divide-border')}>
-          {cases.map(({ booking, summary, recipient, wait, followUp }) => (
-            <li key={booking.id} className="flex flex-col gap-1.5 px-4 py-3">
-              <div className="flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => onOpen(booking.id)}
-                  aria-label={`Quick View ${booking.unit}: ${booking.id} · ${booking.buyer.name}`}
-                  className="-mx-1 min-w-0 truncate rounded-sm px-1 text-left hover:bg-accent"
-                >
-                  <span className="font-mono text-[13px] font-medium">{booking.unit}</span>
-                  <span className="text-sm"> {booking.buyer.name}</span>
-                </button>
-                {followUp?.status === 'open' ? (
-                  <StatusPill tone="neutral" className="shrink-0">
-                    Awaiting Reply
-                  </StatusPill>
-                ) : (
-                  <StatusPill tone="warning" className="shrink-0">
-                    Closed, No Update Yet
-                  </StatusPill>
-                )}
-              </div>
-              <span className="text-[13px] text-muted-foreground">{summary.stallReasons[0] ?? wait.reason}</span>
-              {followUp?.status === 'done' && followUp.result ? (
-                <span className="text-[13px]">
-                  <span className="text-muted-foreground">Result: </span>
-                  {followUp.result}
-                </span>
-              ) : null}
-              {recipient ? (
-                <span className="flex items-center gap-1.5 text-[13px]">
-                  <span className="text-muted-foreground">To</span>
-                  <RoleLabel desk={DESK_OF_PERSONA[recipient.persona]} />
-                  <span className="font-medium">{recipient.name}</span>
-                </span>
-              ) : null}
-            </li>
-          ))}
+          {cases.map((item) => {
+            const { booking, summary, recipient, wait, followUp, nextDueOn } = item
+            return (
+              <li key={booking.id} className="flex flex-col gap-1.5 px-4 py-3">
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onOpen(booking.id)}
+                    aria-label={`Quick View ${booking.unit}: ${booking.id} · ${booking.buyer.name}`}
+                    className="-mx-1 min-w-0 truncate rounded-sm px-1 text-left hover:bg-accent"
+                  >
+                    <span className="font-mono text-[13px] font-medium">{booking.unit}</span>
+                    <span className="text-sm"> {booking.buyer.name}</span>
+                  </button>
+                  {followUp?.status === 'open' ? (
+                    <StatusPill tone="neutral" className="shrink-0">
+                      Awaiting Reply
+                    </StatusPill>
+                  ) : (
+                    <StatusPill tone="warning" className="shrink-0">
+                      Closed, No Update Yet
+                    </StatusPill>
+                  )}
+                </div>
+                <span className="text-[13px] text-muted-foreground">{summary.stallReasons[0] ?? wait.reason}</span>
+                {followUp?.status === 'done' && followUp.result ? (
+                  <span className="text-[13px]">
+                    <span className="text-muted-foreground">Result: </span>
+                    {followUp.result}
+                  </span>
+                ) : null}
+                {recipient ? (
+                  <span className="flex items-center gap-1.5 text-[13px]">
+                    <span className="text-muted-foreground">To</span>
+                    <RoleLabel desk={DESK_OF_PERSONA[recipient.persona]} />
+                    <span className="font-medium">{recipient.name}</span>
+                  </span>
+                ) : null}
+                {followUp?.status === 'done' ? (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[13px] text-muted-foreground">
+                      {nextDueOn ? `Next Follow-Up ${formatDate(nextDueOn)}` : null}
+                    </span>
+                    {recipient ? (
+                      <Button size="sm" disabled={!!sending} onClick={() => void reflag(item)}>
+                        Request Follow-Up Again
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </li>
+            )
+          })}
         </ul>
       )}
     </section>
