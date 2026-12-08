@@ -63,6 +63,9 @@ function appointmentDate(note: string | null): string | null {
   return /\d{4}-\d{2}-\d{2}/.exec(note ?? '')?.[0] ?? null
 }
 
+const SIGN = { kind: 'spa_signed', reschedule: false, label: LEGAL_UPDATES.spa_signed.label } as const
+const RESCHEDULE = { kind: 'spa_appointment_set', reschedule: true, label: 'Reschedule' } as const
+
 const COLUMNS: { key: LegalSortKey | 'action'; label: string; className?: string }[] = [
   { key: 'booking', label: 'Booking' },
   { key: 'unit', label: 'Unit' },
@@ -94,7 +97,7 @@ export function LegalQueueTable({
   const navigate = useNavigate()
   const [sort, setSort] = useState<SortState<LegalSortKey>>(null)
   const sorted = useMemo(() => sortLegalRows(rows, sort), [rows, sort])
-  const [recording, setRecording] = useState<LegalRow | null>(null)
+  const [recording, setRecording] = useState<{ row: LegalRow; kind: LegalUpdateKind; reschedule: boolean } | null>(null)
 
   return (
     <>
@@ -155,7 +158,7 @@ export function LegalQueueTable({
                 }}
               >
                 <TableCell className="font-medium">{booking.id}</TableCell>
-                <TableCell>{booking.unit}</TableCell>
+                <TableCell className="whitespace-nowrap">{booking.unit}</TableCell>
                 <TableCell className="truncate">{booking.buyer.name}</TableCell>
                 <TableCell className="truncate text-muted-foreground">{booking.legalFirm}</TableCell>
                 <TableCell
@@ -169,17 +172,30 @@ export function LegalQueueTable({
                 <TableCell>
                   {/* The row's own action, so a legal admin never has to open
                       the case to write down the call they just took. */}
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    className="w-full"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      setRecording(row)
-                    }}
-                  >
-                    {LEGAL_UPDATES[kind].label}
-                  </Button>
+                  {/* Appointment Set rows offer both: Reschedule leads on a
+                      missed one, Record Signing on an upcoming one, and the
+                      leading button is the Primary on every row. */}
+                  <div className="flex flex-col gap-1">
+                    {(kind === 'spa_signed'
+                      ? passed
+                        ? [RESCHEDULE, SIGN]
+                        : [SIGN, RESCHEDULE]
+                      : [{ kind, reschedule: false, label: LEGAL_UPDATES[kind].label }]
+                    ).map((action, i) => (
+                      <Button
+                        key={action.label}
+                        size="sm"
+                        variant={kind === 'spa_signed' && i === 0 ? 'default' : 'secondary'}
+                        className="w-full"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setRecording({ row, kind: action.kind, reschedule: action.reschedule })
+                        }}
+                      >
+                        {action.label}
+                      </Button>
+                    ))}
+                  </div>
                 </TableCell>
                 <TableCell className="text-right tabular-nums">{formatRm(booking.priceRm)}</TableCell>
               </TableRow>
@@ -194,9 +210,10 @@ export function LegalQueueTable({
           onOpenChange={(next) => {
             if (!next) setRecording(null)
           }}
-          booking={recording.booking}
-          kind={kind}
-          summary={recording.summary}
+          booking={recording.row.booking}
+          kind={recording.kind}
+          reschedule={recording.reschedule}
+          summary={recording.row.summary}
           referenceDate={referenceDate}
           reportedBy={reportedBy}
           onRecorded={async () => {

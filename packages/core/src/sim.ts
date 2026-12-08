@@ -24,7 +24,7 @@ import { financingRiskFor } from './sim/risk'
 import { addDays } from './sim/dates'
 
 export { DEFAULT_SEED, REFERENCE_DATE, HORIZON_DAYS, PERSONA_STAFF } from './sim/constants'
-export { PROJECT_NAME } from './sim/names'
+export { PROJECT_NAME, BANKS } from './sim/names'
 export { leakage } from './sim/leakage'
 export { byOccurred, SPA_APPOINTMENT_MISSED } from './sim/cases'
 export { addWorkDays } from './sim/dates'

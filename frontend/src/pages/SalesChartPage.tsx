@@ -8,7 +8,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { SearchX } from 'lucide-react'
-import { DEFAULT_PROJECT_SETTINGS, forecast, type ChartUnit } from '@mortar/core'
+import { DEFAULT_PROJECT_SETTINGS, forecast, type ChartUnit, type UnitState } from '@mortar/core'
 import { useCases, useSnapshot } from '@/lib/data'
 import { usePersona } from '@/lib/persona'
 import { cn } from '@/lib/utils'
@@ -24,6 +24,7 @@ import { RefreshErrorBanner } from '@/components/ui/RefreshErrorBanner'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CaseQuickView } from '@/components/bookings/CaseQuickView'
 import { quickViewRow } from '@/components/bookings/quickViewRow'
+import { formatDays, formatRmCompact } from '@/components/case/format'
 import { datasetFor } from '@/components/forecast/forecast'
 import { SalesChartGrid } from '@/components/sales-chart/SalesChartGrid'
 import {
@@ -67,6 +68,7 @@ export function SalesChartPage() {
   const cases = useCases()
   const [params, setParams] = useSearchParams()
   const filter = CHART_FILTERS.find((f) => f.id === params.get('filter'))?.id ?? null
+  const stateParam = UNIT_STATES.find((s) => s === params.get('state')) ?? null
   const { persona } = usePersona()
   const [hoveredCode, setHoveredCode] = useState<string | null>(null)
   const clearHover = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -109,6 +111,17 @@ export function SalesChartPage() {
       { replace: true }
     )
 
+  const setState = (next: UnitState | null) =>
+    setParams(
+      (current) => {
+        const copy = new URLSearchParams(current)
+        if (next) copy.set('state', next)
+        else copy.delete('state')
+        return copy
+      },
+      { replace: true }
+    )
+
   const units = useMemo(() => (snapshot ? unitsForSnapshot(snapshot, cases) : []), [snapshot, cases])
   const owners = useMemo(() => salesOwners(units), [units])
   // Keep unknown owners in the URL: loading, refresh or a desk switch can make them available again.
@@ -122,7 +135,10 @@ export function SalesChartPage() {
       >,
     [units, cases]
   )
-  const lit = useMemo(() => highlightedUnits(units, cases, filter, soldBy), [units, cases, filter, soldBy])
+  const lit = useMemo(
+    () => highlightedUnits(units, cases, filter, soldBy, stateParam),
+    [units, cases, filter, soldBy, stateParam]
+  )
   const legend = useMemo(() => legendCounts(units), [units])
   const outlook = useMemo(
     () =>
@@ -148,6 +164,14 @@ export function SalesChartPage() {
         : null,
     [selectedUnit, snapshot, cases]
   )
+  // Only units the viewer may open carry a booking row, so other desks' buyers and prices never reach the strip.
+  const matched = useMemo(() => {
+    if (!snapshot || !lit) return []
+    return units.flatMap((unit) => {
+      const r = lit.has(unit.code) && unit.bookingId ? quickViewRow(snapshot, cases, unit.bookingId) : null
+      return r ? [{ unit, buyer: r.booking.buyer.name, price: r.booking.priceRm, age: r.summary.bookingAgeDays }] : []
+    })
+  }, [snapshot, cases, units, lit])
   const totals = useMemo(() => bookedAndSigned(cases), [cases])
 
   const select = useCallback((unit: ChartUnit) => setSelected(unit.code), [])
@@ -319,10 +343,18 @@ export function SalesChartPage() {
               </div>
               <ul aria-label="Unit states" className="flex flex-wrap items-center gap-x-4 gap-y-1">
                 {UNIT_STATES.map((state) => (
-                  <li key={state} className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <span aria-hidden="true" className={cn('size-2.5 rounded-[2px]', UNIT_FILL[state])} />
-                    {STATE_LABELS[state]}
-                    <span className="tabular-nums text-foreground">{legend[state]}</span>
+                  <li key={state}>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={stateParam === state ? 'default' : 'outline'}
+                      aria-pressed={stateParam === state}
+                      onClick={() => setState(stateParam === state ? null : state)}
+                    >
+                      <span aria-hidden="true" className={cn('size-2.5 rounded-[2px]', UNIT_FILL[state])} />
+                      {STATE_LABELS[state]}
+                      <span className="tabular-nums">{legend[state]}</span>
+                    </Button>
                   </li>
                 ))}
               </ul>
@@ -346,6 +378,7 @@ export function SalesChartPage() {
             ) : null}
 
             <Readout unit={shown} />
+            <MatchedStrip matched={matched} onSelect={select} />
 
             <div className="mt-3">
               {view === 'building' ? (
@@ -405,6 +438,41 @@ export function SalesChartPage() {
         onChanged={refresh}
       />
     </PageContainer>
+  )
+}
+
+/** The booked units a filter, owner or state narrowed the chart to, with their combined full booking price. */
+function MatchedStrip({
+  matched,
+  onSelect
+}: {
+  matched: { unit: ChartUnit; buyer: string; price: number; age: number }[]
+  onSelect: (unit: ChartUnit) => void
+}) {
+  if (matched.length === 0) return null
+  const shownRows = matched.slice(0, 6)
+  const count = matched.length
+  return (
+    <section aria-label="Matched Units" className="mt-3 rounded-md bg-muted px-3 py-2 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <b className="text-foreground">
+          {count} {count === 1 ? 'Unit' : 'Units'} Matched
+        </b>
+        <span className="text-xs text-muted-foreground">
+          Full booking price {formatRmCompact(matched.reduce((sum, m) => sum + m.price, 0))}
+        </span>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        {shownRows.map(({ unit, buyer, price, age }) => (
+          <Button key={unit.code} type="button" size="sm" variant="outline" onClick={() => onSelect(unit)}>
+            <span className="font-mono">{unit.code}</span> {buyer} · {formatRmCompact(price)} · {formatDays(age)}
+          </Button>
+        ))}
+        {count > shownRows.length ? (
+          <span className="text-xs text-muted-foreground">+{count - shownRows.length} More</span>
+        ) : null}
+      </div>
+    </section>
   )
 }
 

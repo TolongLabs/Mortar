@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { usePersona } from '@/lib/persona'
 import type { BookingRow } from './BookingsTable'
+import { ReadingsToReviewLink } from './MessagesPanel'
 import { RecordUpdateForm } from './RecordUpdateForm'
 import { CaseJourney, WaitingOnPanel } from './WaitingOn'
 
@@ -25,6 +26,7 @@ export function CaseQuickView({
   row,
   referenceDate,
   suggestion,
+  readingsToReview,
   onClose,
   onChanged
 }: {
@@ -33,6 +35,8 @@ export function CaseQuickView({
   referenceDate: string
   /** Jev's cached answer for the shown case, when the caller has one. */
   suggestion?: NextActionSuggestion
+  /** Mortar AI readings of this case still waiting for review. */
+  readingsToReview?: number
   onClose: () => void
   onChanged: () => Promise<void>
 }) {
@@ -63,6 +67,7 @@ export function CaseQuickView({
           <div className="flex flex-wrap items-center gap-1.5">
             <StagePill stage={row.summary.stage} />
             <RiskChip risk={row.summary.risk} />
+            <ReadingsToReviewLink bookingId={row.booking.id} count={readingsToReview} />
           </div>
           <CaseJourney
             summary={row.summary}

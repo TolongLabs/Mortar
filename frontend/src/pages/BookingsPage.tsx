@@ -17,6 +17,7 @@
  * `?waitingOn=<profile id>` (a Team row) narrows the Active list to the open
  * bookings whose next move sits with that person, by the same rule Team and the
  * Manager's follow-ups use; a chip above the table names them and clears it.
+ * `?stalled=1` (a Team row) opens the ledger with Stalled Only on, also chipped.
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -42,6 +43,7 @@ import {
 } from '@/components/bookings/BookingPipelineFlow'
 import { BookingsTable, type BookingRow, type Sort, type SortKey } from '@/components/bookings/BookingsTable'
 import { CaseQuickView } from '@/components/bookings/CaseQuickView'
+import { readingsByBooking } from '@/components/bookings/MessagesPanel'
 import { buildClosedExportRows, downloadClosedExport } from '@/components/bookings/closedExport'
 import { Pagination, usePagination } from '@/components/ui/Pagination'
 import { nextSort } from '@/components/ui/SortHeader'
@@ -86,10 +88,11 @@ type Row = BookingRow & { stalled: boolean; live: boolean; closed: boolean }
 /**
  * Default holder filter in the pipeline strip based on active persona. Sales
  * Admin coordinates every booking to a signed SPA, so their ledger opens on
- * every holder: a search for a unit now with the solicitor must find it.
+ * every holder: a search for a unit now with the solicitor must find it. Manager
+ * oversees every desk, so the same unfiltered view applies.
  */
 function defaultHolderForPersona(persona: Persona): PipelineStageId | null {
-  if (persona === 'sales-admin') return null
+  if (persona === 'sales-admin' || persona === 'manager') return null
   if (persona === 'legal-admin') return 'solicitor'
   return 'bank'
 }
@@ -97,7 +100,7 @@ function defaultHolderForPersona(persona: Persona): PipelineStageId | null {
 export function BookingsPage() {
   const { snapshot, loading, error, refresh } = useSnapshot()
   const cases = useCases()
-  const { persona } = usePersona()
+  const { persona, profile } = usePersona()
   const [searchParams, setSearchParams] = useSearchParams()
   const waitingOn = DEMO_PROFILES.find((p) => p.id === searchParams.get('waitingOn')) ?? null
   const clearWaitingOn = () =>
@@ -109,10 +112,23 @@ export function BookingsPage() {
       },
       { replace: true }
     )
+  // `?stalled=1` (Team's Stalled Booking Value) opens the ledger with Stalled Only on.
+  const stalledLink = searchParams.get('stalled') === '1'
+  const clearStalledLink = () => {
+    setFilter((prev) => ({ ...prev, stalledOnly: false }))
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.delete('stalled')
+        return next
+      },
+      { replace: true }
+    )
+  }
   const [filter, setFilter] = useState<BookingFilter>({
     stage: 'all',
     risk: 'all',
-    stalledOnly: false,
+    stalledOnly: stalledLink,
     unknownOnly: false
   })
   const [inspecting, setInspecting] = useState<string | null>(null)
@@ -145,6 +161,7 @@ export function BookingsPage() {
     return map
   }, [snapshot])
 
+  const readings = useMemo(() => readingsByBooking(snapshot), [snapshot])
   const signalsByBooking = useMemo(() => new Map((snapshot?.signals ?? []).map((s) => [s.bookingId, s])), [snapshot])
 
   /** Each booking's open tasks, for the Task column. */
@@ -395,7 +412,7 @@ export function BookingsPage() {
     setConfirmDelete(false)
     setBulkWorking(true)
     try {
-      const outcomes = await Promise.allSettled(selectedRows.map((row) => deleteBooking(row.booking.id, persona)))
+      const outcomes = await Promise.allSettled(selectedRows.map((row) => deleteBooking(row.booking.id, profile.name)))
       const removed = outcomes.filter((outcome) => outcome.status === 'fulfilled').length
       const refused = outcomes.length - removed
       if (removed > 0) notify.success(`${removed} Bookings Deleted`)
@@ -489,6 +506,16 @@ export function BookingsPage() {
             </div>
           ) : null}
 
+          {stalledLink && filter.stalledOnly ? (
+            <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
+              <span className="font-medium">Stalled Only</span>
+              <Button type="button" variant="ghost" size="sm" onClick={clearStalledLink}>
+                <X aria-hidden="true" />
+                Clear
+              </Button>
+            </div>
+          ) : null}
+
           {/* Single Filter Row including Active/Closed Tabs */}
           <div data-tour="booking-filters" className="mt-4">
             <BookingFilters
@@ -567,6 +594,7 @@ export function BookingsPage() {
           <CaseQuickView
             row={rows.find((r) => r.booking.id === inspecting) ?? null}
             referenceDate={snapshot?.meta.referenceDate ?? ''}
+            readingsToReview={inspecting ? readings.get(inspecting) : undefined}
             onClose={() => setInspecting(null)}
             onChanged={refresh}
           />

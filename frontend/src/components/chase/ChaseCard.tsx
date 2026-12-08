@@ -23,6 +23,7 @@ import { Plus, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { StatusPill } from '@/components/ui/status-pill'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { ReadingsToReviewLink } from '@/components/bookings/MessagesPanel'
 import { blockerIcon, documentStepLabel } from './chase'
 import { headlineBlocker } from './today'
 import { ClockPill, RowBlocker, RowFacts, RowIdentity, WorklistRow, daysTitle, useDetails } from './worklist'
@@ -42,6 +43,7 @@ export function ChaseCard({
   otherOpen = 0,
   suggesting,
   creating,
+  readingsToReview,
   onInspect,
   onSuggest,
   onCreateTask
@@ -58,6 +60,8 @@ export function ChaseCard({
   otherOpen?: number
   suggesting?: boolean
   creating?: boolean
+  /** Mortar AI readings of this case still waiting for review. */
+  readingsToReview?: number
   tourTarget?: string
   actionsTarget?: string
   quickViewTarget?: string
@@ -97,8 +101,9 @@ export function ChaseCard({
           text={headline?.text ?? 'No Stall Recorded'}
           generic={headline?.generic ?? true}
           pills={
-            overdue || highRisk ? (
+            overdue || highRisk || readingsToReview ? (
               <>
+                <ReadingsToReviewLink bookingId={booking.id} count={readingsToReview} />
                 {overdue ? (
                   <ClockPill
                     tone="danger"

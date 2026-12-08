@@ -31,6 +31,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { CaseQuickView } from '@/components/bookings/CaseQuickView'
+import { readingsByBooking } from '@/components/bookings/MessagesPanel'
 import type { BookingRow } from '@/components/bookings/BookingsTable'
 import { quickViewRow } from '@/components/bookings/quickViewRow'
 import { ChaseCard } from '@/components/chase/ChaseCard'
@@ -176,6 +177,22 @@ function AdminToday() {
       )
   }, [cases, riskFilter, ownerFilter, steps, bookings, awaitingReview])
 
+  const readings = useMemo(() => readingsByBooking(snapshot), [snapshot])
+  /** Live cases with a reading to review but no stall rule yet: listed after the stalled ones, never counted as stalled. */
+  const reviewOnly = useMemo(
+    () =>
+      cases
+        .filter(
+          (c) =>
+            c.stallReasons.length === 0 &&
+            readings.has(c.bookingId) &&
+            !['spa_signed', 'disbursed', 'cancelled', 'lapsed'].includes(c.stage) &&
+            (riskFilter === 'all' || c.risk.level === riskFilter) &&
+            (ownerFilter === 'all' || steps.get(c.bookingId)?.defaultStep.ownerRole === ownerFilter)
+        )
+        .sort((a, b) => a.bookingId.localeCompare(b.bookingId)),
+    [cases, readings, riskFilter, ownerFilter, steps]
+  )
   const allStalled = useMemo(() => cases.filter((c) => c.stallReasons.length > 0), [cases])
   const openTasks = useMemo(() => (snapshot?.tasks ?? []).filter((t) => t.status === 'open'), [snapshot])
   const assignedTasks = useMemo(() => assignedTasksFor(openTasks, profile), [openTasks, profile])
@@ -390,7 +407,7 @@ function AdminToday() {
                   />
                 </Filters>
               </ViewHeader>
-              {queueCount === 0 ? (
+              {queueCount + reviewOnly.length === 0 ? (
                 allStalled.length === 0 ? (
                   <QueueEmpty
                     title="Nothing To Chase"
@@ -415,7 +432,7 @@ function AdminToday() {
                 )
               ) : (
                 <Worklist label="Recommended actions">
-                  {recommended.map((summary) => {
+                  {[...recommended, ...reviewOnly].map((summary) => {
                     const booking = bookings.get(summary.bookingId)
                     const next = steps.get(summary.bookingId)
                     if (!booking || !next) return null
@@ -433,6 +450,7 @@ function AdminToday() {
                         {...coverOfStep(openTasksByBooking.get(summary.bookingId) ?? [], booking, next.defaultStep)}
                         suggesting={suggesting.has(summary.bookingId)}
                         creating={creating.has(summary.bookingId)}
+                        readingsToReview={readings.get(summary.bookingId)}
                         onInspect={() => setInspecting(summary.bookingId)}
                         onSuggest={() => void suggest(summary.bookingId)}
                         onCreateTask={(step) => void createTask(summary.bookingId, step)}
@@ -472,6 +490,7 @@ function AdminToday() {
         row={quickViewCase}
         referenceDate={snapshot?.meta.referenceDate ?? ''}
         suggestion={inspecting ? suggestions.get(inspecting) : undefined}
+        readingsToReview={inspecting ? readings.get(inspecting) : undefined}
         onClose={() => setInspecting(null)}
         onChanged={refresh}
       />
@@ -512,8 +531,9 @@ function ManagerToday() {
   const decisions = queue.decisions
     .filter((c) => riskFilter === 'all' || c.summary.risk.level === riskFilter)
     .filter((c) => deskFilter === 'all' || c.ownerRole === deskFilter)
-  const overdue = queue.decisions.length + queue.sent.length
+  const overdue = queue.decisions.length + queue.sent.filter((c) => c.wait).length
   const awaiting = queue.sent.filter((c) => c.followUp?.status === 'open').length
+  const noUpdate = queue.sent.length - awaiting
   const busiest = team?.rows.find((r) => r.overdue > 0 || r.stalled > 0)
 
   return (
@@ -558,7 +578,7 @@ function ManagerToday() {
         onValueChange={setView}
         views={[
           { id: 'decisions', label: 'Decisions', count: String(decisions.length) },
-          { id: 'followups', label: 'Follow-Ups', count: `${awaiting} Awaiting Reply` }
+          { id: 'followups', label: 'Follow-Ups', count: `${awaiting} Open · ${noUpdate} No Update Yet` }
         ]}
         panels={{
           decisions: (
@@ -638,7 +658,15 @@ function ManagerToday() {
               )}
             </section>
           ),
-          followups: <FollowUpsSent cases={queue.sent} onOpen={setInspecting} />
+          followups: (
+            <FollowUpsSent
+              cases={queue.sent}
+              onOpen={setInspecting}
+              referenceDate={snapshot?.meta.referenceDate ?? ''}
+              managerName={profile.name}
+              onSent={refresh}
+            />
+          )
         }}
       />
 

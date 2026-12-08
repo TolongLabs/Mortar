@@ -138,16 +138,23 @@ const INSIGHTS: ForecastInsights = {
     cancelledCount: 1,
     lapsedCount: 1,
     medianDaysToExit: 15,
+    unitDaysHeld: 28,
+    causes: [
+      { cause: 'Loan Rejected', count: 1, valueRm: 600000, share: 600000 / 1100000, unitDaysHeld: 9 },
+      { cause: 'No Signal Recorded', count: 1, valueRm: 500000, share: 500000 / 1100000, unitDaysHeld: 19 }
+    ],
     rows: [
       {
         ...row('BK-EXIT-CANCEL', { unit: 'F-01-01' }),
         outcome: 'cancelled',
+        cause: 'Loan Rejected',
         closedOn: '2026-09-10',
         daysToExit: 9
       },
       {
         ...row('BK-EXIT-LAPSE', { unit: 'F-01-02' }),
         outcome: 'lapsed',
+        cause: 'No Signal Recorded',
         closedOn: '2026-09-20',
         daysToExit: 19
       }
@@ -205,6 +212,8 @@ const EMPTY: ForecastInsights = {
     cancelledCount: 0,
     lapsedCount: 0,
     medianDaysToExit: null,
+    unitDaysHeld: 0,
+    causes: [],
     rows: []
   },
   secondBank: { attemptedCount: 0, signedCount: 0, resolvedCount: 0, pendingCount: 0, rows: [], followUp: [] }
