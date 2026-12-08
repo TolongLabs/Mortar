@@ -37,7 +37,7 @@ const UNITS: NonNullable<Snapshot['units']> = [
   { code: 'A-03-01', state: 'release_review', bookingId: 'BK-9001', heldBy: 'Nurul Aina' },
   { code: 'A-03-02', state: 'release_review', bookingId: 'BK-9002', heldBy: 'Nurul Aina' },
   { code: 'A-03-03', state: 'signed', bookingId: 'BK-9003', heldBy: 'Nurul Aina' },
-  { code: 'A-03-04', state: 'available', bookingId: null, heldBy: null }
+  { code: 'A-03-03A', state: 'available', bookingId: null, heldBy: null }
 ]
 const PATCH: Partial<Snapshot> = {
   projectSettings: { ...DEFAULT_PROJECT_SETTINGS, blocks: ['A'], minFloor: 3, maxFloor: 3, unitsPerFloor: 4 },
@@ -106,7 +106,7 @@ describe('Sales Chart clickable legend (A42)', () => {
   it('can highlight stock that no booking holds', async () => {
     renderPage()
     fireEvent.click((await legend()).getByRole('button', { name: /Available/ }))
-    expect(litCodes()).toEqual(['A-03-04'])
+    expect(litCodes()).toEqual(['A-03-03A'])
   })
 
   it('opens a deep link already isolating that state, and ignores an unknown state', async () => {
@@ -185,13 +185,13 @@ describe('Sales Chart matched-units strip (A42)', () => {
         ...PATCH,
         units: [
           ...UNITS.slice(0, 2),
-          { code: 'A-03-04', state: 'release_review', bookingId: null, heldBy: 'Farah Izzati' }
+          { code: 'A-03-03A', state: 'release_review', bookingId: null, heldBy: 'Farah Izzati' }
         ]
       },
       '/sales-chart?filter=release_review'
     )
     const strip = await screen.findByRole('region', { name: 'Matched Units' })
-    expect(within(strip).queryByRole('button', { name: /A-03-04/ })).toBeNull()
+    expect(within(strip).queryByRole('button', { name: /A-03-03A/ })).toBeNull()
     expect(strip.textContent).toMatch(COMBINED_1_17M)
   })
 })
