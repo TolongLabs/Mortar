@@ -25,7 +25,7 @@
  *   it.
  */
 
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { BANKS } from '@mortar/core'
 import type {
   ApplicationStatus,
@@ -50,6 +50,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import {
   Select,
   SelectContent,
@@ -73,6 +74,101 @@ type UpdateKind = Exclude<EventKind, 'booked'>
  * application list, so the quick view can pass what it already holds.
  */
 export type UpdateApplication = Pick<LoanApplication, 'id' | 'bank'>
+
+/**
+ * A text input that offers `options` in a popover list as the reader types.
+ * Free text stays allowed: the list only fills the field when one is picked.
+ */
+function SuggestInput({
+  id,
+  value,
+  options,
+  onValueChange,
+  ...rest
+}: {
+  id: string
+  value: string
+  options: string[]
+  onValueChange: (value: string) => void
+} & Omit<React.ComponentProps<typeof Input>, 'value' | 'onChange'>) {
+  const listId = useId()
+  const [show, setShow] = useState(false)
+  const [active, setActive] = useState(-1)
+  const typed = value.trim().toLowerCase()
+  const items = options.filter((o) => o.toLowerCase().includes(typed))
+  const open = show && items.length > 0
+  const pick = (o: string) => {
+    onValueChange(o)
+    setShow(false)
+    setActive(-1)
+  }
+  return (
+    <Popover open={open}>
+      <PopoverTrigger asChild>
+        <Input
+          {...rest}
+          id={id}
+          value={value}
+          type="text"
+          role="combobox"
+          aria-expanded={open}
+          aria-controls={listId}
+          aria-autocomplete="list"
+          aria-activedescendant={open && active >= 0 ? `${listId}-${active}` : undefined}
+          autoComplete="off"
+          onFocus={() => setShow(true)}
+          // The trigger would toggle the list shut on the click that follows focus.
+          onClick={(e) => e.preventDefault()}
+          onChange={(e) => {
+            onValueChange(e.target.value)
+            setShow(true)
+            setActive(-1)
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+              e.preventDefault()
+              setShow(true)
+              const step = e.key === 'ArrowDown' ? 1 : -1
+              setActive((a) => (a + step + items.length) % items.length)
+            } else if (e.key === 'Enter' && open && active >= 0) {
+              e.preventDefault()
+              pick(items[active])
+            } else if (e.key === 'Escape' && open) {
+              e.stopPropagation()
+              setShow(false)
+            }
+          }}
+        />
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        className="w-(--radix-popover-trigger-width) p-1"
+        onOpenAutoFocus={(e) => e.preventDefault()}
+        onInteractOutside={(e) => !(e.target as Element).closest('[role=combobox]') && setShow(false)}
+      >
+        <ul id={listId} role="listbox" className="max-h-48 overflow-y-auto">
+          {items.map((o, i) => (
+            <li
+              key={o}
+              id={`${listId}-${i}`}
+              role="option"
+              aria-selected={i === active}
+              className={cn(
+                'cursor-pointer rounded-sm px-2 py-1.5 text-sm',
+                i === active ? 'bg-accent text-accent-foreground' : 'hover:bg-accent'
+              )}
+              // Keep the input focused so the click lands before the list closes.
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => pick(o)}
+            >
+              {o}
+            </li>
+          ))}
+        </ul>
+      </PopoverContent>
+    </Popover>
+  )
+}
 
 const GROUPS: { track: Track; label: string; kinds: [UpdateKind, string][] }[] = [
   {
@@ -377,19 +473,13 @@ export function RecordUpdateForm({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="record-update-bank-name">Bank</Label>
-            <Input
+            <SuggestInput
               id="record-update-bank-name"
               value={bank}
-              onChange={(e) => setBank(e.target.value)}
+              options={bankNames}
+              onValueChange={setBank}
               placeholder="e.g. Apex Bank"
-              autoComplete="off"
-              list="record-update-bank-options"
             />
-            <datalist id="record-update-bank-options">
-              {bankNames.map((n) => (
-                <option key={n} value={n} />
-              ))}
-            </datalist>
             {bankAlreadyOpen && (
               <p role="alert" className="text-xs text-destructive">
                 {bank.trim()} Already Has An Open Application On This Booking
@@ -401,19 +491,13 @@ export function RecordUpdateForm({
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="record-update-banker">Banker</Label>
-            <Input
+            <SuggestInput
               id="record-update-banker"
               value={banker}
-              onChange={(e) => setBanker(e.target.value)}
+              options={bankerNames}
+              onValueChange={setBanker}
               placeholder="Who handles it at the bank"
-              autoComplete="off"
-              list="record-update-banker-options"
             />
-            <datalist id="record-update-banker-options">
-              {bankerNames.map((n) => (
-                <option key={n} value={n} />
-              ))}
-            </datalist>
           </div>
         </div>
       )}
