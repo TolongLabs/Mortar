@@ -21,7 +21,6 @@ const TODAY = new Date().toISOString().slice(0, 10)
 
 // Poly Haven models. height = real-world height in metres the model is scaled to (null keeps native size).
 const MODELS = {
-  sofa_02: {},
   modern_coffee_table_01: { rotY: 90 }, // modelled long side along z
   modern_wooden_cabinet: { width: 1.8 }, // 2.44 m native, too long for a small living wall
   modern_arm_chair_01: {},
@@ -41,6 +40,8 @@ const TEXTURES = [
   'long_white_tiles',
   'rough_linen'
 ]
+// Poly Haven textures baked into the script-made furniture (small greyscale maps, tinted per pack). Not copied to textures/.
+const PIECE_TEXTURES = ['oak_veneer_01', 'marble_01']
 
 const finish = (name, floor, wall, wet) => ({
   name,
@@ -218,101 +219,201 @@ function box(doc, buf, mat, c, s, uvScale = 1) {
     .setMaterial(mat)
   return doc.createNode().setMesh(doc.createMesh().addPrimitive(prim))
 }
-function build(parts) {
+// Colour roles per pack (sRGB hex, converted to glTF linear factors). Roughness is 0.4 or more, steel 0.35.
+const PALETTE = {
+  warm: {
+    wood: '#B98152',
+    case: '#5B4636',
+    caseLow: '#5B4636',
+    caseUp: '#D9CDBD',
+    soft: '#4A4743',
+    accent: '#CFC3B0',
+    bedding: '#F2F0EB',
+    head: '#3A3835',
+    marble: '#E4E1DC',
+    steel: '#B9BCBE',
+    dark: '#1B1A19',
+    rugF: '#D8CCB8',
+    rugB: '#B2A38C'
+  },
+  light: {
+    wood: '#D2AE7C',
+    case: '#E7E3DA',
+    caseLow: '#C2BBAD',
+    caseUp: '#E2DDD2',
+    soft: '#8C877C',
+    accent: '#8E8A80',
+    bedding: '#F5F4F1',
+    head: '#D9D5CB',
+    marble: '#E4E1DC',
+    steel: '#9EA2A4',
+    dark: '#2B2A28',
+    rugF: '#E3E0D8',
+    rugB: '#C6C0B3'
+  }
+}
+const ROUGH = { steel: 0.35, marble: 0.4, wood: 0.55, case: 0.6, caseLow: 0.6, caseUp: 0.6, dark: 0.8, head: 0.85 }
+// Roles that carry a texture: [file, repeats per metre]. The map is greyscale and tinted by the role colour.
+const TEXTURED = {
+  wood: ['oak_veneer_01_Diffuse', 2],
+  marble: ['marble_01_Diffuse', 1],
+  rugF: ['rough_linen_Diffuse', 1]
+}
+const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+const hexLinear = (h) => [1, 3, 5].map((i) => lin(parseInt(h.slice(i, i + 2), 16) / 255))
+const MAP_LEVEL = 0.85 // mean sRGB level the greyscale maps are normalised to, so the tint colour reads as designed
+
+// Pieces in mm: B(role, centre x, bottom y, centre z, size x, size y, size z, lean degrees); front is +z, back at -z.
+// These are the box lists of the approved design (design-direction.md).
+const B = (role, x, y0, z, sx, sy, sz, lean = 0) => ({ role, x, y0, z, sx, sy, sz, lean })
+const legs = (role, x, z, h, t) =>
+  [
+    [-x, -z],
+    [x, -z],
+    [-x, z],
+    [x, z]
+  ].map(([a, b]) => B(role, a, 0, b, t, h, t))
+const PIECES = {
+  SOFA: () => [
+    ...legs('wood', 800, 350, 140, 44),
+    B('soft', 0, 140, 0, 1520, 120, 850),
+    B('soft', 0, 260, -380, 1520, 500, 90),
+    B('soft', -380, 260, 50, 756, 160, 700),
+    B('soft', 380, 260, 50, 756, 160, 700),
+    B('soft', -380, 420, -260, 756, 320, 150, -8),
+    B('soft', 380, 420, -260, 756, 320, 150, -8),
+    B('soft', -830, 140, 0, 140, 420, 850),
+    B('soft', 830, 140, 0, 140, 420, 850),
+    B('accent', 520, 420, -60, 380, 330, 110)
+  ],
+  MASTER_BED: () => [
+    B('dark', 0, 0, 0, 1500, 100, 1950),
+    B('wood', 0, 100, 0, 1600, 200, 2050),
+    B('head', 0, 100, -980, 1600, 900, 90),
+    ...[-600, -300, 0, 300, 600].map((x) => B('head', x, 260, -923, 280, 690, 24)),
+    B('bedding', 0, 300, 60, 1520, 230, 1930),
+    B('bedding', 0, 530, 385, 1540, 50, 1270),
+    B('accent', 0, 580, 800, 1540, 20, 420),
+    B('bedding', -390, 530, -700, 700, 130, 400),
+    B('bedding', 390, 530, -700, 700, 130, 400),
+    B('accent', -260, 580, -420, 380, 90, 120),
+    B('accent', 260, 580, -420, 380, 90, 120)
+  ],
+  BED: () => [
+    B('dark', 0, 0, 0, 1000, 80, 1900),
+    B('wood', 0, 80, 0, 1100, 180, 2000),
+    B('head', 0, 80, -965, 1100, 820, 70),
+    B('wood', 0, 900, -965, 1100, 100, 70),
+    B('bedding', 0, 260, 40, 1040, 200, 1900),
+    B('bedding', 0, 460, 330, 1060, 40, 1300),
+    B('bedding', 0, 460, -720, 640, 110, 380),
+    B('accent', 0, 500, 760, 1060, 15, 380)
+  ],
+  WARDROBE: () => [
+    B('dark', 0, 0, -20, 1700, 80, 540),
+    B('case', 0, 80, -20, 1800, 2020, 560),
+    B('case', -605, 100, 280, 590, 1980, 20),
+    B('case', 605, 100, 280, 590, 1980, 20),
+    B('wood', 0, 100, 295, 620, 1980, 20),
+    B('dark', -300, 400, 308, 14, 1400, 6),
+    B('dark', 300, 400, 308, 14, 1400, 6)
+  ],
+  NIGHTSTAND: () => [
+    ...legs('wood', 190, 170, 180, 28),
+    B('case', 0, 180, 0, 430, 280, 400),
+    B('dark', 0, 322, 201, 420, 8, 6),
+    B('dark', 0, 400, 201, 140, 14, 6),
+    B('dark', 0, 260, 201, 140, 14, 6),
+    B('wood', 0, 460, 0, 450, 40, 420)
+  ],
+  KITCHEN_RUN: () => {
+    const o = [
+      B('steel', -1150, 0, 0, 700, 2100, 620),
+      B('dark', -1150, 1400, 312, 700, 10, 4),
+      B('dark', -840, 900, 320, 14, 400, 16),
+      B('dark', -840, 1500, 320, 14, 400, 16),
+      B('dark', 350, 0, -30, 2300, 100, 540),
+      B('caseLow', 350, 100, 0, 2300, 720, 600),
+      B('marble', 350, 820, 10, 2300, 30, 640),
+      B('marble', 350, 850, -300, 2300, 450, 20),
+      B('dark', 637, 850, 0, 580, 6, 500),
+      B('steel', 1212, 846, 0, 520, 6, 380),
+      B('steel', 1212, 850, -200, 24, 200, 24),
+      B('steel', 1212, 1030, -150, 24, 22, 120),
+      B('caseUp', 350, 1400, -125, 2300, 700, 350)
+    ]
+    for (const cx of [-512.5, 62.5, 637.5, 1212.5])
+      o.push(
+        B('caseLow', cx, 110, 309, 571, 700, 18),
+        B('dark', cx, 800, 312, 571, 12, 8),
+        B('caseUp', cx, 1405, 59, 571, 690, 18)
+      )
+    return o
+  },
+  VANITY: () => [
+    B('case', 0, 380, 0, 800, 380, 440),
+    B('wood', 0, 390, 226, 780, 180, 12),
+    B('wood', 0, 580, 226, 780, 170, 12),
+    B('marble', 0, 760, 0, 800, 30, 450),
+    B('marble', 0, 790, -215, 800, 60, 20),
+    B('bedding', 0, 790, -10, 440, 4, 300),
+    B('steel', 0, 790, -170, 22, 80, 22),
+    B('steel', 0, 850, -150, 22, 20, 90)
+  ],
+  RUG: () => [B('rugB', 0, 0, 0, 2400, 12, 1600), B('rugF', 0, 0, 0, 2320, 15, 1520)]
+}
+
+/** Greyscale map for a textured role: tiny (256 px, the grain and veining are large scale), mean level normalised. */
+const mapCache = {}
+async function map(file) {
+  if (!mapCache[file]) {
+    const src = resolve(CACHE, 'textures', `${file}.jpg`)
+    const grey = await sharp(src).resize(256, 256).greyscale().toBuffer()
+    const mean = (await sharp(grey).stats()).channels[0].mean
+    mapCache[file] = await sharp(grey)
+      .linear((MAP_LEVEL * 255) / mean, 0)
+      .webp({ quality: 75 })
+      .toBuffer()
+  }
+  return mapCache[file]
+}
+
+/** One piece as a glTF document: its boxes, in metres, with the pack's colours. */
+async function piece(name, boxes, pack) {
   const doc = new Document()
   const buf = doc.createBuffer()
-  const mats = {}
-  const mat = (name, rgb, rough = 0.7) =>
-    (mats[name] ??= doc
-      .createMaterial(name)
-      .setBaseColorFactor([...rgb, 1])
-      .setRoughnessFactor(rough)
-      .setMetallicFactor(0))
   const scene = doc.createScene()
-  for (const n of parts({ doc, buf, mat, box })) scene.addChild(n)
+  const mats = {}
+  const tex = {}
+  for (const b of boxes) {
+    if (!mats[b.role]) {
+      const [file] = TEXTURED[b.role] ?? []
+      const m = doc
+        .createMaterial(`${name}-${b.role}`)
+        .setRoughnessFactor(ROUGH[b.role] ?? 0.9)
+        .setMetallicFactor(0)
+      const rgb = hexLinear(PALETTE[pack][b.role])
+      if (file) {
+        tex[file] ??= doc
+          .createTexture(file)
+          .setImage(await map(file))
+          .setMimeType('image/webp')
+        m.setBaseColorTexture(tex[file])
+        // the map averages MAP_LEVEL (sRGB), so divide that out of the tint
+        m.setBaseColorFactor([...rgb.map((v) => Math.min(1, v / lin(MAP_LEVEL))), 1])
+      } else m.setBaseColorFactor([...rgb, 1])
+      mats[b.role] = m
+    }
+    const [, rep = 1] = TEXTURED[b.role] ?? []
+    const m = 0.001
+    const n = box(doc, buf, mats[b.role], [0, (b.sy * m) / 2, 0], [b.sx * m, b.sy * m, b.sz * m], rep)
+    // a leaning box pivots on its bottom edge
+    const pivot = doc.createNode().setTranslation([b.x * m, b.y0 * m, b.z * m])
+    if (b.lean) pivot.setRotation([Math.sin((b.lean * Math.PI) / 360), 0, 0, Math.cos((b.lean * Math.PI) / 360)])
+    scene.addChild(pivot.addChild(n))
+  }
   return doc
 }
-// Two colourways: warm walnut and light oak.
-const WOOD = { warm: [0.2, 0.1, 0.05], light: [0.62, 0.45, 0.28] }
-const BODY = { warm: [0.28, 0.17, 0.1], light: [0.85, 0.83, 0.78] }
-const FABRIC = { warm: [0.78, 0.72, 0.62], light: [0.9, 0.9, 0.88] }
-
-const GENERATED = {
-  BED: (c, w, d) => ({
-    w,
-    d,
-    h: 1000,
-    build: ({ doc, buf, mat, box }) => [
-      box(doc, buf, mat('wood', WOOD[c], 0.6), [0, 0.15, 0], [w, 0.3, d]),
-      box(doc, buf, mat('mattress', [0.92, 0.92, 0.9], 0.9), [0, 0.4, 0.02], [w - 0.06, 0.22, d - 0.1]),
-      box(doc, buf, mat('wood', WOOD[c], 0.6), [0, 0.5, -d / 2 + 0.04], [w, 1.0, 0.08]),
-      box(doc, buf, mat('throw', FABRIC[c], 0.95), [0, 0.52, d / 4], [w - 0.08, 0.04, d / 2 - 0.2]),
-      box(doc, buf, mat('pillow', [0.96, 0.96, 0.94], 0.9), [-w / 4, 0.57, -d / 2 + 0.3], [w / 2 - 0.15, 0.12, 0.38]),
-      box(doc, buf, mat('pillow', [0.96, 0.96, 0.94], 0.9), [w / 4, 0.57, -d / 2 + 0.3], [w / 2 - 0.15, 0.12, 0.38])
-    ]
-  }),
-  WARDROBE: (c) => ({
-    w: 1800,
-    d: 600,
-    h: 2100,
-    build: ({ doc, buf, mat, box }) => {
-      const out = [box(doc, buf, mat('body', BODY[c], 0.5), [0, 1.05, 0], [1.8, 2.1, 0.6])]
-      for (let i = 1; i < 3; i++)
-        out.push(
-          box(doc, buf, mat('seam', [0.08, 0.08, 0.08], 0.8), [-0.9 + i * 0.6, 1.05, 0.301], [0.012, 2.0, 0.004])
-        )
-      for (const x of [-0.32, -0.28, 0.28, 0.32])
-        out.push(box(doc, buf, mat('handle', [0.7, 0.7, 0.7], 0.3), [x, 1.0, 0.31], [0.015, 0.2, 0.02]))
-      return out
-    }
-  }),
-  NIGHTSTAND: (c) => ({
-    w: 450,
-    d: 400,
-    h: 500,
-    build: ({ doc, buf, mat, box }) => [
-      box(doc, buf, mat('body', BODY[c], 0.5), [0, 0.25, 0], [0.45, 0.5, 0.4]),
-      box(doc, buf, mat('seam', [0.08, 0.08, 0.08], 0.8), [0, 0.3, 0.201], [0.4, 0.01, 0.004]),
-      box(doc, buf, mat('handle', [0.7, 0.7, 0.7], 0.3), [0, 0.38, 0.21], [0.12, 0.015, 0.02])
-    ]
-  }),
-  KITCHEN_RUN: (c) => ({
-    w: 3000,
-    d: 620,
-    h: 2200,
-    build: ({ doc, buf, mat, box }) => {
-      const out = [
-        box(doc, buf, mat('body', BODY[c], 0.5), [0, 0.43, 0], [3.0, 0.86, 0.6]),
-        box(doc, buf, mat('worktop', [0.82, 0.82, 0.8], 0.4), [0, 0.88, 0.01], [3.0, 0.04, 0.62]),
-        box(doc, buf, mat('body', BODY[c], 0.5), [0, 1.75, -0.125], [3.0, 0.7, 0.35])
-      ]
-      for (let i = 1; i < 5; i++) {
-        out.push(box(doc, buf, mat('seam', [0.08, 0.08, 0.08], 0.8), [-1.5 + i * 0.6, 0.43, 0.301], [0.01, 0.8, 0.004]))
-        out.push(
-          box(doc, buf, mat('seam', [0.08, 0.08, 0.08], 0.8), [-1.5 + i * 0.6, 1.75, 0.051], [0.01, 0.64, 0.004])
-        )
-      }
-      return out
-    }
-  }),
-  VANITY: (c) => ({
-    w: 800,
-    d: 450,
-    h: 850,
-    build: ({ doc, buf, mat, box }) => [
-      box(doc, buf, mat('body', BODY[c], 0.5), [0, 0.4, 0], [0.8, 0.8, 0.45]),
-      box(doc, buf, mat('top', [0.95, 0.95, 0.95], 0.2), [0, 0.82, 0], [0.8, 0.04, 0.45]),
-      box(doc, buf, mat('basin', [0.97, 0.97, 0.97], 0.15), [0, 0.855, 0.02], [0.45, 0.03, 0.3])
-    ]
-  }),
-  RUG: (c) => ({
-    w: 2400,
-    d: 1600,
-    h: 15,
-    build: ({ doc, buf, mat, box }) => [box(doc, buf, mat('rug', FABRIC[c], 1), [0, 0.0075, 0], [2.4, 0.015, 1.6])]
-  })
-}
-const BED_SIZES = { MASTER_BED: [1.6, 2.05], BED: [1.1, 2.0] }
 
 // ---- main ----------------------------------------------------------------------------------------------------------
 
@@ -346,6 +447,10 @@ async function textures() {
           .toFile(resolve(OUT, dir, 'textures', `${t}_${suf}.webp`))
       }
     }
+    sources.push(['texture', t, await polyInfo(t)])
+  }
+  for (const t of PIECE_TEXTURES) {
+    await fetchTexture(t, 'Diffuse')
     sources.push(['texture', t, await polyInfo(t)])
   }
 }
@@ -402,23 +507,17 @@ async function diningSet() {
   }
 }
 
-async function generated(name, spec, rug) {
-  let size
+async function generated(name, key, pack) {
+  let size, lift
   for (const { px, dir } of TIERS) {
-    const doc = build(spec.build)
-    if (rug) {
-      const tex = doc
-        .createTexture('linen')
-        .setImage(
-          await sharp(resolve(OUT, 'textures/rough_linen_diff.webp')).greyscale().webp({ quality: 80 }).toBuffer()
-        )
-        .setMimeType('image/webp')
-      doc.getRoot().listMaterials()[0].setBaseColorTexture(tex)
-    }
+    const boxes = PIECES[key]()
+    const doc = await piece(name, boxes, pack)
     size = fit(doc)
+    // fit() stands the piece on y = 0; a wall-hung piece goes back up by the manifest lift
+    lift = Math.min(...boxes.map((b) => b.y0))
     await write(doc, resolve(OUT, dir, 'models', `${name}.glb`), px)
   }
-  return { glb: `models/${name}.glb`, ...size }
+  return { glb: `models/${name}.glb`, ...size, ...(lift > 0 && { lift }) }
 }
 
 const item = (key, room, extra = {}) => ({ ...made[key], scale: 1000, room, ...extra })
@@ -430,14 +529,20 @@ async function main() {
   await polyModels()
   await diningSet()
   for (const c of ['warm', 'light']) {
-    made[`MASTER_BED_${c}`] = await generated(`bed-master-${c}`, GENERATED.BED(c, ...BED_SIZES.MASTER_BED))
-    made[`BED_${c}`] = await generated(`bed-single-${c}`, GENERATED.BED(c, ...BED_SIZES.BED))
-    for (const k of ['WARDROBE', 'NIGHTSTAND', 'KITCHEN_RUN', 'VANITY', 'RUG']) {
-      made[`${k}_${c}`] = await generated(`${k.toLowerCase().replace('_', '-')}-${c}`, GENERATED[k](c), k === 'RUG')
-    }
+    for (const [k, file] of [
+      ['SOFA', 'sofa'],
+      ['MASTER_BED', 'bed-master'],
+      ['BED', 'bed-single'],
+      ['WARDROBE', 'wardrobe'],
+      ['NIGHTSTAND', 'nightstand'],
+      ['KITCHEN_RUN', 'kitchen-run'],
+      ['VANITY', 'vanity'],
+      ['RUG', 'rug']
+    ])
+      made[`${k}_${c}`] = await generated(`${file}-${c}`, k, c)
   }
   const common = (c) => ({
-    SOFA: item('sofa_02', 'LIVING'),
+    SOFA: item(`SOFA_${c}`, 'LIVING'),
     COFFEE_TABLE: item('modern_coffee_table_01', 'LIVING'),
     RUG: item(`RUG_${c}`, 'LIVING'),
     PLANT: item('potted_plant_04', 'LIVING'),
@@ -483,11 +588,12 @@ required; it is listed here for provenance. Files were re-sized, converted to We
 | --- | --- | --- | --- | --- |
 ${rows.join('\n')}
 
-The beds, wardrobes, night stands, kitchen run, vanity and rug are simple boxes generated by the script
-(no third-party content; the rug uses the rough_linen texture above). The dining set is the dining_table and
+The sofa, beds, wardrobes, night stands, kitchen runs, vanities and rugs are made by the script from boxes
+(no third-party models). Their oak parts use the oak_veneer_01 texture, their marble parts marble_01 and the rug
+rough_linen, all listed above, as small greyscale maps tinted per pack. The dining set is the dining_table and
 dining_chair_02 models composed by the script.
 
-Poly Haven has no modern bed, wardrobe, kitchen run or bathroom vanity, so those are generated stand-ins.
+Poly Haven has no modern sofa, bed, wardrobe, kitchen run or bathroom vanity, so those are made by the script.
 `
   )
   console.log('done')
