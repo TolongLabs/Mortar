@@ -294,6 +294,8 @@ export function BookingDetailPage() {
                     events={data.events}
                     applications={data.applications}
                     reviewer={reviewer}
+                    bookingDate={data.booking.bookingDate}
+                    referenceDate={referenceDate}
                     onChanged={onChanged}
                   />
                 ),

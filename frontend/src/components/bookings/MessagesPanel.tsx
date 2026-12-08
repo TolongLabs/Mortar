@@ -25,6 +25,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { StatusPill } from '@/components/ui/status-pill'
+import { DateField } from './DateField'
 
 type Decision = 'confirm' | 'dispute' | 'dismiss'
 
@@ -106,19 +107,54 @@ function proposalBank(proposal: CaseEvent, applications: readonly LoanApplicatio
   return applications.find((a) => a.id === proposal.applicationId)?.bank ?? null
 }
 
+const MONTHS = [
+  'january',
+  'february',
+  'march',
+  'april',
+  'may',
+  'june',
+  'july',
+  'august',
+  'september',
+  'october',
+  'november',
+  'december'
+]
+
+/** The first `25 September 2026` style day a message names, as `YYYY-MM-DD`; '' when none is a real day. */
+export function dayInBody(body: string): string {
+  const m =
+    /\b(\d{1,2}) (january|february|march|april|may|june|july|august|september|october|november|december) (\d{4})\b/i.exec(
+      body
+    )
+  if (!m) return ''
+  const [day, month, year] = [Number(m[1]), MONTHS.indexOf(m[2].toLowerCase()), Number(m[3])]
+  const d = new Date(Date.UTC(year, month, day))
+  if (d.getUTCMonth() !== month || d.getUTCDate() !== day) return ''
+  return d.toISOString().slice(0, 10)
+}
+
 function ProposalBlock({
+  body,
+  bookingDate,
+  referenceDate,
   extraction,
   proposal,
   applications,
   pending,
   onReview
 }: {
+  body: string
+  bookingDate?: string
+  referenceDate?: string
   extraction: Extraction
   proposal: CaseEvent | null
   applications: readonly LoanApplication[]
   pending: boolean
-  onReview: (eventId: string, decision: Decision) => void
+  onReview: (eventId: string, decision: Decision, appointmentOn?: string) => void
 }) {
+  const [appointmentOn, setAppointmentOn] = useState(() => dayInBody(body))
   const { event, document, owner, meta } = extraction
   const needsReview = event.confidence < JEV_REVIEW_THRESHOLD
   if (event.value === 'no_update') {
@@ -139,6 +175,7 @@ function ProposalBlock({
     owner.value !== 'none' ? OWNER_ROLE_LABELS[owner.value] : null
   ].filter(Boolean)
   const bank = proposal ? proposalBank(proposal, applications) : undefined
+  const askDate = proposal?.kind === 'spa_appointment_set' && proposal.status !== 'confirmed'
   return (
     <div className="mt-2 rounded-md border border-border bg-muted p-3">
       <p className="text-sm">
@@ -161,7 +198,24 @@ function ProposalBlock({
                   <span className="font-medium">{bank ?? 'No Bank'}</span>
                 </span>
               ) : null}
-              <Button size="sm" variant="secondary" disabled={pending} onClick={() => onReview(proposal.id, 'confirm')}>
+              {askDate && (
+                <div className="w-44">
+                  <DateField
+                    id={`appointment-${proposal.id}`}
+                    label="Appointment Date"
+                    value={appointmentOn}
+                    onChange={setAppointmentOn}
+                    min={bookingDate}
+                    today={referenceDate ?? bookingDate ?? appointmentOn}
+                  />
+                </div>
+              )}
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={pending || (askDate && !appointmentOn)}
+                onClick={() => onReview(proposal.id, 'confirm', askDate ? appointmentOn : undefined)}
+              >
                 <Check className="size-4" />
                 Confirm
               </Button>
@@ -193,8 +247,12 @@ function MessageItem({
   proposal,
   applications,
   reviewer,
+  bookingDate,
+  referenceDate,
   onChanged
 }: {
+  bookingDate?: string
+  referenceDate?: string
   message: Message
   extraction: Extraction | null
   proposal: CaseEvent | null
@@ -250,12 +308,20 @@ function MessageItem({
       <p className="mt-1.5 max-w-3xl text-sm">{message.body}</p>
       {extraction ? (
         <ProposalBlock
+          body={message.body}
+          bookingDate={bookingDate}
+          referenceDate={referenceDate}
           extraction={extraction}
           proposal={proposal}
           applications={applications}
           pending={pending}
-          onReview={(eventId, decision) =>
-            void run('review', () => reviewEvent(eventId, { decision, reviewer }), DECISION_TOASTS[decision], true)
+          onReview={(eventId, decision, appointmentOn) =>
+            void run(
+              'review',
+              () => reviewEvent(eventId, { decision, reviewer, appointmentOn }),
+              DECISION_TOASTS[decision],
+              true
+            )
           }
         />
       ) : (
@@ -271,9 +337,14 @@ export function MessagesPanel({
   events,
   applications,
   reviewer,
+  bookingDate,
+  referenceDate,
   onChanged,
   footer
 }: {
+  /** Earliest day an appointment can be set for, and the desks' today; both optional. */
+  bookingDate?: string
+  referenceDate?: string
   messages: Message[]
   extractions: Map<string, Extraction>
   events: CaseEvent[]
@@ -304,6 +375,8 @@ export function MessagesPanel({
                   proposal={currentProposal(events, message.id, extraction)}
                   applications={applications}
                   reviewer={reviewer}
+                  bookingDate={bookingDate}
+                  referenceDate={referenceDate}
                   onChanged={onChanged}
                 />
               )
