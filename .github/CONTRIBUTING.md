@@ -5,7 +5,7 @@ A merge to `main` deploys the live demo on Render once the `CI` workflow's check
 Contents:
 
 1.  [The journey of a change](#the-journey-of-a-change)
-1.  [Two lanes to main](#two-lanes-to-main)
+1.  [One lane to main](#one-lane-to-main)
 1.  [Issues](#issues)
 1.  [Branches](#branches)
 1.  [Commits](#commits)
@@ -26,14 +26,13 @@ Issue ──► Branch ──► Commits ──► Pull Request ──► Review
 
 **CLI first.** Use `gh` for anything GitHub. When a dashboard step is unavoidable, record the exact steps in the pull request body so it is reproducible.
 
-## Two lanes to main
+## One lane to main
 
-The lane is chosen by what the change is, not by how big it is.
+Every change reaches `main` through a pull request. The ruleset "main: pull requests only" refuses a direct push, a force push and a deletion, and it requires the `CI` check, for everyone.
 
-- **Docs Lane, direct to `main`.** Prose only: `docs/**` plus root prose such as `README.md`. Render ignores `docs/**`, `**/*.md` and `graphify-out/**`, so a commit that changes only those does not redeploy. Commit straight to `main` with the human's go-ahead, no branch, no pull request.
-- **Branch Lane, everything else.** Issue, branch, pull request, squash merge. A one-line code, config or workflow fix still takes a branch.
-- **A mixed diff is Branch Lane**, docs included.
-- **Markdown is not automatically docs.** `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `REVIEW.md`, `docs/agents/**`, `.claude/**`, `.agents/skills/**` and `.github/*.md` change how agents behave. They take the Branch Lane whatever their size.
+- **Code, config and workflows:** issue, branch, pull request, squash merge. A one-line fix still takes a branch.
+- **Docs only:** prose under `docs/**` and root prose such as `README.md` also takes a branch and a pull request, but it needs no issue and no header, and it does not redeploy: Render ignores `docs/**`, `**/*.md` and `graphify-out/**`.
+- **Markdown is not automatically docs.** `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `REVIEW.md`, `docs/agents/**`, `.claude/**`, `.agents/skills/**` and `.github/*.md` change how agents behave. They take an issue and the header whatever their size.
 
 ## Issues
 
@@ -119,7 +118,7 @@ Dependabot opens one grouped pull request a month for each ecosystem, `bun` and 
 
 ## Never do these
 
-- **Push straight to `main`:** always go through a pull request outside the Docs Lane.
+- **Push straight to `main`:** the ruleset refuses it. Always go through a pull request.
 - **Commit secrets:** `.env`, API keys, session tokens. `.env.example` holds placeholders only.
 - **Commit real buyer data:** Mortar holds synthetic data only. Never put real buyer names, IC numbers, phone numbers or financial statements in code, fixtures, screenshots or issues.
 - **Force-push or rewrite published history.**
