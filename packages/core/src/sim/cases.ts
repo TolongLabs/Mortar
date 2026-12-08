@@ -86,7 +86,7 @@ export const DOCUMENT_LABELS: Record<DocumentKind, string> = {
 const INCOME_DOCUMENTS: DocumentKind[] = ['payslip', 'epf_statement', 'bank_statement', 'employment_letter', 'tax_form']
 
 /** An application a bank is still deciding, or one it approved. */
-const LIVE_OR_APPROVED: ReadonlySet<ApplicationStatus> = new Set(['submitted', 'documents_pending', 'approved'])
+export const LIVE_OR_APPROVED: ReadonlySet<ApplicationStatus> = new Set(['submitted', 'documents_pending', 'approved'])
 
 /** How a missed-appointment stall reason begins, so a queue can lead with it. */
 export const SPA_APPOINTMENT_MISSED = 'SPA Appointment Missed'
@@ -160,6 +160,11 @@ export interface CaseFacts {
   buyerConcern: boolean
   /** A confirmed `valuation_shortfall` with no later submission or bank decision. */
   valuationShortfall: boolean
+  /** Days of the latest confirmed `buyer_withdrew`, `loan_rejected`, `buyer_hesitant`, `valuation_shortfall`; `null` when none. */
+  withdrewOn: IsoDate | null
+  rejectedOn: IsoDate | null
+  concernOn: IsoDate | null
+  shortfallOn: IsoDate | null
   /**
    * Still in play: booked, not signed, not exited. Unlike `live` there is no
    * age ceiling, so a case that has sat past the horizon stays visible. Stall
@@ -445,6 +450,10 @@ export function deriveCase(
     buyerWithdrew,
     buyerConcern,
     valuationShortfall,
+    withdrewOn,
+    rejectedOn: lastDayOf(confirmed, 'loan_rejected'),
+    concernOn: lastDayOf(confirmed, 'buyer_hesitant'),
+    shortfallOn: lastDayOf(confirmed, 'valuation_shortfall'),
     open,
     resolved,
     signedWithinHorizon,
