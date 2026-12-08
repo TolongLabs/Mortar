@@ -28,7 +28,7 @@ jobs:
             fi
           done
           exit "$status"
-      - name: Check that the database and Mortar AI answer
+      - name: Check that the app and its database answer
         run: |
           health=$(curl --fail --silent --show-error --max-time 30 https://mortar-d18f.onrender.com/api/health)
           echo "$health" | jq '{ok, db, jev, assistant, commit}'

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 const root = new URL('../', import.meta.url)
 const DOC = 'docs/agents/invariants.md'
-const FILE_PATH = /^(?!\/)[^\s*]*\/[^\s*]*$|^[^\s*]+\.(?:ts|mjs|sql|yml|json|md)$/
+const FILE_PATH = /^(?!\/)[^\s*]*\/[^\s*]*$|^[^\s*]+\.(?:ts|tsx|mts|mjs|sql|yml|json|md|toml|sh)$/
 const ISSUE = /#\d+/
 
 function enforcerRows(markdown: string): string[][] {
@@ -52,6 +52,6 @@ describe('the enforcers table in docs/agents/invariants.md', () => {
     const rules = markdown.split(/^## Enforcers$/m)[0].match(/^- \*\*/gm) ?? []
     expect(rules.length).toBeGreaterThan(10)
     expect(enforcerRows(markdown)).toHaveLength(rules.length)
-    expect(enforcerProblems(markdown, (path) => existsSync(new URL(path, root)))).toEqual([])
+    expect(enforcerProblems(markdown, (path) => existsSync(new URL(path.replace(/^\//, ''), root)))).toEqual([])
   })
 })
