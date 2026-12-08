@@ -33,7 +33,7 @@ import { NEXT_ACTION_ICONS, NEXT_ACTION_LABELS, documentStepLabel } from '@/comp
 import { Button } from '@/components/ui/button'
 import { StatusPill } from '@/components/ui/status-pill'
 import { notify } from '@/components/ui/toastConfig'
-import { postTask } from '@/lib/api'
+import { ApiError, postTask } from '@/lib/api'
 import { usePersonaSafe } from '@/lib/persona'
 import { recipientRole } from '@/components/manager/managerQueue'
 import { cn } from '@/lib/utils'
@@ -243,8 +243,10 @@ export function WaitingOnPanel({
       setAddedTaskKey(`${payload.action}:${payload.title}`)
       notify.success(`Task added for ${payload.ownerName}.`)
       await onChanged()
-    } catch {
-      notify.error('Could not add the task. Try again.')
+    } catch (e) {
+      // A 409 means the case moved on under us: refresh so the panel shows the current state.
+      notify.error(e instanceof ApiError ? e.message : 'Could not add the task. Try again.')
+      if (e instanceof ApiError && e.status === 409) await onChanged()
     } finally {
       setAdding(null)
     }
