@@ -1,0 +1,86 @@
+# Docs map
+
+Start from your question. Each row names the one file that answers it.
+
+Contents:
+
+1.  [Building and changing the code](#building-and-changing-the-code)
+1.  [Product and design](#product-and-design)
+1.  [Layout](#layout)
+1.  [For coding agents](#for-coding-agents)
+1.  [What stays out of docs](#what-stays-out-of-docs)
+
+## Building and changing the code
+
+| I want to know                                           | Open                                                                       |
+| -------------------------------------------------------- | -------------------------------------------------------------------------- |
+| How to set up and run Mortar with demo data              | [GETTING-STARTED.md](GETTING-STARTED.md)                                   |
+| How the system fits together                             | [architecture/](/docs/architecture/README.md)                              |
+| What a Mortar word means: booking, case, SPA, LO, Today  | [GLOSSARY.md](GLOSSARY.md)                                                 |
+| Why something is built as it is                          | [decisions/](/docs/decisions/README.md)                                    |
+| Which file in the React app does what                    | [architecture/frontend.md](/docs/architecture/frontend.md)                 |
+| What each API route takes, returns and refuses           | [architecture/api.md](/docs/architecture/api.md)                           |
+| What the database holds, and how an event becomes a fact | [architecture/data.md](/docs/architecture/data.md)                         |
+| How the demo bookings are generated                      | [architecture/simulation.md](/docs/architecture/simulation.md)             |
+| How the forecast and its accuracy check are computed     | [architecture/forecast.md](/docs/architecture/forecast.md)                 |
+| How a booking's financing risk is scored                 | [architecture/financing-risk.md](/docs/architecture/financing-risk.md)     |
+| What Mortar AI reads, proposes and may never do          | [architecture/mortar-ai.md](/docs/architecture/mortar-ai.md)               |
+| Where each access and buyer-data rule is enforced        | [architecture/security-privacy.md](/docs/architecture/security-privacy.md) |
+| How tests are laid out and run                           | [architecture/testing.md](/docs/architecture/testing.md)                   |
+| How `main` reaches the live demo                         | [architecture/deploy-ci.md](/docs/architecture/deploy-ci.md)               |
+| How to run, test or operate anything day to day          | [DEVELOPMENT.md](DEVELOPMENT.md)                                           |
+| How to deploy, reset the demo or roll back               | [operations/](/docs/operations/README.md)                                  |
+| What to do when the live demo breaks                     | [operations/incident-runbook.md](/docs/operations/incident-runbook.md)     |
+| How a change goes from an issue to `main`                | [CONTRIBUTING.md](/.github/CONTRIBUTING.md)                                |
+| How to draw or update a diagram                          | [assets/diagrams/](/docs/assets/diagrams/README.md)                        |
+| How to write and lay out a doc                           | [agents/markdown-style.md](/docs/agents/markdown-style.md)                 |
+
+## Product and design
+
+| I want to know                                       | Open                                                                                                                            |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| What problem Mortar solves, and for whom             | [PRODUCT.md](PRODUCT.md)                                                                                                        |
+| What Mortar must do, screen by screen                | [PRD.md](PRD.md)                                                                                                                |
+| Which technical document holds what                  | [TRD.md](TRD.md)                                                                                                                |
+| How every screen looks                               | [DESIGN.md](DESIGN.md)                                                                                                          |
+| Design references: icons, motion, the video pipeline | [design/](/docs/design/README.md)                                                                                               |
+| The competition brief and what the sponsor asked for | [source/brief.md](/docs/source/brief.md)                                                                                        |
+| What practitioners told us                           | [source/interview.md](/docs/source/interview.md), [research/practitioner-survey/](/docs/research/practitioner-survey/README.md) |
+| The research behind a screen or a feature            | [research/](/docs/research/)                                                                                                    |
+| How the pitch runs, slide by slide                   | [demo/pitch-script.md](/docs/demo/pitch-script.md)                                                                              |
+| How to draw a floor plan the 3D unit view can read   | [cad/README.md](/docs/cad/README.md)                                                                                            |
+
+## Layout
+
+```text
+docs/
+  README.md           this map
+  GETTING-STARTED.md  clone to a running app
+  GLOSSARY.md         every Mortar term
+  DEVELOPMENT.md      run, test and operate
+  PRODUCT.md          the problem, the users and the case for Mortar
+  PRD.md              what Mortar must do
+  TRD.md              index of the technical documents
+  DESIGN.md           how every screen looks
+  architecture/       how each part works
+  decisions/          why: one record per decision
+  operations/         deploying, demo data, incidents
+  design/             design references
+  research/           the studies behind screens and features
+  source/             the brief, the problem statement and the interview
+  demo/               the pitch deck and script
+  cad/                floor plan samples for the 3D unit view
+  assets/             images, brand marks and diagrams
+  verification/       before and after screenshots of merged changes
+  agents/             the rules coding agents load
+```
+
+A new document goes in the folder for its kind. Only entry documents sit at the root, named in capitals.
+
+## For coding agents
+
+The agent rules live in [`AGENTS.md`](/AGENTS.md), which imports [`agents/`](/docs/agents/). Area rules live in `.claude/rules/`.
+
+## What stays out of docs
+
+Docs say how the system works and what is decided. Progress, open questions and to-dos live in GitHub issues, and history lives in git and pull requests. The rule is in [`agents/rules.md`](/docs/agents/rules.md).
