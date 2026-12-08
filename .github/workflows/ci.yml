@@ -11,7 +11,7 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -93,6 +93,7 @@ jobs:
           fi
           gitleaks git --config .gitleaks.toml --redact --no-banner --exit-code 1 --log-opts="$range"
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        id: bun
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
@@ -107,7 +108,7 @@ jobs:
       - name: Build frontend
         run: bun run build
       - name: Check the pull request header
-        if: ${{ github.event_name == 'pull_request' && !cancelled() }}
+        if: ${{ github.event_name == 'pull_request' && steps.bun.outcome == 'success' && !cancelled() }}
         run: bun scripts/pr-header.ts
         env:
           GH_TOKEN: ${{ github.token }}

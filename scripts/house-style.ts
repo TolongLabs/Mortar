@@ -13,7 +13,10 @@ export const RULES = [
   },
   {
     rule: 'emoji',
-    pattern: new RegExp(`\\p{Extended_Pictographic}${VARIATION_SELECTOR}?|${VARIATION_SELECTOR}`, 'gu'),
+    pattern: new RegExp(
+      `\\p{Extended_Pictographic}${VARIATION_SELECTOR}?|\\p{Regional_Indicator}+|${VARIATION_SELECTOR}`,
+      'gu'
+    ),
     fix: 'remove it'
   }
 ] as const

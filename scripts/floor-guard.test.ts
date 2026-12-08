@@ -54,6 +54,15 @@ describe('findViolations', () => {
     expect(rules({ ...change('server/src/old.ts', []), deleted: true })).toEqual([])
   })
 
+  it('flags a test file renamed to a non-test or skipped path', () => {
+    const nonTest = { ...change('server/src/__tests__/app.ts', []), from: 'server/src/__tests__/app.test.ts' }
+    const skipped = { ...change('.agents/skills/app.test.ts', []), from: 'server/src/__tests__/app.test.ts' }
+    expect(findViolations([nonTest])).toEqual([
+      { rule: 'a test file deleted', path: 'server/src/__tests__/app.test.ts' }
+    ])
+    expect(rules(skipped)).toEqual(['a test file deleted'])
+  })
+
   it('flags fewer assertions in a test that stayed', () => {
     const removed = ['expect(a).toBe(1)', 'expect(b).toBe(2)']
     expect(rules(change('frontend/src/lib/__tests__/api.test.ts', ['expect(a).toBe(1)'], removed))).toEqual([

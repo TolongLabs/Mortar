@@ -35,9 +35,13 @@ export function checkAudit(report: AuditReport, ignored: Ignored[]) {
 
 function main(): void {
   const run = spawnSync('bun', ['audit', '--json'], { encoding: 'utf8' })
+  if (run.error || !run.stdout?.trim()) {
+    console.error(`bun audit failed (exit ${run.status}):\n${run.error?.message ?? ''}${run.stderr ?? ''}`)
+    process.exit(1)
+  }
   let report: AuditReport
   try {
-    report = JSON.parse(run.stdout || '{}') as AuditReport
+    report = JSON.parse(run.stdout) as AuditReport
   } catch {
     console.error(`bun audit did not print JSON (exit ${run.status}):\n${run.stdout}${run.stderr}`)
     process.exit(1)

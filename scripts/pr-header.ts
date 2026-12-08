@@ -100,6 +100,7 @@ const ISSUE_LINK = /\b(?:Closes|Fixes|Refs)\s+(?:[\w.-]+\/[\w.-]+)?#\d+/i
 const LINK_KEYWORD = /\b(?:Closes|Fixes|Refs)\s+(?:[\w.-]+\/[\w.-]+)?#\d*/gi
 const LOCAL_IMAGE = /!\[[^\]]*\]\(\.{0,2}\/|<img\b[^>]*\bsrc=["']\.{0,2}\//i
 const STATED = /^[*_\s]*(low|medium|high)\b/i
+const REVIEW = /^[*_\s]*(read|skim)\b/i
 const NON_ANSWERS = ['n a', 'na', 'none', 'nothing', 'tbd', 'tbc', 'todo', 'nil', 'unknown', 'not applicable'].join('|')
 const ONLY_NON_ANSWERS = new RegExp(`^(?:${NON_ANSWERS})(?: (?:${NON_ANSWERS}))*$`)
 
@@ -116,29 +117,35 @@ export function classifyTitle(title: string): TitleKind {
   return 'other'
 }
 
-export type IntroducedBy =
-  { kind: 'prs'; numbers: number[] } | { kind: 'older' } | { kind: 'outside' } | { kind: 'not-a-bug' }
-
-const INTRODUCED_BY_ROW = /^\s*\|\s*(?:\*\*)?Introduced by(?:\*\*)?\s*\|(.*)\|\s*$/i
 const PR_LIST = /^#[1-9]\d*(?:\s*,\s*#[1-9]\d*)*$/
-const NO_CULPRIT = new Map<string, IntroducedBy>([
-  ['older than tracking', { kind: 'older' }],
-  ['outside cause', { kind: 'outside' }],
-  ['not a bug', { kind: 'not-a-bug' }]
-])
+const NO_CULPRIT = new Set(['older than tracking', 'outside cause', 'not a bug'])
 
-export function parseIntroducedBy(body: string | null | undefined): IntroducedBy | null {
-  if (!body) return null
-  for (const line of body.split('\n')) {
-    const cell = INTRODUCED_BY_ROW.exec(line)?.[1]
-    if (cell === undefined) continue
-    const answer = cell.replace(/<!--[\s\S]*?-->/g, '').trim()
-    if (PR_LIST.test(answer)) {
-      return { kind: 'prs', numbers: [...answer.matchAll(/#(\d+)/g)].map((m) => Number(m[1])) }
+function validIntroducedBy(answer: string): boolean {
+  const trimmed = answer.trim()
+  return PR_LIST.test(trimmed) || NO_CULPRIT.has(trimmed.toLowerCase())
+}
+
+function stripCode(text: string): string {
+  const lines: string[] = []
+  let fence: { char: string; len: number } | null = null
+  for (const line of text.split('\n')) {
+    const match = /^\s*(`{3,}|~{3,})(.*)$/.exec(line)
+    if (match) {
+      const marker = match[1] ?? ''
+      const rest = match[2] ?? ''
+      if (fence === null) {
+        if (!(marker[0] === '`' && rest.includes('`'))) {
+          fence = { char: marker[0] ?? '`', len: marker.length }
+          continue
+        }
+      } else if (marker[0] === fence.char && marker.length >= fence.len && rest.trim() === '') {
+        fence = null
+        continue
+      }
     }
-    return NO_CULPRIT.get(answer.toLowerCase()) ?? null
+    if (fence === null) lines.push(line)
   }
-  return null
+  return lines.join('\n').replace(/(`+)[\s\S]*?\1/g, '')
 }
 
 type Section = { heading: string; text: string }
@@ -242,8 +249,9 @@ function fieldProblems(fields: Fields, files: string[] | null): string[] {
   if (tier !== undefined && tier !== 'low' && !answered(cellOf(fields, 'how to revert'))) {
     problems.push('fill in the `How to revert` row: a Medium or High change says how to undo it')
   }
-  const review = /^(\S+?)\b/.exec(cellOf(fields, 'review'))?.[1]?.toLowerCase()
-  if (review !== undefined && !['read', 'skim'].includes(review)) {
+  const reviewCell = cellOf(fields, 'review')
+  const review = REVIEW.exec(reviewCell)?.[1]?.toLowerCase()
+  if (reviewCell !== '' && review === undefined) {
     problems.push('`Review` must start with Read or Skim')
   }
   if (review === 'skim' && risk?.tier === 'high') {
@@ -252,7 +260,7 @@ function fieldProblems(fields: Fields, files: string[] | null): string[] {
   return problems
 }
 
-function summaryProblems(text: string, files: string[] | null): string[] {
+function summaryProblems(text: string, files: string[] | null): { problems: string[]; fields: Fields | null } {
   const problems: string[] = []
   const { lead, rest: summary, fields, unbold } = splitFields(text)
   if (lead.trim() === '') problems.push('write one plain sentence under `## Summary`')
@@ -274,7 +282,7 @@ function summaryProblems(text: string, files: string[] | null): string[] {
   const none = NO_VISUAL.exec(summary)
   if (none) {
     if (!/^,\s*\S/.test(none[1] ?? '')) problems.push('write `Visual: none, <reason>`')
-    return problems
+    return { problems, fields }
   }
   const recording = RECORDING.test(summary)
   if (files?.some((file) => UI.test(file))) {
@@ -288,17 +296,24 @@ function summaryProblems(text: string, files: string[] | null): string[] {
       'add an image, a table or a recording under `## Summary`, or write `Visual: none, <reason>`. A code fence does not count'
     )
   }
-  return problems
+  return { problems, fields }
 }
 
 // Each problem names what to fix, and none repeats the body's text.
 export function checkPrHeader(pr: PullRequest): string[] {
   if (isExempt(pr)) return []
+  const body = pr.body.replace(/\r\n?/g, '\n')
   const problems: string[] = []
-  const [summary, whatChanged] = sectionsOf(pr.body)
+  const [summary, whatChanged] = sectionsOf(body)
 
-  if (summary && named(summary, 'Summary')) problems.push(...summaryProblems(summary.text, pr.files))
-  else problems.push('start the body with `## Summary`')
+  let summaryFields: Fields | null = null
+  if (summary && named(summary, 'Summary')) {
+    const result = summaryProblems(summary.text, pr.files)
+    problems.push(...result.problems)
+    summaryFields = result.fields
+  } else {
+    problems.push('start the body with `## Summary`')
+  }
 
   if (whatChanged && named(whatChanged, 'What Changed')) {
     const text = whatChanged.text
@@ -310,12 +325,15 @@ export function checkPrHeader(pr: PullRequest): string[] {
     problems.push('follow `## Summary` with `## What Changed`')
   }
 
-  if (classifyTitle(pr.title) === 'fix' && parseIntroducedBy(pr.body) === null) {
+  if (
+    classifyTitle(pr.title) === 'fix' &&
+    !validIntroducedBy(summaryFields ? cellOf(summaryFields, 'introduced by') : '')
+  ) {
     problems.push(
       'fill in the `Introduced by` row: `#<pull request>`, `older than tracking`, `outside cause` or `not a bug`'
     )
   }
-  const prose = pr.body.replace(COMMENT, '')
+  const prose = stripCode(body.replace(COMMENT, ''))
   if (/<details\b/i.test(prose)) problems.push('remove the `<details>` block: nothing collapses')
   if (pr.posted && LOCAL_IMAGE.test(prose)) {
     problems.push('an image or recording path is still local: upload it with `gh pr edit --attach`')
@@ -356,13 +374,26 @@ function filesOf(repo: string, number: string): string[] {
 const said = (risk: Risk | null) => (risk === null ? 'unknown' : `${LABEL[risk.tier]}, ${risk.why}`)
 
 type PullRequestEvent = {
-  pull_request: { number: number; title: string; body: string | null; user: { login: string } }
+  pull_request: { number: number }
+}
+
+type LivePullRequest = {
+  title: string
+  body: string | null
+  user: { login: string }
+}
+
+function pullRequestOf(repo: string, number: string): LivePullRequest {
+  const raw = execFileSync('gh', ['api', `repos/${repo}/pulls/${number}`], { encoding: 'utf8' })
+  return JSON.parse(raw) as LivePullRequest
 }
 
 function main(): void {
   const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH ?? '', 'utf8')) as PullRequestEvent
-  const { number, title, body, user } = event.pull_request
-  const files = filesOf(process.env.GITHUB_REPOSITORY ?? '', String(number))
+  const repo = process.env.GITHUB_REPOSITORY ?? ''
+  const number = String(event.pull_request.number)
+  const { title, body, user } = pullRequestOf(repo, number)
+  const files = filesOf(repo, number)
   const risk = riskOf(files)
   if (BOTS.has(user.login) && risk?.tier === 'high') console.log(`::warning::Risk ${said(risk)}`)
   const problems = checkPrHeader({

@@ -126,6 +126,11 @@ describe('checkPrHeader', () => {
       expect(check({ body: withReview('Read.') })).toEqual([])
     })
 
+    it('rejects punctuation and accepts a bolded answer', () => {
+      expect(check({ body: withReview('-') })).toEqual(['`Review` must start with Read or Skim'])
+      expect(check({ body: withReview('**Read**') })).toEqual([])
+    })
+
     it('wants Read on every High path', () => {
       expect(skim(['server/db/index.ts'])).toEqual(mustRead('the database (server/db/index.ts)'))
       expect(skim(['server/src/session.ts'])).toEqual(mustRead('session or server entry (server/src/session.ts)'))
@@ -353,6 +358,17 @@ describe('checkPrHeader', () => {
     expect(check({ body, posted: true })).toEqual([])
   })
 
+  it('accepts CRLF and lone CR line endings', () => {
+    expect(check({ body: complete.replace(/\n/g, '\r\n') })).toEqual([])
+    expect(check({ body: complete.replace(/\n/g, '\r') })).toEqual([])
+  })
+
+  it('ignores details and local image paths inside code blocks or inline code', () => {
+    const code = '```diff\n+<img src="/logo.svg" />\n+<details>\n```\n\nMention `<details>` and `![a](./b.png)`.'
+    const body = bodyWith(`A sentence.\n\n${FIELDS}\n\n${DIAGRAM}`, `${WHAT_CHANGED}\n\n${code}`)
+    expect(check({ body, posted: true })).toEqual([])
+  })
+
   it('lets a release, a bot and a docs-only change through with no header', () => {
     expect(check({ body: '', title: 'chore(main): release 0.1.0' })).toEqual([])
     expect(check({ body: '', author: 'dependabot[bot]' })).toEqual([])
@@ -421,6 +437,18 @@ describe('checkPrHeader', () => {
         expect(fix(complete, title)).toEqual([])
       }
       expect(check({ title: 'fix(docs): a link', body: '', files: ['docs/PRD.md'] })).toEqual([])
+    })
+
+    it('reads only the Summary fields table, ignoring fences and comments', () => {
+      const fenced = bodyWith(
+        `A sentence.\n\n${FIELDS}\n\n${DIAGRAM}`,
+        `${WHAT_CHANGED}\n\n\`\`\`md\n| **Introduced by** | #180 |\n\`\`\``
+      )
+      expect(fix(fenced)).toEqual([NO_CAUSE])
+      const commented = bodyWith(
+        `A sentence.\n\n<!--\n| **Introduced by** | old |\n-->\n\n${FIELDS}\n| **Introduced by** | #180 |\n\n${DIAGRAM}`
+      )
+      expect(fix(commented)).toEqual([])
     })
   })
 })

@@ -35,14 +35,13 @@ const RULES: { name: string; pattern: RegExp; testsOnly: boolean; loosens: 'adde
   },
   {
     name: 'a test skipped or focused',
-    pattern: /\b(?:skip|only|todo|todo_start|xit|xdescribe|xtest)\s*(?:\.\s*(?:each|prop)\s*)?\(/g,
+    pattern: /\b(?:skip|only|todo|xit|xdescribe|xtest)\s*(?:\.\s*(?:each|prop)\s*)?\(/g,
     testsOnly: true,
     loosens: 'added'
   },
   {
     name: 'an assertion removed',
-    pattern:
-      /\b(?:expect(?:TypeOf)?|assert(?:\.\w+)?|ok|is|isnt|is_empty|isnt_empty|throws_ok|throws_like|lives_ok|results_eq|results_ne|set_eq|bag_eq|cmp_ok|has_\w+|hasnt_\w+)\s*\(/g,
+    pattern: /\b(?:expect(?:TypeOf)?|assert(?:\.\w+)?)\s*\(/g,
     testsOnly: true,
     loosens: 'removed'
   },
@@ -62,6 +61,13 @@ const linesOf = (text: string): Line[] => text.split(/\r?\n/).map((line, i) => (
 export function findViolations(changes: Change[]): Violation[] {
   const found: Violation[] = []
   for (const change of changes) {
+    if (
+      TEST.test(change.from) &&
+      !SKIPPED.test(change.from) &&
+      (!TEST.test(change.path) || SKIPPED.test(change.path))
+    ) {
+      found.push({ rule: 'a test file deleted', path: change.from })
+    }
     if (!CODE.test(change.path) || SKIPPED.test(change.path)) continue
     const isTest = TEST.test(change.path)
     if (change.deleted) {

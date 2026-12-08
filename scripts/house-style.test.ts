@@ -8,6 +8,7 @@ const HEART = String.fromCodePoint(0x2764)
 const VARIATION = String.fromCodePoint(0xfe0f)
 const ARROW = String.fromCodePoint(0x2197)
 const GUILLEMET = String.fromCodePoint(0x203a)
+const FLAG_MY = String.fromCodePoint(0x1f1f2, 0x1f1fe)
 
 describe('findings', () => {
   it('finds an em dash and an emoji with line and column', () => {
@@ -31,6 +32,10 @@ describe('findings', () => {
 
   it('takes a pictographic arrow for an emoji', () => {
     expect(findings(`Sign in ${ARROW}`)).toEqual([{ rule: 'emoji', line: 1, column: 9 }])
+  })
+
+  it('catches regional-indicator flag emoji', () => {
+    expect(findings(`a ${FLAG_MY} b`)).toEqual([{ rule: 'emoji', line: 1, column: 3 }])
   })
 
   it('lets an en dash, a guillemet, plain ASCII and a CRLF line through', () => {
