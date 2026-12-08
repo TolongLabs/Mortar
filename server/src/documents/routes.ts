@@ -6,8 +6,9 @@
  * is for its uploader and Managers only. Anyone else gets the same 404 as for an
  * unknown id.
  */
-import { REFERENCE_DATE, simNow } from '@mortar/core'
+import { REFERENCE_DATE, signedSpaProblem, simNow, summarizeCases } from '@mortar/core'
 import type {
+  CaseData,
   Booking,
   CaseEvent,
   CaseSummary,
@@ -168,6 +169,16 @@ const LOAN_KINDS: ReadonlySet<EventKind> = new Set([
 ])
 const LEGAL_KINDS: ReadonlySet<EventKind> = new Set(['spa_appointment_set', 'spa_signed'])
 const trackOf = (kind: EventKind): Track => (LOAN_KINDS.has(kind) ? 'loan' : LEGAL_KINDS.has(kind) ? 'legal' : 'sales')
+
+/** A manual link the case rules refuse, found under the booking's lock; `status` is the HTTP answer. */
+class LinkRefusal extends Error {
+  constructor(
+    readonly status: 400 | 404 | 409 | 500,
+    message: string
+  ) {
+    super(message)
+  }
+}
 
 export function documentRoutes(deps: DocumentRouteDeps): [string, string, Handler][] {
   const { db, rules } = deps
@@ -348,6 +359,7 @@ export function documentRoutes(deps: DocumentRouteDeps): [string, string, Handle
       'POST',
       '/api/documents/:id/undo',
       async ({ params, profile }) => {
+        await purge()
         const d = await visibleDoc(params.id, profile)
         if (!d || !d.bookingId) return notFound()
         try {
@@ -379,6 +391,7 @@ export function documentRoutes(deps: DocumentRouteDeps): [string, string, Handle
       'POST',
       '/api/documents/:id/dismiss',
       async ({ params, profile }) => {
+        await purge()
         const d = await visibleDoc(params.id, profile)
         if (!d) return notFound()
         if (d.bookingId) {
@@ -393,6 +406,7 @@ export function documentRoutes(deps: DocumentRouteDeps): [string, string, Handle
       'POST',
       '/api/documents/:id/link',
       async ({ req, params, profile }) => {
+        await purge()
         const d = await visibleDoc(params.id, profile)
         if (!d) return notFound()
         const b = await body(req)
@@ -423,48 +437,57 @@ export function documentRoutes(deps: DocumentRouteDeps): [string, string, Handle
         if (!booking || !(await deps.canAccess(booking, profile))) return error(404, `booking ${b.bookingId} not found`)
         if (d.removedAt || d.bookingId) return error(409, 'This document is already linked or was removed.')
         const applicationId = (b.applicationId as string | undefined) ?? null
-        if (applicationId !== null) {
-          const application = await db.getApplication(applicationId)
-          if (!application || application.bookingId !== booking.id) {
-            return error(400, `applicationId ${applicationId} is not a loan application on ${booking.id}`)
+        const occurredOn = (b.occurredOn as IsoDate | undefined) ?? null
+        const build = (onRecord: CaseEvent[]): CaseEvent => {
+          const now = simNow(REFERENCE_DATE)
+          return {
+            id: newId('EV'),
+            bookingId: booking.id,
+            applicationId,
+            track: trackOf(b.kind as EventKind),
+            kind: b.kind as EventKind,
+            occurredAt: rules.occurredAtFor(occurredOn, now, onRecord),
+            recordedAt: now,
+            reportedBy: profile.name,
+            verifiedBy: profile.name,
+            status: 'confirmed',
+            source: 'staff',
+            messageId: null,
+            document: (b.document as DocumentKind | undefined) ?? null,
+            note: tooLong('note', `Recorded from ${d.fileName}`, rules.maxName) ? null : `Recorded from ${d.fileName}`
           }
         }
-        const occurredOn = (b.occurredOn as IsoDate | undefined) ?? null
-        const dateProblem = occurredOn === null ? null : rules.occurredOnProblem(occurredOn, booking)
-        if (dateProblem) return error(400, dateProblem)
-        const summary = await deps.summaryFor(booking.id)
-        if (!summary) return error(500, `no case summary for ${booking.id}`)
-        const refused = rules.caseRuleProblem(summary, b.kind, applicationId)
-        if (refused) return error(409, refused)
-        if (b.kind === 'loan_agreement_signed' || b.kind === 'disbursed') {
-          const signed = (await db.eventsForBooking(booking.id)).some(
-            (e) => e.kind === 'spa_signed' && e.status === 'confirmed'
-          )
-          if (!signed) return error(400, `${b.kind} needs a signed SPA: record spa_signed on ${booking.id} first`)
+        // The case rules are judged under the booking's row lock, on the case as it is then, so an update that
+        // lands meanwhile (a cancellation, a decided application, a signed SPA) cannot be written past them.
+        const validate = (fresh: CaseData): CaseEvent => {
+          const current = fresh.bookings.find((x) => x.id === booking.id)
+          if (!current) throw new LinkRefusal(404, `booking ${booking.id} not found`)
+          const mine = fresh.events.filter((e) => e.bookingId === booking.id)
+          if (applicationId !== null) {
+            const application = fresh.applications.find((a) => a.id === applicationId)
+            if (!application || application.bookingId !== booking.id) {
+              throw new LinkRefusal(400, `applicationId ${applicationId} is not a loan application on ${booking.id}`)
+            }
+          }
+          const dateProblem = occurredOn === null ? null : rules.occurredOnProblem(occurredOn, current)
+          if (dateProblem) throw new LinkRefusal(400, dateProblem)
+          const summary = summarizeCases(fresh, REFERENCE_DATE).find((x) => x.bookingId === booking.id)
+          if (!summary) throw new LinkRefusal(500, `no case summary for ${booking.id}`)
+          const refused = rules.caseRuleProblem(summary, b.kind as EventKind, applicationId)
+          if (refused) throw new LinkRefusal(409, refused)
+          const noSpa = signedSpaProblem(b.kind as EventKind, booking.id, fresh.events)
+          if (noSpa) throw new LinkRefusal(400, noSpa)
+          return build(mine)
         }
-        const now = simNow(REFERENCE_DATE)
-        const event: CaseEvent = {
-          id: newId('EV'),
-          bookingId: booking.id,
-          applicationId,
-          track: trackOf(b.kind),
-          kind: b.kind,
-          occurredAt: rules.occurredAtFor(occurredOn, now, await db.eventsForBooking(booking.id)),
-          recordedAt: now,
-          reportedBy: profile.name,
-          verifiedBy: profile.name,
-          status: 'confirmed',
-          source: 'staff',
-          messageId: null,
-          document: (b.document as DocumentKind | undefined) ?? null,
-          note: tooLong('note', `Recorded from ${d.fileName}`, rules.maxName) ? null : `Recorded from ${d.fileName}`
-        }
+        let event: CaseEvent | null
         try {
-          await db.attachDocumentEvent(d.id, event, null)
+          event = await db.attachDocumentEvent(d.id, build([]), null, validate)
         } catch (e) {
+          if (e instanceof LinkRefusal) return error(e.status, e.message)
           if (e instanceof DocumentStateError) return error(409, e.message)
           throw e
         }
+        if (!event) return error(500, 'The update could not be recorded.')
         const saved = (await db.getDocument(d.id))!
         return json({ document: publicDoc(saved), event }, 201)
       }

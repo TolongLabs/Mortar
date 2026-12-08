@@ -116,6 +116,7 @@ create table if not exists documents (
 );
 create index if not exists documents_booking_idx on documents (booking_id);
 create index if not exists documents_unlinked_idx on documents (uploaded_at) where booking_id is null and removed_at is null;
+create index if not exists documents_sha256_idx on documents (sha256) where booking_id is not null and removed_at is null;
 create table if not exists document_files (
   document_id text primary key references documents (id) on delete cascade,
   bytes bytea not null

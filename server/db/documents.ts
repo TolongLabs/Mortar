@@ -31,7 +31,7 @@ export interface StoredDocument {
   unlinkedAt: IsoDateTime | null
   /** The waiting proposal that cites this document, if any. */
   proposalEventId: string | null
-  /** The confirmed staff event a manual link recorded, if any. */
+  /** The confirmed event that links this document without being an automatic update (a manual link, or a confirmed proposal), if any. */
   linkEventId: string | null
 }
 
@@ -108,8 +108,6 @@ export interface DocumentStore {
     now: IsoDateTime,
     guard?: (event: CaseEvent, bookingEvents: CaseEvent[], doc: StoredDocument) => string | null
   ): Promise<CaseEvent>
-  /** After a dismissed proposal sent its document back to unlinked, restart the 72 h clock from `at`. */
-  restampUnlinked(eventId: string, at: IsoDateTime): Promise<void>
   /** Deletes the bytes of unlinked documents left 72 h with no waiting proposal; returns how many. */
   purgeUnlinkedDocuments(now: IsoDateTime): Promise<number>
 }
@@ -121,7 +119,8 @@ const columns = (sql: SQL) => sql`d.id, d.booking_id, d.file_name, d.mime, d.siz
   d.undone_by, d.dismissed_at, d.removed_at, d.unlinked_at,
   (select e.id from events e where e.source_document_id = d.id and e.status in ('provisional', 'disputed')
     order by e.seq limit 1) as proposal_event_id,
-  (select e.id from events e where e.source_document_id = d.id and e.source = 'staff'
+  (select e.id from events e where e.source_document_id = d.id
+    and (e.source = 'staff' or (e.source = 'document' and e.status = 'confirmed'))
     order by e.seq limit 1) as link_event_id`
 
 export function documentMethods(
@@ -211,6 +210,7 @@ export function documentMethods(
           throw new DocumentStateError('Nothing to undo for this document.')
         await tx`select id from bookings where id = ${first[0].booking_id} for update`
         const docs = await tx`select ${columns(tx)} from documents d where d.id = ${documentId} for update of d`
+        if (docs.length === 0) throw new DocumentStateError('Nothing to undo for this document.')
         const doc = rowToDocument(docs[0])
         if (doc.undoneAt) throw new DocumentStateError('This update was already undone.')
         if (!doc.autoEventId) throw new DocumentStateError('Only an automatic update can be undone.')
@@ -233,18 +233,12 @@ export function documentMethods(
       })
     },
 
-    async restampUnlinked(eventId, at) {
-      await sql`update documents set unlinked_at = ${at}
-        where booking_id is null and removed_at is null
-          and id = (select source_document_id from events where id = ${eventId})`
-    },
-
     async purgeUnlinkedDocuments(now) {
       const cutoff = new Date(new Date(now).getTime() - PURGE_AFTER_MS).toISOString()
       return sql.begin(async (tx) => {
         const rows = await tx`update documents d set removed_at = ${now}
           where d.booking_id is null and d.removed_at is null
-            and greatest(d.uploaded_at, coalesce(d.unlinked_at, d.uploaded_at)) < ${cutoff}
+            and greatest(d.uploaded_at, coalesce(d.unlinked_at, d.uploaded_at)) <= ${cutoff}
             and not exists (select 1 from events e where e.source_document_id = d.id
               and e.status in ('provisional', 'disputed'))
           returning d.id`

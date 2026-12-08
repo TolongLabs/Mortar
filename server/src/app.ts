@@ -729,12 +729,16 @@ export function createApp(options: AppOptions): App {
         try {
           // The database checks the proposal is still waiting, under a row lock,
           // and keeps the change in `event_reviews`.
-          const event = await db.reviewEvent(params.id, status, profile.name, simNow(REFERENCE_DATE))
+          // A dismissed document proposal frees its file; its 72 h clock starts now, on the real clock,
+          // written in the same transaction as the dismissal.
+          const event = await db.reviewEvent(
+            params.id,
+            status,
+            profile.name,
+            simNow(REFERENCE_DATE),
+            (options.now?.() ?? new Date()).toISOString()
+          )
           if (!event) return error(404, `event ${params.id} not found`)
-          // A dismissed document proposal frees its file; the 72 h clock starts now, on the real clock.
-          if (event.source === 'document' && status === 'superseded') {
-            await db.restampUnlinked(event.id, (options.now?.() ?? new Date()).toISOString())
-          }
           return json(event)
         } catch (e) {
           if (e instanceof EventSettledError) return error(409, settledMessage(e.event))

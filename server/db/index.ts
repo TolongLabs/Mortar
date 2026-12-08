@@ -103,7 +103,14 @@ export interface Database extends DocumentStore {
    * `disputed`, and not already `status`), so a stale screen never overturns a
    * settled update.
    */
-  reviewEvent(id: string, status: EvidenceStatus, reviewer: string, at: IsoDateTime): Promise<CaseEvent | null>
+  /** `unlinkedAt` (default: now) is when a dismissed document proposal's file goes back to unlinked, written in the same transaction. */
+  reviewEvent(
+    id: string,
+    status: EvidenceStatus,
+    reviewer: string,
+    at: IsoDateTime,
+    unlinkedAt?: IsoDateTime
+  ): Promise<CaseEvent | null>
   /**
    * Swaps a message's pending proposals (`provisional` or `disputed`) for
    * `proposal`, in one transaction serialised per message, so two re-reads at
@@ -317,7 +324,6 @@ const SNAPSHOT_READS: ReadonlySet<keyof Database> = new Set<keyof Database>([
   'documentsForBooking',
   'setDocumentRead',
   'dismissDocument',
-  'restampUnlinked',
   'purgeUnlinkedDocuments',
   'jevGet'
 ])
@@ -662,7 +668,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
       })
     },
 
-    async reviewEvent(id, status, reviewer, at) {
+    async reviewEvent(id, status, reviewer, at, unlinkedAt) {
       return sql.begin(async (tx) => {
         // Serialize confirmed handoffs with manager routing before locking the event.
         await tx`select id from bookings where id = (select booking_id from events where id = ${id}) for update`
@@ -686,7 +692,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
         })}`
         // A dismissed document proposal sends its file back to unlinked, where the 72 h clock restarts.
         if (status === 'superseded' && rows[0].source_document_id != null) {
-          await tx`update documents set booking_id = null, unlinked_at = ${clock().toISOString()}
+          await tx`update documents set booking_id = null, unlinked_at = ${unlinkedAt ?? clock().toISOString()}
             where id = ${rows[0].source_document_id} and removed_at is null`
         }
         return rowToEvent(updated[0])
