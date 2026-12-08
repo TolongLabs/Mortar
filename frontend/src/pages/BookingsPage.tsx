@@ -44,7 +44,7 @@ import {
 import { BookingsTable, type BookingRow, type Sort, type SortKey } from '@/components/bookings/BookingsTable'
 import { CaseQuickView } from '@/components/bookings/CaseQuickView'
 import { readingsByBooking } from '@/components/bookings/MessagesPanel'
-import { buildClosedExportRows, downloadClosedExport } from '@/components/bookings/closedExport'
+import { buildClosedExportRows, downloadClosedExport, exportSelectedBookings } from '@/components/bookings/closedExport'
 import { Pagination, usePagination } from '@/components/ui/Pagination'
 import { SelectionIsland, useRowSelection } from '@/components/ui/RowSelection'
 import { nextSort } from '@/components/ui/SortHeader'
@@ -396,11 +396,7 @@ export function BookingsPage() {
     if (!snapshot) return
     setBulkWorking(true)
     try {
-      const exportRows = buildClosedExportRows(
-        selectedRows.map((r) => ({ booking: r.booking, summary: r.summary })),
-        snapshot.events
-      )
-      await downloadClosedExport(exportRows, snapshot.meta.referenceDate)
+      await exportSelectedBookings(selectedRows, snapshot.events, snapshot.meta.referenceDate, downloadClosedExport)
     } catch {
       notify.error('Could Not Export The Selected Bookings. Try Again.')
     } finally {

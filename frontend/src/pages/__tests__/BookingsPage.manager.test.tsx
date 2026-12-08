@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { summarizeCases } from '@mortar/core'
+import { summarizeCases, type Stage } from '@mortar/core'
 import { PersonaProvider, type Persona } from '@/lib/persona'
 import { SnapshotProvider } from '@/lib/data'
 import { BookingsPage } from '@/pages/BookingsPage'
@@ -47,11 +47,26 @@ const shownIds = () =>
     .map((tr) => /BK-\d{4}/.exec(tr.textContent ?? '')?.[0])
     .filter((id): id is string => Boolean(id))
 
-async function stalledIds(): Promise<Set<string>> {
+const CLOSED_STAGES = new Set<Stage>(['disbursed', 'cancelled', 'lapsed'])
+
+async function expectedStalledActiveIds(): Promise<string[]> {
   const fixture = await import('@/components/bookings/__tests__/snapshotFixture')
   const snapshot = fixture.buildSnapshot()
   const cases = summarizeCases(snapshot, snapshot.meta.referenceDate)
-  return new Set(cases.filter((c) => c.stallReasons.length > 0).map((c) => c.bookingId))
+  return cases.filter((c) => c.stallReasons.length > 0 && !CLOSED_STAGES.has(c.stage)).map((c) => c.bookingId)
+}
+
+async function allPageIds(): Promise<string[]> {
+  const ids = [...shownIds()]
+  while (true) {
+    const next = screen.queryByRole('button', { name: 'Next Page' }) as HTMLButtonElement | null
+    if (!next || next.disabled) break
+    const prevFirst = shownIds()[0]
+    fireEvent.click(next)
+    await waitFor(() => expect(shownIds()[0]).not.toBe(prevFirst))
+    ids.push(...shownIds())
+  }
+  return ids
 }
 
 describe('BookingsPage for a Manager (A27)', () => {
@@ -74,17 +89,14 @@ describe('BookingsPage for a Manager (A27)', () => {
   })
 
   it('?stalled=1 shows every stalled active booking across all holders', async () => {
-    const stalled = await stalledIds()
-    renderAt('/bookings', 'manager')
-    await screen.findByText('BK-9001')
-    const expected = shownIds().filter((id) => stalled.has(id))
-    cleanup()
+    const expected = await expectedStalledActiveIds()
 
     renderAt('/bookings?stalled=1', 'manager')
     await waitFor(() => expect(shownIds().length).toBeGreaterThan(0))
+    const actual = await allPageIds()
     expect(expected.length).toBeGreaterThan(0)
     expect(expected.length).toBeLessThan(20)
-    expect(shownIds().sort()).toEqual(expected.sort())
+    expect(actual.sort()).toEqual(expected.sort())
   })
 
   it('Stalled Only from the link is the same switch as the Filters menu', async () => {

@@ -58,12 +58,21 @@ describe('usePagination + Pagination', () => {
     expect(screen.getByText('Showing 1 To 15 Of 40')).toBeTruthy()
   })
 
-  it('hides the pagination bar when every row fits on one page', () => {
-    render(<Harness rows={rows(15)} />)
+  it('hides the pagination bar for 0, 14 and 15 rows and shows it for 16 rows', () => {
+    const { rerender } = render(<Harness rows={rows(0)} />)
 
-    expect(screen.getByText('Row 15')).toBeTruthy()
-    expect(screen.queryByText(/Showing /)).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Next Page' })).toBeNull()
-    expect(screen.queryByLabelText('Rows Per Page')).toBeNull()
+    for (const count of [0, 14, 15]) {
+      rerender(<Harness rows={rows(count)} />)
+      if (count > 0) expect(screen.getByText(`Row ${count}`)).toBeTruthy()
+      expect(screen.queryByText(/Showing /)).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Previous Page' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Next Page' })).toBeNull()
+      expect(screen.queryByLabelText('Rows Per Page')).toBeNull()
+    }
+
+    rerender(<Harness rows={rows(16)} />)
+    expect(screen.getByText('Showing 1 To 15 Of 16')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Previous Page' })).toHaveProperty('disabled', true)
+    expect(screen.getByRole('button', { name: 'Next Page' })).toHaveProperty('disabled', false)
   })
 })

@@ -75,12 +75,29 @@ describe('LegalQueueTable', () => {
     vi.clearAllMocks()
   })
 
-  it('ticks a row checkbox without navigating to the case page', () => {
+  it('ticks a row checkbox without navigating to the case page and highlights the selected row', () => {
     render(<StatefulTable rows={makeRows(2)} />)
+
+    const row1 = screen.getByRole('row', { name: /Open Booking BK-1001/ })
+    const row2 = screen.getByRole('row', { name: /Open Booking BK-1002/ })
+    expect(row1.getAttribute('data-state')).toBeNull()
+    expect(row2.getAttribute('data-state')).toBeNull()
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-1001' }))
 
     expect(screen.getByTestId('selected-ids').textContent).toBe('BK-1001')
+    expect(row1.getAttribute('data-state')).toBe('selected')
+    expect(row2.getAttribute('data-state')).toBeNull()
+    expect(screen.getByTestId('location').textContent).toBe('/legal')
+  })
+
+  it('does not navigate when Enter is pressed on the leading action button', () => {
+    render(<StatefulTable rows={makeRows(2)} />)
+
+    const row1 = screen.getByRole('row', { name: /Open Booking BK-1001/ })
+    const button = within(row1).getByRole('button', { name: 'Record Appointment' })
+    fireEvent.keyDown(button, { key: 'Enter' })
+
     expect(screen.getByTestId('location').textContent).toBe('/legal')
   })
 
@@ -135,8 +152,24 @@ describe('LegalQueueTable', () => {
     expect(screen.getByTestId('location').textContent).toBe('/legal')
   })
 
-  it('renders no Primary button anywhere inside the table', () => {
-    render(<StatefulTable rows={makeRows(2, 'Appointment On 2026-10-05')} kind="spa_signed" />)
+  it('uses the Secondary variant on leading action buttons and renders no Primary button anywhere inside the table', () => {
+    const { rerender } = render(<StatefulTable rows={makeRows(2)} kind="spa_appointment_set" />)
+
+    const firstQueueButtons = screen.getAllByRole('button', { name: 'Record Appointment' })
+    expect(firstQueueButtons).toHaveLength(2)
+    for (const button of firstQueueButtons) {
+      expect(button.className).toContain('border-input')
+      expect(button.className).not.toContain('bg-primary')
+    }
+
+    rerender(<StatefulTable rows={makeRows(2, 'Appointment On 2026-10-05')} kind="spa_signed" />)
+
+    const secondQueueButtons = screen.getAllByRole('button', { name: 'Record Signing' })
+    expect(secondQueueButtons).toHaveLength(2)
+    for (const button of secondQueueButtons) {
+      expect(button.className).toContain('border-input')
+      expect(button.className).not.toContain('bg-primary')
+    }
 
     const table = screen.getByRole('table')
     for (const button of within(table).getAllByRole('button')) {
@@ -144,7 +177,7 @@ describe('LegalQueueTable', () => {
     }
   })
 
-  it('shows the pagination bar for 16 rows and hides it for 15 rows', () => {
+  it('pages 16 rows at 15 per page, returns to page one on sort, and hides the bar for 15 rows', () => {
     function DynamicTable() {
       const [count, setCount] = useState(16)
       return (
@@ -158,7 +191,23 @@ describe('LegalQueueTable', () => {
     }
 
     render(<DynamicTable />)
+    const bodyRows = () => within(screen.getByRole('table').querySelector('tbody')!).getAllByRole('row')
+    const bodyIds = () => bodyRows().map((row) => within(row).getAllByRole('cell')[1].textContent)
+    const expectedFirst15 = Array.from({ length: 15 }, (_, i) => `BK-10${String(i + 1).padStart(2, '0')}`)
+
     expect(screen.getByText('Showing 1 To 15 Of 16')).toBeTruthy()
+    expect(bodyRows()).toHaveLength(15)
+    expect(bodyIds()).toEqual(expectedFirst15)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next Page' }))
+    expect(screen.getByText('Showing 16 To 16 Of 16')).toBeTruthy()
+    expect(bodyRows()).toHaveLength(1)
+    expect(bodyIds()).toEqual(['BK-1016'])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Booking' }))
+    expect(screen.getByText('Showing 1 To 15 Of 16')).toBeTruthy()
+    expect(bodyRows()).toHaveLength(15)
+    expect(bodyIds()).toEqual(expectedFirst15)
 
     fireEvent.click(screen.getByRole('button', { name: 'Shrink To 15' }))
     expect(screen.queryByText(/Showing /)).toBeNull()

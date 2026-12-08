@@ -101,8 +101,10 @@ describe('LegalPage missed appointments (A37)', () => {
     renderPage()
     const today = screen.getByRole('row', { name: /BK-TODAY/ })
     expect(within(today).queryByText(/Was On/)).toBeNull()
-    // It is upcoming, so it sorts with the upcoming rows by wait, after BK-UPLONG.
-    expect(signedSectionIds().indexOf('BK-TODAY')).toBeGreaterThan(signedSectionIds().indexOf('BK-UPLONG'))
+    expect(within(today).getByText('18 Sep 2026').className).not.toContain('text-status-danger-fg')
+    const leadingButton = within(today).getByRole('button', { name: 'Record Signing' })
+    expect(leadingButton.className).toContain('border-input')
+    expect(leadingButton.className).not.toContain('bg-primary')
   })
 
   it('offers Reschedule and Record Signing on every Appointment Set row, with the second action in More Actions', async () => {
@@ -114,7 +116,10 @@ describe('LegalPage missed appointments (A37)', () => {
       ['BK-TODAY', 'Record Signing', 'Reschedule']
     ] as const) {
       const row = screen.getByRole('row', { name: new RegExp(id) })
-      expect(within(row).getByRole('button', { name: leading })).toBeTruthy()
+      const leadingButton = within(row).getByRole('button', { name: leading })
+      expect(leadingButton).toBeTruthy()
+      expect(leadingButton.className).toContain('border-input')
+      expect(leadingButton.className).not.toContain('bg-primary')
       expect(within(row).queryByRole('button', { name: secondary })).toBeNull()
       fireEvent.keyDown(within(row).getByRole('button', { name: `More Actions For ${id}` }), { key: 'ArrowDown' })
       const menu = await screen.findByRole('menu')

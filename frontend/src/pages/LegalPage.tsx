@@ -24,7 +24,7 @@ import { SelectionIsland, useRowSelection } from '@/components/ui/RowSelection'
 import { Skeleton } from '@/components/ui/skeleton'
 import { notify } from '@/components/ui/toastConfig'
 import { formatRm, formatRmCompact } from '@/components/case'
-import { buildClosedExportRows, downloadClosedExport } from '@/components/bookings/closedExport'
+import { exportSelectedBookings } from '@/components/bookings/closedExport'
 import { LegalQueueTable } from '@/components/legal/LegalQueueTable'
 import { FirmLoadCard } from '@/components/legal/FirmLoadCard'
 import { firmLoad, isLegalStall, legalQueue, missedFirst } from '@/components/legal/legal'
@@ -52,11 +52,7 @@ export function LegalPage() {
     if (!snapshot) return
     setExporting(true)
     try {
-      const exportRows = buildClosedExportRows(
-        selectedRows.map((r) => ({ booking: r.booking, summary: r.summary })),
-        snapshot.events
-      )
-      await downloadClosedExport(exportRows, snapshot.meta.referenceDate)
+      await exportSelectedBookings(selectedRows, snapshot.events, snapshot.meta.referenceDate)
     } catch {
       notify.error('Could Not Export The Selected Bookings. Try Again.')
     } finally {
@@ -104,9 +100,9 @@ export function LegalPage() {
         </div>
       ) : (
         <>
-          {/* Nothing here mutates yet, but the snapshot is shared app-wide, so a
-              refresh kicked off elsewhere can still fail while this page is open;
-              stay on screen with a way to retry rather than vanishing behind it. */}
+          {/* Recording an update can succeed while the refresh after it fails, or a
+              refresh kicked off elsewhere can fail while this page is open; stay on
+              screen with a way to retry rather than vanishing behind it. */}
           {error ? <RefreshErrorBanner onRetry={() => void refresh()} /> : null}
           <div className="mt-4 flex flex-wrap gap-3">
             <StatCard

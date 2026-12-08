@@ -155,16 +155,18 @@ describe('LegalPage', () => {
     // real cell in each column needs: the slack lands on Buyer rather than
     // truncating somebody else's text.
     const widths = [...table.querySelectorAll('col')].map((col) => parseInt((col as HTMLTableElement).style.width, 10))
-    expect(widths.slice(0, 3)).toEqual([40, 88, 88])
-    expect(widths[4]).toBe(200) // Firm: "Kuan & Teh Advocates", 172px of 14px text
+    expect(widths.slice(0, 3)).toEqual([40, 80, 80])
+    expect(widths[4]).toBe(196) // Firm: "Kuan & Teh Advocates", 172px of 14px text
+    expect(widths[5]).toBe(116) // Days Since Loan Approved
     expect(widths[6]).toBe(148) // Appointment: "Was On 29 Jul 2026"
-    expect(widths[7]).toBe(216) // Record: leading secondary button plus More Actions trigger
-    expect(200 - 24).toBeGreaterThanOrEqual(172)
-    expect(148 - 24).toBeGreaterThanOrEqual(124)
-    expect(216 - 24).toBeGreaterThanOrEqual(152)
-    // The table is no wider than the narrowest desktop it has to fit, so
-    // nothing scrolls sideways at 1280 either.
-    expect(parseInt(table.style.minWidth, 10)).toBeLessThanOrEqual(1184)
+    expect(widths[7]).toBe(204) // Record: leading secondary button plus More Actions trigger
+    expect(widths[8]).toBe(108) // Value: "RM 778,000"
+    expect(widths[4] - 24).toBeGreaterThanOrEqual(172)
+    expect(widths[6] - 24).toBeGreaterThanOrEqual(124)
+    expect(widths[7] - 24).toBeGreaterThanOrEqual(152)
+    // The table fits inside the 1150px card width at 1280px, so nothing
+    // scrolls sideways at 1280 either.
+    expect(parseInt(table.style.minWidth, 10)).toBeLessThanOrEqual(1150)
   })
 
   it('splits the queue into No Appointment Yet and Appointment Set, Not Signed sections', () => {
@@ -272,7 +274,11 @@ describe('LegalPage', () => {
       await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
     }
 
-    // No button in either queue table carries the Primary variant.
+    // Every leading action button in both queues is Secondary, and no button in either table is Primary.
+    for (const button of buttons) {
+      expect(button.className).toContain('border-input')
+      expect(button.className).not.toContain('bg-primary')
+    }
     for (const table of screen.getAllByRole('columnheader', { name: 'Booking' }).map((h) => h.closest('table')!)) {
       for (const button of within(table).getAllByRole('button')) {
         expect(button.className).not.toContain('bg-primary')
