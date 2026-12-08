@@ -6,8 +6,8 @@
  * browser, and only the rows a person chose to import reach the server.
  */
 import type { ProjectSettings } from './projectSettings'
-import type { Booking, Buyer, IsoDate } from './types'
-import { layoutUnit } from './units'
+import type { Booking, Buyer, IsoDate, Persona } from './types'
+import { isLayoutUnit, layoutUnit } from './units'
 import { diffDays } from './sim/dates'
 
 /** One cell as a reader hands it over: text from CSV; text, numbers or dates from XLSX. */
@@ -120,6 +120,10 @@ export interface ReadSheetOptions {
   held?: ReadonlyMap<string, string>
   /** The project layout: units in it are written its way, and a label its numbering would not write is refused. */
   settings?: ProjectSettings
+  /** Who is importing: a Sales Admin's rows are all assigned to them, so another agent's name is warned. */
+  viewer?: { persona: Persona; name: string }
+  /** The sales profiles a Manager may assign; an agent name outside them is refused by the server, so the row is To Fix. */
+  salesProfiles?: readonly string[]
 }
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
@@ -326,7 +330,10 @@ export function readBookingSheet(cells: SheetCell[][], options: ReadSheetOptions
     else if (options.settings) {
       const placed = layoutUnit(unit, options.settings)
       if ('problem' in placed) errors.push(placed.problem)
-      else unit = placed.code
+      else {
+        unit = placed.code
+        if (!isLayoutUnit(unit, options.settings)) warnings.push('Outside Project Layout, Will Not Show On Sales Chart')
+      }
     }
     const name = text(cell('buyerName'))
     if (!name) errors.push('Buyer Name Missing')
@@ -384,6 +391,18 @@ export function readBookingSheet(cells: SheetCell[][], options: ReadSheetOptions
       errors.push(has('age') ? 'Age Missing, And The IC Is Not A MyKad Number' : 'Age Not Readable From The IC')
     } else if (age !== null && (age < 18 || age > 100)) errors.push(`Buyer Age ${age} Is Outside 18 To 100`)
 
+    let salesOwner = text(cell('salesOwner')) || defaults.salesOwner
+    const { viewer, salesProfiles } = options
+    if (viewer?.persona === 'sales-admin') {
+      // The server gives a Sales Admin's import to the Sales Admin, whatever the sheet says.
+      if (salesOwner.toLowerCase() !== viewer.name.toLowerCase()) warnings.push(`Assigned To ${viewer.name} On Import`)
+      salesOwner = viewer.name
+    } else if (viewer?.persona === 'manager' && salesProfiles) {
+      const named = salesProfiles.find((name) => name.toLowerCase() === salesOwner.toLowerCase())
+      if (named) salesOwner = named
+      else errors.push(`Sales Agent ${salesOwner} Not Recognised, Pick From: ${salesProfiles.join(', ')}`)
+    }
+
     const project = text(cell('project')) || defaults.project
     if (unit) {
       const key = unitKey(project, unit)
@@ -413,7 +432,7 @@ export function readBookingSheet(cells: SheetCell[][], options: ReadSheetOptions
       priceRm: Math.round(price),
       bookingDate,
       buyer,
-      salesOwner: text(cell('salesOwner')) || defaults.salesOwner,
+      salesOwner,
       loanOwner: defaults.loanOwner,
       legalFirm: text(cell('legalFirm')) || defaults.legalFirm
     }
