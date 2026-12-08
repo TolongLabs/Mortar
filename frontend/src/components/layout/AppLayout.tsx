@@ -25,7 +25,7 @@ type AppLayoutProps = {
  * Expects children for the active page and an optional minimal nav mode for focused screens.
  */
 export function AppLayout({ children, minimalNav }: AppLayoutProps) {
-  const { snapshot, refresh } = useSnapshot()
+  const { snapshot, refreshQuietly } = useSnapshot()
   const { profile, persona } = usePersona()
   const canvas = useRef<HTMLElement>(null)
   const spot = useRef<HTMLDivElement>(null)
@@ -45,10 +45,10 @@ export function AppLayout({ children, minimalNav }: AppLayoutProps) {
   }, [snapshot, persona, profile?.name])
   useEffect(() => {
     const timer = setInterval(() => {
-      if (document.visibilityState === 'visible') void refresh()
+      if (document.visibilityState === 'visible') void refreshQuietly()
     }, 30000)
     return () => clearInterval(timer)
-  }, [refresh])
+  }, [refreshQuietly])
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
 
   return (
