@@ -49,7 +49,7 @@ export function UploadDocumentPage() {
     try {
       const { document, result } = await uploadDocument(file)
       setPhase({ kind: 'result', document, result })
-      if (result.outcome !== 'no_match') void refresh()
+      if (result.outcome === 'auto' || result.outcome === 'proposal') void refresh()
     } catch (e) {
       setPhase({ kind: 'idle', error: e instanceof Error ? e.message : 'Something Went Wrong. Try Again.' })
     } finally {

@@ -26,7 +26,7 @@ import { body, error, isIsoDate, isOneOf, isString, json, newId, tooLong } from 
 
 /** What the pipeline tells the person who uploaded (contract B, `result`). */
 export interface UploadResult {
-  outcome: 'auto' | 'proposal' | 'no_match'
+  outcome: 'auto' | 'proposal' | 'linked' | 'no_match'
   bookingId: string | null
   eventId: string | null
   undoUntil: string | null
@@ -279,11 +279,11 @@ export function documentRoutes(deps: DocumentRouteDeps): [string, string, Handle
         const sha256 = new Bun.CryptoHasher('sha256').update(bytes).digest('hex')
         // The same file already on a booking this person may open: answer with that one, write nothing.
         for (const earlier of await db.linkedDocumentsBySha(sha256)) {
-          // An undone update is read afresh: the person wants it applied again.
-          if (earlier.undoneAt || !(await mayOpen(earlier, profile))) continue
+          // An undone or dismissed update is read afresh: the person wants it applied again.
+          if (earlier.undoneAt || earlier.dismissedAt || !(await mayOpen(earlier, profile))) continue
           const live = earlier.autoEventId !== null
           const result: UploadResult = {
-            outcome: live ? 'auto' : earlier.proposalEventId ? 'proposal' : 'no_match',
+            outcome: live ? 'auto' : earlier.proposalEventId ? 'proposal' : 'linked',
             bookingId: earlier.bookingId,
             eventId: earlier.autoEventId ?? earlier.proposalEventId ?? earlier.linkEventId,
             undoUntil: live ? undoUntil(earlier) : null,

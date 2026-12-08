@@ -177,7 +177,7 @@ export interface UploadedDocument {
   docType?: string | null
 }
 export interface UploadResult {
-  outcome: 'auto' | 'proposal' | 'no_match'
+  outcome: 'auto' | 'proposal' | 'linked' | 'no_match'
   bookingId: string | null
   eventId: string | null
   undoUntil: string | null
