@@ -718,6 +718,14 @@ export function createApp(options: AppOptions): App {
         if (!current) return error(404, `event ${params.id} not found`)
         const booking = await db.getBooking(current.bookingId)
         if (!booking || !(await canAccess(booking, profile))) return error(404, `event ${params.id} not found`)
+        // A confirmed appointment must say which day, or the Legal queue and the stall rule go blind.
+        let note: string | undefined
+        if (status === 'confirmed' && isPendingProposal(current) && current.kind === 'spa_appointment_set') {
+          if (!isIsoDate(b.appointmentOn)) return error(400, 'appointmentOn must be a YYYY-MM-DD date')
+          if (b.appointmentOn < booking.bookingDate)
+            return error(400, `appointmentOn cannot be before the booking date (${booking.bookingDate})`)
+          note = [`Appointment On ${b.appointmentOn}`, current.note].filter(Boolean).join(' · ')
+        }
         if (status === 'confirmed' && isPendingProposal(current)) {
           // Confirming writes the proposal into the case, so the case rules apply
           // as they do to an update recorded by hand.
@@ -736,6 +744,7 @@ export function createApp(options: AppOptions): App {
             status,
             profile.name,
             simNow(REFERENCE_DATE),
+            note,
             (options.now?.() ?? new Date()).toISOString()
           )
           if (!event) return error(404, `event ${params.id} not found`)

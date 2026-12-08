@@ -172,7 +172,7 @@ describe.skipIf(!TEST_DATABASE_URL)('races, purge and review through the app', (
   test('finding 10: dismissing a proposal writes the given unlink time in the same step', async () => {
     const p = await proposal()
     const at = '2026-12-20T00:00:00.000Z'
-    await env.db.reviewEvent(p.result.eventId, 'superseded', 'Nurul Aina', '2026-09-18T09:00:00+08:00', at)
+    await env.db.reviewEvent(p.result.eventId, 'superseded', 'Nurul Aina', '2026-09-18T09:00:00+08:00', undefined, at)
     const row = await env.sql`select booking_id, unlinked_at from documents where id = ${p.document.id}`
     expect(row[0].booking_id).toBeNull()
     expect(new Date(row[0].unlinked_at).toISOString()).toBe(at)

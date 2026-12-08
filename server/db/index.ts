@@ -109,6 +109,7 @@ export interface Database extends DocumentStore {
     status: EvidenceStatus,
     reviewer: string,
     at: IsoDateTime,
+    note?: string,
     unlinkedAt?: IsoDateTime
   ): Promise<CaseEvent | null>
   /**
@@ -668,7 +669,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
       })
     },
 
-    async reviewEvent(id, status, reviewer, at, unlinkedAt) {
+    async reviewEvent(id, status, reviewer, at, note, unlinkedAt) {
       return sql.begin(async (tx) => {
         // Serialize confirmed handoffs with manager routing before locking the event.
         await tx`select id from bookings where id = (select booking_id from events where id = ${id}) for update`
@@ -681,7 +682,8 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
           (current.source === 'jev' || current.source === 'document') &&
           (current.status === 'provisional' || current.status === 'disputed')
         if (!pending || current.status === status) throw new EventSettledError(current)
-        const updated = await tx`update events set status = ${status}, verified_by = ${reviewer}
+        const updated =
+          await tx`update events set status = ${status}, verified_by = ${reviewer}, note = ${note ?? current.note}
           where id = ${id} returning *`
         await tx`insert into event_reviews ${tx({
           event_id: id,
@@ -868,7 +870,6 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
           or
           (select count(*) from events e where e.booking_id = b.id) > 1
           or exists (select 1 from events e where e.booking_id = b.id and e.kind <> 'booked')
-          or exists (select 1 from events e where e.booking_id = b.id and e.kind = 'booked' and nullif(trim(e.note), '') is not null)
           or exists (select 1 from messages m where m.booking_id = b.id)
           or exists (select 1 from tasks t where t.booking_id = b.id)
           or exists (select 1 from loan_applications a where a.booking_id = b.id)

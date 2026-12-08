@@ -3,6 +3,7 @@ import { currentCaseAssignee } from '../profiles'
 import { DEFAULT_ASSUMPTIONS } from './assumptions'
 import { byOccurred, deriveCase, groupBy, summarizeCases, type CaseDataInput, type CaseFacts } from './cases'
 import { HORIZON_DAYS } from './constants'
+import { CAUSE_RULES } from './leakage'
 import { addDays, dateOf, diffDays, fromEpoch, stamp, toEpoch } from './dates'
 import { buildForecastModel, forecast } from './forecast'
 import type {
@@ -31,6 +32,12 @@ export interface InsightBooking {
   waitingFor: string
   nextMove: NextAction | null
   assigneeName: string | null
+}
+
+/** Root cause of an exit from its confirmed, as-of-filtered events, by the leakage priority order. */
+function exitCause(events: CaseEvent[]): string {
+  const kinds = new Set(events.map((event) => event.kind))
+  return CAUSE_RULES.find((rule) => rule.hit(kinds))?.cause ?? 'No Signal Recorded'
 }
 
 export interface ForecastInsights {
@@ -81,7 +88,14 @@ export interface ForecastInsights {
     cancelledCount: number
     lapsedCount: number
     medianDaysToExit: number | null
-    rows: (InsightBooking & { outcome: 'cancelled' | 'lapsed'; closedOn: IsoDate; daysToExit: number })[]
+    unitDaysHeld: number
+    causes: { cause: string; count: number; valueRm: number; share: number; unitDaysHeld: number }[]
+    rows: (InsightBooking & {
+      outcome: 'cancelled' | 'lapsed'
+      cause: string
+      closedOn: IsoDate
+      daysToExit: number
+    })[]
   }
   secondBank: {
     attemptedCount: number
@@ -349,11 +363,24 @@ export function forecastInsights(
       {
         ...row,
         outcome: facts.terminal,
+        cause: exitCause(eventsByBooking.get(facts.booking.id) ?? []),
         closedOn: addDays(row.bookingDate, facts.terminalAge),
         daysToExit: facts.terminalAge
       }
     ]
   })
+  const causeTally = new Map<string, ForecastInsights['exits']['causes'][number]>()
+  for (const row of exitRows) {
+    const cur = causeTally.get(row.cause) ?? { cause: row.cause, count: 0, valueRm: 0, share: 0, unitDaysHeld: 0 }
+    cur.count += 1
+    cur.valueRm += row.priceRm
+    cur.unitDaysHeld += row.daysToExit
+    causeTally.set(row.cause, cur)
+  }
+  const exitValueRm = exitRows.reduce((sum, row) => sum + row.priceRm, 0)
+  const exitCauses = [...causeTally.values()]
+    .map((c) => ({ ...c, share: exitValueRm === 0 ? 0 : c.valueRm / exitValueRm }))
+    .sort((a, b) => b.count - a.count || b.valueRm - a.valueRm)
   exitRows.sort((a, b) => b.priceRm - a.priceRm || a.bookingId.localeCompare(b.bookingId))
   const retryRows = cases.flatMap(({ facts }) => {
     const bookingEvents = eventsByBooking.get(facts.booking.id) ?? []
@@ -428,6 +455,8 @@ export function forecastInsights(
       cancelledCount: exitRows.filter((row) => row.outcome === 'cancelled').length,
       lapsedCount: exitRows.filter((row) => row.outcome === 'lapsed').length,
       medianDaysToExit: median(exitRows.map((row) => row.daysToExit)),
+      unitDaysHeld: exitRows.reduce((sum, row) => sum + row.daysToExit, 0),
+      causes: exitCauses,
       rows: exitRows
     },
     secondBank: {

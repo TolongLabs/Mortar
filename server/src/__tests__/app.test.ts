@@ -4,7 +4,7 @@
  * file mocks `@mortar/core` with fakes for the same signatures; when the real
  * implementations land the routes exercise them unchanged.
  */
-import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test'
+import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from 'bun:test'
 import { SQL } from 'bun'
 import * as realCore from '../../../packages/core/src/index'
 
@@ -48,6 +48,11 @@ const SUMMARY: realCore.CaseSummary = {
 let deriveCases = false
 // Held before `mock.module`, which rewrites the namespace's bindings in place.
 const deriveSummaries = realCore.summarizeCases
+const realCoreExports = { ...realCore }
+// bun keeps a module mock for the whole test run, so every file after this one would see the fakes below.
+afterAll(() => {
+  mock.module('@mortar/core', () => realCoreExports)
+})
 
 mock.module('@mortar/core', () => ({
   ...realCore,
@@ -277,12 +282,12 @@ class FakeDb implements Database {
   reviews: { eventId: string; fromStatus: EvidenceStatus; toStatus: EvidenceStatus; reviewer: string; at: string }[] =
     []
   /** Mirrors the SQL: only a Jev proposal still waiting changes, and each change is kept. */
-  async reviewEvent(id: string, status: EvidenceStatus, reviewer: string, at: string) {
+  async reviewEvent(id: string, status: EvidenceStatus, reviewer: string, at: string, note?: string) {
     const event = this.events.find((e) => e.id === id)
     if (!event) return null
     const pending = event.source === 'jev' && (event.status === 'provisional' || event.status === 'disputed')
     if (!pending || event.status === status) throw new EventSettledError(event)
-    const reviewed = { ...event, status, verifiedBy: reviewer }
+    const reviewed = { ...event, status, verifiedBy: reviewer, note: note ?? event.note }
     this.events = this.events.map((e) => (e.id === id ? reviewed : e))
     this.reviews.push({ eventId: id, fromStatus: event.status, toStatus: status, reviewer, at })
     return reviewed

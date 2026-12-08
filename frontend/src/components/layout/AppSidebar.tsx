@@ -57,14 +57,14 @@ function SectionHeading({
     <div className={`relative mb-1 flex h-5 items-center ${first ? '' : 'mt-4'}`}>
       <div
         className={`absolute inset-x-0 h-px bg-border transition-opacity duration-150 ${
-          alwaysExpanded ? 'opacity-0' : 'group-hover/sidebar:opacity-0 group-focus-within/sidebar:opacity-0'
+          alwaysExpanded ? 'opacity-0' : 'group-hover/sidebar:opacity-0 group-has-[:focus-visible]/sidebar:opacity-0'
         }`}
       />
       <p
         className={`whitespace-nowrap px-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground transition-opacity duration-150 ${
           alwaysExpanded
             ? 'opacity-100'
-            : 'opacity-0 group-hover/sidebar:opacity-100 group-focus-within/sidebar:opacity-100'
+            : 'opacity-0 group-hover/sidebar:opacity-100 group-has-[:focus-visible]/sidebar:opacity-100'
         }`}
       >
         {title}
@@ -110,7 +110,7 @@ function NavLink({
         className={`flex-1 truncate whitespace-nowrap transition-opacity duration-150 ${
           alwaysExpanded
             ? 'opacity-100'
-            : 'opacity-0 group-hover/sidebar:opacity-100 group-focus-within/sidebar:opacity-100'
+            : 'opacity-0 group-hover/sidebar:opacity-100 group-has-[:focus-visible]/sidebar:opacity-100'
         }`}
       >
         {label}
@@ -172,9 +172,13 @@ export function AppSidebar({ mobileOpen = false, onMobileClose }: AppSidebarProp
   const handleMouseEnter = useCallback(() => setCollapsed(false), [])
   // Keep the rail open while a keyboard user is still inside it.
   const handleMouseLeave = useCallback((e: React.MouseEvent<HTMLElement>) => {
-    if (!e.currentTarget.contains(document.activeElement)) setCollapsed(true)
+    const active = document.activeElement
+    if (!(active && e.currentTarget.contains(active) && active.matches(':focus-visible'))) setCollapsed(true)
   }, [])
-  const handleFocus = useCallback(() => setCollapsed(false), [])
+  // Mouse clicks focus a link too; only keyboard focus (:focus-visible) expands the rail.
+  const handleFocus = useCallback((e: FocusEvent<HTMLElement>) => {
+    if (e.target.matches(':focus-visible')) setCollapsed(false)
+  }, [])
   const handleBlur = useCallback((e: FocusEvent<HTMLElement>) => {
     if (!e.currentTarget.contains(e.relatedTarget)) setCollapsed(true)
   }, [])
@@ -245,7 +249,7 @@ export function AppSidebar({ mobileOpen = false, onMobileClose }: AppSidebarProp
           <Link to="/" className="flex shrink-0 items-center gap-2 transition-opacity hover:opacity-80">
             <MortarMark className="text-foreground" />
           </Link>
-          <span className="whitespace-nowrap font-heading text-sm font-semibold tracking-tight opacity-0 transition-opacity duration-150 group-hover/sidebar:opacity-100 group-focus-within/sidebar:opacity-100">
+          <span className="whitespace-nowrap font-heading text-sm font-semibold tracking-tight opacity-0 transition-opacity duration-150 group-hover/sidebar:opacity-100 group-has-[:focus-visible]/sidebar:opacity-100">
             Mortar
           </span>
         </div>
