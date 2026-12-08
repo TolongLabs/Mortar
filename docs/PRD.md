@@ -732,8 +732,9 @@ next move, on the bookings ledger and on the case page alike.
   (buyer, bank, solicitor, signed, or us), what that party owes, and the next
   move with its owner desk. Next action verbs must follow `nextStep.ts`: Ask For
   Payslip, Call The Banker, Submit To Another Bank, Hold A Financing Review,
-  Call The Buyer, Book The SPA Signing, Ask The Solicitor For A Date, Decide
-  Whether To Release The Unit, or Wait For The Bank.
+  Call The Buyer, Book The SPA Signing, Follow Up On SPA Signing (or Reschedule
+  Missed SPA Signing when the appointment was missed), Decide Whether To Release
+  The Unit, or Wait For The Bank.
 - **AC-17.2:** `/bookings` must feature two metric tiles: Stalled and No Update
   10+ Days. A "Who Holds Each Booking" filter strip must display segment counts:
   Buyer, Bank, Solicitor, Signed, and Us. The strip starts collapsed; opening it

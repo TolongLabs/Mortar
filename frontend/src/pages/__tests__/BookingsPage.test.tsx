@@ -8,6 +8,7 @@ import {
   ballInCourt,
   currentCaseAssignee,
   generate,
+  profileForPersona,
   summarizeCases,
   type CaseEvent,
   type Booking,
@@ -239,7 +240,7 @@ describe('BookingsPage', () => {
     )
     const confirmation = await screen.findByRole('dialog', { name: 'Delete Selected Bookings?' })
     fireEvent.click(within(confirmation).getByRole('button', { name: 'Delete Bookings' }))
-    await waitFor(() => expect(deleteBooking).toHaveBeenCalledWith('BK-9001', 'loan-admin'))
+    await waitFor(() => expect(deleteBooking).toHaveBeenCalledWith('BK-9001', profileForPersona('loan-admin').name))
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Selected bookings actions' })).toBeNull())
   })
 
@@ -463,9 +464,11 @@ describe('BookingsPage', () => {
     renderBookings()
     await screen.findByText('BK-9001')
 
-    const chased = screen.getByLabelText(/^Task Open: Request Latest Three Months Payslips From Buyer/)
-    expect(chased.closest('tr')!.textContent).toContain('BK-9001')
-    expect(screen.queryByLabelText(/^Add Task For BK-9001/)).toBeNull()
+    // BK-9001's open task is for a different step than its current one, so it
+    // keeps Add Task and only notes the other task.
+    expect(screen.queryByLabelText(/^Task Open:/)).toBeNull()
+    const row = screen.getByLabelText(/^Add Task For BK-9001/).closest('tr')!
+    expect(row.textContent).toContain('1 Other Task Open')
 
     vi.mocked(postTask).mockClear()
     const add = screen.getAllByLabelText(/^Add Task For BK-/)[0]

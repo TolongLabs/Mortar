@@ -69,7 +69,7 @@ function summarize(apps: LoanApplication[], events: CaseEvent[]): CaseSummary {
 }
 
 const statuses = (s: CaseSummary) => s.applications.map((a) => `${a.bank}: ${a.status}`)
-const bankStalls = (s: CaseSummary) => s.stallReasons.filter((r) => r.startsWith('Bank Has Not Decided'))
+const bankStalls = (s: CaseSummary) => s.stallReasons.filter((r) => r.includes('Has Not Decided'))
 const documentStalls = (s: CaseSummary) => s.stallReasons.filter((r) => r.includes('Still Outstanding'))
 
 describe('a buyer who withdrew', () => {
@@ -99,7 +99,7 @@ describe('a buyer who withdrew', () => {
     expect(statuses(s)).toEqual(['Apex Bank: withdrawn', 'Bumi Bank: submitted'])
     expect(s.buyerWithdrew).toBe(false)
     // Only the new bank's clock runs: 11 working days from 3 Sep to 18 Sep.
-    expect(bankStalls(s)).toEqual(['Bank Has Not Decided After 11 Working Days'])
+    expect(bankStalls(s)).toEqual(['Bumi Bank Has Not Decided After 11 Working Days'])
     expect(ballInCourt(s)).toMatchObject({ holder: 'bank', waitingFor: 'Bumi Bank To Decide On The Loan' })
   })
 

@@ -102,7 +102,13 @@ export interface Database {
    * `disputed`, and not already `status`), so a stale screen never overturns a
    * settled update.
    */
-  reviewEvent(id: string, status: EvidenceStatus, reviewer: string, at: IsoDateTime): Promise<CaseEvent | null>
+  reviewEvent(
+    id: string,
+    status: EvidenceStatus,
+    reviewer: string,
+    at: IsoDateTime,
+    note?: string
+  ): Promise<CaseEvent | null>
   /**
    * Swaps a message's pending proposals (`provisional` or `disputed`) for
    * `proposal`, in one transaction serialised per message, so two re-reads at
@@ -650,7 +656,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
       })
     },
 
-    async reviewEvent(id, status, reviewer, at) {
+    async reviewEvent(id, status, reviewer, at, note) {
       return sql.begin(async (tx) => {
         // Serialize confirmed handoffs with manager routing before locking the event.
         await tx`select id from bookings where id = (select booking_id from events where id = ${id}) for update`
@@ -661,7 +667,8 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
         const current = rowToEvent(rows[0])
         const pending = current.source === 'jev' && (current.status === 'provisional' || current.status === 'disputed')
         if (!pending || current.status === status) throw new EventSettledError(current)
-        const updated = await tx`update events set status = ${status}, verified_by = ${reviewer}
+        const updated =
+          await tx`update events set status = ${status}, verified_by = ${reviewer}, note = ${note ?? current.note}
           where id = ${id} returning *`
         await tx`insert into event_reviews ${tx({
           event_id: id,
@@ -843,7 +850,6 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
           or
           (select count(*) from events e where e.booking_id = b.id) > 1
           or exists (select 1 from events e where e.booking_id = b.id and e.kind <> 'booked')
-          or exists (select 1 from events e where e.booking_id = b.id and e.kind = 'booked' and nullif(trim(e.note), '') is not null)
           or exists (select 1 from messages m where m.booking_id = b.id)
           or exists (select 1 from tasks t where t.booking_id = b.id)
           or exists (select 1 from loan_applications a where a.booking_id = b.id)
