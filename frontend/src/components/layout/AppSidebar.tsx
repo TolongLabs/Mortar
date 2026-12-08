@@ -19,6 +19,7 @@ import {
   Scale,
   Settings,
   TrendingUp,
+  Upload,
   UsersRound,
   X
 } from 'lucide-react'
@@ -35,6 +36,7 @@ const PAGE_ICONS: Record<string, LucideIcon> = {
   '/team': UsersRound,
   '/sales-chart': Building2,
   '/bookings': ClipboardList,
+  '/documents/upload': Upload,
   '/legal': Scale,
   '/import': FileUp,
   '/forecast': TrendingUp,

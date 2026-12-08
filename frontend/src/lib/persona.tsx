@@ -73,6 +73,12 @@ export const PERSONA_PAGES: readonly PersonaPage[] = [
     personas: ['sales-admin', 'loan-admin', 'legal-admin', 'manager'],
     home: 'loan-admin'
   },
+  {
+    to: '/documents/upload',
+    label: 'Upload Document',
+    group: 'primary',
+    personas: ['sales-admin', 'loan-admin', 'legal-admin', 'manager']
+  },
   { to: '/legal', label: 'Legal', group: 'primary', personas: ['legal-admin', 'manager'], home: 'legal-admin' },
   { to: '/import', label: 'Add Bookings', group: 'primary', personas: ['sales-admin', 'manager'] },
   {

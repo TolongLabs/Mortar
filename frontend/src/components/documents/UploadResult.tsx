@@ -1,0 +1,500 @@
+/**
+ * The three results of an upload (design eyeball, Part B): Updated Automatically (Undo for 24 h),
+ * Needs Your Check (Confirm / Pick Another Booking / Dismiss) and Could Not Match (Choose Another
+ * File / Attach To A Booking). The server's `undoUntil` is the only deadline; the browser never
+ * computes the 24 hours.
+ */
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import type { Booking, DocumentKind, LoanApplication } from '@mortar/core'
+import { DOCUMENT_LABELS } from '@/components/bookings/labels'
+import { DateField } from '@/components/bookings/DateField'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { StatusPill } from '@/components/ui/status-pill'
+import {
+  dismissDocument,
+  linkDocument,
+  reviewEvent,
+  undoDocument,
+  type UploadedDocument,
+  type UploadResult as Result
+} from '@/lib/api'
+
+type Props = {
+  document: UploadedDocument
+  result: Result
+  /** Only the bookings this profile may open (the snapshot is already scoped by the server). */
+  bookings: Booking[]
+  applications: LoanApplication[]
+  /** The desks' today (the snapshot's reference date), where the date picker opens. */
+  today: string
+  reviewer: string
+  onAnother: () => void
+  onChanged: () => void | Promise<void>
+}
+
+const when = (iso: string) =>
+  new Date(iso).toLocaleString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  })
+
+const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'Something Went Wrong. Try Again.')
+
+export function UploadResultCard({
+  document: doc,
+  result,
+  bookings,
+  applications,
+  today,
+  reviewer,
+  onAnother,
+  onChanged
+}: Props) {
+  /** `done` replaces the controls once the user has acted on the result. */
+  const [done, setDone] = useState<{ text: string; bookingId?: string } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [now, setNow] = useState(Date.now)
+  // One timer to the server deadline, so Undo turns into the closed note without a reload.
+  useEffect(() => {
+    if (!result.undoUntil) return
+    const wait = new Date(result.undoUntil).getTime() - Date.now()
+    if (wait <= 0) return
+    const t = setTimeout(() => setNow(Date.now()), wait + 50)
+    return () => clearTimeout(t)
+  }, [result.undoUntil])
+  const [confirmUndo, setConfirmUndo] = useState(false)
+  const [picking, setPicking] = useState<'dismiss-first' | 'direct' | null>(null)
+
+  const booking = bookings.find((b) => b.id === result.bookingId)
+  const bookingLink = result.bookingId ? (
+    <Button asChild variant="ghost" size="sm">
+      <Link to={`/bookings/${result.bookingId}`}>Open Booking</Link>
+    </Button>
+  ) : null
+
+  async function act(run: () => Promise<unknown>, text: string, bookingId?: string) {
+    setBusy(true)
+    setError(null)
+    try {
+      await run()
+      setDone({ text, bookingId })
+      await onChanged()
+      return true
+    } catch (e) {
+      setError(messageOf(e))
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const header = (
+    <div className="flex items-center justify-between gap-3">
+      {result.outcome === 'auto' ? (
+        <StatusPill tone="positive">Updated Automatically</StatusPill>
+      ) : result.outcome === 'proposal' ? (
+        <StatusPill tone="warning">Needs Your Check</StatusPill>
+      ) : (
+        <StatusPill tone="neutral">Could Not Match</StatusPill>
+      )}
+      {booking ? <span className="font-mono text-[13px] text-muted-foreground">{booking.unit}</span> : null}
+    </div>
+  )
+
+  const reasons = result.reasons.length ? (
+    <ul className="list-disc space-y-1 pl-5 text-[13px] text-muted-foreground">
+      {result.reasons.map((r) => (
+        <li key={r}>{r}</li>
+      ))}
+    </ul>
+  ) : null
+
+  let body
+  if (done) {
+    body = (
+      <>
+        <p className="text-sm">{done.text}</p>
+        <div className="flex flex-wrap gap-2">
+          {done.bookingId ? (
+            <Button asChild variant="secondary" size="sm">
+              <Link to={`/bookings/${done.bookingId}`}>Open Booking</Link>
+            </Button>
+          ) : null}
+          <Button type="button" size="sm" onClick={onAnother}>
+            Upload Another
+          </Button>
+        </div>
+      </>
+    )
+  } else if (picking) {
+    body = (
+      <AttachPicker
+        bookings={bookings}
+        applications={applications}
+        docType={doc.docType ?? null}
+        today={today}
+        busy={busy}
+        error={error}
+        onCancel={() => setPicking(null)}
+        onAttach={(body) =>
+          act(
+            async () => {
+              if (picking === 'dismiss-first' && result.eventId) {
+                await reviewEvent(result.eventId, { decision: 'dismiss', reviewer })
+              }
+              await linkDocument(doc.id, body)
+            },
+            'Attached. It now shows in that booking’s documents.',
+            body.bookingId
+          )
+        }
+      />
+    )
+  } else if (result.outcome === 'auto') {
+    const open = result.undoUntil !== null && new Date(result.undoUntil).getTime() > now
+    body = (
+      <>
+        <div className="flex flex-col gap-1">
+          <p className="text-sm font-semibold">{doc.fileName}</p>
+          <p className="text-[13px] text-muted-foreground">{result.message}</p>
+          {reasons}
+          <p className="text-[13px] text-muted-foreground">
+            {open ? `Undo is open until ${when(result.undoUntil!)}.` : 'Undo Closed. Stays In History.'}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {open ? (
+            <Button type="button" variant="secondary" size="sm" onClick={() => setConfirmUndo(true)}>
+              Undo
+            </Button>
+          ) : null}
+          {bookingLink}
+        </div>
+        <Dialog open={confirmUndo} onOpenChange={setConfirmUndo}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Undo This Update?</DialogTitle>
+              <DialogDescription>
+                The booking goes back to how it was before. The update and the file stay in its history.
+              </DialogDescription>
+            </DialogHeader>
+            {error ? <p className="text-[13px] text-status-danger-fg">{error}</p> : null}
+            <DialogFooter className="gap-2 sm:gap-0">
+              <Button type="button" variant="secondary" onClick={() => setConfirmUndo(false)}>
+                Keep It
+              </Button>
+              <Button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  if (
+                    await act(
+                      () => undoDocument(doc.id),
+                      'Undone. The update stays in history.',
+                      result.bookingId ?? undefined
+                    )
+                  )
+                    setConfirmUndo(false)
+                }}
+              >
+                Undo Update
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </>
+    )
+  } else if (result.outcome === 'proposal') {
+    body = (
+      <>
+        <div className="flex flex-col gap-1">
+          <p className="text-sm font-semibold">{doc.fileName}</p>
+          <p className="text-[13px] text-muted-foreground">{result.message}. Nothing on the booking has changed yet.</p>
+          {reasons}
+        </div>
+        {error ? <p className="text-[13px] text-status-danger-fg">{error}</p> : null}
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            size="sm"
+            disabled={busy || !result.eventId}
+            onClick={() =>
+              act(
+                () => reviewEvent(result.eventId!, { decision: 'confirm', reviewer }),
+                'Confirmed. The booking is updated.',
+                result.bookingId ?? undefined
+              )
+            }
+          >
+            Confirm
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={busy}
+            onClick={() => setPicking('dismiss-first')}
+          >
+            Pick Another Booking
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={busy || !result.eventId}
+            onClick={() =>
+              act(
+                () => reviewEvent(result.eventId!, { decision: 'dismiss', reviewer }),
+                'Dismissed. The file is not on any booking.'
+              )
+            }
+          >
+            Dismiss
+          </Button>
+        </div>
+      </>
+    )
+  } else {
+    body = (
+      <>
+        <div className="flex flex-col gap-1">
+          <p className="text-sm font-semibold">{doc.fileName}</p>
+          <p className="text-[13px] text-muted-foreground">Nothing on any booking was changed.</p>
+          {reasons}
+          <p className="text-[13px] text-muted-foreground">
+            Only you and Managers can see this file until it is attached.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" size="sm" onClick={onAnother}>
+            Choose Another File
+          </Button>
+          <Button type="button" variant="secondary" size="sm" onClick={() => setPicking('direct')}>
+            Attach To A Booking
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={busy}
+            onClick={() => act(() => dismissDocument(doc.id), 'Removed. The file is deleted.')}
+          >
+            Remove File
+          </Button>
+        </div>
+        {error ? <p className="text-[13px] text-status-danger-fg">{error}</p> : null}
+      </>
+    )
+  }
+
+  return (
+    <Card>
+      <CardContent className="flex flex-col gap-3 p-4 md:p-6">
+        {header}
+        {body}
+      </CardContent>
+    </Card>
+  )
+}
+
+const BUYER_DOCS = Object.keys(DOCUMENT_LABELS) as DocumentKind[]
+
+type Record_ = 'spa_signed' | 'loan_approved' | 'documents_received' | 'loan_agreement_signed' | 'spa_appointment_set'
+const RECORDS: { kind: Record_; label: string }[] = [
+  { kind: 'spa_signed', label: 'Signed SPA' },
+  { kind: 'loan_approved', label: 'Letter Of Offer' },
+  { kind: 'documents_received', label: 'Buyer Document' },
+  { kind: 'loan_agreement_signed', label: 'Loan Agreement Signed' },
+  { kind: 'spa_appointment_set', label: 'SPA Appointment Letter' }
+]
+const DAY = /^\d{4}-\d{2}-\d{2}$/
+
+/** What a document type from the server records on a booking, to preselect the choice. */
+function recordFor(docType: string | null): { kind: Record_; document: DocumentKind | null } | null {
+  if (!docType) return null
+  if (docType === 'signed_spa') return { kind: 'spa_signed', document: null }
+  if (docType === 'letter_of_offer') return { kind: 'loan_approved', document: null }
+  if (docType === 'loan_agreement_signed') return { kind: 'loan_agreement_signed', document: null }
+  if (docType === 'spa_appointment_letter') return { kind: 'spa_appointment_set', document: null }
+  return BUYER_DOCS.includes(docType as DocumentKind)
+    ? { kind: 'documents_received', document: docType as DocumentKind }
+    : null
+}
+
+type LinkBody = { bookingId: string; kind: string; applicationId?: string; document?: string; occurredOn?: string }
+
+/** Lists only the bookings it is given; the user picks one and says what the file records. */
+function AttachPicker({
+  bookings,
+  applications,
+  docType,
+  today,
+  busy,
+  error,
+  onCancel,
+  onAttach
+}: {
+  bookings: Booking[]
+  applications: LoanApplication[]
+  docType: string | null
+  today: string
+  busy: boolean
+  error: string | null
+  onCancel: () => void
+  onAttach: (body: LinkBody) => void
+}) {
+  const preset = recordFor(docType)
+  const [query, setQuery] = useState('')
+  const [bookingId, setBookingId] = useState<string | null>(null)
+  const [kind, setKind] = useState<Record_ | null>(preset?.kind ?? null)
+  const [document, setDocument] = useState<DocumentKind | null>(preset?.document ?? null)
+  const [applicationId, setApplicationId] = useState<string | null>(null)
+  const [date, setDate] = useState('')
+  const q = query.trim().toLowerCase()
+  const shown = bookings.filter((b) => !q || `${b.unit} ${b.buyer.name} ${b.id}`.toLowerCase().includes(q))
+  const banks = applications.filter((a) => a.bookingId === bookingId)
+
+  const ready =
+    !!bookingId &&
+    !!kind &&
+    (kind !== 'loan_approved' || !!applicationId) &&
+    (kind !== 'documents_received' || !!document) &&
+    (kind !== 'spa_appointment_set' || DAY.test(date))
+
+  const field = (
+    id: string,
+    label: string,
+    value: string | null,
+    onChange: (value: string) => void,
+    placeholder: string,
+    options: string[][]
+  ) => (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <Select value={value ?? ''} onValueChange={onChange}>
+        <SelectTrigger id={id} className="w-full">
+          <SelectValue placeholder={placeholder} />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map(([v, l]) => (
+            <SelectItem key={v} value={v}>
+              {l}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )
+
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm font-semibold">Pick The Booking</p>
+      <Input
+        placeholder="Search Unit Or Buyer"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        aria-label="Search bookings"
+      />
+      <ul className="max-h-60 divide-y divide-border overflow-y-auto rounded-md border border-border">
+        {shown.map((b) => (
+          <li key={b.id}>
+            <button
+              type="button"
+              aria-pressed={bookingId === b.id}
+              onClick={() => {
+                setBookingId(b.id)
+                setApplicationId(null)
+              }}
+              className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-accent ${bookingId === b.id ? 'bg-selected' : ''}`}
+            >
+              <span className="font-mono text-[13px]">{b.unit}</span>
+              <span className="min-w-0 flex-1 truncate text-muted-foreground">{b.buyer.name}</span>
+            </button>
+          </li>
+        ))}
+        {shown.length === 0 ? (
+          <li className="px-3 py-2 text-[13px] text-muted-foreground">No booking matches that.</li>
+        ) : null}
+      </ul>
+      {field(
+        'attach-kind',
+        'What Does The File Record?',
+        kind,
+        (v) => setKind(v as Record_),
+        'Choose What It Records',
+        RECORDS.map((r) => [r.kind, r.label])
+      )}
+      {kind === 'loan_approved' ? (
+        bookingId && banks.length === 0 ? (
+          <p className="text-[13px] text-muted-foreground">This booking has no bank application yet.</p>
+        ) : (
+          field(
+            'attach-bank',
+            'Which Bank?',
+            applicationId,
+            setApplicationId,
+            bookingId ? 'Choose The Bank' : 'Pick The Booking First',
+            banks.map((a) => [a.id, a.bank])
+          )
+        )
+      ) : null}
+      {kind === 'documents_received'
+        ? field(
+            'attach-document',
+            'Which Document?',
+            document,
+            (v) => setDocument(v as DocumentKind),
+            'Choose The Document',
+            BUYER_DOCS.map((k) => [k, DOCUMENT_LABELS[k]])
+          )
+        : null}
+      {kind === 'spa_appointment_set' ? (
+        <div className="flex flex-col gap-1">
+          <label htmlFor="appointment-date" className="text-sm font-semibold">
+            Appointment Date
+          </label>
+          <DateField id="appointment-date" label="Appointment Date" value={date} onChange={setDate} today={today} />
+        </div>
+      ) : null}
+      {error ? <p className="text-[13px] text-status-danger-fg">{error}</p> : null}
+      <div className="flex gap-2">
+        <Button
+          type="button"
+          size="sm"
+          disabled={busy || !ready}
+          onClick={() =>
+            onAttach({
+              bookingId: bookingId!,
+              kind: kind!,
+              ...(kind === 'loan_approved' ? { applicationId: applicationId! } : {}),
+              ...(kind === 'documents_received' ? { document: document! } : {}),
+              ...(kind === 'spa_appointment_set' ? { occurredOn: date } : {})
+            })
+          }
+        >
+          Attach
+        </Button>
+        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+    </div>
+  )
+}

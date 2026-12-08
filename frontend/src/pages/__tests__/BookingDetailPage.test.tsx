@@ -23,6 +23,7 @@ vi.mock('@/lib/api', async () => {
     fetchSnapshot: vi.fn(async () => snapshot),
     fetchSignals: vi.fn(async () => fixture.SIGNALS_9001),
     fetchPlaybooks: vi.fn(async () => fixture.RANKING_9001),
+    fetchBookingDocuments: vi.fn(async () => ({ documents: [] })),
     reviewEvent: vi.fn(async () => ({})),
     extractMessage: vi.fn(async () => ({})),
     postMessage: vi.fn(async () => ({ message: {}, extraction: fixture.EXTRACTION_9001, event: null })),
