@@ -212,7 +212,7 @@ describe.skipIf(!TEST_DATABASE_URL)('database integration', () => {
     await deleteDemoData(sql)
     db.forgetSnapshot()
     expect(await sql`select key from meta where key = ${FORECAST_MODEL_KEY}`).toHaveLength(0)
-    await sql`insert into meta (key, value) values (${FORECAST_MODEL_KEY}, ${JSON.stringify(priorModel[0]!.value)}::jsonb)`
+    await sql`insert into meta (key, value) values (${FORECAST_MODEL_KEY}, ${JSON.stringify(priorModel[0]!.value)}::text::jsonb)`
     await addDemoData(sql)
     db.forgetSnapshot()
     expect(await sql`select key from meta where key = ${FORECAST_MODEL_KEY}`).toHaveLength(0)

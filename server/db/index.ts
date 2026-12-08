@@ -450,7 +450,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
           refreshedAt.toISOString(),
           next.toISOString()
         )
-        await tx`insert into meta (key, value) values (${FORECAST_MODEL_KEY}, ${JSON.stringify(aggregate)}::jsonb)
+        await tx`insert into meta (key, value) values (${FORECAST_MODEL_KEY}, ${JSON.stringify(aggregate)}::text::jsonb)
           on conflict (key) do update set value = excluded.value`
         return aggregate
       })
@@ -692,11 +692,11 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
       return rows.length ? jsonb<ProjectSettings>(rows[0]!.value) : null
     },
     async setProjectSettings(settings) {
-      await sql`insert into meta (key, value) values ('project_settings', ${JSON.stringify(settings)}::jsonb)
+      await sql`insert into meta (key, value) values ('project_settings', ${JSON.stringify(settings)}::text::jsonb)
         on conflict (key) do update set value = excluded.value`
     },
     async sessionSecret() {
-      await sql`insert into meta (key, value) values ('session_secret', ${JSON.stringify(crypto.randomUUID() + crypto.randomUUID())}::jsonb)
+      await sql`insert into meta (key, value) values ('session_secret', ${JSON.stringify(crypto.randomUUID() + crypto.randomUUID())}::text::jsonb)
         on conflict (key) do nothing`
       const rows = await sql`select value from meta where key = 'session_secret'`
       return jsonb<string>(rows[0]?.value)
@@ -980,7 +980,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
         await tx`delete from jev_answers where subject_id in ${tx(ids)}`
         await tx`delete from bookings where id in ${tx(ids)}`
         await tx`update imports set undone_at = ${undoneAt}, undone_by = ${undoneBy},
-          removed = ${JSON.stringify(removed)}::jsonb where id = ${id}`
+          removed = ${JSON.stringify(removed)}::text::jsonb where id = ${id}`
         return { removed: ids }
       })
     },
