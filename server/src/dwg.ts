@@ -31,7 +31,7 @@ const BLOCKS_SECTION =
   /(^|\n)[ \t]*0[ \t]*\r?\nSECTION[ \t]*\r?\n[ \t]*2[ \t]*\r?\nBLOCKS[ \t]*\r?(\n[\s\S]*?)\n[ \t]*0[ \t]*\r?\nENDSEC[ \t]*(?:\r?\n|$)/
 const BLOCK_ENTITY = /\n[ \t]*0[ \t]*\r?\nBLOCK[ \t]*\r?\n/
 
-function dropEmptyBlocks(dxf: string): string {
+export function dropEmptyBlocks(dxf: string): string {
   const m = BLOCKS_SECTION.exec(dxf)
   if (!m || BLOCK_ENTITY.test(m[2]!)) return dxf
   return dxf.slice(0, m.index + m[1]!.length) + dxf.slice(m.index + m[0].length)
