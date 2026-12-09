@@ -863,11 +863,13 @@ async function warmEnvironment(gl: THREE.WebGLRenderer, pmrem: THREE.PMREMGenera
 async function buildEnvironment(gl: THREE.WebGLRenderer): Promise<THREE.Texture> {
   const pmrem = new THREE.PMREMGenerator(gl)
   const room = new RoomEnvironment()
-  await warmEnvironment(gl, pmrem, room).catch((error) => console.warn('environment warm-up skipped', error))
-  const texture = pmrem.fromScene(room, 0.04).texture
-  room.dispose()
-  pmrem.dispose()
-  return texture
+  try {
+    await warmEnvironment(gl, pmrem, room).catch((error) => console.warn('environment warm-up skipped', error))
+    return pmrem.fromScene(room, 0.04).texture
+  } finally {
+    room.dispose()
+    pmrem.dispose()
+  }
 }
 
 function useEnvironment(gl: THREE.WebGLRenderer) {
@@ -1095,6 +1097,13 @@ function Room({
   })
   // Steps that must run inside the canvas's frame callback, before its own draw, so they are never shown.
   const queued = useRef<(() => void) | null>(null)
+  const waiting = useRef<(() => void) | null>(null)
+  // Lets a prepare that is waiting for a frame go on (and find it is no longer wanted) when the room goes away.
+  const releaseFrameStep = useCallback(() => {
+    queued.current = null
+    waiting.current?.()
+    waiting.current = null
+  }, [])
   useFrame(() => {
     const step = queued.current
     queued.current = null
@@ -1106,12 +1115,14 @@ function Room({
   const inFrame = useCallback(
     (step: () => void) =>
       new Promise<void>((resolve) => {
+        waiting.current = resolve
         queued.current = () => {
           try {
             step()
           } catch (error) {
             console.warn('room preparation step failed', error)
           } finally {
+            waiting.current = null
             resolve()
           }
         }
@@ -1136,8 +1147,9 @@ function Room({
       })
     return () => {
       alive = false
+      releaseFrameStep()
     }
-  }, [shell, furniture, expected, gl, scene, camera, lights, inFrame, keepers, spec.key])
+  }, [releaseFrameStep, shell, furniture, expected, gl, scene, camera, lights, inFrame, keepers, spec.key])
 
   const flatShell = (
     <>
@@ -1237,28 +1249,17 @@ export default function UnitInterior(props: UnitInteriorProps) {
   const [rooms, setRooms] = useState<Spec[]>([])
   const [live, setLive] = useState<string | null>(null)
   const liveRef = useRef<string | null>(null)
-  // The room the viewer asked for last; a room that finishes after the viewer moved on must not take over.
+  // The room the viewer asked for last; a room that finishes after the viewer moved on must not take over, but is remembered
+  // (while it is still mounted) so asking for it again shows it at once.
   const wanted = useRef<string | null>(null)
-  useEffect(() => {
-    if (!spec || !envReady) return
-    wanted.current = spec.key
-    // A transition lets React build the room in slices between frames instead of one long task.
-    startTransition(() =>
-      setRooms((r) =>
-        spec.key === liveRef.current
-          ? r.filter((x) => x.key === spec.key)
-          : r.some((x) => x.key === spec.key)
-            ? r.filter((x) => x.key === liveRef.current || x.key === spec.key)
-            : [...r.filter((x) => x.key === liveRef.current), spec]
-      )
-    )
-  }, [spec, envReady])
+  const finished = useRef(new Set<string>())
   const ready = useRef(props.onReady)
   useEffect(() => {
     ready.current = props.onReady
   })
   const roomReady = useCallback(
     (done: string) => {
+      finished.current.add(done)
       if (done !== wanted.current) return
       const first = liveRef.current === null
       liveRef.current = done
@@ -1269,6 +1270,29 @@ export default function UnitInterior(props: UnitInteriorProps) {
     },
     [invalidate]
   )
+  useEffect(() => {
+    finished.current.forEach((key) => {
+      if (!rooms.some((r) => r.key === key)) finished.current.delete(key)
+    })
+  }, [rooms])
+  useEffect(() => {
+    if (!spec || !envReady) return
+    wanted.current = spec.key
+    if (spec.key !== liveRef.current && finished.current.has(spec.key)) {
+      roomReady(spec.key)
+      return
+    }
+    // A transition lets React build the room in slices between frames instead of one long task.
+    startTransition(() =>
+      setRooms((r) =>
+        spec.key === liveRef.current
+          ? r.filter((x) => x.key === spec.key)
+          : r.some((x) => x.key === spec.key)
+            ? r.filter((x) => x.key === liveRef.current || x.key === spec.key)
+            : [...r.filter((x) => x.key === liveRef.current), spec]
+      )
+    )
+  }, [spec, envReady, roomReady])
   // While a room is being prepared the scene keeps drawing, so any stall shows up as a missed frame.
   const preparing = useRef(true)
   useEffect(() => {
