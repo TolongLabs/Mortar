@@ -185,7 +185,7 @@ jobs:
         run: |
           docker run --rm --volume "$RUNNER_TEMP/dwg:/out" mortar-dwg:ci sh -c '
             /src/programs/dwg2dxf -v2 -y -o /tmp/rt.dxf /out/layout-a.dwg 2>&1 | tail -30; echo "exit $?"
-            ls -l /tmp/rt.dxf; grep -c LWPOLYLINE /tmp/rt.dxf; grep -A1 "^  8$\|^8$" /tmp/rt.dxf | sort | uniq -c | head; head -40 /tmp/rt.dxf' || true
+            ls -l /tmp/rt.dxf; grep -c LWPOLYLINE /tmp/rt.dxf; grep -A1 "^  8$\|^8$" /tmp/rt.dxf | sort | uniq -c | head; echo ===BEGIN; cat /tmp/rt.dxf; echo ===END' || true
       - name: Start the image with the live memory limit and no swap
         run: |
           docker run --detach --name mortar --network host --memory 512m --memory-swap 512m \
