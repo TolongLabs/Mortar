@@ -5,7 +5,7 @@ import { join } from 'node:path'
 /** A `dwg2dxf` run is cut off after this long. */
 export const DWG_TIMEOUT_MS = 20_000
 /** The DXF a conversion may produce; a bigger one is never read into the server. */
-export const MAX_DXF_OUTPUT_BYTES = 25 * 1024 * 1024
+export const MAX_DXF_OUTPUT_BYTES = 25_000_000
 /** Virtual memory for one `dwg2dxf`, in kB (`ulimit -v`). */
 const MEMORY_LIMIT_KB = 256 * 1024
 /** LibreDWG exit codes from 128 up are critical errors; lower ones are warnings with usable output. */
