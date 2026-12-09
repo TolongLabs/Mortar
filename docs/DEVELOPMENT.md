@@ -85,7 +85,7 @@ bun run --filter @mortar/jev typecheck
 
 - Prettier settings live in `.prettierrc.json` (120 print width, single quotes, no semicolons, no trailing commas). Run `bun run format` before committing.
 - Markdown documents follow [markdown-style.md](/docs/agents/markdown-style.md) (one line per paragraph, `Contents:` list, sentence case headings, explicit `/docs/...` cross-folder links).
-- `bun run house-style` runs `scripts/house-style.ts` and fails on any em dash or emoji outside `bun.lock`, `graphify-out/`, `.agents/skills/`, `.claude/skills/`, `docs/source/`, and `.html`/`.pdf` files in `docs/demo/`.
+- `bun run house-style` runs `scripts/house-style.ts` and fails on any em dash or emoji outside `bun.lock`, `graphify-out/`, `.agents/skills/`, `.claude/skills/`, `docs/research/source/`, and `.html`/`.pdf` files in `docs/demo/`.
 
 ## The floor guard
 
@@ -121,7 +121,7 @@ To refresh `server/fixtures/jev-cache.json` against the TypeSafe API, set `TYPES
 bun run jev:precompute
 ```
 
-`packages/jev/scripts/precompute.ts` runs up to 120 calls covering fixture message extractions, story signals/next action/default-query playbooks, and next actions for up to 25 stalled generated bookings.
+`packages/jev/scripts/precompute.ts` makes the calls `precomputeSteps` lists (`packages/jev/src/precomputePlan.ts`): fixture message extractions, story signals, next action and default-query playbooks, and next actions for up to 25 stalled generated bookings. With `JEV_PROXY_URL` set it calls the local model proxy, otherwise TypeSafe with `TYPESAFE_API_KEY`. It retries a failed call once and writes nothing unless every call returns a live answer. `packages/jev/src/precomputePlan.test.ts` fails when the file no longer holds an exact-hash answer for each call, so run the script again after a change to stall wording, a question or the demo dataset.
 
 ## Ask Mortar AI locally
 

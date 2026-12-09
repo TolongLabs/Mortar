@@ -26,7 +26,7 @@ Render uses a build filter that ignores `docs/**` and `**/*.md`, so a commit tha
 
 ## Render service settings
 
-The live demo runs as a single Render web service, `mortar-server`, built from the root `Dockerfile` (`oven/bun:1.3.14-alpine` build and runtime stages). One Bun process (`bun server/src/index.ts`) serves both `/api/*` and the compiled `frontend/dist` assets on port `8080`.
+The live demo runs as a single Render web service, `mortar-server`, built from the root `Dockerfile` (`oven/bun:1.4.2-alpine` build and runtime stages). One Bun process (`bun server/src/index.ts`) serves both `/api/*` and the compiled `frontend/dist` assets on port `8080`.
 
 | Setting                    | Value                                                                                             |
 | -------------------------- | ------------------------------------------------------------------------------------------------- |
@@ -39,6 +39,8 @@ The live demo runs as a single Render web service, `mortar-server`, built from t
 | GitHub access              | Render's GitHub App in the TolongLabs organization must list `Mortar` under its repository access |
 | Build filter ignored paths | `docs/**`, `**/*.md`                                                                              |
 | Health check path          | `/api/health`                                                                                     |
+
+The root `render.yaml` records these settings and the names of the environment variables. The service is not synced from that file, so the dashboard stays the authority: change both in the same pull request.
 
 On startup, `server/src/index.ts` runs `applySchema` (`server/db/schema.sql`) idempotently before serving traffic.
 
