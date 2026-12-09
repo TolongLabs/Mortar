@@ -206,7 +206,7 @@ export function ConversionReport({
             {result ? (
               <>
                 <ChartBlock title="Intake">
-                  <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 lg:grid-cols-1">
                     <div className="flex min-w-0 flex-col gap-1.5">
                       <Label htmlFor={fromId}>Booked From</Label>
                       <DateField
