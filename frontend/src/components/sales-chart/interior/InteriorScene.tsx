@@ -874,6 +874,12 @@ function useEnvironment(gl: THREE.WebGLRenderer) {
   return env
 }
 
+/** Turns the automatic shadow-map redraw on or off; `once` asks for one redraw on the next frame. */
+function shadowUpdates(gl: THREE.WebGLRenderer, auto: boolean, once = false) {
+  gl.shadowMap.autoUpdate = auto
+  if (once) gl.shadowMap.needsUpdate = true
+}
+
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
 
 /** Every texture a group's materials hold. */
@@ -1227,7 +1233,18 @@ export default function UnitInterior(props: UnitInteriorProps) {
   })
   useFrame(() => {
     if (preparing.current) invalidate()
+    // While the camera walks in nothing that casts a shadow moves: draw the shadow map once at the reveal, then reuse it.
+    shadowUpdates(gl, !(shown && props.walking.current))
   })
+  useEffect(() => {
+    if (shown) shadowUpdates(gl, false, true)
+  }, [shown, gl])
+  useEffect(
+    () => () => {
+      shadowUpdates(gl, true)
+    },
+    [gl]
+  )
   const lights = useRef<THREE.Group>(null)
   useEffect(() => invalidate(), [invalidate, rooms, live, shown])
   // Once the viewer really leaves: free every model this visit loaded and forget it.
