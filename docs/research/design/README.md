@@ -16,17 +16,17 @@ Contents:
 
 ## Sources
 
-| Page                                        | Source                                       | What it is                                                      |
-| ------------------------------------------- | -------------------------------------------- | --------------------------------------------------------------- |
-| [Interface skills](jakubkrehel-skills.md)   | github.com/jakubkrehel/skills                | Agent skills with exact values for UI, type, colour and motion  |
-| [MotionSites](motionsites.md)               | motionsites.ai, free tier                    | Prompts that rebuild cinematic landing pages, plus free lessons |
-| [Canvas UI](canvas-ui.md)                   | canvasui.dev/components                      | 35 WebGL and WebGPU effects that run over live HTML             |
-| [Jakub Antalik](jakub-antalik.md)           | jakubantalik.com                             | A portfolio with a panel that becomes a bottom sheet on mobile  |
-| [Its Hover](itshover.md)                    | itshover.com/icons                           | 263 hover-animated React icons                                  |
-| [Iconsax](iconsax.md)                       | app.iconsax.io, free tier                    | 7,140 free icons in six styles                                  |
-| [Isocons](isocons.md)                       | isocons.app                                  | About 1,000 isometric line icons                                |
-| [Hugeicons](hugeicons.md)                   | hugeicons.com/icons/stroke-rounded, free     | About 6,000 free Stroke Rounded icons                           |
-| [Landing video pipeline](video-pipeline.md) | gemini.google.com, geminiwatermarkremover.io | Making the landing footage and removing the visible mark        |
+| Page                                              | Source                                       | What it is                                                      |
+| ------------------------------------------------- | -------------------------------------------- | --------------------------------------------------------------- |
+| [Interface skills](skills/jakubkrehel-skills.md)  | github.com/jakubkrehel/skills                | Agent skills with exact values for UI, type, colour and motion  |
+| [MotionSites](motion/motionsites.md)              | motionsites.ai, free tier                    | Prompts that rebuild cinematic landing pages, plus free lessons |
+| [Canvas UI](motion/canvas-ui.md)                  | canvasui.dev/components                      | 35 WebGL and WebGPU effects that run over live HTML             |
+| [Jakub Antalik](motion/jakub-antalik.md)          | jakubantalik.com                             | A portfolio with a panel that becomes a bottom sheet on mobile  |
+| [Its Hover](icons/itshover.md)                    | itshover.com/icons                           | 263 hover-animated React icons                                  |
+| [Iconsax](icons/iconsax.md)                       | app.iconsax.io, free tier                    | 7,140 free icons in six styles                                  |
+| [Isocons](icons/isocons.md)                       | isocons.app                                  | About 1,000 isometric line icons                                |
+| [Hugeicons](icons/hugeicons.md)                   | hugeicons.com/icons/stroke-rounded, free     | About 6,000 free Stroke Rounded icons                           |
+| [Landing video pipeline](video/video-pipeline.md) | gemini.google.com, geminiwatermarkremover.io | Making the landing footage and removing the visible mark        |
 
 ## What the landing page needs
 
@@ -73,15 +73,15 @@ Rules to apply, from `better-ui`:
 
 Each of the four requested techniques, with the recipe to start from:
 
-| Technique     | Start from                                                                             | Source                                                     |
-| ------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| Sticky scroll | Pinned stage plus scroll-scrubbed video drawn to canvas, with a lerp of 0.12 per frame | [MotionSites lesson](motionsites.md#scroll-scrubbed-video) |
-| Sticky scroll | Canvas UI Laser, Particle Scroll or Bend over live HTML                                | [Canvas UI](canvas-ui.md#scroll-driven-effects)            |
-| Drawer layers | Bottom sheet: `translateY(100%)` to `0`, 0.4 s `cubic-bezier(0.32, 0.72, 0, 1)`        | [Jakub Antalik](jakub-antalik.md#the-drawer)               |
-| Drawer layers | Canvas UI Peel, which peels the page back to reveal a layer underneath                 | [Canvas UI](canvas-ui.md#peel)                             |
-| Parallax      | Sky, title, then foreground layers moving 0% to 8% while the title stays put           | [MotionSites lesson](motionsites.md#layered-parallax-hero) |
-| Three.js      | Image to multi-view to GLB, then Three.js with tone mapping                            | [MotionSites lesson](motionsites.md#threejs-scroll-scene)  |
-| Three.js      | Canvas UI Glass Object or Particle Object, which work in every browser                 | [Canvas UI](canvas-ui.md#threejs-objects)                  |
+| Technique     | Start from                                                                             | Source                                                            |
+| ------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Sticky scroll | Pinned stage plus scroll-scrubbed video drawn to canvas, with a lerp of 0.12 per frame | [MotionSites lesson](motion/motionsites.md#scroll-scrubbed-video) |
+| Sticky scroll | Canvas UI Laser, Particle Scroll or Bend over live HTML                                | [Canvas UI](motion/canvas-ui.md#scroll-driven-effects)            |
+| Drawer layers | Bottom sheet: `translateY(100%)` to `0`, 0.4 s `cubic-bezier(0.32, 0.72, 0, 1)`        | [Jakub Antalik](motion/jakub-antalik.md#the-drawer)               |
+| Drawer layers | Canvas UI Peel, which peels the page back to reveal a layer underneath                 | [Canvas UI](motion/canvas-ui.md#peel)                             |
+| Parallax      | Sky, title, then foreground layers moving 0% to 8% while the title stays put           | [MotionSites lesson](motion/motionsites.md#layered-parallax-hero) |
+| Three.js      | Image to multi-view to GLB, then Three.js with tone mapping                            | [MotionSites lesson](motion/motionsites.md#threejs-scroll-scene)  |
+| Three.js      | Canvas UI Glass Object or Particle Object, which work in every browser                 | [Canvas UI](motion/canvas-ui.md#threejs-objects)                  |
 
 Rules that hold across all of them:
 
@@ -92,7 +92,7 @@ Rules that hold across all of them:
 
 ## Video
 
-Gemini's Videos tool on the team's Pro account produced a 1280x720 clip, ten seconds long, with sound and a small four-point sparkle in the bottom-right corner. The watermark remover's CLI takes a file path directly, which suits agents better than the browser page's file picker. The full pipeline, including prompt shape and the scroll-scrub encoding, is in [Landing video pipeline](video-pipeline.md).
+Gemini's Videos tool on the team's Pro account produced a 1280x720 clip, ten seconds long, with sound and a small four-point sparkle in the bottom-right corner. The watermark remover's CLI takes a file path directly, which suits agents better than the browser page's file picker. The full pipeline, including prompt shape and the scroll-scrub encoding, is in [Landing video pipeline](video/video-pipeline.md).
 
 ## Constraints from our stack
 
@@ -109,4 +109,3 @@ Gemini's Videos tool on the team's Pro account produced a 1280x720 clip, ten sec
 ## See also
 
 - [Product requirements](/docs/PRD.md): FR-30 to FR-33 and NFR-7.
-- [Launch application design](/docs/references/launch-application-design.md)

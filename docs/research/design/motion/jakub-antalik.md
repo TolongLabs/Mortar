@@ -158,6 +158,6 @@ Its commands are `transitions reveal` to list, `review` to audit ad-hoc duration
 
 ## See also
 
-- [Design research](README.md)
-- [Canvas UI](canvas-ui.md#peel), for a WebGL alternative to a drawer
+- [Design research](/docs/research/design/README.md)
+- [Canvas UI](/docs/research/design/motion/canvas-ui.md#peel), for a WebGL alternative to a drawer
 - [Transitions.dev](https://transitions.dev/)

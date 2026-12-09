@@ -598,7 +598,7 @@ Every rate and threshold used across the simulation, financing-risk evaluation, 
 - [Company Brain Concept](research/company-brain/README.md): platform concept, open-source tools analysis, and pilot design.
 - [Front-End Simulation](research/company-brain/simulation.md): simulation scope, seed values, and presentation principles.
 - [Practitioner Survey Findings](research/practitioner-survey/README.md): survey evidence ranking loan rejection as the primary leakage cause (n = 8).
-- [Problem Statement](source/problem-statement.md): the original Chin Hin challenge brief.
+- [Problem Statement](research/source/problem-statement.md): the original Chin Hin challenge brief.
 - [Project Overview](/README.md): architecture, stack summary, and repository structure.
 
 ## Sources

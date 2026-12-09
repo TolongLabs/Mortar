@@ -40,7 +40,7 @@ Routes (`frontend/src/App.tsx`):
 
 ## Stack and workspaces
 
-Bun workspaces (`packageManager`: `bun@1.3.14` in `package.json`): `frontend`, `server`, `packages/core`, `packages/jev`.
+Bun workspaces (`packageManager`: `bun@1.4.2` in `package.json`): `frontend`, `server`, `packages/core`, `packages/jev`.
 
 - `frontend/`: React 19 + Vite 6 + Tailwind 4 + shadcn/ui (Radix) + react-router 7 + recharts + three.js / React Three Fiber (`SalesChartBuilding`).
 - `server/`: Bun HTTP server (`Bun.serve`) serving `/api/*` and `frontend/dist`, backed by Postgres (`SQL` from `bun`), Google Gemini (`server/src/assistant/`, document AI backup), and document extraction (`unpdf`, `mammoth`, `tesseract.js`).

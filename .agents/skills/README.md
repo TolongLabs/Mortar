@@ -18,10 +18,13 @@ Most skills here are installed from skills.sh and pinned in `skills-lock.json`; 
 | `principles`                  | model or `/principles`              | choosing a data shape or types, wiring validation, writing a test, debugging, sequencing a change, reviewing a diff |
 | `blast-radius`                | model or `/blast-radius`            | "what could this break" for a small diff you don't trust                                                             |
 | `no-comments`                 | model or `/no-comments`             | before review; spawns the `comment-sicko` agent                                                                      |
-| `create-verification-skill`   | `/create-verification-skill` only   | generating this repo's own `verify` skill, which does not exist yet                                                  |
-| `maintain-verification-skill` | `/maintain-verification-skill` only | the verify skill's feature map has drifted from the app                                                              |
+| `create-verification-skill` | `/create-verification-skill` only | generating this repo's own `verify` skill, which Mortar does not have |
+| `maintain-verification-skill` | `/maintain-verification-skill` only | a `verify` skill's feature map has drifted from the app |
+| `observability-and-instrumentation` | model or `/observability-and-instrumentation` | adding logging or health reporting, or diagnosing a production unknown                                     |
+| `shipping-and-launch`         | model or `/shipping-and-launch`     | pre-merge checks, live demo rollback, demo data reset                                                                |
+| `security-and-hardening`      | model or `/security-and-hardening`  | input, sessions, access, uploads, or AI calls that need hardening                                                    |
 
-Where each came from, and every local change, is recorded in `.pstack-provenance`. Update it when you change a vendored skill.
+Where each came from, and every local change, is recorded in `.pstack-provenance` (the first five) and `.addyosmani-provenance` (the last three). Update the matching file when you change a vendored skill.
 
 ## Adding A Skill
 
