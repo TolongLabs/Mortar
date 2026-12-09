@@ -19,7 +19,8 @@ The camera moves from the click, driven from the tower chunk, while the interior
 ## Consequences
 
 - No frame gap above 100 ms from the first moving frame to the settled pose on the measured Intel iGPU, for a first and a second unit.
-- The camera is never frozen waiting for the room: the clock slows to a creep before the reveal point (`HOLD_MS`) and the walk is stretched, not cut, on a slow machine.
+- The camera is never frozen waiting for the room: the clock slows to a creep before the reveal point (`HOLD_MS`) and the walk is stretched, not cut, on a slow machine; after a late reveal it catches up at up to 1.3 times the pace.
+- The shadow map is drawn once at the reveal and reused while the camera walks in, then redraws every frame again.
 - The environment warm-up depends on private fields of the pinned three.js version and needs a look when three is upgraded.
 - Swapping Bare and Renovated prepares the new room behind the old one and swaps them in one commit.
 - Nothing is warmed at idle and the phone tier takes the same path with its lighter assets.
