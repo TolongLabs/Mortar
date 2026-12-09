@@ -159,7 +159,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/dwg"
           docker run --rm --volume "$PWD/docs/cad/samples:/samples:ro" --volume "$RUNNER_TEMP/dwg:/out" mortar-dwg:ci sh -c '
             set -e
-            dxf2dwg -y -o /out/layout-a.dwg /samples/layout-a.dxf
+            /src/programs/dxf2dwg -y -o /out/layout-a.dwg /samples/layout-a.dxf
             cp /src/test/test-data/example_2018.dwg /out/autocad2018.dwg
             cp /src/test/test-data/2018/Dynblocks.dwg /out/large.dwg
             chmod a+r /out/*'
