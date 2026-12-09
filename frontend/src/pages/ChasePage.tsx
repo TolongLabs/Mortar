@@ -597,7 +597,7 @@ function AdminToday() {
                   selection={{
                     allSelected: allPageSelected,
                     someSelected: somePageSelected,
-                    disabled: bulkBusy,
+                    disabled: bulkBusy || pageSelectableIds.length === 0,
                     onToggleAll: (checked) => {
                       if (!bulkBusy) toggleAll(pageSelectableIds, checked)
                     }
@@ -941,7 +941,7 @@ function ManagerToday() {
                   selection={{
                     allSelected: allPageSelected,
                     someSelected: somePageSelected,
-                    disabled: sending,
+                    disabled: sending || pageSelectableIds.length === 0,
                     onToggleAll: (checked) => {
                       if (!sending) toggleAll(pageSelectableIds, checked)
                     }

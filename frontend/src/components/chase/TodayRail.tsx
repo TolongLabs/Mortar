@@ -429,7 +429,7 @@ export function YourTasks({
           selection={{
             allSelected,
             someSelected,
-            disabled: closingBatch,
+            disabled: closingBatch || pageSelectableIds.length === 0,
             onToggleAll: (checked) => {
               if (!closingBatch) toggleAll(pageSelectableIds, checked)
             }
@@ -867,7 +867,7 @@ export function FollowUpsSent({
           selection={{
             allSelected,
             someSelected,
-            disabled: sending,
+            disabled: sending || pageSelectableIds.length === 0,
             onToggleAll: (checked) => {
               if (!sending) toggleAll(pageSelectableIds, checked)
             }
