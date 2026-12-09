@@ -1,8 +1,8 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { type Snapshot } from '@mortar/core'
-import { PersonaProvider, PERSONAS } from '@/lib/persona'
+import { DEMO_PROFILES, type Snapshot } from '@mortar/core'
+import { PersonaProvider } from '@/lib/persona'
 import { booking, snapshot } from './mockSnapshot'
 
 const SNAP: Snapshot = snapshot({
@@ -76,12 +76,22 @@ for (const observer of ['ResizeObserver', 'IntersectionObserver'] as const) {
   )
 }
 
-function renderPage(profile = 'sales-nurul-aina') {
+function CurrentLocation() {
+  const { search } = useLocation()
+  return (
+    <output aria-label="Query String" role="note">
+      {search}
+    </output>
+  )
+}
+
+function renderPage(profile = 'sales-nurul-aina', entry = '/forecast') {
   window.localStorage.setItem('mortar.profile', profile)
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[entry]}>
       <PersonaProvider>
         <ForecastPage />
+        <CurrentLocation />
       </PersonaProvider>
     </MemoryRouter>
   )
@@ -111,35 +121,38 @@ describe('ForecastPage', () => {
     refreshCalls = 0
   })
 
-  it('shows the dataset cutoff, three forecast tiles, and five fixed documents', () => {
+  it('shows the records date and opens Signing Outlook in the workspace', () => {
     renderPage()
     expect(screen.getByRole('heading', { level: 1, name: 'Forecast' })).toBeTruthy()
-    expect(screen.getByText('SPA signing outlook from recorded bookings as of 18 Sep 2026.')).toBeTruthy()
-    expect(screen.getAllByText('Estimated SPAs By Booking Day 30').length).toBeGreaterThan(0)
-    expect(screen.getByText('Estimated Signing Range')).toBeTruthy()
+    expect(screen.getByText('Records To 18 Sep 2026')).toBeTruthy()
+    expect(screen.getByText('Expected SPAs By Day 30')).toBeTruthy()
+    expect(screen.getByText('Likely Range')).toBeTruthy()
     expect(screen.getByText('Bookings In The Estimate')).toBeTruthy()
-    expect(screen.queryByText('Eligible bookings')).toBeNull()
-
-    const chips = screen.getByRole('group', { name: 'Choose a forecast document' })
+    const rail = screen.getByRole('navigation', { name: 'Reports' })
+    expect(within(rail).getAllByRole('button')).toHaveLength(5)
     expect(
-      within(chips)
-        .getAllByRole('button')
-        .map((button) => button.textContent)
-    ).toEqual(documentTitles)
-    expect(screen.getByRole('group', { name: 'Forecast documents' })).toBeTruthy()
-    expect(screen.queryByRole('tab')).toBeNull()
+      within(rail)
+        .getByRole('button', { name: /Signing Outlook/ })
+        .getAttribute('aria-current')
+    ).toBe('true')
+    expect(screen.getByRole('region', { name: 'Signing Outlook' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: /Bookings/ })).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('keeps all five reports available to every forecast persona', () => {
-    for (const { id } of PERSONAS) {
+    const labels = {
+      manager: 'All Bookings',
+      'sales-admin': 'Your Bookings',
+      'loan-admin': 'Bookings Assigned To You',
+      'legal-admin': 'Bookings Assigned To You'
+    }
+
+    for (const { id, persona } of DEMO_PROFILES) {
       const { unmount } = renderPage(id)
-      const chips = screen.getByRole('group', { name: 'Choose a forecast document' })
-      expect(
-        within(chips)
-          .getAllByRole('button')
-          .map((button) => button.textContent)
-      ).toEqual(documentTitles)
+      const rail = screen.getByRole('navigation', { name: 'Reports' })
+      expect(within(rail).getAllByRole('button')).toHaveLength(5)
+      expect(screen.getByText(labels[persona])).toBeTruthy()
       unmount()
     }
   })
@@ -159,24 +172,20 @@ describe('ForecastPage', () => {
     })
 
     renderPage()
-    expect(screen.getByText('SPA signing outlook from recorded bookings as of 18 Sep 2026.')).toBeTruthy()
-    const scope = screen.getByText(
-      (_, element) =>
-        element?.tagName === 'P' &&
-        element.textContent?.includes('Your accessible bookings appear in the report case rows.') === true &&
-        element.textContent.includes('Project-wide historical rates use records through 16 Sep 2026.')
-    )
-    const reports = screen.getByRole('group', { name: 'Forecast documents' })
-    expect(scope.compareDocumentPosition(reports) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
+    expect(screen.getByText('Records To 18 Sep 2026')).toBeTruthy()
+    const rail = screen.getByRole('navigation', { name: 'Reports' })
+    expect(
+      within(rail).getByText('Rates use project-wide history to 16 Sep 2026. Case rows show your bookings only.')
+    ).toBeTruthy()
   })
 
   it('shows unavailable forecast figures without hiding operational reports', () => {
     current = snapshot({ bookings: [booking('BK-NO-HISTORY')], applications: [], events: [] })
 
     renderPage()
-    expect(screen.getByRole('status').textContent).toMatch(/estimate is unavailable/i)
-    expect(screen.getByRole('button', { name: 'Signing Outlook' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Approved, Awaiting SPA' })).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toMatch(/needs more resolved booking history/i)
+    expect(screen.getByRole('button', { name: /Signing Outlook/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Approved, Awaiting SPA/ })).toBeTruthy()
   })
 
   it('keeps supported zero separate from unavailable history', () => {
@@ -204,44 +213,37 @@ describe('ForecastPage', () => {
 
     renderPage()
     expect(screen.queryByRole('status')).toBeNull()
-    expect(screen.getAllByText('Estimated SPAs By Booking Day 30')[0]?.parentElement?.textContent).toContain('0')
-    expect(screen.getByText('Estimated Signing Range').parentElement?.textContent).toContain('0 – 0')
+    expect(screen.getAllByText('Expected SPAs By Day 30')[0]?.parentElement?.textContent).toContain('0')
+    expect(screen.getByText('Likely Range').parentElement?.textContent).toContain('0 – 0')
   })
 
-  it('opens a report in the document dialog and restores focus after Escape', async () => {
-    renderPage()
-    fireEvent.click(screen.getByRole('button', { name: 'Conversion And Turnaround' }))
-    const trigger = screen.getByRole('button', { name: 'Open Document' })
-    trigger.focus()
+  it('writes the selected report to the URL and shows it in place', () => {
+    renderPage('sales-nurul-aina', '/forecast?keep=1')
+    const trigger = screen.getByRole('button', { name: /Conversion And Turnaround/ })
     fireEvent.click(trigger)
-    const dialog = screen.getByRole('dialog')
-    expect(within(dialog).getByRole('heading', { name: 'Conversion And Turnaround' })).toBeTruthy()
-    expect(within(dialog).getByText('Signed / Known Outcome')).toBeTruthy()
-    fireEvent.keyDown(dialog, { key: 'Escape' })
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(document.activeElement).toBe(trigger)
+    expect(screen.getByRole('note').textContent).toBe('?keep=1&report=conversion')
+    const pane = screen.getByRole('region', { name: 'Conversion And Turnaround' })
+    expect(within(pane).getByText('Signed / Known Outcome')).toBeTruthy()
+    expect(trigger.getAttribute('aria-current')).toBe('true')
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('moves through all five reports with the stack buttons and arrow keys', () => {
-    renderPage()
-    const stack = screen.getByRole('group', { name: 'Forecast documents' })
-    expect(within(stack).getByText('Document 1 Of 5')).toBeTruthy()
-    fireEvent.click(screen.getAllByRole('button', { name: 'Next document' })[0]!)
-    expect(within(stack).getByText('Document 2 Of 5')).toBeTruthy()
-    fireEvent.keyDown(stack, { key: 'ArrowLeft' })
-    fireEvent.keyDown(stack, { key: 'ArrowLeft' })
-    expect(within(stack).getByText('Document 5 Of 5')).toBeTruthy()
+  it('falls back to Signing Outlook for an unknown report', () => {
+    renderPage('sales-nurul-aina', '/forecast?report=missing')
+    expect(screen.getByRole('region', { name: 'Signing Outlook' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Signing Outlook/ }).getAttribute('aria-current')).toBe('true')
+    expect(screen.getByRole('note').textContent).toBe('?report=missing')
   })
 
-  it('sends each fixed document to its canonical Ask MortarAI question', () => {
+  it("sends each selected report's canonical Ask Mortar AI question", () => {
     const asked: string[] = []
     const listen = (event: Event) => asked.push((event as CustomEvent<{ question: string }>).detail.question)
     window.addEventListener('mortar:ask', listen)
     renderPage()
 
     for (let index = 0; index < documentTitles.length; index += 1) {
-      fireEvent.click(screen.getByRole('button', { name: documentTitles[index]! }))
-      fireEvent.click(screen.getAllByRole('button', { name: 'Ask Mortar AI' })[0]!)
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(documentTitles[index]!) }))
+      fireEvent.click(screen.getByRole('button', { name: 'Ask Mortar AI' }))
     }
 
     window.removeEventListener('mortar:ask', listen)
@@ -252,7 +254,7 @@ describe('ForecastPage', () => {
     currentError = 'The server could not be reached.'
     renderPage()
     expect(screen.getByRole('alert').textContent).toMatch(/showing the last loaded data/i)
-    expect(screen.getByRole('button', { name: 'Lost Bookings' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Lost Bookings/ })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Try Again' }))
     expect(refreshCalls).toBe(1)
   })

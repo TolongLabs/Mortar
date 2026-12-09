@@ -60,22 +60,21 @@ const events = [
   event('E6', 'BK-WD', 'lapsed', '2026-10-31')
 ]
 
-function lostDialog() {
+function lostPane() {
   const insights = forecastInsights({ bookings, applications: [], events }, AS_OF)
   render(
     <MemoryRouter>
       <ForecastReports insights={insights} />
     </MemoryRouter>
   )
-  fireEvent.click(screen.getByRole('button', { name: 'Lost Bookings' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Open Document' }))
-  return screen.getByRole('dialog')
+  fireEvent.click(screen.getByRole('button', { name: /Lost Bookings/ }))
+  return screen.getByRole('region', { name: 'Lost Bookings' })
 }
 
 describe('Lost Bookings shows confirmed exit causes and inventory days held (A41)', () => {
   it('ranks the confirmed causes with their counts', () => {
-    const dialog = lostDialog()
-    const text = dialog.textContent ?? ''
+    const pane = lostPane()
+    const text = pane.textContent ?? ''
     expect(text).toContain('Loan Rejected')
     expect(text).toContain('Buyer Withdrew')
     // The more common cause is listed first.
@@ -83,23 +82,23 @@ describe('Lost Bookings shows confirmed exit causes and inventory days held (A41
   })
 
   it('states the total unit-days held off market and the median days to exit', () => {
-    const dialog = lostDialog()
-    const text = dialog.textContent ?? ''
+    const pane = lostPane()
+    const text = pane.textContent ?? ''
     // 10 + 20 + 30 = 60 unit-days, median 20 days: the figure sits beside its label.
     expect(text).toMatch(/unit-days held off market[^0-9]{0,30}\b60\b|\b60\b[^.]{0,20}unit-days held off market/i)
     expect(text).toMatch(/median days to exit[^0-9]{0,30}\b20\b|\b20\b[^.]{0,20}median days to exit/i)
   })
 
   it('adds a Cause column and each exited booking row names its cause', () => {
-    const dialog = lostDialog()
-    expect(within(dialog).getByRole('columnheader', { name: 'Cause' })).toBeTruthy()
-    const row = within(dialog).getByRole('link', { name: 'A-01-03' }).closest('tr')!
+    const pane = lostPane()
+    expect(within(pane).getByRole('columnheader', { name: 'Cause' })).toBeTruthy()
+    const row = within(pane).getByRole('link', { name: 'A-01-03' }).closest('tr')!
     expect(within(row).getByText('Buyer Withdrew')).toBeTruthy()
   })
 
   it('keeps the statement that this is not recognized revenue lost, and forecasts no recovery', () => {
-    const dialog = lostDialog()
-    expect(within(dialog).getByText(/not recognized revenue lost or permanent stock loss/i)).toBeTruthy()
-    expect(dialog.textContent).toMatch(/no recoverable money or units are forecast/i)
+    const pane = lostPane()
+    expect(within(pane).getByText(/not recognized revenue lost or permanent stock loss/i)).toBeTruthy()
+    expect(pane.textContent).toMatch(/no recoverable money or units are forecast/i)
   })
 })
