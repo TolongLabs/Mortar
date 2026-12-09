@@ -14,7 +14,7 @@ RUN bun run build
 
 # LibreDWG (GPL-3.0) turns an uploaded DWG into DXF. It has no Alpine package, so it is built from a pinned
 # release tarball. The server only ever runs the finished `dwg2dxf` as a separate process; see
-# docs/decisions/0031-libredwg-separate-process.md.
+# docs/decisions/0032-libredwg-separate-process.md.
 FROM oven/bun:1.4.2-alpine AS dwg
 ARG LIBREDWG_VERSION=0.15
 ARG LIBREDWG_SHA256=fa24ad4798fcb68ac3432bc6658f037a58d094bde764fa2ca32d86a25266b48d

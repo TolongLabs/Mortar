@@ -152,11 +152,11 @@ export function LayoutsCard() {
             Layouts
             <InfoTooltip
               label="About Layouts"
-              text="Upload A DXF Per Layout. Mortar Raises Walls, Doors And Windows Into 3D."
+              text="Upload A DXF Or DWG Per Layout. Mortar Raises Walls, Doors And Windows Into 3D."
             />
           </h2>
           <p className="text-[13px] text-muted-foreground">
-            Upload A DXF Per Layout. DWG? Save As DXF From AutoCAD, Then Upload.
+            Upload A DXF Or DWG Per Layout. Mortar Converts A DWG On The Server.
           </p>
         </div>
         {!canEdit && (
@@ -358,7 +358,7 @@ export function LayoutsCard() {
             <DialogHeader>
               <DialogTitle>Layer Rule For Floor Plans</DialogTitle>
               <DialogDescription>
-                Draw each shape on the layer named below, in millimetres, and save the drawing as DXF.
+                Draw each shape on the layer named below, in millimetres, and save the drawing as DXF or DWG.
               </DialogDescription>
             </DialogHeader>
             <dl className="flex flex-col gap-2 text-sm">

@@ -74,3 +74,4 @@ Every record follows [`template.md`](template.md).
 | [0028](0028-archify-diagrams.md)                   | Diagrams are Archify sources rendered to light and dark SVG pairs with the tokens of `docs/DESIGN.md`                                              | Tooling  |
 | [0029](0029-pull-request-header.md)                | Every pull request opens with a header checked by `scripts/pr-header.ts`                                                                           | Process  |
 | [0030](0030-git-hooks-and-ci-enforcement.md)       | Claude Code runs no PreToolUse or PostToolUse hook, and git hooks with CI hold the rules                                                           | Process  |
+| [0032](0032-libredwg-separate-process.md)          | A DWG upload is converted by LibreDWG's `dwg2dxf`, run as a separate process built into the image                                                  | Server   |

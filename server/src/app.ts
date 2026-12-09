@@ -77,6 +77,7 @@ import { isoDateTime, withMaskedContact } from '../db/mappers'
 import { DemoUnitConflictError } from '../db/reset'
 import { cacheBodies } from '../db/snapshot-cache'
 import { createAssistant } from './assistant/index'
+import { convertDwg, DwgError } from './dwg'
 import { documentRoutes } from './documents/routes'
 import { createDocumentPipeline, canUndo as coreCanUndo } from './documents/pipeline'
 import {
@@ -219,10 +220,21 @@ async function dxfUpload(req: Request): Promise<{ text: string; filename: string
   if (!(file instanceof File)) return error(400, 'choose a DXF file to upload')
   const name = file.name.replace(/\0/g, '') // Postgres text cannot hold NUL
   const lower = name.toLowerCase()
-  if (lower.endsWith('.dwg')) return error(415, DWG_MESSAGE)
-  if (!lower.endsWith('.dxf')) return error(400, 'Only .dxf files can be uploaded.')
+  const isDwg = lower.endsWith('.dwg')
+  if (!isDwg && !lower.endsWith('.dxf')) return error(400, 'Only .dxf and .dwg files can be uploaded.')
   if (file.size > MAX_DXF_BYTES) return error(400, 'That file is too large (10 MB at most).')
-  const text = await file.text()
+  let text: string
+  if (isDwg) {
+    try {
+      text = await convertDwg(new Uint8Array(await file.arrayBuffer()))
+    } catch (e) {
+      const kind = e instanceof DwgError ? e.kind : 'failed'
+      if (kind === 'busy') return error(429, 'Another drawing is being converted. Try again in a moment.')
+      if (kind === 'too-large')
+        return error(400, 'That drawing is too large to convert. Save as DXF from AutoCAD and upload that.')
+      return error(415, DWG_MESSAGE) // unreadable, too slow, or no converter on this machine
+    }
+  } else text = await file.text()
   if (NUL.test(text)) return error(400, 'This is not a text DXF file. Save as ASCII DXF from AutoCAD and upload that.')
   return { text, filename: name.slice(0, 200) }
 }

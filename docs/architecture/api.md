@@ -69,18 +69,18 @@ Booking-scoped endpoints evaluate `canAccessBooking` (`packages/core/src/profile
 
 ### Admin, renovation packages, and CAD layouts
 
-| Method | Path                           | Who may call           | Request                                | Response                      |
-| ------ | ------------------------------ | ---------------------- | -------------------------------------- | ----------------------------- |
-| `POST` | `/api/admin/demo/add`          | Manager                | None                                   | `SimulationMeta`              |
-| `POST` | `/api/admin/demo/delete`       | Manager                | None                                   | `{ ok: true }`                |
-| `GET`  | `/api/renovation-packages`     | Signed-in user         | None                                   | `{ packages }`                |
-| `PUT`  | `/api/renovation-packages`     | Manager                | `{ packages: RenovationPackage[] }`    | `{ packages }`                |
-| `PUT`  | `/api/bookings/:id/renovation` | Sales Admin or Manager | `{ packageId: string \| null }`        | `{ id, renovationPackageId }` |
-| `GET`  | `/api/layouts`                 | Signed-in user         | None                                   | `{ plans, rules, siteUnits }` |
-| `PUT`  | `/api/layouts/mapping`         | Manager                | `{ rules: LayoutRuleRow[] }`           | `{ rules }`                   |
-| `POST` | `/api/layouts/site-plan`       | Manager                | `multipart/form-data` (`file`, `.dxf`) | `{ found, kept, warnings }`   |
-| `POST` | `/api/layouts/:name/plan`      | Manager                | `multipart/form-data` (`file`, `.dxf`) | `{ name, rooms, warnings }`   |
-| `GET`  | `/api/layouts/unit/:unit`      | Signed-in user         | None                                   | `{ layout, source, plan }`    |
+| Method | Path                           | Who may call           | Request                                        | Response                      |
+| ------ | ------------------------------ | ---------------------- | ---------------------------------------------- | ----------------------------- |
+| `POST` | `/api/admin/demo/add`          | Manager                | None                                           | `SimulationMeta`              |
+| `POST` | `/api/admin/demo/delete`       | Manager                | None                                           | `{ ok: true }`                |
+| `GET`  | `/api/renovation-packages`     | Signed-in user         | None                                           | `{ packages }`                |
+| `PUT`  | `/api/renovation-packages`     | Manager                | `{ packages: RenovationPackage[] }`            | `{ packages }`                |
+| `PUT`  | `/api/bookings/:id/renovation` | Sales Admin or Manager | `{ packageId: string \| null }`                | `{ id, renovationPackageId }` |
+| `GET`  | `/api/layouts`                 | Signed-in user         | None                                           | `{ plans, rules, siteUnits }` |
+| `PUT`  | `/api/layouts/mapping`         | Manager                | `{ rules: LayoutRuleRow[] }`                   | `{ rules }`                   |
+| `POST` | `/api/layouts/site-plan`       | Manager                | `multipart/form-data` (`file`, `.dxf`, `.dwg`) | `{ found, kept, warnings }`   |
+| `POST` | `/api/layouts/:name/plan`      | Manager                | `multipart/form-data` (`file`, `.dxf`, `.dwg`) | `{ name, rooms, warnings }`   |
+| `GET`  | `/api/layouts/unit/:unit`      | Signed-in user         | None                                           | `{ layout, source, plan }`    |
 
 ## Endpoint details
 
@@ -107,21 +107,22 @@ Case-rule checks apply to staff events, applications, proposal confirmation and 
 
 Server, payload, and rate limits enforced in code:
 
-| Limit                                | Value                                      | Where enforced                               |
-| ------------------------------------ | ------------------------------------------ | -------------------------------------------- |
-| Max HTTP request body size           | 16 MiB                                     | `server/src/index.ts` (`Bun.serve`)          |
-| HTTP idle timeout                    | 120 s                                      | `server/src/index.ts` (`Bun.serve`)          |
-| Session cookie lifetime              | 43,200 s (12 hours)                        | `server/src/app.ts`                          |
-| Booking document upload size         | 15 MiB (+ 64 KiB framing)                  | `server/src/documents/routes.ts`             |
-| Document auto-update undo window     | 24 hours                                   | `server/src/documents/routes.ts`             |
-| Unlinked document byte retention     | 72 hours                                   | `server/db/documents.ts`                     |
-| DXF upload size (floor/site plan)    | 10 MiB (+ 64 KiB framing)                  | `server/src/app.ts`                          |
-| Max layout rules / renovation packs  | 200 rules / 50 packs                       | `server/src/app.ts`                          |
-| Max import batch size                | 1,000 rows                                 | `server/src/app.ts` (`MAX_IMPORT_ROWS`)      |
-| Message body / free text / query     | 5,000 / 300 / 200 chars                    | `server/src/app.ts`                          |
-| Assistant question / history / image | 1,000 chars / 6 turns / 4 MiB              | `server/src/assistant/guardrails.ts`         |
-| Assistant timeout and tool rounds    | 30 s total / 4 rounds                      | `server/src/assistant/gemini.ts`, `index.ts` |
-| Assistant rate limit                 | 8 req/min per IP, 300 req/day per instance | `server/src/assistant/guardrails.ts`         |
+| Limit                                    | Value                                                | Where enforced                               |
+| ---------------------------------------- | ---------------------------------------------------- | -------------------------------------------- |
+| Max HTTP request body size               | 16 MiB                                               | `server/src/index.ts` (`Bun.serve`)          |
+| HTTP idle timeout                        | 120 s                                                | `server/src/index.ts` (`Bun.serve`)          |
+| Session cookie lifetime                  | 43,200 s (12 hours)                                  | `server/src/app.ts`                          |
+| Booking document upload size             | 15 MiB (+ 64 KiB framing)                            | `server/src/documents/routes.ts`             |
+| Document auto-update undo window         | 24 hours                                             | `server/src/documents/routes.ts`             |
+| Unlinked document byte retention         | 72 hours                                             | `server/db/documents.ts`                     |
+| DXF or DWG upload size (floor/site plan) | 10 MiB (+ 64 KiB framing)                            | `server/src/app.ts`                          |
+| DWG conversion (`dwg2dxf`)               | 20 s, 256 MB memory, 25 MB DXF output, one at a time | `server/src/dwg.ts`                          |
+| Max layout rules / renovation packs      | 200 rules / 50 packs                                 | `server/src/app.ts`                          |
+| Max import batch size                    | 1,000 rows                                           | `server/src/app.ts` (`MAX_IMPORT_ROWS`)      |
+| Message body / free text / query         | 5,000 / 300 / 200 chars                              | `server/src/app.ts`                          |
+| Assistant question / history / image     | 1,000 chars / 6 turns / 4 MiB                        | `server/src/assistant/guardrails.ts`         |
+| Assistant timeout and tool rounds        | 30 s total / 4 rounds                                | `server/src/assistant/gemini.ts`, `index.ts` |
+| Assistant rate limit                     | 8 req/min per IP, 300 req/day per instance           | `server/src/assistant/guardrails.ts`         |
 
 ## Error codes
 
@@ -135,7 +136,7 @@ All JSON errors return `{ "error": "<message>" }` (`error()` in `server/src/util
 | `404`  | Unknown route, unknown ID, hidden booking/document, or booking with no buyer messages (`signals`)                   |
 | `409`  | Tab profile mismatch, case-rule refusal, duplicate unit/application, settled review, closed task, or SQLSTATE `23*` |
 | `413`  | Document upload exceeds 15 MiB                                                                                      |
-| `415`  | Unsupported upload type (`.dwg` for layouts, or file bytes/extension not JPG/PNG/PDF/DOCX)                          |
-| `429`  | Assistant per-minute or per-day rate limit exceeded                                                                 |
+| `415`  | Unsupported upload type (file bytes/extension not JPG/PNG/PDF/DOCX), or a layout `.dwg` that cannot be converted    |
+| `429`  | Assistant per-minute or per-day rate limit exceeded, or a layout `.dwg` while another one converts                  |
 | `500`  | Unhandled server or Postgres error (logged server-side, never returned raw)                                         |
 | `503`  | Missing `GEMINI_API_KEY` (`fallback: true`), Gemini timeout/error, or unconfigured optional store                   |
