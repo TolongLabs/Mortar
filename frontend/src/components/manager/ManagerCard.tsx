@@ -93,10 +93,6 @@ export function ManagerCard({
             blockers={blockers}
             step={
               <div className="flex flex-col items-start gap-1.5">
-                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="font-medium text-foreground">{documentStepLabel(step.label, step.document)}</span>
-                  {recipient ? <RoleLabel desk={DESK_OF_PERSONA[recipient.persona]} /> : null}
-                </span>
                 <span className="text-muted-foreground">
                   {recipient ? `Waiting On ${recipient.name}` : 'No One On The Team'}
                 </span>

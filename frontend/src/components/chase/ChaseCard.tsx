@@ -153,10 +153,6 @@ export function ChaseCard({
             blockers={summary.stallReasons}
             step={
               <div className="flex flex-col items-start gap-1.5">
-                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="font-medium text-foreground">{documentStepLabel(step.label, step.document)}</span>
-                  <RoleLabel desk={DESK_OF_ROLE[step.ownerRole]} />
-                </span>
                 {openTask ? (
                   <span className="text-muted-foreground">
                     Task Open · Due {formatDate(openTask.dueOn)} · {openTask.ownerName}
