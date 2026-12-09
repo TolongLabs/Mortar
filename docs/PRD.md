@@ -242,7 +242,7 @@ The system must forecast expected 30-day SPA signings using historical stage tra
 - **AC-8.4:** The system must calculate Wilson 95% binomial confidence intervals for all stage conversion rates.
 - **AC-8.5:** Expected signings must equal the sum of individual live booking probabilities.
 - **AC-8.6:** The forecast range must represent the exact 10th to 90th percentiles of independent booking outcomes under the historical signing chances. It must be unaffected by random seeds or draw counts and must not be described as a guarantee or a confidence interval for all forecast uncertainty.
-- **AC-8.7:** The headline remains visible while supporting documents sit in an accessible stack, operable by keyboard and touch, without changing the forecast calculation.
+- **AC-8.7:** The report rail keeps the Signing Outlook headline visible while users choose a report by keyboard or touch and read it in the reading pane. Choosing a report does not change the forecast calculation.
 
 ### FR-9: Historical Forecast Backtesting
 
@@ -255,12 +255,12 @@ The system must evaluate model reliability through historical cut backtesting.
 
 ### FR-10: Booking-Backed Forecast Documents
 
-The Forecast deck must turn the existing authorized records into five useful reports rather than expose generator settings or alternate datasets.
+The Forecast page must turn the existing authorized records into five useful reports rather than expose generator settings or alternate datasets.
 
-- **AC-10.1:** The reports are Signing Outlook; Approved, Awaiting SPA; Where Bookings Are Waiting; Conversion And Turnaround; and Lost Bookings. Covers, full documents and both assistant paths must use the same calculations.
+- **AC-10.1:** The reports are Signing Outlook; Approved, Awaiting SPA; Where Bookings Are Waiting; Conversion And Turnaround; and Lost Bookings. The rail, each report and both assistant paths must use the same calculations.
 - **AC-10.2:** Each report must show its date and scope, distinguish estimates from recorded facts, preserve unavailable values, and link contributing cases only within the active profile's access.
 - **AC-10.3:** Operational queues must retain older open bookings. Appointments require confirmed scheduling evidence; second-bank outcomes require a later confirmed submission to a distinct bank. Application rows alone do not prove a retry, and current queue age does not measure completed turnaround.
-- **AC-10.4:** Monetary totals must describe booking value, not collected cash, recognized revenue or guaranteed recovery. The deck must not regenerate bookings or display placeholder simulation parameters.
+- **AC-10.4:** Monetary totals must describe booking value, not collected cash, recognized revenue or guaranteed recovery. The page must not regenerate bookings or display placeholder simulation parameters.
 
 ### FR-11: Database Persistence And Demo Data Management
 
@@ -632,7 +632,7 @@ This intake supersedes the earlier shared-data persona behavior and forecast sta
 - Sign In As selects a named demo profile with its department and access scope. The header carries a profile menu whose persona card opens the switcher.
 - Project and unit range settings are shared, editable only by Manager, and disabled for other profiles. Projects support several blocks; booking entry shows remaining units filtered by block, excluding held and draft-selected units.
 - Upload A Sheet is the first and default Add Bookings tab; direct entry is labelled Demo Entry, because it fills in made-up buyer finances. Its responsive form keeps buyer, block, unit, layout and price readable. Both entry paths reject unit conflicts without overwriting an existing booking. **Superseded:** Type Them In as the default tab (#75).
-- The forecast documents sit in a stack under the headline figures, opened from the chips above it. Each opens its document, and Ask MortarAI asks about that document. **Superseded:** removal of the forecast documents, reversed by restoring the #54 document stack.
+- Forecast fits its window: a rail lists the five reports with their headline figures, and the chosen report reads in place beside it, with Ask MortarAI asking about it (#249). **Superseded:** the #54 document stack, its card shuffle and the Open Document dialog.
 - Ask MortarAI, formerly Ask Mortar, reads only the selected profile's authorized records through server-enforced tools; its scripted fallback reads that same scoped snapshot. Profile changes clear chat and pending answers. Manager has access to all department information.
 
 The synthetic demo keeps public profile selection. Production sign-in and identity verification remain outside this intake.

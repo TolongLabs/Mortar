@@ -1,6 +1,6 @@
 /**
  * Pagination: shared page controls for tables that can exceed one page.
- * `usePagination` holds the state and slices the rows at `PAGE_SIZE` (15) per
+ * `usePagination` holds the state and slices the rows at the requested size (15 by default) per
  * page; the caller returns to page one from its filter-change or sort-change
  * handler via `pagination.onPageChange(1)` (the page also clamps itself when
  * the row count shrinks).
@@ -24,12 +24,12 @@ export interface PaginationState {
   onPageChange: (page: number) => void
 }
 
-export function usePagination<T>(rows: T[]): { pageRows: T[]; pagination: PaginationState } {
+export function usePagination<T>(rows: T[], pageSize = PAGE_SIZE): { pageRows: T[]; pagination: PaginationState } {
   const [page, setPage] = useState(1)
 
-  const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE))
+  const pageCount = Math.max(1, Math.ceil(rows.length / pageSize))
   const current = Math.min(page, pageCount)
-  const pageRows = useMemo(() => rows.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE), [rows, current])
+  const pageRows = useMemo(() => rows.slice((current - 1) * pageSize, current * pageSize), [rows, current, pageSize])
 
   return {
     pageRows,
@@ -37,7 +37,7 @@ export function usePagination<T>(rows: T[]): { pageRows: T[]; pagination: Pagina
       total: rows.length,
       page: current,
       pageCount,
-      pageSize: PAGE_SIZE,
+      pageSize,
       onPageChange: setPage
     }
   }
