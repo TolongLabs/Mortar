@@ -116,7 +116,7 @@ Server, payload, and rate limits enforced in code:
 | Document auto-update undo window         | 24 hours                                             | `server/src/documents/routes.ts`             |
 | Unlinked document byte retention         | 72 hours                                             | `server/db/documents.ts`                     |
 | DXF or DWG upload size (floor/site plan) | 10 MiB (+ 64 KiB framing)                            | `server/src/app.ts`                          |
-| DWG conversion (`dwg2dxf`)               | 20 s, 256 MB memory, 25 MB DXF output, one at a time | `server/src/dwg.ts`                          |
+| DWG conversion (`dwg2dxf`)               | 20 s, 256 MB memory, 10 MB DXF output, one at a time | `server/src/dwg.ts`                          |
 | Max layout rules / renovation packs      | 200 rules / 50 packs                                 | `server/src/app.ts`                          |
 | Max import batch size                    | 1,000 rows                                           | `server/src/app.ts` (`MAX_IMPORT_ROWS`)      |
 | Message body / free text / query         | 5,000 / 300 / 200 chars                              | `server/src/app.ts`                          |

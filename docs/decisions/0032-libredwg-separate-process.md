@@ -21,7 +21,7 @@ The `Dockerfile` builds LibreDWG 0.15 from its release tarball, checked against 
 - A Manager can upload a DWG in Settings, Layouts. A file that cannot be converted gets the existing Save As DXF message.
 - Distribution: the repository ships a `Dockerfile` that downloads and builds LibreDWG, and Render builds the image for the live service. Nobody publishes the image. The MIT code stays MIT because the tool is a separate program that Mortar only starts and reads the output of.
 - Whoever publishes or hands on a built image (a registry, a download, a customer deployment) distributes LibreDWG and must give the recipient the GPL-3.0 text and the source, here the pinned tarball, and keep its notices. That duty covers LibreDWG only, not Mortar's MIT code.
-- Accepted risk: `dwg2dxf` is a C parser run on an uploaded file. The upload is Manager-only, the process is separate and short-lived (20 s, 256 MB of memory, one at a time, 10 MB in and 25 MB out), and it receives no secrets in its arguments or environment.
+- Accepted risk: `dwg2dxf` is a C parser run on an uploaded file. The upload is Manager-only, the process is separate and short-lived (20 s, 256 MB of memory, one at a time, 10 MB in and 10 MB out), and it receives no secrets in its arguments or environment.
 - The final image grows by one 21.7 MB file. Only the `image` CI job proves the real conversion, and its build stage is cached.
 
 ## Alternatives

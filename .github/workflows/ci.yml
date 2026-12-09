@@ -219,6 +219,8 @@ jobs:
           health=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 10 "$base/api/health")
           echo "T7-ASSERT large_dwg bytes=$size status=$code health=$health"
           [ "$same" = yes ] && [ "$layers" = yes ]
+          # the 2 MB drawing must get a real answer (not curl's 000, not a 5xx) and leave the server up
+          [ "$code" -ge 200 ] && [ "$code" -lt 500 ] && [ "$health" = 200 ]
       - name: Check the server survived in 512 MB
         run: |
           oom=$(docker inspect --format '{{.State.OOMKilled}}' mortar)

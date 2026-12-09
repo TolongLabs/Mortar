@@ -4,7 +4,7 @@ Mortar turns an AutoCAD floor plan into the walk-in 3D view of a unit. It reads 
 
 ## Save as DXF from AutoCAD
 
-Mortar accepts DXF and DWG. Upload the saved drawing in Settings > Layouts. A DWG is converted to DXF on the server with LibreDWG's `dwg2dxf` (10 MB at most, 20 seconds); if it cannot be converted, Mortar asks you to use **File > Save As**, pick a DXF type (for example "AutoCAD 2013/LT2013 DXF"), and upload that file instead. DXF is the safest choice for a drawing that fails.
+Mortar accepts DXF and DWG. Upload the saved drawing in Settings > Layouts. A DWG is converted to DXF on the server with LibreDWG's `dwg2dxf` (10 MB at most, 20 seconds, and the converted drawing must also stay under 10 MB); if it cannot be converted, Mortar asks you to use **File > Save As**, pick a DXF type (for example "AutoCAD 2013/LT2013 DXF"), and upload that file instead. DXF is the safest choice for a drawing that fails.
 
 Draw in millimetres. If the drawing is in metres, centimetres, inches or feet Mortar converts it; if the unit is not set it assumes millimetres and shows a warning.
 

@@ -4,8 +4,10 @@ import { join } from 'node:path'
 
 /** A `dwg2dxf` run is cut off after this long. */
 export const DWG_TIMEOUT_MS = 20_000
-/** The DXF a conversion may produce; a bigger one is never read into the server. */
-export const MAX_DXF_OUTPUT_BYTES = 25_000_000
+/** The largest drawing the server reads, uploaded as DXF or produced by a conversion (and the largest DWG taken in). */
+export const MAX_DXF_BYTES = 10 * 1024 * 1024
+/** `ulimit -f` in 512-byte blocks: 1 MiB above `MAX_DXF_BYTES`, so a runaway file is cut off just past the cap. */
+const FILE_LIMIT_BLOCKS = (MAX_DXF_BYTES + 1024 * 1024) / 512
 /** Virtual memory for one `dwg2dxf`, in kB (`ulimit -v`). */
 const MEMORY_LIMIT_KB = 256 * 1024
 /** LibreDWG exit codes from 128 up are critical errors; lower ones are warnings with usable output. */
@@ -25,16 +27,14 @@ let converting = false
  * A drawing written by LibreDWG's own writer converts back with a BLOCKS section holding only block ends, and the
  * DXF reader in @mortar/core stops on that. The section carries nothing Mortar reads, so it is cut out.
  */
+const BLOCKS_SECTION =
+  /(^|\n)[ \t]*0[ \t]*\r?\nSECTION[ \t]*\r?\n[ \t]*2[ \t]*\r?\nBLOCKS[ \t]*\r?(\n[\s\S]*?)\n[ \t]*0[ \t]*\r?\nENDSEC[ \t]*(?:\r?\n|$)/
+const BLOCK_ENTITY = /\n[ \t]*0[ \t]*\r?\nBLOCK[ \t]*\r?\n/
+
 function dropEmptyBlocks(dxf: string): string {
-  const lines = dxf.split('\n')
-  const at = lines.findIndex(
-    (l, i) => l.trim() === 'BLOCKS' && lines[i - 1]?.trim() === '2' && lines[i - 2]?.trim() === 'SECTION'
-  )
-  if (at < 0) return dxf
-  const end = lines.findIndex((l, i) => i > at && l.trim() === 'ENDSEC')
-  if (end < 0 || lines.slice(at, end).some((l, i, all) => l.trim() === 'BLOCK' && all[i - 1]?.trim() === '0'))
-    return dxf
-  return [...lines.slice(0, at - 3), ...lines.slice(end + 1)].join('\n')
+  const m = BLOCKS_SECTION.exec(dxf)
+  if (!m || BLOCK_ENTITY.test(m[2]!)) return dxf
+  return dxf.slice(0, m.index + m[1]!.length) + dxf.slice(m.index + m[0].length)
 }
 
 /**
@@ -53,17 +53,23 @@ export async function convertDwg(bytes: Uint8Array): Promise<string> {
     await writeFile(input, bytes)
     let proc: ReturnType<typeof Bun.spawn>
     try {
-      // paths travel as arguments ($1, $2), never inside the command text; -f caps the file at 32 MB (512 B blocks)
+      // paths travel as arguments ($1, $2), never inside the command text; the limits are chained so a failed one stops the run
       proc = Bun.spawn(
         [
           'sh',
           '-c',
-          `ulimit -v ${MEMORY_LIMIT_KB}; ulimit -f 65536; exec dwg2dxf -y -o "$1" "$2"`,
+          `ulimit -v ${MEMORY_LIMIT_KB} && ulimit -f ${FILE_LIMIT_BLOCKS} && exec dwg2dxf -y -o "$1" "$2"`,
           'sh',
           output,
           input
         ],
-        { stdin: 'ignore', stdout: 'ignore', stderr: 'ignore', env: { PATH: process.env.PATH ?? '', TMPDIR: tmpdir() } }
+        {
+          stdin: 'ignore',
+          stdout: 'ignore',
+          stderr: 'ignore',
+          cwd: dir,
+          env: { PATH: process.env.PATH ?? '', TMPDIR: dir }
+        }
       )
     } catch {
       throw new DwgError('failed') // no sh
@@ -80,19 +86,22 @@ export async function convertDwg(bytes: Uint8Array): Promise<string> {
       clearTimeout(timer)
     }
     if (timedOut) throw new DwgError('timeout')
-    if (code >= CRITICAL_EXIT) throw new DwgError('failed')
+    // size first: a file cut off by the size limit (SIGXFSZ, exit 153) is too large, not unreadable
     const size = await stat(output).then(
       (s) => s.size,
       () => 0
     )
-    if (size === 0) throw new DwgError('failed')
-    if (size > MAX_DXF_OUTPUT_BYTES) throw new DwgError('too-large')
+    if (size > MAX_DXF_BYTES) throw new DwgError('too-large')
+    if (code >= CRITICAL_EXIT || size === 0) throw new DwgError('failed')
     return dropEmptyBlocks(await readFile(output, 'utf8'))
   } catch (e) {
     if (e instanceof DwgError) throw e
     throw new DwgError('failed')
   } finally {
-    if (dir) await rm(dir, { recursive: true, force: true })
-    converting = false
+    try {
+      if (dir) await rm(dir, { recursive: true, force: true })
+    } finally {
+      converting = false
+    }
   }
 }

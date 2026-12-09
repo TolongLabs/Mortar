@@ -77,7 +77,7 @@ import { isoDateTime, withMaskedContact } from '../db/mappers'
 import { DemoUnitConflictError } from '../db/reset'
 import { cacheBodies } from '../db/snapshot-cache'
 import { createAssistant } from './assistant/index'
-import { convertDwg, DwgError } from './dwg'
+import { convertDwg, DwgError, MAX_DXF_BYTES } from './dwg'
 import { documentRoutes } from './documents/routes'
 import { createDocumentPipeline, canUndo as coreCanUndo } from './documents/pipeline'
 import {
@@ -190,7 +190,6 @@ const CLOCK_SKEW_MS = 60_000
 
 /** A person's name, a note, a bank, a banker, or a task title: none needs more than this. */
 const MAX_NAME = 300
-const MAX_DXF_BYTES = 10 * 1024 * 1024
 /** Room for the multipart envelope around a file of `MAX_DXF_BYTES`. */
 const MAX_UPLOAD_OVERHEAD = 64 * 1024
 /** Ids and names typed into the renovation and layout settings. */
@@ -235,6 +234,7 @@ async function dxfUpload(req: Request): Promise<{ text: string; filename: string
       return error(415, DWG_MESSAGE) // unreadable, too slow, or no converter on this machine
     }
   } else text = await file.text()
+  if (NUL.test(text) && isDwg) return error(415, DWG_MESSAGE)
   if (NUL.test(text)) return error(400, 'This is not a text DXF file. Save as ASCII DXF from AutoCAD and upload that.')
   return { text, filename: name.slice(0, 200), fromDwg: isDwg }
 }
