@@ -27,14 +27,18 @@ let converting = false
  * A drawing written by LibreDWG's own writer converts back with a BLOCKS section holding only block ends, and the
  * DXF reader in @mortar/core stops on that. The section carries nothing Mortar reads, so it is cut out.
  */
-const BLOCKS_SECTION =
-  /(^|\n)[ \t]*0[ \t]*\r?\nSECTION[ \t]*\r?\n[ \t]*2[ \t]*\r?\nBLOCKS[ \t]*\r?(\n[\s\S]*?)\n[ \t]*0[ \t]*\r?\nENDSEC[ \t]*(?:\r?\n|$)/
-const BLOCK_ENTITY = /\n[ \t]*0[ \t]*\r?\nBLOCK[ \t]*\r?\n/
+const BLOCKS_START = /(^|\n)[ \t]*0[ \t]*\r?\nSECTION[ \t]*\r?\n[ \t]*2[ \t]*\r?\nBLOCKS[ \t]*\r?\n/
+const SECTION_END = /(?:^|\n)[ \t]*0[ \t]*\r?\nENDSEC[ \t]*(?:\r?\n|$)/
+const BLOCK_ENTITY = /(?:^|\n)[ \t]*0[ \t]*\r?\nBLOCK[ \t]*\r?\n/
 
 export function dropEmptyBlocks(dxf: string): string {
-  const m = BLOCKS_SECTION.exec(dxf)
-  if (!m || BLOCK_ENTITY.test(m[2]!)) return dxf
-  return dxf.slice(0, m.index + m[1]!.length) + dxf.slice(m.index + m[0].length)
+  const start = BLOCKS_START.exec(dxf)
+  if (!start) return dxf
+  // The section's own end is found first, so a section with nothing in it cannot run on into the next one.
+  const rest = dxf.slice(start.index + start[0].length)
+  const end = SECTION_END.exec(rest)
+  if (!end || BLOCK_ENTITY.test(rest.slice(0, end.index))) return dxf
+  return dxf.slice(0, start.index + start[1]!.length) + rest.slice(end.index + end[0].length)
 }
 
 /**

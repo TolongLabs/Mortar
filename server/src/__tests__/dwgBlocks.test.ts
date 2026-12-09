@@ -23,6 +23,11 @@ describe('dropEmptyBlocks', () => {
     expect(out).toBe(dxf(entities))
   })
 
+  test('a BLOCKS section with nothing in it is removed and the next section is kept', () => {
+    const out = dropEmptyBlocks(dxf(header, sec('BLOCKS', []), entities))
+    expect(out).toBe(dxf(header, entities))
+  })
+
   test('a file with no BLOCKS section is returned unchanged', () => {
     const text = dxf(header, entities)
     expect(dropEmptyBlocks(text)).toBe(text)
