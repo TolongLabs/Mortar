@@ -207,7 +207,7 @@ const MAX_PLAYBOOK_QUERY = 200
 
 /** Why `occurredOn` cannot date an update on this booking, or `null` when it can. */
 /** The `file` of a multipart upload, as DXF text; a ready error response when it is not usable. */
-async function dxfUpload(req: Request): Promise<{ text: string; filename: string } | Response> {
+async function dxfUpload(req: Request): Promise<{ text: string; filename: string; fromDwg: boolean } | Response> {
   // refuse an oversize body before it is buffered; a body with no length is checked after reading
   if (Number(req.headers.get('content-length')) > MAX_DXF_BYTES + MAX_UPLOAD_OVERHEAD)
     return error(400, 'That file is too large (10 MB at most).')
@@ -236,17 +236,19 @@ async function dxfUpload(req: Request): Promise<{ text: string; filename: string
     }
   } else text = await file.text()
   if (NUL.test(text)) return error(400, 'This is not a text DXF file. Save as ASCII DXF from AutoCAD and upload that.')
-  return { text, filename: name.slice(0, 200) }
+  return { text, filename: name.slice(0, 200), fromDwg: isDwg }
 }
 
 /** Parses an uploaded drawing; a drawing that cannot be used is the uploader's problem (400, with the layers found). */
-function parseDrawing<T>(parse: (text: string) => T, text: string): T | Response {
+function parseDrawing<T>(parse: (text: string) => T, upload: { text: string; fromDwg: boolean }): T | Response {
   try {
-    return parse(text)
+    return parse(upload.text)
   } catch (e) {
     if (e instanceof CadLayerError)
       return Response.json({ error: e.message, found: e.found, missing: e.missing }, { status: 400 })
     if (e instanceof CadDwgError) return error(415, DWG_MESSAGE)
+    // converter output that is not a drawing means the DWG was not readable, which is the uploader's cue to save as DXF
+    if (upload.fromDwg) return error(415, DWG_MESSAGE)
     if (e instanceof CadReadError) return error(400, e.message)
     return error(400, 'That file could not be read as a DXF drawing.')
   }
@@ -1270,7 +1272,7 @@ export function createApp(options: AppOptions): App {
         if (!db.layouts) return error(503, 'interior layouts are not configured on this server')
         const upload = await dxfUpload(req)
         if (upload instanceof Response) return upload
-        const plan = parseDrawing(parseSitePlan, upload.text)
+        const plan = parseDrawing(parseSitePlan, upload)
         if (plan instanceof Response) return plan
         await db.layouts.setSiteUnits(plan.units)
         const rules = await db.layouts.getRules()
@@ -1288,7 +1290,7 @@ export function createApp(options: AppOptions): App {
         if (!LAYOUT_NAME.test(name)) return error(400, 'layout name is not valid')
         const upload = await dxfUpload(req)
         if (upload instanceof Response) return upload
-        const plan = parseDrawing(parseFloorPlan, upload.text)
+        const plan = parseDrawing(parseFloorPlan, upload)
         if (plan instanceof Response) return plan
         await db.layouts.setPlan(name, upload.filename, plan)
         return json({ name, rooms: plan.rooms.length, warnings: plan.warnings })
