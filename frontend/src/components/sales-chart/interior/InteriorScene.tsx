@@ -9,12 +9,14 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ReactNode,
   type RefObject
 } from 'react'
+import { ArrowLeft } from 'lucide-react'
 import { ContactShadows, useGLTF, useTexture } from '@react-three/drei'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { useFrame, useThree } from '@react-three/fiber'
@@ -28,7 +30,6 @@ import type { Tier } from './tier'
 import type { TowerCam } from './types'
 import {
   entryViewpoint,
-  planArea,
   planCentre,
   roomShape,
   tiledBox,
@@ -71,6 +72,8 @@ export interface UnitInteriorProps {
   finishId: string
   mode: 'bare' | 'renovated'
   tier: Tier
+  /** Called when the fly-in has finished and the camera has landed inside the unit. */
+  onEntered?: () => void
   /** Called when the fly-out has finished; the parent then unmounts this. */
   onExit: () => void
   /** Where the unit's floor stands in the tower, in tower units (metres). */
@@ -563,13 +566,14 @@ function useSky() {
 }
 
 /** Flies the camera in, between rooms and back out; keeps the eye inside a loose box round the unit. */
-function Rig({
+export function Rig({
   frame,
   plan,
   vps,
   preset,
   leaving,
   towerCam,
+  onEntered,
   onExit
 }: {
   frame: ReturnType<typeof useFrameOf>
@@ -578,18 +582,28 @@ function Rig({
   preset: UnitInteriorProps['preset']
   leaving: boolean
   towerCam: RefObject<TowerCam | null>
+  onEntered?: () => void
   onExit: () => void
 }) {
   const get = useThree((s) => s.get)
   const raf = useRef(0)
+  const entryWait = useRef(0)
   const flying = useRef(false)
+  const entered = useRef(onEntered)
   const exit = useRef(onExit)
   const frameRef = useRef(frame)
   const vpsRef = useRef(vps)
+  const leavingRef = useRef(leaving)
+  const hasEntered = useRef(false)
+  const wasLeaving = useRef(false)
+  const savedCam = useRef<TowerCam | null>(null)
+  const dir = useMemo(() => new THREE.Vector3(), [])
   useEffect(() => {
+    entered.current = onEntered
     exit.current = onExit
     frameRef.current = frame
     vpsRef.current = vps
+    leavingRef.current = leaving
   })
 
   type Ctl = {
@@ -597,6 +611,8 @@ function Rig({
     update: () => void
     minPolarAngle: number
     maxPolarAngle: number
+    minAzimuthAngle: number
+    maxAzimuthAngle: number
     addEventListener: (e: string, f: () => void) => void
     removeEventListener: (e: string, f: () => void) => void
   }
@@ -653,40 +669,61 @@ function Rig({
     fov: fovInside(get().size.width / Math.max(1, get().size.height)),
     zoom: 1
   })
-  const narrow = () => {
+  const land = () => {
     const c = ctl()
-    if (!c) return
-    c.minPolarAngle = 0.25
-    c.maxPolarAngle = 1.85
+    if (c) {
+      c.minPolarAngle = 0.25
+      c.maxPolarAngle = 1.85
+      c.minAzimuthAngle = -Infinity
+      c.maxAzimuthAngle = Infinity
+      const { camera, invalidate } = get()
+      camera.getWorldDirection(dir)
+      c.target.copy(camera.position).addScaledVector(dir, 0.5)
+      c.update()
+      invalidate()
+    }
+    if (!hasEntered.current && !leavingRef.current) {
+      hasEntered.current = true
+      entered.current?.()
+    }
   }
 
-  // Entry: remember the tower camera, fly in. The controls may mount a frame after this does.
-  useEffect(() => {
+  const startEntry = () => {
     let tries = 0
-    let wait = 0
+    cancelAnimationFrame(entryWait.current)
     const begin = () => {
+      if (leavingRef.current) return
       const c = ctl()
       if (!c) {
-        if (tries++ < 30) wait = requestAnimationFrame(begin)
+        if (tries++ < 30) entryWait.current = requestAnimationFrame(begin)
         return
       }
       const cam = get().camera as THREE.PerspectiveCamera
-      towerCam.current ??= {
+      const tc = (towerCam.current ??= {
         position: cam.position.clone(),
         target: c.target.clone(),
         zoom: cam.zoom,
         fov: cam.fov,
         minPolar: c.minPolarAngle,
         maxPolar: c.maxPolarAngle
-      }
+      })
+      savedCam.current = tc
+      c.minAzimuthAngle = -Infinity
+      c.maxAzimuthAngle = Infinity
       cam.near = 0.05
-      fly(pose(entryViewpoint(vpsRef.current, plan)), 1300, narrow)
+      hasEntered.current = false
+      fly(pose(entryViewpoint(vpsRef.current, plan)), 1300, land)
     }
     begin()
+  }
+
+  // Entry: remember the tower camera, fly in. The controls may mount a frame after this does.
+  useEffect(() => {
+    startEntry()
     return () => {
-      cancelAnimationFrame(wait)
+      cancelAnimationFrame(entryWait.current)
       cancelAnimationFrame(raf.current)
-      const tc = towerCam.current
+      const tc = towerCam.current ?? savedCam.current
       const c = ctl()
       const cam = get().camera as THREE.PerspectiveCamera
       cam.near = 1
@@ -706,23 +743,32 @@ function Rig({
       first.current = false
       return
     }
-    const v = vpsRef.current.find((x) => x.id === preset.id)
-    if (v && !leaving) fly(pose(v), 900, narrow)
+    const v =
+      preset.id === '__entry__' ? entryViewpoint(vpsRef.current, plan) : vpsRef.current.find((x) => x.id === preset.id)
+    if (v && !leaving) fly(pose(v), 900, land)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preset.n])
 
   useEffect(() => {
-    const tc = towerCam.current
-    if (!leaving) return
-    if (!tc) {
-      exit.current()
-      return
+    if (leaving) {
+      wasLeaving.current = true
+      cancelAnimationFrame(entryWait.current)
+      const tc = towerCam.current ?? savedCam.current
+      if (!tc) {
+        exit.current()
+        return
+      }
+      savedCam.current = tc
+      fly({ pos: tc.position, target: tc.target, fov: tc.fov, zoom: tc.zoom }, 1000, () => exit.current())
+      // If leaving is undone mid-flight (another unit picked), the flight stops and never ejects the viewer.
+      return () => {
+        cancelAnimationFrame(raf.current)
+        flying.current = false
+      }
     }
-    fly({ pos: tc.position, target: tc.target, fov: tc.fov, zoom: tc.zoom }, 1000, () => exit.current())
-    // If leaving is undone mid-flight (another unit picked), the flight stops and never ejects the viewer.
-    return () => {
-      cancelAnimationFrame(raf.current)
-      flying.current = false
+    if (wasLeaving.current) {
+      wasLeaving.current = false
+      startEntry()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leaving])
@@ -873,6 +919,7 @@ export default function UnitInterior(props: UnitInteriorProps) {
         preset={props.preset}
         leaving={props.leaving}
         towerCam={props.towerCam}
+        onEntered={props.onEntered}
         onExit={props.onExit}
       />
       <EnvCtx.Provider value={env}>
@@ -938,12 +985,11 @@ export default function UnitInterior(props: UnitInteriorProps) {
   )
 }
 
-const glass = 'bg-[rgba(20,20,20,.62)] text-white backdrop-blur-[10px] rounded-md border border-white/[0.18]'
+const GLASS =
+  'rounded-md border border-border bg-card/85 text-foreground shadow-[var(--shadow-overlay)] backdrop-blur-md'
 
-/** Name plate, Back and room presets. Glass over the scene on desktop; plain Mortar controls below it on phones. */
+/** Back, finish switch and room presets. Glass over the scene on desktop; plain Mortar controls below it on phones. */
 export function InteriorChrome({
-  unit,
-  layout,
   plan,
   active,
   onPreset,
@@ -951,8 +997,6 @@ export function InteriorChrome({
   renovation,
   variant
 }: {
-  unit: string
-  layout: string | null
   plan: PlanJson
   active: string
   onPreset: (id: string) => void
@@ -968,43 +1012,88 @@ export function InteriorChrome({
   variant: 'glass' | 'plain'
 }) {
   const vps = useMemo(() => viewpoints(plan), [plan])
-  const area = planArea(plan)
   const g = variant === 'glass'
+  const backRef = useRef<HTMLButtonElement | null>(null)
+  const switchRef = useRef<HTMLDivElement | null>(null)
+  const selectRef = useRef<HTMLButtonElement | null>(null)
+  const roomsRef = useRef<HTMLDivElement | null>(null)
+  const [hudFit, setHudFit] = useState({ stackFinish: false, roomsAlignLeft: false })
+
+  const hasRenovation = Boolean(renovation)
+  const renovationMode = renovation?.mode
+  const renovationPackageId = renovation?.packageId
+
+  useLayoutEffect(() => {
+    if (!g) return
+    const panel = (backRef.current?.offsetParent ?? backRef.current?.parentElement) as HTMLElement | null
+    if (!panel) return
+    const measure = () => {
+      const panelW = panel.clientWidth
+      if (panelW <= 0) return
+      const backW = backRef.current?.offsetWidth ?? 0
+      const switchW = switchRef.current?.offsetWidth ?? 0
+      const selectW = selectRef.current?.offsetWidth ?? 0
+      const finishW = switchW + (selectW > 0 ? 8 + selectW : 0)
+      const roomsW = roomsRef.current?.scrollWidth ?? 0
+      const stackFinish =
+        finishW > 0 && (panelW / 2 - finishW / 2 < 12 + backW + 12 || panelW / 2 + finishW / 2 > panelW - 296)
+      const roomsAlignLeft = roomsW > panelW - 120
+      setHudFit((current) =>
+        current.stackFinish === stackFinish && current.roomsAlignLeft === roomsAlignLeft
+          ? current
+          : { stackFinish, roomsAlignLeft }
+      )
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(panel)
+    return () => observer.disconnect()
+  }, [g, hasRenovation, renovationMode, renovationPackageId, vps.length])
+
   const btn = (on: boolean) =>
     cn(
-      'rounded-sm px-2.5 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring',
+      'shrink-0 whitespace-nowrap rounded-sm px-2.5 text-xs font-medium outline-none transition-colors duration-[var(--motion-fast)] focus-visible:ring-2 focus-visible:ring-ring',
       g ? 'h-7' : 'h-11 border border-border',
       g
         ? on
-          ? 'bg-white text-black'
-          : 'text-white/85 hover:text-white'
+          ? 'bg-card text-foreground shadow-card'
+          : 'text-muted-foreground hover:text-foreground'
         : on
           ? 'bg-card text-foreground shadow-card'
           : 'bg-muted text-muted-foreground'
     )
   return (
     <>
-      <div
+      <button
+        ref={backRef}
+        type="button"
+        onClick={onBack}
         className={cn(
-          g ? `absolute left-0 top-0 z-[2] px-3 py-2 ${glass}` : 'mt-3 rounded-md bg-muted px-3 py-2 text-foreground',
-          'text-xs'
+          'inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-medium outline-none transition-colors duration-[var(--motion-fast)] focus-visible:ring-2 focus-visible:ring-ring',
+          g
+            ? `absolute left-3 top-3 z-[2] h-9 px-3 text-xs hover:bg-accent ${GLASS}`
+            : 'h-11 w-full rounded-md border border-border bg-card text-sm'
         )}
       >
-        <span className="font-mono text-sm font-semibold">{unit}</span>
-        <span className="ml-2">
-          {[layout ? `Layout ${layout}` : null, area ? `${area} m²` : null].filter(Boolean).join(' · ')}
-        </span>
-      </div>
+        <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />
+        <span>Back To Building</span>
+      </button>
       {renovation ? (
         <div
           className={cn(
-            g ? 'absolute left-1/2 top-0 z-[2] flex -translate-x-1/2 items-start gap-2' : 'mt-2 flex flex-col gap-2'
+            g
+              ? hudFit.stackFinish
+                ? 'absolute left-3 top-14 z-[2] flex max-w-[calc(100%-18.5rem)] flex-wrap items-start gap-2'
+                : 'absolute left-1/2 top-3 z-[2] flex -translate-x-1/2 items-start gap-2'
+              : 'mt-2 flex flex-col gap-2'
           )}
         >
           <div
+            ref={switchRef}
             role="group"
             aria-label="Interior finish"
-            className={cn('flex gap-0.5 p-1', g ? glass : 'rounded-md bg-muted')}
+            className={cn('flex shrink-0 gap-0.5 p-1', g ? GLASS : 'rounded-md bg-muted')}
           >
             {(['bare', 'renovated'] as const).map((m) => (
               <button
@@ -1018,46 +1107,36 @@ export function InteriorChrome({
               </button>
             ))}
           </div>
-          <Select value={renovation.packageId ?? ''} onValueChange={renovation.onPackage}>
-            <SelectTrigger
-              aria-label="Renovation package"
-              className={cn(
-                'text-xs',
-                g
-                  ? `h-9 w-auto min-w-40 border-white/[0.18] bg-[rgba(20,20,20,.62)] text-white backdrop-blur-[10px] dark:bg-[rgba(20,20,20,.62)] data-[placeholder]:text-white/85 [&_svg]:text-white/70`
-                  : 'h-11 w-full'
-              )}
-            >
-              <SelectValue placeholder="Preview a package" />
-            </SelectTrigger>
-            <SelectContent>
-              {renovation.packages.map((p) => (
-                <SelectItem key={p.id} value={p.id}>
-                  {p.name} · {formatRm(p.priceRm)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          {renovation.mode === 'renovated' ? (
+            <Select value={renovation.packageId ?? ''} onValueChange={renovation.onPackage}>
+              <SelectTrigger
+                ref={selectRef}
+                aria-label="Renovation package"
+                className={cn('text-xs', g ? `h-9 w-auto min-w-40 max-w-full ${GLASS}` : 'h-11 w-full')}
+              >
+                <SelectValue placeholder="Preview a package" />
+              </SelectTrigger>
+              <SelectContent>
+                {renovation.packages.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    {p.name} · {formatRm(p.priceRm)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : null}
         </div>
       ) : null}
-      <button
-        type="button"
-        onClick={onBack}
-        className={cn(
-          g
-            ? `absolute right-0 top-0 z-[2] h-8 px-3 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring ${glass}`
-            : 'mt-2 h-11 w-full rounded-md border border-border bg-card text-sm font-medium'
-        )}
-      >
-        Back To Building
-      </button>
       <div
+        ref={roomsRef}
         role="group"
         aria-label="Rooms"
         className={cn(
           g
-            ? `absolute bottom-0 left-1/2 z-[2] flex max-w-full -translate-x-1/2 gap-0.5 overflow-x-auto p-1 ${glass}`
-            : 'mt-2 flex flex-wrap gap-2'
+            ? hudFit.roomsAlignLeft
+              ? `absolute bottom-3 left-3 right-[60px] z-[2] flex gap-0.5 overflow-x-auto p-1 ${GLASS}`
+              : `absolute bottom-3 left-1/2 z-[2] flex max-w-[calc(100%-7.5rem)] -translate-x-1/2 gap-0.5 overflow-x-auto p-1 ${GLASS}`
+            : 'mt-2 flex max-w-full gap-2 overflow-x-auto'
         )}
       >
         {vps.map((v) => (
