@@ -244,7 +244,8 @@ function parseDrawing<T>(parse: (text: string) => T, upload: { text: string; fro
   try {
     return parse(upload.text)
   } catch (e) {
-    if (e instanceof CadLayerError)
+    // a converted DWG with no shape on any layer was not read at all, unlike one with the wrong layers
+    if (e instanceof CadLayerError && !(upload.fromDwg && e.found.length === 0))
       return Response.json({ error: e.message, found: e.found, missing: e.missing }, { status: 400 })
     if (e instanceof CadDwgError) return error(415, DWG_MESSAGE)
     // converter output that is not a drawing means the DWG was not readable, which is the uploader's cue to save as DXF
