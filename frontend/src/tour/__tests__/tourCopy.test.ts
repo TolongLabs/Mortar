@@ -13,4 +13,15 @@ describe('tour copy', () => {
       expect(caption).toMatch(/overview/i)
     }
   })
+
+  it('directs legal staff to select the row and choose Record Appointment on the island', () => {
+    const captions = TOUR_STEPS['legal-admin'].map((step) => step.caption)
+    const noAppointmentStep = TOUR_STEPS['legal-admin'].find(
+      (step) => step.target === '[data-tour="legal-no-appointment"]'
+    )
+    expect(noAppointmentStep?.caption).toMatch(/select its row and choose Record Appointment on the island/i)
+    for (const caption of captions) {
+      expect(caption).not.toMatch(/directly from its row/i)
+    }
+  })
 })

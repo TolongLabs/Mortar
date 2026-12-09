@@ -1,21 +1,20 @@
 /**
  * Pagination: shared page controls for tables that can exceed one page.
- * `usePagination` holds the state and slices the rows; the caller returns to
- * page one from its filter-change handler via `pagination.onPageChange(1)`
- * (the page also clamps itself when the row count shrinks).
- * `Pagination` renders the bar: a "Showing X To Y Of N" line, a rows-per-page
- * select (25, 50, 100) and back/forward buttons.
+ * `usePagination` holds the state and slices the rows at `PAGE_SIZE` (15) per
+ * page; the caller returns to page one from its filter-change or sort-change
+ * handler via `pagination.onPageChange(1)` (the page also clamps itself when
+ * the row count shrinks).
+ * `Pagination` returns `null` when every row fits on one page, and otherwise
+ * renders the bar: a "Showing X To Y Of N" line and back/forward buttons.
  */
 
 import { useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
-export const PAGE_SIZE_OPTIONS = [25, 50, 100] as const
-const DEFAULT_PAGE_SIZE = 25
+export const PAGE_SIZE = 15
 
 export interface PaginationState {
   total: number
@@ -23,16 +22,14 @@ export interface PaginationState {
   pageCount: number
   pageSize: number
   onPageChange: (page: number) => void
-  onPageSizeChange: (size: number) => void
 }
 
 export function usePagination<T>(rows: T[]): { pageRows: T[]; pagination: PaginationState } {
   const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE)
 
-  const pageCount = Math.max(1, Math.ceil(rows.length / pageSize))
+  const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE))
   const current = Math.min(page, pageCount)
-  const pageRows = useMemo(() => rows.slice((current - 1) * pageSize, current * pageSize), [rows, current, pageSize])
+  const pageRows = useMemo(() => rows.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE), [rows, current])
 
   return {
     pageRows,
@@ -40,12 +37,8 @@ export function usePagination<T>(rows: T[]): { pageRows: T[]; pagination: Pagina
       total: rows.length,
       page: current,
       pageCount,
-      pageSize,
-      onPageChange: setPage,
-      onPageSizeChange: (size) => {
-        setPageSize(size)
-        setPage(1)
-      }
+      pageSize: PAGE_SIZE,
+      onPageChange: setPage
     }
   }
 }
@@ -56,9 +49,10 @@ export function Pagination({
   pageCount,
   pageSize,
   onPageChange,
-  onPageSizeChange,
   className
 }: PaginationState & { className?: string }) {
+  if (total <= pageSize) return null
+
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1
   const to = Math.min(total, page * pageSize)
 
@@ -68,18 +62,6 @@ export function Pagination({
         Showing {from} To {to} Of {total}
       </p>
       <div className="ml-auto flex items-center gap-2">
-        <Select value={String(pageSize)} onValueChange={(v) => onPageSizeChange(Number(v))}>
-          <SelectTrigger size="sm" aria-label="Rows Per Page">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {PAGE_SIZE_OPTIONS.map((size) => (
-              <SelectItem key={size} value={String(size)}>
-                {size} Per Page
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
         <TooltipProvider delayDuration={300}>
           <Tooltip>
             <TooltipTrigger asChild>

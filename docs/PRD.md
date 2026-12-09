@@ -121,7 +121,7 @@ Mortar serves four distinct internal operational personas within a Malaysian pro
 ### Legal (`/legal`)
 
 - **US-24 (Two-Section SPA Execution Queue):** As a Legal Admin, I want two clear sections: "No Appointment Yet" and "Appointment Set, Not Signed", ordered by days since loan approval.
-- **US-25 (Inline Appointment And Signing Records):** As a Legal Admin, I want each row to offer Record Appointment or Record Signing, opening Record An Update preset in a dialog, with passed appointments marked "Was On <date>" in red.
+- **US-25 (Appointment And Signing Records):** As a Legal Admin, I want the action island to offer Record Appointment, Record Signing and Reschedule for the selected rows rather than inline on each row, opening Record An Update preset in a dialog, with passed appointments marked "Was On <date>" in red.
 - **US-26 (Panel Load):** As a Legal Admin, I want the count, median wait and value sitting with each panel firm, stated as panel load rather than firm performance.
 
 ### Settings And Administration (`/settings`)
@@ -325,7 +325,7 @@ The system must state where bookings are lost, in order of size, from the event 
 The system must surface the stretch between loan approval and a signed SPA, which is otherwise measured nowhere.
 
 - **AC-15.1:** `/legal` must organize cases into two distinct sections: "No Appointment Yet" and "Appointment Set, Not Signed". Each section lists every booking at stage `loan_approved` (formerly `lo_issued`), ordered by days since loan approval descending, breaking ties on booking value.
-- **AC-15.2:** Each row must provide direct inline action buttons: Record Appointment or Record Signing. Clicking opens Record An Update in a dialog preset to SPA Appointment Set or SPA Signed, allowing Legal Admin to record updates without visiting the case page.
+- **AC-15.2:** Rows must carry no inline action buttons; selecting rows must raise the action island with Record Appointment, Record Signing and Reschedule (disabling actions that do not fit every selected row and explaining why). Clicking an action opens Record An Update in a dialog preset to SPA Appointment Set or SPA Signed for the selected rows, allowing Legal Admin to record updates without visiting the case page.
 - **AC-15.3:** An appointment date that has passed without signing must display "Was On <date>" in red within the appointment column.
 - **AC-15.4:** Rows tripping a legal stall reason (AC-2.6 conditions 5 and 6, including SPA Appointment Missed) must be visually distinguished on the days-since-approval figure alone. No other column may carry a pill, per the Chip Economy rule in `docs/DESIGN.md`.
 - **AC-15.5:** The page must report awaiting count, the number past a stall threshold, the longest wait in days, and total value held. Panel load must group the queue by `legalFirm` with count, median wait, and value, stating on screen that it reports load rather than firm performance, because firms are assigned by a uniform draw in the seeded data and any difference between rows is the luck of the seed.
