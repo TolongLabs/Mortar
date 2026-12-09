@@ -74,23 +74,35 @@ export function poseAt(walk: Walk, tMs: number): Pose {
   return { pos: out.slice(0, 3) as Vec3, look: out.slice(3, 6) as Vec3, fov: out[6]! }
 }
 
-/** `t` is the effective clock in ms (0 to TOTAL_MS, never decreasing); `shown` is true once the room has been revealed. */
+/**
+ * `t` is the effective clock in ms (0 to TOTAL_MS, never decreasing); `shown` is true once the room has been revealed.
+ * `lag` is the real time the clock lost while it crept, which the walk wins back after the reveal.
+ */
 export interface WalkClock {
   t: number
   shown: boolean
+  lag?: number
 }
+
+/** Fastest the walk runs to win a late reveal back (1.3 times the walking pace). */
+const CATCH_UP = 0.3
 
 /**
  * Advances the clock by `dtMs` of real time (capped at 100, so a long frame never jumps the camera). The room is shown on
  * the first step where it is ready and the clock is at REVEAL_AT_MS. Until then the clock creeps instead of freezing:
- * from HOLD_MS - 500 its rate falls to a floor of 0.04, and it never passes HOLD_MS - 1.
+ * from HOLD_MS - 500 its rate falls to a floor of 0.04, and it never passes HOLD_MS - 1. After a late reveal the walk runs
+ * up to 1.3 times faster until the lost time is won back, so a slow first room still ends close to TOTAL_MS.
  */
 export function stepClock(c: WalkClock, dtMs: number, ready: boolean): WalkClock {
   const shown = c.shown || (ready && c.t >= REVEAL_AT_MS)
   const dt = Math.min(100, Math.max(0, dtMs))
-  if (shown) return { t: Math.min(TOTAL_MS, c.t + dt), shown }
+  const lag = c.lag ?? 0
+  if (shown) {
+    const rate = 1 + Math.min(CATCH_UP, lag / 2500)
+    return { t: Math.min(TOTAL_MS, c.t + dt * rate), shown, lag: Math.max(0, lag - dt * (rate - 1)) }
+  }
   const rate = c.t >= HOLD_MS - 500 ? Math.max(0.04, (HOLD_MS - c.t) / 500) : 1
-  return { t: Math.min(HOLD_MS - 1, c.t + dt * rate), shown }
+  return { t: Math.min(HOLD_MS - 1, c.t + dt * rate), shown, lag: lag + dt * (1 - rate) }
 }
 
 export const progressOf = (c: WalkClock) => c.t / TOTAL_MS
