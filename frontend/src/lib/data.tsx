@@ -15,6 +15,7 @@ type SnapshotContextValue = {
   loading: boolean
   error: string | null
   refresh: () => Promise<void>
+  refreshQuietly: () => Promise<void>
   /** Starts the first fetch; idempotent so many `useSnapshot` callers share one request. */
   ensure: () => void
 }
@@ -28,15 +29,36 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
     error: null
   })
   const requested = useRef(false)
+  const lastSerialized = useRef<string | undefined>(undefined)
+
+  const hasSnapshotChanged = useCallback((snapshot: Snapshot) => {
+    const serialized = JSON.stringify(snapshot)
+    if (serialized === lastSerialized.current) return false
+    lastSerialized.current = serialized
+    return true
+  }, [])
 
   const refresh = useCallback(async () => {
     setState((s) => ({ ...s, loading: true, error: null }))
     try {
-      setState({ snapshot: await fetchSnapshot(), loading: false, error: null })
+      const snapshot = await fetchSnapshot()
+      const changed = hasSnapshotChanged(snapshot)
+      setState((s) =>
+        !changed && !s.loading && s.error === null
+          ? s
+          : { snapshot: changed ? snapshot : s.snapshot, loading: false, error: null }
+      )
     } catch (e) {
       setState((s) => ({ ...s, loading: false, error: e instanceof Error ? e.message : 'Failed to load the snapshot' }))
     }
-  }, [])
+  }, [hasSnapshotChanged])
+
+  const refreshQuietly = useCallback(async () => {
+    const snapshot = await fetchSnapshot().catch(() => undefined)
+    if (snapshot === undefined) return
+    const changed = hasSnapshotChanged(snapshot)
+    setState((s) => (changed ? { ...s, snapshot } : s))
+  }, [hasSnapshotChanged])
 
   const ensure = useCallback(() => {
     if (requested.current) return
@@ -44,7 +66,7 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
     void refresh()
   }, [refresh])
 
-  const value = useMemo(() => ({ ...state, refresh, ensure }), [state, refresh, ensure])
+  const value = useMemo(() => ({ ...state, refresh, refreshQuietly, ensure }), [state, refresh, refreshQuietly, ensure])
   return <SnapshotContext.Provider value={value}>{children}</SnapshotContext.Provider>
 }
 
@@ -54,11 +76,11 @@ export function useSnapshot() {
   if (!context) {
     throw new Error('useSnapshot must be used within a SnapshotProvider')
   }
-  const { ensure, snapshot, loading, error, refresh } = context
+  const { ensure, snapshot, loading, error, refresh, refreshQuietly } = context
   useEffect(() => {
     ensure()
   }, [ensure])
-  return { snapshot, loading, error, refresh }
+  return { snapshot, loading, error, refresh, refreshQuietly }
 }
 
 /** Derived case summaries; `[]` until the first snapshot lands. */

@@ -33,6 +33,26 @@ export interface JevServiceOptions {
   client?: Pick<TypeSafeClient, 'systemOne'>
 }
 
+/**
+ * Hands the SDK a reply it can read on Bun. The SDK (0.7.0) takes and releases
+ * a reader on the reply before it reads the text, and Bun then refuses the read
+ * with "Body already used" unless the body is a stream built in JavaScript.
+ */
+async function bunReadableFetch(input: string | URL | Request, init?: RequestInit): Promise<Response> {
+  const reply = await fetch(input, init)
+  const bytes = new Uint8Array(await reply.arrayBuffer())
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(bytes)
+      controller.close()
+    }
+  })
+  const headers = new Headers(reply.headers)
+  headers.delete('content-encoding')
+  headers.delete('content-length')
+  return new Response(body, { status: reply.status, statusText: reply.statusText, headers })
+}
+
 type AnswersOf<Q extends Questions> = { readonly [K in keyof Q]: ResultFor<Q[K]> }
 
 export function createJevService(options: JevServiceOptions): JevService {
@@ -45,7 +65,8 @@ export function createJevService(options: JevServiceOptions): JevService {
           apiKey: options.apiKey,
           timeout: timeoutMs,
           retry: { maxRetries: 0 },
-          defaultModel: JEV_MODEL
+          defaultModel: JEV_MODEL,
+          fetch: bunReadableFetch
         })
       : null)
 
@@ -62,7 +83,7 @@ export function createJevService(options: JevServiceOptions): JevService {
     kind: JevKind
     subjectId: string
     cacheFirst: boolean
-    state: EntryType
+    state: NonNullable<EntryType>
     questions: Q
     map: (answers: AnswersOf<Q>, meta: JevMeta) => A
     neutral: () => A

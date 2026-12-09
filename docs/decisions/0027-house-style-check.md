@@ -20,7 +20,7 @@ No em dash (`U+2014`) and no emoji (`Extended_Pictographic` or variation selecto
 
 - Em dashes and emojis fail `bun run verify` and CI automatically before merge.
 - Prose, UI copy and comments stay consistent across human and agent contributions without manual nitpicking.
-- `isExempt` in `scripts/house-style.ts` scopes exemptions narrowly to `bun.lock`, `graphify-out/`, vendored skills (`.agents/skills/`, `.claude/skills/`), `docs/source/` and generated `docs/demo/*.html` or `.pdf` outputs.
+- `isExempt` in `scripts/house-style.ts` scopes exemptions narrowly to `bun.lock`, `graphify-out/`, vendored skills (`.agents/skills/`, `.claude/skills/`), `docs/research/source/` and generated `docs/demo/*.html` or `.pdf` outputs.
 
 ## Alternatives
 

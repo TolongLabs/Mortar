@@ -34,7 +34,7 @@ Read the failing step's output, then read the workflow around it and the source 
 
 The primary gate is `.github/workflows/ci.yml` (`CI`), which runs one job (`check`: `Lint, typecheck, unit tests, build`) on every push to `main` and every `pull_request`. Concurrency cancels in-progress runs on pull requests (`cancel-in-progress: ${{ github.event_name == 'pull_request' }}`) and keeps runs on `main`, because a run on `main` gates deployment.
 
-`check` brings up an empty `postgres:17` service container (`TEST_DATABASE_URL=postgres://mortar:mortar@localhost:5432/mortar_test`), installs Gitleaks `8.30.1` with SHA-256 verification, scans the commit range against `.gitleaks.toml`, installs dependencies with `bun install --frozen-lockfile` using the `packageManager` pin (`bun@1.3.14` in `package.json`), runs `bun run audit` on `pull_request` only, runs `bun run verify`, runs `bun run build`, and checks the pull request body with `bun scripts/pr-header.ts` on `pull_request` only.
+`check` brings up an empty `postgres:17` service container (`TEST_DATABASE_URL=postgres://mortar:mortar@localhost:5432/mortar_test`), installs Gitleaks `8.30.1` with SHA-256 verification, scans the commit range against `.gitleaks.toml`, installs dependencies with `bun install --frozen-lockfile` using the `packageManager` pin (`bun@1.4.2` in `package.json`), runs `bun run audit` on `pull_request` only, runs `bun run verify`, runs `bun run build`, and checks the pull request body with `bun scripts/pr-header.ts` on `pull_request` only.
 
 Other workflows in `.github/workflows/`: `audit.yml` runs `bun run audit` weekly on Mondays (`00:17 UTC`) against `main`; `pr-header.yml` re-checks `scripts/pr-header.ts` when a non-draft pull request targeting `main` is edited; `release.yml` runs `release-please-action` on `main`; `uptime.yml` checks `/` and `/api/health` every 6 hours; `assign-issues.yml` and `milestone-issues.yml` manage issue assignment and milestones.
 
@@ -45,7 +45,7 @@ Render web service `mortar-server` (Singapore, Docker from the root `Dockerfile`
 | Symptom | Usual cause |
 | --- | --- |
 | Secret scan fails | Gitleaks matched a pattern in `.gitleaks.toml` in the commit range. Never print the match; name the file and commit, and say the secret must be rotated, not just removed. |
-| `bun install --frozen-lockfile` fails | `package.json` and `bun.lock` disagree, or `bun.lock` was written by a Bun version other than `bun@1.3.14` in `package.json` `packageManager`. |
+| `bun install --frozen-lockfile` fails | `package.json` and `bun.lock` disagree, or `bun.lock` was written by a Bun version other than `bun@1.4.2` in `package.json` `packageManager`. |
 | `bun run audit` fails | A `high` or `critical` advisory sits outside `IGNORED` in `scripts/audit.ts`, or a listed advisory is no longer reported (stale ignore). Check `git diff --name-only origin/main -- package.json bun.lock` before blaming the branch, then resolve via root `overrides` in `package.json` or update `scripts/audit.ts`. |
 | `bun run lint` fails | `eslint --max-warnings 0` failed (`eslint.config.mjs`). `@typescript-eslint/no-explicit-any` and `no-debugger` are `error`, and any warning fails the run. |
 | `bun run format:check` fails | `prettier --check .` failed (`.prettierrc.json`). Run `bun run format`. |
