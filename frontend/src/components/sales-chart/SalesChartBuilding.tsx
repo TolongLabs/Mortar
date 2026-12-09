@@ -38,6 +38,31 @@ import type { PlanJson } from '@mortar/core'
 import type { TowerCam } from './interior/types'
 import { detectTier } from './interior/tier'
 import { fetchUnitLayout } from './interior/layoutLookup'
+import { entryViewpoint, viewpoints } from './interior/geometry'
+import {
+  buildWalk,
+  fovInside,
+  interiorFrame,
+  isSettled,
+  poseAt,
+  progressOf,
+  stepClock,
+  type Pose,
+  type Walk,
+  type WalkClock
+} from './interior/walkIn'
+import {
+  beginWalk,
+  markReady,
+  markSettled,
+  markShown,
+  mountTelemetry,
+  notePick,
+  pushFrame,
+  pushRendered,
+  setUnitPoint,
+  startFor
+} from './interior/walkTelemetry'
 import { interiorOffer } from '@mortar/core'
 import { useRenovationPackages } from '@/lib/renovation'
 
@@ -59,6 +84,18 @@ type InteriorState = {
   mode: 'bare' | 'renovated'
   onEntered: () => void
   onExit: () => void
+  /** True from the frame the room is drawn; before that it is prepared hidden and the tower's unit box stays solid. */
+  shown: boolean
+  /** Set when the room is ready to draw. */
+  readyRef: RefObject<boolean>
+  /** True while the entry walk owns the camera. */
+  walking: RefObject<boolean>
+  /** When the walk-in was asked for: the click, or the Building view opening on a selected unit. */
+  startedAt: RefObject<number>
+  /** Counts every entry, so opening the unit just left again starts the room and the walk afresh. */
+  entry: number
+  onReady: () => void
+  onShown: () => void
 }
 
 type SalesChartBuildingProps = {
@@ -373,10 +410,13 @@ function UnitMesh({
   onTop = false,
   cube,
   onHoverIndex,
-  onPick
+  onPick,
+  hide = -1
 }: {
   units: ChartUnit[]
   indices: number[]
+  /** A unit whose box collapses to nothing (the one whose room is shown), so the mesh keeps its shader and instances. */
+  hide?: number
   model: TowerModel
   colors: SceneColors
   ghost: boolean
@@ -395,9 +435,10 @@ function UnitMesh({
     () =>
       indices.map((i) => {
         const box = model.units.get(units[i]!.code)!
-        return part === 'body' ? box : box.balcony
+        const shown = part === 'body' ? box : box.balcony
+        return i === hide ? { ...shown, size: [0, 0, 0] as Vec3 } : shown
       }),
-    [indices, model, units, part]
+    [indices, model, units, part, hide]
   )
   useLayoutEffect(() => {
     if (!mesh.current) return
@@ -928,6 +969,221 @@ function Site({ site, colors, cube }: { site: SiteModel; colors: SceneColors; cu
   )
 }
 
+type Place = { center: Vec3; size: [number, number]; back: boolean }
+
+/** Publishes `window.__mortarWalkIn` and the canvas's render times while the Building view is mounted. */
+function WalkTelemetry({ model }: { model: TowerModel }) {
+  const get = useThree((s) => s.get)
+  useEffect(() => mountTelemetry(), [])
+  useEffect(() => {
+    setUnitPoint((code) => {
+      const box = model.units.get(code)
+      if (!box) return null
+      const { camera, gl } = get()
+      camera.updateMatrixWorld()
+      const at = new THREE.Vector3(...box.center).project(camera)
+      if (at.z > 1 || Math.abs(at.x) > 1 || Math.abs(at.y) > 1) return null
+      const rect = gl.domElement.getBoundingClientRect()
+      return { x: rect.left + ((at.x + 1) / 2) * rect.width, y: rect.top + ((1 - at.y) / 2) * rect.height }
+    })
+  }, [model, get])
+  return null
+}
+
+type Run = {
+  walk: Walk
+  clock: WalkClock
+  last: number
+  zoom: number
+  cut: boolean
+  entry: Pose
+  finished: boolean
+  shownSent: boolean
+}
+
+/**
+ * Moves the camera into the selected unit: a glide toward it on the tower, then a walk in across the facade to the entry
+ * viewpoint, one continuous move. It lives in the tower chunk so the glide starts before the interior's lazy chunk has
+ * loaded; the room is prepared hidden meanwhile and shown once ready (see `stepClock`). With reduced motion the view cuts.
+ */
+function WalkDriver({ interior, place }: { interior: InteriorState | null; place: Place | null }) {
+  const get = useThree((s) => s.get)
+  const invalidate = useThree((s) => s.invalidate)
+  const run = useRef<Run | null>(null)
+  const want = useRef(false)
+  const latest = useRef(interior)
+  const latestPlace = useRef(place)
+  useEffect(() => {
+    latest.current = interior
+    latestPlace.current = place
+  })
+  const code = interior?.inside.code ?? null
+  const leaving = interior?.leaving ?? false
+  const presetN = interior?.preset.n ?? 0
+  const entry = interior?.entry ?? 0
+
+  // Stopping never reveals the room: when this runs as an effect cleanup the render it reads is the previous one.
+  const stop = useCallback(() => {
+    run.current = null
+    want.current = false
+    if (latest.current) latest.current.walking.current = false
+  }, [])
+
+  useEffect(() => {
+    if (!code || leaving) return
+    want.current = true
+    if (latest.current) latest.current.walking.current = true
+    invalidate()
+    return stop
+  }, [code, entry, leaving, invalidate, stop])
+  // A room button cuts the walk short, and the room shows as soon as it is ready; the reset to zero that comes with a
+  // new entry must not.
+  useEffect(() => {
+    if (presetN === 0) return
+    stop()
+    if (latest.current?.readyRef.current) latest.current.onShown()
+  }, [presetN, stop])
+
+  const begin = (it: InteriorState, at: Place) => {
+    const { camera, size } = get()
+    const controls = get().controls as unknown as {
+      target: THREE.Vector3
+      update: () => void
+      minPolarAngle: number
+      maxPolarAngle: number
+      minAzimuthAngle: number
+      maxAzimuthAngle: number
+    } | null
+    if (!controls) return invalidate()
+    want.current = false
+    const cam = camera as THREE.PerspectiveCamera
+    it.towerCam.current ??= {
+      position: cam.position.clone(),
+      target: controls.target.clone(),
+      zoom: cam.zoom,
+      fov: cam.fov,
+      minPolar: controls.minPolarAngle,
+      maxPolar: controls.maxPolarAngle
+    }
+    const f = interiorFrame(it.inside.plan, at)
+    const vps = viewpoints(it.inside.plan)
+    const entryVp = entryViewpoint(vps, it.inside.plan)
+    const fov = fovInside(size.width / Math.max(1, size.height))
+    const pose = (v: {
+      eye: { x: number; y: number; h: number }
+      look: { x: number; y: number; h: number }
+    }): Pose => ({
+      pos: f.toWorld(v.eye),
+      look: f.toWorld(v.look),
+      fov
+    })
+    const entry = pose(entryVp)
+    // The threshold: just inside the middle of the wall that faces the tower's outside, looking at the entry view's target.
+    const threshold = pose({ eye: { x: f.c.x, y: it.inside.plan.bounds.min.y + 150, h: 1500 }, look: entryVp.look })
+    const tower: Pose = { pos: cam.position.toArray(), look: controls.target.toArray(), fov: cam.fov }
+    const walk = buildWalk({ tower, outside: pose(vps[0]!), threshold, entry })
+    cam.near = 0.05
+    controls.minPolarAngle = 0
+    controls.maxPolarAngle = Math.PI
+    controls.minAzimuthAngle = -Infinity
+    controls.maxAzimuthAngle = Infinity
+    it.walking.current = true
+    beginWalk(it.startedAt.current)
+    run.current = {
+      walk,
+      clock: { t: 0, shown: false },
+      last: performance.now(),
+      zoom: cam.zoom,
+      cut: prefersReducedMotion(),
+      entry,
+      finished: false,
+      shownSent: false
+    }
+  }
+
+  const apply = (pose: Pose, zoom: number) => {
+    const { camera } = get()
+    const controls = get().controls as unknown as { target: THREE.Vector3; update: () => void } | null
+    const cam = camera as THREE.PerspectiveCamera
+    cam.position.set(...pose.pos)
+    controls?.target.set(...pose.look)
+    cam.fov = pose.fov
+    cam.zoom = zoom
+    cam.updateProjectionMatrix()
+    controls?.update()
+  }
+
+  useFrame(() => {
+    const it = latest.current
+    const at = latestPlace.current
+    if (want.current && it && at) begin(it, at)
+    const r = run.current
+    if (!r || !it) return
+    // The walk ends where the page's landing begins: the eye may look around from where it stands, as after any room move.
+    const land = () => {
+      const { camera, invalidate: redraw } = get()
+      const controls = get().controls as unknown as {
+        target: THREE.Vector3
+        update: () => void
+        minPolarAngle: number
+        maxPolarAngle: number
+      } | null
+      if (controls) {
+        controls.minPolarAngle = 0.25
+        controls.maxPolarAngle = 1.85
+        const ahead = camera.getWorldDirection(new THREE.Vector3())
+        controls.target.copy(camera.position).addScaledVector(ahead, 0.5)
+        controls.update()
+        redraw()
+      }
+      it.walking.current = false
+      it.onEntered()
+    }
+    if (r.cut) {
+      if (!it.readyRef.current || r.finished) return invalidate()
+      apply(r.entry, 1)
+      r.finished = true
+      land()
+      it.onShown()
+      return invalidate()
+    }
+    // Landed already and only waiting for the room to show: the pose and the landing must not run a second time.
+    if (r.finished) return invalidate()
+    const now = performance.now()
+    r.clock = stepClock(r.clock, now - r.last, it.readyRef.current)
+    r.last = now
+    if (r.clock.shown && !r.shownSent) {
+      r.shownSent = true
+      it.onShown()
+    }
+    const k = progressOf(r.clock)
+    apply(poseAt(r.walk, r.clock.t), r.zoom + (1 - r.zoom) * k)
+    if (isSettled(r.clock)) {
+      r.finished = true
+      land()
+    }
+    invalidate()
+  })
+
+  // Registered after the step above, so it runs last in the same frame callback round, just before the canvas draws.
+  useFrame(() => {
+    const now = performance.now()
+    pushRendered(now)
+    const r = run.current
+    const it = latest.current
+    if (!r || !it) return
+    if (it.shown) markShown(now)
+    if (r.cut && !(r.finished && it.shown)) return
+    const camera = get().camera.position
+    pushFrame([now, r.cut ? 1 : progressOf(r.clock), camera.x, camera.y, camera.z])
+    if (r.finished && it.shown) {
+      markSettled(now)
+      run.current = null
+    }
+  })
+  return null
+}
+
 function Scene({
   units,
   model,
@@ -970,9 +1226,19 @@ function Scene({
   const outerRing = useOutlineGeometry(unitSize, 1.12)
   const [hoverIndex, setHoverIndex] = useState<number | null>(null)
   const { solid, ghost } = useMemo(() => splitUnits(units, lit), [units, lit])
-  const insideIndex = interior ? units.findIndex((u) => u.code === interior.inside.code) : -1
-  const solidBody = useMemo(() => solid.filter((i) => i !== insideIndex), [solid, insideIndex])
+  const insideIndex = interior?.shown ? units.findIndex((u) => u.code === interior.inside.code) : -1
   const insideBox = interior ? model.units.get(interior.inside.code) : undefined
+  const place = useMemo(
+    () =>
+      insideBox
+        ? {
+            center: [insideBox.center[0], insideBox.center[1] - insideBox.size[1] / 2, insideBox.center[2]] as Vec3,
+            size: [insideBox.size[0], insideBox.size[2]] as [number, number],
+            back: insideBox.side === 'back'
+          }
+        : null,
+    [insideBox]
+  )
   const indexOf = useMemo(() => new Map(units.map((unit, i) => [unit.code, i])), [units])
   const selectedUnit = selected !== null ? units[indexOf.get(selected) ?? -1] : undefined
   const hoveredUnit = !interior && hoverIndex !== null ? units[hoverIndex] : undefined
@@ -1022,10 +1288,15 @@ function Scene({
     invalidate()
   }, [get, clearHover])
 
+  // A hover that rests on a unit looks up its floor plan, so the click that follows can start the walk-in at once.
+  const lookup = useRef(0)
+  useEffect(() => () => window.clearTimeout(lookup.current), [])
   const hover = (index: number | null) => {
     const next = pointerDownRef.current ? null : index
     if (hovered.current === next) return
     hovered.current = next
+    window.clearTimeout(lookup.current)
+    if (next !== null) lookup.current = window.setTimeout(() => void fetchUnitLayout(units[next]!.code), 120)
     setHoverIndex(next)
     const unit = next === null ? null : (units[next] ?? null)
     if (!unit || unit.code === selected) onTooltip(null)
@@ -1054,7 +1325,8 @@ function Scene({
         <UnitMesh
           key={part}
           units={units}
-          indices={solidBody}
+          indices={solid}
+          hide={insideIndex}
           model={model}
           colors={colors}
           ghost={false}
@@ -1068,6 +1340,7 @@ function Scene({
               : (index) => {
                   const unit = units[index]
                   if (unit) {
+                    notePick(unit.code)
                     onTooltip(null)
                     onSelect(unit)
                   }
@@ -1102,10 +1375,10 @@ function Scene({
 
       <LabelProjector anchors={anchors} labels={labels} />
       <TooltipProjector unit={activeHoverUnit} box={activeHoverBox} onProject={onTooltip} />
-      {interior && insideBox ? (
+      {interior && insideBox && place ? (
         <Suspense fallback={null}>
           <UnitInterior
-            key={interior.inside.code}
+            key={`${interior.inside.code}:${interior.entry}`}
             unit={interior.inside.code}
             plan={interior.inside.plan}
             packId={interior.packId}
@@ -1117,14 +1390,15 @@ function Scene({
             leaving={interior.leaving}
             preset={interior.preset}
             towerCam={interior.towerCam}
-            place={{
-              center: [insideBox.center[0], insideBox.center[1] - insideBox.size[1] / 2, insideBox.center[2]],
-              size: [insideBox.size[0], insideBox.size[2]],
-              back: insideBox.side === 'back'
-            }}
+            shown={interior.shown}
+            onReady={interior.onReady}
+            walking={interior.walking}
+            place={place}
           />
         </Suspense>
       ) : null}
+      <WalkDriver interior={interior} place={place} />
+      <WalkTelemetry model={model} />
 
       <OrbitControls
         makeDefault
@@ -1246,6 +1520,11 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
   const [leaving, setLeaving] = useState(false)
   const [preset, setPreset] = useState({ id: '', n: 0 })
   const towerCam = useRef<TowerCam | null>(null)
+  const [roomShown, setRoomShown] = useState(false)
+  const readyRef = useRef(false)
+  const walking = useRef(false)
+  const startedAt = useRef(0)
+  const [entryId, setEntryId] = useState(0)
   const tier = useMemo(() => detectTier(), [])
   const { selected, onInteriorChange, onCardReady, onClearSelection } = props
   const modelRef = useRef(model)
@@ -1270,6 +1549,11 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
 
   const enter = (found: Inside) => {
     if (!modelRef.current.units.has(found.code)) return
+    setRoomShown(false)
+    readyRef.current = false
+    walking.current = false
+    startedAt.current = startFor(found.code, performance.now())
+    setEntryId((n) => n + 1)
     setLeaving(false)
     setPreset({ id: '', n: 0 })
     setTooltip(null)
@@ -1422,6 +1706,17 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, [inside, leaving, back])
+  const leavingNowRef = useRef(false)
+  useEffect(() => {
+    leavingNowRef.current = leaving || (inside !== null && inside.code !== selected)
+  })
+  // The room says it is ready; with no walk moving the camera it shows at once, else the walk's clock decides.
+  const onReady = useCallback(() => {
+    readyRef.current = true
+    markReady(performance.now())
+    if (!walking.current && !leavingNowRef.current) setRoomShown(true)
+  }, [])
+  const onShown = useCallback(() => setRoomShown(true), [])
   const interior: InteriorState | null = inside
     ? {
         inside,
@@ -1434,7 +1729,14 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
         finishId: shown?.finishId ?? 'bare',
         mode,
         onEntered: handleEntered,
-        onExit: exited
+        onExit: exited,
+        shown: roomShown,
+        readyRef,
+        walking,
+        startedAt,
+        entry: entryId,
+        onReady,
+        onShown
       }
     : null
 
