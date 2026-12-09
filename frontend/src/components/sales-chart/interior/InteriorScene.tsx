@@ -1079,7 +1079,7 @@ function Room({
   models: RefObject<Map<string, THREE.Object3D>>
   keepers: RefObject<THREE.Material[]>
   failed: boolean
-  onReady: (key: string) => void
+  onReady: (spec: Spec) => void
 }) {
   const gl = useThree((st) => st.gl)
   const scene = useThree((st) => st.scene)
@@ -1092,6 +1092,10 @@ function Room({
   const { pack, finish, placed, prefix } = spec
   const expected = useMemo(() => placed.filter((p) => pack?.items[p.slot]).length, [placed, pack])
   const reportReady = useRef(onReady)
+  const latestSpec = useRef(spec)
+  useEffect(() => {
+    latestSpec.current = spec
+  })
   useEffect(() => {
     reportReady.current = onReady
   })
@@ -1139,11 +1143,11 @@ function Room({
     const lamps = lights.current
     if (!g || !lamps) return
     void prepareRoom(gl, scene, camera, g, lamps, () => alive, inFrame, reduced(), keepers.current)
-      .then((done) => done && reportReady.current(spec.key))
+      .then((done) => alive && done && reportReady.current(latestSpec.current))
       .catch((error) => {
         // Show the room the way it was drawn before the prepare step existed: everything uploads as it is first used.
         console.warn('room preparation failed, showing the room unprepared', error)
-        if (alive) reportReady.current(spec.key)
+        if (alive) reportReady.current(latestSpec.current)
       })
     return () => {
       alive = false
@@ -1245,53 +1249,60 @@ export default function UnitInterior(props: UnitInteriorProps) {
       if (item) useGLTF.preload(url(item.glb))
     }
   }, [spec, tier])
-  // The room on show and the one being prepared behind it; a finished one replaces the other in a single commit.
-  const [rooms, setRooms] = useState<Spec[]>([])
-  const [live, setLive] = useState<string | null>(null)
-  const liveRef = useRef<string | null>(null)
-  // The room the viewer asked for last; a room that finishes after the viewer moved on must not take over, but is remembered
-  // (while it is still mounted) so asking for it again shows it at once.
+  // The room on show and the one the viewer asked for last. The asked-for room is set in a transition (React builds it in
+  // slices); the one on show is set at once when its preparation ends. The list that is mounted is worked out from the two
+  // on every render, so a late or replayed update can never leave it out of step with what is on show.
+  const [liveSpec, setLiveSpec] = useState<Spec | null>(null)
+  const [wantedSpec, setWantedSpec] = useState<Spec | null>(null)
+  const live = liveSpec?.key ?? null
+  const rooms = useMemo<Spec[]>(
+    () =>
+      liveSpec && wantedSpec && wantedSpec.key !== liveSpec.key
+        ? [liveSpec, wantedSpec]
+        : liveSpec
+          ? [liveSpec]
+          : wantedSpec
+            ? [wantedSpec]
+            : [],
+    [liveSpec, wantedSpec]
+  )
+  const liveRef = useRef<Spec | null>(null)
+  // A room that finishes after the viewer moved on must not take over, but is remembered (while it is still mounted) so
+  // asking for it again shows it at once.
   const wanted = useRef<string | null>(null)
-  const finished = useRef(new Set<string>())
+  const finished = useRef(new Map<string, Spec>())
   const ready = useRef(props.onReady)
   useEffect(() => {
     ready.current = props.onReady
   })
   const roomReady = useCallback(
-    (done: string) => {
-      finished.current.add(done)
-      if (done !== wanted.current) return
+    (done: Spec) => {
+      finished.current.set(done.key, done)
+      if (done.key !== wanted.current) return
       const first = liveRef.current === null
       liveRef.current = done
-      setLive(done)
-      setRooms((r) => r.filter((x) => x.key === done))
+      setLiveSpec(done)
       if (first) ready.current()
       invalidate()
     },
     [invalidate]
   )
   useEffect(() => {
-    finished.current.forEach((key) => {
+    finished.current.forEach((_, key) => {
       if (!rooms.some((r) => r.key === key)) finished.current.delete(key)
     })
   }, [rooms])
   useEffect(() => {
     if (!spec || !envReady) return
     wanted.current = spec.key
-    if (spec.key !== liveRef.current && finished.current.has(spec.key)) {
-      roomReady(spec.key)
+    const done = finished.current.get(spec.key)
+    if (done && spec.key !== liveRef.current?.key) {
+      setWantedSpec(done)
+      roomReady(done)
       return
     }
     // A transition lets React build the room in slices between frames instead of one long task.
-    startTransition(() =>
-      setRooms((r) =>
-        spec.key === liveRef.current
-          ? r.filter((x) => x.key === spec.key)
-          : r.some((x) => x.key === spec.key)
-            ? r.filter((x) => x.key === liveRef.current || x.key === spec.key)
-            : [...r.filter((x) => x.key === liveRef.current), spec]
-      )
-    )
+    startTransition(() => setWantedSpec(spec))
   }, [spec, envReady, roomReady])
   // While a room is being prepared the scene keeps drawing, so any stall shows up as a missed frame.
   const preparing = useRef(true)
