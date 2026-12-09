@@ -998,7 +998,8 @@ async function prepareRoom(
   seen.updateMatrixWorld()
   const parts = [...room.children]
   const wasVisible = parts.map((part) => part.visible)
-  for (let at = 0; at < parts.length; at += fast ? parts.length : 5) {
+  // The first pass draws no part: it only creates the shadow map and the lit tower, the heaviest one-time work.
+  for (let at = fast ? 0 : -5; at < parts.length; at += fast ? parts.length : 5) {
     if (!alive()) return false
     await inFrame(() => {
       parts.forEach((part, i) => (part.visible = wasVisible[i]! && i >= at && i < at + (fast ? parts.length : 5)))
