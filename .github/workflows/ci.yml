@@ -124,7 +124,8 @@ jobs:
           persist-credentials: false
       - name: Restore the LibreDWG build cache
         # The LibreDWG stage takes about eight minutes; its layers are kept between runs and change only with that stage.
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/buildx-cache
           key: libredwg-${{ hashFiles('Dockerfile') }}
@@ -142,6 +143,12 @@ jobs:
           rm -rf "$cache" && mv "$cache-new" "$cache"
           echo "LibreDWG stage $dwg_seconds s"
           echo "T7-ASSERT build_seconds=$build_seconds"
+      - name: Save the LibreDWG build cache
+        if: ${{ steps.cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/buildx-cache
+          key: libredwg-${{ hashFiles('Dockerfile') }}
       - name: Check what the final image holds
         run: |
           bytes=$(docker run --rm --entrypoint stat mortar:ci -c %s /usr/local/bin/dwg2dxf)
@@ -159,7 +166,17 @@ jobs:
           mkdir -p "$RUNNER_TEMP/dwg"
           docker run --rm --volume "$PWD/docs/cad/samples:/samples:ro" --volume "$RUNNER_TEMP/dwg:/out" mortar-dwg:ci sh -c '
             set -e
-            /src/programs/dxf2dwg -y -o /out/layout-a.dwg /samples/layout-a.dxf
+            # the sample declares no layer table, so dxf2dwg would put every shape on layer 0; add the table first
+            awk '"'"'
+              /^ENTITIES$/ && prev == "2" && !done {
+                printf "TABLES\n  0\nTABLE\n  2\nLAYER\n 70\n6\n"
+                n = split("M-WALL M-ROOM M-DOOR M-WINDOW M-FURN M-UNIT", names, " ")
+                for (i = 1; i <= n; i++) printf "  0\nLAYER\n  2\n%s\n 70\n0\n 62\n7\n  6\nCONTINUOUS\n", names[i]
+                printf "  0\nENDTAB\n  0\nENDSEC\n  0\nSECTION\n  2\n"
+                done = 1
+              }
+              { print; prev = $0 }'"'"' /samples/layout-a.dxf > /tmp/layout-a-layers.dxf
+            /src/programs/dxf2dwg -y -o /out/layout-a.dwg /tmp/layout-a-layers.dxf
             cp /src/test/test-data/example_2018.dwg /out/autocad2018.dwg
             cp /src/test/test-data/2018/Dynblocks.dwg /out/large.dwg
             chmod a+r /out/*'
