@@ -102,9 +102,9 @@ Who can open it: Legal Admin, Manager (`/legal` in `frontend/src/App.tsx`). Lega
 
 Who can open it: every persona (`/forecast` in `frontend/src/App.tsx`).
 
-1. Read the answer cards: `Estimated SPAs By Booking Day 30`, `Estimated Signing Range` and `Bookings In The Estimate`, as of the reference date named under the title.
-2. When history is too thin, the page says the booking-day-30 estimate is unavailable because there is not enough resolved booking history; the operational reports stay available.
-3. Use the reports below: `Recorded Appointments` (upcoming, overdue and date-missing signings), the cohort table (`Booked From`, `Booked To`, `Enrolled`, `Signed By Day 30`, `Signed Later`, `Exited`, `Still Unsigned`), the medians (`Median Booking-To-SPA`, `Median Approval-To-SPA`) and the `Expected` versus `Happened` accuracy check under `How This Is Counted` (`frontend/src/components/forecast/ForecastReports.tsx`).
+1. Pick a report in the rail on the left: `Signing Outlook`, `Approved, Awaiting SPA`, `Where Bookings Are Waiting`, `Conversion And Turnaround` or `Lost Bookings`. Each shows its headline figure, and the page never scrolls on a desktop (`frontend/src/pages/ForecastPage.tsx`).
+2. Read the chosen report beside it: four figures, its charts and its bookings table. Tabs above the table switch the list, and the controls at its bottom right page through it.
+3. Open `How This Is Counted` for the method, the caveats and, on Signing Outlook, the `Expected` versus `Happened` accuracy check. When history is too thin, Signing Outlook says the booking-day-30 estimate is unavailable; the other reports stay available. `Ask Mortar AI` asks about the chosen report.
 4. Reach (whose history counts) follows the persona: Manager sees all, Sales Admin keeps their own, Loan and Legal hold a booking only while it is theirs to move (`frontend/src/pages/ForecastPage.tsx`).
 
 **Notes:** Every figure is computed from recorded bookings through `forecastInsights()` in `packages/core`; unconfirmed events, post-cutoff history and placeholder assumptions never feed it.
