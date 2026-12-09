@@ -51,7 +51,7 @@ vi.mock('@/components/bookings/closedExport', async (importOriginal) => {
 
 /**
  * A bigger, story-free snapshot: enough generated bookings that Active alone
- * spans two pages (25 per page), so the view-switch-resets-to-page-one
+ * spans two pages (15 per page), so the view-switch-resets-to-page-one
  * behaviour (issue #23) can be exercised without touching the smaller,
  * shared `buildSnapshot()` fixture other bookings tests rely on.
  */
@@ -327,19 +327,19 @@ describe('BookingsPage', () => {
     // Clear the Loan Admin's preset Bank holder to show all Active bookings.
     fireEvent.click(screen.getByRole('button', { name: /Who Holds Each Booking/i }))
     fireEvent.click(screen.getByRole('button', { name: /Filter by Bank/i }))
-    expect(screen.getByText('Showing 1 To 25 Of 27')).toBeTruthy()
+    expect(screen.getByText('Showing 1 To 15 Of 27')).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Next Page' }))
-    expect(screen.getByText('Showing 26 To 27 Of 27')).toBeTruthy()
+    expect(screen.getByText('Showing 16 To 27 Of 27')).toBeTruthy()
 
     ensureFiltersOpen()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Closed (18)' }))
-    expect(screen.getByText('Showing 1 To 18 Of 18')).toBeTruthy()
+    expect(screen.getByText('Showing 1 To 15 Of 18')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Export To Excel' })).toBeTruthy()
 
     ensureFiltersOpen()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Active (27)' }))
-    expect(screen.getByText('Showing 1 To 25 Of 27')).toBeTruthy()
+    expect(screen.getByText('Showing 1 To 15 Of 27')).toBeTruthy()
   })
 
   it('offers only the current tab’s stages, and resets Stage to All when switching tabs (issue M10)', async () => {
@@ -460,26 +460,30 @@ describe('BookingsPage', () => {
     expect(cols.filter((col) => !col.style.width)).toHaveLength(1)
   })
 
-  it('says Task Open on a booking someone is chasing, and adds a task from the row without leaving the table', async () => {
+  it('shows no Add Task row button and adds tasks from the island without leaving the table', async () => {
     renderBookings()
     await screen.findByText('BK-9001')
 
-    // BK-9001's open task is for a different step than its current one, so it
-    // keeps Add Task and only notes the other task.
+    const tbody = document.querySelector('tbody')!
+    const bodyButtons = within(tbody).queryAllByRole('button')
+    expect(
+      bodyButtons.every(
+        (button) =>
+          /^(Quick View |Task Open: )/.test(button.getAttribute('aria-label') ?? '') ||
+          /^(Medium|High|Low) Risk$/.test(button.textContent?.trim() ?? '')
+      )
+    ).toBe(true)
     expect(screen.queryByLabelText(/^Task Open:/)).toBeNull()
-    const row = screen.getByLabelText(/^Add Task For BK-9001/).closest('tr')!
-    expect(row.textContent).toContain('1 Other Task Open')
+    expect(screen.queryByRole('button', { name: /Add Task/ })).toBeNull()
 
     vi.mocked(postTask).mockClear()
-    const add = screen.getAllByLabelText(/^Add Task For BK-/)[0]
-    const bookingId = /Add Task For (BK-\d+)/.exec(add.getAttribute('aria-label')!)![1]
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-9001' }))
     await act(async () => {
-      fireEvent.click(add)
+      fireEvent.click(screen.getByRole('button', { name: 'Create Tasks' }))
     })
 
     expect(postTask).toHaveBeenCalledTimes(1)
-    expect(vi.mocked(postTask).mock.calls[0][0]).toMatchObject({ bookingId, origin: 'staff' })
-    // The row click opens quick view; the button must not.
+    expect(vi.mocked(postTask).mock.calls[0][0]).toMatchObject({ bookingId: 'BK-9001', origin: 'staff' })
     expect(screen.queryByTestId('location')).toBeNull()
   })
 

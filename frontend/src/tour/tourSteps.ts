@@ -128,7 +128,7 @@ export const TOUR_STEPS: Record<Persona, TourStep[]> = {
       route: '/legal',
       target: '[data-tour="legal-no-appointment"]',
       caption:
-        'When a case is waiting for an SPA appointment, record one directly from its row. If none appears, continue to the next step.'
+        'When a case is waiting for an SPA appointment, select its row and choose Record Appointment on the island. If none appears, continue to the next step.'
     },
     {
       label: 'Appointment Set, Not Signed',

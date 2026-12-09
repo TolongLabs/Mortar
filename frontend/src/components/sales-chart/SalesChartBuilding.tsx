@@ -2,8 +2,8 @@
  * The Sales Chart's Building view: the project as a sales-gallery scale model.
  * Each block is a real tower (a double-loaded plate, slab edges, fins,
  * balconies, a core and a roof) on a podium, every unit a box in its state's
- * tone. It takes the same props as the Grid, so filters, the readout and the
- * unit island work the same way.
+ * tone. It takes the same props as the Grid, so filters, the tooltip and the
+ * unit card work the same way.
  *
  * DESIGN.md names this the one 3D surface in the product. Colours come from
  * CSS tokens; a hemisphere light and one soft-shadowed sun shade it; with a
@@ -19,17 +19,21 @@ import {
   useMemo,
   useRef,
   useState,
+  type ReactNode,
   type RefObject
 } from 'react'
-import { addAfterEffect, Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
+import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import type { ChartUnit } from '@mortar/core'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { cn } from '@/lib/utils'
 import { modelKey, towerModel, type Box, type TowerModel, type Vec3 } from './towerModel'
 import { sceneColors, type SceneColors } from './sceneColors'
 import { siteModel, type SiteMaterial, type SiteModel } from './siteModel'
-import { ExpandableViewport } from './ExpandableViewport'
+import { BUILDING_OVERLAY_GLASS, ViewControls } from './ViewControls'
+import { clampToBounds } from './panClamp'
+import { UnitTooltip, type TooltipAnchor } from './UnitTooltip'
 import type { PlanJson } from '@mortar/core'
 import type { TowerCam } from './interior/types'
 import { detectTier } from './interior/tier'
@@ -78,6 +82,7 @@ type InteriorState = {
   packId: string
   finishId: string
   mode: 'bare' | 'renovated'
+  onEntered: () => void
   onExit: () => void
   /** True from the frame the room is drawn; before that it is prepared hidden and the tower's unit box stays solid. */
   shown: boolean
@@ -99,15 +104,19 @@ type SalesChartBuildingProps = {
   lit: ReadonlySet<string> | null
   selected: string | null
   onSelect: (unit: ChartUnit) => void
-  onHover: (unit: ChartUnit | null) => void
   /** Read out to screen readers in place of the canvas. */
   projectName?: string
-  /** Told when the view opens in, or returns from, its expanded modal. */
-  onExpandedChange?: (expanded: boolean) => void
-  /** Told when the camera is inside a unit's interior, so the page can lend its card to the name plate. */
+  /** Told when the camera is inside a unit's interior, so the page can hide the card's close button. */
   onInteriorChange?: (inside: boolean) => void
+  /** Told when the selected unit's card may appear (after fly-in, or after framing when no plan exists). */
+  onCardReady?: (ready: boolean) => void
+  /** Clears the page's unit selection when Back To Building or Esc leaves the interior. */
+  onClearSelection?: () => void
   /** The renovation package on the selected unit's booking, if it has one: such a unit opens Renovated. */
   renovationPackageId?: string | null
+  railHidden: boolean
+  onToggleRail: () => void
+  unitCard?: ReactNode
 }
 
 type Side = 'front' | 'back'
@@ -122,9 +131,14 @@ const TWEEN_MS = 200
 const DRAG_PX = 4
 const GHOST_OPACITY = 0.1
 const STRUCTURE_GHOST_OPACITY = 0.16
-/** The camera stays between 15° and 75° above the deck. */
-const MIN_POLAR = (15 * Math.PI) / 180
-const MAX_POLAR = (75 * Math.PI) / 180
+/** The camera stays from straight above down to ground level, never below the ground. */
+const MIN_POLAR = 0.01
+const MAX_POLAR = Math.PI / 2 - 0.02
+const LG_MEDIA_QUERY = '(min-width: 1024px)'
+
+function isWideViewport(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia(LG_MEDIA_QUERY).matches
+}
 
 /** The colours, re-read whenever the theme class on `<html>` changes. */
 function useSceneColors(): SceneColors {
@@ -202,17 +216,20 @@ type OrbitLike = { target: THREE.Vector3; update: () => void }
  * through the building. A data refresh that only recolours units leaves the
  * camera where the viewer put it.
  */
-/** Where the camera stood when its canvas went away, so Expand and Collapse keep the view. */
+/** Where the camera stood when its canvas went away. */
 type CameraState = { position: THREE.Vector3; target: THREE.Vector3; zoom: number }
 
-function Framing({
+export function Framing({
   model,
   site,
   focus,
   side,
   nonce,
   resumeRef,
-  paused
+  tweeningRef,
+  paused,
+  onFramed,
+  onCameraChange
 }: {
   paused: boolean
   model: TowerModel
@@ -223,14 +240,22 @@ function Framing({
   nonce: number
   /** Saved on unmount; the next canvas starts from it instead of the preset. */
   resumeRef: RefObject<CameraState | null>
+  /** True while a preset frame or tween is updating the camera, so pan clamping stays out of the way. */
+  tweeningRef: RefObject<boolean>
+  onFramed?: () => void
+  onCameraChange?: () => void
 }) {
   const shape = modelKey(model)
   const latest = useRef(model)
   const latestSite = useRef(site)
+  const onFramedRef = useRef(onFramed)
+  const onCameraChangeRef = useRef(onCameraChange)
   useEffect(() => {
     latest.current = model
     latestSite.current = site
-  }, [model, site])
+    onFramedRef.current = onFramed
+    onCameraChangeRef.current = onCameraChange
+  })
   const width = useThree((s) => s.size.width)
   const height = useThree((s) => s.size.height)
   const get = useThree((s) => s.get)
@@ -243,6 +268,7 @@ function Framing({
   useEffect(() => {
     // Inside a unit the interior owns the camera.
     if (pausedRef.current) return
+    onCameraChangeRef.current?.()
     const { camera, invalidate } = get()
     const controls = get().controls as unknown as OrbitLike | null
     const current = latest.current
@@ -281,31 +307,52 @@ function Framing({
       first.current = false
       const saved = resumeRef.current
       resumeRef.current = null
-      camera.position.copy(saved.position)
-      camera.zoom = saved.zoom
-      camera.updateProjectionMatrix()
-      if (controls) {
-        controls.target.copy(saved.target)
-        controls.update()
-      } else camera.lookAt(saved.target)
-      invalidate()
+      tweeningRef.current = true
+      try {
+        camera.position.copy(saved.position)
+        camera.zoom = saved.zoom
+        camera.updateProjectionMatrix()
+        if (controls) {
+          controls.target.copy(saved.target)
+          controls.update()
+        } else camera.lookAt(saved.target)
+        invalidate()
+      } finally {
+        tweeningRef.current = false
+      }
+      onFramedRef.current?.()
       return
     }
     if (first.current || prefersReducedMotion()) {
       first.current = false
-      apply(1)
+      tweeningRef.current = true
+      try {
+        apply(1)
+      } finally {
+        tweeningRef.current = false
+      }
+      onFramedRef.current?.()
       return
     }
+    tweeningRef.current = true
     let raf = 0
     const start = performance.now()
     const step = (now: number) => {
       const t = Math.min(1, (now - start) / TWEEN_MS)
       apply(1 - (1 - t) * (1 - t))
-      if (t < 1) raf = requestAnimationFrame(step)
+      if (t < 1) {
+        raf = requestAnimationFrame(step)
+      } else {
+        tweeningRef.current = false
+        onFramedRef.current?.()
+      }
     }
     raf = requestAnimationFrame(step)
-    return () => cancelAnimationFrame(raf)
-  }, [shape, focus, side, nonce, width, height, get, resumeRef])
+    return () => {
+      cancelAnimationFrame(raf)
+      tweeningRef.current = false
+    }
+  }, [shape, focus, side, nonce, width, height, get, resumeRef, tweeningRef])
 
   useEffect(
     () => () => {
@@ -429,6 +476,10 @@ function UnitMesh({
         onHoverIndex
           ? (event: ThreeEvent<PointerEvent>) => {
               event.stopPropagation()
+              if ((event.buttons ?? 0) !== 0) {
+                onHoverIndex(null)
+                return
+              }
               onHoverIndex(event.instanceId === undefined ? null : indices[event.instanceId]!)
             }
           : undefined
@@ -597,23 +648,144 @@ function LabelProjector({ anchors, labels }: { anchors: Anchor[]; labels: RefObj
   return null
 }
 
+type HoveredTooltip = {
+  unit: ChartUnit
+  anchor: TooltipAnchor
+  panel: { width: number; height: number }
+}
+
+/** Projects the hovered unit's eight corners to screen pixels so a DOM tooltip anchors cleanly over it. */
+function TooltipProjector({
+  unit,
+  box,
+  onProject
+}: {
+  unit: ChartUnit | null
+  box: Box | undefined
+  onProject: (next: HoveredTooltip | null) => void
+}) {
+  const invalidate = useThree((s) => s.invalidate)
+  const point = useMemo(() => new THREE.Vector3(), [])
+  const lastRef = useRef<HoveredTooltip | null>(null)
+  const unitRef = useRef(unit)
+  const boxRef = useRef(box)
+  useEffect(() => {
+    unitRef.current = unit
+    boxRef.current = box
+    if (!unit || !box) lastRef.current = null
+    else invalidate()
+  }, [unit, box, invalidate])
+  useEffect(
+    () => () => {
+      lastRef.current = null
+      onProject(null)
+    },
+    [onProject]
+  )
+  useFrame(({ camera, size }) => {
+    const currentUnit = unitRef.current
+    const currentBox = boxRef.current
+    if (!currentUnit || !currentBox) return
+    let minX = Infinity
+    let maxX = -Infinity
+    let minY = Infinity
+    let maxY = -Infinity
+    let allBehind = true
+    for (const sx of [-1, 1]) {
+      for (const sy of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          point.set(
+            currentBox.center[0] + (sx * currentBox.size[0]) / 2,
+            currentBox.center[1] + (sy * currentBox.size[1]) / 2,
+            currentBox.center[2] + (sz * currentBox.size[2]) / 2
+          )
+          point.project(camera)
+          if (point.z <= 1) allBehind = false
+          const x = ((point.x + 1) / 2) * size.width
+          const y = ((1 - point.y) / 2) * size.height
+          minX = Math.min(minX, x)
+          maxX = Math.max(maxX, x)
+          minY = Math.min(minY, y)
+          maxY = Math.max(maxY, y)
+        }
+      }
+    }
+    if (allBehind) {
+      if (lastRef.current !== null) {
+        lastRef.current = null
+        onProject(null)
+      }
+      return
+    }
+    const next: HoveredTooltip = {
+      unit: currentUnit,
+      anchor: { x: (minX + maxX) / 2, top: minY, bottom: maxY },
+      panel: { width: size.width, height: size.height }
+    }
+    const prev = lastRef.current
+    if (
+      prev &&
+      prev.unit === next.unit &&
+      prev.anchor.x === next.anchor.x &&
+      prev.anchor.top === next.anchor.top &&
+      prev.anchor.bottom === next.anchor.bottom &&
+      prev.panel.width === next.panel.width &&
+      prev.panel.height === next.panel.height
+    ) {
+      return
+    }
+    lastRef.current = next
+    onProject(next)
+  })
+  return null
+}
+
 const MIN_ZOOM = 0.7
 const MAX_ZOOM = 8
 
 /**
- * Zooms only with Ctrl or ⌘ held (a trackpad pinch sends the same), so a plain
- * scroll over the canvas still scrolls the page, as a presenter expects.
+ * Zooms on plain wheel at desktop widths (1024px+), and only with Ctrl or Meta
+ * below that so page scrolling still works. Shifts the target and camera
+ * together so the ground point under the pointer stays fixed.
  */
-function WheelZoom() {
+export function WheelZoom({ onCameraChange }: { onCameraChange?: () => void }) {
   const get = useThree((s) => s.get)
   const element = useThree((s) => s.gl.domElement)
+  const onCameraChangeRef = useRef(onCameraChange)
   useEffect(() => {
+    onCameraChangeRef.current = onCameraChange
+  })
+  useEffect(() => {
+    const raycaster = new THREE.Raycaster()
+    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
+    const ndc = new THREE.Vector2()
+    const before = new THREE.Vector3()
+    const after = new THREE.Vector3()
     const onWheel = (event: WheelEvent) => {
-      if (!event.ctrlKey && !event.metaKey) return
+      if (!isWideViewport() && !event.ctrlKey && !event.metaKey) return
       event.preventDefault()
+      onCameraChangeRef.current?.()
       const { camera, invalidate } = get()
+      const controls = get().controls as unknown as OrbitLike | null
+      const rect = element.getBoundingClientRect()
+      let hitBefore = false
+      if (controls && rect.width > 0 && rect.height > 0) {
+        ndc.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1)
+        raycaster.setFromCamera(ndc, camera)
+        hitBefore = raycaster.ray.intersectPlane(plane, before) !== null
+      }
       camera.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, camera.zoom * Math.exp(-event.deltaY * 0.002)))
       camera.updateProjectionMatrix()
+      if (controls && hitBefore) {
+        raycaster.setFromCamera(ndc, camera)
+        if (raycaster.ray.intersectPlane(plane, after) !== null) {
+          before.sub(after)
+          before.y = 0
+          controls.target.add(before)
+          camera.position.add(before)
+          controls.update()
+        }
+      }
       invalidate()
     }
     element.addEventListener('wheel', onWheel, { passive: false })
@@ -623,10 +795,21 @@ function WheelZoom() {
 }
 
 /** Hands the zoom buttons outside the canvas a way to zoom the camera inside it, within the wheel's limits. */
-function ZoomBridge({ zoomRef }: { zoomRef: RefObject<((factor: number) => void) | null> }) {
+function ZoomBridge({
+  zoomRef,
+  onCameraChange
+}: {
+  zoomRef: RefObject<((factor: number) => void) | null>
+  onCameraChange?: () => void
+}) {
   const get = useThree((s) => s.get)
+  const onCameraChangeRef = useRef(onCameraChange)
+  useEffect(() => {
+    onCameraChangeRef.current = onCameraChange
+  })
   useEffect(() => {
     const zoom = (factor: number) => {
+      onCameraChangeRef.current?.()
       const { camera, invalidate } = get()
       camera.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, camera.zoom * factor))
       camera.updateProjectionMatrix()
@@ -868,6 +1051,8 @@ function WalkDriver({ interior, place }: { interior: InteriorState | null; place
       update: () => void
       minPolarAngle: number
       maxPolarAngle: number
+      minAzimuthAngle: number
+      maxAzimuthAngle: number
     } | null
     if (!controls) return invalidate()
     want.current = false
@@ -900,6 +1085,8 @@ function WalkDriver({ interior, place }: { interior: InteriorState | null; place
     cam.near = 0.05
     controls.minPolarAngle = 0
     controls.maxPolarAngle = Math.PI
+    controls.minAzimuthAngle = -Infinity
+    controls.maxAzimuthAngle = Infinity
     it.walking.current = true
     beginWalk(it.startedAt.current)
     run.current = {
@@ -932,19 +1119,31 @@ function WalkDriver({ interior, place }: { interior: InteriorState | null; place
     if (want.current && it && at) begin(it, at)
     const r = run.current
     if (!r || !it) return
-    const narrow = () => {
-      const controls = get().controls as unknown as { minPolarAngle: number; maxPolarAngle: number } | null
+    // The walk ends where the page's landing begins: the eye may look around from where it stands, as after any room move.
+    const land = () => {
+      const { camera, invalidate: redraw } = get()
+      const controls = get().controls as unknown as {
+        target: THREE.Vector3
+        update: () => void
+        minPolarAngle: number
+        maxPolarAngle: number
+      } | null
       if (controls) {
         controls.minPolarAngle = 0.25
         controls.maxPolarAngle = 1.85
+        const ahead = camera.getWorldDirection(new THREE.Vector3())
+        controls.target.copy(camera.position).addScaledVector(ahead, 0.5)
+        controls.update()
+        redraw()
       }
       it.walking.current = false
+      it.onEntered()
     }
     if (r.cut) {
       if (!it.readyRef.current || r.finished) return invalidate()
       apply(r.entry, 1)
       r.finished = true
-      narrow()
+      land()
       it.onShown()
       return invalidate()
     }
@@ -959,30 +1158,27 @@ function WalkDriver({ interior, place }: { interior: InteriorState | null; place
     apply(poseAt(r.walk, r.clock.t), r.zoom + (1 - r.zoom) * k)
     if (isSettled(r.clock)) {
       r.finished = true
-      narrow()
+      land()
     }
     invalidate()
   })
 
-  useEffect(
-    () =>
-      addAfterEffect(() => {
-        const now = performance.now()
-        pushRendered(now)
-        const r = run.current
-        const it = latest.current
-        if (!r || !it) return
-        if (it.shown) markShown(now)
-        if (r.cut && !(r.finished && it.shown)) return
-        const camera = get().camera.position
-        pushFrame([now, r.cut ? 1 : progressOf(r.clock), camera.x, camera.y, camera.z])
-        if (r.finished && it.shown) {
-          markSettled(now)
-          run.current = null
-        }
-      }),
-    [get]
-  )
+  // Registered after the step above, so it runs last in the same frame callback round, just before the canvas draws.
+  useFrame(() => {
+    const now = performance.now()
+    pushRendered(now)
+    const r = run.current
+    const it = latest.current
+    if (!r || !it) return
+    if (it.shown) markShown(now)
+    if (r.cut && !(r.finished && it.shown)) return
+    const camera = get().camera.position
+    pushFrame([now, r.cut ? 1 : progressOf(r.clock), camera.x, camera.y, camera.z])
+    if (r.finished && it.shown) {
+      markSettled(now)
+      run.current = null
+    }
+  })
   return null
 }
 
@@ -994,13 +1190,16 @@ function Scene({
   focus,
   side,
   onSelect,
-  onHover,
+  onTooltip,
+  onFramed,
   nonce,
   anchors,
   labels,
   site,
   zoomRef,
   resumeRef,
+  pointerDown,
+  pointerDownRef,
   interior
 }: SalesChartBuildingProps & {
   interior: InteriorState | null
@@ -1013,6 +1212,10 @@ function Scene({
   labels: RefObject<Map<string, HTMLSpanElement>>
   zoomRef: RefObject<((factor: number) => void) | null>
   resumeRef: RefObject<CameraState | null>
+  pointerDown: boolean
+  pointerDownRef: RefObject<boolean>
+  onTooltip: (tooltip: HoveredTooltip | null) => void
+  onFramed: () => void
 }) {
   const colors = useSceneColors()
   const cube = useUnitCube()
@@ -1036,30 +1239,74 @@ function Scene({
   )
   const indexOf = useMemo(() => new Map(units.map((unit, i) => [unit.code, i])), [units])
   const selectedUnit = selected !== null ? units[indexOf.get(selected) ?? -1] : undefined
-  const hoveredUnit = hoverIndex !== null ? units[hoverIndex] : undefined
+  const hoveredUnit = !interior && hoverIndex !== null ? units[hoverIndex] : undefined
+  const activeHoverUnit = hoveredUnit && hoveredUnit.code !== selected ? hoveredUnit : null
+  const activeHoverBox = activeHoverUnit ? model.units.get(activeHoverUnit.code) : undefined
   const filtering = lit !== null
   const hovered = useRef<number | null>(null)
+  const get = useThree((s) => s.get)
+  const boundsRef = useRef(site.bounds)
+  const interiorRef = useRef(interior)
+  const tweeningRef = useRef(false)
+  useEffect(() => {
+    boundsRef.current = site.bounds
+    interiorRef.current = interior
+  }, [site.bounds, interior])
+
+  const clearHover = useCallback(() => {
+    if (hovered.current === null) return
+    hovered.current = null
+    setHoverIndex(null)
+    onTooltip(null)
+  }, [onTooltip])
+
+  useEffect(() => {
+    if (pointerDown) clearHover()
+  }, [pointerDown, clearHover])
+
+  useEffect(() => {
+    clearHover()
+  }, [lit, units, clearHover])
+
+  const handleControlsChange = useCallback(() => {
+    clearHover()
+    if (interiorRef.current !== null || tweeningRef.current) return
+    const { camera, invalidate } = get()
+    const controls = get().controls as unknown as OrbitLike | null
+    if (!controls) return
+    const clamped = clampToBounds(controls.target, boundsRef.current)
+    const dx = clamped.x - controls.target.x
+    const dz = clamped.z - controls.target.z
+    if (dx === 0 && dz === 0) return
+    controls.target.x = clamped.x
+    controls.target.z = clamped.z
+    camera.position.x += dx
+    camera.position.z += dz
+    camera.updateMatrixWorld()
+    invalidate()
+  }, [get, clearHover])
 
   // A hover that rests on a unit looks up its floor plan, so the click that follows can start the walk-in at once.
   const lookup = useRef(0)
   useEffect(() => () => window.clearTimeout(lookup.current), [])
   const hover = (index: number | null) => {
-    if (hovered.current === index) return
-    hovered.current = index
+    const next = pointerDownRef.current ? null : index
+    if (hovered.current === next) return
+    hovered.current = next
     window.clearTimeout(lookup.current)
-    if (index !== null) lookup.current = window.setTimeout(() => void fetchUnitLayout(units[index]!.code), 120)
-    document.body.style.cursor = index === null ? '' : 'pointer'
-    setHoverIndex(index)
-    onHover(index === null ? null : (units[index] ?? null))
+    if (next !== null) lookup.current = window.setTimeout(() => void fetchUnitLayout(units[next]!.code), 120)
+    setHoverIndex(next)
+    const unit = next === null ? null : (units[next] ?? null)
+    if (!unit || unit.code === selected) onTooltip(null)
   }
-  useEffect(() => () => void (document.body.style.cursor = ''), [])
-  // A canvas that goes away under the pointer clears the page's hover readout.
-  useEffect(
-    () => () => {
-      if (hovered.current !== null) onHover(null)
-    },
-    [onHover]
-  )
+  useEffect(() => {
+    if (interior && hovered.current !== null) hovered.current = null
+    const canvas = get().gl.domElement
+    canvas.style.cursor = !interior && hoverIndex !== null ? 'pointer' : ''
+    return () => {
+      canvas.style.cursor = ''
+    }
+  }, [get, interior, hoverIndex])
 
   return (
     <>
@@ -1090,9 +1337,11 @@ function Scene({
               ? undefined
               : (index) => {
                   const unit = units[index]
-                  if (!unit) return
-                  notePick(unit.code)
-                  onSelect(unit)
+                  if (unit) {
+                    notePick(unit.code)
+                    onTooltip(null)
+                    onSelect(unit)
+                  }
                 }
           }
         />
@@ -1123,6 +1372,7 @@ function Scene({
       ) : null}
 
       <LabelProjector anchors={anchors} labels={labels} />
+      <TooltipProjector unit={activeHoverUnit} box={activeHoverBox} onProject={onTooltip} />
       {interior && insideBox && place ? (
         <Suspense fallback={null}>
           <UnitInterior
@@ -1133,6 +1383,7 @@ function Scene({
             finishId={interior.finishId}
             mode={interior.mode}
             tier={interior.tier}
+            onEntered={interior.onEntered}
             onExit={interior.onExit}
             leaving={interior.leaving}
             preset={interior.preset}
@@ -1149,14 +1400,19 @@ function Scene({
 
       <OrbitControls
         makeDefault
-        enablePan={false}
+        enablePan={interior === null}
+        screenSpacePanning={false}
+        mouseButtons={{ LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }}
+        touches={{ ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }}
         enableDamping={false}
         enableZoom={false}
         minPolarAngle={MIN_POLAR}
         maxPolarAngle={MAX_POLAR}
+        onStart={clearHover}
+        onChange={handleControlsChange}
       />
-      <WheelZoom />
-      <ZoomBridge zoomRef={zoomRef} />
+      <WheelZoom onCameraChange={clearHover} />
+      <ZoomBridge zoomRef={zoomRef} onCameraChange={clearHover} />
       <ContextRestore />
       <Framing
         model={model}
@@ -1165,7 +1421,10 @@ function Scene({
         side={side}
         nonce={nonce}
         resumeRef={resumeRef}
+        tweeningRef={tweeningRef}
         paused={interior !== null}
+        onFramed={onFramed}
+        onCameraChange={clearHover}
       />
     </>
   )
@@ -1183,7 +1442,7 @@ function Segmented<T extends string | null>({
   onPick: (id: T) => void
 }) {
   return (
-    <div role="group" aria-label={label} className="flex rounded-md bg-muted p-0.5">
+    <div role="group" aria-label={label} className={cn('flex p-0.5', BUILDING_OVERLAY_GLASS)}>
       {options.map((option) => (
         <button
           key={option.label}
@@ -1216,13 +1475,47 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
 
   const zoomRef = useRef<((factor: number) => void) | null>(null)
   const resumeRef = useRef<CameraState | null>(null)
-  const [expanded, setExpanded] = useState(false)
-  const { onExpandedChange } = props
+  const [tooltip, setTooltip] = useState<HoveredTooltip | null>(null)
+  const [pointerDown, setPointerDown] = useState(false)
+  const pointerDownRef = useRef(false)
+  const isLg = useMediaQuery(LG_MEDIA_QUERY)
+
+  useEffect(() => {
+    const press = () => {
+      pointerDownRef.current = true
+      setPointerDown(true)
+      setTooltip(null)
+    }
+    const clearDrag = () => {
+      setTooltip(null)
+    }
+    const release = (event: PointerEvent) => {
+      if ((event.buttons ?? 0) === 0) {
+        pointerDownRef.current = false
+        setPointerDown(false)
+      }
+    }
+    const reset = () => {
+      pointerDownRef.current = false
+      setPointerDown(false)
+    }
+    window.addEventListener('pointerdown', press, true)
+    window.addEventListener('pointerup', release)
+    window.addEventListener('pointercancel', reset)
+    window.addEventListener('blur', reset)
+    window.addEventListener('dragstart', clearDrag, true)
+    return () => {
+      window.removeEventListener('pointerdown', press, true)
+      window.removeEventListener('pointerup', release)
+      window.removeEventListener('pointercancel', reset)
+      window.removeEventListener('blur', reset)
+      window.removeEventListener('dragstart', clearDrag, true)
+    }
+  }, [])
 
   // Selecting a unit that has a floor plan flies the camera into it.
   const [inside, setInside] = useState<Inside | null>(null)
   const [leaving, setLeaving] = useState(false)
-  const [offer, setOffer] = useState<Inside | null>(null)
   const [preset, setPreset] = useState({ id: '', n: 0 })
   const towerCam = useRef<TowerCam | null>(null)
   const [roomShown, setRoomShown] = useState(false)
@@ -1231,19 +1524,58 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
   const startedAt = useRef(0)
   const [entryId, setEntryId] = useState(0)
   const tier = useMemo(() => detectTier(), [])
+  const { selected, onInteriorChange, onCardReady, onClearSelection } = props
+  const modelRef = useRef(model)
+  const insideRef = useRef(inside)
+  const selectedRef = useRef(selected)
+  const leavingRef = useRef(leaving)
+  const onCardReadyRef = useRef(onCardReady)
+  const onClearSelectionRef = useRef(onClearSelection)
+  const onInteriorChangeRef = useRef(onInteriorChange)
+  const pendingFrameRef = useRef<{ block: string; side: Side } | null>(null)
+  const noPlanCodeRef = useRef<string | null>(null)
+  const awaitingFrameForRef = useRef<string | null>(null)
+  useEffect(() => {
+    modelRef.current = model
+    insideRef.current = inside
+    selectedRef.current = selected
+    leavingRef.current = leaving
+    onCardReadyRef.current = onCardReady
+    onClearSelectionRef.current = onClearSelection
+    onInteriorChangeRef.current = onInteriorChange
+  })
+
   const enter = (found: Inside) => {
-    if (!model.units.has(found.code)) return
+    if (!modelRef.current.units.has(found.code)) return
     setRoomShown(false)
     readyRef.current = false
     walking.current = false
     startedAt.current = startFor(found.code, performance.now())
     setEntryId((n) => n + 1)
-    setOffer(null)
     setLeaving(false)
     setPreset({ id: '', n: 0 })
+    setTooltip(null)
     setInside(found)
   }
-  const { selected, onInteriorChange } = props
+  const enterRef = useRef(enter)
+  useEffect(() => {
+    enterRef.current = enter
+  })
+
+  const handleEntered = () => {
+    if (insideRef.current && insideRef.current.code === selectedRef.current && !leavingRef.current) {
+      onCardReadyRef.current?.(true)
+    }
+  }
+
+  const handleFramed = useCallback(() => {
+    const code = awaitingFrameForRef.current
+    if (code && selectedRef.current === code && noPlanCodeRef.current === code && !insideRef.current) {
+      awaitingFrameForRef.current = null
+      onCardReadyRef.current?.(true)
+    }
+  }, [])
+
   // Booked units with a package open Renovated, the rest Bare; the viewer's own pick holds for the selected unit.
   const { packages } = useRenovationPackages()
   const offerFor = useMemo(
@@ -1267,33 +1599,77 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
         onPackage: choosePackage
       }
     : null
+
+  useLayoutEffect(() => {
+    onCardReadyRef.current?.(false)
+  }, [selected])
+
   useEffect(() => {
+    awaitingFrameForRef.current = null
+    noPlanCodeRef.current = null
+    pendingFrameRef.current = null
     if (!selected) return
     let alive = true
-    let slow = false
-    const timer = setTimeout(() => (slow = true), 1000)
     void fetchUnitLayout(selected).then((r) => {
-      clearTimeout(timer)
-      if (!alive || !r.plan) return
-      const found = { code: selected, plan: r.plan, layout: r.layout }
-      // A slow lookup never delays the card: it becomes a chip instead of a surprise fly-in.
-      if (slow) setOffer(found)
-      else enter(found)
+      if (!alive) return
+      if (r.plan && modelRef.current.units.has(selected)) {
+        enterRef.current({ code: selected, plan: r.plan, layout: r.layout })
+        return
+      }
+      noPlanCodeRef.current = selected
+      const box = modelRef.current.units.get(selected)
+      if (insideRef.current) {
+        pendingFrameRef.current = box ? { block: box.block, side: box.side } : null
+        return
+      }
+      if (box) {
+        awaitingFrameForRef.current = selected
+        setFocus(box.block)
+        setSide(box.side)
+        reframe()
+        return
+      }
+      onCardReadyRef.current?.(true)
     })
     return () => {
       alive = false
-      clearTimeout(timer)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected])
-  const exited = () => {
-    setOffer(inside)
+
+  const exited = useCallback(() => {
     setInside(null)
     setLeaving(false)
     towerCam.current = null
+    if (selectedRef.current && noPlanCodeRef.current === selectedRef.current) {
+      const pending = pendingFrameRef.current
+      pendingFrameRef.current = null
+      if (pending) {
+        awaitingFrameForRef.current = selectedRef.current
+        setFocus(pending.block)
+        setSide(pending.side)
+        reframe()
+        return
+      }
+      onCardReadyRef.current?.(true)
+    }
+  }, [])
+
+  const resetView = () => {
+    if (inside) {
+      setPreset((p) => ({ id: '__entry__', n: p.n + 1 }))
+      return
+    }
+    reframe()
   }
+
   // A unit the tower model has no box for cannot fly out: close it straight away instead of trapping the viewer.
-  const back = () => (model.units.has(inside?.code ?? '') ? setLeaving(true) : exited())
+  const back = useCallback(() => {
+    onCardReadyRef.current?.(false)
+    onClearSelectionRef.current?.()
+    if (modelRef.current.units.has(insideRef.current?.code ?? '')) setLeaving(true)
+    else exited()
+  }, [exited])
+
   // Bring the viewer, with its Bare / Renovated and package controls, fully on screen when a unit opens.
   const viewerRef = useRef<HTMLDivElement>(null)
   const insideCode = inside?.code
@@ -1302,30 +1678,41 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
       viewerRef.current?.scrollIntoView?.({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
   }, [insideCode])
   useEffect(() => onInteriorChange?.(inside !== null), [inside, onInteriorChange])
-  // A canvas that goes away while inside (an error boundary, a view change) leaves the page's card visible.
-  useEffect(() => () => onInteriorChange?.(false), [onInteriorChange])
+  // A canvas that goes away while inside (an error boundary, a view change) leaves the page's card ready.
+  useEffect(
+    () => () => {
+      onInteriorChangeRef.current?.(false)
+      onCardReadyRef.current?.(false)
+    },
+    []
+  )
   useEffect(() => {
     if (!inside || leaving) return
     const onKey = (event: KeyboardEvent) => {
-      // An open package list closes first; a key someone else already took is theirs.
-      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('[role="listbox"]')) return
+      // An open package list or case panel closes first; a key someone else already took is theirs.
+      if (
+        event.key !== 'Escape' ||
+        event.defaultPrevented ||
+        document.querySelector('[role="listbox"], [role="dialog"]')
+      )
+        return
       event.preventDefault()
-      // Capture phase, so the page's own Escape (which would clear the selection) never also fires.
+      // Capture phase, so the page's own Escape never also fires before the fly-out runs.
       event.stopPropagation()
-      setLeaving(true)
+      back()
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [inside, leaving])
-  const leavingRef = useRef(false)
+  }, [inside, leaving, back])
+  const leavingNowRef = useRef(false)
   useEffect(() => {
-    leavingRef.current = leaving || (inside !== null && inside.code !== selected)
+    leavingNowRef.current = leaving || (inside !== null && inside.code !== selected)
   })
   // The room says it is ready; with no walk moving the camera it shows at once, else the walk's clock decides.
   const onReady = useCallback(() => {
     readyRef.current = true
     markReady(performance.now())
-    if (!walking.current && !leavingRef.current) setRoomShown(true)
+    if (!walking.current && !leavingNowRef.current) setRoomShown(true)
   }, [])
   const onShown = useCallback(() => setRoomShown(true), [])
   const interior: InteriorState | null = inside
@@ -1339,6 +1726,7 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
         packId: shown?.packId ?? 'bare',
         finishId: shown?.finishId ?? 'bare',
         mode,
+        onEntered: handleEntered,
         onExit: exited,
         shown: roomShown,
         readyRef,
@@ -1350,152 +1738,128 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
       }
     : null
 
-  const changeExpanded = useCallback(
-    (next: boolean) => {
-      setExpanded(next)
-      onExpandedChange?.(next)
-    },
-    [onExpandedChange]
-  )
-
   return (
-    <ExpandableViewport
-      label={`Building View Of ${props.projectName ?? 'The Project'}`}
-      expanded={expanded}
-      onExpandedChange={changeExpanded}
-      // A selected unit owns the first Escape: it closes the unit, the next one collapses.
-      escapeEnabled={props.selected === null && inside === null}
-      onZoom={(factor) => zoomRef.current?.(factor)}
+    <div
+      ref={viewerRef}
+      className="relative flex h-full flex-col"
+      onPointerDownCapture={() => {
+        pointerDownRef.current = true
+        setPointerDown(true)
+        setTooltip(null)
+      }}
     >
-      {(mode) => (
-        <div ref={viewerRef} className={cn('relative', mode === 'expanded' && 'flex h-full flex-col')}>
-          {inside ? null : (
-            <div className="absolute left-0 top-0 z-[1] flex flex-wrap gap-2">
-              <Segmented
-                label="Frame the building"
-                options={blocks}
-                value={focus}
-                onPick={(id) => {
-                  setFocus(id)
-                  reframe()
-                }}
-              />
-              <Segmented
-                label="Side of the building"
-                options={[
-                  { id: 'front' as Side, label: 'Front' },
-                  { id: 'back' as Side, label: 'Back' }
-                ]}
-                value={side}
-                onPick={(id) => {
-                  setSide(id)
-                  reframe()
-                }}
-              />
-            </div>
-          )}
-          {inside || (offer && offer.code === selected) ? null : (
-            <p className="absolute right-0 top-0 z-[1] flex h-8 items-center rounded-md bg-muted px-2.5 text-xs text-muted-foreground max-sm:hidden">
-              Drag To Turn · Ctrl Or ⌘ And Scroll To Zoom
-            </p>
-          )}
-          {offer && offer.code === selected && !inside ? (
-            <button
-              type="button"
-              onClick={() => enter(offer)}
-              className="absolute right-0 top-0 z-[2] h-8 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground outline-none hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              Enter Unit
-            </button>
-          ) : null}
-          <p className="sr-only">
-            Building View Of {props.projectName ?? 'The Project'}. Use The Grid View To Move Between Units By Keyboard.
-          </p>
-          <div
-            aria-hidden="true"
-            className={cn(
-              'relative w-full overflow-hidden',
-              mode === 'expanded'
-                ? 'min-h-0 flex-1'
-                : inside
-                  ? tier === 'phone'
-                    ? 'aspect-[4/3]'
-                    : 'h-[min(70vh,640px)]'
-                  : 'h-[620px]'
-            )}
-          >
-            <div className={cn('pointer-events-none absolute inset-0 z-[1] select-none', inside && 'hidden')}>
-              {anchors.map((anchor) => (
-                <span
-                  key={anchor.key}
-                  ref={(node) => {
-                    if (node) labels.current.set(anchor.key, node)
-                    else labels.current.delete(anchor.key)
-                  }}
-                  className={cn('absolute left-0 top-0 whitespace-nowrap', anchor.className)}
-                  style={{ transform: 'translate(-9999px, -9999px)' }}
-                >
-                  {anchor.text}
-                </span>
-              ))}
-            </div>
-            <Canvas
-              flat
-              shadows="percentage"
-              frameloop="demand"
-              dpr={inside && tier === 'phone' ? [1, 1.5] : [1, 2]}
-              // Measured without transforms, so the expanded modal's zoom-in does not shrink the canvas.
-              resize={{ offsetSize: true }}
-              camera={{ fov: FOV, near: 1, far: 5000, position: [-300, 220, 400] }}
-            >
-              <Scene
-                {...props}
-                model={model}
-                site={site}
-                focus={focus}
-                side={side}
-                nonce={nonce}
-                anchors={anchors}
-                labels={labels}
-                zoomRef={zoomRef}
-                resumeRef={resumeRef}
-                interior={interior}
-              />
-            </Canvas>
+      <p className="sr-only">
+        Building View Of {props.projectName ?? 'The Project'}. Use The Grid View To Move Between Units By Keyboard.
+      </p>
+      <div className="relative min-h-0 flex-1 w-full overflow-hidden">
+        {inside ? null : (
+          <div className="absolute left-3 top-3 z-[1] flex flex-wrap gap-2">
+            <Segmented
+              label="Frame the building"
+              options={blocks}
+              value={focus}
+              onPick={(id) => {
+                setFocus(id)
+                reframe()
+              }}
+            />
+            <Segmented
+              label="Side of the building"
+              options={[
+                { id: 'front' as Side, label: 'Front' },
+                { id: 'back' as Side, label: 'Back' }
+              ]}
+              value={side}
+              onPick={(id) => {
+                setSide(id)
+                reframe()
+              }}
+            />
           </div>
-          {inside && tier === 'desktop' ? (
-            <Suspense fallback={null}>
-              <InteriorChrome
-                unit={inside.code}
-                layout={inside.layout}
-                plan={inside.plan}
-                active={preset.id}
-                onPreset={(id) => setPreset((p) => ({ id, n: p.n + 1 }))}
-                onBack={back}
-                renovation={renovation}
-                variant="glass"
-              />
-            </Suspense>
-          ) : null}
-          {inside && tier === 'phone' ? (
-            <Suspense fallback={null}>
-              <div className="pr-12">
-                <InteriorChrome
-                  unit={inside.code}
-                  layout={inside.layout}
-                  plan={inside.plan}
-                  active={preset.id}
-                  onPreset={(id) => setPreset((p) => ({ id, n: p.n + 1 }))}
-                  onBack={back}
-                  renovation={renovation}
-                  variant="plain"
-                />
-              </div>
-            </Suspense>
-          ) : null}
+        )}
+        <div aria-hidden="true" className="relative h-full w-full overflow-hidden">
+          <div className={cn('pointer-events-none absolute inset-0 z-[1] select-none', inside && 'hidden')}>
+            {anchors.map((anchor) => (
+              <span
+                key={anchor.key}
+                ref={(node) => {
+                  if (node) labels.current.set(anchor.key, node)
+                  else labels.current.delete(anchor.key)
+                }}
+                className={cn('absolute left-0 top-0 whitespace-nowrap', anchor.className)}
+                style={{ transform: 'translate(-9999px, -9999px)' }}
+              >
+                {anchor.text}
+              </span>
+            ))}
+          </div>
+          <Canvas
+            flat
+            shadows="percentage"
+            frameloop="demand"
+            dpr={inside && tier === 'phone' ? [1, 1.5] : [1, 2]}
+            resize={{ offsetSize: true }}
+            camera={{ fov: FOV, near: 1, far: 5000, position: [-300, 220, 400] }}
+            onContextMenu={(event) => event.preventDefault()}
+          >
+            <Scene
+              {...props}
+              model={model}
+              site={site}
+              focus={focus}
+              side={side}
+              nonce={nonce}
+              anchors={anchors}
+              labels={labels}
+              zoomRef={zoomRef}
+              resumeRef={resumeRef}
+              pointerDown={pointerDown}
+              pointerDownRef={pointerDownRef}
+              interior={interior}
+              onTooltip={setTooltip}
+              onFramed={handleFramed}
+            />
+          </Canvas>
         </div>
-      )}
-    </ExpandableViewport>
+        {tooltip && !pointerDown && !inside && tooltip.unit.code !== selected ? (
+          <UnitTooltip unit={tooltip.unit} anchor={tooltip.anchor} panel={tooltip.panel} />
+        ) : null}
+        <ViewControls
+          onZoom={(factor) => zoomRef.current?.(factor)}
+          onReset={resetView}
+          railHidden={props.railHidden}
+          onToggleRail={props.onToggleRail}
+          showRailToggle={isLg && inside === null}
+        />
+        {props.unitCard}
+        {inside && tier === 'desktop' ? (
+          <Suspense fallback={null}>
+            <InteriorChrome
+              plan={inside.plan}
+              active={preset.id}
+              onPreset={(id) => setPreset((p) => ({ id, n: p.n + 1 }))}
+              onBack={back}
+              renovation={renovation}
+              variant="glass"
+            />
+          </Suspense>
+        ) : null}
+      </div>
+      {inside && tier === 'phone' ? (
+        <Suspense fallback={null}>
+          <div className="shrink-0 border-t border-border bg-card p-3">
+            <InteriorChrome
+              plan={inside.plan}
+              active={preset.id}
+              onPreset={(id) => setPreset((p) => ({ id, n: p.n + 1 }))}
+              onBack={back}
+              renovation={renovation}
+              variant="plain"
+            />
+          </div>
+        </Suspense>
+      ) : null}
+    </div>
   )
 }
 

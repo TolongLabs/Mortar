@@ -2,12 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { Booking, CaseSummary, LoanApplication } from '@mortar/core'
 import { RecordUpdateForm } from '@/components/bookings/RecordUpdateForm'
-import { postEvent } from '@/lib/api'
+import { postApplication, postEvent } from '@/lib/api'
+import { notify } from '@/components/ui/toastConfig'
 
-vi.mock('@/lib/api', () => ({
-  ApiError: class ApiError extends Error {
-    status: number | null = null
-  },
+vi.mock('@/lib/api', async (importOriginal) => ({
+  ApiError: (await importOriginal<typeof import('@/lib/api')>()).ApiError,
   postEvent: vi.fn(async () => ({})),
   postApplication: vi.fn(async () => ({}))
 }))
@@ -337,5 +336,63 @@ describe('RecordUpdateForm', () => {
     expect(screen.getByRole('combobox', { name: 'What Happened' }).textContent).toContain(label)
     // Nothing extra was asked for, so the form is ready to save.
     if (initialKind === 'spa_signed') expect(recordButton().disabled).toBe(false)
+  })
+
+  it('locks What Happened to text without a chooser when lockKind is set, while keeping the chooser for other callers', () => {
+    const { rerender } = render(
+      <RecordUpdateForm
+        booking={BOOKING}
+        applications={[]}
+        summary={summary([])}
+        referenceDate="2026-09-18"
+        reportedBy="Tan Mei Ling"
+        onRecorded={vi.fn(async () => {})}
+        initialKind="spa_appointment_set"
+        lockKind
+      />
+    )
+
+    expect(screen.queryByRole('combobox', { name: 'What Happened' })).toBeNull()
+    expect(screen.getByText('SPA Appointment Set')).toBeTruthy()
+
+    rerender(
+      <RecordUpdateForm
+        booking={BOOKING}
+        applications={[]}
+        summary={summary([])}
+        referenceDate="2026-09-18"
+        reportedBy="Tan Mei Ling"
+        onRecorded={vi.fn(async () => {})}
+        initialKind="spa_appointment_set"
+      />
+    )
+
+    expect(screen.getByRole('combobox', { name: 'What Happened' }).textContent).toContain('SPA Appointment Set')
+  })
+
+  it('refuses a bulk save when a locked kind needs bank-specific fields', () => {
+    const errorSpy = vi.spyOn(notify, 'error')
+    const second: Booking = { ...BOOKING, id: 'BK-9002', unit: 'A-12-04' }
+    render(
+      <RecordUpdateForm
+        booking={BOOKING}
+        bookings={[BOOKING, second]}
+        applications={[MALAYAN]}
+        summary={summary([{ id: 'APP-1', bank: 'Malayan Trust Bank', status: 'submitted' }])}
+        referenceDate="2026-09-18"
+        reportedBy="Tan Mei Ling"
+        onRecorded={vi.fn(async () => {})}
+        initialKind="loan_approved"
+        lockKind
+      />
+    )
+
+    expect(screen.queryByRole('combobox', { name: 'Which Bank' })).toBeNull()
+    expect(screen.getByRole('alert').textContent).toContain('One Booking At A Time')
+    expect(recordButton().disabled).toBe(true)
+    fireEvent.click(recordButton())
+    expect(postEvent).not.toHaveBeenCalled()
+    expect(postApplication).not.toHaveBeenCalled()
+    errorSpy.mockRestore()
   })
 })
