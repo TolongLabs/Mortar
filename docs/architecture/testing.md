@@ -63,7 +63,7 @@ Located in `frontend/src/` under `__tests__/` subdirectories and `frontend/src/t
 1.  `bun run test`: all workspace tests plus `vitest run` on `scripts/*.test.ts`.
 1.  `bun run floor-guard`: `bun scripts/floor-guard.ts --diff`.
 
-`bun run house-style` (`scripts/house-style.ts`) checks all tracked and untracked text files (excluding `bun.lock`, `graphify-out/`, `.agents/skills/`, `.claude/skills/`, `docs/source/`, and `docs/demo/*.html|pdf`) for em dashes and emoji.
+`bun run house-style` (`scripts/house-style.ts`) checks all tracked and untracked text files (excluding `bun.lock`, `graphify-out/`, `.agents/skills/`, `.claude/skills/`, `docs/research/source/`, and `docs/demo/*.html|pdf`) for em dashes and emoji.
 
 `scripts/floor-guard.ts --diff` diffs `origin/main`'s merge base against the working tree and untracked files (`.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.sql`, skipping `.agents/`, `.claude/skills/`, `graphify-out/`, `node_modules/`, and `scripts/floor-guard*.ts`) and exits `1` on any violation (or `2` if no merge base exists):
 

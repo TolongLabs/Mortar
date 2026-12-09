@@ -36,7 +36,7 @@ The architecture specification lives in [`/docs/architecture/README.md`](/docs/a
 - [Front-End Simulation](/docs/research/company-brain/simulation.md): Seed values, legal constraints, and simulation ethics.
 - [Company-Brain Platform Concept](/docs/research/company-brain/README.md): Platform architecture evaluation and open-source benchmarks.
 - [Practitioner Survey Findings](/docs/research/practitioner-survey/README.md): Empirical survey evidence from industry practitioners (n = 8).
-- [Problem Statement](/docs/source/problem-statement.md): Original Chin Hin challenge brief and mission requirements.
+- [Problem Statement](/docs/research/source/problem-statement.md): Original Chin Hin challenge brief and mission requirements.
 - [Project README](/README.md): Project overview and setup instructions.
 
 ## Sources

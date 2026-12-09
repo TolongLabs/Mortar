@@ -2,189 +2,189 @@
   {
     "kind": "extract",
     "subjectId": "MSG-9001-1",
-    "inputHash": "8a4928f1beb1bcbd62a8f4cb29942d5bbe71f6c9b26aaffdaf07dda754d67037",
+    "inputHash": "94714d5321e4e23a2ef08ee35fda5be2bafba7f9bec3efa50e205fd7b5a489a0",
     "answer": {
       "messageId": "MSG-9001-1",
       "event": {
         "value": "no_update",
         "probabilities": {
-          "no_update": 0.92,
-          "spa_appointment": 0,
-          "buyer_hesitant": 0,
-          "valuation_shortfall": 0,
           "loan_approved": 0,
-          "documents_requested": 0,
-          "spa_signed": 0,
-          "buyer_withdrawing": 0,
           "loan_rejected": 0,
-          "documents_received": 0.08
+          "documents_requested": 0,
+          "documents_received": 0.11,
+          "valuation_shortfall": 0,
+          "buyer_hesitant": 0,
+          "buyer_withdrawing": 0,
+          "spa_appointment": 0,
+          "spa_signed": 0,
+          "no_update": 0.89
         },
-        "confidence": 0.9
+        "confidence": 0.88
       },
       "document": {
         "value": "none",
         "probabilities": {
-          "tax_form": 0,
-          "bank_statement": 0.01,
-          "epf_statement": 0,
           "payslip": 0,
+          "epf_statement": 0,
+          "bank_statement": 0.02,
+          "ic_copy": 0,
           "employment_letter": 0,
-          "none": 0.99,
-          "ic_copy": 0
+          "tax_form": 0,
+          "none": 0.98
         },
-        "confidence": 0.99
+        "confidence": 0.98
       },
       "owner": {
         "value": "sales_admin",
         "probabilities": {
-          "legal": 0,
-          "loan_admin": 0.05,
           "sales": 0.13,
-          "none": 0.18,
-          "sales_admin": 0.64
+          "sales_admin": 0.35,
+          "loan_admin": 0.3,
+          "legal": 0,
+          "none": 0.22
         },
-        "confidence": 0.54
+        "confidence": 0.19
       },
       "withdrawalRisk": 0.03,
-      "needsAction": 0.51,
+      "needsAction": 0.55,
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 849
+        "latencyMs": 322
       }
     },
-    "latencyMs": 849
+    "latencyMs": 322
   },
   {
     "kind": "extract",
     "subjectId": "MSG-9001-2",
-    "inputHash": "f9aae900ff04fa2b96b176d62169d79ceace171176dd9780d8cfb3887085a4b7",
+    "inputHash": "c55c867d3f6e9c1c931ca45ac064cff167294f6d7f589fde1f242116f198e3db",
     "answer": {
       "messageId": "MSG-9001-2",
       "event": {
         "value": "no_update",
         "probabilities": {
-          "no_update": 0.55,
-          "valuation_shortfall": 0,
-          "spa_signed": 0,
-          "buyer_withdrawing": 0,
-          "documents_received": 0.45,
-          "spa_appointment": 0,
+          "loan_approved": 0,
           "loan_rejected": 0,
           "documents_requested": 0,
+          "documents_received": 0.39,
+          "valuation_shortfall": 0,
           "buyer_hesitant": 0,
-          "loan_approved": 0
+          "buyer_withdrawing": 0,
+          "spa_appointment": 0,
+          "spa_signed": 0,
+          "no_update": 0.61
         },
-        "confidence": 0.49
+        "confidence": 0.57
       },
       "document": {
         "value": "none",
         "probabilities": {
           "payslip": 0,
-          "none": 1,
-          "bank_statement": 0,
+          "epf_statement": 0,
+          "bank_statement": 0.01,
           "ic_copy": 0,
-          "tax_form": 0,
           "employment_letter": 0,
-          "epf_statement": 0
+          "tax_form": 0,
+          "none": 0.99
         },
-        "confidence": 1
+        "confidence": 0.99
       },
       "owner": {
         "value": "loan_admin",
         "probabilities": {
-          "none": 0.15,
-          "sales_admin": 0.01,
-          "loan_admin": 0.56,
-          "sales": 0.28,
-          "legal": 0
+          "sales": 0.19,
+          "sales_admin": 0.02,
+          "loan_admin": 0.68,
+          "legal": 0,
+          "none": 0.11
         },
-        "confidence": 0.45
+        "confidence": 0.6
       },
-      "withdrawalRisk": 0.09,
-      "needsAction": 0.7,
+      "withdrawalRisk": 0.04,
+      "needsAction": 0.71,
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 341
+        "latencyMs": 213
       }
     },
-    "latencyMs": 341
+    "latencyMs": 213
   },
   {
     "kind": "extract",
     "subjectId": "MSG-9001-3",
-    "inputHash": "c39b018671149933e719781ab5d011e55a0ebd379fa8c7c31b0d3197451cd3b0",
+    "inputHash": "a2ec93a6b9705e887a0f1e4550ca6c072fac181d2a9205d5df098057ec5a8e64",
     "answer": {
       "messageId": "MSG-9001-3",
       "event": {
         "value": "no_update",
         "probabilities": {
-          "spa_signed": 0,
+          "loan_approved": 0.01,
           "loan_rejected": 0,
           "documents_requested": 0,
-          "spa_appointment": 0.02,
-          "buyer_hesitant": 0,
-          "valuation_shortfall": 0,
-          "no_update": 0.95,
           "documents_received": 0,
+          "valuation_shortfall": 0,
+          "buyer_hesitant": 0,
           "buyer_withdrawing": 0,
-          "loan_approved": 0.03
+          "spa_appointment": 0.01,
+          "spa_signed": 0,
+          "no_update": 0.98
         },
-        "confidence": 0.93
+        "confidence": 0.98
       },
       "document": {
         "value": "none",
         "probabilities": {
-          "employment_letter": 0,
-          "ic_copy": 0,
+          "payslip": 0,
           "epf_statement": 0,
           "bank_statement": 0,
-          "payslip": 0,
-          "none": 1,
-          "tax_form": 0
+          "ic_copy": 0,
+          "employment_letter": 0,
+          "tax_form": 0,
+          "none": 1
         },
         "confidence": 1
       },
       "owner": {
         "value": "loan_admin",
         "probabilities": {
-          "none": 0.19,
-          "sales_admin": 0,
-          "sales": 0.04,
-          "loan_admin": 0.77,
-          "legal": 0
+          "sales": 0.06,
+          "sales_admin": 0.01,
+          "loan_admin": 0.66,
+          "legal": 0.01,
+          "none": 0.26
         },
-        "confidence": 0.71
+        "confidence": 0.57
       },
       "withdrawalRisk": 0.03,
-      "needsAction": 0.67,
+      "needsAction": 0.64,
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 317
+        "latencyMs": 206
       }
     },
-    "latencyMs": 317
+    "latencyMs": 206
   },
   {
     "kind": "extract",
     "subjectId": "MSG-9001-4",
-    "inputHash": "5c648b3cff30d88f6580c45a2841787847238b22e87875c3e7cfeb7a1a32b978",
+    "inputHash": "34b45caea5994537e083491303e100cdff9de69632a9422d3ac09a5b24e6ca8d",
     "answer": {
       "messageId": "MSG-9001-4",
       "event": {
         "value": "documents_requested",
         "probabilities": {
-          "valuation_shortfall": 0,
-          "documents_received": 0,
           "loan_approved": 0,
-          "spa_appointment": 0,
-          "documents_requested": 1,
-          "buyer_withdrawing": 0,
-          "buyer_hesitant": 0,
-          "spa_signed": 0,
           "loan_rejected": 0,
+          "documents_requested": 1,
+          "documents_received": 0,
+          "valuation_shortfall": 0,
+          "buyer_hesitant": 0,
+          "buyer_withdrawing": 0,
+          "spa_appointment": 0,
+          "spa_signed": 0,
           "no_update": 0
         },
         "confidence": 1
@@ -192,348 +192,348 @@
       "document": {
         "value": "payslip",
         "probabilities": {
-          "tax_form": 0,
-          "employment_letter": 0,
-          "epf_statement": 0,
-          "none": 0,
           "payslip": 1,
+          "epf_statement": 0,
           "bank_statement": 0,
-          "ic_copy": 0
+          "ic_copy": 0,
+          "employment_letter": 0,
+          "tax_form": 0,
+          "none": 0
         },
         "confidence": 1
       },
       "owner": {
         "value": "sales",
         "probabilities": {
-          "sales_admin": 0.02,
-          "none": 0.01,
+          "sales": 0.7,
+          "sales_admin": 0.09,
+          "loan_admin": 0.2,
           "legal": 0,
-          "sales": 0.86,
-          "loan_admin": 0.11
+          "none": 0.01
         },
-        "confidence": 0.83
+        "confidence": 0.62
       },
-      "withdrawalRisk": 0.08,
-      "needsAction": 0.93,
+      "withdrawalRisk": 0.06,
+      "needsAction": 0.92,
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 326
+        "latencyMs": 213
       }
     },
-    "latencyMs": 326
+    "latencyMs": 213
   },
   {
     "kind": "extract",
     "subjectId": "MSG-9002-1",
-    "inputHash": "4dc2a6327a30fa7166db730ea59fe35a663e111a0a4b664cd1fa28d8b8ec1d75",
+    "inputHash": "6e45160b8f72dc89ed96581f23135a78cbbdb49c77557da7e01dd02e6d5b78c2",
     "answer": {
       "messageId": "MSG-9002-1",
       "event": {
         "value": "documents_received",
         "probabilities": {
-          "loan_rejected": 0,
-          "spa_signed": 0.01,
-          "buyer_withdrawing": 0,
-          "documents_requested": 0,
-          "valuation_shortfall": 0,
-          "documents_received": 0.98,
-          "buyer_hesitant": 0,
           "loan_approved": 0,
-          "no_update": 0.01,
-          "spa_appointment": 0
+          "loan_rejected": 0,
+          "documents_requested": 0.01,
+          "documents_received": 0.88,
+          "valuation_shortfall": 0,
+          "buyer_hesitant": 0,
+          "buyer_withdrawing": 0,
+          "spa_appointment": 0.01,
+          "spa_signed": 0.01,
+          "no_update": 0.09
         },
-        "confidence": 0.98
+        "confidence": 0.87
       },
       "document": {
         "value": "payslip",
         "probabilities": {
-          "bank_statement": 0.06,
-          "employment_letter": 0,
-          "payslip": 0.79,
-          "tax_form": 0,
-          "none": 0.15,
+          "payslip": 0.71,
+          "epf_statement": 0,
+          "bank_statement": 0.17,
           "ic_copy": 0,
-          "epf_statement": 0
+          "employment_letter": 0,
+          "tax_form": 0,
+          "none": 0.12
         },
-        "confidence": 0.75
+        "confidence": 0.66
       },
       "owner": {
         "value": "loan_admin",
         "probabilities": {
-          "sales_admin": 0.06,
-          "sales": 0.03,
-          "none": 0.1,
+          "sales": 0.05,
+          "sales_admin": 0.08,
+          "loan_admin": 0.75,
           "legal": 0,
-          "loan_admin": 0.81
+          "none": 0.12
         },
-        "confidence": 0.76
+        "confidence": 0.69
       },
       "withdrawalRisk": 0.06,
-      "needsAction": 0.65,
+      "needsAction": 0.74,
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 343
+        "latencyMs": 272
       }
     },
-    "latencyMs": 343
+    "latencyMs": 272
   },
   {
     "kind": "extract",
     "subjectId": "MSG-9002-2",
-    "inputHash": "91f68caa32209bccab692d0ecd48f28d33a7c16cc6dfd9d3500ba3809120bd38",
+    "inputHash": "7ce2054e076461c0a0baae98fd66c185cef00eccc4d63900b2fb3c74b31b953c",
     "answer": {
       "messageId": "MSG-9002-2",
       "event": {
         "value": "loan_rejected",
         "probabilities": {
-          "valuation_shortfall": 0,
+          "loan_approved": 0,
           "loan_rejected": 1,
-          "no_update": 0,
-          "buyer_hesitant": 0,
           "documents_requested": 0,
-          "spa_signed": 0,
-          "spa_appointment": 0,
-          "buyer_withdrawing": 0,
           "documents_received": 0,
-          "loan_approved": 0
+          "valuation_shortfall": 0,
+          "buyer_hesitant": 0,
+          "buyer_withdrawing": 0,
+          "spa_appointment": 0,
+          "spa_signed": 0,
+          "no_update": 0
         },
         "confidence": 1
       },
       "document": {
         "value": "none",
         "probabilities": {
-          "employment_letter": 0,
-          "ic_copy": 0,
-          "bank_statement": 0,
-          "none": 1,
           "payslip": 0,
           "epf_statement": 0,
-          "tax_form": 0
+          "bank_statement": 0,
+          "ic_copy": 0,
+          "employment_letter": 0,
+          "tax_form": 0,
+          "none": 1
         },
         "confidence": 1
       },
       "owner": {
         "value": "sales",
         "probabilities": {
-          "sales": 0.71,
-          "none": 0.06,
-          "sales_admin": 0.01,
+          "sales": 0.72,
+          "sales_admin": 0.04,
+          "loan_admin": 0.19,
           "legal": 0,
-          "loan_admin": 0.22
+          "none": 0.05
         },
-        "confidence": 0.64
+        "confidence": 0.65
       },
-      "withdrawalRisk": 0.13,
-      "needsAction": 0.74,
+      "withdrawalRisk": 0.16,
+      "needsAction": 0.71,
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 298
+        "latencyMs": 203
       }
     },
-    "latencyMs": 298
+    "latencyMs": 203
   },
   {
     "kind": "extract",
     "subjectId": "MSG-9002-3",
-    "inputHash": "4fcdf224b87bda542894ea2199c5c23ed8f9e1e34fab620b6ae6fe2ab3a95cf5",
+    "inputHash": "f7fca3cd62659fd7cf9d4c3b17b6cef3161c3f310e71baf30a72334b7f655c21",
     "answer": {
       "messageId": "MSG-9002-3",
       "event": {
         "value": "loan_rejected",
         "probabilities": {
           "loan_approved": 0,
-          "documents_received": 0.06,
-          "buyer_hesitant": 0,
-          "valuation_shortfall": 0,
-          "loan_rejected": 0.9,
+          "loan_rejected": 0.94,
           "documents_requested": 0,
-          "no_update": 0.04,
+          "documents_received": 0.05,
+          "valuation_shortfall": 0,
+          "buyer_hesitant": 0,
           "buyer_withdrawing": 0,
           "spa_appointment": 0,
-          "spa_signed": 0
+          "spa_signed": 0,
+          "no_update": 0.01
+        },
+        "confidence": 0.93
+      },
+      "document": {
+        "value": "none",
+        "probabilities": {
+          "payslip": 0.01,
+          "epf_statement": 0,
+          "bank_statement": 0.01,
+          "ic_copy": 0,
+          "employment_letter": 0,
+          "tax_form": 0,
+          "none": 0.98
+        },
+        "confidence": 0.98
+      },
+      "owner": {
+        "value": "loan_admin",
+        "probabilities": {
+          "sales": 0.34,
+          "sales_admin": 0.05,
+          "loan_admin": 0.35,
+          "legal": 0.01,
+          "none": 0.25
+        },
+        "confidence": 0.19
+      },
+      "withdrawalRisk": 0.09,
+      "needsAction": 0.46,
+      "meta": {
+        "source": "live",
+        "stale": false,
+        "latencyMs": 236
+      }
+    },
+    "latencyMs": 236
+  },
+  {
+    "kind": "extract",
+    "subjectId": "MSG-9002-4",
+    "inputHash": "77fb4ac93311f275469538a6298701c19183d2401a89ec2207afdc2706ec8d8d",
+    "answer": {
+      "messageId": "MSG-9002-4",
+      "event": {
+        "value": "documents_received",
+        "probabilities": {
+          "loan_approved": 0.01,
+          "loan_rejected": 0,
+          "documents_requested": 0,
+          "documents_received": 0.9,
+          "valuation_shortfall": 0,
+          "buyer_hesitant": 0,
+          "buyer_withdrawing": 0,
+          "spa_appointment": 0,
+          "spa_signed": 0,
+          "no_update": 0.09
         },
         "confidence": 0.89
       },
       "document": {
         "value": "none",
         "probabilities": {
-          "bank_statement": 0.01,
-          "ic_copy": 0,
-          "tax_form": 0,
-          "none": 0.97,
-          "employment_letter": 0,
-          "epf_statement": 0,
-          "payslip": 0.02
-        },
-        "confidence": 0.96
-      },
-      "owner": {
-        "value": "loan_admin",
-        "probabilities": {
-          "sales": 0.36,
-          "none": 0.15,
-          "loan_admin": 0.47,
-          "sales_admin": 0.02,
-          "legal": 0
-        },
-        "confidence": 0.33
-      },
-      "withdrawalRisk": 0.08,
-      "needsAction": 0.52,
-      "meta": {
-        "source": "live",
-        "stale": false,
-        "latencyMs": 343
-      }
-    },
-    "latencyMs": 343
-  },
-  {
-    "kind": "extract",
-    "subjectId": "MSG-9002-4",
-    "inputHash": "40a2b6bf24484f7fc1bf391d8fe4c05473a0b22b9a7be27ff2a504960d6a1e03",
-    "answer": {
-      "messageId": "MSG-9002-4",
-      "event": {
-        "value": "documents_received",
-        "probabilities": {
-          "documents_received": 0.97,
-          "valuation_shortfall": 0,
-          "documents_requested": 0,
-          "spa_signed": 0,
-          "loan_approved": 0,
-          "spa_appointment": 0,
-          "buyer_withdrawing": 0,
-          "loan_rejected": 0,
-          "no_update": 0.03,
-          "buyer_hesitant": 0
-        },
-        "confidence": 0.96
-      },
-      "document": {
-        "value": "none",
-        "probabilities": {
-          "bank_statement": 0.01,
-          "tax_form": 0,
-          "epf_statement": 0,
-          "none": 0.99,
-          "employment_letter": 0,
           "payslip": 0,
-          "ic_copy": 0
+          "epf_statement": 0,
+          "bank_statement": 0.01,
+          "ic_copy": 0.01,
+          "employment_letter": 0,
+          "tax_form": 0,
+          "none": 0.98
         },
         "confidence": 0.98
       },
       "owner": {
-        "value": "loan_admin",
+        "value": "none",
         "probabilities": {
-          "loan_admin": 0.45,
-          "sales": 0.09,
-          "none": 0.43,
+          "sales": 0.22,
+          "sales_admin": 0.07,
+          "loan_admin": 0.29,
           "legal": 0,
-          "sales_admin": 0.03
+          "none": 0.42
         },
-        "confidence": 0.31
+        "confidence": 0.27
       },
-      "withdrawalRisk": 0.07,
-      "needsAction": 0.41,
+      "withdrawalRisk": 0.09,
+      "needsAction": 0.36,
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 301
+        "latencyMs": 222
       }
     },
-    "latencyMs": 301
+    "latencyMs": 222
   },
   {
     "kind": "extract",
     "subjectId": "MSG-9003-1",
-    "inputHash": "f35be96ab5607c968a8bf3751d471ca100d9c8d040d7ab239effe9d68b12227d",
+    "inputHash": "4e8a585070a0185afad3e4bc929f1a5483bb0f32ef4f36c550b3f4a66a27ef31",
     "answer": {
       "messageId": "MSG-9003-1",
       "event": {
         "value": "documents_received",
         "probabilities": {
-          "no_update": 0.15,
-          "valuation_shortfall": 0,
-          "documents_requested": 0,
-          "documents_received": 0.84,
-          "buyer_withdrawing": 0,
-          "spa_appointment": 0,
           "loan_approved": 0,
           "loan_rejected": 0,
+          "documents_requested": 0,
+          "documents_received": 0.65,
+          "valuation_shortfall": 0,
+          "buyer_hesitant": 0,
+          "buyer_withdrawing": 0,
+          "spa_appointment": 0.01,
           "spa_signed": 0.01,
-          "buyer_hesitant": 0
+          "no_update": 0.33
         },
-        "confidence": 0.82
+        "confidence": 0.61
       },
       "document": {
         "value": "none",
         "probabilities": {
-          "tax_form": 0,
           "payslip": 0,
-          "ic_copy": 0,
-          "employment_letter": 0,
           "epf_statement": 0,
           "bank_statement": 0.01,
+          "ic_copy": 0,
+          "employment_letter": 0,
+          "tax_form": 0,
           "none": 0.99
         },
-        "confidence": 0.98
+        "confidence": 0.99
       },
       "owner": {
-        "value": "loan_admin",
+        "value": "sales_admin",
         "probabilities": {
-          "sales": 0.12,
-          "legal": 0,
-          "none": 0.27,
-          "sales_admin": 0.24,
-          "loan_admin": 0.37
+          "sales": 0.17,
+          "sales_admin": 0.32,
+          "loan_admin": 0.24,
+          "legal": 0.01,
+          "none": 0.26
         },
-        "confidence": 0.21
+        "confidence": 0.15
       },
       "withdrawalRisk": 0.04,
-      "needsAction": 0.58,
+      "needsAction": 0.55,
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 397
+        "latencyMs": 251
       }
     },
-    "latencyMs": 397
+    "latencyMs": 251
   },
   {
     "kind": "extract",
     "subjectId": "MSG-9003-2",
-    "inputHash": "9a22cdd92bc5e5734add1ad661bfbe5a7ce5ad32646630950c1edfc3bed7e627",
+    "inputHash": "00d412e952844ef54595d95b7c14f6d785c9a704835ae59884fdd84e1af5f840",
     "answer": {
       "messageId": "MSG-9003-2",
       "event": {
         "value": "no_update",
         "probabilities": {
-          "loan_rejected": 0,
-          "no_update": 1,
           "loan_approved": 0,
-          "valuation_shortfall": 0,
-          "spa_signed": 0,
+          "loan_rejected": 0,
+          "documents_requested": 0,
           "documents_received": 0,
+          "valuation_shortfall": 0,
+          "buyer_hesitant": 0,
           "buyer_withdrawing": 0,
           "spa_appointment": 0,
-          "documents_requested": 0,
-          "buyer_hesitant": 0
+          "spa_signed": 0,
+          "no_update": 1
         },
         "confidence": 1
       },
       "document": {
         "value": "none",
         "probabilities": {
-          "tax_form": 0,
-          "epf_statement": 0,
-          "employment_letter": 0,
-          "bank_statement": 0,
           "payslip": 0,
+          "epf_statement": 0,
+          "bank_statement": 0,
           "ic_copy": 0,
+          "employment_letter": 0,
+          "tax_form": 0,
           "none": 1
         },
         "confidence": 1
@@ -541,671 +541,335 @@
       "owner": {
         "value": "loan_admin",
         "probabilities": {
-          "sales": 0.16,
+          "sales": 0.15,
+          "sales_admin": 0.02,
+          "loan_admin": 0.44,
           "legal": 0,
-          "loan_admin": 0.46,
-          "sales_admin": 0.01,
-          "none": 0.37
+          "none": 0.39
         },
-        "confidence": 0.32
+        "confidence": 0.3
       },
       "withdrawalRisk": 0.06,
-      "needsAction": 0.54,
+      "needsAction": 0.51,
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 285
+        "latencyMs": 222
       }
     },
-    "latencyMs": 285
+    "latencyMs": 222
   },
   {
     "kind": "extract",
     "subjectId": "MSG-9003-3",
-    "inputHash": "d3a94f3df3f87c170e83cd663c5f0866d121a9d64b0caf294704726554d88c87",
+    "inputHash": "297e36b22bbc4ef52aa6c44e9b7b019ac352d932391900018263868553c5cdb1",
     "answer": {
       "messageId": "MSG-9003-3",
       "event": {
         "value": "no_update",
         "probabilities": {
-          "loan_approved": 0.04,
+          "loan_approved": 0.06,
           "loan_rejected": 0,
-          "no_update": 0.75,
-          "buyer_hesitant": 0,
+          "documents_requested": 0.03,
           "documents_received": 0.19,
-          "spa_signed": 0.01,
-          "documents_requested": 0.01,
           "valuation_shortfall": 0,
+          "buyer_hesitant": 0,
+          "buyer_withdrawing": 0,
           "spa_appointment": 0,
-          "buyer_withdrawing": 0
+          "spa_signed": 0.01,
+          "no_update": 0.71
         },
-        "confidence": 0.71
+        "confidence": 0.68
       },
       "document": {
         "value": "none",
         "probabilities": {
-          "none": 1,
           "payslip": 0,
           "epf_statement": 0,
           "bank_statement": 0,
-          "employment_letter": 0,
           "ic_copy": 0,
-          "tax_form": 0
+          "employment_letter": 0,
+          "tax_form": 0,
+          "none": 1
         },
         "confidence": 1
       },
       "owner": {
         "value": "loan_admin",
         "probabilities": {
-          "none": 0.38,
-          "sales_admin": 0.03,
+          "sales": 0.07,
+          "sales_admin": 0.08,
+          "loan_admin": 0.52,
           "legal": 0,
-          "sales": 0.04,
-          "loan_admin": 0.55
+          "none": 0.33
         },
-        "confidence": 0.43
+        "confidence": 0.4
       },
-      "withdrawalRisk": 0.05,
-      "needsAction": 0.52,
+      "withdrawalRisk": 0.06,
+      "needsAction": 0.45,
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 407
+        "latencyMs": 214
       }
     },
-    "latencyMs": 407
+    "latencyMs": 214
   },
   {
     "kind": "extract",
     "subjectId": "MSG-9003-4",
-    "inputHash": "b461845cc5ee80875796f18646ceb04e2a736f551af0bff0faca3ddf2100e762",
+    "inputHash": "71069432dc751ceb4b6909d29cd734cf9d5f0a72c1c11e359afa70c0500525f0",
     "answer": {
       "messageId": "MSG-9003-4",
       "event": {
         "value": "valuation_shortfall",
         "probabilities": {
-          "buyer_hesitant": 0,
-          "buyer_withdrawing": 0,
-          "spa_signed": 0,
           "loan_approved": 0,
+          "loan_rejected": 0,
           "documents_requested": 0,
           "documents_received": 0,
           "valuation_shortfall": 1,
-          "no_update": 0,
-          "loan_rejected": 0,
-          "spa_appointment": 0
+          "buyer_hesitant": 0,
+          "buyer_withdrawing": 0,
+          "spa_appointment": 0,
+          "spa_signed": 0,
+          "no_update": 0
         },
         "confidence": 1
       },
       "document": {
         "value": "none",
         "probabilities": {
-          "ic_copy": 0,
           "payslip": 0,
-          "tax_form": 0,
-          "bank_statement": 0,
           "epf_statement": 0,
-          "none": 1,
-          "employment_letter": 0
+          "bank_statement": 0,
+          "ic_copy": 0,
+          "employment_letter": 0,
+          "tax_form": 0,
+          "none": 1
         },
         "confidence": 1
       },
       "owner": {
         "value": "sales",
         "probabilities": {
-          "sales": 0.8,
-          "sales_admin": 0,
-          "none": 0.01,
+          "sales": 0.84,
+          "sales_admin": 0.01,
+          "loan_admin": 0.14,
           "legal": 0,
-          "loan_admin": 0.19
+          "none": 0.01
         },
-        "confidence": 0.75
+        "confidence": 0.8
       },
-      "withdrawalRisk": 0.13,
-      "needsAction": 0.82,
+      "withdrawalRisk": 0.12,
+      "needsAction": 0.78,
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 402
+        "latencyMs": 234
       }
     },
-    "latencyMs": 402
+    "latencyMs": 234
   },
   {
     "kind": "extract",
     "subjectId": "MSG-9004-1",
-    "inputHash": "9b47634262c32b044a8ab9dc850a0178792fb6fdd4df4ec9ce0c85a85da78fce",
+    "inputHash": "6cf3a8b2cac7fabe5d655a26f5391ba06badfc690138d16eb5753e511673d81a",
     "answer": {
       "messageId": "MSG-9004-1",
       "event": {
         "value": "documents_received",
         "probabilities": {
-          "buyer_withdrawing": 0,
-          "no_update": 0.08,
-          "buyer_hesitant": 0,
-          "valuation_shortfall": 0,
+          "loan_approved": 0,
           "loan_rejected": 0,
           "documents_requested": 0,
-          "documents_received": 0.92,
+          "documents_received": 0.69,
+          "valuation_shortfall": 0,
+          "buyer_hesitant": 0,
+          "buyer_withdrawing": 0,
           "spa_appointment": 0,
-          "loan_approved": 0,
-          "spa_signed": 0
+          "spa_signed": 0,
+          "no_update": 0.31
+        },
+        "confidence": 0.66
+      },
+      "document": {
+        "value": "none",
+        "probabilities": {
+          "payslip": 0,
+          "epf_statement": 0,
+          "bank_statement": 0.37,
+          "ic_copy": 0,
+          "employment_letter": 0,
+          "tax_form": 0,
+          "none": 0.63
+        },
+        "confidence": 0.57
+      },
+      "owner": {
+        "value": "sales_admin",
+        "probabilities": {
+          "sales": 0.2,
+          "sales_admin": 0.59,
+          "loan_admin": 0.07,
+          "legal": 0.01,
+          "none": 0.13
+        },
+        "confidence": 0.49
+      },
+      "withdrawalRisk": 0.03,
+      "needsAction": 0.55,
+      "meta": {
+        "source": "live",
+        "stale": false,
+        "latencyMs": 233
+      }
+    },
+    "latencyMs": 233
+  },
+  {
+    "kind": "extract",
+    "subjectId": "MSG-9004-2",
+    "inputHash": "be34911bdd0b915b57bc720ef886ea8b44acbd03b24ed3a415dc5d6102997d5d",
+    "answer": {
+      "messageId": "MSG-9004-2",
+      "event": {
+        "value": "no_update",
+        "probabilities": {
+          "loan_approved": 0.02,
+          "loan_rejected": 0,
+          "documents_requested": 0,
+          "documents_received": 0.05,
+          "valuation_shortfall": 0,
+          "buyer_hesitant": 0,
+          "buyer_withdrawing": 0,
+          "spa_appointment": 0,
+          "spa_signed": 0.01,
+          "no_update": 0.92
         },
         "confidence": 0.91
       },
       "document": {
         "value": "none",
         "probabilities": {
-          "none": 0.73,
-          "employment_letter": 0,
           "payslip": 0,
-          "ic_copy": 0,
           "epf_statement": 0,
-          "tax_form": 0,
-          "bank_statement": 0.27
-        },
-        "confidence": 0.68
-      },
-      "owner": {
-        "value": "sales_admin",
-        "probabilities": {
-          "sales_admin": 0.63,
-          "legal": 0.01,
-          "sales": 0.16,
-          "loan_admin": 0.04,
-          "none": 0.16
-        },
-        "confidence": 0.54
-      },
-      "withdrawalRisk": 0.04,
-      "needsAction": 0.58,
-      "meta": {
-        "source": "live",
-        "stale": false,
-        "latencyMs": 320
-      }
-    },
-    "latencyMs": 320
-  },
-  {
-    "kind": "extract",
-    "subjectId": "MSG-9004-2",
-    "inputHash": "a545806c2a5937c73c1139ca917fcfc07d2a9fbe5db4fa28522d03376e593efb",
-    "answer": {
-      "messageId": "MSG-9004-2",
-      "event": {
-        "value": "no_update",
-        "probabilities": {
-          "spa_appointment": 0,
-          "no_update": 0.9,
-          "documents_received": 0.04,
-          "buyer_hesitant": 0,
-          "buyer_withdrawing": 0,
-          "documents_requested": 0,
-          "valuation_shortfall": 0,
-          "loan_rejected": 0,
-          "spa_signed": 0.01,
-          "loan_approved": 0.05
-        },
-        "confidence": 0.88
-      },
-      "document": {
-        "value": "none",
-        "probabilities": {
-          "none": 1,
-          "epf_statement": 0,
+          "bank_statement": 0,
           "ic_copy": 0,
           "employment_letter": 0,
-          "payslip": 0,
           "tax_form": 0,
-          "bank_statement": 0
+          "none": 1
         },
         "confidence": 1
       },
       "owner": {
         "value": "loan_admin",
         "probabilities": {
-          "none": 0.39,
-          "loan_admin": 0.56,
+          "sales": 0.09,
+          "sales_admin": 0.01,
+          "loan_admin": 0.57,
           "legal": 0,
-          "sales_admin": 0,
-          "sales": 0.05
+          "none": 0.33
         },
-        "confidence": 0.45
+        "confidence": 0.46
       },
       "withdrawalRisk": 0.03,
-      "needsAction": 0.66,
+      "needsAction": 0.61,
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 388
+        "latencyMs": 229
       }
     },
-    "latencyMs": 388
+    "latencyMs": 229
   },
   {
     "kind": "extract",
     "subjectId": "MSG-9004-3",
-    "inputHash": "f259d69ac02bce7e017c060b9a6c2a62b3188e5d1a03010ed3fb3ccc8982936e",
+    "inputHash": "b42aaaf1a2dc597b2e55dc3065bd3f0a20a9a37a2a1edaf4d76bf8159de93644",
     "answer": {
       "messageId": "MSG-9004-3",
       "event": {
         "value": "buyer_hesitant",
         "probabilities": {
-          "buyer_withdrawing": 0,
-          "buyer_hesitant": 1,
-          "valuation_shortfall": 0,
-          "spa_signed": 0,
-          "loan_rejected": 0,
-          "documents_received": 0,
-          "documents_requested": 0,
           "loan_approved": 0,
-          "no_update": 0,
-          "spa_appointment": 0
+          "loan_rejected": 0,
+          "documents_requested": 0,
+          "documents_received": 0,
+          "valuation_shortfall": 0,
+          "buyer_hesitant": 1,
+          "buyer_withdrawing": 0,
+          "spa_appointment": 0,
+          "spa_signed": 0,
+          "no_update": 0
         },
         "confidence": 1
       },
       "document": {
         "value": "none",
         "probabilities": {
+          "payslip": 0,
           "epf_statement": 0,
           "bank_statement": 0,
+          "ic_copy": 0,
           "employment_letter": 0,
-          "payslip": 0,
           "tax_form": 0,
-          "none": 1,
-          "ic_copy": 0
+          "none": 1
         },
         "confidence": 1
       },
       "owner": {
         "value": "sales",
         "probabilities": {
+          "sales": 0.97,
           "sales_admin": 0,
-          "loan_admin": 0.01,
-          "sales": 0.99,
-          "none": 0,
-          "legal": 0
+          "loan_admin": 0.02,
+          "legal": 0,
+          "none": 0.01
         },
-        "confidence": 0.99
+        "confidence": 0.96
       },
-      "withdrawalRisk": 0.79,
-      "needsAction": 0.88,
+      "withdrawalRisk": 0.78,
+      "needsAction": 0.83,
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 323
+        "latencyMs": 299
       }
     },
-    "latencyMs": 323
+    "latencyMs": 299
   },
   {
     "kind": "extract",
     "subjectId": "MSG-9005-1",
-    "inputHash": "a9b3073731719b3b0befdb26f46e26c7930fef0860fbdda5aad9833aa0eb5d9b",
+    "inputHash": "250113bf9cca34251399ee117cce7848813b4c63fe8c995df9e7bfb5e4d1dfa7",
     "answer": {
       "messageId": "MSG-9005-1",
       "event": {
         "value": "documents_received",
         "probabilities": {
-          "loan_rejected": 0,
-          "buyer_hesitant": 0,
-          "buyer_withdrawing": 0,
-          "documents_requested": 0,
-          "no_update": 0.05,
-          "documents_received": 0.95,
-          "valuation_shortfall": 0,
-          "loan_approved": 0,
-          "spa_signed": 0,
-          "spa_appointment": 0
-        },
-        "confidence": 0.94
-      },
-      "document": {
-        "value": "none",
-        "probabilities": {
-          "bank_statement": 0.01,
-          "employment_letter": 0,
-          "payslip": 0,
-          "tax_form": 0,
-          "none": 0.99,
-          "ic_copy": 0,
-          "epf_statement": 0
-        },
-        "confidence": 0.99
-      },
-      "owner": {
-        "value": "loan_admin",
-        "probabilities": {
-          "sales_admin": 0.13,
-          "sales": 0.07,
-          "none": 0.3,
-          "legal": 0,
-          "loan_admin": 0.5
-        },
-        "confidence": 0.37
-      },
-      "withdrawalRisk": 0.04,
-      "needsAction": 0.49,
-      "meta": {
-        "source": "live",
-        "stale": false,
-        "latencyMs": 353
-      }
-    },
-    "latencyMs": 353
-  },
-  {
-    "kind": "extract",
-    "subjectId": "MSG-9005-2",
-    "inputHash": "ee5eb237126ded2d05466897cf166d66125484b167345a92d98d1bdcc2b0e6fc",
-    "answer": {
-      "messageId": "MSG-9005-2",
-      "event": {
-        "value": "documents_received",
-        "probabilities": {
-          "valuation_shortfall": 0,
-          "buyer_withdrawing": 0,
-          "buyer_hesitant": 0,
-          "loan_approved": 0,
-          "loan_rejected": 0,
-          "no_update": 0.12,
-          "spa_appointment": 0,
-          "spa_signed": 0,
-          "documents_received": 0.88,
-          "documents_requested": 0
-        },
-        "confidence": 0.86
-      },
-      "document": {
-        "value": "none",
-        "probabilities": {
-          "none": 1,
-          "employment_letter": 0,
-          "payslip": 0,
-          "epf_statement": 0,
-          "ic_copy": 0,
-          "bank_statement": 0,
-          "tax_form": 0
-        },
-        "confidence": 1
-      },
-      "owner": {
-        "value": "none",
-        "probabilities": {
-          "sales_admin": 0.01,
-          "loan_admin": 0.37,
-          "sales": 0.01,
-          "none": 0.61,
-          "legal": 0
-        },
-        "confidence": 0.52
-      },
-      "withdrawalRisk": 0.07,
-      "needsAction": 0.42,
-      "meta": {
-        "source": "live",
-        "stale": false,
-        "latencyMs": 365
-      }
-    },
-    "latencyMs": 365
-  },
-  {
-    "kind": "extract",
-    "subjectId": "MSG-9005-3",
-    "inputHash": "e87bcc784eaa08e9cd447b2e96f64f6f98d0d47f745fab5e4ad27cf13a1fa805",
-    "answer": {
-      "messageId": "MSG-9005-3",
-      "event": {
-        "value": "buyer_withdrawing",
-        "probabilities": {
-          "documents_received": 0,
-          "no_update": 0,
           "loan_approved": 0,
           "loan_rejected": 0,
           "documents_requested": 0,
-          "buyer_withdrawing": 1,
-          "spa_signed": 0,
-          "spa_appointment": 0,
-          "buyer_hesitant": 0,
-          "valuation_shortfall": 0
-        },
-        "confidence": 1
-      },
-      "document": {
-        "value": "employment_letter",
-        "probabilities": {
-          "none": 0.22,
-          "ic_copy": 0,
-          "employment_letter": 0.78,
-          "payslip": 0,
-          "epf_statement": 0,
-          "tax_form": 0,
-          "bank_statement": 0
-        },
-        "confidence": 0.74
-      },
-      "owner": {
-        "value": "sales_admin",
-        "probabilities": {
-          "sales": 0.43,
-          "legal": 0.02,
-          "none": 0,
-          "loan_admin": 0.01,
-          "sales_admin": 0.54
-        },
-        "confidence": 0.42
-      },
-      "withdrawalRisk": 0.98,
-      "needsAction": 0.95,
-      "meta": {
-        "source": "live",
-        "stale": false,
-        "latencyMs": 302
-      }
-    },
-    "latencyMs": 302
-  },
-  {
-    "kind": "extract",
-    "subjectId": "MSG-9006-1",
-    "inputHash": "4f8398bd81dda70d1a4d19bbf9be8bf52df149d5c41f83392be97cc7afdbf9ad",
-    "answer": {
-      "messageId": "MSG-9006-1",
-      "event": {
-        "value": "no_update",
-        "probabilities": {
-          "loan_approved": 0.12,
-          "loan_rejected": 0,
-          "no_update": 0.65,
-          "valuation_shortfall": 0,
-          "spa_signed": 0,
-          "spa_appointment": 0,
-          "documents_requested": 0,
-          "documents_received": 0.23,
-          "buyer_hesitant": 0,
-          "buyer_withdrawing": 0
-        },
-        "confidence": 0.6
-      },
-      "document": {
-        "value": "none",
-        "probabilities": {
-          "ic_copy": 0,
-          "tax_form": 0,
-          "bank_statement": 0.01,
-          "epf_statement": 0,
-          "none": 0.99,
-          "employment_letter": 0,
-          "payslip": 0
-        },
-        "confidence": 0.99
-      },
-      "owner": {
-        "value": "loan_admin",
-        "probabilities": {
-          "sales_admin": 0.16,
-          "loan_admin": 0.35,
-          "sales": 0.16,
-          "none": 0.31,
-          "legal": 0.02
-        },
-        "confidence": 0.19
-      },
-      "withdrawalRisk": 0.04,
-      "needsAction": 0.46,
-      "meta": {
-        "source": "live",
-        "stale": false,
-        "latencyMs": 321
-      }
-    },
-    "latencyMs": 321
-  },
-  {
-    "kind": "extract",
-    "subjectId": "MSG-9006-2",
-    "inputHash": "ae6bd5f185bdd3077975d73e58c6ecb53c76b345c101a13d0bc88710cb1881bf",
-    "answer": {
-      "messageId": "MSG-9006-2",
-      "event": {
-        "value": "loan_approved",
-        "probabilities": {
-          "documents_received": 0,
-          "spa_signed": 0,
-          "loan_approved": 1,
-          "loan_rejected": 0,
-          "documents_requested": 0,
-          "buyer_withdrawing": 0,
-          "no_update": 0,
-          "spa_appointment": 0,
-          "buyer_hesitant": 0,
-          "valuation_shortfall": 0
-        },
-        "confidence": 1
-      },
-      "document": {
-        "value": "none",
-        "probabilities": {
-          "ic_copy": 0,
-          "epf_statement": 0,
-          "payslip": 0,
-          "employment_letter": 0,
-          "none": 1,
-          "tax_form": 0,
-          "bank_statement": 0
-        },
-        "confidence": 1
-      },
-      "owner": {
-        "value": "loan_admin",
-        "probabilities": {
-          "none": 0.12,
-          "legal": 0.05,
-          "sales": 0.09,
-          "sales_admin": 0.17,
-          "loan_admin": 0.57
-        },
-        "confidence": 0.47
-      },
-      "withdrawalRisk": 0.04,
-      "needsAction": 0.45,
-      "meta": {
-        "source": "live",
-        "stale": false,
-        "latencyMs": 389
-      }
-    },
-    "latencyMs": 389
-  },
-  {
-    "kind": "extract",
-    "subjectId": "MSG-9006-3",
-    "inputHash": "f193625c4e4a308134937bf7fa70275f0c4aaa2aafa900621a9fd05b48ce8913",
-    "answer": {
-      "messageId": "MSG-9006-3",
-      "event": {
-        "value": "spa_appointment",
-        "probabilities": {
-          "valuation_shortfall": 0,
-          "buyer_withdrawing": 0,
-          "spa_appointment": 0.95,
-          "no_update": 0,
-          "buyer_hesitant": 0,
-          "spa_signed": 0,
-          "documents_received": 0,
-          "documents_requested": 0,
-          "loan_rejected": 0,
-          "loan_approved": 0.05
-        },
-        "confidence": 0.94
-      },
-      "document": {
-        "value": "none",
-        "probabilities": {
-          "ic_copy": 0,
-          "epf_statement": 0,
-          "tax_form": 0,
-          "none": 0.99,
-          "employment_letter": 0.01,
-          "bank_statement": 0,
-          "payslip": 0
-        },
-        "confidence": 0.99
-      },
-      "owner": {
-        "value": "legal",
-        "probabilities": {
-          "legal": 0.51,
-          "none": 0.1,
-          "loan_admin": 0.01,
-          "sales": 0.19,
-          "sales_admin": 0.19
-        },
-        "confidence": 0.39
-      },
-      "withdrawalRisk": 0.04,
-      "needsAction": 0.4,
-      "meta": {
-        "source": "live",
-        "stale": false,
-        "latencyMs": 337
-      }
-    },
-    "latencyMs": 337
-  },
-  {
-    "kind": "extract",
-    "subjectId": "MSG-9007-1",
-    "inputHash": "52e2ae91a562d841da8ba45dd169d5a056b079d7902c19acc1d72f30f66d08e7",
-    "answer": {
-      "messageId": "MSG-9007-1",
-      "event": {
-        "value": "documents_received",
-        "probabilities": {
-          "spa_signed": 0,
-          "buyer_hesitant": 0,
-          "buyer_withdrawing": 0,
-          "no_update": 0.07,
-          "valuation_shortfall": 0,
-          "loan_rejected": 0,
           "documents_received": 0.93,
-          "loan_approved": 0,
-          "documents_requested": 0,
-          "spa_appointment": 0
+          "valuation_shortfall": 0,
+          "buyer_hesitant": 0,
+          "buyer_withdrawing": 0,
+          "spa_appointment": 0,
+          "spa_signed": 0,
+          "no_update": 0.07
         },
-        "confidence": 0.91
+        "confidence": 0.92
       },
       "document": {
         "value": "none",
         "probabilities": {
-          "bank_statement": 0.03,
-          "ic_copy": 0,
-          "tax_form": 0,
-          "epf_statement": 0,
           "payslip": 0,
+          "epf_statement": 0,
+          "bank_statement": 0.02,
+          "ic_copy": 0,
           "employment_letter": 0,
+          "tax_form": 0.01,
           "none": 0.97
         },
         "confidence": 0.96
@@ -1213,111 +877,223 @@
       "owner": {
         "value": "loan_admin",
         "probabilities": {
-          "sales_admin": 0.03,
+          "sales": 0.1,
+          "sales_admin": 0.09,
+          "loan_admin": 0.56,
           "legal": 0,
-          "loan_admin": 0.79,
-          "sales": 0.01,
-          "none": 0.17
+          "none": 0.25
         },
-        "confidence": 0.73
+        "confidence": 0.45
       },
-      "withdrawalRisk": 0.04,
-      "needsAction": 0.57,
+      "withdrawalRisk": 0.05,
+      "needsAction": 0.62,
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 332
+        "latencyMs": 200
       }
     },
-    "latencyMs": 332
+    "latencyMs": 200
   },
   {
     "kind": "extract",
-    "subjectId": "MSG-9007-2",
-    "inputHash": "c10c03bc3f8e9d4513d1700180ecefa1a6344a718f80ba28ba96658976446186",
+    "subjectId": "MSG-9005-2",
+    "inputHash": "ba1682ef467e572b0b9b57304881c0d7f103f7234f28bbc018ade021b59306b4",
     "answer": {
-      "messageId": "MSG-9007-2",
+      "messageId": "MSG-9005-2",
       "event": {
-        "value": "no_update",
+        "value": "documents_received",
         "probabilities": {
+          "loan_approved": 0,
+          "loan_rejected": 0,
           "documents_requested": 0,
+          "documents_received": 0.82,
+          "valuation_shortfall": 0,
+          "buyer_hesitant": 0,
           "buyer_withdrawing": 0,
           "spa_appointment": 0,
-          "documents_received": 0.04,
-          "spa_signed": 0.03,
-          "no_update": 0.9,
-          "valuation_shortfall": 0,
-          "loan_approved": 0.03,
-          "loan_rejected": 0,
-          "buyer_hesitant": 0
+          "spa_signed": 0,
+          "no_update": 0.18
         },
-        "confidence": 0.88
+        "confidence": 0.8
       },
       "document": {
         "value": "none",
         "probabilities": {
           "payslip": 0,
-          "employment_letter": 0,
-          "bank_statement": 0,
-          "none": 1,
           "epf_statement": 0,
+          "bank_statement": 0,
+          "ic_copy": 0,
+          "employment_letter": 0,
           "tax_form": 0,
-          "ic_copy": 0
+          "none": 1
         },
         "confidence": 1
       },
       "owner": {
         "value": "none",
         "probabilities": {
-          "none": 0.67,
-          "sales_admin": 0.01,
-          "loan_admin": 0.26,
+          "sales": 0.03,
+          "sales_admin": 0.02,
+          "loan_admin": 0.36,
           "legal": 0,
-          "sales": 0.06
+          "none": 0.59
         },
-        "confidence": 0.59
+        "confidence": 0.49
       },
-      "withdrawalRisk": 0.04,
-      "needsAction": 0.44,
+      "withdrawalRisk": 0.09,
+      "needsAction": 0.3,
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 411
+        "latencyMs": 244
       }
     },
-    "latencyMs": 411
+    "latencyMs": 244
   },
   {
     "kind": "extract",
-    "subjectId": "MSG-9007-3",
-    "inputHash": "9d2892e9029e961225913aafbd7137be645f79836c0d9265e3c43e956a385303",
+    "subjectId": "MSG-9005-3",
+    "inputHash": "f65af5b5fbe01cd1d6f10f367cbdeb6c5fba6281c89285f24698d9916e376751",
     "answer": {
-      "messageId": "MSG-9007-3",
+      "messageId": "MSG-9005-3",
       "event": {
-        "value": "no_update",
+        "value": "buyer_withdrawing",
         "probabilities": {
-          "buyer_withdrawing": 0,
-          "spa_signed": 0,
-          "valuation_shortfall": 0,
-          "loan_rejected": 0,
           "loan_approved": 0,
+          "loan_rejected": 0,
           "documents_requested": 0,
-          "no_update": 1,
           "documents_received": 0,
+          "valuation_shortfall": 0,
+          "buyer_hesitant": 0,
+          "buyer_withdrawing": 1,
           "spa_appointment": 0,
-          "buyer_hesitant": 0
+          "spa_signed": 0,
+          "no_update": 0
         },
         "confidence": 1
       },
       "document": {
         "value": "none",
         "probabilities": {
-          "ic_copy": 0,
+          "payslip": 0,
           "epf_statement": 0,
+          "bank_statement": 0,
+          "ic_copy": 0,
+          "employment_letter": 0.4,
+          "tax_form": 0,
+          "none": 0.6
+        },
+        "confidence": 0.53
+      },
+      "owner": {
+        "value": "sales",
+        "probabilities": {
+          "sales": 0.48,
+          "sales_admin": 0.42,
+          "loan_admin": 0.01,
+          "legal": 0.09,
+          "none": 0
+        },
+        "confidence": 0.35
+      },
+      "withdrawalRisk": 0.98,
+      "needsAction": 0.95,
+      "meta": {
+        "source": "live",
+        "stale": false,
+        "latencyMs": 202
+      }
+    },
+    "latencyMs": 202
+  },
+  {
+    "kind": "extract",
+    "subjectId": "MSG-9006-1",
+    "inputHash": "288c97a26520a800cece34d239c7a1ed0c4c10eb31dd3e613491f05c1fa5c8f8",
+    "answer": {
+      "messageId": "MSG-9006-1",
+      "event": {
+        "value": "no_update",
+        "probabilities": {
+          "loan_approved": 0.16,
+          "loan_rejected": 0,
+          "documents_requested": 0,
+          "documents_received": 0.21,
+          "valuation_shortfall": 0,
+          "buyer_hesitant": 0,
+          "buyer_withdrawing": 0,
+          "spa_appointment": 0,
+          "spa_signed": 0,
+          "no_update": 0.63
+        },
+        "confidence": 0.59
+      },
+      "document": {
+        "value": "none",
+        "probabilities": {
+          "payslip": 0,
+          "epf_statement": 0,
+          "bank_statement": 0.01,
+          "ic_copy": 0,
           "employment_letter": 0,
           "tax_form": 0,
+          "none": 0.99
+        },
+        "confidence": 0.99
+      },
+      "owner": {
+        "value": "none",
+        "probabilities": {
+          "sales": 0.19,
+          "sales_admin": 0.15,
+          "loan_admin": 0.29,
+          "legal": 0.02,
+          "none": 0.35
+        },
+        "confidence": 0.19
+      },
+      "withdrawalRisk": 0.04,
+      "needsAction": 0.41,
+      "meta": {
+        "source": "live",
+        "stale": false,
+        "latencyMs": 209
+      }
+    },
+    "latencyMs": 209
+  },
+  {
+    "kind": "extract",
+    "subjectId": "MSG-9006-2",
+    "inputHash": "2dd45aa68458ef63761f72e43a9f67d64e6001160c38b45f501db6cde92371f2",
+    "answer": {
+      "messageId": "MSG-9006-2",
+      "event": {
+        "value": "loan_approved",
+        "probabilities": {
+          "loan_approved": 1,
+          "loan_rejected": 0,
+          "documents_requested": 0,
+          "documents_received": 0,
+          "valuation_shortfall": 0,
+          "buyer_hesitant": 0,
+          "buyer_withdrawing": 0,
+          "spa_appointment": 0,
+          "spa_signed": 0,
+          "no_update": 0
+        },
+        "confidence": 1
+      },
+      "document": {
+        "value": "none",
+        "probabilities": {
           "payslip": 0,
+          "epf_statement": 0,
           "bank_statement": 0,
+          "ic_copy": 0,
+          "employment_letter": 0,
+          "tax_form": 0,
           "none": 1
         },
         "confidence": 1
@@ -1325,23 +1101,247 @@
       "owner": {
         "value": "loan_admin",
         "probabilities": {
-          "sales_admin": 0,
-          "none": 0.01,
-          "loan_admin": 0.96,
-          "legal": 0,
-          "sales": 0.03
+          "sales": 0.09,
+          "sales_admin": 0.18,
+          "loan_admin": 0.53,
+          "legal": 0.09,
+          "none": 0.11
         },
-        "confidence": 0.95
+        "confidence": 0.41
       },
-      "withdrawalRisk": 0.07,
-      "needsAction": 0.95,
+      "withdrawalRisk": 0.05,
+      "needsAction": 0.38,
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 369
+        "latencyMs": 245
       }
     },
-    "latencyMs": 369
+    "latencyMs": 245
+  },
+  {
+    "kind": "extract",
+    "subjectId": "MSG-9006-3",
+    "inputHash": "3aa0042c859b131c25c1c7d78b3079c2f16a42b4747827d8c9d0d502b0416f1f",
+    "answer": {
+      "messageId": "MSG-9006-3",
+      "event": {
+        "value": "spa_appointment",
+        "probabilities": {
+          "loan_approved": 0.12,
+          "loan_rejected": 0,
+          "documents_requested": 0,
+          "documents_received": 0,
+          "valuation_shortfall": 0,
+          "buyer_hesitant": 0,
+          "buyer_withdrawing": 0,
+          "spa_appointment": 0.88,
+          "spa_signed": 0,
+          "no_update": 0
+        },
+        "confidence": 0.87
+      },
+      "document": {
+        "value": "none",
+        "probabilities": {
+          "payslip": 0,
+          "epf_statement": 0,
+          "bank_statement": 0.01,
+          "ic_copy": 0,
+          "employment_letter": 0.04,
+          "tax_form": 0,
+          "none": 0.95
+        },
+        "confidence": 0.94
+      },
+      "owner": {
+        "value": "legal",
+        "probabilities": {
+          "sales": 0.18,
+          "sales_admin": 0.32,
+          "loan_admin": 0.01,
+          "legal": 0.4,
+          "none": 0.09
+        },
+        "confidence": 0.25
+      },
+      "withdrawalRisk": 0.04,
+      "needsAction": 0.35,
+      "meta": {
+        "source": "live",
+        "stale": false,
+        "latencyMs": 282
+      }
+    },
+    "latencyMs": 282
+  },
+  {
+    "kind": "extract",
+    "subjectId": "MSG-9007-1",
+    "inputHash": "8baab58c6c4032e250b8422a46bfd646251042b1f6c054fc789061f81aafd21a",
+    "answer": {
+      "messageId": "MSG-9007-1",
+      "event": {
+        "value": "documents_received",
+        "probabilities": {
+          "loan_approved": 0,
+          "loan_rejected": 0,
+          "documents_requested": 0,
+          "documents_received": 0.89,
+          "valuation_shortfall": 0,
+          "buyer_hesitant": 0,
+          "buyer_withdrawing": 0,
+          "spa_appointment": 0,
+          "spa_signed": 0,
+          "no_update": 0.11
+        },
+        "confidence": 0.88
+      },
+      "document": {
+        "value": "none",
+        "probabilities": {
+          "payslip": 0,
+          "epf_statement": 0,
+          "bank_statement": 0.05,
+          "ic_copy": 0,
+          "employment_letter": 0,
+          "tax_form": 0,
+          "none": 0.95
+        },
+        "confidence": 0.94
+      },
+      "owner": {
+        "value": "loan_admin",
+        "probabilities": {
+          "sales": 0.06,
+          "sales_admin": 0.03,
+          "loan_admin": 0.81,
+          "legal": 0,
+          "none": 0.1
+        },
+        "confidence": 0.76
+      },
+      "withdrawalRisk": 0.04,
+      "needsAction": 0.73,
+      "meta": {
+        "source": "live",
+        "stale": false,
+        "latencyMs": 215
+      }
+    },
+    "latencyMs": 215
+  },
+  {
+    "kind": "extract",
+    "subjectId": "MSG-9007-2",
+    "inputHash": "04f7b8da21bd1268394457952eea9801599594d4eefb5f0feffc53e1db24beac",
+    "answer": {
+      "messageId": "MSG-9007-2",
+      "event": {
+        "value": "no_update",
+        "probabilities": {
+          "loan_approved": 0.03,
+          "loan_rejected": 0,
+          "documents_requested": 0,
+          "documents_received": 0.06,
+          "valuation_shortfall": 0,
+          "buyer_hesitant": 0,
+          "buyer_withdrawing": 0,
+          "spa_appointment": 0,
+          "spa_signed": 0.02,
+          "no_update": 0.89
+        },
+        "confidence": 0.88
+      },
+      "document": {
+        "value": "none",
+        "probabilities": {
+          "payslip": 0,
+          "epf_statement": 0,
+          "bank_statement": 0,
+          "ic_copy": 0,
+          "employment_letter": 0,
+          "tax_form": 0,
+          "none": 1
+        },
+        "confidence": 1
+      },
+      "owner": {
+        "value": "none",
+        "probabilities": {
+          "sales": 0.08,
+          "sales_admin": 0.05,
+          "loan_admin": 0.31,
+          "legal": 0,
+          "none": 0.56
+        },
+        "confidence": 0.45
+      },
+      "withdrawalRisk": 0.04,
+      "needsAction": 0.43,
+      "meta": {
+        "source": "live",
+        "stale": false,
+        "latencyMs": 234
+      }
+    },
+    "latencyMs": 234
+  },
+  {
+    "kind": "extract",
+    "subjectId": "MSG-9007-3",
+    "inputHash": "7545686ffbf84dcd32d658a73c1436b3324b947fd6bc5b530a04376dc97ed908",
+    "answer": {
+      "messageId": "MSG-9007-3",
+      "event": {
+        "value": "no_update",
+        "probabilities": {
+          "loan_approved": 0,
+          "loan_rejected": 0,
+          "documents_requested": 0,
+          "documents_received": 0,
+          "valuation_shortfall": 0,
+          "buyer_hesitant": 0,
+          "buyer_withdrawing": 0,
+          "spa_appointment": 0,
+          "spa_signed": 0,
+          "no_update": 1
+        },
+        "confidence": 1
+      },
+      "document": {
+        "value": "none",
+        "probabilities": {
+          "payslip": 0,
+          "epf_statement": 0,
+          "bank_statement": 0,
+          "ic_copy": 0,
+          "employment_letter": 0,
+          "tax_form": 0,
+          "none": 1
+        },
+        "confidence": 1
+      },
+      "owner": {
+        "value": "loan_admin",
+        "probabilities": {
+          "sales": 0.05,
+          "sales_admin": 0.01,
+          "loan_admin": 0.93,
+          "legal": 0,
+          "none": 0.01
+        },
+        "confidence": 0.91
+      },
+      "withdrawalRisk": 0.05,
+      "needsAction": 0.94,
+      "meta": {
+        "source": "live",
+        "stale": false,
+        "latencyMs": 231
+      }
+    },
+    "latencyMs": 231
   },
   {
     "kind": "extract",
@@ -1352,52 +1352,52 @@
       "event": {
         "value": "no_update",
         "probabilities": {
-          "loan_approved": 0.02,
-          "spa_appointment": 0.02,
+          "loan_approved": 0.01,
           "loan_rejected": 0.01,
-          "spa_signed": 0.16,
-          "valuation_shortfall": 0.01,
-          "buyer_hesitant": 0.03,
+          "documents_requested": 0,
+          "documents_received": 0.08,
+          "valuation_shortfall": 0,
+          "buyer_hesitant": 0.02,
           "buyer_withdrawing": 0,
-          "no_update": 0.68,
-          "documents_received": 0.07,
-          "documents_requested": 0
+          "spa_appointment": 0.02,
+          "spa_signed": 0.03,
+          "no_update": 0.83
         },
-        "confidence": 0.64
+        "confidence": 0.81
       },
       "document": {
         "value": "none",
         "probabilities": {
-          "ic_copy": 0,
           "payslip": 0,
-          "bank_statement": 0,
-          "none": 1,
-          "tax_form": 0,
           "epf_statement": 0,
-          "employment_letter": 0
+          "bank_statement": 0,
+          "ic_copy": 0,
+          "employment_letter": 0,
+          "tax_form": 0,
+          "none": 1
         },
-        "confidence": 0.99
+        "confidence": 1
       },
       "owner": {
         "value": "loan_admin",
         "probabilities": {
-          "loan_admin": 0.84,
+          "sales": 0.19,
+          "sales_admin": 0.01,
+          "loan_admin": 0.76,
           "legal": 0,
-          "none": 0.01,
-          "sales_admin": 0,
-          "sales": 0.15
+          "none": 0.04
         },
-        "confidence": 0.8
+        "confidence": 0.7
       },
       "withdrawalRisk": 0.07,
       "needsAction": 0.83,
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 414
+        "latencyMs": 242
       }
     },
-    "latencyMs": 414
+    "latencyMs": 242
   },
   {
     "kind": "extract",
@@ -1408,52 +1408,52 @@
       "event": {
         "value": "no_update",
         "probabilities": {
+          "loan_approved": 0.11,
+          "loan_rejected": 0.01,
+          "documents_requested": 0.02,
+          "documents_received": 0.16,
           "valuation_shortfall": 0,
-          "spa_signed": 0.02,
-          "loan_approved": 0.15,
-          "documents_requested": 0.01,
-          "spa_appointment": 0,
-          "buyer_withdrawing": 0,
           "buyer_hesitant": 0,
-          "documents_received": 0.11,
-          "loan_rejected": 0,
-          "no_update": 0.71
+          "buyer_withdrawing": 0,
+          "spa_appointment": 0,
+          "spa_signed": 0.02,
+          "no_update": 0.68
         },
-        "confidence": 0.67
+        "confidence": 0.64
       },
       "document": {
         "value": "none",
         "probabilities": {
-          "tax_form": 0,
-          "ic_copy": 0,
-          "epf_statement": 0,
-          "none": 1,
           "payslip": 0,
+          "epf_statement": 0,
           "bank_statement": 0,
-          "employment_letter": 0
+          "ic_copy": 0,
+          "employment_letter": 0,
+          "tax_form": 0,
+          "none": 1
         },
         "confidence": 1
       },
       "owner": {
         "value": "loan_admin",
         "probabilities": {
+          "sales": 0.14,
           "sales_admin": 0.01,
-          "sales": 0.12,
+          "loan_admin": 0.64,
           "legal": 0,
-          "none": 0.24,
-          "loan_admin": 0.63
+          "none": 0.21
         },
-        "confidence": 0.53
+        "confidence": 0.55
       },
-      "withdrawalRisk": 0.05,
-      "needsAction": 0.68,
+      "withdrawalRisk": 0.04,
+      "needsAction": 0.45,
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 403
+        "latencyMs": 229
       }
     },
-    "latencyMs": 403
+    "latencyMs": 229
   },
   {
     "kind": "extract",
@@ -1462,54 +1462,54 @@
     "answer": {
       "messageId": "MSG-9008-3",
       "event": {
-        "value": "buyer_hesitant",
+        "value": "no_update",
         "probabilities": {
-          "documents_requested": 0,
-          "loan_rejected": 0,
-          "documents_received": 0,
-          "spa_appointment": 0,
-          "buyer_hesitant": 0.62,
-          "spa_signed": 0,
           "loan_approved": 0,
+          "loan_rejected": 0,
+          "documents_requested": 0,
+          "documents_received": 0,
           "valuation_shortfall": 0,
-          "no_update": 0.38,
-          "buyer_withdrawing": 0
+          "buyer_hesitant": 0.43,
+          "buyer_withdrawing": 0,
+          "spa_appointment": 0,
+          "spa_signed": 0,
+          "no_update": 0.57
         },
-        "confidence": 0.57
+        "confidence": 0.52
       },
       "document": {
         "value": "none",
         "probabilities": {
+          "payslip": 0,
+          "epf_statement": 0,
           "bank_statement": 0,
           "ic_copy": 0,
-          "none": 1,
-          "epf_statement": 0,
           "employment_letter": 0,
           "tax_form": 0,
-          "payslip": 0
+          "none": 1
         },
         "confidence": 1
       },
       "owner": {
         "value": "sales",
         "probabilities": {
-          "sales_admin": 0,
-          "none": 0.01,
-          "loan_admin": 0.43,
-          "sales": 0.56,
-          "legal": 0
+          "sales": 0.65,
+          "sales_admin": 0.02,
+          "loan_admin": 0.31,
+          "legal": 0,
+          "none": 0.02
         },
-        "confidence": 0.44
+        "confidence": 0.56
       },
-      "withdrawalRisk": 0.12,
-      "needsAction": 0.84,
+      "withdrawalRisk": 0.16,
+      "needsAction": 0.79,
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 362
+        "latencyMs": 207
       }
     },
-    "latencyMs": 362
+    "latencyMs": 207
   },
   {
     "kind": "signals",
@@ -1518,334 +1518,54 @@
     "answer": {
       "bookingId": "BK-9001",
       "responsiveness": {
-        "score": 1.42,
-        "confidence": 0.13
+        "score": 1.05,
+        "confidence": 0.24
       },
       "hesitation": {
-        "score": 0.05,
-        "confidence": 0.92
+        "score": 0.08,
+        "confidence": 0.88
       },
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 279
+        "latencyMs": 227
       }
     },
-    "latencyMs": 279
+    "latencyMs": 227
   },
   {
     "kind": "next_action",
     "subjectId": "BK-9001",
-    "inputHash": "a12b6f01a4977d4a08c2da38ea4ebcbb501ba18375d5686646a06f487769a531",
+    "inputHash": "abad51174d120bdb038480ed67968bf8474f51f28b7339f850bf029115fba100",
     "answer": {
       "bookingId": "BK-9001",
       "action": {
         "value": "request_document",
         "probabilities": {
-          "request_document": 0.93,
+          "request_document": 0.7,
+          "chase_banker": 0.28,
+          "submit_another_bank": 0,
+          "call_buyer": 0.01,
           "schedule_spa": 0,
-          "wait": 0,
           "escalate_legal": 0,
           "review_release": 0,
-          "chase_banker": 0.06,
-          "submit_another_bank": 0,
-          "call_buyer": 0.01
+          "wait": 0.01
         },
-        "confidence": 0.92
+        "confidence": 0.66
       },
       "owner": {
         "value": "sales",
         "probabilities": {
-          "legal": 0,
-          "sales": 0.69,
-          "sales_admin": 0.04,
-          "loan_admin": 0.27
+          "sales": 0.62,
+          "sales_admin": 0.13,
+          "loan_admin": 0.25,
+          "legal": 0
         },
-        "confidence": 0.6
+        "confidence": 0.49
       },
       "urgency": {
-        "score": 1.79,
-        "confidence": 0.69
-      },
-      "meta": {
-        "source": "live",
-        "stale": false,
-        "latencyMs": 297
-      }
-    },
-    "latencyMs": 297
-  },
-  {
-    "kind": "playbooks",
-    "subjectId": "BK-9001",
-    "inputHash": "6a1e4ce6d61ed9190c9deba7da97c55fd8a6b5b748f421c5ef73b9cdf3c6f1e9",
-    "answer": {
-      "bookingId": "BK-9001",
-      "query": "Application Undecided For 10 Working Days",
-      "results": [
-        {
-          "playbookId": "PB-021",
-          "keywordScore": 1,
-          "fit": {
-            "score": 1.67,
-            "confidence": 0.51
-          }
-        },
-        {
-          "playbookId": "PB-005",
-          "keywordScore": 0.28144467792398403,
-          "fit": {
-            "score": 0,
-            "confidence": 1
-          }
-        },
-        {
-          "playbookId": "PB-015",
-          "keywordScore": 0.27967368600340486,
-          "fit": {
-            "score": 0.01,
-            "confidence": 0.99
-          }
-        },
-        {
-          "playbookId": "PB-006",
-          "keywordScore": 0.24400726990677896,
-          "fit": {
-            "score": 0.03,
-            "confidence": 0.96
-          }
-        },
-        {
-          "playbookId": "PB-026",
-          "keywordScore": 0.19625838862596934,
-          "fit": {
-            "score": 0.01,
-            "confidence": 0.99
-          }
-        },
-        {
-          "playbookId": "PB-010",
-          "keywordScore": 0.16902157547140417,
-          "fit": {
-            "score": 0.02,
-            "confidence": 0.97
-          }
-        },
-        {
-          "playbookId": "PB-013",
-          "keywordScore": 0.1452671640176014,
-          "fit": {
-            "score": 0.01,
-            "confidence": 0.98
-          }
-        },
-        {
-          "playbookId": "PB-022",
-          "keywordScore": 0.12755994042433702,
-          "fit": {
-            "score": 0.87,
-            "confidence": 0.63
-          }
-        },
-        {
-          "playbookId": "PB-014",
-          "keywordScore": 0.0646660658180798,
-          "fit": {
-            "score": 0.66,
-            "confidence": 0.32
-          }
-        },
-        {
-          "playbookId": "PB-012",
-          "keywordScore": 0.05211401179595691,
-          "fit": {
-            "score": 0,
-            "confidence": 0.99
-          }
-        }
-      ],
-      "meta": {
-        "source": "live",
-        "stale": false,
-        "latencyMs": 398
-      }
-    },
-    "latencyMs": 398
-  },
-  {
-    "kind": "signals",
-    "subjectId": "BK-9002",
-    "inputHash": "e3b993582ab109ab42262f0a9533f570746607865f0d51a798498ba753dbb64f",
-    "answer": {
-      "bookingId": "BK-9002",
-      "responsiveness": {
-        "score": 1.99,
-        "confidence": 0.98
-      },
-      "hesitation": {
-        "score": 0,
-        "confidence": 1
-      },
-      "meta": {
-        "source": "live",
-        "stale": false,
-        "latencyMs": 317
-      }
-    },
-    "latencyMs": 317
-  },
-  {
-    "kind": "next_action",
-    "subjectId": "BK-9002",
-    "inputHash": "0297262112fb7a8dbedac45fe4b9bffba20d5f89d90a2ced1cbc5f2608d850e3",
-    "answer": {
-      "bookingId": "BK-9002",
-      "action": {
-        "value": "chase_banker",
-        "probabilities": {
-          "chase_banker": 0.89,
-          "request_document": 0,
-          "call_buyer": 0,
-          "schedule_spa": 0,
-          "review_release": 0.01,
-          "submit_another_bank": 0,
-          "wait": 0.1,
-          "escalate_legal": 0
-        },
-        "confidence": 0.86
-      },
-      "owner": {
-        "value": "sales",
-        "probabilities": {
-          "legal": 0,
-          "loan_admin": 0.43,
-          "sales_admin": 0.02,
-          "sales": 0.55
-        },
-        "confidence": 0.4
-      },
-      "urgency": {
-        "score": 1.53,
-        "confidence": 0.3
-      },
-      "meta": {
-        "source": "live",
-        "stale": false,
-        "latencyMs": 340
-      }
-    },
-    "latencyMs": 340
-  },
-  {
-    "kind": "playbooks",
-    "subjectId": "BK-9002",
-    "inputHash": "093594a4e52c4bdff8e885b70afbf56c85ba5eb8324aac5268ad71bc669a461a",
-    "answer": {
-      "bookingId": "BK-9002",
-      "query": "No Evidence For 8 Days",
-      "results": [
-        {
-          "playbookId": "PB-021",
-          "keywordScore": 1,
-          "fit": {
-            "score": 0.93,
-            "confidence": 0.66
-          }
-        },
-        {
-          "playbookId": "PB-015",
-          "keywordScore": 0.33948677915824477,
-          "fit": {
-            "score": 0.07,
-            "confidence": 0.9
-          }
-        },
-        {
-          "playbookId": "PB-010",
-          "keywordScore": 0.32874418126468485,
-          "fit": {
-            "score": 0.09,
-            "confidence": 0.86
-          }
-        },
-        {
-          "playbookId": "PB-005",
-          "keywordScore": 0.260073074159865,
-          "fit": {
-            "score": 0.21,
-            "confidence": 0.68
-          }
-        },
-        {
-          "playbookId": "PB-024",
-          "keywordScore": 0.23147303028269325,
-          "fit": {
-            "score": 0,
-            "confidence": 1
-          }
-        },
-        {
-          "playbookId": "PB-006",
-          "keywordScore": 0.18370818047017864,
-          "fit": {
-            "score": 0.19,
-            "confidence": 0.72
-          }
-        },
-        {
-          "playbookId": "PB-014",
-          "keywordScore": 0.12577443325612292,
-          "fit": {
-            "score": 0.01,
-            "confidence": 0.98
-          }
-        },
-        {
-          "playbookId": "PB-012",
-          "keywordScore": 0.10136089485912102,
-          "fit": {
-            "score": 0.03,
-            "confidence": 0.96
-          }
-        },
-        {
-          "playbookId": "PB-018",
-          "keywordScore": 0.0967856762105194,
-          "fit": {
-            "score": 0.31,
-            "confidence": 0.53
-          }
-        },
-        {
-          "playbookId": "PB-023",
-          "keywordScore": 0.09477690140847236,
-          "fit": {
-            "score": 0.01,
-            "confidence": 0.98
-          }
-        }
-      ],
-      "meta": {
-        "source": "live",
-        "stale": false,
-        "latencyMs": 356
-      }
-    },
-    "latencyMs": 356
-  },
-  {
-    "kind": "signals",
-    "subjectId": "BK-9003",
-    "inputHash": "dd70fa37aed138c709ea56642bd17c7ed1620daa3ff03004b3714890ce18ee10",
-    "answer": {
-      "bookingId": "BK-9003",
-      "responsiveness": {
-        "score": 1.97,
-        "confidence": 0.95
-      },
-      "hesitation": {
-        "score": 0,
-        "confidence": 1
+        "score": 1.8,
+        "confidence": 0.7
       },
       "meta": {
         "source": "live",
@@ -1856,143 +1576,423 @@
     "latencyMs": 322
   },
   {
-    "kind": "next_action",
-    "subjectId": "BK-9003",
-    "inputHash": "4c68454d54f9a97abd425d3d15c66a245ea2075da009006262eeba507b6970dc",
-    "answer": {
-      "bookingId": "BK-9003",
-      "action": {
-        "value": "call_buyer",
-        "probabilities": {
-          "request_document": 0.04,
-          "chase_banker": 0.07,
-          "escalate_legal": 0,
-          "call_buyer": 0.8099999999999999,
-          "schedule_spa": 0.03,
-          "wait": 0.01,
-          "review_release": 0.03,
-          "submit_another_bank": 0.01
-        },
-        "confidence": 0.79
-      },
-      "owner": {
-        "value": "sales",
-        "probabilities": {
-          "sales": 0.79,
-          "sales_admin": 0,
-          "loan_admin": 0.21,
-          "legal": 0
-        },
-        "confidence": 0.71
-      },
-      "urgency": {
-        "score": 1.55,
-        "confidence": 0.33
-      },
-      "meta": {
-        "source": "live",
-        "stale": false,
-        "latencyMs": 329
-      }
-    },
-    "latencyMs": 329
-  },
-  {
     "kind": "playbooks",
-    "subjectId": "BK-9003",
-    "inputHash": "b6ef1471c30fa9abbdc2c1ae9614c570ae099fe769bfa7471a4cc4348353d1e9",
+    "subjectId": "BK-9001",
+    "inputHash": "5985c8c4b87f787fddb140a86685d5770fc33f91f0994cd587b0c32f3783bfea",
     "answer": {
-      "bookingId": "BK-9003",
-      "query": "No Evidence For 8 Days",
+      "bookingId": "BK-9001",
+      "query": "Apex Bank Has Not Decided After 10 Working Days",
       "results": [
         {
           "playbookId": "PB-021",
           "keywordScore": 1,
           "fit": {
-            "score": 1.12,
-            "confidence": 0.67
+            "score": 1.59,
+            "confidence": 0.38
           }
         },
         {
           "playbookId": "PB-015",
-          "keywordScore": 0.33948677915824477,
+          "keywordScore": 0.3145638643282217,
           "fit": {
             "score": 0.01,
-            "confidence": 0.99
-          }
-        },
-        {
-          "playbookId": "PB-010",
-          "keywordScore": 0.32874418126468485,
-          "fit": {
-            "score": 0.1,
-            "confidence": 0.85
+            "confidence": 0.98
           }
         },
         {
           "playbookId": "PB-005",
-          "keywordScore": 0.260073074159865,
-          "fit": {
-            "score": 0.01,
-            "confidence": 0.99
-          }
-        },
-        {
-          "playbookId": "PB-024",
-          "keywordScore": 0.23147303028269325,
-          "fit": {
-            "score": 0,
-            "confidence": 1
-          }
-        },
-        {
-          "playbookId": "PB-006",
-          "keywordScore": 0.18370818047017864,
-          "fit": {
-            "score": 0.02,
-            "confidence": 0.98
-          }
-        },
-        {
-          "playbookId": "PB-014",
-          "keywordScore": 0.12577443325612292,
-          "fit": {
-            "score": 0.01,
-            "confidence": 0.99
-          }
-        },
-        {
-          "playbookId": "PB-012",
-          "keywordScore": 0.10136089485912102,
+          "keywordScore": 0.12192936688190105,
           "fit": {
             "score": 0.01,
             "confidence": 0.98
           }
         },
         {
-          "playbookId": "PB-018",
-          "keywordScore": 0.0967856762105194,
+          "playbookId": "PB-004",
+          "keywordScore": 0.1059873279923095,
           "fit": {
-            "score": 0.02,
-            "confidence": 0.97
+            "score": 0.07,
+            "confidence": 0.9
+          }
+        },
+        {
+          "playbookId": "PB-022",
+          "keywordScore": 0.09436743726707188,
+          "fit": {
+            "score": 0.84,
+            "confidence": 0.62
           }
         },
         {
           "playbookId": "PB-023",
-          "keywordScore": 0.09477690140847236,
+          "keywordScore": 0.08629358934396529,
           "fit": {
-            "score": 0.02,
-            "confidence": 0.97
+            "score": 0.13,
+            "confidence": 0.82
+          }
+        },
+        {
+          "playbookId": "PB-002",
+          "keywordScore": 0.08130855771566374,
+          "fit": {
+            "score": 0.01,
+            "confidence": 0.98
+          }
+        },
+        {
+          "playbookId": "PB-019",
+          "keywordScore": 0.07383072098301442,
+          "fit": {
+            "score": 0.01,
+            "confidence": 0.98
+          }
+        },
+        {
+          "playbookId": "PB-006",
+          "keywordScore": 0.07292945393257748,
+          "fit": {
+            "score": 0.09,
+            "confidence": 0.86
+          }
+        },
+        {
+          "playbookId": "PB-026",
+          "keywordScore": 0.07119566903093347,
+          "fit": {
+            "score": 0,
+            "confidence": 1
           }
         }
       ],
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 403
+        "latencyMs": 265
       }
     },
-    "latencyMs": 403
+    "latencyMs": 265
+  },
+  {
+    "kind": "signals",
+    "subjectId": "BK-9002",
+    "inputHash": "e3b993582ab109ab42262f0a9533f570746607865f0d51a798498ba753dbb64f",
+    "answer": {
+      "bookingId": "BK-9002",
+      "responsiveness": {
+        "score": 1.99,
+        "confidence": 1
+      },
+      "hesitation": {
+        "score": 0,
+        "confidence": 1
+      },
+      "meta": {
+        "source": "live",
+        "stale": false,
+        "latencyMs": 231
+      }
+    },
+    "latencyMs": 231
+  },
+  {
+    "kind": "next_action",
+    "subjectId": "BK-9002",
+    "inputHash": "2b6c0f404cfe08c14c19cdc294208d923ce82f54947d99e0a15217a3bff7db48",
+    "answer": {
+      "bookingId": "BK-9002",
+      "action": {
+        "value": "chase_banker",
+        "probabilities": {
+          "request_document": 0,
+          "chase_banker": 0.96,
+          "submit_another_bank": 0,
+          "call_buyer": 0.01,
+          "schedule_spa": 0,
+          "escalate_legal": 0,
+          "review_release": 0,
+          "wait": 0.03
+        },
+        "confidence": 0.95
+      },
+      "owner": {
+        "value": "sales",
+        "probabilities": {
+          "sales": 0.51,
+          "sales_admin": 0.03,
+          "loan_admin": 0.46,
+          "legal": 0
+        },
+        "confidence": 0.35
+      },
+      "urgency": {
+        "score": 1.59,
+        "confidence": 0.4
+      },
+      "meta": {
+        "source": "live",
+        "stale": false,
+        "latencyMs": 215
+      }
+    },
+    "latencyMs": 215
+  },
+  {
+    "kind": "playbooks",
+    "subjectId": "BK-9002",
+    "inputHash": "675a4ed5601f7d98a9485aa9a5be1cbb53c2ce6cdb39ec10d7627f800010d566",
+    "answer": {
+      "bookingId": "BK-9002",
+      "query": "No Update For 8 Days",
+      "results": [
+        {
+          "playbookId": "PB-021",
+          "keywordScore": 1,
+          "fit": {
+            "score": 1.05,
+            "confidence": 0.84
+          }
+        },
+        {
+          "playbookId": "PB-015",
+          "keywordScore": 0.1970127184806841,
+          "fit": {
+            "score": 0.13,
+            "confidence": 0.82
+          }
+        },
+        {
+          "playbookId": "PB-010",
+          "keywordScore": 0.19077851866941967,
+          "fit": {
+            "score": 0.08,
+            "confidence": 0.9
+          }
+        },
+        {
+          "playbookId": "PB-005",
+          "keywordScore": 0.15092694764404999,
+          "fit": {
+            "score": 0.32,
+            "confidence": 0.52
+          }
+        },
+        {
+          "playbookId": "PB-024",
+          "keywordScore": 0.13432962268524207,
+          "fit": {
+            "score": 0.01,
+            "confidence": 1
+          }
+        },
+        {
+          "playbookId": "PB-011",
+          "keywordScore": 0.12810234468811588,
+          "fit": {
+            "score": 0.35,
+            "confidence": 0.48
+          }
+        },
+        {
+          "playbookId": "PB-006",
+          "keywordScore": 0.1066104787093917,
+          "fit": {
+            "score": 0.27,
+            "confidence": 0.58
+          }
+        },
+        {
+          "playbookId": "PB-014",
+          "keywordScore": 0.07299006775049063,
+          "fit": {
+            "score": 0.03,
+            "confidence": 0.94
+          }
+        },
+        {
+          "playbookId": "PB-012",
+          "keywordScore": 0.05882227724256063,
+          "fit": {
+            "score": 0.2,
+            "confidence": 0.68
+          }
+        },
+        {
+          "playbookId": "PB-018",
+          "keywordScore": 0.05616716276110871,
+          "fit": {
+            "score": 0.46,
+            "confidence": 0.32
+          }
+        }
+      ],
+      "meta": {
+        "source": "live",
+        "stale": false,
+        "latencyMs": 257
+      }
+    },
+    "latencyMs": 257
+  },
+  {
+    "kind": "signals",
+    "subjectId": "BK-9003",
+    "inputHash": "dd70fa37aed138c709ea56642bd17c7ed1620daa3ff03004b3714890ce18ee10",
+    "answer": {
+      "bookingId": "BK-9003",
+      "responsiveness": {
+        "score": 1.95,
+        "confidence": 0.92
+      },
+      "hesitation": {
+        "score": 0,
+        "confidence": 1
+      },
+      "meta": {
+        "source": "live",
+        "stale": false,
+        "latencyMs": 247
+      }
+    },
+    "latencyMs": 247
+  },
+  {
+    "kind": "next_action",
+    "subjectId": "BK-9003",
+    "inputHash": "1d075abf4c0e2480f6bbe1b39afd682022a0d689ce630b39e2652e0b32f3ca0b",
+    "answer": {
+      "bookingId": "BK-9003",
+      "action": {
+        "value": "call_buyer",
+        "probabilities": {
+          "request_document": 0.02,
+          "chase_banker": 0.2,
+          "submit_another_bank": 0.04,
+          "call_buyer": 0.66,
+          "schedule_spa": 0.02,
+          "escalate_legal": 0,
+          "review_release": 0.05,
+          "wait": 0.01
+        },
+        "confidence": 0.61
+      },
+      "owner": {
+        "value": "sales",
+        "probabilities": {
+          "sales": 0.59,
+          "sales_admin": 0.01,
+          "loan_admin": 0.39,
+          "legal": 0.01
+        },
+        "confidence": 0.45
+      },
+      "urgency": {
+        "score": 1.64,
+        "confidence": 0.44
+      },
+      "meta": {
+        "source": "live",
+        "stale": false,
+        "latencyMs": 215
+      }
+    },
+    "latencyMs": 215
+  },
+  {
+    "kind": "playbooks",
+    "subjectId": "BK-9003",
+    "inputHash": "41bee0e24f5e973ddbab359de27e0dcb73cf346f69e50f8777ef45666d071879",
+    "answer": {
+      "bookingId": "BK-9003",
+      "query": "No Update For 8 Days",
+      "results": [
+        {
+          "playbookId": "PB-021",
+          "keywordScore": 1,
+          "fit": {
+            "score": 1.08,
+            "confidence": 0.82
+          }
+        },
+        {
+          "playbookId": "PB-015",
+          "keywordScore": 0.1970127184806841,
+          "fit": {
+            "score": 0.01,
+            "confidence": 0.98
+          }
+        },
+        {
+          "playbookId": "PB-010",
+          "keywordScore": 0.19077851866941967,
+          "fit": {
+            "score": 0.12,
+            "confidence": 0.84
+          }
+        },
+        {
+          "playbookId": "PB-005",
+          "keywordScore": 0.15092694764404999,
+          "fit": {
+            "score": 0.01,
+            "confidence": 0.98
+          }
+        },
+        {
+          "playbookId": "PB-024",
+          "keywordScore": 0.13432962268524207,
+          "fit": {
+            "score": 0.01,
+            "confidence": 1
+          }
+        },
+        {
+          "playbookId": "PB-011",
+          "keywordScore": 0.12810234468811588,
+          "fit": {
+            "score": 0.38,
+            "confidence": 0.41
+          }
+        },
+        {
+          "playbookId": "PB-006",
+          "keywordScore": 0.1066104787093917,
+          "fit": {
+            "score": 0.09,
+            "confidence": 0.88
+          }
+        },
+        {
+          "playbookId": "PB-014",
+          "keywordScore": 0.07299006775049063,
+          "fit": {
+            "score": 0.02,
+            "confidence": 0.98
+          }
+        },
+        {
+          "playbookId": "PB-012",
+          "keywordScore": 0.05882227724256063,
+          "fit": {
+            "score": 0.03,
+            "confidence": 0.94
+          }
+        },
+        {
+          "playbookId": "PB-018",
+          "keywordScore": 0.05616716276110871,
+          "fit": {
+            "score": 0.02,
+            "confidence": 0.98
+          }
+        }
+      ],
+      "meta": {
+        "source": "live",
+        "stale": false,
+        "latencyMs": 305
+      }
+    },
+    "latencyMs": 305
   },
   {
     "kind": "signals",
@@ -2001,159 +2001,159 @@
     "answer": {
       "bookingId": "BK-9004",
       "responsiveness": {
-        "score": 0.72,
-        "confidence": 0.38
+        "score": 0.56,
+        "confidence": 0.26
       },
       "hesitation": {
-        "score": 1.93,
-        "confidence": 0.9
+        "score": 1.94,
+        "confidence": 0.91
       },
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 336
+        "latencyMs": 232
       }
     },
-    "latencyMs": 336
+    "latencyMs": 232
   },
   {
     "kind": "next_action",
     "subjectId": "BK-9004",
-    "inputHash": "b799af44bc591d0b4a185b3bbb6f4b981d576608245756e81abf0091c64690a5",
+    "inputHash": "bdc5b57e3550b5b2a90240b04cf0bee9152314744ebf7051706c15b05ed63e2a",
     "answer": {
       "bookingId": "BK-9004",
       "action": {
         "value": "call_buyer",
         "probabilities": {
           "request_document": 0,
-          "schedule_spa": 0,
-          "chase_banker": 0.03,
-          "call_buyer": 0.97,
-          "review_release": 0,
+          "chase_banker": 0.07,
           "submit_another_bank": 0,
+          "call_buyer": 0.93,
+          "schedule_spa": 0,
           "escalate_legal": 0,
+          "review_release": 0,
           "wait": 0
         },
-        "confidence": 0.96
+        "confidence": 0.92
       },
       "owner": {
         "value": "sales",
         "probabilities": {
+          "sales": 0.93,
           "sales_admin": 0,
-          "sales": 0.99,
-          "legal": 0,
-          "loan_admin": 0.01
+          "loan_admin": 0.07,
+          "legal": 0
         },
-        "confidence": 0.99
+        "confidence": 0.91
       },
       "urgency": {
-        "score": 1.98,
-        "confidence": 0.96
+        "score": 1.94,
+        "confidence": 0.9
       },
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 314
+        "latencyMs": 257
       }
     },
-    "latencyMs": 314
+    "latencyMs": 257
   },
   {
     "kind": "playbooks",
     "subjectId": "BK-9004",
-    "inputHash": "967c51a562448594cb33e58e871accab988efab04b6398a04bd16f7d799bb560",
+    "inputHash": "b6f882d44bf776ffa84889a19585945f441700129c3def71ee6a44bc3f60f1bc",
     "answer": {
       "bookingId": "BK-9004",
-      "query": "Application Undecided For 9 Working Days",
+      "query": "Apex Bank Has Not Decided After 9 Working Days",
       "results": [
         {
           "playbookId": "PB-021",
           "keywordScore": 1,
           "fit": {
-            "score": 1.83,
-            "confidence": 0.74
+            "score": 1.84,
+            "confidence": 0.78
           }
         },
         {
           "playbookId": "PB-015",
-          "keywordScore": 0.18788521630552937,
+          "keywordScore": 0.22984675615538608,
           "fit": {
             "score": 0.01,
-            "confidence": 0.99
+            "confidence": 0.98
           }
         },
         {
           "playbookId": "PB-005",
-          "keywordScore": 0.18720623662328326,
+          "keywordScore": 0.08847870358299428,
           "fit": {
-            "score": 0,
-            "confidence": 1
+            "score": 0.01,
+            "confidence": 0.98
           }
         },
         {
-          "playbookId": "PB-006",
-          "keywordScore": 0.16230430450814043,
+          "playbookId": "PB-004",
+          "keywordScore": 0.07691027696443441,
+          "fit": {
+            "score": 0.07,
+            "confidence": 0.9
+          }
+        },
+        {
+          "playbookId": "PB-022",
+          "keywordScore": 0.06847824050400647,
+          "fit": {
+            "score": 0.79,
+            "confidence": 0.6
+          }
+        },
+        {
+          "playbookId": "PB-023",
+          "keywordScore": 0.06261940915409349,
           "fit": {
             "score": 0.03,
             "confidence": 0.96
           }
         },
         {
-          "playbookId": "PB-010",
-          "keywordScore": 0.11242668820579385,
-          "fit": {
-            "score": 0.09,
-            "confidence": 0.86
-          }
-        },
-        {
-          "playbookId": "PB-013",
-          "keywordScore": 0.09662616213342476,
-          "fit": {
-            "score": 0.04,
-            "confidence": 0.95
-          }
-        },
-        {
-          "playbookId": "PB-022",
-          "keywordScore": 0.08484799416665523,
-          "fit": {
-            "score": 0.8,
-            "confidence": 0.6
-          }
-        },
-        {
-          "playbookId": "PB-014",
-          "keywordScore": 0.04301339399392005,
-          "fit": {
-            "score": 0.15,
-            "confidence": 0.77
-          }
-        },
-        {
-          "playbookId": "PB-012",
-          "keywordScore": 0.0346642476796009,
+          "playbookId": "PB-002",
+          "keywordScore": 0.05900199403030665,
           "fit": {
             "score": 0.01,
-            "confidence": 0.99
+            "confidence": 0.98
           }
         },
         {
-          "playbookId": "PB-023",
-          "keywordScore": 0.03241259846111911,
+          "playbookId": "PB-019",
+          "keywordScore": 0.053575661419632555,
           "fit": {
             "score": 0.01,
-            "confidence": 0.99
+            "confidence": 0.98
+          }
+        },
+        {
+          "playbookId": "PB-006",
+          "keywordScore": 0.05292165211700108,
+          "fit": {
+            "score": 0.03,
+            "confidence": 0.97
+          }
+        },
+        {
+          "playbookId": "PB-003",
+          "keywordScore": 0.050010386495466325,
+          "fit": {
+            "score": 0.01,
+            "confidence": 0.98
           }
         }
       ],
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 355
+        "latencyMs": 246
       }
     },
-    "latencyMs": 355
+    "latencyMs": 246
   },
   {
     "kind": "signals",
@@ -2162,82 +2162,82 @@
     "answer": {
       "bookingId": "BK-9005",
       "responsiveness": {
-        "score": 0.9,
-        "confidence": 0
+        "score": 0.56,
+        "confidence": 0.16
       },
       "hesitation": {
         "score": 1.99,
-        "confidence": 0.99
+        "confidence": 1
       },
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 331
+        "latencyMs": 224
       }
     },
-    "latencyMs": 331
+    "latencyMs": 224
   },
   {
     "kind": "next_action",
     "subjectId": "BK-9005",
-    "inputHash": "43cbb5b64e8b8eab7dce7c2ce3d010b0e020b9027ee7288643b998361d4687ad",
+    "inputHash": "286056dd30227b957f26290a3b25724f28a25c9e2dfba9dc9a6886f38e5aa440",
     "answer": {
       "bookingId": "BK-9005",
       "action": {
         "value": "review_release",
         "probabilities": {
-          "review_release": 0.69,
-          "submit_another_bank": 0,
-          "schedule_spa": 0.01,
+          "request_document": 0,
           "chase_banker": 0.01,
-          "wait": 0.01,
-          "request_document": 0.01,
-          "call_buyer": 0.26,
-          "escalate_legal": 0.01
+          "submit_another_bank": 0,
+          "call_buyer": 0.14,
+          "schedule_spa": 0,
+          "escalate_legal": 0.01,
+          "review_release": 0.83,
+          "wait": 0.01
         },
-        "confidence": 0.65
+        "confidence": 0.81
       },
       "owner": {
         "value": "sales",
         "probabilities": {
-          "sales": 0.81,
-          "loan_admin": 0,
-          "legal": 0,
-          "sales_admin": 0.19
+          "sales": 0.78,
+          "sales_admin": 0.19,
+          "loan_admin": 0.01,
+          "legal": 0.02
         },
-        "confidence": 0.73
+        "confidence": 0.71
       },
       "urgency": {
-        "score": 1.95,
-        "confidence": 0.93
+        "score": 1.96,
+        "confidence": 0.94
       },
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 330
+        "latencyMs": 208
       }
     },
-    "latencyMs": 330
+    "latencyMs": 208
   },
   {
     "kind": "playbooks",
     "subjectId": "BK-9005",
-    "inputHash": "fbb8d81f0e8b7b73ed90b966a4ffe715faee7fcedca4daf15ad173e2c93862fb",
+    "inputHash": "965fb7db4d2b8740e6d80a2e3078a17bf7d2beef62b1ee27e583c274bfba0c70",
     "answer": {
       "bookingId": "BK-9005",
-      "query": "No Evidence For 8 Days",
+      "query": "No Update For 8 Days",
       "results": [
         {
           "playbookId": "PB-021",
           "keywordScore": 1,
           "fit": {
-            "score": 1.11,
-            "confidence": 0.64
+            "score": 1.06,
+            "confidence": 0.84
           }
         },
         {
           "playbookId": "PB-015",
-          "keywordScore": 0.33948677915824477,
+          "keywordScore": 0.1970127184806841,
           "fit": {
             "score": 0.01,
             "confidence": 0.98
@@ -2245,63 +2245,63 @@
         },
         {
           "playbookId": "PB-010",
-          "keywordScore": 0.32874418126468485,
+          "keywordScore": 0.19077851866941967,
           "fit": {
-            "score": 0.09,
-            "confidence": 0.87
+            "score": 0.18,
+            "confidence": 0.72
           }
         },
         {
           "playbookId": "PB-005",
-          "keywordScore": 0.260073074159865,
+          "keywordScore": 0.15092694764404999,
           "fit": {
             "score": 0.01,
-            "confidence": 0.99
+            "confidence": 0.98
           }
         },
         {
           "playbookId": "PB-024",
-          "keywordScore": 0.23147303028269325,
+          "keywordScore": 0.13432962268524207,
           "fit": {
-            "score": 0,
-            "confidence": 1
+            "score": 0.01,
+            "confidence": 0.98
+          }
+        },
+        {
+          "playbookId": "PB-011",
+          "keywordScore": 0.12810234468811588,
+          "fit": {
+            "score": 0.49,
+            "confidence": 0.25
           }
         },
         {
           "playbookId": "PB-006",
-          "keywordScore": 0.18370818047017864,
+          "keywordScore": 0.1066104787093917,
           "fit": {
-            "score": 0.01,
-            "confidence": 0.98
+            "score": 0.11,
+            "confidence": 0.85
           }
         },
         {
           "playbookId": "PB-014",
-          "keywordScore": 0.12577443325612292,
+          "keywordScore": 0.07299006775049063,
           "fit": {
-            "score": 0.01,
-            "confidence": 0.99
-          }
-        },
-        {
-          "playbookId": "PB-012",
-          "keywordScore": 0.10136089485912102,
-          "fit": {
-            "score": 0.01,
+            "score": 0.02,
             "confidence": 0.98
           }
         },
         {
-          "playbookId": "PB-018",
-          "keywordScore": 0.0967856762105194,
+          "playbookId": "PB-012",
+          "keywordScore": 0.05882227724256063,
           "fit": {
-            "score": 0.02,
-            "confidence": 0.97
+            "score": 0.04,
+            "confidence": 0.94
           }
         },
         {
-          "playbookId": "PB-023",
-          "keywordScore": 0.09477690140847236,
+          "playbookId": "PB-018",
+          "keywordScore": 0.05616716276110871,
           "fit": {
             "score": 0.02,
             "confidence": 0.97
@@ -2311,10 +2311,10 @@
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 348
+        "latencyMs": 224
       }
     },
-    "latencyMs": 348
+    "latencyMs": 224
   },
   {
     "kind": "signals",
@@ -2333,149 +2333,149 @@
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 371
+        "latencyMs": 248
       }
     },
-    "latencyMs": 371
+    "latencyMs": 248
   },
   {
     "kind": "next_action",
     "subjectId": "BK-9006",
-    "inputHash": "bd1c72b5cf7f2a37803b05f2a45e3fd268cdf7353140b7e5bc5ffa6a8c017f71",
+    "inputHash": "a2b4547838a4cfa20ee53724f65718aa112e45e6d6902de5a583c23369404446",
     "answer": {
       "bookingId": "BK-9006",
       "action": {
         "value": "schedule_spa",
         "probabilities": {
-          "schedule_spa": 0.54,
-          "escalate_legal": 0.02,
-          "call_buyer": 0.01,
-          "request_document": 0.01,
-          "wait": 0.4,
+          "request_document": 0,
           "chase_banker": 0,
-          "review_release": 0.01,
-          "submit_another_bank": 0
+          "submit_another_bank": 0,
+          "call_buyer": 0.19,
+          "schedule_spa": 0.58,
+          "escalate_legal": 0.06,
+          "review_release": 0,
+          "wait": 0.17
         },
-        "confidence": 0.47
+        "confidence": 0.52
       },
       "owner": {
         "value": "legal",
         "probabilities": {
-          "legal": 0.7,
-          "sales": 0.2,
-          "sales_admin": 0.09,
-          "loan_admin": 0.01
+          "sales": 0.23,
+          "sales_admin": 0.08,
+          "loan_admin": 0.02,
+          "legal": 0.67
         },
-        "confidence": 0.59
+        "confidence": 0.56
       },
       "urgency": {
-        "score": 0.89,
+        "score": 1.29,
         "confidence": 0
       },
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 346
+        "latencyMs": 235
       }
     },
-    "latencyMs": 346
+    "latencyMs": 235
   },
   {
     "kind": "playbooks",
     "subjectId": "BK-9006",
-    "inputHash": "f02145cad30191dcbbb3fdaf6c2d7e91e3319467aef7c9037112e74c64cc82c5",
+    "inputHash": "ed6a8b87da6ec6d4042bc6670677976fdab0b5cced42d457422a31cef899b46e",
     "answer": {
       "bookingId": "BK-9006",
-      "query": "No Evidence For 8 Days",
+      "query": "No Update For 8 Days",
       "results": [
         {
           "playbookId": "PB-021",
           "keywordScore": 1,
           "fit": {
-            "score": 0.51,
-            "confidence": 0.24
+            "score": 0.8,
+            "confidence": 0.61
           }
         },
         {
           "playbookId": "PB-015",
-          "keywordScore": 0.33948677915824477,
+          "keywordScore": 0.1970127184806841,
           "fit": {
-            "score": 0.02,
-            "confidence": 0.97
+            "score": 0.01,
+            "confidence": 0.98
           }
         },
         {
           "playbookId": "PB-010",
-          "keywordScore": 0.32874418126468485,
+          "keywordScore": 0.19077851866941967,
           "fit": {
-            "score": 0.89,
-            "confidence": 0.3
+            "score": 0.85,
+            "confidence": 0.44
           }
         },
         {
           "playbookId": "PB-005",
-          "keywordScore": 0.260073074159865,
+          "keywordScore": 0.15092694764404999,
           "fit": {
             "score": 0.01,
-            "confidence": 0.99
+            "confidence": 0.98
           }
         },
         {
           "playbookId": "PB-024",
-          "keywordScore": 0.23147303028269325,
+          "keywordScore": 0.13432962268524207,
           "fit": {
             "score": 0.01,
             "confidence": 0.98
+          }
+        },
+        {
+          "playbookId": "PB-011",
+          "keywordScore": 0.12810234468811588,
+          "fit": {
+            "score": 0.55,
+            "confidence": 0.17
           }
         },
         {
           "playbookId": "PB-006",
-          "keywordScore": 0.18370818047017864,
+          "keywordScore": 0.1066104787093917,
           "fit": {
-            "score": 0.01,
-            "confidence": 0.98
+            "score": 0.05,
+            "confidence": 0.92
           }
         },
         {
           "playbookId": "PB-014",
-          "keywordScore": 0.12577443325612292,
+          "keywordScore": 0.07299006775049063,
           "fit": {
-            "score": 0.01,
-            "confidence": 0.98
+            "score": 0.03,
+            "confidence": 0.97
           }
         },
         {
           "playbookId": "PB-012",
-          "keywordScore": 0.10136089485912102,
+          "keywordScore": 0.05882227724256063,
           "fit": {
-            "score": 0.02,
-            "confidence": 0.97
+            "score": 0.03,
+            "confidence": 0.94
           }
         },
         {
           "playbookId": "PB-018",
-          "keywordScore": 0.0967856762105194,
+          "keywordScore": 0.05616716276110871,
           "fit": {
-            "score": 0.02,
-            "confidence": 0.97
-          }
-        },
-        {
-          "playbookId": "PB-023",
-          "keywordScore": 0.09477690140847236,
-          "fit": {
-            "score": 0.69,
-            "confidence": 0.27
+            "score": 0.01,
+            "confidence": 0.98
           }
         }
       ],
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 380
+        "latencyMs": 238
       }
     },
-    "latencyMs": 380
+    "latencyMs": 238
   },
   {
     "kind": "signals",
@@ -2484,8 +2484,8 @@
     "answer": {
       "bookingId": "BK-9007",
       "responsiveness": {
-        "score": 1.95,
-        "confidence": 0.93
+        "score": 1.96,
+        "confidence": 0.92
       },
       "hesitation": {
         "score": 0,
@@ -2494,27 +2494,27 @@
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 308
+        "latencyMs": 212
       }
     },
-    "latencyMs": 308
+    "latencyMs": 212
   },
   {
     "kind": "next_action",
     "subjectId": "BK-9007",
-    "inputHash": "117e462a811e4176857d7420e6b857eb16d1a344875a22e711c8c0109efea01e",
+    "inputHash": "58d69839140a2ada8aa0f92cc0792bbddf5d58d1ff7ba7ea58eb42e40f4411d3",
     "answer": {
       "bookingId": "BK-9007",
       "action": {
         "value": "chase_banker",
         "probabilities": {
-          "review_release": 0,
+          "request_document": 0,
+          "chase_banker": 1,
           "submit_another_bank": 0,
+          "call_buyer": 0,
           "schedule_spa": 0,
           "escalate_legal": 0,
-          "chase_banker": 1,
-          "call_buyer": 0,
-          "request_document": 0,
+          "review_release": 0,
           "wait": 0
         },
         "confidence": 1
@@ -2522,108 +2522,108 @@
       "owner": {
         "value": "loan_admin",
         "probabilities": {
+          "sales": 0.19,
           "sales_admin": 0,
-          "sales": 0.23,
-          "legal": 0,
-          "loan_admin": 0.77
+          "loan_admin": 0.81,
+          "legal": 0
         },
-        "confidence": 0.69
+        "confidence": 0.75
       },
       "urgency": {
-        "score": 1.81,
-        "confidence": 0.71
+        "score": 1.74,
+        "confidence": 0.62
       },
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 350
+        "latencyMs": 213
       }
     },
-    "latencyMs": 350
+    "latencyMs": 213
   },
   {
     "kind": "playbooks",
     "subjectId": "BK-9007",
-    "inputHash": "cb7e83f322d158db459e111d224489c5cdc417844b631818cf2699ed38b2588d",
+    "inputHash": "03ac63e6935754cee4a537b33002e6bcc8e530116cdc64a20dd9ed0d03b6e599",
     "answer": {
       "bookingId": "BK-9007",
-      "query": "No Evidence For 12 Days Application Undecided For 10 Working Days",
+      "query": "No Update For 12 Days Perdana Commercial Bank Has Not Decided After 10 Working Days",
       "results": [
         {
           "playbookId": "PB-021",
           "keywordScore": 1,
           "fit": {
-            "score": 1.28,
-            "confidence": 0.51
+            "score": 1.71,
+            "confidence": 0.56
           }
         },
         {
           "playbookId": "PB-015",
-          "keywordScore": 0.2874475015756959,
+          "keywordScore": 0.2563938149528138,
           "fit": {
-            "score": 0.03,
-            "confidence": 0.95
+            "score": 0.02,
+            "confidence": 0.98
           }
         },
         {
           "playbookId": "PB-005",
-          "keywordScore": 0.2287795630431,
+          "keywordScore": 0.12100971739919282,
           "fit": {
             "score": 0.01,
-            "confidence": 0.99
+            "confidence": 0.98
           }
         },
         {
           "playbookId": "PB-006",
-          "keywordScore": 0.20547287334406192,
+          "keywordScore": 0.09723924597892217,
           "fit": {
-            "score": 0.04,
+            "score": 0.05,
             "confidence": 0.94
           }
         },
         {
-          "playbookId": "PB-010",
-          "keywordScore": 0.16044534779014472,
+          "playbookId": "PB-022",
+          "keywordScore": 0.08077310637542698,
           "fit": {
-            "score": 0.37,
-            "confidence": 0.44
+            "score": 0.92,
+            "confidence": 0.64
+          }
+        },
+        {
+          "playbookId": "PB-011",
+          "keywordScore": 0.07526276986428539,
+          "fit": {
+            "score": 0.09,
+            "confidence": 0.85
           }
         },
         {
           "playbookId": "PB-026",
-          "keywordScore": 0.13873445711991,
+          "keywordScore": 0.07247284419810342,
           "fit": {
             "score": 0.01,
-            "confidence": 0.99
-          }
-        },
-        {
-          "playbookId": "PB-013",
-          "keywordScore": 0.1123065851150687,
-          "fit": {
-            "score": 0.07,
-            "confidence": 0.9
-          }
-        },
-        {
-          "playbookId": "PB-022",
-          "keywordScore": 0.0802509694840961,
-          "fit": {
-            "score": 0.95,
-            "confidence": 0.54
+            "confidence": 1
           }
         },
         {
           "playbookId": "PB-024",
-          "keywordScore": 0.06878076500897685,
+          "keywordScore": 0.07198826347008956,
           "fit": {
-            "score": 0.27,
-            "confidence": 0.6
+            "score": 0.01,
+            "confidence": 1
           }
         },
         {
-          "playbookId": "PB-014",
-          "keywordScore": 0.061384881731608006,
+          "playbookId": "PB-013",
+          "keywordScore": 0.06679348606157104,
+          "fit": {
+            "score": 0.03,
+            "confidence": 0.97
+          }
+        },
+        {
+          "playbookId": "PB-002",
+          "keywordScore": 0.06362631692289014,
           "fit": {
             "score": 0.01,
             "confidence": 0.98
@@ -2633,10 +2633,10 @@
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 467
+        "latencyMs": 242
       }
     },
-    "latencyMs": 467
+    "latencyMs": 242
   },
   {
     "kind": "signals",
@@ -2645,20 +2645,20 @@
     "answer": {
       "bookingId": "BK-9008",
       "responsiveness": {
-        "score": 1.15,
-        "confidence": 0.48
+        "score": 1.04,
+        "confidence": 0.67
       },
       "hesitation": {
-        "score": 1.04,
-        "confidence": 0.92
+        "score": 1.09,
+        "confidence": 0.86
       },
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 506
+        "latencyMs": 210
       }
     },
-    "latencyMs": 506
+    "latencyMs": 210
   },
   {
     "kind": "next_action",
@@ -2667,45 +2667,45 @@
     "answer": {
       "bookingId": "BK-9008",
       "action": {
-        "value": "call_buyer",
+        "value": "chase_banker",
         "probabilities": {
-          "call_buyer": 0.49,
-          "wait": 0,
-          "review_release": 0.01,
-          "chase_banker": 0.36,
           "request_document": 0,
-          "submit_another_bank": 0.13,
+          "chase_banker": 0.47,
+          "submit_another_bank": 0.07,
+          "call_buyer": 0.43,
+          "schedule_spa": 0.01,
           "escalate_legal": 0,
-          "schedule_spa": 0.01
+          "review_release": 0.01,
+          "wait": 0.01
         },
-        "confidence": 0.41
+        "confidence": 0.39
       },
       "owner": {
         "value": "loan_admin",
         "probabilities": {
-          "sales_admin": 0,
-          "sales": 0.42,
-          "loan_admin": 0.58,
+          "sales": 0.48,
+          "sales_admin": 0.01,
+          "loan_admin": 0.51,
           "legal": 0
         },
-        "confidence": 0.43
+        "confidence": 0.35
       },
       "urgency": {
-        "score": 1.29,
-        "confidence": 0.2
+        "score": 0.96,
+        "confidence": 0.31
       },
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 348
+        "latencyMs": 228
       }
     },
-    "latencyMs": 348
+    "latencyMs": 228
   },
   {
     "kind": "playbooks",
     "subjectId": "BK-9008",
-    "inputHash": "06d848e80d08dd33a3bf7907d6cbe3d68f92abe1839a4dfbd568395a7fcd8eab",
+    "inputHash": "bcf396147b8e01e43973522c18b941405e19cb4becfc13e9fb98a66c850a872b",
     "answer": {
       "bookingId": "BK-9008",
       "query": "loan applied follow-up",
@@ -2714,418 +2714,628 @@
           "playbookId": "PB-007",
           "keywordScore": 1,
           "fit": {
-            "score": 0.01,
-            "confidence": 0.98
+            "score": 0.05,
+            "confidence": 0.92
+          }
+        },
+        {
+          "playbookId": "PB-019",
+          "keywordScore": 0.526921720701202,
+          "fit": {
+            "score": 0.67,
+            "confidence": 0.29
           }
         },
         {
           "playbookId": "PB-018",
           "keywordScore": 0.464673947295829,
           "fit": {
-            "score": 1.6,
-            "confidence": 0.4
+            "score": 1.55,
+            "confidence": 0.34
           }
         },
         {
           "playbookId": "PB-013",
           "keywordScore": 0.40538474390363055,
           "fit": {
-            "score": 0.03,
-            "confidence": 0.96
+            "score": 0.04,
+            "confidence": 0.94
           }
         },
         {
           "playbookId": "PB-021",
           "keywordScore": 0.3910077163964669,
           "fit": {
-            "score": 0.9,
-            "confidence": 0.53
+            "score": 0.78,
+            "confidence": 0.5
           }
         },
         {
           "playbookId": "PB-017",
           "keywordScore": 0.3738456309943133,
           "fit": {
-            "score": 0.22,
-            "confidence": 0.67
+            "score": 0.47,
+            "confidence": 0.29
           }
         },
         {
           "playbookId": "PB-016",
           "keywordScore": 0.12699377275732393,
           "fit": {
-            "score": 1.34,
-            "confidence": 0.19
+            "score": 1.53,
+            "confidence": 0.3
           }
         },
         {
           "playbookId": "PB-015",
           "keywordScore": 0.1156179076783287,
           "fit": {
-            "score": 0.04,
-            "confidence": 0.93
+            "score": 0.15,
+            "confidence": 0.76
           }
         },
         {
           "playbookId": "PB-014",
           "keywordScore": 0.06467941359168604,
           "fit": {
-            "score": 0.01,
-            "confidence": 0.99
+            "score": 0.08,
+            "confidence": 0.88
           }
         },
         {
-          "playbookId": "PB-010",
-          "keywordScore": 0.06047658031297684,
+          "playbookId": "PB-011",
+          "keywordScore": 0.06125183675374018,
           "fit": {
-            "score": 0.03,
-            "confidence": 0.96
-          }
-        },
-        {
-          "playbookId": "PB-004",
-          "keywordScore": 0.0583184899538426,
-          "fit": {
-            "score": 0.94,
-            "confidence": 0.43
+            "score": 0.13,
+            "confidence": 0.8
           }
         }
       ],
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 407
+        "latencyMs": 216
       }
     },
-    "latencyMs": 407
+    "latencyMs": 216
   },
   {
     "kind": "next_action",
     "subjectId": "BK-0001",
-    "inputHash": "51a50347c6b855b9f7cf8b2009cdac48e98ade1e8238994d5c55c188ce507e34",
+    "inputHash": "9d69ba0fd0acb1cd011815a7bc24b796b478ec9de7e9a89dfee404e48b7a4722",
     "answer": {
       "bookingId": "BK-0001",
       "action": {
         "value": "chase_banker",
         "probabilities": {
-          "chase_banker": 0.85,
-          "review_release": 0.01,
-          "escalate_legal": 0,
-          "submit_another_bank": 0.11,
-          "wait": 0,
-          "request_document": 0.02,
+          "request_document": 0,
+          "chase_banker": 0.71,
+          "submit_another_bank": 0.19,
+          "call_buyer": 0.1,
           "schedule_spa": 0,
-          "call_buyer": 0.01
+          "escalate_legal": 0,
+          "review_release": 0,
+          "wait": 0
+        },
+        "confidence": 0.67
+      },
+      "owner": {
+        "value": "loan_admin",
+        "probabilities": {
+          "sales": 0.12,
+          "sales_admin": 0.01,
+          "loan_admin": 0.87,
+          "legal": 0
+        },
+        "confidence": 0.83
+      },
+      "urgency": {
+        "score": 1.99,
+        "confidence": 0.98
+      },
+      "meta": {
+        "source": "live",
+        "stale": false,
+        "latencyMs": 288
+      }
+    },
+    "latencyMs": 288
+  },
+  {
+    "kind": "next_action",
+    "subjectId": "BK-0003",
+    "inputHash": "20c369e2ebdf69b9960e489a1ee570144cb0e80bae54effc8ac2c0507bc6390a",
+    "answer": {
+      "bookingId": "BK-0003",
+      "action": {
+        "value": "request_document",
+        "probabilities": {
+          "request_document": 0.88,
+          "chase_banker": 0.1,
+          "submit_another_bank": 0.02,
+          "call_buyer": 0,
+          "schedule_spa": 0,
+          "escalate_legal": 0,
+          "review_release": 0,
+          "wait": 0
+        },
+        "confidence": 0.86
+      },
+      "owner": {
+        "value": "loan_admin",
+        "probabilities": {
+          "sales": 0.29,
+          "sales_admin": 0.06,
+          "loan_admin": 0.65,
+          "legal": 0
+        },
+        "confidence": 0.53
+      },
+      "urgency": {
+        "score": 1.94,
+        "confidence": 0.92
+      },
+      "meta": {
+        "source": "live",
+        "stale": false,
+        "latencyMs": 213
+      }
+    },
+    "latencyMs": 213
+  },
+  {
+    "kind": "next_action",
+    "subjectId": "BK-0005",
+    "inputHash": "59e7c604f4bda490be6e1a8783ee199a9a16df4f6c5937ed42d5391a2615d4c2",
+    "answer": {
+      "bookingId": "BK-0005",
+      "action": {
+        "value": "chase_banker",
+        "probabilities": {
+          "request_document": 0,
+          "chase_banker": 0.96,
+          "submit_another_bank": 0.01,
+          "call_buyer": 0.01,
+          "schedule_spa": 0.01,
+          "escalate_legal": 0,
+          "review_release": 0,
+          "wait": 0.01
+        },
+        "confidence": 0.95
+      },
+      "owner": {
+        "value": "loan_admin",
+        "probabilities": {
+          "sales": 0.25,
+          "sales_admin": 0.06,
+          "loan_admin": 0.69,
+          "legal": 0
+        },
+        "confidence": 0.59
+      },
+      "urgency": {
+        "score": 1.55,
+        "confidence": 0.31
+      },
+      "meta": {
+        "source": "live",
+        "stale": false,
+        "latencyMs": 232
+      }
+    },
+    "latencyMs": 232
+  },
+  {
+    "kind": "next_action",
+    "subjectId": "BK-0014",
+    "inputHash": "f7e91d68d0c1616955ca4def1373c2c9c5b80379122e9c3fc084cf6d690d3932",
+    "answer": {
+      "bookingId": "BK-0014",
+      "action": {
+        "value": "request_document",
+        "probabilities": {
+          "request_document": 0.86,
+          "chase_banker": 0.11,
+          "submit_another_bank": 0.03,
+          "call_buyer": 0,
+          "schedule_spa": 0,
+          "escalate_legal": 0,
+          "review_release": 0,
+          "wait": 0
+        },
+        "confidence": 0.84
+      },
+      "owner": {
+        "value": "loan_admin",
+        "probabilities": {
+          "sales": 0.41,
+          "sales_admin": 0.07,
+          "loan_admin": 0.52,
+          "legal": 0
+        },
+        "confidence": 0.36
+      },
+      "urgency": {
+        "score": 1.98,
+        "confidence": 0.97
+      },
+      "meta": {
+        "source": "live",
+        "stale": false,
+        "latencyMs": 208
+      }
+    },
+    "latencyMs": 208
+  },
+  {
+    "kind": "next_action",
+    "subjectId": "BK-0016",
+    "inputHash": "d61e14f72801a85e8d9a81c3c7b6ae8a671b0f5e6dcb164637152de1e1a65519",
+    "answer": {
+      "bookingId": "BK-0016",
+      "action": {
+        "value": "submit_another_bank",
+        "probabilities": {
+          "request_document": 0,
+          "chase_banker": 0,
+          "submit_another_bank": 0.98,
+          "call_buyer": 0.02,
+          "schedule_spa": 0,
+          "escalate_legal": 0,
+          "review_release": 0,
+          "wait": 0
+        },
+        "confidence": 0.98
+      },
+      "owner": {
+        "value": "loan_admin",
+        "probabilities": {
+          "sales": 0.3,
+          "sales_admin": 0.03,
+          "loan_admin": 0.66,
+          "legal": 0.01
+        },
+        "confidence": 0.55
+      },
+      "urgency": {
+        "score": 2,
+        "confidence": 1
+      },
+      "meta": {
+        "source": "live",
+        "stale": false,
+        "latencyMs": 198
+      }
+    },
+    "latencyMs": 198
+  },
+  {
+    "kind": "next_action",
+    "subjectId": "BK-0017",
+    "inputHash": "c0a89efe05a2ff1f7c191e02de283e5a8189029fa49bb6de8faa71e59e34b0c7",
+    "answer": {
+      "bookingId": "BK-0017",
+      "action": {
+        "value": "submit_another_bank",
+        "probabilities": {
+          "request_document": 0,
+          "chase_banker": 0.02,
+          "submit_another_bank": 0.97,
+          "call_buyer": 0.01,
+          "schedule_spa": 0,
+          "escalate_legal": 0,
+          "review_release": 0,
+          "wait": 0
+        },
+        "confidence": 0.97
+      },
+      "owner": {
+        "value": "loan_admin",
+        "probabilities": {
+          "sales": 0.26,
+          "sales_admin": 0.02,
+          "loan_admin": 0.72,
+          "legal": 0
+        },
+        "confidence": 0.63
+      },
+      "urgency": {
+        "score": 1.97,
+        "confidence": 0.97
+      },
+      "meta": {
+        "source": "live",
+        "stale": false,
+        "latencyMs": 206
+      }
+    },
+    "latencyMs": 206
+  },
+  {
+    "kind": "next_action",
+    "subjectId": "BK-0021",
+    "inputHash": "7d5781564765b8116369198d165115605c86d8fead15f3c73a64caaa520ca9b5",
+    "answer": {
+      "bookingId": "BK-0021",
+      "action": {
+        "value": "schedule_spa",
+        "probabilities": {
+          "request_document": 0,
+          "chase_banker": 0.01,
+          "submit_another_bank": 0,
+          "call_buyer": 0.29,
+          "schedule_spa": 0.6,
+          "escalate_legal": 0.05,
+          "review_release": 0.05,
+          "wait": 0
+        },
+        "confidence": 0.54
+      },
+      "owner": {
+        "value": "sales",
+        "probabilities": {
+          "sales": 0.48,
+          "sales_admin": 0.19,
+          "loan_admin": 0.16,
+          "legal": 0.17
+        },
+        "confidence": 0.31
+      },
+      "urgency": {
+        "score": 1.94,
+        "confidence": 0.92
+      },
+      "meta": {
+        "source": "live",
+        "stale": false,
+        "latencyMs": 228
+      }
+    },
+    "latencyMs": 228
+  },
+  {
+    "kind": "next_action",
+    "subjectId": "BK-0022",
+    "inputHash": "cbcf54458029cfcfe49c47de0fa4ef41da6609ed5ceb27b5b66970005f6184c8",
+    "answer": {
+      "bookingId": "BK-0022",
+      "action": {
+        "value": "submit_another_bank",
+        "probabilities": {
+          "request_document": 0,
+          "chase_banker": 0.06,
+          "submit_another_bank": 0.93,
+          "call_buyer": 0.01,
+          "schedule_spa": 0,
+          "escalate_legal": 0,
+          "review_release": 0,
+          "wait": 0
+        },
+        "confidence": 0.92
+      },
+      "owner": {
+        "value": "loan_admin",
+        "probabilities": {
+          "sales": 0.37,
+          "sales_admin": 0.03,
+          "loan_admin": 0.6,
+          "legal": 0
+        },
+        "confidence": 0.47
+      },
+      "urgency": {
+        "score": 1.93,
+        "confidence": 0.91
+      },
+      "meta": {
+        "source": "live",
+        "stale": false,
+        "latencyMs": 223
+      }
+    },
+    "latencyMs": 223
+  },
+  {
+    "kind": "next_action",
+    "subjectId": "BK-0023",
+    "inputHash": "8b34b5c018bd863a49ae8dbe38357896705fae1bb003fc912204610bbb7cab5a",
+    "answer": {
+      "bookingId": "BK-0023",
+      "action": {
+        "value": "chase_banker",
+        "probabilities": {
+          "request_document": 0,
+          "chase_banker": 0.96,
+          "submit_another_bank": 0.01,
+          "call_buyer": 0.01,
+          "schedule_spa": 0,
+          "escalate_legal": 0,
+          "review_release": 0.01,
+          "wait": 0.01
+        },
+        "confidence": 0.95
+      },
+      "owner": {
+        "value": "loan_admin",
+        "probabilities": {
+          "sales": 0.15,
+          "sales_admin": 0.03,
+          "loan_admin": 0.82,
+          "legal": 0
+        },
+        "confidence": 0.76
+      },
+      "urgency": {
+        "score": 1.51,
+        "confidence": 0.28
+      },
+      "meta": {
+        "source": "live",
+        "stale": false,
+        "latencyMs": 208
+      }
+    },
+    "latencyMs": 208
+  },
+  {
+    "kind": "next_action",
+    "subjectId": "BK-0024",
+    "inputHash": "02a6ec1ee93af6e35baf73209dca0b34ac3ed3718c07eff1bea79280f0ae2df1",
+    "answer": {
+      "bookingId": "BK-0024",
+      "action": {
+        "value": "schedule_spa",
+        "probabilities": {
+          "request_document": 0,
+          "chase_banker": 0,
+          "submit_another_bank": 0,
+          "call_buyer": 0.32,
+          "schedule_spa": 0.65,
+          "escalate_legal": 0.03,
+          "review_release": 0,
+          "wait": 0
+        },
+        "confidence": 0.6
+      },
+      "owner": {
+        "value": "sales",
+        "probabilities": {
+          "sales": 0.41,
+          "sales_admin": 0.1,
+          "loan_admin": 0.18,
+          "legal": 0.31
+        },
+        "confidence": 0.21
+      },
+      "urgency": {
+        "score": 1.95,
+        "confidence": 0.91
+      },
+      "meta": {
+        "source": "live",
+        "stale": false,
+        "latencyMs": 230
+      }
+    },
+    "latencyMs": 230
+  },
+  {
+    "kind": "next_action",
+    "subjectId": "BK-0025",
+    "inputHash": "88388d30c7784e8bdfd788d4c3b6810a61ef7c0e109594c22a0d0a2b44f5a0c3",
+    "answer": {
+      "bookingId": "BK-0025",
+      "action": {
+        "value": "submit_another_bank",
+        "probabilities": {
+          "request_document": 0,
+          "chase_banker": 0.11,
+          "submit_another_bank": 0.84,
+          "call_buyer": 0.04,
+          "schedule_spa": 0.01,
+          "escalate_legal": 0,
+          "review_release": 0,
+          "wait": 0
         },
         "confidence": 0.82
       },
       "owner": {
         "value": "loan_admin",
         "probabilities": {
-          "sales_admin": 0.02,
-          "sales": 0.19,
-          "loan_admin": 0.79,
+          "sales": 0.34,
+          "sales_admin": 0.05,
+          "loan_admin": 0.61,
           "legal": 0
         },
-        "confidence": 0.72
+        "confidence": 0.48
       },
       "urgency": {
-        "score": 1.99,
-        "confidence": 0.98
+        "score": 1.79,
+        "confidence": 0.7
       },
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 338
+        "latencyMs": 214
       }
     },
-    "latencyMs": 338
-  },
-  {
-    "kind": "next_action",
-    "subjectId": "BK-0003",
-    "inputHash": "7cd28f7c978e3010816bb8ccfbe3ea2edcd8c2e01d7a523bcdef7f3e5d4748e9",
-    "answer": {
-      "bookingId": "BK-0003",
-      "action": {
-        "value": "request_document",
-        "probabilities": {
-          "call_buyer": 0,
-          "wait": 0,
-          "schedule_spa": 0,
-          "submit_another_bank": 0.03,
-          "review_release": 0,
-          "escalate_legal": 0,
-          "chase_banker": 0.03,
-          "request_document": 0.9400000000000001
-        },
-        "confidence": 0.92
-      },
-      "owner": {
-        "value": "loan_admin",
-        "probabilities": {
-          "legal": 0,
-          "sales": 0.47,
-          "sales_admin": 0.04,
-          "loan_admin": 0.49
-        },
-        "confidence": 0.32
-      },
-      "urgency": {
-        "score": 1.95,
-        "confidence": 0.92
-      },
-      "meta": {
-        "source": "live",
-        "stale": false,
-        "latencyMs": 303
-      }
-    },
-    "latencyMs": 303
-  },
-  {
-    "kind": "next_action",
-    "subjectId": "BK-0005",
-    "inputHash": "a9b970d9b74e077d847288869d0ed767f7b6be0294c27159eb27b4e4cade3279",
-    "answer": {
-      "bookingId": "BK-0005",
-      "action": {
-        "value": "chase_banker",
-        "probabilities": {
-          "request_document": 0.09,
-          "call_buyer": 0.01,
-          "submit_another_bank": 0.01,
-          "schedule_spa": 0.06,
-          "review_release": 0.02,
-          "escalate_legal": 0,
-          "chase_banker": 0.75,
-          "wait": 0.06
-        },
-        "confidence": 0.73
-      },
-      "owner": {
-        "value": "loan_admin",
-        "probabilities": {
-          "sales_admin": 0.05,
-          "legal": 0,
-          "sales": 0.32,
-          "loan_admin": 0.63
-        },
-        "confidence": 0.51
-      },
-      "urgency": {
-        "score": 1.63,
-        "confidence": 0.45
-      },
-      "meta": {
-        "source": "live",
-        "stale": false,
-        "latencyMs": 285
-      }
-    },
-    "latencyMs": 285
-  },
-  {
-    "kind": "next_action",
-    "subjectId": "BK-0014",
-    "inputHash": "ff62f3d6b62a76f4a6a6f29cf4ef71f5aee9b17c60cd844dc8b33b97f4f5d4d4",
-    "answer": {
-      "bookingId": "BK-0014",
-      "action": {
-        "value": "request_document",
-        "probabilities": {
-          "request_document": 0.88,
-          "submit_another_bank": 0.08,
-          "schedule_spa": 0,
-          "escalate_legal": 0,
-          "chase_banker": 0.03,
-          "call_buyer": 0.01,
-          "review_release": 0,
-          "wait": 0
-        },
-        "confidence": 0.85
-      },
-      "owner": {
-        "value": "sales",
-        "probabilities": {
-          "sales_admin": 0.04,
-          "sales": 0.6,
-          "legal": 0,
-          "loan_admin": 0.36
-        },
-        "confidence": 0.46
-      },
-      "urgency": {
-        "score": 1.99,
-        "confidence": 0.98
-      },
-      "meta": {
-        "source": "live",
-        "stale": false,
-        "latencyMs": 330
-      }
-    },
-    "latencyMs": 330
-  },
-  {
-    "kind": "next_action",
-    "subjectId": "BK-0023",
-    "inputHash": "255056bded45027b194782f8c9cf58edbfa5ea5ac5158cf1dfae30dd81e9249a",
-    "answer": {
-      "bookingId": "BK-0023",
-      "action": {
-        "value": "chase_banker",
-        "probabilities": {
-          "wait": 0.04,
-          "request_document": 0.12,
-          "schedule_spa": 0.04,
-          "review_release": 0.02,
-          "call_buyer": 0.01,
-          "chase_banker": 0.76,
-          "submit_another_bank": 0.01,
-          "escalate_legal": 0
-        },
-        "confidence": 0.72
-      },
-      "owner": {
-        "value": "loan_admin",
-        "probabilities": {
-          "sales_admin": 0.06,
-          "sales": 0.43,
-          "legal": 0,
-          "loan_admin": 0.51
-        },
-        "confidence": 0.34
-      },
-      "urgency": {
-        "score": 1.76,
-        "confidence": 0.65
-      },
-      "meta": {
-        "source": "live",
-        "stale": false,
-        "latencyMs": 328
-      }
-    },
-    "latencyMs": 328
+    "latencyMs": 214
   },
   {
     "kind": "next_action",
     "subjectId": "BK-0043",
-    "inputHash": "a245f538a57f70eb8bb68fb6cc81c3100e3029d6debe526486588248e673a42c",
+    "inputHash": "6ef98b559475d1779a22f326eb2454b31dc6efb31cb5232a107e3a4772a34c8e",
     "answer": {
       "bookingId": "BK-0043",
       "action": {
         "value": "request_document",
         "probabilities": {
-          "call_buyer": 0,
+          "request_document": 0.86,
+          "chase_banker": 0.11,
           "submit_another_bank": 0.03,
-          "wait": 0,
+          "call_buyer": 0,
+          "schedule_spa": 0,
           "escalate_legal": 0,
           "review_release": 0,
-          "chase_banker": 0.03,
-          "request_document": 0.94,
-          "schedule_spa": 0
+          "wait": 0
         },
-        "confidence": 0.93
-      },
-      "owner": {
-        "value": "sales",
-        "probabilities": {
-          "legal": 0,
-          "sales_admin": 0.03,
-          "loan_admin": 0.48,
-          "sales": 0.49
-        },
-        "confidence": 0.32
-      },
-      "urgency": {
-        "score": 1.99,
-        "confidence": 0.99
-      },
-      "meta": {
-        "source": "live",
-        "stale": false,
-        "latencyMs": 335
-      }
-    },
-    "latencyMs": 335
-  },
-  {
-    "kind": "next_action",
-    "subjectId": "BK-0045",
-    "inputHash": "f2285afbcb0c61a15db2a305a079352ce51477336b6f3da9bf8700b0cff252c9",
-    "answer": {
-      "bookingId": "BK-0045",
-      "action": {
-        "value": "chase_banker",
-        "probabilities": {
-          "review_release": 0.01,
-          "escalate_legal": 0,
-          "wait": 0.01,
-          "request_document": 0.25,
-          "submit_another_bank": 0.11,
-          "chase_banker": 0.53,
-          "schedule_spa": 0.01,
-          "call_buyer": 0.08
-        },
-        "confidence": 0.45
+        "confidence": 0.84
       },
       "owner": {
         "value": "loan_admin",
         "probabilities": {
-          "sales": 0.35,
-          "sales_admin": 0.02,
-          "loan_admin": 0.63,
+          "sales": 0.37,
+          "sales_admin": 0.04,
+          "loan_admin": 0.59,
           "legal": 0
         },
-        "confidence": 0.5
+        "confidence": 0.45
       },
       "urgency": {
-        "score": 1.99,
+        "score": 1.98,
         "confidence": 0.98
       },
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 314
+        "latencyMs": 253
       }
     },
-    "latencyMs": 314
+    "latencyMs": 253
   },
   {
     "kind": "next_action",
-    "subjectId": "BK-0049",
-    "inputHash": "98224db635e9035f3fd2ff5b195dc49ea7d55b7c2bbbc13de44f094fa7fd26cd",
+    "subjectId": "BK-0045",
+    "inputHash": "89b82f63ac707a0d90d1334a1d63731be6e719a5fcaa2b8b8e4830cd3f5c2465",
     "answer": {
-      "bookingId": "BK-0049",
+      "bookingId": "BK-0045",
       "action": {
         "value": "chase_banker",
         "probabilities": {
-          "request_document": 0.03,
-          "chase_banker": 0.86,
-          "submit_another_bank": 0.060000000000000005,
-          "review_release": 0.02,
-          "schedule_spa": 0,
+          "request_document": 0,
+          "chase_banker": 0.71,
+          "submit_another_bank": 0.26,
           "call_buyer": 0.03,
-          "wait": 0,
-          "escalate_legal": 0
+          "schedule_spa": 0,
+          "escalate_legal": 0,
+          "review_release": 0,
+          "wait": 0
         },
-        "confidence": 0.83
+        "confidence": 0.67
       },
       "owner": {
         "value": "loan_admin",
         "probabilities": {
-          "loan_admin": 0.78,
-          "sales_admin": 0.01,
-          "legal": 0,
-          "sales": 0.21
+          "sales": 0.34,
+          "sales_admin": 0.03,
+          "loan_admin": 0.63,
+          "legal": 0
         },
-        "confidence": 0.7
+        "confidence": 0.51
       },
       "urgency": {
-        "score": 1.99,
-        "confidence": 0.99
+        "score": 1.98,
+        "confidence": 0.97
       },
       "meta": {
         "source": "live",
@@ -3137,159 +3347,411 @@
   },
   {
     "kind": "next_action",
+    "subjectId": "BK-0049",
+    "inputHash": "45917c00f728a8c0b2b44511c3b7ee31cc9141af11c9682000f0beec4cb9676a",
+    "answer": {
+      "bookingId": "BK-0049",
+      "action": {
+        "value": "chase_banker",
+        "probabilities": {
+          "request_document": 0,
+          "chase_banker": 0.91,
+          "submit_another_bank": 0.08,
+          "call_buyer": 0.01,
+          "schedule_spa": 0,
+          "escalate_legal": 0,
+          "review_release": 0,
+          "wait": 0
+        },
+        "confidence": 0.9
+      },
+      "owner": {
+        "value": "loan_admin",
+        "probabilities": {
+          "sales": 0.19,
+          "sales_admin": 0.02,
+          "loan_admin": 0.79,
+          "legal": 0
+        },
+        "confidence": 0.72
+      },
+      "urgency": {
+        "score": 1.97,
+        "confidence": 0.97
+      },
+      "meta": {
+        "source": "live",
+        "stale": false,
+        "latencyMs": 238
+      }
+    },
+    "latencyMs": 238
+  },
+  {
+    "kind": "next_action",
+    "subjectId": "BK-0062",
+    "inputHash": "7301db7a1fe89a0cc9e255891cb89a344cc8f66535cf39e2c58e77753b00e5b9",
+    "answer": {
+      "bookingId": "BK-0062",
+      "action": {
+        "value": "schedule_spa",
+        "probabilities": {
+          "request_document": 0,
+          "chase_banker": 0,
+          "submit_another_bank": 0,
+          "call_buyer": 0.04,
+          "schedule_spa": 0.95,
+          "escalate_legal": 0.01,
+          "review_release": 0,
+          "wait": 0
+        },
+        "confidence": 0.94
+      },
+      "owner": {
+        "value": "sales",
+        "probabilities": {
+          "sales": 0.41,
+          "sales_admin": 0.23,
+          "loan_admin": 0.09,
+          "legal": 0.27
+        },
+        "confidence": 0.21
+      },
+      "urgency": {
+        "score": 1.75,
+        "confidence": 0.62
+      },
+      "meta": {
+        "source": "live",
+        "stale": false,
+        "latencyMs": 229
+      }
+    },
+    "latencyMs": 229
+  },
+  {
+    "kind": "next_action",
+    "subjectId": "BK-0066",
+    "inputHash": "6ef9334293629a83764c13e4033eb6e3a7f020201eeea28693f4d01bee36c06b",
+    "answer": {
+      "bookingId": "BK-0066",
+      "action": {
+        "value": "submit_another_bank",
+        "probabilities": {
+          "request_document": 0,
+          "chase_banker": 0,
+          "submit_another_bank": 0.99,
+          "call_buyer": 0.01,
+          "schedule_spa": 0,
+          "escalate_legal": 0,
+          "review_release": 0,
+          "wait": 0
+        },
+        "confidence": 0.99
+      },
+      "owner": {
+        "value": "loan_admin",
+        "probabilities": {
+          "sales": 0.27,
+          "sales_admin": 0.02,
+          "loan_admin": 0.71,
+          "legal": 0
+        },
+        "confidence": 0.61
+      },
+      "urgency": {
+        "score": 2,
+        "confidence": 1
+      },
+      "meta": {
+        "source": "live",
+        "stale": false,
+        "latencyMs": 224
+      }
+    },
+    "latencyMs": 224
+  },
+  {
+    "kind": "next_action",
     "subjectId": "BK-0067",
-    "inputHash": "99cf679206afed14d6cbade6d6cd35c697828737429cf7afc485b96bae0e2da1",
+    "inputHash": "e5683afc8664a8885608188975106612966018677ab977a39524aa57d453f097",
     "answer": {
       "bookingId": "BK-0067",
       "action": {
         "value": "request_document",
         "probabilities": {
-          "review_release": 0,
-          "call_buyer": 0,
-          "request_document": 0.97,
-          "schedule_spa": 0,
-          "chase_banker": 0.03,
+          "request_document": 0.98,
+          "chase_banker": 0.02,
           "submit_another_bank": 0,
-          "wait": 0,
-          "escalate_legal": 0
+          "call_buyer": 0,
+          "schedule_spa": 0,
+          "escalate_legal": 0,
+          "review_release": 0,
+          "wait": 0
         },
-        "confidence": 0.96
+        "confidence": 0.98
       },
       "owner": {
         "value": "sales",
         "probabilities": {
-          "sales_admin": 0.07,
-          "sales": 0.71,
-          "legal": 0,
-          "loan_admin": 0.22
+          "sales": 0.65,
+          "sales_admin": 0.11,
+          "loan_admin": 0.24,
+          "legal": 0
         },
-        "confidence": 0.61
+        "confidence": 0.53
       },
       "urgency": {
         "score": 1.54,
-        "confidence": 0.3
+        "confidence": 0.31
       },
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 336
+        "latencyMs": 202
       }
     },
-    "latencyMs": 336
+    "latencyMs": 202
   },
   {
     "kind": "next_action",
     "subjectId": "BK-0070",
-    "inputHash": "04f3334ce45051c3761fa47fd330c772d2ae432b240ade7ae3d93e3708d2ed84",
+    "inputHash": "ab4cb152a5b7545a815787498d622ca8b64d83e91ad8d58e2a31eb25cea8e730",
     "answer": {
       "bookingId": "BK-0070",
       "action": {
         "value": "request_document",
         "probabilities": {
+          "request_document": 0.8,
+          "chase_banker": 0.2,
+          "submit_another_bank": 0,
           "call_buyer": 0,
           "schedule_spa": 0,
-          "request_document": 0.97,
-          "submit_another_bank": 0,
-          "review_release": 0,
-          "chase_banker": 0.03,
           "escalate_legal": 0,
+          "review_release": 0,
           "wait": 0
         },
-        "confidence": 0.95
+        "confidence": 0.77
       },
       "owner": {
-        "value": "sales",
+        "value": "loan_admin",
         "probabilities": {
-          "sales_admin": 0.08,
-          "legal": 0,
-          "sales": 0.63,
-          "loan_admin": 0.29
+          "sales": 0.36,
+          "sales_admin": 0.07,
+          "loan_admin": 0.57,
+          "legal": 0
         },
-        "confidence": 0.51
+        "confidence": 0.43
       },
       "urgency": {
-        "score": 1.85,
-        "confidence": 0.77
+        "score": 1.74,
+        "confidence": 0.61
       },
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 402
+        "latencyMs": 231
       }
     },
-    "latencyMs": 402
+    "latencyMs": 231
   },
   {
     "kind": "next_action",
     "subjectId": "BK-0083",
-    "inputHash": "ee97cbc9c702ca9f6c5d030f12a77153f0f90fb1f39f2ed02c509b7a8b1faa72",
+    "inputHash": "341d27e48711142c360061516ef23a2d20a6171f76cce9a26ecdad89f59fa924",
     "answer": {
       "bookingId": "BK-0083",
       "action": {
         "value": "chase_banker",
         "probabilities": {
-          "review_release": 0.01,
-          "call_buyer": 0,
-          "chase_banker": 0.98,
-          "escalate_legal": 0,
-          "wait": 0,
-          "schedule_spa": 0.01,
           "request_document": 0,
-          "submit_another_bank": 0
+          "chase_banker": 0.99,
+          "submit_another_bank": 0.01,
+          "call_buyer": 0,
+          "schedule_spa": 0,
+          "escalate_legal": 0,
+          "review_release": 0,
+          "wait": 0
         },
-        "confidence": 0.97
+        "confidence": 0.99
       },
       "owner": {
         "value": "loan_admin",
         "probabilities": {
-          "loan_admin": 0.86,
-          "sales": 0.12,
-          "legal": 0,
-          "sales_admin": 0.02
+          "sales": 0.09,
+          "sales_admin": 0.02,
+          "loan_admin": 0.89,
+          "legal": 0
         },
-        "confidence": 0.81
+        "confidence": 0.85
       },
       "urgency": {
-        "score": 1.8,
-        "confidence": 0.7
+        "score": 1.74,
+        "confidence": 0.6
       },
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 420
+        "latencyMs": 225
       }
     },
-    "latencyMs": 420
+    "latencyMs": 225
   },
   {
     "kind": "next_action",
     "subjectId": "BK-0094",
-    "inputHash": "2db7a94225cbbc9b6492f0cc74ed3470f3e41a985346188ff0b8a56bac27ab74",
+    "inputHash": "544781d20c24c57c9365f4a3b5b9d39877ff47512ed321a892ba723813eb996c",
     "answer": {
       "bookingId": "BK-0094",
       "action": {
         "value": "request_document",
         "probabilities": {
-          "call_buyer": 0,
-          "review_release": 0,
+          "request_document": 0.77,
+          "chase_banker": 0.2,
+          "submit_another_bank": 0.02,
+          "call_buyer": 0.01,
           "schedule_spa": 0,
-          "wait": 0,
           "escalate_legal": 0,
-          "submit_another_bank": 0,
-          "chase_banker": 0.04,
-          "request_document": 0.96
+          "review_release": 0,
+          "wait": 0
         },
-        "confidence": 0.95
+        "confidence": 0.74
+      },
+      "owner": {
+        "value": "loan_admin",
+        "probabilities": {
+          "sales": 0.34,
+          "sales_admin": 0.06,
+          "loan_admin": 0.6,
+          "legal": 0
+        },
+        "confidence": 0.47
+      },
+      "urgency": {
+        "score": 1.95,
+        "confidence": 0.94
+      },
+      "meta": {
+        "source": "live",
+        "stale": false,
+        "latencyMs": 200
+      }
+    },
+    "latencyMs": 200
+  },
+  {
+    "kind": "next_action",
+    "subjectId": "BK-0099",
+    "inputHash": "87c85dc08c51cb418c74da87d4f75507569e5e4ff529cbcacc3b1fc1e82fec6a",
+    "answer": {
+      "bookingId": "BK-0099",
+      "action": {
+        "value": "chase_banker",
+        "probabilities": {
+          "request_document": 0,
+          "chase_banker": 0.62,
+          "submit_another_bank": 0.35,
+          "call_buyer": 0.02,
+          "schedule_spa": 0,
+          "escalate_legal": 0,
+          "review_release": 0.01,
+          "wait": 0
+        },
+        "confidence": 0.57
+      },
+      "owner": {
+        "value": "loan_admin",
+        "probabilities": {
+          "sales": 0.26,
+          "sales_admin": 0.03,
+          "loan_admin": 0.71,
+          "legal": 0
+        },
+        "confidence": 0.61
+      },
+      "urgency": {
+        "score": 1.91,
+        "confidence": 0.88
+      },
+      "meta": {
+        "source": "live",
+        "stale": false,
+        "latencyMs": 232
+      }
+    },
+    "latencyMs": 232
+  },
+  {
+    "kind": "next_action",
+    "subjectId": "BK-0109",
+    "inputHash": "2bf7d96262a0c49f23a8be7f19b535ef002442a7aef81df257aefe9cf54cf6af",
+    "answer": {
+      "bookingId": "BK-0109",
+      "action": {
+        "value": "call_buyer",
+        "probabilities": {
+          "request_document": 0,
+          "chase_banker": 0.02,
+          "submit_another_bank": 0,
+          "call_buyer": 0.58,
+          "schedule_spa": 0.28,
+          "escalate_legal": 0.07,
+          "review_release": 0.03,
+          "wait": 0.02
+        },
+        "confidence": 0.52
       },
       "owner": {
         "value": "sales",
         "probabilities": {
-          "legal": 0,
-          "sales": 0.51,
-          "sales_admin": 0.05,
-          "loan_admin": 0.44
+          "sales": 0.49,
+          "sales_admin": 0.11,
+          "loan_admin": 0.38,
+          "legal": 0.02
         },
-        "confidence": 0.34
+        "confidence": 0.32
+      },
+      "urgency": {
+        "score": 1.88,
+        "confidence": 0.84
+      },
+      "meta": {
+        "source": "live",
+        "stale": false,
+        "latencyMs": 224
+      }
+    },
+    "latencyMs": 224
+  },
+  {
+    "kind": "next_action",
+    "subjectId": "BK-0111",
+    "inputHash": "5dee3034c5a56ce4a91b5ad54041051347ba28eed80dbaa138e373f46f4f9bda",
+    "answer": {
+      "bookingId": "BK-0111",
+      "action": {
+        "value": "request_document",
+        "probabilities": {
+          "request_document": 0.78,
+          "chase_banker": 0.1,
+          "submit_another_bank": 0.06,
+          "call_buyer": 0.01,
+          "schedule_spa": 0.01,
+          "escalate_legal": 0.01,
+          "review_release": 0.02,
+          "wait": 0.01
+        },
+        "confidence": 0.75
+      },
+      "owner": {
+        "value": "loan_admin",
+        "probabilities": {
+          "sales": 0.18,
+          "sales_admin": 0.07,
+          "loan_admin": 0.74,
+          "legal": 0.01
+        },
+        "confidence": 0.65
       },
       "urgency": {
         "score": 1.87,
@@ -3298,9 +3760,51 @@
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 346
+        "latencyMs": 207
       }
     },
-    "latencyMs": 346
+    "latencyMs": 207
+  },
+  {
+    "kind": "next_action",
+    "subjectId": "BK-0113",
+    "inputHash": "5d97d0054c4931112d615a52eaa93f7f58c9f2a62d0a6764d44e8ddf01fafd44",
+    "answer": {
+      "bookingId": "BK-0113",
+      "action": {
+        "value": "call_buyer",
+        "probabilities": {
+          "request_document": 0,
+          "chase_banker": 0,
+          "submit_another_bank": 0,
+          "call_buyer": 0.75,
+          "schedule_spa": 0.24,
+          "escalate_legal": 0.01,
+          "review_release": 0,
+          "wait": 0
+        },
+        "confidence": 0.71
+      },
+      "owner": {
+        "value": "sales",
+        "probabilities": {
+          "sales": 0.79,
+          "sales_admin": 0.04,
+          "loan_admin": 0.06,
+          "legal": 0.11
+        },
+        "confidence": 0.72
+      },
+      "urgency": {
+        "score": 1.98,
+        "confidence": 0.97
+      },
+      "meta": {
+        "source": "live",
+        "stale": false,
+        "latencyMs": 229
+      }
+    },
+    "latencyMs": 229
   }
 ]
