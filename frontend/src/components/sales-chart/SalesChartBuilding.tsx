@@ -1147,6 +1147,8 @@ function WalkDriver({ interior, place }: { interior: InteriorState | null; place
       it.onShown()
       return invalidate()
     }
+    // Landed already and only waiting for the room to show: the pose and the landing must not run a second time.
+    if (r.finished) return invalidate()
     const now = performance.now()
     r.clock = stepClock(r.clock, now - r.last, it.readyRef.current)
     r.last = now
