@@ -161,13 +161,13 @@ Two developers, split so neither blocks the other:
 ## Open Questions
 
 1.  Which playbook records do we write first, and who reviews them?
-1.  Which seed values should the [practitioner interview](/docs/source/interview.md) replace once its findings are recorded?
+1.  Which seed values should the [practitioner interview](/docs/research/source/interview.md) replace once its findings are recorded?
 
 ## See Also
 
 - [Company-brain concept](README.md): the platform this simulation demonstrates.
-- [Problem statement](/docs/source/problem-statement.md): the Chin Hin challenge brief.
-- [Practitioner interview](/docs/source/interview.md): field notes that will replace assumptions.
+- [Problem statement](/docs/research/source/problem-statement.md): the Chin Hin challenge brief.
+- [Practitioner interview](/docs/research/source/interview.md): field notes that will replace assumptions.
 
 ## Sources
 

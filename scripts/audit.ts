@@ -7,10 +7,7 @@ export type Ignored = { id: string; reason: string; issue: number }
 type Advisory = { url: string; title: string; severity: string }
 export type AuditReport = Record<string, Advisory[]>
 
-export const IGNORED: Ignored[] = [
-  { id: 'GHSA-5gmw-xhrv-c9v3', reason: 'tinypool 1.x under Vitest 3: test runner only, never shipped', issue: 196 },
-  { id: 'GHSA-85c8-ppgw-ccpr', reason: 'tinypool 1.x under Vitest 3: test runner only, never shipped', issue: 196 }
-]
+export const IGNORED: Ignored[] = []
 
 const BLOCKING = new Set(['high', 'critical'])
 

@@ -29,7 +29,7 @@ Contents:
 | **Contains** | Overview, diagrams, setup, constraints | Contracts, schema, routes, rules, testing, CI |
 | **Rule** | Keep outside-reader context here | Never repeat the landing narrative; go deeper |
 
-- Top-level entry documents in `docs/` are uppercase (`GETTING-STARTED.md`, `GLOSSARY.md`, `DEVELOPMENT.md`, `PRODUCT.md`, `PRD.md`, `TRD.md`, `DESIGN.md`, `USER-GUIDE.md`, plus `README.md`). Subfolders (`architecture/`, `decisions/`, `operations/`, `design/`, `research/`, `source/`, `demo/`, `cad/`, `assets/`, `verification/`, `agents/`) hold lowercase files.
+- Top-level entry documents in `docs/` are uppercase (`GETTING-STARTED.md`, `GLOSSARY.md`, `DEVELOPMENT.md`, `PRODUCT.md`, `PRD.md`, `TRD.md`, `DESIGN.md`, `USER-GUIDE.md`, plus `README.md`). Subfolders (`architecture/`, `decisions/`, `operations/`, `research/`, `demo/`, `cad/`, `assets/`, `agents/`) hold lowercase files.
 - `docs/GLOSSARY.md` is the only glossary (`docs/agents/domain.md`); never create a root `GLOSSARY.md` or `GLOSSARY-MAP.md`.
 - `AGENTS.md`, `CLAUDE.md`, and `GEMINI.md` import `docs/agents/*.md`. Files in `docs/agents/`, `.claude/**`, `.github/*.md`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, and `REVIEW.md` alter agent behaviour and require an issue and pull request header (`.github/CONTRIBUTING.md`, `scripts/pr-header.ts`).
 

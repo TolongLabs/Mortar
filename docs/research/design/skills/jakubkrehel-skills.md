@@ -189,6 +189,6 @@ From `better-accessibility/motion-and-zoom.md`:
 
 ## See also
 
-- [Design research](/docs/design/README.md)
+- [Design research](/docs/research/design/README.md)
 - [jakubkrehel/skills on GitHub](https://github.com/jakubkrehel/skills)
-- [Its Hover](/docs/design/icons/itshover.md) and [Hugeicons](/docs/design/icons/hugeicons.md), where the icon rules apply
+- [Its Hover](/docs/research/design/icons/itshover.md) and [Hugeicons](/docs/research/design/icons/hugeicons.md), where the icon rules apply
