@@ -7,6 +7,7 @@ import {
   Component,
   Suspense,
   createContext,
+  startTransition,
   useCallback,
   useContext,
   useEffect,
@@ -803,34 +804,43 @@ function Lights({
 }
 
 type PmremInternals = {
-  _setSize?: (size: number) => void
-  _allocateTargets?: () => THREE.WebGLRenderTarget
-  _pingPongRenderTarget?: THREE.WebGLRenderTarget | null
+  _applyPMREM?: (target: unknown) => void
+  _blur?: (target: unknown, sigma: number) => void
+  _renderCube?: unknown
+  _sourceTarget?: unknown
   _ggxMaterial?: THREE.Material | null
+  _integrationMaterial?: THREE.Material | null
   _blurMaterial?: THREE.Material | null
 }
 
 /**
- * Starts linking the environment map's own shader programs (the GGX filter alone takes about 0.6 s to link on an Intel
- * iGPU) in parallel, so `fromScene` finds them ready. It leans on private fields of three's PMREMGenerator (pinned
- * version); when they are missing it does nothing and `fromScene` builds the same texture, only later.
+ * Starts linking the environment map's own shader programs (the GGX filter alone takes 0.3 to 0.6 s to link on an Intel
+ * iGPU) in parallel, so `fromScene` finds them ready. three makes those materials on first use, so this runs the two
+ * filter steps once with drawing switched off. It leans on private members of the pinned three version; when they are
+ * not there it does nothing and `fromScene` builds the same texture, only later.
  */
 async function warmEnvironment(gl: THREE.WebGLRenderer, pmrem: THREE.PMREMGenerator, room: THREE.Scene) {
   const p = pmrem as unknown as PmremInternals
-  if (!p._setSize || !p._allocateTargets) return
-  p._setSize(256)
-  p._allocateTargets().dispose()
-  const filters = [p._ggxMaterial, p._blurMaterial].filter((m): m is THREE.Material => !!m)
-  const target = p._pingPongRenderTarget
-  if (!target || filters.length === 0) return
-  // The programs are keyed on the render target, tone mapping and "has a position attribute"; match all three.
-  const geometry = new THREE.BufferGeometry().setAttribute(
-    'position',
-    new THREE.BufferAttribute(new Float32Array(9), 3)
-  )
+  if (typeof p._applyPMREM !== 'function' || typeof p._blur !== 'function') return
+  p._renderCube = () => undefined
+  p._sourceTarget = { texture: {} }
+  try {
+    p._applyPMREM({ texture: { mipmaps: [{}] } })
+    p._blur({ texture: {} }, 0.04)
+  } catch (error) {
+    console.warn('environment warm-up skipped', error)
+  } finally {
+    delete p._renderCube
+    p._sourceTarget = null
+  }
+  const filters = [p._ggxMaterial, p._integrationMaterial, p._blurMaterial].filter((m): m is THREE.Material => !!m)
+  if (filters.length === 0) return
+  // The programs are keyed on the render target's colour space, tone mapping, camera kind and which attributes the mesh has (it draws a box); match them.
+  const geometry = new THREE.BoxGeometry(1, 1, 1)
   const group = new THREE.Group()
   filters.forEach((m) => group.add(new THREE.Mesh(geometry, m)))
-  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
+  const camera = new THREE.PerspectiveCamera(90, 1, 0.1, 10)
+  const target = new THREE.WebGLRenderTarget(1, 1)
   const [previous, tone] = [gl.getRenderTarget(), gl.toneMapping]
   gl.toneMapping = THREE.NoToneMapping
   gl.setRenderTarget(target)
@@ -839,13 +849,14 @@ async function warmEnvironment(gl: THREE.WebGLRenderer, pmrem: THREE.PMREMGenera
   gl.toneMapping = tone
   await Promise.all(pending)
   geometry.dispose()
+  target.dispose()
 }
 
 /** Image-based light for the interior's own materials only: a scene-wide environment would wash out the tower. */
 async function buildEnvironment(gl: THREE.WebGLRenderer): Promise<THREE.Texture> {
   const pmrem = new THREE.PMREMGenerator(gl)
   const room = new RoomEnvironment()
-  await warmEnvironment(gl, pmrem, room)
+  await warmEnvironment(gl, pmrem, room).catch((error) => console.warn('environment warm-up skipped', error))
   const texture = pmrem.fromScene(room, 0.04).texture
   room.dispose()
   pmrem.dispose()
@@ -878,6 +889,33 @@ function texturesOf(root: THREE.Object3D) {
   return found
 }
 
+/** Swaps a loaded image for a decoded, flipped bitmap: the same pixels, without the decode on the main thread at upload. */
+async function toBitmap(texture: THREE.Texture) {
+  const image = texture.image as unknown
+  if (!(image instanceof HTMLImageElement) || typeof createImageBitmap !== 'function') return
+  const bitmap = await createImageBitmap(image, {
+    imageOrientation: 'flipY',
+    premultiplyAlpha: 'none',
+    colorSpaceConversion: 'none'
+  })
+  texture.image = bitmap
+  texture.flipY = false
+  texture.needsUpdate = true
+}
+
+/** One object per distinct material in the scene: what `compile` needs to set every program up. */
+function objectsPerMaterial(root: THREE.Object3D) {
+  const seen = new Set<THREE.Material>()
+  const objects: THREE.Object3D[] = []
+  root.traverse((o) => {
+    const material = (o as THREE.Mesh).material
+    const list = Array.isArray(material) ? material : material ? [material] : []
+    if (list.some((m) => !seen.has(m))) objects.push(o)
+    list.forEach((m) => seen.add(m))
+  })
+  return objects
+}
+
 /**
  * Links the room's shader programs under the final lights, uploads its textures one per frame and draws the shadow pass
  * once. The room and its lights show only inside the synchronous steps, and the drawing step (`inFrame`, run inside the
@@ -899,27 +937,52 @@ async function prepareRoom(
     room.visible = on || roomWas
     lamps.visible = on || lampsWas
   }
-  // The shadow pass draws casters with depth materials three makes on the fly; link the variants it will need now.
+  // The shadow pass draws casters with depth materials three makes on the fly, one variant per side and kind of mesh; link them too.
   const box = new THREE.BoxGeometry(1, 1, 1)
-  const depth = new THREE.MeshDepthMaterial()
-  const casters = [new THREE.Mesh(box, depth), new THREE.InstancedMesh(box, depth, 1)]
-  const coloured = new THREE.InstancedMesh(box, depth, 1)
-  coloured.setColorAt(0, new THREE.Color())
-  casters.push(coloured)
-  room.add(...casters)
-  show(true)
-  const linked = gl.compileAsync(scene, camera)
-  show(false)
-  room.remove(...casters)
-  await linked
-  for (let i = 0; i < 24; i++) await nextFrame()
-  box.dispose()
-  depth.dispose()
-  for (const texture of texturesOf(room)) {
+  const depths = [THREE.FrontSide, THREE.BackSide, THREE.DoubleSide].map(
+    (side) => new THREE.MeshDepthMaterial({ side })
+  )
+  const casters = depths.flatMap((depth) => {
+    const coloured = new THREE.InstancedMesh(box, depth, 1)
+    coloured.setColorAt(0, new THREE.Color())
+    return [new THREE.Mesh(box, depth), new THREE.InstancedMesh(box, depth, 1), coloured]
+  })
+  // The shadow pass draws into a render target, whose colour space is part of a program's key: link those under one.
+  const target = new THREE.WebGLRenderTarget(1, 1)
+  const previous = gl.getRenderTarget()
+  // Set the programs up a few at a time, one batch per frame, so no single task is long; they link in parallel meanwhile.
+  const linking: Promise<unknown>[] = []
+  const queue = [
+    ...objectsPerMaterial(scene).map((object) => ({ object, depth: false })),
+    ...casters.map((object) => ({ object, depth: true }))
+  ]
+  while (queue.length > 0) {
+    await nextFrame()
+    if (!alive()) return false
+    const begun = performance.now()
+    show(true)
+    while (queue.length > 0 && performance.now() - begun < 12) {
+      const { object, depth } = queue.shift()!
+      gl.setRenderTarget(depth ? target : previous)
+      linking.push(gl.compileAsync(object, camera, scene))
+    }
+    gl.setRenderTarget(previous)
+    show(false)
+  }
+  // Decode the images off the main thread first (as flipped bitmaps, which upload as a plain copy to the GPU).
+  const textures = [...texturesOf(room)]
+  await Promise.all(textures.map(toBitmap))
+  for (const texture of textures) {
     await nextFrame()
     if (!alive()) return false
     gl.initTexture(texture)
   }
+  await Promise.all(linking)
+  for (let i = 0; i < 8; i++) await nextFrame()
+  if (!alive()) return false
+  box.dispose()
+  target.dispose()
+  depths.forEach((d) => d.dispose())
   await inFrame(() => {
     // Looks straight away from the tower: the lights cast their shadows, no object is in view.
     const away = new THREE.PerspectiveCamera(30, 1, 0.1, 10)
@@ -1116,7 +1179,10 @@ export default function UnitInterior(props: UnitInteriorProps) {
   const liveRef = useRef<string | null>(null)
   useEffect(() => {
     if (!spec || !env) return
-    setRooms((r) => (r.some((x) => x.key === spec.key) ? r : [...r.filter((x) => x.key === liveRef.current), spec]))
+    // A transition lets React build the room in slices between frames instead of one long task.
+    startTransition(() =>
+      setRooms((r) => (r.some((x) => x.key === spec.key) ? r : [...r.filter((x) => x.key === liveRef.current), spec]))
+    )
   }, [spec, env])
   const ready = useRef(props.onReady)
   useEffect(() => {
