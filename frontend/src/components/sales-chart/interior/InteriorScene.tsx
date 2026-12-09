@@ -7,6 +7,7 @@ import {
   Component,
   Suspense,
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -26,8 +27,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { cn } from '@/lib/utils'
 import type { Tier } from './tier'
 import type { TowerCam } from './types'
+import { SLAB_LIFT, fovInside, interiorFrame } from './walkIn'
 import {
-  entryViewpoint,
   planArea,
   planCentre,
   roomShape,
@@ -80,14 +81,15 @@ export interface UnitInteriorProps {
   preset: { id: string; n: number }
   /** The tower camera to fly back to; filled on entry if empty. */
   towerCam: RefObject<TowerCam | null>
+  /** True from the frame the room is drawn; until then it stays mounted but hidden while it is prepared. */
+  shown: boolean
+  /** Called once, when the room's programs, textures, environment map and furniture are ready to draw. */
+  onReady: () => void
+  /** True while the entry walk moves the camera, so the loose clamp leaves it alone. */
+  walking: RefObject<boolean>
 }
 
-/** Vertical field of view that keeps about 94 degrees across, wider on a tall phone screen, capped at 80. */
-const fovInside = (aspect: number) =>
-  Math.min(80, Math.max(50, (2 * Math.atan(Math.tan((47 * Math.PI) / 180) / aspect) * 180) / Math.PI))
 const FADE = 0.06
-/** The tower's slab top sits at the floor line; the interior stands this far (mm) above it so the two never z-fight. */
-const SLAB_LIFT = 25
 const WET = new Set(['BATH', 'KITCHEN', 'YARD', 'BALCONY'])
 /** Painted off-white walls, a pale ceiling; the beige wall normal map gives the plaster its grain. */
 const WALL_PAINT = '#e2ddd2'
@@ -106,13 +108,14 @@ function loadManifest(): Promise<Manifest> {
 }
 
 /** Falls back to `fallback` when a texture or model fails to load, so a bad asset never blanks the unit. */
-class Guard extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+class Guard extends Component<{ fallback: ReactNode; children: ReactNode; onError?: () => void }, { failed: boolean }> {
   state = { failed: false }
   static getDerivedStateFromError() {
     return { failed: true }
   }
   componentDidCatch(error: unknown) {
     console.warn('interior asset failed, using the plain fallback', error)
+    this.props.onError?.()
   }
   render() {
     return this.state.failed ? this.props.fallback : this.props.children
@@ -122,16 +125,8 @@ class Guard extends Component<{ fallback: ReactNode; children: ReactNode }, { fa
 /** The interior's transform: plan mm to tower metres. */
 function useFrameOf(plan: PlanJson, place: UnitInteriorProps['place']) {
   return useMemo(() => {
-    const c = planCentre(plan)
-    const w = plan.bounds.max.x - plan.bounds.min.x
-    const d = plan.bounds.max.y - plan.bounds.min.y
-    const s = 0.001 * Math.min(1, (0.96 * place.size[0]) / (w * 0.001), (0.96 * place.size[1]) / (d * 0.001))
-    const sign = place.back ? -1 : 1
-    const toWorld = (p: { x: number; y: number; h: number }) =>
-      new THREE.Vector3(sign * (p.x - c.x) * s, (p.h + SLAB_LIFT) * s, sign * -(p.y - c.y) * s).add(
-        new THREE.Vector3(...place.center)
-      )
-    return { c, s, toWorld, diag: Math.hypot(w, d) }
+    const f = interiorFrame(plan, place)
+    return { ...f, toWorld: (p: { x: number; y: number; h: number }) => new THREE.Vector3(...f.toWorld(p)) }
   }, [plan, place])
 }
 
@@ -429,18 +424,24 @@ function Floors({ plan, tex, tile, tier }: { plan: PlanJson; tex: Tex | null; ti
   )
 }
 
+/** How many mounted rooms use each texture: a room swapped out must not free what the room swapped in shares. */
+const texUse = new Map<THREE.Texture, number>()
+
 function Textured({
   plan,
   finish,
   tier,
   prefix,
-  sky
+  sky,
+  onShell
 }: {
   plan: PlanJson
   finish: Finish
   tier: Tier
   prefix: string
   sky: THREE.Texture
+  /** Called once the textures are in and the shell is built, so the room can be prepared. */
+  onShell: () => void
 }) {
   const url = (f: string) => `/interior/${prefix}${f}`
   const urls = {
@@ -468,10 +469,20 @@ function Textured({
   useEffect(() => {
     keep.current = { tex, urls }
   })
-  // Only on exit: free the textures and forget them so the next visit starts clean.
+  useEffect(() => {
+    const all = Object.values(tex)
+    all.forEach((t) => texUse.set(t, (texUse.get(t) ?? 0) + 1))
+    onShell()
+    return () => {
+      for (const t of all) texUse.set(t, (texUse.get(t) ?? 1) - 1)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tex])
+  // Only when the last room using them is gone: free the textures and forget them so the next visit starts clean.
   useUnmount(() => {
-    Object.values(keep.current.tex).forEach((t) => t.dispose())
-    useTexture.clear(Object.values(keep.current.urls))
+    const free = Object.values(keep.current.tex).filter((t) => !texUse.get(t))
+    free.forEach((t) => t.dispose())
+    if (free.length === Object.keys(keep.current.tex).length) useTexture.clear(Object.values(keep.current.urls))
   })
   return (
     <>
@@ -562,7 +573,7 @@ function useSky() {
   return tex
 }
 
-/** Flies the camera in, between rooms and back out; keeps the eye inside a loose box round the unit. */
+/** Flies the camera between rooms and back out (the walk in is driven from the tower chunk); keeps the eye inside a loose box round the unit. */
 function Rig({
   frame,
   plan,
@@ -570,6 +581,7 @@ function Rig({
   preset,
   leaving,
   towerCam,
+  walking,
   onExit
 }: {
   frame: ReturnType<typeof useFrameOf>
@@ -578,6 +590,7 @@ function Rig({
   preset: UnitInteriorProps['preset']
   leaving: boolean
   towerCam: RefObject<TowerCam | null>
+  walking: RefObject<boolean>
   onExit: () => void
 }) {
   const get = useThree((s) => s.get)
@@ -660,32 +673,12 @@ function Rig({
     c.maxPolarAngle = 1.85
   }
 
-  // Entry: remember the tower camera, fly in. The controls may mount a frame after this does.
+  // Leaving the interior hands the tower camera back (the walk in saved it).
   useEffect(() => {
-    let tries = 0
-    let wait = 0
-    const begin = () => {
-      const c = ctl()
-      if (!c) {
-        if (tries++ < 30) wait = requestAnimationFrame(begin)
-        return
-      }
-      const cam = get().camera as THREE.PerspectiveCamera
-      towerCam.current ??= {
-        position: cam.position.clone(),
-        target: c.target.clone(),
-        zoom: cam.zoom,
-        fov: cam.fov,
-        minPolar: c.minPolarAngle,
-        maxPolar: c.maxPolarAngle
-      }
-      cam.near = 0.05
-      fly(pose(entryViewpoint(vpsRef.current, plan)), 1300, narrow)
-    }
-    begin()
     return () => {
-      cancelAnimationFrame(wait)
       cancelAnimationFrame(raf.current)
+      // The walk in fills this after mount, so the latest value is wanted.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
       const tc = towerCam.current
       const c = ctl()
       const cam = get().camera as THREE.PerspectiveCamera
@@ -739,7 +732,7 @@ function Rig({
     let c: Ctl | null = null
     let wait = 0
     const onChange = () => {
-      if (!flying.current) get().camera.position.clamp(box.min, box.max)
+      if (!flying.current && !walking.current) get().camera.position.clamp(box.min, box.max)
     }
     const hook = () => {
       c = ctl()
@@ -809,8 +802,269 @@ function Lights({
   )
 }
 
+type PmremInternals = {
+  _setSize?: (size: number) => void
+  _allocateTargets?: () => THREE.WebGLRenderTarget
+  _pingPongRenderTarget?: THREE.WebGLRenderTarget | null
+  _ggxMaterial?: THREE.Material | null
+  _blurMaterial?: THREE.Material | null
+}
+
+/**
+ * Starts linking the environment map's own shader programs (the GGX filter alone takes about 0.6 s to link on an Intel
+ * iGPU) in parallel, so `fromScene` finds them ready. It leans on private fields of three's PMREMGenerator (pinned
+ * version); when they are missing it does nothing and `fromScene` builds the same texture, only later.
+ */
+async function warmEnvironment(gl: THREE.WebGLRenderer, pmrem: THREE.PMREMGenerator, room: THREE.Scene) {
+  const p = pmrem as unknown as PmremInternals
+  if (!p._setSize || !p._allocateTargets) return
+  p._setSize(256)
+  p._allocateTargets().dispose()
+  const filters = [p._ggxMaterial, p._blurMaterial].filter((m): m is THREE.Material => !!m)
+  const target = p._pingPongRenderTarget
+  if (!target || filters.length === 0) return
+  // The programs are keyed on the render target, tone mapping and "has a position attribute"; match all three.
+  const geometry = new THREE.BufferGeometry().setAttribute(
+    'position',
+    new THREE.BufferAttribute(new Float32Array(9), 3)
+  )
+  const group = new THREE.Group()
+  filters.forEach((m) => group.add(new THREE.Mesh(geometry, m)))
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
+  const [previous, tone] = [gl.getRenderTarget(), gl.toneMapping]
+  gl.toneMapping = THREE.NoToneMapping
+  gl.setRenderTarget(target)
+  const pending = [gl.compileAsync(group, camera), gl.compileAsync(room, camera)]
+  gl.setRenderTarget(previous)
+  gl.toneMapping = tone
+  await Promise.all(pending)
+  geometry.dispose()
+}
+
+/** Image-based light for the interior's own materials only: a scene-wide environment would wash out the tower. */
+async function buildEnvironment(gl: THREE.WebGLRenderer): Promise<THREE.Texture> {
+  const pmrem = new THREE.PMREMGenerator(gl)
+  const room = new RoomEnvironment()
+  await warmEnvironment(gl, pmrem, room)
+  const texture = pmrem.fromScene(room, 0.04).texture
+  room.dispose()
+  pmrem.dispose()
+  return texture
+}
+
+function useEnvironment(gl: THREE.WebGLRenderer) {
+  const [env, setEnv] = useState<THREE.Texture | null>(null)
+  useEffect(() => {
+    let alive = true
+    void buildEnvironment(gl).then((texture) => (alive ? setEnv(texture) : texture.dispose()))
+    return () => {
+      alive = false
+    }
+  }, [gl])
+  useUnmount(() => env?.dispose())
+  return env
+}
+
+const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+
+/** Every texture a group's materials hold. */
+function texturesOf(root: THREE.Object3D) {
+  const found = new Set<THREE.Texture>()
+  root.traverse((o) => {
+    const m = (o as THREE.Mesh).material
+    for (const mat of Array.isArray(m) ? m : m ? [m] : [])
+      for (const v of Object.values(mat)) if (v instanceof THREE.Texture) found.add(v)
+  })
+  return found
+}
+
+/**
+ * Links the room's shader programs under the final lights, uploads its textures one per frame and draws the shadow pass
+ * once. The room and its lights show only inside the synchronous steps, and the drawing step (`inFrame`, run inside the
+ * canvas's own frame callback) looks away from everything, so nothing reaches the screen. A render into a target would
+ * not do: the target's colour space changes the program keys and every program would link again.
+ * Resolves false when `alive` went false on the way.
+ */
+async function prepareRoom(
+  gl: THREE.WebGLRenderer,
+  scene: THREE.Scene,
+  camera: THREE.Camera,
+  room: THREE.Group,
+  lamps: THREE.Group,
+  alive: () => boolean,
+  inFrame: (step: () => void) => Promise<void>
+) {
+  const [roomWas, lampsWas] = [room.visible, lamps.visible]
+  const show = (on: boolean) => {
+    room.visible = on || roomWas
+    lamps.visible = on || lampsWas
+  }
+  // The shadow pass draws casters with depth materials three makes on the fly; link the variants it will need now.
+  const box = new THREE.BoxGeometry(1, 1, 1)
+  const depth = new THREE.MeshDepthMaterial()
+  const casters = [new THREE.Mesh(box, depth), new THREE.InstancedMesh(box, depth, 1)]
+  const coloured = new THREE.InstancedMesh(box, depth, 1)
+  coloured.setColorAt(0, new THREE.Color())
+  casters.push(coloured)
+  room.add(...casters)
+  show(true)
+  const linked = gl.compileAsync(scene, camera)
+  show(false)
+  room.remove(...casters)
+  await linked
+  for (let i = 0; i < 24; i++) await nextFrame()
+  box.dispose()
+  depth.dispose()
+  for (const texture of texturesOf(room)) {
+    await nextFrame()
+    if (!alive()) return false
+    gl.initTexture(texture)
+  }
+  await inFrame(() => {
+    // Looks straight away from the tower: the lights cast their shadows, no object is in view.
+    const away = new THREE.PerspectiveCamera(30, 1, 0.1, 10)
+    away.position.copy(camera.position)
+    away.up.set(0, 0, 1)
+    const outward = camera.position.clone().sub(room.getWorldPosition(new THREE.Vector3()))
+    away.lookAt(camera.position.clone().add(outward.lengthSq() > 0 ? outward : new THREE.Vector3(0, 1, 0)))
+    away.updateMatrixWorld()
+    show(true)
+    gl.render(scene, away)
+    show(false)
+  })
+  return alive()
+}
+
+interface Spec {
+  key: string
+  pack: Manifest['packs'][string] | undefined
+  finish: Finish | undefined
+  placed: ReturnType<typeof placeFurniture>
+  prefix: string
+  finishId: string
+}
+
+/**
+ * One finish of the unit: its shell and furniture. It mounts hidden, loads everything, links every shader program under
+ * the final lights, uploads its textures one per frame and draws the shadow pass once off screen, and only then reports
+ * ready, so the first real frame that shows it does no heavy work.
+ */
+function Room({
+  spec,
+  plan,
+  tier,
+  sky,
+  visible,
+  lights,
+  models,
+  failed,
+  onReady
+}: {
+  spec: Spec
+  plan: PlanJson
+  tier: Tier
+  sky: THREE.Texture
+  visible: boolean
+  lights: RefObject<THREE.Group | null>
+  models: RefObject<Map<string, THREE.Object3D>>
+  failed: boolean
+  onReady: (key: string) => void
+}) {
+  const gl = useThree((st) => st.gl)
+  const scene = useThree((st) => st.scene)
+  const camera = useThree((st) => st.camera)
+  const group = useRef<THREE.Group>(null)
+  const [shell, setShell] = useState(failed || !spec.finish)
+  const [furniture, setFurniture] = useState(0)
+  const { pack, finish, placed, prefix } = spec
+  const expected = useMemo(() => placed.filter((p) => pack?.items[p.slot]).length, [placed, pack])
+  const reportReady = useRef(onReady)
+  useEffect(() => {
+    reportReady.current = onReady
+  })
+  // Steps that must run inside the canvas's frame callback, before its own draw, so they are never shown.
+  const queued = useRef<(() => void) | null>(null)
+  useFrame(() => {
+    const step = queued.current
+    queued.current = null
+    step?.()
+  })
+  const inFrame = useCallback(
+    (step: () => void) =>
+      new Promise<void>((resolve) => {
+        queued.current = () => {
+          step()
+          resolve()
+        }
+      }),
+    []
+  )
+  const shellReady = useCallback(() => setShell(true), [])
+  const furnitureDone = useCallback(() => setFurniture((n) => n + 1), [])
+
+  useEffect(() => {
+    if (!shell || furniture < expected) return
+    let alive = true
+    const g = group.current
+    const lamps = lights.current
+    if (!g || !lamps) return
+    void prepareRoom(gl, scene, camera, g, lamps, () => alive, inFrame).then(
+      (done) => done && reportReady.current(spec.key)
+    )
+    return () => {
+      alive = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shell, furniture, expected])
+
+  const flatShell = (
+    <>
+      <Floors plan={plan} tex={null} tile={1200} tier={tier} />
+      <Walls plan={plan} tex={null} tile={1200} tier={tier} sky={sky} />
+    </>
+  )
+  return (
+    <group ref={group} visible={visible}>
+      {failed || !finish ? (
+        flatShell
+      ) : (
+        <Guard key={`${spec.finishId}:${spec.key}`} fallback={flatShell} onError={shellReady}>
+          <Suspense fallback={flatShell}>
+            <Textured plan={plan} finish={finish} tier={tier} prefix={prefix} sky={sky} onShell={shellReady} />
+          </Suspense>
+        </Guard>
+      )}
+      {pack
+        ? placed.map((p, i) => {
+            const item = pack.items[p.slot]
+            if (!item) return null
+            const url = `/interior/${prefix}${item.glb}`
+            return (
+              <Guard key={`${p.slot}:${i}:${url}`} fallback={null} onError={furnitureDone}>
+                <Suspense fallback={null}>
+                  <Furn
+                    slot={p.slot}
+                    item={item}
+                    at={p.at}
+                    rotation={p.rotation}
+                    url={url}
+                    tier={tier}
+                    onLoaded={(u, root) => {
+                      models.current.set(u, root)
+                      furnitureDone()
+                    }}
+                  />
+                </Suspense>
+              </Guard>
+            )
+          })
+        : null}
+    </group>
+  )
+}
+
 export default function UnitInterior(props: UnitInteriorProps) {
-  const { plan, tier, mode, place } = props
+  const { plan, tier, mode, place, shown } = props
   const [manifest, setManifest] = useState<Manifest | null>(null)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
@@ -820,20 +1074,9 @@ export default function UnitInterior(props: UnitInteriorProps) {
   const vps = useMemo(() => viewpoints(plan), [plan])
   const sky = useSky()
   const invalidate = useThree((s) => s.invalidate)
-  // Furniture models loaded for the current pack, so the phone's baked shadow is redone once they are all in.
-  const [loaded, setLoaded] = useState({ key: '', n: 0 })
-  const models = useRef(new Map<string, THREE.Object3D>())
   const gl = useThree((st) => st.gl)
-  // Image-based light for the interior's own materials only: a scene-wide environment would wash out the tower.
-  const env = useMemo(() => {
-    const pmrem = new THREE.PMREMGenerator(gl)
-    const room = new RoomEnvironment()
-    const texture = pmrem.fromScene(room, 0.04).texture
-    room.dispose()
-    pmrem.dispose()
-    return texture
-  }, [gl])
-  useUnmount(() => env.dispose())
+  const models = useRef(new Map<string, THREE.Object3D>())
+  const env = useEnvironment(gl)
 
   const bare = mode === 'bare'
   const pack = manifest?.packs[bare ? 'bare' : props.packId] ?? manifest?.packs.bare
@@ -846,15 +1089,60 @@ export default function UnitInterior(props: UnitInteriorProps) {
     [plan, pack]
   )
   const prefix = tier === 'phone' ? (manifest?.phonePrefix ?? 'phone/') : ''
-  const flatShell = (
-    <>
-      <Floors plan={plan} tex={null} tile={1200} tier={tier} />
-      <Walls plan={plan} tex={null} tile={1200} tier={tier} sky={sky} />
-    </>
+  const key = `${props.finishId}:${mode}:${props.packId}`
+  const spec = useMemo<Spec | null>(
+    () => (manifest || failed ? { key, pack, finish, placed, prefix, finishId: props.finishId } : null),
+    [key, manifest, failed, pack, finish, placed, prefix, props.finishId]
   )
-  const setKey = `${mode}:${props.packId}`
-  const settled = loaded.key === setKey && loaded.n >= placed.length
-  useEffect(() => invalidate(), [invalidate, placed, finish, loaded])
+  // Start fetching the room's textures and models now; the room itself mounts once the environment map is built.
+  useEffect(() => {
+    if (!spec?.finish) return
+    const url = (f: string) => `/interior/${spec.prefix}${f}`
+    const { finish: fin } = spec
+    useTexture.preload([
+      url(fin.floor),
+      url(fin.wet),
+      url(fin.wallNormal),
+      ...(tier === 'desktop' ? [url(fin.floorNormal), url(fin.wetNormal)] : [])
+    ])
+    for (const p of spec.placed) {
+      const item = spec.pack?.items[p.slot]
+      if (item) useGLTF.preload(url(item.glb))
+    }
+  }, [spec, tier])
+  // The room on show and the one being prepared behind it; a finished one replaces the other in a single commit.
+  const [rooms, setRooms] = useState<Spec[]>([])
+  const [live, setLive] = useState<string | null>(null)
+  const liveRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (!spec || !env) return
+    setRooms((r) => (r.some((x) => x.key === spec.key) ? r : [...r.filter((x) => x.key === liveRef.current), spec]))
+  }, [spec, env])
+  const ready = useRef(props.onReady)
+  useEffect(() => {
+    ready.current = props.onReady
+  })
+  const roomReady = useCallback(
+    (done: string) => {
+      const first = liveRef.current === null
+      liveRef.current = done
+      setLive(done)
+      setRooms((r) => r.filter((x) => x.key === done))
+      if (first) ready.current()
+      invalidate()
+    },
+    [invalidate]
+  )
+  // While a room is being prepared the scene keeps drawing, so any stall shows up as a missed frame.
+  const preparing = useRef(true)
+  useEffect(() => {
+    preparing.current = live === null || rooms.some((r) => r.key !== live)
+  })
+  useFrame(() => {
+    if (preparing.current) invalidate()
+  })
+  const lights = useRef<THREE.Group>(null)
+  useEffect(() => invalidate(), [invalidate, rooms, live, shown])
   // Once the viewer really leaves: free every model this visit loaded and forget it.
   useUnmount(() => {
     for (const [url, root] of models.current) {
@@ -873,14 +1161,17 @@ export default function UnitInterior(props: UnitInteriorProps) {
         preset={props.preset}
         leaving={props.leaving}
         towerCam={props.towerCam}
+        walking={props.walking}
         onExit={props.onExit}
       />
       <EnvCtx.Provider value={env}>
-        <Lights tier={tier} frame={frame} plan={plan} center={place.center} />
+        <group ref={lights} visible={shown && live !== null}>
+          <Lights tier={tier} frame={frame} plan={plan} center={place.center} />
+        </group>
         <group position={place.center} rotation-y={place.back ? Math.PI : 0}>
-          {tier === 'phone' ? (
+          {tier === 'phone' && shown && live ? (
             <ContactShadows
-              key={`${setKey}:${settled}`}
+              key={live}
               frames={1}
               position={[0, 0.003, 0]}
               scale={[frame.diag * frame.s * 1.2, frame.diag * frame.s * 1.2]}
@@ -890,46 +1181,21 @@ export default function UnitInterior(props: UnitInteriorProps) {
             />
           ) : null}
           <group scale={frame.s} position={[-frame.c.x * frame.s, SLAB_LIFT * frame.s, frame.c.y * frame.s]}>
-            {failed || !finish ? (
-              flatShell
-            ) : (
-              <Guard key={`${props.finishId}:${mode}`} fallback={flatShell}>
-                <Suspense fallback={flatShell}>
-                  <Textured
-                    key={`${props.finishId}:${mode}`}
+            {env
+              ? rooms.map((r) => (
+                  <Room
+                    key={r.key}
+                    spec={r}
                     plan={plan}
-                    finish={finish}
                     tier={tier}
-                    prefix={prefix}
                     sky={sky}
+                    visible={shown && live === r.key}
+                    lights={lights}
+                    models={models}
+                    failed={failed}
+                    onReady={roomReady}
                   />
-                </Suspense>
-              </Guard>
-            )}
-            {pack
-              ? placed.map((p, i) => {
-                  const item = pack.items[p.slot]
-                  if (!item) return null
-                  const url = `/interior/${prefix}${item.glb}`
-                  return (
-                    <Guard key={`${p.slot}:${i}:${url}`} fallback={null}>
-                      <Suspense fallback={null}>
-                        <Furn
-                          slot={p.slot}
-                          item={item}
-                          at={p.at}
-                          rotation={p.rotation}
-                          url={url}
-                          tier={tier}
-                          onLoaded={(u, root) => {
-                            models.current.set(u, root)
-                            setLoaded((l) => (l.key === setKey ? { key: setKey, n: l.n + 1 } : { key: setKey, n: 1 }))
-                          }}
-                        />
-                      </Suspense>
-                    </Guard>
-                  )
-                })
+                ))
               : null}
           </group>
         </group>
