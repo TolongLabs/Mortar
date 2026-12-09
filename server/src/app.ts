@@ -229,7 +229,6 @@ async function dxfUpload(req: Request): Promise<{ text: string; filename: string
       text = await convertDwg(new Uint8Array(await file.arrayBuffer()))
     } catch (e) {
       const kind = e instanceof DwgError ? e.kind : 'failed'
-      console.error('DIAG dwg convert failed', kind)
       if (kind === 'busy') return error(429, 'Another drawing is being converted. Try again in a moment.')
       if (kind === 'too-large')
         return error(400, 'That drawing is too large to convert. Save as DXF from AutoCAD and upload that.')
@@ -249,10 +248,7 @@ function parseDrawing<T>(parse: (text: string) => T, upload: { text: string; fro
       return Response.json({ error: e.message, found: e.found, missing: e.missing }, { status: 400 })
     if (e instanceof CadDwgError) return error(415, DWG_MESSAGE)
     // converter output that is not a drawing means the DWG was not readable, which is the uploader's cue to save as DXF
-    if (upload.fromDwg) {
-      console.error('DIAG dwg parse failed', e instanceof Error ? e.message.slice(0, 200) : String(e))
-      return error(415, DWG_MESSAGE)
-    }
+    if (upload.fromDwg) return error(415, DWG_MESSAGE)
     if (e instanceof CadReadError) return error(400, e.message)
     return error(400, 'That file could not be read as a DXF drawing.')
   }

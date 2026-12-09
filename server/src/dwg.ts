@@ -22,6 +22,22 @@ export class DwgError extends Error {
 let converting = false
 
 /**
+ * A drawing written by LibreDWG's own writer converts back with a BLOCKS section holding only block ends, and the
+ * DXF reader in @mortar/core stops on that. The section carries nothing Mortar reads, so it is cut out.
+ */
+function dropEmptyBlocks(dxf: string): string {
+  const lines = dxf.split('\n')
+  const at = lines.findIndex(
+    (l, i) => l.trim() === 'BLOCKS' && lines[i - 1]?.trim() === '2' && lines[i - 2]?.trim() === 'SECTION'
+  )
+  if (at < 0) return dxf
+  const end = lines.findIndex((l, i) => i > at && l.trim() === 'ENDSEC')
+  if (end < 0 || lines.slice(at, end).some((l, i, all) => l.trim() === 'BLOCK' && all[i - 1]?.trim() === '0'))
+    return dxf
+  return [...lines.slice(0, at - 3), ...lines.slice(end + 1)].join('\n')
+}
+
+/**
  * Converts DWG bytes to DXF text with LibreDWG's `dwg2dxf` (found on PATH), one conversion at a time.
  * The tool is a separate process with no secrets in its environment, a memory limit and a time limit, working
  * on files with generated names in a private temp folder that is always removed. Throws `DwgError`.
@@ -71,7 +87,7 @@ export async function convertDwg(bytes: Uint8Array): Promise<string> {
     )
     if (size === 0) throw new DwgError('failed')
     if (size > MAX_DXF_OUTPUT_BYTES) throw new DwgError('too-large')
-    return await readFile(output, 'utf8')
+    return dropEmptyBlocks(await readFile(output, 'utf8'))
   } catch (e) {
     if (e instanceof DwgError) throw e
     throw new DwgError('failed')
