@@ -18,7 +18,8 @@ vi.mock('@/lib/data', () => ({
   useSnapshot: () => ({ snapshot: SNAP, loading: false, error: null, refresh: vi.fn() }),
   useCases: () => CASES
 }))
-vi.mock('@/lib/api', () => ({
+vi.mock('@/lib/api', async (importOriginal) => ({
+  ApiError: (await importOriginal<typeof import('@/lib/api')>()).ApiError,
   postTask: vi.fn(),
   updateTask: vi.fn(),
   fetchNextAction: vi.fn(),

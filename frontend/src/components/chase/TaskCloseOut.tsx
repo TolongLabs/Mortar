@@ -73,6 +73,7 @@ export function TaskCloseOut({
         <Input
           id={id('result')}
           value={result}
+          disabled={busy}
           onChange={(e) => setResult(e.target.value)}
           maxLength={300}
           autoComplete="off"
@@ -82,6 +83,7 @@ export function TaskCloseOut({
       </div>
       <RadioGroup
         value={outcome}
+        disabled={busy}
         onValueChange={(value) => setOutcome(value as Outcome)}
         aria-label="What Comes Next"
         className="gap-2"

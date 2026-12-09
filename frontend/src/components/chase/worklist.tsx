@@ -29,11 +29,12 @@ const SELECT_ROW_GRID =
 
 const EYEBROW = 'text-[11px] font-semibold uppercase leading-[14px] tracking-[0.08em] text-muted-foreground'
 
-const WorklistSelectionContext = createContext(false)
+const WorklistSelectionContext = createContext({ hasSelection: false, disabled: false })
 
 export type WorklistSelection = {
   allSelected: boolean
   someSelected: boolean
+  disabled?: boolean
   onToggleAll: (checked: boolean) => void
 }
 
@@ -62,6 +63,7 @@ export function Worklist({
             <Checkbox
               aria-label="Select all cases on this page"
               checked={selection.allSelected ? true : selection.someSelected ? 'indeterminate' : false}
+              disabled={selection.disabled}
               onCheckedChange={(checked) => selection.onToggleAll(checked === true)}
             />
           </div>
@@ -85,7 +87,9 @@ export function Worklist({
           <span>Next Step</span>
         </div>
       )}
-      <WorklistSelectionContext.Provider value={Boolean(selection)}>
+      <WorklistSelectionContext.Provider
+        value={{ hasSelection: Boolean(selection), disabled: Boolean(selection?.disabled) }}
+      >
         <ol aria-label={label} className="divide-y divide-border">
           {children}
         </ol>
@@ -98,12 +102,14 @@ export function Worklist({
 /** One row: optional checkbox, identity, blocker, next step with expand chevron, and Details when open. */
 export function WorklistRow({
   testId,
+  rowId,
   label,
   tourTarget,
   checkboxTourTarget,
   selected,
   onToggleSelected,
   selectable,
+  selectionDisabled,
   expanded,
   onToggleExpanded,
   identity,
@@ -112,6 +118,8 @@ export function WorklistRow({
   details
 }: {
   testId: string
+  /** Selection identifier for post-write focus restoration. */
+  rowId?: string
   /** The row's accessible name: unit and buyer. */
   label: string
   tourTarget?: string
@@ -119,6 +127,7 @@ export function WorklistRow({
   selected?: boolean
   onToggleSelected?: () => void
   selectable?: boolean
+  selectionDisabled?: boolean
   expanded: boolean
   onToggleExpanded: () => void
   identity: ReactNode
@@ -127,10 +136,11 @@ export function WorklistRow({
   /** The open Details panel, or null. */
   details: ReactNode
 }) {
-  const fromWorklist = useContext(WorklistSelectionContext)
+  const selectionCtx = useContext(WorklistSelectionContext)
   const hasSelection =
-    fromWorklist || selected !== undefined || onToggleSelected !== undefined || selectable !== undefined
+    selectionCtx.hasSelection || selected !== undefined || onToggleSelected !== undefined || selectable !== undefined
   const isSelectable = selectable ?? Boolean(onToggleSelected)
+  const checkboxDisabled = selectionDisabled ?? selectionCtx.disabled
   const detailsId = useId()
   const toggleLabel = `${expanded ? 'Hide Details' : 'Details'} For ${label}`
 
@@ -153,7 +163,7 @@ export function WorklistRow({
             className="size-8 shrink-0"
             aria-label={toggleLabel}
             aria-expanded={expanded}
-            aria-controls={detailsId}
+            aria-controls={expanded && details ? detailsId : undefined}
             onClick={(event) => {
               event.stopPropagation()
               onToggleExpanded()
@@ -194,8 +204,10 @@ export function WorklistRow({
               {isSelectable ? (
                 <Checkbox
                   data-tour={checkboxTourTarget}
+                  data-row-id={rowId}
                   aria-label={`Select ${label}`}
                   checked={Boolean(selected)}
+                  disabled={checkboxDisabled}
                   onCheckedChange={() => onToggleSelected?.()}
                 />
               ) : null}
@@ -218,7 +230,7 @@ export function WorklistRow({
           </>
         )}
         {details ? (
-          <WorklistSelectionContext.Provider value={hasSelection}>
+          <WorklistSelectionContext.Provider value={{ hasSelection, disabled: checkboxDisabled }}>
             <div id={detailsId} className="col-span-full">
               {details}
             </div>
@@ -294,7 +306,11 @@ export function ClockPill({ tone, label, clock }: { tone: 'danger' | 'warning'; 
     <TooltipProvider delayDuration={300}>
       <Tooltip>
         <TooltipTrigger asChild>
-          <span tabIndex={0} className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <span
+            tabIndex={0}
+            onClick={(event) => event.stopPropagation()}
+            className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
             <StatusPill tone={tone}>{label}</StatusPill>
           </span>
         </TooltipTrigger>
@@ -320,7 +336,7 @@ export function RowDetails({
   /** What the third column says about the next step; list-specific. */
   step: ReactNode
 }): JSX.Element {
-  const hasSelection = useContext(WorklistSelectionContext)
+  const { hasSelection } = useContext(WorklistSelectionContext)
   return (
     <div
       className={cn(

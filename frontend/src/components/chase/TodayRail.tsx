@@ -8,7 +8,7 @@
  * You Sent. No list folds behind a Show More.
  */
 
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, Check, ChevronRight, Clock, ListChecks, Send } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -20,7 +20,13 @@ import { InfoTooltip } from '@/components/ui/InfoTooltip'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Pagination, usePagination } from '@/components/ui/Pagination'
-import { SelectionIsland, useRowSelection } from '@/components/ui/RowSelection'
+import {
+  SelectionIsland,
+  bulkFailureMessage,
+  focusNextCheckboxOrHeading,
+  runBulk,
+  useRowSelection
+} from '@/components/ui/RowSelection'
 import { notify } from '@/components/ui/toastConfig'
 import { StatusPill } from '@/components/ui/status-pill'
 import { postTask } from '@/lib/api'
@@ -243,6 +249,7 @@ export function YourTasks({
   referenceDate,
   completing,
   onComplete,
+  onRefresh,
   bookings,
   cases,
   active = true
@@ -254,15 +261,19 @@ export function YourTasks({
   profile: StaffProfile
   referenceDate: string
   completing: ReadonlySet<string>
-  /** Saves the close-out; `true` once the task is closed, so the selection and dialog can close. */
+  /** Saves the close-out; returns `true` once the task is closed (or throws on error). */
   onComplete: (task: Task, closeOut: TaskCloseOutValue) => Promise<boolean>
+  onRefresh?: () => Promise<void> | void
   bookings?: ReadonlyMap<string, Booking>
   cases?: ReadonlyMap<string, CaseSummary>
   active?: boolean
 }) {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [closingBatch, setClosingBatch] = useState(false)
+  const [submittedTasks, setSubmittedTasks] = useState<Task[] | null>(null)
+  const sectionRef = useRef<HTMLElement>(null)
   const completeButtonRef = useRef<HTMLButtonElement>(null)
+  const focusAfterCloseRef = useRef<(() => void) | null>(null)
   const tasks = useMemo(
     () =>
       [...(mineOnly ? mine : everyone)].sort(
@@ -299,6 +310,12 @@ export function YourTasks({
   const allSelected = pageSelectableIds.length > 0 && pageSelectableIds.every((id) => selectedIds.includes(id))
   const someSelected = !allSelected && pageSelectableIds.some((id) => selectedIds.includes(id))
 
+  if (dialogOpen && !closingBatch && selectedTasks.length === 0) {
+    setDialogOpen(false)
+  }
+
+  const dialogTasks = submittedTasks ?? selectedTasks
+
   const closeDialog = () => {
     if (closingBatch) return
     setDialogOpen(false)
@@ -307,28 +324,73 @@ export function YourTasks({
 
   const completeSelected = async (closeOut: TaskCloseOutValue) => {
     if (closingBatch || selectedTasks.length === 0) return
+    const batch = [...selectedTasks]
+    const pageIdsBefore = [...pageSelectableIds]
     setClosingBatch(true)
-    const closedIds: string[] = []
+    setSubmittedTasks(batch)
+    let failure: unknown = null
     try {
-      for (const task of selectedTasks) {
-        const ok = await onComplete(task, closeOut)
-        if (!ok) throw new Error('Could not complete task.')
-        closedIds.push(task.id)
+      const { done, failed, unknown } = await runBulk(
+        batch,
+        async (task) => {
+          const ok = await onComplete(task, closeOut)
+          if (!ok) throw new Error('')
+        },
+        (error) => {
+          failure = error
+        }
+      )
+      const doneIds = done.map((t) => t.id)
+      if (doneIds.length > 0) toggleAll(doneIds, false)
+      if (doneIds.length > 0 || unknown) await onRefresh?.()
+      if (!failed) {
+        if (done.length === 1) {
+          const closed = done[0]!
+          notify.success(
+            closeOut.followUpOn
+              ? `Completed: ${closed.title}. Follow-up due ${formatDate(closeOut.followUpOn)}.`
+              : `Completed: ${closed.title}`
+          )
+        } else {
+          notify.success(`Closed ${done.length} tasks.`)
+        }
+        focusAfterCloseRef.current = () =>
+          focusNextCheckboxOrHeading(sectionRef.current, pageIdsBefore, doneIds, 'today-tasks-heading')
+        setDialogOpen(false)
+      } else {
+        const reason = failure instanceof Error ? failure.message : ''
+        notify.error(
+          bulkFailureMessage({
+            verb: 'Closed',
+            singular: 'task',
+            plural: 'tasks',
+            doneCount: done.length,
+            total: batch.length,
+            unknown,
+            reason: unknown ? undefined : reason
+          })
+        )
+        if (unknown) {
+          focusAfterCloseRef.current = () => {
+            if (completeButtonRef.current) completeButtonRef.current.focus()
+            else document.getElementById('today-tasks-heading')?.focus()
+          }
+          setDialogOpen(false)
+        }
       }
-      clear()
-      setDialogOpen(false)
-    } catch {
-      if (closedIds.length > 0) toggleAll(closedIds, false)
-      const unclosed = selectedTasks.length - closedIds.length
-      notify.error(`Closed ${closedIds.length} ${closedIds.length === 1 ? 'task' : 'tasks'}; ${unclosed} not closed.`)
     } finally {
       setClosingBatch(false)
+      setSubmittedTasks(null)
     }
   }
 
   return (
-    <section aria-label="Your tasks" className="flex flex-col gap-3">
-      <ViewHeader title="Your Tasks" detail={`${tasks.length} Open · Manager Follow-Ups First, Then Due Date`}>
+    <section ref={sectionRef} aria-label="Your tasks" className="flex flex-col gap-3">
+      <ViewHeader
+        title="Your Tasks"
+        headingId="today-tasks-heading"
+        detail={`${tasks.length} Open · Manager Follow-Ups First, Then Due Date`}
+      >
         <div role="group" aria-label="Whose tasks" className="flex rounded-md bg-muted p-0.5">
           {[
             { label: 'Mine', on: mineOnly, value: true },
@@ -338,6 +400,7 @@ export function YourTasks({
               key={option.label}
               type="button"
               aria-pressed={option.on}
+              disabled={closingBatch}
               onClick={() => {
                 onMineOnly(option.value)
                 pagination.onPageChange(1)
@@ -366,7 +429,10 @@ export function YourTasks({
           selection={{
             allSelected,
             someSelected,
-            onToggleAll: (checked) => toggleAll(pageSelectableIds, checked)
+            disabled: closingBatch,
+            onToggleAll: (checked) => {
+              if (!closingBatch) toggleAll(pageSelectableIds, checked)
+            }
           }}
           footer={<Pagination {...pagination} />}
         >
@@ -379,7 +445,9 @@ export function YourTasks({
               mineOnly={mineOnly}
               selectable={canManageTaskStatus(task, profile)}
               selected={selectedIds.includes(task.id)}
-              onToggleSelected={() => toggle(task.id)}
+              onToggleSelected={() => {
+                if (!closingBatch) toggle(task.id)
+              }}
               referenceDate={referenceDate}
               busy={completing.has(task.id)}
             />
@@ -390,6 +458,7 @@ export function YourTasks({
         <SelectionIsland
           count={selectedTasks.length}
           label="Selected tasks actions"
+          disabled={closingBatch}
           onClear={() => {
             if (!closingBatch) clear()
           }}
@@ -408,7 +477,7 @@ export function YourTasks({
         </SelectionIsland>
       ) : null}
       <Dialog
-        open={dialogOpen && selectedTasks.length > 0}
+        open={dialogOpen && dialogTasks.length > 0}
         onOpenChange={(open) => {
           if (!open) closeDialog()
         }}
@@ -419,23 +488,27 @@ export function YourTasks({
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault()
+            const pendingFocus = focusAfterCloseRef.current
+            focusAfterCloseRef.current = null
+            if (pendingFocus) {
+              pendingFocus()
+              return
+            }
             completeButtonRef.current?.focus()
           }}
         >
           <DialogHeader>
             <DialogTitle>
-              {selectedTasks.length === 1 ? 'Complete Task' : `Complete ${selectedTasks.length} Tasks`}
+              {dialogTasks.length === 1 ? 'Complete Task' : `Complete ${dialogTasks.length} Tasks`}
             </DialogTitle>
             <DialogDescription>
-              {selectedTasks.length === 1
-                ? selectedTasks[0].title
-                : 'Record what happened to close every selected task.'}
+              {dialogTasks.length === 1 ? dialogTasks[0].title : 'Record what happened to close every selected task.'}
             </DialogDescription>
           </DialogHeader>
-          {selectedTasks.length > 0 ? (
+          {dialogTasks.length > 0 ? (
             <TaskCloseOut
-              task={selectedTasks.length === 1 ? selectedTasks[0] : undefined}
-              title={selectedTasks.length === 1 ? undefined : `Close Out ${selectedTasks.length} Tasks`}
+              task={dialogTasks.length === 1 ? dialogTasks[0] : undefined}
+              title={dialogTasks.length === 1 ? undefined : `Close Out ${dialogTasks.length} Tasks`}
               referenceDate={referenceDate}
               busy={closingBatch}
               embedded
@@ -476,6 +549,7 @@ function TaskRow({
   return (
     <WorklistRow
       testId={`task-row-${task.id}`}
+      rowId={task.id}
       label={label}
       selected={selected}
       onToggleSelected={onToggleSelected}
@@ -697,6 +771,8 @@ export function FollowUpsSent({
   active?: boolean
 }) {
   const [sending, setSending] = useState(false)
+  const sectionRef = useRef<HTMLElement>(null)
+  const pendingFocusRef = useRef<{ orderedIds: string[]; removedIds: string[] } | null>(null)
   const mutableCases = useMemo(() => [...cases], [cases])
   const { pageRows, pagination } = usePagination(mutableCases)
   const { selectedIds: rawSelectedIds, toggle, toggleAll, clear } = useRowSelection()
@@ -706,6 +782,13 @@ export function FollowUpsSent({
     setPrevActive(active)
     if (!active && rawSelectedIds.length > 0) clear()
   }
+
+  useEffect(() => {
+    if (!active || sending || !pendingFocusRef.current) return
+    const { orderedIds, removedIds } = pendingFocusRef.current
+    pendingFocusRef.current = null
+    focusNextCheckboxOrHeading(sectionRef.current, orderedIds, removedIds, 'today-followups-heading')
+  }, [active, sending])
 
   const isSelectable = (item: ManagerCase) => item.followUp?.status === 'done' && Boolean(item.recipient)
   const selectableIds = useMemo(() => new Set(cases.filter(isSelectable).map((c) => c.booking.id)), [cases])
@@ -720,41 +803,54 @@ export function FollowUpsSent({
 
   const reflagSelected = async () => {
     if (sending || selectedCases.length === 0) return
+    const batch = selectedCases.filter((item) => Boolean(item.recipient))
+    if (batch.length === 0) return
+    const pageIdsBefore = [...pageSelectableIds]
     setSending(true)
-    const sentIds: string[] = []
+    let failure: unknown = null
     try {
-      for (const item of selectedCases) {
-        if (!item.recipient) continue
-        await postTask({
-          ...stepToTask(item.step, item.booking, referenceDate, { daysUntilDue: 0 }),
-          ownerRole: item.ownerRole,
-          ownerName: item.recipient.name,
-          managerFlaggedBy: managerName
-        })
-        sentIds.push(item.booking.id)
-      }
-      const count = sentIds.length
-      notify.success(`Follow-up sent for ${count} ${count === 1 ? 'case' : 'cases'}.`)
-      clear()
-      await onSent()
-      document.getElementById('today-followups-heading')?.focus()
-    } catch (e) {
-      if (sentIds.length > 0) {
-        toggleAll(sentIds, false)
-        await onSent()
-      }
-      const reason = e instanceof Error ? e.message : 'Could not send the follow-up. Try again.'
-      const unsent = selectedCases.length - sentIds.length
-      notify.error(
-        `Sent ${sentIds.length} ${sentIds.length === 1 ? 'follow-up' : 'follow-ups'}; ${unsent} not sent. ${reason}`
+      const { done, failed, unknown } = await runBulk(
+        batch,
+        async (item) => {
+          await postTask({
+            ...stepToTask(item.step, item.booking, referenceDate, { daysUntilDue: 0 }),
+            ownerRole: item.ownerRole,
+            ownerName: item.recipient!.name,
+            managerFlaggedBy: managerName
+          })
+        },
+        (error) => {
+          failure = error
+        }
       )
+      const doneIds = done.map((item) => item.booking.id)
+      if (doneIds.length > 0) toggleAll(doneIds, false)
+      if (doneIds.length > 0 || unknown) await onSent()
+      if (!failed) {
+        const count = doneIds.length
+        notify.success(`Follow-up sent for ${count} ${count === 1 ? 'case' : 'cases'}.`)
+        pendingFocusRef.current = { orderedIds: pageIdsBefore, removedIds: doneIds }
+      } else {
+        const reason = failure instanceof Error ? failure.message : 'Could not send the follow-up. Try again.'
+        notify.error(
+          bulkFailureMessage({
+            verb: 'Sent',
+            singular: 'follow-up',
+            plural: 'follow-ups',
+            doneCount: doneIds.length,
+            total: batch.length,
+            unknown,
+            reason: unknown ? undefined : reason
+          })
+        )
+      }
     } finally {
       setSending(false)
     }
   }
 
   return (
-    <section aria-label="Follow-ups you sent" className="flex flex-col gap-3">
+    <section ref={sectionRef} aria-label="Follow-ups you sent" className="flex flex-col gap-3">
       <ViewHeader
         title="Follow-Ups You Sent"
         headingId="today-followups-heading"
@@ -771,7 +867,10 @@ export function FollowUpsSent({
           selection={{
             allSelected,
             someSelected,
-            onToggleAll: (checked) => toggleAll(pageSelectableIds, checked)
+            disabled: sending,
+            onToggleAll: (checked) => {
+              if (!sending) toggleAll(pageSelectableIds, checked)
+            }
           }}
           footer={<Pagination {...pagination} />}
         >
@@ -780,7 +879,9 @@ export function FollowUpsSent({
               key={item.booking.id}
               item={item}
               selected={selectedIds.includes(item.booking.id)}
-              onToggleSelected={() => toggle(item.booking.id)}
+              onToggleSelected={() => {
+                if (!sending) toggle(item.booking.id)
+              }}
               onOpen={onOpen}
             />
           ))}
@@ -790,6 +891,7 @@ export function FollowUpsSent({
         <SelectionIsland
           count={selectedCases.length}
           label="Selected cases actions"
+          disabled={sending}
           onClear={() => {
             if (!sending) clear()
           }}
@@ -826,6 +928,7 @@ function FollowUpRow({
   return (
     <WorklistRow
       testId={`followup-card-${booking.id}`}
+      rowId={booking.id}
       label={`${booking.unit} · ${booking.buyer.name}`}
       selected={selected}
       onToggleSelected={onToggleSelected}
@@ -869,6 +972,7 @@ function FollowUpRow({
             blockers={blockers}
             step={
               <div className="flex flex-col items-start gap-1.5">
+                <span className="font-medium text-foreground">{documentStepLabel(step.label, step.document)}</span>
                 {followUp?.status === 'done' && followUp.result ? (
                   <p className="text-foreground">
                     <span className="text-muted-foreground">Result: </span>

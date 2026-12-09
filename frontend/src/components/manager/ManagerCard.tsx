@@ -42,6 +42,7 @@ export function ManagerCard({
   return (
     <WorklistRow
       testId={`manager-card-${booking.id}`}
+      rowId={booking.id}
       label={`${booking.unit} · ${booking.buyer.name}`}
       tourTarget={tourTarget}
       selected={selected}

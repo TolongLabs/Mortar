@@ -112,7 +112,6 @@ function renderCard(task: Task | null, alternative?: NextStep, caseSummary = sum
           alternativeStep={alternative ?? next.alternativeStep}
           openTask={task}
           onInspect={vi.fn()}
-          onSuggest={vi.fn()}
           onCreateTask={onCreateTask}
         />
       </PersonaProvider>
@@ -122,12 +121,12 @@ function renderCard(task: Task | null, alternative?: NextStep, caseSummary = sum
 }
 
 describe('ChaseCard', () => {
-  it('shows Task Open with its due date and owner, and no checkbox or action buttons, when the booking has an open task', () => {
+  it('shows Task Open with its due date and owner, keeps its checkbox for AI selection, and hides row actions when covered', () => {
     renderCard(openTask())
 
     expect(screen.getByText('Task Open')).toBeTruthy()
     expect(screen.getByText('Due 20 Sep 2026 · Tan Mei Ling')).toBeTruthy()
-    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(screen.getByRole('checkbox', { name: 'Select A-12-03 · Raymond Tan Wei Hong' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /^Create Task/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /^Ask Mortar AI Again/ })).toBeNull()
   })
@@ -206,6 +205,7 @@ describe('ChaseCard', () => {
 
     const toggle = screen.getByRole('button', { name: 'Details For A-12-03 · Raymond Tan Wei Hong' })
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect(toggle.getAttribute('aria-controls')).toBeNull()
     fireEvent.click(toggle)
     expect(
       screen
@@ -226,7 +226,7 @@ describe('ChaseCard', () => {
       expect(within(details).getByText(label)).toBeTruthy()
     expect(within(details).getByText('No Update For 8 Days')).toBeTruthy()
     expect(within(details).getByText('RM 550,000')).toBeTruthy()
-    expect(within(details).getByRole('button', { name: /^Ask Mortar AI Again/ })).toBeTruthy()
+    expect(within(details).queryByRole('button', { name: /^Ask Mortar AI Again/ })).toBeNull()
     expect(within(details).getByRole('button', { name: 'Open Case' })).toBeTruthy()
   })
 
@@ -254,7 +254,7 @@ describe('ChaseCard', () => {
     expect(screen.queryByText('Low Risk')).toBeNull()
   })
 
-  it('shows the overdue pill and the risk chip only when each earns its place', () => {
+  it('shows the overdue pill and the risk chip only when each earns its place, and clicking the pill does not toggle the row', () => {
     const caseSummary = summary({ daysSinceEvidence: 14, risk: { ...summary().risk, level: 'high' } })
     render(
       <MemoryRouter>
@@ -264,19 +264,24 @@ describe('ChaseCard', () => {
             summary={caseSummary}
             step={nextStepFor(booking(), caseSummary, NEXT_ACTION_LABELS).defaultStep}
             onInspect={vi.fn()}
-            onSuggest={vi.fn()}
             onCreateTask={vi.fn()}
           />
         </PersonaProvider>
       </MemoryRouter>
     )
 
-    expect(screen.getByText('Overdue 14 Days')).toBeTruthy()
+    const overduePill = screen.getByText('Overdue 14 Days')
+    expect(overduePill).toBeTruthy()
     expect(screen.getByText('High Risk')).toBeTruthy()
+
+    fireEvent.click(overduePill)
+    expect(
+      screen.getByRole('button', { name: 'Details For A-12-03 · Raymond Tan Wei Hong' }).getAttribute('aria-expanded')
+    ).toBe('false')
   })
 
-  it('places Ask Mortar AI Again inside Details as an underlined text button', () => {
-    const onSuggest = vi.fn()
+  it('keeps Ask Mortar AI Again off the row while retaining Use This Action inside Details', () => {
+    const onCreateTask = vi.fn()
     const next = nextStepFor(booking(), summary(), NEXT_ACTION_LABELS, jevMove('call_buyer'))
     render(
       <MemoryRouter>
@@ -287,8 +292,7 @@ describe('ChaseCard', () => {
             step={next.defaultStep}
             alternativeStep={next.alternativeStep}
             onInspect={vi.fn()}
-            onSuggest={onSuggest}
-            onCreateTask={vi.fn()}
+            onCreateTask={onCreateTask}
           />
         </PersonaProvider>
       </MemoryRouter>
@@ -297,11 +301,11 @@ describe('ChaseCard', () => {
     expect(screen.queryByRole('button', { name: /^Ask Mortar AI Again/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Details For A-12-03 · Raymond Tan Wei Hong' }))
 
-    const button = screen.getByRole('button', { name: /^Ask Mortar AI Again/ })
-    expect(button.textContent).toBe('Ask Mortar AI Again')
-    expect(button.className).toContain('underline')
-    fireEvent.click(button)
-    expect(onSuggest).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('button', { name: /^Ask Mortar AI Again/ })).toBeNull()
+    const useButton = screen.getByRole('button', { name: /^Use This Action/ })
+    expect(useButton.className).toContain('underline')
+    fireEvent.click(useButton)
+    expect(onCreateTask).toHaveBeenCalledWith(expect.objectContaining({ action: 'call_buyer' }))
   })
 
   it('keeps only the text buttons inside Details alongside identity and chevron', () => {
@@ -316,7 +320,6 @@ describe('ChaseCard', () => {
       'Quick View A-12-03: BK-9001 · Raymond Tan Wei Hong',
       'Hide Details For A-12-03 · Raymond Tan Wei Hong',
       'Use This Action For A-12-03',
-      'Ask Mortar AI Again For A-12-03',
       'Open Case'
     ])
   })
@@ -350,7 +353,6 @@ describe('ChaseCard', () => {
             summary={caseSummary}
             step={nextStepFor(booking(), caseSummary, NEXT_ACTION_LABELS).defaultStep}
             onInspect={onInspect}
-            onSuggest={vi.fn()}
             onCreateTask={vi.fn()}
           />
         </PersonaProvider>

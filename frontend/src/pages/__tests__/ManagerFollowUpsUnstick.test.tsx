@@ -26,12 +26,16 @@ vi.mock('@/lib/data', () => ({
   useSnapshot: () => ({ snapshot: data, loading: false, error: null, refresh: refreshMock }),
   useCases: () => summarizeCases(data, data.meta.referenceDate)
 }))
-vi.mock('@/lib/api', () => ({ postTask: vi.fn().mockResolvedValue({}), fetchNextAction: vi.fn() }))
+vi.mock('@/lib/api', async (importOriginal) => ({
+  ApiError: (await importOriginal<typeof import('@/lib/api')>()).ApiError,
+  postTask: vi.fn().mockResolvedValue({}),
+  fetchNextAction: vi.fn()
+}))
 vi.mock('@/components/ui/toastConfig', () => ({
   notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn() }
 }))
 
-import { postTask } from '@/lib/api'
+import { ApiError, postTask } from '@/lib/api'
 import { notify } from '@/components/ui/toastConfig'
 
 function show() {
@@ -163,6 +167,7 @@ describe('Manager follow-ups closed without an update (A39)', () => {
     expect(within(row).getAllByRole('checkbox')).toHaveLength(1)
 
     fireEvent.click(within(row).getAllByText('No Update For 15 Days')[0]!)
+    expect(within(row).getByText('Ask For The Missing Document')).toBeTruthy()
     expect(within(row).getByText(/Next Follow-Up 25 Sep 2026/)).toBeTruthy()
     for (const label of ['Stage', 'Last Update', 'Booking Value', 'Blockers', 'Next Step'])
       expect(within(row).getByText(label)).toBeTruthy()
@@ -204,9 +209,51 @@ describe('Manager follow-ups closed without an update (A39)', () => {
     expect(within(sent).getByText('Awaiting Reply')).toBeTruthy()
     expect(within(sent).queryByRole('checkbox', { name: /^Select A-12-03/ })).toBeNull()
     expect(within(sent).queryByRole('button', { name: /Request Follow-Up Again/ })).toBeNull()
+
+    const row = within(sent).getByTestId('followup-card-BK-9001')
+    fireEvent.click(within(row).getByRole('button', { name: /^Details For / }))
+    expect(within(row).getByText('Ask For The Missing Document')).toBeTruthy()
   })
 
-  it('stops on a failed second re-flag, keeps the unsent case selected and reports one sent', async () => {
+  it('stops on a failed middle re-flag of three, leaves the third untouched and keeps both selected', async () => {
+    const second = booking('BK-9002', { unit: 'A-12-04', bookingDate: '2026-09-03' })
+    const third = booking('BK-9003', { unit: 'A-12-05', bookingDate: '2026-09-03' })
+    data = snapshot({
+      bookings: [data.bookings[0]!, second, third],
+      events: [bookedEvent('BK-9001'), bookedEvent('BK-9002'), bookedEvent('BK-9003')],
+      tasks: [
+        closedFlag('BK-9001', '-1'),
+        replacement('BK-9001', '-1'),
+        closedFlag('BK-9002', '-2'),
+        replacement('BK-9002', '-2'),
+        closedFlag('BK-9003', '-3'),
+        replacement('BK-9003', '-3')
+      ],
+      nextActions: []
+    })
+    vi.mocked(postTask)
+      .mockResolvedValueOnce({} as never)
+      .mockRejectedValueOnce(new Error('Database unavailable'))
+      .mockResolvedValueOnce({} as never)
+    show()
+    fireEvent.mouseDown(screen.getByRole('tab', { name: /^Follow-Ups/ }))
+    const sent = screen.getByRole('region', { name: 'Follow-ups you sent' })
+
+    fireEvent.click(within(sent).getByRole('checkbox', { name: 'Select A-12-03 · Raymond Tan Wei Hong' }))
+    fireEvent.click(within(sent).getByRole('checkbox', { name: 'Select A-12-04 · Raymond Tan Wei Hong' }))
+    fireEvent.click(within(sent).getByRole('checkbox', { name: 'Select A-12-05 · Raymond Tan Wei Hong' }))
+    fireEvent.click(within(sent).getByRole('button', { name: 'Request Follow-Up Again' }))
+
+    await waitFor(() =>
+      expect(notify.error).toHaveBeenCalledWith(expect.stringContaining('Sent 1 follow-up; 2 not sent.'))
+    )
+    expect(postTask).toHaveBeenCalledTimes(2)
+    expect(within(sent).getByTestId('followup-card-BK-9001').getAttribute('data-state')).toBeNull()
+    expect(within(sent).getByTestId('followup-card-BK-9002').getAttribute('data-state')).toBe('selected')
+    expect(within(sent).getByTestId('followup-card-BK-9003').getAttribute('data-state')).toBe('selected')
+  })
+
+  it('runs Request Follow-Up Again sequentially, disables checkboxes while sending, and handles timeout ambiguity', async () => {
     const second = booking('BK-9002', { unit: 'A-12-04', bookingDate: '2026-09-03' })
     data = snapshot({
       bookings: [data.bookings[0]!, second],
@@ -219,9 +266,13 @@ describe('Manager follow-ups closed without an update (A39)', () => {
       ],
       nextActions: []
     })
+    let resolveFirst!: () => void
+    const first = new Promise<void>((resolve) => {
+      resolveFirst = resolve
+    })
     vi.mocked(postTask)
-      .mockResolvedValueOnce({} as never)
-      .mockRejectedValueOnce(new Error('Network error'))
+      .mockReturnValueOnce(first as never)
+      .mockRejectedValueOnce(new ApiError('Could Not Reach The Server. Try Again.', null))
     show()
     fireEvent.mouseDown(screen.getByRole('tab', { name: /^Follow-Ups/ }))
     const sent = screen.getByRole('region', { name: 'Follow-ups you sent' })
@@ -230,8 +281,16 @@ describe('Manager follow-ups closed without an update (A39)', () => {
     fireEvent.click(within(sent).getByRole('checkbox', { name: 'Select A-12-04 · Raymond Tan Wei Hong' }))
     fireEvent.click(within(sent).getByRole('button', { name: 'Request Follow-Up Again' }))
 
-    await waitFor(() =>
-      expect(notify.error).toHaveBeenCalledWith(expect.stringContaining('Sent 1 follow-up; 1 not sent.'))
+    await waitFor(() => expect(postTask).toHaveBeenCalledTimes(1))
+    expect(
+      (within(sent).getByRole('checkbox', { name: 'Select A-12-04 · Raymond Tan Wei Hong' }) as HTMLButtonElement)
+        .disabled
+    ).toBe(true)
+
+    resolveFirst()
+    await waitFor(() => expect(refreshMock).toHaveBeenCalledTimes(1))
+    expect(notify.error).toHaveBeenCalledWith(
+      'Sent 1 follow-up; the last one may or may not have gone through. Check it before trying again.'
     )
     expect(within(sent).getByTestId('followup-card-BK-9001').getAttribute('data-state')).toBeNull()
     expect(within(sent).getByTestId('followup-card-BK-9002').getAttribute('data-state')).toBe('selected')

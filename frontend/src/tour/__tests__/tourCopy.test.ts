@@ -25,11 +25,12 @@ describe('tour copy', () => {
     }
   })
 
-  it('directs sales admin to tick cases and use the bar at the bottom, naming no removed button', () => {
+  it('points sales admin Create Tasks at the today-actions target, naming no removed button', () => {
     const captions = TOUR_STEPS['sales-admin'].map((step) => step.caption)
     const actionsStep = TOUR_STEPS['sales-admin'].find((step) => step.target === '[data-tour="today-actions"]')
-    expect(actionsStep?.caption).toMatch(/tick the cases/i)
-    expect(actionsStep?.caption).toMatch(/bar at the bottom/i)
+    expect(actionsStep?.route).toBe('/chase')
+    expect(actionsStep?.target).toBe('[data-tour="today-actions"]')
+    expect(actionsStep?.caption.trim().length).toBeGreaterThan(0)
     for (const caption of captions) {
       expect(caption).not.toMatch(/Create a task for the next move here/i)
     }

@@ -6,8 +6,7 @@
  * reason, with the generic "No Update For N Days" set quietly when it is the
  * only one), and what to do next (the rule-based step from `ballInCourt` and
  * the desk that owns it). Every fact, every blocker, Mortar AI's alternative
- * when it differs, Ask Mortar AI Again and Open Case sit one click away under
- * Details.
+ * when it differs and Open Case sit one click away under Details.
  *
  * Create Tasks and Ask Mortar AI Again run from the bulk-action island rather
  * than inside the row. When Mortar AI's cached answer names a different move,
@@ -21,7 +20,6 @@ import { RiskChip, STAGE_LABELS, formatDate, formatRm } from '@/components/case'
 import { DESK_LABELS, DESK_OF_ROLE, RoleLabel } from '@/components/people/RoleLabel'
 import type { NextStep } from '@/components/case/nextStep'
 import { StatusPill } from '@/components/ui/status-pill'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { ReadingsToReviewLink } from '@/components/bookings/MessagesPanel'
 import { blockerIcon, documentStepLabel } from './chase'
 import { headlineBlocker } from './today'
@@ -45,11 +43,9 @@ export function ChaseCard({
   alternativeStep,
   openTask = null,
   otherOpen = 0,
-  suggesting,
   creating,
   readingsToReview,
   onInspect,
-  onSuggest,
   onCreateTask
 }: {
   booking: Booking
@@ -64,7 +60,6 @@ export function ChaseCard({
   otherOpen?: number
   selected?: boolean
   onToggleSelected?: () => void
-  suggesting?: boolean
   creating?: boolean
   /** Mortar AI readings of this case still waiting for review. */
   readingsToReview?: number
@@ -73,7 +68,6 @@ export function ChaseCard({
   quickViewTarget?: string
   /** Opens the case's case panel over the worklist. */
   onInspect: () => void
-  onSuggest: () => void
   /** Raises the task for the step the person picked. */
   onCreateTask: (step: NextStep) => void
 }) {
@@ -85,12 +79,13 @@ export function ChaseCard({
   return (
     <WorklistRow
       testId={`chase-card-${booking.id}`}
+      rowId={booking.id}
       label={`${booking.unit} · ${booking.buyer.name}`}
       tourTarget={tourTarget}
       checkboxTourTarget={actionsTarget}
       selected={selected}
       onToggleSelected={onToggleSelected}
-      selectable={!openTask}
+      selectable
       expanded={expanded}
       onToggleExpanded={() => setExpanded((v) => !v)}
       identity={<RowIdentity booking={booking} onInspect={onInspect} tourTarget={quickViewTarget} />}
@@ -173,24 +168,6 @@ export function ChaseCard({
                     </button>
                   </p>
                 ) : null}
-                <TooltipProvider delayDuration={300}>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <button
-                        type="button"
-                        aria-label={`Ask Mortar AI Again For ${booking.unit}`}
-                        disabled={suggesting}
-                        onClick={onSuggest}
-                        className={TEXT_LINK_BUTTON}
-                      >
-                        {suggesting ? 'Asking Mortar AI…' : 'Ask Mortar AI Again'}
-                      </button>
-                    </TooltipTrigger>
-                    <TooltipContent side="top">
-                      {suggesting ? 'Asking Mortar AI…' : 'Ask Mortar AI again. Mortar AI checked earlier.'}
-                    </TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
                 <button type="button" onClick={onInspect} className={TEXT_LINK_BUTTON}>
                   Open Case
                 </button>

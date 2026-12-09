@@ -3,7 +3,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { profileFor, type Booking, type CaseSummary, type Task } from '@mortar/core'
 import { YourTasks } from '@/components/chase/TodayRail'
-import type { TaskCloseOut } from '@/lib/api'
+import { ApiError, type TaskCloseOut } from '@/lib/api'
 import { booking as makeBooking, stalledCase } from '@/pages/__tests__/mockSnapshot'
 
 // The close-out's date field opens inline: Radix's popover positioning stalls jsdom (see inlinePopover).
@@ -52,6 +52,7 @@ function renderTasks(
     bookings?: ReadonlyMap<string, Booking>
     cases?: ReadonlyMap<string, CaseSummary>
     mineOnly?: boolean
+    onRefresh?: () => Promise<void> | void
   }
 ) {
   const profile = profileFor(profileId)!
@@ -70,6 +71,7 @@ function renderTasks(
               referenceDate="2026-09-18"
               completing={new Set()}
               onComplete={onComplete}
+              onRefresh={options?.onRefresh}
               bookings={options?.bookings}
               cases={options?.cases}
             />
@@ -263,11 +265,16 @@ describe('YourTasks', () => {
     ).toEqual([`Hide Details For BK-9001 · ${t.title}`])
   })
 
-  it('closes two selected tasks sequentially with the one close-out and clears selection', async () => {
-    const onComplete = vi.fn(async () => true)
+  it('closes two selected tasks sequentially without overlap, disables list checkboxes while saving, and focuses heading', async () => {
+    let resolveFirst!: (ok: boolean) => void
+    const first = new Promise<boolean>((resolve) => {
+      resolveFirst = resolve
+    })
+    const onComplete = vi.fn().mockReturnValueOnce(first).mockResolvedValueOnce(true)
+    const onRefresh = vi.fn().mockResolvedValue(undefined)
     const t1 = task({ id: 'TASK-1', title: 'First Task', dueOn: '2026-09-18' })
     const t2 = task({ id: 'TASK-2', bookingId: 'BK-0040', title: 'Second Task', dueOn: '2026-09-19' })
-    renderTasks([t1, t2], onComplete)
+    renderTasks([t1, t2], onComplete, 'sales-nurul-aina', { onRefresh })
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-9001 · First Task' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-0040 · Second Task' }))
@@ -279,21 +286,52 @@ describe('YourTasks', () => {
     fireEvent.click(within(dialog).getByRole('radio', { name: 'Recorded An Update' }))
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close Task' }))
 
+    await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1))
+    expect(
+      (screen.getByRole('checkbox', { name: 'Select BK-0040 · Second Task', hidden: true }) as HTMLButtonElement)
+        .disabled
+    ).toBe(true)
+    expect((screen.getByRole('button', { name: 'Clear Selection', hidden: true }) as HTMLButtonElement).disabled).toBe(
+      true
+    )
+
+    resolveFirst(true)
     await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(2))
     expect(onComplete).toHaveBeenNthCalledWith(1, t1, { result: 'Called both buyers' })
     expect(onComplete).toHaveBeenNthCalledWith(2, t2, { result: 'Called both buyers' })
+    await waitFor(() => expect(onRefresh).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(screen.queryByRole('region', { name: 'Selected tasks actions' })).toBeNull()
+    expect(document.activeElement).toBe(document.getElementById('today-tasks-heading'))
   })
 
-  it('stops on a failed second task, keeps it selected and reports how many closed', async () => {
-    const onComplete = vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+  it('focuses the next surviving checkbox after completing an earlier task', async () => {
+    const onComplete = vi.fn(async () => true)
     const t1 = task({ id: 'TASK-1', title: 'First Task', dueOn: '2026-09-18' })
     const t2 = task({ id: 'TASK-2', bookingId: 'BK-0040', title: 'Second Task', dueOn: '2026-09-19' })
     renderTasks([t1, t2], onComplete)
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-9001 · First Task' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Complete Tasks' }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText('What Happened'), { target: { value: 'Done' } })
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Recorded An Update' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close Task' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: 'Select BK-0040 · Second Task' }))
+  })
+
+  it('stops on a failed middle task of three, leaves the third untouched and keeps both selected', async () => {
+    const onComplete = vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+    const t1 = task({ id: 'TASK-1', title: 'First Task', dueOn: '2026-09-18' })
+    const t2 = task({ id: 'TASK-2', bookingId: 'BK-0040', title: 'Second Task', dueOn: '2026-09-19' })
+    const t3 = task({ id: 'TASK-3', bookingId: 'BK-0041', title: 'Third Task', dueOn: '2026-09-20' })
+    renderTasks([t1, t2, t3], onComplete)
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-9001 · First Task' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-0040 · Second Task' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-0041 · Third Task' }))
     fireEvent.click(screen.getByRole('button', { name: 'Complete Tasks' }))
 
     const dialog = screen.getByRole('dialog')
@@ -301,9 +339,86 @@ describe('YourTasks', () => {
     fireEvent.click(within(dialog).getByRole('radio', { name: 'Recorded An Update' }))
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close Task' }))
 
-    await waitFor(() => expect(notify.error).toHaveBeenCalledWith('Closed 1 task; 1 not closed.'))
+    await waitFor(() => expect(notify.error).toHaveBeenCalledWith('Closed 1 task; 2 not closed.'))
+    expect(onComplete).toHaveBeenCalledTimes(2)
     expect(screen.getByTestId('task-row-TASK-1').getAttribute('data-state')).toBeNull()
     expect(screen.getByTestId('task-row-TASK-2').getAttribute('data-state')).toBe('selected')
+    expect(screen.getByTestId('task-row-TASK-3').getAttribute('data-state')).toBe('selected')
+  })
+
+  it('refreshes and asks the user to check on an ambiguous timeout error', async () => {
+    const onComplete = vi
+      .fn()
+      .mockResolvedValueOnce(true)
+      .mockRejectedValueOnce(new ApiError('Took Too Long, Try Again.', null))
+    const onRefresh = vi.fn().mockResolvedValue(undefined)
+    const t1 = task({ id: 'TASK-1', title: 'First Task', dueOn: '2026-09-18' })
+    const t2 = task({ id: 'TASK-2', bookingId: 'BK-0040', title: 'Second Task', dueOn: '2026-09-19' })
+    const t3 = task({ id: 'TASK-3', bookingId: 'BK-0041', title: 'Third Task', dueOn: '2026-09-20' })
+    renderTasks([t1, t2, t3], onComplete, 'sales-nurul-aina', { onRefresh })
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-9001 · First Task' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-0040 · Second Task' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-0041 · Third Task' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Complete Tasks' }))
+
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText('What Happened'), { target: { value: 'Follow up done' } })
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Recorded An Update' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close Task' }))
+
+    await waitFor(() => expect(onRefresh).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(notify.error).toHaveBeenCalledWith(
+      'Closed 1 task; the last one may or may not have gone through, and 1 not tried. Check it before trying again.'
+    )
+    expect(screen.getByTestId('task-row-TASK-1').getAttribute('data-state')).toBeNull()
+    expect(screen.getByTestId('task-row-TASK-2').getAttribute('data-state')).toBe('selected')
+    expect(screen.getByTestId('task-row-TASK-3').getAttribute('data-state')).toBe('selected')
+  })
+
+  it('does not reopen Complete Tasks for another task after the open dialog task is refreshed away', () => {
+    const profile = profileFor('sales-nurul-aina')!
+    const t1 = task({ id: 'TASK-1', title: 'First Task', dueOn: '2026-09-18' })
+    const t2 = task({ id: 'TASK-2', bookingId: 'BK-0040', title: 'Second Task', dueOn: '2026-09-19' })
+    const onComplete = vi.fn(async () => true)
+    const view = render(
+      <MemoryRouter initialEntries={['/']}>
+        <YourTasks
+          mine={[t1, t2]}
+          everyone={[t1, t2]}
+          mineOnly
+          onMineOnly={vi.fn()}
+          profile={profile}
+          referenceDate="2026-09-18"
+          completing={new Set()}
+          onComplete={onComplete}
+        />
+      </MemoryRouter>
+    )
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-9001 · First Task' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Complete Tasks' }))
+    expect(screen.getByRole('dialog')).toBeTruthy()
+
+    view.rerender(
+      <MemoryRouter initialEntries={['/']}>
+        <YourTasks
+          mine={[t2]}
+          everyone={[t2]}
+          mineOnly
+          onMineOnly={vi.fn()}
+          profile={profile}
+          referenceDate="2026-09-18"
+          completing={new Set()}
+          onComplete={onComplete}
+        />
+      </MemoryRouter>
+    )
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-0040 · Second Task' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('pages 16 tasks at 15 per page with the bar', () => {

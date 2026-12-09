@@ -16,7 +16,7 @@
  * as one muted line. Clicking the unit and buyer opens the same case panel a
  * row opens on the ledger.
  */
-import { useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+import { useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import {
   AlertTriangle,
   Banknote,
@@ -38,7 +38,14 @@ import { PageHeaderCard } from '@/components/layout/PageHeaderCard'
 import { Button } from '@/components/ui/button'
 import { Pagination, usePagination } from '@/components/ui/Pagination'
 import { RefreshErrorBanner } from '@/components/ui/RefreshErrorBanner'
-import { SelectionIsland, useRowSelection } from '@/components/ui/RowSelection'
+import {
+  IslandAction,
+  SelectionIsland,
+  bulkFailureMessage,
+  focusNextCheckboxOrHeading,
+  runBulk,
+  useRowSelection
+} from '@/components/ui/RowSelection'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -68,8 +75,8 @@ import {
 } from '@/components/chase/today'
 import { ManagerCard } from '@/components/manager/ManagerCard'
 import { managerQueue } from '@/components/manager/managerQueue'
-import { NEXT_ACTION_LABELS } from '@/components/chase/chase'
-import { formatDate, formatRm, formatRmCompact } from '@/components/case'
+import { NEXT_ACTION_LABELS, ownerName as resolveOwnerName } from '@/components/chase/chase'
+import { formatRm, formatRmCompact } from '@/components/case'
 import { nextStepFor, stepToTask, type NextStep } from '@/components/case/nextStep'
 import { PERSONA_DESK_ROLE, usePersona } from '@/lib/persona'
 
@@ -120,12 +127,13 @@ function AdminToday() {
   const [mineOnly, setMineOnly] = useState(true)
   const [inspecting, setInspecting] = useState<string | null>(null)
   const [live, setLive] = useState<Record<string, NextActionSuggestion>>({})
-  const [suggesting, setSuggesting] = useState<ReadonlySet<string>>(new Set())
   const [creating, setCreating] = useState<ReadonlySet<string>>(new Set())
   const [completing, setCompleting] = useState<ReadonlySet<string>>(new Set())
   const [sendingTasks, setSendingTasks] = useState(false)
   const [suggestingSelected, setSuggestingSelected] = useState(false)
   const bulkBusy = sendingTasks || suggestingSelected
+  const actionsSectionRef = useRef<HTMLElement>(null)
+  const pendingFocusRef = useRef<{ orderedIds: string[]; removedIds: string[] } | null>(null)
 
   const bookings = useMemo(() => new Map((snapshot?.bookings ?? []).map((b) => [b.id, b])), [snapshot])
   const caseMap = useMemo(() => new Map(cases.map((c) => [c.bookingId, c])), [cases])
@@ -233,10 +241,7 @@ function AdminToday() {
     return map
   }, [actionRows, bookings, steps, openTasksByBooking])
 
-  const selectableIds = useMemo(
-    () => new Set(actionRows.filter((c) => coverMap.get(c.bookingId)?.openTask === null).map((c) => c.bookingId)),
-    [actionRows, coverMap]
-  )
+  const selectableIds = useMemo(() => new Set(actionRows.map((c) => c.bookingId)), [actionRows])
   const selectedIds = useMemo(
     () => rawSelectedIds.filter((id) => selectableIds.has(id)),
     [rawSelectedIds, selectableIds]
@@ -245,15 +250,29 @@ function AdminToday() {
     () => actionRows.filter((c) => selectedIds.includes(c.bookingId)),
     [actionRows, selectedIds]
   )
-  const pageSelectableIds = useMemo(
-    () => actionPageRows.filter((c) => coverMap.get(c.bookingId)?.openTask === null).map((c) => c.bookingId),
-    [actionPageRows, coverMap]
+  const anySelectedCovered = useMemo(
+    () => selectedActions.some((c) => coverMap.get(c.bookingId)?.openTask !== null),
+    [selectedActions, coverMap]
   )
+  const pageSelectableIds = useMemo(() => actionPageRows.map((c) => c.bookingId), [actionPageRows])
   const allPageSelected = pageSelectableIds.length > 0 && pageSelectableIds.every((id) => selectedIds.includes(id))
   const somePageSelected = !allPageSelected && pageSelectableIds.some((id) => selectedIds.includes(id))
   const firstSelectableId = pageSelectableIds[0] ?? null
 
+  const latestActionsRef = useRef({ snapshot, bookings, steps, coverMap, selectableIds, suggestions })
+  useEffect(() => {
+    latestActionsRef.current = { snapshot, bookings, steps, coverMap, selectableIds, suggestions }
+  })
+
+  useEffect(() => {
+    if (view !== 'actions' || bulkBusy || !pendingFocusRef.current) return
+    const { orderedIds, removedIds } = pendingFocusRef.current
+    pendingFocusRef.current = null
+    focusNextCheckboxOrHeading(actionsSectionRef.current, orderedIds, removedIds, 'today-queue-heading')
+  }, [view, bulkBusy])
+
   const applyFilters = (risk: 'all' | RiskLevel, owner: 'all' | OwnerRole) => {
+    pendingFocusRef.current = null
     setRiskFilter(risk)
     setOwnerFilter(owner)
     actionPagination.onPageChange(1)
@@ -261,6 +280,7 @@ function AdminToday() {
   }
 
   const switchView = (next: AdminView) => {
+    pendingFocusRef.current = null
     setView(next)
     clear()
   }
@@ -317,25 +337,12 @@ function AdminToday() {
       return next
     })
 
-  const suggest = async (bookingId: string) => {
-    setFlag(setSuggesting, bookingId, true)
-    try {
-      const suggestion = await fetchNextAction(bookingId)
-      setLive((prev) => ({ ...prev, [bookingId]: suggestion }))
-      if (suggestion.meta.source === 'unavailable')
-        notify.warning('Mortar AI could not check. The usual next step is shown.')
-    } catch (e) {
-      notify.error(e instanceof Error ? e.message : 'Could not reach Mortar AI. Try again.')
-    } finally {
-      setFlag(setSuggesting, bookingId, false)
-    }
-  }
-
   /** Raises whichever step the person picked from the expanded alternative action. */
   const createTask = async (bookingId: string, step: NextStep) => {
     const booking = bookings.get(bookingId)
     if (!booking || !snapshot) return
     if (openTasks.some((task) => matchesSuggestedTask(task, booking, step))) return
+    const pageIdsBefore = [...pageSelectableIds]
     setFlag(setCreating, bookingId, true)
     try {
       await postTask(
@@ -346,7 +353,7 @@ function AdminToday() {
       )
       notify.success(`Task created for ${bookingId}: ${step.label}`)
       await refresh()
-      document.getElementById('today-queue-heading')?.focus()
+      focusNextCheckboxOrHeading(actionsSectionRef.current, pageIdsBefore, [bookingId], 'today-queue-heading')
     } catch (e) {
       notify.error(e instanceof Error ? e.message : 'Could Not Create The Task. Try Again.')
     } finally {
@@ -355,41 +362,78 @@ function AdminToday() {
   }
 
   const createSelected = async () => {
-    if (bulkBusy || selectedActions.length === 0 || !snapshot) return
-    setSendingTasks(true)
-    const createdIds: string[] = []
-    try {
-      for (const summary of selectedActions) {
+    if (bulkBusy || anySelectedCovered || selectedActions.length === 0 || !snapshot) return
+    const batch = selectedActions
+      .map((summary) => {
         const booking = bookings.get(summary.bookingId)
         const step = steps.get(summary.bookingId)?.defaultStep
-        if (!booking || !step) continue
-        if (openTasks.some((task) => matchesSuggestedTask(task, booking, step))) {
-          createdIds.push(summary.bookingId)
-          continue
+        if (!booking || !step) return null
+        return {
+          bookingId: summary.bookingId,
+          booking,
+          step,
+          recipient: resolveOwnerName(step.ownerRole, booking)
         }
-        await postTask(
-          stepToTask(step, booking, snapshot.meta.referenceDate, {
-            daysUntilDue: 0,
-            origin: suggestions.get(summary.bookingId)?.action.value === step.action ? 'jev' : 'staff'
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null)
+    if (batch.length === 0) return
+    const pageIdsBefore = [...pageSelectableIds]
+    setSendingTasks(true)
+    let failure: unknown = null
+    try {
+      const { done, failed, unknown } = await runBulk(
+        batch,
+        async (item) => {
+          const latest = latestActionsRef.current
+          const latestBooking = latest.bookings.get(item.bookingId)
+          const latestStep = latest.steps.get(item.bookingId)?.defaultStep
+          const latestCover = latest.coverMap.get(item.bookingId)
+          const latestSnapshot = latest.snapshot
+          if (
+            !latestSnapshot ||
+            !latest.selectableIds.has(item.bookingId) ||
+            !latestBooking ||
+            !latestStep ||
+            latestCover?.openTask !== null ||
+            latestStep.action !== item.step.action ||
+            latestStep.ownerRole !== item.step.ownerRole ||
+            latestStep.document !== item.step.document ||
+            latestStep.label !== item.step.label ||
+            resolveOwnerName(latestStep.ownerRole, latestBooking) !== item.recipient
+          ) {
+            throw new Error('This case changed while saving. Check its current step before trying again.')
+          }
+          await postTask(
+            stepToTask(item.step, item.booking, latestSnapshot.meta.referenceDate, {
+              daysUntilDue: 0,
+              origin: latest.suggestions.get(item.bookingId)?.action.value === item.step.action ? 'jev' : 'staff'
+            })
+          )
+        },
+        (error) => {
+          failure = error
+        }
+      )
+      const doneIds = done.map((item) => item.bookingId)
+      if (doneIds.length > 0) toggleAll(doneIds, false)
+      if (doneIds.length > 0 || unknown) await refresh()
+      if (!failed) {
+        notify.success(`Created ${doneIds.length} ${doneIds.length === 1 ? 'task' : 'tasks'}.`)
+        pendingFocusRef.current = { orderedIds: pageIdsBefore, removedIds: doneIds }
+      } else {
+        const reason = failure instanceof Error ? failure.message : 'Could Not Create The Task. Try Again.'
+        notify.error(
+          bulkFailureMessage({
+            verb: 'Created',
+            singular: 'task',
+            plural: 'tasks',
+            doneCount: doneIds.length,
+            total: batch.length,
+            unknown,
+            reason: unknown ? undefined : reason
           })
         )
-        createdIds.push(summary.bookingId)
       }
-      const count = createdIds.length
-      notify.success(`Created ${count} ${count === 1 ? 'task' : 'tasks'}.`)
-      clear()
-      await refresh()
-      document.getElementById('today-queue-heading')?.focus()
-    } catch (e) {
-      if (createdIds.length > 0) {
-        toggleAll(createdIds, false)
-        await refresh()
-      }
-      const reason = e instanceof Error ? e.message : 'Could Not Create The Task. Try Again.'
-      const unsent = selectedActions.length - createdIds.length
-      notify.error(
-        `Created ${createdIds.length} ${createdIds.length === 1 ? 'task' : 'tasks'}; ${unsent} not created. ${reason}`
-      )
     } finally {
       setSendingTasks(false)
     }
@@ -397,48 +441,51 @@ function AdminToday() {
 
   const suggestSelected = async () => {
     if (bulkBusy || selectedActions.length === 0) return
+    const batch = [...selectedActions]
     setSuggestingSelected(true)
-    const checkedIds: string[] = []
+    let failure: unknown = null
     try {
-      for (const summary of selectedActions) {
-        setFlag(setSuggesting, summary.bookingId, true)
-        try {
+      const { done, failed, unknown } = await runBulk(
+        batch,
+        async (summary) => {
           const suggestion = await fetchNextAction(summary.bookingId)
+          if (suggestion.meta.source === 'unavailable') {
+            throw new Error('Mortar AI could not check. The usual next step is shown.')
+          }
           setLive((prev) => ({ ...prev, [summary.bookingId]: suggestion }))
-          if (suggestion.meta.source === 'unavailable')
-            notify.warning('Mortar AI could not check. The usual next step is shown.')
-          checkedIds.push(summary.bookingId)
-        } finally {
-          setFlag(setSuggesting, summary.bookingId, false)
+        },
+        (error) => {
+          failure = error
         }
-      }
-    } catch (e) {
-      if (checkedIds.length > 0) toggleAll(checkedIds, false)
-      const reason = e instanceof Error ? e.message : 'Could not reach Mortar AI. Try again.'
-      const unchecked = selectedActions.length - checkedIds.length
-      notify.error(
-        `Checked ${checkedIds.length} ${checkedIds.length === 1 ? 'case' : 'cases'}; ${unchecked} not checked. ${reason}`
       )
+      const doneIds = done.map((item) => item.bookingId)
+      if (failed && doneIds.length > 0) toggleAll(doneIds, false)
+      if (doneIds.length > 0 || unknown) await refresh()
+      if (failed) {
+        const reason = failure instanceof Error ? failure.message : 'Could not reach Mortar AI. Try again.'
+        notify.error(
+          bulkFailureMessage({
+            verb: 'Checked',
+            singular: 'case',
+            plural: 'cases',
+            doneCount: doneIds.length,
+            total: batch.length,
+            unknown,
+            reason: unknown ? undefined : reason
+          })
+        )
+      }
     } finally {
       setSuggestingSelected(false)
     }
   }
 
-  /** `true` once the task is closed, even if the refresh after it fails, so its close-out goes. */
+  /** Closes one task; throws on error so `YourTasks` handles batch retry and ambiguous writes. */
   const completeTask = async (task: Task, closeOut: TaskCloseOut): Promise<boolean> => {
     setFlag(setCompleting, task.id, true)
     try {
       await updateTask(task.id, 'done', closeOut)
-      notify.success(
-        closeOut.followUpOn
-          ? `Completed: ${task.title}. Follow-up due ${formatDate(closeOut.followUpOn)}.`
-          : `Completed: ${task.title}`
-      )
-      await refresh()
       return true
-    } catch (e) {
-      notify.error(e instanceof Error ? e.message : 'Could Not Complete The Task. Try Again.')
-      return false
     } finally {
       setFlag(setCompleting, task.id, false)
     }
@@ -495,7 +542,7 @@ function AdminToday() {
         ]}
         panels={{
           actions: (
-            <section aria-label="Work queue" className="flex flex-col gap-3">
+            <section ref={actionsSectionRef} aria-label="Work queue" className="flex flex-col gap-3">
               <ViewHeader
                 title="Recommended Actions"
                 headingId="today-queue-heading"
@@ -550,7 +597,10 @@ function AdminToday() {
                   selection={{
                     allSelected: allPageSelected,
                     someSelected: somePageSelected,
-                    onToggleAll: (checked) => toggleAll(pageSelectableIds, checked)
+                    disabled: bulkBusy,
+                    onToggleAll: (checked) => {
+                      if (!bulkBusy) toggleAll(pageSelectableIds, checked)
+                    }
                   }}
                   footer={<Pagination {...actionPagination} />}
                 >
@@ -566,17 +616,17 @@ function AdminToday() {
                         actionsTarget={summary.bookingId === firstSelectableId ? 'today-actions' : undefined}
                         quickViewTarget={i === 0 ? 'today-quick-view' : undefined}
                         selected={selectedIds.includes(summary.bookingId)}
-                        onToggleSelected={() => toggle(summary.bookingId)}
+                        onToggleSelected={() => {
+                          if (!bulkBusy) toggle(summary.bookingId)
+                        }}
                         booking={booking}
                         summary={summary}
                         step={next.defaultStep}
                         alternativeStep={next.alternativeStep}
                         {...cover}
-                        suggesting={suggesting.has(summary.bookingId)}
                         creating={creating.has(summary.bookingId)}
                         readingsToReview={readings.get(summary.bookingId)}
                         onInspect={() => setInspecting(summary.bookingId)}
-                        onSuggest={() => void suggest(summary.bookingId)}
                         onCreateTask={(step) => void createTask(summary.bookingId, step)}
                       />
                     )
@@ -587,20 +637,20 @@ function AdminToday() {
                 <SelectionIsland
                   count={selectedActions.length}
                   label="Selected cases actions"
+                  disabled={bulkBusy}
                   onClear={() => {
                     if (!bulkBusy) clear()
                   }}
                 >
-                  <Button
+                  <IslandAction
                     type="button"
-                    size="sm"
-                    variant="secondary"
                     disabled={bulkBusy}
+                    disabledReason={anySelectedCovered ? 'Only For Cases With No Open Task For This Step' : undefined}
                     onClick={() => void createSelected()}
                   >
                     <Plus aria-hidden="true" />
                     {sendingTasks ? 'Creating…' : 'Create Tasks'}
-                  </Button>
+                  </IslandAction>
                   <Button
                     type="button"
                     size="sm"
@@ -625,6 +675,7 @@ function AdminToday() {
               referenceDate={snapshot?.meta.referenceDate ?? ''}
               completing={completing}
               onComplete={completeTask}
+              onRefresh={refresh}
               bookings={bookings}
               cases={caseMap}
               active={view === 'tasks'}
@@ -672,6 +723,8 @@ function ManagerToday() {
   const [view, setView] = useState<ManagerView>('decisions')
   const [inspecting, setInspecting] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
+  const decisionsSectionRef = useRef<HTMLElement>(null)
+  const pendingFocusRef = useRef<{ orderedIds: string[]; removedIds: string[] } | null>(null)
 
   const queue = useMemo(
     () => (snapshot ? managerQueue(snapshot, cases) : { decisions: [], sent: [] }),
@@ -712,7 +765,15 @@ function ManagerToday() {
   const allPageSelected = pageSelectableIds.length > 0 && pageSelectableIds.every((id) => selectedIds.includes(id))
   const somePageSelected = !allPageSelected && pageSelectableIds.some((id) => selectedIds.includes(id))
 
+  useEffect(() => {
+    if (view !== 'decisions' || sending || !pendingFocusRef.current) return
+    const { orderedIds, removedIds } = pendingFocusRef.current
+    pendingFocusRef.current = null
+    focusNextCheckboxOrHeading(decisionsSectionRef.current, orderedIds, removedIds, 'today-queue-heading')
+  }, [view, sending])
+
   const applyFilters = (risk: 'all' | RiskLevel, desk: 'all' | OwnerRole) => {
+    pendingFocusRef.current = null
     setRiskFilter(risk)
     setDeskFilter(desk)
     decisionPagination.onPageChange(1)
@@ -720,40 +781,55 @@ function ManagerToday() {
   }
 
   const switchView = (next: ManagerView) => {
+    pendingFocusRef.current = null
     setView(next)
     clear()
   }
 
   const sendSelected = async () => {
     if (sending || selectedDecisions.length === 0 || !snapshot) return
+    const batch = selectedDecisions.filter((item) => Boolean(item.recipient))
+    if (batch.length === 0) return
+    const pageIdsBefore = [...pageSelectableIds]
+    const referenceDate = snapshot.meta.referenceDate
     setSending(true)
-    const sentIds: string[] = []
+    let failure: unknown = null
     try {
-      for (const item of selectedDecisions) {
-        if (!item.recipient) continue
-        await postTask({
-          ...stepToTask(item.step, item.booking, snapshot.meta.referenceDate, { daysUntilDue: 0 }),
-          ownerRole: item.ownerRole,
-          ownerName: item.recipient.name,
-          managerFlaggedBy: profile.name
-        })
-        sentIds.push(item.booking.id)
-      }
-      const count = sentIds.length
-      notify.success(`Follow-up sent for ${count} ${count === 1 ? 'case' : 'cases'}.`)
-      clear()
-      await refresh()
-      document.getElementById('today-queue-heading')?.focus()
-    } catch (e) {
-      if (sentIds.length > 0) {
-        toggleAll(sentIds, false)
-        await refresh()
-      }
-      const reason = e instanceof Error ? e.message : 'Could not send the follow-up. Try again.'
-      const unsent = selectedDecisions.length - sentIds.length
-      notify.error(
-        `Sent ${sentIds.length} ${sentIds.length === 1 ? 'follow-up' : 'follow-ups'}; ${unsent} not sent. ${reason}`
+      const { done, failed, unknown } = await runBulk(
+        batch,
+        async (item) => {
+          await postTask({
+            ...stepToTask(item.step, item.booking, referenceDate, { daysUntilDue: 0 }),
+            ownerRole: item.ownerRole,
+            ownerName: item.recipient!.name,
+            managerFlaggedBy: profile.name
+          })
+        },
+        (error) => {
+          failure = error
+        }
       )
+      const doneIds = done.map((item) => item.booking.id)
+      if (doneIds.length > 0) toggleAll(doneIds, false)
+      if (doneIds.length > 0 || unknown) await refresh()
+      if (!failed) {
+        const count = doneIds.length
+        notify.success(`Follow-up sent for ${count} ${count === 1 ? 'case' : 'cases'}.`)
+        pendingFocusRef.current = { orderedIds: pageIdsBefore, removedIds: doneIds }
+      } else {
+        const reason = failure instanceof Error ? failure.message : 'Could not send the follow-up. Try again.'
+        notify.error(
+          bulkFailureMessage({
+            verb: 'Sent',
+            singular: 'follow-up',
+            plural: 'follow-ups',
+            doneCount: doneIds.length,
+            total: batch.length,
+            unknown,
+            reason: unknown ? undefined : reason
+          })
+        )
+      }
     } finally {
       setSending(false)
     }
@@ -810,7 +886,7 @@ function ManagerToday() {
         ]}
         panels={{
           decisions: (
-            <section aria-label="Work queue" className="flex flex-col gap-3">
+            <section ref={decisionsSectionRef} aria-label="Work queue" className="flex flex-col gap-3">
               <ViewHeader
                 title="Decisions For You"
                 headingId="today-queue-heading"
@@ -865,7 +941,10 @@ function ManagerToday() {
                   selection={{
                     allSelected: allPageSelected,
                     someSelected: somePageSelected,
-                    onToggleAll: (checked) => toggleAll(pageSelectableIds, checked)
+                    disabled: sending,
+                    onToggleAll: (checked) => {
+                      if (!sending) toggleAll(pageSelectableIds, checked)
+                    }
                   }}
                   footer={<Pagination {...decisionPagination} />}
                 >
@@ -875,7 +954,9 @@ function ManagerToday() {
                       tourTarget={i === 0 ? 'today-card' : undefined}
                       item={item}
                       selected={selectedIds.includes(item.booking.id)}
-                      onToggleSelected={() => toggle(item.booking.id)}
+                      onToggleSelected={() => {
+                        if (!sending) toggle(item.booking.id)
+                      }}
                       onInspect={() => setInspecting(item.booking.id)}
                     />
                   ))}
@@ -885,6 +966,7 @@ function ManagerToday() {
                 <SelectionIsland
                   count={selectedDecisions.length}
                   label="Selected cases actions"
+                  disabled={sending}
                   onClear={() => {
                     if (!sending) clear()
                   }}

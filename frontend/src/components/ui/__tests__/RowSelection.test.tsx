@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { SelectionIsland, useRowSelection } from '../RowSelection'
+import { ApiError } from '@/lib/api'
+import { SelectionIsland, runBulk, useRowSelection } from '../RowSelection'
 
 function SelectionHarness() {
   const { selectedIds, toggle, toggleAll, clear } = useRowSelection()
@@ -88,5 +89,66 @@ describe('SelectionIsland', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear Selection' }))
     expect(onClear).toHaveBeenCalledTimes(1)
+  })
+
+  it('disables Clear Selection while busy', () => {
+    const onClear = vi.fn()
+    render(
+      <SelectionIsland count={2} label="Selected bookings actions" disabled onClear={onClear}>
+        <button type="button" disabled>
+          Create Tasks
+        </button>
+      </SelectionIsland>
+    )
+
+    const clearButton = screen.getByRole('button', { name: 'Clear Selection' }) as HTMLButtonElement
+    expect(clearButton.disabled).toBe(true)
+    fireEvent.click(clearButton)
+    expect(onClear).not.toHaveBeenCalled()
+  })
+})
+
+describe('runBulk', () => {
+  it('runs sequentially and returns all items when every save succeeds', async () => {
+    let resolveFirst!: () => void
+    const first = new Promise<void>((resolve) => {
+      resolveFirst = resolve
+    })
+    const started: string[] = []
+    const save = vi.fn((item: string) => {
+      started.push(item)
+      return item === 'A' ? first : Promise.resolve()
+    })
+
+    const pending = runBulk(['A', 'B'], save)
+    expect(started).toEqual(['A'])
+
+    resolveFirst()
+    const result = await pending
+    expect(started).toEqual(['A', 'B'])
+    expect(result).toEqual({ done: ['A', 'B'], failed: null, unknown: false })
+  })
+
+  it('stops at the first definite failure without calling later items', async () => {
+    const save = vi
+      .fn<(item: string) => Promise<void>>()
+      .mockResolvedValueOnce()
+      .mockRejectedValueOnce(new ApiError('Database unavailable', 503))
+      .mockResolvedValueOnce()
+
+    const result = await runBulk(['A', 'B', 'C'], save)
+    expect(save).toHaveBeenCalledTimes(2)
+    expect(result).toEqual({ done: ['A'], failed: 'B', unknown: false })
+  })
+
+  it('marks unknown true when a timeout or network ApiError occurs', async () => {
+    const save = vi
+      .fn<(item: string) => Promise<void>>()
+      .mockResolvedValueOnce()
+      .mockRejectedValueOnce(new ApiError('Took Too Long, Try Again.', null))
+
+    const result = await runBulk(['A', 'B', 'C'], save)
+    expect(save).toHaveBeenCalledTimes(2)
+    expect(result).toEqual({ done: ['A'], failed: 'B', unknown: true })
   })
 })
