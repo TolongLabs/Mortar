@@ -86,7 +86,7 @@ const signedSectionIds = () => {
   const section = document.querySelector('[data-tour="legal-appointment-set"]')!
   return within(section as HTMLElement)
     .getAllByRole('row', { name: /Open Booking/ })
-    .map((r) => within(r).getAllByRole('cell')[0].textContent)
+    .map((r) => within(r).getAllByRole('cell')[1].textContent)
 }
 
 describe('LegalPage missed appointments (A37)', () => {
@@ -101,38 +101,60 @@ describe('LegalPage missed appointments (A37)', () => {
     renderPage()
     const today = screen.getByRole('row', { name: /BK-TODAY/ })
     expect(within(today).queryByText(/Was On/)).toBeNull()
-    // It is upcoming, so it sorts with the upcoming rows by wait, after BK-UPLONG.
-    expect(signedSectionIds().indexOf('BK-TODAY')).toBeGreaterThan(signedSectionIds().indexOf('BK-UPLONG'))
+    expect(within(today).getByText('18 Sep 2026').className).not.toContain('text-status-danger-fg')
+    expect(within(today).queryByRole('button')).toBeNull()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-TODAY' }))
+    const signingButton = screen.getByRole('button', { name: 'Record Signing' })
+    expect(signingButton.className).toContain('border-input')
+    expect(signingButton.className).not.toContain('bg-primary')
   })
 
-  it('offers Reschedule beside Record Signing on every Appointment Set row', () => {
+  it('offers Reschedule and Record Signing on the island for any Appointment Set row with no row buttons', () => {
     renderPage()
-    for (const id of ['BK-MISSOLD', 'BK-MISSNEW', 'BK-UPLONG', 'BK-TODAY']) {
-      const row = screen.getByRole('row', { name: new RegExp(id) })
-      expect(within(row).getByRole('button', { name: 'Reschedule' })).toBeTruthy()
-      expect(within(row).getByRole('button', { name: 'Record Signing' })).toBeTruthy()
+    const tbody = document.querySelector('[data-tour="legal-appointment-set"] tbody')!
+    expect(within(tbody as HTMLElement).queryAllByRole('button')).toHaveLength(0)
+
+    for (const id of ['BK-MISSOLD', 'BK-MISSNEW', 'BK-UPLONG', 'BK-TODAY'] as const) {
+      fireEvent.click(screen.getByRole('checkbox', { name: `Select ${id}` }))
+      const island = screen.getByRole('region', { name: 'Selected bookings actions' })
+      const reschedule = within(island).getByRole('button', { name: 'Reschedule' }) as HTMLButtonElement
+      const signing = within(island).getByRole('button', { name: 'Record Signing' }) as HTMLButtonElement
+      expect(reschedule.disabled).toBe(false)
+      expect(signing.disabled).toBe(false)
+      expect(reschedule.className).toContain('border-input')
+      expect(signing.className).toContain('border-input')
+      expect(reschedule.className).not.toContain('bg-primary')
+      expect(signing.className).not.toContain('bg-primary')
+      fireEvent.click(within(island).getByRole('button', { name: 'Clear Selection' }))
     }
-    expect(screen.getAllByRole('button', { name: 'Reschedule' })).toHaveLength(4)
   })
 
-  it('leads with Reschedule on a missed row and with Record Signing on an upcoming one', () => {
+  it('marks missed appointments as Was On before upcoming dates and keeps both actions on the island', () => {
     renderPage()
-    const order = (id: string) =>
-      within(screen.getByRole('row', { name: new RegExp(id) }))
-        .getAllByRole('button', { name: /^(Reschedule|Record Signing)$/ })
-        .map((b) => b.textContent)
-    expect(order('BK-MISSOLD')).toEqual(['Reschedule', 'Record Signing'])
-    expect(order('BK-UPLONG')).toEqual(['Record Signing', 'Reschedule'])
+    const missed = screen.getByRole('row', { name: /BK-MISSOLD/ })
+    const upcoming = screen.getByRole('row', { name: /BK-UPLONG/ })
+    expect(within(missed).getByText('Was On 1 Aug 2026').className).toContain('text-status-danger-fg')
+    expect(within(upcoming).getByText('30 Oct 2026').className).not.toContain('text-status-danger-fg')
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-MISSOLD' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-UPLONG' }))
+    const island = screen.getByRole('region', { name: 'Selected bookings actions' })
+    expect((within(island).getByRole('button', { name: 'Reschedule' }) as HTMLButtonElement).disabled).toBe(false)
+    expect((within(island).getByRole('button', { name: 'Record Signing' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
-  it('opens Reschedule preset to SPA Appointment Set and posts an appointment, never a signing', async () => {
+  it('opens Reschedule preset to SPA Appointment Set from the island and posts an appointment, never a signing', async () => {
     renderPage()
-    const row = screen.getByRole('row', { name: /BK-MISSOLD/ })
-    fireEvent.click(within(row).getByRole('button', { name: 'Reschedule' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-MISSOLD' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Reschedule' }))
 
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('Reschedule The SPA Appointment')).toBeTruthy()
-    expect(within(dialog).getByRole('combobox', { name: 'What Happened' }).textContent).toContain('SPA Appointment Set')
+    expect(within(dialog).getByText('BK-MISSOLD · A-01-03 · Raymond Tan Wei Hong')).toBeTruthy()
+    // The Legal dialog locks the update to the action chosen: it is shown, never a chooser.
+    expect(within(dialog).queryByRole('combobox', { name: 'What Happened' })).toBeNull()
+    expect(within(dialog).getByText('SPA Appointment Set')).toBeTruthy()
 
     fireEvent.click(within(dialog).getByLabelText('Appointment Date', { selector: 'button' }))
     fireEvent.click(await within(dialog).findByLabelText('Monday, September 21st, 2026'))
@@ -148,16 +170,19 @@ describe('LegalPage missed appointments (A37)', () => {
 
   it('switches the dialog preset when Record Signing follows Reschedule on the same booking', async () => {
     renderPage()
-    const row = () => screen.getByRole('row', { name: /BK-MISSOLD/ })
-    fireEvent.click(within(row()).getByRole('button', { name: 'Reschedule' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-MISSOLD' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Reschedule' }))
     let dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('Reschedule The SPA Appointment')).toBeTruthy()
     fireEvent.keyDown(dialog, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
-    fireEvent.click(within(row()).getByRole('button', { name: 'Record Signing' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Record Signing' }))
     dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('Record The SPA Signing')).toBeTruthy()
-    expect(within(dialog).getByRole('combobox', { name: 'What Happened' }).textContent).toContain('SPA Signed')
+    expect(within(dialog).getByText('BK-MISSOLD · A-01-03 · Raymond Tan Wei Hong')).toBeTruthy()
+    // The Legal dialog locks the update to the action chosen: it is shown, never a chooser.
+    expect(within(dialog).queryByRole('combobox', { name: 'What Happened' })).toBeNull()
+    expect(within(dialog).getByText('SPA Signed')).toBeTruthy()
   })
 })

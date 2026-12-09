@@ -117,3 +117,14 @@ export async function downloadClosedExport(rows: readonly ClosedExportRow[], ref
     ]
   }).toFile(`mortar-closed-cases-${referenceDate}.xlsx`)
 }
+
+/** Builds closed-export rows for the selected bookings and downloads the workbook. */
+export async function exportSelectedBookings(
+  rows: Array<{ booking: Booking; summary: CaseSummary }>,
+  events: readonly CaseEvent[],
+  referenceDate: string,
+  download: typeof downloadClosedExport = downloadClosedExport
+): Promise<void> {
+  const exportRows = buildClosedExportRows(rows, events)
+  await download(exportRows, referenceDate)
+}
