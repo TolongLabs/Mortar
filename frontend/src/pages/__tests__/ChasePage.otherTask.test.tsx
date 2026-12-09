@@ -71,10 +71,12 @@ describe('ChasePage with a task for a different step (A29)', () => {
     ]
   })
 
-  it('still offers Create Task for the current step', () => {
+  it('still offers selection and shows other tasks open as words for the current step', () => {
     renderChase()
     const card = screen.getByTestId('chase-card-BK-0040')
-    expect(within(card).getByRole('button', { name: 'Create Task For A-15-05' })).toBeTruthy()
+    expect(within(card).getByRole('checkbox', { name: /^Select A-15-05/ })).toBeTruthy()
+    expect(within(card).getByText('1 Other Task Open')).toBeTruthy()
+    expect(within(card).queryByRole('button', { name: /^Create Task/ })).toBeNull()
     expect(within(card).queryByText('Task Open')).toBeNull()
   })
 
@@ -84,9 +86,10 @@ describe('ChasePage with a task for a different step (A29)', () => {
     expect(within(card).getByText(/^Overdue/)).toBeTruthy()
   })
 
-  it('leaves a booking with no open task as before', () => {
+  it('leaves a booking with no open task selectable as before', () => {
     renderChase()
     const card = screen.getByTestId('chase-card-BK-9001')
-    expect(within(card).getByRole('button', { name: /^Create Task For / })).toBeTruthy()
+    expect(within(card).getByRole('checkbox', { name: /^Select / })).toBeTruthy()
+    expect(within(card).queryByRole('button', { name: /^Create Task/ })).toBeNull()
   })
 })

@@ -100,6 +100,7 @@ export function WorklistRow({
   testId,
   label,
   tourTarget,
+  checkboxTourTarget,
   selected,
   onToggleSelected,
   selectable,
@@ -114,6 +115,7 @@ export function WorklistRow({
   /** The row's accessible name: unit and buyer. */
   label: string
   tourTarget?: string
+  checkboxTourTarget?: string
   selected?: boolean
   onToggleSelected?: () => void
   selectable?: boolean
@@ -191,6 +193,7 @@ export function WorklistRow({
             >
               {isSelectable ? (
                 <Checkbox
+                  data-tour={checkboxTourTarget}
                   aria-label={`Select ${label}`}
                   checked={Boolean(selected)}
                   onCheckedChange={() => onToggleSelected?.()}

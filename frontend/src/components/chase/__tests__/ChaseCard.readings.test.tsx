@@ -63,8 +63,9 @@ describe('ChaseCard readings to review', () => {
     expect(screen.queryByText(/To Review/)).toBeNull()
   })
 
-  it('still offers Create Task for a stalled booking with a reading to review', () => {
+  it('remains selectable for a stalled booking with a reading to review', () => {
     renderCard(1)
-    expect(screen.getByRole('button', { name: /^Create Task/ })).toBeTruthy()
+    expect(screen.getByRole('checkbox', { name: 'Select A-12-03 · Raymond Tan Wei Hong' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Create Task/ })).toBeNull()
   })
 })

@@ -122,21 +122,26 @@ function renderCard(task: Task | null, alternative?: NextStep, caseSummary = sum
 }
 
 describe('ChaseCard', () => {
-  it('shows Task Open with its due date and owner, and no Create Task button, when the booking has an open task', () => {
+  it('shows Task Open with its due date and owner, and no checkbox or action buttons, when the booking has an open task', () => {
     renderCard(openTask())
 
     expect(screen.getByText('Task Open')).toBeTruthy()
     expect(screen.getByText('Due 20 Sep 2026 · Tan Mei Ling')).toBeTruthy()
+    expect(screen.queryByRole('checkbox')).toBeNull()
     expect(screen.queryByRole('button', { name: /^Create Task/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Ask Mortar AI Again/ })).toBeNull()
   })
 
-  it('offers Create Task as an outline button, never solid ink inside the worklist', () => {
+  it('offers a selection checkbox and keeps only identity and chevron buttons in a collapsed row', () => {
     renderCard(null, undefined)
 
-    const create = screen.getByRole('button', { name: /^Create Task/ })
-    expect(create.className).toContain('border-input')
-    expect(create.className).not.toContain('bg-primary')
+    expect(screen.getByRole('checkbox', { name: 'Select A-12-03 · Raymond Tan Wei Hong' })).toBeTruthy()
+    expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Quick View A-12-03: BK-9001 · Raymond Tan Wei Hong',
+      'Details For A-12-03 · Raymond Tan Wei Hong'
+    ])
     expect(screen.queryByText('Task Open')).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Create Task/ })).toBeNull()
   })
 
   it('leads with the rule-based move, not Mortar AI’s', () => {
@@ -160,8 +165,11 @@ describe('ChaseCard', () => {
     expect(within(step).getByText('Loan Admin')).toBeTruthy()
   })
 
-  it('offers Mortar AI’s differing move as one muted line that raises it directly', () => {
+  it('offers Mortar AI’s differing move inside Details as one muted line that raises it directly', () => {
     const onCreateTask = renderCard(null)
+
+    expect(screen.queryByRole('button', { name: /^Use This Action/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Details For A-12-03 · Raymond Tan Wei Hong' }))
 
     const line = screen.getByText(/^Mortar AI Suggests Call The Buyer/).closest('p')!
     expect(line.className).toContain('text-muted-foreground')
@@ -218,6 +226,8 @@ describe('ChaseCard', () => {
       expect(within(details).getByText(label)).toBeTruthy()
     expect(within(details).getByText('No Update For 8 Days')).toBeTruthy()
     expect(within(details).getByText('RM 550,000')).toBeTruthy()
+    expect(within(details).getByRole('button', { name: /^Ask Mortar AI Again/ })).toBeTruthy()
+    expect(within(details).getByRole('button', { name: 'Open Case' })).toBeTruthy()
   })
 
   it('toggles Details when clicking the row blocker text', () => {
@@ -265,12 +275,50 @@ describe('ChaseCard', () => {
     expect(screen.getByText('High Risk')).toBeTruthy()
   })
 
-  it('keeps Ask Mortar AI Again as a 32px icon button carrying its own label', () => {
-    renderCard(null)
+  it('places Ask Mortar AI Again inside Details as an underlined text button', () => {
+    const onSuggest = vi.fn()
+    const next = nextStepFor(booking(), summary(), NEXT_ACTION_LABELS, jevMove('call_buyer'))
+    render(
+      <MemoryRouter>
+        <PersonaProvider>
+          <ChaseCard
+            booking={booking()}
+            summary={summary()}
+            step={next.defaultStep}
+            alternativeStep={next.alternativeStep}
+            onInspect={vi.fn()}
+            onSuggest={onSuggest}
+            onCreateTask={vi.fn()}
+          />
+        </PersonaProvider>
+      </MemoryRouter>
+    )
+
+    expect(screen.queryByRole('button', { name: /^Ask Mortar AI Again/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Details For A-12-03 · Raymond Tan Wei Hong' }))
 
     const button = screen.getByRole('button', { name: /^Ask Mortar AI Again/ })
-    expect(button.textContent).toBe('')
-    expect(button.className).toContain('size-8')
+    expect(button.textContent).toBe('Ask Mortar AI Again')
+    expect(button.className).toContain('underline')
+    fireEvent.click(button)
+    expect(onSuggest).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps only the text buttons inside Details alongside identity and chevron', () => {
+    renderCard(null)
+    fireEvent.click(screen.getByRole('button', { name: 'Details For A-12-03 · Raymond Tan Wei Hong' }))
+
+    const buttons = screen
+      .getAllByRole('button')
+      .filter((b) => !b.textContent?.includes('Risk'))
+      .map((b) => b.getAttribute('aria-label') ?? b.textContent)
+    expect(buttons).toEqual([
+      'Quick View A-12-03: BK-9001 · Raymond Tan Wei Hong',
+      'Hide Details For A-12-03 · Raymond Tan Wei Hong',
+      'Use This Action For A-12-03',
+      'Ask Mortar AI Again For A-12-03',
+      'Open Case'
+    ])
   })
 
   it('names the missing document in the step itself, not as a tail after it', () => {
