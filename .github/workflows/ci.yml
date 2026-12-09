@@ -6,7 +6,7 @@ name: CI
 
 on:
   push:
-    branches: [main, feat/dwg-upload] # SPIKE-TRIGGER
+    branches: [main]
   pull_request:
 
 concurrency:
