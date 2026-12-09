@@ -22,10 +22,10 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 
 /** The row grid without selection. Column labels sit in `Worklist`, which shares it. */
 export const ROW_GRID =
-  'grid grid-cols-1 gap-x-3 gap-y-1.5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:grid-cols-[minmax(0,24fr)_minmax(0,23fr)_minmax(0,53fr)]'
+  'grid grid-cols-1 gap-x-3 gap-y-1.5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:grid-cols-[minmax(0,24fr)_minmax(0,34fr)_minmax(0,42fr)]'
 
 const SELECT_ROW_GRID =
-  'grid grid-cols-[40px_minmax(0,1fr)] gap-x-3 gap-y-1.5 md:grid-cols-[40px_minmax(0,1fr)_minmax(0,1.4fr)] lg:grid-cols-[40px_minmax(0,24fr)_minmax(0,23fr)_minmax(0,53fr)]'
+  'grid grid-cols-[40px_minmax(0,1fr)] gap-x-3 gap-y-1.5 md:grid-cols-[40px_minmax(0,1fr)_minmax(0,1.4fr)] lg:grid-cols-[40px_minmax(0,24fr)_minmax(0,34fr)_minmax(0,42fr)]'
 
 const EYEBROW = 'text-[11px] font-semibold uppercase leading-[14px] tracking-[0.08em] text-muted-foreground'
 
@@ -160,7 +160,7 @@ export function WorklistRow({
             type="button"
             variant="ghost"
             size="icon"
-            className="size-8 shrink-0"
+            className="-mt-1.5 size-8 shrink-0"
             aria-label={toggleLabel}
             aria-expanded={expanded}
             aria-controls={expanded && details ? detailsId : undefined}
@@ -190,13 +190,13 @@ export function WorklistRow({
         onClick={handleRowClick}
         className={cn(
           hasSelection ? SELECT_ROW_GRID : ROW_GRID,
-          'min-h-14 cursor-pointer px-3 py-2.5 transition-colors duration-[var(--motion-fast)] hover:bg-accent data-[state=selected]:bg-selected data-[state=selected]:shadow-[inset_2px_0_0_0_var(--primary)] lg:items-center lg:px-4 lg:py-1.5'
+          'min-h-14 cursor-pointer px-3 py-2.5 transition-colors duration-[var(--motion-fast)] hover:bg-accent data-[state=selected]:bg-selected data-[state=selected]:shadow-[inset_2px_0_0_0_var(--primary)] lg:items-start lg:px-4 lg:py-2.5'
         )}
       >
         {hasSelection ? (
           <>
             <div
-              className="col-start-1 row-start-1 flex w-10 items-center self-start pt-1.5 lg:self-center lg:pt-0"
+              className="col-start-1 row-start-1 flex w-10 items-center self-start pt-[3px]"
               onClick={(event) => {
                 if (isSelectable) event.stopPropagation()
               }}
@@ -214,7 +214,7 @@ export function WorklistRow({
             </div>
             <div className="col-start-2 min-w-0">{identity}</div>
             <div className="col-start-2 min-w-0 lg:col-start-3">{blocker}</div>
-            <div className="col-start-2 flex min-w-0 items-center justify-between gap-2 md:col-start-3 md:row-span-2 md:row-start-1 lg:col-start-4 lg:row-span-1">
+            <div className="col-start-2 flex min-w-0 items-start justify-between gap-2 md:col-start-3 md:row-span-2 md:row-start-1 lg:col-start-4 lg:row-span-1">
               <div className="min-w-0 flex-1">{action}</div>
               {chevron}
             </div>
@@ -223,7 +223,7 @@ export function WorklistRow({
           <>
             <div className="min-w-0">{identity}</div>
             <div className="min-w-0 md:col-start-1 lg:col-start-2">{blocker}</div>
-            <div className="flex min-w-0 items-center justify-between gap-2 md:col-start-2 md:row-span-2 md:row-start-1 lg:col-start-3 lg:row-span-1">
+            <div className="flex min-w-0 items-start justify-between gap-2 md:col-start-2 md:row-span-2 md:row-start-1 lg:col-start-3 lg:row-span-1">
               <div className="min-w-0 flex-1">{action}</div>
               {chevron}
             </div>
@@ -257,7 +257,7 @@ export function RowIdentity({
       type="button"
       onClick={onInspect}
       aria-label={`Quick View ${booking.unit}: ${booking.id} · ${booking.buyer.name}`}
-      className="-mx-1 flex max-w-full flex-col items-start rounded-sm px-1 py-0.5 text-left transition-colors duration-[var(--motion-fast)] hover:bg-accent"
+      className="-mx-1 -my-0.5 flex max-w-full flex-col items-start rounded-sm px-1 py-0.5 text-left transition-colors duration-[var(--motion-fast)] hover:bg-accent"
     >
       <span className="flex flex-wrap items-baseline gap-x-2">
         <span className="font-mono text-[13px] font-medium leading-[18px] text-foreground underline decoration-border underline-offset-4">
@@ -342,20 +342,25 @@ export function RowDetails({
       className={cn(
         'mt-2 grid gap-x-3 gap-y-4 border-t border-border pt-3 pb-3',
         hasSelection
-          ? 'grid-cols-[40px_minmax(0,1fr)] lg:grid-cols-[40px_minmax(0,24fr)_minmax(0,23fr)_minmax(0,53fr)]'
-          : 'grid-cols-1 lg:grid-cols-[minmax(0,24fr)_minmax(0,23fr)_minmax(0,53fr)]'
+          ? 'grid-cols-[40px_minmax(0,1fr)] lg:grid-cols-[40px_minmax(0,24fr)_minmax(0,34fr)_minmax(0,42fr)]'
+          : 'grid-cols-1 lg:grid-cols-[minmax(0,24fr)_minmax(0,34fr)_minmax(0,42fr)]'
       )}
     >
-      <dl className={cn('flex min-w-0 flex-col', hasSelection ? 'col-start-2 lg:col-start-2' : 'lg:col-start-1')}>
-        {facts.map((fact) => (
-          <div key={fact.label} className="flex min-h-7 items-center justify-between gap-3 py-0.5">
-            <dt className="text-xs leading-4 text-muted-foreground">{fact.label}</dt>
-            <dd className={cn('text-right text-[13px] leading-[18px] text-foreground', fact.numeric && 'tabular-nums')}>
-              {fact.value}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <div
+        className={cn('flex min-w-0 flex-col gap-1.5', hasSelection ? 'col-start-2 lg:col-start-2' : 'lg:col-start-1')}
+      >
+        <h3 className={EYEBROW}>Case</h3>
+        <dl className="flex min-w-0 flex-col gap-1.5">
+          {facts.map((fact) => (
+            <div key={fact.label} className="flex min-h-[18px] items-center gap-3">
+              <dt className="w-28 shrink-0 text-xs leading-4 text-muted-foreground">{fact.label}</dt>
+              <dd className={cn('min-w-0 text-[13px] leading-[18px] text-foreground', fact.numeric && 'tabular-nums')}>
+                {fact.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
       <div
         className={cn('flex min-w-0 flex-col gap-1.5', hasSelection ? 'col-start-2 lg:col-start-3' : 'lg:col-start-2')}
       >
