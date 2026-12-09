@@ -1,5 +1,5 @@
 /** AC-A33: a Today row shows how many Mortar AI readings wait for a person, and links to the Messages tab. */
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import type { Booking, CaseSummary } from '@mortar/core'
@@ -23,7 +23,8 @@ for (const observer of ['ResizeObserver', 'IntersectionObserver'] as const) {
 function renderCard(
   readingsToReview?: number,
   booking: Booking = makeBooking('BK-9001'),
-  summary: CaseSummary = stalledCase('BK-9001')
+  summary: CaseSummary = stalledCase('BK-9001'),
+  onToggleSelected: () => void = vi.fn()
 ) {
   const next = nextStepFor(booking, summary, NEXT_ACTION_LABELS)
   render(
@@ -34,13 +35,14 @@ function renderCard(
           summary={summary}
           step={next.defaultStep}
           readingsToReview={readingsToReview}
+          onToggleSelected={onToggleSelected}
           onInspect={vi.fn()}
-          onSuggest={vi.fn()}
           onCreateTask={vi.fn()}
         />
       </PersonaProvider>
     </MemoryRouter>
   )
+  return onToggleSelected
 }
 
 describe('ChaseCard readings to review', () => {
@@ -63,8 +65,12 @@ describe('ChaseCard readings to review', () => {
     expect(screen.queryByText(/To Review/)).toBeNull()
   })
 
-  it('still offers Create Task for a stalled booking with a reading to review', () => {
-    renderCard(1)
-    expect(screen.getByRole('button', { name: /^Create Task/ })).toBeTruthy()
+  it('remains selectable for a stalled booking with a reading to review', () => {
+    const onToggleSelected = renderCard(1)
+    const checkbox = screen.getByRole('checkbox', { name: 'Select A-12-03 · Raymond Tan Wei Hong' })
+    expect(checkbox).toBeTruthy()
+    fireEvent.click(checkbox)
+    expect(onToggleSelected).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('button', { name: /^Create Task/ })).toBeNull()
   })
 })

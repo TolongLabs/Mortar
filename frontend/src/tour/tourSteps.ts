@@ -51,11 +51,10 @@ export const TOUR_STEPS: Record<Persona, TourStep[]> = {
       caption: 'Each row names the blocker, the next step and the desk responsible.'
     },
     {
-      label: 'Create A Task',
+      label: 'Create Tasks',
       route: '/chase',
       target: '[data-tour="today-actions"]',
-      caption:
-        'Create a task for the next move here. If one is already open, its owner and due date appear in this spot.'
+      caption: 'Tick the cases, then use the bar at the bottom to create tasks or ask Mortar AI again.'
     },
     {
       label: 'Record What Happened',

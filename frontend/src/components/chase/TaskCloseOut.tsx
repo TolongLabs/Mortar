@@ -1,13 +1,13 @@
 /**
- * The close-out a task's Complete opens, in place under the task: one line on
- * what happened, then either the update it led to was recorded, or the next
- * date to try again. A ticked box says nothing about the case; "called the
- * banker, no answer" and "banker confirmed approval Friday" must not read the
- * same. A next date raises the same task again on the same desk, so a chase
- * that produced nothing stays on its owner's Today.
+ * The close-out a task's Complete opens: one line on what happened, then either
+ * the update it led to was recorded, or the next date to try again. A ticked
+ * box says nothing about the case; "called the banker, no answer" and "banker
+ * confirmed approval Friday" must not read the same. A next date raises the
+ * same task again on the same desk, so a chase that produced nothing stays on
+ * its owner's Today.
  */
 
-import { useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useId, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { addWorkDays, type Task } from '@mortar/core'
 import { DateField } from '@/components/bookings/DateField'
 import { Button } from '@/components/ui/button'
@@ -20,23 +20,30 @@ type Outcome = 'recorded' | 'follow_up'
 
 export function TaskCloseOut({
   task,
+  title,
   referenceDate,
   busy,
   onClose,
-  onCancel
+  onCancel,
+  embedded = false
 }: {
-  task: Task
+  task?: Task
+  title?: string
   /** The desks' today: the earliest next date, and the default two working days on. */
   referenceDate: string
   busy: boolean
   onClose: (closeOut: CloseOut) => void
   /** Closes the form unsaved; the caller returns focus to the control that opened it. */
   onCancel: () => void
+  /** Omit the outer card chrome when rendered inside a Dialog. */
+  embedded?: boolean
 }) {
   const [result, setResult] = useState('')
   const [outcome, setOutcome] = useState<Outcome | ''>('')
   const [followUpOn, setFollowUpOn] = useState(() => addWorkDays(referenceDate, 2))
-  const id = (part: string) => `close-out-${part}-${task.id}`
+  const fallbackId = useId()
+  const id = (part: string) => `close-out-${part}-${task ? task.id : fallbackId}`
+  const formLabel = title ?? (task ? `Close Out: ${task.title}` : 'Close Out Tasks')
   const ready = result.trim() !== '' && outcome !== '' && (outcome === 'recorded' || followUpOn !== '')
 
   const submit = (event: FormEvent) => {
@@ -56,14 +63,17 @@ export function TaskCloseOut({
     <form
       onSubmit={submit}
       onKeyDown={escape}
-      aria-label={`Close Out: ${task.title}`}
-      className="mt-2 flex flex-col gap-3 rounded-md border border-border bg-muted p-3"
+      aria-label={formLabel}
+      className={
+        embedded ? 'flex flex-col gap-3' : 'mt-2 flex flex-col gap-3 rounded-md border border-border bg-muted p-3'
+      }
     >
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={id('result')}>What Happened</Label>
         <Input
           id={id('result')}
           value={result}
+          disabled={busy}
           onChange={(e) => setResult(e.target.value)}
           maxLength={300}
           autoComplete="off"
@@ -73,6 +83,7 @@ export function TaskCloseOut({
       </div>
       <RadioGroup
         value={outcome}
+        disabled={busy}
         onValueChange={(value) => setOutcome(value as Outcome)}
         aria-label="What Comes Next"
         className="gap-2"

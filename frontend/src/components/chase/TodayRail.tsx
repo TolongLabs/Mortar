@@ -8,25 +8,36 @@
  * You Sent. No list folds behind a Show More.
  */
 
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Check, ChevronRight, ListChecks } from 'lucide-react'
+import { ArrowRight, Check, ChevronRight, Clock, ListChecks, Send } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import type { Booking, StaffProfile, Task, TeamRow } from '@mortar/core'
+import type { Booking, CaseSummary, StaffProfile, Task, TeamRow } from '@mortar/core'
 import { canManageTaskStatus } from '@mortar/core'
-import { OWNER_ROLE_LABELS, formatDate, formatRm, formatRmCompact } from '@/components/case'
+import { OWNER_ROLE_LABELS, RiskChip, STAGE_LABELS, formatDate, formatRm, formatRmCompact } from '@/components/case'
 import { DESK_OF_PERSONA, DESK_OF_ROLE, RoleLabel } from '@/components/people/RoleLabel'
 import { InfoTooltip } from '@/components/ui/InfoTooltip'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Pagination, usePagination } from '@/components/ui/Pagination'
+import {
+  SelectionIsland,
+  bulkFailureMessage,
+  focusNextCheckboxOrHeading,
+  runBulk,
+  useRowSelection
+} from '@/components/ui/RowSelection'
 import { notify } from '@/components/ui/toastConfig'
 import { StatusPill } from '@/components/ui/status-pill'
 import { postTask } from '@/lib/api'
-import { stepToTask } from '@/components/case/nextStep'
+import { stepToTask, type CaseNextStep } from '@/components/case/nextStep'
 import { cn } from '@/lib/utils'
 import type { ManagerCase } from '@/components/manager/managerQueue'
 import type { TaskCloseOut as TaskCloseOutValue } from '@/lib/api'
+import { actionIcon, blockerIcon, documentStepLabel } from './chase'
 import { TaskCloseOut } from './TaskCloseOut'
-import { dueOrOverduePhrase } from './today'
+import { dueOrOverduePhrase, headlineBlocker } from './today'
+import { RowBlocker, RowDetails, RowIdentity, Worklist, WorklistRow, daysTitle } from './worklist'
 
 export const EYEBROW = 'text-[11px] font-semibold uppercase leading-[14px] tracking-[0.08em] text-muted-foreground'
 
@@ -220,11 +231,14 @@ function DuePill({ dueOn, referenceDate }: { dueOn: string; referenceDate: strin
   return <StatusPill tone="neutral">Due {formatDate(dueOn)}</StatusPill>
 }
 
+const TEXT_LINK =
+  'relative rounded-sm font-medium text-foreground underline underline-offset-4 outline-none after:absolute after:-inset-y-[3px] after:inset-x-0 hover:text-link focus-visible:ring-2 focus-visible:ring-ring'
+
 /**
  * Your Tasks: every open task in scope, Manager follow-ups first, then by due
- * date, with a Mine/Everyone switch. Each row's circle opens the task's
- * close-out in place: what happened, then the update recorded or a next date.
- * The title opens the case.
+ * date, with a Mine/Everyone switch. Rows expand for task and case details;
+ * Complete Tasks on the bulk-action island opens one close-out dialog for every
+ * selected task. The booking identity opens the case page.
  */
 export function YourTasks({
   mine,
@@ -234,7 +248,11 @@ export function YourTasks({
   profile,
   referenceDate,
   completing,
-  onComplete
+  onComplete,
+  onRefresh,
+  bookings,
+  cases,
+  active = true
 }: {
   mine: readonly Task[]
   everyone: readonly Task[]
@@ -243,22 +261,136 @@ export function YourTasks({
   profile: StaffProfile
   referenceDate: string
   completing: ReadonlySet<string>
-  /** Saves the close-out; `true` once the task is closed, so the form can go. */
+  /** Saves the close-out; returns `true` once the task is closed (or throws on error). */
   onComplete: (task: Task, closeOut: TaskCloseOutValue) => Promise<boolean>
+  onRefresh?: () => Promise<void> | void
+  bookings?: ReadonlyMap<string, Booking>
+  cases?: ReadonlyMap<string, CaseSummary>
+  active?: boolean
 }) {
-  /** The task whose close-out is open; one at a time. */
-  const [closing, setClosing] = useState<string | null>(null)
-  /** Each row's completion circle, to take focus back when its close-out is cancelled. */
-  const circles = useRef(new Map<string, HTMLButtonElement>())
-  const tasks = [...(mineOnly ? mine : everyone)].sort(
-    (a, b) =>
-      Number(!!b.managerFlaggedBy) - Number(!!a.managerFlaggedBy) ||
-      a.dueOn.localeCompare(b.dueOn) ||
-      a.title.localeCompare(b.title)
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [closingBatch, setClosingBatch] = useState(false)
+  const [submittedTasks, setSubmittedTasks] = useState<Task[] | null>(null)
+  const sectionRef = useRef<HTMLElement>(null)
+  const completeButtonRef = useRef<HTMLButtonElement>(null)
+  const focusAfterCloseRef = useRef<(() => void) | null>(null)
+  const tasks = useMemo(
+    () =>
+      [...(mineOnly ? mine : everyone)].sort(
+        (a, b) =>
+          Number(!!b.managerFlaggedBy) - Number(!!a.managerFlaggedBy) ||
+          a.dueOn.localeCompare(b.dueOn) ||
+          a.title.localeCompare(b.title)
+      ),
+    [mine, everyone, mineOnly]
   )
+  const { pageRows, pagination } = usePagination(tasks)
+  const { selectedIds: rawSelectedIds, toggle, toggleAll, clear } = useRowSelection()
+
+  const [prevActive, setPrevActive] = useState(active)
+  if (prevActive !== active) {
+    setPrevActive(active)
+    if (!active && rawSelectedIds.length > 0) clear()
+    if (!active && dialogOpen) setDialogOpen(false)
+  }
+
+  const selectableIds = useMemo(
+    () => new Set(tasks.filter((t) => canManageTaskStatus(t, profile)).map((t) => t.id)),
+    [tasks, profile]
+  )
+  const selectedIds = useMemo(
+    () => rawSelectedIds.filter((id) => selectableIds.has(id)),
+    [rawSelectedIds, selectableIds]
+  )
+  const selectedTasks = useMemo(() => tasks.filter((t) => selectedIds.includes(t.id)), [tasks, selectedIds])
+  const pageSelectableIds = useMemo(
+    () => pageRows.filter((t) => canManageTaskStatus(t, profile)).map((t) => t.id),
+    [pageRows, profile]
+  )
+  const allSelected = pageSelectableIds.length > 0 && pageSelectableIds.every((id) => selectedIds.includes(id))
+  const someSelected = !allSelected && pageSelectableIds.some((id) => selectedIds.includes(id))
+
+  if (dialogOpen && !closingBatch && selectedTasks.length === 0) {
+    setDialogOpen(false)
+  }
+
+  const dialogTasks = submittedTasks ?? selectedTasks
+
+  const closeDialog = () => {
+    if (closingBatch) return
+    setDialogOpen(false)
+    completeButtonRef.current?.focus()
+  }
+
+  const completeSelected = async (closeOut: TaskCloseOutValue) => {
+    if (closingBatch || selectedTasks.length === 0) return
+    const batch = [...selectedTasks]
+    const pageIdsBefore = [...pageSelectableIds]
+    setClosingBatch(true)
+    setSubmittedTasks(batch)
+    let failure: unknown = null
+    try {
+      const { done, failed, unknown } = await runBulk(
+        batch,
+        async (task) => {
+          const ok = await onComplete(task, closeOut)
+          if (!ok) throw new Error('')
+        },
+        (error) => {
+          failure = error
+        }
+      )
+      const doneIds = done.map((t) => t.id)
+      if (doneIds.length > 0) toggleAll(doneIds, false)
+      if (doneIds.length > 0 || unknown) await onRefresh?.()
+      if (!failed) {
+        if (done.length === 1) {
+          const closed = done[0]!
+          notify.success(
+            closeOut.followUpOn
+              ? `Completed: ${closed.title}. Follow-up due ${formatDate(closeOut.followUpOn)}.`
+              : `Completed: ${closed.title}`
+          )
+        } else {
+          notify.success(`Closed ${done.length} tasks.`)
+        }
+        focusAfterCloseRef.current = () =>
+          focusNextCheckboxOrHeading(sectionRef.current, pageIdsBefore, doneIds, 'today-tasks-heading')
+        setDialogOpen(false)
+      } else {
+        const reason = failure instanceof Error ? failure.message : ''
+        notify.error(
+          bulkFailureMessage({
+            verb: 'Closed',
+            singular: 'task',
+            plural: 'tasks',
+            doneCount: done.length,
+            total: batch.length,
+            unknown,
+            reason: unknown ? undefined : reason
+          })
+        )
+        if (unknown) {
+          focusAfterCloseRef.current = () => {
+            if (completeButtonRef.current) completeButtonRef.current.focus()
+            else document.getElementById('today-tasks-heading')?.focus()
+          }
+          setDialogOpen(false)
+        }
+      }
+    } finally {
+      setClosingBatch(false)
+      setSubmittedTasks(null)
+    }
+  }
+
   return (
-    <section aria-label="Your tasks" className="flex flex-col gap-3">
-      <ViewHeader title="Your Tasks" detail={`${tasks.length} Open · Manager Follow-Ups First, Then Due Date`}>
+    <section ref={sectionRef} aria-label="Your tasks" className="flex flex-col gap-3">
+      <ViewHeader
+        title="Your Tasks"
+        headingId="today-tasks-heading"
+        detail={`${tasks.length} Open · Manager Follow-Ups First, Then Due Date`}
+      >
         <div role="group" aria-label="Whose tasks" className="flex rounded-md bg-muted p-0.5">
           {[
             { label: 'Mine', on: mineOnly, value: true },
@@ -268,7 +400,12 @@ export function YourTasks({
               key={option.label}
               type="button"
               aria-pressed={option.on}
-              onClick={() => onMineOnly(option.value)}
+              disabled={closingBatch}
+              onClick={() => {
+                onMineOnly(option.value)
+                pagination.onPageChange(1)
+                clear()
+              }}
               className={cn(
                 'h-8 rounded-sm px-3 text-[13px] font-medium outline-none transition-colors duration-[var(--motion-fast)] focus-visible:ring-2 focus-visible:ring-ring',
                 option.on ? 'bg-card text-foreground shadow-card' : 'text-muted-foreground hover:text-foreground'
@@ -287,89 +424,221 @@ export function YourTasks({
           ) : null}
         </div>
       ) : (
-        <ul className={cn(SURFACE, 'divide-y divide-border')}>
-          {tasks.map((task) => {
-            const canComplete = canManageTaskStatus(task, profile)
-            const busy = completing.has(task.id)
-            return (
-              <li key={task.id} className="flex items-start gap-3 px-4 py-3">
-                {canComplete ? (
-                  <button
-                    ref={(node) => {
-                      if (node) circles.current.set(task.id, node)
-                      else circles.current.delete(task.id)
-                    }}
-                    type="button"
-                    aria-label={`Complete: ${task.title}`}
-                    aria-expanded={closing === task.id}
-                    disabled={busy}
-                    onClick={() => setClosing(closing === task.id ? null : task.id)}
-                    className="group mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border-[1.5px] border-muted-foreground/60 bg-card outline-none transition-colors duration-[var(--motion-fast)] hover:border-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-                  >
-                    <Check
-                      aria-hidden="true"
-                      className="size-3 opacity-0 transition-opacity group-hover:opacity-100"
-                      strokeWidth={3}
-                    />
-                  </button>
-                ) : (
-                  <span aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
-                )}
-                <div className="flex min-w-0 flex-col gap-1.5">
-                  <Link
-                    to={`/bookings/${task.bookingId}`}
-                    className="text-sm font-medium leading-5 text-foreground underline-offset-4 hover:underline"
-                  >
-                    {busy ? 'Completing…' : task.title}
-                  </Link>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="font-mono text-xs text-muted-foreground">{task.bookingId}</span>
-                    <DuePill dueOn={task.dueOn} referenceDate={referenceDate} />
-                    {task.managerFlaggedBy ? (
-                      <span className="text-xs text-muted-foreground">From {task.managerFlaggedBy}</span>
-                    ) : null}
-                  </div>
-                  {!mineOnly ? (
-                    <RoleLabel desk={DESK_OF_ROLE[task.ownerRole]} className="w-fit">
-                      {OWNER_ROLE_LABELS[task.ownerRole]} · {task.ownerName}
-                    </RoleLabel>
-                  ) : null}
-                  {canComplete && closing === task.id ? (
-                    <TaskCloseOut
-                      task={task}
-                      referenceDate={referenceDate}
-                      busy={busy}
-                      onClose={(closeOut) =>
-                        void onComplete(task, closeOut).then((closed) => {
-                          if (closed) setClosing(null)
-                        })
-                      }
-                      onCancel={() => {
-                        circles.current.get(task.id)?.focus()
-                        setClosing(null)
-                      }}
-                    />
-                  ) : null}
-                </div>
-              </li>
-            )
-          })}
-        </ul>
+        <Worklist
+          label="Your tasks"
+          selection={{
+            allSelected,
+            someSelected,
+            disabled: closingBatch || pageSelectableIds.length === 0,
+            onToggleAll: (checked) => {
+              if (!closingBatch) toggleAll(pageSelectableIds, checked)
+            }
+          }}
+          footer={<Pagination {...pagination} />}
+        >
+          {pageRows.map((task) => (
+            <TaskRow
+              key={task.id}
+              task={task}
+              booking={bookings?.get(task.bookingId)}
+              caseSummary={cases?.get(task.bookingId)}
+              mineOnly={mineOnly}
+              selectable={canManageTaskStatus(task, profile)}
+              selected={selectedIds.includes(task.id)}
+              onToggleSelected={() => {
+                if (!closingBatch) toggle(task.id)
+              }}
+              referenceDate={referenceDate}
+              busy={completing.has(task.id)}
+            />
+          ))}
+        </Worklist>
       )}
+      {active ? (
+        <SelectionIsland
+          count={selectedTasks.length}
+          label="Selected tasks actions"
+          disabled={closingBatch}
+          onClear={() => {
+            if (!closingBatch) clear()
+          }}
+        >
+          <Button
+            ref={completeButtonRef}
+            type="button"
+            size="sm"
+            variant="secondary"
+            disabled={closingBatch}
+            onClick={() => setDialogOpen(true)}
+          >
+            <Check aria-hidden="true" />
+            Complete Tasks
+          </Button>
+        </SelectionIsland>
+      ) : null}
+      <Dialog
+        open={dialogOpen && dialogTasks.length > 0}
+        onOpenChange={(open) => {
+          if (!open) closeDialog()
+        }}
+      >
+        <DialogContent
+          onEscapeKeyDown={(event) => {
+            if (closingBatch) event.preventDefault()
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            const pendingFocus = focusAfterCloseRef.current
+            focusAfterCloseRef.current = null
+            if (pendingFocus) {
+              pendingFocus()
+              return
+            }
+            completeButtonRef.current?.focus()
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>
+              {dialogTasks.length === 1 ? 'Complete Task' : `Complete ${dialogTasks.length} Tasks`}
+            </DialogTitle>
+            <DialogDescription>
+              {dialogTasks.length === 1 ? dialogTasks[0].title : 'Record what happened to close every selected task.'}
+            </DialogDescription>
+          </DialogHeader>
+          {dialogTasks.length > 0 ? (
+            <TaskCloseOut
+              task={dialogTasks.length === 1 ? dialogTasks[0] : undefined}
+              title={dialogTasks.length === 1 ? undefined : `Close Out ${dialogTasks.length} Tasks`}
+              referenceDate={referenceDate}
+              busy={closingBatch}
+              embedded
+              onClose={(closeOut) => void completeSelected(closeOut)}
+              onCancel={closeDialog}
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </section>
+  )
+}
+
+function TaskRow({
+  task,
+  booking,
+  caseSummary,
+  mineOnly,
+  selectable,
+  selected,
+  onToggleSelected,
+  referenceDate,
+  busy
+}: {
+  task: Task
+  booking?: Booking
+  caseSummary?: CaseSummary
+  mineOnly: boolean
+  selectable: boolean
+  selected: boolean
+  onToggleSelected: () => void
+  referenceDate: string
+  busy: boolean
+}) {
+  const [expanded, setExpanded] = useState(false)
+  const label = booking ? `${booking.unit} · ${task.title}` : `${task.bookingId} · ${task.title}`
+
+  return (
+    <WorklistRow
+      testId={`task-row-${task.id}`}
+      rowId={task.id}
+      label={label}
+      selected={selected}
+      onToggleSelected={onToggleSelected}
+      selectable={selectable}
+      expanded={expanded}
+      onToggleExpanded={() => setExpanded((v) => !v)}
+      identity={
+        <Link
+          to={`/bookings/${task.bookingId}`}
+          aria-label={
+            booking ? `Open ${booking.unit}: ${booking.id} · ${booking.buyer.name}` : `Open ${task.bookingId}`
+          }
+          className="-mx-1 flex max-w-full flex-col items-start rounded-sm px-1 py-0.5 text-left transition-colors duration-[var(--motion-fast)] hover:bg-accent"
+        >
+          {booking ? (
+            <>
+              <span className="flex flex-wrap items-baseline gap-x-2">
+                <span className="font-mono text-[13px] font-medium leading-[18px] text-foreground underline decoration-border underline-offset-4">
+                  {booking.unit}
+                </span>
+                <span className="text-sm leading-5 text-foreground">{booking.buyer.name}</span>
+              </span>
+              <span className="font-mono text-[13px] leading-[18px] text-muted-foreground">{task.bookingId}</span>
+            </>
+          ) : (
+            <span className="font-mono text-[13px] font-medium leading-[18px] text-foreground underline decoration-border underline-offset-4">
+              {task.bookingId}
+            </span>
+          )}
+        </Link>
+      }
+      blocker={<RowBlocker icon={actionIcon(task.action)} text={busy ? 'Completing…' : task.title} generic={false} />}
+      action={
+        <div className="flex min-w-0 flex-col items-start gap-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <DuePill dueOn={task.dueOn} referenceDate={referenceDate} />
+            {task.managerFlaggedBy ? (
+              <span className="text-xs text-muted-foreground">From {task.managerFlaggedBy}</span>
+            ) : null}
+          </div>
+          {!mineOnly ? (
+            <RoleLabel desk={DESK_OF_ROLE[task.ownerRole]} className="w-fit">
+              {OWNER_ROLE_LABELS[task.ownerRole]} · {task.ownerName}
+            </RoleLabel>
+          ) : null}
+        </div>
+      }
+      details={
+        expanded ? (
+          <RowDetails
+            facts={[
+              { label: 'Booking', value: task.bookingId },
+              { label: 'Due', value: formatDate(task.dueOn) },
+              { label: 'Owner', value: `${OWNER_ROLE_LABELS[task.ownerRole]} · ${task.ownerName}` },
+              { label: 'Created', value: formatDate(task.createdAt) }
+            ]}
+            blockers={caseSummary ? caseSummary.stallReasons : ['No Blocker Recorded']}
+            step={
+              <div className="flex flex-col items-start gap-1.5">
+                <span className="font-medium text-foreground">{task.title}</span>
+                <Link to={`/bookings/${task.bookingId}`} className={TEXT_LINK}>
+                  Open Case
+                </Link>
+              </div>
+            }
+          />
+        ) : null
+      }
+    />
   )
 }
 
 /** Every booking created in the last seven days, newest first; each opens the case panel. */
 export function RecentBookings({
   bookings,
+  cases,
+  steps,
   canOpen,
   onOpen
 }: {
   bookings: readonly Booking[]
+  cases?: ReadonlyMap<string, CaseSummary>
+  steps?: ReadonlyMap<string, CaseNextStep>
   canOpen: (id: string) => boolean
   onOpen: (id: string) => void
 }) {
+  const mutableBookings = useMemo(() => [...bookings], [bookings])
+  const { pageRows, pagination } = usePagination(mutableBookings)
+
   return (
     <section aria-label="Recent bookings" className="flex flex-col gap-3">
       <ViewHeader title="Recent Bookings" detail="Added In The Last 7 Days · Newest First" />
@@ -378,45 +647,105 @@ export function RecentBookings({
           No New Bookings This Week
         </div>
       ) : (
-        <ul className={cn(SURFACE, 'divide-y divide-border')}>
-          {bookings.map((booking) => (
-            <li key={booking.id}>
-              {canOpen(booking.id) ? (
-                <button
-                  type="button"
-                  onClick={() => onOpen(booking.id)}
-                  aria-label={`Open ${booking.id} · ${booking.buyer.name}`}
-                  className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors duration-[var(--motion-fast)] hover:bg-accent"
-                >
-                  <RecentLine booking={booking} />
-                </button>
-              ) : (
-                <div className="flex items-center gap-3 px-4 py-2.5">
-                  <RecentLine booking={booking} />
-                </div>
-              )}
-            </li>
+        <Worklist label="Recent bookings" footer={<Pagination {...pagination} />}>
+          {pageRows.map((booking) => (
+            <RecentBookingRow
+              key={booking.id}
+              booking={booking}
+              summary={cases?.get(booking.id)}
+              next={steps?.get(booking.id)}
+              canOpen={canOpen(booking.id)}
+              onOpen={() => onOpen(booking.id)}
+            />
           ))}
-        </ul>
+        </Worklist>
       )}
     </section>
   )
 }
 
-function RecentLine({ booking }: { booking: Booking }) {
+function RecentBookingRow({
+  booking,
+  summary,
+  next,
+  canOpen,
+  onOpen
+}: {
+  booking: Booking
+  summary?: CaseSummary
+  next?: CaseNextStep
+  canOpen: boolean
+  onOpen: () => void
+}) {
+  const [expanded, setExpanded] = useState(false)
+  const headline = summary ? headlineBlocker(summary.stallReasons) : null
+
   return (
-    <>
-      <span className="flex min-w-0 flex-col">
-        <span className="flex flex-wrap items-baseline gap-x-2">
-          <span className="font-mono text-[13px] font-medium">{booking.unit}</span>
-          <span className="text-sm">{booking.buyer.name}</span>
-        </span>
-        <span className="font-mono text-[13px] text-muted-foreground">{booking.id}</span>
-      </span>
-      <span className="ml-auto shrink-0 text-[13px] tabular-nums text-muted-foreground">
-        {formatRm(booking.priceRm)}
-      </span>
-    </>
+    <WorklistRow
+      testId={`recent-booking-${booking.id}`}
+      label={`${booking.unit} · ${booking.buyer.name}`}
+      expanded={expanded}
+      onToggleExpanded={() => setExpanded((v) => !v)}
+      identity={
+        canOpen ? (
+          <RowIdentity booking={booking} onInspect={onOpen} />
+        ) : (
+          <div className="-mx-1 flex max-w-full flex-col items-start px-1 py-0.5 text-left">
+            <span className="flex flex-wrap items-baseline gap-x-2">
+              <span className="font-mono text-[13px] font-medium leading-[18px] text-foreground">{booking.unit}</span>
+              <span className="text-sm leading-5 text-foreground">{booking.buyer.name}</span>
+            </span>
+            <span className="font-mono text-[13px] leading-[18px] text-muted-foreground">{booking.id}</span>
+          </div>
+        )
+      }
+      blocker={
+        <RowBlocker
+          icon={summary ? blockerIcon(summary.stallReasons, next?.defaultStep.document) : Clock}
+          text={headline?.text ?? 'No Stall Recorded'}
+          generic={headline?.generic ?? true}
+        />
+      }
+      action={<span className="text-sm font-medium tabular-nums text-foreground">{formatRm(booking.priceRm)}</span>}
+      details={
+        expanded ? (
+          summary ? (
+            <RowDetails
+              facts={[
+                { label: 'Stage', value: STAGE_LABELS[summary.stage] },
+                { label: 'Booking Age', value: daysTitle(summary.bookingAgeDays), numeric: true },
+                { label: 'Booking Value', value: formatRm(booking.priceRm), numeric: true },
+                { label: 'Financing Risk', value: <RiskChip risk={summary.risk} /> }
+              ]}
+              blockers={summary.stallReasons}
+              step={
+                <div className="flex flex-col items-start gap-1.5">
+                  {next ? (
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="font-medium text-foreground">
+                        {documentStepLabel(next.defaultStep.label, next.defaultStep.document)}
+                      </span>
+                      {!next.waitingOnNobody ? <RoleLabel desk={DESK_OF_ROLE[next.defaultStep.ownerRole]} /> : null}
+                    </span>
+                  ) : null}
+                  {canOpen ? (
+                    <button type="button" onClick={onOpen} className={TEXT_LINK}>
+                      Open Case
+                    </button>
+                  ) : null}
+                </div>
+              }
+            />
+          ) : (
+            <RowDetails
+              facts={[{ label: 'Booking Value', value: formatRm(booking.priceRm), numeric: true }]}
+              blockers={[]}
+              step={<span className="text-muted-foreground">No Case Data</span>}
+            />
+          )
+        ) : null
+      }
+    />
   )
 }
 
@@ -431,100 +760,240 @@ export function FollowUpsSent({
   onOpen,
   referenceDate,
   managerName,
-  onSent
+  onSent,
+  active = true
 }: {
   cases: readonly ManagerCase[]
   onOpen: (id: string) => void
   referenceDate: string
   managerName: string
   onSent: () => Promise<void> | void
+  active?: boolean
 }) {
-  const [sending, setSending] = useState<string | null>(null)
-  const reflag = async ({ booking, step, recipient, ownerRole }: ManagerCase) => {
-    if (!recipient || sending) return
-    setSending(booking.id)
+  const [sending, setSending] = useState(false)
+  const sectionRef = useRef<HTMLElement>(null)
+  const pendingFocusRef = useRef<{ orderedIds: string[]; removedIds: string[] } | null>(null)
+  const mutableCases = useMemo(() => [...cases], [cases])
+  const { pageRows, pagination } = usePagination(mutableCases)
+  const { selectedIds: rawSelectedIds, toggle, toggleAll, clear } = useRowSelection()
+
+  const [prevActive, setPrevActive] = useState(active)
+  if (prevActive !== active) {
+    setPrevActive(active)
+    if (!active && rawSelectedIds.length > 0) clear()
+  }
+
+  useEffect(() => {
+    if (!active || sending || !pendingFocusRef.current) return
+    const { orderedIds, removedIds } = pendingFocusRef.current
+    pendingFocusRef.current = null
+    focusNextCheckboxOrHeading(sectionRef.current, orderedIds, removedIds, 'today-followups-heading')
+  }, [active, sending])
+
+  const isSelectable = (item: ManagerCase) => item.followUp?.status === 'done' && Boolean(item.recipient)
+  const selectableIds = useMemo(() => new Set(cases.filter(isSelectable).map((c) => c.booking.id)), [cases])
+  const selectedIds = useMemo(
+    () => rawSelectedIds.filter((id) => selectableIds.has(id)),
+    [rawSelectedIds, selectableIds]
+  )
+  const selectedCases = useMemo(() => cases.filter((c) => selectedIds.includes(c.booking.id)), [cases, selectedIds])
+  const pageSelectableIds = useMemo(() => pageRows.filter(isSelectable).map((c) => c.booking.id), [pageRows])
+  const allSelected = pageSelectableIds.length > 0 && pageSelectableIds.every((id) => selectedIds.includes(id))
+  const someSelected = !allSelected && pageSelectableIds.some((id) => selectedIds.includes(id))
+
+  const reflagSelected = async () => {
+    if (sending || selectedCases.length === 0) return
+    const batch = selectedCases.filter((item) => Boolean(item.recipient))
+    if (batch.length === 0) return
+    const pageIdsBefore = [...pageSelectableIds]
+    setSending(true)
+    let failure: unknown = null
     try {
-      await postTask({
-        ...stepToTask(step, booking, referenceDate, { daysUntilDue: 0 }),
-        ownerRole,
-        ownerName: recipient.name,
-        managerFlaggedBy: managerName
-      })
-      notify.success(`Follow-up sent to ${recipient.name}.`)
-    } catch (e) {
-      notify.error(e instanceof Error ? e.message : 'Could not send the follow-up. Try again.')
+      const { done, failed, unknown } = await runBulk(
+        batch,
+        async (item) => {
+          await postTask({
+            ...stepToTask(item.step, item.booking, referenceDate, { daysUntilDue: 0 }),
+            ownerRole: item.ownerRole,
+            ownerName: item.recipient!.name,
+            managerFlaggedBy: managerName
+          })
+        },
+        (error) => {
+          failure = error
+        }
+      )
+      const doneIds = done.map((item) => item.booking.id)
+      if (doneIds.length > 0) toggleAll(doneIds, false)
+      if (doneIds.length > 0 || unknown) await onSent()
+      if (!failed) {
+        const count = doneIds.length
+        notify.success(`Follow-up sent for ${count} ${count === 1 ? 'case' : 'cases'}.`)
+        pendingFocusRef.current = { orderedIds: pageIdsBefore, removedIds: doneIds }
+      } else {
+        const reason = failure instanceof Error ? failure.message : 'Could not send the follow-up. Try again.'
+        notify.error(
+          bulkFailureMessage({
+            verb: 'Sent',
+            singular: 'follow-up',
+            plural: 'follow-ups',
+            doneCount: doneIds.length,
+            total: batch.length,
+            unknown,
+            reason: unknown ? undefined : reason
+          })
+        )
+      }
     } finally {
-      setSending(null)
-      await onSent()
+      setSending(false)
     }
   }
+
   return (
-    <section aria-label="Follow-ups you sent" className="flex flex-col gap-3">
-      <ViewHeader title="Follow-Ups You Sent" detail="Awaiting Reply Until The Desk Records New Information" />
+    <section ref={sectionRef} aria-label="Follow-ups you sent" className="flex flex-col gap-3">
+      <ViewHeader
+        title="Follow-Ups You Sent"
+        headingId="today-followups-heading"
+        detail="Awaiting Reply Until The Desk Records New Information"
+      />
       {cases.length === 0 ? (
         <div className={cn(SURFACE, 'px-4 py-6 text-center')}>
           <p className="text-sm font-medium text-foreground">No Follow-Ups Waiting On A Reply</p>
           <p className="mt-1 text-[13px] text-muted-foreground">Request A Follow-Up From Decisions For You</p>
         </div>
       ) : (
-        <ul className={cn(SURFACE, 'divide-y divide-border')}>
-          {cases.map((item) => {
-            const { booking, summary, recipient, wait, followUp, nextDueOn } = item
-            return (
-              <li key={booking.id} className="flex flex-col gap-1.5 px-4 py-3">
-                <div className="flex items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => onOpen(booking.id)}
-                    aria-label={`Quick View ${booking.unit}: ${booking.id} · ${booking.buyer.name}`}
-                    className="-mx-1 min-w-0 truncate rounded-sm px-1 text-left hover:bg-accent"
-                  >
-                    <span className="font-mono text-[13px] font-medium">{booking.unit}</span>
-                    <span className="text-sm"> {booking.buyer.name}</span>
-                  </button>
-                  {followUp?.status === 'open' ? (
-                    <StatusPill tone="neutral" className="shrink-0">
-                      Awaiting Reply
-                    </StatusPill>
-                  ) : (
-                    <StatusPill tone="warning" className="shrink-0">
-                      Closed, No Update Yet
-                    </StatusPill>
-                  )}
-                </div>
-                <span className="text-[13px] text-muted-foreground">
-                  {summary.stallReasons[0] ?? wait?.reason ?? 'Follow-Up Requested'}
-                </span>
+        <Worklist
+          label="Follow-ups you sent"
+          selection={{
+            allSelected,
+            someSelected,
+            disabled: sending || pageSelectableIds.length === 0,
+            onToggleAll: (checked) => {
+              if (!sending) toggleAll(pageSelectableIds, checked)
+            }
+          }}
+          footer={<Pagination {...pagination} />}
+        >
+          {pageRows.map((item) => (
+            <FollowUpRow
+              key={item.booking.id}
+              item={item}
+              selected={selectedIds.includes(item.booking.id)}
+              onToggleSelected={() => {
+                if (!sending) toggle(item.booking.id)
+              }}
+              onOpen={onOpen}
+            />
+          ))}
+        </Worklist>
+      )}
+      {active ? (
+        <SelectionIsland
+          count={selectedCases.length}
+          label="Selected cases actions"
+          disabled={sending}
+          onClear={() => {
+            if (!sending) clear()
+          }}
+        >
+          <Button type="button" size="sm" variant="secondary" disabled={sending} onClick={() => void reflagSelected()}>
+            <Send aria-hidden="true" />
+            {sending ? 'Sending…' : 'Request Follow-Up Again'}
+          </Button>
+        </SelectionIsland>
+      ) : null}
+    </section>
+  )
+}
+
+function FollowUpRow({
+  item,
+  selected,
+  onToggleSelected,
+  onOpen
+}: {
+  item: ManagerCase
+  selected: boolean
+  onToggleSelected: () => void
+  onOpen: (id: string) => void
+}) {
+  const { booking, summary, recipient, wait, step, followUp, nextDueOn } = item
+  const [expanded, setExpanded] = useState(false)
+  const blockers = summary.stallReasons.length > 0 ? summary.stallReasons : [wait?.reason ?? 'Follow-Up Requested']
+  const headline = headlineBlocker(summary.stallReasons) ?? {
+    text: wait?.reason ?? 'Follow-Up Requested',
+    generic: !wait?.reason
+  }
+
+  return (
+    <WorklistRow
+      testId={`followup-card-${booking.id}`}
+      rowId={booking.id}
+      label={`${booking.unit} · ${booking.buyer.name}`}
+      selected={selected}
+      onToggleSelected={onToggleSelected}
+      selectable={followUp?.status === 'done' && Boolean(recipient)}
+      expanded={expanded}
+      onToggleExpanded={() => setExpanded((v) => !v)}
+      identity={<RowIdentity booking={booking} onInspect={() => onOpen(booking.id)} />}
+      blocker={
+        <RowBlocker
+          icon={blockerIcon(summary.stallReasons, step.document)}
+          text={headline.text}
+          generic={headline.generic}
+        />
+      }
+      action={
+        <div className="flex min-w-0 flex-col items-start gap-1">
+          {recipient ? (
+            <span className="flex flex-wrap items-center gap-1.5 text-[13px] leading-[18px]">
+              <span className="text-muted-foreground">To</span>
+              <RoleLabel desk={DESK_OF_PERSONA[recipient.persona]} />
+              <span className="font-medium text-foreground">{recipient.name}</span>
+            </span>
+          ) : (
+            <span className="text-[13px] leading-[18px] text-muted-foreground">No One On The Team</span>
+          )}
+          {followUp?.status === 'open' ? (
+            <StatusPill tone="neutral">Awaiting Reply</StatusPill>
+          ) : (
+            <StatusPill tone="warning">Closed, No Update Yet</StatusPill>
+          )}
+        </div>
+      }
+      details={
+        expanded ? (
+          <RowDetails
+            facts={[
+              { label: 'Stage', value: STAGE_LABELS[summary.stage] },
+              { label: 'Last Update', value: `${daysTitle(summary.daysSinceEvidence)} Ago`, numeric: true },
+              { label: 'Booking Value', value: formatRm(booking.priceRm), numeric: true }
+            ]}
+            blockers={blockers}
+            step={
+              <div className="flex flex-col items-start gap-1.5">
+                <span className="font-medium text-foreground">{documentStepLabel(step.label, step.document)}</span>
                 {followUp?.status === 'done' && followUp.result ? (
-                  <span className="text-[13px]">
+                  <p className="text-foreground">
                     <span className="text-muted-foreground">Result: </span>
                     {followUp.result}
-                  </span>
+                  </p>
                 ) : null}
-                {recipient ? (
-                  <span className="flex items-center gap-1.5 text-[13px]">
-                    <span className="text-muted-foreground">To</span>
-                    <RoleLabel desk={DESK_OF_PERSONA[recipient.persona]} />
-                    <span className="font-medium">{recipient.name}</span>
-                  </span>
+                {followUp?.status === 'done' && nextDueOn ? (
+                  <span className="text-muted-foreground">Next Follow-Up {formatDate(nextDueOn)}</span>
                 ) : null}
-                {followUp?.status === 'done' ? (
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[13px] text-muted-foreground">
-                      {nextDueOn ? `Next Follow-Up ${formatDate(nextDueOn)}` : null}
-                    </span>
-                    {recipient ? (
-                      <Button size="sm" disabled={!!sending} onClick={() => void reflag(item)}>
-                        Request Follow-Up Again
-                      </Button>
-                    ) : null}
-                  </div>
-                ) : null}
-              </li>
-            )
-          })}
-        </ul>
-      )}
-    </section>
+                <button
+                  type="button"
+                  onClick={() => onOpen(booking.id)}
+                  className="relative rounded-sm font-medium text-foreground underline underline-offset-4 outline-none after:absolute after:-inset-y-[3px] after:inset-x-0 hover:text-link focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Open Case
+                </button>
+              </div>
+            }
+          />
+        ) : null
+      }
+    />
   )
 }

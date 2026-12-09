@@ -5,8 +5,18 @@ import type { CaseSummary, Snapshot, Task } from '@mortar/core'
 import { PERSONA_STORAGE_KEY, PersonaProvider } from '@/lib/persona'
 import { booking, nextAction, snapshot, stalledCase } from './mockSnapshot'
 
-// Radix Select scrolls the highlighted item into view on open; jsdom has no layout engine.
+// Radix Select and Tooltip position/scroll with observers and scrollIntoView jsdom lacks.
 Element.prototype.scrollIntoView = vi.fn()
+for (const observer of ['ResizeObserver', 'IntersectionObserver'] as const) {
+  vi.stubGlobal(
+    observer,
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+  )
+}
 
 function task(bookingId: string, overrides: Partial<Task> = {}): Task {
   return {
@@ -83,7 +93,8 @@ vi.mock('@/lib/data', () => ({
   useCases: () => CASES
 }))
 
-vi.mock('@/lib/api', () => ({
+vi.mock('@/lib/api', async (importOriginal) => ({
+  ApiError: (await importOriginal<typeof import('@/lib/api')>()).ApiError,
   postTask: mocks.postTask,
   updateTask: mocks.updateTask,
   fetchNextAction: mocks.fetchNextAction,
@@ -96,6 +107,8 @@ vi.mock('@/components/ui/toastConfig', () => ({
   notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn() }
 }))
 
+import { ApiError } from '@/lib/api'
+import { notify } from '@/components/ui/toastConfig'
 import { ChasePage } from '@/pages/ChasePage'
 
 function renderPage() {
@@ -115,6 +128,12 @@ function LocationProbe() {
 describe('ChasePage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.refresh.mockReset()
+    mocks.postTask.mockReset()
+    mocks.updateTask.mockReset()
+    mocks.fetchNextAction.mockReset()
+    mocks.postEvent.mockReset()
+    mocks.postApplication.mockReset()
     window.localStorage.clear()
     defaultData()
   })
@@ -210,13 +229,16 @@ describe('ChasePage', () => {
     expect(screen.getByRole('tab', { name: 'Recent Bookings 2' })).toBeTruthy()
   })
 
-  it('lists a card leading with the rule-based move, with Jev’s differing move beneath it', () => {
+  it('lists a card leading with the rule-based move, with Jev’s differing move inside Details', () => {
     renderPage()
 
     const card = screen.getByTestId('chase-card-BK-9001')
     expect(card.textContent).toContain('Call The Banker')
     expect(card.textContent).toContain('Application Undecided For 10 Working Days')
-    // The rule-based move is the default; Jev's differs and rides one line under it.
+    expect(card.textContent).not.toContain('Mortar AI Suggests')
+
+    fireEvent.click(within(card).getByRole('button', { name: /^Details For / }))
+    // The rule-based move is the default; Jev's differs and rides inside Details.
     expect(card.textContent).toContain('Mortar AI Suggests Ask For The Missing Document')
   })
 
@@ -234,13 +256,16 @@ describe('ChasePage', () => {
     expect(within(screen.getByTestId('chase-card-BK-9001')).getByText('Loan Admin')).toBeTruthy()
   })
 
-  it('creates the default step’s task with one click, not Jev’s', async () => {
+  it('creates the default step’s task from the island, not Jev’s', async () => {
     mocks.postTask.mockResolvedValue({})
     SNAP = { ...SNAP, tasks: [], nextActions: [] }
     CASES = [stalledCase('BK-9001', { applications: [{ id: 'APP-1', bank: 'Crestline', status: 'submitted' }] })]
     renderPage()
 
-    fireEvent.click(within(screen.getByTestId('chase-card-BK-9001')).getByRole('button', { name: /^Create Task/ }))
+    const card = screen.getByTestId('chase-card-BK-9001')
+    fireEvent.click(within(card).getByRole('checkbox', { name: /^Select / }))
+    const island = screen.getByRole('region', { name: 'Selected cases actions' })
+    fireEvent.click(within(island).getByRole('button', { name: 'Create Tasks' }))
 
     await waitFor(() => expect(mocks.postTask).toHaveBeenCalledTimes(1))
     expect(mocks.postTask).toHaveBeenCalledWith(
@@ -255,22 +280,35 @@ describe('ChasePage', () => {
     await waitFor(() => expect(mocks.refresh).toHaveBeenCalled())
   })
 
-  it('hands focus to the next row’s Create Task after a task is created', async () => {
+  it('hands focus to the next surviving checkbox after Create Tasks clears the selection, or heading when none remain', async () => {
     mocks.postTask.mockResolvedValue({})
     renderPage()
 
     const [first, second] = screen.getAllByTestId(/chase-card-/)
-    fireEvent.click(within(first!).getByRole('button', { name: /^Create Task/ }))
+    const nextCheckbox = within(second!).getByRole('checkbox', { name: /^Select / })
+    fireEvent.click(within(first!).getByRole('checkbox', { name: /^Select / }))
+    const island = screen.getByRole('region', { name: 'Selected cases actions' })
+    fireEvent.click(within(island).getByRole('button', { name: 'Create Tasks' }))
 
-    const next = within(second!).getByRole('button', { name: /^Create Task/ })
-    await waitFor(() => expect(document.activeElement).toBe(next))
+    await waitFor(() => expect(document.activeElement).toBe(nextCheckbox))
+
+    fireEvent.click(within(first!).getByRole('checkbox', { name: /^Select / }))
+    fireEvent.click(within(second!).getByRole('checkbox', { name: /^Select / }))
+    fireEvent.click(
+      within(screen.getByRole('region', { name: 'Selected cases actions' })).getByRole('button', {
+        name: 'Create Tasks'
+      })
+    )
+
+    await waitFor(() => expect(document.activeElement).toBe(document.getElementById('today-queue-heading')))
   })
 
-  it('raises Jev’s step when the person picks the alternative', async () => {
+  it('raises Jev’s step when the person picks Use This Action inside Details', async () => {
     mocks.postTask.mockResolvedValue({})
     renderPage()
 
     const card = screen.getByTestId('chase-card-BK-9001')
+    fireEvent.click(within(card).getByRole('button', { name: /^Details For / }))
     fireEvent.click(within(card).getByRole('button', { name: /^Use This Action/ }))
 
     await waitFor(() => expect(mocks.postTask).toHaveBeenCalledTimes(1))
@@ -390,7 +428,7 @@ describe('ChasePage', () => {
     renderPage()
 
     const row = screen.getByTestId('chase-card-BK-9001')
-    expect(row.className).toContain('grid-cols-1')
+    expect(row.className).toContain('grid-cols-[40px_minmax(0,1fr)]')
   })
 
   describe('the case panel', () => {
@@ -559,6 +597,389 @@ describe('ChasePage', () => {
       // The tile drops the subject and the count, which the figure carries.
       expect(screen.getByText('Needs A Move From You')).toBeTruthy()
       expect(screen.getByText('1 Action To Assign')).toBeTruthy()
+    })
+  })
+
+  describe('bulk actions, paging and Recent Bookings', () => {
+    it('keeps no action buttons inside collapsed Actions or Recent Bookings rows', () => {
+      SNAP = snapshot({
+        bookings: [booking('BK-9001', { createdAt: '2026-09-18T10:00:00+08:00' })],
+        nextActions: [nextAction('BK-9001', 'request_document', 'sales')]
+      })
+      CASES = [stalledCase('BK-9001', { applications: [{ id: 'APP-1', bank: 'Crestline Bank', status: 'submitted' }] })]
+      renderPage()
+
+      const actionCard = screen.getByTestId('chase-card-BK-9001')
+      expect(within(actionCard).getAllByRole('checkbox')).toHaveLength(1)
+      expect(
+        within(actionCard)
+          .getAllByRole('button')
+          .map((b) => b.getAttribute('aria-label'))
+      ).toEqual(['Quick View A-12-03: BK-9001 · Raymond Tan Wei Hong', 'Details For A-12-03 · Raymond Tan Wei Hong'])
+
+      fireEvent.mouseDown(screen.getByRole('tab', { name: /^Recent Bookings/ }))
+      const recentCard = screen.getByTestId('recent-booking-BK-9001')
+      expect(within(recentCard).queryByRole('checkbox')).toBeNull()
+      expect(
+        within(recentCard)
+          .getAllByRole('button')
+          .map((b) => b.getAttribute('aria-label'))
+      ).toEqual(['Quick View A-12-03: BK-9001 · Raymond Tan Wei Hong', 'Details For A-12-03 · Raymond Tan Wei Hong'])
+    })
+
+    it('sends two rule-based tasks sequentially on Create Tasks, disables selection while saving, and never uses the alternative step', async () => {
+      let resolveFirst!: (v: unknown) => void
+      const first = new Promise((resolve) => {
+        resolveFirst = resolve
+      })
+      mocks.postTask.mockReturnValueOnce(first).mockResolvedValueOnce({})
+      renderPage()
+
+      fireEvent.click(within(screen.getByTestId('chase-card-BK-9001')).getByRole('checkbox'))
+      fireEvent.click(within(screen.getByTestId('chase-card-BK-0040')).getByRole('checkbox'))
+
+      const island = screen.getByRole('region', { name: 'Selected cases actions' })
+      fireEvent.click(within(island).getByRole('button', { name: 'Create Tasks' }))
+
+      await waitFor(() => expect(mocks.postTask).toHaveBeenCalledTimes(1))
+      expect(
+        (within(screen.getByTestId('chase-card-BK-0040')).getByRole('checkbox') as HTMLButtonElement).disabled
+      ).toBe(true)
+      expect((within(island).getByRole('button', { name: 'Clear Selection' }) as HTMLButtonElement).disabled).toBe(true)
+
+      resolveFirst({})
+      await waitFor(() => expect(mocks.postTask).toHaveBeenCalledTimes(2))
+      expect(mocks.postTask).toHaveBeenNthCalledWith(1, {
+        bookingId: 'BK-9001',
+        action: 'chase_banker',
+        ownerRole: 'loan_admin',
+        ownerName: 'Tan Mei Ling',
+        title: 'Call The Banker About A-12-03',
+        dueOn: '2026-09-18',
+        origin: 'staff'
+      })
+      expect(mocks.postTask).toHaveBeenNthCalledWith(2, {
+        bookingId: 'BK-0040',
+        action: 'chase_banker',
+        ownerRole: 'loan_admin',
+        ownerName: 'Tan Mei Ling',
+        title: 'Call The Banker About A-15-05',
+        dueOn: '2026-09-18',
+        origin: 'jev'
+      })
+      await waitFor(() => expect(mocks.refresh).toHaveBeenCalledTimes(1))
+      expect(screen.queryByRole('region', { name: 'Selected cases actions' })).toBeNull()
+    })
+
+    it('stops on a failed middle Create Tasks call, leaves the third untouched and keeps both selected', async () => {
+      SNAP = snapshot({
+        bookings: [
+          booking('BK-9001'),
+          booking('BK-0040', { unit: 'A-15-05' }),
+          booking('BK-0050', { unit: 'A-16-05' })
+        ],
+        events: [provisionalEvent('BK-9001', 'EV-1')],
+        nextActions: []
+      })
+      CASES = [
+        stalledCase('BK-9001', { applications: [{ id: 'APP-1', bank: 'Crestline Bank', status: 'submitted' }] }),
+        stalledCase('BK-0040', {
+          daysSinceEvidence: 2,
+          applications: [{ id: 'APP-2', bank: 'Crestline Bank', status: 'submitted' }],
+          stallReasons: ['Application Undecided For 10 Working Days']
+        }),
+        stalledCase('BK-0050', {
+          daysSinceEvidence: 1,
+          applications: [{ id: 'APP-3', bank: 'Crestline Bank', status: 'submitted' }],
+          stallReasons: ['Application Undecided For 10 Working Days']
+        })
+      ]
+      mocks.postTask
+        .mockResolvedValueOnce({})
+        .mockRejectedValueOnce(new Error('Database unavailable'))
+        .mockResolvedValueOnce({})
+      renderPage()
+
+      fireEvent.click(within(screen.getByTestId('chase-card-BK-9001')).getByRole('checkbox'))
+      fireEvent.click(within(screen.getByTestId('chase-card-BK-0040')).getByRole('checkbox'))
+      fireEvent.click(within(screen.getByTestId('chase-card-BK-0050')).getByRole('checkbox'))
+      fireEvent.click(screen.getByRole('button', { name: 'Create Tasks' }))
+
+      await waitFor(() =>
+        expect(notify.error).toHaveBeenCalledWith(expect.stringContaining('Created 1 task; 2 not created.'))
+      )
+      expect(mocks.postTask).toHaveBeenCalledTimes(2)
+      expect(screen.getByTestId('chase-card-BK-9001').getAttribute('data-state')).toBeNull()
+      expect(screen.getByTestId('chase-card-BK-0040').getAttribute('data-state')).toBe('selected')
+      expect(screen.getByTestId('chase-card-BK-0050').getAttribute('data-state')).toBe('selected')
+      expect(screen.getByRole('region', { name: 'Selected cases actions' }).textContent).toContain('2 Selected')
+    })
+
+    it('stops before posting a second case whose step or owner changed during an in-flight refresh', async () => {
+      let resolveFirst!: (v: unknown) => void
+      const first = new Promise((resolve) => {
+        resolveFirst = resolve
+      })
+      mocks.postTask.mockReturnValueOnce(first).mockResolvedValueOnce({})
+      const view = renderPage()
+
+      fireEvent.click(within(screen.getByTestId('chase-card-BK-9001')).getByRole('checkbox'))
+      fireEvent.click(within(screen.getByTestId('chase-card-BK-0040')).getByRole('checkbox'))
+      fireEvent.click(screen.getByRole('button', { name: 'Create Tasks' }))
+
+      await waitFor(() => expect(mocks.postTask).toHaveBeenCalledTimes(1))
+
+      // Refresh changes BK-0040's responsible owner while BK-9001 is saving.
+      SNAP = snapshot({
+        bookings: [booking('BK-9001'), booking('BK-0040', { unit: 'A-15-05', loanOwner: 'Farah Izzati' })],
+        events: [provisionalEvent('BK-9001', 'EV-1')],
+        nextActions: SNAP.nextActions
+      })
+      view.rerender(
+        <MemoryRouter>
+          <PersonaProvider>
+            <ChasePage />
+          </PersonaProvider>
+        </MemoryRouter>
+      )
+
+      resolveFirst({})
+      await waitFor(() =>
+        expect(notify.error).toHaveBeenCalledWith(expect.stringContaining('This case changed while saving'))
+      )
+      expect(mocks.postTask).toHaveBeenCalledTimes(1)
+      expect(screen.getByTestId('chase-card-BK-9001').getAttribute('data-state')).toBeNull()
+      expect(screen.getByTestId('chase-card-BK-0040').getAttribute('data-state')).toBe('selected')
+    })
+
+    it('refreshes once and reports an ambiguous timeout write without marking it definitely unsent', async () => {
+      mocks.postTask.mockRejectedValueOnce(new ApiError('Took Too Long, Try Again.', null))
+      renderPage()
+
+      fireEvent.click(within(screen.getByTestId('chase-card-BK-9001')).getByRole('checkbox'))
+      fireEvent.click(within(screen.getByTestId('chase-card-BK-0040')).getByRole('checkbox'))
+      fireEvent.click(screen.getByRole('button', { name: 'Create Tasks' }))
+
+      await waitFor(() => expect(mocks.refresh).toHaveBeenCalledTimes(1))
+      expect(notify.error).toHaveBeenCalledWith(
+        'Created 0 tasks; the last one may or may not have gone through, and 1 not tried. Check it before trying again.'
+      )
+      expect(screen.getByTestId('chase-card-BK-9001').getAttribute('data-state')).toBe('selected')
+      expect(screen.getByTestId('chase-card-BK-0040').getAttribute('data-state')).toBe('selected')
+    })
+
+    it('runs Ask Mortar AI Again sequentially for selected rows and keeps the selection', async () => {
+      let resolveFirst!: (v: unknown) => void
+      const first = new Promise((resolve) => {
+        resolveFirst = resolve
+      })
+      mocks.fetchNextAction
+        .mockReturnValueOnce(first)
+        .mockResolvedValueOnce(nextAction('BK-0040', 'chase_banker', 'loan_admin'))
+      renderPage()
+
+      fireEvent.click(within(screen.getByTestId('chase-card-BK-9001')).getByRole('checkbox'))
+      fireEvent.click(within(screen.getByTestId('chase-card-BK-0040')).getByRole('checkbox'))
+
+      const island = screen.getByRole('region', { name: 'Selected cases actions' })
+      fireEvent.click(within(island).getByRole('button', { name: 'Ask Mortar AI Again' }))
+
+      await waitFor(() => expect(mocks.fetchNextAction).toHaveBeenCalledTimes(1))
+      resolveFirst(nextAction('BK-9001', 'call_buyer', 'sales_admin'))
+      await waitFor(() => expect(mocks.fetchNextAction).toHaveBeenCalledTimes(2))
+      expect(mocks.fetchNextAction).toHaveBeenNthCalledWith(1, 'BK-9001')
+      expect(mocks.fetchNextAction).toHaveBeenNthCalledWith(2, 'BK-0040')
+      expect(screen.getByRole('region', { name: 'Selected cases actions' }).textContent).toContain('2 Selected')
+    })
+
+    it('stops Ask Mortar AI Again when Mortar AI returns unavailable, retaining the previous suggestion and remaining selection', async () => {
+      SNAP = snapshot({
+        bookings: [
+          booking('BK-9001'),
+          booking('BK-0040', { unit: 'A-15-05' }),
+          booking('BK-0050', { unit: 'A-16-05' })
+        ],
+        events: [provisionalEvent('BK-9001', 'EV-1')],
+        nextActions: [
+          nextAction('BK-9001', 'request_document', 'sales'),
+          nextAction('BK-0040', 'call_buyer', 'sales_admin')
+        ]
+      })
+      CASES = [
+        stalledCase('BK-9001', { applications: [{ id: 'APP-1', bank: 'Crestline Bank', status: 'submitted' }] }),
+        stalledCase('BK-0040', {
+          daysSinceEvidence: 2,
+          applications: [{ id: 'APP-2', bank: 'Crestline Bank', status: 'submitted' }],
+          stallReasons: ['Application Undecided For 10 Working Days']
+        }),
+        stalledCase('BK-0050', {
+          daysSinceEvidence: 1,
+          applications: [{ id: 'APP-3', bank: 'Crestline Bank', status: 'submitted' }],
+          stallReasons: ['Application Undecided For 10 Working Days']
+        })
+      ]
+      mocks.fetchNextAction
+        .mockResolvedValueOnce(nextAction('BK-9001', 'call_buyer', 'sales_admin'))
+        .mockResolvedValueOnce({
+          bookingId: 'BK-0040',
+          action: { value: 'wait', probabilities: {}, confidence: 0 },
+          owner: { value: 'sales_admin', probabilities: {}, confidence: 0 },
+          urgency: { score: 0, confidence: 0 },
+          meta: { source: 'unavailable', stale: false, latencyMs: null }
+        })
+      renderPage()
+
+      fireEvent.click(within(screen.getByTestId('chase-card-BK-9001')).getByRole('checkbox'))
+      fireEvent.click(within(screen.getByTestId('chase-card-BK-0040')).getByRole('checkbox'))
+      fireEvent.click(within(screen.getByTestId('chase-card-BK-0050')).getByRole('checkbox'))
+      fireEvent.click(screen.getByRole('button', { name: 'Ask Mortar AI Again' }))
+
+      await waitFor(() =>
+        expect(notify.error).toHaveBeenCalledWith(expect.stringContaining('Checked 1 case; 2 not checked.'))
+      )
+      expect(mocks.fetchNextAction).toHaveBeenCalledTimes(2)
+      expect(screen.getByTestId('chase-card-BK-9001').getAttribute('data-state')).toBeNull()
+      expect(screen.getByTestId('chase-card-BK-0040').getAttribute('data-state')).toBe('selected')
+      expect(screen.getByTestId('chase-card-BK-0050').getAttribute('data-state')).toBe('selected')
+
+      // BK-0040 retains its previous AI alternative instead of storing the unavailable fallback.
+      const card = screen.getByTestId('chase-card-BK-0040')
+      fireEvent.click(within(card).getByRole('button', { name: /^Details For / }))
+      expect(card.textContent).toContain('Mortar AI Suggests Call The Buyer')
+    })
+
+    it('pages 16 Actions rows at 15 per page and clears selection on filter and view changes', () => {
+      const bookings = Array.from({ length: 16 }, (_, i) =>
+        booking(`BK-${String(i + 1).padStart(4, '0')}`, { unit: `A-01-${String(i + 1).padStart(2, '0')}` })
+      )
+      SNAP = snapshot({ bookings, nextActions: [] })
+      CASES = bookings.map((b) => stalledCase(b.id, { daysSinceEvidence: 3 }))
+      renderPage()
+
+      expect(screen.getAllByTestId(/chase-card-/)).toHaveLength(15)
+      expect(screen.getByText('Showing 1 To 15 Of 16')).toBeTruthy()
+
+      fireEvent.click(within(screen.getByTestId('chase-card-BK-0001')).getByRole('checkbox'))
+      expect(screen.getByRole('region', { name: 'Selected cases actions' }).textContent).toContain('1 Selected')
+
+      fireEvent.click(screen.getByRole('combobox', { name: 'Filter by desk' }))
+      fireEvent.click(screen.getByRole('option', { name: 'Loan Admin' }))
+      expect(screen.queryByRole('region', { name: 'Selected cases actions' })).toBeNull()
+
+      fireEvent.click(screen.getByRole('combobox', { name: 'Filter by desk' }))
+      fireEvent.click(screen.getByRole('option', { name: 'All Desks' }))
+      fireEvent.click(within(screen.getByTestId('chase-card-BK-0001')).getByRole('checkbox'))
+      expect(screen.getByRole('region', { name: 'Selected cases actions' })).toBeTruthy()
+
+      fireEvent.mouseDown(screen.getByRole('tab', { name: /^Your Tasks/ }))
+      expect(screen.queryByRole('region', { name: 'Selected cases actions' })).toBeNull()
+
+      fireEvent.mouseDown(screen.getByRole('tab', { name: /^Actions/ }))
+      expect(screen.queryByRole('region', { name: 'Selected cases actions' })).toBeNull()
+      expect(within(screen.getByTestId('chase-card-BK-0001')).getByRole('checkbox').getAttribute('aria-checked')).toBe(
+        'false'
+      )
+    })
+
+    it('renders Recent Bookings as expandable paged rows without checkboxes', () => {
+      const bookings = Array.from({ length: 16 }, (_, i) =>
+        booking(`BK-${String(i + 1).padStart(4, '0')}`, {
+          unit: `B-01-${String(i + 1).padStart(2, '0')}`,
+          createdAt: '2026-09-18T10:00:00+08:00',
+          priceRm: 480000
+        })
+      )
+      SNAP = snapshot({ bookings, nextActions: [] })
+      CASES = bookings.map((b, i) =>
+        stalledCase(b.id, {
+          stallReasons: i === 0 ? ['Application Undecided For 10 Working Days'] : []
+        })
+      )
+      renderPage()
+
+      fireEvent.mouseDown(screen.getByRole('tab', { name: /^Recent Bookings/ }))
+      const recent = screen.getByRole('region', { name: 'Recent bookings' })
+      expect(within(recent).getAllByTestId(/recent-booking-/)).toHaveLength(15)
+      expect(within(recent).getByText('Showing 1 To 15 Of 16')).toBeTruthy()
+      expect(within(recent).queryByRole('checkbox')).toBeNull()
+
+      const first = within(recent).getByTestId('recent-booking-BK-0001')
+      expect(within(first).getByText('Application Undecided For 10 Working Days')).toBeTruthy()
+      expect(within(first).getByText('RM 480,000')).toBeTruthy()
+      fireEvent.click(within(first).getByRole('button', { name: /^Details For / }))
+      for (const label of ['Stage', 'Booking Age', 'Booking Value', 'Financing Risk', 'Blockers', 'Next Step']) {
+        expect(within(first).getByText(label)).toBeTruthy()
+      }
+      expect(within(first).getByRole('button', { name: 'Open Case' })).toBeTruthy()
+
+      const second = within(recent).getByTestId('recent-booking-BK-0002')
+      expect(within(second).getByText('No Stall Recorded')).toBeTruthy()
+    })
+
+    it('allows selecting covered review rows for AI checks while disabling Create Tasks with a reason, and places today-actions on the first selectable checkbox', async () => {
+      SNAP = snapshot({
+        bookings: [booking('BK-9001', { unit: 'A-12-03' }), booking('BK-0040', { unit: 'A-15-05' })],
+        events: [provisionalEvent('BK-9001', 'EV-1')],
+        messages: [
+          {
+            id: 'MSG-1',
+            bookingId: 'BK-9001',
+            senderRole: 'buyer',
+            senderName: 'Buyer',
+            language: 'en',
+            sentAt: '2026-09-17T10:00:00+08:00',
+            body: 'Attached payslip',
+            origin: 'live'
+          }
+        ],
+        extractions: [
+          {
+            messageId: 'MSG-1',
+            event: { value: 'documents_requested', probabilities: { documents_requested: 0.9 }, confidence: 0.9 },
+            document: { value: 'payslip', probabilities: { payslip: 0.9 }, confidence: 0.9 },
+            owner: { value: 'loan_admin', probabilities: { loan_admin: 0.9 }, confidence: 0.9 },
+            withdrawalRisk: 0.1,
+            needsAction: 0.5,
+            meta: { source: 'cache', stale: false, latencyMs: null }
+          }
+        ],
+        tasks: [task('BK-9001', { action: 'request_document', ownerName: 'Nurul Aina', ownerRole: 'sales_admin' })],
+        nextActions: []
+      })
+      CASES = [
+        stalledCase('BK-9001', {
+          daysSinceEvidence: 1,
+          stallReasons: [],
+          applications: []
+        }),
+        stalledCase('BK-0040', {
+          daysSinceEvidence: 5,
+          applications: [{ id: 'APP-2', bank: 'Crestline Bank', status: 'submitted' }],
+          stallReasons: ['Application Undecided For 10 Working Days']
+        })
+      ]
+      renderPage()
+
+      const covered = screen.getByTestId('chase-card-BK-9001')
+      const coveredCheckbox = within(covered).getByRole('checkbox')
+      expect(coveredCheckbox).toBeTruthy()
+      const selectable = screen.getByTestId('chase-card-BK-0040')
+      expect(selectable.getAttribute('data-tour')).toBe('today-card')
+      const target = document.querySelector('[data-tour="today-actions"]')
+      expect(target).toBe(within(selectable).getByRole('checkbox'))
+
+      fireEvent.click(coveredCheckbox)
+      const island = screen.getByRole('region', { name: 'Selected cases actions' })
+      const createBtn = within(island).getByRole('button', { name: 'Create Tasks' }) as HTMLButtonElement
+      expect(createBtn.disabled).toBe(true)
+      expect((within(island).getByRole('button', { name: 'Ask Mortar AI Again' }) as HTMLButtonElement).disabled).toBe(
+        false
+      )
+      fireEvent.focus(createBtn.parentElement!)
+      expect(await screen.findByRole('tooltip')).toHaveProperty(
+        'textContent',
+        'Only For Cases With No Open Task For This Step'
+      )
     })
   })
 })
