@@ -61,7 +61,10 @@ case "$(cat "$D/mode")" in
   busy) sleep 3; emit "$D/ok.dxf" ;;
   fail) echo "dwg2dxf: cannot read this file" >&2; exit 1 ;;
   garbage) printf 'this is not a drawing\\n' > "$D/g"; emit "$D/g" ;;
-  big) head -c 26000000 /dev/zero | tr '\\0' ' ' > "$D/b"; emit "$D/b" ;;
+  big) head -c 10485761 /dev/zero | tr '\\0' ' ' > "$D/b"; emit "$D/b" ;;
+  bigfail) head -c 10485761 /dev/zero | tr '\\0' ' ' > "$D/b"; emit "$D/b"; exit 153 ;;
+  edge) cp "$D/ok.dxf" "$D/e"; n=$(wc -c < "$D/e"); head -c $((10485760 - n)) /dev/zero | tr '\\0' ' ' >> "$D/e"; emit "$D/e" ;;
+  nul) cp "$D/ok.dxf" "$D/n"; printf '\\000' >> "$D/n"; emit "$D/n" ;;
   slow) exec sleep 60 ;;
 esac
 `
@@ -248,13 +251,35 @@ fake('a DWG that cannot be used: the Save As DXF message, never a 500', () => {
     expect(await tmpEmpty()).toBe(true)
   })
 
-  test('the converter writes more than 25 MB: refused by a size guard, not read in', async () => {
+  test('the converter writes more than 10 MB: 400 too large, not read in', async () => {
     setMode('big')
     const { app, saved } = makeApp()
     const r = await as(app, 'manager', PLAN, up('x.dwg', dwgBytes()))
     expect(r.status).toBe(400)
+    expect(await errorOf(r)).toContain('too large')
     expect(saved.plans).toHaveLength(0)
     expect(await tmpEmpty()).toBe(true)
+  })
+
+  test('oversize output wins over a failing exit code of 128 or more (cut off by the file-size limit)', async () => {
+    setMode('bigfail')
+    const r = await as(makeApp().app, 'manager', PLAN, up('x.dwg', dwgBytes()))
+    expect(r.status).toBe(400)
+    expect(await errorOf(r)).toContain('too large')
+    expect(await tmpEmpty()).toBe(true)
+  })
+
+  test('output of exactly 10 MB is read', async () => {
+    setMode('edge')
+    const r = await as(makeApp().app, 'manager', PLAN, up('x.dwg', dwgBytes()))
+    expect(r.status).toBe(200)
+  })
+
+  test('output with a NUL byte answers the Save As DXF message', async () => {
+    setMode('nul')
+    const r = await as(makeApp().app, 'manager', PLAN, up('x.dwg', dwgBytes()))
+    expect(r.status).toBe(415)
+    expect(await errorOf(r)).toBe(MESSAGE)
   })
 
   test('the converter runs past the 20 s limit: 415, process killed, temp files gone', async () => {
