@@ -475,14 +475,23 @@ function Textured({
     all.forEach((t) => texUse.set(t, (texUse.get(t) ?? 0) + 1))
     onShell()
     return () => {
-      for (const t of all) texUse.set(t, (texUse.get(t) ?? 1) - 1)
+      for (const t of all) {
+        const left = (texUse.get(t) ?? 1) - 1
+        if (left > 0) texUse.set(t, left)
+        else texUse.delete(t)
+      }
     }
   }, [tex, onShell])
   // Only when the last room using them is gone: free the textures and forget them so the next visit starts clean.
   useUnmount(() => {
     const free = Object.values(keep.current.tex).filter((t) => !texUse.get(t))
-    free.forEach((t) => t.dispose())
-    if (free.length === Object.keys(keep.current.tex).length) useTexture.clear(Object.values(keep.current.urls))
+    free.forEach((t) => {
+      t.dispose()
+      // The decoded bitmap the prepare step made is memory the garbage collector cannot see.
+      if (typeof ImageBitmap !== 'undefined' && t.image instanceof ImageBitmap) t.image.close()
+    })
+    // A cached set holding a freed texture must not be handed out again.
+    if (free.length > 0) useTexture.clear(Object.values(keep.current.urls))
   })
   return (
     <>
@@ -862,16 +871,22 @@ async function buildEnvironment(gl: THREE.WebGLRenderer): Promise<THREE.Texture>
 }
 
 function useEnvironment(gl: THREE.WebGLRenderer) {
-  const [env, setEnv] = useState<THREE.Texture | null>(null)
+  // `texture` is null when the map could not be built: the room is then lit without it rather than never shown.
+  const [made, setMade] = useState<{ texture: THREE.Texture | null } | null>(null)
   useEffect(() => {
     let alive = true
-    void buildEnvironment(gl).then((texture) => (alive ? setEnv(texture) : texture.dispose()))
+    buildEnvironment(gl)
+      .catch((error) => {
+        console.warn('environment map failed, lighting the room without it', error)
+        return null
+      })
+      .then((texture) => (alive ? setMade({ texture }) : texture?.dispose()))
     return () => {
       alive = false
     }
   }, [gl])
-  useUnmount(() => env?.dispose())
-  return env
+  useUnmount(() => made?.texture?.dispose())
+  return { env: made?.texture ?? null, envReady: made !== null }
 }
 
 /** Turns the automatic shadow-map redraw on or off; `once` asks for one redraw on the next frame. */
@@ -961,61 +976,70 @@ async function prepareRoom(
   // The shadow pass draws into a render target, whose colour space is part of a program's key: link those under one.
   const target = new THREE.WebGLRenderTarget(1, 1)
   const previous = gl.getRenderTarget()
-  // Set the programs up a few at a time, one batch per frame, so no single task is long; they link in parallel meanwhile.
-  const linking: Promise<unknown>[] = []
-  const queue = [
-    ...objectsPerMaterial(scene).map((object) => ({ object, depth: false })),
-    ...casters.map((object) => ({ object, depth: true }))
-  ]
-  while (queue.length > 0) {
-    await nextFrame()
-    if (!alive()) return false
-    const begun = performance.now()
-    show(true)
-    // With reduced motion nothing moves, so there is no frame to protect: set everything up at once.
-    while (queue.length > 0 && (fast || performance.now() - begun < 12)) {
-      const { object, depth } = queue.shift()!
-      gl.setRenderTarget(depth ? target : previous)
-      linking.push(gl.compileAsync(object, camera, scene))
+  try {
+    // Set the programs up a few at a time, one batch per frame, so no single task is long; they link in parallel meanwhile.
+    const linking: Promise<unknown>[] = []
+    const queue = [
+      ...objectsPerMaterial(scene).map((object) => ({ object, depth: false })),
+      ...casters.map((object) => ({ object, depth: true }))
+    ]
+    while (queue.length > 0) {
+      await nextFrame()
+      if (!alive()) return false
+      const begun = performance.now()
+      show(true)
+      // With reduced motion nothing moves, so there is no frame to protect: set everything up at once.
+      while (queue.length > 0 && (fast || performance.now() - begun < 12)) {
+        const { object, depth } = queue.shift()!
+        gl.setRenderTarget(depth ? target : previous)
+        linking.push(gl.compileAsync(object, camera, scene))
+      }
+      gl.setRenderTarget(previous)
+      show(false)
     }
+    // One texture per frame: decode it off the main thread (as a flipped bitmap, which uploads as a plain copy), then upload it.
+    for (const texture of texturesOf(room)) {
+      if (!fast) await nextFrame()
+      if (!alive()) return false
+      await toBitmap(texture)
+      if (!fast) await nextFrame()
+      if (!alive()) return false
+      gl.initTexture(texture)
+    }
+    await Promise.all(linking)
+    for (let i = 0; i < (fast ? 1 : 8); i++) await nextFrame()
+    if (!alive()) return false
+    // Draw the room for real, a few parts a frame, so its geometry and textures are on the GPU before it is shown. This runs inside
+    // the canvas's own frame callback, just before its draw, so nothing drawn here is ever presented.
+    const seen = new THREE.PerspectiveCamera(50, 1, 0.05, 200)
+    const centre = room.getWorldPosition(new THREE.Vector3())
+    seen.position.copy(centre).add(new THREE.Vector3(0, 8, 12))
+    seen.lookAt(centre)
+    seen.updateMatrixWorld()
+    const parts = [...room.children]
+    const wasVisible = parts.map((part) => part.visible)
+    // The first pass draws no part: it only creates the shadow map and the lit tower, the heaviest one-time work.
+    for (let at = fast ? 0 : -5; at < parts.length; at += fast ? parts.length : 5) {
+      if (!alive()) return false
+      await inFrame(() => {
+        try {
+          parts.forEach((part, i) => (part.visible = wasVisible[i]! && i >= at && i < at + (fast ? parts.length : 5)))
+          show(true)
+          gl.render(scene, seen)
+        } finally {
+          show(false)
+          parts.forEach((part, i) => (part.visible = wasVisible[i]!))
+        }
+      })
+    }
+    return alive()
+  } finally {
     gl.setRenderTarget(previous)
     show(false)
+    box.dispose()
+    target.dispose()
+    casters.forEach((caster) => (caster as THREE.InstancedMesh).dispose?.())
   }
-  // One texture per frame: decode it off the main thread (as a flipped bitmap, which uploads as a plain copy), then upload it.
-  for (const texture of texturesOf(room)) {
-    if (!fast) await nextFrame()
-    if (!alive()) return false
-    await toBitmap(texture)
-    if (!fast) await nextFrame()
-    if (!alive()) return false
-    gl.initTexture(texture)
-  }
-  await Promise.all(linking)
-  for (let i = 0; i < (fast ? 1 : 8); i++) await nextFrame()
-  if (!alive()) return false
-  box.dispose()
-  target.dispose()
-  // Draw the room for real, a few parts a frame, so its geometry and textures are on the GPU before it is shown. This runs inside
-  // the canvas's own frame callback, just before its draw, so nothing drawn here is ever presented.
-  const seen = new THREE.PerspectiveCamera(50, 1, 0.05, 200)
-  const centre = room.getWorldPosition(new THREE.Vector3())
-  seen.position.copy(centre).add(new THREE.Vector3(0, 8, 12))
-  seen.lookAt(centre)
-  seen.updateMatrixWorld()
-  const parts = [...room.children]
-  const wasVisible = parts.map((part) => part.visible)
-  // The first pass draws no part: it only creates the shadow map and the lit tower, the heaviest one-time work.
-  for (let at = fast ? 0 : -5; at < parts.length; at += fast ? parts.length : 5) {
-    if (!alive()) return false
-    await inFrame(() => {
-      parts.forEach((part, i) => (part.visible = wasVisible[i]! && i >= at && i < at + (fast ? parts.length : 5)))
-      show(true)
-      gl.render(scene, seen)
-      show(false)
-      parts.forEach((part, i) => (part.visible = wasVisible[i]!))
-    })
-  }
-  return alive()
 }
 
 interface Spec {
@@ -1083,8 +1107,13 @@ function Room({
     (step: () => void) =>
       new Promise<void>((resolve) => {
         queued.current = () => {
-          step()
-          resolve()
+          try {
+            step()
+          } catch (error) {
+            console.warn('room preparation step failed', error)
+          } finally {
+            resolve()
+          }
         }
       }),
     []
@@ -1098,9 +1127,13 @@ function Room({
     const g = group.current
     const lamps = lights.current
     if (!g || !lamps) return
-    void prepareRoom(gl, scene, camera, g, lamps, () => alive, inFrame, reduced(), keepers.current).then(
-      (done) => done && reportReady.current(spec.key)
-    )
+    void prepareRoom(gl, scene, camera, g, lamps, () => alive, inFrame, reduced(), keepers.current)
+      .then((done) => done && reportReady.current(spec.key))
+      .catch((error) => {
+        // Show the room the way it was drawn before the prepare step existed: everything uploads as it is first used.
+        console.warn('room preparation failed, showing the room unprepared', error)
+        if (alive) reportReady.current(spec.key)
+      })
     return () => {
       alive = false
     }
@@ -1166,7 +1199,7 @@ export default function UnitInterior(props: UnitInteriorProps) {
   const gl = useThree((st) => st.gl)
   const models = useRef(new Map<string, THREE.Object3D>())
   const keepers = useRef<THREE.Material[]>([])
-  const env = useEnvironment(gl)
+  const { env, envReady } = useEnvironment(gl)
 
   const bare = mode === 'bare'
   const pack = manifest?.packs[bare ? 'bare' : props.packId] ?? manifest?.packs.bare
@@ -1204,19 +1237,29 @@ export default function UnitInterior(props: UnitInteriorProps) {
   const [rooms, setRooms] = useState<Spec[]>([])
   const [live, setLive] = useState<string | null>(null)
   const liveRef = useRef<string | null>(null)
+  // The room the viewer asked for last; a room that finishes after the viewer moved on must not take over.
+  const wanted = useRef<string | null>(null)
   useEffect(() => {
-    if (!spec || !env) return
+    if (!spec || !envReady) return
+    wanted.current = spec.key
     // A transition lets React build the room in slices between frames instead of one long task.
     startTransition(() =>
-      setRooms((r) => (r.some((x) => x.key === spec.key) ? r : [...r.filter((x) => x.key === liveRef.current), spec]))
+      setRooms((r) =>
+        spec.key === liveRef.current
+          ? r.filter((x) => x.key === spec.key)
+          : r.some((x) => x.key === spec.key)
+            ? r.filter((x) => x.key === liveRef.current || x.key === spec.key)
+            : [...r.filter((x) => x.key === liveRef.current), spec]
+      )
     )
-  }, [spec, env])
+  }, [spec, envReady])
   const ready = useRef(props.onReady)
   useEffect(() => {
     ready.current = props.onReady
   })
   const roomReady = useCallback(
     (done: string) => {
+      if (done !== wanted.current) return
       const first = liveRef.current === null
       liveRef.current = done
       setLive(done)
@@ -1287,7 +1330,7 @@ export default function UnitInterior(props: UnitInteriorProps) {
             />
           ) : null}
           <group scale={frame.s} position={[-frame.c.x * frame.s, SLAB_LIFT * frame.s, frame.c.y * frame.s]}>
-            {env
+            {envReady
               ? rooms.map((r) => (
                   <Room
                     key={r.key}
