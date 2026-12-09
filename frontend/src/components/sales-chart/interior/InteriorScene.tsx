@@ -1225,7 +1225,7 @@ export default function UnitInterior(props: UnitInteriorProps) {
   // While a room is being prepared the scene keeps drawing, so any stall shows up as a missed frame.
   const preparing = useRef(true)
   useEffect(() => {
-    preparing.current = live === null || rooms.some((r) => r.key !== live)
+    preparing.current = live === null || (spec !== null && spec.key !== live) || rooms.some((r) => r.key !== live)
   })
   useFrame(() => {
     if (preparing.current) invalidate()
