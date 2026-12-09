@@ -223,6 +223,7 @@ jobs:
           code=$(post "$dwg/large.dwg" CiLarge)
           health=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 10 "$base/api/health")
           echo "T7-ASSERT large_dwg bytes=$size status=$code health=$health"
+          docker logs mortar 2>&1 | grep DIAG || true
           [ "$same" = yes ] && [ "$layers" = yes ]
       - name: Check the server survived in 512 MB
         run: |
