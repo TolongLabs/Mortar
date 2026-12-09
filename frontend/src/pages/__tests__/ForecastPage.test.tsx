@@ -223,7 +223,7 @@ describe('ForecastPage', () => {
     fireEvent.click(trigger)
     expect(screen.getByRole('note').textContent).toBe('?keep=1&report=conversion')
     const pane = screen.getByRole('region', { name: 'Conversion And Turnaround' })
-    expect(within(pane).getByText('Signed / Known Outcome')).toBeTruthy()
+    expect(within(pane).getByRole('tab', { name: /Signed Bookings/ })).toBeTruthy()
     expect(trigger.getAttribute('aria-current')).toBe('true')
     expect(screen.queryByRole('dialog')).toBeNull()
   })

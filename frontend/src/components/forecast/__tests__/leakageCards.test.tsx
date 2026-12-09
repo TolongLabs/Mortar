@@ -1,115 +1,115 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
-import type { Leakage } from '@mortar/core'
-import { LeakageCard } from '../LeakageCard'
-import { RecoveryCard } from '../RecoveryCard'
+import { DEFAULT_SEED, REFERENCE_DATE, STORIES, forecastInsights, generate, type ForecastInsights } from '@mortar/core'
+import { ForecastReports } from '../ForecastReports'
 
-// Radix tooltips position with floating-ui, which needs observers jsdom lacks.
-for (const observer of ['ResizeObserver', 'IntersectionObserver'] as const) {
-  vi.stubGlobal(
-    observer,
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
+vi.mock('@/components/ui/popover', () => import('@/components/bookings/__tests__/inlinePopover'))
+
+const generated = generate({ seed: DEFAULT_SEED, referenceDate: REFERENCE_DATE, bookings: 140 })
+const INSIGHTS = forecastInsights(
+  {
+    bookings: [...generated.bookings, ...STORIES.map((story) => story.booking)],
+    applications: [...generated.applications, ...STORIES.flatMap((story) => story.applications)],
+    events: [...generated.events, ...STORIES.flatMap((story) => story.events)]
+  },
+  REFERENCE_DATE
+)
+
+function renderLost(insights: ForecastInsights = INSIGHTS) {
+  render(
+    <MemoryRouter initialEntries={['/forecast?report=lost']}>
+      <ForecastReports insights={insights} />
+    </MemoryRouter>
   )
+  return within(screen.getByRole('region', { name: 'Lost Bookings' }))
 }
 
-const LEAKAGE: Leakage = {
-  asOf: '2026-09-18',
-  deadUnits: 25,
-  deadValueRm: 13632000,
-  unitDaysHeld: 706,
-  medianDaysHeld: 21,
-  causes: [
-    { cause: 'Loan Rejected', units: 17, valueRm: 8988000, share: 8988000 / 13632000 },
-    { cause: 'Buyer Went Hesitant', units: 4, valueRm: 2615000, share: 2615000 / 13632000 },
-    { cause: 'Buyer Withdrew', units: 4, valueRm: 2029000, share: 2029000 / 13632000 }
-  ],
-  recovery: {
-    missedUnits: 14,
-    missedValueRm: 7594000,
-    secondBankRate: 2 / 3,
-    secondBankSample: 9,
-    rateLow: 0.35,
-    rateHigh: 0.88,
-    recoverableUnits: 9.3,
-    recoverableValueRm: 5062667,
-    recoverableUnitsLow: 4.9,
-    recoverableUnitsHigh: 12.3,
-    recoverableValueLowRm: 2657900,
-    recoverableValueHighRm: 6682720,
-    liveBookingIds: ['BK-0016', 'BK-0022'],
-    liveValueRm: 1871000
-  }
+function openMethod(pane: ReturnType<typeof within>) {
+  fireEvent.click(pane.getByRole('button', { name: 'How This Is Counted' }))
+  return within(screen.getByRole('dialog'))
 }
 
-const renderIn = (ui: React.ReactElement) => render(<MemoryRouter>{ui}</MemoryRouter>)
-
-describe('LeakageCard', () => {
-  it('lists causes in order of value lost', () => {
-    renderIn(<LeakageCard leakage={LEAKAGE} />)
-    const rows = screen.getAllByRole('row').slice(1)
-    expect(rows.map((r) => within(r).getAllByRole('cell')[0].textContent)).toEqual([
-      'Loan Rejected',
-      'Buyer Went Hesitant',
-      'Buyer Withdrew'
-    ])
+describe('Lost Bookings exits', () => {
+  it('lists confirmed causes with their recorded counts and booked values', () => {
+    const pane = renderLost()
+    expect(
+      pane.getByRole('img', {
+        name: 'Confirmed Cause: Loan Rejected 17 · RM 9.0m, Buyer Went Hesitant 4 · RM 2.6m, Buyer Withdrew 4 · RM 2.0m'
+      })
+    ).toBeTruthy()
   })
 
-  it('states the inventory those dead bookings held off the market', () => {
-    renderIn(<LeakageCard leakage={LEAKAGE} />)
-    expect(screen.getByText(/706 unit-days/)).toBeTruthy()
-    expect(screen.getByText(/median of 21 days/)).toBeTruthy()
+  it('states the time those bookings held their units off the market', () => {
+    const pane = renderLost()
+    expect(pane.getByRole('img', { name: 'Held Off The Market: Unit-Days 706' })).toBeTruthy()
+    expect(pane.getByText('Median Days To Exit').parentElement?.querySelector('dd')?.textContent).toBe('21 d')
   })
 
-  it('says how a rejection followed by a withdrawal is attributed', () => {
-    renderIn(<LeakageCard leakage={LEAKAGE} />)
-    expect(screen.getByText(/counted against the rejection/)).toBeTruthy()
+  it('explains that a rejection takes priority over a buyer withdrawal', () => {
+    const method = openMethod(renderLost())
+    expect(method.getByText(/counted under the first that applies: Loan Rejected, Buyer Withdrew/)).toBeTruthy()
   })
 
-  it('prints each cause’s share once, not twice (issue L9)', () => {
-    renderIn(<LeakageCard leakage={LEAKAGE} />)
-    // Loan Rejected's share is 8,988,000 / 13,632,000 ≈ 66%.
-    const row = screen.getAllByRole('row')[1]
-    expect(within(row).getAllByText('66%')).toHaveLength(1)
+  it('prints each confirmed cause total once in the chart (issue L9)', () => {
+    const chart = within(renderLost().getByRole('img', { name: /^Confirmed Cause:/ }))
+    expect(chart.getAllByText('17 · RM 9.0m')).toHaveLength(1)
   })
 })
 
-describe('RecoveryCard', () => {
-  it('shows the estimate with its range, never as a bare figure', () => {
-    renderIn(<RecoveryCard leakage={LEAKAGE} />)
-    expect(screen.getByText('9.3 units')).toBeTruthy()
-    expect(screen.getByText(/4\.9 to 12\.3 units/)).toBeTruthy()
+describe('Lost Bookings financing outcomes', () => {
+  it('shows observed outcomes without a recovery estimate or range', () => {
+    const pane = renderLost()
+    expect(
+      pane.getByRole('img', { name: 'Second Bank Tried, 11: Signed 4, Cancelled Or Lapsed 3, Still Open 4' })
+    ).toBeTruthy()
+    const method = openMethod(pane)
+    expect(method.getByText(/no recoverable money or units are forecast/i)).toBeTruthy()
   })
 
-  it('shows the sample the rate came from and warns that it is small', () => {
-    renderIn(<RecoveryCard leakage={LEAKAGE} />)
-    expect(screen.getByText(/67% of 9/)).toBeTruthy()
-    expect(screen.getByText(/small\s+sample/)).toBeTruthy()
+  it('shows the completed sample and warns that it may be small', () => {
+    const method = openMethod(renderLost())
+    expect(method.getByText(/4 of 7 completed bookings signed/)).toBeTruthy()
+    expect(method.getByText(/observed sample and may be small/i)).toBeTruthy()
   })
 
-  it('shows the arithmetic rather than asserting the conclusion', () => {
-    renderIn(<RecoveryCard leakage={LEAKAGE} />)
-    expect(screen.getByText(/14 × 67% = 9\.3 units/)).toBeTruthy()
+  it('shows the observed count for each second-bank outcome', () => {
+    const chart = within(renderLost().getByRole('img', { name: /^Second Bank Tried, 11/ }))
+    expect(chart.getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+      'Signed4',
+      'Cancelled Or Lapsed3',
+      'Still Open4'
+    ])
   })
 
-  it('links every live case straight to its case file', () => {
-    renderIn(<RecoveryCard leakage={LEAKAGE} />)
-    expect(screen.getByRole('link', { name: /BK-0016/ }).getAttribute('href')).toBe('/bookings/BK-0016')
-    expect(screen.getByRole('link', { name: /BK-0022/ }).getAttribute('href')).toBe('/bookings/BK-0022')
+  it('links live financing reviews straight to their case files', () => {
+    const pane = renderLost()
+    fireEvent.mouseDown(pane.getByRole('tab', { name: 'Financing Reviews 3' }))
+    expect(pane.getByRole('link', { name: 'C-12-06' }).getAttribute('href')).toBe('/bookings/BK-0016')
+    expect(pane.getByRole('link', { name: 'B-21-09' }).getAttribute('href')).toBe('/bookings/BK-0044')
+    expect(pane.getByRole('link', { name: 'B-10-10' }).getAttribute('href')).toBe('/bookings/BK-0066')
   })
 
-  it('says so plainly when nothing was lost for want of a second bank', () => {
-    renderIn(<RecoveryCard leakage={{ ...LEAKAGE, recovery: { ...LEAKAGE.recovery, missedUnits: 0 } }} />)
-    expect(screen.getByText(/Nothing was lost for want of a second application/)).toBeTruthy()
-    expect(screen.queryByRole('link')).toBeNull()
+  it('uses an empty state when no second-bank attempts are recorded', () => {
+    const pane = renderLost({
+      ...INSIGHTS,
+      secondBank: {
+        ...INSIGHTS.secondBank,
+        attemptedCount: 0,
+        signedCount: 0,
+        resolvedCount: 0,
+        pendingCount: 0,
+        rows: []
+      }
+    })
+    fireEvent.mouseDown(pane.getByRole('tab', { name: 'Second Bank 0' }))
+    expect(pane.getByText('No bookings are recorded as going to another bank after a rejection.')).toBeTruthy()
+    expect(pane.queryByRole('link')).toBeNull()
   })
 
-  it('does not offer work when no live case qualifies', () => {
-    renderIn(<RecoveryCard leakage={{ ...LEAKAGE, recovery: { ...LEAKAGE.recovery, liveBookingIds: [] } }} />)
-    expect(screen.getByText(/No live booking is sitting on a rejection/)).toBeTruthy()
+  it('shows when no open booking qualifies for financing review', () => {
+    const pane = renderLost({ ...INSIGHTS, secondBank: { ...INSIGHTS.secondBank, followUp: [] } })
+    fireEvent.mouseDown(pane.getByRole('tab', { name: 'Financing Reviews 0' }))
+    expect(pane.getByText('No open rejected bookings are waiting for a financing review.')).toBeTruthy()
   })
 })

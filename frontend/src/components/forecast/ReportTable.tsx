@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { InsightBooking } from '@mortar/core'
+import { formatRm } from '@/components/case'
 import { PAGE_SIZE, Pagination, usePagination } from '@/components/ui/Pagination'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { cn } from '@/lib/utils'
-import { REPORT_CARD } from './ReportPane'
+import { BookingReference, REPORT_CARD } from './ReportPane'
 
 type ReportTab = {
   id: string
@@ -45,6 +47,22 @@ export function ReportTableTabs({ tabs }: { tabs: readonly [ReportTab, ...Report
 }
 
 type ReportColumn<Row> = { label: string; numeric?: boolean; cell: (row: Row) => ReactNode }
+
+export const unitColumn: ReportColumn<Pick<InsightBooking, 'bookingId' | 'unit'>> = {
+  label: 'Unit',
+  cell: (row) => <BookingReference {...row} />
+}
+
+export const assignedToColumn: ReportColumn<Pick<InsightBooking, 'assigneeName'>> = {
+  label: 'Assigned To',
+  cell: ({ assigneeName }) => assigneeName ?? '\u2014'
+}
+
+export const valueColumn: ReportColumn<Pick<InsightBooking, 'priceRm'>> = {
+  label: 'Value',
+  numeric: true,
+  cell: ({ priceRm }) => formatRm(priceRm)
+}
 
 const ROW_HEIGHT = 44
 const TABLE_HEADER_HEIGHT = 36

@@ -1,12 +1,14 @@
 import { useId, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Info } from 'lucide-react'
-import type { InsightBooking } from '@mortar/core'
+import type { ForecastInsights, InsightBooking } from '@mortar/core'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 
 export const REPORT_CARD = 'rounded-md border border-card-border bg-card shadow-card'
+
+export type ReportProps = { title: string; summary: string; insights: ForecastInsights; scope: ReactNode }
 
 export function ReportPane({
   title,
