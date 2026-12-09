@@ -893,7 +893,9 @@ function texturesOf(root: THREE.Object3D) {
 async function toBitmap(texture: THREE.Texture) {
   const image = texture.image as unknown
   if (!(image instanceof HTMLImageElement) || typeof createImageBitmap !== 'function') return
-  const bitmap = await createImageBitmap(image, {
+  // From the file's bytes (already in the browser's cache), which the browser decodes on a worker thread.
+  const blob = await fetch(image.currentSrc || image.src).then((r) => r.blob())
+  const bitmap = await createImageBitmap(blob, {
     imageOrientation: 'flipY',
     premultiplyAlpha: 'none',
     colorSpaceConversion: 'none'
@@ -930,7 +932,9 @@ async function prepareRoom(
   room: THREE.Group,
   lamps: THREE.Group,
   alive: () => boolean,
-  inFrame: (step: () => void) => Promise<void>
+  inFrame: (step: () => void) => Promise<void>,
+  fast: boolean,
+  keepers: THREE.Material[]
 ) {
   const [roomWas, lampsWas] = [room.visible, lamps.visible]
   const show = (on: boolean) => {
@@ -938,10 +942,13 @@ async function prepareRoom(
     lamps.visible = on || lampsWas
   }
   // The shadow pass draws casters with depth materials three makes on the fly, one variant per side and kind of mesh; link them too.
+  // They stay alive until the interior goes: a material that is disposed takes its programs with it.
+  const first = keepers.length === 0
   const box = new THREE.BoxGeometry(1, 1, 1)
-  const depths = [THREE.FrontSide, THREE.BackSide, THREE.DoubleSide].map(
-    (side) => new THREE.MeshDepthMaterial({ side })
-  )
+  const depths = first
+    ? [THREE.FrontSide, THREE.BackSide, THREE.DoubleSide].map((side) => new THREE.MeshDepthMaterial({ side }))
+    : []
+  keepers.push(...depths)
   const casters = depths.flatMap((depth) => {
     const coloured = new THREE.InstancedMesh(box, depth, 1)
     coloured.setColorAt(0, new THREE.Color())
@@ -961,7 +968,8 @@ async function prepareRoom(
     if (!alive()) return false
     const begun = performance.now()
     show(true)
-    while (queue.length > 0 && performance.now() - begun < 12) {
+    // With reduced motion nothing moves, so there is no frame to protect: set everything up at once.
+    while (queue.length > 0 && (fast || performance.now() - begun < 12)) {
       const { object, depth } = queue.shift()!
       gl.setRenderTarget(depth ? target : previous)
       linking.push(gl.compileAsync(object, camera, scene))
@@ -969,32 +977,39 @@ async function prepareRoom(
     gl.setRenderTarget(previous)
     show(false)
   }
-  // Decode the images off the main thread first (as flipped bitmaps, which upload as a plain copy to the GPU).
-  const textures = [...texturesOf(room)]
-  await Promise.all(textures.map(toBitmap))
-  for (const texture of textures) {
-    await nextFrame()
+  // One texture per frame: decode it off the main thread (as a flipped bitmap, which uploads as a plain copy), then upload it.
+  for (const texture of texturesOf(room)) {
+    if (!fast) await nextFrame()
+    if (!alive()) return false
+    await toBitmap(texture)
+    if (!fast) await nextFrame()
     if (!alive()) return false
     gl.initTexture(texture)
   }
   await Promise.all(linking)
-  for (let i = 0; i < 8; i++) await nextFrame()
+  for (let i = 0; i < (fast ? 1 : 8); i++) await nextFrame()
   if (!alive()) return false
   box.dispose()
   target.dispose()
-  depths.forEach((d) => d.dispose())
-  await inFrame(() => {
-    // Looks straight away from the tower: the lights cast their shadows, no object is in view.
-    const away = new THREE.PerspectiveCamera(30, 1, 0.1, 10)
-    away.position.copy(camera.position)
-    away.up.set(0, 0, 1)
-    const outward = camera.position.clone().sub(room.getWorldPosition(new THREE.Vector3()))
-    away.lookAt(camera.position.clone().add(outward.lengthSq() > 0 ? outward : new THREE.Vector3(0, 1, 0)))
-    away.updateMatrixWorld()
-    show(true)
-    gl.render(scene, away)
-    show(false)
-  })
+  // Draw the room for real, a few parts a frame, so its geometry and textures are on the GPU before it is shown. This runs inside
+  // the canvas's own frame callback, just before its draw, so nothing drawn here is ever presented.
+  const seen = new THREE.PerspectiveCamera(50, 1, 0.05, 200)
+  const centre = room.getWorldPosition(new THREE.Vector3())
+  seen.position.copy(centre).add(new THREE.Vector3(0, 8, 12))
+  seen.lookAt(centre)
+  seen.updateMatrixWorld()
+  const parts = [...room.children]
+  const wasVisible = parts.map((part) => part.visible)
+  for (let at = 0; at < parts.length; at += fast ? parts.length : 5) {
+    if (!alive()) return false
+    await inFrame(() => {
+      parts.forEach((part, i) => (part.visible = wasVisible[i]! && i >= at && i < at + (fast ? parts.length : 5)))
+      show(true)
+      gl.render(scene, seen)
+      show(false)
+      parts.forEach((part, i) => (part.visible = wasVisible[i]!))
+    })
+  }
   return alive()
 }
 
@@ -1020,6 +1035,7 @@ function Room({
   visible,
   lights,
   models,
+  keepers,
   failed,
   onReady
 }: {
@@ -1030,6 +1046,7 @@ function Room({
   visible: boolean
   lights: RefObject<THREE.Group | null>
   models: RefObject<Map<string, THREE.Object3D>>
+  keepers: RefObject<THREE.Material[]>
   failed: boolean
   onReady: (key: string) => void
 }) {
@@ -1039,6 +1056,8 @@ function Room({
   const group = useRef<THREE.Group>(null)
   const [shell, setShell] = useState(failed || !spec.finish)
   const [furniture, setFurniture] = useState(0)
+  // The furniture mounts a few pieces a frame, so cloning fifteen models is never one long task.
+  const [mounted, setMounted] = useState(() => (reduced() ? spec.placed.length : 0))
   const { pack, finish, placed, prefix } = spec
   const expected = useMemo(() => placed.filter((p) => pack?.items[p.slot]).length, [placed, pack])
   const reportReady = useRef(onReady)
@@ -1051,6 +1070,9 @@ function Room({
     const step = queued.current
     queued.current = null
     step?.()
+  })
+  useFrame(() => {
+    if (mounted < spec.placed.length) setMounted((m) => m + 2)
   })
   const inFrame = useCallback(
     (step: () => void) =>
@@ -1071,7 +1093,7 @@ function Room({
     const g = group.current
     const lamps = lights.current
     if (!g || !lamps) return
-    void prepareRoom(gl, scene, camera, g, lamps, () => alive, inFrame).then(
+    void prepareRoom(gl, scene, camera, g, lamps, () => alive, inFrame, reduced(), keepers.current).then(
       (done) => done && reportReady.current(spec.key)
     )
     return () => {
@@ -1098,7 +1120,7 @@ function Room({
         </Guard>
       )}
       {pack
-        ? placed.map((p, i) => {
+        ? placed.slice(0, mounted).map((p, i) => {
             const item = pack.items[p.slot]
             if (!item) return null
             const url = `/interior/${prefix}${item.glb}`
@@ -1139,6 +1161,7 @@ export default function UnitInterior(props: UnitInteriorProps) {
   const invalidate = useThree((s) => s.invalidate)
   const gl = useThree((st) => st.gl)
   const models = useRef(new Map<string, THREE.Object3D>())
+  const keepers = useRef<THREE.Material[]>([])
   const env = useEnvironment(gl)
 
   const bare = mode === 'bare'
@@ -1216,6 +1239,8 @@ export default function UnitInterior(props: UnitInteriorProps) {
       useGLTF.clear(url)
     }
     models.current.clear()
+    keepers.current.forEach((m) => m.dispose())
+    keepers.current = []
   })
 
   return (
@@ -1258,6 +1283,7 @@ export default function UnitInterior(props: UnitInteriorProps) {
                     visible={shown && live === r.key}
                     lights={lights}
                     models={models}
+                    keepers={keepers}
                     failed={failed}
                     onReady={roomReady}
                   />
