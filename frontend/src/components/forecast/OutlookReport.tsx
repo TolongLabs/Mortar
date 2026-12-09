@@ -12,8 +12,8 @@ import { StatusPill } from '@/components/ui/status-pill'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { BarTrack, HorizontalBars, ValueRows, VerticalBars } from './ReportCharts'
-import { BookingReference, FigureStrip, ReportBody, ReportPane } from './ReportPane'
-import { ReportTable, ReportTableTabs } from './ReportTable'
+import { FigureStrip, ReportBody, ReportPane } from './ReportPane'
+import { ReportTable, ReportTableTabs, assignedToColumn, unitColumn } from './ReportTable'
 import { ASSIGNED_REACH_NOTE, addDays, type HistoryReach } from './forecast'
 
 /** Bands where the method promised at least this much more than happened: where it was over-confident. */
@@ -66,10 +66,10 @@ function AccuracyCheck({ accuracy, reach }: { accuracy: Backtest | null; reach: 
               <TableCell>{band.bucket}</TableCell>
               <TableCell className="text-right tabular-nums">{band.n}</TableCell>
               <TableCell className="text-right tabular-nums">
-                {band.n === 0 ? '—' : formatPercent(band.predicted)}
+                {band.n === 0 ? '\u2014' : formatPercent(band.predicted)}
               </TableCell>
               <TableCell className="text-right tabular-nums">
-                {band.n === 0 ? '—' : formatPercent(band.observed)}
+                {band.n === 0 ? '\u2014' : formatPercent(band.observed)}
               </TableCell>
             </TableRow>
           ))}
@@ -118,10 +118,6 @@ function OutlookTables({ outlook, appointments }: Pick<ForecastInsights, 'outloo
     ...appointments.overdue.map((row) => ({ ...row, overdue: true })),
     ...appointments.upcoming.map((row) => ({ ...row, overdue: false }))
   ]
-  const unitColumn = {
-    label: 'Unit',
-    cell: (row: Pick<InsightBooking, 'bookingId' | 'unit'>) => <BookingReference {...row} />
-  }
   const stageColumn = {
     label: 'Stage',
     cell: ({ stage }: Pick<InsightBooking, 'stage'>) => STAGE_LABELS[stage]
@@ -181,7 +177,7 @@ function OutlookTables({ outlook, appointments }: Pick<ForecastInsights, 'outloo
                     </span>
                   )
                 },
-                { label: 'Assigned To', cell: ({ assigneeName }) => assigneeName ?? '—' }
+                assignedToColumn
               ]}
               empty={`No confirmed SPA appointment dates fall within ${formatDate(appointments.from)} Through ${formatDate(appointments.to)}.`}
             />
@@ -222,13 +218,14 @@ function OutlookMethod({
         {formatDate(history.asOf)} in {historyScope}.
       </p>
       <p>
-        Signed, exited, and 30-day-old bookings are outside the estimate but remain in the reports. A buyer withdrawal
-        without recorded closure stays in the estimate and does not establish current willingness to proceed.
+        Signed bookings, closed bookings, and bookings aged 30 days or older are outside the estimate but remain in the
+        reports. A buyer withdrawal without recorded closure stays in the estimate and does not establish current
+        willingness to proceed.
       </p>
       {open.olderCount > 0 ? (
         <p>
-          {open.olderCount} older unsigned booking{open.olderCount === 1 ? ' is' : 's are'} outside this estimate and
-          remain in the reports.
+          {open.olderCount} unsigned booking{open.olderCount === 1 ? '' : 's'} aged 30 days or older{' '}
+          {open.olderCount === 1 ? 'is' : 'are'} outside this estimate and still in the reports.
         </p>
       ) : null}
       <p>
@@ -280,6 +277,7 @@ export function OutlookReport({
         ]}
       />
     ) : null
+  const byStage = supported ? <HorizontalBars title="Expected By Stage" rows={stageSignings(outlook)} /> : null
 
   return (
     <ReportPane
@@ -289,7 +287,7 @@ export function OutlookReport({
         <>
           <OutlookMethod insights={insights} accuracy={accuracy} reach={reach} />
           {scope}
-          {shortWindow ? lastCheck : null}
+          {shortWindow ? (lastCheck ?? byStage) : null}
         </>
       }
     >
@@ -302,11 +300,11 @@ export function OutlookReport({
         figures={[
           {
             label: 'Expected SPAs By Day 30',
-            value: supported ? Math.round(forecast.expectedSignings) : '—'
+            value: supported ? Math.round(forecast.expectedSignings) : '\u2014'
           },
           {
             label: 'Likely Range',
-            value: supported ? `${forecast.rangeLow} – ${forecast.rangeHigh}` : '—'
+            value: supported ? `${forecast.rangeLow} – ${forecast.rangeHigh}` : '\u2014'
           },
           { label: 'Bookings In The Estimate', value: forecast.liveBookings },
           {
@@ -323,11 +321,13 @@ export function OutlookReport({
         charts={
           <>
             {supported ? (
-              <>
-                <VerticalBars title="When Signings Fall Due" rows={weeklySignings(insights)} />
-                <HorizontalBars title="Expected By Stage" rows={stageSignings(outlook)} />
-              </>
+              <VerticalBars
+                title="By Day-30 Deadline Week"
+                label="Expected SPAs grouped by the week of each booking’s day-30 deadline"
+                rows={weeklySignings(insights)}
+              />
             ) : null}
+            {!shortWindow || lastCheck ? byStage : null}
             {shortWindow ? null : lastCheck}
           </>
         }

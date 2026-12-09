@@ -45,15 +45,23 @@ function ApprovedTable({ rows, empty }: { rows: ApprovedRow[]; empty: string }) 
 }
 
 export function ApprovedReport({ title, summary, insights, scope }: ReportProps) {
-  const { approved, appointments } = insights
+  const { approved, appointments, asOf } = insights
   const { count, valueRm, withoutAppointmentCount, rows } = approved
   const shortWindow = useMediaQuery('(max-height: 899px)')
   const appointmentTotals = (
     <ValueRows
       title="Appointments"
       rows={[
-        { label: 'Next 30 Days', value: appointments.upcoming.length },
-        { label: 'Date Passed, Still Unsigned', value: appointments.overdue.length }
+        {
+          label: 'Next 30 Days',
+          value: rows.filter(
+            ({ appointmentOn }) => appointmentOn && appointmentOn >= asOf && appointmentOn <= appointments.to
+          ).length
+        },
+        {
+          label: 'Date Passed, Still Unsigned',
+          value: rows.filter(({ appointmentOn }) => appointmentOn && appointmentOn < asOf).length
+        }
       ]}
     />
   )

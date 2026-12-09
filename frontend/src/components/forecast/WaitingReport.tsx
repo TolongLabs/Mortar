@@ -1,5 +1,5 @@
 import type { InsightBooking } from '@mortar/core'
-import { BALL_HOLDER_LABELS, STAGE_LABELS, formatDays, formatRmCompact } from '@/components/case'
+import { BALL_HOLDER_LABELS, STAGE_LABELS, formatDays, formatRm, formatRmCompact } from '@/components/case'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { ChartBlock, HorizontalBars, ValueRows } from './ReportCharts'
 import { FigureStrip, ReportBody, ReportPane, type ReportProps } from './ReportPane'
@@ -40,6 +40,22 @@ export function WaitingReport({ title, summary, insights, scope }: ReportProps) 
   } = insights
   const shortWindow = useMediaQuery('(max-height: 899px)')
   const byOldest = [...groups].sort((a, b) => (b.oldestDays ?? -1) - (a.oldestDays ?? -1))
+  const holders =
+    groups.length > 0 ? (
+      <HorizontalBars
+        title="Who Holds The Next Move"
+        fill="info"
+        rows={groups.map(({ holder, count, valueRm }) => ({
+          label: BALL_HOLDER_LABELS[holder],
+          value: count,
+          display: `${count} · ${formatRmCompact(valueRm)}`
+        }))}
+      />
+    ) : (
+      <ChartBlock title="Who Holds The Next Move">
+        <p className="text-[13px] text-muted-foreground">No open bookings are waiting on a recorded holder.</p>
+      </ChartBlock>
+    )
   const oldest =
     groups.length > 0 ? (
       <ValueRows
@@ -58,16 +74,25 @@ export function WaitingReport({ title, summary, insights, scope }: ReportProps) 
       method={
         <>
           <p>
-            The unsigned pipeline has {open.count} bookings, including {open.olderCount} older than the estimate’s
-            30-day window. A confirmed buyer withdrawal is shown as a release review when no closure is recorded. It
-            does not indicate active legal readiness.
+            The unsigned pipeline has {open.count} bookings, including {open.olderCount} that{' '}
+            {open.olderCount === 1 ? 'is' : 'are'} 30 days or older. A confirmed buyer withdrawal is shown as a release
+            review when no closure is recorded. It does not indicate active legal readiness.
           </p>
           <p>
             Ages measure time in the recorded stage, not time with the current bank or person. A later bank submission
             does not reset the clock for the same stage.
           </p>
+          {groups.length > 0 ? (
+            <ValueRows
+              title="Booking Value By Holder"
+              rows={groups.map(({ holder, valueRm }) => ({
+                label: BALL_HOLDER_LABELS[holder],
+                value: formatRm(valueRm)
+              }))}
+            />
+          ) : null}
           {scope}
-          {shortWindow ? oldest : null}
+          {shortWindow ? (oldest ?? holders) : null}
         </>
       }
     >
@@ -75,28 +100,14 @@ export function WaitingReport({ title, summary, insights, scope }: ReportProps) 
         figures={[
           { label: 'Unsigned Bookings', value: open.count },
           { label: 'Booking Value', value: formatRmCompact(open.valueRm) },
-          { label: 'Older Than 30 Days', value: open.olderCount },
+          { label: '30 Days Or Older', value: open.olderCount },
           { label: 'Longest In One Stage', value: formatDays(byOldest[0]?.oldestDays) }
         ]}
       />
       <ReportBody
         charts={
           <>
-            {groups.length > 0 ? (
-              <HorizontalBars
-                title="Who Holds The Next Move"
-                fill="info"
-                rows={groups.map(({ holder, count, valueRm }) => ({
-                  label: BALL_HOLDER_LABELS[holder],
-                  value: count,
-                  display: `${count} · ${formatRmCompact(valueRm)}`
-                }))}
-              />
-            ) : (
-              <ChartBlock title="Who Holds The Next Move">
-                <p className="text-[13px] text-muted-foreground">No open bookings are waiting on a recorded holder.</p>
-              </ChartBlock>
-            )}
+            {!shortWindow || oldest ? holders : null}
             {shortWindow ? null : oldest}
           </>
         }

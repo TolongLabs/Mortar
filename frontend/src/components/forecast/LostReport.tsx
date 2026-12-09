@@ -108,10 +108,16 @@ function LostMethod({ exits, secondBank }: Pick<ForecastInsights, 'exits' | 'sec
         Decision.
       </p>
       {causes.length ? (
-        <ValueRows
-          title="Unit-Days By Cause"
-          rows={causes.map(({ cause, unitDaysHeld }) => ({ label: cause, value: unitDaysHeld }))}
-        />
+        <>
+          <ValueRows
+            title="Booking Value By Cause"
+            rows={causes.map(({ cause, valueRm }) => ({ label: cause, value: formatRm(valueRm) }))}
+          />
+          <ValueRows
+            title="Unit-Days By Cause"
+            rows={causes.map(({ cause, unitDaysHeld }) => ({ label: cause, value: unitDaysHeld }))}
+          />
+        </>
       ) : null}
       <p>
         {attemptedCount} bookings that went to another bank after a rejection, {completed}, {signedCount} signed, and{' '}

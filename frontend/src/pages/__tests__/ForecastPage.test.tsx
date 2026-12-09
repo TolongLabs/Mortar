@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEMO_PROFILES, type Snapshot } from '@mortar/core'
@@ -233,6 +233,18 @@ describe('ForecastPage', () => {
     expect(screen.getByRole('region', { name: 'Signing Outlook' })).toBeTruthy()
     expect(screen.getByRole('button', { name: /Signing Outlook/ }).getAttribute('aria-current')).toBe('true')
     expect(screen.getByRole('note').textContent).toBe('?report=missing')
+  })
+
+  it('returns focus to How This Is Counted after Escape', async () => {
+    renderPage('sales-nurul-aina', '/forecast?report=lost')
+    const opener = screen.getByRole('button', { name: 'How This Is Counted' })
+    opener.focus()
+    fireEvent.click(opener)
+    const method = screen.getByRole('dialog', { name: 'How This Is Counted' })
+    expect(method.contains(document.activeElement)).toBe(true)
+    fireEvent.keyDown(method, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(document.activeElement).toBe(opener))
   })
 
   it("sends each selected report's canonical Ask Mortar AI question", () => {

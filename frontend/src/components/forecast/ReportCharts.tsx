@@ -28,12 +28,12 @@ function barLabel(title: string, rows: Bar[]) {
   return `${title}: ${rows.map(({ label, value, display }) => `${label} ${display ?? value.toFixed(1)}`).join(', ')}`
 }
 
-export function VerticalBars({ title, rows }: { title: string; rows: Bar[] }) {
+export function VerticalBars({ title, label = title, rows }: { title: string; label?: string; rows: Bar[] }) {
   const largest = Math.max(1, ...rows.map((row) => row.value))
 
   return (
     <ChartBlock title={title}>
-      <div role="img" aria-label={barLabel(title, rows)} className="flex gap-2 text-xs tabular-nums">
+      <div role="img" aria-label={barLabel(label, rows)} className="flex gap-2 text-xs tabular-nums">
         {rows.map(({ label, value, display }) => (
           <div key={label} className="min-w-0 flex-1 text-center">
             <div className="flex h-32 flex-col justify-end gap-0.5">

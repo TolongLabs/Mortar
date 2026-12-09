@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { cohortResult, type Dataset, type ForecastInsights } from '@mortar/core'
 import { BALL_HOLDER_LABELS, formatDate, formatDays, formatPercent, formatRmCompact } from '@/components/case'
@@ -33,15 +33,16 @@ export function ForecastReports({
   const [params, setParams] = useSearchParams()
   const selected = forecastReport(params.get('report'))
   const buttons = useRef<(HTMLButtonElement | null)[]>([])
+  const [intake, setIntake] = useState<ReturnType<typeof defaultCohortDates> | null>(null)
+  if (selected !== 'conversion' && intake) setIntake(null)
+  const { from, to } = intake ?? defaultCohortDates(insights.asOf)
   const { forecast, approved, open, exits } = insights
   const largestGroup = insights.waiting.groups[0]
   const conversionMedian = insights.turnaround.bookingToSigning.medianDays
-  const rate = useMemo(() => {
-    if (!dataset || reach === 'assigned') return null
-    const { from, to } = defaultCohortDates(insights.asOf)
-    return cohortResult(dataset, from, to, insights.asOf).rate
-  }, [dataset, reach, insights.asOf])
-  const showCohort = dataset !== null && reach !== 'assigned'
+  const cohort = useMemo(
+    () => (dataset && reach !== 'assigned' ? cohortResult(dataset, from, to, insights.asOf) : null),
+    [dataset, reach, from, to, insights.asOf]
+  )
 
   const reports: Record<ReportId, Report> = {
     outlook: {
@@ -70,8 +71,8 @@ export function ForecastReports({
     conversion: {
       title: 'Conversion And Turnaround',
       summary: 'How an intake converted, and how long signing took.',
-      value: showCohort ? formatPercent(rate) : formatDays(conversionMedian),
-      caption: showCohort
+      value: cohort ? formatPercent(cohort.rate) : formatDays(conversionMedian),
+      caption: cohort
         ? conversionMedian === null
           ? 'Signed By Day 30'
           : `Signed By Day 30 · ${formatDays(conversionMedian)} Median`
@@ -92,7 +93,7 @@ export function ForecastReports({
     outlook: <OutlookReport {...props} dataset={dataset} reach={reach} />,
     approved: <ApprovedReport {...props} />,
     waiting: <WaitingReport {...props} />,
-    conversion: <ConversionReport {...props} dataset={dataset} reach={reach} />,
+    conversion: <ConversionReport {...props} reach={reach} from={from} to={to} setDates={setIntake} result={cohort} />,
     lost: <LostReport {...props} />
   }
 

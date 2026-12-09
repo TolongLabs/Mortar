@@ -1,5 +1,5 @@
-import { useId, useMemo, useState } from 'react'
-import { cohortResult, type CohortResult, type Dataset, type ForecastInsights, type Stage } from '@mortar/core'
+import { useId } from 'react'
+import type { CohortResult, ForecastInsights, Stage } from '@mortar/core'
 import { DateField } from '@/components/bookings/DateField'
 import { STAGE_LABELS, formatDate, formatDays, formatPercent } from '@/components/case'
 import { Label } from '@/components/ui/label'
@@ -7,7 +7,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { ChartBlock, HorizontalBars, StackedBar } from './ReportCharts'
 import { FigureStrip, ReportBody, ReportPane, type ReportProps } from './ReportPane'
 import { ReportTable, ReportTableTabs, unitColumn } from './ReportTable'
-import { ASSIGNED_REACH_NOTE, defaultCohortDates, type HistoryReach } from './forecast'
+import { ASSIGNED_REACH_NOTE, type HistoryReach } from './forecast'
 
 const SIGNING_STAGES = new Set<Stage>(['booked', 'loan_applied', 'lo_issued'])
 const MATURING_NOTE = 'Some bookings have not reached day 30, so this result is not final.'
@@ -110,9 +110,18 @@ export function ConversionReport({
   summary,
   insights,
   scope,
-  dataset,
-  reach
-}: ReportProps & { dataset: Dataset | null; reach: HistoryReach }) {
+  reach,
+  from,
+  to,
+  setDates,
+  result
+}: ReportProps & {
+  reach: HistoryReach
+  from: string
+  to: string
+  setDates: (dates: { from: string; to: string }) => void
+  result: CohortResult | null
+}) {
   const {
     asOf,
     forecast,
@@ -122,11 +131,6 @@ export function ConversionReport({
   const shortWindow = useMediaQuery('(max-height: 899px)')
   const fromId = useId()
   const toId = useId()
-  const [{ from, to }, setDates] = useState(() => defaultCohortDates(asOf))
-  const result = useMemo(
-    () => (dataset && reach !== 'assigned' ? cohortResult(dataset, from, to, asOf) : null),
-    [dataset, reach, from, to, asOf]
-  )
   const rates = forecast.stageRates.filter(({ stage }) => SIGNING_STAGES.has(stage))
   const stageRates =
     rates.length > 0 ? (

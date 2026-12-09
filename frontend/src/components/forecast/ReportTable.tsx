@@ -65,33 +65,38 @@ export const valueColumn: ReportColumn<Pick<InsightBooking, 'priceRm'>> = {
 }
 
 const ROW_HEIGHT = 44
-const TABLE_HEADER_HEIGHT = 36
-const PAGINATION_HEIGHT = 49
-const CARD_BORDER_HEIGHT = 2
 
 function useRowsThatFit(total: number) {
   const ref = useRef<HTMLDivElement>(null)
   const desktop = useMediaQuery('(min-width: 1024px)')
-  const [height, setHeight] = useState<number | null>(null)
+  const [pageSize, setPageSize] = useState(PAGE_SIZE)
 
   useEffect(() => {
     const element = ref.current
     if (!desktop || !element || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry) setHeight(entry.contentRect.height)
+    const table = element.querySelector('table')
+    const scroller = table?.parentElement
+    const card = scroller?.parentElement
+    if (!table?.tHead || !scroller || !card) return
+    const header = table.tHead
+
+    const observer = new ResizeObserver(() => {
+      const borders = card.offsetHeight - card.clientHeight
+      const scrollbar = scroller.offsetHeight - scroller.clientHeight
+      const footer = card.clientHeight - scroller.offsetHeight
+      const bodyHeight = element.clientHeight - header.offsetHeight - borders - scrollbar
+      const fullRows = Math.floor(bodyHeight / ROW_HEIGHT)
+      const needsPagination = total > Math.min(PAGE_SIZE, Math.max(3, fullRows))
+      const rows = needsPagination ? Math.floor((bodyHeight - footer) / ROW_HEIGHT) : fullRows
+      setPageSize(Math.max(3, Math.min(PAGE_SIZE, rows)))
     })
     observer.observe(element)
+    observer.observe(card)
+    observer.observe(scroller)
     return () => observer.disconnect()
-  }, [desktop])
+  }, [desktop, total])
 
-  if (!desktop || height === null) return { ref, pageSize: PAGE_SIZE }
-
-  const bodyHeight = height - TABLE_HEADER_HEIGHT - CARD_BORDER_HEIGHT
-  const fullRows = Math.floor(bodyHeight / ROW_HEIGHT)
-  const needsPagination = total > Math.min(PAGE_SIZE, Math.max(3, fullRows))
-  const rows = needsPagination ? Math.floor((bodyHeight - PAGINATION_HEIGHT) / ROW_HEIGHT) : fullRows
-
-  return { ref, pageSize: Math.max(3, Math.min(PAGE_SIZE, rows)) }
+  return { ref, pageSize: desktop ? pageSize : PAGE_SIZE }
 }
 
 export function ReportTable<Row extends { bookingId: string }>({

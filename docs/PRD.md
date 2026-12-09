@@ -242,7 +242,7 @@ The system must forecast expected 30-day SPA signings using historical stage tra
 - **AC-8.4:** The system must calculate Wilson 95% binomial confidence intervals for all stage conversion rates.
 - **AC-8.5:** Expected signings must equal the sum of individual live booking probabilities.
 - **AC-8.6:** The forecast range must represent the exact 10th to 90th percentiles of independent booking outcomes under the historical signing chances. It must be unaffected by random seeds or draw counts and must not be described as a guarantee or a confidence interval for all forecast uncertainty.
-- **AC-8.7:** The headline remains visible while supporting documents sit in an accessible stack, operable by keyboard and touch, without changing the forecast calculation.
+- **AC-8.7:** The report rail keeps the Signing Outlook headline visible while users choose a report by keyboard or touch and read it in the reading pane. Choosing a report does not change the forecast calculation.
 
 ### FR-9: Historical Forecast Backtesting
 

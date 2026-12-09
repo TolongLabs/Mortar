@@ -100,7 +100,22 @@ function mockTableResize() {
     }
   )
   return {
-    resize(height: number) {
+    resize(height: number, scrollbarHeight = 0) {
+      const table = screen.getByRole('table') as HTMLTableElement
+      const scroller = table.parentElement!
+      const card = scroller.parentElement!
+      const space = card.parentElement!
+      const sizes: [HTMLElement, Partial<Pick<HTMLElement, 'clientHeight' | 'offsetHeight'>>][] = [
+        [space, { clientHeight: height }],
+        [card, { offsetHeight: 307, clientHeight: 305 }],
+        [table.tHead!, { offsetHeight: 36 }],
+        [scroller, { offsetHeight: 256, clientHeight: 256 - scrollbarHeight }]
+      ]
+      for (const [element, size] of sizes) {
+        for (const [key, value] of Object.entries(size)) {
+          Object.defineProperty(element, key, { value, configurable: true })
+        }
+      }
       for (const [target, update] of observed) {
         const rect = new DOMRect(0, 0, 480, height)
         update(
@@ -235,7 +250,7 @@ describe('Forecast workspace', () => {
     renderWorkspace()
     const heading = { name: 'Last Check, 19 Aug' }
     expect(screen.queryByRole('heading', heading)).toBeNull()
-    expect(screen.getByRole('heading', { name: 'When Signings Fall Due' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'By Day-30 Deadline Week' })).toBeTruthy()
     fireEvent.click(method('Signing Outlook'))
     const popover = within(screen.getByRole('dialog'))
     expect(popover.getByRole('heading', heading)).toBeTruthy()
@@ -255,8 +270,8 @@ describe('Forecast workspace', () => {
     expect(outlook.getAllByRole('row')).toHaveLength(6)
     for (let page = 1; page < 10; page++) fireEvent.click(outlook.getByRole('button', { name: 'Next Page' }))
     expect(outlook.getByText('Showing 46 To 50 Of 50')).toBeTruthy()
-    act(() => observer.resize(483))
-    expect(outlook.getByText('Showing 46 To 50 Of 50')).toBeTruthy()
+    act(() => observer.resize(490, 15))
+    expect(outlook.getByText('Showing 49 To 50 Of 50')).toBeTruthy()
     expect(outlook.getByRole('button', { name: 'Next Page' })).toHaveProperty('disabled', true)
   })
 

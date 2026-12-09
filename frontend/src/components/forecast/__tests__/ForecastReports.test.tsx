@@ -3,7 +3,6 @@ import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SEED, REFERENCE_DATE, STORIES, generate } from '@mortar/core'
 import type { Booking, CaseEvent, Dataset, EventKind, ForecastInsights, InsightBooking } from '@mortar/core'
-import { ASSIGNED_REACH_NOTE } from '../forecast'
 import { ForecastReports, type HistoryReach } from '../ForecastReports'
 
 vi.mock('@/components/ui/popover', () => import('@/components/bookings/__tests__/inlinePopover'))
@@ -29,65 +28,68 @@ function row(bookingId: string, overrides: Partial<InsightBooking> = {}): Insigh
 
 const outlook = [
   { ...row('BK-O-8', { unit: 'A-12-08' }), probability: 1, deadline: '2026-10-18' },
-  { ...row('BK-O-6', { unit: 'A-12-06' }), probability: 0.75, deadline: '2026-10-16' },
-  { ...row('BK-O-7', { unit: 'A-12-07' }), probability: 0.75, deadline: '2026-10-17' },
+  { ...row('BK-O-6', { unit: 'A-12-06', stage: 'lo_issued' }), probability: 0.75, deadline: '2026-10-16' },
+  { ...row('BK-O-7', { unit: 'A-12-07', stage: 'lo_issued' }), probability: 0.75, deadline: '2026-10-17' },
   { ...row('BK-O-4', { unit: 'A-12-04' }), probability: 0.5, deadline: '2026-10-14' },
   { ...row('BK-O-5', { unit: 'A-12-05' }), probability: 0.5, deadline: '2026-10-15' },
-  { ...row('BK-O-2', { unit: 'A-12-02' }), probability: 0.25, deadline: '2026-10-12' },
-  { ...row('BK-O-3', { unit: 'A-12-03' }), probability: 0.25, deadline: '2026-10-13' },
+  { ...row('BK-O-2', { unit: 'A-12-02' }), probability: 0.3, deadline: '2026-10-12' },
+  { ...row('BK-O-3', { unit: 'A-12-03' }), probability: 0.3, deadline: '2026-10-13' },
   { ...row('BK-O-1', { unit: 'A-12-01' }), probability: 0, deadline: '2026-10-11' },
   { ...row('BK-O-9', { unit: 'A-12-09' }), probability: null, deadline: '2026-10-19' }
 ]
+
+const approvedAppointment = {
+  ...row('BK-A-UPCOMING', { unit: 'B-01-03', stage: 'lo_issued', priceRm: 300000 }),
+  appointmentOn: '2026-11-10'
+}
 
 const INSIGHTS: ForecastInsights = {
   asOf: '2026-10-11',
   forecast: {
     asOf: '2026-10-11',
     horizonDays: 30,
-    liveBookings: 2,
-    expectedSignings: 1.25,
-    rangeLow: 1,
-    rangeHigh: 2,
+    liveBookings: outlook.length,
+    expectedSignings: 4.1,
+    rangeLow: 3,
+    rangeHigh: 5,
     stageRates: [
       { stage: 'booked', signed: 5, resolved: 10, rate: 0.5, low: 0.24, high: 0.76 },
       { stage: 'loan_applied', signed: 3, resolved: 8, rate: 0.375, low: 0.14, high: 0.69 },
       { stage: 'lo_issued', signed: 2, resolved: 4, rate: 0.5, low: 0.15, high: 0.85 },
       { stage: 'loan_agreement', signed: 1, resolved: 2, rate: 0.5, low: 0.1, high: 0.9 }
     ],
-    perBooking: [
-      { bookingId: 'BK-O-1', probability: 0 },
-      { bookingId: 'BK-O-2', probability: 1 }
-    ],
+    perBooking: outlook.map(({ bookingId, probability }) => ({ bookingId, probability: probability ?? 0 })),
     support: 'supported'
   },
   history: { scope: 'project', asOf: '2026-10-05', resolved: 22, signed: 11 },
   open: { count: 3, valueRm: 1625000, olderCount: 1, withdrawnCount: 1 },
   outlook,
   approved: {
-    count: 2,
+    count: 3,
     valueRm: 950000,
     withoutAppointmentCount: 1,
     rows: [
       {
-        ...row('BK-A-DATED', { unit: 'B-01-01', stage: 'lo_issued', bookingDate: '2026-09-01' }),
+        ...row('BK-A-DATED', { unit: 'B-01-01', stage: 'lo_issued', bookingDate: '2026-09-01', priceRm: 350000 }),
         approvedOn: '2026-09-15',
         daysSinceApproval: 26,
         appointmentRecorded: true,
         appointmentOn: null
       },
       {
-        ...row('BK-A-NONE', { unit: 'B-01-02', stage: 'lo_issued', bookingDate: '2026-09-02' }),
+        ...row('BK-A-NONE', { unit: 'B-01-02', stage: 'lo_issued', bookingDate: '2026-09-02', priceRm: 300000 }),
         approvedOn: '2026-09-20',
         daysSinceApproval: 21,
         appointmentRecorded: false,
         appointmentOn: null
-      }
+      },
+      { ...approvedAppointment, approvedOn: '2026-09-21', daysSinceApproval: 20, appointmentRecorded: true }
     ]
   },
   appointments: {
     from: '2026-10-11',
     to: '2026-11-10',
-    upcoming: [{ ...row('BK-APPT-UP', { unit: 'C-01-01' }), appointmentOn: '2026-10-19' }],
+    upcoming: [{ ...row('BK-APPT-UP', { unit: 'C-01-01' }), appointmentOn: '2026-10-19' }, approvedAppointment],
     overdue: [{ ...row('BK-APPT-OLD', { unit: 'C-01-02' }), appointmentOn: '2026-10-09' }],
     undatedCount: 1
   },
@@ -249,8 +251,8 @@ describe('ForecastReports', () => {
   it('shows the hand-derived values and captions on all five rail items', () => {
     renderReports()
     const expected = [
-      ['Signing Outlook', '1', 'SPAs By Day 30 · 1 To 2'],
-      ['Approved, Awaiting SPA', 'RM 950.0k', '2 Bookings · 1 No Appointment'],
+      ['Signing Outlook', '4', 'SPAs By Day 30 · 3 To 5'],
+      ['Approved, Awaiting SPA', 'RM 950.0k', '3 Bookings · 1 No Appointment'],
       ['Where Bookings Are Waiting', '3', 'Unsigned · 2 With The Bank'],
       ['Conversion And Turnaround', '15 d', 'Median Booking To SPA'],
       ['Lost Bookings', '2', 'Exits · RM 1.1m']
@@ -293,22 +295,27 @@ describe('ForecastReports', () => {
     renderReports()
     const pane = selectReport('Signing Outlook')
     const content = within(pane)
-    expect(content.getByText('Expected SPAs By Day 30').parentElement?.textContent).toContain('1')
-    expect(content.getByText('Likely Range').parentElement?.textContent).toContain('1 – 2')
-    expect(content.getByText('Bookings In The Estimate').parentElement?.textContent).toContain('2')
+    expectFigure(pane, 'Expected SPAs By Day 30', '4')
+    expectFigure(pane, 'Likely Range', '3 – 5')
+    expectFigure(pane, 'Bookings In The Estimate', '9')
     expect(content.getByText('1 Overdue')).toBeTruthy()
-    expect(
-      content.getByRole('img', {
-        name: 'When Signings Fall Due: 11 Oct 3.0, 18 Oct 1.0, 25 Oct 0.0, 1 Nov 0.0, 8 Nov 0.0'
-      })
-    ).toBeTruthy()
+    const weekly = content.getByRole('img', {
+      name: 'Expected SPAs grouped by the week of each booking’s day-30 deadline: 11 Oct 3.1, 18 Oct 1.0, 25 Oct 0.0, 1 Nov 0.0, 8 Nov 0.0'
+    })
+    const stages = content.getByRole('img', {
+      name: 'Expected By Stage: With Bank · 7 Bookings 2.6, Loan Approved · 2 Bookings 1.5'
+    })
+    for (const chart of [weekly, stages]) {
+      const totals = [...chart.getAttribute('aria-label')!.matchAll(/ (\d+\.\d)(?=,|$)/g)]
+      expect(totals.reduce((sum, [, value]) => sum + Number(value), 0)).toBeCloseTo(INSIGHTS.forecast.expectedSignings)
+    }
     expect(content.getByRole('tab', { name: 'Bookings 9' }).getAttribute('aria-selected')).toBe('true')
     expect(content.getByText('0%')).toBeTruthy()
     expect(content.getByText('No Estimate')).toBeTruthy()
     const bookings = content.getAllByRole('row')
     expect(bookings[1]?.textContent).toContain('BK-O-8')
     expect(bookings.at(-1)?.textContent).toContain('BK-O-9')
-    fireEvent.mouseDown(content.getByRole('tab', { name: 'Appointments 2' }))
+    fireEvent.mouseDown(content.getByRole('tab', { name: 'Appointments 3' }))
     const appointments = content.getAllByRole('row')
     expect(appointments[1]?.textContent).toContain('9 Oct 2026Overdue')
     expect(appointments[2]?.textContent).toContain('19 Oct 2026')
@@ -319,17 +326,17 @@ describe('ForecastReports', () => {
     const pane = selectReport('Approved, Awaiting SPA')
     const content = within(pane)
 
-    expectFigure(pane, 'Approved, No SPA Yet', '2')
+    expectFigure(pane, 'Approved, No SPA Yet', '3')
     expectFigure(pane, 'Booking Value', 'RM 950.0k')
     expectFigure(pane, 'No Appointment Recorded', '1')
     expectFigure(pane, 'Longest Wait', '26 d')
     expect(
-      content.getByRole('img', { name: /Time Since Approval:.*15–30 d 2.*1 Appointment Recorded.*1 Not Recorded/i })
+      content.getByRole('img', { name: /Time Since Approval:.*15–30 d 3, 2 Appointment Recorded, 1 Not Recorded/ })
     ).toBeTruthy()
     expect(
-      content.getByRole('img', { name: /Appointments: Next 30 Days 1, Date Passed, Still Unsigned 1/ })
+      content.getByRole('img', { name: 'Appointments: Next 30 Days 1, Date Passed, Still Unsigned 0' })
     ).toBeTruthy()
-    expect(content.getByRole('tab', { name: 'All 2' }).getAttribute('aria-selected')).toBe('true')
+    expect(content.getByRole('tab', { name: 'All 3' }).getAttribute('aria-selected')).toBe('true')
     expect(content.getByText('Longest Wait First')).toBeTruthy()
     expect(content.getByText('Recorded, Date Missing')).toBeTruthy()
     const undated = content.getByRole('link', { name: 'B-01-01' })
@@ -339,7 +346,7 @@ describe('ForecastReports', () => {
     expect(within(content.getByRole('table')).getByText('Not Recorded')).toBeTruthy()
 
     const method = methodFor(pane)
-    expect(method.textContent).toMatch(/2 approved bookings.*RM 950,000/)
+    expect(method.textContent).toMatch(/3 approved bookings.*RM 950,000/)
     expect(method.textContent).toMatch(/Loan approval does not verify legal readiness or an LO signature/i)
   })
 
@@ -350,7 +357,7 @@ describe('ForecastReports', () => {
 
     expectFigure(pane, 'Unsigned Bookings', '3')
     expectFigure(pane, 'Booking Value', 'RM 1.6m')
-    expectFigure(pane, 'Older Than 30 Days', '1')
+    expectFigure(pane, '30 Days Or Older', '1')
     expectFigure(pane, 'Longest In One Stage', '45 d')
     expect(
       content.getByRole('img', { name: /Who Holds The Next Move: Bank 2 · RM 1.2m, Buyer 1 · RM 425.0k/ })
@@ -368,7 +375,9 @@ describe('ForecastReports', () => {
     expect(content.queryByRole('link', { name: 'D-01-01' })).toBeNull()
 
     const method = methodFor(pane)
-    expect(method.textContent).toMatch(/including 1 older than the estimate’s 30-day window/i)
+    expect(method.textContent).toMatch(/including 1 that is 30 days or older/i)
+    expect(within(method).getByText('RM 1,200,000')).toBeTruthy()
+    expect(within(method).getByText('RM 425,000')).toBeTruthy()
     expect(method.textContent).toContain(
       'Ages measure time in the recorded stage, not time with the current bank or person. A later bank submission does not reset the clock for the same stage.'
     )
@@ -431,6 +440,8 @@ describe('ForecastReports', () => {
 
     const method = methodFor(pane)
     expect(method.textContent).toMatch(/1 cancellation and 1 lapse, with RM 1,100,000 in booked value/)
+    expect(within(method).getByText('RM 600,000')).toBeTruthy()
+    expect(within(method).getByText('RM 500,000')).toBeTruthy()
     expect(method.textContent).toMatch(/not recognized revenue lost or permanent stock loss/i)
     expect(method.textContent).toMatch(
       /2 bookings that went to another bank after a rejection, 1 completed booking, 1 signed, and 1 still open/i
@@ -448,6 +459,7 @@ describe('ForecastReports', () => {
     try {
       renderReports()
       const folded = [
+        ['Signing Outlook', /^Expected By Stage:/],
         ['Approved, Awaiting SPA', /Appointments: Next 30 Days/],
         ['Where Bookings Are Waiting', /Longest In Stage: Bank/],
         ['Conversion And Turnaround', /Signed By Day 30, By Stage: Booked/],
@@ -483,7 +495,7 @@ describe('ForecastReports', () => {
     const outlook = within(selectReport('Signing Outlook'))
     expect(outlook.getByRole('status').textContent).toMatch(/needs more resolved booking history/i)
     expect(outlook.getAllByText('\u2014')).toHaveLength(2)
-    expect(outlook.queryByRole('img', { name: /When Signings Fall Due/ })).toBeNull()
+    expect(outlook.queryByRole('img', { name: /Expected SPAs grouped by the week/ })).toBeNull()
     fireEvent.mouseDown(outlook.getByRole('tab', { name: 'Appointments 0' }))
     expect(outlook.getByText(/no confirmed SPA appointment dates fall within/i)).toBeTruthy()
     expect(outlook.getByText(/11 Oct 2026 Through 10 Nov 2026/)).toBeTruthy()
@@ -595,6 +607,9 @@ describe('ForecastReports with the bookings behind them', () => {
     ).toBeTruthy()
     expect(content.getByText(/some bookings have not reached day 30, so this result is not final/i)).toBeTruthy()
     expectFigure(pane, 'Signed By Day 30, 1 Of 5', '20%')
+    expect(rail.getByRole('button', { name: /Conversion And Turnaround/ }).textContent).toContain(
+      '20%Signed By Day 30 · 15 d Median'
+    )
   })
 
   it('states when the selected dates include no bookings', () => {
@@ -621,7 +636,7 @@ describe('ForecastReports with the bookings behind them', () => {
     const dialog = screen.getByRole('dialog')
     expect(dialog.textContent).toContain('History sample: 22 resolved bookings, 11 signed by booking day 30')
     expect(within(dialog).getByText(/buyer withdrawal without recorded closure stays in the estimate/i)).toBeTruthy()
-    expect(within(dialog).getByText(/1 older unsigned booking is outside this estimate/i)).toBeTruthy()
+    expect(within(dialog).getByText(/1 unsigned booking aged 30 days or older is outside this estimate/i)).toBeTruthy()
 
     expect(dialog.textContent).toContain(
       'Accuracy check: at 19 Aug 2026, the method expected 9.9 signings by booking day 30; 10 happened.'
@@ -651,10 +666,10 @@ describe('ForecastReports with the bookings behind them', () => {
     renderWith(INSIGHTS, { bookings, applications: [], events }, 'assigned')
     const outlook = selectReport('Signing Outlook')
     fireEvent.click(within(outlook).getByRole('button', { name: 'How This Is Counted' }))
-    expect(screen.getByRole('dialog').textContent).toContain(`Accuracy check: not shown here. ${ASSIGNED_REACH_NOTE}`)
+    expect(screen.getByRole('dialog').textContent).toMatch(/accuracy check: not shown here\..*signed bookings leave/i)
     const assigned = selectReport('Conversion And Turnaround')
     expectFigure(assigned, 'Not Shown Here', '\u2014')
     expect(within(assigned).queryByRole('heading', { name: 'Intake' })).toBeNull()
-    expect(methodFor(assigned).textContent).toContain(`Not shown here. ${ASSIGNED_REACH_NOTE}`)
+    expect(methodFor(assigned).textContent).toMatch(/not shown here\..*signed bookings leave/i)
   })
 })

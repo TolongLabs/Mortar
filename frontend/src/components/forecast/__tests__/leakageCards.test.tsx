@@ -65,6 +65,13 @@ describe('Lost Bookings financing outcomes', () => {
     ).toBeTruthy()
     const method = openMethod(pane)
     expect(method.getByText(/no recoverable money or units are forecast/i)).toBeTruthy()
+    for (const scope of [pane, method]) {
+      expect(scope.queryAllByText(/^(?!no\b).*\b(?:recovery|recoverable)\b/i)).toHaveLength(0)
+      const ranges = scope.queryAllByText(
+        /^(?!showing\b).*(?:\brange\b|\d[\d.,]*[km%]?\s*(?:\s-\s|–|\bto\b)\s*(?:RM\s*)?\d)/i
+      )
+      expect(ranges.map((element) => element.textContent)).toEqual([])
+    }
   })
 
   it('shows the completed sample and warns that it may be small', () => {
