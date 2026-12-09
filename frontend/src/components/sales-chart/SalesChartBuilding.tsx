@@ -87,6 +87,8 @@ type InteriorState = {
   walking: RefObject<boolean>
   /** When the walk-in was asked for: the click, or the Building view opening on a selected unit. */
   startedAt: RefObject<number>
+  /** Counts every entry, so opening the unit just left again starts the room and the walk afresh. */
+  entry: number
   onReady: () => void
   onShown: () => void
 }
@@ -835,6 +837,7 @@ function WalkDriver({ interior, place }: { interior: InteriorState | null; place
   const code = interior?.inside.code ?? null
   const leaving = interior?.leaving ?? false
   const presetN = interior?.preset.n ?? 0
+  const entry = interior?.entry ?? 0
 
   const stop = useCallback(() => {
     run.current = null
@@ -842,8 +845,8 @@ function WalkDriver({ interior, place }: { interior: InteriorState | null; place
     const it = latest.current
     if (!it) return
     it.walking.current = false
-    // A walk cut short leaves the room to show as soon as it is ready.
-    if (it.readyRef.current) it.onShown()
+    // A walk cut short leaves the room to show as soon as it is ready, unless the viewer is already on the way out.
+    if (it.readyRef.current && !it.leaving) it.onShown()
   }, [])
 
   useEffect(() => {
@@ -852,14 +855,10 @@ function WalkDriver({ interior, place }: { interior: InteriorState | null; place
     if (latest.current) latest.current.walking.current = true
     invalidate()
     return stop
-  }, [code, leaving, invalidate, stop])
-  const firstPreset = useRef(true)
+  }, [code, entry, leaving, invalidate, stop])
+  // A room button cuts the walk short; the reset to zero that comes with a new entry must not.
   useEffect(() => {
-    if (firstPreset.current) {
-      firstPreset.current = false
-      return
-    }
-    stop()
+    if (presetN > 0) stop()
   }, [presetN, stop])
 
   const begin = (it: InteriorState, at: Place) => {
@@ -1127,7 +1126,7 @@ function Scene({
       {interior && insideBox && place ? (
         <Suspense fallback={null}>
           <UnitInterior
-            key={interior.inside.code}
+            key={`${interior.inside.code}:${interior.entry}`}
             unit={interior.inside.code}
             plan={interior.inside.plan}
             packId={interior.packId}
@@ -1230,6 +1229,7 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
   const readyRef = useRef(false)
   const walking = useRef(false)
   const startedAt = useRef(0)
+  const [entryId, setEntryId] = useState(0)
   const tier = useMemo(() => detectTier(), [])
   const enter = (found: Inside) => {
     if (!model.units.has(found.code)) return
@@ -1237,6 +1237,7 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
     readyRef.current = false
     walking.current = false
     startedAt.current = startFor(found.code, performance.now())
+    setEntryId((n) => n + 1)
     setOffer(null)
     setLeaving(false)
     setPreset({ id: '', n: 0 })
@@ -1316,11 +1317,15 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, [inside, leaving])
+  const leavingRef = useRef(false)
+  useEffect(() => {
+    leavingRef.current = leaving || (inside !== null && inside.code !== selected)
+  })
   // The room says it is ready; with no walk moving the camera it shows at once, else the walk's clock decides.
   const onReady = useCallback(() => {
     readyRef.current = true
     markReady(performance.now())
-    if (!walking.current) setRoomShown(true)
+    if (!walking.current && !leavingRef.current) setRoomShown(true)
   }, [])
   const onShown = useCallback(() => setRoomShown(true), [])
   const interior: InteriorState | null = inside
@@ -1339,6 +1344,7 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
         readyRef,
         walking,
         startedAt,
+        entry: entryId,
         onReady,
         onShown
       }
