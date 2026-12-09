@@ -25,10 +25,11 @@ type AppLayoutProps = {
  * Expects children for the active page and an optional minimal nav mode for focused screens.
  */
 export function AppLayout({ children, minimalNav }: AppLayoutProps) {
-  const { snapshot, refresh } = useSnapshot()
+  const { snapshot, refreshQuietly } = useSnapshot()
   const { profile, persona } = usePersona()
   const canvas = useRef<HTMLElement>(null)
-  useCanvasGlow(canvas)
+  const spot = useRef<HTMLDivElement>(null)
+  useCanvasGlow(canvas, spot)
   useEffect(() => {
     for (const task of snapshot?.tasks ?? []) {
       const relevant =
@@ -44,10 +45,10 @@ export function AppLayout({ children, minimalNav }: AppLayoutProps) {
   }, [snapshot, persona, profile?.name])
   useEffect(() => {
     const timer = setInterval(() => {
-      if (document.visibilityState === 'visible') void refresh()
+      if (document.visibilityState === 'visible') void refreshQuietly()
     }, 30000)
     return () => clearInterval(timer)
-  }, [refresh])
+  }, [refreshQuietly])
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
 
   return (
@@ -56,6 +57,9 @@ export function AppLayout({ children, minimalNav }: AppLayoutProps) {
       <AppNav minimal={minimalNav} onMenuClick={() => setMobileSidebarOpen(true)} />
       <TourProvider>
         <main ref={canvas} className="app-canvas flex-1 pt-14 lg:ml-16">
+          <div aria-hidden="true" className="app-canvas-glow">
+            <div ref={spot} className="app-canvas-spot" />
+          </div>
           {children}
         </main>
         <TourButton />

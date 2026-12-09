@@ -109,4 +109,3 @@ Gemini's Videos tool on the team's Pro account produced a 1280x720 clip, ten sec
 ## See also
 
 - [Product requirements](/docs/PRD.md): FR-30 to FR-33 and NFR-7.
-- [Launch application design](/docs/references/launch-application-design.md)

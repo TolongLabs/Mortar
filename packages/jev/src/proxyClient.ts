@@ -187,6 +187,8 @@ function describeQuestion(name: string, question: Question): string {
       return describeNoul(name, question, instructions)
     case 'score':
       return describeScore(name, question, instructions)
+    case 'box':
+      throw new Error(`jev proxy: "${name}" is a box question, which the proxy does not answer`)
     default:
       return assertNever(question)
   }
@@ -317,6 +319,8 @@ function buildAnswer(name: string, question: Question, raw: unknown): unknown {
       return buildNoulAnswer(name, raw)
     case 'score':
       return buildScoreAnswer(name, question, raw)
+    case 'box':
+      throw new Error(`jev proxy: "${name}" is a box question, which the proxy does not answer`)
     default:
       return assertNever(question)
   }
