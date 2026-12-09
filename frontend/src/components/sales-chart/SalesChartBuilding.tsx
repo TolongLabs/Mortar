@@ -839,14 +839,11 @@ function WalkDriver({ interior, place }: { interior: InteriorState | null; place
   const presetN = interior?.preset.n ?? 0
   const entry = interior?.entry ?? 0
 
+  // Stopping never reveals the room: when this runs as an effect cleanup the render it reads is the previous one.
   const stop = useCallback(() => {
     run.current = null
     want.current = false
-    const it = latest.current
-    if (!it) return
-    it.walking.current = false
-    // A walk cut short leaves the room to show as soon as it is ready, unless the viewer is already on the way out.
-    if (it.readyRef.current && !it.leaving) it.onShown()
+    if (latest.current) latest.current.walking.current = false
   }, [])
 
   useEffect(() => {
@@ -856,9 +853,12 @@ function WalkDriver({ interior, place }: { interior: InteriorState | null; place
     invalidate()
     return stop
   }, [code, entry, leaving, invalidate, stop])
-  // A room button cuts the walk short; the reset to zero that comes with a new entry must not.
+  // A room button cuts the walk short, and the room shows as soon as it is ready; the reset to zero that comes with a
+  // new entry must not.
   useEffect(() => {
-    if (presetN > 0) stop()
+    if (presetN === 0) return
+    stop()
+    if (latest.current?.readyRef.current) latest.current.onShown()
   }, [presetN, stop])
 
   const begin = (it: InteriorState, at: Place) => {
