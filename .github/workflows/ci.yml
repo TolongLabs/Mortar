@@ -122,8 +122,65 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build the server image
-        run: docker build --tag mortar:ci .
+      - name: Restore the LibreDWG build cache
+        # The LibreDWG stage takes about eight minutes; its layers are kept between runs and change only with that stage.
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/buildx-cache
+          key: libredwg-${{ hashFiles('Dockerfile') }}
+          restore-keys: libredwg-
+      - name: Build the LibreDWG stage and the server image
+        run: |
+          docker buildx create --name mortar --driver docker-container --use
+          cache="$RUNNER_TEMP/buildx-cache"
+          start=$(date +%s)
+          docker buildx build --builder mortar --target dwg --load --tag mortar-dwg:ci \
+            --cache-from "type=local,src=$cache" --cache-to "type=local,dest=$cache-new,mode=max" .
+          dwg_seconds=$(( $(date +%s) - start ))
+          docker buildx build --builder mortar --load --tag mortar:ci --cache-from "type=local,src=$cache-new" .
+          build_seconds=$(( $(date +%s) - start ))
+          rm -rf "$cache" && mv "$cache-new" "$cache"
+          echo "LibreDWG stage $dwg_seconds s"
+          echo "T7-ASSERT build_seconds=$build_seconds"
+      - name: Save the LibreDWG build cache
+        if: ${{ steps.cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/buildx-cache
+          key: libredwg-${{ hashFiles('Dockerfile') }}
+      - name: Check what the final image holds
+        run: |
+          bytes=$(docker run --rm --entrypoint stat mortar:ci -c %s /usr/local/bin/dwg2dxf)
+          echo "T7-ASSERT image_growth_mb=$(( (bytes + 1048575) / 1048576 ))"
+          docker image ls mortar:ci --format 'image size {{.Size}}'
+          if docker run --rm --entrypoint sh mortar:ci -c 'command -v dwg2dxf >/dev/null && ! command -v dxf2dwg >/dev/null && ! test -e /src'; then
+            echo "T7-ASSERT final_image dwg2dxf=present dxf2dwg=absent build_tree=absent"
+          else
+            echo "T7-ASSERT final_image content wrong"; exit 1
+          fi
+      - name: Take the DWG fixtures from the build stage
+        # Made in the build stage only, never committed: a DWG written by dxf2dwg, and AutoCAD-saved 2018 files
+        # from LibreDWG's own test data.
+        run: |
+          mkdir -p "$RUNNER_TEMP/dwg"
+          docker run --rm --volume "$PWD/docs/cad/samples:/samples:ro" --volume "$RUNNER_TEMP/dwg:/out" mortar-dwg:ci sh -c '
+            set -e
+            # the sample declares no layer table, so dxf2dwg would put every shape on layer 0; add the table first
+            awk '"'"'
+              /^ENTITIES$/ && prev == "2" && !done {
+                printf "TABLES\n  0\nTABLE\n  2\nLAYER\n 70\n6\n"
+                n = split("M-WALL M-ROOM M-DOOR M-WINDOW M-FURN M-UNIT", names, " ")
+                for (i = 1; i <= n; i++) printf "  0\nLAYER\n  2\n%s\n 70\n0\n 62\n7\n  6\nCONTINUOUS\n", names[i]
+                printf "  0\nENDTAB\n  0\nENDSEC\n  0\nSECTION\n  2\n"
+                done = 1
+              }
+              { print; prev = $0 }'"'"' /samples/layout-a.dxf > /tmp/layout-a-layers.dxf
+            /src/programs/dxf2dwg -y -o /out/layout-a.dwg /tmp/layout-a-layers.dxf
+            cp /src/test/test-data/example_2018.dwg /out/autocad2018.dwg
+            cp /src/test/test-data/2018/Dynblocks.dwg /out/large.dwg
+            chmod a+r /out/*'
+          ls -l "$RUNNER_TEMP/dwg"
       - name: Start the image with the live memory limit and no swap
         run: |
           docker run --detach --name mortar --network host --memory 512m --memory-swap 512m \
@@ -137,6 +194,40 @@ jobs:
           exit 1
       - name: Upload scanned documents
         run: bash scripts/image-smoke.sh http://localhost:8080
+      - name: Upload DWG drawings
+        run: |
+          base=http://localhost:8080
+          jar=$(mktemp)
+          curl --fail --silent --show-error --cookie-jar "$jar" --output /dev/null \
+            --header 'content-type: application/json' --data '{"profileId":"manager"}' "$base/api/session"
+          post() { # file, name -> body in $RUNNER_TEMP/body.json, prints the status
+            curl --silent --max-time 60 --cookie "$jar" --output "$RUNNER_TEMP/body.json" --write-out '%{http_code}' \
+              --form "file=@$1;type=application/octet-stream" "$base/api/layouts/$2/plan"
+          }
+          dwg="$RUNNER_TEMP/dwg"
+          code=$(post docs/cad/samples/layout-a.dxf CiDxf); dxf=$(jq -c '{rooms,warnings}' "$RUNNER_TEMP/body.json")
+          [ "$code" = 200 ] || { echo "the DXF upload answered $code"; exit 1; }
+          code=$(post "$dwg/layout-a.dwg" CiDwg); via=$(jq -c '{rooms,warnings}' "$RUNNER_TEMP/body.json")
+          if [ "$code" = 200 ] && [ "$dxf" = "$via" ]; then same=yes; else same=no; head -c 600 "$RUNNER_TEMP/body.json"; echo; fi
+          echo "T7-ASSERT roundtrip same_rooms=$same status=$code"
+          code=$(post "$dwg/autocad2018.dwg" CiAutoCad)
+          found=$(jq -r '(.found // []) | length' "$RUNNER_TEMP/body.json")
+          if [ "$found" -gt 0 ]; then layers=yes; else layers=no; fi
+          echo "T7-ASSERT autocad2018 status=$code layers_found=$layers"
+          size=$(stat -c %s "$dwg/large.dwg")
+          code=$(post "$dwg/large.dwg" CiLarge)
+          health=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 10 "$base/api/health")
+          echo "T7-ASSERT large_dwg bytes=$size status=$code health=$health"
+          [ "$same" = yes ] && [ "$layers" = yes ]
+          # the 2 MB drawing must get a real answer (not curl's 000, not a 5xx) and leave the server up
+          [ "$code" -ge 200 ] && [ "$code" -lt 500 ] && [ "$health" = 200 ]
+      - name: Check the server survived in 512 MB
+        run: |
+          oom=$(docker inspect --format '{{.State.OOMKilled}}' mortar)
+          echo "T7-ASSERT oom=$oom"
+          health=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 10 http://localhost:8080/api/health)
+          echo "T7-ASSERT health_after=$health"
+          [ "$oom" = false ] && [ "$health" = 200 ]
       - name: Show the server log
         if: ${{ failure() }}
         run: |

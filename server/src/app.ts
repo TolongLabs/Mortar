@@ -77,6 +77,7 @@ import { isoDateTime, withMaskedContact } from '../db/mappers'
 import { DemoUnitConflictError } from '../db/reset'
 import { cacheBodies } from '../db/snapshot-cache'
 import { createAssistant } from './assistant/index'
+import { convertDwg, DwgError, MAX_DXF_BYTES } from './dwg'
 import { documentRoutes } from './documents/routes'
 import { createDocumentPipeline, canUndo as coreCanUndo } from './documents/pipeline'
 import {
@@ -189,7 +190,6 @@ const CLOCK_SKEW_MS = 60_000
 
 /** A person's name, a note, a bank, a banker, or a task title: none needs more than this. */
 const MAX_NAME = 300
-const MAX_DXF_BYTES = 10 * 1024 * 1024
 /** Room for the multipart envelope around a file of `MAX_DXF_BYTES`. */
 const MAX_UPLOAD_OVERHEAD = 64 * 1024
 /** Ids and names typed into the renovation and layout settings. */
@@ -206,7 +206,7 @@ const MAX_PLAYBOOK_QUERY = 200
 
 /** Why `occurredOn` cannot date an update on this booking, or `null` when it can. */
 /** The `file` of a multipart upload, as DXF text; a ready error response when it is not usable. */
-async function dxfUpload(req: Request): Promise<{ text: string; filename: string } | Response> {
+async function dxfUpload(req: Request): Promise<{ text: string; filename: string; fromDwg: boolean } | Response> {
   // refuse an oversize body before it is buffered; a body with no length is checked after reading
   if (Number(req.headers.get('content-length')) > MAX_DXF_BYTES + MAX_UPLOAD_OVERHEAD)
     return error(400, 'That file is too large (10 MB at most).')
@@ -219,22 +219,37 @@ async function dxfUpload(req: Request): Promise<{ text: string; filename: string
   if (!(file instanceof File)) return error(400, 'choose a DXF file to upload')
   const name = file.name.replace(/\0/g, '') // Postgres text cannot hold NUL
   const lower = name.toLowerCase()
-  if (lower.endsWith('.dwg')) return error(415, DWG_MESSAGE)
-  if (!lower.endsWith('.dxf')) return error(400, 'Only .dxf files can be uploaded.')
+  const isDwg = lower.endsWith('.dwg')
+  if (!isDwg && !lower.endsWith('.dxf')) return error(400, 'Only .dxf and .dwg files can be uploaded.')
   if (file.size > MAX_DXF_BYTES) return error(400, 'That file is too large (10 MB at most).')
-  const text = await file.text()
+  let text: string
+  if (isDwg) {
+    try {
+      text = await convertDwg(new Uint8Array(await file.arrayBuffer()))
+    } catch (e) {
+      const kind = e instanceof DwgError ? e.kind : 'failed'
+      if (kind === 'busy') return error(429, 'Another drawing is being converted. Try again in a moment.')
+      if (kind === 'too-large')
+        return error(400, 'That drawing is too large to convert. Save as DXF from AutoCAD and upload that.')
+      return error(415, DWG_MESSAGE) // unreadable, too slow, or no converter on this machine
+    }
+  } else text = await file.text()
+  if (NUL.test(text) && isDwg) return error(415, DWG_MESSAGE)
   if (NUL.test(text)) return error(400, 'This is not a text DXF file. Save as ASCII DXF from AutoCAD and upload that.')
-  return { text, filename: name.slice(0, 200) }
+  return { text, filename: name.slice(0, 200), fromDwg: isDwg }
 }
 
 /** Parses an uploaded drawing; a drawing that cannot be used is the uploader's problem (400, with the layers found). */
-function parseDrawing<T>(parse: (text: string) => T, text: string): T | Response {
+function parseDrawing<T>(parse: (text: string) => T, upload: { text: string; fromDwg: boolean }): T | Response {
   try {
-    return parse(text)
+    return parse(upload.text)
   } catch (e) {
-    if (e instanceof CadLayerError)
+    // a converted DWG with no shape on any layer was not read at all, unlike one with the wrong layers
+    if (e instanceof CadLayerError && !(upload.fromDwg && e.found.length === 0))
       return Response.json({ error: e.message, found: e.found, missing: e.missing }, { status: 400 })
     if (e instanceof CadDwgError) return error(415, DWG_MESSAGE)
+    // converter output that is not a drawing means the DWG was not readable, which is the uploader's cue to save as DXF
+    if (upload.fromDwg) return error(415, DWG_MESSAGE)
     if (e instanceof CadReadError) return error(400, e.message)
     return error(400, 'That file could not be read as a DXF drawing.')
   }
@@ -1258,7 +1273,7 @@ export function createApp(options: AppOptions): App {
         if (!db.layouts) return error(503, 'interior layouts are not configured on this server')
         const upload = await dxfUpload(req)
         if (upload instanceof Response) return upload
-        const plan = parseDrawing(parseSitePlan, upload.text)
+        const plan = parseDrawing(parseSitePlan, upload)
         if (plan instanceof Response) return plan
         await db.layouts.setSiteUnits(plan.units)
         const rules = await db.layouts.getRules()
@@ -1276,7 +1291,7 @@ export function createApp(options: AppOptions): App {
         if (!LAYOUT_NAME.test(name)) return error(400, 'layout name is not valid')
         const upload = await dxfUpload(req)
         if (upload instanceof Response) return upload
-        const plan = parseDrawing(parseFloorPlan, upload.text)
+        const plan = parseDrawing(parseFloorPlan, upload)
         if (plan instanceof Response) return plan
         await db.layouts.setPlan(name, upload.filename, plan)
         return json({ name, rooms: plan.rooms.length, warnings: plan.warnings })
