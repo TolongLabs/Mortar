@@ -191,7 +191,7 @@ jobs:
           code=$(post docs/cad/samples/layout-a.dxf CiDxf); dxf=$(jq -c '{rooms,warnings}' "$RUNNER_TEMP/body.json")
           [ "$code" = 200 ] || { echo "the DXF upload answered $code"; exit 1; }
           code=$(post "$dwg/layout-a.dwg" CiDwg); via=$(jq -c '{rooms,warnings}' "$RUNNER_TEMP/body.json")
-          if [ "$code" = 200 ] && [ "$dxf" = "$via" ]; then same=yes; else same=no; fi
+          if [ "$code" = 200 ] && [ "$dxf" = "$via" ]; then same=yes; else same=no; head -c 600 "$RUNNER_TEMP/body.json"; echo; fi
           echo "T7-ASSERT roundtrip same_rooms=$same status=$code"
           code=$(post "$dwg/autocad2018.dwg" CiAutoCad)
           found=$(jq -r '(.found // []) | length' "$RUNNER_TEMP/body.json")
