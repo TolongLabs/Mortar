@@ -477,8 +477,7 @@ function Textured({
     return () => {
       for (const t of all) texUse.set(t, (texUse.get(t) ?? 1) - 1)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tex])
+  }, [tex, onShell])
   // Only when the last room using them is gone: free the textures and forget them so the next visit starts clean.
   useUnmount(() => {
     const free = Object.values(keep.current.tex).filter((t) => !texUse.get(t))
@@ -674,13 +673,12 @@ function Rig({
     c.maxPolarAngle = 1.85
   }
 
-  // Leaving the interior hands the tower camera back (the walk in saved it).
+  // Leaving the interior hands the tower camera back (the walk in saved it after mount, so read it late).
+  const savedTowerCam = () => towerCam.current
   useEffect(() => {
     return () => {
       cancelAnimationFrame(raf.current)
-      // The walk in fills this after mount, so the latest value is wanted.
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-      const tc = towerCam.current
+      const tc = savedTowerCam()
       const c = ctl()
       const cam = get().camera as THREE.PerspectiveCamera
       cam.near = 1
@@ -1099,8 +1097,7 @@ function Room({
     return () => {
       alive = false
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shell, furniture, expected])
+  }, [shell, furniture, expected, gl, scene, camera, lights, inFrame, keepers, spec.key])
 
   const flatShell = (
     <>
