@@ -259,4 +259,4 @@ The initial product opportunity is a dependable shared process: preserve relevan
 ## See Also
 
 - [Front-End Simulation](simulation.md): scope, seed values and build plan for the first prototype.
-- [Problem Statement](/docs/source/problem-statement.md): the Chin Hin challenge brief.
+- [Problem Statement](/docs/research/source/problem-statement.md): the Chin Hin challenge brief.

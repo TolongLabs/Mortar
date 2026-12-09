@@ -1,4 +1,4 @@
-FROM oven/bun:1.3.14-alpine AS build
+FROM oven/bun:1.4.2-alpine AS build
 WORKDIR /app
 # The prepare script installs git hooks; there is no .git in the image, so skip it.
 ENV HUSKY=0
@@ -12,7 +12,7 @@ RUN bun install --frozen-lockfile
 COPY . .
 RUN bun run build
 
-FROM oven/bun:1.3.14-alpine
+FROM oven/bun:1.4.2-alpine
 WORKDIR /app
 ENV NODE_ENV=production
 # node_modules carries the @mortar/* workspace symlinks; all of packages/ ships so a

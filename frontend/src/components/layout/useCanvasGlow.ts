@@ -1,16 +1,18 @@
 /**
  * The pointer bloom on the signed-in page ground, the same as the landing
  * hero's: the dots under the pointer brighten inside a soft circle that trails
- * it. Writes `--canvas-spot-x` / `--canvas-spot-y` (pixels inside the canvas)
- * once per animation frame and sets `data-spot="on"` while the pointer is over
- * it; globals.css draws the light. Only for a fine pointer with motion allowed.
+ * it. Moves the spot element by `translate3d` once per animation frame and sets
+ * `data-spot="on"` on the canvas while the pointer is over it; globals.css
+ * draws the light. Moving a fixed box by transform alone restyles nothing
+ * else on the page. Only for a fine pointer with motion allowed.
  */
 import { useEffect, type RefObject } from 'react'
 
-export function useCanvasGlow(ref: RefObject<HTMLElement | null>) {
+export function useCanvasGlow(ref: RefObject<HTMLElement | null>, spotRef: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const canvas = ref.current
-    if (!canvas || typeof window.matchMedia !== 'function') return
+    const spot = spotRef.current
+    if (!canvas || !spot || typeof window.matchMedia !== 'function') return
     if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
@@ -27,8 +29,11 @@ export function useCanvasGlow(ref: RefObject<HTMLElement | null>) {
       raf = 0
       spotX += (targetX - spotX) * 0.22
       spotY += (targetY - spotY) * 0.22
-      canvas.style.setProperty('--canvas-spot-x', `${spotX.toFixed(1)}px`)
-      canvas.style.setProperty('--canvas-spot-y', `${spotY.toFixed(1)}px`)
+      const x = Math.round(spotX * 10) / 10
+      const y = Math.round(spotY * 10) / 10
+      spot.style.transform = `translate3d(${x}px, ${y}px, 0)`
+      spot.style.setProperty('--canvas-dot-x', `${-((((x - 280) % 20) + 20) % 20)}px`)
+      spot.style.setProperty('--canvas-dot-y', `${-((((y - 280) % 20) + 20) % 20)}px`)
       if (Math.abs(targetX - spotX) > 0.5 || Math.abs(targetY - spotY) > 0.5) raf = requestAnimationFrame(write)
     }
     // The spot lives in the canvas's own coordinates, so a scroll re-aims it
@@ -66,5 +71,5 @@ export function useCanvasGlow(ref: RefObject<HTMLElement | null>) {
       window.removeEventListener('scroll', onScroll)
       if (raf) cancelAnimationFrame(raf)
     }
-  }, [ref])
+  }, [ref, spotRef])
 }

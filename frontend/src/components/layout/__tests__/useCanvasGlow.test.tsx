@@ -5,8 +5,15 @@ import { useCanvasGlow } from '@/components/layout/useCanvasGlow'
 
 function Canvas() {
   const ref = useRef<HTMLElement>(null)
-  useCanvasGlow(ref)
-  return <main ref={ref} data-testid="canvas" />
+  const spotRef = useRef<HTMLDivElement>(null)
+  useCanvasGlow(ref, spotRef)
+  return (
+    <main ref={ref} data-testid="canvas">
+      <div>
+        <div ref={spotRef} data-testid="spot" />
+      </div>
+    </main>
+  )
 }
 
 /** A browser with a mouse, optionally asking for reduced motion. */
@@ -25,11 +32,12 @@ describe('useCanvasGlow', () => {
     stubPointer()
     const { getByTestId } = render(<Canvas />)
     const canvas = getByTestId('canvas')
+    const spot = getByTestId('spot')
     fireEvent.pointerMove(canvas, { clientX: 120, clientY: 80 })
     expect(canvas.dataset.spot).toBe('on')
     await new Promise((r) => requestAnimationFrame(() => r(null)))
-    expect(canvas.style.getPropertyValue('--canvas-spot-x')).toMatch(/px$/)
-    expect(canvas.style.getPropertyValue('--canvas-spot-y')).toMatch(/px$/)
+    expect(spot.style.transform).toMatch(/^translate3d\(/)
+    expect(canvas.getAttribute('style')).toBeNull()
     fireEvent.pointerLeave(canvas)
     expect(canvas.dataset.spot).toBeUndefined()
   })

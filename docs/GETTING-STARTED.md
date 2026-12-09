@@ -16,7 +16,7 @@ Contents:
 
 | Tool                       | Why                                                                                                               |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Bun 1.3.14                 | Runs every workspace and script; pinned by `packageManager` in root `package.json`                                |
+| Bun 1.4.2                  | Runs every workspace and script; pinned by `packageManager` in root `package.json`                                |
 | Git                        | Clones the repository and runs local hooks                                                                        |
 | Postgres 17                | Stores bookings, events, messages, tasks, documents, and cached Jev answers                                       |
 | Docker (optional)          | Runs a local Postgres 17 container if you do not have Postgres or a Neon dev branch                               |
