@@ -17,7 +17,7 @@ export const TOTAL_MS = 4000
 /** The earliest clock time at which a prepared room may be shown. */
 export const REVEAL_AT_MS = 600
 /** The clock never passes this while the room is not shown. */
-export const HOLD_MS = 1200
+export const HOLD_MS = 1400
 /** The tower's slab top sits at the floor line; the interior stands this far (mm) above it so the two never z-fight. */
 export const SLAB_LIFT = 25
 
