@@ -17,7 +17,7 @@
  * row opens on the ledger.
  */
 import { useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
-import { AlertTriangle, Banknote, BellRing, SearchX, SlidersHorizontal, Users } from 'lucide-react'
+import { AlertTriangle, Banknote, BellRing, SearchX, Send, SlidersHorizontal, Users } from 'lucide-react'
 import { teamSummary } from '@mortar/core'
 import type { CaseSummary, EventKind, NextActionSuggestion, OwnerRole, RiskLevel, Task } from '@mortar/core'
 import { useCases, useSnapshot } from '@/lib/data'
@@ -26,7 +26,9 @@ import { notify } from '@/components/ui/toastConfig'
 import { PageContainer } from '@/components/layout/PageContainer'
 import { PageHeaderCard } from '@/components/layout/PageHeaderCard'
 import { Button } from '@/components/ui/button'
+import { Pagination, usePagination } from '@/components/ui/Pagination'
 import { RefreshErrorBanner } from '@/components/ui/RefreshErrorBanner'
+import { SelectionIsland, useRowSelection } from '@/components/ui/RowSelection'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -512,6 +514,7 @@ function ManagerToday() {
   const [deskFilter, setDeskFilter] = useState<'all' | OwnerRole>('all')
   const [view, setView] = useState<ManagerView>('decisions')
   const [inspecting, setInspecting] = useState<string | null>(null)
+  const [sending, setSending] = useState(false)
 
   const queue = useMemo(
     () => (snapshot ? managerQueue(snapshot, cases) : { decisions: [], sent: [] }),
@@ -523,14 +526,82 @@ function ManagerToday() {
     [snapshot, cases, inspecting]
   )
 
+  const decisions = useMemo(
+    () =>
+      queue.decisions
+        .filter((c) => riskFilter === 'all' || c.summary.risk.level === riskFilter)
+        .filter((c) => deskFilter === 'all' || c.ownerRole === deskFilter),
+    [queue.decisions, riskFilter, deskFilter]
+  )
+  const { pageRows: decisionPageRows, pagination: decisionPagination } = usePagination(decisions)
+  const { selectedIds: rawSelectedIds, toggle, toggleAll, clear } = useRowSelection()
+
+  const selectableIds = useMemo(
+    () => new Set(decisions.filter((c) => c.recipient).map((c) => c.booking.id)),
+    [decisions]
+  )
+  const selectedIds = useMemo(
+    () => rawSelectedIds.filter((id) => selectableIds.has(id)),
+    [rawSelectedIds, selectableIds]
+  )
+  const selectedDecisions = useMemo(
+    () => decisions.filter((c) => selectedIds.includes(c.booking.id)),
+    [decisions, selectedIds]
+  )
+  const pageSelectableIds = useMemo(
+    () => decisionPageRows.filter((c) => c.recipient).map((c) => c.booking.id),
+    [decisionPageRows]
+  )
+  const allPageSelected = pageSelectableIds.length > 0 && pageSelectableIds.every((id) => selectedIds.includes(id))
+  const somePageSelected = !allPageSelected && pageSelectableIds.some((id) => selectedIds.includes(id))
+
   const applyFilters = (risk: 'all' | RiskLevel, desk: 'all' | OwnerRole) => {
     setRiskFilter(risk)
     setDeskFilter(desk)
+    decisionPagination.onPageChange(1)
+    clear()
   }
 
-  const decisions = queue.decisions
-    .filter((c) => riskFilter === 'all' || c.summary.risk.level === riskFilter)
-    .filter((c) => deskFilter === 'all' || c.ownerRole === deskFilter)
+  const switchView = (next: ManagerView) => {
+    setView(next)
+    clear()
+  }
+
+  const sendSelected = async () => {
+    if (sending || selectedDecisions.length === 0 || !snapshot) return
+    setSending(true)
+    const sentIds: string[] = []
+    try {
+      for (const item of selectedDecisions) {
+        if (!item.recipient) continue
+        await postTask({
+          ...stepToTask(item.step, item.booking, snapshot.meta.referenceDate, { daysUntilDue: 0 }),
+          ownerRole: item.ownerRole,
+          ownerName: item.recipient.name,
+          managerFlaggedBy: profile.name
+        })
+        sentIds.push(item.booking.id)
+      }
+      const count = sentIds.length
+      notify.success(`Follow-up sent for ${count} ${count === 1 ? 'case' : 'cases'}.`)
+      clear()
+      await refresh()
+      document.getElementById('today-queue-heading')?.focus()
+    } catch (e) {
+      if (sentIds.length > 0) {
+        toggleAll(sentIds, false)
+        await refresh()
+      }
+      const reason = e instanceof Error ? e.message : 'Could not send the follow-up. Try again.'
+      const unsent = selectedDecisions.length - sentIds.length
+      notify.error(
+        `Sent ${sentIds.length} ${sentIds.length === 1 ? 'follow-up' : 'follow-ups'}; ${unsent} not sent. ${reason}`
+      )
+    } finally {
+      setSending(false)
+    }
+  }
+
   const overdue = queue.decisions.length + queue.sent.filter((c) => c.wait).length
   const awaiting = queue.sent.filter((c) => c.followUp?.status === 'open').length
   const noUpdate = queue.sent.length - awaiting
@@ -556,7 +627,7 @@ function ManagerToday() {
               action: `${overdue} Overdue Cases. Show all desks and risk levels.`,
               onClick: () => {
                 applyFilters('all', 'all')
-                setView('decisions')
+                switchView('decisions')
               }
             },
             {
@@ -575,7 +646,7 @@ function ManagerToday() {
     >
       <TodayViews
         value={view}
-        onValueChange={setView}
+        onValueChange={switchView}
         views={[
           { id: 'decisions', label: 'Decisions', count: String(decisions.length) },
           { id: 'followups', label: 'Follow-Ups', count: `${awaiting} Open · ${noUpdate} No Update Yet` }
@@ -615,7 +686,7 @@ function ManagerToday() {
                       title="No Decisions Waiting"
                       description="Every Overdue Case Already Has A Follow-Up."
                       action="Follow-Ups"
-                      onAction={() => setView('followups')}
+                      onAction={() => switchView('followups')}
                     />
                   ) : (
                     <QueueEmpty
@@ -632,30 +703,47 @@ function ManagerToday() {
                   />
                 )
               ) : (
-                <Worklist label="Decisions for you">
-                  {decisions.map((item, i) => (
+                <Worklist
+                  label="Decisions for you"
+                  selection={{
+                    allSelected: allPageSelected,
+                    someSelected: somePageSelected,
+                    onToggleAll: (checked) => toggleAll(pageSelectableIds, checked)
+                  }}
+                  footer={<Pagination {...decisionPagination} />}
+                >
+                  {decisionPageRows.map((item, i) => (
                     <ManagerCard
                       key={item.booking.id}
                       tourTarget={i === 0 ? 'today-card' : undefined}
                       item={item}
-                      referenceDate={snapshot?.meta.referenceDate ?? ''}
-                      managerName={profile.name}
-                      onSent={async (sent) => {
-                        await refresh()
-                        if (sent) {
-                          const next = decisions[i + 1]?.booking.id
-                          focusAfterWrite(
-                            next ? `manager-card-${next}` : null,
-                            'Request Follow-Up',
-                            'today-queue-heading'
-                          )
-                        }
-                      }}
+                      selected={selectedIds.includes(item.booking.id)}
+                      onToggleSelected={() => toggle(item.booking.id)}
                       onInspect={() => setInspecting(item.booking.id)}
                     />
                   ))}
                 </Worklist>
               )}
+              {view === 'decisions' ? (
+                <SelectionIsland
+                  count={selectedDecisions.length}
+                  label="Selected cases actions"
+                  onClear={() => {
+                    if (!sending) clear()
+                  }}
+                >
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    disabled={sending}
+                    onClick={() => void sendSelected()}
+                  >
+                    <Send aria-hidden="true" />
+                    {sending ? 'Sending…' : 'Request Follow-Up'}
+                  </Button>
+                </SelectionIsland>
+              ) : null}
             </section>
           ),
           followups: (
@@ -665,6 +753,7 @@ function ManagerToday() {
               referenceDate={snapshot?.meta.referenceDate ?? ''}
               managerName={profile.name}
               onSent={refresh}
+              active={view === 'followups'}
             />
           )
         }}

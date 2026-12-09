@@ -15,6 +15,7 @@
  * Create Task is outline, and the refresh and Details are ghost icons.
  */
 
+import { useState } from 'react'
 import type { Booking, CaseSummary, Task } from '@mortar/core'
 import { RiskChip, STAGE_LABELS, formatDate, formatRm } from '@/components/case'
 import { DESK_LABELS, DESK_OF_ROLE, RoleLabel } from '@/components/people/RoleLabel'
@@ -26,7 +27,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { ReadingsToReviewLink } from '@/components/bookings/MessagesPanel'
 import { blockerIcon, documentStepLabel } from './chase'
 import { headlineBlocker } from './today'
-import { ClockPill, RowBlocker, RowFacts, RowIdentity, WorklistRow, daysTitle, useDetails } from './worklist'
+import { ClockPill, RowBlocker, RowDetails, RowIdentity, WorklistRow, daysTitle } from './worklist'
 
 /** Days without a confirmed update before a row calls itself overdue. */
 const OVERDUE_DAYS = 10
@@ -74,26 +75,15 @@ export function ChaseCard({
   const headline = headlineBlocker(summary.stallReasons)
   const overdue = !openTask && summary.daysSinceEvidence >= OVERDUE_DAYS
   const highRisk = summary.risk.level === 'high'
-
-  const { toggle, panel } = useDetails(
-    booking.unit,
-    <RowFacts
-      facts={[
-        { label: 'Stage', value: STAGE_LABELS[summary.stage] },
-        { label: 'Booking Age', value: daysTitle(summary.bookingAgeDays), numeric: true },
-        { label: 'Last Update', value: `${daysTitle(summary.daysSinceEvidence)} Ago`, numeric: true },
-        { label: 'Booking Value', value: formatRm(booking.priceRm), numeric: true },
-        { label: 'Financing Risk', value: <RiskChip risk={summary.risk} /> }
-      ]}
-      blockers={summary.stallReasons}
-    />
-  )
+  const [expanded, setExpanded] = useState(false)
 
   return (
     <WorklistRow
       testId={`chase-card-${booking.id}`}
       label={`${booking.unit} · ${booking.buyer.name}`}
       tourTarget={tourTarget}
+      expanded={expanded}
+      onToggleExpanded={() => setExpanded((v) => !v)}
       identity={<RowIdentity booking={booking} onInspect={onInspect} tourTarget={quickViewTarget} />}
       blocker={
         <RowBlocker
@@ -162,7 +152,6 @@ export function ChaseCard({
               )}
               <span className="flex items-center gap-1">
                 <AskAgain unit={booking.unit} suggesting={suggesting} onSuggest={onSuggest} />
-                {toggle}
               </span>
             </div>
           </div>
@@ -183,7 +172,33 @@ export function ChaseCard({
           ) : null}
         </div>
       }
-      details={panel}
+      details={
+        expanded ? (
+          <RowDetails
+            facts={[
+              { label: 'Stage', value: STAGE_LABELS[summary.stage] },
+              { label: 'Booking Age', value: daysTitle(summary.bookingAgeDays), numeric: true },
+              { label: 'Last Update', value: `${daysTitle(summary.daysSinceEvidence)} Ago`, numeric: true },
+              { label: 'Booking Value', value: formatRm(booking.priceRm), numeric: true },
+              { label: 'Financing Risk', value: <RiskChip risk={summary.risk} /> }
+            ]}
+            blockers={summary.stallReasons}
+            step={
+              <div className="flex flex-col items-start gap-1">
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="font-medium text-foreground">{documentStepLabel(step.label, step.document)}</span>
+                  <RoleLabel desk={DESK_OF_ROLE[step.ownerRole]} />
+                </span>
+                {openTask ? (
+                  <span className="text-muted-foreground">
+                    Task Open · Due {formatDate(openTask.dueOn)} · {openTask.ownerName}
+                  </span>
+                ) : null}
+              </div>
+            }
+          />
+        ) : null
+      }
     />
   )
 }

@@ -196,16 +196,45 @@ describe('ChaseCard', () => {
       summary({ stallReasons: ['No Update For 8 Days', 'Bank Has Not Decided After 10 Working Days'] })
     )
 
-    const toggle = screen.getByRole('button', { name: 'Details For A-12-03' })
+    const toggle = screen.getByRole('button', { name: 'Details For A-12-03 · Raymond Tan Wei Hong' })
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
     fireEvent.click(toggle)
-    expect(screen.getByRole('button', { name: 'Hide Details For A-12-03' }).getAttribute('aria-expanded')).toBe('true')
+    expect(
+      screen
+        .getByRole('button', { name: 'Hide Details For A-12-03 · Raymond Tan Wei Hong' })
+        .getAttribute('aria-expanded')
+    ).toBe('true')
 
     const details = document.getElementById(toggle.getAttribute('aria-controls')!)!
-    for (const label of ['Stage', 'Booking Age', 'Last Update', 'Booking Value', 'Financing Risk', 'All Blockers'])
+    for (const label of [
+      'Stage',
+      'Booking Age',
+      'Last Update',
+      'Booking Value',
+      'Financing Risk',
+      'Blockers',
+      'Next Step'
+    ])
       expect(within(details).getByText(label)).toBeTruthy()
     expect(within(details).getByText('No Update For 8 Days')).toBeTruthy()
     expect(within(details).getByText('RM 550,000')).toBeTruthy()
+  })
+
+  it('toggles Details when clicking the row blocker text', () => {
+    renderCard(null, undefined, summary({ stallReasons: ['Bank Has Not Decided After 10 Working Days'] }))
+
+    const blocker = screen.getByText('Bank Has Not Decided After 10 Working Days')
+    fireEvent.click(blocker)
+    expect(
+      screen
+        .getByRole('button', { name: 'Hide Details For A-12-03 · Raymond Tan Wei Hong' })
+        .getAttribute('aria-expanded')
+    ).toBe('true')
+
+    fireEvent.click(blocker)
+    expect(
+      screen.getByRole('button', { name: 'Details For A-12-03 · Raymond Tan Wei Hong' }).getAttribute('aria-expanded')
+    ).toBe('false')
   })
 
   it('shows no pill for a case inside its norm, and no risk chip below High', () => {

@@ -8,16 +8,18 @@
  * You Sent. No list folds behind a Show More.
  */
 
-import { useRef, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Check, ChevronRight, ListChecks } from 'lucide-react'
+import { ArrowRight, Check, ChevronRight, ListChecks, Send } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { Booking, StaffProfile, Task, TeamRow } from '@mortar/core'
 import { canManageTaskStatus } from '@mortar/core'
-import { OWNER_ROLE_LABELS, formatDate, formatRm, formatRmCompact } from '@/components/case'
+import { OWNER_ROLE_LABELS, STAGE_LABELS, formatDate, formatRm, formatRmCompact } from '@/components/case'
 import { DESK_OF_PERSONA, DESK_OF_ROLE, RoleLabel } from '@/components/people/RoleLabel'
 import { InfoTooltip } from '@/components/ui/InfoTooltip'
 import { Button } from '@/components/ui/button'
+import { Pagination, usePagination } from '@/components/ui/Pagination'
+import { SelectionIsland, useRowSelection } from '@/components/ui/RowSelection'
 import { notify } from '@/components/ui/toastConfig'
 import { StatusPill } from '@/components/ui/status-pill'
 import { postTask } from '@/lib/api'
@@ -25,8 +27,10 @@ import { stepToTask } from '@/components/case/nextStep'
 import { cn } from '@/lib/utils'
 import type { ManagerCase } from '@/components/manager/managerQueue'
 import type { TaskCloseOut as TaskCloseOutValue } from '@/lib/api'
+import { blockerIcon } from './chase'
 import { TaskCloseOut } from './TaskCloseOut'
-import { dueOrOverduePhrase } from './today'
+import { dueOrOverduePhrase, headlineBlocker } from './today'
+import { RowBlocker, RowDetails, RowIdentity, Worklist, WorklistRow, daysTitle } from './worklist'
 
 export const EYEBROW = 'text-[11px] font-semibold uppercase leading-[14px] tracking-[0.08em] text-muted-foreground'
 
@@ -431,100 +435,210 @@ export function FollowUpsSent({
   onOpen,
   referenceDate,
   managerName,
-  onSent
+  onSent,
+  active = true
 }: {
   cases: readonly ManagerCase[]
   onOpen: (id: string) => void
   referenceDate: string
   managerName: string
   onSent: () => Promise<void> | void
+  active?: boolean
 }) {
-  const [sending, setSending] = useState<string | null>(null)
-  const reflag = async ({ booking, step, recipient, ownerRole }: ManagerCase) => {
-    if (!recipient || sending) return
-    setSending(booking.id)
+  const [sending, setSending] = useState(false)
+  const mutableCases = useMemo(() => [...cases], [cases])
+  const { pageRows, pagination } = usePagination(mutableCases)
+  const { selectedIds: rawSelectedIds, toggle, toggleAll, clear } = useRowSelection()
+
+  const [prevActive, setPrevActive] = useState(active)
+  if (prevActive !== active) {
+    setPrevActive(active)
+    if (!active && rawSelectedIds.length > 0) clear()
+  }
+
+  const isSelectable = (item: ManagerCase) => item.followUp?.status === 'done' && Boolean(item.recipient)
+  const selectableIds = useMemo(() => new Set(cases.filter(isSelectable).map((c) => c.booking.id)), [cases])
+  const selectedIds = useMemo(
+    () => rawSelectedIds.filter((id) => selectableIds.has(id)),
+    [rawSelectedIds, selectableIds]
+  )
+  const selectedCases = useMemo(() => cases.filter((c) => selectedIds.includes(c.booking.id)), [cases, selectedIds])
+  const pageSelectableIds = useMemo(() => pageRows.filter(isSelectable).map((c) => c.booking.id), [pageRows])
+  const allSelected = pageSelectableIds.length > 0 && pageSelectableIds.every((id) => selectedIds.includes(id))
+  const someSelected = !allSelected && pageSelectableIds.some((id) => selectedIds.includes(id))
+
+  const reflagSelected = async () => {
+    if (sending || selectedCases.length === 0) return
+    setSending(true)
+    const sentIds: string[] = []
     try {
-      await postTask({
-        ...stepToTask(step, booking, referenceDate, { daysUntilDue: 0 }),
-        ownerRole,
-        ownerName: recipient.name,
-        managerFlaggedBy: managerName
-      })
-      notify.success(`Follow-up sent to ${recipient.name}.`)
-    } catch (e) {
-      notify.error(e instanceof Error ? e.message : 'Could not send the follow-up. Try again.')
-    } finally {
-      setSending(null)
+      for (const item of selectedCases) {
+        if (!item.recipient) continue
+        await postTask({
+          ...stepToTask(item.step, item.booking, referenceDate, { daysUntilDue: 0 }),
+          ownerRole: item.ownerRole,
+          ownerName: item.recipient.name,
+          managerFlaggedBy: managerName
+        })
+        sentIds.push(item.booking.id)
+      }
+      const count = sentIds.length
+      notify.success(`Follow-up sent for ${count} ${count === 1 ? 'case' : 'cases'}.`)
+      clear()
       await onSent()
+      document.getElementById('today-followups-heading')?.focus()
+    } catch (e) {
+      if (sentIds.length > 0) {
+        toggleAll(sentIds, false)
+        await onSent()
+      }
+      const reason = e instanceof Error ? e.message : 'Could not send the follow-up. Try again.'
+      const unsent = selectedCases.length - sentIds.length
+      notify.error(
+        `Sent ${sentIds.length} ${sentIds.length === 1 ? 'follow-up' : 'follow-ups'}; ${unsent} not sent. ${reason}`
+      )
+    } finally {
+      setSending(false)
     }
   }
+
   return (
     <section aria-label="Follow-ups you sent" className="flex flex-col gap-3">
-      <ViewHeader title="Follow-Ups You Sent" detail="Awaiting Reply Until The Desk Records New Information" />
+      <ViewHeader
+        title="Follow-Ups You Sent"
+        headingId="today-followups-heading"
+        detail="Awaiting Reply Until The Desk Records New Information"
+      />
       {cases.length === 0 ? (
         <div className={cn(SURFACE, 'px-4 py-6 text-center')}>
           <p className="text-sm font-medium text-foreground">No Follow-Ups Waiting On A Reply</p>
           <p className="mt-1 text-[13px] text-muted-foreground">Request A Follow-Up From Decisions For You</p>
         </div>
       ) : (
-        <ul className={cn(SURFACE, 'divide-y divide-border')}>
-          {cases.map((item) => {
-            const { booking, summary, recipient, wait, followUp, nextDueOn } = item
-            return (
-              <li key={booking.id} className="flex flex-col gap-1.5 px-4 py-3">
-                <div className="flex items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => onOpen(booking.id)}
-                    aria-label={`Quick View ${booking.unit}: ${booking.id} · ${booking.buyer.name}`}
-                    className="-mx-1 min-w-0 truncate rounded-sm px-1 text-left hover:bg-accent"
-                  >
-                    <span className="font-mono text-[13px] font-medium">{booking.unit}</span>
-                    <span className="text-sm"> {booking.buyer.name}</span>
-                  </button>
-                  {followUp?.status === 'open' ? (
-                    <StatusPill tone="neutral" className="shrink-0">
-                      Awaiting Reply
-                    </StatusPill>
-                  ) : (
-                    <StatusPill tone="warning" className="shrink-0">
-                      Closed, No Update Yet
-                    </StatusPill>
-                  )}
-                </div>
-                <span className="text-[13px] text-muted-foreground">
-                  {summary.stallReasons[0] ?? wait?.reason ?? 'Follow-Up Requested'}
-                </span>
+        <Worklist
+          label="Follow-ups you sent"
+          selection={{
+            allSelected,
+            someSelected,
+            onToggleAll: (checked) => toggleAll(pageSelectableIds, checked)
+          }}
+          footer={<Pagination {...pagination} />}
+        >
+          {pageRows.map((item) => (
+            <FollowUpRow
+              key={item.booking.id}
+              item={item}
+              selected={selectedIds.includes(item.booking.id)}
+              onToggleSelected={() => toggle(item.booking.id)}
+              onOpen={onOpen}
+            />
+          ))}
+        </Worklist>
+      )}
+      {active ? (
+        <SelectionIsland
+          count={selectedCases.length}
+          label="Selected cases actions"
+          onClear={() => {
+            if (!sending) clear()
+          }}
+        >
+          <Button type="button" size="sm" variant="secondary" disabled={sending} onClick={() => void reflagSelected()}>
+            <Send aria-hidden="true" />
+            {sending ? 'Sending…' : 'Request Follow-Up Again'}
+          </Button>
+        </SelectionIsland>
+      ) : null}
+    </section>
+  )
+}
+
+function FollowUpRow({
+  item,
+  selected,
+  onToggleSelected,
+  onOpen
+}: {
+  item: ManagerCase
+  selected: boolean
+  onToggleSelected: () => void
+  onOpen: (id: string) => void
+}) {
+  const { booking, summary, recipient, wait, step, followUp, nextDueOn } = item
+  const [expanded, setExpanded] = useState(false)
+  const blockers = summary.stallReasons.length > 0 ? summary.stallReasons : [wait?.reason ?? 'Follow-Up Requested']
+  const headline = headlineBlocker(summary.stallReasons) ?? {
+    text: wait?.reason ?? 'Follow-Up Requested',
+    generic: !wait?.reason
+  }
+
+  return (
+    <WorklistRow
+      testId={`followup-card-${booking.id}`}
+      label={`${booking.unit} · ${booking.buyer.name}`}
+      selected={selected}
+      onToggleSelected={onToggleSelected}
+      selectable={followUp?.status === 'done' && Boolean(recipient)}
+      expanded={expanded}
+      onToggleExpanded={() => setExpanded((v) => !v)}
+      identity={<RowIdentity booking={booking} onInspect={() => onOpen(booking.id)} />}
+      blocker={
+        <RowBlocker
+          icon={blockerIcon(summary.stallReasons, step.document)}
+          text={headline.text}
+          generic={headline.generic}
+        />
+      }
+      action={
+        <div className="flex min-w-0 flex-col items-start gap-1">
+          {recipient ? (
+            <span className="flex flex-wrap items-center gap-1.5 text-[13px] leading-[18px]">
+              <span className="text-muted-foreground">To</span>
+              <RoleLabel desk={DESK_OF_PERSONA[recipient.persona]} />
+              <span className="font-medium text-foreground">{recipient.name}</span>
+            </span>
+          ) : (
+            <span className="text-[13px] leading-[18px] text-muted-foreground">No One On The Team</span>
+          )}
+          {followUp?.status === 'open' ? (
+            <StatusPill tone="neutral">Awaiting Reply</StatusPill>
+          ) : (
+            <StatusPill tone="warning">Closed, No Update Yet</StatusPill>
+          )}
+        </div>
+      }
+      details={
+        expanded ? (
+          <RowDetails
+            facts={[
+              { label: 'Stage', value: STAGE_LABELS[summary.stage] },
+              { label: 'Last Update', value: `${daysTitle(summary.daysSinceEvidence)} Ago`, numeric: true },
+              { label: 'Booking Value', value: formatRm(booking.priceRm), numeric: true }
+            ]}
+            blockers={blockers}
+            step={
+              <div className="flex flex-col items-start gap-1.5">
                 {followUp?.status === 'done' && followUp.result ? (
-                  <span className="text-[13px]">
+                  <p className="text-foreground">
                     <span className="text-muted-foreground">Result: </span>
                     {followUp.result}
-                  </span>
+                  </p>
                 ) : null}
-                {recipient ? (
-                  <span className="flex items-center gap-1.5 text-[13px]">
-                    <span className="text-muted-foreground">To</span>
-                    <RoleLabel desk={DESK_OF_PERSONA[recipient.persona]} />
-                    <span className="font-medium">{recipient.name}</span>
-                  </span>
+                {followUp?.status === 'done' && nextDueOn ? (
+                  <span className="text-muted-foreground">Next Follow-Up {formatDate(nextDueOn)}</span>
                 ) : null}
-                {followUp?.status === 'done' ? (
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[13px] text-muted-foreground">
-                      {nextDueOn ? `Next Follow-Up ${formatDate(nextDueOn)}` : null}
-                    </span>
-                    {recipient ? (
-                      <Button size="sm" disabled={!!sending} onClick={() => void reflag(item)}>
-                        Request Follow-Up Again
-                      </Button>
-                    ) : null}
-                  </div>
-                ) : null}
-              </li>
-            )
-          })}
-        </ul>
-      )}
-    </section>
+                <button
+                  type="button"
+                  onClick={() => onOpen(booking.id)}
+                  className="relative rounded-sm font-medium text-foreground underline underline-offset-4 outline-none after:absolute after:-inset-y-[3px] after:inset-x-0 hover:text-link focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Open Case
+                </button>
+              </div>
+            }
+          />
+        ) : null
+      }
+    />
   )
 }
