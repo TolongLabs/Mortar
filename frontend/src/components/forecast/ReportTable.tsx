@@ -118,7 +118,7 @@ export function ReportTable<Row extends { bookingId: string }>({
           <TableHeader>
             <TableRow className="h-9 hover:bg-transparent">
               {columns.map(({ label, numeric }) => (
-                <TableHead key={label} scope="col" className={cn('px-3 2xl:px-4', numeric && 'text-right')}>
+                <TableHead key={label} scope="col" className={cn('px-2.5 2xl:px-4', numeric && 'text-right')}>
                   {label}
                 </TableHead>
               ))}
@@ -128,7 +128,7 @@ export function ReportTable<Row extends { bookingId: string }>({
             {pageRows.map((row) => (
               <TableRow key={row.bookingId} className="h-11">
                 {columns.map(({ label, numeric, cell }) => (
-                  <TableCell key={label} className={cn('px-3 py-0 2xl:px-4', numeric && 'text-right tabular-nums')}>
+                  <TableCell key={label} className={cn('px-2.5 py-0 2xl:px-4', numeric && 'text-right tabular-nums')}>
                     {cell(row)}
                   </TableCell>
                 ))}

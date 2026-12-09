@@ -88,7 +88,7 @@ export function FigureStrip({ figures }: { figures: readonly [Figure, Figure, Fi
 
 export function ReportBody({ charts, children }: { charts: ReactNode; children: ReactNode }) {
   return (
-    <div className="grid min-h-0 flex-1 grid-cols-1 gap-6 p-6 lg:grid-cols-[min(300px,31%)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
+    <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 p-5 lg:grid-cols-[min(240px,30%)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
       <div className="min-h-0 space-y-5 lg:overflow-y-auto">{charts}</div>
       {children}
     </div>

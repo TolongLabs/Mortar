@@ -42,7 +42,7 @@ export function ForecastPage() {
   }, [snapshot, dataset])
 
   return (
-    <PageContainer className="flex flex-col lg:h-[calc(100dvh-3.5rem)] lg:min-h-0 lg:max-w-none lg:overflow-hidden lg:py-6 min-[1280px]:px-6">
+    <PageContainer className="flex flex-col lg:h-[calc(100dvh-3.5rem)] lg:min-h-0 lg:overflow-hidden lg:py-6">
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <h1 className="text-[32px] font-semibold leading-[1.16] tracking-[-0.02em] text-foreground">Forecast</h1>
@@ -71,7 +71,7 @@ export function ForecastPage() {
           </div>
         </div>
       ) : loading && !insights ? (
-        <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[264px_minmax(0,1fr)]">
+        <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[232px_minmax(0,1fr)]">
           <Skeleton className="h-32 lg:h-96" />
           <Skeleton className="h-72 lg:h-full" />
         </div>
