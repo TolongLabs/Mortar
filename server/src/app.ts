@@ -134,6 +134,29 @@ export interface App {
   fetch(req: Request): Promise<Response | null>
 }
 
+export function withSecurityHeaders(res: Response): Response {
+  const headers = res.headers
+  headers.set('strict-transport-security', 'max-age=31536000')
+  headers.set('x-content-type-options', 'nosniff')
+  headers.set('referrer-policy', 'strict-origin-when-cross-origin')
+
+  const policy = headers.get('content-security-policy')
+  const frameAncestors = "frame-ancestors 'none'"
+  if (!policy) {
+    headers.set('content-security-policy', frameAncestors)
+  } else if (!/(?:^|[;,])\s*frame-ancestors(?=\s|[;,]|$)/i.test(policy)) {
+    headers.set('content-security-policy', `${policy}; ${frameAncestors}`)
+  }
+  return res
+}
+
+export function serveWith(
+  app: App,
+  fallback: (req: Request) => Promise<Response>
+): (req: Request) => Promise<Response> {
+  return async (req) => withSecurityHeaders((await app.fetch(req)) ?? (await fallback(req)))
+}
+
 const SENDER_ROLES: readonly SenderRole[] = ['buyer', 'banker', 'solicitor', 'sales_agent']
 const TRACKS: readonly Track[] = ['sales', 'loan', 'legal']
 const EVENT_KINDS: readonly EventKind[] = [

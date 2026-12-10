@@ -16,10 +16,10 @@ import type { JevService } from '@mortar/core'
 import { createJevService, createProxySystemOne } from '@mortar/jev'
 import { createDatabase } from '../db/index'
 import { addDemoData, applySchema, deleteDemoData } from '../db/reset'
-import { createApp } from './app'
+import { createApp, serveWith, withSecurityHeaders } from './app'
 import { DbJevCache } from './jev'
 import { staticHandler } from './static'
-import { isResetEnabled } from './util'
+import { error, isResetEnabled } from './util'
 
 const databaseUrl = process.env.DATABASE_URL
 if (!databaseUrl) {
@@ -124,8 +124,12 @@ Bun.serve({
   // A document upload is the largest legitimate body: 15 MiB of file plus the
   // multipart framing (the route itself refuses a bigger file with a 413).
   maxRequestBodySize: 16 * 1024 * 1024,
-  async fetch(req) {
-    return (await app.fetch(req)) ?? serveStatic(req)
+  fetch: serveWith(app, serveStatic),
+  // A throw outside a route's own catch (a session lookup on a dead database)
+  // still answers with the security headers, and never with a stack trace.
+  error(e) {
+    console.error(e)
+    return withSecurityHeaders(error(500, 'internal error'))
   }
 })
 console.log(`mortar server on http://localhost:${port}`)
