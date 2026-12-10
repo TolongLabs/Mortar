@@ -60,7 +60,7 @@ describe('HeroCard sticky bar', () => {
         disconnect() {}
       }
     )
-    const { container } = wrap(
+    wrap(
       <HeroCard
         image="forecast"
         numeral="03"
@@ -69,17 +69,17 @@ describe('HeroCard sticky bar', () => {
         action={{ label: 'Copy', onClick: () => {} }}
       />
     )
-    expect(container.querySelector('[data-hero-sticky]')).toBeNull()
+    expect(document.querySelector('[data-hero-sticky]')).toBeNull()
     act(() =>
       report({ isIntersecting: false, boundingClientRect: { top: -300 } as DOMRect, rootBounds: { top: 0 } as DOMRect })
     )
-    const bar = container.querySelector('[data-hero-sticky]')!
+    const bar = document.querySelector('[data-hero-sticky]')!
     expect(within(bar as HTMLElement).getByText('Aster Heights')).toBeTruthy()
     expect(within(bar as HTMLElement).getByRole('button', { name: 'Copy' })).toBeTruthy()
     act(() =>
       report({ isIntersecting: true, boundingClientRect: { top: 10 } as DOMRect, rootBounds: { top: 0 } as DOMRect })
     )
-    await vi.waitFor(() => expect(container.querySelector('[data-hero-sticky]')).toBeNull())
+    await vi.waitFor(() => expect(document.querySelector('[data-hero-sticky]')).toBeNull())
     vi.unstubAllGlobals()
   })
 })

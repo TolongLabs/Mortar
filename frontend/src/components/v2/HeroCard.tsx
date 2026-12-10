@@ -9,6 +9,7 @@
  */
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
@@ -50,29 +51,40 @@ export function HeroCard({
   const resolved = useResolvedTheme()
   const src = `/heroes/${image}${resolved === 'dark' ? '-dark' : ''}.webp`
   const hero = useRef<HTMLElement>(null)
-  const anchor = useRef<HTMLDivElement>(null)
   const stuck = useScrolledPast(hero)
-  // The bar lines up with the card it came from, whatever margin the page gives the card.
-  const [span, setSpan] = useState<{ left: number; width: number } | null>(null)
+  // The bar is fixed over the content shell, lined up with the card it came from,
+  // so it takes no room in the page's own layout or gaps.
+  const [span, setSpan] = useState<{ top: number; left: number; width: number } | null>(null)
   useEffect(() => {
-    if (!stuck || !hero.current || !anchor.current) return
-    const card = hero.current.getBoundingClientRect()
-    const host = anchor.current.getBoundingClientRect()
-    setSpan({ left: card.left - host.left, width: card.width })
+    if (!stuck) return
+    const place = () => {
+      const card = hero.current?.getBoundingClientRect()
+      const shell = hero.current?.closest('[data-content-shell]')?.getBoundingClientRect()
+      if (card) setSpan({ top: (shell?.top ?? 0) + 8, left: card.left, width: card.width })
+    }
+    place()
+    // The card moves when the window or the sidebar changes size.
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place)
+    if (hero.current) observer?.observe(hero.current)
+    window.addEventListener('resize', place)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', place)
+    }
   }, [stuck])
   const reduce = useReducedMotion()
   return (
     <>
-      <div ref={anchor} className="sticky top-2 z-30 h-0">
+      {createPortal(
         <AnimatePresence>
-          {stuck && (
+          {stuck && span && (
             <motion.div
               data-hero-sticky
               initial={{ opacity: 0, y: reduce ? 0 : -8 }}
               animate={{ opacity: 1, y: 0, transition: { duration: reduce ? 0.12 : 0.2, ease: [0.2, 0.7, 0.3, 1] } }}
               exit={{ opacity: 0, transition: { duration: 0.12, ease: [0.4, 0, 1, 1] } }}
               style={span ?? undefined}
-              className="absolute inset-x-0 top-0 flex h-14 items-center justify-between gap-4 rounded-v2-lg border border-v2-glass-edge bg-v2-glass-float px-5 font-v2-sans shadow-v2-glass backdrop-blur-[12px]"
+              className="fixed z-30 flex h-14 items-center justify-between gap-4 rounded-v2-lg border border-v2-glass-edge bg-v2-glass-float px-5 font-v2-sans shadow-v2-glass backdrop-blur-[12px]"
             >
               <div className="flex min-w-0 items-center gap-3">
                 <img src={src} alt="" draggable={false} className="size-7 shrink-0 rounded-v2-xs object-cover" />
@@ -89,8 +101,9 @@ export function HeroCard({
               </div>
             </motion.div>
           )}
-        </AnimatePresence>
-      </div>
+        </AnimatePresence>,
+        document.body
+      )}
       <section
         ref={hero}
         aria-label={typeof title === 'string' ? title : undefined}

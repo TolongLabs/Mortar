@@ -12,7 +12,17 @@ export * from './manager'
 export * from './sim'
 export { forecastInsights } from './sim/insights'
 export type { ForecastInsights, InsightBooking } from './sim/insights'
-export { cohortResult } from './sim/cohort'
+export { cohortResult, defaultCohortWindow } from './sim/cohort'
+export {
+  LIFT_POINTS,
+  PER_BOOKINGS,
+  SUMMARY_DAYS,
+  bookedAgainstExpected,
+  secondBankScenario,
+  sensitivity,
+  weeklySummary
+} from './sim/planning'
+export type { BookedAgainstExpected, SecondBankScenario, SensitivityRow, WeeklySummary } from './sim/planning'
 export type { CohortResult } from './sim/cohort'
 export * from './ball'
 export * from './import'

@@ -1,4 +1,4 @@
-import { HORIZON_DAYS } from '@mortar/core'
+import { defaultCohortWindow } from '@mortar/core'
 import type { Dataset, IsoDate, Snapshot } from '@mortar/core'
 
 export function datasetFor(snapshot: Snapshot): Dataset {
@@ -20,7 +20,7 @@ export function forecastReport(value: string | null): ReportId {
 }
 
 export function defaultCohortDates(asOf: IsoDate) {
-  return { from: addDays(asOf, -(HORIZON_DAYS + 27)), to: addDays(asOf, -HORIZON_DAYS) }
+  return defaultCohortWindow(asOf)
 }
 
 /** Loan and Legal lose access to bookings as they move on, including when they sign. */

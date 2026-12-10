@@ -76,3 +76,4 @@ Every record follows [`template.md`](template.md).
 | [0030](0030-git-hooks-and-ci-enforcement.md)       | Claude Code runs no PreToolUse or PostToolUse hook, and git hooks with CI hold the rules                                                           | Process  |
 | [0031](0031-v2-soft-ledger-design-system.md)       | The app shell uses the v2 Soft Ledger design system                                                                                                | Design   |
 | [0033](0033-mcp-agent-access.md)                   | An agent reads Mortar through a token-gated, read-only MCP endpoint as one profile                                                                 | Security |
+| [0034](0034-manager-forecast-one-scenario.md)      | The Manager Forecast leads with one planning scenario and labels its lift an assumption                                                            | Forecast |

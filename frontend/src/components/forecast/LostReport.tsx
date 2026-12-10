@@ -2,6 +2,7 @@ import type { ForecastInsights } from '@mortar/core'
 import { STAGE_LABELS, formatDate, formatDays, formatRm, formatRmCompact } from '@/components/case'
 import { StatusPill } from '@/components/ui/status-pill'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { usePersonaSafe } from '@/lib/persona'
 import { ChartBlock, HorizontalBars, StackedBar, ValueRows } from './ReportCharts'
 import { FigureStrip, ReportBody, ReportPane, type ReportProps } from './ReportPane'
 import { ReportTable, ReportTableTabs, assignedToColumn, unitColumn, valueColumn } from './ReportTable'
@@ -91,6 +92,7 @@ function LostTables({ exits, secondBank }: Pick<ForecastInsights, 'exits' | 'sec
 }
 
 function LostMethod({ exits, secondBank }: Pick<ForecastInsights, 'exits' | 'secondBank'>) {
+  const { persona } = usePersonaSafe()
   const { cancelledCount, lapsedCount, valueRm, causes } = exits
   const { attemptedCount, resolvedCount, signedCount, pendingCount } = secondBank
   const completed = `${resolvedCount} completed booking${resolvedCount === 1 ? '' : 's'}`
@@ -129,8 +131,10 @@ function LostMethod({ exits, secondBank }: Pick<ForecastInsights, 'exits' | 'sec
           : 'No completed bookings that went to another bank after a rejection are recorded.'}
       </p>
       <p>
-        No recoverable money or units are forecast from these outcomes. They do not establish an uplift or cause a
-        future signing.
+        {persona === 'manager'
+          ? 'This report only counts recorded outcomes. See What To Change for the second-bank scenario.'
+          : 'No recoverable money or units are forecast from these outcomes.'}{' '}
+        They do not establish an uplift or cause a future signing.
       </p>
     </>
   )
