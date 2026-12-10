@@ -134,6 +134,24 @@ describe('SettingsPage', () => {
     expect(within(askRow).getByText('Missing')).toBeTruthy()
   })
 
+  it('names the AI provider and model on the Ask Mortar AI row', async () => {
+    mocks.fetchHealth.mockResolvedValue({
+      ok: true,
+      db: true,
+      jev: true,
+      assistant: true,
+      aiProvider: { name: 'openai-compatible', model: 'qwen-local' },
+      jevAnswers: 87
+    })
+    renderPage()
+
+    const askRow = (await screen.findByText('OpenAI-compatible endpoint, model qwen-local.')).closest(
+      'div'
+    )!.parentElement!
+    expect(within(askRow).getByText('Ask Mortar AI')).toBeTruthy()
+    expect(within(askRow).getByText('Configured')).toBeTruthy()
+  })
+
   it('starts without demo data and adds it once', async () => {
     SNAP.meta.seed = 0
     mocks.fetchHealth.mockImplementation(async () => ({
