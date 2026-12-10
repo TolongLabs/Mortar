@@ -16,7 +16,48 @@ import type { CaseNextStep, NextStep } from '@/components/case/nextStep'
 import { SMALL_GHOST, SMALL_SECONDARY, SuggestionCard } from '@/components/v2/Card'
 import { ApiError, reviewEvent } from '@/lib/api'
 import { notify } from '@/components/ui/toastConfig'
+import type { OverdueCase } from '@/components/manager/managerQueue'
 import { OverviewErrorToast } from './Overview'
+
+export function ManagerSuggested({
+  item,
+  busy,
+  onSend
+}: {
+  item?: OverdueCase
+  busy: boolean
+  onSend: (item: OverdueCase) => Promise<string[]>
+}) {
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set())
+  if (!item?.recipient || hidden.has(item.booking.id)) {
+    return <SuggestionCard suggestion="No Follow-Up Suggested" />
+  }
+
+  const dismiss = () => {
+    setHidden((ids) => new Set([...ids, item.booking.id]))
+    document.getElementById('overview-queue')?.focus()
+  }
+  const send = async () => {
+    const sent = await onSend(item)
+    if (sent.includes(item.booking.id)) dismiss()
+  }
+  const step = documentStepLabel(item.step.label, item.step.document).toLowerCase()
+  return (
+    <SuggestionCard
+      suggestion={`Ask ${item.recipient.name} to ${step} about ${item.booking.unit}.`}
+      actions={
+        <>
+          <button type="button" className={SMALL_SECONDARY} disabled={busy} onClick={() => void send()}>
+            Send Follow-Up
+          </button>
+          <button type="button" className={SMALL_GHOST} disabled={busy} onClick={dismiss}>
+            Dismiss
+          </button>
+        </>
+      }
+    />
+  )
+}
 
 export function OverviewSuggested({
   snapshot,
@@ -25,8 +66,6 @@ export function OverviewSuggested({
   readings,
   suggestions,
   profile,
-  managerFollowUp,
-  onInspect,
   onCreate,
   onChanged
 }: {
@@ -35,8 +74,6 @@ export function OverviewSuggested({
   steps: ReadonlyMap<string, CaseNextStep>
   readings: ReadonlyMap<string, number>
   suggestions: ReadonlyMap<string, NextActionSuggestion>
-  managerFollowUp?: (booking: Booking, step: NextStep) => boolean
-  onInspect?: (bookingId: string) => void
   profile: StaffProfile
   onCreate: (booking: Booking, step: NextStep) => Promise<void>
   onChanged: () => Promise<void>
@@ -74,13 +111,12 @@ export function OverviewSuggested({
       const step = next.alternativeStep ?? next.defaultStep
       if (
         hidden.has(booking.id) ||
-        (!managerFollowUp?.(booking, step) &&
-          snapshot.tasks.some((task) => task.status === 'open' && matchesSuggestedTask(task, booking, step)))
+        snapshot.tasks.some((task) => task.status === 'open' && matchesSuggestedTask(task, booking, step))
       )
         return []
-      return [{ booking, step, since: summary.daysSinceEvidence, followUp: managerFollowUp?.(booking, step) ?? false }]
+      return [{ booking, step, since: summary.daysSinceEvidence }]
     })
-    .sort((a, b) => Number(b.followUp) - Number(a.followUp) || b.since - a.since)[0]
+    .sort((a, b) => b.since - a.since)[0]
 
   const dismiss = (id: string) => setHidden((ids) => new Set([...ids, id]))
   const save = async (id: string, run: () => Promise<void>, message: string) => {
@@ -115,17 +151,12 @@ export function OverviewSuggested({
         )
     : undefined
   const confirmSuggestion = suggestion
-    ? () => {
-        if (managerFollowUp && !suggestion.followUp) {
-          onInspect?.(suggestion.booking.id)
-          return
-        }
+    ? () =>
         void save(
           suggestion.booking.id,
           () => onCreate(suggestion.booking, suggestion.step),
           'Could Not Save The Task.'
         )
-      }
     : undefined
   const currentId = reading?.event.id ?? suggestion?.booking.id
   const retry = failure?.retry && failure.id === currentId ? (dismissReading ?? confirmSuggestion) : undefined
@@ -152,7 +183,7 @@ export function OverviewSuggested({
           actions={
             <>
               <button type="button" className={SMALL_SECONDARY} disabled={busy} onClick={confirmSuggestion}>
-                {managerFollowUp ? (suggestion.followUp ? 'Send Follow-Up' : 'Review Suggestion') : 'Confirm'}
+                Confirm
               </button>
               <button
                 type="button"

@@ -117,7 +117,12 @@ export function Overview({
         >
           {loading || failed
             ? titles.map((title, i) => (
-                <WidgetCard key={title} title={title} index={i} warm={persona === 'manager' && i === 0}>
+                <WidgetCard
+                  key={title}
+                  title={title}
+                  index={i}
+                  className={persona === 'manager' && i === 0 ? 'bg-v2-tint-lavender' : undefined}
+                >
                   {loading ? (
                     <WidgetPlaceholder chart={title.includes('Outlook') || title.includes('By Week')} />
                   ) : (
@@ -361,7 +366,7 @@ export function OverviewQueue({
                   <button
                     type="button"
                     data-tour={index === 0 ? 'today-quick-view' : undefined}
-                    aria-label={`Quick View ${item.booking.id} · ${item.booking.unit} · ${item.booking.buyer.name}. ${item.blocker}. ${item.status}.${item.owner ? ` ${item.owner.name}.` : ''}`}
+                    aria-label={`Quick View ${onFollowUp ? '' : `${item.booking.id} · `}${item.booking.unit} · ${item.booking.buyer.name}. ${item.blocker}. ${item.status}.${item.owner ? ` ${item.owner.name}.` : ''}`}
                     onClick={() => onInspect(item.booking.id)}
                     className={cn(
                       'grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)_auto] items-center gap-2 rounded-v2-xs py-3.5 text-left text-[13px] leading-[18px] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-v2-focus',
@@ -371,8 +376,10 @@ export function OverviewQueue({
                   >
                     <span className="min-w-0">
                       <span className="block truncate font-v2-mono font-medium">
-                        {item.booking.unit}{' '}
-                        <span className="text-[11px] font-normal text-v2-text-muted">{item.booking.id}</span>
+                        {item.booking.unit}
+                        {!onFollowUp && (
+                          <span className="text-[11px] font-normal text-v2-text-muted"> {item.booking.id}</span>
+                        )}
                       </span>
                       <span className="block truncate text-v2-text-secondary">{item.booking.buyer.name}</span>
                     </span>

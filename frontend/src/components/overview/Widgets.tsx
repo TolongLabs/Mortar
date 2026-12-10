@@ -233,17 +233,16 @@ export function SpaRate({ result }: { result: CohortResult }) {
     <WidgetCard
       title="30-Day SPA Rate"
       index={0}
-      warm
       action={<WidgetLink to="/forecast?report=conversion">Open Forecast</WidgetLink>}
-      className="gap-1.5"
+      className="gap-1.5 bg-v2-tint-lavender"
     >
-      <div className="flex items-center gap-3">
-        <span className="shrink-0 text-[40px] leading-none tracking-tight tabular-nums">
+      <div className="flex items-center gap-4">
+        <span className="shrink-0 text-[40px] leading-[44px] tracking-[-0.04em] tabular-nums">
           {result.rate === null ? EMPTY_FIGURE : `${Math.round(100 * result.rate)}%`}
         </span>
-        <div className="min-w-0 text-[13px] leading-4">
-          <p className="font-medium">Verified Signed By Day 30</p>
-          <p className="mt-1 font-v2-serif text-v2-text-secondary">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <p className="text-sm leading-5 font-medium">Verified signed by day 30</p>
+          <p className="font-v2-serif text-[15px] leading-[22px] text-v2-text-secondary">
             {result.signedByDay30} of {result.enrolled} bookings made {shortDate(result.from)} to {shortDate(result.to)}
             .
           </p>

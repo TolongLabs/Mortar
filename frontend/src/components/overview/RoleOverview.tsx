@@ -21,6 +21,8 @@ type LayoutProps = Pick<
 >
 type QueueProps = Pick<ComponentProps<typeof OverviewQueue>, 'onInspect' | 'onFollowUp' | 'busy'>
 
+const SIGNING_COUNTS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine']
+
 export function RoleOverview({
   snapshot,
   cases,
@@ -160,17 +162,23 @@ export function RoleOverview({
     (oldest, item) => (!oldest || item.since > oldest.since ? item : oldest),
     undefined
   )
-  const [first, ...rest] = profile.name.split(' ')
-  const greeting = `Hello, ${loan && rest.length ? rest.join(' ') : first}.`
-  const meta = oldest
-    ? `${greeting} ${oldest.booking.unit} has gone ${oldest.since} ${oldest.since === 1 ? 'day' : 'days'} without an update.`
-    : `${greeting} ${layout.failed ? 'Your queue could not load.' : 'Nothing is waiting on you today.'}`
+  const [first] = profile.name.split(' ')
+  let detail = 'Nothing is waiting on you today.'
+  if (layout.failed) {
+    detail = 'Your queue could not load.'
+  } else if (manager) {
+    detail = `${items.length} ${items.length === 1 ? 'case waits' : 'cases wait'} on a decision from you today.`
+  } else if (legal) {
+    detail = `${SIGNING_COUNTS[deskCount] ?? deskCount} SPA ${deskCount === 1 ? 'signing needs' : 'signings need'} a move from you today.`
+  } else if (oldest) {
+    detail = `One booking has waited ${oldest.since} ${oldest.since === 1 ? 'day' : 'days'} for a decision.`
+  }
 
   return (
     <Overview
       {...layout}
       persona={persona}
-      meta={meta}
+      meta={`Good morning, ${first}. ${detail}`}
       stats={stats}
       cells={cells}
       empty={items.length === 0}

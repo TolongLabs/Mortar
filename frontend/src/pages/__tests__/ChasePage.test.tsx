@@ -216,7 +216,7 @@ describe('ChasePage', () => {
     })
     CASES = [
       stalledCase('BK-MINE', { buyerConcern: true, stallReasons: ['Buyer Raised A Concern'] }),
-      stalledCase('BK-TASK', { stallReasons: [] }),
+      stalledCase('BK-TASK', { stallReasons: [], daysSinceEvidence: 8 }),
       stalledCase('BK-COLLEAGUE', { buyerConcern: true, daysSinceEvidence: 22 }),
       stalledCase('BK-LOAN-DESK', {
         daysSinceEvidence: 30,
@@ -225,7 +225,7 @@ describe('ChasePage', () => {
     ]
     renderPage('/chase')
 
-    expect(screen.getByText(/Hello, Nurul\./)).toBeTruthy()
+    expect(screen.getByText('Good morning, Nurul. One booking has waited 8 days for a decision.')).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'My Queue' })).toBeTruthy()
     const rows = screen.getAllByRole('button', { name: /^Quick View BK-/ })
     expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual([

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { summarizeCases, type Snapshot } from '@mortar/core'
+import { ThemeProvider } from '@/hooks/useTheme'
 import { PersonaProvider } from '@/lib/persona'
 import { ChasePage } from '../ChasePage'
 import { booking, snapshot } from './mockSnapshot'
@@ -61,10 +62,12 @@ describe('A flag sent from the case page on a case that is not overdue (A40)', (
 
   it('appears under Follow-Ups, awaiting a reply, without adding to the Overdue Cases figure', () => {
     render(
-      <MemoryRouter initialEntries={['/chase']}>
-        <PersonaProvider>
-          <ChasePage />
-        </PersonaProvider>
+      <MemoryRouter initialEntries={['/chase?view=all']}>
+        <ThemeProvider>
+          <PersonaProvider>
+            <ChasePage />
+          </PersonaProvider>
+        </ThemeProvider>
       </MemoryRouter>
     )
     const figures = screen.getByRole('region', { name: "Today's figures" })

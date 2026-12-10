@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { summarizeCases, type Snapshot, type Task } from '@mortar/core'
+import { ThemeProvider } from '@/hooks/useTheme'
 import { PersonaProvider } from '@/lib/persona'
 import { managerQueue } from '@/components/manager/managerQueue'
 import { ChasePage } from '../ChasePage'
@@ -40,10 +41,12 @@ import { notify } from '@/components/ui/toastConfig'
 
 function show() {
   return render(
-    <MemoryRouter initialEntries={['/chase']}>
-      <PersonaProvider>
-        <ChasePage />
-      </PersonaProvider>
+    <MemoryRouter initialEntries={['/chase?view=all']}>
+      <ThemeProvider>
+        <PersonaProvider>
+          <ChasePage />
+        </PersonaProvider>
+      </ThemeProvider>
     </MemoryRouter>
   )
 }

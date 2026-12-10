@@ -72,7 +72,7 @@ import { nextStepFor, stepToTask, type NextStep } from '@/components/case/nextSt
 import { PERSONA_DESK_ROLE, usePersona } from '@/lib/persona'
 import { HeroCard } from '@/components/v2/HeroCard'
 import { RoleOverview } from '@/components/overview/RoleOverview'
-import { OverviewSuggested } from '@/components/overview/Suggested'
+import { ManagerSuggested, OverviewSuggested } from '@/components/overview/Suggested'
 import { decisionItem, personalQueue } from '@/components/overview/queue'
 
 const RISK_OPTIONS: { value: 'all' | RiskLevel; label: string }[] = [
@@ -781,16 +781,6 @@ function ManagerToday({ all }: { all: boolean }) {
   const team = useMemo(() => (snapshot ? teamSummary(snapshot, cases) : null), [snapshot, cases])
   const readings = useMemo(() => readingsByBooking(snapshot), [snapshot])
   const suggestions = useMemo(() => new Map(snapshot?.nextActions.map((item) => [item.bookingId, item])), [snapshot])
-  const steps = useMemo(() => {
-    const summaries = new Map(cases.map((summary) => [summary.bookingId, summary]))
-    const result = new Map<string, ReturnType<typeof nextStepFor>>()
-    for (const booking of snapshot?.bookings ?? []) {
-      const summary = summaries.get(booking.id)
-      if (summary)
-        result.set(booking.id, nextStepFor(booking, summary, NEXT_ACTION_LABELS, suggestions.get(booking.id)))
-    }
-    return result
-  }, [snapshot, cases, suggestions])
   const inspected = useMemo(
     () => (snapshot && inspecting ? quickViewRow(snapshot, cases, inspecting) : null),
     [snapshot, cases, inspecting]
@@ -878,7 +868,7 @@ function ManagerToday({ all }: { all: boolean }) {
       if (!failed) {
         const count = doneIds.length
         notify.success(`Follow-up sent for ${count} ${count === 1 ? 'case' : 'cases'}.`)
-        pendingFocusRef.current = { orderedIds: pageIdsBefore, removedIds: doneIds }
+        if (all) pendingFocusRef.current = { orderedIds: pageIdsBefore, removedIds: doneIds }
       } else {
         const reason = failure instanceof Error ? failure.message : 'Could not send the follow-up. Try again.'
         notify.error(
@@ -915,7 +905,6 @@ function ManagerToday({ all }: { all: boolean }) {
     />
   )
   if (!all) {
-    const followUps = new Map(queue.decisions.filter((item) => item.recipient).map((item) => [item.booking.id, item]))
     return (
       <>
         <RoleOverview
@@ -939,29 +928,7 @@ function ManagerToday({ all }: { all: boolean }) {
           refreshFailed={!!error && !!snapshot}
           onRetry={() => void refresh()}
           suggested={
-            <OverviewSuggested
-              snapshot={snapshot}
-              cases={cases}
-              steps={steps}
-              readings={readings}
-              suggestions={suggestions}
-              profile={profile}
-              onChanged={refresh}
-              onInspect={setInspecting}
-              managerFollowUp={(booking, step) => followUps.get(booking.id)?.step.action === step.action}
-              onCreate={async (booking) => {
-                const item = followUps.get(booking.id)
-                if (!item || !snapshot || sending) return
-                setSending(true)
-                try {
-                  await sendFollowUp(item, snapshot.meta.referenceDate)
-                  notify.success('Follow-up sent.')
-                  await refresh()
-                } finally {
-                  setSending(false)
-                }
-              }}
-            />
+            <ManagerSuggested item={queue.decisions[0]} busy={sending} onSend={(item) => sendSelected([item])} />
           }
         />
         {quickView}
