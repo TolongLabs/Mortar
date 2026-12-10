@@ -81,7 +81,7 @@ import { createMcpRoute, type McpOptions } from './mcp'
 import { modelTarget, type AiSettings } from './assistant/model'
 import { documentRoutes } from './documents/routes'
 import { createDocumentPipeline, canUndo as coreCanUndo } from './documents/pipeline'
-import { postSummary, summaryText, type PostSummaryOptions } from './summary'
+import { CHANNEL_SUMMARY_COOLDOWN_MS, postSummary, summaryText, type PostSummaryOptions } from './summary'
 import {
   body,
   detectLanguage,
@@ -137,8 +137,8 @@ export interface AppOptions {
   channelTimeoutMs?: number
   channelFetch?: PostSummaryOptions['fetchImpl']
   /**
-   * The wall clock, used only for upload time, the 24 h Undo window and the 72 h
-   * purge of unlinked documents. Never `simNow`, which keeps the reference date.
+   * The wall clock for document timing, event reviews and the weekly summary cooldown.
+   * Never `simNow`, which keeps the reference date.
    */
   now?: () => Date
 }
@@ -396,7 +396,24 @@ type Handler = (ctx: {
 }) => Promise<Response>
 
 export function createApp(options: AppOptions): App {
-  const { db, jev, channelWebhookUrl } = options
+  const { db, jev, channelWebhookUrl, now = () => new Date() } = options
+  let lastSummaryAttemptAt: number | null = null
+  const summaryCooldownResponse = (nowMs: number): Response | null => {
+    if (lastSummaryAttemptAt === null) return null
+    // Clamped, so a wall clock stepped backwards never blocks for longer than one window.
+    const remainingMs = Math.min(
+      lastSummaryAttemptAt + CHANNEL_SUMMARY_COOLDOWN_MS - nowMs,
+      CHANNEL_SUMMARY_COOLDOWN_MS
+    )
+    if (remainingMs <= 0) return null
+    const seconds = Math.ceil(remainingMs / 1000)
+    const response = error(
+      429,
+      `The weekly summary was sent less than a minute ago. Try again in ${seconds} ${seconds === 1 ? 'second' : 'seconds'}.`
+    )
+    response.headers.set('retry-after', String(seconds))
+    return response
+  }
   const assistant = options.assistant
     ? createAssistant({ db, ...options.assistant })
     : createAssistant({ db, apiKey: null })
@@ -499,7 +516,7 @@ export function createApp(options: AppOptions): App {
   const routes: [string, string, Handler][] = [
     ...documentRoutes({
       db,
-      now: options.now ?? (() => new Date()),
+      now,
       canAccess,
       summaryFor,
       pipeline: createDocumentPipeline({ db, assistant: options.assistant, occurredAtFor }),
@@ -1186,8 +1203,15 @@ export function createApp(options: AppOptions): App {
       async ({ req, url, profile }) => {
         if (!channelWebhookUrl) return error(404, `no route ${req.method} ${url.pathname}`)
         if (profile.persona !== 'manager') return error(403, 'manager profile required')
+        const cooldown = summaryCooldownResponse(now().getTime())
+        if (cooldown) return cooldown
         const snapshot = scopeSnapshot(await db.snapshot(), profile)
         const text = summaryText(snapshot)
+        const attemptAt = now().getTime()
+        // Another request may have posted while the snapshot was loading.
+        const latestCooldown = summaryCooldownResponse(attemptAt)
+        if (latestCooldown) return latestCooldown
+        lastSummaryAttemptAt = attemptAt
         const sent = await postSummary(channelWebhookUrl, text, {
           timeoutMs: options.channelTimeoutMs,
           fetchImpl: options.channelFetch

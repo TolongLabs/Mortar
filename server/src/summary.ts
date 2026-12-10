@@ -1,5 +1,7 @@
 import { forecastInsights, weeklySummary, type Snapshot } from '@mortar/core'
 
+export const CHANNEL_SUMMARY_COOLDOWN_MS = 60_000
+
 const ringgit = new Intl.NumberFormat('en-MY', { maximumFractionDigits: 0 })
 const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
