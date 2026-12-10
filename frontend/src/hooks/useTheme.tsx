@@ -98,6 +98,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
  * Hook that returns the current theme context. Must be called inside
  * `ThemeProvider`; throws otherwise.
  */
+/** The resolved theme, or light outside a ThemeProvider (isolated component tests). */
+export function useResolvedTheme(): 'light' | 'dark' {
+  return useContext(ThemeContext)?.resolved ?? 'light'
+}
+
 export function useTheme() {
   const context = useContext(ThemeContext)
   if (!context) {

@@ -1,0 +1,64 @@
+import { Link } from 'react-router-dom'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ballInCourt, type CaseSummary } from '@mortar/core'
+import type { Persona } from '@/lib/persona'
+import { SMALL_GHOST } from '@/components/v2/Card'
+import { cn } from '@/lib/utils'
+
+const closed = (summary: CaseSummary) => ['disbursed', 'cancelled', 'lapsed'].includes(summary.stage)
+const live = (summary: CaseSummary) => !closed(summary) && summary.stage !== 'spa_signed' && summary.bookingAgeDays < 30
+
+/** The Bookings ledger's default order, within its active or closed view and desk filter. */
+export function caseNeighbors(cases: CaseSummary[], current: CaseSummary, persona: Persona) {
+  const holder = persona === 'loan-admin' ? 'bank' : persona === 'legal-admin' ? 'solicitor' : null
+  const useDeskFilter = holder && !closed(current) && ballInCourt(current).holder === holder
+  const ordered = cases
+    .filter((entry) => closed(entry) === closed(current) && (!useDeskFilter || ballInCourt(entry).holder === holder))
+    .sort(
+      (a, b) =>
+        Number(b.stallReasons.length > 0) - Number(a.stallReasons.length > 0) ||
+        Number(live(b)) - Number(live(a)) ||
+        b.daysSinceEvidence - a.daysSinceEvidence ||
+        a.bookingId.localeCompare(b.bookingId)
+    )
+  const index = ordered.findIndex((entry) => entry.bookingId === current.bookingId)
+  return { previous: ordered[index - 1]?.bookingId, next: ordered[index + 1]?.bookingId }
+}
+
+export function CasePager({ id, previous, next }: { id: string; previous?: string; next?: string }) {
+  const controls = [
+    { label: 'Previous Case', id: previous, icon: ChevronLeft },
+    { label: 'Next Case', id: next, icon: ChevronRight }
+  ]
+  const arrow = ({ label, id, icon: Icon }: (typeof controls)[number]) =>
+    id ? (
+      <Link className={cn(SMALL_GHOST, 'size-8 px-0')} to={`/bookings/${encodeURIComponent(id)}`} aria-label={label}>
+        <Icon aria-hidden="true" className="size-4" />
+      </Link>
+    ) : (
+      <button type="button" disabled className={cn(SMALL_GHOST, 'size-8 px-0')} aria-label={label}>
+        <Icon aria-hidden="true" className="size-4" />
+      </button>
+    )
+
+  return (
+    <nav aria-label="Case Pager" className="pointer-events-none sticky bottom-4 z-20 mt-auto flex justify-center py-2">
+      <div className="pointer-events-auto inline-flex h-10 max-w-full items-center gap-1.5 rounded-full border border-v2-glass-edge bg-v2-glass-float px-2 text-[13px] text-v2-text shadow-v2-overlay backdrop-blur-md">
+        {arrow(controls[0]!)}
+        <Link
+          to="/bookings"
+          className="flex items-center gap-2 rounded-full text-v2-text-secondary outline-none focus-visible:ring-2 focus-visible:ring-v2-focus"
+        >
+          <span aria-hidden="true" className="size-5 rounded-v2-xs bg-v2-data-coral" /> Bookings
+        </Link>
+        <span aria-hidden="true" className="text-v2-text-muted">
+          /
+        </span>
+        <span aria-current="page" className="font-medium">
+          {id}
+        </span>
+        {arrow(controls[1]!)}
+      </div>
+    </nav>
+  )
+}
