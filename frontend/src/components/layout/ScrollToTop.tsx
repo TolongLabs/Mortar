@@ -1,5 +1,6 @@
 /**
- * Scrolls the window back to the top on every route change.
+ * Lands every route change at the top of the content shell, the one thing in
+ * the app that scrolls, and of the window for the public pages.
  * Mounted once inside the router in main.tsx; renders nothing.
  */
 
@@ -21,6 +22,7 @@ export function ScrollToTop() {
   useLayoutEffect(() => {
     // 'instant' beats the smooth scroll-behavior globals.css sets on html
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+    document.querySelector('[data-content-shell]')?.scrollTo?.({ top: 0, left: 0, behavior: 'instant' })
   }, [pathname])
 
   return null

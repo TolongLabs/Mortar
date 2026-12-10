@@ -1,27 +1,64 @@
-import { describe, expect, it } from 'vitest'
-import { render } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { PERSONA_STORAGE_KEY, PersonaProvider } from '@/lib/persona'
+import { ThemeProvider } from '@/hooks/useTheme'
+import { snapshot } from '@/pages/__tests__/mockSnapshot'
 import { AppSidebar } from '../AppSidebar'
 
-function renderSidebar(mobileOpen: boolean) {
+vi.mock('@/lib/data', () => ({
+  useSnapshot: () => ({ snapshot: snapshot(), loading: false, error: null, refresh: vi.fn() }),
+  useCases: () => []
+}))
+
+// The desktop shell unless a test turns `desktop` off; reduced motion settles every move at once.
+const screenSize = vi.hoisted(() => ({ desktop: true }))
+vi.hoisted(() => {
+  window.matchMedia = (query: string) =>
+    ({
+      matches: query.includes('min-width') ? screenSize.desktop : query.includes('reduce'),
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false
+    }) as unknown as MediaQueryList
+})
+
+function LocationProbe() {
+  const location = useLocation()
+  return <p data-testid="location">{location.pathname + location.search}</p>
+}
+
+function renderSidebar(path = '/chase', mobileOpen?: boolean) {
+  screenSize.desktop = mobileOpen === undefined
   return render(
-    <MemoryRouter initialEntries={['/chase']}>
+    <MemoryRouter initialEntries={[path]}>
       <PersonaProvider>
-        <AppSidebar mobileOpen={mobileOpen} onMobileClose={() => {}} />
+        <ThemeProvider>
+          <AppSidebar mobileOpen={mobileOpen} onMobileClose={() => {}} />
+          <Routes>
+            <Route path="*" element={<LocationProbe />} />
+          </Routes>
+        </ThemeProvider>
       </PersonaProvider>
     </MemoryRouter>
   )
 }
 
-/** The desktop rail's links. The drawer renders the same list, so pick the first nav. */
-function desktopNav(container: Element) {
-  return container.querySelector('aside nav')!
-}
+const pages = () => within(screen.getByRole('navigation', { name: 'Pages' }))
+const hrefs = () =>
+  pages()
+    .getAllByRole('link')
+    .map((a) => a.getAttribute('href'))
+
+afterEach(() => window.localStorage.clear())
 
 describe('AppSidebar', () => {
   it('keeps the closed mobile scrim inert so it cannot swallow taps', () => {
-    const { container } = renderSidebar(false)
+    const { container } = renderSidebar('/chase', false)
     const scrim = container.querySelector('.drawer-scrim')!
 
     // globals.css gates pointer events on data-open="true"; the closed wrapper
@@ -31,57 +68,58 @@ describe('AppSidebar', () => {
   })
 
   it('opens the scrim and drawer when mobileOpen is set', () => {
-    const { container } = renderSidebar(true)
+    const { container } = renderSidebar('/chase', true)
     const scrim = container.querySelector('.drawer-scrim')!
 
     expect(scrim.getAttribute('data-open')).toBe('true')
     expect(scrim.parentElement!.className).not.toContain('pointer-events-none')
   })
 
-  it("hoists the active persona's home to the top of the nav", () => {
+  it('gives a Sales Admin three labelled pages, Overview first', () => {
+    renderSidebar()
+    expect(hrefs()).toEqual(['/chase', '/bookings', '/sales-chart'])
+    expect(
+      pages()
+        .getByRole('link', { name: /Overview/ })
+        .getAttribute('aria-current')
+    ).toBe('page')
+    expect(hrefs()).not.toContain('/documents/upload')
+  })
+
+  it('gives a Legal Admin Overview, Legal and Bookings', () => {
     window.localStorage.setItem(PERSONA_STORAGE_KEY, 'legal-admin')
-    const { container } = renderSidebar(true)
-    const links = desktopNav(container).querySelectorAll('a')
-
-    expect(links[0].getAttribute('href')).toBe('/legal')
-    window.localStorage.clear()
+    renderSidebar()
+    expect(hrefs()).toEqual(['/chase', '/legal', '/bookings'])
   })
 
-  it('shows only the pages the active persona can open', () => {
-    window.localStorage.setItem(PERSONA_STORAGE_KEY, 'sales-admin')
-    const { container } = renderSidebar(true)
-    const hrefs = [...desktopNav(container).querySelectorAll('a')].map((a) => a.getAttribute('href'))
-
-    expect(hrefs).toEqual([
-      '/chase',
-      '/sales-chart',
-      '/bookings',
-      '/documents/upload',
-      '/import',
-      '/forecast',
-      '/settings'
-    ])
-    expect(hrefs).not.toContain('/legal')
-    window.localStorage.clear()
+  it('gives the Manager five pages', () => {
+    window.localStorage.setItem('mortar.profile', 'manager')
+    renderSidebar()
+    expect(hrefs()).toEqual(['/chase', '/team', '/forecast', '/sales-chart', '/bookings'])
   })
 
-  it('keeps Forecast and Settings under a More heading below the desks', () => {
-    const { container } = renderSidebar(true)
-    const nav = desktopNav(container)
-    const headings = [...nav.querySelectorAll('p')].map((p) => p.textContent)
-
-    expect(headings).toEqual(['Primary', 'More'])
-    const more = [...nav.querySelectorAll('a')].map((a) => a.getAttribute('href'))
-    expect(more.slice(0, 5)).toEqual(['/chase', '/sales-chart', '/bookings', '/documents/upload', '/import'])
-    expect(more.slice(5)).toEqual(['/forecast', '/settings'])
+  it('keeps Bookings highlighted on a case', () => {
+    renderSidebar('/bookings/BK-9001')
+    expect(
+      pages()
+        .getByRole('link', { name: /Bookings/ })
+        .getAttribute('aria-current')
+    ).toBe('page')
   })
 
-  it('drops Add Bookings for Loan Admin, whose desks are Bookings and Today', () => {
-    window.localStorage.setItem(PERSONA_STORAGE_KEY, 'loan-admin')
-    const { container } = renderSidebar(true)
-    const labels = [...desktopNav(container).querySelectorAll('a')].map((a) => a.textContent)
+  it('shows the Add and Ask AI buttons and the slash search, with no Simulated Data footer', () => {
+    renderSidebar()
+    expect(screen.getByRole('button', { name: 'Add' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Ask Mortar AI' }).getAttribute('data-tour')).toBe('ask-mortar')
+    expect(screen.getByRole('button', { name: 'Search bookings' }).getAttribute('aria-keyshortcuts')).toBe('/')
+    expect(screen.queryByText(/Simulated Data/)).toBeNull()
+  })
 
-    expect(labels).toEqual(['Bookings', 'Today', 'Sales Chart', 'Upload Document', 'Forecast', 'Settings'])
-    window.localStorage.clear()
+  it('opens Find A Booking on the slash key and goes to the picked case', () => {
+    renderSidebar()
+    fireEvent.keyDown(window, { key: '/' })
+    const dialog = screen.getByRole('dialog', { name: 'Find A Booking' })
+    fireEvent.click(within(dialog).getAllByRole('button')[0])
+    expect(screen.getByTestId('location').textContent).toMatch(/^\/bookings\/BK-/)
   })
 })

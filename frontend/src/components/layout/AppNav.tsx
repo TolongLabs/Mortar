@@ -1,12 +1,11 @@
 /**
- * Top navigation bar for app pages.
- * Shows breadcrumbs, the persona switch, notifications, and the theme toggle.
+ * The slim top bar on small screens, below `lg`, where the sidebar is a drawer.
+ * Shows the menu button, breadcrumbs and Ask Mortar AI; the profile menu, the
+ * theme switch and the Add menu live in the drawer.
  */
 
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import { ThemeToggle } from '@/components/layout/ThemeToggle'
-import { ProfileMenu } from '@/components/layout/ProfileMenu'
 import { NotificationPopover } from '@/components/ui/NotificationPopover'
 import { AskTrigger } from '@/components/brain/AskTrigger'
 import { usePersona } from '@/lib/persona'
@@ -55,8 +54,8 @@ export function AppNav({ minimal, onMenuClick }: { minimal?: boolean; onMenuClic
   const lastCrumb = crumbs[crumbs.length - 1]
 
   return (
-    <nav className="fixed inset-x-0 top-0 z-50 border-b border-border bg-sidebar">
-      <div className="flex h-14 items-center justify-between gap-2 px-3 sm:px-6 lg:ml-16">
+    <nav className="z-50 shrink-0 border-b border-v2-hairline bg-v2-sidebar">
+      <div className="flex h-14 items-center justify-between gap-2 px-3 sm:px-6">
         {/* Left: Hamburger (mobile) + Breadcrumbs */}
         <div className="flex min-w-0 items-center gap-2">
           {!minimal && onMenuClick && (
@@ -67,7 +66,7 @@ export function AppNav({ minimal, onMenuClick }: { minimal?: boolean; onMenuClic
                     type="button"
                     aria-label="Open menu"
                     onClick={onMenuClick}
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground lg:hidden"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                   >
                     <Menu className="h-5 w-5" />
                   </button>
@@ -109,12 +108,10 @@ export function AppNav({ minimal, onMenuClick }: { minimal?: boolean; onMenuClic
           )}
         </div>
 
-        {/* Right: Ask + Notifications + Theme + Persona */}
+        {/* Right: Ask + Notifications */}
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <AskTrigger />
           <NotificationPopover />
-          <ThemeToggle />
-          <ProfileMenu />
         </div>
       </div>
     </nav>

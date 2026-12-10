@@ -67,7 +67,7 @@ describe('PersonaRoute', () => {
   it('keeps Add Bookings to Sales Admin', () => {
     renderGuarded('/import', 'loan-admin')
 
-    expect(screen.getByTestId('location').textContent).toBe('/bookings')
+    expect(screen.getByTestId('location').textContent).toBe('/chase')
     expect(mocks.warning).toHaveBeenCalledWith('Add Bookings Is On The Loan Admin Desk')
   })
 

@@ -6,9 +6,11 @@ import {
   PERSONA_STORAGE_KEY,
   PersonaProvider,
   canPersonaOpen,
+  navGroupFor,
   pageAt,
   pagesForPersona,
-  usePersona
+  usePersona,
+  type Persona
 } from '@/lib/persona'
 
 const wrapper = ({ children }: { children: ReactNode }) => <PersonaProvider>{children}</PersonaProvider>
@@ -28,7 +30,7 @@ describe('persona context', () => {
     const { result } = renderHook(() => usePersona(), { wrapper })
     act(() => result.current.setPersona('legal-admin'))
     expect(result.current.persona).toBe('legal-admin')
-    expect(result.current.home).toBe('/legal')
+    expect(result.current.home).toBe('/chase')
     expect(window.localStorage.getItem(PERSONA_STORAGE_KEY)).toBe('legal-admin')
   })
 
@@ -36,14 +38,14 @@ describe('persona context', () => {
     window.localStorage.setItem(PERSONA_STORAGE_KEY, 'loan-admin')
     const { result } = renderHook(() => usePersona(), { wrapper })
     expect(result.current.persona).toBe('loan-admin')
-    expect(result.current.home).toBe('/bookings')
+    expect(result.current.home).toBe('/chase')
   })
 
   it('migrates the retired finance id to legal-admin', () => {
     window.localStorage.setItem(PERSONA_STORAGE_KEY, 'finance')
     const { result } = renderHook(() => usePersona(), { wrapper })
     expect(result.current.persona).toBe('legal-admin')
-    expect(result.current.home).toBe('/legal')
+    expect(result.current.home).toBe('/chase')
   })
 
   it('falls back to the default when storage holds an unknown value', () => {
@@ -54,43 +56,54 @@ describe('persona context', () => {
 })
 
 describe('persona pages', () => {
-  it('gives each persona only the pages that role can open', () => {
-    expect(pagesForPersona('sales-admin').map((p) => p.to)).toEqual([
-      '/chase',
-      '/sales-chart',
-      '/bookings',
-      '/documents/upload',
-      '/import',
-      '/forecast',
-      '/settings'
-    ])
-    expect(pagesForPersona('loan-admin').map((p) => p.to)).toEqual([
-      '/bookings',
-      '/chase',
-      '/sales-chart',
-      '/documents/upload',
-      '/forecast',
-      '/settings'
-    ])
-    expect(pagesForPersona('legal-admin').map((p) => p.to)).toEqual([
-      '/legal',
-      '/chase',
-      '/sales-chart',
-      '/bookings',
-      '/documents/upload',
-      '/forecast',
-      '/settings'
+  it('gives each persona a short sidebar with Overview first', () => {
+    expect(pagesForPersona('sales-admin').map((p) => p.label)).toEqual(['Overview', 'Bookings', 'Sales Chart'])
+    expect(pagesForPersona('loan-admin').map((p) => p.label)).toEqual(['Overview', 'Bookings', 'Sales Chart'])
+    expect(pagesForPersona('legal-admin').map((p) => p.label)).toEqual(['Overview', 'Legal', 'Bookings'])
+    expect(pagesForPersona('manager').map((p) => p.label)).toEqual([
+      'Overview',
+      'Team',
+      'Forecast',
+      'Sales Chart',
+      'Bookings'
     ])
   })
 
-  it('keeps each persona’s own desk first', () => {
-    expect(pagesForPersona('legal-admin')[0].to).toBe('/legal')
-    expect(pagesForPersona('loan-admin')[0].to).toBe('/bookings')
+  it('makes Overview every persona’s home', () => {
+    expect(pagesForPersona('legal-admin')[0].to).toBe('/chase')
+    expect(pagesForPersona('loan-admin')[0].to).toBe('/chase')
   })
 
-  it('splits the pages into Primary and More, with the shared pages in More', () => {
-    expect(PERSONA_PAGES.filter((p) => p.group === 'more').map((p) => p.to)).toEqual(['/forecast', '/settings'])
-    expect(PERSONA_PAGES.filter((p) => p.group === 'primary').map((p) => p.to)).toContain('/legal')
+  it('moves the pages that left the sidebar to the account menu and the Add menu', () => {
+    expect(pagesForPersona('sales-admin', 'account').map((p) => p.to)).toEqual(['/forecast', '/settings'])
+    expect(pagesForPersona('legal-admin', 'account').map((p) => p.to)).toEqual([
+      '/forecast',
+      '/sales-chart',
+      '/settings'
+    ])
+    expect(pagesForPersona('manager', 'account').map((p) => p.to)).toEqual(['/legal', '/settings'])
+    expect(pagesForPersona('sales-admin', 'add').map((p) => p.to)).toEqual(['/documents/upload', '/import'])
+    expect(pagesForPersona('loan-admin', 'add').map((p) => p.to)).toEqual(['/documents/upload'])
+    expect(
+      navGroupFor(
+        PERSONA_PAGES.find((p) => p.to === '/forecast')!,
+        'manager'
+      )
+    ).toBe('primary')
+  })
+
+  it('still lets each persona open exactly the pages it could open before the shell moved them', () => {
+    const open = (persona: Persona) => PERSONA_PAGES.filter((p) => p.personas.includes(persona)).map((p) => p.to)
+    expect(open('sales-admin').sort()).toEqual(
+      ['/bookings', '/chase', '/documents/upload', '/forecast', '/import', '/sales-chart', '/settings'].sort()
+    )
+    expect(open('loan-admin').sort()).toEqual(
+      ['/bookings', '/chase', '/documents/upload', '/forecast', '/sales-chart', '/settings'].sort()
+    )
+    expect(open('legal-admin').sort()).toEqual(
+      ['/bookings', '/chase', '/documents/upload', '/forecast', '/legal', '/sales-chart', '/settings'].sort()
+    )
+    expect(open('manager')).toHaveLength(9)
   })
 
   it('answers the guard from the same map the sidebar reads', () => {

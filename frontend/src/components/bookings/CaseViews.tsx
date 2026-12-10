@@ -31,7 +31,7 @@ export function CaseViews({
 }) {
   return (
     <Tabs id="case-views" value={value} onValueChange={(v) => onValueChange(v as CaseView)} className="scroll-mt-14">
-      <div className="sticky top-14 z-20 border-b border-border bg-background">
+      <div className="sticky top-0 z-20 border-b border-border bg-background">
         <TabsList variant="line" aria-label="Case Views" className="h-12 w-full justify-start gap-4 md:h-14 md:gap-6">
           {CASE_VIEWS.map((view) => (
             <TabsTrigger key={view} value={view} className="h-full flex-none px-0 text-[13px] md:text-sm">

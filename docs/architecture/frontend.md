@@ -37,7 +37,7 @@ Contents:
 
 `SiteShell` (`frontend/src/components/layout/SiteShell.tsx`) renders the fixed glass top bar (via `IntersectionObserver` on `#site-sentinel`) and the fold-over `AppFooter` (measured with `ResizeObserver` into `--footer-h`, with a `focusin` scroll listener for keyboard focus).
 
-`AppShell` (`frontend/src/components/layout/AppShell.tsx`) renders `AppLayout` (`frontend/src/components/layout/AppLayout.tsx`), which mounts `AppSidebar`, `AppNav` (breadcrumbs, `AskTrigger`, `NotificationPopover`, `ThemeToggle`, `ProfileMenu`), `TourProvider`, `TourButton`, and the `.app-canvas` main region (`useCanvasGlow`). `AppLayout` polls `refresh()` every 30 seconds while `document.visibilityState === 'visible'` and pushes manager-flagged open tasks for the active user into `notificationStore`.
+`AppShell` (`frontend/src/components/layout/AppShell.tsx`) renders `AppLayout` (`frontend/src/components/layout/AppLayout.tsx`): on a plain `bg-v2-canvas` window that never scrolls, two shells sit 16 px apart, `AppSidebar` and the content shell (`main[data-content-shell]`), which is the only element that scrolls. `ScrollToTop` lands each route change at the top of it. The sidebar holds the brand row with `NotificationPopover`, the slash search (`FindBooking`, also opened by the `/` key), the `AddMenu` and Ask AI (`AskTrigger`) buttons, the page links, `ProfileMenu` and `ThemeToggle`; it collapses to a 72 px rail from the logo tile and remembers that in `mortar.sidebar.collapsed`. Below `lg` (`useIsDesktop`) the same body opens as a drawer from `AppNav`, a slim top bar with breadcrumbs, `AskTrigger` and `NotificationPopover`. `AppLayout` also mounts `TourProvider` and `TourButton`, and polls `refresh()` every 30 seconds while `document.visibilityState === 'visible'` and pushes manager-flagged open tasks for the active user into `notificationStore`.
 
 `PersonaRoute` (`frontend/src/components/layout/PersonaRoute.tsx`) checks `canPersonaOpen(persona, pathname)` against `PERSONA_PAGES`. Unauthorized visits redirect to `usePersona().home` with a warning toast.
 
@@ -51,14 +51,23 @@ Contents:
 
 `frontend/src/lib/persona.tsx` defines the four personas in `PERSONAS` and their single source of truth for navigation and route access in `PERSONA_PAGES`:
 
-| Persona       | Label       | Home route  | `OWNER_ROLE` mapping (`PERSONA_DESK_ROLE`) |
-| ------------- | ----------- | ----------- | ------------------------------------------ |
-| `sales-admin` | Sales Admin | `/chase`    | `sales_admin`                              |
-| `loan-admin`  | Loan Admin  | `/bookings` | `loan_admin`                               |
-| `legal-admin` | Legal Admin | `/legal`    | `legal`                                    |
-| `manager`     | Manager     | `/chase`    | `sales_admin`                              |
+| Persona       | Label       | Home route | `OWNER_ROLE` mapping (`PERSONA_DESK_ROLE`) |
+| ------------- | ----------- | ---------- | ------------------------------------------ |
+| `sales-admin` | Sales Admin | `/chase`   | `sales_admin`                              |
+| `loan-admin`  | Loan Admin  | `/chase`   | `loan_admin`                               |
+| `legal-admin` | Legal Admin | `/chase`   | `legal`                                    |
+| `manager`     | Manager     | `/chase`   | `sales_admin`                              |
 
-`pagesForPersona` filters `PERSONA_PAGES` for `AppSidebar` (`frontend/src/components/layout/AppSidebar.tsx`) and hoists the active persona's `home` route to the top of the `Primary` group.
+Each page lists the personas that may open it and, in `sidebar`, its slot in each persona's sidebar. A persona that may open a page without a slot reaches it from the page's `group`: `account` (More in `ProfileMenu`) or `add` (`AddMenu`). `pagesForPersona(persona, group)` returns one group, sidebar pages in slot order, and `navGroupFor` says where a persona reaches a page.
+
+| Persona     | Sidebar                                         | Profile menu, More              |
+| ----------- | ----------------------------------------------- | ------------------------------- |
+| Sales Admin | Overview, Bookings, Sales Chart                 | Forecast, Settings              |
+| Loan Admin  | Overview, Bookings, Sales Chart                 | Forecast, Settings              |
+| Legal Admin | Overview, Legal, Bookings                       | Forecast, Sales Chart, Settings |
+| Manager     | Overview, Team, Forecast, Sales Chart, Bookings | Legal, Settings                 |
+
+`AddMenu` (`frontend/src/components/layout/AddMenu.tsx`) offers Paste A Message and Upload Document to everyone, and New Booking (`/import?tab=type`) and Import A Sheet (`/import`) to the personas that may open `/import`. With a `bookingId` (the sidebar passes the case the route is on), Paste A Message opens `/bookings/:id?add=message`, which `BookingDetailPage` turns into its message panel; without one, `FindBooking` first asks which booking. Upload Document opens `/documents/upload`, which matches the file to its booking.
 
 `frontend/src/lib/session.ts` persists the selected profile ID from `DEMO_PROFILES` (`packages/core/src/profiles.ts`) in `localStorage` under `mortar.profile` (wrapped in `try/catch` for private-mode browsers) and migrates legacy `mortar.persona` values (mapping `'finance'` to `'legal-admin'`). `ensureSession()` serializes `POST /api/session` calls so concurrent profile switches never apply a stale cookie, and `signOut()` calls `DELETE /api/session`. `notificationStore` (`frontend/src/lib/notificationStore.ts`) stores notifications in separate `localStorage` namespaces per profile ID.
 
@@ -72,7 +81,8 @@ Contents:
 - **Semantic surfaces:** `--background`, `--foreground`, `--card`, `--popover`, `--sidebar`, `--footer`, `--muted`, `--accent`, `--selected`, `--skeleton`, `--border`, `--card-border`, `--input`, and `--ring`.
 - **Status and desk tones:** Six status tone groups (`--status-positive`, `--status-warning`, `--status-danger`, `--status-info`, `--status-neutral`, `--status-signed`, each with `-fg` and `-bg`), plus four muted desk identity colour pairs (`--desk-sales-*`, `--desk-loan-*`, `--desk-legal-*`, `--desk-manager-*`) used only for role badges and avatars.
 - **3D model and landing tokens:** `--model-*` tokens (`structure`, `glass`, `podium`, `sky`, `sky-ground`, `plinth`, `ground`, `road`, `lawn`, `water`, `foliage`, etc.) style the 3D scale model in both light and dark modes; `--land-hue-*` tokens style the public landing panel.
-- **Canvas dot grid and reduced motion:** `.app-canvas` draws a 20 px radial dot grid (`--canvas-dot`) with a pointer-tracking bloom (`useCanvasGlow.ts` writing `--canvas-spot-x` and `--canvas-spot-y` on fine-pointer devices when motion is allowed). Under `prefers-reduced-motion: reduce`, translations and sliding transitions are disabled and colour/opacity transitions collapse to `120ms`.
+- **v2 Soft Ledger tokens:** the app shell reads the `--v2-*` set (`docs/DESIGN.md`), exposed to Tailwind as `bg-v2-*`, `text-v2-*`, `rounded-v2-*`, `shadow-v2-*`, `font-v2-sans` (Inter), `font-v2-serif` (Newsreader) and `font-v2-mono` (Geist Mono), all loaded in `frontend/index.html`.
+- **Canvas dot grid and reduced motion:** `.app-canvas` draws a 20 px radial dot grid (`--canvas-dot`) on the public FAQ page only; the app shell's canvas is plain. Under `prefers-reduced-motion: reduce`, translations and sliding transitions are disabled and colour/opacity transitions collapse to `120ms`.
 
 ## The tour
 

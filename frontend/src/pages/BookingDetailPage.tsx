@@ -113,6 +113,22 @@ export function BookingDetailPage() {
     [id]
   )
   const closePanel = useCallback(() => setPanel(null), [])
+  // The Add menu sends `?add=message`: open the message form, then drop the parameter.
+  const addForm = params.get('add')
+  if (addForm === 'message' && id && action !== addForm) {
+    setPanel({ bookingId: id, action: addForm })
+  }
+  useEffect(() => {
+    if (!addForm) return
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.delete('add')
+        return next
+      },
+      { replace: true }
+    )
+  }, [addForm, setParams])
   /** Focus goes back to the button that opened the panel, or to Paste A Message when that one is gone. */
   const panelOpener = useCallback(
     () =>

@@ -79,9 +79,9 @@ async function openRecordUpdate() {
   fireEvent.click(await screen.findByRole('button', { name: 'Record An Update' }))
 }
 
-function renderDetail(id = 'BK-9001') {
+function renderDetail(id = 'BK-9001', search = '') {
   return render(
-    <MemoryRouter initialEntries={[`/bookings/${id}`]}>
+    <MemoryRouter initialEntries={[`/bookings/${id}${search}`]}>
       <PersonaProvider>
         <SnapshotProvider>
           <Routes>
@@ -223,6 +223,11 @@ describe('BookingDetailPage', () => {
 
     expect(await screen.findByText('Waiting On')).toBeTruthy()
     expect(screen.getByText('Mortar AI Suggests: Call The Buyer')).toBeTruthy()
+  })
+
+  it('opens the message form when the Add menu sends ?add=message', async () => {
+    renderDetail('BK-9001', '?add=message')
+    expect(await screen.findByRole('dialog', { name: 'Paste A Message' })).toBeTruthy()
   })
 
   it('keeps Record An Update and Paste A Message closed on load and opens each in the case panel', async () => {

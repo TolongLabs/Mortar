@@ -153,6 +153,6 @@ describe('TourProvider', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     fireEvent.click(screen.getByRole('button', { name: 'Finish' }))
     await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Walkthrough progress' })).toBeNull())
-    expect(screen.getByTestId('location').textContent).toBe('/bookings')
+    expect(screen.getByTestId('location').textContent).toBe('/chase')
   })
 })

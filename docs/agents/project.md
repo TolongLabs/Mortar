@@ -12,12 +12,12 @@ Contents:
 
 The app is used as one of four personas, switched in the header. Five named demo profiles sit behind the four personas (`DEMO_PROFILES` in `packages/core/src/profiles.ts`). The active profile ID is persisted in `localStorage` under `mortar.profile`, and `mortar.persona` is still written alongside it (`frontend/src/lib/persona.tsx`, `frontend/src/lib/session.ts`).
 
-| Persona     | Home route  |
-| ----------- | ----------- |
-| Sales Admin | `/chase`    |
-| Loan Admin  | `/bookings` |
-| Legal Admin | `/legal`    |
-| Manager     | `/chase`    |
+| Persona     | Home route |
+| ----------- | ---------- |
+| Sales Admin | `/chase`   |
+| Loan Admin  | `/chase`   |
+| Legal Admin | `/chase`   |
+| Manager     | `/chase`   |
 
 Routes (`frontend/src/App.tsx`):
 
