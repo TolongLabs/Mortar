@@ -1,7 +1,8 @@
 /**
  * Status card: the server's own health report: the API itself, the database
  * connection, whether a TypeSafe key is configured for Jev, and whether the
- * Ask MortarAI assistant has a Gemini key to work with. The page owns the
+ * Ask MortarAI assistant has a model to work with, naming its provider and
+ * model (never a key or an address). The page owns the
  * `GET /api/health` fetch and re-checks after demo data changes.
  */
 
@@ -29,6 +30,14 @@ function row(
   )
 }
 
+const PROVIDER_NAMES = { gemini: 'Gemini', 'openai-compatible': 'OpenAI-compatible endpoint' } as const
+
+/** Which provider and model answers, when the server names one. */
+function assistantNote(health: Health | null): string {
+  const ai = health?.aiProvider
+  return ai ? `${PROVIDER_NAMES[ai.name]}, model ${ai.model}.` : 'Whether assistant answers are configured.'
+}
+
 export function HealthCard({ health, failed }: { health: Health | null; failed: boolean }) {
   return (
     <Card>
@@ -53,15 +62,10 @@ export function HealthCard({ health, failed }: { health: Health | null; failed: 
             down: 'Missing'
           }
         )}
-        {row(
-          'Ask Mortar AI',
-          failed ? false : health ? health.assistant : null,
-          'Whether assistant answers are configured.',
-          {
-            up: 'Configured',
-            down: 'Missing'
-          }
-        )}
+        {row('Ask Mortar AI', failed ? false : health ? health.assistant : null, assistantNote(health), {
+          up: 'Configured',
+          down: 'Missing'
+        })}
       </CardContent>
     </Card>
   )

@@ -127,7 +127,7 @@ Who can open it: every persona (`/settings`). Only a Manager profile can save or
 1. In the `Demo Data` card, `Add Demo Data` loads the canonical synthetic dataset (148 bookings plus applications, events, messages, playbooks and precomputed answers) and `Delete Demo Data` removes it after the `Delete Demo Data?` confirmation. The card states `Only A Manager Can Add Or Delete Shared Demo Data`.
 2. In `Project Settings`, set the project name, blocks, unit range, numbering (`plain` or `skip-four`, where floors or units containing `4` become `3A`, `13A`, `23A` or `03A`), layouts and the default law firm, then save (`Project Settings Saved`). Only a Manager save persists (`PUT /api/settings` in `server/src/app.ts`).
 3. In `Layouts`, upload or replace a DXF floor plan per layout (`Upload DXF` or `Replace`); in the renovation card, name each package, set its price in RM and furniture set, or remove it.
-4. In `System Status`, read whether each engine is `Configured` or `Missing`: `Mortar AI Readings` (Jev) and `Ask Mortar AI` (Gemini) (`frontend/src/components/settings/HealthCard.tsx`).
+4. In `System Status`, read whether each engine is `Configured` or `Missing`: `Mortar AI Readings` (Jev) and `Ask Mortar AI` (the chat model, with its provider and model named under it) (`frontend/src/components/settings/HealthCard.tsx`).
 
 **Notes:** Visitor-created bookings and their records survive Delete Demo Data; any visitor work attached directly to a demo booking is deleted with it so the next Add restores the canonical fixtures (`server/db/reset.ts`). Any server holding real data must set `MORTAR_DEMO_RESET=off` (or `false`, `0`, `no`), which turns both demo endpoints to `403` (`server/src/util.ts`).
 
@@ -137,6 +137,6 @@ Who can open it: every signed-in persona, from the top bar on any page.
 
 1. Select `Ask Mortar AI` in the top bar (or press its shortcut). The panel opens with the current case as context when opened from a case page.
 2. Type into `Ask about your bookings` and send. Suggested questions offer starting points; the conversation is grounded in the signed-in profile's scoped snapshot, so it answers only from bookings that profile can open.
-3. When `GEMINI_API_KEY` is missing, the endpoint answers `503` `{ fallback: true }`; when the engine fails, `POST /api/assistant` returns `503` `{ error }` and `POST /api/assistant/stream` emits an SSE `error` event. In all of those cases, the panel falls back to scripted `askBrain` answers over the same snapshot (`frontend/src/components/brain/AskPanel.tsx`).
+3. When no chat model is configured, the endpoint answers `503` `{ fallback: true }`; when the engine fails, `POST /api/assistant` returns `503` `{ error }` and `POST /api/assistant/stream` emits an SSE `error` event. In all of those cases, the panel falls back to scripted `askBrain` answers over the same snapshot (`frontend/src/components/brain/AskPanel.tsx`).
 
 **Notes:** Ask Mortar AI reads through five read-only tools and cannot change case state; every status change still needs a person to confirm it (`server/src/assistant/`). On Gemini's free tier, use it with simulated demo data only; real buyer data needs a paid tier or Vertex AI under a data processing agreement (`.env.example`).

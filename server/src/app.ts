@@ -77,6 +77,7 @@ import { isoDateTime, withMaskedContact } from '../db/mappers'
 import { DemoUnitConflictError } from '../db/reset'
 import { cacheBodies } from '../db/snapshot-cache'
 import { createAssistant } from './assistant/index'
+import { modelTarget, type AiSettings } from './assistant/model'
 import { documentRoutes } from './documents/routes'
 import { createDocumentPipeline, canUndo as coreCanUndo } from './documents/pipeline'
 import {
@@ -117,12 +118,13 @@ export interface AppOptions {
    */
   resetEnabled?: boolean
   /**
-   * `POST /api/assistant`: the key from `GEMINI_API_KEY` and the model from
-   * `GEMINI_MODEL`. Without a key the route answers 503 with `fallback: true`
-   * and the panel falls back to its scripted answers, so a server without one
-   * still serves every desk.
+   * `POST /api/assistant` and the document AI backup: the provider, key, model
+   * and address `server/src/index.ts` read from `AI_*` (or the older `GEMINI_*`
+   * variables). Without a configured provider the route answers 503 with
+   * `fallback: true` and the panel falls back to its scripted answers, so a
+   * server without one still serves every desk.
    */
-  assistant?: { apiKey: string | null; model?: string; timeoutMs?: number; fetchImpl?: typeof fetch }
+  assistant?: AiSettings
   /**
    * The wall clock, used only for upload time, the 24 h Undo window and the 72 h
    * purge of unlinked documents. Never `simNow`, which keeps the reference date.
@@ -387,6 +389,7 @@ export function createApp(options: AppOptions): App {
   const assistant = options.assistant
     ? createAssistant({ db, ...options.assistant })
     : createAssistant({ db, apiKey: null })
+  const aiTarget = modelTarget(options.assistant)
   const snapshotBodies = cacheBodies<Snapshot>()
   const cookieName = 'mortar_session'
   const cookieOptions = (secure: boolean) => `Path=/; HttpOnly; SameSite=Lax; Max-Age=43200${secure ? '; Secure' : ''}`
@@ -521,9 +524,10 @@ export function createApp(options: AppOptions): App {
           ok: dbOk,
           db: dbOk,
           jev: Boolean(options.jevAvailable),
-          // Whether Ask MortarAI can reach a model at all. Only the fact is
-          // reported, never the key itself.
-          assistant: Boolean(options.assistant?.apiKey),
+          // Whether Ask MortarAI can reach a model at all, and which provider
+          // and model it is. Never the key, and never the address.
+          assistant: Boolean(aiTarget),
+          aiProvider: aiTarget ? { name: aiTarget.provider, model: aiTarget.model } : null,
           jevAnswers,
           jevLastError: options.jevLastError?.() ?? null,
           commit: options.commit ?? null

@@ -3,8 +3,7 @@
  * with confidence. Text only, masked first; the answer is turned back into real
  * values on this side and is only ever a proposal (every Found is `low`).
  */
-import { callGemini } from '../assistant/gemini'
-import { DEFAULT_GEMINI_MODEL } from '../assistant/index'
+import { callModel, modelTarget, type AiSettings } from '../assistant/model'
 import { maskForAi, type KnownValue } from './mask'
 
 // Structural copy of core's `Reading` (contracts/B.md); swap for the import once core exports it.
@@ -65,23 +64,22 @@ const realDate = (s: unknown): s is string => {
 export interface DocumentAiOptions {
   text: string
   known: KnownValue[]
-  assistant: { apiKey: string | null; model?: string; timeoutMs?: number; fetchImpl?: typeof fetch } | undefined
+  assistant: AiSettings | undefined
 }
 
 export async function askDocumentAi({ text, known, assistant }: DocumentAiOptions): Promise<Reading | null> {
-  if (!assistant?.apiKey) return null
+  const target = modelTarget(assistant)
+  if (!target) return null
   try {
     const { masked, placeholders } = maskForAi(text, known)
     if (!masked) return null
-    const res = await callGemini({
-      apiKey: assistant.apiKey,
-      model: assistant.model || DEFAULT_GEMINI_MODEL,
+    const res = await callModel(target, {
       systemInstruction: SYSTEM,
       contents: [{ role: 'user', parts: [{ text: `<doc>\n${masked}\n</doc>` }] }],
       tools: [],
       json: true,
-      signal: AbortSignal.timeout(assistant.timeoutMs ?? AI_TIMEOUT_MS),
-      fetchImpl: assistant.fetchImpl
+      signal: AbortSignal.timeout(assistant?.timeoutMs ?? AI_TIMEOUT_MS),
+      fetchImpl: assistant?.fetchImpl
     })
     if (res.promptFeedback?.blockReason) return null
     const raw = (res.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? '').join('')

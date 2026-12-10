@@ -35,7 +35,7 @@ Contents:
 
 ## AI boundaries, secrets and logs
 
-- **Keep secrets server-side and handle empty env defaults with `||`.** `DATABASE_URL`, `TYPESAFE_API_KEY`, `JEV_PROXY_KEY` and `GEMINI_API_KEY` are read only in `server/src/index.ts`. Read `JEV_PROXY_MODEL` and `GEMINI_MODEL` with `||`, not `??`, because `.env.example` ships them empty.
+- **Keep secrets server-side and handle empty env defaults with `||`.** `DATABASE_URL`, `TYPESAFE_API_KEY`, `JEV_PROXY_KEY`, `GEMINI_API_KEY`, `AI_API_KEY` and `AI_BASE_URL` are read only in `server/src/index.ts`. Read `JEV_PROXY_MODEL`, `GEMINI_MODEL` and the `AI_*` variables with `||`, not `??`, because `.env.example` ships them empty.
 - **Never log buyer data or secrets.** Never log buyer names, IC numbers, phone numbers, message bodies, document text, or API keys.
 - **Keep Ask MortarAI read-only and bounded.** `server/src/assistant/` queries `scopeSnapshot` through five read-only tools, fences message bodies as untrusted data, and enforces a shared 30 s (`ASSISTANT_TIMEOUT_MS`) deadline across up to 4 rounds (`MAX_TOOL_ROUNDS`), returning 503 `{ fallback: true }` on missing key or error.
 - **Mask text before document AI backup and keep AI results provisional.** `askDocumentAi` (`server/src/documents/ai.ts`) masks values with `maskForAi` (`server/src/documents/mask.ts`), and `createDocumentPipeline` (`server/src/documents/pipeline.ts`) passes `ai: true` to `decide()` so AI-assisted readings only ever stage proposals. Unlinked documents purge after 72 hours.
