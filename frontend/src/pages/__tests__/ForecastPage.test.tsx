@@ -256,7 +256,6 @@ describe('ForecastPage', () => {
   it('keeps future bookings and late-recorded updates out of the Manager lead', () => {
     current = snapshot({
       ...DEMO,
-      meta: { ...SNAP.meta, referenceDate: '2026-09-20' },
       bookings: [...DEMO.bookings, booking('BK-FUTURE', { bookingDate: '2026-09-19', priceRm: 9000000 })],
       events: [
         ...DEMO.events,
@@ -303,16 +302,17 @@ describe('ForecastPage', () => {
     }
   })
 
-  it('expands and collapses all three Manager derivations with their buttons', () => {
+  it('expands and collapses all four Manager derivations with their buttons', () => {
     current = snapshot(DEMO)
     renderPage('manager')
     const methods = [
       /Cancelled and lapsed bookings stay in the total/,
       /Add up the booking prices/,
-      /includes bookings that sign after day 30/
+      /includes bookings that sign after day 30/,
+      /Went To A Second Bank counts bookings/
     ]
     const buttons = screen.getAllByRole('button', { name: 'How This Is Counted' })
-    expect(buttons).toHaveLength(3)
+    expect(buttons).toHaveLength(4)
     for (const [index, button] of buttons.entries()) {
       const explanation = screen.getByText(methods[index]!)
       expect(button.getAttribute('aria-controls')).toBe(explanation.id)

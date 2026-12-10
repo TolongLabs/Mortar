@@ -5,6 +5,7 @@ import { AvatarPhoto } from '@/components/people/StaffIdentity'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { WidgetCard } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
+import { HowThisIsCounted } from './ForecastRate'
 
 const TABLE_TITLE = 'mb-2 text-[14px] leading-5 font-medium tracking-[-0.005em]'
 const HEAD = 'h-10 px-2 text-[12px] leading-4 font-medium tracking-normal normal-case text-v2-text-muted'
@@ -101,6 +102,9 @@ export function SecondBankCard({ scenario }: { scenario: SecondBankScenario }) {
       <p className="font-v2-serif text-[15px] leading-[22px] text-v2-text-secondary">
         The lift is a planning assumption that a pilot measures.
       </p>
+      <div>
+        <HowThisIsCounted method="Went To A Second Bank counts bookings with a confirmed submission to a different bank after a rejection, and how each ended. Eligible Now lists open bookings rejected with no later submission and no bank still deciding. Each lift row is the eligible count times the points of lift, so 5 more points on 20 bookings is 1 more SPA by day 30. No lift has been measured; a pilot measures it." />
+      </div>
     </WidgetCard>
   )
 }

@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { SearchX, Sparkles } from 'lucide-react'
-import { FORECAST_DOCUMENT_QUESTIONS, REFERENCE_DATE, forecastInsights, type Persona } from '@mortar/core'
+import { FORECAST_DOCUMENT_QUESTIONS, forecastInsights, type Persona } from '@mortar/core'
 import { askMortarAI } from '@/components/brain/askBus'
 import { datasetFor, forecastReport } from '@/components/forecast/forecast'
 import { ForecastReports, type HistoryReach } from '@/components/forecast/ForecastReports'
@@ -41,26 +41,8 @@ export function ForecastPage() {
     const scoped = datasetFor(snapshot)
     const { referenceDate } = snapshot.meta
     const model = snapshot.forecastModel
-    if (persona !== 'manager') {
-      return { dataset: scoped, insights: forecastInsights(scoped, referenceDate, { model }) }
-    }
-
-    const asOf = referenceDate > REFERENCE_DATE ? REFERENCE_DATE : referenceDate
-    const bookings = scoped.bookings.filter(({ bookingDate }) => bookingDate <= asOf)
-    const bookingIds = new Set(bookings.map(({ id }) => id))
-    const dataset = {
-      bookings,
-      applications: scoped.applications.filter(({ bookingId }) => bookingIds.has(bookingId)),
-      events: scoped.events.filter(
-        ({ bookingId, occurredAt, recordedAt }) =>
-          bookingIds.has(bookingId) && occurredAt.slice(0, 10) <= asOf && recordedAt.slice(0, 10) <= asOf
-      )
-    }
-    return {
-      dataset,
-      insights: forecastInsights(dataset, asOf, { model: model && model.asOf <= asOf ? model : undefined })
-    }
-  }, [snapshot, persona])
+    return { dataset: scoped, insights: forecastInsights(scoped, referenceDate, { model }) }
+  }, [snapshot])
 
   const loadState = error ? (
     data ? (

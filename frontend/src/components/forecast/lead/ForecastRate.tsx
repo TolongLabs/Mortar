@@ -7,12 +7,6 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { SMALL_GHOST, WidgetCard } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
 
-const exactRinggit = new Intl.NumberFormat('en-MY', { maximumFractionDigits: 0 })
-
-export function formatExpectedRm(value: number) {
-  return `RM ${exactRinggit.format(value)}`
-}
-
 export function ForecastRate({
   cohort,
   rate,
@@ -44,9 +38,7 @@ export function ForecastRate({
         />
         <RateCard
           title="Expected By Day 30"
-          value={
-            supported ? <CardMoney value={value.expectedRm} exact={formatExpectedRm(value.expectedRm)} /> : 'No Data'
-          }
+          value={supported ? <CardMoney value={value.expectedRm} exact={formatRm(value.expectedRm)} /> : 'No Data'}
           highlight={supported ? `${Math.round(value.expectedUnits)} SPAs` : undefined}
           description={supported ? `likely ${value.unitsLow} to ${value.unitsHigh}` : 'More booking history is needed.'}
           method="Multiply each booking price by its chance of signing by day 30, then add up those amounts. Only bookings with a signing chance contribute to the sum. The difference from booked value includes bookings that sign after day 30."
@@ -90,9 +82,6 @@ function RateCard({
   method: string
   recorded?: boolean
 }) {
-  const [open, setOpen] = useState(false)
-  const contentId = useId()
-
   return (
     <WidgetCard
       title={title}
@@ -114,22 +103,33 @@ function RateCard({
           )}
           {description}
         </p>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          aria-expanded={open}
-          aria-controls={contentId}
-          onClick={() => setOpen(!open)}
-          className={cn(SMALL_GHOST, '-ml-2 h-6 px-2 text-v2-text-secondary motion-reduce:active:scale-100')}
-        >
-          How This Is Counted
-          <ChevronDown aria-hidden="true" className={cn(open && 'rotate-180')} />
-        </Button>
-        <p id={contentId} hidden={!open} className="text-[13px] leading-[18px] text-v2-text-secondary">
-          {method}
-        </p>
+        <HowThisIsCounted method={method} />
       </div>
     </WidgetCard>
+  )
+}
+
+/** A real button with `aria-expanded` that reveals how a figure is counted, in plain words. */
+export function HowThisIsCounted({ method }: { method: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const contentId = useId()
+  return (
+    <>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        aria-expanded={open}
+        aria-controls={contentId}
+        onClick={() => setOpen(!open)}
+        className={cn(SMALL_GHOST, '-ml-2 h-6 px-2 text-v2-text-secondary motion-reduce:active:scale-100')}
+      >
+        How This Is Counted
+        <ChevronDown aria-hidden="true" className={cn(open && 'rotate-180')} />
+      </Button>
+      <p id={contentId} hidden={!open} className="text-[13px] leading-[18px] text-v2-text-secondary">
+        {method}
+      </p>
+    </>
   )
 }

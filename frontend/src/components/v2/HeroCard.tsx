@@ -63,8 +63,14 @@ export function HeroCard({
       if (card) setSpan({ top: (shell?.top ?? 0) + 8, left: card.left, width: card.width })
     }
     place()
+    // The card moves when the window or the sidebar changes size.
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place)
+    if (hero.current) observer?.observe(hero.current)
     window.addEventListener('resize', place)
-    return () => window.removeEventListener('resize', place)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', place)
+    }
   }, [stuck])
   const reduce = useReducedMotion()
   return (

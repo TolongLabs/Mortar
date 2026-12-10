@@ -17,7 +17,7 @@ import { CARD } from '@/components/v2/Card'
 import { HeroCard } from '@/components/v2/HeroCard'
 import { cn } from '@/lib/utils'
 import { ForecastReports } from '../ForecastReports'
-import { ForecastRate, formatExpectedRm } from './ForecastRate'
+import { ForecastRate } from './ForecastRate'
 import { SecondBankCard } from './SecondBankCard'
 
 type ForecastData = { dataset: Dataset; insights: ForecastInsights }
@@ -40,7 +40,7 @@ export function ManagerForecast({ data, children }: { data: ForecastData | null;
       `Forecast Weekly Summary | Records To ${formatDate(asOf)}`,
       `30-Day SPA Rate: ${recorded} (${rate.signedByDay30} of ${rate.enrolled} bookings, ${formatDate(rate.from)} to ${formatDate(rate.to)})`,
       `Booked Value: ${formatRm(bookedRm)}`,
-      `Expected By Day 30: ${supported ? formatExpectedRm(expectedRm) : 'Not enough history for an estimate.'}`,
+      `Expected By Day 30: ${supported ? formatRm(expectedRm) : 'Not enough history for an estimate.'}`,
       `New Stalls In The Past Week: ${newStalls}`
     ].join('\n')
 

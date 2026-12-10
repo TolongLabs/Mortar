@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Booking, CaseEvent, EventKind, IsoDate } from '../types'
 import { DEFAULT_SEED, REFERENCE_DATE, generate } from '../sim'
 import { cohortResult, defaultCohortWindow } from './cohort'
-import { forecastInsights, type ForecastInsights } from './insights'
+import { evidenceBackedData, forecastInsights, type ForecastInsights } from './insights'
 import { bookedAgainstExpected, secondBankScenario, sensitivity, weeklySummary } from './planning'
 
 const DEMO = generate({ seed: DEFAULT_SEED, referenceDate: REFERENCE_DATE, bookings: 148 })
@@ -135,5 +135,18 @@ describe('weeklySummary', () => {
     const insights = forecastInsights(data, asOf)
     const summary = weeklySummary(data, insights)
     expect(summary.newStalls).toBe(1)
+  })
+})
+
+describe('evidenceBackedData', () => {
+  it('keeps only the applications a confirmed event stands behind', () => {
+    const b = booking('BK-03', '2026-09-01')
+    const application = (id: string) => ({ ...DEMO.applications[0]!, id, bookingId: 'BK-03' })
+    const backed = { ...event('BK-03', 'loan_submitted', '2026-09-02'), applicationId: 'APP-BACKED' }
+    const data = evidenceBackedData(
+      { bookings: [b], applications: [application('APP-BACKED'), application('APP-RAW')], events: [backed] },
+      REFERENCE_DATE
+    )
+    expect(data.applications.map((a) => a.id)).toEqual(['APP-BACKED'])
   })
 })

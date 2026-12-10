@@ -20,7 +20,7 @@ The Manager's Forecast opens on the recorded 30-day SPA rate, booked value again
 
 - A manager reads one number, its derivation and one change on first load; the same data feeds Copy Weekly Summary and the webhook (#263) through `weeklySummary()`.
 - Every figure comes from `forecastInsights()` and `cohortResult()`; `leakage()`, which counts parallel applications as retries, is not used.
-- The page shows no ringgit range and no figure called cash, revenue, lost value or recovered; the expected value includes bookings that sign after day 30, and the page says so.
+- The page shows no ringgit range and no figure called cash, revenue, lost value or recovered; the difference between booked and expected value includes bookings that sign after day 30, and the page says so.
 - Only one scenario is offered; a second needs its own record.
 - The desks keep their current Forecast content.
 

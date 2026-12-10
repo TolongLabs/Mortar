@@ -3,7 +3,7 @@ import { DEFAULT_ASSUMPTIONS } from './assumptions'
 import { summarizeCases } from './cases'
 import { cohortResult, defaultCohortWindow, type CohortResult } from './cohort'
 import { addDays } from './dates'
-import type { ForecastInsights, InsightBooking } from './insights'
+import { evidenceBackedData, type ForecastInsights, type InsightBooking } from './insights'
 
 /**
  * The Manager Forecast's lead (#256): booked against expected, the one
@@ -120,13 +120,13 @@ export interface WeeklySummary {
   rate: Pick<CohortResult, 'from' | 'to' | 'rate' | 'signedByDay30' | 'enrolled'>
   bookedRm: number
   expectedRm: number
-  /** Bookings stalled at `asOf` that were not stalled `SUMMARY_DAYS` earlier. */
+  /** Bookings stalled at `asOf` that were not stalled `SUMMARY_DAYS` earlier, on the evidence `forecastInsights()` reads. */
   newStalls: number
 }
 
 function stalledIds(data: Dataset, asOf: IsoDate, assumptions: Assumption[]): Set<string> {
   return new Set(
-    summarizeCases({ ...data, tasks: [] }, asOf, assumptions)
+    summarizeCases(evidenceBackedData(data, asOf), asOf, assumptions)
       .filter((summary) => summary.stallReasons.length > 0)
       .map((summary) => summary.bookingId)
   )
