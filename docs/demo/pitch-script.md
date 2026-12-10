@@ -29,7 +29,7 @@ Contents:
 | 01:00 – 13:00 | Live: the finals path                                                       | 3 Who It Is For, 4 How It Works, 5 Demo Cue, beats 1 to 6, 6 Today Versus Mortar, 7 The Number | 1,300 |
 | 13:00 – 15:00 | Limits: where AI helps, where it is premature, prototype against production | 8 AI Limits And The Production Path                                                            | 260   |
 | 15:00 – 18:00 | The 12-week pilot and the ask                                               | 9 The Pilot, 10 The Ask                                                                        | 390   |
-| 18:00 – 20:00 | Spare                                                                       | Beat 6 lives here if it runs                                                                   | 0     |
+| 18:00 – 20:00 | Spare                                                                       | Questions first; beat 6 only if time is left                                                   | 0     |
 
 ## Roles
 
@@ -268,7 +268,7 @@ Do not debug in front of the room.
 | Pilot and ask | 9, 10                       | 390    | 317     |
 | **Total**     |                             | 2,080  | 1,673   |
 
-Beat 6 is outside the budget: it runs only in the spare 2 minutes. The live part speaks less than its budget on purpose: the driver needs silent seconds for each click.
+Beat 6 is outside the budget. Spare time goes to questions first, and to beat 6 only if time is left. The word counts above are ceilings, not targets: the test is a timed read with the clicks at 18 minutes or less.
 
 ## Evidence And Assumptions
 
