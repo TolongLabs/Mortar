@@ -41,6 +41,8 @@ Contents:
 
 Nobody narrates a click. When the presenter says "Watch the case", the driver has already clicked.
 
+This repository is public, so names stay off the deck and this table. Write them into the room copy of the deck and the script, outside the repository.
+
 ## Before The Slot
 
 The 10 minutes before the slot, in order. The full day-before and hour-before steps are in the rehearsal runbook (#269).
@@ -105,7 +107,7 @@ The 10 minutes before the slot, in order. The full day-before and hour-before st
 
 **Why it works:** the first screen answers "who do I chase, and why".
 
-### Beat 2. A Message Becomes An Update: 03:30 – 06:30, 212 Words
+### Beat 2. A Message Becomes An Update: 03:30 – 06:30, 191 Words
 
 **Driver:** on BK-9001. Click Review Reading. Stop, and look at the presenter.
 
@@ -124,8 +126,6 @@ The 10 minutes before the slot, in order. The full day-before and hour-before st
 **Driver:** Confirm.
 
 **Presenter:** "The payslip request clears for Apex Bank, and the bank's decision clock starts again. Two messages, two proposals, two confirmations by a person. No retyping into a status sheet. The history keeps when it happened, when it was recorded, and who confirmed it. And the bank still decides the loan. We do not claim otherwise."
-
-**Presenter, as the driver copies the follow-up:** "Mortar also drafts the follow-up to the banker. Nurul copies it into her own chat. Mortar never sends a message itself."
 
 **Why it works:** the judge's "now" proves a person is in charge, not the AI.
 
@@ -264,10 +264,10 @@ Do not debug in front of the room.
 | Part          | Slides and beats            | Budget | Written |
 | ------------- | --------------------------- | ------ | ------- |
 | Who we are    | 1, 2                        | 130    | 116     |
-| Live          | 3, 4, 5, beats 1 to 5, 6, 7 | 1,300  | 1,000   |
+| Live          | 3, 4, 5, beats 1 to 5, 6, 7 | 1,300  | 979     |
 | Limits        | 8                           | 260    | 245     |
 | Pilot and ask | 9, 10                       | 390    | 317     |
-| **Total**     |                             | 2,080  | 1,678   |
+| **Total**     |                             | 2,080  | 1,657   |
 
 Beat 6 is outside the budget. Spare time goes to questions first, and to beat 6 only if time is left. The word counts above are ceilings, not targets: the test is a timed read with the clicks at 18 minutes or less.
 
