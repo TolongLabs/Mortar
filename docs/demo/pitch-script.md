@@ -264,10 +264,10 @@ Do not debug in front of the room.
 | Part          | Slides and beats            | Budget | Written |
 | ------------- | --------------------------- | ------ | ------- |
 | Who we are    | 1, 2                        | 130    | 116     |
-| Live          | 3, 4, 5, beats 1 to 5, 6, 7 | 1,300  | 1000    |
+| Live          | 3, 4, 5, beats 1 to 5, 6, 7 | 1,300  | 1,000   |
 | Limits        | 8                           | 260    | 245     |
 | Pilot and ask | 9, 10                       | 390    | 317     |
-| **Total**     |                             | 2,080  | 1,673   |
+| **Total**     |                             | 2,080  | 1,678   |
 
 Beat 6 is outside the budget. Spare time goes to questions first, and to beat 6 only if time is left. The word counts above are ceilings, not targets: the test is a timed read with the clicks at 18 minutes or less.
 
