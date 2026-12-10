@@ -102,7 +102,7 @@ Who can open it: Legal Admin, Manager (`/legal` in `frontend/src/App.tsx`). Lega
 
 Who can open it: every persona (`/forecast` in `frontend/src/App.tsx`).
 
-1. Pick a report in the rail on the left: `Signing Outlook`, `Approved, Awaiting SPA`, `Where Bookings Are Waiting`, `Conversion And Turnaround` or `Lost Bookings`. Each shows its headline figure, and the page never scrolls on a desktop (`frontend/src/pages/ForecastPage.tsx`).
+1. As a Sales, Loan or Legal Admin, pick a report in the rail on the left: `Signing Outlook`, `Approved, Awaiting SPA`, `Where Bookings Are Waiting`, `Conversion And Turnaround` or `Lost Bookings`. Each shows its headline figure (`frontend/src/pages/ForecastPage.tsx`). As the Manager, the page opens on the 30-day SPA rate, booked against expected value and What To Change; the five reports sit behind Detailed Reports.
 2. Read the chosen report beside it: four figures, its charts and its bookings table. Tabs above the table switch the list, and the controls at its bottom right page through it.
 3. Open `How This Is Counted` for the method, the caveats and, on Signing Outlook, the `Expected` versus `Happened` accuracy check. When history is too thin, Signing Outlook says the booking-day-30 estimate is unavailable; the other reports stay available. `Ask Mortar AI` asks about the chosen report.
 4. Reach (whose history counts) follows the persona: Manager sees all, Sales Admin keeps their own, Loan and Legal hold a booking only while it is theirs to move (`frontend/src/pages/ForecastPage.tsx`).

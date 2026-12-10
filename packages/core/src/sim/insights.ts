@@ -171,6 +171,29 @@ function sortWaitingRows(a: InsightBooking, b: InsightBooking): number {
   return (b.daysInStage ?? 0) - (a.daysInStage ?? 0) || b.priceRm - a.priceRm || a.bookingId.localeCompare(b.bookingId)
 }
 
+/**
+ * The case data the operational views read at `asOf`: bookings made by then,
+ * confirmed events recorded by then, and only the applications a confirmed
+ * event stands behind, so an application row with no evidence never counts
+ * as a bank still deciding.
+ */
+export function evidenceBackedData(data: Dataset, asOf: IsoDate): CaseDataInput {
+  const bookings = data.bookings.filter((booking) => booking.bookingDate <= asOf)
+  const events = data.events
+    .filter(
+      (event) => event.status === 'confirmed' && dateOf(event.occurredAt) <= asOf && dateOf(event.recordedAt) <= asOf
+    )
+    .sort(byOccurred)
+  const evidenced = new Set(
+    events.filter((event) => event.applicationId !== null && APP_EVIDENCE.has(event.kind)).map((e) => e.applicationId!)
+  )
+  const bookingIds = new Set(bookings.map((booking) => booking.id))
+  const applications = data.applications.filter(
+    (application) => bookingIds.has(application.bookingId) && evidenced.has(application.id)
+  )
+  return { bookings, applications, events, tasks: [] }
+}
+
 /** Build booking-backed operational views from confirmed evidence known by `asOf`. */
 export function forecastInsights(
   data: Dataset,
@@ -193,8 +216,7 @@ export function forecastInsights(
     )
     return (allAppsByBooking.get(bookingId) ?? []).filter((application) => eventAppIds.has(application.id))
   }
-  const operationalApplications = bookings.flatMap((booking) => appsWithEvidence(booking.id))
-  const operationalData: CaseDataInput = { bookings, applications: operationalApplications, events, tasks: [] }
+  const operationalData = evidenceBackedData(data, asOf)
   const summaries = summarizeCases(operationalData, asOf, DEFAULT_ASSUMPTIONS)
   const summariesById = new Map(summaries.map((summary) => [summary.bookingId, summary]))
   const cases: InsightCase[] = bookings.map((booking) => {

@@ -8,6 +8,7 @@ Contents:
     1.  [Statistical forecast](#statistical-forecast)
     1.  [Backtest validation](#backtest-validation)
     1.  [Cohort result](#cohort-result)
+    1.  [The Manager's lead](#the-managers-lead)
     1.  [Parameter assumptions](#parameter-assumptions)
 1.  [Methodology and technical foundations](#methodology-and-technical-foundations)
 
@@ -39,6 +40,15 @@ The forecast measures the probability of a booking executing an SPA within 30 ca
 ### Cohort result
 
 `cohortResult(data, from, to, asOf)` (`packages/core/src/sim/cohort.ts`) reads the 30-day verified SPA rate for an intake: every booking dated from `from` to `to` (on or before `asOf`), split into `signedByDay30`, `signedLater`, `exited` (`cancelled` or `lapsed`) and `unsigned`, alongside `maturing` (unsigned bookings not yet 30 days old). The `rate` is `signedByDay30 / enrolled`, keeping exited bookings in the denominator. It reads confirmed events recorded by `asOf` only, never the forecast. Conversion And Turnaround (`CohortSection` in `frontend/src/components/forecast/ForecastReports.tsx`) opens on the four weeks ending 30 days before `asOf`, with the same reach rules as the accuracy check.
+
+### The Manager's lead
+
+The Manager's Forecast (`ManagerForecast` in `frontend/src/components/forecast/lead/`) opens on three figures and one scenario from `packages/core/src/sim/planning.ts`, before the five reports, which sit behind Detailed Reports ([ADR 0034](/docs/decisions/0034-manager-forecast-one-scenario.md)):
+
+- **30-day SPA rate:** `cohortResult` on `defaultCohortWindow(asOf)`, the four weeks ending 30 days before `asOf`, the same window Conversion And Turnaround opens on. It reads "recorded".
+- **Booked against expected:** `bookedAgainstExpected(insights)` sums `priceRm` over the outlook's bookings (`bookedRm`) and `priceRm` times each booking's signing chance (`expectedRm`). A booking with no chance yet counts in `bookedRm` and `noChance`, never in `expectedRm`. The unit range is the forecast's own `rangeLow` to `rangeHigh`; there is no ringgit range. The gap between the two includes bookings that sign after day 30.
+- **What To Change:** `secondBankScenario(insights)` reads `forecastInsights().secondBank`: bookings with a later confirmed submission to a different bank after a rejection, and of those how many signed, resolved and are pending; and the eligible list, live bookings rejected with no later submission and no bank still deciding. `sensitivity(eligible)` gives 1, 2 and 4 more SPAs per 20 eligible bookings for 5, 10 and 20 points of lift, and the same rows for the live count. The lift is a planning assumption that a pilot measures. `leakage()` is not used, because it counts parallel applications as retries.
+- **Weekly summary:** `weeklySummary(data, insights)` returns the rate with its counts and window, `bookedRm`, `expectedRm` and `newStalls`, the bookings stalled at `asOf` that were not stalled `SUMMARY_DAYS` (7) days earlier. Copy Weekly Summary formats it as text; the webhook (#263) formats the same object.
 
 ### Parameter assumptions
 
