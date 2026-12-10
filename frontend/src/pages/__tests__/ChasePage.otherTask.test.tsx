@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react'
+import { ThemeProvider } from '@/hooks/useTheme'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CaseSummary, Snapshot, Task } from '@mortar/core'
@@ -47,10 +48,12 @@ const OTHER_STEP_TASK: Task = {
 
 function renderChase() {
   return render(
-    <MemoryRouter>
-      <PersonaProvider>
-        <ChasePage />
-      </PersonaProvider>
+    <MemoryRouter initialEntries={['/chase?view=all']}>
+      <ThemeProvider>
+        <PersonaProvider>
+          <ChasePage />
+        </PersonaProvider>
+      </ThemeProvider>
     </MemoryRouter>
   )
 }

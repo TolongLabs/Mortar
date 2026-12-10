@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { summarizeCases, type Snapshot, type Task } from '@mortar/core'
+import { ThemeProvider } from '@/hooks/useTheme'
 import { PersonaProvider } from '@/lib/persona'
 import { ChasePage } from '../ChasePage'
 import { booking, nextAction, snapshot } from './mockSnapshot'
@@ -37,12 +38,14 @@ vi.mock('@/components/ui/toastConfig', () => ({
 import { ApiError, postTask } from '@/lib/api'
 import { notify } from '@/components/ui/toastConfig'
 
-function show() {
+function show(path = '/chase?view=all') {
   return render(
-    <MemoryRouter initialEntries={['/chase']}>
-      <PersonaProvider>
-        <ChasePage />
-      </PersonaProvider>
+    <MemoryRouter initialEntries={[path]}>
+      <ThemeProvider>
+        <PersonaProvider>
+          <ChasePage />
+        </PersonaProvider>
+      </ThemeProvider>
     </MemoryRouter>
   )
 }
@@ -103,6 +106,48 @@ describe("The Manager's Today", () => {
       events: [bookedEvent(row.id)],
       nextActions: [nextAction(row.id, 'request_document', 'sales_admin')]
     })
+  })
+
+  it('suggests a follow-up for the first Overview decision and sends it only when clicked', async () => {
+    const second = booking('BK-9002', { bookingDate: '2026-09-06', unit: 'A-12-04' })
+    data = {
+      ...data,
+      bookings: [...data.bookings, second],
+      events: [...data.events, bookedEvent(second.id, { occurredAt: '2026-09-06T09:00:00+08:00' })],
+      nextActions: []
+    }
+    show('/chase')
+
+    expect(screen.getByText('Good morning, Robert. 2 cases wait on a decision from you today.')).toBeTruthy()
+    const rate = screen.getByRole('heading', { name: '30-Day SPA Rate' }).closest('section')!
+    expect(rate.classList.contains('bg-v2-tint-lavender')).toBe(true)
+    expect(within(rate).getByText('Verified signed by day 30')).toBeTruthy()
+    const row = screen.getByRole('button', { name: /^Quick View A-12-03/ })
+    expect(within(row).getByText(data.bookings[0].buyer.name)).toBeTruthy()
+    expect(row.textContent).not.toContain('BK-9001')
+    expect(screen.getByText('Ask Nurul Aina to ask for the missing document about A-12-03.')).toBeTruthy()
+    const send = screen.getByRole('button', { name: 'Send Follow-Up' })
+    expect(postTask).not.toHaveBeenCalled()
+    fireEvent.click(send)
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Send Follow-Up' })).toBeNull())
+    expect(postTask).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        bookingId: 'BK-9001',
+        action: 'request_document',
+        ownerRole: 'sales_admin',
+        ownerName: 'Nurul Aina',
+        managerFlaggedBy: 'Robert Khoo'
+      })
+    )
+    expect(refreshMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('dismisses the Overview follow-up suggestion without sending or removing its case', () => {
+    show('/chase')
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+    expect(screen.queryByRole('button', { name: 'Send Follow-Up' })).toBeNull()
+    expect(screen.getByRole('button', { name: /^Quick View A-12-03/ })).toBeTruthy()
+    expect(postTask).not.toHaveBeenCalled()
   })
 
   it('draws an overdue case as a worklist row, with no percentage or AI score, and routes the follow-up from the island', async () => {

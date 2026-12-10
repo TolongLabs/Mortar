@@ -5,6 +5,7 @@ import { FORECAST_DOCUMENT_QUESTIONS, forecastInsights, type Persona } from '@mo
 import { askMortarAI } from '@/components/brain/askBus'
 import { datasetFor, forecastReport } from '@/components/forecast/forecast'
 import { ForecastReports, type HistoryReach } from '@/components/forecast/ForecastReports'
+import { ManagerForecast } from '@/components/forecast/lead/ManagerForecast'
 import { PageContainer } from '@/components/layout/PageContainer'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { RefreshErrorBanner } from '@/components/ui/RefreshErrorBanner'
@@ -35,11 +36,37 @@ export function ForecastPage() {
   const report = forecastReport(params.get('report'))
   const reach = REACH[persona]
 
-  const dataset = useMemo(() => (snapshot ? datasetFor(snapshot) : null), [snapshot])
-  const insights = useMemo(() => {
-    if (!snapshot || !dataset) return null
-    return forecastInsights(dataset, snapshot.meta.referenceDate, { model: snapshot.forecastModel })
-  }, [snapshot, dataset])
+  const data = useMemo(() => {
+    if (!snapshot) return null
+    const scoped = datasetFor(snapshot)
+    const { referenceDate } = snapshot.meta
+    const model = snapshot.forecastModel
+    return { dataset: scoped, insights: forecastInsights(scoped, referenceDate, { model }) }
+  }, [snapshot])
+
+  const loadState = error ? (
+    data ? (
+      <RefreshErrorBanner onRetry={() => void refresh()} />
+    ) : (
+      <div className="mt-4 space-y-3">
+        <EmptyState icon={SearchX} title="Could Not Load Your Bookings" description={error} />
+        <div className="flex justify-center">
+          <Button type="button" variant="outline" onClick={() => void refresh()}>
+            Try Again
+          </Button>
+        </div>
+      </div>
+    )
+  ) : loading && !data ? (
+    <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[232px_minmax(0,1fr)]">
+      <Skeleton className="h-32 lg:h-96" />
+      <Skeleton className="h-72 lg:h-full" />
+    </div>
+  ) : null
+
+  if (persona === 'manager') {
+    return <ManagerForecast data={data}>{loadState}</ManagerForecast>
+  }
 
   return (
     <PageContainer className="flex flex-col lg:h-[calc(100dvh-3.5rem)] lg:min-h-0 lg:overflow-hidden lg:py-6">
@@ -53,7 +80,7 @@ export function ForecastPage() {
           ) : null}
           <span className="rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">{REACH_LABEL[reach]}</span>
         </div>
-        {insights ? (
+        {data ? (
           <Button type="button" variant="outline" onClick={() => askMortarAI(FORECAST_DOCUMENT_QUESTIONS[report])}>
             <Sparkles aria-hidden="true" />
             Ask Mortar AI
@@ -61,26 +88,8 @@ export function ForecastPage() {
         ) : null}
       </header>
 
-      {error && !insights ? (
-        <div className="mt-4 space-y-3">
-          <EmptyState icon={SearchX} title="Could Not Load Your Bookings" description={error} />
-          <div className="flex justify-center">
-            <Button type="button" variant="outline" onClick={() => void refresh()}>
-              Try Again
-            </Button>
-          </div>
-        </div>
-      ) : loading && !insights ? (
-        <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[232px_minmax(0,1fr)]">
-          <Skeleton className="h-32 lg:h-96" />
-          <Skeleton className="h-72 lg:h-full" />
-        </div>
-      ) : insights ? (
-        <>
-          {error ? <RefreshErrorBanner onRetry={() => void refresh()} /> : null}
-          <ForecastReports insights={insights} dataset={dataset} reach={reach} />
-        </>
-      ) : null}
+      {loadState}
+      {data ? <ForecastReports insights={data.insights} dataset={data.dataset} reach={reach} /> : null}
     </PageContainer>
   )
 }

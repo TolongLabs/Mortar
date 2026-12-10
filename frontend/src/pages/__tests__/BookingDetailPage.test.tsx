@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { summarizeCases } from '@mortar/core'
+import { ThemeProvider } from '@/hooks/useTheme'
 import { PersonaProvider } from '@/lib/persona'
 import { SnapshotProvider } from '@/lib/data'
 import { BookingDetailPage } from '@/pages/BookingDetailPage'
@@ -79,16 +80,31 @@ async function openRecordUpdate() {
   fireEvent.click(await screen.findByRole('button', { name: 'Record An Update' }))
 }
 
-function renderDetail(id = 'BK-9001') {
+async function openPasteMessage() {
+  const trigger = await screen.findByRole('button', { name: 'Add Update' })
+  fireEvent.keyDown(trigger, { key: 'Enter' })
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Paste A Message' }))
+  return trigger
+}
+
+async function openFact(name: string) {
+  const toggle = await screen.findByRole('button', { name: new RegExp(`^${name}\\b`) })
+  fireEvent.click(toggle)
+  return toggle
+}
+
+function renderDetail(id = 'BK-9001', search = '') {
   return render(
-    <MemoryRouter initialEntries={[`/bookings/${id}`]}>
-      <PersonaProvider>
-        <SnapshotProvider>
-          <Routes>
-            <Route path="/bookings/:id" element={<BookingDetailPage />} />
-          </Routes>
-        </SnapshotProvider>
-      </PersonaProvider>
+    <MemoryRouter initialEntries={[`/bookings/${id}${search}`]}>
+      <ThemeProvider>
+        <PersonaProvider>
+          <SnapshotProvider>
+            <Routes>
+              <Route path="/bookings/:id" element={<BookingDetailPage />} />
+            </Routes>
+          </SnapshotProvider>
+        </PersonaProvider>
+      </ThemeProvider>
     </MemoryRouter>
   )
 }
@@ -99,19 +115,25 @@ describe('BookingDetailPage', () => {
     vi.clearAllMocks()
   })
 
-  it('draws the illustrated journey with You Are Here on the awaited stop', async () => {
+  it('draws the five-step journey and opens the awaited stop detail', async () => {
     renderDetail('BK-9002')
-    const list = await screen.findByRole('list', { name: /Booking journey/ })
+    const list = await screen.findByRole('list', { name: 'Booking Journey' })
     expect(within(list).getAllByRole('listitem')).toHaveLength(5)
-    expect(list.querySelector('[aria-current="step"]')?.getAttribute('aria-label')).toMatch(/^Loan Approved/)
-    expect(screen.getByText('You Are Here')).toBeTruthy()
+    const current = within(list).getByRole('button', { name: /^Loan Submitted/ })
+    expect(current.getAttribute('aria-current')).toBe('step')
+    expect(within(current).getByText(/Days In Stage/)).toBeTruthy()
+    const approval = within(list).getByRole('button', { name: 'Loan Approved' })
+    expect(approval.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(approval)
+    expect(approval.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByRole('region', { name: /^Loan Approved/ }).textContent).toContain('Awaiting Decision')
   })
-  it('says who holds the case once, in the summary, with the team in Case Details', async () => {
+  it('names the case holder and shows the assigned team', async () => {
     renderDetail('BK-9002')
 
     await screen.findByText('B-08-05')
     expect(document.querySelector('[data-tour="case-status"]')?.textContent).toContain('No Update For 8 Days')
-    expect(document.querySelector('[data-tour="case-message"]')?.textContent).toBe('Paste A Message')
+    expect(document.querySelector('[data-tour="case-message"]')?.textContent).toBe(' Add Update')
     // The header no longer repeats the wait as a sentence or the owners as a line.
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Mohd Hafiz bin Razak')
     expect(screen.queryByText(/Waiting On Bank · 17 Days Old/)).toBeNull()
@@ -122,24 +144,48 @@ describe('BookingDetailPage', () => {
     expect(screen.queryByText(/Your Desk/)).toBeNull()
   })
 
-  it('renders the case header, the four views and the applications', async () => {
+  it('renders the hero and timeline and expands the bank applications', async () => {
     renderDetail()
 
     expect(await screen.findByText('A-12-03')).toBeTruthy()
     expect(screen.getAllByText('Raymond Tan Wei Hong').length).toBeGreaterThan(0)
     expect(screen.getByText(/RM 550,000/)).toBeTruthy()
-    for (const view of [/^Overview/, /^Messages/, /^History/, /^Tasks/])
-      expect(screen.getByRole('tab', { name: view })).toBeTruthy()
-    expect(screen.getByRole('tab', { name: /^Overview/ }).getAttribute('aria-selected')).toBe('true')
-    expect(screen.getByRole('button', { name: /^Legal/ })).toBeTruthy()
-    expect(within(screen.getByRole('tabpanel', { name: /^Overview/ })).getByText('Apex Bank')).toBeTruthy()
+    for (const title of ['Assigned Team', 'Booking Journey', 'Timeline', 'Case Facts']) {
+      expect(screen.getByRole('heading', { name: title })).toBeTruthy()
+    }
+    expect(screen.getAllByRole('heading').length).toBeLessThanOrEqual(6)
+    expect(screen.getByRole('navigation', { name: 'Case Pager' }).textContent).toContain('BK-9001')
+    await openFact('Bank Applications')
+    expect(within(screen.getByRole('region', { name: /^Bank Applications/ })).getByText('Apex Bank')).toBeTruthy()
   })
+
+  it.each(['Bank Applications', 'Documents', 'Financing Risk', 'Buyer Response', 'Tasks'])(
+    'toggles the %s case fact',
+    async (title) => {
+      renderDetail()
+      const facts = await screen.findByRole('region', { name: 'Case Facts' })
+      const toggle = within(facts).getByRole('button', { name: new RegExp(`^${title}\\b`) })
+      const content = document.getElementById(toggle.getAttribute('aria-controls')!)
+      expect(toggle.getAttribute('aria-expanded')).toBe('false')
+      expect(content?.hidden).toBe(true)
+      fireEvent.click(toggle)
+      expect(toggle.getAttribute('aria-expanded')).toBe('true')
+      expect(content?.hidden).toBe(false)
+      fireEvent.click(toggle)
+      expect(toggle.getAttribute('aria-expanded')).toBe('false')
+      expect(content?.hidden).toBe(true)
+    }
+  )
 
   it("shows the banker's message with Jev's proposal and confirms it", async () => {
     renderDetail()
 
-    // Shown twice: as the latest message on Overview, and in full on Messages.
-    expect((await screen.findAllByText(/Still need latest 3 months slip gaji/)).length).toBeGreaterThan(0)
+    expect(await screen.findByText(/Still need latest 3 months slip gaji/)).toBeTruthy()
+    fireEvent.click(
+      within(screen.getByRole('region', { name: 'Raymond Tan Wei Hong' })).getByRole('button', {
+        name: 'Review Reading'
+      })
+    )
     // One line, built from three spans, so match the block that holds them.
     const line = [...document.body.querySelectorAll('p')]
       .map((p) => p.textContent)
@@ -173,6 +219,7 @@ describe('BookingDetailPage', () => {
   it('lists the open task and completes it', async () => {
     renderDetail()
 
+    await openFact('Tasks')
     expect(await screen.findByText('Request Latest Three Months Payslips From Buyer')).toBeTruthy()
     closeOutTask()
 
@@ -186,6 +233,7 @@ describe('BookingDetailPage', () => {
   it('keeps the case on screen with a Try Again notice when the save lands but the refresh after it fails', async () => {
     renderDetail()
 
+    await openFact('Tasks')
     expect(await screen.findByText('Request Latest Three Months Payslips From Buyer')).toBeTruthy()
     // The task update itself succeeds; only the follow-up snapshot read fails.
     vi.mocked(fetchSnapshot).mockRejectedValueOnce(new Error('network down'))
@@ -194,13 +242,13 @@ describe('BookingDetailPage', () => {
     expect(await screen.findByText('Could Not Refresh. Showing The Last Loaded Data.')).toBeTruthy()
     // The case stays on screen; it does not vanish behind a blocking error.
     expect(screen.getByText('A-12-03')).toBeTruthy()
-    expect(screen.getByRole('tab', { name: /^History/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'View History' })).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Try Again' }))
     await waitFor(() => expect(screen.queryByText('Could Not Refresh. Showing The Last Loaded Data.')).toBeNull())
   })
 
-  it('shows Jev’s alternative in Waiting On, as Today does', async () => {
+  it('puts the alternative and guidance in the secondary row with one primary action', async () => {
     // The page used to pass no suggestion, so "Jev Suggests" only ever
     // appeared on Today. One cached answer, differing from the rule, must
     // reach the panel here too.
@@ -222,17 +270,31 @@ describe('BookingDetailPage', () => {
     renderDetail('BK-9001')
 
     expect(await screen.findByText('Waiting On')).toBeTruthy()
-    expect(screen.getByText('Mortar AI Suggests: Call The Buyer')).toBeTruthy()
+    const card = screen.getByRole('region', { name: 'Case Next Step' })
+    expect(within(card).getByText('Mortar AI Suggests')).toBeTruthy()
+    expect(within(card).getByText('Call The Buyer')).toBeTruthy()
+    const secondary = within(card).getByRole('group', { name: 'Secondary Actions' })
+    expect(within(secondary).getByRole('button', { name: 'Use This Action' })).toBeTruthy()
+    expect(within(secondary).getByRole('button', { name: 'What To Do' })).toBeTruthy()
+    const primary = within(card)
+      .getAllByRole('button')
+      .filter((button) => !secondary.contains(button))
+    expect(primary).toEqual([within(card).getByRole('button', { name: 'Add Task' })])
+  })
+
+  it('opens the message form when the Add menu sends ?add=message', async () => {
+    renderDetail('BK-9001', '?add=message')
+    expect(await screen.findByRole('dialog', { name: 'Paste A Message' })).toBeTruthy()
   })
 
   it('keeps Record An Update and Paste A Message closed on load and opens each in the case panel', async () => {
     renderDetail()
 
-    expect(await screen.findByRole('button', { name: 'Paste A Message' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Add Update' })).toBeTruthy()
     expect(screen.queryByLabelText('Sender Role')).toBeNull()
     expect(screen.queryByLabelText('What Happened')).toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Paste A Message' }))
+    await openPasteMessage()
     const paste = screen.getByRole('dialog', { name: 'Paste A Message' })
     expect(within(paste).getByLabelText('Sender Role')).toBeTruthy()
     expect(within(paste).getByRole('button', { name: 'Add Message' })).toBeTruthy()
@@ -249,21 +311,21 @@ describe('BookingDetailPage', () => {
     renderDetail('BK-9002')
     const summary = await screen.findByText('Crestline Bank’s Decision')
     expect(summary.closest('[data-tour="case-status"]')?.textContent).toContain('Bernard Lim · Banker')
-    const banks = screen.getByText('Bank Applications').closest('div.shadow-card, .shadow-card')!.textContent!
+    await openFact('Bank Applications')
+    const banks = screen.getByRole('region', { name: /^Bank Applications/ }).textContent!
     expect(banks.indexOf('Crestline Bank')).toBeLessThan(banks.indexOf('Malayan Trust Bank'))
   })
 
-  it('says how many Mortar AI readings wait for review, and opens them', async () => {
+  it('opens the waiting reading from the hero', async () => {
     renderDetail()
-    fireEvent.click(await screen.findByRole('button', { name: /^1 Mortar AI Reading To Review/ }))
-    expect(screen.getByRole('tab', { name: /^Messages/ }).getAttribute('aria-selected')).toBe('true')
+    const hero = await screen.findByRole('region', { name: 'Raymond Tan Wei Hong' })
+    fireEvent.click(within(hero).getByRole('button', { name: 'Review Reading' }))
+    expect(within(screen.getByRole('list', { name: 'Timeline' })).getByRole('button', { name: 'Confirm' })).toBeTruthy()
   })
 
   it('returns focus to the button that opened the case panel', async () => {
     renderDetail()
-    const paste = await screen.findByRole('button', { name: 'Paste A Message' })
-    paste.focus()
-    fireEvent.click(paste)
+    const paste = await openPasteMessage()
     fireEvent.keyDown(screen.getByRole('dialog', { name: 'Paste A Message' }), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     await waitFor(() => expect(document.activeElement).toBe(paste))
@@ -276,7 +338,7 @@ describe('BookingDetailPage', () => {
       event: { id: 'EV-NEW', status: 'provisional', track: 'documents', kind: 'documents_requested' }
     } as never)
     renderDetail()
-    fireEvent.click(await screen.findByRole('button', { name: 'Paste A Message' }))
+    await openPasteMessage()
     const dialog = screen.getByRole('dialog', { name: 'Paste A Message' })
     fireEvent.change(within(dialog).getByLabelText('Message'), { target: { value: 'Need the payslip please' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add Message' }))
@@ -294,16 +356,16 @@ describe('BookingDetailPage', () => {
     expect(await screen.findByRole('button', { name: 'What To Do' })).toBeTruthy()
   })
 
-  it('opens on the view a link names', async () => {
+  it('opens a waiting reading from a Messages link', async () => {
     renderDetail('BK-9001?view=messages')
-    expect((await screen.findByRole('tab', { name: /^Messages/ })).getAttribute('aria-selected')).toBe('true')
+    expect(await screen.findByRole('button', { name: 'Confirm' })).toBeTruthy()
   })
 
   it('opens the loan history from the journey’s bank detour', async () => {
     renderDetail('BK-9002')
 
-    fireEvent.click(await screen.findByRole('button', { name: /View loan history/ }))
-    expect(screen.getByRole('tab', { name: /^History/ }).getAttribute('aria-selected')).toBe('true')
+    fireEvent.click(await screen.findByRole('button', { name: /View Loan History/ }))
+    expect(screen.getByRole('dialog', { name: 'Case History' })).toBeTruthy()
     expect(screen.getByRole('button', { name: /^Loan \d+$/ }).getAttribute('aria-pressed')).toBe('true')
   })
 
@@ -311,8 +373,9 @@ describe('BookingDetailPage', () => {
     renderDetail('BK-9002')
 
     // MSG-9002-1: Jev read documents_received, but the message only carries the confirmed `booked`.
-    const body = await screen.findByText(/Passing my payslips and bank statement/)
-    const item = body.closest('li')!
+    expect(await screen.findByText(/Passing my payslips and bank statement/)).toBeTruthy()
+    const item = screen.getByText('Documents Received · Payslip').closest('li')!
+    fireEvent.click(within(item).getByRole('button', { name: 'Reading Details' }))
     const line = [...item.querySelectorAll('p')]
       .map((p) => p.textContent)
       .find((t) => t?.startsWith('Mortar AI Suggests:'))
@@ -337,6 +400,7 @@ describe('BookingDetailPage', () => {
   it('asks Jev for signals once the buyer has messaged', async () => {
     renderDetail('BK-9001')
 
+    await openFact('Buyer Response')
     expect(await screen.findByText('Prompt Replies')).toBeTruthy()
     await waitFor(() => expect(vi.mocked(fetchSignals)).toHaveBeenCalledWith('BK-9001'))
   })
@@ -344,6 +408,7 @@ describe('BookingDetailPage', () => {
   it('never asks Jev for signals when the buyer has not messaged', async () => {
     renderDetail('BK-0001')
 
+    await openFact('Buyer Response')
     expect(await screen.findByText('No Buyer Messages Have Arrived Yet.')).toBeTruthy()
     await waitFor(() => expect(vi.mocked(fetchSignals)).not.toHaveBeenCalled())
   })
@@ -465,9 +530,9 @@ describe('BookingDetailPage', () => {
       expect(closed).toBeTruthy()
       renderDetail(closed!.bookingId)
 
-      expect(await screen.findByRole('tab', { name: /^History/ })).toBeTruthy()
+      expect(await screen.findByRole('heading', { name: 'Timeline' })).toBeTruthy()
       // Messages can still be logged; only updates stop.
-      expect(screen.getByRole('button', { name: 'Paste A Message' })).toBeTruthy()
+      expect(screen.getByRole('button', { name: 'Add Update' })).toBeTruthy()
       expect(screen.queryByRole('button', { name: 'Record An Update' })).toBeNull()
     })
   })
@@ -476,7 +541,7 @@ describe('BookingDetailPage', () => {
     it('sends the day and time the message was sent', async () => {
       renderDetail()
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Paste A Message' }))
+      await openPasteMessage()
       fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Payslip sent last night' } })
       await pickDay('Message Sent On', 'Thursday, September 17th, 2026')
       fireEvent.change(screen.getByLabelText('Message Sent Time'), { target: { value: '21:05' } })
@@ -496,7 +561,7 @@ describe('BookingDetailPage', () => {
     it('defaults to now on the desks’ today', async () => {
       renderDetail()
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Paste A Message' }))
+      await openPasteMessage()
       fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Noted, thanks' } })
       expect(screen.getByLabelText('Message Sent On, 18 Sep 2026')).toBeTruthy()
       // Issue #75: the time is when the message was sent, since the proposal is dated from it.
@@ -513,7 +578,7 @@ describe('BookingDetailPage', () => {
     it('will not send a time that is not a time', async () => {
       renderDetail()
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Paste A Message' }))
+      await openPasteMessage()
       fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Noted, thanks' } })
       fireEvent.change(screen.getByLabelText('Message Sent Time'), { target: { value: '25:00' } })
       fireEvent.click(screen.getByRole('button', { name: 'Add Message' }))

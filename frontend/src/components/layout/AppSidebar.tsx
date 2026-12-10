@@ -1,194 +1,412 @@
 /**
- * Collapsible app sidebar navigation.
- * Used by the app shell on desktop and as a slide-in menu on mobile.
+ * The v2 sidebar, the app's only navigation (docs/DESIGN.md, Sidebar).
  *
- * The items come from `PERSONA_PAGES`, the same map `PersonaRoute` guards
- * against, so a role can never be shown a page it cannot open. Two groups read
- * down the rail: Primary, where the persona's own desk leads, and More.
+ * Expanded (232 px), top to bottom: the brand row with the bell, slash search,
+ * Add and Ask AI, the page links with their hero thumbnails, labels and counts,
+ * then the profile trigger and the Light and Dark switch. Collapsed, it is a
+ * 72 px rail of the logo, the page tiles, the avatar and a round theme button;
+ * hovering the logo shows the toggle in the same tile. Below `lg` the same body
+ * opens as a drawer from the top bar's menu button.
+ *
+ * The links come from `PERSONA_PAGES`, the same map `PersonaRoute` guards, so
+ * a role can never be shown a page it cannot open.
  */
 
-import { useState, useCallback, useEffect, useRef, type FocusEvent } from 'react'
-import { Link, useLocation } from 'react-router-dom'
-import type { LucideIcon } from 'lucide-react'
-import {
-  Building2,
-  BellRing,
-  ChevronLeft,
-  ClipboardList,
-  FileUp,
-  Scale,
-  Settings,
-  TrendingUp,
-  Upload,
-  UsersRound,
-  X
-} from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Link, useLocation, useMatch, useNavigate } from 'react-router-dom'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { PanelLeft, Plus, Search, Sparkles, X } from 'lucide-react'
 import { MortarMark } from '@/components/brand/MortarMark'
+import { AskTrigger } from '@/components/brain/AskTrigger'
+import { NotificationPopover } from '@/components/ui/NotificationPopover'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import { NAV_GROUP_LABELS, pagesForPersona, usePersona, type NavGroup, type PersonaPage } from '@/lib/persona'
+import { useTodayFigures } from '@/components/chase/today'
+import { useTheme } from '@/hooks/useTheme'
+import { useSnapshot } from '@/lib/data'
+import { pagesForPersona, usePersona, type PersonaPage } from '@/lib/persona'
+import { cn } from '@/lib/utils'
+import { AddMenu } from './AddMenu'
+import { FindBooking } from './FindBooking'
+import { ProfileMenu } from './ProfileMenu'
+import { ThemeToggle } from './ThemeToggle'
 
-const SIDEBAR_EXPANDED = 200
-const SIDEBAR_COLLAPSED = 64
+export const SIDEBAR_EXPANDED = 232
+export const SIDEBAR_COLLAPSED = 72
+const COLLAPSED_KEY = 'mortar.sidebar.collapsed'
+const EASE_IN_OUT = [0.4, 0, 0.2, 1] as const
 
-/** Glyph per page, chosen by the work the page is for rather than by its rank. */
-const PAGE_ICONS: Record<string, LucideIcon> = {
-  '/chase': BellRing,
-  '/team': UsersRound,
-  '/sales-chart': Building2,
-  '/bookings': ClipboardList,
-  '/documents/upload': Upload,
-  '/legal': Scale,
-  '/import': FileUp,
-  '/forecast': TrendingUp,
-  '/settings': Settings
+/** The hero image each page's link shows as its thumbnail. */
+const THUMBNAILS: Record<string, string> = {
+  '/chase': 'overview',
+  '/team': 'team',
+  '/forecast': 'forecast',
+  '/legal': 'legal',
+  '/sales-chart': 'sales-chart',
+  '/bookings': 'bookings'
 }
 
-/** Crossfade section heading: divider when collapsed, title text when expanded */
-function SectionHeading({
-  title,
-  first,
-  alwaysExpanded
+function readCollapsed(): boolean {
+  try {
+    return window.localStorage.getItem(COLLAPSED_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function writeCollapsed(collapsed: boolean) {
+  try {
+    window.localStorage.setItem(COLLAPSED_KEY, collapsed ? '1' : '0')
+  } catch {
+    // Storage is optional: the rail still toggles for this visit.
+  }
+}
+
+/** Whether the window is at least `lg` wide, where the sidebar is a shell rather than a drawer. */
+export function useIsDesktop() {
+  const query = '(min-width: 1024px)'
+  const [desktop, setDesktop] = useState(() => window.matchMedia?.(query).matches ?? false)
+  useEffect(() => {
+    const list = window.matchMedia?.(query)
+    if (!list) return
+    const change = () => setDesktop(list.matches)
+    list.addEventListener('change', change)
+    return () => list.removeEventListener('change', change)
+  }, [])
+  return desktop
+}
+
+/** The count beside a link: the persona's due work on Overview, its bookings on Bookings. */
+function useNavCounts(): Record<string, number | undefined> {
+  const { snapshot } = useSnapshot()
+  const figures = useTodayFigures()
+  const { persona } = usePersona()
+  const due = figures ? figures[persona === 'manager' ? 0 : 1].value : undefined
+  return { '/chase': due, '/bookings': snapshot?.bookings.length }
+}
+
+/** Fades a label in from 4 px left, `index` steps of 40 ms after the width starts to open. */
+function Reveal({
+  show,
+  index = 0,
+  children,
+  className
 }: {
-  title: string
-  first?: boolean
-  alwaysExpanded?: boolean
+  show: boolean
+  index?: number
+  children: ReactNode
+  className?: string
 }) {
+  const reduce = useReducedMotion()
   return (
-    <div className={`relative mb-1 flex h-5 items-center ${first ? '' : 'mt-4'}`}>
-      <div
-        className={`absolute inset-x-0 h-px bg-border transition-opacity duration-150 ${
-          alwaysExpanded ? 'opacity-0' : 'group-hover/sidebar:opacity-0 group-has-[:focus-visible]/sidebar:opacity-0'
-        }`}
-      />
-      <p
-        className={`whitespace-nowrap px-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground transition-opacity duration-150 ${
-          alwaysExpanded
-            ? 'opacity-100'
-            : 'opacity-0 group-hover/sidebar:opacity-100 group-has-[:focus-visible]/sidebar:opacity-100'
-        }`}
+    <AnimatePresence initial={false}>
+      {show && (
+        <motion.span
+          className={className}
+          initial={{ opacity: 0, x: reduce ? 0 : -4 }}
+          animate={{
+            opacity: 1,
+            x: 0,
+            transition: { duration: 0.12, delay: reduce ? 0 : 0.12 + index * 0.04 }
+          }}
+          exit={{ opacity: 0, x: reduce ? 0 : -4, transition: { duration: reduce ? 0.12 : 0.08 } }}
+        >
+          {children}
+        </motion.span>
+      )}
+    </AnimatePresence>
+  )
+}
+
+/** A row that closes to no height when the rail collapses: search, and Add with Ask AI. */
+function Collapsible({ show, children }: { show: boolean; children: ReactNode }) {
+  return (
+    <motion.div
+      initial={false}
+      animate={show ? { height: 'auto', opacity: 1 } : { height: 0, opacity: 0 }}
+      transition={{ duration: 0.12, ease: EASE_IN_OUT }}
+      inert={!show}
+      aria-hidden={!show}
+      className="w-full shrink-0 overflow-hidden"
+    >
+      {children}
+    </motion.div>
+  )
+}
+
+function NavLink({
+  page,
+  active,
+  count,
+  expanded,
+  index,
+  onNavigate
+}: {
+  page: PersonaPage
+  active: boolean
+  count?: number
+  expanded: boolean
+  index: number
+  onNavigate?: () => void
+}) {
+  const { resolved } = useTheme()
+  const thumb = THUMBNAILS[page.to]
+  const link = (
+    <Link
+      to={page.to}
+      onClick={onNavigate}
+      aria-current={active ? 'page' : undefined}
+      aria-label={expanded ? undefined : page.label}
+      className={cn(
+        'flex h-9 shrink-0 items-center gap-3 rounded-v2-sm px-2 py-1.5 outline-none transition-colors duration-[var(--motion-fast)] focus-visible:ring-2 focus-visible:ring-v2-focus',
+        expanded ? 'w-full' : 'w-12 justify-center',
+        active ? 'bg-v2-nav-active shadow-v2-raised' : 'hover:bg-v2-hover'
+      )}
+    >
+      <span className="relative size-[22px] shrink-0 overflow-hidden rounded-v2-xs bg-v2-hover">
+        {thumb && (
+          <img
+            src={`/heroes/${thumb}${resolved === 'dark' ? '-dark' : ''}.webp`}
+            alt=""
+            draggable={false}
+            className="size-full object-cover"
+          />
+        )}
+      </span>
+      <Reveal
+        show={expanded}
+        index={index}
+        className={cn(
+          'min-w-0 flex-1 truncate',
+          active
+            ? 'text-[14px] font-medium leading-5 tracking-[-0.005em] text-v2-text'
+            : 'text-[15px] leading-[22px] tracking-[-0.005em] text-v2-text-secondary'
+        )}
       >
-        {title}
-      </p>
+        {page.label}
+      </Reveal>
+      {count !== undefined && (
+        <Reveal
+          show={expanded}
+          index={index}
+          className="shrink-0 text-[12px] leading-4 tabular-nums text-v2-text-muted"
+        >
+          {count.toLocaleString('en-MY')}
+        </Reveal>
+      )}
+    </Link>
+  )
+  if (expanded) return link
+  return (
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>{link}</TooltipTrigger>
+        <TooltipContent side="right">{page.label}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  )
+}
+
+const QUICK =
+  'flex h-8 flex-1 items-center justify-center gap-1.5 rounded-v2-sm bg-v2-surface p-2 text-[12px] font-medium leading-4 text-v2-text outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-v2-focus active:scale-[0.98]'
+
+function SidebarBody({
+  expanded,
+  onToggle,
+  onClose,
+  onNavigate,
+  withAsk = true
+}: {
+  expanded: boolean
+  /** The drawer leaves Ask AI to the top bar, which keeps it mounted on small screens. */
+  withAsk?: boolean
+  /** Desktop: collapses or expands the rail. */
+  onToggle?: () => void
+  /** Drawer: closes it. */
+  onClose?: () => void
+  onNavigate?: () => void
+}) {
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const { persona } = usePersona()
+  const caseMatch = useMatch('/bookings/:id')
+  const counts = useNavCounts()
+  const [finding, setFinding] = useState(false)
+  const searchButton = useRef<HTMLButtonElement>(null)
+  const pages = pagesForPersona(persona)
+
+  // `/` opens search from anywhere but a text field.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return
+      const target = e.target
+      if (
+        target instanceof Element &&
+        target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"]')
+      )
+        return
+      e.preventDefault()
+      setFinding(true)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  return (
+    <div className="flex h-full flex-col gap-1 p-3 font-v2-sans">
+      {/* Brand row */}
+      <div className="flex shrink-0 items-center gap-3 px-1 py-2">
+        <div className="group/logo relative size-9 shrink-0 overflow-hidden rounded-v2-sm bg-v2-surface">
+          <Link
+            to="/app"
+            onClick={onNavigate}
+            aria-label="Mortar home"
+            className="flex size-full items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-v2-focus"
+          >
+            <MortarMark size={22} title="" />
+          </Link>
+          {onToggle && (
+            <button
+              type="button"
+              onClick={onToggle}
+              aria-label={expanded ? 'Collapse sidebar' : 'Expand sidebar'}
+              aria-expanded={expanded}
+              className="absolute inset-0 flex items-center justify-center rounded-v2-sm bg-v2-surface text-v2-text opacity-0 outline-none transition-opacity duration-[var(--motion-fast)] focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-v2-focus group-hover/logo:opacity-100"
+            >
+              <PanelLeft aria-hidden="true" className="size-[18px]" />
+            </button>
+          )}
+        </div>
+        <Reveal
+          show={expanded}
+          className="min-w-0 flex-1 text-[17px] font-bold leading-[22px] tracking-[-0.01em] text-v2-text"
+        >
+          Mortar
+        </Reveal>
+        {expanded && (
+          <span className="shrink-0">
+            <NotificationPopover />
+          </span>
+        )}
+        {onClose && (
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Close menu"
+                  onClick={onClose}
+                  className="flex size-8 shrink-0 items-center justify-center rounded-v2-sm text-v2-text-muted transition-colors hover:bg-v2-hover hover:text-v2-text"
+                >
+                  <X aria-hidden="true" className="size-4" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent>Close Menu</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        )}
+      </div>
+
+      <Collapsible show={expanded}>
+        <div className="flex flex-col gap-1 pt-1.5">
+          <button
+            ref={searchButton}
+            type="button"
+            onClick={() => setFinding(true)}
+            aria-label="Search bookings"
+            aria-keyshortcuts="/"
+            className="flex h-[34px] w-full items-center gap-2 rounded-v2-sm bg-v2-hover px-3 text-left outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-surface-muted focus-visible:ring-2 focus-visible:ring-v2-focus"
+          >
+            <Search aria-hidden="true" className="size-3.5 text-v2-text-muted" />
+            <span className="flex-1 text-[13px] leading-[18px] text-v2-text-muted">Search</span>
+            <span
+              aria-hidden="true"
+              className="rounded-v2-xs bg-v2-surface px-1.5 py-0.5 font-v2-mono text-[12px] leading-4 text-v2-text-muted"
+            >
+              /
+            </span>
+          </button>
+          <div className="flex gap-2">
+            <AddMenu persona={persona} bookingId={caseMatch?.params.id}>
+              <button type="button" className={QUICK}>
+                <Plus aria-hidden="true" className="size-3.5" />
+                Add
+              </button>
+            </AddMenu>
+            {withAsk && (
+              <AskTrigger>
+                <button type="button" data-tour="ask-mortar" aria-label="Ask Mortar AI" className={QUICK}>
+                  <Sparkles aria-hidden="true" className="size-3.5" />
+                  Ask AI
+                </button>
+              </AskTrigger>
+            )}
+          </div>
+        </div>
+      </Collapsible>
+
+      <div aria-hidden="true" className="h-2.5 shrink-0" />
+
+      <nav aria-label="Pages" className="flex flex-col gap-0.5">
+        {pages.map((page, i) => (
+          <NavLink
+            key={page.to}
+            page={page}
+            index={i}
+            expanded={expanded}
+            count={counts[page.to]}
+            onNavigate={onNavigate}
+            active={
+              pathname === page.to ||
+              pathname.startsWith(`${page.to}/`) ||
+              // A case keeps Bookings highlighted.
+              (page.to === '/bookings' && !!caseMatch)
+            }
+          />
+        ))}
+      </nav>
+
+      <div className="min-h-0 flex-1" />
+
+      <ProfileMenu compact={!expanded} />
+      <div className={cn('mt-1 flex shrink-0', expanded ? 'w-full' : 'w-12 justify-center')}>
+        <ThemeToggle compact={!expanded} />
+      </div>
+
+      <FindBooking
+        open={finding}
+        onOpenChange={setFinding}
+        title="Find A Booking"
+        returnFocusTo={() => searchButton.current}
+        onPick={(id) => {
+          onNavigate?.()
+          navigate(`/bookings/${encodeURIComponent(id)}`)
+        }}
+      />
     </div>
   )
 }
 
-/** Sidebar nav link: icon always at fixed w-8 center, label fades in on expand */
-function NavLink({
-  to,
-  icon: Icon,
-  label,
-  active,
-  alwaysExpanded,
-  onClick
-}: {
-  to: string
-  icon: LucideIcon
-  label: string
-  active: boolean
-  alwaysExpanded?: boolean
-  onClick?: () => void
-}) {
-  return (
-    <Link
-      to={to}
-      onClick={onClick}
-      className={`group relative flex h-12 items-center gap-2.5 rounded-md px-2 text-sm outline-none transition-colors duration-[var(--motion-fast)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
-        active
-          ? 'bg-selected font-medium text-foreground'
-          : 'text-muted-foreground hover:bg-accent hover:text-foreground'
-      }`}
-    >
-      <span className="flex w-8 shrink-0 items-center justify-center">
-        <Icon
-          className={`h-4 w-4 shrink-0 ${
-            active ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground'
-          }`}
-        />
-      </span>
-      <span
-        className={`flex-1 truncate whitespace-nowrap transition-opacity duration-150 ${
-          alwaysExpanded
-            ? 'opacity-100'
-            : 'opacity-0 group-hover/sidebar:opacity-100 group-has-[:focus-visible]/sidebar:opacity-100'
-        }`}
-      >
-        {label}
-      </span>
-    </Link>
-  )
-}
-
-/** One group of nav links under its heading, in the order the page map lists. */
-function NavGroup({
-  group,
-  pages,
-  pathname,
-  alwaysExpanded,
-  onNavigate
-}: {
-  group: NavGroup
-  pages: PersonaPage[]
-  pathname: string
-  alwaysExpanded?: boolean
-  onNavigate?: () => void
-}) {
-  if (pages.length === 0) return null
-  return (
-    <>
-      <SectionHeading title={NAV_GROUP_LABELS[group]} first={group === 'primary'} alwaysExpanded={alwaysExpanded} />
-      {pages.map((page) => (
-        <NavLink
-          key={page.to}
-          to={page.to}
-          icon={PAGE_ICONS[page.to] ?? ClipboardList}
-          label={page.label}
-          active={pathname === page.to || pathname.startsWith(`${page.to}/`)}
-          alwaysExpanded={alwaysExpanded}
-          onClick={onNavigate}
-        />
-      ))}
-    </>
-  )
-}
-
 type AppSidebarProps = {
-  /** Whether the mobile drawer is open (only relevant below lg breakpoint) */
+  /** Whether the mobile drawer is open (below `lg` only). */
   mobileOpen?: boolean
-  /** Callback to close the mobile drawer */
   onMobileClose?: () => void
 }
 
-/**
- * Renders the app sidebar with hover expansion on desktop and controlled visibility on mobile.
- * Expects optional mobile open state and close callback from the surrounding app layout.
- */
 export function AppSidebar({ mobileOpen = false, onMobileClose }: AppSidebarProps = {}) {
-  const [collapsed, setCollapsed] = useState(true)
+  const desktop = useIsDesktop()
+  const reduce = useReducedMotion()
   const { pathname } = useLocation()
-  const { persona } = usePersona()
-
+  const [collapsed, setCollapsed] = useState(readCollapsed)
   const drawerRef = useRef<HTMLElement>(null)
-  const handleMouseEnter = useCallback(() => setCollapsed(false), [])
-  // Keep the rail open while a keyboard user is still inside it.
-  const handleMouseLeave = useCallback((e: React.MouseEvent<HTMLElement>) => {
-    const active = document.activeElement
-    if (!(active && e.currentTarget.contains(active) && active.matches(':focus-visible'))) setCollapsed(true)
-  }, [])
-  // Mouse clicks focus a link too; only keyboard focus (:focus-visible) expands the rail.
-  const handleFocus = useCallback((e: FocusEvent<HTMLElement>) => {
-    if (e.target.matches(':focus-visible')) setCollapsed(false)
-  }, [])
-  const handleBlur = useCallback((e: FocusEvent<HTMLElement>) => {
-    if (!e.currentTarget.contains(e.relatedTarget)) setCollapsed(true)
+
+  const toggle = useCallback(() => {
+    setCollapsed((was) => {
+      writeCollapsed(!was)
+      return !was
+    })
   }, [])
 
-  // Each persona sees only its own pages, its own desk first.
-  const pages = pagesForPersona(persona)
-  const primary = pages.filter((page) => page.group === 'primary')
-  const more = pages.filter((page) => page.group === 'more')
-
-  // Lock body scroll while mobile drawer is open
+  // Lock body scroll while the drawer is open.
   useEffect(() => {
     if (!mobileOpen) return
     const original = document.body.style.overflow
@@ -202,10 +420,11 @@ export function AppSidebar({ mobileOpen = false, onMobileClose }: AppSidebarProp
   useEffect(() => {
     if (!mobileOpen) return
     const returnTo = document.activeElement as HTMLElement | null
-    const items = () => [...(drawerRef.current?.querySelectorAll<HTMLElement>('a[href], button') ?? [])]
+    const items = () => [...(drawerRef.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])') ?? [])]
     items()[0]?.focus()
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onMobileClose?.()
+      // A menu or dialog inside the drawer takes its own Escape first.
+      if (e.key === 'Escape' && !e.defaultPrevented) onMobileClose?.()
       if (e.key !== 'Tab') return
       const list = items()
       const first = list[0]
@@ -226,106 +445,48 @@ export function AppSidebar({ mobileOpen = false, onMobileClose }: AppSidebarProp
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mobileOpen])
 
-  // Close mobile drawer on route change
+  // Close the drawer on route change.
   useEffect(() => {
     if (mobileOpen && onMobileClose) onMobileClose()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname])
 
-  return (
-    <>
-      {/* Desktop sidebar (hover-collapse, lg+ only) */}
-      <aside
+  if (desktop) {
+    const width = collapsed ? SIDEBAR_COLLAPSED : SIDEBAR_EXPANDED
+    return (
+      <motion.aside
         data-sidebar
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
-        onFocus={handleFocus}
-        onBlur={handleBlur}
-        style={{ width: collapsed ? SIDEBAR_COLLAPSED : SIDEBAR_EXPANDED }}
-        className="group/sidebar fixed inset-y-0 left-0 z-[60] hidden flex-col overflow-hidden border-r border-border bg-sidebar lg:flex"
+        data-state={collapsed ? 'collapsed' : 'expanded'}
+        aria-label="Sidebar"
+        initial={false}
+        animate={{ width }}
+        transition={{ duration: reduce ? 0 : 0.24, ease: EASE_IN_OUT }}
+        style={{ width }}
+        className="h-full shrink-0 overflow-hidden rounded-v2-xl bg-v2-sidebar shadow-v2-shell"
       >
-        {/* Logo */}
-        <div className="sidebar-logo-divider flex h-14 shrink-0 items-center gap-3 px-[18px]">
-          <Link to="/" className="flex shrink-0 items-center gap-2 transition-opacity hover:opacity-80">
-            <MortarMark className="text-foreground" />
-          </Link>
-          <span className="whitespace-nowrap font-heading text-sm font-semibold tracking-tight opacity-0 transition-opacity duration-150 group-hover/sidebar:opacity-100 group-has-[:focus-visible]/sidebar:opacity-100">
-            Mortar
-          </span>
-        </div>
+        <SidebarBody expanded={!collapsed} onToggle={toggle} />
+      </motion.aside>
+    )
+  }
 
-        {/* Nav items */}
-        <nav className="flex-1 space-y-1.5 overflow-x-hidden overflow-y-auto px-2 py-3">
-          <NavGroup group="primary" pages={primary} pathname={pathname} />
-          <NavGroup group="more" pages={more} pathname={pathname} />
-        </nav>
-
-        {/* Collapse indicator */}
-        <div className="w-16 shrink-0 py-3">
-          <div className="flex items-center justify-center text-muted-foreground">
-            <ChevronLeft
-              className="h-4 w-4 transition-transform duration-150 ease-in-out"
-              style={{ transform: collapsed ? 'rotate(180deg)' : 'rotate(0deg)' }}
-            />
-          </div>
-        </div>
+  return (
+    <div
+      className={`fixed inset-0 z-[70] ${mobileOpen ? '' : 'pointer-events-none'}`}
+      aria-hidden={!mobileOpen}
+      inert={!mobileOpen}
+    >
+      <div onClick={onMobileClose} className="sidebar-scrim drawer-scrim" data-open={mobileOpen} />
+      <aside
+        ref={drawerRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Navigation"
+        className={`relative h-full w-[264px] max-w-[85vw] overflow-hidden bg-v2-sidebar shadow-v2-overlay transition-transform duration-[var(--motion-slow)] ease-out ${
+          mobileOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        {mobileOpen && <SidebarBody expanded withAsk={false} onClose={onMobileClose} onNavigate={onMobileClose} />}
       </aside>
-
-      {/* Scrim: dims everything under the expanded desktop sidebar */}
-      <div className="sidebar-scrim" data-open={!collapsed} />
-
-      {/* Mobile drawer (slide-in from left, always expanded labels) */}
-      <div
-        className={`fixed inset-0 z-[70] lg:hidden ${mobileOpen ? '' : 'pointer-events-none'}`}
-        aria-hidden={!mobileOpen}
-        inert={!mobileOpen}
-      >
-        {/* Backdrop: same scrim look as the desktop sidebar's, but clickable */}
-        <div onClick={onMobileClose} className="sidebar-scrim drawer-scrim" data-open={mobileOpen} />
-        {/* Drawer panel */}
-        <aside
-          ref={drawerRef}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Navigation"
-          className={`relative flex h-full w-64 max-w-[80vw] flex-col overflow-hidden border-r border-border bg-sidebar shadow-[var(--shadow-overlay)] transition-transform duration-200 ease-out ${
-            mobileOpen ? 'translate-x-0' : '-translate-x-full'
-          }`}
-        >
-          {/* Logo + close */}
-          <div className="sidebar-logo-divider flex h-14 shrink-0 items-center justify-between gap-3 px-[18px]">
-            <Link
-              to="/"
-              onClick={onMobileClose}
-              className="flex shrink-0 items-center gap-2 transition-opacity hover:opacity-80"
-            >
-              <MortarMark className="text-foreground" />
-              <span className="whitespace-nowrap font-heading text-sm font-semibold tracking-tight">Mortar</span>
-            </Link>
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label="Close menu"
-                    onClick={onMobileClose}
-                    className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent>Close Menu</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-          </div>
-
-          {/* Nav items */}
-          <nav className="flex-1 space-y-1.5 overflow-x-hidden overflow-y-auto px-2 py-3">
-            <NavGroup group="primary" pages={primary} pathname={pathname} alwaysExpanded onNavigate={onMobileClose} />
-            <NavGroup group="more" pages={more} pathname={pathname} alwaysExpanded onNavigate={onMobileClose} />
-          </nav>
-        </aside>
-      </div>
-    </>
+    </div>
   )
 }

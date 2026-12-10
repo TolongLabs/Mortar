@@ -21,6 +21,7 @@ import { modelTarget, readAiBaseUrl, readAiProvider, type AiSettings } from './a
 import { DbJevCache } from './jev'
 import { readMcpOptions } from './mcp'
 import { staticHandler } from './static'
+import { readChannelWebhookUrl } from './summary'
 import { error, isResetEnabled } from './util'
 
 const databaseUrl = process.env.DATABASE_URL
@@ -136,6 +137,15 @@ try {
 }
 console.log(mcp ? `mcp: on, as profile ${mcp.profile.id}` : 'mcp: off')
 
+let channelWebhookUrl: ReturnType<typeof readChannelWebhookUrl>
+try {
+  channelWebhookUrl = readChannelWebhookUrl(process.env.MORTAR_CHANNEL_WEBHOOK_URL || undefined)
+} catch (e) {
+  console.error(e instanceof Error ? e.message : String(e))
+  process.exit(1)
+}
+console.log(channelWebhookUrl ? 'channel summary: on' : 'channel summary: off')
+
 const app = createApp({
   db,
   jev,
@@ -145,6 +155,7 @@ const app = createApp({
   jevLastError: () => jevLastError,
   resetEnabled,
   mcp,
+  channelWebhookUrl,
   // Render sets RENDER_GIT_COMMIT on every deploy, so a merge can be seen to be live.
   commit: process.env.RENDER_GIT_COMMIT || null,
   // With no provider configured the Ask route answers 503 and the panel falls

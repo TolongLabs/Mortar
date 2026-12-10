@@ -1,6 +1,7 @@
 import type { Dataset, IsoDate } from '../types'
 import { deriveCase, groupBy } from './cases'
 import { HORIZON_DAYS } from './constants'
+import { addDays } from './dates'
 
 /**
  * One intake cohort's recorded result: every booking made between `from` and
@@ -60,4 +61,12 @@ export function cohortResult(data: Dataset, from: IsoDate, to: IsoDate, asOf: Is
   }
   result.rate = result.enrolled > 0 ? result.signedByDay30 / result.enrolled : null
   return result
+}
+
+/**
+ * The intake Conversion And Turnaround opens on: the four weeks ending 30 days
+ * before `asOf`, so every booking in it has had its full 30 days.
+ */
+export function defaultCohortWindow(asOf: IsoDate): { from: IsoDate; to: IsoDate } {
+  return { from: addDays(asOf, -(HORIZON_DAYS + 27)), to: addDays(asOf, -HORIZON_DAYS) }
 }

@@ -3,6 +3,7 @@
  * fires, marks it `N Reading(s) To Review`, and keeps the stalled figures about stalled bookings only.
  */
 import { cleanup, render, screen, within } from '@testing-library/react'
+import { ThemeProvider } from '@/hooks/useTheme'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CaseSummary, Snapshot } from '@mortar/core'
@@ -74,10 +75,12 @@ const extraction = (messageId: string) => ({
 
 function renderPage() {
   return render(
-    <MemoryRouter>
-      <PersonaProvider>
-        <ChasePage />
-      </PersonaProvider>
+    <MemoryRouter initialEntries={['/chase?view=all']}>
+      <ThemeProvider>
+        <PersonaProvider>
+          <ChasePage />
+        </PersonaProvider>
+      </ThemeProvider>
     </MemoryRouter>
   )
 }
