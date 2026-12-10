@@ -22,16 +22,16 @@ Booking-scoped endpoints evaluate `canAccessBooking` (`packages/core/src/profile
 
 ### Session and system
 
-| Method   | Path             | Who may call   | Request         | Response                                                       |
-| -------- | ---------------- | -------------- | --------------- | -------------------------------------------------------------- |
-| `GET`    | `/api/session`   | Any caller     | None            | `{ profile, profiles }`                                        |
-| `POST`   | `/api/session`   | Any caller     | `{ profileId }` | `{ profile }` and sets `mortar_session` cookie                 |
-| `DELETE` | `/api/session`   | Any caller     | None            | `204` empty body and clears `mortar_session` cookie            |
-| `GET`    | `/api/health`    | Any caller     | None            | `{ ok, db, jev, assistant, jevAnswers, jevLastError, commit }` |
-| `GET`    | `/api/snapshot`  | Signed-in user | None            | `Snapshot` scoped to `profile`                                 |
-| `GET`    | `/api/settings`  | Signed-in user | None            | `{ settings }` (`ProjectSettings`)                             |
-| `PUT`    | `/api/settings`  | Manager        | `{ settings }`  | `{ settings }`                                                 |
-| `GET`    | `/api/inventory` | Signed-in user | None            | `{ held: { project, unit }[] }`                                |
+| Method   | Path             | Who may call   | Request         | Response                                                                   |
+| -------- | ---------------- | -------------- | --------------- | -------------------------------------------------------------------------- |
+| `GET`    | `/api/session`   | Any caller     | None            | `{ profile, profiles }`                                                    |
+| `POST`   | `/api/session`   | Any caller     | `{ profileId }` | `{ profile }` and sets `mortar_session` cookie                             |
+| `DELETE` | `/api/session`   | Any caller     | None            | `204` empty body and clears `mortar_session` cookie                        |
+| `GET`    | `/api/health`    | Any caller     | None            | `{ ok, db, jev, assistant, aiProvider, jevAnswers, jevLastError, commit }` |
+| `GET`    | `/api/snapshot`  | Signed-in user | None            | `Snapshot` scoped to `profile`                                             |
+| `GET`    | `/api/settings`  | Signed-in user | None            | `{ settings }` (`ProjectSettings`)                                         |
+| `PUT`    | `/api/settings`  | Manager        | `{ settings }`  | `{ settings }`                                                             |
+| `GET`    | `/api/inventory` | Signed-in user | None            | `{ held: { project, unit }[] }`                                            |
 
 ### Assistant
 

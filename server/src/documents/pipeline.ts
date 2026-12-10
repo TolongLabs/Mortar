@@ -5,6 +5,7 @@
  * `auto`; anything the AI helped read is passed with `ai: true`, so it can only
  * ever become a proposal a person confirms.
  */
+import { modelTarget, type AiSettings } from '../assistant/model'
 import {
   REFERENCE_DATE,
   canUndo,
@@ -38,7 +39,7 @@ const UNDO_WINDOW_MS = 24 * 60 * 60 * 1000
 
 export interface PipelineDeps {
   db: Database
-  assistant?: { apiKey: string | null; model?: string; timeoutMs?: number; fetchImpl?: typeof fetch }
+  assistant?: AiSettings
   occurredAtFor(occurredOn: IsoDate | null, now: IsoDateTime, onRecord: CaseEvent[]): IsoDateTime
 }
 
@@ -116,7 +117,7 @@ export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
     let reading = readDocument(text)
     let usedAi = false
     const sure = reading.docType?.confidence === 'high' && reading.ics.some((i) => i.confidence === 'high')
-    if (!sure && deps.assistant?.apiKey) {
+    if (!sure && modelTarget(deps.assistant)) {
       const known: KnownValue[] = visible.flatMap(({ booking: { buyer } }) => [
         { kind: 'name' as const, value: buyer.name },
         { kind: 'ic' as const, value: buyer.ic },

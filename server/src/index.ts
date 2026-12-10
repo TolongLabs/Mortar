@@ -17,6 +17,7 @@ import { createJevService, createProxySystemOne } from '@mortar/jev'
 import { createDatabase } from '../db/index'
 import { addDemoData, applySchema, deleteDemoData } from '../db/reset'
 import { createApp, serveWith, withSecurityHeaders } from './app'
+import { modelTarget, readAiBaseUrl, readAiProvider, type AiSettings } from './assistant/model'
 import { DbJevCache } from './jev'
 import { readMcpOptions } from './mcp'
 import { staticHandler } from './static'
@@ -91,6 +92,35 @@ if (typesafeKey) {
   console.log('jev: cache-only mode (no TYPESAFE_API_KEY or JEV_PROXY_URL set)')
 }
 
+// Ask Mortar AI and the document AI backup: Gemini unless `AI_PROVIDER` says
+// otherwise. `AI_*` wins over the older `GEMINI_*` names, which keep working.
+// The key and the address reach the model call and nothing else: not the
+// browser, not the log, not `/api/health`. `||`, not `??`, because
+// .env.example ships these empty. A bad provider name or an address that is
+// not https (or http on localhost) stops the server here, before it serves.
+let ai: AiSettings
+try {
+  const provider = readAiProvider(process.env.AI_PROVIDER)
+  ai =
+    provider === 'openai-compatible'
+      ? {
+          provider,
+          apiKey: process.env.AI_API_KEY || null,
+          model: process.env.AI_MODEL || undefined,
+          baseUrl: process.env.AI_BASE_URL ? readAiBaseUrl(process.env.AI_BASE_URL) : undefined
+        }
+      : {
+          provider,
+          apiKey: process.env.AI_API_KEY || process.env.GEMINI_API_KEY || null,
+          model: process.env.AI_MODEL || process.env.GEMINI_MODEL || undefined
+        }
+} catch (e) {
+  console.error(e instanceof Error ? e.message : String(e))
+  process.exit(1)
+}
+const aiTarget = modelTarget(ai)
+console.log(aiTarget ? `ai: ${aiTarget.provider} (model ${aiTarget.model})` : `ai: ${ai.provider} not configured`)
+
 // The read-only agent door at /api/mcp. Off unless MORTAR_MCP_TOKEN is set; the
 // token reaches the route's comparison and nothing else, never the log.
 let mcp: ReturnType<typeof readMcpOptions>
@@ -117,14 +147,9 @@ const app = createApp({
   mcp,
   // Render sets RENDER_GIT_COMMIT on every deploy, so a merge can be seen to be live.
   commit: process.env.RENDER_GIT_COMMIT || null,
-  // The Ask panel's model. With no key the route answers 503 and the panel falls
-  // back to its scripted answers, so the server still serves every desk. The
-  // key reaches this call and nothing else: not the browser, not the log.
-  // `||`, not `??`, because .env.example ships GEMINI_MODEL empty.
-  assistant: {
-    apiKey: process.env.GEMINI_API_KEY || null,
-    model: process.env.GEMINI_MODEL || undefined
-  }
+  // With no provider configured the Ask route answers 503 and the panel falls
+  // back to its scripted answers, so the server still serves every desk.
+  assistant: ai
 })
 // Unlinked documents go 72 h after upload; the document routes also purge on each call.
 const purgeDocuments = () =>

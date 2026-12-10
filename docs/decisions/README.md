@@ -61,7 +61,7 @@ Every record follows [`template.md`](template.md).
 | [0015](0015-weekly-forecast-rates-live-cases.md)   | Historical forecast rates refresh weekly while current case state stays live                                                                       | Data     |
 | [0016](0016-single-forecast-and-history-reach.md)  | Every surface reads one forecast calculation, counts open cases for stalls and live cases for forecasts, and gates cohort reports on history reach | Data     |
 | [0017](0017-snapshot-cache-invalidation.md)        | Database snapshots are cached until a write or explicit invalidation clears them                                                                   | Data     |
-| [0018](0018-separate-jev-and-gemini.md)            | Mortar AI keeps Jev classification separate from Gemini question answering                                                                         | AI       |
+| [0018](0018-separate-jev-and-gemini.md)            | Mortar AI keeps Jev classification separate from question answering, on a swappable provider                                                       | AI       |
 | [0019](0019-ask-mortar-ai-read-only-tools.md)      | Ask Mortar AI reads the snapshot through five read-only tools and falls back to scripted answers                                                   | AI       |
 | [0020](0020-rule-based-default-next-step.md)       | Rule-based ball-in-court logic supplies the default next step when Jev disagrees                                                                   | AI       |
 | [0021](0021-validated-playbooks-and-coverage.md)   | Playbook guidance requires a named reviewer, and question matching gates on query coverage                                                         | AI       |

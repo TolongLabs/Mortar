@@ -3,7 +3,7 @@
 These hold everywhere, from the first line of code.
 
 - **Synthetic data only.** No real buyer name, IC number, phone number or financial statement in code, fixtures, screenshots, logs or issues. Identity numbers use `000000-00-XXXX` and phone numbers `+60 00-000 XXXX`.
-- **Server keys never reach the browser.** `GEMINI_API_KEY`, `TYPESAFE_API_KEY` and `DATABASE_URL` are read by the Bun server only. No secret sits in a `VITE_*` variable.
+- **Server keys never reach the browser.** `GEMINI_API_KEY`, `AI_API_KEY`, `TYPESAFE_API_KEY` and `DATABASE_URL` are read by the Bun server only. No secret sits in a `VITE_*` variable.
 - **The signed session cookie alone decides access.** `X-Mortar-Profile` is only compared against it. A protected route with no session fails closed.
 - **The MCP token opens one read-only door.** `/api/mcp` exists only when `MORTAR_MCP_TOKEN` is set, takes it as a bearer token, serves only the assistant's read-only tools, and runs every call as the one profile `MORTAR_MCP_PROFILE` names. No other route accepts the token, and it never appears in a response, an error, a log or `/api/health`.
 - **Access derives from confirmed case data,** through `scopeSnapshot` and `currentCaseAssignee`, never from an AI suggestion or a law firm's name.
