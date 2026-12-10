@@ -1,0 +1,555 @@
+Node: 148:19910 (Content Shell of 148:19819 Overview · Manager)
+
+=== CODE ===
+const assetPathPrefix = "https://www.figma.com/api/mcp/asset/337bcf5c-1fd5-4c5b-a714-42e6a4cd0aa6";
+const imgPersonNurulAina = `${assetPathPrefix}/18cc8e4f7227bdd9.png`;
+const imgPersonTanMeiLing = `${assetPathPrefix}/d60823f503237761.png`;
+const imgPersonArvindRaj = `${assetPathPrefix}/50fdd42a1d14da9d.png`;
+const imgDot = `${assetPathPrefix}/8aa8f6c02f4400ea.svg`;
+const imgV2HeroCard = `${assetPathPrefix}/bce693c1cafa316f.png`;
+const imgTrailingIcon = `${assetPathPrefix}/208bff8bb9f4b3a5.svg`;
+const imgV2IconChevronRight = `${assetPathPrefix}/68c3a3865c93bb25.svg`;
+const imgSparkles = `${assetPathPrefix}/f51290408a76898e.svg`;
+
+type V2AvatarPhotoProps = {
+  className?: string;
+  person?: "Nurul Aina" | "Tan Mei Ling" | "Arvind Raj";
+};
+
+function V2AvatarPhoto({ className, person = "Nurul Aina" }: V2AvatarPhotoProps) {
+  const isArvindRaj = person === "Arvind Raj";
+  const isTanMeiLing = person === "Tan Mei Ling";
+  return (
+    <div className={className || "border-2 border-[var(--bg\\/surface,white)] border-solid overflow-clip relative rounded-[999px] size-[48px]"} id={isArvindRaj ? "node-138_2713" : isTanMeiLing ? "node-138_2712" : "node-138_2710"}>
+      <div aria-hidden className="absolute inset-0 pointer-events-none rounded-[999px]">
+        <div className={`absolute inset-0 rounded-[999px] ${isArvindRaj ? String.raw`bg-[var(--role\/legal\/bg,#ece7fb)]` : isTanMeiLing ? String.raw`bg-[var(--role\/loan\/bg,#eef0d5)]` : String.raw`bg-[var(--role\/sales\/bg,#ddf2ee)]`}`} />
+        <div className="absolute inset-0 overflow-hidden rounded-[999px]">
+          <img alt="" className="absolute left-[-8.14%] max-w-none size-[116.28%] top-[-4.65%]" src={isArvindRaj ? imgPersonArvindRaj : isTanMeiLing ? imgPersonTanMeiLing : imgPersonNurulAina} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+type V2StatusPillProps = {
+  className?: string;
+  dot?: boolean;
+  label?: string;
+  tone?: "Warning";
+};
+
+function V2StatusPill({ className, dot = true, label = "On Track", tone = "Warning" }: V2StatusPillProps) {
+  return (
+    <div className={className || "bg-[var(--status\\/warning\\/bg,#fcefd6)] content-stretch flex gap-[var(--space\\/1-5,6px)] h-[24px] items-center justify-center px-[var(--space\\/2,8px)] relative rounded-[var(--radius\\/full,999px)]"} data-node-id="127:659">
+      {dot && (
+        <div className="relative shrink-0 size-[6px]" data-node-id="127:660" data-name="Dot">
+          <img alt="" className="absolute block inset-0 max-w-none size-full" src={imgDot} />
+        </div>
+      )}
+      <p className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[16px] not-italic relative shrink-0 text-[12px] text-[color:var(--status\/warning\/fg,#8a5a06)] whitespace-nowrap" data-node-id="127:661">
+        {label}
+      </p>
+    </div>
+  );
+}
+
+type V2CheckboxProps = {
+  className?: string;
+  label?: string;
+  showLabel?: boolean;
+  state?: "Unchecked";
+};
+
+function V2Checkbox({ className, label = "Label", showLabel = true, state = "Unchecked" }: V2CheckboxProps) {
+  return (
+    <div className={className || "content-stretch flex gap-[var(--space\\/2,8px)] items-center relative"} data-node-id="127:2218">
+      <div className="bg-[var(--bg\/surface,white)] border border-[var(--border\/strong,#d6d6db)] border-solid content-stretch flex items-center justify-center relative rounded-[var(--radius\/xs,6px)] shrink-0 size-[18px]" data-node-id="127:2219" data-name="Box" />
+      {showLabel && (
+        <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[22px] not-italic relative shrink-0 text-[15px] text-[color:var(--text\/primary,#1b1a1f)] tracking-[-0.075px] whitespace-nowrap" data-node-id="127:2223">
+          {label}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export default function ContentShell() {
+  return (
+    <div className="bg-[var(--bg\/shell,#f3f3f5)] content-stretch flex flex-col gap-[var(--space\/8,32px)] items-start overflow-clip pb-[var(--space\/12,48px)] pt-[var(--space\/2,8px)] px-[var(--space\/2,8px)] relative rounded-[var(--radius\/xl,28px)] shadow-[0px_1px_2px_0px_#0f0f1408] size-full" data-node-id="148:19910" data-name="Content Shell">
+      <div className="bg-[var(--bg\/inverse,#1b1a1f)] h-[200px] overflow-clip relative rounded-[var(--radius\/lg,20px)] shrink-0 w-full" data-node-id="148:19911" data-name="v2/Hero Card">
+        <img alt="" className="absolute inset-0 max-w-none object-cover pointer-events-none size-full" src={imgV2HeroCard} />
+        <div className="absolute inset-0 opacity-70" data-node-id="I148:19911;145:2392" style={{ backgroundImage: "linear-gradient(7.469945030603142deg, rgba(13, 15, 23, 0.62) 21.429%, rgba(13, 15, 23, 0.18) 60.714%, rgba(13, 15, 23, 0) 92.857%)" }} data-name="Scrim" />
+        <div className="[word-break:break-word] absolute content-stretch flex h-[20px] items-center justify-between left-[28px] not-italic overflow-clip right-[28px] text-[color:var(--text\/on-image-muted,#ffffffc7)] top-[24px] whitespace-nowrap" data-node-id="I148:19911;145:2393" data-name="Top Row">
+          <p className="font-['Inter:Light'] font-light leading-[20px] relative shrink-0 text-[15px]" data-node-id="I148:19911;145:2394">
+            01
+          </p>
+          <p className="font-['Inter:Regular'] font-normal leading-[18px] relative shrink-0 text-[13px]" data-node-id="I148:19911;145:2395">
+            Good morning, Robert. 14 cases wait on a decision from you today.
+          </p>
+        </div>
+        <div className="absolute bottom-[28px] content-stretch flex items-end justify-between left-[28px] overflow-clip right-[28px]" data-node-id="I148:19911;145:2396" data-name="Bottom Row">
+          <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[72px] not-italic relative shrink-0 text-[64px] text-[color:var(--text\/on-image,white)] tracking-[-3.2px] whitespace-nowrap" data-node-id="I148:19911;145:2397">
+            Overview
+          </p>
+          <div className="content-stretch flex gap-[var(--space\/3,12px)] items-center overflow-clip relative shrink-0" data-node-id="I148:19911;145:2398" data-name="Info">
+            <div className="flex flex-row items-center self-stretch" data-node-id="I148:19911;145:2401">
+              <div className="[word-break:break-word] content-stretch flex gap-[var(--space\/6,24px)] h-full items-end not-italic overflow-clip relative shrink-0 whitespace-nowrap" data-name="Stats">
+                <div className="content-stretch flex flex-col items-start overflow-clip relative shrink-0" data-node-id="I148:19911;145:2402" data-name="Stat 1">
+                  <p className="font-['Inter:Medium'] font-medium leading-[24px] relative shrink-0 text-[17px] text-[color:var(--text\/on-image,white)] tracking-[-0.17px]" data-node-id="I148:19911;145:2403">
+                    15
+                  </p>
+                  <p className="font-['Inter:Regular'] font-normal leading-[16px] relative shrink-0 text-[12px] text-[color:var(--text\/on-image-muted,#ffffffc7)]" data-node-id="I148:19911;145:2404">
+                    overdue cases
+                  </p>
+                </div>
+                <div className="content-stretch flex flex-col items-start overflow-clip relative shrink-0" data-node-id="I148:19911;145:2405" data-name="Stat 2">
+                  <p className="font-['Inter:Medium'] font-medium leading-[24px] relative shrink-0 text-[17px] text-[color:var(--text\/on-image,white)] tracking-[-0.17px]" data-node-id="I148:19911;145:2406">
+                    1
+                  </p>
+                  <p className="font-['Inter:Regular'] font-normal leading-[16px] relative shrink-0 text-[12px] text-[color:var(--text\/on-image-muted,#ffffffc7)]" data-node-id="I148:19911;145:2407">
+                    awaiting reply
+                  </p>
+                </div>
+                <div className="content-stretch flex flex-col items-start overflow-clip relative shrink-0" data-node-id="I148:19911;145:2408" data-name="Stat 3">
+                  <p className="font-['Inter:Medium'] font-medium leading-[24px] relative shrink-0 text-[17px] text-[color:var(--text\/on-image,white)] tracking-[-0.17px]" data-node-id="I148:19911;145:2409">
+                    14
+                  </p>
+                  <p className="font-['Inter:Regular'] font-normal leading-[16px] relative shrink-0 text-[12px] text-[color:var(--text\/on-image-muted,#ffffffc7)]" data-node-id="I148:19911;145:2410">
+                    decisions
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div className="bg-[var(--bg\/accent,#fd754d)] content-stretch flex gap-[var(--space\/2,8px)] h-[32px] items-center justify-center px-[var(--space\/3,12px)] relative rounded-[var(--radius\/full,999px)] shrink-0" data-node-id="I148:19911;145:2411" data-name="Primary Action">
+              <p className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[16px] not-italic relative shrink-0 text-[12px] text-[color:var(--text\/on-accent,white)] whitespace-nowrap" data-node-id="I148:19911;145:2411;127:794">
+                Open My Queue
+              </p>
+              <div className="relative shrink-0 size-[16px]" data-node-id="I148:19911;145:2411;127:795" data-name="Trailing Icon">
+                <img alt="" className="absolute block inset-0 max-w-none size-full" src={imgTrailingIcon} />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="content-stretch flex flex-[1_0_0] flex-col gap-[var(--space\/4,16px)] items-start min-h-px px-[var(--space\/6,24px)] relative w-full" data-node-id="148:19940" data-name="Section · Bento">
+        <div className="bg-[var(--bg\/surface,white)] border border-[var(--border\/hairline,#e7e7ea)] border-solid content-stretch drop-shadow-[0px_1px_1px_#0f0f1408] flex items-start relative rounded-[var(--radius\/lg,20px)] shrink-0 w-full" data-node-id="148:19941" data-name="v2/KPI Strip">
+          <div className="content-stretch flex flex-[1_0_0] flex-col gap-[var(--space\/2,8px)] items-start min-w-px p-[var(--space\/6,24px)] relative" data-node-id="I148:19941;127:2076" data-name="KPI Cell 1">
+            <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[18px] not-italic relative shrink-0 text-[13px] text-[color:var(--text\/muted,#7a7980)] whitespace-nowrap" data-node-id="I148:19941;127:2076;127:1992">
+              Open Bookings
+            </p>
+            <div className="content-stretch flex items-center justify-between overflow-clip relative shrink-0 w-full" data-node-id="I148:19941;127:2076;127:1993" data-name="Figure Row">
+              <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[34px] not-italic relative shrink-0 text-[30px] text-[color:var(--text\/primary,#1b1a1f)] tracking-[-1.2px] whitespace-nowrap" data-node-id="I148:19941;127:2076;127:1994">
+                59
+              </p>
+            </div>
+          </div>
+          <div className="bg-[var(--border\/hairline,#e7e7ea)] relative self-stretch shrink-0 w-px" data-node-id="I148:19941;127:2096" data-name="Divider" />
+          <div className="content-stretch flex flex-[1_0_0] flex-col gap-[var(--space\/2,8px)] items-start min-w-px p-[var(--space\/6,24px)] relative" data-node-id="I148:19941;127:2097" data-name="KPI Cell 2">
+            <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[18px] not-italic relative shrink-0 text-[13px] text-[color:var(--text\/muted,#7a7980)] whitespace-nowrap" data-node-id="I148:19941;127:2097;127:2032">
+              Stalled Booking Value
+            </p>
+            <div className="content-stretch flex items-center justify-between overflow-clip relative shrink-0 w-full" data-node-id="I148:19941;127:2097;127:2033" data-name="Figure Row">
+              <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[34px] not-italic relative shrink-0 text-[30px] text-[color:var(--text\/primary,#1b1a1f)] tracking-[-1.2px] whitespace-nowrap" data-node-id="I148:19941;127:2097;127:2034">
+                RM 18.0m
+              </p>
+            </div>
+          </div>
+          <div className="bg-[var(--border\/hairline,#e7e7ea)] relative self-stretch shrink-0 w-px" data-node-id="I148:19941;127:2136" data-name="Divider" />
+          <div className="content-stretch flex flex-[1_0_0] flex-col gap-[var(--space\/2,8px)] items-start min-w-px p-[var(--space\/6,24px)] relative" data-node-id="I148:19941;127:2137" data-name="KPI Cell 3">
+            <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[18px] not-italic relative shrink-0 text-[13px] text-[color:var(--text\/muted,#7a7980)] whitespace-nowrap" data-node-id="I148:19941;127:2137;127:2052">
+              Expected SPAs By Day 30
+            </p>
+            <div className="content-stretch flex items-center justify-between overflow-clip relative shrink-0 w-full" data-node-id="I148:19941;127:2137;127:2053" data-name="Figure Row">
+              <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[34px] not-italic relative shrink-0 text-[30px] text-[color:var(--text\/primary,#1b1a1f)] tracking-[-1.2px] whitespace-nowrap" data-node-id="I148:19941;127:2137;127:2054">
+                21
+              </p>
+            </div>
+          </div>
+          <div className="bg-[var(--border\/hairline,#e7e7ea)] relative self-stretch shrink-0 w-px" data-node-id="I148:19941;127:2176" data-name="Divider" />
+          <div className="content-stretch flex flex-[1_0_0] flex-col gap-[var(--space\/2,8px)] items-start min-w-px p-[var(--space\/6,24px)] relative" data-node-id="I148:19941;127:2177" data-name="KPI Cell 4">
+            <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[18px] not-italic relative shrink-0 text-[13px] text-[color:var(--text\/muted,#7a7980)] whitespace-nowrap" data-node-id="I148:19941;127:2177;127:2012">
+              Median Booking To Signing
+            </p>
+            <div className="content-stretch flex items-center justify-between overflow-clip relative shrink-0 w-full" data-node-id="I148:19941;127:2177;127:2013" data-name="Figure Row">
+              <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[34px] not-italic relative shrink-0 text-[30px] text-[color:var(--text\/primary,#1b1a1f)] tracking-[-1.2px] whitespace-nowrap" data-node-id="I148:19941;127:2177;127:2014">
+                22 d
+              </p>
+            </div>
+          </div>
+        </div>
+        <div className="content-stretch flex gap-[var(--space\/4,16px)] h-[202px] items-start relative shrink-0 w-full" data-node-id="148:20025" data-name="Bento Row 2">
+          <div className="flex-[1_0_0] h-[202px] min-w-px relative" data-node-id="170:14650" data-name="Widget · 30-Day SPA Rate">
+            <div className="absolute bg-[var(--bg\/tint-lavender,#ebe8f9)] border border-[var(--border\/hairline,#e7e7ea)] border-solid content-stretch drop-shadow-[0px_1px_1px_#0f0f1408] flex flex-col gap-[var(--space\/4,16px)] h-[202px] items-start left-0 p-[var(--space\/6,24px)] rounded-[var(--radius\/lg,20px)] top-0 w-[354.667px]" data-node-id="170:14651" data-name="v2/Widget Card">
+              <div className="content-stretch flex gap-[var(--space\/2,8px)] items-center overflow-clip relative shrink-0 w-full" data-node-id="I170:14651;136:2179" data-name="Header">
+                <p className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[24px] not-italic relative shrink-0 text-[17px] text-[color:var(--text\/primary,#1b1a1f)] tracking-[-0.17px] whitespace-nowrap" data-node-id="I170:14651;136:2180">
+                  30-Day SPA Rate
+                </p>
+                <div className="flex-[1_0_0] h-px min-w-px relative" data-node-id="I170:14651;136:2183" data-name="Spacer" />
+                <div className="content-stretch flex gap-[var(--space\/1,4px)] items-center overflow-clip relative shrink-0" data-node-id="I170:14651;136:2184" data-name="Link">
+                  <p className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[16px] not-italic relative shrink-0 text-[12px] text-[color:var(--text\/link,#5b4fc4)] whitespace-nowrap" data-node-id="I170:14651;136:2185">
+                    Open Forecast
+                  </p>
+                  <div className="relative shrink-0 size-[14px]" data-node-id="I170:14651;136:2186" data-name="v2/Icon/ChevronRight">
+                    <img alt="" className="absolute block inset-0 max-w-none size-full" src={imgV2IconChevronRight} />
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="[word-break:break-word] absolute content-stretch flex flex-col gap-[var(--space\/3,12px)] items-start left-[24px] overflow-clip top-[56px] w-[306.667px]" data-node-id="170:14662" data-name="Content">
+              <div className="content-stretch flex gap-[var(--space\/4,16px)] items-center overflow-clip relative shrink-0 w-full" data-node-id="170:14663" data-name="Rate">
+                <p className="font-['Inter:Regular'] font-normal leading-[44px] not-italic relative shrink-0 text-[40px] text-[color:var(--text\/primary,#1b1a1f)] tracking-[-1.6px] whitespace-nowrap" data-node-id="170:14664">
+                  44%
+                </p>
+                <div className="content-stretch flex flex-[1_0_0] flex-col gap-[var(--space\/0-5,2px)] items-start min-w-px overflow-clip relative" data-node-id="170:14665" data-name="Rate Note">
+                  <p className="font-['Inter:Medium'] font-medium leading-[20px] not-italic relative shrink-0 text-[14px] text-[color:var(--text\/primary,#1b1a1f)] tracking-[-0.07px] w-full" data-node-id="170:14666">
+                    Verified signed by day 30
+                  </p>
+                  <p className="font-['Newsreader:Regular'] font-normal leading-[22px] relative shrink-0 text-[15px] text-[color:var(--text\/secondary,#47464d)] w-full" data-node-id="170:14667">
+                    11 of 25 bookings made 23 Jul to 19 Aug.
+                  </p>
+                </div>
+              </div>
+              <div className="content-stretch flex gap-[var(--space\/6,24px)] items-start not-italic overflow-clip relative shrink-0 whitespace-nowrap" data-node-id="170:14668" data-name="Facts">
+                <div className="content-stretch flex flex-col items-start overflow-clip relative shrink-0" data-node-id="170:14669" data-name="Signed Later">
+                  <p className="font-['Inter:Regular'] font-normal leading-[16px] relative shrink-0 text-[12px] text-[color:var(--text\/muted,#7a7980)]" data-node-id="170:14670">
+                    Signed Later
+                  </p>
+                  <p className="font-['Inter:Medium'] font-medium leading-[24px] relative shrink-0 text-[17px] text-[color:var(--text\/primary,#1b1a1f)] tracking-[-0.17px]" data-node-id="170:14671">
+                    2
+                  </p>
+                </div>
+                <div className="content-stretch flex flex-col items-start overflow-clip relative shrink-0" data-node-id="170:14672" data-name="Exited">
+                  <p className="font-['Inter:Regular'] font-normal leading-[16px] relative shrink-0 text-[12px] text-[color:var(--text\/muted,#7a7980)]" data-node-id="170:14673">
+                    Exited
+                  </p>
+                  <p className="font-['Inter:Medium'] font-medium leading-[24px] relative shrink-0 text-[17px] text-[color:var(--text\/primary,#1b1a1f)] tracking-[-0.17px]" data-node-id="170:14674">
+                    6
+                  </p>
+                </div>
+                <div className="content-stretch flex flex-col items-start overflow-clip relative shrink-0" data-node-id="170:14675" data-name="Still Unsigned">
+                  <p className="font-['Inter:Regular'] font-normal leading-[16px] relative shrink-0 text-[12px] text-[color:var(--text\/muted,#7a7980)]" data-node-id="170:14676">
+                    Still Unsigned
+                  </p>
+                  <p className="font-['Inter:Medium'] font-medium leading-[24px] relative shrink-0 text-[17px] text-[color:var(--text\/primary,#1b1a1f)] tracking-[-0.17px]" data-node-id="170:14677">
+                    6
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className="flex-[1_0_0] h-full min-w-px relative" data-node-id="148:20054" data-name="Widget · Team Load">
+            <div className="absolute bg-[var(--bg\/surface,white)] border border-[var(--border\/hairline,#e7e7ea)] border-solid content-stretch drop-shadow-[0px_1px_1px_#0f0f1408] flex flex-col gap-[var(--space\/4,16px)] h-[202px] items-start left-0 p-[var(--space\/6,24px)] rounded-[var(--radius\/lg,20px)] top-0 w-[354.667px]" data-node-id="148:20055" data-name="v2/Widget Card">
+              <div className="content-stretch flex gap-[var(--space\/2,8px)] items-center overflow-clip relative shrink-0 w-full" data-node-id="I148:20055;136:2168" data-name="Header">
+                <p className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[24px] not-italic relative shrink-0 text-[17px] text-[color:var(--text\/primary,#1b1a1f)] tracking-[-0.17px] whitespace-nowrap" data-node-id="I148:20055;136:2169">
+                  Team Load
+                </p>
+                <div className="bg-[var(--bg\/surface-muted,#f4f4f6)] content-stretch flex items-start overflow-clip px-[var(--space\/2,8px)] py-[var(--space\/0-5,2px)] relative rounded-[var(--radius\/full,999px)] shrink-0" data-node-id="I148:20055;136:2170" data-name="Meta">
+                  <p className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[16px] not-italic relative shrink-0 text-[12px] text-[color:var(--text\/secondary,#47464d)] whitespace-nowrap" data-node-id="I148:20055;136:2171">
+                    Stalled
+                  </p>
+                </div>
+                <div className="flex-[1_0_0] h-px min-w-px relative" data-node-id="I148:20055;136:2172" data-name="Spacer" />
+                <div className="content-stretch flex gap-[var(--space\/1,4px)] items-center overflow-clip relative shrink-0" data-node-id="I148:20055;136:2173" data-name="Link">
+                  <p className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[16px] not-italic relative shrink-0 text-[12px] text-[color:var(--text\/link,#5b4fc4)] whitespace-nowrap" data-node-id="I148:20055;136:2174">
+                    Open Team
+                  </p>
+                  <div className="relative shrink-0 size-[14px]" data-node-id="I148:20055;136:2175" data-name="v2/Icon/ChevronRight">
+                    <img alt="" className="absolute block inset-0 max-w-none size-full" src={imgV2IconChevronRight} />
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="absolute content-stretch flex flex-col gap-[var(--space\/2,8px)] items-start left-[25px] top-[65px] w-[306.667px]" data-node-id="148:20066" data-name="Content">
+              <div className="content-stretch flex gap-[var(--space\/3,12px)] h-[24px] items-center relative shrink-0 w-full" data-node-id="148:20067" data-name="Bar Row">
+                <div className="content-stretch flex gap-[var(--space\/2,8px)] h-[24px] items-center relative shrink-0 w-[116px]" data-node-id="148:20068" data-name="Person">
+                  <V2AvatarPhoto className="border-2 border-[var(--bg\/surface,white)] border-solid relative rounded-[999px] shrink-0 size-[24px]" person="Tan Mei Ling" />
+                  <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[18px] not-italic relative shrink-0 text-[13px] text-[color:var(--text\/primary,#1b1a1f)] whitespace-nowrap" data-node-id="148:20070">
+                    Tan Mei Ling
+                  </p>
+                </div>
+                <div className="bg-[var(--data\/lavender-soft,#e4e0f7)] content-stretch flex flex-[1_0_0] h-[10px] items-start min-w-px overflow-clip relative rounded-[var(--radius\/full,999px)]" data-node-id="148:20071" data-name="Track">
+                  <div className="bg-[var(--data\/coral,#fd754d)] h-[10px] relative rounded-[var(--radius\/full,999px)] shrink-0 w-[134px]" data-node-id="148:20072" data-name="Fill" />
+                </div>
+                <p className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[20px] not-italic relative shrink-0 text-[14px] text-[color:var(--text\/primary,#1b1a1f)] text-right tracking-[-0.07px] w-[28px]" data-node-id="148:20073">
+                  22
+                </p>
+              </div>
+              <div className="content-stretch flex gap-[var(--space\/3,12px)] h-[24px] items-center relative shrink-0 w-full" data-node-id="148:20074" data-name="Bar Row">
+                <div className="content-stretch flex gap-[var(--space\/2,8px)] h-[24px] items-center relative shrink-0 w-[116px]" data-node-id="148:20075" data-name="Person">
+                  <V2AvatarPhoto className="border-2 border-[var(--bg\/surface,white)] border-solid relative rounded-[999px] shrink-0 size-[24px]" />
+                  <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[18px] not-italic relative shrink-0 text-[13px] text-[color:var(--text\/primary,#1b1a1f)] whitespace-nowrap" data-node-id="148:20077">
+                    Nurul Aina
+                  </p>
+                </div>
+                <div className="bg-[var(--data\/lavender-soft,#e4e0f7)] content-stretch flex flex-[1_0_0] h-[10px] items-start min-w-px overflow-clip relative rounded-[var(--radius\/full,999px)]" data-node-id="148:20078" data-name="Track">
+                  <div className="bg-[var(--data\/lavender,#c0b8e9)] h-[10px] relative rounded-[var(--radius\/full,999px)] shrink-0 w-[24px]" data-node-id="148:20079" data-name="Fill" />
+                </div>
+                <p className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[20px] not-italic relative shrink-0 text-[14px] text-[color:var(--text\/primary,#1b1a1f)] text-right tracking-[-0.07px] w-[28px]" data-node-id="148:20080">
+                  4
+                </p>
+              </div>
+              <div className="content-stretch flex gap-[var(--space\/3,12px)] h-[24px] items-center relative shrink-0 w-full" data-node-id="148:20081" data-name="Bar Row">
+                <div className="content-stretch flex gap-[var(--space\/2,8px)] h-[24px] items-center relative shrink-0 w-[116px]" data-node-id="148:20082" data-name="Person">
+                  <V2AvatarPhoto className="border-2 border-[var(--bg\/surface,white)] border-solid relative rounded-[999px] shrink-0 size-[24px]" person="Arvind Raj" />
+                  <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[18px] not-italic relative shrink-0 text-[13px] text-[color:var(--text\/primary,#1b1a1f)] whitespace-nowrap" data-node-id="148:20084">
+                    Arvind Raj
+                  </p>
+                </div>
+                <div className="bg-[var(--data\/lavender-soft,#e4e0f7)] content-stretch flex flex-[1_0_0] h-[10px] items-start min-w-px overflow-clip relative rounded-[var(--radius\/full,999px)]" data-node-id="148:20085" data-name="Track">
+                  <div className="bg-[var(--data\/lavender,#c0b8e9)] h-[10px] relative rounded-[var(--radius\/full,999px)] shrink-0 w-[18px]" data-node-id="148:20086" data-name="Fill" />
+                </div>
+                <p className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[20px] not-italic relative shrink-0 text-[14px] text-[color:var(--text\/primary,#1b1a1f)] text-right tracking-[-0.07px] w-[28px]" data-node-id="148:20087">
+                  3
+                </p>
+              </div>
+            </div>
+          </div>
+          <div className="flex-[1_0_0] h-[202px] min-w-px relative" data-node-id="170:14678" data-name="Widget · Legal Panel Load">
+            <div className="absolute bg-[var(--bg\/surface,white)] border border-[var(--border\/hairline,#e7e7ea)] border-solid content-stretch drop-shadow-[0px_1px_1px_#0f0f1408] flex flex-col gap-[var(--space\/4,16px)] h-[202px] items-start left-0 p-[var(--space\/6,24px)] rounded-[var(--radius\/lg,20px)] top-0 w-[354.667px]" data-node-id="170:14679" data-name="v2/Widget Card">
+              <div className="content-stretch flex gap-[var(--space\/2,8px)] items-center overflow-clip relative shrink-0 w-full" data-node-id="I170:14679;136:2168" data-name="Header">
+                <p className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[24px] not-italic relative shrink-0 text-[17px] text-[color:var(--text\/primary,#1b1a1f)] tracking-[-0.17px] whitespace-nowrap" data-node-id="I170:14679;136:2169">
+                  Legal Panel Load
+                </p>
+                <div className="bg-[var(--bg\/surface-muted,#f4f4f6)] content-stretch flex items-start overflow-clip px-[var(--space\/2,8px)] py-[var(--space\/0-5,2px)] relative rounded-[var(--radius\/full,999px)] shrink-0" data-node-id="I170:14679;136:2170" data-name="Meta">
+                  <p className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[16px] not-italic relative shrink-0 text-[12px] text-[color:var(--text\/secondary,#47464d)] whitespace-nowrap" data-node-id="I170:14679;136:2171">
+                    Awaiting SPA
+                  </p>
+                </div>
+                <div className="flex-[1_0_0] h-px min-w-px relative" data-node-id="I170:14679;136:2172" data-name="Spacer" />
+              </div>
+            </div>
+            <div className="absolute content-stretch flex flex-col gap-[var(--space\/1,4px)] items-start left-[24px] overflow-clip top-[56px] w-[306.667px]" data-node-id="170:14690" data-name="Content">
+              <div className="content-stretch flex gap-[var(--space\/3,12px)] items-center overflow-clip relative shrink-0 w-full" data-node-id="170:14691" data-name="Bar Row">
+                <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[18px] not-italic relative shrink-0 text-[13px] text-[color:var(--text\/primary,#1b1a1f)] w-[158px]" data-node-id="170:14692">{`Kuan & Teh Advocates`}</p>
+                <div className="bg-[var(--bg\/surface-muted,#f4f4f6)] content-stretch flex flex-[1_0_0] h-[10px] items-start min-w-px overflow-clip relative rounded-[var(--radius\/full,999px)]" data-node-id="170:14693" data-name="Track">
+                  <div className="bg-[var(--data\/coral,#fd754d)] h-[10px] relative rounded-[var(--radius\/full,999px)] shrink-0 w-[118.667px]" data-node-id="170:14694" data-name="Fill" />
+                </div>
+                <p className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[20px] not-italic relative shrink-0 text-[14px] text-[color:var(--text\/primary,#1b1a1f)] tracking-[-0.07px] whitespace-nowrap" data-node-id="170:14695">
+                  7
+                </p>
+              </div>
+              <div className="content-stretch flex gap-[var(--space\/3,12px)] items-center overflow-clip relative shrink-0 w-full" data-node-id="170:14696" data-name="Bar Row">
+                <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[18px] not-italic relative shrink-0 text-[13px] text-[color:var(--text\/primary,#1b1a1f)] w-[158px]" data-node-id="170:14697">
+                  Wong Rahman Chambers
+                </p>
+                <div className="bg-[var(--bg\/surface-muted,#f4f4f6)] content-stretch flex flex-[1_0_0] h-[10px] items-start min-w-px overflow-clip relative rounded-[var(--radius\/full,999px)]" data-node-id="170:14698" data-name="Track">
+                  <div className="bg-[var(--data\/lavender,#c0b8e9)] h-[10px] relative rounded-[var(--radius\/full,999px)] shrink-0 w-[50.857px]" data-node-id="170:14699" data-name="Fill" />
+                </div>
+                <p className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[20px] not-italic relative shrink-0 text-[14px] text-[color:var(--text\/primary,#1b1a1f)] tracking-[-0.07px] whitespace-nowrap" data-node-id="170:14700">
+                  3
+                </p>
+              </div>
+              <div className="content-stretch flex gap-[var(--space\/3,12px)] items-center overflow-clip relative shrink-0 w-full" data-node-id="170:14701" data-name="Bar Row">
+                <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[18px] not-italic relative shrink-0 text-[13px] text-[color:var(--text\/primary,#1b1a1f)] w-[158px]" data-node-id="170:14702">{`Devan & Partners`}</p>
+                <div className="bg-[var(--bg\/surface-muted,#f4f4f6)] content-stretch flex flex-[1_0_0] h-[10px] items-start min-w-px overflow-clip relative rounded-[var(--radius\/full,999px)]" data-node-id="170:14703" data-name="Track">
+                  <div className="bg-[var(--data\/lavender,#c0b8e9)] h-[10px] relative rounded-[var(--radius\/full,999px)] shrink-0 w-[33.905px]" data-node-id="170:14704" data-name="Fill" />
+                </div>
+                <p className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[20px] not-italic relative shrink-0 text-[14px] text-[color:var(--text\/primary,#1b1a1f)] tracking-[-0.07px] whitespace-nowrap" data-node-id="170:14705">
+                  2
+                </p>
+              </div>
+              <div className="content-stretch flex gap-[var(--space\/3,12px)] items-center overflow-clip relative shrink-0 w-full" data-node-id="170:14706" data-name="Bar Row">
+                <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[18px] not-italic relative shrink-0 text-[13px] text-[color:var(--text\/primary,#1b1a1f)] w-[158px]" data-node-id="170:14707">{`Lim Yap & Associates`}</p>
+                <div className="bg-[var(--bg\/surface-muted,#f4f4f6)] content-stretch flex flex-[1_0_0] h-[10px] items-start min-w-px overflow-clip relative rounded-[var(--radius\/full,999px)]" data-node-id="170:14708" data-name="Track">
+                  <div className="bg-[var(--data\/lavender,#c0b8e9)] h-[10px] relative rounded-[var(--radius\/full,999px)] shrink-0 w-[33.905px]" data-node-id="170:14709" data-name="Fill" />
+                </div>
+                <p className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[20px] not-italic relative shrink-0 text-[14px] text-[color:var(--text\/primary,#1b1a1f)] tracking-[-0.07px] whitespace-nowrap" data-node-id="170:14710">
+                  2
+                </p>
+              </div>
+              <div className="content-stretch flex gap-[var(--space\/3,12px)] items-center overflow-clip relative shrink-0 w-full" data-node-id="170:14711" data-name="Bar Row">
+                <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[18px] not-italic relative shrink-0 text-[13px] text-[color:var(--text\/primary,#1b1a1f)] w-[158px]" data-node-id="170:14712">{`Cheong & Partners`}</p>
+                <div className="bg-[var(--bg\/surface-muted,#f4f4f6)] content-stretch flex flex-[1_0_0] h-[10px] items-start min-w-px overflow-clip relative rounded-[var(--radius\/full,999px)]" data-node-id="170:14713" data-name="Track">
+                  <div className="bg-[var(--data\/lavender,#c0b8e9)] h-[10px] relative rounded-[var(--radius\/full,999px)] shrink-0 w-[16.952px]" data-node-id="170:14714" data-name="Fill" />
+                </div>
+                <p className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[20px] not-italic relative shrink-0 text-[14px] text-[color:var(--text\/primary,#1b1a1f)] tracking-[-0.07px] whitespace-nowrap" data-node-id="170:14715">
+                  1
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div className="content-stretch flex flex-[1_0_0] gap-[var(--space\/4,16px)] items-start min-h-px relative w-full" data-node-id="148:20088" data-name="Bento Row 3">
+          <div className="h-full relative shrink-0 w-[728px]" data-node-id="148:20089" data-name="Widget · Decisions For You">
+            <div className="absolute bg-[var(--bg\/surface,white)] border border-[var(--border\/hairline,#e7e7ea)] border-solid content-stretch drop-shadow-[0px_1px_1px_#0f0f1408] flex flex-col gap-[var(--space\/4,16px)] h-[236px] items-start left-0 p-[var(--space\/6,24px)] rounded-[var(--radius\/lg,20px)] top-0 w-[728px]" data-node-id="148:20090" data-name="v2/Widget Card">
+              <div className="content-stretch flex gap-[var(--space\/2,8px)] items-center overflow-clip relative shrink-0 w-full" data-node-id="I148:20090;136:2168" data-name="Header">
+                <p className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[24px] not-italic relative shrink-0 text-[17px] text-[color:var(--text\/primary,#1b1a1f)] tracking-[-0.17px] whitespace-nowrap" data-node-id="I148:20090;136:2169">
+                  Decisions For You
+                </p>
+                <div className="bg-[var(--bg\/surface-muted,#f4f4f6)] content-stretch flex items-start overflow-clip px-[var(--space\/2,8px)] py-[var(--space\/0-5,2px)] relative rounded-[var(--radius\/full,999px)] shrink-0" data-node-id="I148:20090;136:2170" data-name="Meta">
+                  <p className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[16px] not-italic relative shrink-0 text-[12px] text-[color:var(--text\/secondary,#47464d)] whitespace-nowrap" data-node-id="I148:20090;136:2171">
+                    14
+                  </p>
+                </div>
+                <div className="flex-[1_0_0] h-px min-w-px relative" data-node-id="I148:20090;136:2172" data-name="Spacer" />
+                <div className="content-stretch flex gap-[var(--space\/1,4px)] items-center overflow-clip relative shrink-0" data-node-id="I148:20090;136:2173" data-name="Link">
+                  <p className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[16px] not-italic relative shrink-0 text-[12px] text-[color:var(--text\/link,#5b4fc4)] whitespace-nowrap" data-node-id="I148:20090;136:2174">
+                    View All
+                  </p>
+                  <div className="relative shrink-0 size-[14px]" data-node-id="I148:20090;136:2175" data-name="v2/Icon/ChevronRight">
+                    <img alt="" className="absolute block inset-0 max-w-none size-full" src={imgV2IconChevronRight} />
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="absolute content-stretch flex flex-col gap-[var(--space\/0-5,2px)] items-start left-[25px] top-[65px] w-[678px]" data-node-id="148:20101" data-name="Content">
+              <div className="border-[var(--border\/hairline,#e7e7ea)] border-b border-solid content-stretch flex gap-[var(--space\/4,16px)] h-[56px] items-center relative shrink-0 w-[678px]" data-node-id="148:20102" data-name="Queue Row">
+                <div className="content-stretch flex h-full items-center overflow-clip relative shrink-0 w-[32px]" data-node-id="155:12115" data-name="Select Cell">
+                  <V2Checkbox className="content-stretch flex gap-[var(--space\/2,8px)] items-center relative shrink-0" showLabel={false} />
+                </div>
+                <div className="[word-break:break-word] content-stretch flex flex-col items-start leading-[18px] relative shrink-0 text-[13px] w-[130px] whitespace-nowrap" data-node-id="148:20103" data-name="Unit And Buyer">
+                  <p className="font-['Geist_Mono:Medium'] font-medium relative shrink-0 text-[color:var(--text\/primary,#1b1a1f)]" data-node-id="148:20104">
+                    C-03-09
+                  </p>
+                  <p className="font-['Inter:Regular'] font-normal not-italic relative shrink-0 text-[color:var(--text\/secondary,#47464d)]" data-node-id="148:20105">
+                    Nur Aisyah
+                  </p>
+                </div>
+                <div className="content-stretch flex flex-col gap-[var(--space\/1,4px)] items-start relative shrink-0 w-[246px]" data-node-id="148:20106" data-name="Blocker">
+                  <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[18px] not-italic relative shrink-0 text-[13px] text-[color:var(--text\/primary,#1b1a1f)] whitespace-nowrap" data-node-id="148:20107">
+                    SPA Appointment Missed 51 Days Ago
+                  </p>
+                  <V2StatusPill className="bg-[var(--status\/warning\/bg,#fcefd6)] content-stretch flex gap-[var(--space\/1-5,6px)] h-[24px] items-center justify-center px-[var(--space\/2,8px)] relative rounded-[var(--radius\/full,999px)] shrink-0" label="Overdue 36 Working Days" />
+                </div>
+                <div className="content-stretch flex gap-[var(--space\/2,8px)] items-center relative shrink-0 w-[96px]" data-node-id="148:20111" data-name="Owner">
+                  <V2AvatarPhoto className="border-2 border-[var(--bg\/surface,white)] border-solid relative rounded-[999px] shrink-0 size-[24px]" person="Arvind Raj" />
+                  <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[18px] not-italic relative shrink-0 text-[13px] text-[color:var(--text\/primary,#1b1a1f)] whitespace-nowrap" data-node-id="148:20113">
+                    Arvind Raj
+                  </p>
+                </div>
+              </div>
+              <div className="content-stretch flex gap-[var(--space\/4,16px)] h-[56px] items-center relative shrink-0 w-[678px]" data-node-id="148:20121" data-name="Queue Row">
+                <div className="content-stretch flex h-full items-center overflow-clip relative shrink-0 w-[32px]" data-node-id="155:12121" data-name="Select Cell">
+                  <V2Checkbox className="content-stretch flex gap-[var(--space\/2,8px)] items-center relative shrink-0" showLabel={false} />
+                </div>
+                <div className="[word-break:break-word] content-stretch flex flex-col items-start leading-[18px] relative shrink-0 text-[13px] w-[130px] whitespace-nowrap" data-node-id="148:20122" data-name="Unit And Buyer">
+                  <p className="font-['Geist_Mono:Medium'] font-medium relative shrink-0 text-[color:var(--text\/primary,#1b1a1f)]" data-node-id="148:20123">
+                    B-15-05
+                  </p>
+                  <p className="font-['Inter:Regular'] font-normal not-italic relative shrink-0 text-[color:var(--text\/secondary,#47464d)]" data-node-id="148:20124">
+                    Muhammad Danial
+                  </p>
+                </div>
+                <div className="content-stretch flex flex-col gap-[var(--space\/1,4px)] items-start relative shrink-0 w-[246px]" data-node-id="148:20125" data-name="Blocker">
+                  <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[18px] not-italic relative shrink-0 text-[13px] text-[color:var(--text\/primary,#1b1a1f)] whitespace-nowrap" data-node-id="148:20126">
+                    Buyer Raised A Concern
+                  </p>
+                  <V2StatusPill className="bg-[var(--status\/warning\/bg,#fcefd6)] content-stretch flex gap-[var(--space\/1-5,6px)] h-[24px] items-center justify-center px-[var(--space\/2,8px)] relative rounded-[var(--radius\/full,999px)] shrink-0" label="Overdue 42 Working Days" />
+                </div>
+                <div className="content-stretch flex gap-[var(--space\/2,8px)] items-center relative shrink-0 w-[96px]" data-node-id="148:20130" data-name="Owner">
+                  <V2AvatarPhoto className="border-2 border-[var(--bg\/surface,white)] border-solid relative rounded-[999px] shrink-0 size-[24px]" />
+                  <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[18px] not-italic relative shrink-0 text-[13px] text-[color:var(--text\/primary,#1b1a1f)] whitespace-nowrap" data-node-id="148:20132">
+                    Nurul Aina
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className="h-full relative shrink-0 w-[352px]" data-node-id="170:14716" data-name="Widget · Suggested">
+            <div className="absolute bg-[var(--bg\/surface,white)] border border-[var(--border\/hairline,#e7e7ea)] border-solid content-stretch drop-shadow-[0px_1px_1px_#0f0f1408] flex flex-col gap-[var(--space\/4,16px)] h-[236px] items-start left-0 p-[var(--space\/6,24px)] rounded-[var(--radius\/lg,20px)] top-0 w-[352px]" data-node-id="170:14717" data-name="v2/Widget Card">
+              <div className="content-stretch flex gap-[var(--space\/2,8px)] items-center overflow-clip relative shrink-0 w-full" data-node-id="I170:14717;136:2168" data-name="Header">
+                <p className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[24px] not-italic relative shrink-0 text-[17px] text-[color:var(--text\/primary,#1b1a1f)] tracking-[-0.17px] whitespace-nowrap" data-node-id="I170:14717;136:2169">
+                  Suggested
+                </p>
+                <div className="flex-[1_0_0] h-px min-w-px relative" data-node-id="I170:14717;136:2172" data-name="Spacer" />
+              </div>
+            </div>
+            <div className="absolute content-stretch flex flex-col items-start left-[24px] overflow-clip top-[64px] w-[304px]" data-node-id="170:14728" data-name="Content">
+              <div className="bg-[var(--bg\/tint-lavender,#ebe8f9)] content-stretch flex flex-col gap-[var(--space\/3,12px)] items-start p-[var(--space\/4,16px)] relative rounded-[var(--radius\/md,14px)] shrink-0 w-full" data-node-id="170:14729" data-name="v2/Suggestion Card">
+                <div className="content-stretch flex gap-[var(--space\/1-5,6px)] items-center overflow-clip relative shrink-0" data-node-id="I170:14729;164:2243" data-name="Chip">
+                  <div className="relative shrink-0 size-[16px]" data-node-id="I170:14729;164:2244" data-name="Sparkles">
+                    <img alt="" className="absolute block inset-0 max-w-none size-full" src={imgSparkles} />
+                  </div>
+                  <p className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[16px] not-italic relative shrink-0 text-[12px] text-[color:var(--text\/link,#5b4fc4)] whitespace-nowrap" data-node-id="I170:14729;164:2249">
+                    Mortar AI Suggests
+                  </p>
+                </div>
+                <p className="[word-break:break-word] font-['Newsreader:Regular'] font-normal leading-[22px] min-w-full relative shrink-0 text-[15px] text-[color:var(--text\/primary,#1b1a1f)] w-[min-content]" data-node-id="I170:14729;164:2250">
+                  Ask Nurul Aina to call Muhammad Danial about B-15-05.
+                </p>
+                <div className="content-stretch flex gap-[var(--space\/2,8px)] items-center overflow-clip relative shrink-0" data-node-id="I170:14729;164:2252" data-name="Actions">
+                  <div className="bg-[var(--bg\/surface,white)] border border-[var(--border\/strong,#d6d6db)] border-solid content-stretch flex gap-[var(--space\/2,8px)] h-[32px] items-center justify-center px-[var(--space\/3,12px)] relative rounded-[var(--radius\/full,999px)] shrink-0" data-node-id="I170:14729;164:2253" data-name="Primary Label">
+                    <p className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[16px] not-italic relative shrink-0 text-[12px] text-[color:var(--text\/primary,#1b1a1f)] whitespace-nowrap" data-node-id="I170:14729;164:2253;127:850">
+                      Send Follow-Up
+                    </p>
+                  </div>
+                  <div className="content-stretch flex gap-[var(--space\/2,8px)] h-[32px] items-center justify-center px-[var(--space\/3,12px)] relative rounded-[var(--radius\/full,999px)] shrink-0" data-node-id="I170:14729;164:2257" data-name="Secondary Label">
+                    <p className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[16px] not-italic relative shrink-0 text-[12px] text-[color:var(--text\/primary,#1b1a1f)] whitespace-nowrap" data-node-id="I170:14729;164:2257;127:906">
+                      Dismiss
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+=== STYLES CONTAINED IN THE DESIGN ===
+These styles are contained in the design: v2/Scrim/Hero: , v2/Numeral: Font(family: "Inter", style: Light, size: 15, weight: 300, lineHeight: 20, letterSpacing: 0), v2/Body/S: Font(family: "Inter", style: Regular, size: 13, weight: 400, lineHeight: 18, letterSpacing: 0), v2/Display/Hero: Font(family: "Inter", style: Regular, size: 64, weight: 400, lineHeight: 72, letterSpacing: -5), v2/Title/Card: Font(family: "Inter", style: Medium, size: 17, weight: 500, lineHeight: 24, letterSpacing: -1), v2/Caption: Font(family: "Inter", style: Regular, size: 12, weight: 400, lineHeight: 16, letterSpacing: 0), v2/Label/S: Font(family: "Inter", style: Medium, size: 12, weight: 500, lineHeight: 16, letterSpacing: 0), v2/Figure/M: Font(family: "Inter", style: Regular, size: 30, weight: 400, lineHeight: 34, letterSpacing: -4), v2/Shadow/Card: Effect(type: DROP_SHADOW, color: #0F0F1408, offset: (0, 1), radius: 2, spread: 0), v2/Figure/L: Font(family: "Inter", style: Regular, size: 40, weight: 400, lineHeight: 44, letterSpacing: -4), v2/Label/M: Font(family: "Inter", style: Medium, size: 14, weight: 500, lineHeight: 20, letterSpacing: -0.5), v2/Serif/Body: Font(family: "Newsreader", style: Regular, size: 15, weight: 400, lineHeight: 22, letterSpacing: 0), v2/Mono/Data: Font(family: "Geist Mono", style: Medium, size: 13, weight: 500, lineHeight: 18, letterSpacing: 0).
+
+=== COMPONENT DESCRIPTIONS ===
+Component descriptions: The following components have usage descriptions or documentation links defined in Figma. These descriptions provide important context about the intended usage, best practices, and any constraints for each component. Follow these guidelines when implementing or using these components.
+
+## v2/Hero Card
+**Node ID:** 145:2434
+
+Top of every page, after the reference cover: a page image, a small numeral, the meta line, a big tight title bottom left, and bottom right a description, a hairline, up to three stats and the one action. Tall (320) on Overview, Compact (200) elsewhere; Sticky is the frosted bar it becomes on scroll. Replace the Image fill with the page image. v2.
+
+## v2/Button
+**Node ID:** 127:930
+
+Pill button: Primary, Accent, Secondary and Ghost styles in two sizes with Default, Hover, Focus and Disabled states. v2.
+
+## v2/Icon/ArrowRight
+**Node ID:** 125:848
+
+Lucide ArrowRight, 20 px, stroke 2 at 24. Resize to 16 for inline use. v2.
+
+## v2/KPI Strip
+**Node ID:** 127:2075
+
+Card holding four KPI Cell instances with hairline dividers. v2.
+
+## v2/KPI Cell
+**Node ID:** 127:2071
+
+KPI strip cell with figure, optional spark bars and delta. v2.
+
+## v2/Widget Card
+**Node ID:** 136:2189
+
+Bento widget: title, optional count chip and View All link, and a Slot for the content. Warm is the one hero widget per page. Replace the Slot with real content when composing. v2.
+
+## v2/Icon/ChevronRight
+**Node ID:** 125:767
+
+Lucide ChevronRight, 20 px, stroke 2 at 24. Resize to 16 for inline use. v2.
+
+## v2/Avatar Photo
+**Node ID:** 138:2715
+
+Staff avatar: generated 3D head on the role tint, circle with a 2 px surface ring. Resize the instance (24, 32, 36, 48, 64). Staff only; buyers and outside contacts use initials. v2.
+
+## v2/Checkbox
+**Node ID:** 127:2242
+
+Checkbox with Unchecked, Checked, Indeterminate and Disabled states and an optional label. v2.
+
+## v2/Status Pill
+**Node ID:** 127:674
+
+Soft tinted status word with an optional dot. v2.
+
+## v2/Suggestion Card
+**Node ID:** 164:2242
+
+A Mortar AI proposal in its own tinted card, with the reason and two actions; the button labels are the exposed Primary Label and Secondary Label instances. A person confirms or dismisses it. v2.
+
+## v2/Icon/Sparkles
+**Node ID:** 125:700
+
+Lucide Sparkles, 20 px, stroke 2 at 24. Resize to 16 for inline use. v2.

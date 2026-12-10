@@ -1,0 +1,325 @@
+Node: 148:14159 (Content Shell of 148:14065 Forecast · Manager · Scrolled)
+
+=== CODE ===
+const assetPathPrefix = "https://www.figma.com/api/mcp/asset/8db96672-d124-42f9-8ab5-3a8ab7562bcd";
+const imgV2IconChevronDown = `${assetPathPrefix}/9e62e1021b54790d.svg`;
+const imgPersonTanMeiLing = `${assetPathPrefix}/d60823f503237761.png`;
+const imgImage = `${assetPathPrefix}/3eb3050e5343c1fc.png`;
+
+function V2IconChevronDown({ className }: { className?: string }) {
+  return (
+    <div className={className || "relative size-[20px]"} data-node-id="125:761" data-name="v2/Icon/ChevronDown">
+      <img alt="" className="absolute block inset-0 max-w-none size-full" src={imgV2IconChevronDown} />
+    </div>
+  );
+}
+
+type V2AvatarPhotoProps = {
+  className?: string;
+  person?: "Tan Mei Ling";
+};
+
+function V2AvatarPhoto({ className, person = "Tan Mei Ling" }: V2AvatarPhotoProps) {
+  return (
+    <div className={className || "border-2 border-[var(--bg\\/surface,white)] border-solid overflow-clip relative rounded-[999px] size-[48px]"} data-node-id="138:2712">
+      <div aria-hidden className="absolute inset-0 pointer-events-none rounded-[999px]">
+        <div className="absolute bg-[var(--role\/loan\/bg,#eef0d5)] inset-0 rounded-[999px]" />
+        <div className="absolute inset-0 overflow-hidden rounded-[999px]">
+          <img alt="" className="absolute left-[-8.14%] max-w-none size-[116.28%] top-[-4.65%]" src={imgPersonTanMeiLing} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function ContentShell() {
+  return (
+    <div className="bg-[var(--bg\/shell,#f3f3f5)] content-stretch flex flex-col gap-[var(--space\/8,32px)] items-start overflow-clip pb-[var(--space\/12,48px)] pt-[var(--space\/2,8px)] px-[var(--space\/2,8px)] relative rounded-[var(--radius\/xl,28px)] shadow-[0px_1px_2px_0px_#0f0f1408] size-full" data-node-id="148:14159" data-name="Content Shell">
+      <div className="border border-[var(--glass\/edge,#ffffffd9)] border-solid content-stretch drop-shadow-[0px_20px_24px_#4a337324,0px_4px_6px_#4a33730f] flex h-[56px] items-center justify-between px-[var(--space\/5,20px)] py-[var(--space\/2,8px)] relative rounded-[var(--radius\/lg,20px)] shrink-0 w-full" data-node-id="148:14160" data-name="v2/Hero Card">
+        <div aria-hidden className="absolute backdrop-blur-[12px] bg-[var(--glass\/float,#ffffffb8)] inset-0 pointer-events-none rounded-[var(--radius\/lg,20px)]" />
+        <div className="content-stretch flex gap-[var(--space\/3,12px)] items-center overflow-clip relative shrink-0" data-node-id="I148:14160;145:2421" data-name="Left">
+          <div className="relative rounded-[var(--radius\/xs,6px)] shrink-0 size-[28px]" data-node-id="I148:14160;145:2422" data-name="Image">
+            <img alt="" className="absolute inset-0 max-w-none object-cover pointer-events-none rounded-[var(--radius\/xs,6px)] size-full" src={imgImage} />
+          </div>
+          <p className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[24px] not-italic relative shrink-0 text-[17px] text-[color:var(--text\/primary,#1b1a1f)] tracking-[-0.17px] whitespace-nowrap" data-node-id="I148:14160;145:2423">
+            Forecast
+          </p>
+          <p className="[word-break:break-word] font-['Inter:Light'] font-light leading-[20px] not-italic relative shrink-0 text-[15px] text-[color:var(--text\/muted,#7a7980)] whitespace-nowrap" data-node-id="I148:14160;145:2424">
+            03
+          </p>
+        </div>
+        <div className="content-stretch flex gap-[var(--space\/4,16px)] items-center overflow-clip relative shrink-0" data-node-id="I148:14160;145:2425" data-name="Right">
+          <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[18px] not-italic relative shrink-0 text-[13px] text-[color:var(--text\/muted,#7a7980)] whitespace-pre" data-node-id="I148:14160;145:2426">{`Aster Heights   18 Sep 2026`}</p>
+          <div className="bg-[var(--bg\/accent,#fd754d)] content-stretch flex gap-[var(--space\/2,8px)] h-[32px] items-center justify-center px-[var(--space\/3,12px)] relative rounded-[var(--radius\/full,999px)] shrink-0" data-node-id="I148:14160;145:2427" data-name="Primary Action">
+            <p className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[16px] not-italic relative shrink-0 text-[12px] text-[color:var(--text\/on-accent,white)] whitespace-nowrap" data-node-id="I148:14160;145:2427;127:794">
+              Copy Weekly Summary
+            </p>
+          </div>
+        </div>
+        <div className="absolute inset-0 pointer-events-none rounded-[inherit] shadow-[inset_0px_1px_0px_0px_#ffffffcc]" />
+      </div>
+      <div className="content-stretch flex flex-col gap-[var(--space\/6,24px)] items-start px-[var(--space\/6,24px)] relative shrink-0 w-full" data-node-id="148:14206" data-name="Section · What To Change">
+        <div className="[word-break:break-word] content-stretch flex font-['Inter:Regular'] font-normal items-center justify-between not-italic relative shrink-0 w-full" data-node-id="148:14207" data-name="Section Header">
+          <p className="leading-[40px] relative shrink-0 text-[34px] text-[color:var(--text\/primary,#1b1a1f)] tracking-[-1.36px] whitespace-nowrap" data-node-id="148:14208">
+            What To Change
+          </p>
+          <p className="leading-[22px] relative shrink-0 text-[15px] text-[color:var(--text\/secondary,#47464d)] tracking-[-0.075px] w-[420px]" data-node-id="148:14209">
+            Where one more action could turn a stalled booking into a signing.
+          </p>
+        </div>
+        <div className="bg-[var(--bg\/surface,white)] content-stretch drop-shadow-[0px_1px_1px_#0f0f1408] flex flex-col gap-[var(--space\/6,24px)] items-start p-[var(--space\/8,32px)] relative rounded-[var(--radius\/lg,20px)] shrink-0 w-full" data-node-id="148:14210" data-name="What To Change Card">
+          <p className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[24px] not-italic relative shrink-0 text-[17px] text-[color:var(--text\/primary,#1b1a1f)] tracking-[-0.17px] whitespace-nowrap" data-node-id="148:14211">
+            Second Bank After A Rejection
+          </p>
+          <div className="[word-break:break-word] content-stretch flex font-['Inter:Regular'] font-normal gap-[var(--space\/12,48px)] items-start not-italic relative shrink-0 whitespace-nowrap" data-node-id="148:14212" data-name="Observed">
+            <div className="content-stretch flex flex-col gap-[var(--space\/1,4px)] items-start relative shrink-0" data-node-id="148:14213" data-name="Went To A Second Bank">
+              <p className="leading-[16px] relative shrink-0 text-[12px] text-[color:var(--text\/muted,#7a7980)]" data-node-id="148:14214">
+                Went To A Second Bank
+              </p>
+              <p className="leading-[34px] relative shrink-0 text-[30px] text-[color:var(--text\/primary,#1b1a1f)] tracking-[-1.2px]" data-node-id="148:14215">
+                11
+              </p>
+            </div>
+            <div className="content-stretch flex flex-col gap-[var(--space\/1,4px)] items-start relative shrink-0" data-node-id="148:14216" data-name="Signed">
+              <p className="leading-[16px] relative shrink-0 text-[12px] text-[color:var(--text\/muted,#7a7980)]" data-node-id="148:14217">
+                Signed
+              </p>
+              <p className="leading-[34px] relative shrink-0 text-[30px] text-[color:var(--text\/primary,#1b1a1f)] tracking-[-1.2px]" data-node-id="148:14218">
+                4
+              </p>
+            </div>
+            <div className="content-stretch flex flex-col gap-[var(--space\/1,4px)] items-start relative shrink-0" data-node-id="148:14219" data-name="Cancelled Or Lapsed">
+              <p className="leading-[16px] relative shrink-0 text-[12px] text-[color:var(--text\/muted,#7a7980)]" data-node-id="148:14220">
+                Cancelled Or Lapsed
+              </p>
+              <p className="leading-[34px] relative shrink-0 text-[30px] text-[color:var(--text\/primary,#1b1a1f)] tracking-[-1.2px]" data-node-id="148:14221">
+                3
+              </p>
+            </div>
+            <div className="content-stretch flex flex-col gap-[var(--space\/1,4px)] items-start relative shrink-0" data-node-id="148:14222" data-name="Still Open">
+              <p className="leading-[16px] relative shrink-0 text-[12px] text-[color:var(--text\/muted,#7a7980)]" data-node-id="148:14223">
+                Still Open
+              </p>
+              <p className="leading-[34px] relative shrink-0 text-[30px] text-[color:var(--text\/primary,#1b1a1f)] tracking-[-1.2px]" data-node-id="148:14224">
+                4
+              </p>
+            </div>
+          </div>
+          <div className="bg-[var(--border\/hairline,#e7e7ea)] h-px relative shrink-0 w-full" data-node-id="148:14225" data-name="Divider" />
+          <div className="content-stretch flex gap-[var(--space\/12,48px)] items-start relative shrink-0 w-full" data-node-id="148:14226" data-name="Tables">
+            <div className="content-stretch flex flex-col gap-[var(--space\/2,8px)] items-start relative shrink-0 w-[500px]" data-node-id="148:14227" data-name="Eligible Now">
+              <p className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[20px] not-italic relative shrink-0 text-[14px] text-[color:var(--text\/primary,#1b1a1f)] tracking-[-0.07px] whitespace-nowrap" data-node-id="148:14228">
+                Eligible Now
+              </p>
+              <div className="[word-break:break-word] border-[var(--border\/hairline,#e7e7ea)] border-b border-solid content-stretch flex font-['Inter:Medium'] font-medium gap-[var(--space\/4,16px)] h-[40px] items-center leading-[16px] not-italic relative shrink-0 text-[12px] text-[color:var(--text\/muted,#7a7980)] w-full" data-node-id="148:14229" data-name="Table Header Row">
+                <p className="relative shrink-0 w-[110px]" data-node-id="148:14230">
+                  Unit
+                </p>
+                <p className="relative shrink-0 w-[60px]" data-node-id="148:14231">
+                  Waiting
+                </p>
+                <p className="relative shrink-0 w-[150px]" data-node-id="148:14232">
+                  Owner
+                </p>
+                <p className="relative shrink-0 text-right w-[90px]" data-node-id="148:14233">
+                  Value
+                </p>
+              </div>
+              <div className="border-[var(--border\/hairline,#e7e7ea)] border-b border-solid content-stretch flex gap-[var(--space\/4,16px)] h-[56px] items-center relative shrink-0 w-full" data-node-id="148:14234" data-name="Table Row">
+                <div className="content-stretch flex gap-[var(--space\/2,8px)] items-center relative shrink-0 w-[110px]" data-node-id="148:14235" data-name="Cell">
+                  <div className="[word-break:break-word] content-stretch flex flex-col gap-[var(--space\/0-5,2px)] items-start relative shrink-0 whitespace-nowrap" data-node-id="148:14236" data-name="Unit">
+                    <p className="font-['Geist_Mono:Medium'] font-medium leading-[18px] relative shrink-0 text-[13px] text-[color:var(--text\/primary,#1b1a1f)]" data-node-id="148:14237">
+                      C-12-06
+                    </p>
+                    <p className="font-['Geist_Mono:Regular'] font-normal leading-[16px] relative shrink-0 text-[12px] text-[color:var(--text\/muted,#7a7980)]" data-node-id="148:14238">
+                      BK-0016
+                    </p>
+                  </div>
+                </div>
+                <div className="content-stretch flex gap-[var(--space\/2,8px)] items-center relative shrink-0 w-[60px]" data-node-id="148:14239" data-name="Cell">
+                  <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[22px] not-italic relative shrink-0 text-[15px] text-[color:var(--text\/primary,#1b1a1f)] tracking-[-0.075px] w-[60px]" data-node-id="148:14240">
+                    15 d
+                  </p>
+                </div>
+                <div className="content-stretch flex gap-[var(--space\/2,8px)] items-center relative shrink-0 w-[150px]" data-node-id="148:14241" data-name="Cell">
+                  <V2AvatarPhoto className="border-2 border-[var(--bg\/surface,white)] border-solid relative rounded-[999px] shrink-0 size-[24px]" />
+                  <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[18px] not-italic relative shrink-0 text-[13px] text-[color:var(--text\/primary,#1b1a1f)] whitespace-nowrap" data-node-id="148:14243">
+                    Tan Mei Ling
+                  </p>
+                </div>
+                <div className="content-stretch flex gap-[var(--space\/2,8px)] items-center justify-end relative shrink-0 w-[90px]" data-node-id="148:14244" data-name="Cell">
+                  <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[22px] not-italic relative shrink-0 text-[15px] text-[color:var(--text\/primary,#1b1a1f)] text-right tracking-[-0.075px] w-[90px]" data-node-id="148:14245">
+                    RM 356,000
+                  </p>
+                </div>
+              </div>
+              <div className="border-[var(--border\/hairline,#e7e7ea)] border-b border-solid content-stretch flex gap-[var(--space\/4,16px)] h-[56px] items-center relative shrink-0 w-full" data-node-id="148:14246" data-name="Table Row">
+                <div className="content-stretch flex gap-[var(--space\/2,8px)] items-center relative shrink-0 w-[110px]" data-node-id="148:14247" data-name="Cell">
+                  <div className="[word-break:break-word] content-stretch flex flex-col gap-[var(--space\/0-5,2px)] items-start relative shrink-0 whitespace-nowrap" data-node-id="148:14248" data-name="Unit">
+                    <p className="font-['Geist_Mono:Medium'] font-medium leading-[18px] relative shrink-0 text-[13px] text-[color:var(--text\/primary,#1b1a1f)]" data-node-id="148:14249">
+                      B-10-10
+                    </p>
+                    <p className="font-['Geist_Mono:Regular'] font-normal leading-[16px] relative shrink-0 text-[12px] text-[color:var(--text\/muted,#7a7980)]" data-node-id="148:14250">
+                      BK-0066
+                    </p>
+                  </div>
+                </div>
+                <div className="content-stretch flex gap-[var(--space\/2,8px)] items-center relative shrink-0 w-[60px]" data-node-id="148:14251" data-name="Cell">
+                  <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[22px] not-italic relative shrink-0 text-[15px] text-[color:var(--text\/primary,#1b1a1f)] tracking-[-0.075px] w-[60px]" data-node-id="148:14252">
+                    15 d
+                  </p>
+                </div>
+                <div className="content-stretch flex gap-[var(--space\/2,8px)] items-center relative shrink-0 w-[150px]" data-node-id="148:14253" data-name="Cell">
+                  <V2AvatarPhoto className="border-2 border-[var(--bg\/surface,white)] border-solid relative rounded-[999px] shrink-0 size-[24px]" />
+                  <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[18px] not-italic relative shrink-0 text-[13px] text-[color:var(--text\/primary,#1b1a1f)] whitespace-nowrap" data-node-id="148:14255">
+                    Tan Mei Ling
+                  </p>
+                </div>
+                <div className="content-stretch flex gap-[var(--space\/2,8px)] items-center justify-end relative shrink-0 w-[90px]" data-node-id="148:14256" data-name="Cell">
+                  <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[22px] not-italic relative shrink-0 text-[15px] text-[color:var(--text\/primary,#1b1a1f)] text-right tracking-[-0.075px] w-[90px]" data-node-id="148:14257">
+                    RM 351,000
+                  </p>
+                </div>
+              </div>
+              <div className="content-stretch flex gap-[var(--space\/4,16px)] h-[56px] items-center relative shrink-0 w-full" data-node-id="148:14258" data-name="Table Row">
+                <div className="content-stretch flex gap-[var(--space\/2,8px)] items-center relative shrink-0 w-[110px]" data-node-id="148:14259" data-name="Cell">
+                  <div className="[word-break:break-word] content-stretch flex flex-col gap-[var(--space\/0-5,2px)] items-start relative shrink-0 whitespace-nowrap" data-node-id="148:14260" data-name="Unit">
+                    <p className="font-['Geist_Mono:Medium'] font-medium leading-[18px] relative shrink-0 text-[13px] text-[color:var(--text\/primary,#1b1a1f)]" data-node-id="148:14261">
+                      B-21-09
+                    </p>
+                    <p className="font-['Geist_Mono:Regular'] font-normal leading-[16px] relative shrink-0 text-[12px] text-[color:var(--text\/muted,#7a7980)]" data-node-id="148:14262">
+                      BK-0044
+                    </p>
+                  </div>
+                </div>
+                <div className="content-stretch flex gap-[var(--space\/2,8px)] items-center relative shrink-0 w-[60px]" data-node-id="148:14263" data-name="Cell">
+                  <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[22px] not-italic relative shrink-0 text-[15px] text-[color:var(--text\/primary,#1b1a1f)] tracking-[-0.075px] w-[60px]" data-node-id="148:14264">
+                    8 d
+                  </p>
+                </div>
+                <div className="content-stretch flex gap-[var(--space\/2,8px)] items-center relative shrink-0 w-[150px]" data-node-id="148:14265" data-name="Cell">
+                  <V2AvatarPhoto className="border-2 border-[var(--bg\/surface,white)] border-solid relative rounded-[999px] shrink-0 size-[24px]" />
+                  <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[18px] not-italic relative shrink-0 text-[13px] text-[color:var(--text\/primary,#1b1a1f)] whitespace-nowrap" data-node-id="148:14267">
+                    Tan Mei Ling
+                  </p>
+                </div>
+                <div className="content-stretch flex gap-[var(--space\/2,8px)] items-center justify-end relative shrink-0 w-[90px]" data-node-id="148:14268" data-name="Cell">
+                  <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[22px] not-italic relative shrink-0 text-[15px] text-[color:var(--text\/primary,#1b1a1f)] text-right tracking-[-0.075px] w-[90px]" data-node-id="148:14269">
+                    RM 358,000
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div className="content-stretch flex flex-col gap-[var(--space\/2,8px)] items-start relative shrink-0 w-[440px]" data-node-id="148:14270" data-name="Sensitivity">
+              <p className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[20px] not-italic relative shrink-0 text-[14px] text-[color:var(--text\/primary,#1b1a1f)] tracking-[-0.07px] whitespace-nowrap" data-node-id="148:14271">
+                If The Second-Bank Rate Lifts
+              </p>
+              <div className="[word-break:break-word] border-[var(--border\/hairline,#e7e7ea)] border-b border-solid content-stretch flex font-['Inter:Medium'] font-medium gap-[var(--space\/4,16px)] h-[40px] items-center leading-[16px] not-italic relative shrink-0 text-[12px] text-[color:var(--text\/muted,#7a7980)] w-full" data-node-id="148:14272" data-name="Table Header Row">
+                <p className="relative shrink-0 w-[110px]" data-node-id="148:14273">
+                  Lift
+                </p>
+                <p className="relative shrink-0 text-right w-[120px]" data-node-id="148:14274">
+                  Per 20 Eligible
+                </p>
+                <p className="relative shrink-0 text-right w-[150px]" data-node-id="148:14275">
+                  For The 3 Eligible Now
+                </p>
+              </div>
+              <div className="border-[var(--border\/hairline,#e7e7ea)] border-b border-solid content-stretch flex gap-[var(--space\/4,16px)] h-[56px] items-center relative shrink-0 w-full" data-node-id="148:14276" data-name="Table Row">
+                <div className="content-stretch flex gap-[var(--space\/2,8px)] items-center relative shrink-0 w-[110px]" data-node-id="148:14277" data-name="Cell">
+                  <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[22px] not-italic relative shrink-0 text-[15px] text-[color:var(--text\/primary,#1b1a1f)] tracking-[-0.075px] w-[110px]" data-node-id="148:14278">
+                    +5 points
+                  </p>
+                </div>
+                <div className="content-stretch flex gap-[var(--space\/2,8px)] items-center justify-end relative shrink-0 w-[120px]" data-node-id="148:14279" data-name="Cell">
+                  <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[22px] not-italic relative shrink-0 text-[15px] text-[color:var(--text\/primary,#1b1a1f)] text-right tracking-[-0.075px] w-[120px]" data-node-id="148:14280">
+                    1 more SPA
+                  </p>
+                </div>
+                <div className="content-stretch flex gap-[var(--space\/2,8px)] items-center justify-end relative shrink-0 w-[150px]" data-node-id="148:14281" data-name="Cell">
+                  <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[22px] not-italic relative shrink-0 text-[15px] text-[color:var(--text\/primary,#1b1a1f)] text-right tracking-[-0.075px] w-[150px]" data-node-id="148:14282">
+                    0.15 more
+                  </p>
+                </div>
+              </div>
+              <div className="border-[var(--border\/hairline,#e7e7ea)] border-b border-solid content-stretch flex gap-[var(--space\/4,16px)] h-[56px] items-center relative shrink-0 w-full" data-node-id="148:14283" data-name="Table Row">
+                <div className="content-stretch flex gap-[var(--space\/2,8px)] items-center relative shrink-0 w-[110px]" data-node-id="148:14284" data-name="Cell">
+                  <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[22px] not-italic relative shrink-0 text-[15px] text-[color:var(--text\/primary,#1b1a1f)] tracking-[-0.075px] w-[110px]" data-node-id="148:14285">
+                    +10 points
+                  </p>
+                </div>
+                <div className="content-stretch flex gap-[var(--space\/2,8px)] items-center justify-end relative shrink-0 w-[120px]" data-node-id="148:14286" data-name="Cell">
+                  <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[22px] not-italic relative shrink-0 text-[15px] text-[color:var(--text\/primary,#1b1a1f)] text-right tracking-[-0.075px] w-[120px]" data-node-id="148:14287">
+                    2 more SPAs
+                  </p>
+                </div>
+                <div className="content-stretch flex gap-[var(--space\/2,8px)] items-center justify-end relative shrink-0 w-[150px]" data-node-id="148:14288" data-name="Cell">
+                  <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[22px] not-italic relative shrink-0 text-[15px] text-[color:var(--text\/primary,#1b1a1f)] text-right tracking-[-0.075px] w-[150px]" data-node-id="148:14289">
+                    0.3 more
+                  </p>
+                </div>
+              </div>
+              <div className="content-stretch flex gap-[var(--space\/4,16px)] h-[56px] items-center relative shrink-0 w-full" data-node-id="148:14290" data-name="Table Row">
+                <div className="content-stretch flex gap-[var(--space\/2,8px)] items-center relative shrink-0 w-[110px]" data-node-id="148:14291" data-name="Cell">
+                  <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[22px] not-italic relative shrink-0 text-[15px] text-[color:var(--text\/primary,#1b1a1f)] tracking-[-0.075px] w-[110px]" data-node-id="148:14292">
+                    +20 points
+                  </p>
+                </div>
+                <div className="content-stretch flex gap-[var(--space\/2,8px)] items-center justify-end relative shrink-0 w-[120px]" data-node-id="148:14293" data-name="Cell">
+                  <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[22px] not-italic relative shrink-0 text-[15px] text-[color:var(--text\/primary,#1b1a1f)] text-right tracking-[-0.075px] w-[120px]" data-node-id="148:14294">
+                    4 more SPAs
+                  </p>
+                </div>
+                <div className="content-stretch flex gap-[var(--space\/2,8px)] items-center justify-end relative shrink-0 w-[150px]" data-node-id="148:14295" data-name="Cell">
+                  <p className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[22px] not-italic relative shrink-0 text-[15px] text-[color:var(--text\/primary,#1b1a1f)] text-right tracking-[-0.075px] w-[150px]" data-node-id="148:14296">
+                    0.6 more
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p className="[word-break:break-word] font-['Newsreader:Regular'] font-normal leading-[22px] relative shrink-0 text-[15px] text-[color:var(--text\/secondary,#47464d)] whitespace-nowrap" data-node-id="148:14297">
+            The lift is a planning assumption that a pilot measures.
+          </p>
+        </div>
+        <div className="bg-[var(--bg\/surface,white)] content-stretch drop-shadow-[0px_1px_1px_#0f0f1408] flex items-center justify-between px-[var(--space\/6,24px)] py-[var(--space\/5,20px)] relative rounded-[var(--radius\/lg,20px)] shrink-0 w-full" data-node-id="148:14298" data-name="Detailed Reports">
+          <div className="[word-break:break-word] content-stretch flex gap-[var(--space\/4,16px)] items-center not-italic relative shrink-0 whitespace-nowrap" data-node-id="148:14299" data-name="Label">
+            <p className="font-['Inter:Medium'] font-medium leading-[24px] relative shrink-0 text-[17px] text-[color:var(--text\/primary,#1b1a1f)] tracking-[-0.17px]" data-node-id="148:14300">
+              Detailed Reports
+            </p>
+            <p className="font-['Inter:Regular'] font-normal leading-[18px] relative shrink-0 text-[13px] text-[color:var(--text\/secondary,#47464d)]" data-node-id="148:14301">
+              Signing outlook, where bookings wait, conversion and lost bookings
+            </p>
+          </div>
+          <V2IconChevronDown className="relative shrink-0 size-[20px]" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+=== STYLES CONTAINED IN THE DESIGN ===
+These styles are contained in the design: v2/Title/Card: Font(family: "Inter", style: Medium, size: 17, weight: 500, lineHeight: 24, letterSpacing: -1), v2/Numeral: Font(family: "Inter", style: Light, size: 15, weight: 300, lineHeight: 20, letterSpacing: 0), v2/Body/S: Font(family: "Inter", style: Regular, size: 13, weight: 400, lineHeight: 18, letterSpacing: 0), v2/Label/S: Font(family: "Inter", style: Medium, size: 12, weight: 500, lineHeight: 16, letterSpacing: 0), v2/Glass/Float: Effect(type: BACKGROUND_BLUR, radius: 24); Effect(type: DROP_SHADOW, color: #4A33730F, offset: (0, 4), radius: 12, spread: 0); Effect(type: DROP_SHADOW, color: #4A337324, offset: (0, 20), radius: 48, spread: 0); Effect(type: INNER_SHADOW, color: #FFFFFFCC, offset: (0, 1), radius: 0, spread: 0), v2/Display/Page: Font(family: "Inter", style: Regular, size: 34, weight: 400, lineHeight: 40, letterSpacing: -4), v2/Body/M: Font(family: "Inter", style: Regular, size: 15, weight: 400, lineHeight: 22, letterSpacing: -0.5), v2/Caption: Font(family: "Inter", style: Regular, size: 12, weight: 400, lineHeight: 16, letterSpacing: 0), v2/Figure/M: Font(family: "Inter", style: Regular, size: 30, weight: 400, lineHeight: 34, letterSpacing: -4), v2/Label/M: Font(family: "Inter", style: Medium, size: 14, weight: 500, lineHeight: 20, letterSpacing: -0.5), v2/Mono/Data: Font(family: "Geist Mono", style: Medium, size: 13, weight: 500, lineHeight: 18, letterSpacing: 0), v2/Mono/Small: Font(family: "Geist Mono", style: Regular, size: 12, weight: 400, lineHeight: 16, letterSpacing: 0), v2/Serif/Body: Font(family: "Newsreader", style: Regular, size: 15, weight: 400, lineHeight: 22, letterSpacing: 0), v2/Shadow/Card: Effect(type: DROP_SHADOW, color: #0F0F1408, offset: (0, 1), radius: 2, spread: 0).
+
+=== COMPONENT DESCRIPTIONS ===
+Component descriptions: The following components have usage descriptions or documentation links defined in Figma. These descriptions provide important context about the intended usage, best practices, and any constraints for each component. Follow these guidelines when implementing or using these components.
+
+## v2/Hero Card
+**Node ID:** 145:2434
+
+Top of every page, after the reference cover: a page image, a small numeral, the meta line, a big tight title bottom left, and bottom right a description, a hairline, up to three stats and the one action. Tall (320) on Overview, Compact (200) elsewhere; Sticky is the frosted bar it becomes on scroll. Replace the Image fill with the page image. v2.
+
+## v2/Button
+**Node ID:** 127:930
+
+Pill button: Primary, Accent, Secondary and Ghost styles in two sizes with Default, Hover, Focus and Disabled states. v2.
+
+## v2/Avatar Photo
+**Node ID:** 138:2715
+
+Staff avatar: generated 3D head on the role tint, circle with a 2 px surface ring. Resize the instance (24, 32, 36, 48, 64). Staff only; buyers and outside contacts use initials. v2.
+
+## v2/Icon/ChevronDown
+**Node ID:** 125:761
+
+Lucide ChevronDown, 20 px, stroke 2 at 24. Resize to 16 for inline use. v2.
