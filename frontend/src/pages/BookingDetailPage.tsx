@@ -226,6 +226,7 @@ function CaseContent({
         {error && <RefreshErrorBanner onRetry={() => void onRefresh()} />}
         <div className={ROW}>
           <NextStepCard
+            readings={readingsToReview(messages, extractions, events)}
             booking={booking}
             summary={summary}
             task={task}

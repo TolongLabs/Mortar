@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { summarizeCases } from '@mortar/core'
 import { ThemeProvider } from '@/hooks/useTheme'
@@ -280,6 +280,20 @@ describe('BookingDetailPage', () => {
       .getAllByRole('button')
       .filter((button) => !secondary.contains(button))
     expect(primary).toEqual([within(card).getByRole('button', { name: 'Add Task' })])
+  })
+
+  it('draws the next step as the viewer’s own lavender card only for the desk that owns it', async () => {
+    renderDetail()
+    const theirs = await screen.findByRole('region', { name: 'Case Next Step' })
+    expect(theirs.className).not.toContain('bg-v2-tint-lavender')
+    cleanup()
+
+    window.localStorage.setItem('mortar.profile', 'loan-tan-mei-ling')
+    renderDetail()
+    const mine = await screen.findByRole('region', { name: 'Case Next Step' })
+    expect(mine.className).toContain('bg-v2-tint-lavender')
+    expect(within(mine).getByRole('heading', { name: 'Next Step' })).toBeTruthy()
+    window.localStorage.removeItem('mortar.profile')
   })
 
   it('opens the message form when the Add menu sends ?add=message', async () => {
