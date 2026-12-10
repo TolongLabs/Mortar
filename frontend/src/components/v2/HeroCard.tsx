@@ -34,6 +34,7 @@ export function HeroCard({
   title,
   stats = [],
   action,
+  secondaryAction,
   stickyMeta,
   className
 }: {
@@ -44,6 +45,8 @@ export function HeroCard({
   title: ReactNode
   stats?: HeroStat[]
   action?: HeroAction
+  /** A quieter second action beside the Accent one, as a frosted chip. */
+  secondaryAction?: { label: string; onClick: () => void; disabled?: boolean }
   /** The sticky bar's quiet line, such as `Aster Heights · 18 Sep 2026`. */
   stickyMeta?: ReactNode
   className?: string
@@ -129,7 +132,7 @@ export function HeroCard({
           <h1 className="min-w-0 truncate text-[clamp(36px,5.4cqw,64px)] leading-[1.125] tracking-[-0.05em]">
             {title}
           </h1>
-          {(stats.length > 0 || action) && (
+          {(stats.length > 0 || action || secondaryAction) && (
             <div className="flex shrink-0 items-center gap-3">
               {stats.length > 0 && (
                 <dl className="flex items-end gap-6">
@@ -142,6 +145,16 @@ export function HeroCard({
                     </div>
                   ))}
                 </dl>
+              )}
+              {secondaryAction && (
+                <button
+                  type="button"
+                  onClick={secondaryAction.onClick}
+                  disabled={secondaryAction.disabled}
+                  className="inline-flex h-8 shrink-0 items-center rounded-full border border-v2-glass-chip-edge bg-v2-glass-chip px-3 text-[12px] font-medium leading-4 text-v2-on-image outline-none backdrop-blur-[20px] transition-colors duration-[var(--motion-fast)] hover:bg-v2-glass-chip-edge focus-visible:ring-2 focus-visible:ring-v2-on-image disabled:cursor-not-allowed disabled:text-v2-on-image-muted active:scale-[0.98]"
+                >
+                  {secondaryAction.label}
+                </button>
               )}
               {action && <HeroActionButton action={action} />}
             </div>
