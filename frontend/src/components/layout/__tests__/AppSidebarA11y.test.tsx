@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { PersonaProvider } from '@/lib/persona'
@@ -13,10 +13,13 @@ vi.mock('@/lib/data', () => ({
   useCases: () => []
 }))
 
+// `screen.desktop` flips the `lg` query; reduced motion is on so the rail's width settles at once.
+const screenSize = vi.hoisted(() => ({ desktop: false }))
+
 vi.hoisted(() => {
   window.matchMedia = (query: string) =>
     ({
-      matches: false,
+      matches: query.includes('min-width') ? screenSize.desktop : query.includes('reduce'),
       media: query,
       onchange: null,
       addListener: () => {},
@@ -43,45 +46,51 @@ for (const observer of ['ResizeObserver', 'IntersectionObserver'] as const) {
 const drawer = (container: HTMLElement) => container.querySelector('.drawer-scrim')!.parentElement!
 const desktopAside = (container: HTMLElement) => container.querySelector('aside[data-sidebar]') as HTMLElement
 
-function renderSidebar(mobileOpen: boolean, onMobileClose = () => {}) {
+function renderSidebar(mobileOpen: boolean, onMobileClose = () => {}, desktop = false) {
+  screenSize.desktop = desktop
   return render(
     <MemoryRouter initialEntries={['/chase']}>
       <PersonaProvider>
-        <AppSidebar mobileOpen={mobileOpen} onMobileClose={onMobileClose} />
+        <ThemeProvider>
+          <AppSidebar mobileOpen={mobileOpen} onMobileClose={onMobileClose} />
+        </ThemeProvider>
       </PersonaProvider>
     </MemoryRouter>
   )
 }
 
 describe('AppSidebar keyboard and drawer accessibility', () => {
-  it('expands the desktop rail when focus enters it and collapses when focus leaves', () => {
-    const { container } = renderSidebar(false)
+  it('shows every label without hover, and collapses to the rail from the logo tile by keyboard', async () => {
+    window.localStorage.clear()
+    const { container } = renderSidebar(false, () => {}, true)
     const aside = desktopAside(container)
-    const collapsed = aside.style.width
-    // The width hover already expands to: focus must reach the same state.
-    fireEvent.mouseEnter(aside)
-    const expanded = aside.style.width
-    fireEvent.mouseLeave(aside)
-    expect(expanded).not.toBe(collapsed)
-    expect(aside.style.width).toBe(collapsed)
+    expect(aside.getAttribute('data-state')).toBe('expanded')
+    expect(aside.style.width).toBe('232px')
+    // Labels read without any hover or focus.
+    expect(screen.getByRole('link', { name: /Overview/ }).textContent).toContain('Overview')
 
-    const firstLink = aside.querySelector('a')!
-    act(() => firstLink.focus())
-    expect(aside.style.width).toBe(expanded)
+    const toggle = screen.getByRole('button', { name: 'Collapse sidebar' })
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    act(() => toggle.focus())
+    fireEvent.click(toggle)
+    expect(aside.getAttribute('data-state')).toBe('collapsed')
+    await vi.waitFor(() => expect(aside.style.width).toBe('72px'))
+    // A collapsed link keeps its name for assistive technology.
+    expect(screen.getByRole('link', { name: 'Overview' })).toBeTruthy()
+    expect(window.localStorage.getItem('mortar.sidebar.collapsed')).toBe('1')
 
-    // Focus moving between two links inside the rail must not collapse it.
-    const secondLink = aside.querySelectorAll('a')[1]
-    act(() => secondLink.focus())
-    expect(aside.style.width).toBe(expanded)
-
-    fireEvent.blur(secondLink, { relatedTarget: document.body })
-    expect(aside.style.width).toBe(collapsed)
+    fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }))
+    expect(aside.getAttribute('data-state')).toBe('expanded')
+    window.localStorage.clear()
   })
 
-  it('reveals the labels on keyboard focus, not on hover alone', () => {
-    const { container } = renderSidebar(false)
-    const rail = desktopAside(container).outerHTML
-    expect(rail).toContain('group-has-[:focus-visible]/sidebar:opacity-100')
+  it('hides search, Add and Ask AI from the tab order in the collapsed rail', () => {
+    window.localStorage.setItem('mortar.sidebar.collapsed', '1')
+    const { container } = renderSidebar(false, () => {}, true)
+    const search = screen.getByRole('button', { name: 'Search bookings', hidden: true })
+    expect(search.closest('[inert]')).toBeTruthy()
+    expect(desktopAside(container).getAttribute('data-state')).toBe('collapsed')
+    window.localStorage.clear()
   })
 
   it('takes the closed mobile drawer out of the tab order and the accessibility tree', () => {
@@ -137,6 +146,10 @@ describe('AppSidebar keyboard and drawer accessibility', () => {
 })
 
 describe('AppLayout drawer focus return', () => {
+  beforeEach(() => {
+    screenSize.desktop = false
+  })
+
   it('returns focus to the Open Menu button when Escape closes the drawer', async () => {
     render(
       <MemoryRouter initialEntries={['/chase']}>

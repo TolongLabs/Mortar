@@ -20,86 +20,89 @@ export type PersonaMeta = {
   home: string
 }
 
-/** Every persona the app supports, in dropdown display order. */
+/** Every persona the app supports, in dropdown display order. Overview is everyone's home. */
 export const PERSONAS: PersonaMeta[] = [
   { id: 'sales-admin', label: 'Sales Admin', home: '/chase' },
-  { id: 'loan-admin', label: 'Loan Admin', home: '/bookings' },
-  { id: 'legal-admin', label: 'Legal Admin', home: '/legal' },
+  { id: 'loan-admin', label: 'Loan Admin', home: '/chase' },
+  { id: 'legal-admin', label: 'Legal Admin', home: '/chase' },
   { id: 'manager', label: 'Manager', home: '/chase' }
 ]
 
 /** Persona used before the user expresses a preference. */
 export const DEFAULT_PERSONA: Persona = 'sales-admin'
 
-/** Which sidebar group a persona page sits in. */
-export type NavGroup = 'primary' | 'more'
+/**
+ * Where a persona reaches a page: the sidebar (`primary`), the Add menu
+ * (`add`), or the More list in the profile menu (`account`).
+ */
+export type NavGroup = 'primary' | 'add' | 'account'
 
 /**
- * The persona-scoped pages, in sidebar order.
+ * The persona-scoped pages.
  *
- * One map drives the sidebar and the route guard, so a role can never show a
- * page it cannot open. The persona's home is hoisted to the top of the Primary
- * group at render time; `home` marks which one that is.
+ * One map drives the sidebar, the Add menu, the profile menu and the route
+ * guard, so a role can never be shown a page it cannot open. `personas` says
+ * who may open the page. `sidebar` gives its slot in each persona's sidebar;
+ * a persona that may open the page but has no slot reaches it from `group`.
  */
 export type PersonaPage = {
   to: string
   label: string
-  group: NavGroup
-  /** The personas that see this page. */
+  /** Where the page sits for a persona with no sidebar slot. */
+  group: Exclude<NavGroup, 'primary'>
+  /** The personas that may open this page. */
   personas: readonly Persona[]
-  /** The persona whose desk this page is. */
-  home?: Persona
+  /** The page's position in each persona's sidebar, from 0. */
+  sidebar?: Partial<Record<Persona, number>>
 }
+
+const EVERYONE: readonly Persona[] = ['sales-admin', 'loan-admin', 'legal-admin', 'manager']
 
 export const PERSONA_PAGES: readonly PersonaPage[] = [
   {
     to: '/chase',
-    label: 'Today',
-    group: 'primary',
-    personas: ['sales-admin', 'loan-admin', 'legal-admin', 'manager'],
-    home: 'sales-admin'
+    label: 'Overview',
+    group: 'account',
+    personas: EVERYONE,
+    sidebar: { 'sales-admin': 0, 'loan-admin': 0, 'legal-admin': 0, manager: 0 }
   },
-  { to: '/team', label: 'Team', group: 'primary', personas: ['manager'] },
+  { to: '/team', label: 'Team', group: 'account', personas: ['manager'], sidebar: { manager: 1 } },
+  { to: '/forecast', label: 'Forecast', group: 'account', personas: EVERYONE, sidebar: { manager: 2 } },
+  {
+    to: '/legal',
+    label: 'Legal',
+    group: 'account',
+    personas: ['legal-admin', 'manager'],
+    sidebar: { 'legal-admin': 1 }
+  },
   {
     to: '/sales-chart',
     label: 'Sales Chart',
-    group: 'primary',
-    personas: ['sales-admin', 'loan-admin', 'legal-admin', 'manager']
+    group: 'account',
+    personas: EVERYONE,
+    sidebar: { 'sales-admin': 2, 'loan-admin': 2, manager: 3 }
   },
   {
     to: '/bookings',
     label: 'Bookings',
-    group: 'primary',
-    personas: ['sales-admin', 'loan-admin', 'legal-admin', 'manager'],
-    home: 'loan-admin'
+    group: 'account',
+    personas: EVERYONE,
+    sidebar: { 'sales-admin': 1, 'loan-admin': 1, 'legal-admin': 2, manager: 4 }
   },
-  {
-    to: '/documents/upload',
-    label: 'Upload Document',
-    group: 'primary',
-    personas: ['sales-admin', 'loan-admin', 'legal-admin', 'manager']
-  },
-  { to: '/legal', label: 'Legal', group: 'primary', personas: ['legal-admin', 'manager'], home: 'legal-admin' },
-  { to: '/import', label: 'Add Bookings', group: 'primary', personas: ['sales-admin', 'manager'] },
-  {
-    to: '/forecast',
-    label: 'Forecast',
-    group: 'more',
-    personas: ['sales-admin', 'loan-admin', 'legal-admin', 'manager']
-  },
-  {
-    to: '/settings',
-    label: 'Settings',
-    group: 'more',
-    personas: ['sales-admin', 'loan-admin', 'legal-admin', 'manager']
-  }
+  { to: '/documents/upload', label: 'Upload Document', group: 'add', personas: EVERYONE },
+  { to: '/import', label: 'Add Bookings', group: 'add', personas: ['sales-admin', 'manager'] },
+  { to: '/settings', label: 'Settings', group: 'account', personas: EVERYONE }
 ] as const
 
-/** The page a persona can open, in sidebar order with its home first. */
-export function pagesForPersona(persona: Persona): PersonaPage[] {
-  return PERSONA_PAGES.filter((page) => page.personas.includes(persona)).sort(
-    (a, b) => Number(b.home === persona) - Number(a.home === persona)
-  )
+/** Where `persona` reaches `page`. */
+export function navGroupFor(page: PersonaPage, persona: Persona): NavGroup {
+  return page.sidebar?.[persona] !== undefined ? 'primary' : page.group
+}
+
+/** The pages a persona can open in `group`; sidebar pages come in that persona's slot order. */
+export function pagesForPersona(persona: Persona, group: NavGroup = 'primary'): PersonaPage[] {
+  const pages = PERSONA_PAGES.filter((page) => page.personas.includes(persona) && navGroupFor(page, persona) === group)
+  return group === 'primary' ? pages.sort((a, b) => a.sidebar![persona]! - b.sidebar![persona]!) : pages
 }
 
 /** The page at `path`, or `undefined` when the route is not persona-scoped. */
@@ -111,12 +114,6 @@ export function pageAt(path: string): PersonaPage | undefined {
 export function canPersonaOpen(persona: Persona, path: string): boolean {
   const page = pageAt(path)
   return page ? page.personas.includes(persona) : true
-}
-
-/** The sidebar group headings, in the order they read down the rail. */
-export const NAV_GROUP_LABELS: Record<NavGroup, string> = {
-  primary: 'Primary',
-  more: 'More'
 }
 
 /** The label of a persona page, for the guard's toast. */

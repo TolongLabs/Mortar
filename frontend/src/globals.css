@@ -147,6 +147,87 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
+/* V2 SOFT LEDGER: the app shell's tokens (docs/DESIGN.md, ADR 0031) */
+@theme inline {
+  --color-v2-canvas: var(--v2-canvas);
+  --color-v2-shell: var(--v2-shell);
+  --color-v2-sidebar: var(--v2-sidebar);
+  --color-v2-surface: var(--v2-surface);
+  --color-v2-surface-muted: var(--v2-surface-muted);
+  --color-v2-hover: var(--v2-hover);
+  --color-v2-nav-active: var(--v2-nav-active);
+  --color-v2-tint-warm: var(--v2-tint-warm);
+  --color-v2-tint-lavender: var(--v2-tint-lavender);
+  --color-v2-tint-rose: var(--v2-tint-rose);
+  --color-v2-primary: var(--v2-primary);
+  --color-v2-primary-hover: var(--v2-primary-hover);
+  --color-v2-accent: var(--v2-accent);
+  --color-v2-accent-hover: var(--v2-accent-hover);
+  --color-v2-inverse: var(--v2-inverse);
+  --color-v2-text: var(--v2-text);
+  --color-v2-text-secondary: var(--v2-text-secondary);
+  --color-v2-text-muted: var(--v2-text-muted);
+  --color-v2-on-primary: var(--v2-on-primary);
+  --color-v2-on-accent: var(--v2-on-accent);
+  --color-v2-text-accent: var(--v2-text-accent);
+  --color-v2-link: var(--v2-link);
+  --color-v2-on-image: var(--v2-on-image);
+  --color-v2-on-image-muted: var(--v2-on-image-muted);
+  --color-v2-hairline: var(--v2-hairline);
+  --color-v2-strong: var(--v2-strong);
+  --color-v2-focus: var(--v2-focus);
+  --color-v2-data-lavender: var(--v2-data-lavender);
+  --color-v2-data-lavender-soft: var(--v2-data-lavender-soft);
+  --color-v2-data-coral: var(--v2-data-coral);
+  --color-v2-data-purple: var(--v2-data-purple);
+  --color-v2-data-blue: var(--v2-data-blue);
+  --color-v2-positive-fg: var(--v2-positive-fg);
+  --color-v2-positive-bg: var(--v2-positive-bg);
+  --color-v2-warning-fg: var(--v2-warning-fg);
+  --color-v2-warning-bg: var(--v2-warning-bg);
+  --color-v2-danger-fg: var(--v2-danger-fg);
+  --color-v2-danger-bg: var(--v2-danger-bg);
+  --color-v2-info-fg: var(--v2-info-fg);
+  --color-v2-info-bg: var(--v2-info-bg);
+  --color-v2-neutral-fg: var(--v2-neutral-fg);
+  --color-v2-neutral-bg: var(--v2-neutral-bg);
+  --color-v2-signed-fg: var(--v2-signed-fg);
+  --color-v2-signed-bg: var(--v2-signed-bg);
+  --color-v2-sales-fg: var(--v2-sales-fg);
+  --color-v2-sales-bg: var(--v2-sales-bg);
+  --color-v2-loan-fg: var(--v2-loan-fg);
+  --color-v2-loan-bg: var(--v2-loan-bg);
+  --color-v2-legal-fg: var(--v2-legal-fg);
+  --color-v2-legal-bg: var(--v2-legal-bg);
+  --color-v2-manager-fg: var(--v2-manager-fg);
+  --color-v2-manager-bg: var(--v2-manager-bg);
+  --color-v2-card-signal: var(--v2-card-signal);
+  --color-v2-card-paper: var(--v2-card-paper);
+  --color-v2-card-ink: var(--v2-card-ink);
+  --color-v2-glass-float: var(--v2-glass-float);
+  --color-v2-glass-edge: var(--v2-glass-edge);
+  --color-v2-glass-chip: var(--v2-glass-chip);
+  --color-v2-glass-chip-edge: var(--v2-glass-chip-edge);
+  --color-v2-overlay-blur-base: var(--v2-overlay-blur-base);
+  --color-v2-overlay-modal: var(--v2-overlay-modal);
+  --color-v2-overlay-focus: var(--v2-overlay-focus);
+  --font-v2-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-v2-serif: 'Newsreader', ui-serif, Georgia, serif;
+  --font-v2-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --radius-v2-xs: 6px;
+  --radius-v2-sm: 10px;
+  --radius-v2-md: 14px;
+  --radius-v2-lg: 20px;
+  --radius-v2-xl: 28px;
+  --shadow-v2-card: 0 1px 2px #0f0f1408;
+  --shadow-v2-raised: 0 1px 2px #0f0f140f, 0 2px 6px #0f0f140a;
+  --shadow-v2-overlay: 0 2px 6px #0f0f140a, 0 16px 40px #0f0f141a;
+  --shadow-v2-shell: 0 20px 60px #0f0f140f;
+  --ease-v2-out: cubic-bezier(0.2, 0.7, 0.3, 1);
+  --ease-v2-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-v2-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
 /* LIGHT MODE */
 :root {
   /* Surfaces: a white ground throughout; structure comes from the hairline,
@@ -306,6 +387,72 @@
   /* Scrim: the one sanctioned backdrop blur: sidebar expand + mobile drawer */
   --scrim: color-mix(in oklab, var(--color-ink-950) 14%, transparent);
   --scrim-blur: 3px;
+
+  /* v2 Soft Ledger (docs/DESIGN.md) */
+  --v2-canvas: #eaeaec;
+  --v2-shell: #f3f3f5;
+  --v2-sidebar: #f7f7f8;
+  --v2-surface: #ffffff;
+  --v2-surface-muted: #f4f4f6;
+  --v2-hover: #ededf0;
+  --v2-nav-active: #ffffff;
+  --v2-tint-warm: #fdede6;
+  --v2-tint-lavender: #ebe8f9;
+  --v2-tint-rose: #f6ecea;
+  --v2-primary: #1b1a1f;
+  --v2-primary-hover: #2e2d33;
+  --v2-accent: #fd754d;
+  --v2-accent-hover: #ef5f35;
+  --v2-inverse: #1b1a1f;
+  --v2-text: #1b1a1f;
+  --v2-text-secondary: #47464d;
+  --v2-text-muted: #7a7980;
+  --v2-on-primary: #ffffff;
+  --v2-on-accent: #ffffff;
+  --v2-text-accent: #c2461f;
+  --v2-link: #5b4fc4;
+  --v2-on-image: #ffffff;
+  --v2-on-image-muted: #ffffffc7;
+  --v2-hairline: #e7e7ea;
+  --v2-strong: #d6d6db;
+  --v2-focus: #1b1a1f;
+  --v2-data-lavender: #c0b8e9;
+  --v2-data-lavender-soft: #e4e0f7;
+  --v2-data-coral: #fd754d;
+  --v2-data-purple: #8c80d9;
+  --v2-data-blue: #5e8fa8;
+  --v2-positive-fg: #0a6b48;
+  --v2-positive-bg: #e2f4ec;
+  --v2-warning-fg: #8a5a06;
+  --v2-warning-bg: #fcefd6;
+  --v2-danger-fg: #9e2f1c;
+  --v2-danger-bg: #fbe4df;
+  --v2-info-fg: #4f43a8;
+  --v2-info-bg: #edeafb;
+  --v2-neutral-fg: #47464d;
+  --v2-neutral-bg: #f1f1f3;
+  --v2-signed-fg: #ffffff;
+  --v2-signed-bg: #1b1a1f;
+  --v2-sales-fg: #1f7f72;
+  --v2-sales-bg: #ddf2ee;
+  --v2-loan-fg: #6b7420;
+  --v2-loan-bg: #eef0d5;
+  --v2-legal-fg: #6a4fc4;
+  --v2-legal-bg: #ece7fb;
+  --v2-manager-fg: #a0386e;
+  --v2-manager-bg: #f8e3ee;
+  --v2-card-signal: #ce462e;
+  --v2-card-paper: #f2f1ec;
+  --v2-card-ink: #1b1a1f;
+  --v2-glass-float: #ffffffb8;
+  --v2-glass-edge: #ffffffd9;
+  --v2-glass-chip: #ffffff29;
+  --v2-glass-chip-edge: #ffffff5c;
+  --v2-overlay-blur-base: #00000003;
+  --v2-overlay-modal: #00000059;
+  --v2-overlay-focus: #00000014;
+  --motion-sidebar: 240ms;
+  --motion-stagger: 40ms;
 }
 
 /* DARK MODE */
@@ -420,6 +567,70 @@
 
   /* Scrim */
   --scrim: color-mix(in oklab, black 45%, transparent);
+
+  /* v2 Soft Ledger (docs/DESIGN.md) */
+  --v2-canvas: #0c0c0e;
+  --v2-shell: #141416;
+  --v2-sidebar: #18181b;
+  --v2-surface: #1e1e22;
+  --v2-surface-muted: #232327;
+  --v2-hover: #2a2a2f;
+  --v2-nav-active: #2a2a2f;
+  --v2-tint-warm: #2b1e19;
+  --v2-tint-lavender: #22202e;
+  --v2-tint-rose: #2a2022;
+  --v2-primary: #f4f4f5;
+  --v2-primary-hover: #ffffff;
+  --v2-accent: #fd754d;
+  --v2-accent-hover: #fe8a67;
+  --v2-inverse: #f4f4f5;
+  --v2-text: #f4f4f5;
+  --v2-text-secondary: #c4c4ca;
+  --v2-text-muted: #8e8d94;
+  --v2-on-primary: #1b1a1f;
+  --v2-on-accent: #ffffff;
+  --v2-text-accent: #fe9a7c;
+  --v2-link: #c0b8e9;
+  --v2-on-image: #ffffff;
+  --v2-on-image-muted: #ffffffc7;
+  --v2-hairline: #29292e;
+  --v2-strong: #3a3a40;
+  --v2-focus: #f4f4f5;
+  --v2-data-lavender: #8c80d9;
+  --v2-data-lavender-soft: #34304a;
+  --v2-data-coral: #fe8a67;
+  --v2-data-purple: #b3a9ee;
+  --v2-data-blue: #82b0c7;
+  --v2-positive-fg: #5fd3a4;
+  --v2-positive-bg: #143326;
+  --v2-warning-fg: #f2c46a;
+  --v2-warning-bg: #33280f;
+  --v2-danger-fg: #f49a86;
+  --v2-danger-bg: #3a1c16;
+  --v2-info-fg: #c8bff4;
+  --v2-info-bg: #262142;
+  --v2-neutral-fg: #c4c4ca;
+  --v2-neutral-bg: #2a2a2f;
+  --v2-signed-fg: #1b1a1f;
+  --v2-signed-bg: #f4f4f5;
+  --v2-sales-fg: #6fd2c2;
+  --v2-sales-bg: #13302b;
+  --v2-loan-fg: #d1da7a;
+  --v2-loan-bg: #2a2d12;
+  --v2-legal-fg: #b9a6f5;
+  --v2-legal-bg: #251e40;
+  --v2-manager-fg: #f0a3cb;
+  --v2-manager-bg: #3a1a2b;
+  --v2-card-signal: #ce462e;
+  --v2-card-paper: #26241f;
+  --v2-card-ink: #0a0a0c;
+  --v2-glass-float: #1f1c27b8;
+  --v2-glass-edge: #ffffff14;
+  --v2-glass-chip: #ffffff1f;
+  --v2-glass-chip-edge: #ffffff38;
+  --v2-overlay-blur-base: #00000003;
+  --v2-overlay-modal: #0000008c;
+  --v2-overlay-focus: #0000003d;
 }
 
 /* BASE STYLES */

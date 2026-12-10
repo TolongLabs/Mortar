@@ -9,7 +9,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Download } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   DEMO_PROFILES,
   PERSONA_STAFF,
@@ -58,6 +58,8 @@ export function mainProject(bookings: Booking[]): string {
 export function ImportPage() {
   const { snapshot, error: loadError, refresh } = useSnapshot()
   const { persona, profile } = usePersona()
+  // The Add menu's New Booking opens on Type Bookings In.
+  const [searchParams] = useSearchParams()
 
   const { settings, loading: settingsLoading, error: settingsError } = useProjectSettings()
   const [inventory, setInventory] = useState<{ project: string; unit: string }[] | null>(null)
@@ -206,7 +208,7 @@ export function ImportPage() {
       )}
       {/* The sheet is the real route in: it checks every required column. Demo
           Entry fills in made-up buyer finances, so it never opens first. */}
-      <Tabs defaultValue="upload" className="mt-4">
+      <Tabs defaultValue={searchParams.get('tab') === 'type' ? 'type' : 'upload'} className="mt-4">
         <TabsList className="h-11 gap-5 rounded-md border border-card-border bg-card px-4 shadow-card">
           <TabsTrigger value="upload" className="h-full flex-none px-0 focus-visible:outline-offset-[-2px]">
             Upload A Sheet

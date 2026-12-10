@@ -43,7 +43,7 @@ describe('SignInPage', () => {
 
     expect(window.localStorage.getItem(PERSONA_STORAGE_KEY)).toBe('legal-admin')
     expect(window.localStorage.getItem('mortar.profile')).toBe('legal-admin')
-    expect(screen.getByTestId('location').textContent).toBe('/legal')
+    expect(screen.getByTestId('location').textContent).toBe('/chase')
   })
 
   it('preserves the selected sales identity instead of using the first sales profile', () => {

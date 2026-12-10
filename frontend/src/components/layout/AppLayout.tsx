@@ -1,16 +1,17 @@
 /**
- * Main authenticated application shell.
- * Wraps dashboard and project routes with sidebar navigation and top nav.
+ * Main authenticated application shell (docs/DESIGN.md, Window And Shells).
+ * On a plain canvas sit two porcelain shells: the sidebar and the content
+ * shell. The window never scrolls; only the inside of the content shell does.
+ * Below `lg` the sidebar becomes a drawer opened from a slim top bar.
  * The app pages carry no site footer; that belongs to the public pages only.
  */
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { useCanvasGlow } from './useCanvasGlow'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useSnapshot } from '@/lib/data'
 import { usePersona } from '@/lib/persona'
 import { notificationStore } from '@/lib/notificationStore'
 import { AppNav } from './AppNav'
-import { AppSidebar } from './AppSidebar'
+import { AppSidebar, useIsDesktop } from './AppSidebar'
 import { TourProvider } from '@/tour/TourProvider'
 import { TourButton } from '@/tour/TourButton'
 
@@ -27,9 +28,7 @@ type AppLayoutProps = {
 export function AppLayout({ children, minimalNav }: AppLayoutProps) {
   const { snapshot, refreshQuietly } = useSnapshot()
   const { profile, persona } = usePersona()
-  const canvas = useRef<HTMLElement>(null)
-  const spot = useRef<HTMLDivElement>(null)
-  useCanvasGlow(canvas, spot)
+  const desktop = useIsDesktop()
   useEffect(() => {
     for (const task of snapshot?.tasks ?? []) {
       const relevant =
@@ -52,14 +51,14 @@ export function AppLayout({ children, minimalNav }: AppLayoutProps) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
 
   return (
-    <div className="relative flex min-h-dvh flex-col">
+    <div className="flex h-dvh flex-col overflow-hidden bg-v2-canvas font-v2-sans lg:flex-row lg:gap-4 lg:p-4">
       <AppSidebar mobileOpen={mobileSidebarOpen} onMobileClose={() => setMobileSidebarOpen(false)} />
-      <AppNav minimal={minimalNav} onMenuClick={() => setMobileSidebarOpen(true)} />
+      {!desktop && <AppNav minimal={minimalNav} onMenuClick={() => setMobileSidebarOpen(true)} />}
       <TourProvider>
-        <main ref={canvas} className="app-canvas flex-1 pt-14 lg:ml-16">
-          <div aria-hidden="true" className="app-canvas-glow">
-            <div ref={spot} className="app-canvas-spot" />
-          </div>
+        <main
+          data-content-shell
+          className="relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden bg-v2-shell lg:rounded-v2-xl lg:shadow-v2-shell"
+        >
           {children}
         </main>
         <TourButton />

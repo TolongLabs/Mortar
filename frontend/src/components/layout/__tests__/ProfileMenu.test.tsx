@@ -55,67 +55,72 @@ function renderMenu(path = '/') {
   )
 }
 
-function openPanel(name = 'Nurul Aina, Sales Admin. Open profile menu') {
-  fireEvent.click(screen.getByRole('button', { name }))
-  return screen.getByRole('dialog', { name: 'Profile' })
-}
-
-function openSwitcher(panel: HTMLElement, name = 'Nurul Aina, Sales Admin. Switch profile') {
-  fireEvent.keyDown(within(panel).getByRole('button', { name }), { key: 'ArrowDown' })
+function openMenu(name = 'Nurul Aina, Sales Admin. Open profile menu') {
+  fireEvent.keyDown(screen.getByRole('button', { name }), { key: 'ArrowDown' })
   return screen.getByRole('menu')
 }
 
 afterEach(() => window.localStorage.clear())
 
 describe('ProfileMenu', () => {
-  it('shows only the avatar in the top bar, with the name and role as its accessible name', () => {
+  it('shows the avatar, name and role on the trigger, with the same accessible name', () => {
     renderMenu()
     const trigger = screen.getByRole('button', { name: 'Nurul Aina, Sales Admin. Open profile menu' })
-    expect(trigger.textContent).toBe('')
+    expect(trigger.textContent).toBe('Nurul AinaSales Admin')
   })
 
-  it("opens on the persona card with Today's two figures and a Sign Out", () => {
+  it("opens on the Signed In As card with the persona's two figures and a Sign Out", () => {
     renderMenu()
-    const panel = openPanel()
+    const menu = openMenu()
 
-    expect(within(panel).getByText('Signed In As')).toBeTruthy()
-    const card = within(panel).getByRole('button', { name: 'Nurul Aina, Sales Admin. Switch profile' })
+    expect(within(menu).getByText('Signed In As')).toBeTruthy()
+    const card = within(menu).getByTestId('signed-in-card')
     expect(within(card).getByText('Stalled Bookings').nextElementSibling?.textContent).toBe('2')
     expect(within(card).getByText('Due Or Overdue').nextElementSibling?.textContent).toBe('1')
     expect(screen.getByRole('button', { name: 'Nurul Aina, Sales Admin. Close profile menu' })).toBeTruthy()
 
-    fireEvent.click(within(panel).getByRole('button', { name: 'Sign Out' }))
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Sign Out' }))
     expect(mocks.signOut).toHaveBeenCalledTimes(1)
   })
 
-  it("switches profile from the card and opens the new persona's home", () => {
+  it("switches profile and opens the new persona's home, Overview", () => {
     renderMenu('/import')
-    const menu = openSwitcher(openPanel())
+    const menu = openMenu()
 
-    const active = within(menu).getByRole('menuitemradio', { name: /Nurul Aina/ })
-    expect(active.getAttribute('aria-checked')).toBe('true')
-    expect(within(menu).getAllByRole('menuitemradio')).toHaveLength(5)
+    const current = within(menu).getByRole('menuitem', { name: /Nurul Aina/ })
+    expect(current.getAttribute('aria-current')).toBe('true')
+    expect(within(menu).getAllByRole('menuitem', { name: /Admin|Manager/ })).toHaveLength(5)
 
-    fireEvent.click(within(menu).getByRole('menuitemradio', { name: /Arvind Raj/ }))
+    fireEvent.click(within(menu).getByRole('menuitem', { name: /Arvind Raj/ }))
     expect(window.localStorage.getItem('mortar.profile')).toBe('legal-admin')
     expect(window.localStorage.getItem(PERSONA_STORAGE_KEY)).toBe('legal-admin')
-    expect(screen.getByTestId('location').textContent).toBe('/legal')
+    expect(screen.getByTestId('location').textContent).toBe('/chase')
   })
 
   it('stays on the page when the active profile is picked again', () => {
     renderMenu('/import')
-    const menu = openSwitcher(openPanel())
+    const menu = openMenu()
 
-    fireEvent.click(within(menu).getByRole('menuitemradio', { name: /Nurul Aina/ }))
+    fireEvent.click(within(menu).getByRole('menuitem', { name: /Nurul Aina/ }))
     expect(screen.getByTestId('location').textContent).toBe('/import')
   })
 
-  it("shows the Manager's overdue cases and follow-ups awaiting reply", () => {
+  it('lists the pages each role reaches from More: Forecast and Settings for a desk, Legal for the Manager', () => {
+    renderMenu()
+    const desk = openMenu()
+    expect(within(desk).getByRole('menuitem', { name: 'Forecast' })).toBeTruthy()
+    fireEvent.click(within(desk).getByRole('menuitem', { name: 'Settings' }))
+    expect(screen.getByTestId('location').textContent).toBe('/settings')
+  })
+
+  it("shows the Manager's overdue cases and follow-ups awaiting reply, and Legal under More", () => {
     window.localStorage.setItem('mortar.profile', 'manager')
     renderMenu()
-    const panel = openPanel('Robert Khoo, Manager. Open profile menu')
+    const menu = openMenu('Robert Khoo, Manager. Open profile menu')
 
-    expect(within(panel).getByText('Overdue Cases')).toBeTruthy()
-    expect(within(panel).getByText('Awaiting Reply').nextElementSibling?.textContent).toBe('0')
+    expect(within(menu).getByText('Overdue Cases')).toBeTruthy()
+    expect(within(menu).getByText('Awaiting Reply').nextElementSibling?.textContent).toBe('0')
+    expect(within(menu).getByRole('menuitem', { name: 'Legal' })).toBeTruthy()
+    expect(within(menu).queryByRole('menuitem', { name: 'Forecast' })).toBeNull()
   })
 })
