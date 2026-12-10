@@ -14,7 +14,7 @@ Contents:
 
 Every `/api/*` route except `/api/session` and `GET /api/health` requires a valid `mortar_session` cookie signed with HMAC-SHA256 (`Max-Age=43200`, `HttpOnly`, `SameSite=Lax`, plus `Secure` when `x-forwarded-proto` or URL protocol is HTTPS). Missing or invalid cookies return `401`. If the browser sends an `X-Mortar-Profile` header that differs from the cookie's profile ID, the server returns `409` so another tab's role switch cannot widen or alter the request's scope.
 
-`/api/mcp` is the one exception: it takes no cookie. It exists only when `MORTAR_MCP_TOKEN` is set (otherwise `404`), requires `Authorization: Bearer <token>` (missing or wrong: `401` with no detail), and runs every call as the profile `MORTAR_MCP_PROFILE` names ([ADR 0033](/docs/decisions/0033-mcp-agent-access.md)). No other route accepts the token.
+`/api/mcp` is the one exception: it takes no cookie. It exists only when `MORTAR_MCP_TOKEN` is set (otherwise `404`), requires `Authorization: Bearer <token>` (missing or wrong: `401` with no detail), and runs every call as the profile `MORTAR_MCP_PROFILE` names ([ADR 0033](/docs/decisions/0033-mcp-agent-access.md)). No other route accepts the token. The tested client is Claude Code, connected with `claude mcp add --transport http mortar https://<host>/api/mcp --header "Authorization: Bearer <token>"`.
 
 Booking-scoped endpoints evaluate `canAccessBooking` (`packages/core/src/profiles.ts`) against the signed session profile and return `404` when a booking is hidden from that profile.
 

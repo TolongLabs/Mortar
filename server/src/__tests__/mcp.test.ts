@@ -117,6 +117,8 @@ async function rpc(app: App, method: string, params: unknown = {}, token: string
 
 const callTool = async (app: App, name: string, args: Record<string, unknown> = {}) => {
   const { body } = await rpc(app, 'tools/call', { name, arguments: args })
+  // A rejected argument comes back as an error result; a test must not read that as tool output.
+  expect(body.result.isError).toBeUndefined()
   return (body.result.content as { text: string }[]).map((c) => c.text).join('\n')
 }
 
@@ -186,7 +188,7 @@ describe('/api/mcp', () => {
       await callTool(app, 'get_case', { bookingId: 'BK-9001' }),
       await callTool(app, 'get_my_queue', {}),
       await callTool(app, 'get_forecast_summary', {}),
-      await callTool(app, 'search_playbooks', { text: 'bank' })
+      await callTool(app, 'search_playbooks', { query: 'bank' })
     ].join('\n')
     expect(texts).toContain('BK-9001')
     for (const b of BOOKINGS) {
@@ -194,6 +196,47 @@ describe('/api/mcp', () => {
       expect(texts).not.toContain(b.buyer.phone)
     }
   })
+})
+
+test('refuses a body over 64 KiB, even without a content length', async () => {
+  const app = makeApp(asProfile('manager'))
+  const big = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: { pad: 'x'.repeat(70 * 1024) } })
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode(big))
+      controller.close()
+    }
+  })
+  const res = await app.fetch(
+    new Request('http://test/api/mcp', {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${TOKEN}`,
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream'
+      },
+      body: stream
+    })
+  )
+  expect(res?.status).toBe(413)
+})
+
+test('a failing read reaches the agent as a bare error, never the database wording', async () => {
+  const failing = createApp({
+    db: {
+      ...fakeDb,
+      async snapshot(): Promise<Snapshot> {
+        throw new Error('relation "bookings" secret_internal_detail')
+      }
+    } as unknown as Parameters<typeof createApp>[0]['db'],
+    jev: {} as Parameters<typeof createApp>[0]['jev'],
+    mcp: asProfile('manager')
+  })
+  const { status, text, body } = await rpc(failing, 'tools/call', { name: 'find_bookings', arguments: {} })
+  expect(status).toBe(200)
+  expect(body.result.isError).toBe(true)
+  expect(text).toContain('internal error')
+  expect(text).not.toContain('secret_internal_detail')
 })
 
 describe('readMcpOptions', () => {

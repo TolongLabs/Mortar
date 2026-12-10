@@ -82,9 +82,17 @@ function serverFor(profile: StaffProfile, db: Database): McpServer {
         inputSchema: fromJsonSchema<ToolInput>(declaration.parameters as Parameters<typeof fromJsonSchema>[0]),
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
       },
-      async (args) => ({
-        content: [{ type: 'text', text: await runTool(declaration.name, (args ?? {}) as ToolInput, profile, db) }]
-      })
+      async (args) => {
+        try {
+          const text = await runTool(declaration.name, (args ?? {}) as ToolInput, profile, db)
+          return { content: [{ type: 'text', text }] }
+        } catch (e) {
+          // The SDK would hand the raw message (a Postgres error, say) to the
+          // agent. Log it here and answer with nothing an agent can read into.
+          console.error('mcp tool:', e instanceof Error ? e.message : String(e))
+          return { isError: true, content: [{ type: 'text', text: 'internal error' }] }
+        }
+      }
     )
   }
   return server
@@ -96,7 +104,11 @@ function serverFor(profile: StaffProfile, db: Database): McpServer {
  */
 export function createMcpRoute(db: Database, options: McpOptions): (req: Request) => Promise<Response> {
   const limiter = new RateLimiter()
-  const handler = createMcpHandler(() => serverFor(options.profile, db))
+  // The handler reads the body under this bound itself, chunked bodies included.
+  const handler = createMcpHandler(() => serverFor(options.profile, db), {
+    maxRequestBodySize: MAX_MCP_BODY_BYTES,
+    onerror: (e) => console.error('mcp:', e.message)
+  })
   return async (req) => {
     if (!hasToken(req, options.token)) {
       return Response.json({ error: 'unauthorized' }, { status: 401, headers: { 'www-authenticate': 'Bearer' } })
@@ -104,7 +116,6 @@ export function createMcpRoute(db: Database, options: McpOptions): (req: Request
     // A browser page on another site may not drive this endpoint, even with a token.
     const origin = req.headers.get('origin')
     if (origin && originHost(origin) !== new URL(req.url).host) return error(403, 'origin not allowed')
-    if (Number(req.headers.get('content-length')) > MAX_MCP_BODY_BYTES) return error(413, 'request too large')
     const limited = limiter.check(clientIp(req))
     if (limited) return limited
     return handler.fetch(req)

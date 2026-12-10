@@ -1334,12 +1334,7 @@ export function createApp(options: AppOptions): App {
       // session check, and only here: no other route accepts the token.
       if (url.pathname === '/api/mcp') {
         if (!mcp) return error(404, `no route ${req.method} ${url.pathname}`)
-        try {
-          return await mcp(req)
-        } catch (e) {
-          console.error('mcp:', e instanceof Error ? e.message : String(e))
-          return error(500, 'internal error')
-        }
+        return mcp(req)
       }
       for (const [method, pattern, handler] of sessionRoutes) {
         if (method !== req.method || !match(url.pathname, pattern)) continue

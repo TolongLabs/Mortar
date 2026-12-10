@@ -22,6 +22,7 @@ Staff increasingly work through AI agents, and an agent client cannot hold Morta
 - The token is a server setting, never a screen field, never in a response, an error, a log or `/api/health`. Rotating it is a restart.
 - On a host with demo actions on, the profile defaults to the Manager; with `MORTAR_DEMO_RESET=off` it must be named, or the endpoint stays off.
 - The token opens `/api/mcp` only; every other route still requires the session cookie.
+- The client must send a custom `Authorization` header. Claude Code is the tested client; connectors that take only OAuth or no sign-in (claude.ai and Claude Desktop custom connectors) cannot use it.
 - Per-person agent access would need OAuth, which this does not provide.
 
 ## Alternatives
