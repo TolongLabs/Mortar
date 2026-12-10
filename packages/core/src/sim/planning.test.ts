@@ -117,6 +117,8 @@ describe('weeklySummary', () => {
       signedByDay30: cohort.signedByDay30,
       enrolled: cohort.enrolled
     })
+    expect(summary.newStallIds).toHaveLength(summary.newStalls)
+    expect(summary.newStallIds).toEqual([...summary.newStallIds].sort())
     expect(summary.bookedRm).toBe(bookedAgainstExpected(INSIGHTS).bookedRm)
     expect(summary.expectedRm).toBe(bookedAgainstExpected(INSIGHTS).expectedRm)
   })
@@ -135,6 +137,7 @@ describe('weeklySummary', () => {
     const insights = forecastInsights(data, asOf)
     const summary = weeklySummary(data, insights)
     expect(summary.newStalls).toBe(1)
+    expect(summary.newStallIds).toEqual(['BK-02'])
   })
 })
 
