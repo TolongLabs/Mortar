@@ -4,9 +4,10 @@ import { ChevronDown } from 'lucide-react'
 import { BALL_HOLDER_LABELS } from '@/components/case/ball'
 import { documentStepLabel } from '@/components/chase/chase'
 import type { useWaitingOnTask } from '@/components/bookings/WaitingOn'
-import { DESK_OF_ROLE } from '@/components/people/RoleLabel'
+import { DESK_OF_PERSONA, DESK_OF_ROLE } from '@/components/people/RoleLabel'
 import { RoleBadge } from '@/components/people/StaffIdentity'
-import { CARD, SMALL_GHOST, SMALL_SECONDARY, SuggestionCard } from '@/components/v2/Card'
+import { CARD, SMALL_GHOST, SMALL_SECONDARY, StatusPill, SuggestionCard } from '@/components/v2/Card'
+import { usePersona } from '@/lib/persona'
 import { cn } from '@/lib/utils'
 import { PersonInitials, StaffAvatar } from './AssignedTeam'
 
@@ -18,7 +19,8 @@ export function NextStepCard({
   task,
   holder,
   onRecord,
-  onGuidance
+  onGuidance,
+  readings = 0
 }: {
   booking: Booking
   summary: CaseSummary
@@ -26,12 +28,104 @@ export function NextStepCard({
   holder?: CaseHolder
   onRecord?: () => void
   onGuidance: () => void
+  /** Readings that wait for this person's check. */
+  readings?: number
 }) {
   const reduce = useReducedMotion()
   const { ball, next, owner, ownerRole } = task
   const desk = DESK_OF_ROLE[ownerRole]
   const alternative = next.alternativeStep
   const person = holder?.name ?? (ball.holder === 'buyer' ? booking.buyer.name : undefined)
+  const { persona } = usePersona()
+  // The viewer's own move: the lavender, single-column card the Case frames draw for the person who owns the step.
+  const mine = !next.waitingOnNobody && persona !== 'manager' && DESK_OF_PERSONA[persona] === desk
+  const step = documentStepLabel(next.defaultStep.label, next.defaultStep.document)
+  const actions = (
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        {!next.waitingOnNobody && (
+          <button
+            type="button"
+            className={SMALL_SECONDARY}
+            onClick={task.addDefault}
+            disabled={task.added || task.adding !== null}
+          >
+            {task.primaryLabel}
+          </button>
+        )}
+        <div role="group" aria-label="Secondary Actions" className="flex flex-wrap gap-1">
+          {!next.waitingOnNobody && task.addAlternative && (
+            <button type="button" className={SMALL_GHOST} onClick={task.addAlternative} disabled={task.adding !== null}>
+              {task.addingAlternative ? 'Adding…' : 'Use This Action'}
+            </button>
+          )}
+          <button type="button" className={SMALL_GHOST} onClick={onGuidance} aria-haspopup="dialog">
+            What To Do <ChevronDown aria-hidden="true" className="size-4" />
+          </button>
+          {onRecord && (
+            <button type="button" className={SMALL_GHOST} onClick={onRecord} aria-haspopup="dialog">
+              Record An Update
+            </button>
+          )}
+        </div>
+      </div>
+    </>
+  )
+
+  if (mine) {
+    return (
+      <motion.section
+        data-tour="case-status"
+        aria-label="Case Next Step"
+        initial={{ opacity: 0, y: reduce ? 0 : 4 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: reduce ? 0.12 : 0.2, ease: [0.2, 0.7, 0.3, 1] }}
+        className={cn(CARD, 'flex min-w-0 flex-col gap-5 border-transparent bg-v2-tint-lavender p-6')}
+      >
+        <h2 className="text-[17px] font-medium leading-6 tracking-[-0.01em]">Next Step</h2>
+        <div className="space-y-2">
+          <p className="text-[12px] leading-4 text-v2-text-muted">Waiting On</p>
+          <p className="text-[15px] leading-[22px]">
+            {ball.holder ? `Waiting For ${ball.waitingFor}.` : `${ball.waitingFor}.`}
+          </p>
+          {(ball.stalled || readings > 0) && (
+            <ul className="flex flex-wrap gap-2">
+              {ball.stalled &&
+                summary.stallReasons.map((reason) => (
+                  <li key={reason}>
+                    <StatusPill tone="warning">{reason}</StatusPill>
+                  </li>
+                ))}
+              {readings > 0 && (
+                <li>
+                  <StatusPill tone="info">
+                    {readings} {readings === 1 ? 'Reading' : 'Readings'} To Review
+                  </StatusPill>
+                </li>
+              )}
+            </ul>
+          )}
+        </div>
+        <span aria-hidden="true" className="h-px w-full bg-v2-hairline" />
+        <div className="space-y-3">
+          <p className="text-[12px] leading-4 text-v2-text-muted">Next Step</p>
+          <p className="text-[30px] leading-[34px] tracking-[-0.04em]">{step}</p>
+          <div className="flex flex-wrap items-center gap-2 text-[14px] font-medium">
+            <StaffAvatar name={owner} desk={desk} size={32} />
+            <span>{owner}</span>
+            <RoleBadge desk={desk} className="bg-transparent" />
+          </div>
+          {alternative && (
+            <SuggestionCard
+              suggestion={documentStepLabel(alternative.label, alternative.document)}
+              className="gap-1 bg-transparent p-0 [&_span]:inline-flex [&_span]:text-v2-text-secondary"
+            />
+          )}
+        </div>
+        {actions}
+      </motion.section>
+    )
+  }
 
   return (
     <motion.section
@@ -66,9 +160,7 @@ export function NextStepCard({
         {!next.waitingOnNobody && (
           <div className="space-y-2">
             <h2 className="text-[13px] leading-[18px] text-v2-text-muted">Next Step</h2>
-            <p className="text-[17px] font-medium leading-6">
-              {documentStepLabel(next.defaultStep.label, next.defaultStep.document)}
-            </p>
+            <p className="text-[17px] font-medium leading-6">{step}</p>
             <div className="flex flex-wrap items-center gap-2 text-[13px]">
               <StaffAvatar name={owner} desk={desk} size={24} />
               <span>{owner}</span>
@@ -83,33 +175,7 @@ export function NextStepCard({
           </div>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {!next.waitingOnNobody && (
-          <button
-            type="button"
-            className={SMALL_SECONDARY}
-            onClick={task.addDefault}
-            disabled={task.added || task.adding !== null}
-          >
-            {task.primaryLabel}
-          </button>
-        )}
-        <div role="group" aria-label="Secondary Actions" className="flex flex-wrap gap-1">
-          {!next.waitingOnNobody && task.addAlternative && (
-            <button type="button" className={SMALL_GHOST} onClick={task.addAlternative} disabled={task.adding !== null}>
-              {task.addingAlternative ? 'Adding…' : 'Use This Action'}
-            </button>
-          )}
-          <button type="button" className={SMALL_GHOST} onClick={onGuidance} aria-haspopup="dialog">
-            What To Do <ChevronDown aria-hidden="true" className="size-4" />
-          </button>
-          {onRecord && (
-            <button type="button" className={SMALL_GHOST} onClick={onRecord} aria-haspopup="dialog">
-              Record An Update
-            </button>
-          )}
-        </div>
-      </div>
+      {actions}
     </motion.section>
   )
 }
