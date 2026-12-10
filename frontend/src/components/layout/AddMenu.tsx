@@ -9,20 +9,20 @@
  * the file to its booking itself.
  */
 
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { LucideIcon } from 'lucide-react'
 import { ClipboardPaste, FilePlus, FileSpreadsheet, Upload } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/DropdownMenu'
-import { canPersonaOpen, type Persona } from '@/lib/persona'
+import { pagesForPersona, type Persona } from '@/lib/persona'
 import { FindBooking } from './FindBooking'
 import { FocusScrim } from './FocusScrim'
 
 type Entry = { label: string; icon: LucideIcon; run: () => void }
 
 /** The case page opens its message form for `?add=message`. */
-export function caseFormPath(bookingId: string, form: 'message' | 'record') {
-  return `/bookings/${encodeURIComponent(bookingId)}?add=${form}`
+export function messageFormPath(bookingId: string) {
+  return `/bookings/${encodeURIComponent(bookingId)}?add=message`
 }
 
 export function AddMenu({
@@ -40,18 +40,21 @@ export function AddMenu({
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const [asking, setAsking] = useState(false)
+  const trigger = useRef<HTMLSpanElement>(null)
+  // The pages this persona reaches from here, from the same map the guard reads.
+  const pages = pagesForPersona(persona, 'add').map((page) => page.to)
 
   const entries: Entry[] = [
     {
       label: 'Paste A Message',
       icon: ClipboardPaste,
-      run: () => (bookingId ? navigate(caseFormPath(bookingId, 'message')) : setAsking(true))
+      run: () => (bookingId ? navigate(messageFormPath(bookingId)) : setAsking(true))
     }
   ]
-  if (canPersonaOpen(persona, '/documents/upload')) {
+  if (pages.includes('/documents/upload')) {
     entries.push({ label: 'Upload Document', icon: Upload, run: () => navigate('/documents/upload') })
   }
-  if (canPersonaOpen(persona, '/import')) {
+  if (pages.includes('/import')) {
     entries.push(
       { label: 'New Booking', icon: FilePlus, run: () => navigate('/import?tab=type') },
       { label: 'Import A Sheet', icon: FileSpreadsheet, run: () => navigate('/import') }
@@ -61,7 +64,9 @@ export function AddMenu({
   return (
     <>
       <DropdownMenu open={open} onOpenChange={setOpen}>
-        <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
+        <span ref={trigger} className="contents">
+          <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
+        </span>
         <DropdownMenuContent
           align={align}
           sideOffset={8}
@@ -85,7 +90,8 @@ export function AddMenu({
         open={asking}
         onOpenChange={setAsking}
         title="Which Booking Is The Message About?"
-        onPick={(id) => navigate(caseFormPath(id, 'message'))}
+        returnFocusTo={() => trigger.current?.querySelector('button') ?? null}
+        onPick={(id) => navigate(messageFormPath(id))}
       />
     </>
   )

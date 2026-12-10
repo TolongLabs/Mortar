@@ -51,9 +51,14 @@ describe('AddMenu', () => {
     expect(within(menu).queryByRole('menuitem', { name: 'Import A Sheet' })).toBeNull()
   })
 
-  it('opens Type Bookings In for New Booking and the sheet upload for Import A Sheet', () => {
+  it('opens Type Bookings In for New Booking', () => {
     fireEvent.click(within(renderMenu('manager')).getByRole('menuitem', { name: 'New Booking' }))
     expect(location()).toBe('/import?tab=type')
+  })
+
+  it('opens the sheet upload for Import A Sheet', () => {
+    fireEvent.click(within(renderMenu('manager')).getByRole('menuitem', { name: 'Import A Sheet' }))
+    expect(location()).toBe('/import')
   })
 
   it('opens the Upload Document page', () => {

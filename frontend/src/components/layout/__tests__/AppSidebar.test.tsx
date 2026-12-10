@@ -11,11 +11,12 @@ vi.mock('@/lib/data', () => ({
   useCases: () => []
 }))
 
-// The desktop shell: the `lg` query matches, and reduced motion settles every move at once.
+// The desktop shell unless a test turns `desktop` off; reduced motion settles every move at once.
+const screenSize = vi.hoisted(() => ({ desktop: true }))
 vi.hoisted(() => {
   window.matchMedia = (query: string) =>
     ({
-      matches: query.includes('min-width') || query.includes('reduce'),
+      matches: query.includes('min-width') ? screenSize.desktop : query.includes('reduce'),
       media: query,
       onchange: null,
       addListener: () => {},
@@ -31,12 +32,13 @@ function LocationProbe() {
   return <p data-testid="location">{location.pathname + location.search}</p>
 }
 
-function renderSidebar(path = '/chase') {
+function renderSidebar(path = '/chase', mobileOpen?: boolean) {
+  screenSize.desktop = mobileOpen === undefined
   return render(
     <MemoryRouter initialEntries={[path]}>
       <PersonaProvider>
         <ThemeProvider>
-          <AppSidebar />
+          <AppSidebar mobileOpen={mobileOpen} onMobileClose={() => {}} />
           <Routes>
             <Route path="*" element={<LocationProbe />} />
           </Routes>
@@ -55,6 +57,24 @@ const hrefs = () =>
 afterEach(() => window.localStorage.clear())
 
 describe('AppSidebar', () => {
+  it('keeps the closed mobile scrim inert so it cannot swallow taps', () => {
+    const { container } = renderSidebar('/chase', false)
+    const scrim = container.querySelector('.drawer-scrim')!
+
+    // globals.css gates pointer events on data-open="true"; the closed wrapper
+    // must stay pointer-events-none or the invisible scrim eats every tap.
+    expect(scrim.getAttribute('data-open')).toBe('false')
+    expect(scrim.parentElement!.className).toContain('pointer-events-none')
+  })
+
+  it('opens the scrim and drawer when mobileOpen is set', () => {
+    const { container } = renderSidebar('/chase', true)
+    const scrim = container.querySelector('.drawer-scrim')!
+
+    expect(scrim.getAttribute('data-open')).toBe('true')
+    expect(scrim.parentElement!.className).not.toContain('pointer-events-none')
+  })
+
   it('gives a Sales Admin three labelled pages, Overview first', () => {
     renderSidebar()
     expect(hrefs()).toEqual(['/chase', '/bookings', '/sales-chart'])

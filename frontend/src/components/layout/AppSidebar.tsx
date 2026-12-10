@@ -231,6 +231,7 @@ function SidebarBody({
   const caseMatch = useMatch('/bookings/:id')
   const counts = useNavCounts()
   const [finding, setFinding] = useState(false)
+  const searchButton = useRef<HTMLButtonElement>(null)
   const pages = pagesForPersona(persona)
 
   // `/` opens search from anywhere but a text field.
@@ -308,6 +309,7 @@ function SidebarBody({
       <Collapsible show={expanded}>
         <div className="flex flex-col gap-1 pt-1.5">
           <button
+            ref={searchButton}
             type="button"
             onClick={() => setFinding(true)}
             aria-label="Search bookings"
@@ -374,6 +376,7 @@ function SidebarBody({
         open={finding}
         onOpenChange={setFinding}
         title="Find A Booking"
+        returnFocusTo={() => searchButton.current}
         onPick={(id) => {
           onNavigate?.()
           navigate(`/bookings/${encodeURIComponent(id)}`)
@@ -420,7 +423,8 @@ export function AppSidebar({ mobileOpen = false, onMobileClose }: AppSidebarProp
     const items = () => [...(drawerRef.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])') ?? [])]
     items()[0]?.focus()
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onMobileClose?.()
+      // A menu or dialog inside the drawer takes its own Escape first.
+      if (e.key === 'Escape' && !e.defaultPrevented) onMobileClose?.()
       if (e.key !== 'Tab') return
       const list = items()
       const first = list[0]

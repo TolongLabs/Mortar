@@ -18,7 +18,7 @@ Contents:
 ## Primitives and tokens
 
 - **Use shadcn/ui primitives.** Add new UI primitives with `bunx shadcn add <component>` inside `frontend/` (`frontend/components.json`), never hand-written. Use `frontend/src/components/ui/` and `DateField` (`frontend/src/components/bookings/DateField.tsx`), never browser-native `<input type="date">`, `<select>`, or unstyled buttons/dialogs.
-- **Consume semantic tokens from `frontend/src/globals.css`.** `docs/DESIGN.md` drives the Tailwind 4 `@theme` ink and paper tokens for light and dark mode. Keep app-shell radii at `4px` (`--radius-sm`) and `6px` (`--radius-md`, `--radius-lg`, `--radius-xl`); `--radius-2xl` and `--radius-3xl` belong only to public landing surfaces.
+- **Consume semantic tokens from `frontend/src/globals.css`.** `docs/DESIGN.md` drives the Tailwind 4 `@theme` ink and paper tokens for light and dark mode. The v2 app shell reads the `--v2-*` tokens through `bg-v2-*`, `text-v2-*`, `rounded-v2-*` and `shadow-v2-*` (`docs/DESIGN.md`, ADR 0031); pages not yet moved to v2 keep the older tokens, and `--radius-2xl` and `--radius-3xl` belong only to public landing surfaces.
 
 ## Layout, z-index and plain language
 
@@ -29,7 +29,7 @@ Contents:
 
 ## Personas, routing and sessions
 
-- **`PERSONA_PAGES` drives both sidebar and guard.** `frontend/src/lib/persona.tsx` defines `PERSONAS` and `PERSONA_PAGES`; `AppSidebar` (`pagesForPersona`) hoists the active persona's home first, and `PersonaRoute` (`frontend/src/components/layout/PersonaRoute.tsx`) enforces the same map. Keep new persona-scoped routes in canonical order in `PERSONA_PAGES`.
+- **`PERSONA_PAGES` drives both sidebar and guard.** `frontend/src/lib/persona.tsx` defines `PERSONAS` and `PERSONA_PAGES`; `AppSidebar`, `AddMenu` and `ProfileMenu` read it through `pagesForPersona(persona, group)` (each page's `sidebar` slots, else its `group`: `add` or `account`), and `PersonaRoute` (`frontend/src/components/layout/PersonaRoute.tsx`) enforces the same map. Overview (`/chase`) is every persona's home.
 - **Keep public and shared routes in their shells (`frontend/src/App.tsx`).** `SiteShell` wraps `/` and `/faq` only and is the only shell that mounts `AppFooter`. `/bookings/:id` sits inside `AppShell` open to every persona; `/app` and `/sign-in` stay outside `AppShell` and `PersonaRoute`.
 - **Route API calls through `frontend/src/lib/api.ts` and `session.ts`.** `ensureSession()` serializes `POST /api/session` and sends `X-Mortar-Profile` matching the signed cookie. `ProfileWorkspace` (`frontend/src/main.tsx`) keys the snapshot provider and routed app by profile ID so switching profiles clears cached state and cancels pending Ask streams.
 - **Wrap `localStorage` access in `try/catch`** (`frontend/src/lib/session.ts`, `frontend/src/lib/persona.tsx`, `frontend/src/lib/notificationStore.ts`) because private-mode browsers throw.

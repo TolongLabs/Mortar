@@ -9,7 +9,8 @@ import {
   navGroupFor,
   pageAt,
   pagesForPersona,
-  usePersona
+  usePersona,
+  type Persona
 } from '@/lib/persona'
 
 const wrapper = ({ children }: { children: ReactNode }) => <PersonaProvider>{children}</PersonaProvider>
@@ -91,11 +92,18 @@ describe('persona pages', () => {
     ).toBe('primary')
   })
 
-  it('reaches every page a persona may open from exactly one place', () => {
-    for (const persona of ['sales-admin', 'loan-admin', 'legal-admin', 'manager'] as const) {
-      const reached = (['primary', 'account', 'add'] as const).flatMap((g) => pagesForPersona(persona, g))
-      expect(reached).toHaveLength(PERSONA_PAGES.filter((p) => p.personas.includes(persona)).length)
-    }
+  it('still lets each persona open exactly the pages it could open before the shell moved them', () => {
+    const open = (persona: Persona) => PERSONA_PAGES.filter((p) => p.personas.includes(persona)).map((p) => p.to)
+    expect(open('sales-admin').sort()).toEqual(
+      ['/bookings', '/chase', '/documents/upload', '/forecast', '/import', '/sales-chart', '/settings'].sort()
+    )
+    expect(open('loan-admin').sort()).toEqual(
+      ['/bookings', '/chase', '/documents/upload', '/forecast', '/sales-chart', '/settings'].sort()
+    )
+    expect(open('legal-admin').sort()).toEqual(
+      ['/bookings', '/chase', '/documents/upload', '/forecast', '/legal', '/sales-chart', '/settings'].sort()
+    )
+    expect(open('manager')).toHaveLength(9)
   })
 
   it('answers the guard from the same map the sidebar reads', () => {

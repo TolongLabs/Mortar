@@ -113,9 +113,9 @@ export function BookingDetailPage() {
     [id]
   )
   const closePanel = useCallback(() => setPanel(null), [])
-  // The Add menu sends `?add=message` (or `record`): open that form, then drop the parameter.
+  // The Add menu sends `?add=message`: open the message form, then drop the parameter.
   const addForm = params.get('add')
-  if ((addForm === 'message' || addForm === 'record') && id && action !== addForm) {
+  if (addForm === 'message' && id && action !== addForm) {
     setPanel({ bookingId: id, action: addForm })
   }
   useEffect(() => {

@@ -17,12 +17,15 @@ export function FindBooking({
   open,
   onOpenChange,
   title,
-  onPick
+  onPick,
+  returnFocusTo
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   title: string
   onPick: (bookingId: string) => void
+  /** Where focus goes when the dialog closes without a pick: the control that opened it. */
+  returnFocusTo: () => HTMLElement | null
 }) {
   const { snapshot } = useSnapshot()
   const [query, setQuery] = useState('')
@@ -44,7 +47,15 @@ export function FindBooking({
 
   return (
     <Dialog open={open} onOpenChange={change}>
-      <DialogContent className="max-w-[480px] grid-cols-[minmax(0,1fr)] gap-3 rounded-v2-lg border-v2-hairline bg-v2-surface p-4 font-v2-sans text-v2-text shadow-v2-overlay">
+      <DialogContent
+        className="max-w-[480px] grid-cols-[minmax(0,1fr)] gap-3 rounded-v2-lg border-v2-hairline bg-v2-surface p-4 font-v2-sans text-v2-text shadow-v2-overlay"
+        onCloseAutoFocus={(e) => {
+          const target = returnFocusTo()
+          if (!target) return
+          e.preventDefault()
+          target.focus()
+        }}
+      >
         <DialogTitle className="text-[17px] font-medium leading-6 tracking-[-0.01em]">{title}</DialogTitle>
         <DialogDescription className="sr-only">Search by unit, booking ID or buyer.</DialogDescription>
         <label className="flex h-9 items-center gap-2 rounded-v2-sm bg-v2-hover px-3">
@@ -54,7 +65,7 @@ export function FindBooking({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && matches[0]) {
+              if (e.key === 'Enter' && query.trim() && matches[0]) {
                 e.preventDefault()
                 change(false)
                 onPick(matches[0].id)

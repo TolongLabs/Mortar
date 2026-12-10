@@ -728,21 +728,6 @@ select:focus-visible,
 /* Sidebar logo strip: draws the 1px divider via ::after at bottom: -1px so it sits at the same
    y as the topbar's appended border-bottom (nav has auto height + border-bottom; strip has
    explicit h-14 with border-box, which would put an inline border 1px higher). Fades on expand. */
-.sidebar-logo-divider {
-  position: relative;
-}
-
-.sidebar-logo-divider::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 1px;
-  background: var(--border);
-  transition: opacity var(--motion-base) var(--ease-out);
-  pointer-events: none;
-}
 
 [data-sidebar]:hover .sidebar-logo-divider::after {
   opacity: 0;
