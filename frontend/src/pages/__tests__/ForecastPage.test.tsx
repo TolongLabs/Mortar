@@ -1,7 +1,20 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEMO_PROFILES, type Snapshot } from '@mortar/core'
+import {
+  DEFAULT_SEED,
+  DEMO_PROFILES,
+  REFERENCE_DATE,
+  STORIES,
+  forecastInsights,
+  generate,
+  weeklySummary,
+  type Dataset,
+  type Snapshot
+} from '@mortar/core'
+import { formatRm, formatRmCompact } from '@/components/case/format'
+import { notify } from '@/components/ui/toastConfig'
+import { ThemeProvider } from '@/hooks/useTheme'
 import { PersonaProvider } from '@/lib/persona'
 import { booking, snapshot } from './mockSnapshot'
 
@@ -47,6 +60,15 @@ const SNAP: Snapshot = snapshot({
   ]
 })
 
+const generated = generate({ seed: DEFAULT_SEED, referenceDate: REFERENCE_DATE, bookings: 140 })
+const DEMO: Dataset = {
+  bookings: [...generated.bookings, ...STORIES.map(({ booking }) => booking)],
+  applications: [...generated.applications, ...STORIES.flatMap(({ applications }) => applications)],
+  events: [...generated.events, ...STORIES.flatMap(({ events }) => events)]
+}
+
+vi.mock('@/components/ui/toastConfig', () => ({ notify: { success: vi.fn(), error: vi.fn() } }))
+
 let current: Snapshot | null = SNAP
 let currentError: string | null = null
 let refreshCalls = 0
@@ -89,10 +111,12 @@ function renderPage(profile = 'sales-nurul-aina', entry = '/forecast') {
   window.localStorage.setItem('mortar.profile', profile)
   return render(
     <MemoryRouter initialEntries={[entry]}>
-      <PersonaProvider>
-        <ForecastPage />
-        <CurrentLocation />
-      </PersonaProvider>
+      <ThemeProvider>
+        <PersonaProvider>
+          <ForecastPage />
+          <CurrentLocation />
+        </PersonaProvider>
+      </ThemeProvider>
     </MemoryRouter>
   )
 }
@@ -150,10 +174,156 @@ describe('ForecastPage', () => {
 
     for (const { id, persona } of DEMO_PROFILES) {
       const { unmount } = renderPage(id)
+      if (persona === 'manager') {
+        expect(screen.queryByRole('navigation', { name: 'Reports' })).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: 'Detailed Reports' }))
+      } else {
+        expect(screen.queryByRole('button', { name: 'Detailed Reports' })).toBeNull()
+      }
       const rail = screen.getByRole('navigation', { name: 'Reports' })
       expect(within(rail).getAllByRole('button')).toHaveLength(5)
       expect(screen.getByText(labels[persona])).toBeTruthy()
       unmount()
+    }
+  })
+
+  it('shows the same Manager rate as Conversion And Turnaround for the same intake window', () => {
+    current = snapshot(DEMO)
+    renderPage('manager', '/forecast?report=conversion')
+    expect(screen.getByText('Records To 18 Sep 2026')).toBeTruthy()
+    const rateCard = screen.getByRole('region', { name: '30-Day SPA Rate' })
+    const rate = within(rateCard).getByText('44%').textContent
+    expect(rateCard.textContent).toContain('11 of 25 bookings signed by day 30')
+
+    const reports = screen.getByRole('button', { name: 'Detailed Reports' })
+    expect(reports.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByRole('navigation', { name: 'Reports' })).toBeNull()
+    fireEvent.click(reports)
+    expect(reports.getAttribute('aria-expanded')).toBe('true')
+    const conversion = screen.getByRole('region', { name: 'Conversion And Turnaround' })
+    expect(within(conversion).getByText('Signed By Day 30, 11 Of 25').parentElement?.textContent).toContain(rate)
+    expect(within(conversion).getByRole('button', { name: /Booked From/ }).textContent).toContain('23 Jul 2026')
+    expect(within(conversion).getByRole('button', { name: /Booked To/ }).textContent).toContain('19 Aug 2026')
+    fireEvent.click(reports)
+    expect(screen.queryByRole('region', { name: 'Conversion And Turnaround' })).toBeNull()
+    expect(screen.getByRole('note').textContent).toBe('?report=conversion')
+  })
+
+  it('shows the sum of the listed outlook prices as the Manager booked value', async () => {
+    current = snapshot(DEMO)
+    renderPage('manager')
+    const outlook = forecastInsights(DEMO, REFERENCE_DATE).outlook
+    const bookedRm = outlook.reduce((sum, row) => sum + row.priceRm, 0)
+    const card = screen.getByRole('region', { name: 'Booked Value' })
+    const amount = within(card).getByRole('button', { name: formatRmCompact(bookedRm) })
+    expect(card.textContent).toContain(`${outlook.length} bookings in the estimate`)
+    fireEvent.focus(amount)
+    expect((await screen.findByRole('tooltip')).textContent).toBe(formatRm(bookedRm))
+  })
+
+  it('links every eligible booking to its case and gives the three lifts per 20 bookings', () => {
+    current = snapshot(DEMO)
+    renderPage('manager')
+    const eligible = forecastInsights(DEMO, REFERENCE_DATE).secondBank.followUp
+    const table = screen.getByRole('table', { name: 'Eligible Now' })
+    expect(eligible).toHaveLength(3)
+    expect(
+      within(table)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href'))
+    ).toEqual(eligible.map(({ bookingId }) => `/bookings/${bookingId}`))
+    for (const { bookingId, unit, priceRm, assigneeName } of eligible) {
+      const row = within(table).getByRole('row', { name: new RegExp(bookingId) })
+      expect(within(row).getByRole('link', { name: `${unit} ${bookingId}` })).toBeTruthy()
+      expect(within(row).getByText(formatRm(priceRm))).toBeTruthy()
+      expect(within(row).getByText(assigneeName!)).toBeTruthy()
+    }
+
+    const lifts = screen.getByRole('table', { name: 'If The Second-Bank Rate Lifts' })
+    expect(within(lifts).getByRole('columnheader', { name: 'Per 20 Eligible' })).toBeTruthy()
+    expect(within(lifts).getByRole('columnheader', { name: 'For The 3 Eligible Now' })).toBeTruthy()
+    for (const [points, perTwenty, forEligible] of [
+      ['+5 points', '1 more SPA', '0.2 more'],
+      ['+10 points', '2 more SPAs', '0.3 more'],
+      ['+20 points', '4 more SPAs', '0.6 more']
+    ]) {
+      const row = within(lifts).getByRole('row', { name: new RegExp(perTwenty) })
+      expect(within(row).getByRole('cell', { name: points })).toBeTruthy()
+      expect(within(row).getByRole('cell', { name: forEligible })).toBeTruthy()
+    }
+  })
+
+  it('keeps future bookings and late-recorded updates out of the Manager lead', () => {
+    current = snapshot({
+      ...DEMO,
+      meta: { ...SNAP.meta, referenceDate: '2026-09-20' },
+      bookings: [...DEMO.bookings, booking('BK-FUTURE', { bookingDate: '2026-09-19', priceRm: 9000000 })],
+      events: [
+        ...DEMO.events,
+        {
+          ...SNAP.events[1]!,
+          id: 'EV-RECORDED-LATER',
+          bookingId: 'BK-0016',
+          occurredAt: '2026-09-17T10:00:00+08:00',
+          recordedAt: '2026-09-19T10:00:00+08:00'
+        }
+      ]
+    })
+    renderPage('manager')
+    expect(screen.getByText('Records To 18 Sep 2026')).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Booked Value' })).getByText('RM 28.8m')).toBeTruthy()
+    expect(
+      within(screen.getByRole('table', { name: 'Eligible Now' })).getByRole('link', { name: /BK-0016/ })
+    ).toBeTruthy()
+  })
+
+  it('copies the Manager weekly summary from the same figures and confirms the copy', async () => {
+    current = snapshot(DEMO)
+    const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+    try {
+      renderPage('manager')
+      const summary = weeklySummary(DEMO, forecastInsights(DEMO, REFERENCE_DATE))
+      const expectedRm = summary.expectedRm.toLocaleString('en-MY', { maximumFractionDigits: 20 })
+      fireEvent.click(screen.getByRole('button', { name: 'Copy Weekly Summary' }))
+      expect(writeText).toHaveBeenCalledExactlyOnceWith(
+        [
+          'Forecast Weekly Summary | Records To 18 Sep 2026',
+          '30-Day SPA Rate: 44% (11 of 25 bookings, 23 Jul 2026 to 19 Aug 2026)',
+          `Booked Value: ${formatRm(summary.bookedRm)}`,
+          `Expected By Day 30: RM ${expectedRm}`,
+          `New Stalls In The Past Week: ${summary.newStalls}`
+        ].join('\n')
+      )
+      await waitFor(() => expect(notify.success).toHaveBeenCalledWith('Weekly summary copied to the clipboard.'))
+    } finally {
+      if (original) Object.defineProperty(navigator, 'clipboard', original)
+      else Reflect.deleteProperty(navigator, 'clipboard')
+    }
+  })
+
+  it('expands and collapses all three Manager derivations with their buttons', () => {
+    current = snapshot(DEMO)
+    renderPage('manager')
+    const methods = [
+      /Cancelled and lapsed bookings stay in the total/,
+      /Add up the booking prices/,
+      /includes bookings that sign after day 30/
+    ]
+    const buttons = screen.getAllByRole('button', { name: 'How This Is Counted' })
+    expect(buttons).toHaveLength(3)
+    for (const [index, button] of buttons.entries()) {
+      const explanation = screen.getByText(methods[index]!)
+      expect(button.getAttribute('aria-controls')).toBe(explanation.id)
+      expect(button.getAttribute('aria-expanded')).toBe('false')
+      expect(explanation.hidden).toBe(true)
+      fireEvent.click(button)
+      expect(button.getAttribute('aria-expanded')).toBe('true')
+      expect(explanation.hidden).toBe(false)
+      fireEvent.click(button)
+      expect(button.getAttribute('aria-expanded')).toBe('false')
+      expect(explanation.hidden).toBe(true)
     }
   })
 
@@ -235,6 +405,16 @@ describe('ForecastPage', () => {
     expect(screen.getByRole('note').textContent).toBe('?report=missing')
   })
 
+  it('points the Manager from recorded exits to the second-bank scenario', () => {
+    renderPage('manager', '/forecast?report=lost')
+    fireEvent.click(screen.getByRole('button', { name: 'Detailed Reports' }))
+    const lost = screen.getByRole('region', { name: 'Lost Bookings' })
+    fireEvent.click(within(lost).getByRole('button', { name: 'How This Is Counted' }))
+    const method = screen.getByRole('dialog', { name: 'How This Is Counted' })
+    expect(method.textContent).toContain('This report only counts recorded outcomes.')
+    expect(method.textContent).toContain('See What To Change for the second-bank scenario.')
+  })
+
   it('returns focus to How This Is Counted after Escape', async () => {
     renderPage('sales-nurul-aina', '/forecast?report=lost')
     const opener = screen.getByRole('button', { name: 'How This Is Counted' })
@@ -242,6 +422,7 @@ describe('ForecastPage', () => {
     fireEvent.click(opener)
     const method = screen.getByRole('dialog', { name: 'How This Is Counted' })
     expect(method.contains(document.activeElement)).toBe(true)
+    expect(method.textContent).toContain('No recoverable money or units are forecast from these outcomes.')
     fireEvent.keyDown(method, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
     await waitFor(() => expect(document.activeElement).toBe(opener))
