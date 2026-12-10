@@ -15,7 +15,7 @@ Contents:
 1.  [A4, Manager Forecast (#256)](#a4-manager-forecast-256)
 1.  [A5, Remaining Screens (#257)](#a5-remaining-screens-257)
 1.  [A6, Walk-In Cover (#258)](#a6-walk-in-cover-258)
-1.  [A7, Honesty Markers (#259)](#a7-honesty-markers-259)
+1.  [A7, Drop Simulated-Data Wording (#259)](#a7-drop-simulated-data-wording-259)
 1.  [A8, Reconcile (#260)](#a8-reconcile-260)
 1.  [B2, Follow-Up Draft (#262)](#b2-follow-up-draft-262)
 
@@ -224,17 +224,19 @@ The desks keep their current Forecast content; only its entry point moves (#253)
 
 **Verify:** as `manager` on `/sales-chart`, Building view: walk into a unit never visited in this session; at no point does the screen show a frozen frame without the cover. Walk into a second unit. Leave and return.
 
-## A7, Honesty Markers (#259)
+## A7, Drop Simulated-Data Wording (#259)
 
 **Estimate:** one hour. **Builder:** the orchestrator. **Depends on:** #253. Does not wait for Figma.
 
-**Start at:** `frontend/src/components/layout/AppNav.tsx`, `frontend/src/components/layout/__tests__/AppNav.test.tsx`, `frontend/src/pages/SignInPage.tsx`.
+**Owner decision:** every prototype in the competition runs on simulated data, so the webapp makes no claim about it. No marker, badge, caption or line anywhere says the data is simulated. The demo date still shows where the v2 design puts it (the hero meta line), read from `REFERENCE_DATE`.
 
-**Build:** a small marker in the header on every signed-in page: the demo date, formatted from `REFERENCE_DATE`, and "Simulated Data". On the sign-in page, one line: these are demo profiles, and a real deployment signs in through the company's single sign-on.
+**Start at:** `frontend/src/components/settings/DemoDataCard.tsx` (the `Simulated Data` pill), `frontend/src/components/landing/HowItWorks.tsx` (the `Simulated data.` caption endings), `frontend/src/components/landing/Pricing.tsx` (the `Simulated data, resettable in one click` item and the `simulated book` lede), `frontend/src/components/landing/LandingFaq.tsx` and `frontend/src/pages/FaqPage.tsx` (the answers that mention a Simulated Data badge, and the `Simulated Data.` line), `frontend/src/components/forecast/OutlookReport.tsx`. Grep `frontend/src` for `simulated` (case-insensitive) and clear every user-facing string; code comments and variable names may stay.
 
-**Must not change:** the landing and FAQ pages; the date has one source.
+**Build:** remove the wording. Where a sentence only made the claim, delete it; where it carried something else, keep that part. The Forecast evidence line becomes `Not measured on real bookings.`, because a figure must not read as measured. The sign-in page keeps its demo profiles; add no new line about data.
 
-**Verify:** the marker shows on `/chase`, `/bookings/BK-9001` and `/forecast` for two profiles. The changed `AppNav` test asserts the marker is present.
+**Must not change:** the synthetic-data invariant for code, fixtures and logs (`docs/agents/invariants.md`); Delete Demo Data and Add Demo Data in Settings; the date has one source.
+
+**Verify:** `grep -rniE "simulated" frontend/src --include=*.tsx` finds no user-facing string outside tests and comments. Check `/`, `/faq`, `/settings` and `/forecast` in the running app. Tests that asserted the badge or captions change with intent.
 
 ## A8, Reconcile (#260)
 
