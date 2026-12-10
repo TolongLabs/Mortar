@@ -11,6 +11,7 @@
     "test": "bun --env-file=../.env test src && bun --env-file=../.env test db"
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "2.4.0",
     "@mortar/core": "workspace:*",
     "@mortar/jev": "workspace:*",
     "@napi-rs/canvas": "^1.2.1",

@@ -77,6 +77,7 @@ import { isoDateTime, withMaskedContact } from '../db/mappers'
 import { DemoUnitConflictError } from '../db/reset'
 import { cacheBodies } from '../db/snapshot-cache'
 import { createAssistant } from './assistant/index'
+import { createMcpRoute, type McpOptions } from './mcp'
 import { documentRoutes } from './documents/routes'
 import { createDocumentPipeline, canUndo as coreCanUndo } from './documents/pipeline'
 import {
@@ -123,6 +124,12 @@ export interface AppOptions {
    * still serves every desk.
    */
   assistant?: { apiKey: string | null; model?: string; timeoutMs?: number; fetchImpl?: typeof fetch }
+  /**
+   * `/api/mcp`, the read-only agent door: the token and the one profile
+   * `server/src/index.ts` read from `MORTAR_MCP_TOKEN` and `MORTAR_MCP_PROFILE`.
+   * Without it the route answers 404.
+   */
+  mcp?: McpOptions | null
   /**
    * The wall clock, used only for upload time, the 24 h Undo window and the 72 h
    * purge of unlinked documents. Never `simNow`, which keeps the reference date.
@@ -387,6 +394,7 @@ export function createApp(options: AppOptions): App {
   const assistant = options.assistant
     ? createAssistant({ db, ...options.assistant })
     : createAssistant({ db, apiKey: null })
+  const mcp = options.mcp ? createMcpRoute(db, options.mcp) : null
   const snapshotBodies = cacheBodies<Snapshot>()
   const cookieName = 'mortar_session'
   const cookieOptions = (secure: boolean) => `Path=/; HttpOnly; SameSite=Lax; Max-Age=43200${secure ? '; Secure' : ''}`
@@ -1322,6 +1330,17 @@ export function createApp(options: AppOptions): App {
     async fetch(req) {
       const url = new URL(req.url)
       if (!url.pathname.startsWith('/api/')) return null
+      // The agent door has a token and no cookie, so it is answered before the
+      // session check, and only here: no other route accepts the token.
+      if (url.pathname === '/api/mcp') {
+        if (!mcp) return error(404, `no route ${req.method} ${url.pathname}`)
+        try {
+          return await mcp(req)
+        } catch (e) {
+          console.error('mcp:', e instanceof Error ? e.message : String(e))
+          return error(500, 'internal error')
+        }
+      }
       for (const [method, pattern, handler] of sessionRoutes) {
         if (method !== req.method || !match(url.pathname, pattern)) continue
         return handler(req)
