@@ -295,7 +295,7 @@ Use these; do not rediscover them.
 
 - **The pull request header check** rates a file under `.claude/` as Medium risk and then requires the How To Revert row.
 - **The floor guard** fails a pull request that deletes a test, removes assertions or adds a suppression. When a test must go with dead code, stop and ask the owner for the `Floor-Guard-Allow` trailer.
-- **`AppNav.test.tsx`** asserts that the simulated-data badge is absent. #259 changes that test on purpose.
+- **`AppNav.test.tsx`** asserts that the simulated-data badge is absent. That stays true: #259 removes the wording everywhere else too.
 - **`leakage()`** in `packages/core/src/sim/leakage.ts` counts any booking with more than one application and a rejection as a retry, which includes parallel applications. `forecastInsights()` requires a later confirmed submission to a different bank. #256 uses the second.
 - **`LostReport.tsx`** tells the Manager that no recoverable units are forecast. #256 rewrites that sentence; leaving it beside the new scenario contradicts the page.
 - **`scripts/demo/walk.mjs`** seeds `mortar.persona`; the app reads `mortar.profile`.
