@@ -400,12 +400,16 @@ export function createApp(options: AppOptions): App {
   let lastSummaryAttemptAt: number | null = null
   const summaryCooldownResponse = (nowMs: number): Response | null => {
     if (lastSummaryAttemptAt === null) return null
-    const remainingMs = lastSummaryAttemptAt + CHANNEL_SUMMARY_COOLDOWN_MS - nowMs
+    // Clamped, so a wall clock stepped backwards never blocks for longer than one window.
+    const remainingMs = Math.min(
+      lastSummaryAttemptAt + CHANNEL_SUMMARY_COOLDOWN_MS - nowMs,
+      CHANNEL_SUMMARY_COOLDOWN_MS
+    )
     if (remainingMs <= 0) return null
     const seconds = Math.ceil(remainingMs / 1000)
     const response = error(
       429,
-      `The weekly summary was posted less than a minute ago. Try again in ${seconds} seconds.`
+      `The weekly summary was sent less than a minute ago. Try again in ${seconds} ${seconds === 1 ? 'second' : 'seconds'}.`
     )
     response.headers.set('retry-after', String(seconds))
     return response
