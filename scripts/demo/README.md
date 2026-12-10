@@ -195,6 +195,19 @@ node --test                                        # contract, proof, warmup, mo
 python3 -m unittest discover -s tests -p 'test_*.py'   # pipeline tests (need ffmpeg)
 ```
 
+## Smoke Path
+
+Run from the repository root. Use `--check` for read-only API and browser checks, including after `MORTAR_DEMO_RESET=off` is set.
+
+```bash
+node scripts/demo/smoke.mjs http://localhost:8787 --check
+node scripts/demo/smoke.mjs https://mortar-d18f.onrender.com --check
+```
+
+Replace `--check` with `--full` on a deployment where you can reset the demo data. Full mode deletes and adds the demo seed, confirms the payslip request, posts the synthetic buyer reply, confirms the AI's payslip receipt proposal, and confirms the SPA appointment. It deletes and adds the seed again even if a beat fails. Both resets remove edits attached to demo bookings. If the initial reset is refused, use `--check`.
+
+Browser checks use Playwright from the scratch directory described above, with a repo-local fallback if available. The API checks also run without Playwright.
+
 ---
 
 ## Environment Configuration
