@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { ThemeProvider } from '@/hooks/useTheme'
 import { HeroCard } from '../HeroCard'
@@ -44,6 +44,43 @@ describe('HeroCard', () => {
     expect(screen.getByRole('link', { name: 'Open My Queue' }).getAttribute('href')).toBe('/chase')
     expect(container.querySelector('img')!.getAttribute('src')).toBe('/heroes/overview.webp')
     expect(screen.getByText('Good morning, Nurul.')).toBeTruthy()
+  })
+})
+
+describe('HeroCard sticky bar', () => {
+  it('shows the frosted bar with the title and action once the card has scrolled out, and hides it on the way back', async () => {
+    let report: (entry: Partial<IntersectionObserverEntry>) => void = () => {}
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback: (entries: Partial<IntersectionObserverEntry>[]) => void) {
+          report = (entry) => callback([entry])
+        }
+        observe() {}
+        disconnect() {}
+      }
+    )
+    const { container } = wrap(
+      <HeroCard
+        image="forecast"
+        numeral="03"
+        title="Forecast"
+        stickyMeta="Aster Heights"
+        action={{ label: 'Copy', onClick: () => {} }}
+      />
+    )
+    expect(container.querySelector('[data-hero-sticky]')).toBeNull()
+    act(() =>
+      report({ isIntersecting: false, boundingClientRect: { top: -300 } as DOMRect, rootBounds: { top: 0 } as DOMRect })
+    )
+    const bar = container.querySelector('[data-hero-sticky]')!
+    expect(within(bar as HTMLElement).getByText('Aster Heights')).toBeTruthy()
+    expect(within(bar as HTMLElement).getByRole('button', { name: 'Copy' })).toBeTruthy()
+    act(() =>
+      report({ isIntersecting: true, boundingClientRect: { top: 10 } as DOMRect, rootBounds: { top: 0 } as DOMRect })
+    )
+    await vi.waitFor(() => expect(container.querySelector('[data-hero-sticky]')).toBeNull())
+    vi.unstubAllGlobals()
   })
 })
 
