@@ -7,7 +7,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { SMALL_GHOST, WidgetCard } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
 
-const exactRinggit = new Intl.NumberFormat('en-MY', { maximumFractionDigits: 20 })
+const exactRinggit = new Intl.NumberFormat('en-MY', { maximumFractionDigits: 0 })
 
 export function formatExpectedRm(value: number) {
   return `RM ${exactRinggit.format(value)}`

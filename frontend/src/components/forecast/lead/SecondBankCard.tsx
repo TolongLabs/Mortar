@@ -12,7 +12,7 @@ const HEADER_ROW = 'border-v2-hairline hover:bg-transparent'
 const ROW = 'h-14 border-v2-hairline hover:bg-transparent'
 const CELL = 'px-2 py-1 tabular-nums'
 
-const oneDecimal = new Intl.NumberFormat('en-MY', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+const upToTwoDecimals = new Intl.NumberFormat('en-MY', { maximumFractionDigits: 2 })
 
 export function SecondBankCard({ scenario }: { scenario: SecondBankScenario }) {
   const { attempted, signed, resolved, pending, eligible, sensitivity } = scenario
@@ -89,7 +89,9 @@ export function SecondBankCard({ scenario }: { scenario: SecondBankScenario }) {
                   <TableCell className={cn(CELL, 'text-right')}>
                     {perTwenty} more {perTwenty === 1 ? 'SPA' : 'SPAs'}
                   </TableCell>
-                  <TableCell className={cn(CELL, 'pr-0 text-right')}>{oneDecimal.format(forEligible)} more</TableCell>
+                  <TableCell className={cn(CELL, 'pr-0 text-right')}>
+                    {upToTwoDecimals.format(forEligible)} more
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>

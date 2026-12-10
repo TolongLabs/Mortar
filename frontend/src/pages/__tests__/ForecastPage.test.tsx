@@ -243,7 +243,7 @@ describe('ForecastPage', () => {
     expect(within(lifts).getByRole('columnheader', { name: 'Per 20 Eligible' })).toBeTruthy()
     expect(within(lifts).getByRole('columnheader', { name: 'For The 3 Eligible Now' })).toBeTruthy()
     for (const [points, perTwenty, forEligible] of [
-      ['+5 points', '1 more SPA', '0.2 more'],
+      ['+5 points', '1 more SPA', '0.15 more'],
       ['+10 points', '2 more SPAs', '0.3 more'],
       ['+20 points', '4 more SPAs', '0.6 more']
     ]) {
@@ -285,7 +285,7 @@ describe('ForecastPage', () => {
     try {
       renderPage('manager')
       const summary = weeklySummary(DEMO, forecastInsights(DEMO, REFERENCE_DATE))
-      const expectedRm = summary.expectedRm.toLocaleString('en-MY', { maximumFractionDigits: 20 })
+      const expectedRm = summary.expectedRm.toLocaleString('en-MY', { maximumFractionDigits: 0 })
       fireEvent.click(screen.getByRole('button', { name: 'Copy Weekly Summary' }))
       expect(writeText).toHaveBeenCalledExactlyOnceWith(
         [
