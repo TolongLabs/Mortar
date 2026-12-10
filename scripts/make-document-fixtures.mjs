@@ -37,6 +37,10 @@ const person = (i) => ({
   unit: `A-${10 + i}-01`
 })
 
+// The offer letter is a demo prop: it belongs to story booking BK-9002, whose Crestline Bank
+// application is still open (packages/core/src/fixtures/stories.ts), so an upload lands there.
+const STORY_BUYER = { letter_of_offer: { name: 'MOHD HAFIZ BIN RAZAK', unit: 'B-08-05' } }
+
 // The text of one document, line by line. Every line is at most 42 characters so the scanned
 // pages never need to wrap, and the first lines carry the title that the reader looks for.
 const docLines = (docType, { name, ic, unit }) => {
@@ -55,12 +59,12 @@ const docLines = (docType, { name, ic, unit }) => {
       return [
         'LETTER OF OFFER',
         'This is an offer of financing.',
-        'Bank: Sample Panel Bank Berhad',
+        'Bank: Crestline Bank',
         `Buyer name: ${name}`,
         `IC No.: ${ic}`,
         `Unit No.: ${unit}`,
-        'Loan amount: RM 360,000.00',
-        'Date: 12 January 2026'
+        'Loan amount: RM 496,000.00',
+        'Date: 17 September 2026'
       ]
     case 'payslip':
       return [
@@ -481,7 +485,7 @@ function main() {
   mkdirSync(outDir, { recursive: true })
   const manifest = []
   TYPES.forEach((docType, i) => {
-    const who = person(i)
+    const who = { ...person(i), ...STORY_BUYER[docType] }
     const lines = [...docLines(docType, who), SAMPLE_NOTE]
     for (const format of FORMATS) {
       const file = `${docType}.${FILE_EXT[format]}`

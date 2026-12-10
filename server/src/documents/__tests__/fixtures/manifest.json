@@ -39,35 +39,35 @@
     "docType": "letter_of_offer",
     "format": "typed-pdf",
     "ic": "000000-00-9002",
-    "name": "DEMO BUYER TWO"
+    "name": "MOHD HAFIZ BIN RAZAK"
   },
   {
     "file": "letter_of_offer.scanned.pdf",
     "docType": "letter_of_offer",
     "format": "scanned-pdf",
     "ic": "000000-00-9002",
-    "name": "DEMO BUYER TWO"
+    "name": "MOHD HAFIZ BIN RAZAK"
   },
   {
     "file": "letter_of_offer.jpg",
     "docType": "letter_of_offer",
     "format": "jpg",
     "ic": "000000-00-9002",
-    "name": "DEMO BUYER TWO"
+    "name": "MOHD HAFIZ BIN RAZAK"
   },
   {
     "file": "letter_of_offer.png",
     "docType": "letter_of_offer",
     "format": "png",
     "ic": "000000-00-9002",
-    "name": "DEMO BUYER TWO"
+    "name": "MOHD HAFIZ BIN RAZAK"
   },
   {
     "file": "letter_of_offer.docx",
     "docType": "letter_of_offer",
     "format": "docx",
     "ic": "000000-00-9002",
-    "name": "DEMO BUYER TWO"
+    "name": "MOHD HAFIZ BIN RAZAK"
   },
   {
     "file": "payslip.typed.pdf",
