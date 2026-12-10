@@ -1,4 +1,5 @@
 import type { Assumption, Dataset, IsoDate } from '../types'
+import { percent, rm } from '../brain/helpers'
 import { DEFAULT_ASSUMPTIONS } from './assumptions'
 import { summarizeCases } from './cases'
 import { cohortResult, defaultCohortWindow, type CohortResult } from './cohort'
@@ -159,4 +160,29 @@ export function weeklySummary(
     newStalls: newStallIds.length,
     newStallIds
   }
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+function dayMonthYear(value: IsoDate): string {
+  const [year, month, day] = value.split('-')
+  return `${Number(day)} ${MONTHS[Number(month) - 1]} ${year}`
+}
+
+/**
+ * The weekly summary as the one plain-text message that Copy Weekly Summary
+ * puts on the clipboard and the server posts to the team channel.
+ * `supported` is `forecastInsights().forecast.support === 'supported'`.
+ */
+export function weeklySummaryText(summary: WeeklySummary, supported: boolean): string {
+  const { asOf, rate, bookedRm, expectedRm, newStalls, newStallIds } = summary
+  const recorded = rate.rate === null ? 'No bookings in this window.' : percent(rate.rate)
+  return [
+    `Forecast Weekly Summary | Records To ${dayMonthYear(asOf)}`,
+    `30-Day SPA Rate: ${recorded} (${rate.signedByDay30} of ${rate.enrolled} bookings, ${dayMonthYear(rate.from)} to ${dayMonthYear(rate.to)})`,
+    `Booked Value: ${rm(bookedRm)}`,
+    `Expected By Day 30: ${supported ? rm(expectedRm) : 'Not enough history for an estimate.'}`,
+    `New Stalls In The Past Week: ${newStalls}`,
+    `New Stalls: ${newStallIds.join(', ') || 'None'}`
+  ].join('\n')
 }
