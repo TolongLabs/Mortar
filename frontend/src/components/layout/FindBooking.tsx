@@ -32,7 +32,9 @@ export function FindBooking({
     const hits = words
       ? bookings.filter((b) => [b.unit, b.id, b.buyer.name].some((field) => field.toLowerCase().includes(words)))
       : bookings
-    return hits.slice(0, MAX_RESULTS)
+    // An exact unit or booking ID comes first, so `A-12-03` is not beaten by `A-12-03A`.
+    const exact = (b: (typeof bookings)[number]) => b.unit.toLowerCase() === words || b.id.toLowerCase() === words
+    return [...hits].sort((a, b) => Number(exact(b)) - Number(exact(a))).slice(0, MAX_RESULTS)
   }, [query, snapshot])
 
   const change = (next: boolean) => {
