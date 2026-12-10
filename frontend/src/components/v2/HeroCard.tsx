@@ -12,7 +12,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
-import { useTheme } from '@/hooks/useTheme'
+import { useResolvedTheme } from '@/hooks/useTheme'
 import { cn } from '@/lib/utils'
 
 /** The hero image files in `frontend/public/heroes/`. */
@@ -47,14 +47,23 @@ export function HeroCard({
   stickyMeta?: ReactNode
   className?: string
 }) {
-  const { resolved } = useTheme()
+  const resolved = useResolvedTheme()
   const src = `/heroes/${image}${resolved === 'dark' ? '-dark' : ''}.webp`
   const hero = useRef<HTMLElement>(null)
+  const anchor = useRef<HTMLDivElement>(null)
   const stuck = useScrolledPast(hero)
+  // The bar lines up with the card it came from, whatever margin the page gives the card.
+  const [span, setSpan] = useState<{ left: number; width: number } | null>(null)
+  useEffect(() => {
+    if (!stuck || !hero.current || !anchor.current) return
+    const card = hero.current.getBoundingClientRect()
+    const host = anchor.current.getBoundingClientRect()
+    setSpan({ left: card.left - host.left, width: card.width })
+  }, [stuck])
   const reduce = useReducedMotion()
   return (
     <>
-      <div className="sticky top-2 z-30 h-0">
+      <div ref={anchor} className="sticky top-2 z-30 h-0">
         <AnimatePresence>
           {stuck && (
             <motion.div
@@ -62,6 +71,7 @@ export function HeroCard({
               initial={{ opacity: 0, y: reduce ? 0 : -8 }}
               animate={{ opacity: 1, y: 0, transition: { duration: reduce ? 0.12 : 0.2, ease: [0.2, 0.7, 0.3, 1] } }}
               exit={{ opacity: 0, transition: { duration: 0.12, ease: [0.4, 0, 1, 1] } }}
+              style={span ?? undefined}
               className="absolute inset-x-0 top-0 flex h-14 items-center justify-between gap-4 rounded-v2-lg border border-v2-glass-edge bg-v2-glass-float px-5 font-v2-sans shadow-v2-glass backdrop-blur-[12px]"
             >
               <div className="flex min-w-0 items-center gap-3">
@@ -85,7 +95,7 @@ export function HeroCard({
         ref={hero}
         aria-label={typeof title === 'string' ? title : undefined}
         className={cn(
-          'relative h-[200px] shrink-0 overflow-hidden rounded-v2-lg bg-v2-inverse font-v2-sans text-v2-on-image',
+          '@container relative h-[200px] shrink-0 overflow-hidden rounded-v2-lg bg-v2-inverse font-v2-sans text-v2-on-image',
           className
         )}
       >
@@ -103,7 +113,9 @@ export function HeroCard({
           {meta && <p className="min-w-0 truncate text-[13px] leading-[18px]">{meta}</p>}
         </div>
         <div className="absolute inset-x-7 bottom-7 flex items-end justify-between gap-6">
-          <h1 className="min-w-0 truncate text-[64px] leading-[72px] tracking-[-0.05em]">{title}</h1>
+          <h1 className="min-w-0 truncate text-[clamp(36px,5.4cqw,64px)] leading-[1.125] tracking-[-0.05em]">
+            {title}
+          </h1>
           {(stats.length > 0 || action) && (
             <div className="flex shrink-0 items-center gap-3">
               {stats.length > 0 && (

@@ -5,6 +5,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { ThemeProvider } from '@/hooks/useTheme'
 import { PersonaProvider } from '@/lib/persona'
 import { SnapshotProvider } from '@/lib/data'
 import { BookingDetailPage } from '@/pages/BookingDetailPage'
@@ -54,6 +55,12 @@ Element.prototype.releasePointerCapture = () => {}
 vi.setConfig({ testTimeout: 40_000 })
 configure({ asyncUtilTimeout: 10_000 })
 
+async function openPasteMessage() {
+  const trigger = await screen.findByRole('button', { name: 'Add Update' })
+  fireEvent.keyDown(trigger, { key: 'Enter' })
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Paste A Message' }))
+}
+
 async function pasteMessage(withProposal: boolean) {
   const fixture = await import('@/components/bookings/__tests__/snapshotFixture')
   vi.mocked(postMessage).mockResolvedValue({
@@ -63,16 +70,18 @@ async function pasteMessage(withProposal: boolean) {
   } as never)
   render(
     <MemoryRouter initialEntries={['/bookings/BK-9001']}>
-      <PersonaProvider>
-        <SnapshotProvider>
-          <Routes>
-            <Route path="/bookings/:id" element={<BookingDetailPage />} />
-          </Routes>
-        </SnapshotProvider>
-      </PersonaProvider>
+      <ThemeProvider>
+        <PersonaProvider>
+          <SnapshotProvider>
+            <Routes>
+              <Route path="/bookings/:id" element={<BookingDetailPage />} />
+            </Routes>
+          </SnapshotProvider>
+        </PersonaProvider>
+      </ThemeProvider>
     </MemoryRouter>
   )
-  fireEvent.click(await screen.findByRole('button', { name: 'Paste A Message' }))
+  await openPasteMessage()
   const dialog = screen.getByRole('dialog', { name: 'Paste A Message' })
   fireEvent.change(within(dialog).getByLabelText('Message'), { target: { value: 'I emailed my latest payslips' } })
   fireEvent.click(within(dialog).getByRole('button', { name: 'Add Message' }))
@@ -109,7 +118,7 @@ describe('Paste A Message, inline review', () => {
     await waitFor(() => expect(reviewEvent).toHaveBeenCalledOnce())
     expect(vi.mocked(reviewEvent).mock.calls[0]![0]).toBe('EV-NEW')
     expect(vi.mocked(reviewEvent).mock.calls[0]![1]).toMatchObject({ decision })
-    expect(screen.getByRole('tab', { name: /^Messages/, hidden: true }).getAttribute('aria-selected')).not.toBe('true')
+    expect(screen.getByRole('dialog', { name: 'Paste A Message' })).toBe(dialog)
   })
 
   it('offers nothing to review when Mortar AI made no proposal', async () => {

@@ -51,7 +51,7 @@ export function WaitingOnCell({
   /** Opens the quick view; without it the cell is plain content. */
   onInspect?: () => void
 }) {
-  if (ball.holder === null) return <span className="text-[13px] text-muted-foreground">—</span>
+  if (ball.holder === null) return <span className="text-[13px] text-muted-foreground">None</span>
   const label = BALL_HOLDER_LABELS[ball.holder]
   const Icon = BALL_HOLDER_ICONS[ball.holder]
   const content = ball.stalled ? (
@@ -151,6 +151,79 @@ export function waitingOnTask(booking: Booking, summary: CaseSummary, referenceD
   return stepToTask(defaultStep, booking, referenceDate, { daysUntilDue: ballInCourt(summary).stalled ? 0 : 2 })
 }
 
+export function useWaitingOnTask(
+  booking: Booking,
+  summary: CaseSummary,
+  referenceDate: string,
+  onChanged: () => Promise<void>,
+  suggestion?: NextActionSuggestion
+) {
+  const ball = ballInCourt(summary)
+  const { persona, profile } = usePersonaSafe()
+  const next = nextStepFor(booking, summary, NEXT_ACTION_LABELS, suggestion)
+  const [adding, setAdding] = useState<'default' | 'alternative' | null>(null)
+  // Keyed on the task itself, not a plain flag: the panel is keyed by booking
+  // id, so recording an update that changes the next move must re-enable Add
+  // Task rather than leaving it stuck on "Task Added" for a task that no
+  // longer matches what is on screen.
+  const [addedTaskKey, setAddedTaskKey] = useState<string | null>(null)
+
+  const defaultTask = stepToTask(next.defaultStep, booking, referenceDate, {
+    daysUntilDue: ball.stalled ? 0 : 2
+  })
+  const alternative = next.alternativeStep
+  const alternativeTask = alternative
+    ? stepToTask(alternative, booking, referenceDate, { daysUntilDue: ball.stalled ? 0 : 2, origin: 'jev' })
+    : null
+  // A Manager with someone to send it to flags the task; Jev's alternative stays unflagged (the server refuses it).
+  const flagTo = persona === 'manager' ? currentCaseAssignee(booking, summary) : null
+  const flaggedTask = flagTo
+    ? {
+        ...stepToTask(next.defaultStep, booking, referenceDate, { daysUntilDue: 0 }),
+        ownerRole: recipientRole(flagTo),
+        ownerName: flagTo.name,
+        managerFlaggedBy: profile.name
+      }
+    : defaultTask
+  const ownerRole = flaggedTask.ownerRole
+  const owner = flaggedTask.ownerName
+  const taskKey = `${flaggedTask.action}:${flaggedTask.title}`
+  const added = addedTaskKey === taskKey
+  const addingDefault = adding === 'default'
+  const addingAlternative = adding === 'alternative'
+
+  const addTask = async (payload: typeof defaultTask, which: 'default' | 'alternative') => {
+    if (adding !== null) return
+    setAdding(which)
+    try {
+      await postTask(payload)
+      setAddedTaskKey(`${payload.action}:${payload.title}`)
+      notify.success(`Task added for ${payload.ownerName}.`)
+      await onChanged()
+    } catch (e) {
+      // A 409 means the case moved on under us: refresh so the panel shows the current state.
+      notify.error(e instanceof ApiError ? e.message : 'Could not add the task. Try again.')
+      if (e instanceof ApiError && e.status === 409) await onChanged()
+    } finally {
+      setAdding(null)
+    }
+  }
+
+  return {
+    ball,
+    next,
+    ownerRole,
+    owner,
+    adding,
+    added,
+    addingDefault,
+    addingAlternative,
+    primaryLabel: added ? 'Task Added' : addingDefault ? 'Adding…' : flagTo ? 'Request Follow-Up' : 'Add Task',
+    addDefault: next.waitingOnNobody || added ? undefined : () => void addTask(flaggedTask, 'default'),
+    addAlternative: alternativeTask ? () => void addTask(alternativeTask, 'alternative') : undefined
+  }
+}
+
 export function WaitingOnPanel({
   booking,
   summary,
@@ -177,18 +250,10 @@ export function WaitingOnPanel({
   holderDetail?: { title: string; detail: string }
   className?: string
 }) {
-  const ball = ballInCourt(summary)
-  const { persona, profile } = usePersonaSafe()
-  const next = nextStepFor(booking, summary, NEXT_ACTION_LABELS, suggestion)
-  const task = waitingOnTask(booking, summary, referenceDate)
-  const [adding, setAdding] = useState<'default' | 'alternative' | null>(null)
-  // Keyed on the task itself, not a plain flag: the panel is keyed by booking
-  // id, so recording an update that changes the next move must re-enable Add
-  // Task rather than leaving it stuck on "Task Added" for a task that no
-  // longer matches what is on screen.
-  const [addedTaskKey, setAddedTaskKey] = useState<string | null>(null)
+  const { ball, next, owner, ownerRole, added, adding, addingAlternative, primaryLabel, addDefault, addAlternative } =
+    useWaitingOnTask(booking, summary, referenceDate, onChanged, suggestion)
 
-  if (ball.holder === null || ball.nextMove === null || task === null) {
+  if (ball.holder === null || ball.nextMove === null) {
     return (
       <div className={cn('flex flex-col gap-1', className)}>
         <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Waiting On</h2>
@@ -212,45 +277,7 @@ export function WaitingOnPanel({
 
   const HolderIcon = BALL_HOLDER_ICONS[ball.holder]
   const MoveIcon = NEXT_ACTION_ICONS[next.defaultStep.action]
-  const defaultTask = stepToTask(next.defaultStep, booking, referenceDate, {
-    daysUntilDue: ball.stalled ? 0 : 2
-  })
   const alternative = next.alternativeStep
-  const alternativeTask = alternative
-    ? stepToTask(alternative, booking, referenceDate, { daysUntilDue: ball.stalled ? 0 : 2, origin: 'jev' })
-    : null
-  // A Manager with someone to send it to flags the task; Jev's alternative stays unflagged (the server refuses it).
-  const flagTo = persona === 'manager' ? currentCaseAssignee(booking, summary) : null
-  const flaggedTask = flagTo
-    ? {
-        ...stepToTask(next.defaultStep, booking, referenceDate, { daysUntilDue: 0 }),
-        ownerRole: recipientRole(flagTo),
-        ownerName: flagTo.name,
-        managerFlaggedBy: profile.name
-      }
-    : defaultTask
-  const ownerRole = flaggedTask.ownerRole
-  const owner = flaggedTask.ownerName
-  const taskKey = `${flaggedTask.action}:${flaggedTask.title}`
-  const added = addedTaskKey === taskKey
-  const addingDefault = adding === 'default'
-  const addingAlternative = adding === 'alternative'
-
-  const addTask = async (payload: typeof defaultTask, which: 'default' | 'alternative') => {
-    setAdding(which)
-    try {
-      await postTask(payload)
-      setAddedTaskKey(`${payload.action}:${payload.title}`)
-      notify.success(`Task added for ${payload.ownerName}.`)
-      await onChanged()
-    } catch (e) {
-      // A 409 means the case moved on under us: refresh so the panel shows the current state.
-      notify.error(e instanceof ApiError ? e.message : 'Could not add the task. Try again.')
-      if (e instanceof ApiError && e.status === 409) await onChanged()
-    } finally {
-      setAdding(null)
-    }
-  }
 
   return (
     <div className={cn(wide ? 'grid grid-cols-1 gap-4 lg:grid-cols-2' : 'flex flex-col gap-3', className)}>
@@ -295,28 +322,23 @@ export function WaitingOnPanel({
           </span>
           <OwnerBadge role={ownerRole} name={owner} />
         </div>
-        {alternative && alternativeTask ? (
+        {alternative && addAlternative ? (
           <p className="text-[13px] text-muted-foreground">
             Mortar AI Suggests: {documentStepLabel(alternative.label, alternative.document)}
           </p>
         ) : null}
         <div className="flex flex-wrap items-center gap-3">
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => void addTask(flaggedTask, 'default')}
-            disabled={adding !== null || added}
-          >
+          <Button type="button" size="sm" onClick={addDefault} disabled={adding !== null || added}>
             <Plus aria-hidden="true" />
-            {added ? 'Task Added' : addingDefault ? 'Adding…' : flagTo ? 'Request Follow-Up' : 'Add Task'}
+            {primaryLabel}
           </Button>
-          {alternative && alternativeTask ? (
+          {alternative && addAlternative ? (
             <Button
               type="button"
               variant="secondary"
               size="sm"
               className="h-8 px-3 text-[13px]"
-              onClick={() => void addTask(alternativeTask, 'alternative')}
+              onClick={addAlternative}
               disabled={adding !== null}
             >
               {addingAlternative ? 'Adding…' : 'Use This Action'}
