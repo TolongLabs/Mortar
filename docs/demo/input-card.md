@@ -11,10 +11,10 @@ Contents:
 
 ## Beat 2, BK-9001
 
-Profile `sales-nurul-aina`, unit A-12-03, buyer Raymond Tan Wei Hong, one application at Apex Bank.
+Profile `sales-nurul-aina`, unit A-12-03, buyer Raymond Tan Wei Hong, one application at Apex Bank. Open it from the sidebar Search: type `A-12-03`.
 
-1.  **Confirm the banker's request.** The seed already holds the Apex banker's message, with Mortar AI's proposal under it: Documents Requested, Payslip, for Apex Bank. Open the Mortar AI reading to review and click Confirm. The case now waits on the buyer's payslip.
-1.  **Paste the buyer's reply.** Open Paste A Message and enter:
+1.  **Confirm the banker's request.** The seed already holds the Apex banker's message, with Mortar AI's proposal under it: Documents Requested, Payslip, for Apex Bank. Click Review Reading, then Confirm. The case now waits on the buyer's payslip.
+1.  **Paste the buyer's reply.** Click Add Update, then Paste A Message, and enter:
 
     | Field             | Value                                                                                     |
     | ----------------- | ----------------------------------------------------------------------------------------- |
@@ -24,7 +24,7 @@ Profile `sales-nurul-aina`, unit A-12-03, buyer Raymond Tan Wei Hong, one applic
     | Message Sent On   | Leave as filled in (the demo clock's today, 18 September 2026)                            |
     | Message Sent Time | Leave as filled in                                                                        |
 
-1.  **Confirm the receipt.** Click Add Message. Mortar AI proposes Documents Received, Payslip, for Apex Bank. Click Confirm. The payslip request clears for Apex Bank.
+1.  **Confirm the receipt.** Click Add Message, then Review Reading. Mortar AI proposes Documents Received, Payslip, for Apex Bank. Click Confirm. The payslip request clears for Apex Bank.
 
 A sent time typed by hand must fall after the banker's request (16 September, 3:30 PM) and not after the demo clock's now, or the form refuses it.
 
@@ -36,7 +36,7 @@ Nothing is pasted. The seed holds the solicitor's message, word for word:
 
 > Dear Nurul, we have received the accepted Letter of Offer from Malayan Trust Bank. We have scheduled the SPA execution appointment with Mr. Chen Jia Hao for Friday, 25 September 2026 at 2:30 PM at our Petaling Jaya office.
 
-Mortar AI's proposal under it is SPA Appointment Set. Open the Mortar AI reading to review and click Confirm; the appointment date fills in as **25 September 2026**. The case records the appointment for that day, and `/legal` lists BK-9006 with 25 Sep 2026. It is not a signing: the demo clock is 18 September.
+Mortar AI's proposal under it is SPA Appointment Set. Click Review Reading, then Confirm; the appointment date fills in as **25 September 2026**. The case records the appointment for that day, and `/legal` lists BK-9006 with 25 Sep 2026. It is not a signing: the demo clock is 18 September.
 
 ## Optional Upload, BK-9002
 

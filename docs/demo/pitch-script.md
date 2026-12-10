@@ -50,6 +50,7 @@ The 10 minutes before the slot, in order. The full day-before and hour-before st
 1.  As Manager, open `/sales-chart` and walk into unit A-23A-02 once; the first walk-in pauses for about two seconds, so it must not be the one on stage.
 1.  Check the preconditions: BK-9001's payslip request from Apex Bank is still waiting for review, and BK-9006 has no SPA appointment. If either has moved, reset: as Manager, Settings, Delete Demo Data, then Add Demo Data.
 1.  Open the [Input Card](input-card.md) on the driver's phone or on paper. Copy the buyer's reply to the clipboard.
+1.  Beat 1 opens BK-9001 by searching `A-12-03`: it is not the top row of Nurul's queue, because its next move is Loan Admin's.
 1.  Close every notification. Put the PDF of the deck on the desktop as the backup.
 
 ## Talk Track
@@ -94,11 +95,11 @@ The 10 minutes before the slot, in order. The full day-before and hour-before st
 
 **Check before rehearsal:** the QR code opens the live site.
 
-### Beat 1. Her Morning: 02:15 – 03:30, 83 Words
+### Beat 1. Her Morning: 02:15 – 03:30, 88 Words
 
-**Driver:** on `/chase` as `sales-nurul-aina`. Pause two seconds on the list. Open the top row.
+**Driver:** on `/chase` as `sales-nurul-aina`, the Overview with My Queue. Pause two seconds on the queue. Click Search in the sidebar (or press `/`), type `A-12-03`, choose BK-9001.
 
-**Presenter:** "This is Nurul's morning. Not the whole project. Her list. Each row is a booking that needs a move today, with the reason and the person who owns it. Nurul does not hunt through spreadsheets and chat groups to find out who to chase. She opens the first one."
+**Presenter:** "This is Nurul's morning. Not the whole project. Her queue. Each row is a booking that needs a move from her today, with the reason. Nurul does not hunt through spreadsheets and chat groups to find out who to chase. She also coordinates every booking she sold, so she can open any of them."
 
 **Presenter, as the case opens:** "Raymond Tan, unit A-12-03. Booked sixteen days ago. He applied to Apex Bank, and Apex has not decided after ten working days. The case says what it is waiting on, and who moves next."
 
@@ -106,7 +107,7 @@ The 10 minutes before the slot, in order. The full day-before and hour-before st
 
 ### Beat 2. A Message Becomes An Update: 03:30 – 06:30, 212 Words
 
-**Driver:** on BK-9001. Open the Mortar AI reading under the banker's message. Stop, and look at the presenter.
+**Driver:** on BK-9001. Click Review Reading. Stop, and look at the presenter.
 
 **Presenter:** "Yesterday the banker sent this. Read it with me: 'Still need latest three months slip gaji ah, current one only got June.' That is how bankers write. Mortar AI read it and proposes an update: documents requested, a payslip, for Apex Bank. Note the bank. If a buyer has applied to two banks, the proposal names which one, and a person checks it. Nothing has changed yet. Mortar AI cannot change a case. A person has to confirm."
 
@@ -116,7 +117,7 @@ The 10 minutes before the slot, in order. The full day-before and hour-before st
 
 **Presenter:** "Confirmed. Now the case waits on the buyer's payslip, not on the bank. That changes who chases. Then the buyer replies on WhatsApp, in Malay."
 
-**Driver:** Paste A Message. Sender Role Buyer, the reply from the Input Card, leave the date and time as filled in. Add Message. Wait for the proposal.
+**Driver:** Add Update, then Paste A Message. Sender Role Buyer, the reply from the Input Card, leave the date and time as filled in. Add Message. Wait for the proposal, then Review Reading.
 
 **Presenter:** "'Slip gaji tiga bulan dah saya hantar.' The payslips are sent. Mortar AI proposes: documents received, payslip, Apex Bank. One more check by a person."
 
@@ -136,7 +137,7 @@ The 10 minutes before the slot, in order. The full day-before and hour-before st
 
 **Presenter:** "Now the legal desk. Same project, same record, a different list: loans that are approved but have no SPA appointment yet. Each one is a sale that is nearly done and can still slip. This is Chen Jia Hao, unit A-23A-02. His loan from Malayan Trust Bank is approved."
 
-**Driver:** open the Mortar AI reading under the solicitor's message.
+**Driver:** click Review Reading.
 
 **Presenter:** "The solicitor wrote to Nurul, on the sales desk, last night: the SPA signing is set for Friday the twenty-fifth at two-thirty. In most companies that message stays in one person's phone. Here it is on the case, and Mortar AI read the date."
 
@@ -263,7 +264,7 @@ Do not debug in front of the room.
 | Part          | Slides and beats            | Budget | Written |
 | ------------- | --------------------------- | ------ | ------- |
 | Who we are    | 1, 2                        | 130    | 116     |
-| Live          | 3, 4, 5, beats 1 to 5, 6, 7 | 1,300  | 995     |
+| Live          | 3, 4, 5, beats 1 to 5, 6, 7 | 1,300  | 1000    |
 | Limits        | 8                           | 260    | 245     |
 | Pilot and ask | 9, 10                       | 390    | 317     |
 | **Total**     |                             | 2,080  | 1,673   |
