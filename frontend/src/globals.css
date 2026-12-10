@@ -223,6 +223,7 @@
   --shadow-v2-raised: 0 1px 2px #0f0f140f, 0 2px 6px #0f0f140a;
   --shadow-v2-overlay: 0 2px 6px #0f0f140a, 0 16px 40px #0f0f141a;
   --shadow-v2-shell: 0 20px 60px #0f0f140f;
+  --shadow-v2-glass: 0 4px 12px #4a33730f, 0 20px 48px #4a337324, inset 0 1px 0 #ffffffcc;
   --ease-v2-out: cubic-bezier(0.2, 0.7, 0.3, 1);
   --ease-v2-in: cubic-bezier(0.4, 0, 1, 1);
   --ease-v2-in-out: cubic-bezier(0.4, 0, 0.2, 1);
