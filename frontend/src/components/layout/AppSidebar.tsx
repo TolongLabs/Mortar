@@ -190,7 +190,7 @@ function NavLink({
           index={index}
           className="shrink-0 text-[12px] leading-4 tabular-nums text-v2-text-muted"
         >
-          {count}
+          {count.toLocaleString('en-MY')}
         </Reveal>
       )}
     </Link>

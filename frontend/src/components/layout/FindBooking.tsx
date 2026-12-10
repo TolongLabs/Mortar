@@ -44,10 +44,10 @@ export function FindBooking({
 
   return (
     <Dialog open={open} onOpenChange={change}>
-      <DialogContent className="max-w-[480px] gap-3 rounded-v2-lg border-v2-hairline bg-v2-surface p-4 font-v2-sans text-v2-text shadow-v2-overlay">
+      <DialogContent className="max-w-[480px] grid-cols-[minmax(0,1fr)] gap-3 rounded-v2-lg border-v2-hairline bg-v2-surface p-4 font-v2-sans text-v2-text shadow-v2-overlay">
         <DialogTitle className="text-[17px] font-medium leading-6 tracking-[-0.01em]">{title}</DialogTitle>
         <DialogDescription className="sr-only">Search by unit, booking ID or buyer.</DialogDescription>
-        <label className="flex h-9 items-center gap-2 rounded-v2-sm bg-v2-hover px-3 focus-within:ring-2 focus-within:ring-v2-focus">
+        <label className="flex h-9 items-center gap-2 rounded-v2-sm bg-v2-hover px-3">
           <Search aria-hidden="true" className="size-3.5 text-v2-text-muted" />
           <input
             autoFocus
