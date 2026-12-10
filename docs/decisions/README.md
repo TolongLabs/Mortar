@@ -65,8 +65,8 @@ Every record follows [`template.md`](template.md).
 | [0019](0019-ask-mortar-ai-read-only-tools.md)      | Ask Mortar AI reads the snapshot through five read-only tools and falls back to scripted answers                                                   | AI       |
 | [0020](0020-rule-based-default-next-step.md)       | Rule-based ball-in-court logic supplies the default next step when Jev disagrees                                                                   | AI       |
 | [0021](0021-validated-playbooks-and-coverage.md)   | Playbook guidance requires a named reviewer, and question matching gates on query coverage                                                         | AI       |
-| [0022](0022-flat-ledger-and-color-tokens.md)       | The interface uses a flat ledger system where ink carries actions and one token set serves light and dark modes                                    | Design   |
-| [0023](0023-typography-density-and-controls.md)    | The UI pairs Geist and Geist Mono with working-day table density, restyled Radix controls and Lucide icons                                         | Design   |
+| [0022](0022-flat-ledger-and-color-tokens.md)       | One semantic token set serves light and dark modes, and status tones always carry a word                                                           | Design   |
+| [0023](0023-typography-density-and-controls.md)    | The UI replaces native controls with restyled Radix primitives and standardizes on Lucide icons                                                    | Design   |
 | [0024](0024-bun-workspace-toolchain.md)            | Bun runs every workspace check, with server source and database tests in separate processes                                                        | Tooling  |
 | [0025](0025-isolated-test-database.md)             | Database integration tests require `TEST_DATABASE_URL` and never read `DATABASE_URL`                                                               | Tooling  |
 | [0026](0026-graph-built-locally.md)                | The Graphify graph is built locally and never committed                                                                                            | Tooling  |
@@ -74,3 +74,4 @@ Every record follows [`template.md`](template.md).
 | [0028](0028-archify-diagrams.md)                   | Diagrams are Archify sources rendered to light and dark SVG pairs with the tokens of `docs/DESIGN.md`                                              | Tooling  |
 | [0029](0029-pull-request-header.md)                | Every pull request opens with a header checked by `scripts/pr-header.ts`                                                                           | Process  |
 | [0030](0030-git-hooks-and-ci-enforcement.md)       | Claude Code runs no PreToolUse or PostToolUse hook, and git hooks with CI hold the rules                                                           | Process  |
+| [0031](0031-v2-soft-ledger-design-system.md)       | The app shell uses the v2 Soft Ledger design system                                                                                                | Design   |

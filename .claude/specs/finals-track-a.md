@@ -1,15 +1,16 @@
 # Track A: Frontend Revamp
 
-Briefs for orchestrator A. Read `.claude/specs/finals-refinement.md` first: it holds the rules, the loop, the worker choice and the demo facts. Read `.claude/rules/frontend.md`, `docs/DESIGN.md` and `docs/agents/frontend-design.md` before any ticket here.
+Briefs for orchestrator A. Read `.claude/specs/finals-refinement.md` first: it holds the rules, the loop, the worker choice and the demo facts, and its Figma Is The Source section says who reads Figma and how. Read `.claude/rules/frontend.md`, `docs/DESIGN.md` and `docs/agents/frontend-design.md` before any ticket here.
 
 Contents:
 
 1.  [Approach](#approach)
+1.  [Figma Node IDs](#figma-node-ids)
 1.  [Contracts](#contracts)
 1.  [How To Verify A Screen](#how-to-verify-a-screen)
 1.  [A0, Figma (#252)](#a0-figma-252)
 1.  [A1, Shell (#253)](#a1-shell-253)
-1.  [A2, Today (#254)](#a2-today-254)
+1.  [A2, Overview (#254)](#a2-overview-254)
 1.  [A3, Case (#255)](#a3-case-255)
 1.  [A4, Manager Forecast (#256)](#a4-manager-forecast-256)
 1.  [A5, Remaining Screens (#257)](#a5-remaining-screens-257)
@@ -20,7 +21,7 @@ Contents:
 
 ## Approach
 
-The revamp is subtractive. Remove, merge and demote on the components that already exist. Do not rebuild the table pattern, the tokens or the component library, and do not add a UI dependency.
+The revamp moves the app shell to the v2 design system in `docs/DESIGN.md` (ADR 0031). Reuse the existing components and table pattern where they fit, restyle them through the new tokens, and add no UI dependency (framer-motion is already installed).
 
 Principles, in order:
 
@@ -32,7 +33,42 @@ Principles, in order:
 
 The users are busy, non-technical sales staff. When a choice is open, pick the one with fewer things on screen.
 
-**The approved Figma frame decides layout.** Where a brief below and the approved frame differ on how something looks, the frame wins. Where they differ on behaviour, access or what a figure means, the brief wins; say so on the issue.
+**The approved Figma frame decides layout.** The approved screens are on the Figma page `Website v2`. Where a brief below and the approved frame differ on how something looks, the frame wins. Where they differ on behaviour, access or what a figure means, the brief wins; say so on the issue.
+
+## Figma Node IDs
+
+File key `CTy3FDK15W2QLQmB3h5f1I`, page `Website v2` (`139:5`). Read a frame with `get_screenshot`, `get_design_context` and `get_metadata` on its node ID, as Figma Is The Source in `finals-refinement.md` sets out. A worker brief without the frame's screenshot and node ID is incomplete.
+
+| Frame                            | Node ID    | Ticket        |
+| -------------------------------- | ---------- | ------------- |
+| Section: Sales Admin             | `139:6`    | all           |
+| Section: Loan Admin              | `139:7`    | all           |
+| Section: Legal Admin             | `139:8`    | all           |
+| Section: Manager                 | `139:9`    | all           |
+| Section: States                  | `139:10`   | all           |
+| Overview, Sales Admin            | `148:18103` | #254          |
+| Overview, Loan Admin             | `146:1477`  | #254          |
+| Overview, Legal Admin            | `148:20236` | #254          |
+| Overview, Manager                | `148:19819` | #254          |
+| Bookings, Sales Admin            | `148:11164` | #257          |
+| Case BK-9001, Sales Admin        | `148:22457` | #255          |
+| Legal, Legal Admin               | `148:12720` | #257          |
+| Team, Manager                    | `148:10458` | #257          |
+| Forecast, Manager                | `148:13813` | #256          |
+| Sales Chart, Sales Admin         | `148:14887` | #257          |
+| Sales Chart, Unit Selected       | `174:19493` | #257          |
+| Sales Chart, Grid View           | `174:19809` | #257          |
+| Sales Chart, Fullscreen          | `176:18326` | #257          |
+| Sales Chart, Fullscreen Unit Selected | `176:20519` | #257     |
+| Upload Document, Sales Admin     | `148:28141` | #257          |
+| Add Bookings, Sales Admin        | `148:28305` | #257          |
+| Settings, Sales Admin            | `148:33044` | #257          |
+| Ask Mortar AI Answer, Sales Admin | `172:14842` | #253          |
+| Sidebar component set            | `144:2674`  | #253          |
+| Profile Menu set                 | `132:2054`  | #253          |
+| Selection Island                 | `153:2228`  | #253          |
+
+Other frames (states, Scrolled, Rows Selected, menus open) sit in the same sections, named `<Page> · <Role> · <State>`. Find them with `get_metadata` on the section. The Motion board is `172:18016` and the sidebar motion spec is `169:14888`, both on the `Design System` page.
 
 ## Contracts
 
@@ -62,7 +98,7 @@ Every screen ticket ends with these, in this order:
 
 **What the orchestrator needs from it:** the owner's "approved" on each proposed frame, and an exported image of each frame attached to the matching ticket, so a worker brief can carry it.
 
-**Order in the file:** the current screens on the Website page first, drawn from the live build. Then the revamp on a page whose name ends in PROPOSED, placed after the divider: the shell with the Add menu, Today, Case, Manager Forecast. Only variables and styles from the Design System page.
+**Order in the file:** the current screens on the Website page, drawn from the live build. The approved revamp is on the Website v2 page: every role's shell with the Add menu, Overview, Case, Forecast and the remaining screens, with their states. Only variables and styles from the Design System page.
 
 ## A1, Shell (#253)
 
@@ -75,21 +111,21 @@ Every screen ticket ends with these, in this order:
 **Build:**
 
 1.  Sidebar items show icon and label at all times on desktop.
-1.  Sidebar pages per persona:
-    - Sales Admin: Today, Bookings, Sales Chart.
-    - Loan Admin: Bookings, Today, Sales Chart.
-    - Legal Admin: Legal, Today, Bookings.
-    - Manager: Today, Team, Forecast, Sales Chart, Bookings.
+1.  Sidebar pages per persona, Overview first for everyone. Today is renamed Overview and is everyone's home:
+    - Sales Admin: Overview, Bookings, Sales Chart.
+    - Loan Admin: Overview, Bookings, Sales Chart.
+    - Legal Admin: Overview, Legal, Bookings.
+    - Manager: Overview, Team, Forecast, Sales Chart, Bookings.
 1.  Forecast (for the three desks), Settings (for everyone), Legal (for the Manager) and Sales Chart (for the Legal Admin) move to the account menu.
 1.  Add the `AddMenu` component to the header, as the contract above says. `/documents/upload` and `/import` keep their routes and guards; they are reached from the menu.
-1.  Plain content background.
-1.  Update `docs/DESIGN.md` sections on navigation and the shell.
+1.  Plain content background. The collapsed sidebar is a 72 px rail.
+1.  Check the `docs/DESIGN.md` sections on navigation and the shell against the build.
 
 **Must not change:** the route guard's behaviour; which persona may open which route; the mobile drawer's focus trap; keyboard focus styles; the Ask Mortar AI entry.
 
 **Verify:** as each of the five profiles, count sidebar items (3, 3, 3, 3 for the two Sales Admins and the Loan and Legal Admins; 5 for the Manager). Open every route that persona could open before, through the sidebar, the Add menu or the account menu. Type a route the persona may not open and confirm it is still refused. `PERSONA_PAGES` tests pass.
 
-## A2, Today (#254)
+## A2, Overview (#254)
 
 **Estimate:** half a day. **Builder:** AgentRun, two chunks (the page, then the row). **Depends on:** #253 and the approved frame.
 
@@ -103,9 +139,9 @@ Every screen ticket ends with these, in this order:
 1.  One control switches to everyone's items. The Risk and Desk filters sit behind a single Filters control.
 1.  A row shows unit and buyer, the blocker, the owner and one primary action.
 1.  The opened row holds the Mortar AI alternative, readings to review, and the other actions.
-1.  Recent Bookings leaves Today; it is a sort on Bookings.
-1.  One figure at most above the list.
-1.  The Manager's Today (Decisions For You, Follow-Ups You Sent) keeps its content and takes the same row shape.
+1.  Recent Bookings leaves Overview; it is a sort on Bookings.
+1.  Today is renamed Overview. It becomes the bento of widgets that never scrolls, as `docs/DESIGN.md` sets out: a KPI strip and widgets per role.
+1.  The Manager's Overview (Decisions For You, Follow-Ups You Sent) keeps its content and takes the same row shape.
 
 **Must not change:** how `nextStepFor` picks the step; which cases appear in a person's scope; the rule that a case with an open covering task leaves the action list; bulk task creation stays reachable after selecting rows.
 
@@ -204,7 +240,7 @@ The desks keep their current Forecast content; only its entry point moves (#253)
 
 **Estimate:** half a day. **Builder:** the orchestrator. First ticket to drop.
 
-**Build:** make `docs/DESIGN.md` match the code, token by token. Move the approved frames from the PROPOSED page to the Website page and remove the PROPOSED page. Retake the screenshots under `docs/assets/screens/` from the live build with the same file names.
+**Build:** make `docs/DESIGN.md` match the code, token by token. The approved frames stay on the Website v2 page. Retake the screenshots under `docs/assets/screens/` from the live build with the same file names.
 
 ## B2, Follow-Up Draft (#262)
 

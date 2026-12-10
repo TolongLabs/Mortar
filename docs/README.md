@@ -48,6 +48,7 @@ Contents:
 | Which technical document holds what                  | [TRD.md](TRD.md)                                                                                                                                  |
 | How every screen looks                               | [DESIGN.md](DESIGN.md)                                                                                                                            |
 | Design references: icons, motion, the video pipeline | [research/design/](/docs/research/design/README.md)                                                                                               |
+| The three posts the v2 design was drawn from         | [research/source/design-references/](/docs/research/source/design-references/README.md)                                                           |
 | The competition brief and what the sponsor asked for | [research/source/brief.md](/docs/research/source/brief.md)                                                                                        |
 | What practitioners told us                           | [research/source/interview.md](/docs/research/source/interview.md), [research/practitioner-survey/](/docs/research/practitioner-survey/README.md) |
 | The research behind a screen or a feature            | [research/](/docs/research/)                                                                                                                      |
