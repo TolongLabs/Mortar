@@ -67,7 +67,7 @@ The owner made these. Do not reopen them.
 | `revamp` batch                    | `revamp`      | `main`      | Pull request, merge commit, `gh pr merge --auto --merge`            |
 | Track B server (#261, #263 to #265) | `main`      | `main`      | Pull request, squash, `gh pr merge --auto --squash --delete-branch` |
 | #262 (touches the case page)      | `revamp`      | `revamp`    | Pull request, squash                                                |
-| Track C (#266 to #269)            | `main`        | `main`      | Pull request, squash                                                |
+| Track C (#266 to #269, #272)            | `main`        | `main`      | Pull request, squash                                                |
 
 - **Batches.** `revamp` reaches `main` two or three times a day, each time at a point where the demo path works end to end. A batch uses a merge commit so `revamp` and `main` do not diverge. Never squash a batch.
 - **Keep `revamp` current.** Merge `main` into `revamp` after each Track B or Track C merge. Do not rebase `revamp`.
@@ -161,9 +161,15 @@ Server-side and independent of the Figma gate, except #262.
 | 3       | The 12-week pilot and the ask: one coordinator, one mature cohort, access to signing evidence                        |
 | 2       | Spare                                                                                                                |
 
+**Deck rules.** Every slide uses one frame: a section tag, a two-line headline with the second line highlighted, one hero number or diagram, and a takeaway bar. No slide carries more than 120 words. Every number shows its source and date. The deck has a team slide, a comparison against what staff use today, the number slide, a demo cue slide with a QR code and a watch-for line, and a close that states the ask. The This Week slide goes.
+
+**Script rules.** Every spoken line is written word for word, with a time range and a word count per slide: about 2,300 spoken words at 130 words a minute. One presenter speaks and faces the room; one driver works the laptop in silence. Each demo beat lists the page, the driver's clicks in order, the presenter's lines and a time, after a setup list and an input card. The walk-in, Ask Mortar AI and the document upload each have a written fallback. The opening asks the room a question, and one beat lets a judge choose or say when.
+
 Two profile switches at most. The 3D walk-in gets about 20 seconds, on a unit visited once beforehand. Every number names its source and whether it is public, surveyed or simulated.
 
 **C4, runbook and rehearsal (#269).** One page: reset steps, warm-up, when to set `MORTAR_DEMO_RESET=off`, how to roll Render back to the last rehearsed commit, and the fallbacks. Three timed full runs on the live site are recorded on the issue.
+
+**C5, question sheet and backup slides (#272).** One sheet for the 10 minutes of questions: one sentence per answer and where to show it in the app, grouped by sales, finance, IT and the pilot, with a numbers-to-know table. An answer that is not yet true starts with "not yet". Backup slides follow the close: security and the production path, how the forecast is counted, the pilot design, and the AI providers with the agent endpoint. The question list leaves the script. One timed question drill is recorded on the issue.
 
 ## Order And Cut Line
 
@@ -171,9 +177,9 @@ Two profile switches at most. The 3D walk-in gets about 20 seconds, on a unit vi
 1.  #253, alone.
 1.  #254, #255 and #256 in parallel, one owner each. #262 follows #255. #258 any time after #253.
 1.  First `revamp` batch to `main` once Today, Case and Forecast work together. Then #266.
-1.  #263, #257, #268, #269, then #260.
+1.  #263, #257, #268, #272, #269, then #260.
 
-If time runs short, drop in this order: #260, #263, #257, #265, #261. Never drop #253 to #256, #259, #266, #267, #268 or #269.
+If time runs short, drop in this order: #260, #263, #257, #265, #261. Never drop #253 to #256, #259, #266, #267, #268, #269 or #272.
 
 ## Out Of Scope
 
