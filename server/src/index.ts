@@ -12,13 +12,14 @@
  */
 import { SQL } from 'bun'
 import path from 'node:path'
-import type { JevService } from '@mortar/core'
+import { profileFor, type JevService } from '@mortar/core'
 import { createJevService, createProxySystemOne } from '@mortar/jev'
 import { createDatabase } from '../db/index'
 import { addDemoData, applySchema, deleteDemoData } from '../db/reset'
 import { createApp, serveWith, withSecurityHeaders } from './app'
 import { modelTarget, readAiBaseUrl, readAiProvider, type AiSettings } from './assistant/model'
 import { DbJevCache } from './jev'
+import { readMcpOptions } from './mcp'
 import { staticHandler } from './static'
 import { error, isResetEnabled } from './util'
 
@@ -120,6 +121,21 @@ try {
 const aiTarget = modelTarget(ai)
 console.log(aiTarget ? `ai: ${aiTarget.provider} (model ${aiTarget.model})` : `ai: ${ai.provider} not configured`)
 
+// The read-only agent door at /api/mcp. Off unless MORTAR_MCP_TOKEN is set; the
+// token reaches the route's comparison and nothing else, never the log.
+let mcp: ReturnType<typeof readMcpOptions>
+try {
+  mcp = readMcpOptions(
+    { token: process.env.MORTAR_MCP_TOKEN || undefined, profile: process.env.MORTAR_MCP_PROFILE || undefined },
+    resetEnabled,
+    profileFor
+  )
+} catch (e) {
+  console.error(e instanceof Error ? e.message : String(e))
+  process.exit(1)
+}
+console.log(mcp ? `mcp: on, as profile ${mcp.profile.id}` : 'mcp: off')
+
 const app = createApp({
   db,
   jev,
@@ -128,6 +144,7 @@ const app = createApp({
   jevAvailable,
   jevLastError: () => jevLastError,
   resetEnabled,
+  mcp,
   // Render sets RENDER_GIT_COMMIT on every deploy, so a merge can be seen to be live.
   commit: process.env.RENDER_GIT_COMMIT || null,
   // With no provider configured the Ask route answers 503 and the panel falls

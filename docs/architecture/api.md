@@ -14,29 +14,32 @@ Contents:
 
 Every `/api/*` route except `/api/session` and `GET /api/health` requires a valid `mortar_session` cookie signed with HMAC-SHA256 (`Max-Age=43200`, `HttpOnly`, `SameSite=Lax`, plus `Secure` when `x-forwarded-proto` or URL protocol is HTTPS). Missing or invalid cookies return `401`. If the browser sends an `X-Mortar-Profile` header that differs from the cookie's profile ID, the server returns `409` so another tab's role switch cannot widen or alter the request's scope.
 
+`/api/mcp` is the one exception: it takes no cookie. It exists only when `MORTAR_MCP_TOKEN` is set (otherwise `404`), requires `Authorization: Bearer <token>` (missing or wrong: `401` with no detail), and runs every call as the profile `MORTAR_MCP_PROFILE` names ([ADR 0033](/docs/decisions/0033-mcp-agent-access.md)). No other route accepts the token. The tested client is Claude Code, connected with `claude mcp add --transport http mortar https://<host>/api/mcp --header "Authorization: Bearer <token>"`.
+
 Booking-scoped endpoints evaluate `canAccessBooking` (`packages/core/src/profiles.ts`) against the signed session profile and return `404` when a booking is hidden from that profile.
 
 ## Routes
 
 ### Session and system
 
-| Method   | Path             | Who may call   | Request         | Response                                                       |
-| -------- | ---------------- | -------------- | --------------- | -------------------------------------------------------------- |
-| `GET`    | `/api/session`   | Any caller     | None            | `{ profile, profiles }`                                        |
-| `POST`   | `/api/session`   | Any caller     | `{ profileId }` | `{ profile }` and sets `mortar_session` cookie                 |
-| `DELETE` | `/api/session`   | Any caller     | None            | `204` empty body and clears `mortar_session` cookie            |
-| `GET`    | `/api/health`    | Any caller     | None            | `{ ok, db, jev, assistant, jevAnswers, jevLastError, commit }` |
-| `GET`    | `/api/snapshot`  | Signed-in user | None            | `Snapshot` scoped to `profile`                                 |
-| `GET`    | `/api/settings`  | Signed-in user | None            | `{ settings }` (`ProjectSettings`)                             |
-| `PUT`    | `/api/settings`  | Manager        | `{ settings }`  | `{ settings }`                                                 |
-| `GET`    | `/api/inventory` | Signed-in user | None            | `{ held: { project, unit }[] }`                                |
+| Method   | Path             | Who may call   | Request         | Response                                                                   |
+| -------- | ---------------- | -------------- | --------------- | -------------------------------------------------------------------------- |
+| `GET`    | `/api/session`   | Any caller     | None            | `{ profile, profiles }`                                                    |
+| `POST`   | `/api/session`   | Any caller     | `{ profileId }` | `{ profile }` and sets `mortar_session` cookie                             |
+| `DELETE` | `/api/session`   | Any caller     | None            | `204` empty body and clears `mortar_session` cookie                        |
+| `GET`    | `/api/health`    | Any caller     | None            | `{ ok, db, jev, assistant, aiProvider, jevAnswers, jevLastError, commit }` |
+| `GET`    | `/api/snapshot`  | Signed-in user | None            | `Snapshot` scoped to `profile`                                             |
+| `GET`    | `/api/settings`  | Signed-in user | None            | `{ settings }` (`ProjectSettings`)                                         |
+| `PUT`    | `/api/settings`  | Manager        | `{ settings }`  | `{ settings }`                                                             |
+| `GET`    | `/api/inventory` | Signed-in user | None            | `{ held: { project, unit }[] }`                                            |
 
 ### Assistant
 
-| Method | Path                    | Who may call   | Request                                                | Response                                 |
-| ------ | ----------------------- | -------------- | ------------------------------------------------------ | ---------------------------------------- |
-| `POST` | `/api/assistant`        | Signed-in user | `{ question, persona?, bookingId?, history?, image? }` | `{ answer, citations }`                  |
-| `POST` | `/api/assistant/stream` | Signed-in user | Same assistant request                                 | `text/event-stream` SSE progress/answers |
+| Method | Path                    | Who may call              | Request                                                        | Response                                                                                                                                                                |
+| ------ | ----------------------- | ------------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST` | `/api/assistant`        | Signed-in user            | `{ question, persona?, bookingId?, history?, image? }`         | `{ answer, citations }`                                                                                                                                                 |
+| `POST` | `/api/assistant/stream` | Signed-in user            | Same assistant request                                         | `text/event-stream` SSE progress/answers                                                                                                                                |
+| `POST` | `/api/mcp`              | Bearer `MORTAR_MCP_TOKEN` | MCP JSON-RPC over Streamable HTTP (`tools/list`, `tools/call`) | The assistant's five read-only tools, as `MORTAR_MCP_PROFILE`; `403` for a browser `Origin` from another host, `413` over 64 KiB, `429` past the assistant's rate limit |
 
 ### Cases, messages, events, applications, and tasks
 

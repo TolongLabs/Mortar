@@ -1,0 +1,123 @@
+/**
+ * `/api/mcp`: the second way into Mortar, for an agent client that speaks the
+ * Model Context Protocol. It serves the read-only tools Ask Mortar AI uses
+ * (`TOOL_DECLARATIONS` and `runTool` in `assistant/tools.ts`) and nothing
+ * else, so an agent reads exactly what the assistant reads and can write
+ * nothing.
+ *
+ * It exists only when the server was started with `MORTAR_MCP_TOKEN`. Every
+ * request carries that token as a bearer token, and every call runs as the one
+ * profile named by `MORTAR_MCP_PROFILE`, through `scopeSnapshot` like every
+ * other read. The token never appears in a response, an error or a log.
+ */
+import { createHash, timingSafeEqual } from 'node:crypto'
+import { createMcpHandler, fromJsonSchema, McpServer } from '@modelcontextprotocol/server'
+import type { StaffProfile } from '@mortar/core'
+import type { Database } from '../db/index'
+import { clientIp, RateLimiter } from './assistant/guardrails'
+import { runTool, TOOL_DECLARATIONS, type ToolInput } from './assistant/tools'
+import { error } from './util'
+
+/** The shortest token the server accepts: anything shorter stops the boot. */
+export const MIN_MCP_TOKEN_CHARS = 32
+/** Tool arguments are a few short fields; nothing near this is legitimate. */
+export const MAX_MCP_BODY_BYTES = 64 * 1024
+
+export interface McpOptions {
+  /** From `MORTAR_MCP_TOKEN`. */
+  token: string
+  /** From `MORTAR_MCP_PROFILE`: the one profile every call runs as. */
+  profile: StaffProfile
+}
+
+const digest = (value: string) => createHash('sha256').update(value).digest()
+
+/**
+ * Whether the request carries the token. Both sides are hashed first, so the
+ * comparison takes the same time whatever the length or content of a guess.
+ */
+export function hasToken(req: Request, token: string): boolean {
+  const header = req.headers.get('authorization') ?? ''
+  const match = /^Bearer\s+(.+)$/i.exec(header)
+  if (!match) return false
+  return timingSafeEqual(digest(match[1]!.trim()), digest(token))
+}
+
+/** An `Origin` header's host, or `null` for the opaque `null` origin and anything unparseable. */
+function originHost(origin: string): string | null {
+  return URL.canParse(origin) ? new URL(origin).host : null
+}
+
+/**
+ * `MORTAR_MCP_TOKEN` and `MORTAR_MCP_PROFILE` as read at boot. No token means
+ * no endpoint. The profile defaults to the Manager only on a demo host (demo
+ * actions on); a host with demo actions off must name one, or the endpoint
+ * stays off. A short token or an unknown profile stops the server: a typo must
+ * not quietly open the door wider or shut it without saying so.
+ */
+export function readMcpOptions(
+  raw: { token: string | undefined; profile: string | undefined },
+  resetEnabled: boolean,
+  profileFor: (id: string) => StaffProfile | null
+): McpOptions | null {
+  if (!raw.token) return null
+  if (raw.token.length < MIN_MCP_TOKEN_CHARS) {
+    throw new Error(`MORTAR_MCP_TOKEN must be at least ${MIN_MCP_TOKEN_CHARS} characters`)
+  }
+  const profileId = raw.profile || (resetEnabled ? 'manager' : null)
+  if (!profileId) return null
+  const profile = profileFor(profileId)
+  if (!profile) throw new Error('MORTAR_MCP_PROFILE is not a known profile id')
+  return { token: raw.token, profile }
+}
+
+/** The tools, registered once per request on a fresh server, as the handler expects. */
+function serverFor(profile: StaffProfile, db: Database): McpServer {
+  const server = new McpServer({ name: 'mortar', version: '1.0.0' })
+  for (const declaration of TOOL_DECLARATIONS) {
+    server.registerTool(
+      declaration.name,
+      {
+        description: declaration.description,
+        inputSchema: fromJsonSchema<ToolInput>(declaration.parameters as Parameters<typeof fromJsonSchema>[0]),
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+      },
+      async (args) => {
+        try {
+          const text = await runTool(declaration.name, (args ?? {}) as ToolInput, profile, db)
+          return { content: [{ type: 'text', text }] }
+        } catch (e) {
+          // The SDK would hand the raw message (a Postgres error, say) to the
+          // agent. Log it here and answer with nothing an agent can read into.
+          console.error('mcp tool:', e instanceof Error ? e.message : String(e))
+          return { isError: true, content: [{ type: 'text', text: 'internal error' }] }
+        }
+      }
+    )
+  }
+  return server
+}
+
+/**
+ * The route. The caller in `app.ts` sends `/api/mcp` here before any session
+ * check, because an agent has a token and no cookie; nothing else reaches it.
+ */
+export function createMcpRoute(db: Database, options: McpOptions): (req: Request) => Promise<Response> {
+  const limiter = new RateLimiter()
+  // The handler reads the body under this bound itself, chunked bodies included.
+  const handler = createMcpHandler(() => serverFor(options.profile, db), {
+    maxRequestBodySize: MAX_MCP_BODY_BYTES,
+    onerror: (e) => console.error('mcp:', e.message)
+  })
+  return async (req) => {
+    if (!hasToken(req, options.token)) {
+      return Response.json({ error: 'unauthorized' }, { status: 401, headers: { 'www-authenticate': 'Bearer' } })
+    }
+    // A browser page on another site may not drive this endpoint, even with a token.
+    const origin = req.headers.get('origin')
+    if (origin && originHost(origin) !== new URL(req.url).host) return error(403, 'origin not allowed')
+    const limited = limiter.check(clientIp(req))
+    if (limited) return limited
+    return handler.fetch(req)
+  }
+}
