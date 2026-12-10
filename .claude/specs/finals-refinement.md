@@ -41,7 +41,7 @@ The owner made these. Do not reopen them.
 - **The 3D walk-in stays in the demo.** It gets minor changes only (#258).
 - **MCP is approved as a second access path,** read-only and token-gated (#264).
 - **Review is optional.** The ruleset on `main` requires no approval. Auto-merge is on.
-- **Implementation runs on AgentRun** with `gpt-6.2-sol` at effort `high`, falling back to `gpt-6.2-astra`. A second opinion comes from a Claude Code subagent on `claude-fable-5-2`. Code review and QA run once per batch on `omp/claude-opus-5-5`.
+- **Implementation runs on AgentRun** with `gpt-6.2-sol` at effort `high`, falling back to `gpt-6.2-astra`. A second opinion comes from a Claude Code subagent on `claude-fable-5-2`. Code review and QA run once per batch on a Claude Code subagent, `claude-opus-5-5`. OMP is not used.
 - **Figma comes first for the revamp.** The current screens are drawn on the Website page, then the revamp on a separate PROPOSED page past the divider (#252).
 
 ## Rules For The Orchestrator
@@ -107,8 +107,8 @@ owns `revamp`     branches off main  branches off main
   8 BATCH    when the demo path works    |
              end to end on `revamp`      |
         |                                |
-  9 BATCH    one OMP run reviews the     |
-     REVIEW  whole batch and does QA     |
+  9 BATCH    one Claude Code subagent     |
+     REVIEW  reviews the batch, does QA  |
         |                                |
         +---------------+----------------+
                         |
@@ -164,7 +164,7 @@ Three orchestrators run at once, one per track. Each is a Claude Code session st
 - a change would break an invariant in `docs/agents/invariants.md`
 - the acceptance criteria cannot be met as written
 - a ticket has taken twice its estimate
-- a worker run, or the OMP review, has gone past its cost limit below
+- a worker run has gone past its cost limit below, or a batch review has run past 40 minutes
 
 ## Workers
 
@@ -175,7 +175,7 @@ At most 5 worker runs at once across all three orchestrators together, not 5 eac
 | Implementation from a full brief                         | AgentRun, `gpt-6.2-sol`, effort `high`                    | AgentRun, `gpt-6.2-astra`, `high`     |
 | Reading, inventory, recon                                | fanout, `meta/muse-ember-1.1`, effort `high`, pinned      | fanout, `codex/gpt-6.2-sol`, `medium` |
 | Second opinion on one diff                               | Claude Code subagent, `claude-fable-5-2`, effort `xhigh`  | None                                  |
-| Batch code review and QA                                 | fanout, `omp/claude-opus-5-5`, effort `xhigh`, pinned     | None; the orchestrator reviews instead |
+| Batch code review and QA | Claude Code subagent, `claude-opus-5-5`, effort `xhigh` | None; the orchestrator reviews instead |
 | Design, layout, wording, Figma                           | The orchestrator, with the owner                          | Never a worker                        |
 | The access path of #264 and the provider seam of #261    | The orchestrator                                          | A worker may draft tests only         |
 
@@ -192,22 +192,23 @@ Read `~/.agents/docs/25-agentrun.md` first. AgentRun is beta; when a command ans
 - **Escalate, do not retry blind.** A failed review goes back to the same run with `ar runs message <run_id>` once. A second failure goes to `gpt-6.2-astra` with a brief that names the defect.
 - **Record the cost.** `ar runs usage <run_id>` after each run, written on the issue. AgentRun is outside the fanout ledger, so this is the only record.
 
-### fanout, for reading and for the batch review
+### fanout, for reading
 
 Follow the `fanout` skill: write the brief, `fanout pick`, then `fanout run --expect`. Tell the owner every `FALLBACK` and `COST` line, then `fanout ack`.
 
 - **Muse Ember stops early on long reviews.** One of five jobs on 10 December ended on a progress line. Give it one question set per brief, pin it with `--pin`, and on an empty report rerun on `codex/gpt-6.2-sol`.
 
-### OMP, for the batch review and QA
+### Batch review and QA
 
-`omp/claude-opus-5-5` runs on API credits, which is real money, and it runs long. Fence every run:
+One fresh Claude Code subagent reviews each batch, on `claude-opus-5-5` at effort `xhigh`. It runs inside the orchestrator's session on the Claude subscription, so it has no credit bill, but it does spend the session's usage limit. Fence it the same way:
 
-- **One run per batch,** never one per pull request. A batch is a `revamp` merge to `main`, or a day's Track B and C merges together.
-- **Scope it.** Attach the batch's diff as a file with `--attach`. The brief names the tickets in the batch and their acceptance criteria. It does not ask for a review of the repository.
-- **Cap it.** `fanout run --model omp/claude-opus-5-5 --pin --effort xhigh --kind review --timeout 2400 --max-turns 120 --detach`, then `fanout wait`.
-- **Check the estimate first.** Read the `PAID` line from `fanout pick`. If it is above USD 8, split the batch or ask the owner. If the `COST` line later shows more than twice the estimate, record a fanout incident and tell the owner before the next run.
-- **Never rerun on a timeout.** Read the partial log, take what it found, and finish the review yourself.
+- **One review per batch,** never one per pull request. A batch is a `revamp` merge to `main`, or a day's Track B and C merges together.
+- **Scope it.** Give it the batch's diff, the tickets in the batch and their acceptance criteria. Do not ask for a review of the repository.
+- **Start it fresh.** A new subagent, not a fork of the orchestrator, and not the subagent that gave a second opinion on the same tickets. Give it the diff and the criteria, never your conclusion.
+- **Run one at a time.** If it has not reported after 40 minutes, stop it, take what it found, and finish the review yourself. Do not start it again on the same batch.
 - **What it checks:** each ticket's acceptance criteria against the diff, the rules in `REVIEW.md`, and a QA pass list the orchestrator then runs in the browser. Its report is input. The orchestrator verifies every finding before acting on it.
+
+OMP is not used in this pass: its credit balance does not cover it.
 
 ### Second opinion
 
