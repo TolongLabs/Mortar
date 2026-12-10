@@ -13,17 +13,19 @@ import type { StaffProfile } from '@mortar/core'
 import { canAccessBooking, createAssignmentAccessContext, REFERENCE_DATE } from '@mortar/core'
 import { scopeSnapshot } from '@mortar/core'
 import { clientIp, readAssistantRequest, RateLimiter, type AssistantRequest } from './guardrails'
-import { ASSISTANT_TIMEOUT_MS, callGemini, modelErrorResponse, type GeminiContent } from './gemini'
+import {
+  ASSISTANT_TIMEOUT_MS,
+  callModel,
+  modelErrorResponse,
+  modelTarget,
+  type AiSettings,
+  type ModelContent,
+  type ModelTarget
+} from './model'
 import { systemPrompt } from './prompt'
 import { runTool, TOOL_DECLARATIONS, type ToolInput } from './tools'
 import { body, json } from '../util'
 
-/**
- * A flash-lite model, measured on this desk's prompts against the same
- * question set the Jev proxy runs: correct at a fifth of the latency, and
- * cheap enough that a whole desk can ask all morning.
- */
-export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite'
 /**
  * Four rounds of tools. In practice one does it, a question that needs two is
  * a question with a second part, but the cap is what stops a model that keeps
@@ -33,20 +35,14 @@ export const MAX_TOOL_ROUNDS = 4
 /** A booking id, as it appears in an answer and in the citation chips. */
 const BOOKING_ID = /\bBK-\d{3,6}\b/g
 
-export interface AssistantOptions {
+export interface AssistantOptions extends AiSettings {
   db: Database
-  /** From `GEMINI_API_KEY`. Without it the route answers 503 and the panel falls back. */
-  apiKey: string | null
-  /** From `GEMINI_MODEL`; `||`, not `??`, because `.env.example` ships it empty. */
-  model?: string
   /**
    * How long the whole request may take, tool loop included. A fixed
    * `ASSISTANT_TIMEOUT_MS` in production; shortened in the test that proves the
    * loop shares one deadline rather than one per round.
    */
   timeoutMs?: number
-  /** Injected in tests so the model call can be faked. */
-  fetchImpl?: typeof fetch
 }
 
 export interface AssistantAnswer {
@@ -63,6 +59,8 @@ export type AssistantStreamEvent =
   | { type: 'error'; message: string }
 
 export function createAssistant(options: AssistantOptions) {
+  /** `null` when no provider is configured: the route answers 503 and the panel falls back. */
+  const target = modelTarget(options)
   const limiter = new RateLimiter()
   const canAccess = async (bookingId: string, profile: StaffProfile): Promise<boolean> => {
     const booking = await options.db.getBooking(bookingId)
@@ -74,7 +72,7 @@ export function createAssistant(options: AssistantOptions) {
   /** One round trip: the model, its tool calls, the results, and the answer. */
   async function ask(
     input: AssistantRequest,
-    apiKey: string,
+    model: ModelTarget,
     caller?: AbortSignal,
     emit?: (event: AssistantStreamEvent) => void,
     profile?: StaffProfile
@@ -96,7 +94,7 @@ export function createAssistant(options: AssistantOptions) {
         scopeSnapshot(await options.db.snapshot(), profile!).bookings.map((booking) => booking.id)
       )
       if (input.bookingId && allowedBookingIds.has(input.bookingId)) known.add(input.bookingId)
-      const contents: GeminiContent[] = [
+      const contents: ModelContent[] = [
         ...input.history.flatMap((turn) => [
           { role: 'user' as const, parts: [{ text: turn.question }] },
           { role: 'model' as const, parts: [{ text: turn.answer }] }
@@ -105,9 +103,7 @@ export function createAssistant(options: AssistantOptions) {
       ]
 
       for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
-        const response = await callGemini({
-          apiKey,
-          model: options.model || DEFAULT_GEMINI_MODEL,
+        const response = await callModel(model, {
           systemInstruction: systemPrompt(input.persona),
           contents,
           tools: TOOL_DECLARATIONS as unknown as unknown[],
@@ -179,7 +175,7 @@ export function createAssistant(options: AssistantOptions) {
     if (parsed.bookingId) {
       if (!(await canAccess(parsed.bookingId, profile))) return json({ error: 'booking not found' }, 404)
     }
-    if (!options.apiKey) return json({ fallback: true }, 503)
+    if (!target) return json({ fallback: true }, 503)
     const limited = limiter.check(clientIp(req))
     if (limited) return limited
     // A caller who closes the panel should not leave a model call running to
@@ -187,7 +183,7 @@ export function createAssistant(options: AssistantOptions) {
     const disconnect = new AbortController()
     req.signal.addEventListener('abort', () => disconnect.abort(), { once: true })
     try {
-      return json(await ask(parsed, options.apiKey, disconnect.signal, undefined, profile))
+      return json(await ask(parsed, target, disconnect.signal, undefined, profile))
     } catch (e) {
       // A model failure is a server fault on our side, so it is logged (the
       // message, never the key, the image or the question) and refused as one.
@@ -202,7 +198,8 @@ export function createAssistant(options: AssistantOptions) {
     if (parsed.bookingId) {
       if (!(await canAccess(parsed.bookingId, profile))) return json({ error: 'booking not found' }, 404)
     }
-    if (!options.apiKey) return json({ fallback: true }, 503)
+    if (!target) return json({ fallback: true }, 503)
+    const model = target
     const limited = limiter.check(clientIp(req))
     if (limited) return limited
     const encoder = new TextEncoder()
@@ -215,7 +212,7 @@ export function createAssistant(options: AssistantOptions) {
         }
         const onAbort = () => disconnect.abort()
         req.signal.addEventListener('abort', onAbort, { once: true })
-        void ask(parsed, options.apiKey!, disconnect.signal, send, profile)
+        void ask(parsed, model, disconnect.signal, send, profile)
           .catch((e) => {
             if (disconnect.signal.aborted) return
             console.error('ask mortar:', e instanceof Error ? e.message : String(e))

@@ -566,6 +566,7 @@ describe('createApp', () => {
       db: true,
       jev: false,
       assistant: false,
+      aiProvider: null,
       jevAnswers: 87,
       jevLastError: null,
       commit: null
@@ -595,6 +596,7 @@ describe('createApp', () => {
       db: false,
       jev: false,
       assistant: false,
+      aiProvider: null,
       jevAnswers: null,
       jevLastError: null,
       commit: null
@@ -610,8 +612,32 @@ describe('createApp', () => {
     })
     const res = await call(app, '/api/health')
     const body = await res?.text()
-    expect(JSON.parse(body!)).toMatchObject({ assistant: true })
+    expect(JSON.parse(body!)).toMatchObject({
+      assistant: true,
+      aiProvider: { name: 'gemini', model: 'gemini-3.5-flash-lite' }
+    })
     expect(body).not.toContain('gemini-secret-key')
+  })
+
+  test('GET /api/health names an OpenAI-compatible provider and model, never its key or address', async () => {
+    const app = createApp({
+      db: new FakeDb(),
+      jev: fakeJev(),
+      reset: async () => ({ seed: 1, referenceDate: '2026-09-18', resetAt: '2026-09-18T12:00:00+08:00' }),
+      assistant: {
+        provider: 'openai-compatible',
+        apiKey: 'local-secret-key',
+        model: 'qwen-local',
+        baseUrl: 'https://models.internal.test/v1'
+      }
+    })
+    const body = await (await call(app, '/api/health'))?.text()
+    expect(JSON.parse(body!)).toMatchObject({
+      assistant: true,
+      aiProvider: { name: 'openai-compatible', model: 'qwen-local' }
+    })
+    expect(body).not.toContain('local-secret-key')
+    expect(body).not.toContain('models.internal.test')
   })
 
   test('GET /api/health reports jevLastError from the wiring, when given one', async () => {

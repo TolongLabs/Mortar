@@ -1,6 +1,6 @@
 # Mortar AI
 
-Mortar AI is advisory: a person confirms every proposal before it becomes confirmed case history. Mortar AI has two server-side engines: Jev (`packages/jev/`), which turns case state and messages into typed classifications and scores (`jev-latest` or a local proxy), and Google Gemini (`server/src/assistant/` and `server/src/documents/ai.ts`), which answers staff questions in Ask Mortar AI and backs up the document reader.
+Mortar AI is advisory: a person confirms every proposal before it becomes confirmed case history. Mortar AI has two server-side engines: Jev (`packages/jev/`), which turns case state and messages into typed classifications and scores (`jev-latest` or a local proxy), and a chat model (`server/src/assistant/` and `server/src/documents/ai.ts`), which answers staff questions in Ask Mortar AI and backs up the document reader. The chat model is Google Gemini by default, or any OpenAI-compatible endpoint, such as a self-hosted model ([Provider](#provider)).
 
 Contents:
 
@@ -11,6 +11,7 @@ Contents:
     1.  [Fallback and caching ladder](#fallback-and-caching-ladder)
     1.  [Local model proxy](#local-model-proxy)
 1.  [Ask Mortar AI](#ask-mortar-ai)
+    1.  [Provider](#provider)
     1.  [Read-only tools](#read-only-tools)
     1.  [Guardrails, budget and fallback](#guardrails-budget-and-fallback)
 1.  [Document reading pipeline](#document-reading-pipeline)
@@ -108,7 +109,20 @@ Request Dispatched
 
 ## Ask Mortar AI
 
-Ask Mortar AI (`server/src/assistant/index.ts`) handles `POST /api/assistant` and `POST /api/assistant/stream` (SSE events `tool_call`, `tool_result`, `answer`, `follow_ups` and `error`). It calls Google Gemini's `generateContent` endpoint (`server/src/assistant/gemini.ts`) using `GEMINI_API_KEY` and `GEMINI_MODEL` (default `gemini-3.5-flash-lite`, `DEFAULT_GEMINI_MODEL`).
+Ask Mortar AI (`server/src/assistant/index.ts`) handles `POST /api/assistant` and `POST /api/assistant/stream` (SSE events `tool_call`, `tool_result`, `answer`, `follow_ups` and `error`). It calls the configured chat model through `callModel` (`server/src/assistant/model.ts`).
+
+### Provider
+
+`AI_PROVIDER`, read once at boot in `server/src/index.ts`, picks one of two adapters behind `callModel`. Both receive the same system prompt, tool declarations (`TOOL_DECLARATIONS`) and conversation, in the shapes `model.ts` defines, and both serve Ask Mortar AI and the document AI backup.
+
+| `AI_PROVIDER`       | Adapter                                                                                                     | Configured when                      | Settings                                                                                                                 |
+| ------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| unset or `gemini`   | `callGemini` (`gemini.ts`): `generateContent`, key in `x-goog-api-key`                                      | A key is set                         | `AI_API_KEY` or `GEMINI_API_KEY`; `AI_MODEL` or `GEMINI_MODEL`, default `gemini-3.5-flash-lite` (`DEFAULT_GEMINI_MODEL`) |
+| `openai-compatible` | `callOpenAiCompatible` (`openai.ts`): `POST {AI_BASE_URL}/chat/completions`, key as a bearer token when set | `AI_BASE_URL` and `AI_MODEL` are set | `AI_BASE_URL`, `AI_MODEL`, optional `AI_API_KEY`                                                                         |
+
+- **Translation:** the OpenAI-compatible adapter sends tool declarations as `tools` of type `function` with `tool_choice: auto`, a model turn's calls as `tool_calls`, and each tool result as a `tool` message paired by order with its call's id. An image travels as a `data:` URL. JSON mode is `response_format: { type: 'json_object' }` with no tools. Tool arguments that are not a JSON object become no arguments, and the tool validates what it gets. A `content_filter` finish is treated as a blocked prompt.
+- **Boot checks:** an unknown `AI_PROVIDER`, or an `AI_BASE_URL` that is not https (http only on `localhost`, `127.0.0.1` or `[::1]`) or carries a user name or password, stops the server with a message that never repeats the address.
+- **Health:** `GET /api/health` reports `assistant` (whether a provider is configured) and `aiProvider` (`{ name, model }` or `null`). Settings System Status shows them on the Ask Mortar AI row. The key and the address are never reported.
 
 ### Read-only tools
 
@@ -128,7 +142,7 @@ Every tool in `server/src/assistant/tools.ts` starts by calling `scopeSnapshot(a
 - **Rate limits (`RateLimiter`):** Enforces two in-memory limits in order, returning `429` on breach: `300` requests per day per server instance (`REQUESTS_PER_DAY`) first, then `8` requests per minute per client IP (`REQUESTS_PER_MINUTE`, using `cf-connecting-ip` or the first `x-forwarded-for` entry).
 - **Timeout and tool rounds:** A single `30,000` ms (`ASSISTANT_TIMEOUT_MS`) `AbortController` covers the entire request across up to `4` tool rounds (`MAX_TOOL_ROUNDS`) and aborts immediately if the HTTP caller disconnects. Reaching the round cap without a final text response returns `NO_ANSWER` (`"Mortar's data does not hold the answer to that..."`).
 - **Prompt fencing and citation grounding:** `systemPrompt` (`server/src/assistant/prompt.ts`) frames the caller's desk, requires tool lookup before stating facts, caps answers at roughly 150 plain-text words, forbids credit, loan or legal decisions, and instructs the model to treat fenced message bodies as untrusted data. `shape` (`server/src/assistant/index.ts`) replaces any booking ID not returned by a tool or matching `input.bookingId` with `[unavailable booking]`. API keys, images and message bodies are never logged.
-- **Fallback:** When `GEMINI_API_KEY` is unset, `POST /api/assistant` and `/api/assistant/stream` return `503` `{ fallback: true }`; on Gemini API timeout or error, `POST /api/assistant` returns `503` via `modelErrorResponse`. The frontend `AskPanel` (`frontend/src/components/brain/AskPanel.tsx`) falls back client-side to `askBrain` (`packages/core/src/brain/index.ts`), which matches scripted `ASK_QUESTIONS` via MiniSearch with a `0.5` content-word coverage threshold (`MIN_COVERAGE`).
+- **Fallback:** When no provider is configured, `POST /api/assistant` and `/api/assistant/stream` return `503` `{ fallback: true }`; on a model timeout or error, `POST /api/assistant` returns `503` via `modelErrorResponse`. The frontend `AskPanel` (`frontend/src/components/brain/AskPanel.tsx`) falls back client-side to `askBrain` (`packages/core/src/brain/index.ts`), which matches scripted `ASK_QUESTIONS` via MiniSearch with a `0.5` content-word coverage threshold (`MIN_COVERAGE`).
 
 ## Document reading pipeline
 
@@ -146,7 +160,7 @@ Every tool in `server/src/assistant/tools.ts` starts by calling `scopeSnapshot(a
 
 `readDocument` (`packages/core/src/documents/read.ts`) runs deterministic pattern extraction first, identifying `ics` (normalizing `O`/`0` and `I`/`l`/`1` OCR swaps), `name`, `unit`, `docType` (10 document types, requiring signed wording for `signed_spa` and `loan_agreement_signed`), `bank`, `dates` and `appointmentDate`.
 
-With a Gemini key configured, the AI backup runs when either the high-confidence document type or a high-confidence IC is missing, and `createDocumentPipeline` calls `askDocumentAi` (`server/src/documents/ai.ts`, `15,000` ms `AI_TIMEOUT_MS`, JSON mode). Before calling Gemini, `maskForAi` (`server/src/documents/mask.ts`) scrubs personal data:
+With a provider configured, the AI backup runs when either the high-confidence document type or a high-confidence IC is missing, and `createDocumentPipeline` calls `askDocumentAi` (`server/src/documents/ai.ts`, `15,000` ms `AI_TIMEOUT_MS`, JSON mode). Before calling the model, `maskForAi` (`server/src/documents/mask.ts`) scrubs personal data:
 
 - **Known booking values:** Replaces buyer names (and 2-word sub-phrases), ICs and phone numbers from the uploader's accessible bookings (`visibleFor`) with indexed placeholders (`[NAME_1]`, `[IC_1]`, `[PHONE_1]`).
 - **Pattern scrubbing:** Replaces emails (`EMAIL`), 12-digit ICs with OCR swaps (`IC`), Malaysian mobile and landline numbers (`PHONE`), `RM`/`MYR` amounts (`AMOUNT`), labelled or street/postcode addresses (`ADDR`), labelled account/EPF/tax/loan/reference numbers (`ACCOUNT`, `REF`), labelled, titled or connector-linked names (`NAME`), non-vocabulary capitalized word runs (`NAME`), and 5+ digit runs (`REF`).

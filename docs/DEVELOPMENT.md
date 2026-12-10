@@ -125,7 +125,7 @@ bun run jev:precompute
 
 ## Ask Mortar AI locally
 
-Set `GEMINI_API_KEY` in `.env` to enable `POST /api/assistant` and `POST /api/assistant/stream` (`server/src/assistant/index.ts`), optionally overriding `GEMINI_MODEL` (defaults to `gemini-3.5-flash-lite`). Without `GEMINI_API_KEY`, `/api/assistant` returns `503` `{ fallback: true }` and `AskPanel` falls back to the scripted `askBrain` responses in `packages/core/src/brain/`.
+Set `GEMINI_API_KEY` in `.env` to enable `POST /api/assistant` and `POST /api/assistant/stream` (`server/src/assistant/index.ts`), optionally overriding `GEMINI_MODEL` (defaults to `gemini-3.5-flash-lite`). To use a local or other OpenAI-compatible model instead, set `AI_PROVIDER=openai-compatible`, `AI_BASE_URL` (such as `http://localhost:11434/v1`) and `AI_MODEL` (`docs/architecture/mortar-ai.md#provider`). With no model configured, `/api/assistant` returns `503` `{ fallback: true }` and `AskPanel` falls back to the scripted `askBrain` responses in `packages/core/src/brain/`.
 
 On Gemini's free tier, Google may use prompts and answers to improve its products; use only synthetic demo data.
 

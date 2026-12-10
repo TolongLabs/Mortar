@@ -98,8 +98,10 @@ export interface Health {
   ok: boolean
   db: boolean
   jev: boolean
-  /** Whether the server was started with a Gemini key for Ask MortarAI. */
+  /** Whether Ask MortarAI and the document AI backup have a model configured. */
   assistant: boolean
+  /** The configured AI provider and model, never its key or address; `null` when none is configured. */
+  aiProvider?: { name: 'gemini' | 'openai-compatible'; model: string } | null
   /** Stored `jev_answers` rows; `null` when the database is unreachable. */
   jevAnswers: number | null
 }
