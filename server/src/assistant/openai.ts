@@ -44,11 +44,21 @@ interface ChatResponse {
 /** The same caps the Gemini adapter sends, so both providers answer at the same length. */
 const MAX_TOKENS = 1_024
 
+/**
+ * One model turn, inside the caller's deadline. What it throws is logged, so it
+ * names the failure and nothing else: never the address (a failed lookup's own
+ * message names the host) and never the endpoint's reply (a self-hosted server
+ * may echo the request, which carries tool results, back in its error).
+ */
 export async function callOpenAiCompatible(options: OpenAiCompatibleOptions): Promise<ModelResponse> {
   const doFetch = options.fetchImpl ?? fetch
+  let res: Response
   try {
-    const res = await doFetch(`${options.baseUrl}/chat/completions`, {
+    res = await doFetch(`${options.baseUrl}/chat/completions`, {
       method: 'POST',
+      // A redirect could move the conversation to an address the boot check
+      // never saw, plain http included, so one is a failure, not a hop.
+      redirect: 'error',
       headers: {
         'content-type': 'application/json',
         ...(options.apiKey ? { authorization: `Bearer ${options.apiKey}` } : {})
@@ -71,16 +81,16 @@ export async function callOpenAiCompatible(options: OpenAiCompatibleOptions): Pr
       }),
       signal: options.signal
     })
-    if (!res.ok) {
-      const detail = await res.text().catch(() => '')
-      throw new Error(
-        `openai-compatible ${res.status} ${res.statusText}${detail ? `: ${detail.slice(0, 200)}` : ''}`.trim()
-      )
-    }
+  } catch (e) {
+    if (isAbort(e)) throw new Error(TOO_SLOW)
+    throw new Error('openai-compatible request failed')
+  }
+  if (!res.ok) throw new Error(`openai-compatible ${res.status}`)
+  try {
     return fromResponse((await res.json()) as ChatResponse)
   } catch (e) {
     if (isAbort(e)) throw new Error(TOO_SLOW)
-    throw e
+    throw new Error('openai-compatible answer was not JSON')
   }
 }
 
@@ -109,7 +119,7 @@ function toMessages(system: string, contents: readonly ModelContent[]): ChatMess
       results.forEach((result, index) => {
         messages.push({
           role: 'tool',
-          tool_call_id: pending[index] ?? `call_${turn}_${index}`,
+          tool_call_id: pending[index]!,
           content: result.response.result
         })
       })

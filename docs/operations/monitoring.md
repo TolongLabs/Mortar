@@ -29,7 +29,7 @@ Contents:
 | -------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `ok`, `db`     | Whether `db.ping()` succeeded against Postgres (`jevAnswers` is `null` when the ping fails)                           |
 | `jev`          | Whether a live Jev service (`TYPESAFE_API_KEY` or `JEV_PROXY_URL`) is configured, not whether the last call succeeded |
-| `assistant`    | Whether `GEMINI_API_KEY` is configured                                                                                |
+| `assistant`    | Whether Ask Mortar AI has a model configured (`AI_PROVIDER`, `AI_*` or `GEMINI_*`); `aiProvider` names it             |
 | `jevAnswers`   | Cached Jev answer count, or `null` when the database ping failed                                                      |
 | `jevLastError` | The last live Jev error when using `JEV_PROXY_URL` (`null` in TypeSafe API-key mode) (`server/src/index.ts`)          |
 | `commit`       | `RENDER_GIT_COMMIT` (or `null` locally), so a merge can be seen to be live                                            |
@@ -77,4 +77,4 @@ State only what the repository shows; each gap below is enforced by nothing and 
 
 - **Backup freshness.** The database host keeps days of point-in-time history rather than years; the 7-year retention rule needs regular external backups, and no job takes or verifies them (`docs/architecture/security-privacy.md`).
 - **Retention timers.** The application enforces no 7-year timer or automated archival; unlinked document bytes purge after 72 hours via `purgeUnlinkedDocuments` (`server/src/index.ts`), which is the only scheduled sweep in the server.
-- **Provider quotas.** Jev timeouts fall back silently to cached or neutral `200` answers (`packages/jev/src/service.ts`), while Gemini `429` errors return `503` on `POST /api/assistant` or an SSE `error` event on `POST /api/assistant/stream` and fall back to scripted `askBrain` answers in `AskPanel`, not alerts; the `RateLimiter` in `server/src/assistant/guardrails.ts` returns `429` until the window resets (`docs/operations/incident-runbook.md`).
+- **Provider quotas.** Jev timeouts fall back silently to cached or neutral `200` answers (`packages/jev/src/service.ts`), while chat model errors (a Gemini `429`, or any failed OpenAI-compatible call) return `503` on `POST /api/assistant` or an SSE `error` event on `POST /api/assistant/stream` and fall back to scripted `askBrain` answers in `AskPanel`, not alerts; the `RateLimiter` in `server/src/assistant/guardrails.ts` returns `429` until the window resets (`docs/operations/incident-runbook.md`).

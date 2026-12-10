@@ -17,7 +17,7 @@ import { createJevService, createProxySystemOne } from '@mortar/jev'
 import { createDatabase } from '../db/index'
 import { addDemoData, applySchema, deleteDemoData } from '../db/reset'
 import { createApp } from './app'
-import { readAiBaseUrl, readAiProvider, type AiSettings } from './assistant/model'
+import { modelTarget, readAiBaseUrl, readAiProvider, type AiSettings } from './assistant/model'
 import { DbJevCache } from './jev'
 import { staticHandler } from './static'
 import { isResetEnabled } from './util'
@@ -117,7 +117,8 @@ try {
   console.error(e instanceof Error ? e.message : String(e))
   process.exit(1)
 }
-console.log(`ai: ${ai.provider} provider${ai.model ? ` (model ${ai.model})` : ''}`)
+const aiTarget = modelTarget(ai)
+console.log(aiTarget ? `ai: ${aiTarget.provider} (model ${aiTarget.model})` : `ai: ${ai.provider} not configured`)
 
 const app = createApp({
   db,

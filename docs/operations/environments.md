@@ -40,7 +40,7 @@ There is no staging environment and no preview deployment with a database. Rende
 | `FRONTEND_PORT`     | No                       | `.env` locally                                                                  | Vite dev server listens on `5173` (`frontend/vite.config.ts`)                                                                                                                                         |
 | `RENDER_GIT_COMMIT` | No                       | Set automatically by Render                                                     | `/api/health` reports `commit: null` instead of the running SHA (`server/src/app.ts`)                                                                                                                 |
 
-`TYPESAFE_API_KEY`, `JEV_PROXY_KEY`, `GEMINI_API_KEY`, `AI_API_KEY` and `AI_BASE_URL` are read only by the Bun server (`server/src/index.ts`) and local workspace CLI scripts (`packages/jev/scripts/precompute.ts`, `server/src/assistant/live-check.ts`) and never reach the browser or the log (`DATABASE_URL` is read in `server/src/index.ts` and `server/db/cli.ts`). No `VITE_*` variable holds a secret (`docs/architecture/security-privacy.md`).
+`AI_API_KEY` and `AI_BASE_URL` are read only by the Bun server (`server/src/index.ts`). `TYPESAFE_API_KEY`, `JEV_PROXY_KEY` and `GEMINI_API_KEY` are read only by the Bun server and local workspace CLI scripts (`packages/jev/scripts/precompute.ts`, `server/src/assistant/live-check.ts`) and never reach the browser or the log (`DATABASE_URL` is read in `server/src/index.ts` and `server/db/cli.ts`). No `VITE_*` variable holds a secret (`docs/architecture/security-privacy.md`).
 
 ## Where values are set
 

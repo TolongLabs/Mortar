@@ -60,7 +60,15 @@ describe('OpenAI-compatible adapter over HTTP', () => {
   const replies: unknown[] = []
   const server = Bun.serve({
     port: 0,
-    async fetch(req) {
+    async fetch(req): Promise<Response> {
+      const path = new URL(req.url).pathname
+      if (path.startsWith('/redirect/')) {
+        return new Response(null, {
+          status: 307,
+          headers: { location: `http://127.0.0.1:${new URL(req.url).port}/v1/chat/completions` }
+        })
+      }
+      if (path.startsWith('/echo/')) return new Response(`bad request: ${await req.text()}`, { status: 400 })
       requests.push({
         path: new URL(req.url).pathname,
         auth: req.headers.get('authorization'),
@@ -198,6 +206,37 @@ describe('OpenAI-compatible adapter over HTTP', () => {
       signal: signal()
     })
     expect(res).toEqual({ promptFeedback: { blockReason: 'content_filter' } })
+  })
+
+  test('a redirect is a failure, never a hop to an address the boot check did not see', async () => {
+    requests.length = 0
+    const call = callModel(
+      { ...target, baseUrl: `http://localhost:${server.port}/redirect/v1` },
+      { systemInstruction: 's', contents: [{ role: 'user', parts: [{ text: 'q' }] }], tools: [], signal: signal() }
+    )
+    expect(call).rejects.toThrow('openai-compatible request failed')
+    await call.catch(() => undefined)
+    expect(requests).toHaveLength(0)
+  })
+
+  test('a failure names neither the address nor what the endpoint echoed back', async () => {
+    const unreachable = callModel(
+      { ...target, baseUrl: 'https://mortar-no-such-host.invalid/v1' },
+      { systemInstruction: 's', contents: [{ role: 'user', parts: [{ text: 'q' }] }], tools: [], signal: signal() }
+    )
+    const lookup = await unreachable.catch((e: Error) => e.message)
+    expect(lookup).toBe('openai-compatible request failed')
+
+    const echoed = await callModel(
+      { ...target, baseUrl: `http://localhost:${server.port}/echo/v1` },
+      {
+        systemInstruction: 's',
+        contents: [{ role: 'user', parts: [{ text: 'Test Buyer 9001' }] }],
+        tools: [],
+        signal: signal()
+      }
+    ).catch((e: Error) => e.message)
+    expect(echoed).toBe('openai-compatible 400')
   })
 
   test('the document AI backup asks for JSON with no tools, masked, and stays low confidence', async () => {
