@@ -1,0 +1,177 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import {
+  proposalFromExtraction,
+  type Booking,
+  type CaseSummary,
+  type Snapshot,
+  type StaffProfile,
+  type NextActionSuggestion
+} from '@mortar/core'
+import { DECISION_TOASTS } from '@/components/bookings/MessagesPanel'
+import { DOCUMENT_LABELS, EXTRACTED_EVENT_LABELS } from '@/components/bookings/labels'
+import { documentStepLabel } from '@/components/chase/chase'
+import { matchesSuggestedTask } from '@/components/chase/today'
+import type { CaseNextStep, NextStep } from '@/components/case/nextStep'
+import { SMALL_GHOST, SMALL_SECONDARY, SuggestionCard } from '@/components/v2/Card'
+import { ApiError, reviewEvent } from '@/lib/api'
+import { notify } from '@/components/ui/toastConfig'
+import { OverviewErrorToast } from './Overview'
+
+export function OverviewSuggested({
+  snapshot,
+  cases,
+  steps,
+  readings,
+  suggestions,
+  profile,
+  managerFollowUp,
+  onInspect,
+  onCreate,
+  onChanged
+}: {
+  snapshot: Snapshot | null
+  cases: readonly CaseSummary[]
+  steps: ReadonlyMap<string, CaseNextStep>
+  readings: ReadonlyMap<string, number>
+  suggestions: ReadonlyMap<string, NextActionSuggestion>
+  managerFollowUp?: (booking: Booking, step: NextStep) => boolean
+  onInspect?: (bookingId: string) => void
+  profile: StaffProfile
+  onCreate: (booking: Booking, step: NextStep) => Promise<void>
+  onChanged: () => Promise<void>
+}) {
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set())
+  const [busy, setBusy] = useState(false)
+  const [failure, setFailure] = useState<{ id: string; message: string; retry: boolean } | null>(null)
+  const byId = new Map(cases.map((summary) => [summary.bookingId, summary]))
+  const extractions = new Map(snapshot?.extractions.map((extraction) => [extraction.messageId, extraction]))
+  const reading = [...(snapshot?.messages ?? [])]
+    .sort((a, b) => b.sentAt.localeCompare(a.sentAt))
+    .flatMap((message) => {
+      const summary = byId.get(message.bookingId)
+      const extraction = extractions.get(message.id)
+      if (!summary || !extraction || !readings.has(message.bookingId)) return []
+      const proposal = proposalFromExtraction(extraction, message, summary)
+      if (!proposal) return []
+      const event = snapshot?.events
+        .filter(
+          (event) =>
+            event.messageId === message.id && event.kind === proposal.kind && event.document === proposal.document
+        )
+        .sort((a, b) => b.recordedAt.localeCompare(a.recordedAt) || b.id.localeCompare(a.id))
+        .find((event) => event.status !== 'superseded')
+      if (!event || hidden.has(event.id) || (event.status !== 'provisional' && event.status !== 'disputed')) return []
+      const document = event.document ? ` · ${DOCUMENT_LABELS[event.document]}` : ''
+      return [{ event, label: `${EXTRACTED_EVENT_LABELS[extraction.event.value]}${document}` }]
+    })[0]
+  const suggestion = snapshot?.bookings
+    .flatMap((booking) => {
+      const summary = byId.get(booking.id)
+      const next = steps.get(booking.id)
+      const ai = suggestions.get(booking.id)
+      if (!summary || !next || next.waitingOnNobody || !ai || ai.meta.source === 'unavailable') return []
+      const step = next.alternativeStep ?? next.defaultStep
+      if (
+        hidden.has(booking.id) ||
+        (!managerFollowUp?.(booking, step) &&
+          snapshot.tasks.some((task) => task.status === 'open' && matchesSuggestedTask(task, booking, step)))
+      )
+        return []
+      return [{ booking, step, since: summary.daysSinceEvidence, followUp: managerFollowUp?.(booking, step) ?? false }]
+    })
+    .sort((a, b) => Number(b.followUp) - Number(a.followUp) || b.since - a.since)[0]
+
+  const dismiss = (id: string) => setHidden((ids) => new Set([...ids, id]))
+  const save = async (id: string, run: () => Promise<void>, message: string) => {
+    if (busy) return
+    setBusy(true)
+    setFailure(null)
+    try {
+      await run()
+      dismiss(id)
+    } catch (error) {
+      if (error instanceof ApiError && (error.status === null || error.status >= 500)) {
+        await onChanged()
+        setFailure({ id, message: 'Could Not Confirm The Save. Check The Booking Before Trying Again.', retry: false })
+      } else {
+        setFailure({ id, message, retry: true })
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const dismissReading = reading
+    ? () =>
+        void save(
+          reading.event.id,
+          async () => {
+            await reviewEvent(reading.event.id, { decision: 'dismiss', reviewer: profile.name })
+            notify.success(DECISION_TOASTS.dismiss)
+            await onChanged()
+          },
+          'Could Not Dismiss The Reading.'
+        )
+    : undefined
+  const confirmSuggestion = suggestion
+    ? () => {
+        if (managerFollowUp && !suggestion.followUp) {
+          onInspect?.(suggestion.booking.id)
+          return
+        }
+        void save(
+          suggestion.booking.id,
+          () => onCreate(suggestion.booking, suggestion.step),
+          'Could Not Save The Task.'
+        )
+      }
+    : undefined
+  const currentId = reading?.event.id ?? suggestion?.booking.id
+  const retry = failure?.retry && failure.id === currentId ? (dismissReading ?? confirmSuggestion) : undefined
+
+  return (
+    <>
+      {reading ? (
+        <SuggestionCard
+          suggestion={`${reading.label} For ${reading.event.bookingId}`}
+          actions={
+            <>
+              <Link className={SMALL_SECONDARY} to={`/bookings/${reading.event.bookingId}?view=messages`}>
+                Review Reading
+              </Link>
+              <button type="button" className={SMALL_GHOST} disabled={busy} onClick={dismissReading}>
+                Dismiss
+              </button>
+            </>
+          }
+        />
+      ) : suggestion ? (
+        <SuggestionCard
+          suggestion={`${documentStepLabel(suggestion.step.label, suggestion.step.document)} for ${suggestion.booking.unit}, ${suggestion.booking.buyer.name}.`}
+          actions={
+            <>
+              <button type="button" className={SMALL_SECONDARY} disabled={busy} onClick={confirmSuggestion}>
+                {managerFollowUp ? (suggestion.followUp ? 'Send Follow-Up' : 'Review Suggestion') : 'Confirm'}
+              </button>
+              <button
+                type="button"
+                className={SMALL_GHOST}
+                disabled={busy}
+                onClick={() => {
+                  setFailure(null)
+                  dismiss(suggestion.booking.id)
+                }}
+              >
+                Dismiss
+              </button>
+            </>
+          }
+        />
+      ) : (
+        <SuggestionCard suggestion="Nothing needs a decision today." />
+      )}
+      <OverviewErrorToast show={!!failure} message={failure?.message ?? ''} onRetry={retry} />
+    </>
+  )
+}

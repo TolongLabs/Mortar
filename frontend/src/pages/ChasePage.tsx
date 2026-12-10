@@ -1,22 +1,13 @@
-/**
- * Today (`/chase`): every persona's home desk, the Manager's included. One
- * strip of figures, then named views: Actions, Your Tasks and Recent Bookings
- * (Decisions and Follow-Ups for the Manager). Actions is one ordered worklist,
- * a row per booking, read across as which booking, what blocks it, and what
- * to do next. Every list is complete; nothing folds behind a Show More.
- *
- * Sales Admin coordinates every booking to a signed SPA, so their home opens
- * on the whole chase: every desk, every owner. Loan Admin and Legal Admin open
- * on their own desk. The first figure follows the desk filter rather than the
- * persona, so choosing a desk relabels it with the list it counts.
- *
- * Each row's next step is the rule-based move from `ballInCourt`: the same
- * move Waiting On and the table's Task column raise, so one click anywhere
- * creates one task. Mortar AI's cached answer appears only where it differs,
- * as one muted line. Clicking the unit and buyer opens the same case panel a
- * row opens on the ledger.
- */
-import { useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction
+} from 'react'
 import {
   AlertTriangle,
   Banknote,
@@ -28,13 +19,13 @@ import {
   SlidersHorizontal,
   Users
 } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
 import { teamSummary } from '@mortar/core'
 import type { CaseSummary, EventKind, NextActionSuggestion, OwnerRole, RiskLevel, Task } from '@mortar/core'
 import { useCases, useSnapshot } from '@/lib/data'
 import { fetchNextAction, postTask, updateTask, type TaskCloseOut } from '@/lib/api'
 import { notify } from '@/components/ui/toastConfig'
 import { PageContainer } from '@/components/layout/PageContainer'
-import { PageHeaderCard } from '@/components/layout/PageHeaderCard'
 import { Button } from '@/components/ui/button'
 import { Pagination, usePagination } from '@/components/ui/Pagination'
 import { RefreshErrorBanner } from '@/components/ui/RefreshErrorBanner'
@@ -79,6 +70,10 @@ import { NEXT_ACTION_LABELS, ownerName as resolveOwnerName } from '@/components/
 import { formatRm, formatRmCompact } from '@/components/case'
 import { nextStepFor, stepToTask, type NextStep } from '@/components/case/nextStep'
 import { PERSONA_DESK_ROLE, usePersona } from '@/lib/persona'
+import { HeroCard } from '@/components/v2/HeroCard'
+import { RoleOverview } from '@/components/overview/RoleOverview'
+import { OverviewSuggested } from '@/components/overview/Suggested'
+import { decisionItem, personalQueue } from '@/components/overview/queue'
 
 const RISK_OPTIONS: { value: 'all' | RiskLevel; label: string }[] = [
   { value: 'all', label: 'All Risk' },
@@ -115,7 +110,7 @@ function createdWithinLastSevenDays(createdAt: string | null | undefined, refere
   return created >= firstDate && created <= reference
 }
 
-function AdminToday() {
+function AdminToday({ all }: { all: boolean }) {
   const { snapshot, loading, error, refresh } = useSnapshot()
   const cases = useCases()
   const { persona, profile } = usePersona()
@@ -497,6 +492,69 @@ function AdminToday() {
     covered > 0 ? ` · ${covered} Already Covered By ${covered === 1 ? 'An Open Task' : 'Open Tasks'}` : ''
   }`
 
+  const quickView = (
+    <CaseQuickView
+      row={quickViewCase}
+      referenceDate={snapshot?.meta.referenceDate ?? ''}
+      suggestion={inspecting ? suggestions.get(inspecting) : undefined}
+      readingsToReview={inspecting ? readings.get(inspecting) : undefined}
+      onClose={() => setInspecting(null)}
+      onChanged={refresh}
+    />
+  )
+  if (!all) {
+    const items = personalQueue({
+      actions: actionRows.filter((summary) => !coverMap.get(summary.bookingId)?.openTask),
+      assignedTasks,
+      bookings,
+      cases: caseMap,
+      steps,
+      readings,
+      profile,
+      referenceDate: snapshot?.meta.referenceDate ?? ''
+    })
+    return (
+      <>
+        <RoleOverview
+          snapshot={snapshot}
+          cases={cases}
+          profile={profile}
+          items={items}
+          stalled={allStalled}
+          stalledValueRm={valueAtRisk}
+          deskCount={headline.count}
+          due={dueToday}
+          actions={queueCount}
+          onInspect={setInspecting}
+          loading={!snapshot && (loading || !error)}
+          failed={!!error && !snapshot}
+          refreshFailed={!!error && !!snapshot}
+          onRetry={() => void refresh()}
+          suggested={
+            <OverviewSuggested
+              snapshot={snapshot}
+              cases={cases}
+              steps={steps}
+              readings={readings}
+              suggestions={suggestions}
+              profile={profile}
+              onChanged={refresh}
+              onCreate={async (booking, step) => {
+                if (!snapshot || openTasks.some((task) => matchesSuggestedTask(task, booking, step))) return
+                await postTask(
+                  stepToTask(step, booking, snapshot.meta.referenceDate, { daysUntilDue: 0, origin: 'jev' })
+                )
+                notify.success(`Task created for ${booking.id}: ${step.label}`)
+                await refresh()
+              }}
+            />
+          }
+        />
+        {quickView}
+      </>
+    )
+  }
+
   return (
     <TodayLayout
       lead="Move Bookings Towards A Signed SPA"
@@ -693,17 +751,7 @@ function AdminToday() {
         }}
       />
 
-      {/* The same case panel a row opens on the ledger, so what happened
-          can be recorded from Today without leaving it. A save in here
-          refreshes the worklist behind it, as it does there. */}
-      <CaseQuickView
-        row={quickViewCase}
-        referenceDate={snapshot?.meta.referenceDate ?? ''}
-        suggestion={inspecting ? suggestions.get(inspecting) : undefined}
-        readingsToReview={inspecting ? readings.get(inspecting) : undefined}
-        onClose={() => setInspecting(null)}
-        onChanged={refresh}
-      />
+      {quickView}
     </TodayLayout>
   )
 }
@@ -714,7 +762,7 @@ function AdminToday() {
  * view, under a strip of the overdue count, stalled booking value across every desk
  * and the busiest desk.
  */
-function ManagerToday() {
+function ManagerToday({ all }: { all: boolean }) {
   const { snapshot, loading, error, refresh } = useSnapshot()
   const cases = useCases()
   const { profile } = usePersona()
@@ -731,6 +779,18 @@ function ManagerToday() {
     [snapshot, cases]
   )
   const team = useMemo(() => (snapshot ? teamSummary(snapshot, cases) : null), [snapshot, cases])
+  const readings = useMemo(() => readingsByBooking(snapshot), [snapshot])
+  const suggestions = useMemo(() => new Map(snapshot?.nextActions.map((item) => [item.bookingId, item])), [snapshot])
+  const steps = useMemo(() => {
+    const summaries = new Map(cases.map((summary) => [summary.bookingId, summary]))
+    const result = new Map<string, ReturnType<typeof nextStepFor>>()
+    for (const booking of snapshot?.bookings ?? []) {
+      const summary = summaries.get(booking.id)
+      if (summary)
+        result.set(booking.id, nextStepFor(booking, summary, NEXT_ACTION_LABELS, suggestions.get(booking.id)))
+    }
+    return result
+  }, [snapshot, cases, suggestions])
   const inspected = useMemo(
     () => (snapshot && inspecting ? quickViewRow(snapshot, cases, inspecting) : null),
     [snapshot, cases, inspecting]
@@ -786,10 +846,20 @@ function ManagerToday() {
     clear()
   }
 
-  const sendSelected = async () => {
-    if (sending || selectedDecisions.length === 0 || !snapshot) return
-    const batch = selectedDecisions.filter((item) => Boolean(item.recipient))
-    if (batch.length === 0) return
+  const sendFollowUp = async (item: (typeof decisions)[number], referenceDate: string) => {
+    if (!item.recipient) return
+    await postTask({
+      ...stepToTask(item.step, item.booking, referenceDate, { daysUntilDue: 0 }),
+      ownerRole: item.ownerRole,
+      ownerName: item.recipient.name,
+      managerFlaggedBy: profile.name
+    })
+  }
+
+  const sendSelected = async (items = selectedDecisions) => {
+    if (sending || items.length === 0 || !snapshot) return []
+    const batch = items.filter((item) => Boolean(item.recipient))
+    if (batch.length === 0) return []
     const pageIdsBefore = [...pageSelectableIds]
     const referenceDate = snapshot.meta.referenceDate
     setSending(true)
@@ -797,14 +867,7 @@ function ManagerToday() {
     try {
       const { done, failed, unknown } = await runBulk(
         batch,
-        async (item) => {
-          await postTask({
-            ...stepToTask(item.step, item.booking, referenceDate, { daysUntilDue: 0 }),
-            ownerRole: item.ownerRole,
-            ownerName: item.recipient!.name,
-            managerFlaggedBy: profile.name
-          })
-        },
+        (item) => sendFollowUp(item, referenceDate),
         (error) => {
           failure = error
         }
@@ -830,6 +893,7 @@ function ManagerToday() {
           })
         )
       }
+      return doneIds
     } finally {
       setSending(false)
     }
@@ -839,6 +903,71 @@ function ManagerToday() {
   const awaiting = queue.sent.filter((c) => c.followUp?.status === 'open').length
   const noUpdate = queue.sent.length - awaiting
   const busiest = team?.rows.find((r) => r.overdue > 0 || r.stalled > 0)
+
+  const quickView = (
+    <CaseQuickView
+      row={inspected}
+      referenceDate={snapshot?.meta.referenceDate ?? ''}
+      suggestion={inspecting ? suggestions.get(inspecting) : undefined}
+      readingsToReview={inspecting ? readings.get(inspecting) : undefined}
+      onClose={() => setInspecting(null)}
+      onChanged={refresh}
+    />
+  )
+  if (!all) {
+    const followUps = new Map(queue.decisions.filter((item) => item.recipient).map((item) => [item.booking.id, item]))
+    return (
+      <>
+        <RoleOverview
+          snapshot={snapshot}
+          cases={cases}
+          profile={profile}
+          items={queue.decisions.map(decisionItem)}
+          stalled={[]}
+          stalledValueRm={team?.valueAtRisk ?? 0}
+          deskCount={0}
+          due={0}
+          actions={0}
+          team={team}
+          awaiting={awaiting}
+          overdue={overdue}
+          onInspect={setInspecting}
+          onFollowUp={(ids) => sendSelected(queue.decisions.filter((item) => ids.includes(item.booking.id)))}
+          busy={sending}
+          loading={!snapshot && (loading || !error)}
+          failed={!!error && !snapshot}
+          refreshFailed={!!error && !!snapshot}
+          onRetry={() => void refresh()}
+          suggested={
+            <OverviewSuggested
+              snapshot={snapshot}
+              cases={cases}
+              steps={steps}
+              readings={readings}
+              suggestions={suggestions}
+              profile={profile}
+              onChanged={refresh}
+              onInspect={setInspecting}
+              managerFollowUp={(booking, step) => followUps.get(booking.id)?.step.action === step.action}
+              onCreate={async (booking) => {
+                const item = followUps.get(booking.id)
+                if (!item || !snapshot || sending) return
+                setSending(true)
+                try {
+                  await sendFollowUp(item, snapshot.meta.referenceDate)
+                  notify.success('Follow-up sent.')
+                  await refresh()
+                } finally {
+                  setSending(false)
+                }
+              }}
+            />
+          }
+        />
+        {quickView}
+      </>
+    )
+  }
 
   return (
     <TodayLayout
@@ -998,12 +1127,7 @@ function ManagerToday() {
         }}
       />
 
-      <CaseQuickView
-        row={inspected}
-        referenceDate={snapshot?.meta.referenceDate ?? ''}
-        onClose={() => setInspecting(null)}
-        onChanged={refresh}
-      />
+      {quickView}
     </TodayLayout>
   )
 }
@@ -1032,7 +1156,7 @@ function TodayViews<V extends string>({
       <div className="rounded-md border border-card-border bg-card px-4 shadow-card">
         <TabsList
           variant="line"
-          aria-label="Today Views"
+          aria-label="Action List Views"
           className="h-12 w-full justify-start gap-5 overflow-x-auto md:gap-7"
         >
           {views.map((v) => (
@@ -1079,10 +1203,15 @@ function TodayLayout({
 }) {
   return (
     <PageContainer>
-      <PageHeaderCard tourTarget="today-header">
-        <h1 className="text-[32px] font-semibold leading-[1.16] tracking-[-0.02em] text-foreground">Today</h1>
-        {!failed ? <p className="mt-1 text-sm text-muted-foreground">{lead}</p> : null}
-      </PageHeaderCard>
+      <div data-tour="today-header">
+        <HeroCard
+          image="overview"
+          numeral="01"
+          title="All Actions"
+          meta={lead}
+          action={{ label: 'Back To Overview', to: '/chase' }}
+        />
+      </div>
 
       {failed ? (
         <div className="mt-4 flex flex-col items-center gap-3">
@@ -1186,5 +1315,12 @@ function QueueEmpty({
 
 export function ChasePage() {
   const { persona } = usePersona()
-  return persona === 'manager' ? <ManagerToday /> : <AdminToday />
+  const [params] = useSearchParams()
+  const all = params.get('view') === 'all'
+  useLayoutEffect(() => {
+    document.querySelector('[data-content-shell]')?.scrollTo?.({ top: 0, behavior: 'instant' })
+  }, [all])
+
+  const key = all ? 'all' : 'overview'
+  return persona === 'manager' ? <ManagerToday key={key} all={all} /> : <AdminToday key={key} all={all} />
 }

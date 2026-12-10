@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CaseSummary, Snapshot, Task } from '@mortar/core'
+import { ThemeProvider } from '@/hooks/useTheme'
 import { PERSONA_STORAGE_KEY, PersonaProvider } from '@/lib/persona'
 import { booking, nextAction, snapshot, stalledCase } from './mockSnapshot'
 
@@ -111,12 +112,14 @@ import { ApiError } from '@/lib/api'
 import { notify } from '@/components/ui/toastConfig'
 import { ChasePage } from '@/pages/ChasePage'
 
-function renderPage() {
+function renderPage(path = '/chase?view=all') {
   return render(
-    <MemoryRouter>
-      <PersonaProvider>
-        <ChasePage />
-      </PersonaProvider>
+    <MemoryRouter initialEntries={[path]}>
+      <ThemeProvider>
+        <PersonaProvider>
+          <ChasePage />
+        </PersonaProvider>
+      </ThemeProvider>
     </MemoryRouter>
   )
 }
@@ -156,24 +159,125 @@ describe('ChasePage', () => {
     expect(screen.getAllByTestId(/chase-card-/)).toHaveLength(2)
   })
 
-  it('keeps Manager on Today with compact decisions instead of redirecting to Manager', () => {
+  it('shows Decisions For You on Manager Overview and opens Request Follow-Up on selection', async () => {
     window.localStorage.setItem(PERSONA_STORAGE_KEY, 'manager')
+    SNAP = snapshot({ bookings: [booking('BK-9001', { bookingDate: '2026-09-03' })] })
+    CASES = [stalledCase('BK-9001', { stage: 'booked' })]
+    mocks.postTask.mockResolvedValueOnce({})
+    mocks.refresh.mockResolvedValueOnce(undefined)
     render(
       <MemoryRouter initialEntries={['/chase']}>
-        <PersonaProvider>
-          <LocationProbe />
-          <ChasePage />
-        </PersonaProvider>
+        <ThemeProvider>
+          <PersonaProvider>
+            <LocationProbe />
+            <ChasePage />
+          </PersonaProvider>
+        </ThemeProvider>
       </MemoryRouter>
     )
 
     expect(screen.getByTestId('route-location').textContent).toBe('/chase')
-    expect(screen.getByRole('heading', { level: 1, name: 'Today' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'Overview' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: /^Decisions For You/ })).toBeTruthy()
-    expect(screen.getByRole('tab', { name: /^Decisions/ })).toBeTruthy()
-    expect(screen.getByRole('tab', { name: /^Follow-Ups/ })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '30-Day SPA Rate' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'View All 1' }).getAttribute('href')).toBe('/chase?view=all')
     expect(screen.queryByRole('region', { name: 'Your tasks' })).toBeNull()
     expect(screen.queryByRole('tab', { name: 'Overview' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Select A-12-03/ }))
+    const island = screen.getByRole('region', { name: 'Selected cases actions' })
+    const followUp = within(island).getByRole('button', { name: 'Request Follow-Up' })
+    expect(mocks.postTask).not.toHaveBeenCalled()
+    fireEvent.click(followUp)
+    await waitFor(() =>
+      expect(mocks.postTask).toHaveBeenCalledWith(
+        expect.objectContaining({
+          bookingId: 'BK-9001',
+          managerFlaggedBy: 'Robert Khoo'
+        })
+      )
+    )
+  })
+
+  it('shows only Nurul Aina’s own actions and tasks in My Queue with the overdue task first', () => {
+    window.localStorage.setItem(PERSONA_STORAGE_KEY, 'sales-nurul-aina')
+    SNAP = snapshot({
+      bookings: [
+        booking('BK-MINE', { unit: 'A-01-01' }),
+        booking('BK-TASK', { unit: 'A-01-02' }),
+        booking('BK-COLLEAGUE', { unit: 'A-01-03', salesOwner: 'Farah Izzati' }),
+        booking('BK-LOAN-DESK', { unit: 'A-01-04' })
+      ],
+      tasks: [
+        task('BK-TASK', { ownerName: 'Nurul Aina', ownerRole: 'sales_admin', dueOn: '2026-09-03' }),
+        task('BK-COLLEAGUE', { ownerName: 'Farah Izzati', ownerRole: 'sales_admin', dueOn: '2026-09-01' }),
+        task('BK-LOAN-DESK', { ownerName: 'Nurul Aina', ownerRole: 'loan_admin', dueOn: '2026-09-02' })
+      ]
+    })
+    CASES = [
+      stalledCase('BK-MINE', { buyerConcern: true, stallReasons: ['Buyer Raised A Concern'] }),
+      stalledCase('BK-TASK', { stallReasons: [] }),
+      stalledCase('BK-COLLEAGUE', { buyerConcern: true, daysSinceEvidence: 22 }),
+      stalledCase('BK-LOAN-DESK', {
+        daysSinceEvidence: 30,
+        applications: [{ id: 'APP-LOAN', bank: 'Crestline', status: 'submitted' }]
+      })
+    ]
+    renderPage('/chase')
+
+    expect(screen.getByText(/Hello, Nurul\./)).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'My Queue' })).toBeTruthy()
+    const rows = screen.getAllByRole('button', { name: /^Quick View BK-/ })
+    expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual([
+      expect.stringContaining('BK-TASK'),
+      expect.stringContaining('BK-MINE')
+    ])
+    expect(within(rows[0]).getByText('Overdue 15 Days')).toBeTruthy()
+    expect(within(rows[1]).getByText('Buyer Raised A Concern')).toBeTruthy()
+    expect(screen.queryByRole('tab', { name: /Recent Bookings/ })).toBeNull()
+    fireEvent.click(rows[1])
+    expect(within(screen.getByRole('dialog')).getByText(/BK-MINE/)).toBeTruthy()
+  })
+
+  it('opens the full action table from View All and exposes bulk task creation', async () => {
+    mocks.postTask.mockResolvedValueOnce({})
+    mocks.refresh.mockResolvedValueOnce(undefined)
+    renderPage('/chase')
+    expect(screen.queryByRole('combobox', { name: 'Filter by desk' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('link', { name: /^View All/ }))
+    expect(screen.getByRole('heading', { name: 'All Actions' })).toBeTruthy()
+    expect(screen.getByRole('combobox', { name: 'Filter by desk' })).toBeTruthy()
+    expect(screen.getByRole('combobox', { name: 'Filter by risk' })).toBeTruthy()
+    expect(screen.getAllByTestId(/chase-card-/)).toHaveLength(2)
+
+    fireEvent.click(within(screen.getByTestId('chase-card-BK-9001')).getByRole('checkbox'))
+    fireEvent.click(screen.getByRole('button', { name: 'Create Tasks' }))
+    await waitFor(() =>
+      expect(mocks.postTask).toHaveBeenCalledWith(
+        expect.objectContaining({ bookingId: 'BK-9001', action: 'chase_banker' })
+      )
+    )
+  })
+
+  it('only saves a suggested task after explicit confirmation and makes a failed save retryable', async () => {
+    mocks.postTask.mockRejectedValueOnce(new ApiError('Please try again.', 409)).mockResolvedValueOnce({})
+    mocks.refresh.mockResolvedValueOnce(undefined)
+    renderPage('/chase')
+    expect(screen.getByText('Mortar AI Suggests')).toBeTruthy()
+    expect(mocks.postTask).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+    const toast = await screen.findByRole('alert')
+    expect(within(toast).getByText('Could Not Save The Task.')).toBeTruthy()
+    fireEvent.click(within(toast).getByRole('button', { name: 'Try Again' }))
+    await waitFor(() => expect(mocks.postTask).toHaveBeenCalledTimes(2))
+    expect(mocks.postTask).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        bookingId: 'BK-9001',
+        action: 'request_document',
+        origin: 'jev'
+      })
+    )
   })
 
   it('counts the cards it is showing under the headline figure', () => {
@@ -736,10 +840,12 @@ describe('ChasePage', () => {
         nextActions: SNAP.nextActions
       })
       view.rerender(
-        <MemoryRouter>
-          <PersonaProvider>
-            <ChasePage />
-          </PersonaProvider>
+        <MemoryRouter initialEntries={['/chase?view=all']}>
+          <ThemeProvider>
+            <PersonaProvider>
+              <ChasePage />
+            </PersonaProvider>
+          </ThemeProvider>
         </MemoryRouter>
       )
 
