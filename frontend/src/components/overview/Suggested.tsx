@@ -41,7 +41,11 @@ export function ManagerSuggested({
     const sent = await onSend(item)
     if (sent.includes(item.booking.id)) dismiss()
   }
-  const step = documentStepLabel(item.step.label, item.step.document).toLowerCase()
+  // Lower case reads as a sentence; acronyms such as SPA and LO keep their capitals.
+  const step = documentStepLabel(item.step.label, item.step.document)
+    .split(' ')
+    .map((word) => (/^[A-Z]{2,}$/.test(word) ? word : word.toLowerCase()))
+    .join(' ')
   return (
     <SuggestionCard
       suggestion={`Ask ${item.recipient.name} to ${step} about ${item.booking.unit}.`}
