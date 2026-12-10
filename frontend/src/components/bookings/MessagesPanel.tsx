@@ -75,7 +75,11 @@ const EXTRACTED_EVENT_KIND: Partial<Record<ExtractedEvent, EventKind>> = {
  * different claim, say a story `booked`, never passes for its proposal, so
  * the extraction is not dressed in another event's status.
  */
-function currentProposal(events: CaseEvent[], messageId: string, extraction: Extraction | null): CaseEvent | null {
+export function currentProposal(
+  events: CaseEvent[],
+  messageId: string,
+  extraction: Extraction | null
+): CaseEvent | null {
   const kind = extraction && EXTRACTED_EVENT_KIND[extraction.event.value]
   if (!extraction || !kind) return null
   const document = extraction.document.value === 'none' ? null : extraction.document.value
@@ -270,25 +274,7 @@ export function ProposalBlock({
   )
 }
 
-function MessageItem({
-  message,
-  extraction,
-  proposal,
-  applications,
-  reviewer,
-  bookingDate,
-  referenceDate,
-  onChanged
-}: {
-  bookingDate?: string
-  referenceDate?: string
-  message: Message
-  extraction: Extraction | null
-  proposal: CaseEvent | null
-  applications: readonly LoanApplication[]
-  reviewer: string
-  onChanged: () => Promise<void>
-}) {
+export function useMessageReview(messageId: string, reviewer: string, onChanged: () => Promise<void>) {
   // Which action is running, not just whether one is: Confirm/Dispute/Dismiss
   // share this busy state with Ask Jev so only one can run on a message at
   // once, but the Ask Jev label must say so only when it is the one running.
@@ -318,6 +304,41 @@ function MessageItem({
     }
   }
 
+  return {
+    pending,
+    asking: pendingAction === 'jev',
+    askAgain: () => void run('jev', () => extractMessage(messageId), 'Mortar AI checked this message again.'),
+    onReview: (eventId: string, decision: Decision, appointmentOn?: string) =>
+      void run(
+        'review',
+        () => reviewEvent(eventId, { decision, reviewer, appointmentOn }),
+        DECISION_TOASTS[decision],
+        true
+      )
+  }
+}
+
+function MessageItem({
+  message,
+  extraction,
+  proposal,
+  applications,
+  reviewer,
+  bookingDate,
+  referenceDate,
+  onChanged
+}: {
+  bookingDate?: string
+  referenceDate?: string
+  message: Message
+  extraction: Extraction | null
+  proposal: CaseEvent | null
+  applications: readonly LoanApplication[]
+  reviewer: string
+  onChanged: () => Promise<void>
+}) {
+  const { pending, asking, askAgain, onReview } = useMessageReview(message.id, reviewer, onChanged)
+
   return (
     <li className="group py-4 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -329,9 +350,9 @@ function MessageItem({
           variant="ghost"
           className="ml-auto h-7 px-2 text-xs text-muted-foreground transition-opacity duration-[var(--motion-fast)] group-focus-within:opacity-100 group-hover:opacity-100 sm:opacity-0"
           disabled={pending}
-          onClick={() => void run('jev', () => extractMessage(message.id), 'Mortar AI checked this message again.')}
+          onClick={askAgain}
         >
-          {pendingAction === 'jev' ? 'Asking Mortar AI…' : extraction ? 'Ask Mortar AI Again' : 'Ask Mortar AI'}
+          {asking ? 'Asking Mortar AI…' : extraction ? 'Ask Mortar AI Again' : 'Ask Mortar AI'}
         </Button>
       </div>
       <p className="mt-1.5 max-w-3xl text-sm">{message.body}</p>
@@ -344,14 +365,7 @@ function MessageItem({
           proposal={proposal}
           applications={applications}
           pending={pending}
-          onReview={(eventId, decision, appointmentOn) =>
-            void run(
-              'review',
-              () => reviewEvent(eventId, { decision, reviewer, appointmentOn }),
-              DECISION_TOASTS[decision],
-              true
-            )
-          }
+          onReview={onReview}
         />
       ) : (
         <p className="mt-2 text-[13px] text-muted-foreground">Mortar AI Has Not Checked This Message Yet.</p>
