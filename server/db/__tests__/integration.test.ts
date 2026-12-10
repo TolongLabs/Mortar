@@ -25,7 +25,7 @@ import {
   TaskClosedError,
   createDatabase
 } from '../index'
-import { addDemoData, applySchema, deleteDemoData } from '../reset'
+import { addDemoData, applySchema, deleteDemoData, resetDemoData } from '../reset'
 import { FORECAST_MODEL_TTL_MS, FORECAST_MODEL_KEY } from '../forecast-model'
 
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL
@@ -216,6 +216,15 @@ describe.skipIf(!TEST_DATABASE_URL)('database integration', () => {
     await addDemoData(sql)
     db.forgetSnapshot()
     expect(await sql`select key from meta where key = ${FORECAST_MODEL_KEY}`).toHaveLength(0)
+  })
+
+  test('a reset (db:reset) clears work a visitor added to a demo booking', async () => {
+    const [seeded] = await sql`select * from events where booking_id = 'BK-9001' and demo_seed limit 1`
+    await sql`insert into events ${sql({ ...seeded, id: 'EV-VISITOR-RESET', kind: 'loan_approved', demo_seed: false, message_id: null })}`
+    await resetDemoData(sql)
+    db.forgetSnapshot()
+    expect(await sql`select id from events where id = 'EV-VISITOR-RESET'`).toHaveLength(0)
+    expect((await sql`select count(*)::int as n from bookings where id = 'BK-9001' and demo_seed`)[0]?.n).toBe(1)
   })
 
   test('Add Demo Data does not create duplicate seed rows', async () => {

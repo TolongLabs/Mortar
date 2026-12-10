@@ -246,3 +246,14 @@ export async function deleteDemoData(sql: SQL): Promise<void> {
     await tx`delete from meta where key = 'forecast_model_v1'`
   })
 }
+
+/**
+ * `bun run db:reset`: the schema, then the demo exactly as seeded. Demo data
+ * is deleted first, so work a visitor added to a demo booking goes too;
+ * Add Demo Data alone does nothing while demo rows exist.
+ */
+export async function resetDemoData(sql: SQL): Promise<SimulationMeta> {
+  await applySchema(sql)
+  await deleteDemoData(sql)
+  return addDemoData(sql)
+}

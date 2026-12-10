@@ -33,7 +33,7 @@ Database integration tests (`server/db/__tests__/integration.test.ts` and `serve
 
 ## Reset
 
-Fresh databases boot without demo rows. `bun run db:reset` runs `server/db/cli.ts`, which applies the schema and runs `addDemoData`: 140 generated bookings (`BK-0001` through `BK-0140`) plus 8 story bookings (`BK-9001` through `BK-9008`), their loan applications, messages, confirmed events, provisional Jev events, playbooks and precomputed Jev answers, all marked `demo_seed = true` (`docs/operations/demo-data.md`).
+Fresh databases boot without demo rows. `bun run db:reset` runs `server/db/cli.ts`, which applies the schema, then `deleteDemoData` and `addDemoData` (`resetDemoData`), so work a visitor added to a demo booking goes too; it refuses to run when `MORTAR_DEMO_RESET` is `off`. It adds: 140 generated bookings (`BK-0001` through `BK-0140`) plus 8 story bookings (`BK-9001` through `BK-9008`), their loan applications, messages, confirmed events, provisional Jev events, playbooks and precomputed Jev answers, all marked `demo_seed = true` (`docs/operations/demo-data.md`).
 
 The same seed loads from the app: sign in as `Robert Khoo` (Manager) and select `Add Demo Data` in the `Demo Data` card on `/settings`. `addDemoData` exits early without duplicating rows when `demo_seed` rows already exist, and refuses with `409` when an open visitor booking holds a story booking's unit.
 
