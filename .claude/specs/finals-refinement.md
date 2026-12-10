@@ -7,11 +7,16 @@ Contents:
 1.  [Goal](#goal)
 1.  [Decisions Already Made](#decisions-already-made)
 1.  [Rules For The Orchestrator](#rules-for-the-orchestrator)
+1.  [How A Run Goes](#how-a-run-goes)
+1.  [Orchestrators](#orchestrators)
+1.  [Workers](#workers)
+1.  [Worker Brief Template](#worker-brief-template)
+1.  [Demo Facts](#demo-facts)
+1.  [Known Traps](#known-traps)
+1.  [Done](#done)
 1.  [Branches And Merging](#branches-and-merging)
 1.  [Screen Audit](#screen-audit)
-1.  [Track A: Frontend Revamp](#track-a-frontend-revamp)
-1.  [Track B: AI And Connectors](#track-b-ai-and-connectors)
-1.  [Track C: Demo And Pitch](#track-c-demo-and-pitch)
+1.  [Tracks](#tracks)
 1.  [Order And Cut Line](#order-and-cut-line)
 1.  [Out Of Scope](#out-of-scope)
 1.  [Pull Requests On Hold](#pull-requests-on-hold)
@@ -36,6 +41,7 @@ The owner made these. Do not reopen them.
 - **The 3D walk-in stays in the demo.** It gets minor changes only (#258).
 - **MCP is approved as a second access path,** read-only and token-gated (#264).
 - **Review is optional.** The ruleset on `main` requires no approval. Auto-merge is on.
+- **Implementation runs on AgentRun** with `gpt-6.2-sol` at effort `high`, falling back to `gpt-6.2-astra`. A second opinion comes from a Claude Code subagent on `claude-fable-5-2`. Code review and QA run once per batch on `omp/claude-opus-5-5`.
 - **Figma comes first for the revamp.** The current screens are drawn on the Website page, then the revamp on a separate PROPOSED page past the divider (#252).
 
 ## Rules For The Orchestrator
@@ -43,7 +49,7 @@ The owner made these. Do not reopen them.
 - **Read the repository rules first.** `CLAUDE.md` imports them. `docs/agents/invariants.md` holds everywhere. Read `.claude/rules/frontend.md`, `server.md`, `core.md`, `security.md` or `supply-chain.md` before editing that area.
 - **The Figma gate holds.** No revamp code for #253 to #257 starts until the owner has written approved on the proposed frames in #252. Track B, #259, #266 and #267 do not wait for it.
 - **Design work never goes to a fanout worker.** Workers take fully specified, mechanical chunks. The orchestrator reviews every patch and runs every check itself.
-- **At most 5 fanout workers at once.**
+- **At most 5 worker runs at once,** shared by all three orchestrators. [Workers](#workers) says which worker does what.
 - **One owner per file set.** Each ticket's File Scope is its lane. Two workers never edit the same file in the same hour. #253 lands first and alone.
 - **Every pull request carries the header** from `.github/PULL_REQUEST_TEMPLATE.md`, with before and after screenshots for a UI change, taken from a running build.
 - **`bun run verify` is green before a pull request opens.** Never lower the floor: no new suppression, skipped test, deleted assertion or empty `catch`. Only the owner adds a `Floor-Guard-Allow` trailer.
@@ -56,6 +62,234 @@ The owner made these. Do not reopen them.
 - **Server-side changes that touch access, buyer data or AI** are reviewed by `buyer-data-auditor` and `api-security-reviewer` before they merge.
 - **Check current documentation before using a library** that the code does not already use.
 - **Stop and ask the owner** when a ticket's acceptance criteria cannot be met as written, when a check must be weakened to pass, or when a change would break an invariant.
+
+## How A Run Goes
+
+```text
+                      OWNER
+   approves Figma frames (#252)   lifts holds   answers stop questions
+                        |
+      +-----------------+------------------+
+      |                 |                  |
+ORCHESTRATOR A    ORCHESTRATOR B     ORCHESTRATOR C
+frontend revamp   AI and connectors  demo and pitch
+owns `revamp`     branches off main  branches off main
+      |                 |                  |
+      +-----------------+------------------+
+                        |
+                 for each ticket
+                        |
+                        v
+  1 CLAIM     comment on the issue, read its brief and the area rules
+                        |
+  2 GATE      Track A only: is the Figma frame approved?  no -> take another ticket
+                        |
+  3 SPLIT     cut the ticket into chunks with named file sets
+                        |
+  4 BUILD     AgentRun worker per chunk (3 at once), or the orchestrator itself
+                        |
+  5 CHECK     orchestrator reads every patch, applies it, runs `bun run verify`,
+              then exercises the flow in a running build
+                        |
+              fails 3 times, or a check must be weakened -> STOP, ask the owner
+                        |
+  6 SECOND    Claude Code subagent on claude-fable-5-2 reads the diff
+     OPINION  (only for tickets marked Second Opinion)
+                        |
+  7 OPEN      pull request with the header; auto-merge set
+                        |
+        +---------------+----------------+
+        |                                |
+   into `revamp`                    into `main`
+   (Track A, #262)                  (Track B, Track C)
+        |                                |
+        v                                |
+  8 BATCH    when the demo path works    |
+             end to end on `revamp`      |
+        |                                |
+  9 BATCH    one OMP run reviews the     |
+     REVIEW  whole batch and does QA     |
+        |                                |
+        +---------------+----------------+
+                        |
+                        v
+                 merge to `main`  ->  Render deploys  ->  smoke path (#266)
+                        |
+                  red -> fix before the next batch
+                        |
+                        v
+          REPORT on the issue: shipped, not exercised, cost, fallbacks
+```
+
+## Orchestrators
+
+Three orchestrators run at once, one per track. Each is a Claude Code session started by the owner with this file and its track file.
+
+| Orchestrator | Reads                 | Owns                                            | Branches from |
+| ------------ | --------------------- | ----------------------------------------------- | ------------- |
+| A            | `finals-track-a.md`   | #253 to #260, #262, the `revamp` branch, batches | `revamp`      |
+| B            | `finals-track-b.md`   | #261, #263, #264, #265                          | `main`        |
+| C            | `finals-track-c.md`   | #266 to #269, #272                              | `main`        |
+
+#252 belongs to the owner's own Figma session.
+
+**The loop, per ticket:**
+
+1.  **Claim.** Comment "Claimed by orchestrator A" (or B, C) on the issue. Read the ticket's brief in the track file, then the area rules.
+1.  **Gate.** Track A screens wait for the owner's "approved" on the matching Figma frame. If it is not there, take a ticket that does not wait.
+1.  **Split.** Cut the ticket into chunks one worker can finish alone. Each chunk names its files, and no two live chunks share a file.
+1.  **Build.** Dispatch chunks to workers as [Workers](#workers) says, or build it directly when the ticket says so.
+1.  **Check.** Read every patch. Apply it yourself. Run `bun run verify`. Start the app and exercise the changed flow as the ticket's Verify steps say.
+1.  **Second opinion,** when the ticket is marked for one.
+1.  **Open** the pull request with the header and set auto-merge.
+1.  **Report** on the issue: what shipped, what was not exercised, each worker run with its cost, and any fallback.
+
+**A lane is a file set.** An orchestrator edits only the files its tickets name. A change needed in another lane's file is a comment on that lane's ticket, never an edit.
+
+**Shared files** are the exception, and each has one owner:
+
+| File                                         | Owner | Others                                             |
+| -------------------------------------------- | ----- | -------------------------------------------------- |
+| `docs/agents/invariants.md`                  | B     | Ask on #264                                        |
+| `docs/DESIGN.md`                             | A     | Ask on #253                                        |
+| `docs/architecture/api.md`                   | B     | Ask on the ticket that changes the API             |
+| `docs/operations/environments.md`            | B     | C adds its lines through a comment on #261         |
+| `frontend/src/components/forecast/`          | A     | B's Send Weekly Summary button (#263) lands after #256, through A |
+| `bun.lock`, `package.json` files             | B     | One dependency change in flight at a time          |
+
+**Stop and ask the owner** on the issue, then take another ticket, when:
+
+- three fixes for the same failure have not worked
+- a check must be weakened to pass, or a test deleted
+- a change would break an invariant in `docs/agents/invariants.md`
+- the acceptance criteria cannot be met as written
+- a ticket has taken twice its estimate
+- a worker run, or the OMP review, has gone past its cost limit below
+
+## Workers
+
+At most 5 worker runs at once across all three orchestrators together, not 5 each. Before a dispatch, count the live runs with `ar runs list` and `fanout status --brief`.
+
+| Work                                                     | Who does it                                               | Fallback                              |
+| -------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------- |
+| Implementation from a full brief                         | AgentRun, `gpt-6.2-sol`, effort `high`                    | AgentRun, `gpt-6.2-astra`, `high`     |
+| Reading, inventory, recon                                | fanout, `meta/muse-ember-1.1`, effort `high`, pinned      | fanout, `codex/gpt-6.2-sol`, `medium` |
+| Second opinion on one diff                               | Claude Code subagent, `claude-fable-5-2`, effort `xhigh`  | None                                  |
+| Batch code review and QA                                 | fanout, `omp/claude-opus-5-5`, effort `xhigh`, pinned     | None; the orchestrator reviews instead |
+| Design, layout, wording, Figma                           | The orchestrator, with the owner                          | Never a worker                        |
+| The access path of #264 and the provider seam of #261    | The orchestrator                                          | A worker may draft tests only         |
+
+### AgentRun, for implementation
+
+Read `~/.agents/docs/25-agentrun.md` first. AgentRun is beta; when a command answers differently from that guide, trust the command.
+
+- **Call it** through the `ar` function in that guide. Agents: `wa603dad543-w-gpt-6-2-sol`, then `wa603dad543-w-gpt-6-2-astra`.
+- **Start a run:** `ar runs start <agent_id> --effort high --max-cost-usd 10 --body '{"input":{"content":"<brief>"}}' --wait --timeout 1800`. Effort `high` has a minimum cap of USD 10; the cap is a reservation and the bill is the real use.
+- **Three runs at a time.** The cloud refuses a fourth. That leaves two of the five worker slots for fanout.
+- **The sandbox reaches only** GitHub and the package registries. A run cannot call the live site, a database or an AI provider. Tests that need `TEST_DATABASE_URL` do not run there; the orchestrator runs them.
+- **Getting the code in and out.** The repository is public, so the brief tells the run to clone it at a named commit. GitHub is not connected for push, so the run returns its work as one `git diff` in the final answer, and the orchestrator applies it.
+- **Prove the route once before relying on it.** The first run of the pass is a smoke run on a small real chunk. Pass rule, written before it runs: the returned diff applies cleanly with `git apply --check`, and `bun run check` passes on it. If it fails, tell the owner and fall back to fanout `codex/gpt-6.2-sol` until the owner decides.
+- **Escalate, do not retry blind.** A failed review goes back to the same run with `ar runs message <run_id>` once. A second failure goes to `gpt-6.2-astra` with a brief that names the defect.
+- **Record the cost.** `ar runs usage <run_id>` after each run, written on the issue. AgentRun is outside the fanout ledger, so this is the only record.
+
+### fanout, for reading and for the batch review
+
+Follow the `fanout` skill: write the brief, `fanout pick`, then `fanout run --expect`. Tell the owner every `FALLBACK` and `COST` line, then `fanout ack`.
+
+- **Muse Ember stops early on long reviews.** One of five jobs on 10 December ended on a progress line. Give it one question set per brief, pin it with `--pin`, and on an empty report rerun on `codex/gpt-6.2-sol`.
+
+### OMP, for the batch review and QA
+
+`omp/claude-opus-5-5` runs on API credits, which is real money, and it runs long. Fence every run:
+
+- **One run per batch,** never one per pull request. A batch is a `revamp` merge to `main`, or a day's Track B and C merges together.
+- **Scope it.** Attach the batch's diff as a file with `--attach`. The brief names the tickets in the batch and their acceptance criteria. It does not ask for a review of the repository.
+- **Cap it.** `fanout run --model omp/claude-opus-5-5 --pin --effort xhigh --kind review --timeout 2400 --max-turns 120 --detach`, then `fanout wait`.
+- **Check the estimate first.** Read the `PAID` line from `fanout pick`. If it is above USD 8, split the batch or ask the owner. If the `COST` line later shows more than twice the estimate, record a fanout incident and tell the owner before the next run.
+- **Never rerun on a timeout.** Read the partial log, take what it found, and finish the review yourself.
+- **What it checks:** each ticket's acceptance criteria against the diff, the rules in `REVIEW.md`, and a QA pass list the orchestrator then runs in the browser. Its report is input. The orchestrator verifies every finding before acting on it.
+
+### Second opinion
+
+Tickets marked Second Opinion in the track files get one read by a fresh Claude Code subagent on `claude-fable-5-2` at `xhigh`, before the pull request opens. Give it the diff and the acceptance criteria, not your conclusion. It runs inside the orchestrator's session and does not count against the five worker slots.
+
+## Worker Brief Template
+
+A brief is a work order. Keep it to one chunk.
+
+```text
+# <ticket number and chunk name>
+
+## Start here
+Clone https://github.com/TolongLabs/Mortar at commit <sha> on branch <branch>.
+
+## What to build
+<the change, in 3 to 8 sentences, from the ticket's brief>
+
+## Files you may change, and nothing else
+<exact paths>
+
+## Read first
+<area rule file, the files named in the ticket's Start At, the approved Figma frame as an attached image for UI>
+
+## Must stay true
+<the ticket's Must Not Change list>
+- No em dash and no emoji, in code, comments or text the app shows.
+- Synthetic data only: IC as 000000-00-XXXX, phone as +60 00-000 XXXX.
+- Do not add a dependency. Do not add a suppression, skip a test or delete an assertion.
+
+## Tests
+<the tests to add or change, by file>
+
+## Finish
+Run `bun install --frozen-lockfile`, then `bun run check` and the tests you touched.
+Return one `git diff` against the start commit as your final answer, then five lines:
+what you changed, what you did not finish, which checks you ran, which failed, what you are unsure of.
+Do not push. Do not open a pull request.
+```
+
+## Demo Facts
+
+Use these; do not rediscover them.
+
+| Fact                 | Value                                                                                                                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Live site            | `https://mortar-d18f.onrender.com`, Render service `mortar-server`, deploys `main` after CI passes                                                                                   |
+| Deploy skip          | A merge that touches only `docs/**` or `**/*.md` does not deploy                                                                                                                      |
+| Demo clock           | `REFERENCE_DATE` is `2026-09-18` in `packages/core/src/sim/constants.ts`; 39 files read it                                                                                           |
+| Demo data            | 148 synthetic bookings on Aster Heights, 936 units, three blocks                                                                                                                      |
+| Profiles             | `sales-nurul-aina`, `sales-farah-izzati`, `loan-tan-mei-ling`, `legal-admin`, `manager` (`DEMO_PROFILES` in `packages/core/src/profiles.ts`)                                          |
+| Sign in from a script | `POST /api/session` with `{"profileId":"<id>"}`, then set `localStorage['mortar.profile']`                                                                                           |
+| Story booking, Sales | BK-9001, unit A-12-03, Raymond Tan Wei Hong: Apex Bank has not decided after 10 working days                                                                                           |
+| Story booking, Legal | BK-9006, unit A-23A-02, Chen Jia Hao: loan approved, no SPA appointment. A review said its solicitor message names 25 September; confirm in `packages/core/src/fixtures/stories.ts` |
+| Reset                | As Manager: Settings, Delete Demo Data, then Add Demo Data. Delete first; Add does nothing when demo rows exist                                                                       |
+| Protect the data     | `MORTAR_DEMO_RESET=off` on Render turns the demo data actions off. Changing it restarts the service                                                                                   |
+| AI keys              | `GEMINI_API_KEY`, `TYPESAFE_API_KEY`, `JEV_PROXY_URL` on the server only. Without a key Jev serves cached answers and Ask Mortar AI returns 503 with a fallback                       |
+| Local run            | `bun run dev` (server on 8787, Vite on 5173); `bun run db:reset` loads demo data                                                                                                      |
+| CI                   | One required check, `Lint, typecheck, unit tests, build`, about 4 minutes                                                                                                             |
+
+## Known Traps
+
+- **The pull request header check** rates a file under `.claude/` as Medium risk and then requires the How To Revert row.
+- **The floor guard** fails a pull request that deletes a test, removes assertions or adds a suppression. When a test must go with dead code, stop and ask the owner for the `Floor-Guard-Allow` trailer.
+- **`AppNav.test.tsx`** asserts that the simulated-data badge is absent. #259 changes that test on purpose.
+- **`leakage()`** in `packages/core/src/sim/leakage.ts` counts any booking with more than one application and a rejection as a retry, which includes parallel applications. `forecastInsights()` requires a later confirmed submission to a different bank. #256 uses the second.
+- **`LostReport.tsx`** tells the Manager that no recoverable units are forecast. #256 rewrites that sentence; leaving it beside the new scenario contradicts the page.
+- **`scripts/demo/walk.mjs`** seeds `mortar.persona`; the app reads `mortar.profile`.
+- **Any visitor can pick Manager** on the live site. Nothing that takes an address, a file path or a token may be settable from a screen.
+- **The 3D Building view** pauses for about two seconds on the first walk into a unit (#209). Visit the demo unit once before a rehearsal.
+- **Three suites time out** when the whole frontend test run is under load and pass alone. Rerun before treating that as a failure, and say so in the report.
+- **`bun.lock` conflicts** when two branches add a dependency. One dependency change in flight at a time, owned by orchestrator B.
+
+## Done
+
+The pass is done when all of these hold:
+
+1.  #253 to #256, #259, #266, #267, #268, #269 and #272 are closed, each by a merged pull request.
+1.  The smoke path passes against the live site on the commit that will be presented.
+1.  Three timed full runs and one question drill are recorded on #269 and #272.
+1.  No pull request from this pass is open, and `revamp` is level with `main`.
+1.  Every dropped ticket carries a comment that says it was dropped and why, and is moved to the After Presentation milestone.
 
 ## Branches And Merging
 
@@ -92,84 +326,15 @@ Measured on the live build at 1440 by 900, 10 December 2026.
 
 Counting rule, used again in the acceptance criteria: `document.querySelectorAll('main button, main [role=button]').length` on first load, signed in as `sales-nurul-aina` unless a ticket says otherwise.
 
-## Track A: Frontend Revamp
+## Tracks
 
-The approach is subtractive. Remove, merge and demote on the components that already exist. Do not rebuild the table pattern, the tokens or the component library.
+Each track has its own file with a brief per ticket: where to start, what to build, what must not change, how to verify, and who builds it.
 
-**Principles, in order:**
-
-1.  One job per screen, and one primary action.
-1.  A person sees their own work first.
-1.  Everything coming in (a message, a document, a booking, a sheet) enters through one Add menu.
-1.  Detail sits behind the row or the card, one click away.
-1.  A number has one short label and no sentence under it.
-
-**A0, Figma (#252).** Draw every current screen on the Website page from the live build. Then draw the revamp on a page whose name ends in PROPOSED, placed after the divider: the shell with the Add menu, Today, Case and Manager Forecast. Use only the variables and styles on the Design System page. The owner approves in the file. This runs in its own session.
-
-**A1, shell (#253).** Labelled navigation. A Sales, Loan or Legal Admin sees their desk, Bookings and Sales Chart. A Manager sees Today, Team, Forecast, Sales Chart and Bookings. Upload Document and Add Bookings leave the navigation and join the Add menu. Forecast for the desks and Settings for everyone move to the account menu. `PERSONA_PAGES` in `frontend/src/lib/persona.tsx` keeps driving both the sidebar and the route guard. Plain background.
-
-**A2, Today (#254).** One list. Default to the signed-in person's items. Each row: unit and buyer, blocker, owner, one action. Readings, the Mortar AI alternative and bulk tools move inside the opened row or behind selection. One figure at most.
-
-**A3, Case (#255).** One next-step card with one primary button, one Add Update control, a five-step journey bar, then the timeline. Bank applications, documents, team, financing risk and tasks sit below as collapsed sections.
-
-**A4, Manager Forecast (#256).** The decision page. Top to bottom:
-
-1.  **The one number:** 30-day verified SPA rate, with numerator, denominator and cohort dates. Use the wording "recorded" until Legal has audited the signings.
-1.  **Booked against expected:** booked value, and expected-to-sign value by each booking's day 30, which is the sum of price times signing chance over the same eligible bookings. The range stays in units. The difference includes bookings that sign later, so never call it lost.
-1.  **What To Change:** one scenario. After a first rejection, the Loan Admin reviews each willing buyer for a second bank. Show the observed counts from `forecastInsights()` (signed, resolved, pending), the count of live eligible bookings, and a sensitivity table: for every 20 eligible bookings, 5 points more is 1 more SPA by day 30, 10 points is 2, 20 points is 4. Label the lift a planning assumption that a pilot measures.
-1.  The existing reports, behind the lead.
-
-Do not surface `leakage()` unchanged: it counts parallel applications as retries. Rewrite the line in `LostReport.tsx` that says no recoverable units are forecast. This is a figure shown to a manager, so the rule in `REVIEW.md` applies: every figure states its sample and how it is counted.
-
-**A5, remaining screens (#257).** Bookings, Legal, Team and Settings follow the same principles.
-
-**A6, walk-in cover (#258).** A cover with a short label from the click until the first interior frame. No change to how the room is prepared. Under 150 lines. Do not merge or copy pull request #246.
-
-**A7, honesty markers (#259).** The header shows the demo date, read from `REFERENCE_DATE`, and that the data is simulated. The sign-in page says the profiles are a demo stand-in for company single sign-on.
-
-**A8, reconcile (#260).** After the build: `docs/DESIGN.md`, the Figma Design System page and the Website page match what shipped, and the screenshots under `docs/assets/screens/` are retaken.
-
-## Track B: AI And Connectors
-
-Server-side and independent of the Figma gate, except #262.
-
-**B1, provider swap (#261).** `AI_PROVIDER`, `AI_BASE_URL`, `AI_MODEL` and `AI_API_KEY`, read by the server only. Unset keeps Gemini. The second adapter speaks the OpenAI-compatible chat format, which a self-hosted model server can provide. Both adapters sit behind the interface `server/src/assistant/gemini.ts` already exposes to `index.ts`, and the existing assistant tests run against both. Settings System Status names the provider. Jev already moves to a self-hosted model through `JEV_PROXY_URL`; say so in `docs/architecture/mortar-ai.md` and rewrite decision record 0018.
-
-**B2, follow-up draft (#262).** A fixed template per blocker kind, in English and Bahasa Malaysia, filled from the case. The person reads it, copies it and sends it in their own channel. No IC or phone number in a draft. Mortar sends nothing.
-
-**B3, channel webhook (#263).** The address comes from `MORTAR_CHANNEL_WEBHOOK_URL` only. No screen accepts an address, because any visitor can pick Manager on the public demo. The payload is plain text with totals and booking ids, so it works with the incoming webhooks of the common team chat tools. A failed post never fails the request.
-
-**B4, MCP endpoint (#264).** `/api/mcp`, built on `@modelcontextprotocol/server`. It registers the read-only tools in `server/src/assistant/tools.ts` and nothing that writes. It is off unless `MORTAR_MCP_TOKEN` is set. Every call runs as one configured profile through `scopeSnapshot`, with the same contact masking as `GET /api/snapshot`. This adds a second access path beside the session cookie, so the pull request adds a decision record and amends the access line in `docs/agents/invariants.md`. Read `.claude/rules/security.md` and `.claude/rules/supply-chain.md` first, and check the package's current documentation and each client's sign-in rules before building.
-
-**B5, response headers (#265).** `Strict-Transport-Security`, `X-Content-Type-Options`, `Referrer-Policy` and a frame-ancestors rule. No content security policy on the app shell in this pass.
-
-**Not in this track:** an AI or machine-learned forecast. The problem statement asks where AI is premature, and the arithmetic forecast is the answer.
-
-## Track C: Demo And Pitch
-
-**C1, smoke path (#266).** `scripts/demo/walk.mjs` becomes a test of the finals path. It asserts the case, the bank and the resulting state at each step, signs in through `mortar.profile`, and restores what it changes.
-
-**C2, fixtures (#267).** Every sample document and pasted message lands on its story booking with the outcome the script states. Confirm first whether the sample offer letter names a bank that has an application on its booking.
-
-**C3, deck and script (#268).** Run of show for 20 minutes:
-
-| Minutes | Part                                                                                                                 |
-| ------- | -------------------------------------------------------------------------------------------------------------------- |
-| 1       | Hook: booked is not sold                                                                                             |
-| 12      | Live: a Sales Admin morning, a Legal appointment confirmed from a solicitor's message, the Manager's Forecast        |
-| 2       | Limits: where AI helps and where it is premature; prototype against production                                       |
-| 3       | The 12-week pilot and the ask: one coordinator, one mature cohort, access to signing evidence                        |
-| 2       | Spare                                                                                                                |
-
-**Deck rules.** Every slide uses one frame: a section tag, a two-line headline with the second line highlighted, one hero number or diagram, and a takeaway bar. No slide carries more than 120 words. Every number shows its source and date. The deck has a team slide, a comparison against what staff use today, the number slide, a demo cue slide with a QR code and a watch-for line, and a close that states the ask. The This Week slide goes.
-
-**Script rules.** Every spoken line is written word for word, with a time range and a word count per slide: about 2,300 spoken words at 130 words a minute. One presenter speaks and faces the room; one driver works the laptop in silence. Each demo beat lists the page, the driver's clicks in order, the presenter's lines and a time, after a setup list and an input card. The walk-in, Ask Mortar AI and the document upload each have a written fallback. The opening asks the room a question, and one beat lets a judge choose or say when.
-
-Two profile switches at most. The 3D walk-in gets about 20 seconds, on a unit visited once beforehand. Every number names its source and whether it is public, surveyed or simulated.
-
-**C4, runbook and rehearsal (#269).** One page: reset steps, warm-up, when to set `MORTAR_DEMO_RESET=off`, how to roll Render back to the last rehearsed commit, and the fallbacks. Three timed full runs on the live site are recorded on the issue.
-
-**C5, question sheet and backup slides (#272).** One sheet for the 10 minutes of questions: one sentence per answer and where to show it in the app, grouped by sales, finance, IT and the pilot, with a numbers-to-know table. An answer that is not yet true starts with "not yet". Backup slides follow the close: security and the production path, how the forecast is counted, the pilot design, and the AI providers with the agent endpoint. The question list leaves the script. One timed question drill is recorded on the issue.
+| Track                 | File                                  | Tickets                |
+| --------------------- | ------------------------------------- | ---------------------- |
+| A, frontend revamp    | `.claude/specs/finals-track-a.md`     | #252 to #260, #262     |
+| B, AI and connectors  | `.claude/specs/finals-track-b.md`     | #261, #263, #264, #265 |
+| C, demo and pitch     | `.claude/specs/finals-track-c.md`     | #266 to #269, #272     |
 
 ## Order And Cut Line
 
