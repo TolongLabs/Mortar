@@ -122,6 +122,8 @@ export interface WeeklySummary {
   expectedRm: number
   /** Bookings stalled at `asOf` that were not stalled `SUMMARY_DAYS` earlier, on the evidence `forecastInsights()` reads. */
   newStalls: number
+  /** The booking IDs behind `newStalls`, sorted, so a message can name them. */
+  newStallIds: string[]
 }
 
 function stalledIds(data: Dataset, asOf: IsoDate, assumptions: Assumption[]): Set<string> {
@@ -142,7 +144,7 @@ export function weeklySummary(
   const cohort = cohortResult(data, window.from, window.to, asOf)
   const value = bookedAgainstExpected(insights)
   const before = stalledIds(data, addDays(asOf, -SUMMARY_DAYS), assumptions)
-  const now = stalledIds(data, asOf, assumptions)
+  const newStallIds = [...stalledIds(data, asOf, assumptions)].filter((id) => !before.has(id)).sort()
   return {
     asOf,
     rate: {
@@ -154,6 +156,7 @@ export function weeklySummary(
     },
     bookedRm: value.bookedRm,
     expectedRm: value.expectedRm,
-    newStalls: [...now].filter((id) => !before.has(id)).length
+    newStalls: newStallIds.length,
+    newStallIds
   }
 }
