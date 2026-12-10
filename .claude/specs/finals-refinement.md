@@ -6,6 +6,7 @@ Contents:
 
 1.  [Goal](#goal)
 1.  [Decisions Already Made](#decisions-already-made)
+1.  [Figma Is The Source](#figma-is-the-source)
 1.  [Rules For The Orchestrator](#rules-for-the-orchestrator)
 1.  [How A Run Goes](#how-a-run-goes)
 1.  [Orchestrators](#orchestrators)
@@ -42,7 +43,28 @@ The owner made these. Do not reopen them.
 - **MCP is approved as a second access path,** read-only and token-gated (#264).
 - **Review is optional.** The ruleset on `main` requires no approval. Auto-merge is on.
 - **Implementation runs on AgentRun** with `gpt-6.2-sol` at effort `high`, falling back to `gpt-6.2-astra`. A second opinion comes from a Claude Code subagent on `claude-fable-5-2`. Code review and QA run once per batch on a Claude Code subagent, `claude-opus-5-5`. OMP is not used.
-- **Figma comes first for the revamp.** The current screens are drawn on the Website page, then the revamp on a separate PROPOSED page past the divider (#252).
+- **Figma comes first for the revamp.** The current screens are drawn on the Website page, and the approved revamp is on the Website v2 page (#252). It is built to `docs/DESIGN.md` and [Figma Is The Source](#figma-is-the-source), under ADR 0031.
+
+## Figma Is The Source
+
+`docs/DESIGN.md` is the written spec. The full source is the Figma file itself: views for every role and state, an `Implementation Note` frame beside a screen where one exists, the motion boards and the prototypes. The file is `https://www.figma.com/design/CTy3FDK15W2QLQmB3h5f1I/Mortar-Design-System`, file key `CTy3FDK15W2QLQmB3h5f1I`.
+
+| Page            | Node    | Holds                                                                                                                                                                  |
+| --------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Design System` | `0:1`   | Tokens and components, the Motion board (`172:18016`) and the sidebar motion spec (`169:14888`).                                                                       |
+| `Website v2`    | `139:5` | The approved app screens, every screen per role and state, each with an `Implementation Note` frame beside it where one exists.                                       |
+| `Website`       | `49:649` | The current build, and the `v2/Ask Mortar AI Modal` set (`171:15536`) in section `171:17734`.                                                                          |
+
+`Website v2` is the approved page. The track brief lists the node IDs to read.
+
+**Order of authority:** the Figma frame decides layout, content and states. `docs/DESIGN.md` decides tokens, rules and motion values. When they disagree, ask the owner.
+
+**Who reads Figma, and how:**
+
+- **The orchestrator and the review subagent** read it through the Figma MCP server (Claude Code plugin `figma@claude-plugins-official`, signed in through `/mcp`). Use `get_screenshot` for the picture, `get_design_context` and `get_metadata` for structure and values, and `get_variable_defs` for tokens. Always pass a node ID from the track brief.
+- **Workers never get Figma access.** AgentRun and fanout workers cannot open it. The orchestrator gives each worker a frame bundle in its brief: the frame screenshots as PNG files in the worker's workspace (downloaded from the `get_screenshot` URL), the frame's `get_design_context` output trimmed to that screen, the `Implementation Note` text, and the `docs/DESIGN.md` sections that apply. A brief without the screenshot and the node ID is incomplete.
+
+**Review against Figma:** the review subagent screenshots the built page from `bun run dev` at 1440 x 900 (and 1280 x 720 where a frame exists) for each role, puts it beside the Figma frame screenshot, and lists every difference in layout, copy, tokens, states and motion. A difference is fixed, or recorded in the pull request as intended.
 
 ## Rules For The Orchestrator
 
@@ -206,7 +228,7 @@ One fresh Claude Code subagent reviews each batch, on `claude-opus-5-5` at effor
 - **Scope it.** Give it the batch's diff, the tickets in the batch and their acceptance criteria. Do not ask for a review of the repository.
 - **Start it fresh.** A new subagent, not a fork of the orchestrator, and not the subagent that gave a second opinion on the same tickets. Give it the diff and the criteria, never your conclusion.
 - **Run one at a time.** If it has not reported after 40 minutes, stop it, take what it found, and finish the review yourself. Do not start it again on the same batch.
-- **What it checks:** each ticket's acceptance criteria against the diff, the rules in `REVIEW.md`, and a QA pass list the orchestrator then runs in the browser. Its report is input. The orchestrator verifies every finding before acting on it.
+- **What it checks:** each ticket's acceptance criteria against the diff, the rules in `REVIEW.md`, the built pages against their Figma frames as Figma Is The Source sets out, and a QA pass list the orchestrator then runs in the browser. Its report is input. The orchestrator verifies every finding before acting on it.
 
 OMP is not used in this pass: its credit balance does not cover it.
 
@@ -231,7 +253,7 @@ Clone https://github.com/TolongLabs/Mortar at commit <sha> on branch <branch>.
 <exact paths>
 
 ## Read first
-<area rule file, the files named in the ticket's Start At, the approved Figma frame as an attached image for UI>
+<area rule file, the files named in the ticket's Start At. For UI, the frame bundle from Figma Is The Source: the frame's node ID, its screenshot as a PNG file in the workspace, its trimmed design context, its Implementation Note text and the DESIGN.md sections that apply>
 
 ## Must stay true
 <the ticket's Must Not Change list>
