@@ -81,6 +81,7 @@ import { createMcpRoute, type McpOptions } from './mcp'
 import { modelTarget, type AiSettings } from './assistant/model'
 import { documentRoutes } from './documents/routes'
 import { createDocumentPipeline, canUndo as coreCanUndo } from './documents/pipeline'
+import { postSummary, summaryText, type PostSummaryOptions } from './summary'
 import {
   body,
   detectLanguage,
@@ -132,6 +133,9 @@ export interface AppOptions {
    * Without it the route answers 404.
    */
   mcp?: McpOptions | null
+  channelWebhookUrl?: string | null
+  channelTimeoutMs?: number
+  channelFetch?: PostSummaryOptions['fetchImpl']
   /**
    * The wall clock, used only for upload time, the 24 h Undo window and the 72 h
    * purge of unlinked documents. Never `simNow`, which keeps the reference date.
@@ -392,7 +396,7 @@ type Handler = (ctx: {
 }) => Promise<Response>
 
 export function createApp(options: AppOptions): App {
-  const { db, jev } = options
+  const { db, jev, channelWebhookUrl } = options
   const assistant = options.assistant
     ? createAssistant({ db, ...options.assistant })
     : createAssistant({ db, apiKey: null })
@@ -536,6 +540,7 @@ export function createApp(options: AppOptions): App {
           // and model it is. Never the key, and never the address.
           assistant: Boolean(aiTarget),
           aiProvider: aiTarget ? { name: aiTarget.provider, model: aiTarget.model } : null,
+          channelSummary: Boolean(channelWebhookUrl),
           jevAnswers,
           jevLastError: options.jevLastError?.() ?? null,
           commit: options.commit ?? null
@@ -1173,6 +1178,22 @@ export function createApp(options: AppOptions): App {
           db.forgetSnapshot()
         }
         return json({ ok: true })
+      }
+    ],
+    [
+      'POST',
+      '/api/admin/summary/send',
+      async ({ req, url, profile }) => {
+        if (!channelWebhookUrl) return error(404, `no route ${req.method} ${url.pathname}`)
+        if (profile.persona !== 'manager') return error(403, 'manager profile required')
+        const snapshot = scopeSnapshot(await db.snapshot(), profile)
+        const text = summaryText(snapshot)
+        const sent = await postSummary(channelWebhookUrl, text, {
+          timeoutMs: options.channelTimeoutMs,
+          fetchImpl: options.channelFetch
+        })
+        if (sent) return json({ sent: true })
+        return json({ sent: false, error: 'Could not post the weekly summary to the team channel. Try again.' })
       }
     ],
     [

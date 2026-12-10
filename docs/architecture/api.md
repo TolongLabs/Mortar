@@ -22,16 +22,16 @@ Booking-scoped endpoints evaluate `canAccessBooking` (`packages/core/src/profile
 
 ### Session and system
 
-| Method   | Path             | Who may call   | Request         | Response                                                                   |
-| -------- | ---------------- | -------------- | --------------- | -------------------------------------------------------------------------- |
-| `GET`    | `/api/session`   | Any caller     | None            | `{ profile, profiles }`                                                    |
-| `POST`   | `/api/session`   | Any caller     | `{ profileId }` | `{ profile }` and sets `mortar_session` cookie                             |
-| `DELETE` | `/api/session`   | Any caller     | None            | `204` empty body and clears `mortar_session` cookie                        |
-| `GET`    | `/api/health`    | Any caller     | None            | `{ ok, db, jev, assistant, aiProvider, jevAnswers, jevLastError, commit }` |
-| `GET`    | `/api/snapshot`  | Signed-in user | None            | `Snapshot` scoped to `profile`                                             |
-| `GET`    | `/api/settings`  | Signed-in user | None            | `{ settings }` (`ProjectSettings`)                                         |
-| `PUT`    | `/api/settings`  | Manager        | `{ settings }`  | `{ settings }`                                                             |
-| `GET`    | `/api/inventory` | Signed-in user | None            | `{ held: { project, unit }[] }`                                            |
+| Method   | Path             | Who may call   | Request         | Response                                                                                   |
+| -------- | ---------------- | -------------- | --------------- | ------------------------------------------------------------------------------------------ |
+| `GET`    | `/api/session`   | Any caller     | None            | `{ profile, profiles }`                                                                    |
+| `POST`   | `/api/session`   | Any caller     | `{ profileId }` | `{ profile }` and sets `mortar_session` cookie                                             |
+| `DELETE` | `/api/session`   | Any caller     | None            | `204` empty body and clears `mortar_session` cookie                                        |
+| `GET`    | `/api/health`    | Any caller     | None            | `{ ok, db, jev, assistant, aiProvider, channelSummary, jevAnswers, jevLastError, commit }` |
+| `GET`    | `/api/snapshot`  | Signed-in user | None            | `Snapshot` scoped to `profile`                                                             |
+| `GET`    | `/api/settings`  | Signed-in user | None            | `{ settings }` (`ProjectSettings`)                                                         |
+| `PUT`    | `/api/settings`  | Manager        | `{ settings }`  | `{ settings }`                                                                             |
+| `GET`    | `/api/inventory` | Signed-in user | None            | `{ held: { project, unit }[] }`                                                            |
 
 ### Assistant
 
@@ -76,6 +76,7 @@ Booking-scoped endpoints evaluate `canAccessBooking` (`packages/core/src/profile
 | ------ | ------------------------------ | ---------------------- | -------------------------------------- | ----------------------------- |
 | `POST` | `/api/admin/demo/add`          | Manager                | None                                   | `SimulationMeta`              |
 | `POST` | `/api/admin/demo/delete`       | Manager                | None                                   | `{ ok: true }`                |
+| `POST` | `/api/admin/summary/send`      | Manager                | None                                   | `{ sent: boolean, error? }`   |
 | `GET`  | `/api/renovation-packages`     | Signed-in user         | None                                   | `{ packages }`                |
 | `PUT`  | `/api/renovation-packages`     | Manager                | `{ packages: RenovationPackage[] }`    | `{ packages }`                |
 | `PUT`  | `/api/bookings/:id/renovation` | Sales Admin or Manager | `{ packageId: string \| null }`        | `{ id, renovationPackageId }` |
@@ -87,7 +88,7 @@ Booking-scoped endpoints evaluate `canAccessBooking` (`packages/core/src/profile
 
 ## Endpoint details
 
-- **`GET /api/health`**: `ok` and `db` report a live database ping (`false` on failure, alongside `jevAnswers: null`). `jev` reports whether a live Jev service (`TYPESAFE_API_KEY` or `JEV_PROXY_URL`) is wired; `assistant` reports whether `GEMINI_API_KEY` is set. `jevLastError` carries the message from the last failed live Jev proxy call (or `null`). `commit` is `RENDER_GIT_COMMIT` or `null` locally.
+- **`GET /api/health`**: `ok` and `db` report a live database ping (`false` on failure, alongside `jevAnswers: null`). `jev` reports whether a live Jev service (`TYPESAFE_API_KEY` or `JEV_PROXY_URL`) is wired; `assistant` reports whether `GEMINI_API_KEY` is set. `channelSummary` reports whether the weekly summary webhook is configured. `jevLastError` carries the message from the last failed live Jev proxy call (or `null`). `commit` is `RENDER_GIT_COMMIT` or `null` locally.
 - **`GET /api/snapshot`**: Assembles `bookings`, `applications`, `events`, `tasks`, `meta`, `forecastModel`, `projectSettings`, `units`, `messages`, `playbooks`, and the latest `extractions`, `signals`, and `nextActions` from `jev_answers`. Every snapshot Jev answer carries `source: 'cache'`; `next_action` and `signals` compare the current case hash against the stored `inputHash` and set `stale: true` on mismatch. `scopeSnapshot` (`packages/core/src/profiles.ts`) filters records for the signed-in profile and strips `bookingId` from units the viewer cannot open.
 - **`POST /api/assistant` and `POST /api/assistant/stream`**: Calls Google Gemini (`server/src/assistant/`) using the server's `profile.persona` (overriding any client-supplied persona) and five read-only tools (`find_bookings`, `get_case`, `get_my_queue`, `get_forecast_summary`, `search_playbooks`). Runs up to 4 tool rounds under one 30-second deadline (`ASSISTANT_TIMEOUT_MS`), fencing message bodies as untrusted data and stripping unverified booking citations. Accepts PNG, JPEG, or WebP images up to 4 MB. With no `GEMINI_API_KEY` both assistant routes return `503` with `fallback: true`; upstream failures return `503` on the JSON route and an error event inside the HTTP 200 SSE response on the streaming route, so the panel falls back to scripted `askBrain` answers.
 - **`POST /api/messages` and `POST /api/messages/:id/extract`**: `POST /api/messages` validates `sentAt` against the booking date and at most `CLOCK_SKEW_MS` (60 s) past `simNow(REFERENCE_DATE)` (clamping slight skew to `simNow`), inserts the message, runs live-first `jev.extract`, and inserts a provisional `CaseEvent` when proposed on an open booking. `POST /api/messages/:id/extract` re-runs `jev.extract` and swaps any pending proposal atomically via `db.replaceProposal`.
@@ -98,6 +99,7 @@ Booking-scoped endpoints evaluate `canAccessBooking` (`packages/core/src/profile
 - **`POST /api/documents` and `/api/documents/:id/*`**: `POST /api/documents` sniffs magic bytes (JPG, PNG, PDF, DOCX), verifies the file extension matches, purges expired unlinked uploads, deduplicates against already-linked accessible documents by SHA-256 (unless undone), stores metadata and bytes, and runs `createDocumentPipeline` (`auto`, `proposal`, or `no_match`). `GET /api/documents/:id/file` serves inline for PDF/JPEG/PNG and attachment for DOCX with `content-security-policy: sandbox` and `cache-control: private, no-store`. `POST /api/documents/:id/undo` reverts an auto-applied event to `superseded` within 24 hours.
 - **`POST /api/tasks` and `PATCH /api/tasks/:id`**: `POST /api/tasks` deduplicates equivalent open tasks; `managerFlaggedBy` requires Manager and validates `currentCaseAssignee` and `ballInCourt.nextMove` (`409` on change). `PATCH /api/tasks/:id` restricts status changes to the named owner or Manager (`403` otherwise); close-out with `result` or `followUpOn` requires `status: 'done'` and succeeds only once (`409` on `TaskClosedError`).
 - **`POST /api/admin/demo/add` and `POST /api/admin/demo/delete`**: Both require Manager and return `403` when `MORTAR_DEMO_RESET` is `off`, `false`, `0`, or `no`. `add` inserts the canonical 140 generated bookings, 8 stories, playbooks, and precomputed Jev cache (`409` if an open visitor booking holds a story unit). `delete` removes seed rows, records attached to demo bookings regardless of their own provenance, associated reviews and Jev answers, and demo `meta` keys; visitor bookings and their records remain.
+- **`POST /api/admin/summary/send`** posts the plain-text weekly summary to the server-configured webhook. It returns `404` when the webhook is unset and `200` with `sent: false` and a retry message when delivery fails.
 - **`GET /api/renovation-packages`, `PUT /api/renovation-packages`, and `PUT /api/bookings/:id/renovation`**: List renovation packages, replace the Manager-configured package catalog, or assign a package (or `null`) to a booking.
 - **`GET /api/layouts`, `PUT /api/layouts/mapping`, `POST /api/layouts/site-plan`, `POST /api/layouts/:name/plan`, and `GET /api/layouts/unit/:unit`**: Read and manage parsed CAD DXF floor plans, block/unit mapping rules, and site-plan unit assignments, and resolve a unit's layout (`resolveLayout`).
 
