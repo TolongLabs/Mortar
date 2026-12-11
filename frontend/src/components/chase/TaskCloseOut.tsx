@@ -65,7 +65,9 @@ export function TaskCloseOut({
       onKeyDown={escape}
       aria-label={formLabel}
       className={
-        embedded ? 'flex flex-col gap-3' : 'mt-2 flex flex-col gap-3 rounded-md border border-border bg-muted p-3'
+        embedded
+          ? 'flex flex-col gap-3'
+          : 'mt-2 flex flex-col gap-3 rounded-v2-md border border-v2-hairline bg-v2-surface-muted p-3'
       }
     >
       <div className="flex flex-col gap-1.5">

@@ -92,7 +92,7 @@ describe('CaseDetails', () => {
   it('says when the buyer has never messaged, inside the same card', () => {
     render(details('low'))
     expect(screen.getByText('No Buyer Messages Have Arrived Yet.')).toBeTruthy()
-    expect(document.querySelectorAll('.shadow-card').length).toBe(1)
+    expect(document.querySelectorAll('.shadow-v2-card').length).toBe(1)
   })
 })
 
