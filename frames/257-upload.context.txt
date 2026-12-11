@@ -1,0 +1,11 @@
+Upload Document, Sales Admin (Figma 148:28141). Distilled by orchestrator B. Tokens and type as 257-bookings.context.txt.
+1. Hero (HeroCard, Compact, image "intake", numeral "00", title "Upload Document"). Meta line: "Mortar reads it and, when the match is clear, updates the booking for you."
+   Stat: "1" / "waiting for your check" (documents whose reading waits for a person). No action.
+2. Two columns. Left: the drop zone card (white, dashed border border/strong, radius lg): a 48px tinted square with an upload icon, title "Drop A File Here, Or Pick One" (17px medium),
+   muted line "PDF, JPG, PNG Or Word (.docx). Up to 15 MB.", then the accent pill "Choose A File", ghost "Paste A Message Instead" (clipboard icon), ghost "Take A Photo",
+   and a muted line with a lock icon "Matching only searches bookings you can open."
+   Right: card "What Mortar Reads": rows of icon + document name and, right-aligned muted, what it records:
+   Bank Approval Letter / Loan Approved; SPA Appointment Letter / SPA Appointment Set; Signed SPA / SPA Signed; Loan Agreement / Loan Agreement Signed;
+   Payslip, EPF Or Employment Letter / Documents Received. Then a serif paragraph: "Clear matches update the booking. Anything Mortar is unsure of waits for your check."
+3. Card "Recent Uploads" with "View All" link right: columns select, File (file icon + name), Booking (mono unit + buyer, or "No Booking Matched"), Read As, Outcome (pills:
+   "Updated Automatically" positive, "Needs Your Check" warning, "Could Not Match" neutral), When ("Today 9:12").

@@ -1,0 +1,9 @@
+Add Bookings, Sales Admin (Figma 148:28305). Distilled by orchestrator B. Tokens and type as 257-bookings.context.txt.
+1. Hero (HeroCard, Compact, image "intake", numeral "00", title "Add Bookings"). Meta: "Bring existing bookings in from a sheet, or type them in." No stats, no action.
+2. Two columns. Left: a segmented tab pill "Upload A Sheet | Type Bookings In" (selected tab white), under it the drop zone card (dashed, as Upload Document):
+   upload icon square, "Drop The Booking Sheet", muted "XLSX Or CSV, Up To 10 MB", accent "Choose A File", ghost "Download The Excel Template" (download icon), ghost "Or The CSV Version",
+   lock line "You review every row before anything is added."
+   Right: card "What The Sheet Needs": two columns of check-icon items Unit, Buyer Name, IC Number, Phone / Price, Booking Date, Gross Monthly Income;
+   muted "Optional: Monthly Commitments, Properties Owned, Project, Sales Agent And Solicitor."; a divider; "Booking Settings" with an "Edit" ghost link;
+   rows "Project  Aster Heights", "Default Law Firm  Teh & Partners".
+3. Card "Recent Imports": columns select, File, Rows Added ("6 Of 8"), Added By (avatar + name), When, Status (pills "Added" positive, "Partly Added" warning, "Undone" neutral).
