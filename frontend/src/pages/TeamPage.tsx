@@ -1,70 +1,29 @@
 /**
  * Team (`/team`, Manager only): who owns each booking's follow-up, desk by desk.
  *
- * Four figures open the page, each a way into the view behind its number. The
- * desks table follows: one row per staff profile, most overdue first, counting
- * the open bookings whose next move sits with that person by the same rule the
- * Manager's follow-ups use (`currentCaseAssignee`). A row opens Bookings
- * narrowed to those bookings. It replaces the old `/manager` page, which
- * redirects here.
+ * The hero carries the open bookings and overdue cases figures and the way to
+ * request a follow-up on a stalled booking. The desks table follows: one row
+ * per staff profile, most overdue first, counting the open bookings whose next
+ * move sits with that person by the same rule the Manager's follow-ups use
+ * (`currentCaseAssignee`). A row opens Bookings narrowed to those bookings. It
+ * replaces the old `/manager` page, which redirects here.
  *
  * Money beside a name is the full booking price of the stalled cases that
- * person follows up, never a loss: the definition is one hover away wherever
- * the two meet, because the follow-up owner owns the chase, not the delay.
+ * person follows up, never a loss: the definition sits beside the section
+ * title, because the follow-up owner owns the chase, not the delay.
  */
 
 import { useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ChevronRight, SearchX } from 'lucide-react'
-import { forecast, teamSummary, type TeamRow } from '@mortar/core'
-import { formatRm, formatRmCompact } from '@/components/case'
-import { EYEBROW, STALLED_VALUE_DEFINITION } from '@/components/chase/TodayRail'
-import { PageContainer } from '@/components/layout/PageContainer'
-import { PageHeaderCard } from '@/components/layout/PageHeaderCard'
+import { teamSummary, type TeamRow } from '@mortar/core'
+import { formatRmCompact } from '@/components/case'
 import { DESK_OF_PERSONA, ProfileAvatar, RoleLabel } from '@/components/people/RoleLabel'
-import { EmptyState } from '@/components/ui/EmptyState'
-import { InfoTooltip } from '@/components/ui/InfoTooltip'
 import { RefreshErrorBanner } from '@/components/ui/RefreshErrorBanner'
 import { Skeleton } from '@/components/ui/skeleton'
+import { CARD, SMALL_SECONDARY, StatusPill, WidgetCard } from '@/components/v2/Card'
+import { HeroCard } from '@/components/v2/HeroCard'
 import { useCases, useSnapshot } from '@/lib/data'
 import { cn } from '@/lib/utils'
-
-const CARD = 'rounded-md border border-card-border bg-card shadow-card'
-
-function Figure({
-  label,
-  value,
-  to,
-  exact,
-  alert
-}: {
-  label: string
-  value: string
-  to: string
-  exact?: string
-  alert?: boolean
-}) {
-  return (
-    <Link
-      to={to}
-      className={cn(
-        CARD,
-        'flex flex-col gap-1 p-4 outline-none transition-[box-shadow,transform] duration-[160ms] ease-[var(--ease-out)] hover:-translate-y-px hover:shadow-card-hover focus-visible:ring-2 focus-visible:ring-ring'
-      )}
-    >
-      <span className={EYEBROW}>{label}</span>
-      <span
-        title={exact}
-        className={cn(
-          'text-[30px] font-semibold leading-9 tracking-[-0.03em] tabular-nums',
-          alert ? 'text-status-danger-fg' : 'text-foreground'
-        )}
-      >
-        {value}
-      </span>
-    </Link>
-  )
-}
 
 function longestWait(row: TeamRow): string {
   if (!row.longestWait) return '—'
@@ -72,183 +31,140 @@ function longestWait(row: TeamRow): string {
   return `${elapsed} ${unit === 'working days' ? 'Working Days' : elapsed === 1 ? 'Day' : 'Days'}`
 }
 
-/** The row's bookings as a bar: stalled first, then moving, scaled to the busiest person. */
-function WaitingBar({ row, scale }: { row: TeamRow; scale: number }) {
-  const width = (n: number) => `${scale > 0 ? (n / scale) * 100 : 0}%`
-  return (
-    <span aria-hidden="true" className="flex h-2 w-[120px] overflow-hidden rounded-sm bg-muted">
-      <span className="h-full bg-status-danger" style={{ width: width(row.stalled) }} />
-      <span className="h-full bg-muted-foreground/45" style={{ width: width(row.waiting - row.stalled) }} />
-    </span>
-  )
-}
+const HEADER = 'px-4 py-3 text-[12px] font-medium leading-4 text-v2-text-muted'
+const CELL = 'px-4 text-[15px] leading-[22px] text-v2-text'
 
 export function TeamPage() {
   const { snapshot, loading, error, refresh } = useSnapshot()
   const cases = useCases()
   const navigate = useNavigate()
   const team = useMemo(() => (snapshot ? teamSummary(snapshot, cases) : null), [snapshot, cases])
-  const outlook = useMemo(
-    () =>
-      snapshot
-        ? forecast(snapshot, snapshot.meta.referenceDate, { seed: snapshot.meta.seed, model: snapshot.forecastModel })
-        : null,
-    [snapshot]
-  )
-  const scale = Math.max(0, ...(team?.rows.map((r) => r.waiting) ?? []))
+  const failed = Boolean(error && !snapshot)
 
   return (
-    <PageContainer>
-      <PageHeaderCard tourTarget="team-header">
-        <h1 className="text-[32px] font-semibold leading-[1.16] tracking-[-0.02em] text-foreground">Team</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Who Owns Each Booking’s Follow-Up, Desk By Desk</p>
-      </PageHeaderCard>
+    <div className="flex min-w-0 flex-col gap-8 p-2 font-v2-sans text-v2-text">
+      <div data-tour="team-header" className="shrink-0">
+        <HeroCard
+          image="team"
+          numeral="02"
+          title="Team"
+          meta="Who Owns Each Follow-Up, Desk By Desk"
+          stats={
+            team
+              ? [
+                  { value: String(team.openBookings), label: 'open bookings' },
+                  { value: String(team.overdue), label: 'overdue cases' }
+                ]
+              : []
+          }
+          action={team ? { label: 'Request Follow-Up', to: '/bookings?stalled=1' } : undefined}
+          className="max-sm:[&_dl]:hidden max-sm:[&_h1]:text-[42px]"
+        />
+      </div>
 
-      {error && !snapshot ? (
-        <div className="mt-4">
-          <EmptyState icon={SearchX} title="Could Not Load The Team" description={error} />
-        </div>
-      ) : !team || !outlook ? (
-        loading ? (
-          <div className="mt-7 grid grid-cols-2 gap-4 lg:grid-cols-4">
-            {[0, 1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-24" />
-            ))}
-          </div>
-        ) : null
-      ) : (
-        <>
-          {error ? <RefreshErrorBanner onRetry={() => void refresh()} /> : null}
-          <div className="mt-7 grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <Figure label="Open Bookings" value={String(team.openBookings)} to="/bookings" />
-            <Figure label="Overdue Cases" value={String(team.overdue)} to="/chase" alert={team.overdue > 0} />
-            <Figure
-              label="Stalled Booking Value"
-              value={formatRmCompact(team.valueAtRisk)}
-              exact={formatRm(team.valueAtRisk)}
-              to="/bookings?stalled=1"
-            />
-            <Figure
-              label={`Estimated SPAs By Booking Day ${outlook.horizonDays}`}
-              value={outlook.support === 'supported' ? String(Math.round(outlook.expectedSignings)) : 'Unavailable'}
-              exact={outlook.support === 'supported' ? outlook.expectedSignings.toFixed(1) : undefined}
-              to="/forecast"
-            />
-          </div>
-          <p className="mt-3 text-[13px] text-muted-foreground">
-            Stalled Booking Value Is Full Booking Prices, Not A Loss Estimate. The Named Person Owns The Chase, Not
-            Necessarily The Delay.
-          </p>
-
-          <div className="mb-3 mt-9 flex flex-wrap items-center justify-between gap-3">
-            <h2 className={cn(EYEBROW, 'flex items-center gap-1')}>
-              Desks
-              <InfoTooltip text="Open Bookings Whose Next Move Each Person Owns, Most Overdue First." />
-            </h2>
-            <div className="flex items-center gap-4 text-[13px] text-muted-foreground">
-              <span className="flex items-center gap-1.5">
-                <span aria-hidden="true" className="size-2.5 rounded-[2px] bg-status-danger" />
-                Stalled
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span aria-hidden="true" className="size-2.5 rounded-[2px] bg-muted-foreground/45" />
-                Moving
-              </span>
+      <section aria-label="Desk By Desk" className="flex flex-col gap-4 px-2 pb-10 lg:px-6">
+        {failed ? (
+          <WidgetCard title="Team" bodyClassName="flex flex-col items-center gap-3 pb-6 text-center">
+            <StatusPill tone="danger">Could Not Load</StatusPill>
+            <p className="text-[17px] font-medium text-v2-text">Could Not Load The Team</p>
+            <p className="max-w-sm text-[15px] leading-[22px] text-v2-text-secondary">{error}</p>
+            <button type="button" className={SMALL_SECONDARY} onClick={() => void refresh()}>
+              Try Again
+            </button>
+          </WidgetCard>
+        ) : !team ? (
+          loading ? (
+            <div aria-busy="true" className={cn(CARD, 'flex flex-col gap-3 p-4 sm:p-6')}>
+              <span className="sr-only">Loading The Team</span>
+              {[0, 1, 2, 3].map((i) => (
+                <Skeleton key={i} className="h-[72px] bg-v2-hover motion-reduce:animate-none" />
+              ))}
             </div>
-          </div>
+          ) : null
+        ) : (
+          <>
+            {error ? <RefreshErrorBanner onRetry={() => void refresh()} /> : null}
 
-          <div className={cn(CARD, 'overflow-x-auto')}>
-            <table
-              className="w-full min-w-[900px] border-collapse text-sm"
-              aria-label="Bookings each person follows up"
-            >
-              <thead>
-                <tr className="h-10 border-b border-border text-left">
-                  <th scope="col" className={cn(EYEBROW, 'px-4 font-semibold')}>
-                    Person
-                  </th>
-                  <th scope="col" className={cn(EYEBROW, 'px-4 font-semibold')}>
-                    Follow-Up Owner
-                  </th>
-                  {['Stalled', 'Overdue', 'Longest Wait', 'Stalled Booking Value', 'Open Tasks'].map((h) => (
-                    <th key={h} scope="col" className={cn(EYEBROW, 'px-4 text-right font-semibold')}>
-                      {h}
-                      {h === 'Stalled Booking Value' ? <InfoTooltip text={STALLED_VALUE_DEFINITION} /> : null}
-                    </th>
-                  ))}
-                  <th scope="col" className="w-10">
-                    <span className="sr-only">Open</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {team.rows.map((row) => {
-                  const to = `/bookings?waitingOn=${encodeURIComponent(row.profileId)}`
-                  const desk = DESK_OF_PERSONA[row.persona]
-                  return (
-                    <tr
-                      key={row.profileId}
-                      data-testid={`team-row-${row.profileId}`}
-                      onClick={() => navigate(to)}
-                      className="h-16 cursor-pointer border-b border-border transition-colors duration-[var(--motion-fast)] last:border-b-0 hover:bg-accent"
-                    >
-                      <td className="px-4">
-                        <span className="flex min-w-0 items-center gap-3">
-                          <ProfileAvatar desk={desk} size={32} />
-                          <span className="flex min-w-0 flex-col items-start gap-1">
-                            <Link
-                              to={to}
-                              onClick={(e) => e.stopPropagation()}
-                              className="truncate font-medium text-foreground underline-offset-4 hover:underline"
-                            >
-                              {row.name}
-                            </Link>
-                            <span className="flex items-center gap-2">
-                              <RoleLabel desk={desk} />
-                              {row.owned !== null ? (
-                                <span className="text-xs text-muted-foreground">Owns {row.owned} Bookings</span>
-                              ) : null}
-                            </span>
-                          </span>
-                        </span>
-                      </td>
-                      <td className="px-4">
-                        <span className="flex items-center gap-3">
-                          <span className="w-7 text-right font-medium tabular-nums">{row.waiting}</span>
-                          <WaitingBar row={row} scale={scale} />
-                        </span>
-                      </td>
-                      <td className="px-4 text-right tabular-nums">{row.stalled}</td>
-                      <td
-                        className={cn(
-                          'px-4 text-right tabular-nums',
-                          row.overdue > 0 && 'font-semibold text-status-danger-fg'
-                        )}
-                      >
-                        {row.overdue}
-                      </td>
-                      <td className="px-4 text-right tabular-nums">{longestWait(row)}</td>
-                      <td className="px-4 text-right tabular-nums" title={formatRm(row.valueAtRisk)}>
-                        {formatRmCompact(row.valueAtRisk)}
-                      </td>
-                      <td className="px-4 text-right tabular-nums">{row.openTasks}</td>
-                      <td className="pr-4 text-right">
-                        <ChevronRight aria-hidden="true" className="ml-auto size-4 text-muted-foreground" />
-                      </td>
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <h2 className="text-[34px] font-normal leading-10 tracking-[-0.04em] text-v2-text">Desk By Desk</h2>
+              <p className="w-full max-w-[420px] text-[15px] leading-[22px] text-v2-text-secondary">
+                The named person owns the chase, not necessarily the delay. Stalled value is the full booking price, not
+                a loss estimate.
+              </p>
+            </div>
+
+            {team.rows.length === 0 ? (
+              <WidgetCard title="Desks" bodyClassName="flex flex-col items-center gap-3 pb-6 text-center">
+                <p className="text-[17px] font-medium text-v2-text">No Desks To Show</p>
+                <p className="max-w-sm text-[15px] leading-[22px] text-v2-text-secondary">
+                  No Open Bookings Are Waiting On Anyone Right Now.
+                </p>
+              </WidgetCard>
+            ) : (
+              <div className={cn(CARD, 'overflow-x-auto p-4 sm:p-6')}>
+                <table
+                  className="w-full min-w-[820px] border-collapse font-v2-sans text-v2-text"
+                  aria-label="Bookings each person follows up"
+                >
+                  <thead>
+                    <tr className="border-b border-v2-hairline text-left">
+                      <th scope="col" className={HEADER}>
+                        Person
+                      </th>
+                      {['Stalled', 'Overdue', 'Longest Wait', 'Stalled Booking Value', 'Open Tasks'].map((h) => (
+                        <th key={h} scope="col" className={cn(HEADER, 'text-right')}>
+                          {h}
+                        </th>
+                      ))}
                     </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-          {team.unassigned > 0 ? (
-            <p className="mt-3 text-[13px] text-muted-foreground">
-              {team.unassigned} Other Open {team.unassigned === 1 ? 'Booking Has' : 'Bookings Have'} No Move Waiting On
-              Anyone Right Now.
-            </p>
-          ) : null}
-        </>
-      )}
-    </PageContainer>
+                  </thead>
+                  <tbody>
+                    {team.rows.map((row) => {
+                      const to = `/bookings?waitingOn=${encodeURIComponent(row.profileId)}`
+                      const desk = DESK_OF_PERSONA[row.persona]
+                      return (
+                        <tr
+                          key={row.profileId}
+                          data-testid={`team-row-${row.profileId}`}
+                          onClick={() => navigate(to)}
+                          className="h-[72px] cursor-pointer border-b border-v2-hairline transition-colors duration-[var(--motion-fast)] last:border-b-0 hover:bg-v2-hover motion-reduce:transition-none"
+                        >
+                          <td className={cn(CELL, 'py-3')}>
+                            <span className="flex min-w-0 items-center gap-3">
+                              <ProfileAvatar desk={desk} size={36} />
+                              <span className="flex min-w-0 flex-col items-start gap-1">
+                                <Link
+                                  to={to}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="truncate rounded-v2-xs font-medium text-v2-text underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-v2-focus"
+                                >
+                                  {row.name}
+                                </Link>
+                                <RoleLabel desk={desk} />
+                              </span>
+                            </span>
+                          </td>
+                          <td className={cn(CELL, 'text-right tabular-nums')}>{row.stalled}</td>
+                          <td className={cn(CELL, 'text-right tabular-nums')}>{row.overdue}</td>
+                          <td className={cn(CELL, 'whitespace-nowrap text-right tabular-nums')}>{longestWait(row)}</td>
+                          <td className={cn(CELL, 'text-right tabular-nums')}>{formatRmCompact(row.valueAtRisk)}</td>
+                          <td className={cn(CELL, 'text-right tabular-nums')}>{row.openTasks}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {team.unassigned > 0 ? (
+              <p className="text-[13px] leading-[18px] text-v2-text-muted">
+                {team.unassigned} Other Open {team.unassigned === 1 ? 'Booking Has' : 'Bookings Have'} No Move Waiting
+                On Anyone Right Now.
+              </p>
+            ) : null}
+          </>
+        )}
+      </section>
+    </div>
   )
 }
