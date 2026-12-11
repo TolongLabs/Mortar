@@ -53,7 +53,7 @@ const fakeDb = {
   }
 }
 
-function makeApp(options: Pick<AppOptions, 'channelWebhookUrl' | 'channelFetch' | 'channelTimeoutMs'> = {}) {
+function makeApp(options: Pick<AppOptions, 'channelWebhookUrl' | 'channelFetch' | 'channelTimeoutMs' | 'now'> = {}) {
   return createApp({
     db: fakeDb as unknown as AppOptions['db'],
     jev: {} as AppOptions['jev'],
@@ -101,12 +101,18 @@ test('the send route answers 404 when the webhook is unset', async () => {
   expect(await res?.json()).toEqual({ error: `no route POST ${SEND_PATH}` })
 })
 
-test('sales cannot send a summary', async () => {
+test('a Sales Admin cannot send a summary or start the cooldown', async () => {
   const channelFetch = mock(async () => new Response(null, { status: 204 }))
-  const res = await send(makeApp({ channelWebhookUrl: WEBHOOK_URL, channelFetch }), 'sales-nurul-aina')
+  const app = makeApp({ channelWebhookUrl: WEBHOOK_URL, channelFetch })
+  const res = await send(app, 'sales-nurul-aina')
   expect(res?.status).toBe(403)
   expect(await res?.json()).toEqual({ error: 'manager profile required' })
   expect(channelFetch).not.toHaveBeenCalled()
+
+  const managerResponse = await send(app)
+  expect(managerResponse?.status).toBe(200)
+  expect(await managerResponse?.json()).toEqual({ sent: true })
+  expect(channelFetch).toHaveBeenCalledTimes(1)
 })
 
 test('the Manager posts one plain-text summary without buyer details', async () => {
@@ -135,6 +141,47 @@ test('the Manager posts one plain-text summary without buyer details', async () 
     for (const detail of [buyer.name, buyer.ic, buyer.phone]) {
       expect(payload.text).not.toContain(detail)
     }
+  }
+})
+
+test('a Manager can send again exactly one minute after a post', async () => {
+  let nowMs = Date.parse('2026-09-18T00:00:00Z')
+  const channelFetch = mock(async () => new Response(null, { status: 204 }))
+  const app = makeApp({ channelWebhookUrl: WEBHOOK_URL, channelFetch, now: () => new Date(nowMs) })
+
+  const first = await send(app)
+  expect(first?.status).toBe(200)
+  expect(await first?.json()).toEqual({ sent: true })
+
+  nowMs += 59_999
+  const blocked = await send(app)
+  expect(blocked?.status).toBe(429)
+  expect(blocked?.headers.get('retry-after')).toBe('1')
+  expect(typeof ((await blocked?.json()) as { error?: unknown }).error).toBe('string')
+  expect(channelFetch).toHaveBeenCalledTimes(1)
+
+  nowMs += 1
+  const next = await send(app)
+  expect(next?.status).toBe(200)
+  expect(await next?.json()).toEqual({ sent: true })
+  expect(channelFetch).toHaveBeenCalledTimes(2)
+})
+
+test('a failed post starts the cooldown', async () => {
+  const channelFetch = mock(async () => new Response(null, { status: 500 }))
+  const app = makeApp({ channelWebhookUrl: WEBHOOK_URL, channelFetch, now: () => new Date('2026-09-18T00:00:00Z') })
+  const log = spyOn(console, 'error').mockImplementation(() => undefined)
+  try {
+    const failed = await send(app)
+    expect(failed?.status).toBe(200)
+    expect(await failed?.json()).toEqual(FAILED)
+
+    const blocked = await send(app)
+    expect(blocked?.status).toBe(429)
+    expect(blocked?.headers.get('retry-after')).toBe('60')
+    expect(channelFetch).toHaveBeenCalledTimes(1)
+  } finally {
+    log.mockRestore()
   }
 })
 

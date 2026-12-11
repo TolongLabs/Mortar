@@ -57,5 +57,5 @@ Because `addDemoData` is idempotent and exits early when `demo_seed` rows alread
 ## What never to point at production
 
 - **`TEST_DATABASE_URL`:** Database integration tests (`server/db/__tests__/integration.test.ts` and `server/src/documents/__tests__/`) write and delete test rows. Always point `TEST_DATABASE_URL` at a dedicated test database (`mortar-test` on Neon or a local Postgres 17 container), never the production database.
-- **`bun run db:reset`:** Loads `.env` and runs `addDemoData` against `DATABASE_URL`. Never run it with `.env` pointing at production when real data is stored there.
+- **`bun run db:reset`:** Loads `.env` and runs `resetDemoData` against `DATABASE_URL`: Delete Demo Data, then Add Demo Data. It refuses to run when `MORTAR_DEMO_RESET` is `off`. If a visitor booking holds a story unit, Add Demo Data stops after the delete and the database has no demo rows until the clash is cleared. Never run it with `.env` pointing at production when real data is stored there.
 - **Demo video recording (`scripts/demo/record.mjs`):** Creates tasks, confirms Jev proposals, and posts messages during capture. Always target an explicit disposable deployment (`DEMO_WEB`), never the live demo used by others.
