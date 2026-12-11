@@ -190,6 +190,23 @@ describe('/api/mcp', () => {
     }
   })
 
+  test('accepts sixty tools/list requests and rate-limits the next one', async () => {
+    const app = makeApp(asProfile('manager'))
+    for (let i = 0; i < 60; i += 1) expect((await rpc(app, 'tools/list')).status).toBe(200)
+    const limited = await rpc(app, 'tools/list')
+    expect(limited.status).toBe(429)
+    expect(limited.text).toBe('{"error":"Too Many Questions At Once. Wait A Moment And Try Again."}')
+  })
+
+  test('rate-limits requests with a wrong token before checking it', async () => {
+    const app = makeApp(asProfile('manager'))
+    const wrongToken = 'wrong-token-0123456789abcdefghijklmn'
+    for (let i = 0; i < 60; i += 1) expect((await rpc(app, 'tools/list', {}, wrongToken)).status).toBe(401)
+    const limited = await rpc(app, 'tools/list', {}, wrongToken)
+    expect(limited.status).toBe(429)
+    expect(limited.headers.get('www-authenticate')).toBeNull()
+  })
+
   const toolParams = { name: 'find_bookings', arguments: {} }
 
   test('accepts eight tool calls and rate-limits the ninth', async () => {

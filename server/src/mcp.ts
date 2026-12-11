@@ -22,6 +22,9 @@ import { error } from './util'
 export const MIN_MCP_TOKEN_CHARS = 32
 /** Tool arguments are a few short fields; nothing near this is legitimate. */
 export const MAX_MCP_BODY_BYTES = 64 * 1024
+/** All requests from one address share this limit before authentication. */
+const MCP_REQUESTS_PER_MINUTE = 60
+const MINUTE_MS = 60_000
 
 export interface McpOptions {
   /** From `MORTAR_MCP_TOKEN`. */
@@ -142,19 +145,35 @@ async function countToolCalls(req: Request): Promise<number> {
  */
 export function createMcpRoute(db: Database, options: McpOptions): (req: Request) => Promise<Response> {
   const limiter = new RateLimiter()
+  const requestHits = new Map<string, number[]>()
   // The handler reads the body under this bound itself, chunked bodies included.
   const handler = createMcpHandler(() => serverFor(options.profile, db), {
     maxRequestBodySize: MAX_MCP_BODY_BYTES,
     onerror: (e) => console.error('mcp:', e.message)
   })
   return async (req) => {
+    const ip = clientIp(req)
+    const now = performance.now()
+    const cutoff = now - MINUTE_MS
+    for (const [address, times] of requestHits) {
+      if (times[times.length - 1]! > cutoff) break
+      requestHits.delete(address)
+    }
+    const recent = (requestHits.get(ip) ?? []).filter((at) => at > cutoff)
+    if (recent.length >= MCP_REQUESTS_PER_MINUTE) {
+      return error(429, 'Too Many Questions At Once. Wait A Moment And Try Again.')
+    }
+    recent.push(now)
+    // Move this address to the end so expiry can stop at the first active address.
+    requestHits.delete(ip)
+    requestHits.set(ip, recent)
+
     if (!hasToken(req, options.token)) {
       return Response.json({ error: 'unauthorized' }, { status: 401, headers: { 'www-authenticate': 'Bearer' } })
     }
     // A browser page on another site may not drive this endpoint, even with a token.
     const origin = req.headers.get('origin')
     if (origin && originHost(origin) !== new URL(req.url).host) return error(403, 'origin not allowed')
-    const ip = clientIp(req)
     const calls = await countToolCalls(req)
     for (let i = 0; i < calls; i += 1) {
       const limited = limiter.check(ip)
