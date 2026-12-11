@@ -442,7 +442,7 @@ function dbWithProposals() {
     }),
     event(WITH_BANK.id, 'loan_approved', '2026-09-15T10:00:00+08:00', {
       applicationId: APPLICATIONS[1]!.id,
-      status: 'provisional',
+      status: 'disputed',
       verifiedBy: null
     })
   ]

@@ -417,7 +417,7 @@ export async function runTool(name: string, args: ToolInput, profile: StaffProfi
       )
       const deskBookingIds = new Set(deskCases.map((c) => c.bookingId))
       const proposals = snapshot.events
-        .filter((e) => e.status === 'provisional' && deskBookingIds.has(e.bookingId))
+        .filter((e) => (e.status === 'provisional' || e.status === 'disputed') && deskBookingIds.has(e.bookingId))
         .sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt))
       const lines = [
         `The ${desk.replace('-', ' ')} desk owns ${stalled.length} stalled booking(s) and has ${tasks.length} open task(s).`,
