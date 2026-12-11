@@ -78,20 +78,20 @@ Contents:
 
 ## Decisions
 
-| Question        | Decision                                                                                                                                                                                                                                            |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Look            | Soft Ledger: calm neutral greys, near-borderless white cards with whisper shadows, big tight light-weight titles and figures, and colour that comes mainly from each page's hero image.                                                             |
-| Accent          | Coral `#FD754D` is the single accent (the Accent button, the active nav icon, selected bars). Lavender marks Mortar AI and selection. An ink pill is Primary. Red stays for danger.                                                                 |
-| Type            | Inter for the interface, Newsreader serif for one-line explanations and Mortar AI's voice, Geist Mono for unit codes and booking IDs. No fourth family in the app.                                                                                  |
-| Materials       | A plain canvas. Two opaque porcelain shells (sidebar and content) with `radius/xl`. Opaque white cards with `v2/Shadow/Card` and no outline. Glass only for things that float over content. Menus, dialogs and the Ask Mortar AI modal stay opaque. |
-| Window          | The window never scrolls at any size or ratio. Only the inside of the content shell scrolls.                                                                                                                                                        |
-| Pages           | Every page opens with a Hero Card holding a generated image, a page numeral, the title and up to three stats. Overview is every role's home and a bento that never scrolls.                                                                         |
-| Overlays        | Modals dim 35% and blur 6 px. The Add menu and profile menu dim 8% and blur 10 px, like an iOS long-press menu. Other popovers have no scrim.                                                                                                       |
-| Native controls | None. Select, date picker, menu, tooltip, file drop, checkbox and scrollbar are Mortar components (Radix/shadcn restyled). No alert, confirm or prompt.                                                                                             |
-| Modes           | Light and dark from one token set (the `v2 Color` collection has Light and Dark modes).                                                                                                                                                             |
-| Icons           | Lucide (`lucide-react`), 20 px frame, stroke 2 at 24, coloured like adjacent text.                                                                                                                                                                  |
-| Motion          | Short, functional and interruptible. Animate position, size, opacity and colour only. Reduced motion turns every move into a fade.                                                                                                                  |
-| Public pages    | The landing, FAQ and sign-in are not part of v2 and keep their own section and values.                                                                                                                                                              |
+| Question        | Decision                                                                                                                                                                                                                                                               |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Look            | Soft Ledger: calm neutral greys, near-borderless white cards with whisper shadows, big tight light-weight titles and figures, and colour that comes mainly from each page's hero image.                                                                                |
+| Accent          | Coral `#FD754D` is the single accent (the Accent button, the active nav icon, selected bars). Lavender marks Mortar AI and selection. An ink pill is Primary. Red stays for danger.                                                                                    |
+| Type            | Inter for the interface, Newsreader serif for one-line explanations and Mortar AI's voice, Geist Mono for unit codes and booking IDs. No fourth family in the app.                                                                                                     |
+| Materials       | A plain canvas. Two opaque porcelain shells (sidebar and content) with `radius/xl`. Opaque white cards with `v2/Shadow/Card` and a 1 px `border/hairline` edge. Glass only for things that float over content. Menus, dialogs and the Ask Mortar AI modal stay opaque. |
+| Window          | The window never scrolls at any size or ratio. Only the inside of the content shell scrolls.                                                                                                                                                                           |
+| Pages           | Every page opens with a Hero Card holding a generated image, a page numeral, the title and up to three stats. Overview is every role's home and a bento that never scrolls.                                                                                            |
+| Overlays        | Modals dim 35% and blur 6 px. The Add menu and profile menu dim 8% and blur 10 px, like an iOS long-press menu. Other popovers have no scrim.                                                                                                                          |
+| Native controls | None. Select, date picker, menu, tooltip, file drop, checkbox and scrollbar are Mortar components (Radix/shadcn restyled). No alert, confirm or prompt.                                                                                                                |
+| Modes           | Light and dark from one token set (the `v2 Color` collection has Light and Dark modes).                                                                                                                                                                                |
+| Icons           | Lucide (`lucide-react`), 20 px frame, stroke 2 at 24, coloured like adjacent text.                                                                                                                                                                                     |
+| Motion          | Short, functional and interruptible. Animate position, size, opacity and colour only. Reduced motion turns every move into a fade.                                                                                                                                     |
+| Public pages    | The landing, FAQ and sign-in are not part of v2 and keep their own section and values.                                                                                                                                                                                 |
 
 The app shell has no gradient except the hero image scrim. Tokens kept in Figma but unused by screens: `bg/canvas-start` and `bg/canvas-end` (equal to `bg/canvas`), `glass/panel`, `glass/sidebar`, `v2/Glass/Panel`, `v2/Grain/Canvas` and `v2/Canvas/Light`. Components not used by screens: `v2/Scrim (DEPRECATED)`, `v2/Page Header (DEPRECATED)`, `v2/Ask Mortar AI Panel (DEPRECATED)`, `v2/Nav Item` (replaced by `v2/Nav Link`), `v2/Nav Group Label`, `v2/Project Switcher` and `v2/Demo Clock Card`. Build none of them.
 
@@ -283,7 +283,7 @@ Paint styles: `v2/Scrim/Hero` (the hero image gradient) and `v2/Tint/Warm Card`.
 | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Canvas          | `bg/canvas`, plain. No dots, no grain, no gradient.                                                                                                                                                         |
 | Porcelain shell | Sidebar and content shell: opaque, `bg/sidebar` and `bg/shell`, `radius/xl`, `v2/Shadow/Shell`.                                                                                                             |
-| Card            | Opaque `bg/surface`, `radius/lg`, `v2/Shadow/Card`, no outline. Never a coloured edge strip.                                                                                                                |
+| Card            | Opaque `bg/surface`, `radius/lg`, `v2/Shadow/Card`, a 1 px `border/hairline` edge. Never a coloured edge strip.                                                                                             |
 | Glass           | `glass/float` with `v2/Glass/Float`, only for things that float over content: Sales Chart viewport controls, the Selection Island, frosted chips on hero images, the sticky hero bar and the viewport tips. |
 | Opaque overlays | Menus, dialogs, drawers, toasts and the Ask Mortar AI modal stay opaque, with `v2/Shadow/Overlay`.                                                                                                          |
 | Print           | Feature Cards (Signal, Paper, Ink) with line art, for empty states and explanations.                                                                                                                        |
@@ -576,13 +576,13 @@ Frames in Figma are exactly 1440 x 900, and 1280 x 720 for the small-window stat
 
 ### Hero Card
 
-Every page opens with `v2/Hero Card` at the top of the content shell: a hero image (see [Hero Images](#hero-images)), a page numeral (sidebar order, `00` for pages outside the sidebar), a meta line, the big title bottom left, up to three stats as lower-case labels and one Accent action.
+Every page opens with `v2/Hero Card` at the top of the content shell: a hero image (see [Hero Images](#hero-images)), a page numeral (sidebar order, `00` for pages outside the sidebar), a meta line, the big title bottom left, up to three stats as lower-case labels, one Accent action and, beside it, an optional frosted Secondary chip (`glass/chip`).
 
-| Size    | Use                                                                     |
-| ------- | ----------------------------------------------------------------------- |
-| Compact | Every page, Overview included.                                          |
-| Tall    | Kept for reference.                                                     |
-| Sticky  | The frosted bar the hero shrinks into when the content scrolls (glass). |
+| Size    | Use                                                                                                                                     |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Compact | Every page, Overview included.                                                                                                          |
+| Tall    | Kept for reference.                                                                                                                     |
+| Sticky  | The frosted bar the hero shrinks into when the content scrolls (glass), rendered in a portal and fixed to the top of the content shell. |
 
 ### Content Grid
 
@@ -911,7 +911,7 @@ A screen or component ships when all fifteen criteria hold across both light and
 1.  **No raw hex values:** No hex color value exists outside `globals.css`; components read semantic CSS tokens exclusively.
 2.  **Zero native controls:** No native `<select>`, `<input type="date">`, `<input type="file">`, `title` tooltips, browser dialogs, or default OS scrollbars appear anywhere.
 3.  **Explicit status wording:** Every status indication displays an explicit text label; no state relies on color alone.
-4.  **Accessible contrast and focus:** All text meets or exceeds WCAG AA 4.5:1 contrast in both light and dark modes, including the Meta line over a hero image. Every interactive control displays the 2px focus ring with 2px offset on keyboard navigation.
+4.  **Accessible contrast and focus:** All text meets or exceeds WCAG AA 4.5:1 contrast in both light and dark modes, including the Meta line over a hero image, except the white label on the Accent action (`#FFFFFF` on `#FD754D`, 2.68:1). Every interactive control displays the 2px focus ring with 2px offset on keyboard navigation.
 5.  **Tabular numerals:** All monetary figures and elapsed day counters are right-aligned in tables and rendered with tabular numerals.
 6.  **Single primary action:** A view offers one Primary action, not one Primary button. Where a list repeats that same action per row or card, every item renders it Primary; what never appears is a second, different Primary action on the same view, or a list that fills the first item and leaves the rest secondary.
 7.  **Fixed window:** Verified at 1440 x 900 and 1280 x 720: the window never scrolls, only the inside of the content shell does, and nothing scrolls sideways. Cleanly usable down to 1024px.
@@ -920,7 +920,7 @@ A screen or component ships when all fifteen criteria hold across both light and
 10. **Footer scope:** The footer appears on `/` and `/faq` only, as a static block at the end of the document. No desk, redirect, 404 or sign-in route renders it, and no layout reserves height for it.
 11. **Bare sign-in:** The sign-in route renders bare within the viewport, displaying no footer, no sidebar, and no top bar chrome.
 12. **Title Case:** Headings, subheadings, lead lines under titles, empty-state text, card titles, button labels, form labels, menu items and footer text are Title Case, capitalising every word including short ones (A, And, To, The); acronyms (SPA, RM, FAQ) stay in capitals; data values, placeholders, aria-labels and full-sentence toasts or tooltips keep their own case. A lead line written as a complete sentence is the carve-out: it takes sentence case and a full stop, as [Text Case](#text-case) sets out.
-13. **Materials hold:** Cards are opaque `bg/surface` with `v2/Shadow/Card` and no outline or coloured edge strip. Only floating things are glass. Menus, dialogs and the Ask Mortar AI modal are opaque.
+13. **Materials hold:** Cards are opaque `bg/surface` with `v2/Shadow/Card` and a 1 px `border/hairline` edge, never a coloured edge strip. Only floating things are glass. Menus, dialogs and the Ask Mortar AI modal are opaque.
 14. **Plain language:** Every visible string, tooltip, toast and `aria-label` reads in the words a sales, loan or legal officer uses. No cache state, snapshot, seed, score, interval, model name or component name appears anywhere on screen, per [Plain Language](#plain-language).
 15. **Reduced motion:** Under `prefers-reduced-motion: reduce`, every move is a fade of 120 ms or less and no loop runs.
 
