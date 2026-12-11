@@ -159,8 +159,10 @@ export function Spotlight({
         const captionHeight = captionRef.current?.getBoundingClientRect().height ?? 0
         const shellHeight = target.closest('[data-content-shell]')?.clientHeight
         const availableHeight = shellHeight || window.innerHeight - bottomClearance
+        // Centring leaves half the spare height on each side; when neither half fits the caption,
+        // scroll the target's top into view instead and give the caption the room below it.
         const tall =
-          target.getBoundingClientRect().height > availableHeight - VIEWPORT_MARGIN * 2 - CAPTION_GAP - captionHeight
+          target.getBoundingClientRect().height > availableHeight - (VIEWPORT_MARGIN + CAPTION_GAP + captionHeight) * 2
         const margin = tall ? 'scrollMarginTop' : 'scrollMarginBottom'
         const inset = tall ? VIEWPORT_MARGIN : shellHeight ? 0 : bottomClearance + VIEWPORT_MARGIN
         const style = inset && target instanceof HTMLElement ? target.style : undefined
