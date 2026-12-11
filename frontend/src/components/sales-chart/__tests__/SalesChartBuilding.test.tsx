@@ -38,6 +38,8 @@ const r3fState = vi.hoisted(() => ({
   }
 }))
 
+const gltfFail = vi.hoisted(() => new Set<string>())
+
 const layoutMock = vi.hoisted(() => ({
   fetchUnitLayout: vi.fn(async () => ({ layout: null as string | null, source: null, plan: null as PlanJson | null }))
 }))
@@ -56,7 +58,13 @@ vi.mock('@react-three/drei', () => ({
     <div data-testid="orbit-controls" data-enable-pan={String(Boolean(enablePan))} />
   ),
   ContactShadows: () => null,
-  useGLTF: Object.assign(() => ({ scene: new THREE.Group() }), { clear: () => {} }),
+  useGLTF: Object.assign(
+    (url: string) => {
+      if (gltfFail.has(url)) throw new Error('model failed')
+      return { scene: new THREE.Group() }
+    },
+    { clear: () => {} }
+  ),
   useTexture: Object.assign(() => ({}), { clear: () => {} })
 }))
 
@@ -578,6 +586,63 @@ describe('SalesChartBuilding camera and HUD fixes', () => {
       expect(onReady).toHaveBeenCalledTimes(1)
     } finally {
       globalThis.fetch = origFetch
+      restore()
+    }
+  })
+
+  it('counts a furniture model that fails to load once, so the room settles and reports ready', async () => {
+    const restore = stubMatchMedia({ reduced: true })
+    const origFetch = globalThis.fetch
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const warns = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    gltfFail.add('/interior/broken.glb')
+    globalThis.fetch = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        phonePrefix: 'phone/',
+        packs: {
+          bare: { name: 'Bare', items: {} },
+          warm: {
+            name: 'Warm',
+            items: { SOFA: { glb: 'broken.glb', w: 1800, d: 800, h: 700, scale: 1000, room: 'LIVING' } }
+          }
+        },
+        finishes: {}
+      })
+    })) as unknown as typeof fetch
+    try {
+      const onReady = vi.fn()
+      const unit = (
+        <UnitInterior
+          unit="A-12-03"
+          plan={{ ...PLAN, anchors: [{ slot: 'SOFA', at: { x: 5000, y: 4000 }, rotation: 0 }] } as PlanJson}
+          packId="warm"
+          finishId="bare"
+          mode="renovated"
+          tier="desktop"
+          onReady={onReady}
+          onExit={vi.fn()}
+          place={{ center: [0, 0, 0], size: [10, 10], back: false }}
+          leaving={false}
+          preset={{ id: '', n: 0 }}
+          towerCam={{ current: null }}
+        />
+      )
+      const { rerender } = render(unit)
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 200))
+      })
+      rerender(unit)
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 200))
+      })
+      expect(errors.mock.calls.some(([message]) => String(message).includes('Maximum update depth'))).toBe(false)
+      expect(onReady).toHaveBeenCalledTimes(1)
+    } finally {
+      gltfFail.clear()
+      globalThis.fetch = origFetch
+      errors.mockRestore()
+      warns.mockRestore()
       restore()
     }
   })

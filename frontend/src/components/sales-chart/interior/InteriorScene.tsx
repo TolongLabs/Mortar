@@ -114,8 +114,9 @@ function loadManifest(): Promise<Manifest> {
 }
 
 /**
- * Fetches and decodes the interior's textures and furniture while the page is idle, so a first walk-in
- * does not wait on the network or on image decoding. The phone tier warms only the bare finish.
+ * Fetches and decodes the interior's finishes while the page is idle, so a first walk-in does not wait on the
+ * network or on image decoding. Furniture (about 4 MB) loads only when a room needs it, under the walk-in cover.
+ * The phone tier warms only the bare finish.
  */
 export function prewarmInterior(tier: Tier) {
   loadManifest().then(
@@ -127,10 +128,6 @@ export function prewarmInterior(tier: Tier) {
         // Same order as Textured's `urls`: the loader cache is keyed on the whole list.
         const files = [f.floor, f.wet, f.wallNormal, ...(tier === 'desktop' ? [f.floorNormal, f.wetNormal] : [])]
         useTexture.preload(files.map((file) => `/interior/${prefix}${file}`))
-      }
-      if (tier === 'phone') return
-      for (const pack of Object.values(m.packs)) {
-        for (const item of Object.values(pack.items)) useGLTF.preload(`/interior/${item.glb}`)
       }
     },
     () => undefined
@@ -948,10 +945,11 @@ export default function UnitInterior(props: UnitInteriorProps) {
   )
   const prefix = tier === 'phone' ? (manifest?.phonePrefix ?? 'phone/') : ''
   // A model that fails counts as in too: its Guard shows nothing, and the walk-in must not wait on it.
-  const countLoaded = () => {
+  // Stable, so a failed model's fallback counts it once instead of on every render.
+  const countLoaded = useCallback(() => {
     const key = `${mode}:${props.packId}`
     setLoaded((l) => (l.key === key ? { key, n: l.n + 1 } : { key, n: 1 }))
-  }
+  }, [mode, props.packId])
   const flatShell = (
     <>
       <Floors plan={plan} tex={null} tile={1200} tier={tier} />
@@ -1067,7 +1065,7 @@ export default function UnitInterior(props: UnitInteriorProps) {
                   if (!item) return null
                   const url = `/interior/${prefix}${item.glb}`
                   return (
-                    <Guard key={`${p.slot}:${i}:${url}`} fallback={<Mounted onMount={() => countLoaded()} />}>
+                    <Guard key={`${p.slot}:${i}:${url}`} fallback={<Mounted onMount={countLoaded} />}>
                       <Suspense fallback={null}>
                         <Furn
                           slot={p.slot}

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { NotificationPopover } from '@/components/ui/NotificationPopover'
 import { notificationStore } from '@/lib/notificationStore'
@@ -13,7 +13,7 @@ describe('NotificationPopover', () => {
     notificationStore.push('Success', 'Proposal confirmed.')
     render(<NotificationPopover />)
 
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Notifications' }), { key: 'ArrowDown' })
+    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }))
 
     expect(await screen.findByRole('button', { name: 'Dismiss Success' })).toBeTruthy()
   })
@@ -22,7 +22,7 @@ describe('NotificationPopover', () => {
     notificationStore.push('Success', 'Proposal confirmed.')
     render(<NotificationPopover />)
 
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Notifications' }), { key: 'ArrowDown' })
+    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }))
 
     // `simNow` pins the reference date; never the wall-clock US locale date.
     expect(await screen.findByText('18 Sep 2026')).toBeTruthy()
@@ -37,9 +37,9 @@ describe('NotificationPopover', () => {
       </div>
     )
 
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Notifications' }), { key: 'ArrowDown' })
+    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }))
 
-    const panel = await screen.findByRole('menu', { name: 'Notifications' })
+    const panel = await screen.findByRole('dialog', { name: 'Notifications' })
     // Portalled to the body, so the content shell cannot cover it.
     expect(document.body.contains(panel)).toBe(true)
     expect(screen.getByTestId('sidebar').contains(panel)).toBe(false)
@@ -51,12 +51,24 @@ describe('NotificationPopover', () => {
     const bell = screen.getByRole('button', { name: 'Notifications' })
     bell.focus()
 
-    fireEvent.keyDown(bell, { key: 'ArrowDown' })
-    const panel = await screen.findByRole('menu', { name: 'Notifications' })
+    fireEvent.click(bell)
+    const panel = await screen.findByRole('dialog', { name: 'Notifications' })
 
     fireEvent.keyDown(panel, { key: 'Escape' })
 
-    await waitFor(() => expect(screen.queryByRole('menu', { name: 'Notifications' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Notifications' })).toBeNull())
     await waitFor(() => expect(document.activeElement).toBe(bell))
+  })
+
+  it('lets Tab reach Clear All and each row inside the panel', async () => {
+    notificationStore.push('Success', 'Proposal confirmed.')
+    render(<NotificationPopover />)
+    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }))
+    const panel = await screen.findByRole('dialog', { name: 'Notifications' })
+    const clearAll = within(panel).getByRole('button', { name: 'Clear All' })
+    clearAll.focus()
+    // A Radix menu cancels Tab inside its content; the panel must let it through to the next button.
+    expect(fireEvent.keyDown(clearAll, { key: 'Tab' })).toBe(true)
+    expect(document.activeElement).toBe(clearAll)
   })
 })
