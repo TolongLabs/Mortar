@@ -122,7 +122,7 @@ export function ReportTable<Row extends { bookingId: string }>({
                   key={label}
                   scope="col"
                   // A long label may take two lines, so every column fits the card at 1280.
-                  className={cn('h-auto whitespace-normal px-2.5 py-2 2xl:px-4', numeric && 'text-right')}
+                  className={cn('h-auto whitespace-normal px-1.5 py-2 2xl:px-4', numeric && 'text-right')}
                 >
                   {label}
                 </TableHead>
@@ -135,7 +135,7 @@ export function ReportTable<Row extends { bookingId: string }>({
                 {columns.map(({ label, numeric, cell }) => (
                   <TableCell
                     key={label}
-                    className={cn('px-2.5 py-0 2xl:px-4', numeric ? 'text-right tabular-nums' : 'whitespace-normal')}
+                    className={cn('px-1.5 py-0 2xl:px-4', numeric ? 'text-right tabular-nums' : 'whitespace-normal')}
                   >
                     {cell(row)}
                   </TableCell>
