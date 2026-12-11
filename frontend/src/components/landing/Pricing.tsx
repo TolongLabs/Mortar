@@ -15,7 +15,7 @@ const FREE_FEATURES = [
   'The three desks: Chase, Bookings, Forecast',
   'Mortar AI proposals, each confirmed by a person',
   'The 30-day SPA forecast, with its accuracy check',
-  'Simulated data, resettable in one click'
+  'Demo data, resettable in one click'
 ]
 
 const PRO_FEATURES = [
@@ -41,7 +41,7 @@ export function Pricing({ className }: { className?: string }) {
       <h2 id="land-pricing-h" className="land-h2">
         Pricing
       </h2>
-      <p className="land-sect-lede">Mortar is a prototype running on a simulated book. This is what that means.</p>
+      <p className="land-sect-lede">Mortar is a prototype. This is what that means.</p>
 
       <div className="land-plans">
         <div className="land-plan">

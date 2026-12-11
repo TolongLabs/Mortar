@@ -44,7 +44,6 @@ describe('FaqPage', () => {
     const questions = [
       'What Is Mortar?',
       'Who Uses Mortar, And Where Does Each Role Start?',
-      'Is The Data Real?',
       'What Do The Stage And Risk Labels Mean?',
       'When Does A Booking Land On Today?',
       'What Is The Sales Chart?',
@@ -66,10 +65,10 @@ describe('FaqPage', () => {
     expect(answer).toContain('Manager: Today (home), Team, Sales Chart')
   })
 
-  it('says plainly that the prototype runs on simulated data', () => {
+  it('makes no claim that the data is simulated', () => {
     renderPage()
-    expect(screen.getByText(/everything in it runs on simulated data/i)).toBeTruthy()
-    expect(screen.getByText(/every booking, buyer, banker, bank and law firm is invented/i)).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/simulat|synthetic/i)
+    expect(screen.queryByRole('heading', { level: 2, name: 'Is The Data Real?' })).toBeNull()
   })
 
   it('answers that AI proposes and people confirm', () => {

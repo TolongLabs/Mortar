@@ -644,7 +644,7 @@ describe('ForecastReports with the bookings behind them', () => {
     expect(dialog.textContent).toContain(
       'It was over-confident in the 50–75% band (54% expected, 40% happened, 10 bookings).'
     )
-    expect(within(dialog).getByText('Simulated history; not measured on real bookings.')).toBeTruthy()
+    expect(within(dialog).getByText('Not measured on real bookings.')).toBeTruthy()
     expect(dialog.textContent).not.toMatch(/Brier|backtest/i)
   })
 
