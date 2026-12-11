@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { summarizeCases } from '@mortar/core'
+import { notify } from '@/components/ui/toastConfig'
 import { ThemeProvider } from '@/hooks/useTheme'
 import { PersonaProvider } from '@/lib/persona'
 import { SnapshotProvider } from '@/lib/data'
@@ -206,6 +207,58 @@ describe('BookingDetailPage', () => {
         reviewer: 'Nurul Aina'
       })
     )
+  })
+
+  it.each([
+    ['manager', false],
+    ['loan-tan-mei-ling', true]
+  ])('copies an edited follow-up message from the %s card', async (profile, ownsStep) => {
+    window.localStorage.setItem('mortar.profile', profile)
+    const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+    const writeText = vi.fn(async () => {})
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+    const toast = vi.spyOn(notify, 'success').mockReturnValue('test-toast')
+    try {
+      renderDetail()
+
+      const card = await screen.findByRole('region', { name: 'Case Next Step' })
+      expect(card.classList.contains('bg-v2-tint-lavender')).toBe(ownsStep)
+      const trigger = within(card).getByRole('button', { name: 'Copy Message' })
+      fireEvent.click(trigger)
+      const dialog = within(await screen.findByRole('dialog', { name: 'Copy Message' }))
+      expect(dialog.getByText('To the banker, Kelvin')).toBeTruthy()
+      const message = dialog.getByRole<HTMLTextAreaElement>('textbox', { name: 'Message' })
+      expect(message.value).toContain('Hi Kelvin')
+      expect(message.value).toContain('A-12-03')
+
+      const english = dialog.getByRole('button', { name: 'English', pressed: true })
+      const malay = dialog.getByRole('button', { name: 'Bahasa Malaysia', pressed: false })
+      fireEvent.click(malay)
+      expect(malay.getAttribute('aria-pressed')).toBe('true')
+      expect(english.getAttribute('aria-pressed')).toBe('false')
+      expect(message.value).toContain('Hai Kelvin')
+      expect(message.value).toContain('Terima kasih.')
+
+      fireEvent.change(message, { target: { value: 'Hai Kelvin, ada perkembangan daripada Apex Bank?' } })
+      fireEvent.click(dialog.getByRole('button', { name: 'Copy', exact: true }))
+      expect(writeText).toHaveBeenCalledWith('Hai Kelvin, ada perkembangan daripada Apex Bank?')
+      await waitFor(() => expect(toast).toHaveBeenCalledWith('Message copied.'))
+
+      fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
+      expect(screen.queryByRole('dialog', { name: 'Copy Message' })).toBeNull()
+      await waitFor(() => expect(document.activeElement).toBe(trigger))
+    } finally {
+      toast.mockRestore()
+      if (original) Object.defineProperty(navigator, 'clipboard', original)
+      else Reflect.deleteProperty(navigator, 'clipboard')
+    }
+  })
+
+  it('hides Copy Message on a case with no stall reason', async () => {
+    renderDetail('BK-9008')
+
+    const card = await screen.findByRole('region', { name: 'Case Next Step' })
+    expect(within(card).queryByRole('button', { name: 'Copy Message' })).toBeNull()
   })
 
   it('ranks the missing-documents playbook first by Jev fit', async () => {
