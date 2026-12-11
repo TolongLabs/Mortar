@@ -593,7 +593,9 @@ describe('ChasePage', () => {
       fireEvent.click(screen.getByRole('button', { name: /^Quick View A-12-03: BK-9001/ }))
 
       const sheet = document.querySelector<HTMLElement>('[role="dialog"]')!
-      expect(within(sheet).getByText('Mortar AI Suggests: Ask For The Missing Document')).toBeTruthy()
+      expect(
+        within(sheet).getByText('Ask For The Missing Document').closest('.bg-v2-tint-lavender')?.textContent
+      ).toContain('Mortar AI Suggests')
     })
 
     it('refreshes the queue after a save in the sheet', async () => {
