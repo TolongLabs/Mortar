@@ -43,15 +43,18 @@ export function Worklist({
   label,
   selection,
   footer,
+  tour,
   children
 }: {
   label: string
+  /** The Guided Tour anchor for the list. */
+  tour?: string
   selection?: WorklistSelection
   footer?: ReactNode
   children: ReactNode
 }) {
   return (
-    <div className="overflow-hidden rounded-v2-lg bg-v2-surface p-2 shadow-v2-card lg:p-3">
+    <div data-tour={tour} className="overflow-hidden rounded-v2-lg bg-v2-surface p-2 shadow-v2-card lg:p-3">
       {selection ? (
         <div
           className={cn(

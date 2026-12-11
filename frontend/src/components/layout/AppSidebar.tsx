@@ -159,6 +159,19 @@ function NavLink({
   const link = (
     <Link
       to={page.to}
+      data-tour={
+        page.to === '/bookings'
+          ? 'sidebar-bookings'
+          : page.to === '/sales-chart'
+            ? 'sidebar-sales-chart'
+            : page.to === '/forecast'
+              ? 'sidebar-forecast'
+              : page.to === '/legal'
+                ? 'sidebar-legal'
+                : page.to === '/team'
+                  ? 'sidebar-team'
+                  : undefined
+      }
       onClick={onNavigate}
       aria-current={active ? 'page' : undefined}
       aria-label={expanded ? undefined : page.label}
@@ -317,6 +330,7 @@ function SidebarBody({
           <button
             ref={searchButton}
             type="button"
+            data-tour="header-search"
             onClick={() => setFinding(true)}
             aria-label="Search bookings"
             aria-keyshortcuts="/"
@@ -352,7 +366,7 @@ function SidebarBody({
 
       <div aria-hidden="true" className="h-2.5 shrink-0" />
 
-      <nav aria-label="Pages" className="flex flex-col gap-0.5">
+      <nav aria-label="Pages" data-tour="sidebar-nav" className="flex flex-col gap-0.5">
         {pages.map((page, i) => (
           <NavLink
             key={page.to}

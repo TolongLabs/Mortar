@@ -25,6 +25,7 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
   return (
     // A CSS transition, not framer: between 40 px and 100 % it keeps tracking the sidebar as it grows or shrinks.
     <div
+      data-tour="theme-switch"
       className={cn(
         'relative shrink-0 transition-[width,height,border-radius,background-color,box-shadow] duration-[240ms] ease-out motion-reduce:transition-[background-color,box-shadow]',
         compact ? 'size-10 rounded-full bg-v2-surface shadow-v2-raised' : 'h-9 w-full rounded-v2-sm bg-v2-hover'

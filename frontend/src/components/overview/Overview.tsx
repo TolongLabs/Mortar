@@ -17,7 +17,7 @@ export const ALL_ACTIONS = '/chase?view=all'
 export function WidgetLink({ to, children }: { to: string; children: ReactNode }) {
   return (
     <Button asChild variant="link" size="sm" className="h-8 shrink-0 gap-1 px-1 [&_svg]:size-3.5">
-      <Link to={to}>
+      <Link to={to} data-tour={to === ALL_ACTIONS ? 'overview-view-all' : undefined}>
         {/* A narrow card keeps only the chevron; the words stay for screen readers. */}
         <span className="@max-[240px]/head:sr-only">{children}</span>
         <ChevronRight size={14} aria-hidden="true" />
@@ -155,6 +155,7 @@ export function Overview({
           )}
           <WidgetCard
             title="Suggested"
+            data-tour="overview-suggested"
             index={4}
             className="gap-3 lg:[@media(max-height:679px)]:p-3 lg:[@media(max-height:679px)]:[&>header]:sr-only lg:[@media(max-height:679px)]:[&>div>div]:gap-2 lg:[@media(max-height:679px)]:[&>div>div]:p-3"
           >
