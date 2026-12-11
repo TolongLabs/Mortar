@@ -7,10 +7,11 @@ import {
   defaultCohortWindow,
   secondBankScenario,
   weeklySummary,
+  weeklySummaryText,
   type Dataset,
   type ForecastInsights
 } from '@mortar/core'
-import { formatDate, formatPercent, formatRm, formatRmCompact } from '@/components/case/format'
+import { formatDate, formatPercent, formatRmCompact } from '@/components/case/format'
 import { Button } from '@/components/ui/button'
 import { notify } from '@/components/ui/toastConfig'
 import { CARD } from '@/components/v2/Card'
@@ -35,15 +36,7 @@ export function ManagerForecast({ data, children }: { data: ForecastData | null;
 
   async function copySummary() {
     if (!data) return
-    const { asOf, rate, bookedRm, expectedRm, newStalls } = weeklySummary(data.dataset, data.insights)
-    const recorded = rate.rate === null ? 'No bookings in this window.' : formatPercent(rate.rate)
-    const text = [
-      `Forecast Weekly Summary | Records To ${formatDate(asOf)}`,
-      `30-Day SPA Rate: ${recorded} (${rate.signedByDay30} of ${rate.enrolled} bookings, ${formatDate(rate.from)} to ${formatDate(rate.to)})`,
-      `Booked Value: ${formatRm(bookedRm)}`,
-      `Expected By Day 30: ${supported ? formatRm(expectedRm) : 'Not enough history for an estimate.'}`,
-      `New Stalls In The Past Week: ${newStalls}`
-    ].join('\n')
+    const text = weeklySummaryText(weeklySummary(data.dataset, data.insights), supported)
 
     try {
       await navigator.clipboard.writeText(text)
