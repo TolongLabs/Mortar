@@ -348,28 +348,12 @@ describe('SalesChartBuilding camera and HUD fixes', () => {
     try {
       const onCardReady = vi.fn()
       const { rerender } = render(
-        <SalesChartBuilding
-          units={UNITS}
-          lit={null}
-          selected={null}
-          onSelect={vi.fn()}
-          railHidden={false}
-          onToggleRail={vi.fn()}
-          onCardReady={onCardReady}
-        />
+        <SalesChartBuilding units={UNITS} lit={null} selected={null} onSelect={vi.fn()} onCardReady={onCardReady} />
       )
       onCardReady.mockClear()
 
       rerender(
-        <SalesChartBuilding
-          units={UNITS}
-          lit={null}
-          selected="A-03-01"
-          onSelect={vi.fn()}
-          railHidden={false}
-          onToggleRail={vi.fn()}
-          onCardReady={onCardReady}
-        />
+        <SalesChartBuilding units={UNITS} lit={null} selected="A-03-01" onSelect={vi.fn()} onCardReady={onCardReady} />
       )
       await act(async () => {
         await Promise.resolve()
@@ -386,15 +370,7 @@ describe('SalesChartBuilding camera and HUD fixes', () => {
 
       onCardReady.mockClear()
       rerender(
-        <SalesChartBuilding
-          units={UNITS}
-          lit={null}
-          selected="A-03-02"
-          onSelect={vi.fn()}
-          railHidden={false}
-          onToggleRail={vi.fn()}
-          onCardReady={onCardReady}
-        />
+        <SalesChartBuilding units={UNITS} lit={null} selected="A-03-02" onSelect={vi.fn()} onCardReady={onCardReady} />
       )
       await act(async () => {
         await Promise.resolve()
@@ -402,15 +378,7 @@ describe('SalesChartBuilding camera and HUD fixes', () => {
       expect(onCardReady).not.toHaveBeenCalledWith(true)
 
       rerender(
-        <SalesChartBuilding
-          units={UNITS}
-          lit={null}
-          selected={null}
-          onSelect={vi.fn()}
-          railHidden={false}
-          onToggleRail={vi.fn()}
-          onCardReady={onCardReady}
-        />
+        <SalesChartBuilding units={UNITS} lit={null} selected={null} onSelect={vi.fn()} onCardReady={onCardReady} />
       )
       now = 500
       for (const cb of [...callbacks.values()]) cb(500)
@@ -656,16 +624,7 @@ describe('SalesChartBuilding camera and HUD fixes', () => {
       )
       expect(r3fState.camera.position.distanceTo(entryWorld)).toBeLessThan(1e-5)
 
-      render(
-        <SalesChartBuilding
-          units={UNITS}
-          lit={null}
-          selected="A-03-01"
-          onSelect={vi.fn()}
-          railHidden={false}
-          onToggleRail={vi.fn()}
-        />
-      )
+      render(<SalesChartBuilding units={UNITS} lit={null} selected="A-03-01" onSelect={vi.fn()} />)
       await screen.findByRole('button', { name: 'Back To Building' })
       fireEvent.click(screen.getByRole('button', { name: 'Master Bedroom' }))
       expect(screen.getByRole('button', { name: 'Master Bedroom' }).getAttribute('aria-pressed')).toBe('true')
@@ -737,16 +696,7 @@ describe('SalesChartBuilding camera and HUD fixes', () => {
     const restorePhone = stubMatchMedia({ coarse: true, reduced: true })
     layoutMock.fetchUnitLayout.mockResolvedValue({ layout: 'Type A', source: 'fixture', plan: PLAN })
     try {
-      render(
-        <SalesChartBuilding
-          units={UNITS}
-          lit={null}
-          selected="A-03-01"
-          onSelect={vi.fn()}
-          railHidden={false}
-          onToggleRail={vi.fn()}
-        />
-      )
+      render(<SalesChartBuilding units={UNITS} lit={null} selected="A-03-01" onSelect={vi.fn()} />)
       const backBtn = await screen.findByRole('button', { name: 'Back To Building' })
       const canvas = screen.getByTestId('r3f-canvas')
       const canvasArea = canvas.parentElement!.parentElement!

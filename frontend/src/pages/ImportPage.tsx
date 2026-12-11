@@ -8,39 +8,40 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Download } from 'lucide-react'
+import { Check, Download } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   DEMO_PROFILES,
   PERSONA_STAFF,
+  REQUIRED_FIELDS,
+  SHEET_FIELD_LABELS,
   readBookingSheet,
   unitKey,
   type Booking,
   type SheetCell,
-  type SheetDefaults
+  type SheetDefaults,
+  type SheetField
 } from '@mortar/core'
 import { useSnapshot } from '@/lib/data'
 import { usePersona } from '@/lib/persona'
 import { ApiError, fetchInventory, importBookings } from '@/lib/api'
-import { formatUnitRangeDescription, useProjectSettings } from '@/lib/projectSettings'
-import { PageContainer } from '@/components/layout/PageContainer'
-import { PageHeaderCard } from '@/components/layout/PageHeaderCard'
+import { useProjectSettings } from '@/lib/projectSettings'
+import { cn } from '@/lib/utils'
 import { DirectTableImport } from '@/components/import/DirectTableImport'
 import { DropZone } from '@/components/import/DropZone'
 import { ImportedCard } from '@/components/import/ImportedCard'
 import { SheetReview } from '@/components/import/SheetReview'
 import { SheetReadError, readSheetFile } from '@/components/import/readSheetFile'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
-import { StatusPill } from '@/components/ui/status-pill'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { InfoTooltip } from '@/components/ui/InfoTooltip'
 import { notify } from '@/components/ui/toastConfig'
+import { CARD, SMALL_GHOST, SMALL_SECONDARY, StatusPill, WidgetCard } from '@/components/v2/Card'
+import { HeroCard } from '@/components/v2/HeroCard'
 
-/** The project most bookings belong to: where a sheet without a Project column lands. */
 /** The profiles a Manager may assign a booking to, the same ones the server accepts. */
 const SALES_PROFILES = DEMO_PROFILES.filter((p) => p.persona === 'sales-admin').map((p) => p.name)
 
+/** The project most bookings belong to. */
 export function mainProject(bookings: Booking[]): string {
   const counts = new Map<string, number>()
   for (const b of bookings) counts.set(b.project, (counts.get(b.project) ?? 0) + 1)
@@ -55,15 +56,49 @@ export function mainProject(bookings: Booking[]): string {
   return best
 }
 
+const OPTIONAL_COLUMNS = (Object.keys(SHEET_FIELD_LABELS) as SheetField[])
+  .filter((field) => !REQUIRED_FIELDS.includes(field))
+  .map((field) => SHEET_FIELD_LABELS[field])
+
+const TAB =
+  'h-8 rounded-full px-4 text-[13px] text-v2-text-muted after:hidden hover:text-v2-text focus-visible:ring-2 focus-visible:ring-v2-focus data-[state=active]:bg-v2-surface data-[state=active]:text-v2-text data-[state=active]:shadow-v2-card motion-reduce:transition-none'
+
+const GHOST = cn(SMALL_GHOST, 'motion-reduce:transition-none motion-reduce:active:scale-100')
+
+const IMPORT_CARD = cn(CARD, 'min-w-0 [&>*]:border-0 [&>*]:bg-transparent [&>*]:shadow-none')
+
+function ImportAlert({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  return (
+    <div
+      role="alert"
+      className={cn(CARD, 'flex flex-wrap items-center gap-2 p-3 text-[13px] leading-[18px] text-v2-text-secondary')}
+    >
+      <StatusPill tone="danger">Could Not Load</StatusPill>
+      <p className="min-w-0 flex-1">{message}</p>
+      {onRetry && (
+        <button
+          type="button"
+          className={cn(SMALL_SECONDARY, 'motion-reduce:transition-none motion-reduce:active:scale-100')}
+          onClick={onRetry}
+        >
+          Try Again
+        </button>
+      )}
+    </div>
+  )
+}
+
 export function ImportPage() {
   const { snapshot, error: loadError, refresh } = useSnapshot()
   const { persona, profile } = usePersona()
-  // The Add menu's New Booking opens on Type Bookings In.
-  const [searchParams] = useSearchParams()
+  // The Add menu's New Booking opens on Demo Entry.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tab = searchParams.get('tab') === 'type' ? 'type' : 'upload'
 
-  const { settings, loading: settingsLoading, error: settingsError } = useProjectSettings()
+  const { settings, loading: settingsLoading, error: settingsError, refreshSettings } = useProjectSettings()
   const [inventory, setInventory] = useState<{ project: string; unit: string }[] | null>(null)
   const [inventoryError, setInventoryError] = useState<string | null>(null)
+  const [inventoryAttempt, setInventoryAttempt] = useState(0)
   useEffect(() => {
     let current = true
     void fetchInventory()
@@ -74,12 +109,12 @@ export function ImportPage() {
         }
       })
       .catch(() => {
-        if (current) setInventoryError('Could not check available units. Refresh to try again.')
+        if (current) setInventoryError('Could not check available units.')
       })
     return () => {
       current = false
     }
-  }, [snapshot])
+  }, [snapshot, inventoryAttempt])
 
   const [file, setFile] = useState<File | null>(null)
   const [cells, setCells] = useState<SheetCell[][] | null>(null)
@@ -98,8 +133,8 @@ export function ImportPage() {
     setCells(null)
     setReadError(null)
     setImported(null)
+    setReading(next !== null)
     if (!next) return
-    setReading(true)
     try {
       const read = await readSheetFile(next)
       if (token === readToken.current) setCells(read)
@@ -180,11 +215,14 @@ export function ImportPage() {
     }
   }
 
+  const waitingToCheck = cells && !sheet && !settingsError && !inventoryError && !loadError
   const detail = reading
     ? 'Reading The Sheet…'
-    : sheet && sheet.missing.length === 0
-      ? `${sheet.rows.length.toLocaleString()} ${sheet.rows.length === 1 ? 'Row' : 'Rows'} Read`
-      : undefined
+    : waitingToCheck
+      ? 'Checking The Sheet…'
+      : sheet && sheet.missing.length === 0
+        ? `${sheet.rows.length.toLocaleString()} ${sheet.rows.length === 1 ? 'Row' : 'Rows'} Read`
+        : undefined
   const badge =
     sheet && sheet.rows.length > 0 ? (
       toFix > 0 ? (
@@ -195,134 +233,143 @@ export function ImportPage() {
     ) : null
 
   return (
-    <PageContainer>
-      <PageHeaderCard tourTarget="import-header">
-        <h1 className="text-[32px] font-semibold leading-[1.16] tracking-[-0.02em] text-foreground">Add Bookings</h1>
-        <InfoTooltip text="Upload The Booking Sheet. Demo Entry Types Rows In With Made-Up Buyer Details." />
-      </PageHeaderCard>
+    <div className="flex min-w-0 flex-col gap-8 p-2 font-v2-sans text-v2-text">
+      <div data-tour="import-header">
+        <HeroCard
+          image="intake"
+          numeral="00"
+          title="Add Bookings"
+          meta="Bring existing bookings in from a sheet, or type them in."
+        />
+      </div>
 
-      {inventoryError && (
-        <p role="alert" className="mt-4 text-sm">
-          {inventoryError}
-        </p>
-      )}
-      {/* The sheet is the real route in: it checks every required column. Demo
-          Entry fills in made-up buyer finances, so it never opens first. */}
-      <Tabs defaultValue={searchParams.get('tab') === 'type' ? 'type' : 'upload'} className="mt-4">
-        <TabsList className="h-11 gap-5 rounded-md border border-card-border bg-card px-4 shadow-card">
-          <TabsTrigger value="upload" className="h-full flex-none px-0 focus-visible:outline-offset-[-2px]">
-            Upload A Sheet
-          </TabsTrigger>
-          <TabsTrigger value="type" className="h-full flex-none px-0 focus-visible:outline-offset-[-2px]">
-            Demo Entry
-          </TabsTrigger>
-        </TabsList>
+      <Tabs
+        value={tab}
+        onValueChange={(value) => {
+          const next = new URLSearchParams(searchParams)
+          if (value === 'type') next.set('tab', 'type')
+          else next.delete('tab')
+          setSearchParams(next, { replace: true })
+        }}
+        className="gap-4 px-2 pb-10 lg:px-6"
+      >
+        {inventoryError && (
+          <ImportAlert
+            message={inventoryError}
+            onRetry={() => {
+              setInventoryError(null)
+              setInventoryAttempt((attempt) => attempt + 1)
+            }}
+          />
+        )}
 
-        <TabsContent value="upload" className="mt-4 space-y-4">
-          {settingsError && <p role="alert">Project Settings Could Not Be Loaded. Refresh To Check Your Sheet.</p>}
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] [&>*]:min-w-0">
-            <Card>
-              <CardContent className="flex flex-col gap-3 p-4">
-                <h2 className="flex items-center text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                  Booking Sheet{' '}
-                  <InfoTooltip text="The Sheet Is Read In Your Browser. Only The Rows You Import Are Sent To Mortar." />
-                </h2>
-                <DropZone key={zoneKey} onFile={(next) => void onFile(next)} detail={detail} badge={badge} />
-                {readError ? <p className="text-[13px] text-status-danger-fg">{readError}</p> : null}
-                {cells && !snapshot && loadError ? (
-                  <div className="flex flex-wrap items-center gap-3">
-                    <p className="text-[13px] text-status-danger-fg">
-                      Could Not Load The Current Bookings, So The Sheet Cannot Be Checked Yet.
-                    </p>
-                    <Button variant="secondary" size="sm" onClick={() => void refresh()}>
-                      Try Again
-                    </Button>
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,2.08fr)_minmax(0,1fr)] [&>*]:min-w-0">
+          <div className="flex min-w-0 flex-col gap-4">
+            <TabsList aria-label="Add Bookings" className="max-w-full rounded-full bg-v2-surface-muted p-0.5">
+              <TabsTrigger value="upload" className={TAB}>
+                Upload A Sheet
+              </TabsTrigger>
+              <TabsTrigger value="type" className={TAB}>
+                Demo Entry
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="upload" forceMount hidden={tab !== 'upload'} className="space-y-3">
+              <DropZone key={zoneKey} onFile={(next) => void onFile(next)} detail={detail} badge={badge}>
+                <a href="/booking-sheet-template.xlsx" download className={GHOST}>
+                  <Download aria-hidden="true" className="size-4" />
+                  Download The Excel Template
+                </a>
+                <a href="/booking-sheet-template.csv" download className={GHOST}>
+                  Or The CSV Version
+                </a>
+              </DropZone>
+              {readError && (
+                <p role="alert" className={cn(CARD, 'p-3 text-[13px] text-v2-danger-fg')}>
+                  {readError}
+                </p>
+              )}
+              {cells && !snapshot && loadError && (
+                <ImportAlert
+                  message="The sheet can be checked once the current bookings load."
+                  onRetry={() => void refresh()}
+                />
+              )}
+            </TabsContent>
+
+            <TabsContent value="type">
+              {inventory === null ? (
+                !inventoryError && (
+                  <div role="status" className={cn(CARD, 'p-6')}>
+                    <span className="sr-only">Checking Available Units…</span>
+                    <Skeleton className="h-24 bg-v2-hover motion-reduce:animate-none" />
                   </div>
-                ) : null}
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardContent className="flex flex-col gap-3 p-4">
-                <h2 className="flex items-center text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                  What The Sheet Needs{' '}
-                  <InfoTooltip text="Dates Read Day First, Unless The Column Shows Month First. The Buyer’s Age Comes From The IC." />
-                </h2>
-                <ul className="flex flex-col gap-2 text-[13px] text-muted-foreground">
-                  <li>One Row Per Unit Booking, Under A Row Of Column Names.</li>
-                  <li>Unit, Buyer Name, IC Number, Phone, Price, Booking Date And Gross Monthly Income.</li>
-                  <li>Optional: Monthly Commitments, Properties Owned, Project, Sales Agent And Solicitor.</li>
-                </ul>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                  <Button variant="secondary" size="sm" asChild>
-                    <a href="/booking-sheet-template.xlsx" download>
-                      <Download aria-hidden="true" />
-                      Download The Excel Template
-                    </a>
-                  </Button>
-                  <a
-                    href="/booking-sheet-template.csv"
-                    download
-                    className="text-[13px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-                  >
-                    Or The CSV Version
-                  </a>
+                )
+              ) : (
+                <div className={IMPORT_CARD}>
+                  <DirectTableImport
+                    persona={persona}
+                    referenceDate={snapshot?.meta.referenceDate ?? ''}
+                    held={held}
+                    onImported={(res) => {
+                      setImported(res)
+                      void refresh()
+                    }}
+                  />
                 </div>
-                <InfoTooltip text="The Excel Template Opens In Excel And Google Sheets. Its Second Sheet Explains Every Column." />
-              </CardContent>
-            </Card>
+              )}
+            </TabsContent>
           </div>
 
-          {sheet ? (
-            <div className="mt-4">
-              <SheetReview sheet={sheet} importing={importing} onImport={() => void runImport()} />
-            </div>
-          ) : null}
-        </TabsContent>
+          <WidgetCard title="What The Sheet Needs" className="gap-3 p-5">
+            <ul className="grid grid-cols-1 gap-x-2 gap-y-1.5 text-[13px] leading-[18px] sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-[repeat(4,auto)]">
+              {REQUIRED_FIELDS.map((field) => (
+                <li key={field} className="flex items-start gap-1.5">
+                  <Check aria-hidden="true" className="mt-[3px] size-3 shrink-0 text-v2-positive-fg" />
+                  {SHEET_FIELD_LABELS[field]}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 text-[12px] leading-4 text-v2-text-muted">
+              Optional: {OPTIONAL_COLUMNS.slice(0, -1).join(', ')} And {OPTIONAL_COLUMNS[OPTIONAL_COLUMNS.length - 1]}.
+            </p>
 
-        <TabsContent value="type" className="mt-4">
-          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(240px,1fr)]">
-            {inventory === null ? (
-              <p role="status">{inventoryError ?? 'Checking Available Units...'}</p>
-            ) : (
-              <DirectTableImport
-                persona={persona}
-                referenceDate={snapshot?.meta.referenceDate ?? ''}
-                held={held}
-                onImported={(res) => {
-                  setImported(res)
-                  void refresh()
-                }}
-              />
-            )}
-            <Card>
-              <CardContent className="space-y-3 p-4">
-                <h2 className="text-base font-semibold">Booking Settings</h2>
-                <dl className="space-y-3 text-sm">
-                  <div>
-                    <dt className="text-muted-foreground">Project</dt>
-                    <dd>{settings.projectName}</dd>
+            <div className="mt-3 border-t border-v2-hairline pt-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-[15px] font-medium leading-[22px]">Booking Settings</h3>
+                <Link to="/settings" className={GHOST}>
+                  {persona === 'manager' ? 'Edit' : 'View'}
+                </Link>
+              </div>
+              {settingsError ? (
+                <ImportAlert message="Project Settings Could Not Be Loaded." onRetry={() => void refreshSettings()} />
+              ) : settingsLoading ? (
+                <div role="status" className="mt-2">
+                  <span className="sr-only">Loading Booking Settings…</span>
+                  <Skeleton className="h-10 bg-v2-hover motion-reduce:animate-none" />
+                </div>
+              ) : (
+                <dl className="mt-2 space-y-2 text-[13px] leading-[18px]">
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-v2-text-muted">Project</dt>
+                    <dd className="min-w-0 break-words text-right">{settings.projectName}</dd>
                   </div>
-                  <div>
-                    <dt className="text-muted-foreground">Units</dt>
-                    <dd className="break-words text-xs">{formatUnitRangeDescription(settings)}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground">Default Law Firm</dt>
-                    <dd>{settings.defaultLawFirm}</dd>
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-v2-text-muted">Default Law Firm</dt>
+                    <dd className="min-w-0 break-words text-right">{settings.defaultLawFirm}</dd>
                   </div>
                 </dl>
-                <Link to="/settings" className="inline-block text-sm underline underline-offset-4">
-                  View Settings
-                </Link>
-              </CardContent>
-            </Card>
-          </div>
-        </TabsContent>
-      </Tabs>
+              )}
+            </div>
+          </WidgetCard>
+        </div>
 
-      {imported ? (
-        <div className="mt-4">
+        {tab === 'upload' && sheet && (
+          <div className={IMPORT_CARD}>
+            <SheetReview sheet={sheet} importing={importing} onImport={() => void runImport()} />
+          </div>
+        )}
+        {imported && (
           <ImportedCard
             importId={imported.importId}
             bookings={imported.bookings}
@@ -331,8 +378,8 @@ export function ImportPage() {
               await refresh()
             }}
           />
-        </div>
-      ) : null}
-    </PageContainer>
+        )}
+      </Tabs>
+    </div>
   )
 }

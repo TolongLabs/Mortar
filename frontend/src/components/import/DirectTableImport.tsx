@@ -184,7 +184,7 @@ export function DirectTableImport({
                     </Button>
                   )}
                 </div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 [&>*]:min-w-0">
                   <div className="flex flex-col gap-1.5">
                     <label className="text-xs font-medium" htmlFor={`block-${entry.id}`}>
                       Block
@@ -272,7 +272,7 @@ export function DirectTableImport({
                       <SelectTrigger
                         id={`model-${entry.id}`}
                         aria-label={`Unit Layout For Booking ${index + 1}`}
-                        className="h-9"
+                        className="h-9 w-full min-w-0"
                       >
                         <SelectValue />
                       </SelectTrigger>

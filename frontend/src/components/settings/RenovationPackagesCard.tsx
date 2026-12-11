@@ -8,10 +8,17 @@ import { saveRenovationPackages, type RenovationPackage } from '@/lib/api'
 import { useRenovationPackages } from '@/lib/renovation'
 import { usePersona } from '@/lib/persona'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
+import { CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { CARD, SMALL_GHOST, SMALL_SECONDARY } from '@/components/v2/Card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { notify } from '@/components/ui/toastConfig'
+
+const FIELD =
+  'h-10 w-full min-w-0 rounded-v2-sm border-v2-hairline bg-v2-surface-muted text-[15px] focus:border-v2-focus focus:ring-v2-focus disabled:border-v2-hairline disabled:bg-v2-surface-muted disabled:text-v2-text-muted motion-reduce:transition-none'
+const LABEL = 'text-xs leading-4 text-v2-text-secondary'
+const SECONDARY = `${SMALL_SECONDARY} motion-reduce:transition-none motion-reduce:active:scale-100`
 
 const FALLBACK_SETS = ['modern-warm', 'scandi-light']
 
@@ -67,6 +74,7 @@ export function RenovationPackagesCard() {
     setEdited([...rows, { id: `RP-${n}`, name: '', priceRm: 0, packId: first, finishId: first }])
   }
   const save = async () => {
+    if (!canEdit || busy || locked || !dirty) return
     if (rows.some((r) => !r.name.trim())) return notify.error('Every Package Needs A Name.')
     setBusy(true)
     try {
@@ -81,81 +89,105 @@ export function RenovationPackagesCard() {
   }
 
   return (
-    <Card className="border-border shadow-card">
-      <CardContent className="flex flex-col gap-4 p-4 sm:p-5">
-        <div>
-          <h2 className="text-base font-semibold">Renovation Packages</h2>
-          <p className="text-[13px] text-muted-foreground">
-            Buyers Can Pick A Package On Their Booking. Viewers Can Preview Any Of Them Inside A Unit.
-          </p>
-        </div>
+    <div className={CARD}>
+      <CardContent className="flex min-w-0 flex-col gap-5 p-6">
+        <p className="text-[15px] text-v2-text-secondary">
+          Buyers can choose a package on their booking. Viewers can preview packages inside a unit.
+        </p>
         {error && (
-          <p role="alert" className="text-sm text-status-danger-fg">
-            {error} Reload The Page Before Changing Packages.
+          <p role="alert" className="text-sm text-v2-danger-fg">
+            {error} Reload the page before changing packages.
           </p>
         )}
         {!canEdit && (
-          <p className="rounded-md border border-border p-3 text-sm text-muted-foreground">
-            Only A Manager Can Change Renovation Packages.
-          </p>
+          <p className="text-[15px] text-v2-text-secondary">Only a manager can change renovation packages.</p>
         )}
-        <fieldset disabled={!canEdit || busy || locked} className="flex flex-col gap-2 disabled:opacity-60">
+        <fieldset disabled={!canEdit || busy || locked} className="flex min-w-0 flex-col gap-4">
           {rows.map((r, i) => (
-            <div key={r.id} className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[1fr_9rem_11rem_auto]">
-              <Input
-                value={r.name}
-                onChange={(e) => edit(i, { name: e.target.value })}
-                aria-label={`Name, package ${i + 1}`}
-                placeholder="Package name"
-                className="h-9"
-                maxLength={60}
-              />
-              <div className="relative">
-                <span className="absolute left-3 top-2.5 text-xs text-muted-foreground">RM</span>
+            <div
+              key={r.id}
+              className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,9rem)_minmax(0,11rem)_auto]"
+            >
+              <label className="flex min-w-0 flex-col gap-1">
+                <span className={LABEL}>Name</span>
+                <Input
+                  value={r.name}
+                  onChange={(e) => edit(i, { name: e.target.value })}
+                  aria-label={`Name, package ${i + 1}`}
+                  placeholder="Package name"
+                  className={FIELD}
+                  maxLength={60}
+                />
+              </label>
+              <label className="flex min-w-0 flex-col gap-1">
+                <span className={LABEL}>Price (RM)</span>
                 <Input
                   value={r.priceRm || ''}
                   inputMode="numeric"
                   onChange={(e) => edit(i, { priceRm: Number(e.target.value.replace(/\D/g, '')) || 0 })}
                   aria-label={`Price in RM, package ${i + 1}`}
-                  className="h-9 pl-10 font-mono tabular-nums"
+                  className={`${FIELD} font-v2-mono tabular-nums`}
                 />
+              </label>
+              <div className="flex min-w-0 flex-col gap-1">
+                <Label className={LABEL} htmlFor={`package-set-${i}`}>
+                  Furniture Set
+                </Label>
+                <Select
+                  value={r.packId}
+                  disabled={!canEdit || busy || locked}
+                  onValueChange={(v) => edit(i, { packId: v, finishId: v })}
+                >
+                  <SelectTrigger
+                    id={`package-set-${i}`}
+                    aria-label={`Furniture set, package ${i + 1}`}
+                    className={`${FIELD} data-[size=default]:h-10 disabled:[&>svg]:hidden`}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-v2-sm border-v2-hairline bg-v2-surface text-v2-text shadow-v2-card motion-reduce:animate-none">
+                    {[...new Set([...sets, r.packId])].map((id) => (
+                      <SelectItem className="focus:bg-v2-hover motion-reduce:transition-none" key={id} value={id}>
+                        {label(id)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
-              <Select value={r.packId} onValueChange={(v) => edit(i, { packId: v, finishId: v })}>
-                <SelectTrigger aria-label={`Furniture set, package ${i + 1}`} className="h-9">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {[...new Set([...sets, r.packId])].map((id) => (
-                    <SelectItem key={id} value={id}>
-                      {label(id)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={`Remove package ${i + 1}`}
-                onClick={() => {
-                  setEdited(rows.filter((_, j) => j !== i))
-                }}
-              >
-                <Trash2 />
-              </Button>
+              {canEdit && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className={`${SMALL_GHOST} mb-1 px-0 motion-reduce:transition-none motion-reduce:active:scale-100`}
+                  aria-label={`Remove package ${i + 1}`}
+                  onClick={() => {
+                    setEdited(rows.filter((_, j) => j !== i))
+                  }}
+                >
+                  <Trash2 />
+                </Button>
+              )}
             </div>
           ))}
-          {rows.length === 0 && <p className="text-sm text-muted-foreground">No Packages Yet. Add One Below.</p>}
-          <div className="flex gap-2 pt-1">
-            <Button type="button" variant="secondary" size="sm" onClick={add}>
-              <Plus /> Add Package
-            </Button>
-            <Button type="button" size="sm" onClick={() => void save()} disabled={!dirty || locked}>
-              Save Packages
-            </Button>
-          </div>
+          {loading && (
+            <p role="status" className="text-[13px] text-v2-text-muted">
+              Loading Packages…
+            </p>
+          )}
+          {!locked && rows.length === 0 && <p className="text-sm text-v2-text-muted">No Packages Yet</p>}
+          {canEdit && (
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className={SECONDARY} onClick={add}>
+                <Plus className="size-4" /> Add Package
+              </button>
+              <button type="button" className={SECONDARY} onClick={() => void save()} disabled={!dirty || locked}>
+                Save Packages
+              </button>
+            </div>
+          )}
         </fieldset>
       </CardContent>
-    </Card>
+    </div>
   )
 }

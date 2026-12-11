@@ -101,4 +101,6 @@ curl -sS -H "Authorization: Bearer $RENDER_API_KEY" "https://api.render.com/v1/l
 
 ## Rehearsals
 
+Before the first rehearsal, on a laptop with a real GPU (30 seconds): open the live site as `sales-nurul-aina`, Sales Chart, walk into unit A-12-03, then a second unit, and say whether anything looks frozen. The first walk-in pauses about 2 seconds, so visit it once before the run. Record the answer on #258.
+
 Three timed full runs on the live site, one of them on a phone hotspot. After each, write on #269: the time, what broke, and the commit `/api/health` reported.

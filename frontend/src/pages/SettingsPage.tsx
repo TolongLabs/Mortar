@@ -1,11 +1,11 @@
-/** Settings page: demo data actions, project defaults and server status. */
-import { useCallback, useEffect, useState } from 'react'
-import { SearchX } from 'lucide-react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useSnapshot } from '@/lib/data'
 import { fetchHealth, type Health } from '@/lib/api'
-import { PageContainer } from '@/components/layout/PageContainer'
-import { PageHeaderCard } from '@/components/layout/PageHeaderCard'
-import { EmptyState } from '@/components/ui/EmptyState'
+import { usePersona } from '@/lib/persona'
+import { useProjectSettings } from '@/lib/projectSettings'
+import { formatDate } from '@/components/case/format'
+import { CARD, SMALL_SECONDARY, StatusPill } from '@/components/v2/Card'
+import { HeroCard } from '@/components/v2/HeroCard'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DemoDataCard } from '@/components/settings/DemoDataCard'
 import { ProjectSettingsCard } from '@/components/settings/ProjectSettingsCard'
@@ -13,8 +13,43 @@ import { LayoutsCard } from '@/components/settings/LayoutsCard'
 import { RenovationPackagesCard } from '@/components/settings/RenovationPackagesCard'
 import { HealthCard } from '@/components/settings/HealthCard'
 
+function SettingsSection({
+  id,
+  title,
+  note,
+  badge,
+  children
+}: {
+  id: string
+  title: string
+  note?: string
+  badge?: string
+  children: ReactNode
+}) {
+  return (
+    <section aria-labelledby={id} className="flex min-w-0 flex-col gap-4 px-2 sm:px-6">
+      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <h2 id={id} className="text-[34px] leading-10 tracking-[-0.04em]">
+            {title}
+          </h2>
+          {badge && <StatusPill tone="neutral">{badge}</StatusPill>}
+        </div>
+        {note && (
+          <p className="max-w-[420px] text-[15px] leading-[22px] text-v2-text-secondary sm:ml-auto sm:text-right">
+            {note}
+          </p>
+        )}
+      </header>
+      {children}
+    </section>
+  )
+}
+
 export function SettingsPage() {
   const { snapshot, loading, error, refresh } = useSnapshot()
+  const { persona } = usePersona()
+  const projectSettings = useProjectSettings()
   const [health, setHealth] = useState<Health | null>(null)
   const [healthFailed, setHealthFailed] = useState(false)
 
@@ -48,36 +83,72 @@ export function SettingsPage() {
     await checkHealth()
   }
 
+  const referenceDate = snapshot ? formatDate(snapshot.meta.referenceDate) : ''
+  const meta = (
+    <>
+      <span className="mr-3">{projectSettings.settings.projectName}</span>
+      {referenceDate}
+    </>
+  )
+
   return (
-    <PageContainer flex>
-      <PageHeaderCard>
-        <h1 className="text-[32px] font-semibold leading-[1.16] tracking-[-0.02em] text-foreground">Settings</h1>
-      </PageHeaderCard>
+    <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-8 px-2 pt-2 pb-12 font-v2-sans text-v2-text">
+      <HeroCard
+        image="settings"
+        numeral="00"
+        title="Settings"
+        meta={meta}
+        stickyMeta={<span className="max-sm:hidden">{meta}</span>}
+      />
 
       {error ? (
-        <div className="mt-4">
-          <EmptyState icon={SearchX} title="Could Not Load Your Bookings" description={error} />
+        <div className="px-2 sm:px-6">
+          <div className={`${CARD} flex flex-col items-center gap-3 p-6`} role="alert">
+            <h2 className="text-[17px] font-medium">Settings Could Not Load</h2>
+            <button
+              type="button"
+              className={`${SMALL_SECONDARY} motion-reduce:transition-none motion-reduce:active:scale-100`}
+              onClick={() => void refresh()}
+            >
+              Try Again
+            </button>
+          </div>
         </div>
       ) : loading && !snapshot ? (
-        <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <Skeleton className="h-72" />
-          <Skeleton className="h-72" />
+        <div className="flex flex-col gap-4 px-2 sm:px-6" role="status" aria-label="Loading Settings">
+          <Skeleton className="h-72 rounded-v2-lg bg-v2-hover motion-reduce:animate-none" />
+          <Skeleton className="h-72 rounded-v2-lg bg-v2-hover motion-reduce:animate-none" />
         </div>
       ) : snapshot ? (
-        <div className="grid grid-cols-1 items-stretch gap-4 py-4 lg:grid-cols-2">
-          <DemoDataCard snapshot={snapshot} jevAnswers={health?.jevAnswers ?? null} onChange={onDemoDataChange} />
-          <ProjectSettingsCard onSaved={refresh} />
-          <div className="lg:col-span-2">
-            <LayoutsCard />
-          </div>
-          <div className="lg:col-span-2">
+        <>
+          <SettingsSection
+            id="project-layout"
+            title="Project Layout"
+            badge="Saved By The Manager"
+            note={
+              persona !== 'manager' ? 'Only a manager can change these settings. You can read them here.' : undefined
+            }
+          >
+            <ProjectSettingsCard projectSettings={projectSettings} onSaved={refresh}>
+              <LayoutsCard />
+            </ProjectSettingsCard>
+          </SettingsSection>
+          <SettingsSection id="demo-data" title="Demo Data" note="Only a manager can add or delete shared demo data.">
+            <DemoDataCard
+              snapshot={snapshot}
+              referenceDate={referenceDate}
+              jevAnswers={health?.jevAnswers ?? null}
+              onChange={onDemoDataChange}
+            />
+          </SettingsSection>
+          <SettingsSection id="renovation-packages" title="Renovation Packages">
             <RenovationPackagesCard />
-          </div>
-          <div className="lg:col-span-2">
+          </SettingsSection>
+          <SettingsSection id="system-status" title="System Status">
             <HealthCard health={health} failed={healthFailed} />
-          </div>
-        </div>
+          </SettingsSection>
+        </>
       ) : null}
-    </PageContainer>
+    </div>
   )
 }

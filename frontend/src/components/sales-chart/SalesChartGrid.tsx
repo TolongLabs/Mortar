@@ -210,12 +210,16 @@ export const SalesChartGrid = memo(function SalesChartGrid({ units, lit, selecte
 
   return (
     <div className="relative h-full">
-      <div ref={scrollRef} onScroll={handleScroll} className="flex h-full gap-8 overflow-auto p-4">
+      <div
+        ref={scrollRef}
+        onScroll={handleScroll}
+        className="flex h-full items-start justify-start gap-5 overflow-auto px-6 pb-4 pt-1 @[670px]:justify-center"
+      >
         {blocks.map((grid, b) => (
           <table key={grid.block} className="shrink-0 border-separate border-spacing-[2px]">
-            <caption className="pb-2 text-left text-xs font-semibold text-foreground">
+            <caption className="pb-2 text-left text-xs font-medium text-v2-text">
               Block {grid.block}
-              <span className="ml-1.5 font-normal tabular-nums text-muted-foreground">
+              <span className="ml-1.5 font-normal tabular-nums text-v2-text-muted">
                 {grid.rows.length * grid.unitLabels.length} Units
               </span>
             </caption>
@@ -228,7 +232,7 @@ export const SalesChartGrid = memo(function SalesChartGrid({ units, lit, selecte
                   <th
                     key={label}
                     scope="col"
-                    className="w-[18px] pb-0.5 text-center font-mono text-[9px] font-normal text-muted-foreground"
+                    className="w-3 pb-0.5 text-center font-v2-mono text-[9px] font-normal text-v2-text-muted"
                   >
                     {label}
                   </th>
@@ -240,7 +244,7 @@ export const SalesChartGrid = memo(function SalesChartGrid({ units, lit, selecte
                 <tr key={row.floorLabel}>
                   <th
                     scope="row"
-                    className="pr-1.5 text-right font-mono text-[10px] font-normal tabular-nums text-muted-foreground"
+                    className="pr-1.5 text-right font-v2-mono text-[10px] font-normal tabular-nums text-v2-text-muted"
                   >
                     {row.floorLabel}
                   </th>
@@ -288,12 +292,12 @@ export const SalesChartGrid = memo(function SalesChartGrid({ units, lit, selecte
                           onMouseLeave={() => scheduleClearPointerTooltip(unit.code)}
                           onKeyDown={(event) => move(b, r, c, event)}
                           className={cn(
-                            'flex size-[18px] items-center justify-center rounded-[3px] outline-none transition-colors duration-[var(--motion-fast)] focus-visible:ring-2 focus-visible:ring-ring',
-                            ghost ? 'bg-muted' : UNIT_FILL[unit.state],
-                            unit.code === selected && 'ring-2 ring-foreground ring-offset-1 ring-offset-card'
+                            'flex size-3 items-center justify-center rounded-[2px] outline-none transition-colors duration-[var(--motion-fast)] focus-visible:ring-2 focus-visible:ring-v2-focus',
+                            ghost ? 'bg-v2-surface-muted' : UNIT_FILL[unit.state],
+                            unit.code === selected && 'ring-2 ring-v2-text ring-offset-1 ring-offset-v2-surface'
                           )}
                         >
-                          {!ghost && <UnitMark state={unit.state} />}
+                          {!ghost && <UnitMark state={unit.state} className="max-w-1" />}
                         </button>
                       </td>
                     )
@@ -304,9 +308,7 @@ export const SalesChartGrid = memo(function SalesChartGrid({ units, lit, selecte
           </table>
         ))}
         {blocks.length > 1 ? (
-          <p className="sticky left-0 self-end text-xs text-muted-foreground sm:hidden">
-            Swipe Sideways For More Blocks.
-          </p>
+          <p className="sticky left-0 self-end text-xs text-v2-text-muted sm:hidden">Swipe Sideways For More Blocks.</p>
         ) : null}
       </div>
       {tooltip && liveUnit ? <UnitTooltip unit={liveUnit} anchor={tooltip.anchor} panel={tooltip.panel} /> : null}

@@ -229,6 +229,7 @@ function CaseContent({
             readings={readingsToReview(messages, extractions, events)}
             booking={booking}
             summary={summary}
+            applications={applications}
             task={task}
             holder={holder}
             onRecord={record}

@@ -28,7 +28,7 @@ const MOMENTS: Moment[] = [
     title: 'The Stall Is Named',
     body: 'Every morning the Today list holds the stalled bookings: the blocker in plain words, the financing risk, and Mortar AI’s suggested next action with its owner. Nothing waits to be noticed.',
     alt: 'A stalled booking on Today: unit, buyer, blocker and the suggested next action.',
-    caption: 'One stalled booking on Today. Simulated data.'
+    caption: 'One stalled booking on Today.'
   },
   {
     base: 'message',
@@ -37,7 +37,7 @@ const MOMENTS: Moment[] = [
     title: 'A Message Becomes A Proposal',
     body: 'A banker’s message, English, Malay, Chinese or Manglish, is read by Mortar AI into a typed proposal: the event, the document, the owner, with a probability and a confidence. Nothing moves the case until a person confirms it.',
     alt: "A banker's message on a booking's evidence log, with Mortar AI's proposed reading beside it.",
-    caption: 'A banker’s message, read by Mortar AI, awaiting confirmation. Simulated data.'
+    caption: 'A banker’s message, read by Mortar AI, awaiting confirmation.'
   },
   {
     base: 'tasks',
@@ -46,7 +46,7 @@ const MOMENTS: Moment[] = [
     title: 'The Task Has An Owner',
     body: 'One click turns the suggestion into a task with an owner and a due date. It lands in that person’s Your Tasks beside the queue, so who chases what is never ambiguous.',
     alt: 'Your Tasks on Today: each open task with its booking, due date and owner.',
-    caption: 'Your Tasks on Today, every owner shown. Simulated data.'
+    caption: 'Your Tasks on Today, every owner shown.'
   },
   {
     base: 'forecast',
@@ -55,7 +55,7 @@ const MOMENTS: Moment[] = [
     title: 'A Number Finance Can Sign Off',
     body: 'The forecast estimates how many live bookings will sign their SPA by day 30 of booking, each weighted by how past cases at its stage resolved, with the range and the cases behind it laid out as documents.',
     alt: 'The Forecast desk: expected SPA signings within 30 days of booking, the range, and the stack of forecast documents.',
-    caption: 'Expected signings within 30 days of booking, with the detail as documents. Simulated data.'
+    caption: 'Expected signings within 30 days of booking, with the detail as documents.'
   }
 ]
 

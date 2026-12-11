@@ -46,7 +46,7 @@ describe('landing page', () => {
     expect(screen.getByRole('heading', { name: 'A Number Finance Can Sign Off' })).toBeTruthy()
   })
 
-  it('anchors each moment to a real screenshot, captioned as simulated data', () => {
+  it('anchors each moment to a real screenshot, with a caption that makes no simulated-data claim', () => {
     const { container } = renderLanding()
     const shots = [...container.querySelectorAll<HTMLElement>('.land-shot')]
 
@@ -54,7 +54,7 @@ describe('landing page', () => {
     for (const shot of shots) {
       // Every capture ships in both themes; CSS paints the active one.
       expect(shot.querySelectorAll('img').length).toBeGreaterThanOrEqual(2)
-      expect(shot.querySelector('.land-cap')?.textContent).toMatch(/Simulated data/i)
+      expect(shot.querySelector('.land-cap')?.textContent).not.toMatch(/simulat/i)
     }
   })
 

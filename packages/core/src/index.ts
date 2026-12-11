@@ -26,6 +26,7 @@ export {
 export type { BookedAgainstExpected, SecondBankScenario, SensitivityRow, WeeklySummary } from './sim/planning'
 export type { CohortResult } from './sim/cohort'
 export * from './ball'
+export * from './followUp'
 export * from './import'
 export * from './jev'
 export * from './brain'

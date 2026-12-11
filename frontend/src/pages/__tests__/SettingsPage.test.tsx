@@ -9,7 +9,8 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
   fetchHealth: vi.fn(),
   addDemoData: vi.fn(),
-  deleteDemoData: vi.fn()
+  deleteDemoData: vi.fn(),
+  uploadLayoutPlan: vi.fn()
 }))
 
 const SNAP: Snapshot = snapshot()
@@ -28,11 +29,15 @@ vi.mock('@/lib/api', () => ({
     return { settings: DEFAULT_PROJECT_SETTINGS }
   }),
   saveProjectSettings: vi.fn(async (settings: unknown) => ({ settings })),
-  fetchLayouts: vi.fn(async () => ({ plans: [], rules: [], siteUnits: 0 })),
+  fetchLayouts: vi.fn(async () => ({
+    plans: [{ name: '2 Bed', filename: '2-bed.dxf', uploadedAt: '2026-09-18', rooms: 5 }],
+    rules: [{ block: 'A', from: '01', to: '02', layout: '3 Bed' }],
+    siteUnits: 0
+  })),
   fetchRenovationPackages: vi.fn(async () => []),
   saveRenovationPackages: vi.fn(),
   saveLayoutRules: vi.fn(),
-  uploadLayoutPlan: vi.fn(),
+  uploadLayoutPlan: mocks.uploadLayoutPlan,
   uploadSitePlan: vi.fn()
 }))
 
@@ -72,9 +77,19 @@ describe('SettingsPage', () => {
   it('shows the demo-data identity, record counts and Jev status', async () => {
     renderPage()
     expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeTruthy()
-    expect(screen.getByText('Demo Data')).toBeTruthy()
-    expect(screen.getByText('20260918')).toBeTruthy()
-    expect(screen.getByText('18 Sep 2026')).toBeTruthy()
+    const hero = screen.getByRole('region', { name: 'Settings' })
+    expect(within(hero).getByText('Aster Heights')).toBeTruthy()
+    expect(within(hero).getByText('18 Sep 2026')).toBeTruthy()
+    const demo = screen.getByRole('region', { name: 'Demo Data' })
+    expect(within(demo).getByRole('heading', { level: 2, name: 'Demo Data' })).toBeTruthy()
+    expect(within(demo).getByText('20260918')).toBeTruthy()
+    expect(within(demo).getByText('18 Sep 2026')).toBeTruthy()
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
+      'Project Layout',
+      'Demo Data',
+      'Renovation Packages',
+      'System Status'
+    ])
     expect(screen.getByText('Bookings')).toBeTruthy()
     expect(screen.getByText('Mortar AI Answers')).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Add Demo Data' }) as HTMLButtonElement).disabled).toBe(true)
@@ -85,22 +100,23 @@ describe('SettingsPage', () => {
   it('keeps shared demo-data controls manager-only', () => {
     window.localStorage.setItem('mortar.profile', 'sales-nurul-aina')
     renderPage()
-    expect((screen.getByRole('button', { name: 'Add Demo Data' }) as HTMLButtonElement).disabled).toBe(true)
-    expect((screen.getByRole('button', { name: 'Delete Demo Data' }) as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.getByText('Only A Manager Can Add Or Delete Shared Demo Data.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Add Demo Data' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Delete Demo Data' })).toBeNull()
+    expect(screen.getByText('Only a manager can add or delete shared demo data.')).toBeTruthy()
   })
 
-  it('states the simulated-data fact plainly beside the seed and reference date', () => {
+  it('labels the demo version and reference date in the demo data card', () => {
     renderPage()
-    expect(screen.getByText('Simulated Data')).toBeTruthy()
-    expect(screen.getByText('Seed')).toBeTruthy()
+    expect(screen.queryByText('Simulated Data')).toBeNull()
+    expect(screen.getByText('Demo Version')).toBeTruthy()
+    expect(screen.queryByText(/seed/i)).toBeNull()
     expect(screen.getByText('Reference Date')).toBeTruthy()
   })
 
   it('reports the stored jev_answers count from health, not the snapshot views', async () => {
     renderPage()
     // The snapshot carries zero extractions/signals/nextActions; the stored
-    // count of 87 must come from /api/health, and the row shows '—' until then.
+    // count of 87 must come from /api/health, and the row is unavailable until then.
     const row = (await screen.findByText('Mortar AI Answers')).closest('div')!
     await waitFor(() => expect(within(row).getByText('87')).toBeTruthy())
   })
@@ -145,11 +161,40 @@ describe('SettingsPage', () => {
     })
     renderPage()
 
-    const askRow = (await screen.findByText('OpenAI-compatible endpoint, model qwen-local.')).closest(
-      'div'
-    )!.parentElement!
+    const askRow = screen.getByText('Ask Mortar AI').closest('li')!
     expect(within(askRow).getByText('Ask Mortar AI')).toBeTruthy()
-    expect(within(askRow).getByText('Configured')).toBeTruthy()
+    expect(await within(askRow).findByText('Configured')).toBeTruthy()
+    expect(await within(askRow).findByText('OpenAI-compatible endpoint, model qwen-local.')).toBeTruthy()
+  })
+
+  it('shows the project and DXF details together for a non-manager', async () => {
+    window.localStorage.setItem('mortar.profile', 'sales-nurul-aina')
+    renderPage()
+    const layout = within(screen.getByRole('region', { name: 'Project Layout' }))
+    expect(layout.getByText('Saved By The Manager')).toBeTruthy()
+    expect(layout.getByText('Only a manager can change these settings. You can read them here.')).toBeTruthy()
+    expect(layout.getByLabelText('Project Name').matches(':disabled')).toBe(true)
+    expect(layout.getByText('A-03-01 to C-28-12 (936 units)')).toBeTruthy()
+    const ready = (await layout.findByText('Layout 2 Bed')).closest('li')!
+    expect(within(ready).getByText('5 rooms')).toBeTruthy()
+    expect(within(ready).getByText('DXF Ready')).toBeTruthy()
+    const missing = layout.getByText('Layout 3 Bed').closest('li')!
+    expect(within(missing).getByText('No Plan')).toBeTruthy()
+    expect(layout.queryByRole('button', { name: /upload|replace|save settings/i })).toBeNull()
+  })
+
+  it('uploads a DXF for the layout selected by a manager', async () => {
+    renderPage()
+    const layout = within(screen.getByRole('region', { name: 'Project Layout' }))
+    const upload = await layout.findByRole('button', { name: 'Upload DXF for layout 3 Bed' })
+    const input = layout.getByLabelText('Choose a DXF file')
+    const chooseFile = vi.spyOn(input, 'click')
+    fireEvent.click(upload)
+    expect(chooseFile).toHaveBeenCalledOnce()
+    const file = new File(['example plan'], '3-bed.dxf')
+    fireEvent.change(input, { target: { files: [file] } })
+    await waitFor(() => expect(mocks.uploadLayoutPlan).toHaveBeenCalledWith('3 Bed', file))
+    await waitFor(() => expect(upload.matches(':disabled')).toBe(false))
   })
 
   it('starts without demo data and adds it once', async () => {

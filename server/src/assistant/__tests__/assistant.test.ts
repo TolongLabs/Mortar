@@ -387,6 +387,49 @@ async function chipsFor(turns: Turn[], ip = '10.0.0.7') {
   return (events.find((event) => event.type === 'follow_ups') as { questions: string[] }).questions
 }
 
+describe('find_bookings', () => {
+  const manager = { id: 'manager', name: 'Robert Khoo', persona: 'manager' as const }
+
+  test('filters stalled bookings strictly over 10 days and sorts by oldest update, then highest price', async () => {
+    const db = new FakeDb()
+    db.bookings = [
+      { ...BOOKING, bookingDate: '2026-09-03', priceRm: 200000 },
+      { ...WITH_BANK, bookingDate: '2026-09-07', priceRm: 800000 },
+      SIGNED,
+      { ...BOOKING, id: 'BK-9004', bookingDate: '2026-09-08' },
+      { ...BOOKING, id: 'BK-9005', bookingDate: '2026-09-03', priceRm: 350000 }
+    ]
+    db.applications = []
+    db.events = [event(SIGNED.id, 'spa_signed', '2026-09-05T10:00:00+08:00', { track: 'legal' })]
+
+    const bookingIds = (result: string) =>
+      result
+        .split('\n')
+        .slice(1)
+        .map((line) => line.split(':')[0])
+    const result = await runTool('find_bookings', { minDaysStalled: 10 }, manager, db as never)
+    expect(bookingIds(result)).toEqual(['BK-9005', 'BK-9001', 'BK-9002'])
+    expect(result).toContain('no update for 11 days')
+
+    const stalled = await runTool('find_bookings', { stalled: true }, manager, db as never)
+    expect(bookingIds(stalled)).toEqual(['BK-9005', 'BK-9001', 'BK-9002', 'BK-9004'])
+
+    const all = await runTool('find_bookings', {}, manager, db as never)
+    expect(bookingIds(all)[0]).toBe('BK-9002')
+  })
+
+  test('caps results at 12 and reports how many a narrower filter can show', async () => {
+    const db = new FakeDb()
+    db.bookings = Array.from({ length: 14 }, (_, i) => ({ ...BOOKING, id: `BK-${9100 + i}` }))
+
+    const result = await runTool('find_bookings', { minDaysStalled: 10, limit: 20 }, manager, db as never)
+    const lines = result.split('\n')
+    expect(lines[0]).toContain('14 booking(s) match. Here are up to 12')
+    expect(lines[1]).toBe('A narrower filter can show the 2 matching bookings left out.')
+    expect(lines.slice(2)).toHaveLength(12)
+  })
+})
+
 describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
   beforeAll(() => {
     provider = fixture
@@ -748,6 +791,19 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
       'get_forecast_summary',
       'search_playbooks'
     ])
+  })
+
+  test('declares the exclusive minimum days stalled filter', async () => {
+    const gemini = scriptedFetch([{ text: 'Nothing to say.' }])
+    const app = makeApp(new FakeDb(), gemini.impl)
+    await app.fetch(await withSession(app, ask(QUESTION)))
+    const declared = provider.declarations(gemini.seen[0].body)
+    const find = declared.find((d) => d.name === 'find_bookings')
+    expect(find?.parameters.properties.minDaysStalled).toMatchObject({
+      type: 'integer',
+      minimum: 1,
+      description: expect.stringContaining('Use 10 for 11 days or more.')
+    })
   })
 
   test('declares no filter default the tools do not honour', async () => {

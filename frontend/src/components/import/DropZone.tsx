@@ -1,16 +1,6 @@
-/**
- * Drop zone: the file target for bringing a booking sheet into Mortar.
- * Built to the spec's Drop Zone anatomy: 6px radius, dashed --input at rest,
- * a 2px --ring dashed edge while a file is over it, and a solid hairline once
- * a file is held. Replaces a native <input type="file">, which is banned.
- *
- * It accepts one XLSX or CSV file and reports it; the page reads the rows and
- * passes back what it found (`detail`, `badge`) for the Parsed state.
- */
-
 import { useId, useRef, useState, type ReactNode } from 'react'
-import { FileSpreadsheet, Upload, X } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { FileSpreadsheet, Lock, Upload, X } from 'lucide-react'
+import { CARD, SMALL_GHOST } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
 import { sheetKind } from './readSheetFile'
 
@@ -27,6 +17,7 @@ export function DropZone({
   onFile,
   detail,
   badge,
+  children,
   className
 }: {
   onFile?: (file: File | null) => void
@@ -34,12 +25,14 @@ export function DropZone({
   detail?: ReactNode
   /** A status pill beside the file, e.g. `3 To Review`. */
   badge?: ReactNode
+  children?: ReactNode
   className?: string
 }) {
   const [dragging, setDragging] = useState(false)
   const [file, setFile] = useState<File | null>(null)
   const [error, setError] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const headingId = useId()
   const describedBy = useId()
 
   function accept(next: File | null) {
@@ -63,58 +56,93 @@ export function DropZone({
 
   if (file) {
     return (
-      <div className={cn('flex items-center gap-3 rounded-md border border-border bg-card p-4', className)}>
-        <FileSpreadsheet aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+      <div className={cn(CARD, 'flex flex-wrap items-center gap-3 p-4', className)}>
+        <FileSpreadsheet aria-hidden="true" className="size-5 shrink-0 text-v2-text-muted" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium">{file.name}</p>
-          <p className="text-[13px] text-muted-foreground tabular-nums">{detail ?? readableSize(file.size)}</p>
+          <p role="status" className="text-[13px] text-v2-text-muted tabular-nums">
+            {detail ?? readableSize(file.size)}
+          </p>
         </div>
         {badge}
-        <Button type="button" variant="ghost" size="sm" onClick={clear} aria-label={`Remove ${file.name}`}>
-          <X aria-hidden="true" />
+        <button
+          type="button"
+          className={cn(SMALL_GHOST, 'motion-reduce:transition-none motion-reduce:active:scale-100')}
+          onClick={clear}
+          aria-label={`Remove ${file.name}`}
+        >
+          <X aria-hidden="true" className="size-4" />
           Remove
-        </Button>
+        </button>
+        {children && (
+          <div className="flex w-full flex-wrap items-center gap-1 border-t border-v2-hairline pt-2">{children}</div>
+        )}
       </div>
     )
   }
 
   return (
     <div className={cn('flex flex-col gap-2', className)}>
-      <button
-        type="button"
-        aria-describedby={describedBy}
-        onClick={() => inputRef.current?.click()}
+      <section
+        aria-labelledby={headingId}
         onDragOver={(e) => {
           e.preventDefault()
           setDragging(true)
         }}
-        onDragLeave={() => setDragging(false)}
+        onDragLeave={(e) => {
+          if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) setDragging(false)
+        }}
         onDrop={(e) => {
           e.preventDefault()
           setDragging(false)
           accept(e.dataTransfer.files[0] ?? null)
         }}
         className={cn(
-          'flex h-40 w-full flex-col items-center justify-center gap-2 rounded-md border-dashed transition-colors duration-[var(--motion-fast)]',
-          dragging ? 'border-2 border-ring bg-selected' : 'border border-input bg-card hover:bg-accent'
+          CARD,
+          'flex min-h-[280px] flex-col items-center justify-center gap-5 border-dashed px-4 py-8 text-center transition-colors duration-[var(--motion-fast)] motion-reduce:transition-none',
+          dragging ? 'border-v2-focus bg-v2-hover' : 'border-v2-strong'
         )}
       >
-        <Upload aria-hidden="true" className={cn('size-5', dragging ? 'text-link' : 'text-muted-foreground')} />
-        <span className="text-sm font-medium">{dragging ? 'Release To Add The File' : 'Drop The Booking Sheet'}</span>
-        <span id={describedBy} className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-          XLSX Or CSV, Up To 10 MB
-        </span>
-      </button>
+        <div className="grid size-12 place-items-center rounded-v2-md bg-v2-tint-lavender">
+          <Upload aria-hidden="true" className="size-5" />
+        </div>
+        <div>
+          <h2 id={headingId} className="text-[17px] font-medium leading-6 tracking-[-0.01em]">
+            {dragging ? 'Release To Add The File' : 'Drop The Booking Sheet'}
+          </h2>
+          <p id={describedBy} className="mt-1 text-[13px] leading-[18px] text-v2-text-muted">
+            XLSX Or CSV, Up To 10 MB
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-1">
+          <button
+            type="button"
+            aria-describedby={describedBy}
+            onClick={() => inputRef.current?.click()}
+            className="h-9 rounded-full bg-v2-accent px-4 text-[14px] font-medium text-v2-on-accent outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-accent-hover focus-visible:ring-2 focus-visible:ring-v2-focus motion-reduce:transition-none"
+          >
+            Choose A File
+          </button>
+          {children}
+        </div>
+        <p className="flex items-center justify-center gap-2 text-[12px] leading-4 text-v2-text-muted">
+          <Lock aria-hidden="true" className="size-3.5 shrink-0" />
+          You review every row before anything is added.
+        </p>
+      </section>
       <input
         ref={inputRef}
         type="file"
         accept={ACCEPT}
-        className="sr-only"
+        hidden
         tabIndex={-1}
-        aria-hidden="true"
         onChange={(e) => accept(e.target.files?.[0] ?? null)}
       />
-      {error ? <p className="text-[13px] text-status-danger-fg">{error}</p> : null}
+      {error && (
+        <p role="alert" className={cn(CARD, 'p-3 text-[13px] text-v2-danger-fg')}>
+          {error}
+        </p>
+      )}
     </div>
   )
 }
