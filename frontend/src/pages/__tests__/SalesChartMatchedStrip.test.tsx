@@ -139,6 +139,9 @@ describe('Sales Chart matched-units strip (A42)', () => {
     renderPage()
     await legend()
     expect(screen.queryByRole('region', { name: 'Matched Units' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^A-03-01,/ }))
+    expect(screen.getByRole('region', { name: 'Selected Unit' })).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Matched Units' })).toBeNull()
   })
 
   it('lists the matched units with their count and combined full booking price', async () => {

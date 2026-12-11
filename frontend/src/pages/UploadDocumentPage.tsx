@@ -87,7 +87,7 @@ export function UploadDocumentPage() {
       />
 
       <div className="@container px-2 pb-10 lg:px-6">
-        <div className="grid grid-cols-1 items-start gap-4 @min-[55rem]:grid-cols-[minmax(0,2.07fr)_minmax(22rem,1fr)]">
+        <div className="grid grid-cols-1 items-start gap-4 @min-[55rem]:grid-cols-[minmax(0,2.07fr)_minmax(22rem,1fr)] @min-[65rem]:grid-cols-[minmax(0,2.07fr)_minmax(min-content,1fr)]">
           {phase.kind === 'result' ? (
             <UploadResultCard
               key={phase.document.id}
@@ -173,12 +173,15 @@ export function UploadDocumentPage() {
           <WidgetCard title="What Mortar Reads" className="gap-3 p-5">
             <dl className="flex flex-col gap-2">
               {DOCUMENT_ROWS.map(({ icon: Icon, name, record }) => (
-                <div key={name} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5">
+                <div
+                  key={name}
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 @min-[65rem]:grid-cols-[minmax(max-content,1fr)_max-content]"
+                >
                   <dt className="flex items-start gap-1.5 text-[13px] leading-4 tracking-[-0.01em]">
                     <Icon aria-hidden="true" className="size-4 shrink-0" />
                     <span>{name}</span>
                   </dt>
-                  <dd className="max-w-[20ch] text-right text-[12px] leading-4 text-v2-text-secondary">{record}</dd>
+                  <dd className="text-right text-[12px] leading-4 text-v2-text-secondary">{record}</dd>
                 </div>
               ))}
             </dl>

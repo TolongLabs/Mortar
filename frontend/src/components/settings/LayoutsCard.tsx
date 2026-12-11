@@ -223,7 +223,7 @@ export function LayoutsCard() {
                   className={FIELD}
                   maxLength={40}
                 />
-                <button type="button" className={SECONDARY} onClick={addLayout}>
+                <button type="button" className={`${SECONDARY} shrink-0 whitespace-nowrap`} onClick={addLayout}>
                   <Plus aria-hidden="true" className="size-4" /> Add Layout
                 </button>
               </div>
