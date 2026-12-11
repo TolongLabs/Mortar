@@ -40,7 +40,7 @@ export const loanAdminSteps: TourStep[] = [
     route: '/chase',
     target: '[data-tour="open-tasks"]',
     caption:
-      'My Queue is the full widget behind that first row. Scan every row here, then open the case you work on first.'
+      'This is My Queue, the full list behind that first row. Scan every row here, then open the case you work on first.'
   },
   {
     label: 'View All',
@@ -53,7 +53,8 @@ export const loanAdminSteps: TourStep[] = [
     label: 'All Actions List',
     route: '/chase?view=all',
     target: '[data-tour="all-actions-list"]',
-    caption: 'All Actions lists Recommended Actions for every desk. Open a row, or select rows and choose Create Tasks.'
+    caption:
+      'Booking, Blocker and Next Step label each row in All Actions. Open a row, or select rows and choose Create Tasks.'
   },
   {
     label: 'Bookings Holder',
@@ -114,7 +115,7 @@ export const loanAdminSteps: TourStep[] = [
     route: '/documents/upload',
     target: '[data-tour="upload-drop"]',
     caption:
-      'Drop A File Here, Or Pick One accepts PDF, JPG, PNG or Word files up to 15 MB. Choose Choose A File to upload a bank letter.'
+      'Drop A File Here, Or Pick One accepts PDF, JPG, PNG or Word files up to 15 MB. Press Choose A File to upload a bank letter.'
   },
   {
     label: 'Add Menu',

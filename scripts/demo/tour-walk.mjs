@@ -114,10 +114,32 @@ for (const [profile, persona] of Object.entries(PROFILES)) {
             rr.top <= tr.top + 1 &&
             rr.right >= tr.right - 1 &&
             rr.bottom >= tr.bottom - 1
+          const cr = card?.getBoundingClientRect()
+          const tab = [...document.querySelectorAll('button')].find((x) =>
+            /^Tour, Step/.test(x.textContent?.trim() ?? '')
+          )
+          const br = tab?.getBoundingClientRect()
+          const cross = (a, z) =>
+            !!a && !!z && a.left < z.right && a.right > z.left && a.top < z.bottom && a.bottom > z.top
+          // The caption may sit over a target only when the target leaves no room above or below it.
+          // Same room rule as the placement: 12 px gap, 16 px margin, 44 px kept for the bookmark tab.
+          const ch = cr?.height ?? 0
+          const cw = cr?.width ?? 0
+          const roomy =
+            !!tr &&
+            (innerHeight - 44 - 16 - (tr.bottom + 12) >= ch ||
+              tr.top - 12 - 16 >= ch ||
+              Math.max(tr.left, innerWidth - tr.right) - 12 - 16 >= cw)
+          const captionOverTarget = roomy && cross(cr, tr)
+          const tabOverCaption = cross(br, cr)
+          const topHidden = !!tr && tr.height > innerHeight && tr.top < 0
           const text = card?.innerText.replace(/\s+/g, ' ') ?? ''
           return {
             path: location.pathname + location.search,
             veil,
+            captionOverTarget,
+            tabOverCaption,
+            topHidden,
             outlined,
             bookmark,
             found: !!t,
@@ -137,6 +159,9 @@ for (const [profile, persona] of Object.entries(PROFILES)) {
         if (s.found && (s.veil !== 4 || s.outlined))
           run.problems.push(`step ${i + 1} ${step.label}: veil panels=${s.veil} outlined=${s.outlined}`)
         if (!s.bookmark) run.problems.push(`step ${i + 1} ${step.label}: no bookmark tab`)
+        if (s.captionOverTarget) run.problems.push(`step ${i + 1} ${step.label}: caption covers the target`)
+        if (s.tabOverCaption) run.problems.push(`step ${i + 1} ${step.label}: bookmark tab covers the caption`)
+        if (s.topHidden) run.problems.push(`step ${i + 1} ${step.label}: tall target's top is above the screen`)
         if (!s.captionOk) run.problems.push(`step ${i + 1} ${step.label}: caption mismatch, card reads "${s.card}"`)
         if (errors.length) run.problems.push(`step ${i + 1} ${step.label}: console ${errors.join(' | ')}`)
         await page.keyboard.press('ArrowRight')
@@ -237,6 +262,28 @@ for (const [w, h] of [
           )
         if (opened) await page.keyboard.press('Escape')
       } else if (layer.open && !layer.toast) await page.keyboard.press('Escape')
+    }
+    // Starting the tour with a modal open: the modal goes, step 1 shows, and Next works.
+    for (const opener of ['[data-tour="today-quick-view"]', '[data-tour="ask-mortar"]']) {
+      await page.goto(`${base}/chase`)
+      await page.waitForTimeout(1500)
+      await page.locator(opener).first().click()
+      await page.waitForTimeout(700)
+      await page.locator(BUTTON).click()
+      await page.getByRole('button', { name: 'Start Tour' }).click()
+      await page.waitForTimeout(1500)
+      const left = await page.getByRole('dialog').count()
+      const next = page.getByRole('button', { name: 'Next' })
+      const clicked = await next.click({ timeout: 2000 }).then(
+        () => true,
+        () => false
+      )
+      await page.waitForTimeout(800)
+      const moved = await page.getByRole('button', { name: /^Tour, Step 2 Of/ }).count()
+      if (left !== 0 || !clicked || !moved)
+        run.problems.push(`start over ${opener}: dialogs left=${left}, Next clicked=${clicked}, on step 2=${moved > 0}`)
+      await page.keyboard.press('Escape')
+      await page.waitForTimeout(500)
     }
     // During a tour the button hides; the bookmark tab and bar must stay clear of where it sits.
     const home = await buttonState(page)

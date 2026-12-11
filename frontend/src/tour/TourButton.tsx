@@ -41,7 +41,7 @@ export function TourButton() {
         <DialogHeader>
           <DialogTitle>Take A Guided Tour?</DialogTitle>
           <DialogDescription className="text-v2-text-secondary">
-            A short walk through the pages. Nothing is changed, and you can leave any time with Escape.
+            A short walk through the pages. Your profile is restored when it ends, and you can leave with Escape.
           </DialogDescription>
         </DialogHeader>
         <label className="text-sm font-medium" htmlFor="tour-persona">
@@ -63,13 +63,7 @@ export function TourButton() {
           <Button type="button" variant="secondary" size="sm" onClick={() => setOpen(false)}>
             Not Now
           </Button>
-          <Button
-            type="button"
-            onClick={() => {
-              start(selected)
-              setOpen(false)
-            }}
-          >
+          <Button type="button" onClick={() => start(selected)}>
             Start Tour
           </Button>
         </DialogFooter>

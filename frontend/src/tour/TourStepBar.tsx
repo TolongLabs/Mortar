@@ -105,20 +105,20 @@ export function TourStepBar({
         aria-label="Walkthrough Progress"
         className={cn(
           CARD,
-          'absolute bottom-full left-1/2 mb-2 w-[min(42rem,calc(100vw-2rem))] -translate-x-1/2 p-3 font-v2-sans text-v2-text shadow-v2-overlay outline-none focus-visible:ring-2 focus-visible:ring-v2-focus motion-safe:transition-[transform,opacity,visibility] motion-safe:duration-[var(--motion-base)]',
+          'absolute bottom-full left-1/2 mb-2 w-[min(42rem,calc(100vw-2rem))] -translate-x-1/2 px-3 py-1 font-v2-sans text-v2-text shadow-v2-overlay outline-none focus-visible:ring-2 focus-visible:ring-v2-focus motion-safe:transition-[transform,opacity,visibility] motion-safe:duration-[var(--motion-base)]',
           open
             ? 'pointer-events-auto visible translate-y-0 opacity-100'
             : cn('pointer-events-none invisible opacity-0', !reduce && 'translate-y-3')
         )}
       >
         <div className="flex items-center gap-3">
-          <div className="h-1 flex-1 overflow-hidden rounded-v2-xs bg-v2-surface-muted">
+          <div className="hidden h-1 flex-1 overflow-hidden rounded-v2-xs bg-v2-surface-muted sm:block">
             <div
               className="h-full bg-v2-accent motion-safe:transition-[width] motion-safe:duration-[var(--motion-base)]"
               style={{ width: `${((index + 1) / steps.length) * 100}%` }}
             />
           </div>
-          <span className="whitespace-nowrap text-xs">
+          <span className="min-w-0 truncate text-xs">
             {index + 1} / {steps.length} · {current.label}
           </span>
           <Button type="button" variant="ghost" size="sm" onClick={onEnd}>
@@ -156,7 +156,7 @@ export function TourStepBar({
           </Button>
         </div>
         {expanded ? (
-          <ol className="mt-2 flex flex-wrap gap-1">
+          <ol className="mt-2 flex max-h-32 flex-wrap gap-1 overflow-y-auto">
             {steps.map((step, i) => (
               <li key={`${step.label}-${i}`}>
                 <Button
