@@ -175,7 +175,8 @@ export function ViewControls({
       <div
         className={cn(
           'absolute bottom-4 right-4 z-[4] flex flex-col gap-2',
-          expanded && 'bottom-6 right-[calc(var(--sales-drawer,0px)+1.5rem)]'
+          // 56 px up, not the frame's 24, so the window-pinned tour button in the corner never covers Reset View.
+          expanded && 'bottom-14 right-[calc(var(--sales-drawer,0px)+1.5rem)]'
         )}
       >
         <ControlButton label="Zoom In" expanded={expanded} onClick={() => onZoom(ZOOM_STEP)}>

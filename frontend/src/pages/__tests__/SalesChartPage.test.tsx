@@ -370,7 +370,7 @@ describe('SalesChartPage', () => {
       input.focus()
       fireEvent.keyDown(input, { key: 'f' })
       expect(screen.getByRole('button', { name: 'Expand' })).toBeTruthy()
-      expect(document.body.dataset.chartExpanded).toBeUndefined()
+      expect(screen.queryByRole('button', { name: 'Collapse' })).toBeNull()
     } finally {
       input.remove()
     }
@@ -405,8 +405,7 @@ describe('SalesChartPage', () => {
     expect([...figures.querySelectorAll('dd')].map((value) => value.textContent)).toEqual(values)
     expect(within(viewport).queryByRole('heading', { name: /Needs (Your )?Attention/ })).toBeNull()
     expect(within(viewport).queryByRole('complementary')).toBeNull()
-    // The floating tour button steps aside while the expanded view covers the window.
-    expect(document.body.dataset.chartExpanded).toBe('')
+    expect(within(viewport).getByRole('button', { name: 'Collapse' })).toBeTruthy()
   })
 
   it('opens the expanded Selected Unit drawer and clears selection with Close', async () => {
