@@ -127,8 +127,9 @@ export function TourProvider({ children }: { children: ReactNode }) {
       ignorePersonaPathChange.current = false
       return
     }
-    if (active && requestedPath.current && currentPath !== requestedPath.current) stop()
-  }, [active, currentPath, stop, persona])
+    // A page may write its own state to the query (a tab, a filter); only leaving the step's page ends the tour.
+    if (active && requestedPath.current && location.pathname !== requestedPath.current.split('?')[0]) stop()
+  }, [active, currentPath, location.pathname, stop, persona])
 
   useEffect(() => {
     if (!active || !step?.route.includes(':id') || route === '/bookings' || location.pathname !== '/bookings') return
