@@ -1,5 +1,7 @@
 import { forecastInsights, weeklySummary, weeklySummaryText, type Snapshot } from '@mortar/core'
 
+export const CHANNEL_SUMMARY_COOLDOWN_MS = 60_000
+
 export function readChannelWebhookUrl(raw: string | undefined): string | null {
   if (!raw) return null
   const url = URL.parse(raw)

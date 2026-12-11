@@ -22,25 +22,25 @@ Contents:
 
 Run these from the repository root (`package.json`).
 
-| Command                  | What it does                                                                    |
-| ------------------------ | ------------------------------------------------------------------------------- |
-| `bun run dev`            | Starts `server` (`:8787`) and `frontend` (`:5173`) together with `concurrently` |
-| `bun run build`          | Builds `frontend` (`tsc -b && vite build` into `frontend/dist`)                 |
-| `bun run db:reset`       | Runs `server/db/cli.ts` to apply `server/db/schema.sql` and run `addDemoData`   |
-| `bun run jev:precompute` | Runs `@mortar/jev` `precompute.ts` to refresh `server/fixtures/jev-cache.json`  |
-| `bun run lint`           | Runs ESLint across TypeScript and JS sources with `--max-warnings 0`            |
-| `bun run typecheck`      | Runs `typecheck` in every workspace and `tsc --noEmit -p scripts/tsconfig.json` |
-| `bun run test`           | Runs `test` in every workspace and `bun run test:scripts`                       |
-| `bun run test:scripts`   | Runs Vitest on root script tests (`scripts/*.test.ts`)                          |
-| `bun run check`          | Runs `bun run lint` and `bun run format:check`                                  |
-| `bun run house-style`    | Runs `scripts/house-style.ts` to reject em dashes and emojis                    |
-| `bun run floor-guard`    | Runs `scripts/floor-guard.ts --diff` against `origin/main`                      |
-| `bun run verify`         | Runs `check`, `typecheck`, `test`, and `floor-guard` in sequence                |
-| `bun run format`         | Rewrites repository files with Prettier                                         |
-| `bun run format:check`   | Checks Prettier formatting without modifying files                              |
-| `bun run audit`          | Runs `scripts/audit.ts` (`bun audit --json` against allowed advisories)         |
-| `bun run graph`          | Runs `graphify update .` to rebuild the local `graphify-out/` code graph        |
-| `bun run prepare`        | Runs `husky` to wire git hooks on `bun install`                                 |
+| Command                  | What it does                                                                                                                                                  |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bun run dev`            | Starts `server` (`:8787`) and `frontend` (`:5173`) together with `concurrently`                                                                               |
+| `bun run build`          | Builds `frontend` (`tsc -b && vite build` into `frontend/dist`)                                                                                               |
+| `bun run db:reset`       | Runs `server/db/cli.ts`: applies `server/db/schema.sql`, then `deleteDemoData` and `addDemoData` (`resetDemoData`), so visitor work on demo bookings goes too |
+| `bun run jev:precompute` | Runs `@mortar/jev` `precompute.ts` to refresh `server/fixtures/jev-cache.json`                                                                                |
+| `bun run lint`           | Runs ESLint across TypeScript and JS sources with `--max-warnings 0`                                                                                          |
+| `bun run typecheck`      | Runs `typecheck` in every workspace and `tsc --noEmit -p scripts/tsconfig.json`                                                                               |
+| `bun run test`           | Runs `test` in every workspace and `bun run test:scripts`                                                                                                     |
+| `bun run test:scripts`   | Runs Vitest on root script tests (`scripts/*.test.ts`)                                                                                                        |
+| `bun run check`          | Runs `bun run lint` and `bun run format:check`                                                                                                                |
+| `bun run house-style`    | Runs `scripts/house-style.ts` to reject em dashes and emojis                                                                                                  |
+| `bun run floor-guard`    | Runs `scripts/floor-guard.ts --diff` against `origin/main`                                                                                                    |
+| `bun run verify`         | Runs `check`, `typecheck`, `test`, and `floor-guard` in sequence                                                                                              |
+| `bun run format`         | Rewrites repository files with Prettier                                                                                                                       |
+| `bun run format:check`   | Checks Prettier formatting without modifying files                                                                                                            |
+| `bun run audit`          | Runs `scripts/audit.ts` (`bun audit --json` against allowed advisories)                                                                                       |
+| `bun run graph`          | Runs `graphify update .` to rebuild the local `graphify-out/` code graph                                                                                      |
+| `bun run prepare`        | Runs `husky` to wire git hooks on `bun install`                                                                                                               |
 
 ## Workspace scripts
 

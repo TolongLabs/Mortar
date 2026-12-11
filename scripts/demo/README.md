@@ -206,7 +206,15 @@ node scripts/demo/smoke.mjs https://mortar-d18f.onrender.com --check
 
 Replace `--check` with `--full` on a deployment where you can reset the demo data. Full mode deletes and adds the demo seed, confirms the payslip request, posts the synthetic buyer reply, confirms the AI's payslip receipt proposal, and confirms the SPA appointment. It deletes and adds the seed again even if a beat fails. Both resets remove edits attached to demo bookings. If the initial reset is refused, use `--check`.
 
-Browser checks use Playwright from the scratch directory described above, with a repo-local fallback if available. The API checks also run without Playwright.
+Browser checks use Playwright from the scratch directory described above, with a repo-local fallback if available. The API checks also run without Playwright. Each screen must load with a visible main landmark and no alerts. In `--full`, the screen checks follow the beat's API writes.
+
+1. Chase checks the Overview and My Queue headings, opens the sidebar search with `/`, searches for A-12-03 and follows the result to `/bookings/BK-9001`.
+2. Payslip request and receipt opens Add Update, checks for Paste A Message, then closes the menu with Escape. In `--check`, the banker reading must show Updates Apex Bank and the Confirm, Dispute and Dismiss buttons. In `--full`, both confirmed payslip updates must show Updates Apex Bank and have no Confirm button. The v2 timeline on this revision displays Apex Bank on those confirmed rows without the Updates label, so this assertion fails on that screen.
+3. SPA appointment checks the BK-9006 Legal queue row in `--check` and the solicitor's message on the case in both modes. `--check` looks for Confirm on the solicitor's reading. `--full` checks for the appointment date of 25 Sep 2026 and the confirmed update.
+4. Sales Chart checks the Building and Grid toggles, switches to Grid and finds unit A-23A-02.
+5. Forecast checks for Copy Weekly Summary and leaves it untouched.
+
+`walk.mjs` is the filming harness. The smoke path runs through `smoke.mjs`.
 
 ---
 
