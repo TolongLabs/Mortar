@@ -529,8 +529,8 @@ describe('ChasePage', () => {
     ])
 
     // Due Today is the norm, so it carries no pill; an overdue card does.
-    expect(screen.getByTestId('chase-card-BK-OD').textContent).toContain('Overdue 14 Days')
-    expect(screen.getByTestId('chase-card-BK-9001').textContent).not.toContain('Overdue')
+    expect(screen.getByTestId('chase-card-BK-OD').textContent).toContain('No Update 14 Days')
+    expect(screen.getByTestId('chase-card-BK-9001').textContent).not.toMatch(/No Update \d+ Days/)
   })
 
   it('lists every recommended action, with no Show More to unfold', () => {

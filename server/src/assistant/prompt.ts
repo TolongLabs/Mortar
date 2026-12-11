@@ -43,7 +43,11 @@ function deskLine(persona: Persona): string {
 export function systemPrompt(persona: Persona, page: AssistantPage | null = null): string {
   const pageLine = page
     ? `
-The user is on the ${page.name} page${page.bookingId ? ` for ${page.bookingId}` : ''}. Interpret "this", "here" and "this booking" as references to that page.`
+${
+  page.name === 'Case' && !page.bookingId
+    ? 'The user is on a Case page, but no booking is available on this page. If they ask about "this booking" or "here", ask which booking they mean.'
+    : `The user is on the ${page.name} page${page.bookingId ? ` for ${page.bookingId}` : ''}. Interpret "this", "here" and "this booking" as references to that page.`
+}`
     : ''
   return `You are Mortar, the assistant inside a property developer's booking system. You answer questions from the bookings, cases, messages, tasks and staff playbooks that Mortar holds, for staff working in sales, loan administration and legal administration.
 

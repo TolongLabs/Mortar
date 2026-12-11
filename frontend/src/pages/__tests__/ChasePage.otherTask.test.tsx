@@ -7,7 +7,7 @@ import { PersonaProvider } from '@/lib/persona'
 import { nextAction, snapshot, stalledCase } from './mockSnapshot'
 
 // A29 (#75 suggestion 29): an open task for a different step no longer replaces Create Task
-// on Today's chase card (and no longer hides the Overdue pill).
+// on Today's chase card (and no longer hides the No Update pill).
 Element.prototype.scrollIntoView = vi.fn()
 
 let SNAP: Snapshot
@@ -84,10 +84,10 @@ describe('ChasePage with a task for a different step (A29)', () => {
     expect(within(card).queryByText('Task Open')).toBeNull()
   })
 
-  it('keeps the Overdue pill, since the open task does not cover the current step', () => {
+  it('keeps the No Update pill, since the open task does not cover the current step', () => {
     renderChase()
     const card = screen.getByTestId('chase-card-BK-0040')
-    expect(within(card).getByText(/^Overdue/)).toBeTruthy()
+    expect(within(card).getByText(/^No Update \d+ Days/)).toBeTruthy()
   })
 
   it('leaves a booking with no open task selectable as before', () => {

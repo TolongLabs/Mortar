@@ -65,4 +65,23 @@ describe('CaseQuickView focus', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(document.activeElement).toBe(opener)
   })
+
+  it('closes with one Escape while the risk chip tooltip is showing', async () => {
+    render(
+      <MemoryRouter>
+        <PersonaProvider>
+          <Harness />
+        </PersonaProvider>
+      </MemoryRouter>
+    )
+    const opener = screen.getByRole('button', { name: 'Quick View BK-9006' })
+    opener.focus()
+    act(() => opener.click())
+    const dialog = await screen.findByRole('dialog')
+    const chip = dialog.querySelector<HTMLButtonElement>('button[data-state]')!
+    act(() => chip.focus())
+    await screen.findByRole('tooltip')
+    fireEvent.keyDown(chip, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
 })
