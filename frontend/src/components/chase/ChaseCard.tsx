@@ -99,7 +99,7 @@ export function ChaseCard({
                 {overdue ? (
                   <ClockPill
                     tone="danger"
-                    label={`Overdue ${daysTitle(summary.daysSinceEvidence)}`}
+                    label={`No Update ${daysTitle(summary.daysSinceEvidence)}`}
                     clock={`${summary.daysSinceEvidence} days without an update. This is not a task deadline.`}
                   />
                 ) : null}
