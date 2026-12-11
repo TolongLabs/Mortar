@@ -67,7 +67,7 @@ export function DateField({
           type="button"
           id={id}
           aria-label={`${label}, ${value ? formatDate(value) : 'not set'}`}
-          className="flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-card px-3 text-left text-sm transition-colors duration-[var(--motion-fast)] focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none"
+          className="flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-card px-3 text-left text-sm transition-colors duration-[var(--motion-fast)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
         >
           <span className={cn('truncate tabular-nums', !value && 'text-muted-foreground')}>
             {value ? formatDate(value) : placeholder}

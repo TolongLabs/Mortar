@@ -40,7 +40,7 @@ import { canPersonaOpen, usePersona, type Persona } from '@/lib/persona'
 import { DESK_OF_PERSONA, RoleLabel } from '@/components/people/RoleLabel'
 import { STAGE_LABELS } from '@/components/case/StagePill'
 import { formatDate } from '@/components/case/format'
-import { CARD, SMALL_GHOST, SMALL_SECONDARY } from '@/components/v2/Card'
+import { CARD } from '@/components/v2/Card'
 import { HeroCard } from '@/components/v2/HeroCard'
 import { cn } from '@/lib/utils'
 import { BookingFilters, type BookingFilter } from '@/components/bookings/BookingFilters'
@@ -497,9 +497,9 @@ export function BookingsPage() {
           <div className={cn(CARD, 'flex flex-col items-center gap-3 p-8 text-center')} role="alert">
             <h3 className="text-[17px] font-medium">Bookings Could Not Load</h3>
             <p className="text-[15px] text-v2-text-secondary">{error}</p>
-            <button type="button" className={SMALL_SECONDARY} onClick={() => void refresh()}>
+            <Button type="button" variant="secondary" size="sm" onClick={() => void refresh()}>
               Try Again
-            </button>
+            </Button>
           </div>
         ) : (
           <>
@@ -509,9 +509,9 @@ export function BookingsPage() {
                 className="flex flex-wrap items-center justify-between gap-3 rounded-v2-sm bg-v2-danger-bg px-4 py-2 text-[13px] text-v2-danger-fg"
               >
                 <span>Could Not Refresh. Showing The Last Loaded Data.</span>
-                <button type="button" className={SMALL_SECONDARY} onClick={() => void refresh()}>
+                <Button type="button" variant="secondary" size="sm" onClick={() => void refresh()}>
                   Try Again
-                </button>
+                </Button>
               </div>
             )}
 
@@ -549,9 +549,9 @@ export function BookingsPage() {
               />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button type="button" className={cn(SMALL_GHOST, 'ml-auto')}>
+                  <Button type="button" variant="ghost" size="sm" className="ml-auto">
                     Sort: {currentSort.label}
-                  </button>
+                  </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="motion-reduce:animate-none">
                   <DropdownMenuRadioGroup
@@ -585,20 +585,20 @@ export function BookingsPage() {
                 <span className="text-v2-text-muted">Follow-Up Owner</span>
                 <RoleLabel desk={DESK_OF_PERSONA[waitingOn.persona]} />
                 <span className="font-medium">{waitingOn.name}</span>
-                <button type="button" className={SMALL_GHOST} onClick={clearWaitingOn}>
+                <Button type="button" variant="ghost" size="sm" onClick={clearWaitingOn}>
                   <X aria-hidden="true" className="size-4" />
                   Clear
-                </button>
+                </Button>
               </div>
             )}
 
             {stalledLink && filter.stalledOnly && (
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <span className="font-medium">Stalled Only</span>
-                <button type="button" className={SMALL_GHOST} onClick={clearStalledLink}>
+                <Button type="button" variant="ghost" size="sm" onClick={clearStalledLink}>
                   <X aria-hidden="true" className="size-4" />
                   Clear
-                </button>
+                </Button>
               </div>
             )}
 
@@ -656,30 +656,33 @@ export function BookingsPage() {
           />
           <div className="[&_[role=region]]:w-max [&_[role=region]]:max-w-[calc(100%-2rem)] [&_[role=region]]:flex-wrap [&_[role=region]]:justify-center [&_[role=region]]:rounded-full [&_[role=region]]:border-v2-glass-edge [&_[role=region]]:bg-v2-glass-float [&_[role=region]]:shadow-v2-glass">
             <SelectionIsland count={selectedIds.length} label="Selected bookings actions" onClear={clear}>
-              <button
+              <Button
                 type="button"
-                className={cn(SMALL_SECONDARY, 'border-v2-hairline text-v2-danger-fg')}
+                variant="destructive"
+                size="sm"
                 disabled={bulkWorking}
                 onClick={() => setConfirmDelete(true)}
               >
                 Delete
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                className={SMALL_SECONDARY}
+                variant="secondary"
+                size="sm"
                 disabled={bulkWorking}
                 onClick={() => void createSelectedTasks()}
               >
                 Create Tasks
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                className={SMALL_SECONDARY}
+                variant="secondary"
+                size="sm"
                 disabled={bulkWorking}
                 onClick={() => void exportSelected()}
               >
                 Export To Excel
-              </button>
+              </Button>
             </SelectionIsland>
           </div>
           <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>

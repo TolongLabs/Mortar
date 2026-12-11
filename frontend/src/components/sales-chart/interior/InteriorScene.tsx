@@ -26,6 +26,7 @@ import { placeFurniture, type PlanJson, type Wall } from '@mortar/core'
 import type { RenovationPackage } from '@mortar/core/cad'
 import { formatRm } from '@/components/case/format'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { Tier } from './tier'
 import type { TowerCam } from './types'
@@ -1159,18 +1160,6 @@ export function InteriorChrome({
     return () => observer.disconnect()
   }, [g, hasRenovation, renovationMode, renovationPackageId, vps.length])
 
-  const btn = (on: boolean) =>
-    cn(
-      'shrink-0 whitespace-nowrap rounded-sm px-2.5 text-xs font-medium outline-none transition-colors duration-[var(--motion-fast)] focus-visible:ring-2 focus-visible:ring-ring',
-      g ? 'h-7' : 'h-11 border border-border',
-      g
-        ? on
-          ? 'bg-card text-foreground shadow-card'
-          : 'text-muted-foreground hover:text-foreground'
-        : on
-          ? 'bg-card text-foreground shadow-card'
-          : 'bg-muted text-muted-foreground'
-    )
   return (
     <>
       <button
@@ -1204,15 +1193,16 @@ export function InteriorChrome({
             className={cn('flex shrink-0 gap-0.5 p-1', g ? GLASS : 'rounded-md bg-muted')}
           >
             {(['bare', 'renovated'] as const).map((m) => (
-              <button
+              <Button
                 key={m}
                 type="button"
+                variant="chip"
                 aria-pressed={renovation.mode === m}
                 onClick={() => renovation.onMode(m)}
-                className={btn(renovation.mode === m)}
+                className={cn('shrink-0 whitespace-nowrap', g ? 'h-7' : 'h-11')}
               >
                 {m === 'bare' ? 'Bare' : 'Renovated'}
-              </button>
+              </Button>
             ))}
           </div>
           {renovation.mode === 'renovated' ? (
@@ -1248,15 +1238,16 @@ export function InteriorChrome({
         )}
       >
         {vps.map((v) => (
-          <button
+          <Button
             key={v.id}
             type="button"
+            variant="chip"
             aria-pressed={active === v.id}
             onClick={() => onPreset(v.id)}
-            className={btn(active === v.id)}
+            className={cn('shrink-0 whitespace-nowrap', g ? 'h-7' : 'h-11')}
           >
             {v.label}
-          </button>
+          </Button>
         ))}
       </div>
     </>

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { CircleHelp, Maximize2, Minimize2, Minus, Plus, RotateCcw } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
@@ -44,22 +45,18 @@ export function Segmented<T extends string | null>({
       )}
     >
       {options.map((option) => (
-        <button
+        <Button
           key={option.label}
           type="button"
+          variant="chip"
           aria-label={option.accessibleLabel}
           aria-pressed={value === option.id}
           disabled={option.disabled}
           onClick={() => onPick(option.id)}
-          className={cn(
-            CHART_FOCUS,
-            'h-7 min-w-8 rounded-full px-2.5 text-[12px] font-medium hover:text-v2-text disabled:opacity-50',
-            toolbar && 'h-[34px]',
-            value === option.id ? 'bg-v2-hover text-v2-text shadow-v2-card' : 'text-v2-text-secondary'
-          )}
+          className={cn('h-7 min-w-8', toolbar && 'h-[34px]')}
         >
           {option.label}
-        </button>
+        </Button>
       ))}
     </div>
   )
