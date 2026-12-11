@@ -74,7 +74,10 @@ export function TodayOverview({ figures, third }: { figures: [TodayFigureCell, T
   return (
     <section
       aria-label="Today's figures"
-      className={cn(SURFACE, 'grid grid-cols-2 lg:grid-cols-[240px_320px_minmax(0,1fr)]')}
+      className={cn(
+        SURFACE,
+        'grid grid-cols-2 lg:grid-cols-[minmax(0,240px)_minmax(0,320px)_minmax(0,1fr)] [&>*]:min-w-0'
+      )}
     >
       {figures.map((f, i) => {
         const body = (
@@ -147,9 +150,9 @@ export function TasksShortcut({ count, onOpen }: { count: number; onOpen: () => 
         type="button"
         variant="link"
         onClick={onOpen}
-        className="-mx-1 flex items-center gap-1 px-1 text-sm font-medium leading-6"
+        className="-mx-1 flex max-w-full items-center gap-1 px-1 text-sm font-medium leading-6"
       >
-        {dueOrOverduePhrase(count)}
+        <span className="truncate">{dueOrOverduePhrase(count)}</span>
         <ChevronRight aria-hidden="true" className="size-4" />
       </Button>
       <span className={LABEL}>Assigned To You</span>
@@ -170,9 +173,9 @@ export function BusiestDesk({ row }: { row: TeamRow | undefined }) {
     <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
       <div className="flex min-w-0 flex-col gap-1">
         <span className="text-[13px] leading-[18px] text-v2-text-muted">Busiest Desk</span>
-        <span className="flex items-center gap-2">
+        <span className="flex min-w-0 items-center gap-2">
           <RoleLabel desk={DESK_OF_PERSONA[row.persona]} />
-          <span className="text-sm font-medium">{row.name}</span>
+          <span className="min-w-0 truncate text-sm font-medium">{row.name}</span>
         </span>
         <span className={LABEL}>
           {row.stalled} Stalled ·{' '}

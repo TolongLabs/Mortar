@@ -240,7 +240,7 @@ export function LegalPage() {
             )
           }
           stats={[
-            { value: initialError || initialLoading ? '·' : rows.length, label: 'awaiting spa' },
+            { value: initialError || initialLoading ? '·' : rows.length, label: 'awaiting SPA' },
             { value: initialError || initialLoading ? '·' : flagged, label: 'past the threshold' }
           ]}
           action={initialError || initialLoading ? undefined : { label: 'Book An SPA Signing', onClick: bookSigning }}

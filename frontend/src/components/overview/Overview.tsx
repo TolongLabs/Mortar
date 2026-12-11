@@ -11,6 +11,7 @@ import { SelectionIsland, islandActionClassName, useRowSelection } from '@/compo
 import { HeroCard, type HeroStat } from '@/components/v2/HeroCard'
 import { CARD, KpiStrip, StatusPill, WidgetCard, type KpiCell } from '@/components/v2/Card'
 import type { QueueItem } from './queue'
+import { useFitRows } from './useFitRows'
 
 export const ALL_ACTIONS = '/chase?view=all'
 
@@ -157,7 +158,7 @@ export function Overview({
             title="Suggested"
             data-tour="overview-suggested"
             index={4}
-            className="gap-3 lg:[@media(max-height:679px)]:p-3 lg:[@media(max-height:679px)]:[&>header]:sr-only lg:[@media(max-height:679px)]:[&>div>div]:gap-2 lg:[@media(max-height:679px)]:[&>div>div]:p-3"
+            className="gap-3 lg:[@media(max-height:679px)]:p-3 lg:[@media(max-height:759px)]:[&>header]:sr-only lg:max-xl:[&>div>div]:gap-2 lg:max-xl:[&>div>div]:p-3 lg:[@media(max-height:859px)]:[&>div>div]:gap-2 lg:[@media(max-height:859px)]:[&>div>div]:p-3"
           >
             {loading ? (
               <div className="rounded-v2-md bg-v2-tint-lavender p-4">
@@ -288,8 +289,9 @@ export function OverviewQueue({
   loan?: boolean
 }) {
   const reduce = useReducedMotion()
-  const size = usePreviewSize()
-  const visible = items.slice(0, size)
+  // At most two rows (one on a short window), and only as many as the card's height holds.
+  const [fit, shown] = useFitRows(Math.min(items.length, usePreviewSize()), 56, 0)
+  const visible = items.slice(0, shown)
   const { selectedIds, toggle, toggleAll, clear } = useRowSelection()
   const selected = visible.filter((item) => selectedIds.includes(item.id))
   const only = selected.length === 1 ? selected[0] : undefined
@@ -322,7 +324,7 @@ export function OverviewQueue({
           <p className="v2-body text-v2-text-secondary">You’re all caught up.</p>
         </div>
       ) : (
-        <>
+        <div className="flex h-full min-h-0 flex-col">
           {loan && (
             <div className="grid grid-cols-[16px_minmax(0,1fr)_minmax(0,1.8fr)] items-center gap-3 border-b border-v2-hairline pb-2 text-[12px] text-v2-text-muted xl:grid-cols-[16px_minmax(0,1fr)_minmax(0,1.2fr)_8.5rem_1.5rem]">
               <Checkbox
@@ -341,71 +343,73 @@ export function OverviewQueue({
               <span className="hidden xl:inline">Status</span>
             </div>
           )}
-          <ul>
-            {visible.map((item, index) => {
-              const active = selectedIds.includes(item.id)
-              return (
-                <motion.li
-                  key={item.id}
-                  data-tour={index === 0 ? 'today-card' : undefined}
-                  data-state={active ? 'selected' : 'unselected'}
-                  initial={reduce ? { opacity: 0 } : { opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: reduce ? 0.12 : 0.2, delay: reduce ? 0 : index * 0.04 }}
-                  className={cn(
-                    'flex min-w-0 items-center gap-3 border-b border-v2-hairline hover:bg-v2-hover',
-                    active && 'bg-v2-tint-lavender hover:bg-v2-tint-lavender'
-                  )}
-                >
-                  {item.owner && (
-                    <Checkbox
-                      data-tour={index === 0 ? 'today-actions' : undefined}
-                      aria-label={`Select ${item.booking.unit} · ${item.booking.buyer.name}`}
-                      checked={active}
-                      disabled={busy}
-                      onCheckedChange={() => toggle(item.id)}
-                    />
-                  )}
-                  <button
-                    type="button"
-                    data-tour={index === 0 ? 'today-quick-view' : undefined}
-                    aria-label={`Quick View ${onFollowUp ? '' : `${item.booking.id} · `}${item.booking.unit} · ${item.booking.buyer.name}. ${item.blocker}. ${item.status}.${item.owner ? ` ${item.owner.name}.` : ''}`}
-                    onClick={() => onInspect(item.booking.id)}
+          <div ref={fit} className="min-h-0 flex-1 overflow-hidden">
+            <ul>
+              {visible.map((item, index) => {
+                const active = selectedIds.includes(item.id)
+                return (
+                  <motion.li
+                    key={item.id}
+                    data-tour={index === 0 ? 'today-card' : undefined}
+                    data-state={active ? 'selected' : 'unselected'}
+                    initial={reduce ? { opacity: 0 } : { opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: reduce ? 0.12 : 0.2, delay: reduce ? 0 : index * 0.04 }}
                     className={cn(
-                      'grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)_auto] items-center gap-2 rounded-v2-xs py-3.5 text-left text-[13px] leading-[18px] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-v2-focus',
-                      loan && 'py-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_8.5rem_1.5rem]',
-                      onFollowUp && 'py-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)_minmax(6.5rem,1.3fr)]'
+                      'flex min-w-0 items-center gap-3 border-b border-v2-hairline hover:bg-v2-hover',
+                      active && 'bg-v2-tint-lavender hover:bg-v2-tint-lavender'
                     )}
                   >
-                    <span className="min-w-0">
-                      <span className="block truncate font-v2-mono font-medium">
-                        {item.booking.unit}
-                        {!onFollowUp && (
-                          <span className="text-[11px] font-normal text-v2-text-muted"> {item.booking.id}</span>
-                        )}
-                      </span>
-                      <span className="block truncate text-v2-text-secondary">{item.booking.buyer.name}</span>
-                    </span>
-                    <span className={cn('min-w-0', loan && 'xl:contents')}>
-                      <span className="block truncate">{item.blocker}</span>
-                      <span className="min-w-0">
-                        <StatusPill tone={item.tone} className="mt-0.5 h-5 max-w-full overflow-hidden text-[11px]">
-                          {item.status}
-                        </StatusPill>
-                      </span>
-                    </span>
                     {item.owner && (
-                      <span className="flex items-center gap-2">
-                        <AvatarPhoto profile={item.owner} size={24} />
-                        <span className={cn('sr-only', onFollowUp && 'xl:not-sr-only')}>{item.owner.name}</span>
-                      </span>
+                      <Checkbox
+                        data-tour={index === 0 ? 'today-actions' : undefined}
+                        aria-label={`Select ${item.booking.unit} · ${item.booking.buyer.name}`}
+                        checked={active}
+                        disabled={busy}
+                        onCheckedChange={() => toggle(item.id)}
+                      />
                     )}
-                  </button>
-                </motion.li>
-              )
-            })}
-          </ul>
-        </>
+                    <button
+                      type="button"
+                      data-tour={index === 0 ? 'today-quick-view' : undefined}
+                      aria-label={`Quick View ${onFollowUp ? '' : `${item.booking.id} · `}${item.booking.unit} · ${item.booking.buyer.name}. ${item.blocker}. ${item.status}.${item.owner ? ` ${item.owner.name}.` : ''}`}
+                      onClick={() => onInspect(item.booking.id)}
+                      className={cn(
+                        'grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)_auto] items-center gap-2 rounded-v2-xs py-3.5 text-left text-[13px] leading-[18px] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-v2-focus',
+                        loan && 'py-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_8.5rem_1.5rem]',
+                        onFollowUp && 'py-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)_minmax(6.5rem,1.3fr)]'
+                      )}
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate font-v2-mono font-medium">
+                          {item.booking.unit}
+                          {!onFollowUp && (
+                            <span className="text-[11px] font-normal text-v2-text-muted"> {item.booking.id}</span>
+                          )}
+                        </span>
+                        <span className="block truncate text-v2-text-secondary">{item.booking.buyer.name}</span>
+                      </span>
+                      <span className={cn('min-w-0', loan && 'xl:contents')}>
+                        <span className="block truncate">{item.blocker}</span>
+                        <span className="min-w-0">
+                          <StatusPill tone={item.tone} className="mt-0.5 h-5 max-w-full overflow-hidden text-[11px]">
+                            {item.status}
+                          </StatusPill>
+                        </span>
+                      </span>
+                      {item.owner && (
+                        <span className="flex items-center gap-2">
+                          <AvatarPhoto profile={item.owner} size={24} />
+                          <span className={cn('sr-only', onFollowUp && 'xl:not-sr-only')}>{item.owner.name}</span>
+                        </span>
+                      )}
+                    </button>
+                  </motion.li>
+                )
+              })}
+            </ul>
+          </div>
+        </div>
       )}
       <SelectionIsland count={selected.length} label="Selected cases actions" disabled={busy} onClear={clear}>
         {onFollowUp && (

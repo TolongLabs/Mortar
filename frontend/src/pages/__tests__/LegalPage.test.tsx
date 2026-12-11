@@ -124,7 +124,7 @@ describe('LegalPage', () => {
     expect(document.querySelector('[data-tour="legal-no-appointment"]')).toBeTruthy()
     expect(document.querySelector('[data-tour="legal-appointment-set"]')).toBeTruthy()
     expect(document.querySelector('[data-tour="legal-panel-load"]')).toBeTruthy()
-    expect(screen.getByText('awaiting spa').nextElementSibling?.textContent).toBe('4')
+    expect(screen.getByText('awaiting SPA').nextElementSibling?.textContent).toBe('4')
     expect(screen.getByText('past the threshold').nextElementSibling?.textContent).toBe('1')
     expect(screen.getByText('Longest Wait').nextElementSibling?.textContent).toBe('67 d')
     expect(screen.getByText('Value Held').nextElementSibling?.textContent).toContain('RM 2,330,000')
