@@ -24,7 +24,7 @@ const TooltipContent = React.forwardRef<
         data-slot="tooltip-content"
         sideOffset={sideOffset}
         className={cn(
-          'z-[100] whitespace-nowrap rounded-v2-sm bg-v2-inverse px-3 py-2 font-v2-sans text-[13px] font-normal leading-[18px] text-v2-on-primary motion-safe:animate-in motion-safe:fade-in-0 motion-safe:[animation-duration:var(--motion-base)] motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=closed]:fade-out-0',
+          'z-[100] max-w-60 rounded-v2-sm bg-v2-inverse px-3 py-2 font-v2-sans text-[13px] font-normal leading-[18px] text-v2-on-primary motion-safe:animate-in motion-safe:fade-in-0 motion-safe:[animation-duration:var(--motion-base)] motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=closed]:fade-out-0',
           className
         )}
         {...props}
