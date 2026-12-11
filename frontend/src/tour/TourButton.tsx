@@ -63,13 +63,7 @@ export function TourButton() {
           <Button type="button" variant="secondary" size="sm" onClick={() => setOpen(false)}>
             Not Now
           </Button>
-          <Button
-            type="button"
-            onClick={() => {
-              start(selected)
-              setOpen(false)
-            }}
-          >
+          <Button type="button" onClick={() => start(selected)}>
             Start Tour
           </Button>
         </DialogFooter>

@@ -5,6 +5,8 @@ import { PersonaProvider, usePersona, type Persona } from '@/lib/persona'
 import { buildSnapshot } from '@/components/bookings/__tests__/snapshotFixture'
 import { TourProvider, useTour } from './TourProvider'
 import { TOUR_STEPS } from './tourSteps'
+import { TourButton } from './TourButton'
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 
 const mocks = vi.hoisted(() => ({ snapshot: null as ReturnType<typeof buildSnapshot> | null }))
 
@@ -106,6 +108,43 @@ describe('TourProvider', () => {
     Element.prototype.scrollIntoView = () => {}
   })
 
+  it('closes a blocking modal before starting and leaves the caption and Escape usable', async () => {
+    render(
+      <MemoryRouter initialEntries={['/chase']}>
+        <PersonaProvider initialPersona="sales-admin">
+          <TourProvider>
+            <Dialog>
+              <DialogTrigger>Find A Booking</DialogTrigger>
+              <DialogContent onInteractOutside={(event) => event.preventDefault()}>
+                <DialogTitle>Find A Booking</DialogTitle>
+                <DialogDescription>Search for a booking.</DialogDescription>
+              </DialogContent>
+            </Dialog>
+            <TourButton />
+          </TourProvider>
+        </PersonaProvider>
+      </MemoryRouter>
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Find A Booking' }))
+    const bookingDialog = screen.getByRole('dialog', { name: 'Find A Booking' })
+    expect(document.body.style.pointerEvents).toBe('none')
+    fireEvent.click(screen.getByRole('button', { name: 'Take A Guided Tour', hidden: true }))
+    fireEvent.click(screen.getByRole('button', { name: 'Start Tour' }))
+    const caption = await screen.findByRole('alert')
+    expect(bookingDialog.isConnected).toBe(false)
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    expect(document.body.style.pointerEvents).toBe('')
+    expect(caption.className).toContain('pointer-events-auto')
+
+    next()
+    expect(progress().textContent).toContain(`2 / ${TOUR_STEPS['sales-admin'].length}`)
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(progress().textContent).toContain(`1 / ${TOUR_STEPS['sales-admin'].length}`)
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Next' }), { key: 'Escape' })
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('starts for the active persona and progresses to a case resolved from the snapshot', async () => {
     const steps = TOUR_STEPS['loan-admin']
     renderTour('/bookings', 'loan-admin')
@@ -174,7 +213,7 @@ describe('TourProvider', () => {
     renderTour('/chase', 'sales-admin', true)
     fireEvent.click(screen.getByRole('button', { name: 'Start tour' }))
     expect(screen.getByText(TOUR_STEPS['sales-admin'][0].caption)).toBeTruthy()
-    expect(screen.getByRole('alert').className).toContain('bottom-5')
+    expect(parseFloat(screen.getByRole('alert').style.bottom)).toBeGreaterThanOrEqual(60)
   })
 
   it('leaves the step bar hidden behind its bookmark tab and keeps keyboard navigation working', () => {

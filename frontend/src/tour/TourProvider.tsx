@@ -48,6 +48,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
   const currentPath = location.pathname + location.search
   const fromAnotherProfile = location.state?.tourPersona === persona
   const [active, setActive] = useState(false)
+  const [pendingStart, setPendingStart] = useState<{ persona: Persona; dialogs: HTMLElement[] } | null>(null)
   const [launchKey, setLaunchKey] = useState<string>()
   const [progress, setProgress] = useState({ persona, index: 0 })
   const index = progress.persona === persona ? progress.index : 0
@@ -75,7 +76,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
     [steps, snapshot, persona, currentPath, navigate]
   )
 
-  const start = useCallback(
+  const begin = useCallback(
     (forPersona: Persona = persona) => {
       const firstRoute = TOUR_STEPS[forPersona][0].route
       if (forPersona !== persona) {
@@ -91,6 +92,38 @@ export function TourProvider({ children }: { children: ReactNode }) {
     },
     [persona, setPersona, currentPath, navigate]
   )
+
+  const start = useCallback(
+    (forPersona: Persona = persona) => {
+      // Use the app's close controls so Radix releases its focus trap, scrim and pointer lock.
+      const dialogs = [...document.querySelectorAll<HTMLElement>('[role="dialog"][data-state]')].filter((dialog) => {
+        if (dialog.dataset.state === 'closed') return true
+        const close = [...dialog.querySelectorAll<HTMLButtonElement>('button')].find(
+          (button) => button.getAttribute('aria-label') === 'Close' || button.textContent?.trim() === 'Close'
+        )
+        close?.click()
+        return Boolean(close)
+      })
+      if (dialogs.length) setPendingStart({ persona: forPersona, dialogs })
+      else begin(forPersona)
+    },
+    [begin, persona]
+  )
+
+  useEffect(() => {
+    if (!pendingStart) return
+    // Radix keeps the dialog mounted during its exit animation.
+    const finish = () => {
+      if (pendingStart.dialogs.some((dialog) => dialog.isConnected)) return
+      observer.disconnect()
+      setPendingStart(null)
+      begin(pendingStart.persona)
+    }
+    const observer = new MutationObserver(finish)
+    observer.observe(document.body, { childList: true, subtree: true })
+    finish()
+    return () => observer.disconnect()
+  }, [begin, pendingStart])
 
   const stop = useCallback(
     (finish = false) => {
