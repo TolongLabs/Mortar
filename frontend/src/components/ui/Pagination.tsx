@@ -5,7 +5,7 @@
  * handler via `pagination.onPageChange(1)` (the page also clamps itself when
  * the row count shrinks).
  * `Pagination` returns `null` when every row fits on one page, and otherwise
- * renders the bar: a "Showing X To Y Of N" line and back/forward buttons.
+ * renders the range and page controls.
  */
 
 import { useMemo, useState } from 'react'
@@ -57,19 +57,18 @@ export function Pagination({
   const to = Math.min(total, page * pageSize)
 
   return (
-    <div className={cn('flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border px-3 py-2', className)}>
-      <p className="text-[13px] text-muted-foreground tabular-nums">
+    <div className={cn('flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-v2-hairline px-3 py-2', className)}>
+      <p className="font-v2-sans text-xs text-v2-text-muted tabular-nums">
         Showing {from} To {to} Of {total}
       </p>
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
         <TooltipProvider delayDuration={300}>
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
                 type="button"
-                variant="secondary"
-                size="sm"
-                className="px-2"
+                variant="ghost"
+                size="icon-sm"
                 aria-label="Previous Page"
                 disabled={page <= 1}
                 onClick={() => onPageChange(page - 1)}
@@ -79,13 +78,24 @@ export function Pagination({
             </TooltipTrigger>
             <TooltipContent>Previous Page</TooltipContent>
           </Tooltip>
+          {Array.from({ length: pageCount }, (_, index) => index + 1).map((pageNumber) => (
+            <Button
+              key={pageNumber}
+              type="button"
+              variant={pageNumber === page ? 'secondary' : 'ghost'}
+              size="sm"
+              aria-current={pageNumber === page ? 'page' : undefined}
+              onClick={() => onPageChange(pageNumber)}
+            >
+              {pageNumber}
+            </Button>
+          ))}
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
                 type="button"
-                variant="secondary"
-                size="sm"
-                className="px-2"
+                variant="ghost"
+                size="icon-sm"
                 aria-label="Next Page"
                 disabled={page >= pageCount}
                 onClick={() => onPageChange(page + 1)}
