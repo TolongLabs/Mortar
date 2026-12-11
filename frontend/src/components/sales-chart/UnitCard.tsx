@@ -80,13 +80,15 @@ export function UnitCard({
   row,
   onOpenCase,
   onClose,
-  showClose
+  showClose,
+  inDrawer = false
 }: {
   overview: UnitOverview
   row?: BookingRow | null
   onOpenCase: () => void
   onClose: () => void
   showClose: boolean
+  inDrawer?: boolean
 }) {
   const next = row ? nextStepFor(row.booking, row.summary, NEXT_ACTION_LABELS) : null
   const step = next && !next.waitingOnNobody ? next.defaultStep : null
@@ -94,8 +96,8 @@ export function UnitCard({
 
   return (
     <section
-      aria-label="Selected Unit"
-      className={cn(CARD, 'relative flex shrink-0 flex-col gap-3 p-5 text-[13px] text-v2-text')}
+      aria-label={inDrawer ? undefined : 'Selected Unit'}
+      className={cn('relative flex shrink-0 flex-col gap-3 text-[13px] text-v2-text', !inDrawer && cn(CARD, 'p-5'))}
     >
       <div className={cn('flex flex-wrap items-center gap-2', showClose && 'pr-8')}>
         <h2 className="font-v2-mono text-[14px] font-medium">{overview.code}</h2>
@@ -113,7 +115,7 @@ export function UnitCard({
         </button>
       )}
 
-      <p className="text-[12px] text-v2-text-muted">{overview.location}</p>
+      {(!inDrawer || overview.kind !== 'case') && <p className="text-[12px] text-v2-text-muted">{overview.location}</p>}
 
       {overview.kind === 'case' ? (
         <>
