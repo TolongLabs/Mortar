@@ -27,6 +27,7 @@ import type { RenovationPackage } from '@mortar/core/cad'
 import { formatRm } from '@/components/case/format'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Button } from '@/components/ui/button'
+import { BUILDING_OVERLAY_GLASS } from '@/components/sales-chart/ViewControls'
 import { cn } from '@/lib/utils'
 import type { Tier } from './tier'
 import type { TowerCam } from './types'
@@ -1093,7 +1094,7 @@ export default function UnitInterior(props: UnitInteriorProps) {
 }
 
 const GLASS =
-  'rounded-md border border-border bg-card/85 text-foreground shadow-[var(--shadow-overlay)] backdrop-blur-md'
+  'rounded-v2-sm border border-v2-hairline bg-v2-surface/85 text-v2-text shadow-[var(--shadow-overlay)] backdrop-blur-md'
 
 /** Back, finish switch and room presets. Glass over the scene on desktop; plain Mortar controls below it on phones. */
 export function InteriorChrome({
@@ -1185,7 +1186,7 @@ export function InteriorChrome({
             ref={switchRef}
             role="group"
             aria-label="Interior finish"
-            className={cn('flex shrink-0 gap-0.5 p-1', g ? GLASS : 'rounded-md bg-muted')}
+            className={cn('flex shrink-0 gap-0.5 p-1', g ? BUILDING_OVERLAY_GLASS : 'rounded-full bg-v2-surface-muted')}
           >
             {(['bare', 'renovated'] as const).map((m) => (
               <Button

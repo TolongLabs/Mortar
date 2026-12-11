@@ -25,7 +25,6 @@ import type { EventKind, NextActionSuggestion, OwnerRole, RiskLevel, Task } from
 import { useCases, useSnapshot } from '@/lib/data'
 import { fetchNextAction, postTask, updateTask, type TaskCloseOut } from '@/lib/api'
 import { notify } from '@/components/ui/toastConfig'
-import { PageContainer } from '@/components/layout/PageContainer'
 import { Button } from '@/components/ui/button'
 import { Pagination, usePagination } from '@/components/ui/Pagination'
 import { RefreshErrorBanner } from '@/components/ui/RefreshErrorBanner'
@@ -34,6 +33,7 @@ import {
   SelectionIsland,
   bulkFailureMessage,
   focusNextCheckboxOrHeading,
+  islandActionClassName,
   runBulk,
   useRowSelection
 } from '@/components/ui/RowSelection'
@@ -525,7 +525,7 @@ function AdminToday({ all }: { all: boolean }) {
                 detail={queueDetail}
                 info="Missed SPA appointments first, then updates awaiting review, then longest without an update, booking value and age."
               >
-                <Filters>
+                <Filters tour="all-actions-filters">
                   <FilterSelect
                     label="Risk"
                     ariaLabel="Filter by risk"
@@ -570,6 +570,7 @@ function AdminToday({ all }: { all: boolean }) {
               ) : (
                 <Worklist
                   label="Recommended actions"
+                  tour="all-actions-list"
                   selection={{
                     allSelected: allPageSelected,
                     someSelected: somePageSelected,
@@ -630,7 +631,8 @@ function AdminToday({ all }: { all: boolean }) {
                   <Button
                     type="button"
                     size="sm"
-                    variant="secondary"
+                    variant="ghost"
+                    className={islandActionClassName}
                     disabled={bulkBusy}
                     onClick={() => void suggestSelected()}
                   >
@@ -907,7 +909,7 @@ function ManagerToday({ all }: { all: boolean }) {
                 detail={`${decisions.length} ${decisions.length === 1 ? 'Case Needs' : 'Cases Need'} A Follow-Up`}
                 info="Cases beyond their expected wait, in the existing priority order."
               >
-                <Filters>
+                <Filters tour="all-actions-filters">
                   <FilterSelect
                     label="Risk"
                     ariaLabel="Filter by risk"
@@ -952,6 +954,7 @@ function ManagerToday({ all }: { all: boolean }) {
               ) : (
                 <Worklist
                   label="Decisions for you"
+                  tour="all-actions-list"
                   selection={{
                     allSelected: allPageSelected,
                     someSelected: somePageSelected,
@@ -988,7 +991,8 @@ function ManagerToday({ all }: { all: boolean }) {
                   <Button
                     type="button"
                     size="sm"
-                    variant="secondary"
+                    variant="ghost"
+                    className={islandActionClassName}
                     disabled={sending}
                     onClick={() => void sendSelected()}
                   >
@@ -1038,7 +1042,7 @@ function TodayViews<V extends string>({
 }) {
   return (
     <Tabs value={value} onValueChange={(v) => onValueChange(v as V)} className="gap-0">
-      <div className="rounded-md border border-card-border bg-card px-4 shadow-card">
+      <div className="rounded-v2-lg bg-v2-surface px-4 shadow-v2-card">
         <TabsList
           variant="line"
           aria-label="Action List Views"
@@ -1052,7 +1056,7 @@ function TodayViews<V extends string>({
               className="h-full flex-none px-0 text-[13px] focus-visible:outline-offset-[-2px] md:text-sm"
             >
               {v.label}
-              <span className="text-xs tabular-nums text-muted-foreground">{v.count}</span>
+              <span className="text-xs tabular-nums text-v2-text-muted">{v.count}</span>
             </TabsTrigger>
           ))}
         </TabsList>
@@ -1087,7 +1091,7 @@ function TodayLayout({
   children: ReactNode
 }) {
   return (
-    <PageContainer>
+    <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-8 px-2 pt-2 pb-12 font-v2-sans text-v2-text">
       <div data-tour="today-header">
         <HeroCard
           image="overview"
@@ -1099,14 +1103,14 @@ function TodayLayout({
       </div>
 
       {failed ? (
-        <div className="mt-4 flex flex-col items-center gap-3">
+        <div className="flex flex-col items-center gap-3 px-2 lg:px-6">
           <QueueEmpty icon={SearchX} title="Could Not Load Your Bookings" description={failed} />
           <Button variant="secondary" onClick={onRetry}>
             Try Again
           </Button>
         </div>
       ) : loading ? (
-        <div className="mt-5 flex flex-col gap-4">
+        <div className="flex flex-col gap-4 px-2 lg:px-6">
           <Skeleton className="h-24" />
           <Skeleton className="h-12" />
           {[0, 1, 2, 3].map((i) => (
@@ -1114,19 +1118,23 @@ function TodayLayout({
           ))}
         </div>
       ) : (
-        <div className="mt-5 flex flex-col gap-4">
+        <div className="flex flex-col gap-4 px-2 lg:px-6">
           {refreshFailed ? <RefreshErrorBanner onRetry={onRetry} /> : null}
           {overview}
           <div className="min-w-0">{children}</div>
         </div>
       )}
-    </PageContainer>
+    </div>
   )
 }
 
 /** The Risk and Desk selects, side by side, a row of their own on phones. */
-function Filters({ children }: { children: ReactNode }) {
-  return <div className="grid grid-cols-2 gap-2 max-sm:w-full sm:flex">{children}</div>
+function Filters({ children, tour }: { children: ReactNode; tour?: string }) {
+  return (
+    <div data-tour={tour} className="grid grid-cols-2 gap-2 max-sm:w-full sm:flex">
+      {children}
+    </div>
+  )
 }
 
 function FilterSelect({
@@ -1146,12 +1154,16 @@ function FilterSelect({
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <span aria-hidden="true" className="text-xs leading-4 text-muted-foreground">
+      <span aria-hidden="true" className="sr-only">
         {label}
       </span>
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger aria-label={ariaLabel} className="w-full bg-card sm:w-44">
-          <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+        <SelectTrigger
+          size="sm"
+          aria-label={ariaLabel}
+          className="w-full bg-v2-surface text-[13px] font-medium leading-[18px] sm:w-44"
+        >
+          <Icon aria-hidden="true" className="size-4 shrink-0 text-v2-text-muted" />
           <span className="flex-1 truncate text-left">
             <SelectValue />
           </span>
@@ -1183,12 +1195,12 @@ function QueueEmpty({
   onAction?: () => void
 }) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-md border border-card-border bg-card px-4 py-12 text-center shadow-card">
-      <div className="flex size-10 items-center justify-center rounded-md bg-muted">
-        <Icon aria-hidden="true" className="size-5 text-muted-foreground" />
+    <div className="flex flex-col items-center gap-2 rounded-v2-md border border-v2-hairline bg-v2-surface px-4 py-12 text-center shadow-v2-card">
+      <div className="flex size-10 items-center justify-center rounded-v2-md bg-v2-surface-muted">
+        <Icon aria-hidden="true" className="size-5 text-v2-text-muted" />
       </div>
-      <p className="text-base font-semibold text-foreground">{title}</p>
-      <p className="max-w-sm text-sm text-muted-foreground">{description}</p>
+      <p className="text-[17px] font-medium leading-6 tracking-[-0.01em] text-v2-text">{title}</p>
+      <p className="max-w-sm text-sm text-v2-text-muted">{description}</p>
       {action && onAction ? (
         <Button type="button" variant="outline" size="sm" className="mt-1" onClick={onAction}>
           {action}

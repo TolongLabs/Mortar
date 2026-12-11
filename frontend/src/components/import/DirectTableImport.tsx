@@ -133,17 +133,17 @@ export function DirectTableImport({
   }
 
   return (
-    <Card className="border-border shadow-card">
+    <Card className="border-v2-hairline shadow-v2-card">
       <CardContent className="flex flex-col gap-4 p-4 sm:p-5">
         <div>
-          <h2 className="text-base font-semibold text-foreground">Type Bookings In</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <h2 className="text-base font-semibold text-v2-text">Type Bookings In</h2>
+          <p className="mt-1 text-sm text-v2-text-secondary">
             Enter Buyer Names And Choose Available Units. Demo Buyer Details Are Filled In For You.
           </p>
           {settingsError && (
             <div
               role="alert"
-              className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-3 text-sm text-status-danger-fg"
+              className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-v2-sm border border-v2-hairline p-3 text-sm text-v2-danger-fg"
             >
               <span>Project Settings Could Not Be Loaded. Bookings Are Paused Until Settings Are Available.</span>
               <Button type="button" size="sm" variant="secondary" onClick={() => void refreshSettings()}>
@@ -167,7 +167,7 @@ export function DirectTableImport({
               <section
                 key={entry.id}
                 aria-label={`Booking ${index + 1}`}
-                className="rounded-md border border-border p-3 sm:p-4"
+                className="rounded-v2-sm border border-v2-hairline p-3 sm:p-4"
               >
                 <div className="mb-3 flex items-center justify-between gap-3">
                   <h3 className="text-sm font-semibold">Booking {index + 1}</h3>
@@ -311,13 +311,13 @@ export function DirectTableImport({
                       SPA Price
                     </label>
                     <div className="relative">
-                      <span className="absolute left-3 top-2.5 text-xs text-muted-foreground">RM</span>
+                      <span className="absolute left-3 top-2.5 text-xs text-v2-text-muted">RM</span>
                       <Input
                         id={`price-${entry.id}`}
                         inputMode="numeric"
                         value={entry.priceRm || ''}
                         onChange={(event) => change(entry.id, 'priceRm', Number(event.target.value.replace(/\D/g, '')))}
-                        className="h-9 pl-10 text-right font-mono tabular-nums"
+                        className="h-9 pl-10 text-right font-v2-mono tabular-nums"
                       />
                     </div>
                   </div>
@@ -325,7 +325,7 @@ export function DirectTableImport({
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
                   {managerCanChooseSales ? (
                     <div className="flex items-center gap-2">
-                      <label htmlFor={`sales-owner-${entry.id}`} className="text-muted-foreground">
+                      <label htmlFor={`sales-owner-${entry.id}`} className="text-v2-text-muted">
                         Sales Agent
                       </label>
                       <Select value={entry.salesOwner} onValueChange={(value) => change(entry.id, 'salesOwner', value)}>
@@ -346,14 +346,14 @@ export function DirectTableImport({
                       </Select>
                     </div>
                   ) : (
-                    <span className="text-muted-foreground">
-                      Sales Agent: <strong className="font-medium text-foreground">{entry.salesOwner}</strong>
+                    <span className="text-v2-text-muted">
+                      Sales Agent: <strong className="font-medium text-v2-text">{entry.salesOwner}</strong>
                     </span>
                   )}
                   {checks[index].ok ? (
                     <StatusPill tone="positive">Ready</StatusPill>
                   ) : (
-                    <span className="text-muted-foreground">{checks[index].label}</span>
+                    <span className="text-v2-text-muted">{checks[index].label}</span>
                   )}
                 </div>
               </section>

@@ -124,7 +124,7 @@ describe('LegalPage', () => {
     expect(document.querySelector('[data-tour="legal-no-appointment"]')).toBeTruthy()
     expect(document.querySelector('[data-tour="legal-appointment-set"]')).toBeTruthy()
     expect(document.querySelector('[data-tour="legal-panel-load"]')).toBeTruthy()
-    expect(screen.getByText('awaiting spa').nextElementSibling?.textContent).toBe('4')
+    expect(screen.getByText('awaiting SPA').nextElementSibling?.textContent).toBe('4')
     expect(screen.getByText('past the threshold').nextElementSibling?.textContent).toBe('1')
     expect(screen.getByText('Longest Wait').nextElementSibling?.textContent).toBe('67 d')
     expect(screen.getByText('Value Held').nextElementSibling?.textContent).toContain('RM 2,330,000')
@@ -270,11 +270,11 @@ describe('LegalPage', () => {
       'Record Signing',
       'Reschedule',
       'Export To Excel',
-      'Clear Selection'
+      ''
     ])
     for (const button of buttons.slice(0, 4)) {
-      expect(button.className).toContain('border-v2-strong')
-      expect(button.className).not.toContain('bg-v2-primary')
+      expect(button.className).toContain('text-v2-on-primary')
+      expect(button.classList.contains('bg-v2-primary')).toBe(false)
     }
     expect((within(island).getByRole('button', { name: 'Record Appointment' }) as HTMLButtonElement).disabled).toBe(
       false
@@ -363,7 +363,7 @@ describe('LegalPage', () => {
     )
     // Saved, so the dialog stands down, selection clears and the queue re-reads once.
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(screen.queryByRole('region', { name: 'Selected bookings actions' })).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Selected bookings actions' })).toBeNull())
     expect(refreshMock).toHaveBeenCalledTimes(1)
   })
 
@@ -386,7 +386,7 @@ describe('LegalPage', () => {
       )
     )
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(screen.queryByRole('region', { name: 'Selected bookings actions' })).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Selected bookings actions' })).toBeNull())
     expect(refreshMock).toHaveBeenCalledTimes(1)
   })
 
@@ -442,7 +442,7 @@ describe('LegalPage', () => {
       }
     ])
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(screen.queryByRole('region', { name: 'Selected bookings actions' })).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Selected bookings actions' })).toBeNull())
     expect(refreshMock).toHaveBeenCalledTimes(1)
   })
 

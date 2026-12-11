@@ -82,7 +82,7 @@ Contents:
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Look            | Soft Ledger: calm neutral greys, near-borderless white cards with whisper shadows, big tight light-weight titles and figures, and colour that comes mainly from each page's hero image.                                                             |
 | Accent          | Coral `#FD754D` is the single accent (the Accent button, the active nav icon, selected bars). Lavender marks Mortar AI and selection. An ink pill is Primary. Red stays for danger.                                                                 |
-| Type            | Inter for the interface and for what Mortar AI says, Newsreader serif for one-line lead sentences and the Mortar AI greeting, Geist Mono for unit codes and booking IDs. No fourth family in the app.                                               |
+| Type            | Inter for the interface, for what Mortar AI says and for one-line lead sentences, Geist Mono for unit codes and booking IDs. No serif and no third family in the app.                                                                               |
 | Materials       | A plain canvas. Two opaque porcelain shells (sidebar and content) with `radius/xl`. Opaque white cards with `v2/Shadow/Card` and no outline. Glass only for things that float over content. Menus, dialogs and the Ask Mortar AI modal stay opaque. |
 | Window          | The window never scrolls at any size or ratio. Only the inside of the content shell scrolls.                                                                                                                                                        |
 | Pages           | Every page opens with a Hero Card holding a generated image, a page numeral, the title and up to three stats. Overview is every role's home and a bento that never scrolls.                                                                         |
@@ -97,7 +97,7 @@ The app shell has no gradient except the hero image scrim. Tokens kept in Figma 
 
 ## Typeface
 
-Three families, loaded as webfonts with `font-display: swap`: Inter for the interface and for what Mortar AI says, Newsreader for one-line lead sentences and the Mortar AI greeting, and Geist Mono for unit codes, booking IDs and tabular data.
+Two families, loaded as webfonts with `font-display: swap`: Inter for the interface, for what Mortar AI says, and for one-line lead sentences and the Mortar AI greeting, and Geist Mono for unit codes, booking IDs and tabular data. Mortar loads no serif.
 
 | Style            | Family And Weight  | Size / Line | Tracking | Use                                        |
 | ---------------- | ------------------ | ----------- | -------- | ------------------------------------------ |
@@ -114,22 +114,22 @@ Three families, loaded as webfonts with `font-display: swap`: Inter for the inte
 | v2/Label/S       | Inter Medium       | 12 / 16     | 0        | Status pills, field labels                 |
 | v2/Caption       | Inter Regular      | 12 / 16     | 0        | Captions                                   |
 | v2/Numeral       | Inter Light        | 15 / 20     | 0        | The page numeral on a Hero Card            |
-| v2/Serif/Lead    | Newsreader Regular | 19 / 27     | -0.5%    | One-line explanations, Mortar AI greeting  |
+| v2/Lead          | Inter Regular      | 19 / 27     | -1%      | One-line explanations, Mortar AI greeting  |
 | v2/Mono/Data     | Geist Mono Medium  | 13 / 18     | 0        | Unit codes, booking IDs, reference numbers |
 | v2/Mono/Small    | Geist Mono Regular | 12 / 16     | 0        | Chips, context lines, small data           |
 
 Rules that are not obvious from the table:
 
 - **Tabular figures:** Figures, money amounts and booking age counters use tabular numerals (`font-variant-numeric: tabular-nums`).
-- **No fourth family:** Never load or declare one in the app. The public pages keep Geist, as [Public Page Type](#public-page-type) sets out.
-- **Serif is a lead line:** Newsreader sets only `v2/Serif/Lead`: a one-line lead sentence and the Mortar AI greeting. Suggestions, answers and notes at 15 px are `v2/Body/M` in Inter. The serif never sets a label, a button, a table cell or a Title Case phrase.
+- **No third family:** Never load or declare one in the app. The public pages keep Geist, as [Public Page Type](#public-page-type) sets out.
+- **A lead line is larger, not another family:** `v2/Lead` (the `v2-lead` class) sets a one-line lead sentence and the Mortar AI greeting in Inter at 19 / 27. Suggestions, answers and notes at 15 px are `v2/Body/M`. No serif is loaded or declared; `frontend/src/__tests__/typefaces.test.ts` fails if one returns.
 - **Bold by meaning:** In a suggestion or note, Inter Medium may mark the one phrase that carries the meaning (the status or the action, such as "Buyer Withdrawing" or "ask for the missing document"). Never bold a lone figure or ID, and leave the line plain when no phrase is key.
 
 ### Text Case
 
 Headings, subheadings, lead lines under titles, empty-state text, card titles, button labels, form labels, menu items and footer text are Title Case, capitalising every word including short ones (A, And, To, The); acronyms (SPA, RM, FAQ) stay in capitals; data values, placeholders, aria-labels and full-sentence toasts or tooltips keep their own case.
 
-One carve-out applies to lead lines. A lead line written as a complete sentence is set in sentence case and ends with a full stop; Title Case still applies to a lead line that is a phrase. The landing's lead line is the example: "The AI operations layer that names the blocker on every stuck booking." The same reading governs card body copy, which is prose rather than a label: the card title above it stays Title Case. Mortar AI's replies and the one-line explanations in `v2/Serif/Lead` are sentences, so they take sentence case and a full stop.
+One carve-out applies to lead lines. A lead line written as a complete sentence is set in sentence case and ends with a full stop; Title Case still applies to a lead line that is a phrase. The landing's lead line is the example: "The AI operations layer that names the blocker on every stuck booking." The same reading governs card body copy, which is prose rather than a label: the card title above it stays Title Case. Mortar AI's replies and the one-line explanations in `v2/Lead` are sentences, so they take sentence case and a full stop.
 
 ## Colour
 
@@ -353,7 +353,7 @@ Motion is short, functional and interruptible. Durations are the `v2 Motion` col
 | Buttons, nav links, rows, chips           | Colour on hover, press scales to 98%, `motion/fast`.                                                                                                                                                                                                                                                                       |
 | Checkbox, toggle, segmented control, tabs | The tick draws, the knob slides, the active pill slides, `motion/fast`.                                                                                                                                                                                                                                                    |
 | Add menu and profile menu                 | The Focus Scrim fades in (dim 0 to 8%, blur 0 to 10 px) with the menu, which fades and scales from 96% out of its trigger, `motion/base` ease-out. They close together, `motion/fast` ease-in.                                                                                                                             |
-| Notifications, menus, tooltips            | Fade and scale from 98%, no scrim. A tooltip opens after a 300 ms hover delay.                                                                                                                                                                                                                                             |
+| Notifications, menus, tooltips            | Fade and scale from 98%. The Add menu, the profile menu and the notification panel dim and blur the page behind them with the Focus Scrim; a tooltip has no scrim and opens after a 300 ms hover delay.                                                                                                                    |
 | Modals                                    | The Modal Scrim dims 0 to 35% and blurs 0 to 6 px over the open. The panel rises 8 px, scales from 98% and fades in, `motion/slow` ease-out, landing 40 ms before the scrim finishes. On close the panel leaves first (0 to 120 ms) and the scrim clears 40 to 200 ms, ease-in. Focus moves in and returns to the trigger. |
 | Drawers                                   | Slide from their edge, `motion/slow`.                                                                                                                                                                                                                                                                                      |
 | Toast and Selection Island                | Rise 12 px and fade in, `motion/base`. They leave by fading, `motion/fast`.                                                                                                                                                                                                                                                |
@@ -511,7 +511,7 @@ A view offers one Primary action, not one Primary button. When a list repeats th
 | `v2/Timeline Entry`                   | Message, Update, Mortar AI                       | One entry per message or confirmed update, newest first. A Mortar AI entry is a suggestion until a person confirms it.                    |
 | `v2/Chart Card`                       | Chart in a card                                  | Plain bars from tokens, no chart library. Each chart states its values to assistive technology.                                           |
 | `v2/Feature Card`                     | Signal, Paper, Ink                               | Print card with line art, for empty states and explanations.                                                                              |
-| `v2/Empty State`                      | Per page                                         | A Feature Card, one line in `v2/Serif/Lead` and the action that fills the page.                                                           |
+| `v2/Empty State`                      | Per page                                         | A Feature Card, one line in `v2/Lead` and the action that fills the page.                                                                 |
 
 #### Stage Tracker
 
@@ -536,7 +536,7 @@ Five stages from booking to signed SPA. Each stage needs its own confirmed evide
 | `v2/Menu`, `v2/Menu Item` | Hover, Focus, Selected     | Opaque, `v2/Shadow/Overlay`. ArrowUp and ArrowDown traverse, type-ahead jumps by initial, Enter picks, Esc closes and returns focus to the trigger.                                                                       |
 | `v2/Add Menu`             | Four entries               | See [Add Menu](#add-menu). Sits on a Focus Scrim.                                                                                                                                                                         |
 | `v2/Profile Menu`         | Five profiles              | See [Profile Menu](#profile-menu). Sits on a Focus Scrim.                                                                                                                                                                 |
-| `v2/Notifications Panel`  | Open                       | A popover with no scrim.                                                                                                                                                                                                  |
+| `v2/Notifications Panel`  | Open                       | A popover over the Focus Scrim, as the Add menu.                                                                                                                                                                          |
 | `v2/Dialog`               | Default, Destructive       | Traps focus, Esc dismisses, autofocuses the cancel button on a Destructive dialog. Replaces `alert`, `confirm` and `prompt`. Sits on a Modal Scrim.                                                                       |
 | `v2/Drawer`               | Right edge                 | Slides from its edge. The Sales Chart unit card is a drawer in fullscreen.                                                                                                                                                |
 | `v2/Toast`                | Success, Error             | Rises 12 px and fades in. Full-sentence toasts keep their own case.                                                                                                                                                       |
@@ -559,8 +559,8 @@ Five stages from booking to signed SPA. Each stage needs its own confirmed evide
 
 - **Header:** the Mortar AI mascot, the title, a mono context line (`<name> · Your Permitted Bookings · Data To 18 Sep 2026`; Manager `All Departments`), New Chat and a round close button.
 - **Column:** a centred 640 px reading column.
-- **Start:** a greeting in `v2/Serif/Lead`, one line saying it never changes a booking, and Try Asking as a 2 x 2 grid of role-specific suggestions.
-- **Turn:** the question as a right-aligned bubble. Mortar AI's reply sits in a lavender speech card with the mascot and a source pill (Counted From Your Bookings or From Mortar's Data), then an expandable `N checks completed` row with the tools as mono chips, then the answer with key figures in medium weight, then Bookings Cited as mono chips that open the case, then an optional action (for example `Chase All 6`) with a caption saying what it does (`Adds 6 tasks to your Overview. Nothing is sent.`), follow-up chips, and the footer `Counted from your bookings. Check before acting.`
+- **Start:** a greeting in `v2/Lead`, one line saying it never changes a booking, and Try Asking as a 2 x 2 grid of role-specific suggestions.
+- **Turn:** the question as a right-aligned bubble. Mortar AI's reply sits in a lavender speech card with the mascot and a source pill (Counted From Your Bookings or From Mortar's Data), then an expandable `N checks completed` row with the tools as mono chips, then the answer with key figures in medium weight, then Bookings Cited as mono chips that open the case, then an optional action (for example `Chase All 6`) with a caption saying what it does (`Adds 6 tasks to your Overview. Nothing is sent.`), and follow-up chips.
 - **Thinking:** three pulsing dots and live check lines.
 - **Composer:** one rounded field with Attach on the left and a round Accent send button on the right. Opened from a case, it shows a context chip (`About BK-9001 · ...`). Hints read `Enter to send · Shift+Enter for a new line · Esc to close`.
 - **Unavailable:** a calm banner, and the suggestions still work.
@@ -763,7 +763,7 @@ Every main page has designed states, on the Website v2 page:
 The public pages (Landing, Footer, Sign-In) copy an earlier project, Perch: its structure, DOM organization, timings, and breakpoints (720px and 900px), re-skinned entirely with Mortar tokens. They are not part of the v2 revamp and keep the values in [Public Page Tokens](#public-page-tokens). The footer's inheritance is now typographic and dimensional only: its reveal mechanics were dropped for a static block, as [Footer](#footer) sets out.
 
 - **Mortar geometry:** 6px radius for controls and cards instead of Perch's 999px pills; 1px hairlines instead of Perch's 3px outlines.
-- **Geist typography:** Perch's italic serif specimen lines become 14px Geist Regular in `--muted-foreground`. No Newsreader or italic serif is loaded on a public page.
+- **Geist typography:** Perch's italic serif specimen lines become 14px Geist Regular in `--muted-foreground`. No serif or italic is loaded on a public page.
 - **Gradients:** One, and only here. The landing's chromatic panel is the single sanctioned gradient on a public page. `/faq` and `/sign-in` do not use one. The app shell's only gradient is the hero image scrim.
 - **Routes:**
   - `/`: Public landing page.

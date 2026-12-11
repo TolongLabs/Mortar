@@ -92,6 +92,7 @@ export function SettingsPage() {
         image="settings"
         numeral="00"
         title="Settings"
+        tour="settings-header"
         meta={meta}
         stickyMeta={<span className="max-sm:hidden">{meta}</span>}
       />

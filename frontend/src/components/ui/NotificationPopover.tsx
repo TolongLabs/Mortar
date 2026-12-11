@@ -1,25 +1,25 @@
 /**
  * Notification bell + panel for the app sidebar (docs/DESIGN.md, Notifications).
  *
- * Reads from `notificationStore` (localStorage-backed). The panel opens like
- * the sidebar's Add menu: a Radix popover (not a menu, so Tab reaches its rows) portalled to the body, so it sits
- * above the sidebar and the content shell at every width instead of inside
- * the sidebar where the shell covered it. No scrim: Escape or a click outside
- * closes it and focus returns to the bell. Clicking a notification marks it
- * read; the X button dismisses it; "Clear All" empties the list.
+ * Reads from `notificationStore` (localStorage-backed). The panel is a Radix
+ * popover portalled to the body above the same Focus Scrim as the Add menu.
+ * Tab reaches the rows. Escape closes the panel and returns focus to the bell.
+ * An outside click also closes it. Clicking a notification marks it read,
+ * the X button dismisses it, and "Clear All" empties the list.
  *
  * Notifications come from `lib/notificationStore.ts` and are pushed by
  * `notify.success` (toastConfig) and any other producer that wants a
  * persistent record.
  */
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Bell, X } from 'lucide-react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { formatDate } from '@/components/case/format'
+import { FocusScrim } from '@/components/layout/FocusScrim'
 import { SMALL_GHOST } from '@/components/v2/Card'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { notificationStore } from '@/lib/notificationStore'
+import { notificationStore, useNotifications } from '@/lib/notificationStore'
 import { cn } from '@/lib/utils'
 
 /** A single stored notification rendered in the panel. */
@@ -31,20 +31,6 @@ export type Notification = {
   timestamp: string
   /** `false` until the user opens the panel and clicks this notification. */
   read: boolean
-}
-
-/** Subscribes to `notificationStore` and returns the current list. */
-function useNotifications() {
-  const [notifications, setNotifications] = useState(notificationStore.get)
-
-  useEffect(() => {
-    const unsub = notificationStore.subscribe(setNotifications)
-    return () => {
-      unsub()
-    }
-  }, [])
-
-  return notifications
 }
 
 /**
@@ -64,6 +50,7 @@ export function NotificationPopover() {
       <PopoverTrigger asChild>
         <button
           type="button"
+          data-tour="notifications"
           aria-label="Notifications"
           className="relative flex size-9 shrink-0 items-center justify-center rounded-full text-v2-text-secondary outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover hover:text-v2-text focus-visible:ring-2 focus-visible:ring-v2-focus active:scale-[0.98] motion-reduce:active:scale-100"
         >
@@ -126,7 +113,7 @@ export function NotificationPopover() {
                   className="min-w-0 flex-1 rounded-v2-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-v2-focus"
                 >
                   <span className="flex items-baseline justify-between gap-3">
-                    <span className="text-[15px] font-medium leading-[22px] tracking-[-0.005em] text-v2-text">
+                    <span className="min-w-0 text-[15px] font-medium leading-[22px] tracking-[-0.005em] text-v2-text [overflow-wrap:anywhere]">
                       {!notification.read && <span className="sr-only">Unread · </span>}
                       {notification.title}
                     </span>
@@ -151,6 +138,7 @@ export function NotificationPopover() {
           </div>
         )}
       </PopoverContent>
+      <FocusScrim open={open} />
     </Popover>
   )
 }

@@ -107,7 +107,7 @@ describe('LegalPage missed appointments (A37)', () => {
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-TODAY' }))
     const signingButton = screen.getByRole('button', { name: 'Record Signing' })
-    expect(signingButton.className).toContain('border-v2-strong')
+    expect(signingButton.className).toContain('text-v2-on-primary')
     expect(signingButton.className).not.toContain('bg-primary')
   })
 
@@ -123,8 +123,8 @@ describe('LegalPage missed appointments (A37)', () => {
       const signing = within(island).getByRole('button', { name: 'Record Signing' }) as HTMLButtonElement
       expect(reschedule.disabled).toBe(false)
       expect(signing.disabled).toBe(false)
-      expect(reschedule.className).toContain('border-v2-strong')
-      expect(signing.className).toContain('border-v2-strong')
+      expect(reschedule.className).toContain('text-v2-on-primary')
+      expect(signing.className).toContain('text-v2-on-primary')
       expect(reschedule.className).not.toContain('bg-primary')
       expect(signing.className).not.toContain('bg-primary')
       fireEvent.click(within(island).getByRole('button', { name: 'Clear Selection' }))

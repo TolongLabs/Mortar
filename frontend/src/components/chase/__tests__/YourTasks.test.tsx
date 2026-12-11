@@ -179,7 +179,7 @@ describe('YourTasks', () => {
 
     const closed = await closeOut(vi.fn(async () => true))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(screen.queryByRole('region', { name: 'Selected tasks actions' })).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Selected tasks actions' })).toBeNull())
     closed.unmount()
 
     await closeOut(vi.fn(async () => false))
@@ -301,7 +301,7 @@ describe('YourTasks', () => {
     expect(onComplete).toHaveBeenNthCalledWith(2, t2, { result: 'Called both buyers' })
     await waitFor(() => expect(onRefresh).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(screen.queryByRole('region', { name: 'Selected tasks actions' })).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Selected tasks actions' })).toBeNull())
     expect(document.activeElement).toBe(document.getElementById('today-tasks-heading'))
   })
 

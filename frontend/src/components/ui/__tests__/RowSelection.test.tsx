@@ -27,6 +27,21 @@ function SelectionHarness() {
   )
 }
 
+function TableHarness({ label }: { label: string }) {
+  const { selectedIds, toggle, clear } = useRowSelection()
+  return (
+    <div>
+      <span data-testid="selected">{selectedIds.join(',')}</span>
+      <button type="button" onClick={() => toggle('BK-1')}>
+        Toggle 1
+      </button>
+      <SelectionIsland count={selectedIds.length} label={label} onClear={clear}>
+        <button type="button">Export To Excel</button>
+      </SelectionIsland>
+    </div>
+  )
+}
+
 describe('useRowSelection', () => {
   it('toggles single ids on and off', () => {
     render(<SelectionHarness />)
@@ -105,6 +120,55 @@ describe('SelectionIsland', () => {
     expect(clearButton.disabled).toBe(true)
     fireEvent.click(clearButton)
     expect(onClear).not.toHaveBeenCalled()
+  })
+
+  it('is a rounded-full inverse pill on two different tables', () => {
+    render(
+      <div>
+        <TableHarness label="Bookings table actions" />
+        <TableHarness label="Legal table actions" />
+      </div>
+    )
+
+    const toggleButtons = screen.getAllByRole('button', { name: 'Toggle 1' })
+    for (const [index, name] of ['Bookings table actions', 'Legal table actions'].entries()) {
+      fireEvent.click(toggleButtons[index])
+      const region = screen.getByRole('region', { name })
+      expect(region.className).toContain('rounded-full')
+      expect(region.className).toContain('bg-v2-inverse')
+      expect(region.className).toContain('shadow-v2-overlay')
+      expect(region.className).toContain('h-12')
+      expect(region.className).toContain('bottom-6')
+    }
+  })
+
+  it('is absent with no selection and present after one row is selected', () => {
+    render(<TableHarness label="Selected bookings actions" />)
+    expect(screen.queryByRole('region', { name: 'Selected bookings actions' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle 1' }))
+    const region = screen.getByRole('region', { name: 'Selected bookings actions' })
+    expect(region.textContent).toContain('1 Selected')
+  })
+
+  it('clears the selection from the close button', () => {
+    render(<TableHarness label="Selected bookings actions" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle 1' }))
+    expect(screen.getByTestId('selected').textContent).toBe('BK-1')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Selection' }))
+    expect(screen.getByTestId('selected').textContent).toBe('')
+  })
+
+  it('clears the selection on Escape when focus is in the bar', () => {
+    render(<TableHarness label="Selected bookings actions" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle 1' }))
+    expect(screen.getByTestId('selected').textContent).toBe('BK-1')
+
+    const closeButton = screen.getByRole('button', { name: 'Clear Selection' })
+    closeButton.focus()
+    fireEvent.keyDown(closeButton, { key: 'Escape' })
+    expect(screen.getByTestId('selected').textContent).toBe('')
   })
 })
 

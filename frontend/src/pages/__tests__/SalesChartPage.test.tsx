@@ -19,13 +19,15 @@ vi.mock('@/components/sales-chart/SalesChartBuilding', () => {
     lit,
     selected,
     onSelect,
-    onCardReady
+    onCardReady,
+    onInteriorChange
   }: {
     units: { code: string }[]
     lit: Set<string> | null
     selected: string | null
     onSelect: (unit: { code: string }) => void
     onCardReady?: (ready: boolean) => void
+    onInteriorChange?: (inside: boolean) => void
   }) {
     if (state.sceneFails) throw new Error('Error creating WebGL context.')
     useEffect(() => {
@@ -38,6 +40,12 @@ vi.mock('@/components/sales-chart/SalesChartBuilding', () => {
         </button>
         <button type="button" onClick={() => onCardReady?.(true)}>
           Finish Landing
+        </button>
+        <button type="button" onClick={() => onInteriorChange?.(true)}>
+          Enter Unit View
+        </button>
+        <button type="button" onClick={() => onInteriorChange?.(false)}>
+          Leave Unit View
         </button>
       </div>
     )
@@ -344,6 +352,17 @@ describe('SalesChartPage', () => {
     expect(gridCard.closest('aside')?.getAttribute('aria-label')).toBe('Sales Chart Details')
     expect(gridCard.className).not.toContain('z-40')
     expect(gridCard.className).not.toContain('z-[64]')
+  })
+
+  it('hides the status filter island in unit view and shows it again in building view', async () => {
+    state.webgl = true
+    renderPage('manager')
+    expect(await screen.findByTestId('building')).toBeTruthy()
+    expect(screen.getByRole('list', { name: 'Unit states' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Enter Unit View' }))
+    expect(screen.queryByRole('list', { name: 'Unit states' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Leave Unit View' }))
+    expect(screen.getByRole('list', { name: 'Unit states' })).toBeTruthy()
   })
 
   it('expands the chart with its rail in both views and collapses on Esc or F', { timeout: 15_000 }, async () => {

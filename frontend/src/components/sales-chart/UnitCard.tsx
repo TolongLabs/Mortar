@@ -8,6 +8,8 @@ import { STAGE_LABELS } from '@/components/case/StagePill'
 import { nextStepFor } from '@/components/case/nextStep'
 import { NEXT_ACTION_LABELS, ownerName } from '@/components/chase/chase'
 import { Button } from '@/components/ui/button'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { formatDate } from '@/components/case/format'
 import { CARD, StatusPill, type V2Tone } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
 import { STATE_LABELS } from './salesChart'
@@ -51,24 +53,41 @@ function UnitStage({ row }: { row: BookingRow }) {
         : STAGE_LABELS[stage]
   return (
     <div>
-      <ol aria-label="Booking Stage" className="mb-1.5 grid grid-cols-5 gap-1">
-        {MILESTONES.map(([id, name]) => (
-          <li
-            key={id}
-            aria-current={id === current ? 'step' : undefined}
-            className={cn(
-              'h-1 rounded-full',
+      <TooltipProvider>
+        <ol aria-label="Booking Stage" className="mb-1.5 grid grid-cols-5 gap-1">
+          {MILESTONES.map(([id, name]) => {
+            const reached = id === 'booked' || (id === 'spa_signed' ? spaSigned : row.confirmedKinds.has(id))
+            const tip = `${name}, ${
               id === current
-                ? 'bg-v2-data-coral'
-                : id === 'booked' || row.confirmedKinds.has(id)
-                  ? 'bg-v2-inverse'
-                  : 'bg-v2-surface-muted'
-            )}
-          >
-            <span className="sr-only">{name}</span>
-          </li>
-        ))}
-      </ol>
+                ? 'Current Stage'
+                : reached
+                  ? id === 'booked'
+                    ? formatDate(row.booking.bookingDate)
+                    : 'Confirmed'
+                  : 'Not Reached'
+            }`
+            return (
+              <li key={id} aria-current={id === current ? 'step' : undefined}>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span
+                      tabIndex={0}
+                      aria-label={tip}
+                      className={cn(
+                        'block h-1 w-full rounded-full outline-none focus-visible:ring-2 focus-visible:ring-v2-focus focus-visible:ring-offset-1',
+                        id === current ? 'bg-v2-data-coral' : reached ? 'bg-v2-inverse' : 'bg-v2-surface-muted'
+                      )}
+                    >
+                      <span className="sr-only">{name}</span>
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent>{tip}</TooltipContent>
+                </Tooltip>
+              </li>
+            )
+          })}
+        </ol>
+      </TooltipProvider>
       <p className="text-[12px] text-v2-text-secondary tabular-nums">
         {label} · {bookingAgeDays} {bookingAgeDays === 1 ? 'day' : 'days'} since booking
       </p>
@@ -97,6 +116,7 @@ export function UnitCard({
 
   return (
     <section
+      data-tour="sales-chart-unit"
       aria-label={inDrawer ? undefined : 'Selected Unit'}
       className={cn('relative flex shrink-0 flex-col gap-3 text-[13px] text-v2-text', !inDrawer && cn(CARD, 'p-5'))}
     >

@@ -7,18 +7,20 @@ import { cn } from '@/lib/utils'
 import { AvatarPhoto } from '@/components/people/StaffIdentity'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { SelectionIsland, useRowSelection } from '@/components/ui/RowSelection'
+import { SelectionIsland, islandActionClassName, useRowSelection } from '@/components/ui/RowSelection'
 import { HeroCard, type HeroStat } from '@/components/v2/HeroCard'
 import { CARD, KpiStrip, StatusPill, WidgetCard, type KpiCell } from '@/components/v2/Card'
 import type { QueueItem } from './queue'
+import { useFitRows } from './useFitRows'
 
 export const ALL_ACTIONS = '/chase?view=all'
 
 export function WidgetLink({ to, children }: { to: string; children: ReactNode }) {
   return (
     <Button asChild variant="link" size="sm" className="h-8 shrink-0 gap-1 px-1 [&_svg]:size-3.5">
-      <Link to={to}>
-        {children}
+      <Link to={to} data-tour={to === ALL_ACTIONS ? 'overview-view-all' : undefined}>
+        {/* A narrow card keeps only the chevron; the words stay for screen readers. */}
+        <span className="@max-[240px]/head:sr-only">{children}</span>
         <ChevronRight size={14} aria-hidden="true" />
       </Link>
     </Button>
@@ -64,7 +66,7 @@ export function Overview({
           ]
   const queueTitle = persona === 'manager' ? 'Decisions For You' : 'My Queue'
   return (
-    <div className="flex min-w-0 flex-col gap-4 p-2 lg:h-full lg:gap-8 lg:overflow-hidden">
+    <div className="flex min-w-0 flex-col gap-4 p-2 lg:h-full lg:gap-8 lg:overflow-hidden lg:[@media(max-height:859px)]:gap-3">
       <div data-tour="today-header" className="shrink-0">
         <HeroCard
           image="overview"
@@ -72,7 +74,7 @@ export function Overview({
           title="Overview"
           meta={loading ? 'Getting your queue ready.' : meta}
           stats={loading || failed ? [] : stats}
-          className="max-sm:[&_dl]:hidden max-sm:[&_h1]:text-[42px]"
+          className="max-sm:[&_dl]:hidden max-sm:[&_h1]:text-[42px] lg:[@media(max-height:859px)]:h-[136px] lg:[@media(max-height:679px)]:h-[116px] lg:[@media(max-height:679px)]:[&>div:nth-of-type(2)]:top-4 lg:[@media(max-height:859px)]:[&_h1]:text-[clamp(32px,4.4cqw,48px)] lg:[@media(max-height:679px)]:[&>div:last-of-type]:bottom-5"
           action={
             loading || failed
               ? undefined
@@ -84,7 +86,7 @@ export function Overview({
       </div>
       <div
         aria-busy={loading}
-        className="grid min-h-0 flex-1 grid-cols-1 gap-4 px-2 pb-4 lg:grid-rows-[auto_minmax(168px,1fr)_minmax(0,1.35fr)] lg:px-6 lg:pb-10 lg:[@media(max-height:859px)]:grid-rows-[auto_minmax(0,1fr)]"
+        className="grid min-h-0 flex-1 grid-cols-1 gap-4 px-2 pb-4 lg:grid-rows-[auto_minmax(0,1fr)_minmax(0,1fr)] lg:px-6 lg:pb-10 lg:[@media(max-height:859px)]:pb-4 lg:[@media(max-height:859px)]:gap-3 lg:[@media(max-height:679px)]:pb-2"
       >
         {loading ? (
           <div aria-label="Loading figures" className={cn(CARD, 'grid grid-cols-4 divide-x divide-v2-hairline')}>
@@ -99,14 +101,14 @@ export function Overview({
           <section aria-label="Overview figures">
             <KpiStrip
               cells={failed ? cells.map(({ label }) => ({ label, value: '·' })) : cells}
-              className="max-sm:flex-wrap max-sm:[&>div]:basis-1/2 max-lg:[&>div]:p-3 [@media(max-height:859px)]:[&>div]:py-4"
+              className="max-sm:flex-wrap max-sm:[&>div]:basis-1/2 max-lg:[&>div]:p-3 [@media(max-height:859px)]:[&>div]:py-4 lg:[@media(max-height:859px)]:[&>div]:gap-1 lg:[@media(max-height:859px)]:[&>div]:py-2.5 max-xl:[&>div]:px-4 [&_dd]:text-[clamp(24px,2.3vw,30px)] [&_dd]:leading-[1.2]"
             />
           </section>
         )}
         <div
           className={cn(
-            'grid min-h-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:[@media(max-height:859px)]:hidden',
-            '[@media(max-height:849px)]:[&>section]:p-4',
+            'grid min-h-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:[@media(max-height:859px)]:gap-3',
+            '[@media(max-height:849px)]:[&>section]:p-4 [@media(max-height:679px)]:[&>section]:p-3',
             titles.length === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]'
           )}
         >
@@ -127,7 +129,7 @@ export function Overview({
               ))
             : widgets}
         </div>
-        <div className="grid min-h-0 grid-cols-1 gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="grid min-h-0 grid-cols-1 gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:max-xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:[@media(max-height:859px)]:gap-3">
           {loading || failed ? (
             <WidgetCard
               title={queueTitle}
@@ -152,7 +154,12 @@ export function Overview({
           ) : (
             queue
           )}
-          <WidgetCard title="Suggested" index={4} className="gap-3 [@media(max-height:679px)]:p-3">
+          <WidgetCard
+            title="Suggested"
+            data-tour="overview-suggested"
+            index={4}
+            className="gap-3 lg:[@media(max-height:679px)]:p-3 lg:[@media(max-height:759px)]:[&>header]:sr-only lg:max-xl:[&>div>div]:gap-2 lg:max-xl:[&>div>div]:p-3 lg:[@media(max-height:859px)]:[&>div>div]:gap-2 lg:[@media(max-height:859px)]:[&>div>div]:p-3"
+          >
             {loading ? (
               <div className="rounded-v2-md bg-v2-tint-lavender p-4">
                 <WidgetPlaceholder />
@@ -255,7 +262,7 @@ export function OverviewErrorToast({
 }
 
 function usePreviewSize() {
-  const query = '(max-height: 679px) and (min-width: 1024px)'
+  const query = '(max-height: 759px) and (min-width: 1024px)'
   const [short, setShort] = useState(() => window.matchMedia?.(query).matches ?? false)
   useEffect(() => {
     const media = window.matchMedia?.(query)
@@ -282,8 +289,9 @@ export function OverviewQueue({
   loan?: boolean
 }) {
   const reduce = useReducedMotion()
-  const size = usePreviewSize()
-  const visible = items.slice(0, size)
+  // At most two rows (one on a short window), and only as many as the card's height holds.
+  const [fit, shown] = useFitRows(Math.min(items.length, usePreviewSize()), 56, 0)
+  const visible = items.slice(0, shown)
   const { selectedIds, toggle, toggleAll, clear } = useRowSelection()
   const selected = visible.filter((item) => selectedIds.includes(item.id))
   const only = selected.length === 1 ? selected[0] : undefined
@@ -316,7 +324,7 @@ export function OverviewQueue({
           <p className="v2-body text-v2-text-secondary">You’re all caught up.</p>
         </div>
       ) : (
-        <>
+        <div className="flex h-full min-h-0 flex-col">
           {loan && (
             <div className="grid grid-cols-[16px_minmax(0,1fr)_minmax(0,1.8fr)] items-center gap-3 border-b border-v2-hairline pb-2 text-[12px] text-v2-text-muted xl:grid-cols-[16px_minmax(0,1fr)_minmax(0,1.2fr)_8.5rem_1.5rem]">
               <Checkbox
@@ -335,87 +343,103 @@ export function OverviewQueue({
               <span className="hidden xl:inline">Status</span>
             </div>
           )}
-          <ul>
-            {visible.map((item, index) => {
-              const active = selectedIds.includes(item.id)
-              return (
-                <motion.li
-                  key={item.id}
-                  data-tour={index === 0 ? 'today-card' : undefined}
-                  data-state={active ? 'selected' : 'unselected'}
-                  initial={reduce ? { opacity: 0 } : { opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: reduce ? 0.12 : 0.2, delay: reduce ? 0 : index * 0.04 }}
-                  className={cn(
-                    'flex min-w-0 items-center gap-3 border-b border-v2-hairline hover:bg-v2-hover',
-                    active && 'bg-v2-tint-lavender hover:bg-v2-tint-lavender'
-                  )}
-                >
-                  {item.owner && (
-                    <Checkbox
-                      data-tour={index === 0 ? 'today-actions' : undefined}
-                      aria-label={`Select ${item.booking.unit} · ${item.booking.buyer.name}`}
-                      checked={active}
-                      disabled={busy}
-                      onCheckedChange={() => toggle(item.id)}
-                    />
-                  )}
-                  <button
-                    type="button"
-                    data-tour={index === 0 ? 'today-quick-view' : undefined}
-                    aria-label={`Quick View ${onFollowUp ? '' : `${item.booking.id} · `}${item.booking.unit} · ${item.booking.buyer.name}. ${item.blocker}. ${item.status}.${item.owner ? ` ${item.owner.name}.` : ''}`}
-                    onClick={() => onInspect(item.booking.id)}
+          <div ref={fit} className="min-h-0 flex-1 overflow-hidden">
+            <ul>
+              {visible.map((item, index) => {
+                const active = selectedIds.includes(item.id)
+                return (
+                  <motion.li
+                    key={item.id}
+                    data-tour={index === 0 ? 'today-card' : undefined}
+                    data-state={active ? 'selected' : 'unselected'}
+                    initial={reduce ? { opacity: 0 } : { opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: reduce ? 0.12 : 0.2, delay: reduce ? 0 : index * 0.04 }}
                     className={cn(
-                      'grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)_auto] items-center gap-2 rounded-v2-xs py-3.5 text-left text-[13px] leading-[18px] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-v2-focus',
-                      loan && 'py-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_8.5rem_1.5rem]',
-                      onFollowUp && 'py-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)_minmax(6.5rem,1.3fr)]'
+                      'flex min-w-0 items-center gap-3 border-b border-v2-hairline hover:bg-v2-hover',
+                      active && 'bg-v2-tint-lavender hover:bg-v2-tint-lavender'
                     )}
                   >
-                    <span className="min-w-0">
-                      <span className="block truncate font-v2-mono font-medium">
-                        {item.booking.unit}
-                        {!onFollowUp && (
-                          <span className="text-[11px] font-normal text-v2-text-muted"> {item.booking.id}</span>
-                        )}
-                      </span>
-                      <span className="block truncate text-v2-text-secondary">{item.booking.buyer.name}</span>
-                    </span>
-                    <span className={cn('min-w-0', loan && 'xl:contents')}>
-                      <span className="block truncate">{item.blocker}</span>
-                      <span className="min-w-0">
-                        <StatusPill tone={item.tone} className="mt-0.5 h-5 max-w-full overflow-hidden text-[11px]">
-                          {item.status}
-                        </StatusPill>
-                      </span>
-                    </span>
                     {item.owner && (
-                      <span className="flex items-center gap-2">
-                        <AvatarPhoto profile={item.owner} size={24} />
-                        <span className={cn('sr-only', onFollowUp && 'xl:not-sr-only')}>{item.owner.name}</span>
-                      </span>
+                      <Checkbox
+                        data-tour={index === 0 ? 'today-actions' : undefined}
+                        aria-label={`Select ${item.booking.unit} · ${item.booking.buyer.name}`}
+                        checked={active}
+                        disabled={busy}
+                        onCheckedChange={() => toggle(item.id)}
+                      />
                     )}
-                  </button>
-                </motion.li>
-              )
-            })}
-          </ul>
-        </>
+                    <button
+                      type="button"
+                      data-tour={index === 0 ? 'today-quick-view' : undefined}
+                      aria-label={`Quick View ${onFollowUp ? '' : `${item.booking.id} · `}${item.booking.unit} · ${item.booking.buyer.name}. ${item.blocker}. ${item.status}.${item.owner ? ` ${item.owner.name}.` : ''}`}
+                      onClick={() => onInspect(item.booking.id)}
+                      className={cn(
+                        'grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)_auto] items-center gap-2 rounded-v2-xs py-3.5 text-left text-[13px] leading-[18px] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-v2-focus',
+                        loan && 'py-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_8.5rem_1.5rem]',
+                        onFollowUp && 'py-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)_minmax(6.5rem,1.3fr)]'
+                      )}
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate font-v2-mono font-medium">
+                          {item.booking.unit}
+                          {!onFollowUp && (
+                            <span className="text-[11px] font-normal text-v2-text-muted"> {item.booking.id}</span>
+                          )}
+                        </span>
+                        <span className="block truncate text-v2-text-secondary">{item.booking.buyer.name}</span>
+                      </span>
+                      <span className={cn('min-w-0', loan && 'xl:contents')}>
+                        <span className="block truncate">{item.blocker}</span>
+                        <span className="min-w-0">
+                          <StatusPill tone={item.tone} className="mt-0.5 h-5 max-w-full overflow-hidden text-[11px]">
+                            {item.status}
+                          </StatusPill>
+                        </span>
+                      </span>
+                      {item.owner && (
+                        <span className="flex items-center gap-2">
+                          <AvatarPhoto profile={item.owner} size={24} />
+                          <span className={cn('sr-only', onFollowUp && 'xl:not-sr-only')}>{item.owner.name}</span>
+                        </span>
+                      )}
+                    </button>
+                  </motion.li>
+                )
+              })}
+            </ul>
+          </div>
+        </div>
       )}
       <SelectionIsland count={selected.length} label="Selected cases actions" disabled={busy} onClear={clear}>
         {onFollowUp && (
-          <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={() => void followUp()}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className={islandActionClassName}
+            disabled={busy}
+            onClick={() => void followUp()}
+          >
             {busy ? 'Sending…' : 'Request Follow-Up'}
           </Button>
         )}
         {only?.release && (
-          <Button type="button" variant="secondary" size="sm" onClick={() => onInspect(only.booking.id)}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className={islandActionClassName}
+            onClick={() => onInspect(only.booking.id)}
+          >
             Decide On Release
           </Button>
         )}
         <Button
           type="button"
-          variant="secondary"
+          variant="ghost"
           size="sm"
+          className={islandActionClassName}
           disabled={!only || busy}
           onClick={() => only && onInspect(only.booking.id)}
         >

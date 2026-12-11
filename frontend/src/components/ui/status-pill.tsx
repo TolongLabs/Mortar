@@ -10,13 +10,13 @@ import { cn } from '@/lib/utils'
 export type StatusPillTone = 'neutral' | 'info' | 'positive' | 'warning' | 'danger' | 'signed'
 
 const TONE_STYLES: Record<StatusPillTone, { pill: string; dot: string }> = {
-  neutral: { pill: 'bg-status-neutral-bg text-status-neutral-fg', dot: 'bg-status-neutral' },
-  info: { pill: 'bg-status-info-bg text-status-info-fg', dot: 'bg-status-info' },
-  positive: { pill: 'bg-status-positive-bg text-status-positive-fg', dot: 'bg-status-positive' },
-  warning: { pill: 'bg-status-warning-bg text-status-warning-fg', dot: 'bg-status-warning' },
-  danger: { pill: 'bg-status-danger-bg text-status-danger-fg', dot: 'bg-status-danger' },
+  neutral: { pill: 'bg-v2-neutral-bg text-v2-neutral-fg', dot: 'bg-v2-neutral-fg' },
+  info: { pill: 'bg-v2-info-bg text-v2-info-fg', dot: 'bg-v2-info-fg' },
+  positive: { pill: 'bg-v2-positive-bg text-v2-positive-fg', dot: 'bg-v2-positive-fg' },
+  warning: { pill: 'bg-v2-warning-bg text-v2-warning-fg', dot: 'bg-v2-warning-fg' },
+  danger: { pill: 'bg-v2-danger-bg text-v2-danger-fg', dot: 'bg-v2-danger-fg' },
   // Signed is the only solid pill: its dot uses the tone's fg colour.
-  signed: { pill: 'bg-status-signed-bg text-status-signed-fg', dot: 'bg-status-signed-fg' }
+  signed: { pill: 'bg-v2-signed-bg text-v2-signed-fg', dot: 'bg-v2-signed-fg' }
 }
 
 type StatusPillProps = {
@@ -30,7 +30,7 @@ export function StatusPill({ tone, children, className }: StatusPillProps) {
   return (
     <span
       className={cn(
-        'inline-flex h-[22px] items-center gap-1.5 rounded-sm px-2 text-xs font-medium',
+        'inline-flex h-[22px] items-center gap-1.5 rounded-full px-2 text-xs font-medium',
         styles.pill,
         className
       )}

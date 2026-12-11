@@ -18,6 +18,6 @@ describe('ProbabilityBar', () => {
 
   it('binds a status solid when a tone is given', () => {
     render(<ProbabilityBar probability={0.5} tone="info" />)
-    expect((screen.getByRole('meter').firstElementChild as HTMLElement).className).toContain('bg-status-info')
+    expect((screen.getByRole('meter').firstElementChild as HTMLElement).className).toContain('bg-v2-info-fg')
   })
 })

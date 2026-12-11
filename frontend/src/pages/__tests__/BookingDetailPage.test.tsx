@@ -135,6 +135,7 @@ describe('BookingDetailPage', () => {
     const heading = await screen.findByRole('heading', { level: 1, name: 'Mohd Hafiz bin Razak' })
     await waitFor(() => expect(document.activeElement).toBe(heading))
     expect(heading.tabIndex).toBe(-1)
+    expect(heading.classList.contains('outline-none')).toBe(true)
   })
 
   it('reveals the stop detail as a drawer card and closes it again', async () => {

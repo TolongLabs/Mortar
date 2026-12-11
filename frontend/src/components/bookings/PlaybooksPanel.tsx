@@ -136,7 +136,7 @@ export function PlaybooksPanel({
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         {bare ? null : (
-          <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">What To Do</h2>
+          <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-v2-text-muted">What To Do</h2>
         )}
         {result?.ranking && <JevTag meta={result.ranking.meta} />}
       </div>
@@ -148,7 +148,7 @@ export function PlaybooksPanel({
         }}
       >
         <div className="relative flex-1">
-          <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-v2-text-muted" />
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -162,14 +162,14 @@ export function PlaybooksPanel({
         </Button>
       </form>
       {stale ? (
-        <p className="text-[13px] text-muted-foreground">
+        <p className="text-[13px] text-v2-text-secondary">
           Mortar AI’s suggestions may be out of date. Showing matches for ‘{shown.query}’.
         </p>
       ) : (
-        shown.query && <p className="text-[13px] text-muted-foreground">Ranked For “{shown.query}”</p>
+        shown.query && <p className="text-[13px] text-v2-text-muted">Ranked For “{shown.query}”</p>
       )}
       {visible.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{loading ? 'Ranking Playbooks…' : 'No Playbooks Found.'}</p>
+        <p className="text-sm text-v2-text-muted">{loading ? 'Ranking Playbooks…' : 'No Playbooks Found.'}</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {visible.map(({ playbook, fit }) => {
@@ -180,7 +180,7 @@ export function PlaybooksPanel({
             const statusBadge = STATUS_BADGES[playbook.status]
             const validated = playbookValidated(playbook)
             return (
-              <li key={playbook.id} className="rounded-md border border-border p-3">
+              <li key={playbook.id} className="rounded-v2-sm border border-v2-hairline p-3">
                 <button
                   type="button"
                   className="flex w-full items-start justify-between gap-2 text-left outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
@@ -190,7 +190,7 @@ export function PlaybooksPanel({
                   <span className="text-sm font-medium">{playbook.title}</span>
                   <ChevronDown
                     className={cn(
-                      'mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform',
+                      'mt-0.5 size-4 shrink-0 text-v2-text-muted transition-transform',
                       expanded && 'rotate-180'
                     )}
                   />
@@ -198,7 +198,7 @@ export function PlaybooksPanel({
                 <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
                   <StatusPill tone={fitView.tone}>{fitView.label}</StatusPill>
                   {validated ? (
-                    <span className="text-xs text-muted-foreground">
+                    <span className="text-xs text-v2-text-muted">
                       Reviewed By {playbook.reviewer} · {formatDate(playbook.reviewedOn)}
                     </span>
                   ) : (
@@ -207,19 +207,19 @@ export function PlaybooksPanel({
                   {statusBadge && <Badge variant="secondary">{statusBadge}</Badge>}
                 </div>
                 {expanded && (
-                  <div className="mt-2 flex flex-col gap-2 text-[13px] text-muted-foreground">
+                  <div className="mt-2 flex flex-col gap-2 text-[13px] text-v2-text-secondary">
                     <p>
-                      <span className="font-medium text-foreground">Situation: </span>
+                      <span className="font-medium text-v2-text">Situation: </span>
                       {playbook.situation}
                     </p>
                     {validated ? (
                       <>
                         <p>
-                          <span className="font-medium text-foreground">Action: </span>
+                          <span className="font-medium text-v2-text">Action: </span>
                           {playbook.action}
                         </p>
                         <p>
-                          <span className="font-medium text-foreground">Limits: </span>
+                          <span className="font-medium text-v2-text">Limits: </span>
                           {playbook.limits}
                         </p>
                       </>

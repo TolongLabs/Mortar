@@ -54,6 +54,7 @@ Contents:
 | The research behind a screen or a feature             | [research/](/docs/research/)                                                                                                                      |
 | How the pitch runs, slide by slide                    | [demo/pitch-script.md](/docs/demo/pitch-script.md)                                                                                                |
 | What the demo driver types and uploads, word for word | [demo/input-card.md](/docs/demo/input-card.md)                                                                                                    |
+| How the pitch and demo preparation is run             | [demo/presentation-prep.md](/docs/demo/presentation-prep.md)                                                                                      |
 | How to draw a floor plan the 3D unit view can read    | [cad/README.md](/docs/cad/README.md)                                                                                                              |
 
 ## Layout

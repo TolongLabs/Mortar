@@ -8,7 +8,8 @@ import { cn } from '@/lib/utils'
 import { HowThisIsCounted } from './ForecastRate'
 
 const TABLE_TITLE = 'mb-2 text-[14px] leading-5 font-medium tracking-[-0.005em]'
-const HEAD = 'h-10 px-2 text-[12px] leading-4 font-medium tracking-normal normal-case text-v2-text-muted'
+const HEAD =
+  'h-10 px-2 text-[12px] leading-4 font-medium tracking-normal normal-case whitespace-normal text-v2-text-muted'
 const HEADER_ROW = 'border-v2-hairline hover:bg-transparent'
 const ROW = 'h-14 border-v2-hairline hover:bg-transparent'
 const CELL = 'px-2 py-1 tabular-nums'
@@ -34,23 +35,23 @@ export function SecondBankCard({ scenario }: { scenario: SecondBankScenario }) {
           </div>
         ))}
       </dl>
-      <div className="grid grid-cols-1 gap-6 border-t border-v2-hairline pt-6 @5xl:grid-cols-[minmax(0,500px)_minmax(0,1fr)] @5xl:gap-12">
+      <div className="grid grid-cols-1 gap-6 border-t border-v2-hairline pt-6 @3xl:grid-cols-2 @3xl:gap-8 @5xl:gap-12">
         <div className="min-w-0">
           <h3 className={TABLE_TITLE}>Eligible Now</h3>
           {eligible.length > 0 ? (
-            <Table aria-label="Eligible Now" className="text-[13px] leading-[18px]">
+            <Table aria-label="Eligible Now" className="table-fixed text-[13px] leading-[18px]">
               <TableHeader className="bg-transparent [&_tr]:border-v2-hairline">
                 <TableRow className={HEADER_ROW}>
-                  <TableHead scope="col" className={cn(HEAD, 'w-1/4 pl-0')}>
+                  <TableHead scope="col" className={cn(HEAD, 'w-[28%] pl-0')}>
                     Unit
                   </TableHead>
-                  <TableHead scope="col" className={HEAD}>
+                  <TableHead scope="col" className={cn(HEAD, 'w-[16%]')}>
                     Waiting
                   </TableHead>
-                  <TableHead scope="col" className={cn(HEAD, 'w-1/3')}>
+                  <TableHead scope="col" className={cn(HEAD, 'w-[32%]')}>
                     Owner
                   </TableHead>
-                  <TableHead scope="col" className={cn(HEAD, 'pr-0 text-right')}>
+                  <TableHead scope="col" className={cn(HEAD, 'w-[24%] pr-0 text-right')}>
                     Value
                   </TableHead>
                 </TableRow>
@@ -67,18 +68,18 @@ export function SecondBankCard({ scenario }: { scenario: SecondBankScenario }) {
             </p>
           )}
         </div>
-        <div className="min-w-0 @5xl:max-w-[440px]">
+        <div className="min-w-0">
           <h3 className={TABLE_TITLE}>If The Second-Bank Rate Lifts</h3>
-          <Table aria-label="If The Second-Bank Rate Lifts" className="text-[15px] leading-[22px]">
+          <Table aria-label="If The Second-Bank Rate Lifts" className="table-fixed text-[15px] leading-[22px]">
             <TableHeader className="bg-transparent [&_tr]:border-v2-hairline">
               <TableRow className={HEADER_ROW}>
-                <TableHead scope="col" className={cn(HEAD, 'pl-0')}>
+                <TableHead scope="col" className={cn(HEAD, 'w-[30%] pl-0')}>
                   Lift
                 </TableHead>
-                <TableHead scope="col" className={cn(HEAD, 'text-right')}>
+                <TableHead scope="col" className={cn(HEAD, 'w-[35%] text-right')}>
                   Per {PER_BOOKINGS} Eligible
                 </TableHead>
-                <TableHead scope="col" className={cn(HEAD, 'pr-0 text-right')}>
+                <TableHead scope="col" className={cn(HEAD, 'w-[35%] pr-0 text-right')}>
                   For The {eligible.length} Eligible Now
                 </TableHead>
               </TableRow>
@@ -126,9 +127,9 @@ function EligibleBooking({ row }: { row: InsightBooking }) {
         {daysInStage === null ? 'No Date' : formatDays(daysInStage)}
       </TableCell>
       <TableCell className={CELL}>
-        <span className="flex items-center gap-2">
+        <span className="flex min-w-0 items-center gap-2">
           {profile ? <AvatarPhoto profile={profile} size={24} /> : null}
-          {assigneeName ?? 'Unassigned'}
+          <span className="min-w-0 truncate">{assigneeName ?? 'Unassigned'}</span>
         </span>
       </TableCell>
       <TableCell className={cn(CELL, 'pr-0 text-right text-[15px] leading-[22px]')}>{formatRm(priceRm)}</TableCell>
