@@ -629,7 +629,7 @@ export function SalesChartPage() {
                   </WidgetCard>
                 </>
               )}
-              <MatchedStrip matched={matched} showEmpty={showCard} onSelect={select} />
+              {lit !== null && <MatchedStrip matched={matched} showEmpty={showCard} onSelect={select} />}
             </aside>
           </div>
         </>

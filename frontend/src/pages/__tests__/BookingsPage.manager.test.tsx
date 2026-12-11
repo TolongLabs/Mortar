@@ -102,7 +102,7 @@ describe('BookingsPage for a Manager (A27)', () => {
   it('Stalled Only from the link is the same switch as the Waiting On menu', async () => {
     renderAt('/bookings?stalled=1', 'manager')
     await waitFor(() => expect(shownIds().length).toBeGreaterThan(0))
-    fireEvent.click(screen.getByRole('button', { name: 'Waiting On' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Waiting On: Stalled Only', pressed: true }))
     const box = await screen.findByRole('checkbox', { name: 'Stalled Only' })
     expect(box.getAttribute('aria-checked') ?? (box as HTMLInputElement).checked.toString()).toMatch(/true/)
     fireEvent.click(box)

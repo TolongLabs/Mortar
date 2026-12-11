@@ -134,7 +134,7 @@ export function BookingsTable({
                 <span className="block text-[13px] font-medium leading-[18px]">{booking.unit}</span>
                 <span className="block text-[12px] leading-4 text-v2-text-muted">{booking.id}</span>
               </td>
-              <td>{booking.buyer.name}</td>
+              <td className="truncate">{booking.buyer.name}</td>
               <td className="text-v2-text-secondary tabular-nums">{formatDays(summary.bookingAgeDays)}</td>
               <td>
                 <StatusPill tone={STAGE_TONES[summary.stage]}>{STAGE_LABELS[summary.stage]}</StatusPill>

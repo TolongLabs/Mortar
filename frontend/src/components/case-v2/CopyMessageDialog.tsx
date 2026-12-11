@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { followUpDraft, followUpRecipient, type FollowUpInput, type FollowUpLanguage } from '@mortar/core'
 import { Button } from '@/components/ui/button'
@@ -21,21 +21,23 @@ const LANGUAGES = [
   { id: 'ms', label: 'Bahasa Malaysia' }
 ] as const
 
-export function CopyMessageDialog(input: FollowUpInput) {
-  const english = followUpDraft(input, 'en')
-  const malay = followUpDraft(input, 'ms')
-  const recipient = followUpRecipient(input)
+export function CopyMessageDialog({ booking, summary, applications }: FollowUpInput) {
+  const { english, malay, recipient } = useMemo(() => {
+    const input = { booking, summary, applications }
+    return {
+      english: followUpDraft(input, 'en'),
+      malay: followUpDraft(input, 'ms'),
+      recipient: followUpRecipient(input)
+    }
+  }, [booking, summary, applications])
   const [language, setLanguage] = useState<FollowUpLanguage>('en')
-  const [text, setText] = useState('')
+  const [edits, setEdits] = useState<Partial<Record<FollowUpLanguage, string>>>({})
   const pillId = useId()
   const reduce = useReducedMotion()
   if (!english || !malay || !recipient) return null
 
   const drafts = { en: english.text, ms: malay.text }
-  const chooseLanguage = (id: FollowUpLanguage) => {
-    setLanguage(id)
-    setText(drafts[id])
-  }
+  const text = edits[language] ?? drafts[language]
 
   async function copy() {
     try {
@@ -47,7 +49,13 @@ export function CopyMessageDialog(input: FollowUpInput) {
   }
 
   return (
-    <Dialog onOpenChange={(open) => open && chooseLanguage('en')}>
+    <Dialog
+      onOpenChange={(open) => {
+        if (!open) return
+        setLanguage('en')
+        setEdits({})
+      }}
+    >
       <DialogTrigger asChild>
         <button type="button" className={SMALL_GHOST}>
           Copy Message
@@ -68,9 +76,7 @@ export function CopyMessageDialog(input: FollowUpInput) {
               size="sm"
               variant="ghost"
               aria-pressed={language === id}
-              onClick={() => {
-                if (language !== id) chooseLanguage(id)
-              }}
+              onClick={() => setLanguage(id)}
               className={cn(
                 'relative flex-1 rounded-v2-xs outline-none hover:bg-transparent focus-visible:ring-2 focus-visible:ring-v2-focus',
                 language === id ? 'text-v2-text' : 'text-v2-text-secondary hover:text-v2-text'
@@ -94,7 +100,10 @@ export function CopyMessageDialog(input: FollowUpInput) {
           aria-label="Message"
           lang={language}
           value={text}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => {
+            const value = event.target.value
+            setEdits((current) => ({ ...current, [language]: value }))
+          }}
           rows={5}
           className="w-full rounded-v2-sm border border-v2-hairline bg-v2-surface px-3 py-2 text-sm text-v2-text outline-none focus-visible:ring-2 focus-visible:ring-v2-focus"
         />
