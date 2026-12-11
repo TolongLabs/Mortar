@@ -413,9 +413,9 @@ export function SalesChartPage() {
   )
 
   return (
-    <div className="flex min-w-0 flex-col gap-8 p-2 font-v2-sans text-v2-text">
+    <div className="flex h-full min-h-0 min-w-0 flex-col gap-4 overflow-hidden p-2 font-v2-sans text-v2-text">
       {!expanded && (
-        <div data-tour="sales-chart-header">
+        <div data-tour="sales-chart-header" className="shrink-0">
           <HeroCard
             image="sales-chart"
             numeral="03"
@@ -446,10 +446,10 @@ export function SalesChartPage() {
         <div
           role="status"
           aria-label="Loading Sales Chart"
-          className="mx-2 grid gap-4 lg:mx-6 lg:grid-cols-[1fr_352px]"
+          className="mx-2 grid min-h-0 flex-1 gap-4 lg:mx-6 lg:grid-cols-[1fr_352px]"
         >
-          <div className="h-[min(580px,70dvh)] rounded-v2-lg bg-v2-hover" />
-          <div className="h-64 rounded-v2-lg bg-v2-hover" />
+          <div className="h-full min-h-0 rounded-v2-lg bg-v2-hover" />
+          <div className="h-full min-h-0 rounded-v2-lg bg-v2-hover" />
         </div>
       ) : (
         <>
@@ -483,7 +483,7 @@ export function SalesChartPage() {
               'min-w-0',
               expanded
                 ? 'fixed inset-6 z-[70] overflow-hidden rounded-v2-xl bg-v2-surface shadow-v2-overlay outline-none [--sales-drawer:0px]'
-                : '@container relative mx-2 grid items-start gap-4 pb-10 lg:mx-6 xl:grid-cols-[minmax(0,1fr)_352px]',
+                : '@container relative mx-2 grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_minmax(0,38%)] items-stretch gap-4 lg:mx-6 lg:grid-cols-[minmax(0,1fr)_288px] lg:grid-rows-[minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_352px]',
               showDrawer && '[--sales-drawer:min(360px,45vw)]'
             )}
           >
@@ -498,7 +498,7 @@ export function SalesChartPage() {
               className={cn(
                 !expanded && CARD,
                 '@container relative isolate flex min-w-0 flex-col overflow-hidden outline-none',
-                expanded ? 'h-full' : 'h-[clamp(440px,calc(100dvh-320px),780px)]'
+                expanded ? 'h-full' : 'h-full min-h-0'
               )}
             >
               {showToolbar && (
@@ -629,55 +629,50 @@ export function SalesChartPage() {
               </ChartEvidenceAge.Provider>
               {!showToolbar && chartActions}
 
-              <div
-                className={cn(
-                  'pointer-events-none z-[4]',
-                  expanded
-                    ? cn(
-                        '@container absolute bottom-6 left-6 right-[calc(var(--sales-drawer)+5rem)]',
-                        insideUnit && view === 'building' && 'bottom-20'
-                      )
-                    : cn(
-                        'px-4 pb-4',
-                        view === 'building' && 'absolute bottom-0 left-0 right-14',
-                        insideUnit && view === 'building' && 'bottom-14'
-                      )
-                )}
-              >
-                <ul
-                  aria-label="Unit states"
+              {!(view === 'building' && insideUnit) && (
+                <div
                   className={cn(
-                    BUILDING_OVERLAY_GLASS,
-                    'pointer-events-auto inline-grid max-w-full',
+                    'pointer-events-none z-[4]',
                     expanded
-                      ? 'grid-cols-3 gap-x-4 rounded-v2-lg px-4 py-2 @[780px]:inline-flex @[780px]:rounded-full'
-                      : 'grid-cols-2 gap-x-1 rounded-v2-lg p-1 sm:grid-cols-3'
+                      ? cn('@container absolute bottom-6 left-6 right-[calc(var(--sales-drawer)+5rem)]')
+                      : cn('px-4 pb-4', view === 'building' && 'absolute bottom-0 left-0 right-14')
                   )}
                 >
-                  {UNIT_STATES.map((state) => {
-                    const active = stateParam === state
-                    return (
-                      <li key={state}>
-                        <Button
-                          type="button"
-                          variant="segment"
-                          aria-pressed={active}
-                          onClick={() => setState(active ? null : state)}
-                          className={cn(
-                            'flex w-full items-center justify-start gap-1.5 text-left',
-                            expanded && '@[780px]:whitespace-nowrap',
-                            expanded && state === 'available' && !active && 'opacity-40'
-                          )}
-                        >
-                          <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', UNIT_FILL[state])} />
-                          {STATE_LABELS[state]}
-                          <span className="tabular-nums text-v2-text-muted">{legend[state]}</span>
-                        </Button>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </div>
+                  <ul
+                    aria-label="Unit states"
+                    className={cn(
+                      BUILDING_OVERLAY_GLASS,
+                      'pointer-events-auto inline-grid max-w-full',
+                      expanded
+                        ? 'grid-cols-3 gap-x-4 rounded-v2-lg px-4 py-2 @[780px]:inline-flex @[780px]:rounded-full'
+                        : 'grid-cols-2 gap-x-1 rounded-v2-lg p-1 @[620px]:grid-cols-3'
+                    )}
+                  >
+                    {UNIT_STATES.map((state) => {
+                      const active = stateParam === state
+                      return (
+                        <li key={state}>
+                          <Button
+                            type="button"
+                            variant="segment"
+                            aria-pressed={active}
+                            onClick={() => setState(active ? null : state)}
+                            className={cn(
+                              'flex w-full items-center justify-start gap-1.5 text-left',
+                              expanded && '@[780px]:whitespace-nowrap',
+                              expanded && state === 'available' && !active && 'opacity-40'
+                            )}
+                          >
+                            <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', UNIT_FILL[state])} />
+                            {STATE_LABELS[state]}
+                            <span className="tabular-nums text-v2-text-muted">{legend[state]}</span>
+                          </Button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </div>
+              )}
             </section>
 
             {showDrawer && (
@@ -710,7 +705,7 @@ export function SalesChartPage() {
             <aside
               aria-label="Sales Chart Details"
               hidden={expanded}
-              className={cn('min-w-0 flex-col gap-4', !expanded && 'flex')}
+              className={cn('min-h-0 min-w-0 flex-col gap-4 overflow-y-auto overscroll-contain', !expanded && 'flex')}
             >
               {!expanded && unitCard}
               {!expanded && !unitCard && (

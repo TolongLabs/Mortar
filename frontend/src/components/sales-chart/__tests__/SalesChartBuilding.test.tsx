@@ -872,4 +872,28 @@ describe('SalesChartBuilding camera and HUD fixes', () => {
       restorePhone()
     }
   })
+
+  it('renders the Bare and Renovated island as a rounded-full glass pill in unit view', () => {
+    render(
+      <InteriorChrome
+        plan={PLAN}
+        active=""
+        onPreset={vi.fn()}
+        onBack={vi.fn()}
+        renovation={{
+          mode: 'bare',
+          packages: [{ id: 'pkg-1', name: 'Warm Minimalist', priceRm: 38000, packId: 'warm', finishId: 'warm' }],
+          packageId: null,
+          onMode: vi.fn(),
+          onPackage: vi.fn()
+        }}
+        variant="glass"
+      />
+    )
+    const finishGroup = screen.getByRole('group', { name: 'Interior finish' })
+    expect(finishGroup.className).toContain('rounded-full')
+    expect(finishGroup.className).toContain('bg-v2-glass-float')
+    expect(within(finishGroup).getByRole('button', { name: 'Bare' })).toBeTruthy()
+    expect(within(finishGroup).getByRole('button', { name: 'Renovated' })).toBeTruthy()
+  })
 })

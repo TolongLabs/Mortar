@@ -1,7 +1,20 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { UnitCard } from '../UnitCard'
+import type { BookingRow } from '@/components/bookings/BookingsTable'
+import { booking, stalledCase } from '@/pages/__tests__/mockSnapshot'
 import type { UnitOverview } from '../unitOverview'
+
+for (const observer of ['ResizeObserver', 'IntersectionObserver'] as const) {
+  vi.stubGlobal(
+    observer,
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+  )
+}
 
 const CASE_OVERVIEW: UnitOverview = {
   kind: 'case',
@@ -85,6 +98,30 @@ describe('UnitCard', () => {
     const close = screen.getByRole('button', { name: 'Close' })
     fireEvent.click(close)
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows a timeline tab tooltip with its brief status on keyboard focus', async () => {
+    const row: BookingRow = {
+      booking: booking('BK-9001'),
+      summary: stalledCase('BK-9001'),
+      signals: null,
+      confirmedKinds: new Set(['documents_received', 'loan_submitted']),
+      openTask: null
+    }
+    render(<UnitCard overview={CASE_OVERVIEW} row={row} onOpenCase={vi.fn()} onClose={vi.fn()} showClose />)
+
+    const booked = screen.getByLabelText('Booked, 2 Sep 2026')
+    expect(booked.getAttribute('tabindex')).toBe('0')
+    fireEvent.focus(booked)
+    expect((await screen.findByRole('tooltip')).textContent).toContain('Booked, 2 Sep 2026')
+
+    const current = screen.getByLabelText('Loan Submitted, Current Stage')
+    fireEvent.focus(current)
+    await waitFor(() => expect(screen.getByRole('tooltip').textContent).toContain('Loan Submitted, Current Stage'))
+
+    const pending = screen.getByLabelText('Loan Approved, Not Reached')
+    fireEvent.focus(pending)
+    await waitFor(() => expect(screen.getByRole('tooltip').textContent).toContain('Loan Approved, Not Reached'))
   })
 
   it('has no fixed positioning classes on any element', () => {
