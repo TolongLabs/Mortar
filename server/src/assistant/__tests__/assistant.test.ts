@@ -430,6 +430,63 @@ describe('find_bookings', () => {
   })
 })
 
+function dbWithProposals() {
+  const db = new FakeDb()
+  db.events = [
+    ...db.events,
+    event(BOOKING.id, 'buyer_hesitant', '2026-09-09T10:00:00+08:00', { track: 'sales' }),
+    event(BOOKING.id, 'buyer_contacted', '2026-09-12T10:00:00+08:00', {
+      track: 'sales',
+      status: 'provisional',
+      verifiedBy: null
+    }),
+    event(WITH_BANK.id, 'loan_approved', '2026-09-15T10:00:00+08:00', {
+      applicationId: APPLICATIONS[1]!.id,
+      status: 'disputed',
+      verifiedBy: null
+    })
+  ]
+  return db
+}
+
+describe('get_my_queue', () => {
+  const manager = { id: 'manager', name: 'Robert Khoo', persona: 'manager' as const }
+  const sales = { id: 'sales-nurul-aina', name: 'Nurul Aina', persona: 'sales-admin' as const }
+
+  test('lists proposals across desks for the Manager, newest first, with a count before limiting rows', async () => {
+    const db = dbWithProposals()
+    const result = await runTool('get_my_queue', { desk: 'manager' }, manager, db as never)
+    expect(result.split('\n').slice(-3)).toEqual([
+      'Proposals waiting for a person to confirm: 2.',
+      '  15 Sept 2026 BK-9002 loan approved',
+      '  12 Sept 2026 BK-9001 buyer contacted'
+    ])
+    expect(await runTool('get_my_queue', {}, manager, db as never)).toBe(result)
+
+    const limited = await runTool('get_my_queue', { limit: 1 }, manager, db as never)
+    expect(limited.split('\n').slice(-2)).toEqual([
+      'Proposals waiting for a person to confirm: 2.',
+      '  15 Sept 2026 BK-9002 loan approved'
+    ])
+  })
+
+  test('lists only the sales desk proposals for Sales Admin and ignores a request for the Manager queue', async () => {
+    const db = dbWithProposals()
+    const result = await runTool('get_my_queue', {}, sales, db as never)
+    expect(result.split('\n').slice(-2)).toEqual([
+      'Proposals waiting for a person to confirm: 1.',
+      '  12 Sept 2026 BK-9001 buyer contacted'
+    ])
+    expect(await runTool('get_my_queue', { desk: 'manager' }, sales, db as never)).toBe(result)
+    expect(await runTool('get_my_queue', { desk: 'sales-admin' }, manager, db as never)).toBe(result)
+  })
+
+  test('reports none when there are no provisional events', async () => {
+    const result = await runTool('get_my_queue', {}, manager, new FakeDb() as never)
+    expect(result.split('\n').pop()).toBe('Proposals waiting for a person to confirm: none.')
+  })
+})
+
 describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
   beforeAll(() => {
     provider = fixture
@@ -791,6 +848,21 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
       'get_forecast_summary',
       'search_playbooks'
     ])
+  })
+
+  test('declares the Manager queue and returns pending proposals for the confirmation chip', async () => {
+    const gemini = scriptedFetch([
+      { call: { name: 'get_my_queue', args: { desk: 'manager' } } },
+      { text: 'BK-9002 and BK-9001 have proposals waiting for confirmation.' }
+    ])
+    const app = makeApp(dbWithProposals(), gemini.impl)
+    const request = ask({ ...QUESTION, question: 'What Is Waiting For Me To Confirm?' })
+    const response = await app.fetch(await withSession(app, request, 'manager'))
+    const queue = provider.declarations(gemini.seen[0].body).find((d) => d.name === 'get_my_queue')
+    expect(queue?.parameters.properties.desk).toMatchObject({ enum: expect.arrayContaining(['manager']) })
+    expect(provider.toolResults(gemini.seen[1].body)).toContain('Proposals waiting for a person to confirm: 2.')
+    expect(response?.status).toBe(200)
+    expect(await response?.json()).toMatchObject({ citations: ['BK-9002', 'BK-9001'] })
   })
 
   test('declares the exclusive minimum days stalled filter', async () => {

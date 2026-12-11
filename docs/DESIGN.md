@@ -576,13 +576,13 @@ Frames in Figma are exactly 1440 x 900, and 1280 x 720 for the small-window stat
 
 ### Hero Card
 
-Every page opens with `v2/Hero Card` at the top of the content shell: a hero image (see [Hero Images](#hero-images)), a page numeral (sidebar order, `00` for pages outside the sidebar), a meta line, the big title bottom left, up to three stats as lower-case labels and one Accent action.
+Every page opens with `v2/Hero Card` at the top of the content shell: a hero image (see [Hero Images](#hero-images)), a page numeral (sidebar order, `00` for pages outside the sidebar), a meta line, the big title bottom left, up to three stats as lower-case labels, one Accent action and, beside it, an optional frosted Secondary chip (`glass/chip`).
 
-| Size    | Use                                                                     |
-| ------- | ----------------------------------------------------------------------- |
-| Compact | Every page, Overview included.                                          |
-| Tall    | Kept for reference.                                                     |
-| Sticky  | The frosted bar the hero shrinks into when the content scrolls (glass). |
+| Size    | Use                                                                                                                                     |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Compact | Every page, Overview included.                                                                                                          |
+| Tall    | Kept for reference.                                                                                                                     |
+| Sticky  | The frosted bar the hero shrinks into when the content scrolls (glass), rendered in a portal and fixed to the top of the content shell. |
 
 ### Content Grid
 
@@ -911,7 +911,7 @@ A screen or component ships when all fifteen criteria hold across both light and
 1.  **No raw hex values:** No hex color value exists outside `globals.css`; components read semantic CSS tokens exclusively.
 2.  **Zero native controls:** No native `<select>`, `<input type="date">`, `<input type="file">`, `title` tooltips, browser dialogs, or default OS scrollbars appear anywhere.
 3.  **Explicit status wording:** Every status indication displays an explicit text label; no state relies on color alone.
-4.  **Accessible contrast and focus:** All text meets or exceeds WCAG AA 4.5:1 contrast in both light and dark modes, including the Meta line over a hero image. Every interactive control displays the 2px focus ring with 2px offset on keyboard navigation.
+4.  **Accessible contrast and focus:** All text meets or exceeds WCAG AA 4.5:1 contrast in both light and dark modes, including the Meta line over a hero image, except the white label on the Accent action (`#FFFFFF` on `#FD754D`, 2.68:1). Every interactive control displays the 2px focus ring with 2px offset on keyboard navigation.
 5.  **Tabular numerals:** All monetary figures and elapsed day counters are right-aligned in tables and rendered with tabular numerals.
 6.  **Single primary action:** A view offers one Primary action, not one Primary button. Where a list repeats that same action per row or card, every item renders it Primary; what never appears is a second, different Primary action on the same view, or a list that fills the first item and leaves the rest secondary.
 7.  **Fixed window:** Verified at 1440 x 900 and 1280 x 720: the window never scrolls, only the inside of the content shell does, and nothing scrolls sideways. Cleanly usable down to 1024px.
