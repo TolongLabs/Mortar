@@ -65,7 +65,8 @@ describe('persona pages', () => {
       'Team',
       'Forecast',
       'Sales Chart',
-      'Bookings'
+      'Bookings',
+      'Legal'
     ])
   })
 
@@ -81,7 +82,7 @@ describe('persona pages', () => {
       '/sales-chart',
       '/settings'
     ])
-    expect(pagesForPersona('manager', 'account').map((p) => p.to)).toEqual(['/legal', '/settings'])
+    expect(pagesForPersona('manager', 'account').map((p) => p.to)).toEqual(['/settings'])
     expect(pagesForPersona('sales-admin', 'add').map((p) => p.to)).toEqual(['/documents/upload', '/import'])
     expect(pagesForPersona('loan-admin', 'add').map((p) => p.to)).toEqual(['/documents/upload'])
     expect(

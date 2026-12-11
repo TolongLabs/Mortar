@@ -612,14 +612,14 @@ Figures and money rules that carry over:
 
 The sidebar is the only navigation. Every role's first item is Overview. A page that leaves the sidebar keeps its route and its guard.
 
-| Role        | Sidebar pages                                   |
-| ----------- | ----------------------------------------------- |
-| Sales Admin | Overview, Bookings, Sales Chart                 |
-| Loan Admin  | Overview, Bookings, Sales Chart                 |
-| Legal Admin | Overview, Legal, Bookings                       |
-| Manager     | Overview, Team, Forecast, Sales Chart, Bookings |
+| Role        | Sidebar pages                                          |
+| ----------- | ------------------------------------------------------ |
+| Sales Admin | Overview, Bookings, Sales Chart                        |
+| Loan Admin  | Overview, Bookings, Sales Chart                        |
+| Legal Admin | Overview, Legal, Bookings                              |
+| Manager     | Overview, Team, Forecast, Sales Chart, Bookings, Legal |
 
-- **Profile menu, under More:** Forecast (desk roles), Sales Chart (Legal Admin), Legal (Manager) and Settings (everyone), then Sign Out.
+- **Profile menu, under More:** Forecast (desk roles), Sales Chart (Legal Admin) and Settings (everyone), then Sign Out.
 - **Add menu:** Upload Document, New Booking and Import A Sheet reach their pages from here.
 - **Case:** a case keeps Bookings highlighted.
 
