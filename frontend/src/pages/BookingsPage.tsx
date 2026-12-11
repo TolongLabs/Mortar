@@ -2,7 +2,7 @@
  * Bookings list route: the Loan Admin desk.
  * Every unit booking with its age, stage, who it is waiting on, financing
  * risk, buyer response and value. Stalled bookings sort first until the reader
- * sorts a column; filters cover stage, who holds the ball, risk, stalled only
+ * chooses a sort; filters cover stage, who holds the ball, risk, stalled only
  * and the no-recent-update flag. Clicking a row opens a quick view of the case
  * over the table.
  *
@@ -22,34 +22,46 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { AlertTriangle, ClipboardList, HelpCircle, Search, Trash2, ListPlus, Download, X } from 'lucide-react'
-import { DEMO_PROFILES, ballInCourt, currentCaseAssignee, type EventKind, type Stage, type Task } from '@mortar/core'
+import { ClipboardList, Search, X } from 'lucide-react'
+import {
+  DEFAULT_PROJECT_SETTINGS,
+  DEMO_PROFILES,
+  ballInCourt,
+  currentCaseAssignee,
+  type EventKind,
+  type Stage,
+  type Task
+} from '@mortar/core'
 import { useCases, useSnapshot } from '@/lib/data'
 import { coverOfStep } from '@/components/chase/today'
 import { NEXT_ACTION_LABELS } from '@/components/chase/chase'
 import { nextStepFor } from '@/components/case/nextStep'
-import { usePersona, type Persona } from '@/lib/persona'
+import { canPersonaOpen, usePersona, type Persona } from '@/lib/persona'
 import { DESK_OF_PERSONA, RoleLabel } from '@/components/people/RoleLabel'
 import { STAGE_LABELS } from '@/components/case/StagePill'
-import { PageContainer } from '@/components/layout/PageContainer'
-import { PageHeaderCard } from '@/components/layout/PageHeaderCard'
-import { StatCard } from '@/components/StatCard'
+import { formatDate } from '@/components/case/format'
+import { CARD, SMALL_GHOST, SMALL_SECONDARY } from '@/components/v2/Card'
+import { HeroCard } from '@/components/v2/HeroCard'
+import { cn } from '@/lib/utils'
 import { BookingFilters, type BookingFilter } from '@/components/bookings/BookingFilters'
 import {
   BookingPipelineFlow,
   type PipelineCounts,
-  type PipelineSelection,
   type PipelineStageId
 } from '@/components/bookings/BookingPipelineFlow'
-import { BookingsTable, type BookingRow, type Sort, type SortKey } from '@/components/bookings/BookingsTable'
+import { BookingsTable, type BookingRow, type Sort } from '@/components/bookings/BookingsTable'
 import { CaseQuickView } from '@/components/bookings/CaseQuickView'
 import { readingsByBooking } from '@/components/bookings/MessagesPanel'
 import { buildClosedExportRows, downloadClosedExport, exportSelectedBookings } from '@/components/bookings/closedExport'
 import { Pagination, usePagination } from '@/components/ui/Pagination'
 import { SelectionIsland, useRowSelection } from '@/components/ui/RowSelection'
-import { nextSort } from '@/components/ui/SortHeader'
-import { EmptyState } from '@/components/ui/EmptyState'
-import { RefreshErrorBanner } from '@/components/ui/RefreshErrorBanner'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger
+} from '@/components/ui/DropdownMenu'
 import { Skeleton } from '@/components/ui/skeleton'
 import { notify } from '@/components/ui/toastConfig'
 import { Input } from '@/components/ui/input'
@@ -66,6 +78,20 @@ import { deleteBooking, postTask } from '@/lib/api'
 import { waitingOnTask } from '@/components/bookings/WaitingOn'
 
 type View = 'active' | 'closed'
+
+const SORT_OPTIONS = [
+  { label: 'Stalled Bookings First', sort: null },
+  { label: 'Oldest Bookings First', sort: { key: 'age', dir: 'desc' } },
+  { label: 'Recent Bookings First', sort: { key: 'age', dir: 'asc' } },
+  { label: 'Highest Risk First', sort: { key: 'risk', dir: 'desc' } },
+  { label: 'Lowest Risk First', sort: { key: 'risk', dir: 'asc' } },
+  { label: 'Highest Value First', sort: { key: 'value', dir: 'desc' } },
+  { label: 'Lowest Value First', sort: { key: 'value', dir: 'asc' } }
+] satisfies { label: string; sort: Sort }[]
+
+// Scope the shared strip's colours to this page's surfaces and states.
+const HOLDER_STRIP =
+  'rounded-v2-lg border-v2-hairline bg-v2-surface [--accent:var(--v2-hover)] [--background:var(--v2-surface)] [--border:var(--v2-hairline)] [--card:var(--v2-surface)] [--foreground:var(--v2-text)] [--muted:var(--v2-surface-muted)] [--muted-foreground:var(--v2-text-muted)] [--primary:var(--v2-primary)] [--primary-foreground:var(--v2-on-primary)] [--status-danger:var(--v2-danger-fg)] [--status-danger-bg:var(--v2-danger-bg)] [--status-danger-fg:var(--v2-danger-fg)] [&_button[aria-pressed]]:rounded-v2-sm [&_button[aria-pressed=true]]:bg-v2-tint-lavender motion-reduce:[&_svg]:transition-none'
 
 /** Closed means the booking will never move again; `spa_signed` still has a legal file to close, so it stays Active. */
 const CLOSED_STAGES = new Set<Stage>(['disbursed', 'cancelled', 'lapsed'])
@@ -165,7 +191,7 @@ export function BookingsPage() {
   const readings = useMemo(() => readingsByBooking(snapshot), [snapshot])
   const signalsByBooking = useMemo(() => new Map((snapshot?.signals ?? []).map((s) => [s.bookingId, s])), [snapshot])
 
-  /** Each booking's open tasks, for the Task column. */
+  /** Each booking's open tasks, for the quick view and bulk task action. */
   const openTasksByBooking = useMemo(() => {
     const map = new Map<string, Task[]>()
     for (const task of snapshot?.tasks ?? []) {
@@ -255,8 +281,6 @@ export function BookingsPage() {
 
   const [sort, setSort] = useState<Sort>(null)
 
-  // Third click clears back to the default stalled-first ranking, so the
-  // reader can always get back without reloading.
   const visible = useMemo(
     () =>
       viewRows.filter((r) => {
@@ -320,8 +344,8 @@ export function BookingsPage() {
   const { pageRows, pagination } = usePagination(sorted)
 
   /** A re-sort returns to page one, for the same reason a filter change does. */
-  const toggleSort = (key: SortKey) => {
-    setSort((current) => nextSort(current, key))
+  const changeSort = (next: Sort) => {
+    setSort(next)
     pagination.onPageChange(1)
   }
 
@@ -342,14 +366,8 @@ export function BookingsPage() {
     pagination.onPageChange(1)
   }
 
-  const handlePipelineSelect = (next: PipelineSelection) => {
-    setStripHolder(next.stageId)
-    clear()
-    pagination.onPageChange(1)
-  }
-
-  const handlePipelineClear = () => {
-    setStripHolder(null)
+  const changeHolder = (next: PipelineStageId | null) => {
+    setStripHolder(next)
     clear()
     pagination.onPageChange(1)
   }
@@ -424,163 +442,214 @@ export function BookingsPage() {
     }
   }
 
-  return (
-    <PageContainer>
-      <PageHeaderCard>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-[32px] font-semibold leading-[1.16] tracking-[-0.02em] text-foreground">Bookings</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Every Unit Booking, From Reservation Through To SPA Signing.
-            </p>
-          </div>
-        </div>
-      </PageHeaderCard>
+  const project = snapshot?.bookings[0]?.project ?? DEFAULT_PROJECT_SETTINGS.projectName
+  const meta = (
+    <>
+      <span className="mr-3">{project}</span>
+      {snapshot && formatDate(snapshot.meta.referenceDate)}
+    </>
+  )
+  const currentSort = SORT_OPTIONS.find((option) => option.sort?.key === sort?.key && option.sort?.dir === sort?.dir)!
+  const initialLoading = loading && !snapshot
 
-      {loading && !snapshot ? (
-        <div className="mt-4 flex flex-col gap-3">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {[0, 1].map((i) => (
-              <Skeleton key={i} className="h-24 rounded-md" />
+  return (
+    <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-8 px-2 pt-2 pb-12 font-v2-sans text-v2-text">
+      <HeroCard
+        image="bookings"
+        numeral="02"
+        title="Bookings"
+        meta={meta}
+        stickyMeta={<span className="max-sm:hidden">{meta}</span>}
+        stats={
+          snapshot
+            ? [
+                { label: 'stalled', value: stats.stalled },
+                { label: 'no update 10+ days', value: stats.unknown }
+              ]
+            : []
+        }
+        action={canPersonaOpen(persona, '/import') ? { label: 'New Booking', to: '/import?tab=type' } : undefined}
+        className="max-sm:[&_div:has(>h1)]:flex-col max-sm:[&_div:has(>h1)]:items-start max-sm:[&_div:has(>h1)]:gap-2 max-sm:[&_dl]:gap-3"
+      />
+
+      <section
+        aria-labelledby="all-bookings"
+        aria-busy={initialLoading}
+        className="flex min-w-0 flex-col gap-4 px-2 sm:px-6"
+      >
+        <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+          <h2 id="all-bookings" className="text-[34px] leading-10 tracking-[-0.04em]">
+            All Bookings
+          </h2>
+          <p className="max-w-[420px] text-[15px] leading-[22px] text-v2-text-secondary sm:ml-auto sm:text-right">
+            Every unit booking, from reservation through to SPA signing.
+          </p>
+        </header>
+
+        {initialLoading ? (
+          <div className={cn(CARD, 'space-y-4 p-4')} role="status" aria-label="Loading Bookings">
+            <Skeleton className="h-10 rounded-v2-sm bg-v2-surface-muted motion-reduce:animate-none" />
+            {[0, 1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-12 rounded-v2-sm bg-v2-hover motion-reduce:animate-none" />
             ))}
           </div>
-          <Skeleton className="h-96 rounded-md" />
-        </div>
-      ) : error && !snapshot ? (
-        <div className="mt-4">
-          <EmptyState icon={ClipboardList} title="Bookings Could Not Load" description={error} />
-          <div className="mt-3 flex justify-center">
-            <Button variant="secondary" onClick={() => void refresh()}>
+        ) : error && !snapshot ? (
+          <div className={cn(CARD, 'flex flex-col items-center gap-3 p-8 text-center')} role="alert">
+            <h3 className="text-[17px] font-medium">Bookings Could Not Load</h3>
+            <p className="text-[15px] text-v2-text-secondary">{error}</p>
+            <button type="button" className={SMALL_SECONDARY} onClick={() => void refresh()}>
               Try Again
-            </Button>
+            </button>
           </div>
-        </div>
-      ) : (
-        <>
-          {/* A mutation's own save can succeed while the refresh after it fails; the
-              table stays on screen with a way to retry rather than vanishing behind it. */}
-          {error ? <RefreshErrorBanner onRetry={() => void refresh()} /> : null}
-
-          {/* Two Stat Tiles */}
-          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <StatCard
-              label="Stalled"
-              icon={AlertTriangle}
-              value={String(stats.stalled)}
-              info="Live bookings with a stall reason."
-              tone={stats.stalled > 0 ? 'alert' : 'default'}
-            />
-            <StatCard
-              label="No Update 10+ Days"
-              icon={HelpCircle}
-              value={String(stats.unknown)}
-              info="No confirmed evidence for 10 or more days."
-              tone={stats.unknown > 0 ? 'alert' : 'default'}
-            />
-          </div>
-
-          {/* Who Holds Each Booking: Pipeline Flow Strip */}
-          {view === 'active' && (
-            <div data-tour="booking-holder" className="mt-4">
-              <BookingPipelineFlow
-                counts={pipelineCounts}
-                selection={{ stageId: stripHolder }}
-                onSelect={handlePipelineSelect}
-                onClear={handlePipelineClear}
-              />
-            </div>
-          )}
-
-          {waitingOn ? (
-            <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
-              <span className="text-muted-foreground">Follow-Up Owner</span>
-              <RoleLabel desk={DESK_OF_PERSONA[waitingOn.persona]} />
-              <span className="font-medium">{waitingOn.name}</span>
-              <Button type="button" variant="ghost" size="sm" onClick={clearWaitingOn}>
-                <X aria-hidden="true" />
-                Clear
-              </Button>
-            </div>
-          ) : null}
-
-          {stalledLink && filter.stalledOnly ? (
-            <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
-              <span className="font-medium">Stalled Only</span>
-              <Button type="button" variant="ghost" size="sm" onClick={clearStalledLink}>
-                <X aria-hidden="true" />
-                Clear
-              </Button>
-            </div>
-          ) : null}
-
-          {/* Single Filter Row including Active/Closed Tabs */}
-          <div data-tour="booking-filters" className="mt-4">
-            <BookingFilters
-              filter={filter}
-              onChange={applyFilter}
-              shown={visible.length}
-              total={viewRows.length}
-              stages={STAGES_BY_VIEW[view]}
-              view={view}
-              onViewChange={changeView}
-              activeCount={activeRows.length}
-              closedCount={closedRows.length}
-              onExportClosed={exportClosed}
-              exporting={exporting}
-              exportDisabled={sorted.length === 0}
-            />
-          </div>
-
-          <div className="mt-3 flex items-center gap-2">
-            <div className="relative min-w-0 flex-1">
-              <Search
-                aria-hidden="true"
-                className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-              />
-              <Input
-                aria-label="Search bookings"
-                placeholder="Search unit, buyer, booking, bank or solicitor"
-                value={search}
-                onChange={(event) => {
-                  clear()
-                  setSearch(event.target.value)
-                  pagination.onPageChange(1)
-                }}
-                className="pl-9"
-              />
-            </div>
-          </div>
-          <div className="mt-3 overflow-x-auto rounded-md border border-border bg-card">
-            {visible.length === 0 ? (
-              <EmptyState
-                icon={ClipboardList}
-                title={view === 'closed' ? 'No Closed Bookings Match' : 'No Bookings Match'}
-                description={
-                  view === 'closed'
-                    ? 'Loosen The Stage Or Risk Filters, Or Check The Active Tab.'
-                    : 'Loosen The Stage, Risk, Stalled Only Or No Update 10+ Days Filters, Or Clear The Holder Filter.'
-                }
-              />
-            ) : (
-              <>
-                <BookingsTable
-                  rows={pageRows}
-                  sort={sort}
-                  onSort={toggleSort}
-                  onInspect={setInspecting}
-                  selectedIds={selectedIds}
-                  onToggleSelected={toggle}
-                  onToggleAll={(checked) =>
-                    toggleAll(
-                      pageRows.map((row) => row.booking.id),
-                      checked
-                    )
-                  }
-                />
-                <Pagination {...pagination} />
-              </>
+        ) : (
+          <>
+            {error && (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-v2-sm bg-v2-danger-bg px-4 py-2 text-[13px] text-v2-danger-fg"
+              >
+                <span>Could Not Refresh. Showing The Last Loaded Data.</span>
+                <button type="button" className={SMALL_SECONDARY} onClick={() => void refresh()}>
+                  Try Again
+                </button>
+              </div>
             )}
-          </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="relative w-[300px] max-w-full">
+                <Search
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-v2-text-muted"
+                />
+                <Input
+                  aria-label="Search bookings"
+                  placeholder="Search"
+                  value={search}
+                  onChange={(event) => {
+                    clear()
+                    setSearch(event.target.value)
+                    pagination.onPageChange(1)
+                  }}
+                  className="h-10 rounded-full border-v2-hairline bg-v2-surface pl-9 text-v2-text placeholder:text-v2-text-muted focus:border-v2-focus focus:ring-v2-focus"
+                />
+              </div>
+              <BookingFilters
+                filter={filter}
+                onChange={applyFilter}
+                stages={STAGES_BY_VIEW[view]}
+                view={view}
+                onViewChange={changeView}
+                activeCount={activeRows.length}
+                closedCount={closedRows.length}
+                onExportClosed={exportClosed}
+                exporting={exporting}
+                exportDisabled={sorted.length === 0}
+                holder={stripHolder}
+                onHolderChange={changeHolder}
+              />
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button type="button" className={cn(SMALL_GHOST, 'ml-auto')}>
+                    Sort: {currentSort.label}
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  className="rounded-v2-md border-v2-hairline bg-v2-surface text-v2-text motion-reduce:animate-none"
+                >
+                  <DropdownMenuRadioGroup
+                    value={currentSort.label}
+                    onValueChange={(label) => changeSort(SORT_OPTIONS.find((option) => option.label === label)!.sort)}
+                  >
+                    {SORT_OPTIONS.map(({ label }) => (
+                      <DropdownMenuRadioItem key={label} value={label} className="rounded-v2-xs focus:bg-v2-hover">
+                        {label}
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+
+            {view === 'active' && (
+              <div data-tour="booking-holder">
+                <BookingPipelineFlow
+                  className={HOLDER_STRIP}
+                  counts={pipelineCounts}
+                  selection={{ stageId: stripHolder }}
+                  onSelect={({ stageId }) => changeHolder(stageId)}
+                  onClear={() => changeHolder(null)}
+                />
+              </div>
+            )}
+
+            {waitingOn && (
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="text-v2-text-muted">Follow-Up Owner</span>
+                <RoleLabel desk={DESK_OF_PERSONA[waitingOn.persona]} />
+                <span className="font-medium">{waitingOn.name}</span>
+                <button type="button" className={SMALL_GHOST} onClick={clearWaitingOn}>
+                  <X aria-hidden="true" className="size-4" />
+                  Clear
+                </button>
+              </div>
+            )}
+
+            {stalledLink && filter.stalledOnly && (
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="font-medium">Stalled Only</span>
+                <button type="button" className={SMALL_GHOST} onClick={clearStalledLink}>
+                  <X aria-hidden="true" className="size-4" />
+                  Clear
+                </button>
+              </div>
+            )}
+
+            <div className={cn(CARD, 'min-w-0 p-4')}>
+              {visible.length === 0 ? (
+                <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">
+                  <ClipboardList
+                    aria-hidden="true"
+                    className="size-10 rounded-v2-sm bg-v2-surface-muted p-2.5 text-v2-text-muted"
+                  />
+                  <h3 className="text-[17px] font-medium">
+                    {view === 'closed' ? 'No Closed Bookings Match' : 'No Bookings Match'}
+                  </h3>
+                  <p className="max-w-md text-[15px] text-v2-text-secondary">
+                    {view === 'closed'
+                      ? 'Try clearing the Stage or Risk filters, or choose Active.'
+                      : 'Try clearing your search or changing the filters.'}
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <BookingsTable
+                    rows={pageRows}
+                    sort={sort}
+                    onInspect={setInspecting}
+                    selectedIds={selectedIds}
+                    onToggleSelected={toggle}
+                    onToggleAll={(checked) =>
+                      toggleAll(
+                        pageRows.map((row) => row.booking.id),
+                        checked
+                      )
+                    }
+                  />
+                  <Pagination {...pagination} />
+                </>
+              )}
+              <p className="px-4 pt-3 text-right text-[13px] text-v2-text-muted tabular-nums">
+                {visible.length === viewRows.length
+                  ? `${viewRows.length} Bookings`
+                  : `${visible.length} Of ${viewRows.length} Bookings`}
+              </p>
+            </div>
+          </>
+        )}
+      </section>
+      {!initialLoading && (snapshot || !error) && (
+        <>
           <CaseQuickView
             row={rows.find((r) => r.booking.id === inspecting) ?? null}
             referenceDate={snapshot?.meta.referenceDate ?? ''}
@@ -588,17 +657,34 @@ export function BookingsPage() {
             onClose={() => setInspecting(null)}
             onChanged={refresh}
           />
-          <SelectionIsland count={selectedIds.length} label="Selected bookings actions" onClear={clear}>
-            <Button size="sm" variant="destructive" disabled={bulkWorking} onClick={() => setConfirmDelete(true)}>
-              <Trash2 aria-hidden="true" /> Delete
-            </Button>
-            <Button size="sm" variant="secondary" disabled={bulkWorking} onClick={() => void createSelectedTasks()}>
-              <ListPlus aria-hidden="true" /> Create Tasks
-            </Button>
-            <Button size="sm" variant="secondary" disabled={bulkWorking} onClick={() => void exportSelected()}>
-              <Download aria-hidden="true" /> Export To Excel
-            </Button>
-          </SelectionIsland>
+          <div className="[&_[role=region]]:w-max [&_[role=region]]:max-w-[calc(100%-2rem)] [&_[role=region]]:flex-wrap [&_[role=region]]:justify-center [&_[role=region]]:rounded-full [&_[role=region]]:border-v2-glass-edge [&_[role=region]]:bg-v2-glass-float [&_[role=region]]:shadow-v2-glass">
+            <SelectionIsland count={selectedIds.length} label="Selected bookings actions" onClear={clear}>
+              <button
+                type="button"
+                className={cn(SMALL_SECONDARY, 'border-v2-hairline text-v2-danger-fg')}
+                disabled={bulkWorking}
+                onClick={() => setConfirmDelete(true)}
+              >
+                Delete
+              </button>
+              <button
+                type="button"
+                className={SMALL_SECONDARY}
+                disabled={bulkWorking}
+                onClick={() => void createSelectedTasks()}
+              >
+                Create Tasks
+              </button>
+              <button
+                type="button"
+                className={SMALL_SECONDARY}
+                disabled={bulkWorking}
+                onClick={() => void exportSelected()}
+              >
+                Export To Excel
+              </button>
+            </SelectionIsland>
+          </div>
           <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
             <DialogContent>
               <DialogHeader>
@@ -620,6 +706,6 @@ export function BookingsPage() {
           </Dialog>
         </>
       )}
-    </PageContainer>
+    </div>
   )
 }

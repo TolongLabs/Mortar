@@ -1,24 +1,3 @@
-/**
- * Bookings table: the streamlined ledger of every unit booking.
- * Columns: unit (with booking ID), buyer, age, stage, waiting on, risk,
- * value, and task. Rows navigate to the case page; the Waiting On cell
- * opens the quick view instead, so the table keeps its place.
- *
- * Chip economy (DESIGN.md Screen Density): a pill earns its place only when it
- * discriminates between rows. Stage and Waiting On are plain text at their
- * common values and only become a pill at the states worth noticing, so the
- * eye is not asked to scan a hundred near-white rectangles to find the one
- * that matters. Waiting On took the place of Last Update, which read "Up to
- * date" on nearly every row; a stuck case now says who holds it and how long
- * it has sat.
- *
- * Columns have fixed widths (table-layout: fixed), sized from the widest real
- * content across the seeded ledger. Buyer takes whatever width is left and truncates.
- *
- * Task, the last column, says whether someone is already chasing the booking
- * (see TaskCell).
- */
-
 import {
   ballInCourt,
   type Booking,
@@ -28,17 +7,15 @@ import {
   type Stage,
   type Task
 } from '@mortar/core'
-import { RiskChip } from '@/components/case/RiskChip'
-import { StagePill } from '@/components/case/StagePill'
+import { RISK_LABELS } from '@/components/case/RiskChip'
 import { STAGE_LABELS } from '@/components/case/StagePill'
-import { formatDays, formatRm } from '@/components/case/format'
-import { StageTracker } from './StageTracker'
-import { TaskCell } from './TaskCell'
-import { WaitingOnCell } from './WaitingOn'
-import { SortHeader, type SortDir, type SortState } from '@/components/ui/SortHeader'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { cn } from '@/lib/utils'
+import { BALL_HOLDER_LABELS } from '@/components/case/ball'
+import { formatDays, formatDaysLong, formatRm } from '@/components/case/format'
+import { StatusPill, type V2Tone } from '@/components/v2/Card'
+import { type SortState } from '@/components/ui/SortHeader'
+import { Table } from '@/components/ui/table'
 import { Checkbox } from '@/components/ui/checkbox'
+import { cn } from '@/lib/utils'
 
 export interface BookingRow {
   booking: Booking
@@ -51,152 +28,141 @@ export interface BookingRow {
   otherOpen?: number
 }
 
-/** Sortable columns. The rest of the ledger keeps the caller's ranking. */
 export type SortKey = 'age' | 'value' | 'risk'
-export type { SortDir }
 export type Sort = SortState<SortKey>
 
-/**
- * Column widths in px, cell padding included, each sized from the widest real
- * content across the seeded ledger. Buyer has none: it takes what is left.
- */
-const WIDTHS = {
-  unit: 92,
-  age: 56,
-  stage: 176,
-  waitingOn: 136,
-  risk: 116,
-  value: 94,
-  task: 108
-} as const
+const STAGE_TONES: Record<Stage, V2Tone> = {
+  booked: 'neutral',
+  loan_applied: 'neutral',
+  lo_issued: 'positive',
+  loan_agreement: 'positive',
+  disbursed: 'positive',
+  spa_signed: 'signed',
+  cancelled: 'danger',
+  lapsed: 'danger'
+}
 
-/** Stages where the pill carries news; everywhere else the word alone does. */
-const PILL_STAGES: ReadonlySet<Stage> = new Set<Stage>(['spa_signed', 'cancelled', 'lapsed'])
+const RISK_TONES = { low: 'positive', medium: 'warning', high: 'danger' } as const
+
+const CHECKBOX =
+  'size-[18px] rounded-v2-xs border-v2-strong bg-v2-surface data-[state=checked]:border-v2-primary data-[state=checked]:bg-v2-primary data-[state=checked]:text-v2-on-primary data-[state=indeterminate]:border-v2-primary data-[state=indeterminate]:bg-v2-primary data-[state=indeterminate]:text-v2-on-primary'
 
 export function BookingsTable({
   rows,
-  sort = null,
-  onSort,
+  sort,
   onInspect,
-  selectedIds = [],
+  selectedIds,
   onToggleSelected,
   onToggleAll
 }: {
   rows: BookingRow[]
-  sort?: Sort
-  onSort?: (key: SortKey) => void
-  /** Opens the quick view for a booking; without it the Waiting On cell is not a button. */
-  onInspect?: (bookingId: string) => void
-  selectedIds?: string[]
-  onToggleSelected?: (bookingId: string) => void
-  onToggleAll?: (checked: boolean) => void
+  sort: Sort
+  onInspect: (bookingId: string) => void
+  selectedIds: string[]
+  onToggleSelected: (bookingId: string) => void
+  onToggleAll: (checked: boolean) => void
 }) {
-  const sortable = onSort ?? (() => {})
+  const selectedCount = rows.filter(({ booking }) => selectedIds.includes(booking.id)).length
+  const sortDirection = (key: SortKey) =>
+    sort?.key === key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined
 
   return (
-    <Table className="min-w-[860px] table-fixed [&_td]:px-2 [&_td:first-child]:pl-3 [&_td:last-child]:pr-3 [&_th]:px-2 [&_th:first-child]:pl-3 [&_th:last-child]:pr-3">
+    <Table
+      aria-label="Bookings"
+      className="min-w-[1032px] table-fixed text-[15px] text-v2-text [&_td]:px-2 [&_td]:py-3 [&_th]:px-2 [&_:is(td,th):first-child]:pl-4 [&_:is(td,th):last-child]:pr-4"
+    >
       <colgroup>
-        <col style={{ width: 40 }} />
-        <col style={{ width: WIDTHS.unit }} />
+        <col style={{ width: 56 }} />
+        <col style={{ width: 128 }} />
+        <col style={{ width: 226 }} />
+        <col style={{ width: 64 }} />
+        <col style={{ width: 166 }} />
+        <col style={{ width: 146 }} />
+        <col style={{ width: 136 }} />
         <col />
-        <col style={{ width: WIDTHS.age }} />
-        <col style={{ width: WIDTHS.stage }} />
-        <col style={{ width: WIDTHS.waitingOn }} />
-        <col style={{ width: WIDTHS.risk }} />
-        <col style={{ width: WIDTHS.value }} />
-        <col style={{ width: WIDTHS.task }} />
       </colgroup>
-      <TableHeader>
-        <TableRow>
-          <TableHead>
+      <thead className="text-left text-[12px] text-v2-text-muted [&_th]:h-10 [&_th]:bg-v2-surface-muted [&_th]:font-medium">
+        <tr>
+          <th scope="col" className="rounded-l-v2-sm">
             <Checkbox
-              aria-label="Select all bookings"
-              checked={rows.length > 0 && rows.every(({ booking }) => selectedIds.includes(booking.id))}
-              onCheckedChange={(checked) => onToggleAll?.(checked === true)}
+              className={CHECKBOX}
+              aria-label="Select All Bookings"
+              checked={selectedCount === rows.length ? true : selectedCount > 0 ? 'indeterminate' : false}
+              onCheckedChange={(checked) => onToggleAll(checked === true)}
             />
-          </TableHead>
-          <TableHead>Unit</TableHead>
-          <TableHead>Buyer</TableHead>
-          <SortHeader label="Age" columnKey="age" sort={sort} onSort={sortable} className="text-right" />
-          <TableHead>Stage</TableHead>
-          <TableHead>Waiting On</TableHead>
-          <SortHeader label="Risk" columnKey="risk" sort={sort} onSort={sortable} />
-          <SortHeader label="Value" columnKey="value" sort={sort} onSort={sortable} className="text-right" />
-          <TableHead>Task</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {rows.map(({ booking, summary, confirmedKinds, openTask, otherOpen }) => {
-          const bic = ballInCourt(summary)
-          const isWaitingOnRed = bic.holder !== null && bic.stalled
-          const isAgeRed = summary.stallReasons.length > 0 && !isWaitingOnRed
-
+          </th>
+          <th scope="col">Unit</th>
+          <th scope="col">Buyer</th>
+          <th scope="col" aria-sort={sortDirection('age')}>
+            Age
+          </th>
+          <th scope="col">Stage</th>
+          <th scope="col">Waiting On</th>
+          <th scope="col" aria-sort={sortDirection('risk')}>
+            Risk
+          </th>
+          <th scope="col" aria-sort={sortDirection('value')} className="rounded-r-v2-sm text-right">
+            Value
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(({ booking, summary }) => {
+          const { holder, stalled } = ballInCourt(summary)
+          const label = holder && BALL_HOLDER_LABELS[holder]
+          const selected = selectedIds.includes(booking.id)
           return (
-            <TableRow
+            <tr
               key={booking.id}
-              tabIndex={0}
               aria-label={`Open Booking ${booking.id}`}
-              className="cursor-pointer transition-colors"
-              onClick={() => onInspect?.(booking.id)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault()
-                  onInspect?.(booking.id)
-                }
-              }}
+              className={cn(
+                'cursor-pointer border-b border-v2-hairline last:border-b-0',
+                selected ? 'bg-v2-tint-lavender shadow-[inset_2px_0_var(--v2-data-lavender)]' : 'hover:bg-v2-hover'
+              )}
+              onClick={() => onInspect(booking.id)}
             >
-              <TableCell onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
+              <td onClick={(event) => event.stopPropagation()}>
                 <Checkbox
+                  className={CHECKBOX}
                   aria-label={`Select ${booking.id}`}
-                  checked={selectedIds.includes(booking.id)}
-                  onCheckedChange={() => onToggleSelected?.(booking.id)}
+                  checked={selected}
+                  onCheckedChange={() => onToggleSelected(booking.id)}
                 />
-              </TableCell>
-              <TableCell>
-                <span className="font-mono text-[13px] font-semibold text-foreground block leading-tight">
-                  {booking.unit}
-                </span>
-                <span className="font-mono text-[11px] text-muted-foreground block leading-tight mt-0.5">
-                  {booking.id}
-                </span>
-              </TableCell>
-              <TableCell className="truncate">{booking.buyer.name}</TableCell>
-              <TableCell className={cn('text-right tabular-nums', isAgeRed && 'font-medium text-status-danger-fg')}>
-                {formatDays(summary.bookingAgeDays)}
-              </TableCell>
-              <TableCell>
-                <span className="flex items-center gap-1.5">
-                  <StageTracker stage={summary.stage} confirmedKinds={confirmedKinds} />
-                  {PILL_STAGES.has(summary.stage) ? (
-                    <StagePill stage={summary.stage} />
-                  ) : (
-                    <span className="text-[13px] text-muted-foreground">{STAGE_LABELS[summary.stage]}</span>
-                  )}
-                </span>
-              </TableCell>
-              <TableCell>
-                <WaitingOnCell
-                  ball={bic}
-                  daysSinceEvidence={summary.daysSinceEvidence}
-                  unit={booking.unit}
-                  onInspect={onInspect ? () => onInspect(booking.id) : undefined}
-                />
-              </TableCell>
-              <TableCell>
-                {summary.risk.level === 'low' ? (
-                  <span className="text-[13px] text-muted-foreground">Low Risk</span>
-                ) : (
-                  <RiskChip risk={summary.risk} />
-                )}
-              </TableCell>
-              <TableCell className="text-right tabular-nums">{formatRm(booking.priceRm)}</TableCell>
-              <TableCell>
-                <TaskCell openTask={openTask} otherOpen={otherOpen} />
-              </TableCell>
-            </TableRow>
+              </td>
+              <td className="font-v2-mono">
+                <span className="block text-[13px] font-medium leading-[18px]">{booking.unit}</span>
+                <span className="block text-[12px] leading-4 text-v2-text-muted">{booking.id}</span>
+              </td>
+              <td>{booking.buyer.name}</td>
+              <td className="text-v2-text-secondary tabular-nums">{formatDays(summary.bookingAgeDays)}</td>
+              <td>
+                <StatusPill tone={STAGE_TONES[summary.stage]}>{STAGE_LABELS[summary.stage]}</StatusPill>
+              </td>
+              <td>
+                <button
+                  type="button"
+                  aria-label={
+                    label
+                      ? `Quick View ${booking.unit}: Waiting On ${label}${stalled ? `, No Update For ${formatDaysLong(summary.daysSinceEvidence)}` : ''}`
+                      : `Open Booking ${booking.id}`
+                  }
+                  className="rounded-v2-xs text-[13px] text-v2-text-secondary tabular-nums focus-visible:ring-2 focus-visible:ring-v2-focus"
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    onInspect(booking.id)
+                  }}
+                >
+                  {label ? `${label} · ${formatDays(summary.daysSinceEvidence)}` : 'None'}
+                </button>
+              </td>
+              <td>
+                <StatusPill tone={RISK_TONES[summary.risk.level]}>{RISK_LABELS[summary.risk.level]}</StatusPill>
+              </td>
+              <td className="text-right whitespace-nowrap tabular-nums">{formatRm(booking.priceRm)}</td>
+            </tr>
           )
         })}
-      </TableBody>
+      </tbody>
     </Table>
   )
 }
