@@ -1,0 +1,19 @@
+Legal, Legal Admin (Figma node 148:12720; Scrolled 148:13055; Rows Selected 157:12845; page Website v2). Distilled by orchestrator B from the frames.
+Shell exists; do not rebuild it. Same tokens, sizes and table pattern as 257-bookings.context.txt (read it too).
+
+1. Hero (HeroCard, Compact, image "legal", numeral "02", title "Legal"). Top-right meta in the frame is the line
+   "What Is Sitting Between An Approved Loan And A Signed SPA, With Whom, And For How Long." (13px on-image-muted).
+   Stats: "15" / "awaiting spa", "4" / "past the threshold". Action: accent pill "Book An SPA Signing" with a trailing arrow.
+   When scrolled, the hero collapses to the sticky bar (HeroCard already does this): thumbnail, "Legal", "02", meta "Aster Heights   18 Sep 2026", and the same action.
+2. Section "No Appointment Yet" (section title 34px left; right-aligned 15px text/secondary, two lines:
+   "7 Bookings With An Approved Loan And No Signing Date. Days Count From Loan Approval.").
+   Table card (as Bookings): columns select checkbox, Unit (mono unit over mono booking id), Buyer, Firm, Days Waiting (right-aligned "12 d"),
+   SPA Appointment ("Not Set" 15px), Value (right-aligned "RM 466,000").
+3. Section "Appointment Set, Not Signed" (right text "8 Bookings With A Signing Date. Two Dates Have Already Passed.").
+   Same columns. A date already past shows in SPA Appointment as a danger StatusPill "Was On 20 Jul 2026" and Days Waiting is left blank for that row;
+   a future date shows "19 Sep 2026" as plain 15px text with Days Waiting "8 d".
+4. Section "Panel Load" (right text "Bookings Awaiting An SPA, Grouped By Panel Law Firm.").
+   Two cards side by side (left about one third, right two thirds, both white cards radius lg, padding 24px):
+   Left "Awaiting By Firm" (17px medium): rows of a 32px initials avatar (tinted), firm name 15px medium, under it 13px muted "Median 7 d · RM 4.3m", count on the right.
+   Right "Reading This Table" (17px medium), then a serif line "Load, not performance." and body text (the panel load explanation the page already has, in plain language).
+Rows Selected: checked rows plus the Selection Island at the bottom, as on Bookings.
