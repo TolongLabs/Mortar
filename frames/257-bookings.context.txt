@@ -1,0 +1,22 @@
+Bookings, Sales Admin (Figma node 148:11164, page Website v2). Distilled from get_design_context by orchestrator B.
+Shell (sidebar, content shell) already exists in the app: do not rebuild it.
+
+Content shell, top to bottom (gap 32px, padding 8px top, 8px sides, 48px bottom):
+1. Hero (HeroCard, Compact, 200px tall, the Bookings image like the other pages' heroes): top row "02" left, "Aster Heights   18 Sep 2026" right (text/on-image-muted, 13-15px).
+   Bottom row: title "Bookings" (64px, tracking -3.2px, text/on-image) left. Right: two stats, value 17px medium over label 12px on-image-muted:
+   "21" / "stalled", "12" / "no update 10+ days"; then the primary action, an accent pill (bg/accent, text/on-accent, 32px tall, 12px medium) "New Booking" with a trailing arrow icon.
+2. Section "All Bookings" (padding 0 24px, gap 16px):
+   a. Section header row: "All Bookings" (34px, tracking -1.36px, text/primary) left; right-aligned 15px text/secondary, 420px wide: "Every unit booking, from reservation through to SPA signing."
+   b. Toolbar row (gap 12px): search field (pill, 300px wide, 40px tall, bg/surface, border/hairline, search icon 16px, placeholder "Search", a "⌘K" key hint chip in Geist Mono 12px on bg/surface-muted)
+      then filter chips (pill, 32px, bg/surface, border/hairline, 12px medium): "Stage", "Risk", "Waiting On"; spacer; ghost button "Sort: Recent Bookings First" (12px medium).
+   c. Table card (bg/surface, radius lg 20px, padding 16px, shadow card):
+      Header row: bg/surface-muted, radius sm 10px, 40px tall, padding 0 16px, gap 16px, labels 12px medium text/muted.
+      Columns and widths: select checkbox (32px), Unit (112px), Buyer (210px), Age (48px), Stage (150px), Waiting On (130px), Risk (120px), Value (fills, right-aligned).
+      Rows: padding 12px 16px, gap 16px, bottom border border/hairline.
+        Unit: unit in Geist Mono 13px medium text/primary, booking id under it in Geist Mono 12px text/muted (e.g. "B-21-03A" / "BK-9007").
+        Buyer: 15px text/primary. Age: "17 d" 15px text/secondary.
+        Stage: StatusPill (24px, dot + 12px medium), e.g. "With Bank" neutral, "Loan Approved" positive.
+        Waiting On: 13px text/secondary "Bank · 12 d" (party, middle dot, days waiting).
+        Risk: StatusPill "Low Risk" positive, "Medium Risk" warning, "High Risk" danger.
+        Value: 15px text/primary right-aligned "RM 500,000".
+States: see 257-bookings-rows-selected.png (rows checked, Selection Island at the bottom) and 257-bookings-scrolled.png.
