@@ -185,7 +185,7 @@ export function UploadDocumentPage() {
                 </div>
               ))}
             </dl>
-            <p className="mt-4 font-v2-serif text-[15px] leading-5 text-v2-text">
+            <p className="mt-4 v2-body text-v2-text">
               Clear matches update the booking. Anything Mortar is unsure of waits for your check.
             </p>
           </WidgetCard>

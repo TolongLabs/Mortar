@@ -82,7 +82,7 @@ Contents:
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Look            | Soft Ledger: calm neutral greys, near-borderless white cards with whisper shadows, big tight light-weight titles and figures, and colour that comes mainly from each page's hero image.                                                             |
 | Accent          | Coral `#FD754D` is the single accent (the Accent button, the active nav icon, selected bars). Lavender marks Mortar AI and selection. An ink pill is Primary. Red stays for danger.                                                                 |
-| Type            | Inter for the interface, Newsreader serif for one-line explanations and Mortar AI's voice, Geist Mono for unit codes and booking IDs. No fourth family in the app.                                                                                  |
+| Type            | Inter for the interface and for what Mortar AI says, Newsreader serif for one-line lead sentences and the Mortar AI greeting, Geist Mono for unit codes and booking IDs. No fourth family in the app.                                               |
 | Materials       | A plain canvas. Two opaque porcelain shells (sidebar and content) with `radius/xl`. Opaque white cards with `v2/Shadow/Card` and no outline. Glass only for things that float over content. Menus, dialogs and the Ask Mortar AI modal stay opaque. |
 | Window          | The window never scrolls at any size or ratio. Only the inside of the content shell scrolls.                                                                                                                                                        |
 | Pages           | Every page opens with a Hero Card holding a generated image, a page numeral, the title and up to three stats. Overview is every role's home and a bento that never scrolls.                                                                         |
@@ -97,7 +97,7 @@ The app shell has no gradient except the hero image scrim. Tokens kept in Figma 
 
 ## Typeface
 
-Three families, loaded as webfonts with `font-display: swap`: Inter for the interface, Newsreader for one-line explanations and Mortar AI's voice, and Geist Mono for unit codes, booking IDs and tabular data.
+Three families, loaded as webfonts with `font-display: swap`: Inter for the interface and for what Mortar AI says, Newsreader for one-line lead sentences and the Mortar AI greeting, and Geist Mono for unit codes, booking IDs and tabular data.
 
 | Style            | Family And Weight  | Size / Line | Tracking | Use                                        |
 | ---------------- | ------------------ | ----------- | -------- | ------------------------------------------ |
@@ -108,14 +108,13 @@ Three families, loaded as webfonts with `font-display: swap`: Inter for the inte
 | v2/Figure/M      | Inter Regular      | 30 / 34     | -4%      | KPI and widget figures                     |
 | v2/Title/Card    | Inter Medium       | 17 / 24     | -1%      | Card titles                                |
 | v2/Brand         | Inter Bold         | 17 / 22     | -1%      | The wordmark `Mortar`                      |
-| v2/Body/M        | Inter Regular      | 15 / 22     | -0.5%    | Default body text                          |
+| v2/Body/M        | Inter Regular      | 15 / 22     | -0.5%    | Body text, suggestions, Mortar AI replies  |
 | v2/Body/S        | Inter Regular      | 13 / 18     | 0        | Secondary text, table cells, helper text   |
 | v2/Label/M       | Inter Medium       | 14 / 20     | -0.5%    | Buttons, nav links, tabs                   |
 | v2/Label/S       | Inter Medium       | 12 / 16     | 0        | Status pills, field labels                 |
 | v2/Caption       | Inter Regular      | 12 / 16     | 0        | Captions                                   |
 | v2/Numeral       | Inter Light        | 15 / 20     | 0        | The page numeral on a Hero Card            |
 | v2/Serif/Lead    | Newsreader Regular | 19 / 27     | -0.5%    | One-line explanations, Mortar AI greeting  |
-| v2/Serif/Body    | Newsreader Regular | 15 / 22     | 0        | Suggestions and Mortar AI replies          |
 | v2/Mono/Data     | Geist Mono Medium  | 13 / 18     | 0        | Unit codes, booking IDs, reference numbers |
 | v2/Mono/Small    | Geist Mono Regular | 12 / 16     | 0        | Chips, context lines, small data           |
 
@@ -123,7 +122,8 @@ Rules that are not obvious from the table:
 
 - **Tabular figures:** Figures, money amounts and booking age counters use tabular numerals (`font-variant-numeric: tabular-nums`).
 - **No fourth family:** Never load or declare one in the app. The public pages keep Geist, as [Public Page Type](#public-page-type) sets out.
-- **Serif is a voice:** Newsreader sets what Mortar says (a one-line explanation, a suggestion, an answer). It never sets a label, a button or a table cell.
+- **Serif is a lead line:** Newsreader sets only `v2/Serif/Lead`: a one-line lead sentence and the Mortar AI greeting. Suggestions, answers and notes at 15 px are `v2/Body/M` in Inter. The serif never sets a label, a button, a table cell or a Title Case phrase.
+- **Bold by meaning:** In a suggestion or note, Inter Medium may mark the one phrase that carries the meaning (the status or the action, such as "Buyer Withdrawing" or "ask for the missing document"). Never bold a lone figure or ID, and leave the line plain when no phrase is key.
 
 ### Text Case
 
@@ -519,7 +519,7 @@ Five stages from booking to signed SPA. Each stage needs its own confirmed evide
 
 ### Suggestion Card
 
-`v2/Suggestion Card` is the only way Mortar AI suggestions appear: a lavender tint card (`bg/tint-lavender`) with the `Mortar AI Suggests` chip, the suggestion in `v2/Serif/Body`, a reason line and two actions. Nothing changes until a person confirms.
+`v2/Suggestion Card` is the only way Mortar AI suggestions appear: a lavender tint card (`bg/tint-lavender`) with the `Mortar AI Suggests` chip, the suggestion in `v2/Body/M`, a reason line and two actions. Nothing changes until a person confirms.
 
 ### Tables And Selection
 

@@ -125,7 +125,11 @@ describe("The Manager's Today", () => {
     const row = screen.getByRole('button', { name: /^Quick View A-12-03/ })
     expect(within(row).getByText(data.bookings[0].buyer.name)).toBeTruthy()
     expect(row.textContent).not.toContain('BK-9001')
-    expect(screen.getByText('Ask Nurul Aina to ask for the missing document about A-12-03.')).toBeTruthy()
+    const line = screen.getByText(
+      (_, el) =>
+        el?.tagName === 'P' && el.textContent === 'Ask Nurul Aina to ask for the missing document about A-12-03.'
+    )
+    expect(line.querySelector('strong')?.textContent).toBe('ask for the missing document')
     const send = screen.getByRole('button', { name: 'Send Follow-Up' })
     expect(postTask).not.toHaveBeenCalled()
     fireEvent.click(send)

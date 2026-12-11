@@ -258,7 +258,7 @@ export function SpaRate({ result }: { result: CohortResult }) {
         </span>
         <div className="flex min-w-0 flex-col gap-0.5">
           <p className="text-sm leading-5 font-medium">Verified signed by day 30</p>
-          <p className="font-v2-serif text-[15px] leading-[22px] text-v2-text-secondary">
+          <p className="v2-body text-v2-text-secondary">
             {result.signedByDay30} of {result.enrolled} bookings made {shortDate(result.from)} to {shortDate(result.to)}
             .
           </p>
@@ -296,5 +296,5 @@ function Bar({ value, max, highlight, tip }: { value: number; max: number; highl
 }
 
 function WidgetNote({ children }: { children: string }) {
-  return <p className="font-v2-serif text-[15px] leading-[22px] text-v2-text-secondary">{children}</p>
+  return <p className="v2-body text-v2-text-secondary">{children}</p>
 }
