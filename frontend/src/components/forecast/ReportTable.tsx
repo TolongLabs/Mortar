@@ -132,7 +132,10 @@ export function ReportTable<Row extends { bookingId: string }>({
                   <TableCell
                     key={label}
                     // Keep two-line references within the Table Kit's 48 px row.
-                    className={cn('px-1.5 py-0 2xl:px-4', numeric ? 'text-right tabular-nums' : 'whitespace-normal')}
+                    className={cn(
+                      'px-1.5 py-0 text-[13px] leading-4 2xl:px-4 2xl:text-sm 2xl:leading-5',
+                      numeric ? 'text-right tabular-nums' : 'whitespace-normal'
+                    )}
                   >
                     {cell(row)}
                   </TableCell>
