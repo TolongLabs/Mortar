@@ -21,21 +21,17 @@ export function ReportTableTabs({ tabs }: { tabs: readonly [ReportTab, ...Report
   const active = tabs.find((tab) => tab.id === selected) ?? tabs[0]
 
   return (
-    <Tabs value={active.id} onValueChange={setSelected} className="min-h-0 min-w-0 gap-3 lg:overflow-hidden">
+    <Tabs value={active.id} onValueChange={setSelected} className="min-h-0 min-w-0 lg:overflow-hidden">
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <TabsList aria-label="Report Rows" className="max-w-full flex-wrap gap-0 rounded-md bg-muted p-0.5">
+        <TabsList aria-label="Report Rows" className="max-w-full flex-wrap">
           {tabs.map(({ id, label, count }) => (
-            <TabsTrigger
-              key={id}
-              value={id}
-              className="h-7 gap-2 rounded-sm text-xs after:hidden data-[state=active]:bg-card data-[state=active]:shadow-card"
-            >
+            <TabsTrigger key={id} value={id}>
               {label}
-              <span className="text-muted-foreground tabular-nums">{count}</span>
+              <span className="tabular-nums">{count}</span>
             </TabsTrigger>
           ))}
         </TabsList>
-        <p className="text-[13px] text-muted-foreground">{active.sort}</p>
+        <p className="text-xs text-v2-text-muted">{active.sort}</p>
       </div>
       {tabs.map(({ id, content }) => (
         <TabsContent key={id} value={id} className="flex min-h-0 min-w-0 flex-col">
@@ -64,7 +60,7 @@ export const valueColumn: ReportColumn<Pick<InsightBooking, 'priceRm'>> = {
   cell: ({ priceRm }) => formatRm(priceRm)
 }
 
-const ROW_HEIGHT = 44
+const ROW_HEIGHT = 48
 
 function useRowsThatFit(total: number) {
   const ref = useRef<HTMLDivElement>(null)
@@ -116,13 +112,13 @@ export function ReportTable<Row extends { bookingId: string }>({
       <div className={cn(REPORT_CARD, 'overflow-hidden')}>
         <Table>
           <TableHeader>
-            <TableRow className="h-9 hover:bg-transparent">
+            <TableRow>
               {columns.map(({ label, numeric }) => (
                 <TableHead
                   key={label}
                   scope="col"
                   // A long label may take two lines, so every column fits the card at 1280.
-                  className={cn('h-auto whitespace-normal px-1.5 py-2 2xl:px-4', numeric && 'text-right')}
+                  className={cn('whitespace-normal px-1.5 2xl:px-4', numeric && 'text-right')}
                 >
                   {label}
                 </TableHead>
@@ -131,10 +127,11 @@ export function ReportTable<Row extends { bookingId: string }>({
           </TableHeader>
           <TableBody>
             {pageRows.map((row) => (
-              <TableRow key={row.bookingId} className="h-11">
+              <TableRow key={row.bookingId}>
                 {columns.map(({ label, numeric, cell }) => (
                   <TableCell
                     key={label}
+                    // Keep two-line references within the Table Kit's 48 px row.
                     className={cn('px-1.5 py-0 2xl:px-4', numeric ? 'text-right tabular-nums' : 'whitespace-normal')}
                   >
                     {cell(row)}
@@ -143,8 +140,8 @@ export function ReportTable<Row extends { bookingId: string }>({
               </TableRow>
             ))}
             {pageRows.length === 0 ? (
-              <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={columns.length} className="whitespace-normal text-muted-foreground">
+              <TableRow>
+                <TableCell colSpan={columns.length} className="text-v2-text-muted whitespace-normal">
                   {empty}
                 </TableCell>
               </TableRow>
