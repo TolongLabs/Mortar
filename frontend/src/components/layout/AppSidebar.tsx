@@ -374,7 +374,7 @@ function SidebarBody({
       <div className="min-h-0 flex-1" />
 
       <ProfileMenu compact={!expanded} />
-      <div className={cn('mt-1 flex shrink-0', expanded ? 'w-full' : 'w-12 justify-center')}>
+      <div className="mt-1 flex w-full shrink-0 justify-center">
         <ThemeToggle compact={!expanded} />
       </div>
 
