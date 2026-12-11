@@ -21,7 +21,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { CARD, SMALL_GHOST, SMALL_SECONDARY, StatusPill } from '@/components/v2/Card'
+import { CARD, StatusPill } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
 import {
   dismissDocument,
@@ -56,13 +56,7 @@ const when = (iso: string) =>
     minute: '2-digit'
   })
 
-const PRIMARY =
-  'rounded-full bg-v2-primary text-v2-on-primary hover:bg-v2-primary-hover focus-visible:ring-2 focus-visible:ring-v2-focus disabled:bg-v2-surface-muted disabled:text-v2-text-muted motion-reduce:transition-none'
-const SECONDARY = cn(
-  SMALL_SECONDARY,
-  'disabled:border-v2-hairline disabled:bg-v2-surface-muted motion-reduce:transition-none motion-reduce:active:scale-100'
-)
-const GHOST = cn(SMALL_GHOST, 'motion-reduce:transition-none motion-reduce:active:scale-100')
+const REDUCED_MOTION = 'motion-reduce:transition-none'
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'Something Went Wrong. Try Again.')
 
@@ -107,7 +101,7 @@ export function UploadResultCard({
 
   const booking = bookings.find((b) => b.id === result.bookingId)
   const bookingLink = result.bookingId ? (
-    <Button asChild variant="ghost" size="sm" className={GHOST}>
+    <Button asChild variant="ghost" size="sm" className={REDUCED_MOTION}>
       <Link to={`/bookings/${result.bookingId}`}>Open Booking</Link>
     </Button>
   ) : null
@@ -156,11 +150,11 @@ export function UploadResultCard({
         <p className="text-sm">{done.text}</p>
         <div className="flex flex-wrap gap-2">
           {done.bookingId ? (
-            <Button asChild variant="secondary" size="sm" className={SECONDARY}>
+            <Button asChild variant="secondary" size="sm" className={REDUCED_MOTION}>
               <Link to={`/bookings/${done.bookingId}`}>Open Booking</Link>
             </Button>
           ) : null}
-          <Button type="button" size="sm" className={PRIMARY} onClick={onAnother}>
+          <Button type="button" variant="primary" size="sm" className={REDUCED_MOTION} onClick={onAnother}>
             Upload Another
           </Button>
         </div>
@@ -211,7 +205,13 @@ export function UploadResultCard({
         </div>
         <div className="flex flex-wrap gap-2">
           {open ? (
-            <Button type="button" variant="secondary" size="sm" className={SECONDARY} onClick={() => askUndo(true)}>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className={REDUCED_MOTION}
+              onClick={() => askUndo(true)}
+            >
               Undo
             </Button>
           ) : null}
@@ -227,13 +227,20 @@ export function UploadResultCard({
             </DialogHeader>
             {error ? <p className="text-[13px] text-v2-danger-fg">{error}</p> : null}
             <DialogFooter className="gap-2 sm:gap-0">
-              <Button type="button" variant="secondary" size="sm" className={SECONDARY} onClick={() => askUndo(false)}>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className={REDUCED_MOTION}
+                onClick={() => askUndo(false)}
+              >
                 Keep It
               </Button>
               <Button
                 type="button"
+                variant="primary"
                 size="sm"
-                className={PRIMARY}
+                className={REDUCED_MOTION}
                 disabled={busy}
                 onClick={async () => {
                   if (
@@ -265,8 +272,9 @@ export function UploadResultCard({
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
+            variant="primary"
             size="sm"
-            className={PRIMARY}
+            className={REDUCED_MOTION}
             disabled={busy || !result.eventId}
             onClick={() =>
               act(
@@ -282,7 +290,7 @@ export function UploadResultCard({
             type="button"
             variant="secondary"
             size="sm"
-            className={SECONDARY}
+            className={REDUCED_MOTION}
             disabled={busy}
             onClick={() => setPicking('dismiss-first')}
           >
@@ -292,7 +300,7 @@ export function UploadResultCard({
             type="button"
             variant="ghost"
             size="sm"
-            className={GHOST}
+            className={REDUCED_MOTION}
             disabled={busy || !result.eventId}
             onClick={() =>
               act(
@@ -318,14 +326,14 @@ export function UploadResultCard({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" className={PRIMARY} onClick={onAnother}>
+          <Button type="button" variant="primary" size="sm" className={REDUCED_MOTION} onClick={onAnother}>
             Choose Another File
           </Button>
           <Button
             type="button"
             variant="secondary"
             size="sm"
-            className={SECONDARY}
+            className={REDUCED_MOTION}
             onClick={() => setPicking('direct')}
           >
             Attach To A Booking
@@ -334,7 +342,7 @@ export function UploadResultCard({
             type="button"
             variant="ghost"
             size="sm"
-            className={GHOST}
+            className={REDUCED_MOTION}
             disabled={busy}
             onClick={() => act(() => dismissDocument(doc.id), 'Removed. The file is deleted.')}
           >
@@ -465,21 +473,22 @@ function AttachPicker({
       <ul className="max-h-60 divide-y divide-v2-hairline overflow-y-auto rounded-v2-sm border border-v2-hairline">
         {shown.map((b) => (
           <li key={b.id}>
-            <button
+            <Button
               type="button"
+              variant="ghost"
               aria-pressed={bookingId === b.id}
               onClick={() => {
                 setBookingId(b.id)
                 setApplicationId(null)
               }}
               className={cn(
-                'flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-v2-focus',
+                'flex h-auto w-full justify-between gap-3 rounded-none px-3 py-2 text-left whitespace-normal',
                 bookingId === b.id && 'bg-v2-surface-muted'
               )}
             >
               <span className="font-v2-mono text-[13px]">{b.unit}</span>
               <span className="min-w-0 flex-1 truncate text-v2-text-muted">{b.buyer.name}</span>
-            </button>
+            </Button>
           </li>
         ))}
         {shown.length === 0 ? (
@@ -544,8 +553,9 @@ function AttachPicker({
       <div className="flex gap-2">
         <Button
           type="button"
+          variant="primary"
           size="sm"
-          className={PRIMARY}
+          className={REDUCED_MOTION}
           disabled={busy || !ready}
           onClick={() =>
             onAttach({
@@ -559,7 +569,7 @@ function AttachPicker({
         >
           Attach
         </Button>
-        <Button type="button" variant="ghost" size="sm" className={GHOST} onClick={onCancel}>
+        <Button type="button" variant="ghost" size="sm" className={REDUCED_MOTION} onClick={onCancel}>
           Cancel
         </Button>
       </div>
