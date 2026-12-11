@@ -250,30 +250,32 @@ export function SalesChartPage() {
     return () => window.removeEventListener('keydown', onKey)
   }, [snapshot, selected, inspecting, closeCard, expanded, toggleExpanded])
 
+  // A desk's figures count its own bookings, while the units line and the legend count the whole project.
+  const yours = persona !== 'manager'
   const figureRows = [
     {
-      label: 'Units Booked',
+      label: yours ? 'Your Units Booked' : 'Units Booked',
       value: String(totals.booked),
       info: 'Your Bookings Still Standing, Signed Or Not. Cancelled And Lapsed Ones Are Back On Sale.'
     },
     {
-      label: 'SPA Signed',
+      label: yours ? 'Your SPA Signed' : 'SPA Signed',
       value: String(totals.signed),
       info: 'Your Bookings With A Confirmed SPA Signing On The Evidence Log.'
     },
     outlook && outlook.support !== 'insufficient-history'
       ? {
-          label: 'Expected By Day 30',
+          label: yours ? 'Your Expected By Day 30' : 'Expected By Day 30',
           value: String(Math.round(outlook.expectedSignings)),
           info: `How Many Of Your Unsigned Bookings Under 30 Days Old Are Expected To Sign Within 30 Days Of Booking, Not Within The Next 30 Calendar Days. Range ${outlook.rangeLow}–${outlook.rangeHigh} · Of ${outlook.liveBookings} Bookings Under 30 Days Old.`
         }
       : {
-          label: 'Expected By Day 30',
+          label: yours ? 'Your Expected By Day 30' : 'Expected By Day 30',
           value: 'Not Enough History',
           info: 'Not Enough History Yet'
         },
     {
-      label: 'Needs Action',
+      label: yours ? 'Your Needs Action' : 'Needs Action',
       value: String(counts.needs_action),
       info: 'Your Units Whose Booking The Stall Rule Flagged, Release Reviews Aside.'
     }
@@ -323,8 +325,8 @@ export function SalesChartPage() {
             stats={
               snapshot
                 ? [
-                    { value: totals.booked, label: 'units booked' },
-                    { value: totals.signed, label: 'SPA signed' }
+                    { value: totals.booked, label: yours ? 'your units booked' : 'units booked' },
+                    { value: totals.signed, label: yours ? 'your SPA signed' : 'SPA signed' }
                   ]
                 : []
             }
@@ -521,11 +523,12 @@ export function SalesChartPage() {
                       <p className="font-v2-serif text-[15px]">Booked is not sold.</p>
                       <p className="text-[12px] text-v2-text-muted tabular-nums">
                         {legend.signed} of {units.length - legend.available} held units signed
+                        {yours ? ' in the project' : ''}
                       </p>
                     </div>
                     <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
                       {figureRows.map(({ label, value }) => (
-                        <div key={label} className="flex flex-col-reverse">
+                        <div key={label} className="flex flex-col-reverse justify-end">
                           <dt className="text-[13px] text-v2-text-muted">{label}</dt>
                           <dd
                             className={cn(
@@ -540,7 +543,7 @@ export function SalesChartPage() {
                     </dl>
                   </WidgetCard>
 
-                  <WidgetCard title="Needs Attention" className="shrink-0 gap-2 p-5">
+                  <WidgetCard title={yours ? 'Needs Your Attention' : 'Needs Attention'} className="shrink-0 gap-2 p-5">
                     <div role="group" aria-label="Filter units" className="divide-y divide-v2-hairline">
                       {CHART_FILTERS.map((f) => (
                         <button
