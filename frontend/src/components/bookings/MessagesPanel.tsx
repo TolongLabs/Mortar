@@ -215,7 +215,7 @@ export function ProposalBlock({
         <Sparkles aria-hidden="true" className="size-4" />
         Mortar AI Suggests
       </span>
-      <p className="mt-3 font-v2-serif text-[15px] leading-[22px] text-v2-text">{reading.join(' · ')}</p>
+      <p className="mt-3 v2-body text-v2-text">{reading.join(' · ')}</p>
       <p className="mt-1 text-[12px] font-medium leading-4 text-v2-text-secondary">{certainty(event.confidence)}</p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <JevTag meta={meta} />
