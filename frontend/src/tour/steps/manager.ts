@@ -67,13 +67,7 @@ export const managerSteps: TourStep[] = [
     route: '/forecast',
     target: '[data-tour="forecast-copy-summary"]',
     caption:
-      'Copy Weekly Summary copies the forecast summary to the clipboard. Paste it for your team where they read updates.'
-  },
-  {
-    label: 'Send Weekly Summary',
-    route: '/forecast',
-    target: '[data-tour="forecast-send-summary"]',
-    caption: 'Send Weekly Summary sends the summary to the team channel. It appears only when a team channel is set up.'
+      'Copy Weekly Summary copies the forecast summary for your team. When a team channel is set up, Send Weekly Summary beside it posts it for you.'
   },
   {
     label: 'Detailed Reports',

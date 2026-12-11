@@ -3,7 +3,18 @@
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { TOUR_STEPS as STEPS } from '../../frontend/src/tour/tourSteps.ts'
+import { legalAdminSteps } from '../../frontend/src/tour/steps/legal-admin.ts'
+import { loanAdminSteps } from '../../frontend/src/tour/steps/loan-admin.ts'
+import { managerSteps } from '../../frontend/src/tour/steps/manager.ts'
+import { salesAdminSteps } from '../../frontend/src/tour/steps/sales-admin.ts'
+
+// The step files directly: Node needs file extensions, which the app's own index leaves off.
+const STEPS = {
+  'sales-admin': salesAdminSteps,
+  'loan-admin': loanAdminSteps,
+  'legal-admin': legalAdminSteps,
+  manager: managerSteps
+}
 
 function loadChromium() {
   const dir = process.env.DEMO_DIR || join(tmpdir(), 'mortar-demo')
@@ -75,9 +86,16 @@ for (const [profile, persona] of Object.entries(PROFILES)) {
         errors = []
         await page.waitForTimeout(1200)
         const s = await page.evaluate(({ target, caption }) => {
-          const { document, innerHeight, innerWidth, location } = globalThis
+          const { document, innerHeight, innerWidth, location, getComputedStyle } = globalThis
           const t = document.querySelector(target)
-          const ring = document.querySelector('[data-tour-overlay][aria-hidden="true"]')
+          const ring = document.querySelector('[data-tour-focus]')
+          const veil = document.querySelectorAll('[data-tour-veil]').length
+          const outlined = [...document.querySelectorAll('[data-tour-overlay]')].some(
+            (el) => getComputedStyle(el).borderTopWidth !== '0px' && el.matches('[aria-hidden="true"]')
+          )
+          const bookmark = [...document.querySelectorAll('button')].some((b) =>
+            /^Tour, Step \d+ Of \d+$/.test(b.textContent?.trim() ?? '')
+          )
           const card = document.querySelector('section[data-tour-overlay]')
           const tr = t?.getBoundingClientRect()
           const rr = ring?.getBoundingClientRect()
@@ -98,7 +116,10 @@ for (const [profile, persona] of Object.entries(PROFILES)) {
             rr.bottom >= tr.bottom - 1
           const text = card?.innerText.replace(/\s+/g, ' ') ?? ''
           return {
-            path: location.pathname,
+            path: location.pathname + location.search,
+            veil,
+            outlined,
+            bookmark,
             found: !!t,
             onScreen,
             lit,
@@ -113,6 +134,9 @@ for (const [profile, persona] of Object.entries(PROFILES)) {
           run.problems.push(
             `step ${i + 1} ${step.label}: target found=${s.found} onScreen=${s.onScreen} lit=${s.lit} at ${s.path}`
           )
+        if (s.found && (s.veil !== 4 || s.outlined))
+          run.problems.push(`step ${i + 1} ${step.label}: veil panels=${s.veil} outlined=${s.outlined}`)
+        if (!s.bookmark) run.problems.push(`step ${i + 1} ${step.label}: no bookmark tab`)
         if (!s.captionOk) run.problems.push(`step ${i + 1} ${step.label}: caption mismatch, card reads "${s.card}"`)
         if (errors.length) run.problems.push(`step ${i + 1} ${step.label}: console ${errors.join(' | ')}`)
         await page.keyboard.press('ArrowRight')

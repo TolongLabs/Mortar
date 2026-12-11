@@ -91,9 +91,9 @@ export const loanAdminSteps: TourStep[] = [
   {
     label: 'Mortar AI Suggests',
     route: '/bookings/:id',
-    target: '[data-tour="case-ai-suggests"]',
+    target: '[data-tour="case-review-reading"]',
     caption:
-      'Mortar AI Suggests shows what Mortar AI read from a message or document. Choose Confirm to record it, or Dismiss to reject it.'
+      'Review Reading opens what Mortar AI read in a message, under Mortar AI Suggests. Confirm records it, or Dismiss throws it away.'
   },
   {
     label: 'Booking Journey',

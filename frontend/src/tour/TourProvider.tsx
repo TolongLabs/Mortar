@@ -24,7 +24,15 @@ function resolveRoute(step: TourStep, snapshot: ReturnType<typeof useSnapshot>['
         snapshot.meta.referenceDate
       )
     : []
+  // A case with a message Mortar AI read and no one has confirmed yet, so every case step has its target.
+  const proposed = new Set(
+    (snapshot?.events ?? [])
+      .filter((event) => event.messageId && event.status === 'provisional')
+      .map((event) => event.bookingId)
+  )
   const preferred =
+    summaries.find((item) => proposed.has(item.bookingId) && item.stallReasons.length > 0) ??
+    summaries.find((item) => proposed.has(item.bookingId)) ??
     summaries.find((item) => item.stallReasons.length > 0) ??
     summaries.find((item) => !['spa_signed', 'disbursed', 'cancelled', 'lapsed'].includes(item.stage))
   const booking = snapshot?.bookings.find((item) => item.id === preferred?.bookingId)

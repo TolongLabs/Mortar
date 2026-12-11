@@ -78,8 +78,9 @@ export const salesAdminSteps: TourStep[] = [
   {
     label: 'Mortar AI Suggests',
     route: '/bookings/:id',
-    target: '[data-tour="case-ai-suggests"]',
-    caption: 'Mortar AI Suggests proposes what a message means. Confirm records it, or Dismiss throws it away.'
+    target: '[data-tour="case-review-reading"]',
+    caption:
+      'Review Reading opens what Mortar AI read in a message, under Mortar AI Suggests. Confirm records it, or Dismiss throws it away.'
   },
   {
     label: 'Booking Journey',

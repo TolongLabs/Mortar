@@ -160,21 +160,6 @@ describe('tour anchors', () => {
         ) {
           fireEvent.click(screen.getByRole('button', { name: 'Open menu' }))
         }
-        // Collapsed anchors: open the section that draws them, as a person would.
-        if (step.target === '[data-tour="forecast-reports"]') {
-          await waitFor(() => expect(screen.getByRole('button', { name: /Detailed Reports/ })).toBeTruthy(), {
-            timeout: 3000
-          })
-          fireEvent.click(screen.getByRole('button', { name: /Detailed Reports/ }))
-        }
-        if (step.target === '[data-tour="case-ai-suggests"]') {
-          await waitFor(
-            () => expect(screen.getAllByRole('button', { name: 'Review Reading' }).length).toBeGreaterThan(0),
-            { timeout: 3000 }
-          )
-          const review = screen.getAllByRole('button', { name: 'Review Reading' }).at(0)
-          if (review) fireEvent.click(review)
-        }
         // Both halves wait: the breadcrumb for the route, the target for the
         // data, since a card or a queue only draws once the snapshot has landed.
         await waitFor(
