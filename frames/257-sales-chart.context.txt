@@ -1,0 +1,23 @@
+Sales Chart, Sales Admin (Figma 148:14887; Unit Selected 174:19493; Grid View 174:19809; Fullscreen 176:18326; Fullscreen Unit Selected 176:20519). Distilled by orchestrator B from the frames.
+Shell exists; do not rebuild it. Tokens and type as 257-bookings.context.txt.
+
+1. Hero (HeroCard, Compact, image "sales-chart", numeral "03", title "Sales Chart", meta "Aster Heights   18 Sep 2026" from data). Stats: "67" / "units booked", "30" / "SPA signed". No action.
+2. Below: two columns. Left: the building card (white, radius lg, about 728px wide at 1440). Right: a rail about 352px wide with two stacked cards.
+   Building card overlays (glass pills on the scene):
+   - top-left: a segmented pill "Building | Grid", then a second segmented pill "All | A | B | C" (block framing);
+   - top-right: a round help button (question icon) and a round expand button (expand icon) with tooltip "Expand (F)": F toggles fullscreen;
+   - bottom-left: the legend pill, two rows: Available 813, In Progress 18, Loan Approved 10 / Needs Action 27, Release Review 4, SPA Signed 64, each with its status dot colour and count in muted text;
+   - bottom-right: a vertical stack of round buttons: zoom in, zoom out, reset view;
+   - hovering a unit shows a dark tooltip "B-21-03A  ● Needs Action  No update for 12 days".
+   Rail card 1 (no unit selected): "Aster Heights" (17px medium) with a "936 Units" muted pill; a thin stacked progress bar of unit states;
+     a serif line "Booked is not sold." with muted "64 of 123 held units signed" on the right; a 2x2 of big numbers (28px) with 13px labels:
+     "67" Units Booked, "30" SPA Signed, "11" Expected By Day 30, "19" Needs Action.
+   Rail card 2: "Needs Attention" (17px medium), rows with a status dot, label, count and a chevron: Needs Action 19, Loan Approved, No SPA Appointment 6, Release Review 2.
+     At the bottom: "Booking Owner" label with a segmented toggle "Everyone | Mine".
+3. Unit Selected (and walked in): the building card shows the interior with "Back To Building" top-left, room tabs pill at the bottom (Overview, Master Bedroom, Bath, Bedroom 1, Bedroom 2, Living, Dining, Kitchen).
+   Rail card 1 becomes the unit card: unit "A-12-03" mono with a status pill ("In Progress"); initials avatar "RT", buyer name, booking id under it;
+   two facts "Booking Price RM 550,000" and "Booking Owner" with avatar and name; a 5-segment stage bar (done segments dark, current accent); "Loan Submitted · 16 days since booking";
+   "Next Step" label, "Call The Banker", owner line with avatar "Loan Admin · Tan Mei Ling"; a full-width outline button "Open Case"; a ghost link with sparkles "Ask Mortar AI About This Unit".
+   Rail card 2 becomes "Matched Units" with a count pill (19) and rows: unit mono, buyer under it, value "RM 480.0k" and age "14 d" right.
+4. Grid View: the same card shows the unit grid instead of the scene (see PNG).
+5. Fullscreen: the building card fills the content shell; the rail cards float over the right side (see the two fullscreen PNGs).
