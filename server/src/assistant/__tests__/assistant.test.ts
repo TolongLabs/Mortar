@@ -1003,7 +1003,9 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
     test('a hidden and a missing page booking give the model the same instructions', async () => {
       const hidden = await askOnPage({ page: { name: 'Case', bookingId: 'BK-9002' } })
       const missing = await askOnPage({ page: { name: 'Case', bookingId: 'BK-9999' } })
+      const absent = await askOnPage({ page: { name: 'Case' } })
       expect(provider.system(hidden.seen[0].body)).toBe(provider.system(missing.seen[0].body))
+      expect(provider.system(absent.seen[0].body)).toBe(provider.system(missing.seen[0].body))
       expect(provider.system(hidden.seen[0].body)).toContain('ask which booking they mean')
     })
 
