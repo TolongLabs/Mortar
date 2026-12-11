@@ -396,7 +396,8 @@ Status in Mortar is conveyed through explicit written language paired with a sta
 
 Queue row urgency repeats this rigor:
 
-- **`Overdue`:** "Overdue 3 d" in danger tone.
+- **`Overdue`:** "Overdue 3 Days" in danger tone, for a task past its due date or a Manager decision past its expected wait. This is what Overview's due or overdue figure counts.
+- **`No Update`:** "No Update 12 Days" in danger tone, for a case with no update for 10 days or more. It is not a missed due date, so it never says Overdue.
 - **`Due today`:** "Due today" in warning tone.
 - **`Upcoming`:** "In 2 days" in neutral tone.
 

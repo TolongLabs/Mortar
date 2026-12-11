@@ -71,8 +71,10 @@ export function personalQueue({
       id: booking.id,
       booking,
       blocker: headlineBlocker(summary.stallReasons)?.text ?? ballInCourt(summary).waitingFor,
+      // Ten days with no update, not a missed due date: "Overdue" is kept for tasks past their due
+      // date and the Manager's decisions, which is what Overview's due or overdue figure counts.
       status: overdue
-        ? `Overdue ${daysTitle(overdue)}`
+        ? `No Update ${daysTitle(overdue)}`
         : readingCount
           ? `${readingCount} ${readingCount === 1 ? 'Reading' : 'Readings'} To Review`
           : 'Needs A Move',
