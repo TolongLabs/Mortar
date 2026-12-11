@@ -73,27 +73,29 @@ export function ManagerForecast({ data, children }: { data: ForecastData | null;
 
   return (
     <div className="@container mx-auto flex w-full max-w-[1600px] flex-col gap-8 px-2 pt-2 pb-12 font-v2-sans text-v2-text">
-      <HeroCard
-        image="forecast"
-        numeral="03"
-        title="Forecast"
-        meta={asOf && `Records To ${formatDate(asOf)}`}
-        stats={
-          value
-            ? [
-                { value: recordedRate, label: '30-day SPA rate' },
-                { value: supported ? formatRmCompact(value.expectedRm) : 'No Data', label: 'expected by day 30' }
-              ]
-            : []
-        }
-        action={data ? { label: 'Copy Weekly Summary', onClick: () => void copySummary() } : undefined}
-        secondaryAction={
-          data && channel
-            ? { label: 'Send Weekly Summary', onClick: () => void sendSummary(), disabled: sending }
-            : undefined
-        }
-        className="@max-3xl:h-auto @max-3xl:min-h-[200px] @max-3xl:pt-14 @max-3xl:pb-5 @max-3xl:[&>div:last-child]:relative @max-3xl:[&>div:last-child]:inset-auto @max-3xl:[&>div:last-child]:mx-5 @max-3xl:[&>div:last-child]:flex-col @max-3xl:[&>div:last-child]:items-start @max-3xl:[&>div:last-child]:gap-3 @max-3xl:[&>div:last-child>div]:flex-wrap @max-3xl:[&_h1]:text-[48px] @max-3xl:[&_h1]:leading-[52px]"
-      />
+      <div data-tour="forecast-hero">
+        <HeroCard
+          image="forecast"
+          numeral="03"
+          title="Forecast"
+          meta={asOf && `Records To ${formatDate(asOf)}`}
+          stats={
+            value
+              ? [
+                  { value: recordedRate, label: '30-day SPA rate' },
+                  { value: supported ? formatRmCompact(value.expectedRm) : 'No Data', label: 'expected by day 30' }
+                ]
+              : []
+          }
+          action={data ? { label: 'Copy Weekly Summary', onClick: () => void copySummary() } : undefined}
+          secondaryAction={
+            data && channel
+              ? { label: 'Send Weekly Summary', onClick: () => void sendSummary(), disabled: sending }
+              : undefined
+          }
+          className="@max-3xl:h-auto @max-3xl:min-h-[200px] @max-3xl:pt-14 @max-3xl:pb-5 @max-3xl:[&>div:last-child]:relative @max-3xl:[&>div:last-child]:inset-auto @max-3xl:[&>div:last-child]:mx-5 @max-3xl:[&>div:last-child]:flex-col @max-3xl:[&>div:last-child]:items-start @max-3xl:[&>div:last-child]:gap-3 @max-3xl:[&>div:last-child>div]:flex-wrap @max-3xl:[&_h1]:text-[48px] @max-3xl:[&_h1]:leading-[52px]"
+        />
+      </div>
       {children}
       {cohort && value && data ? (
         <>

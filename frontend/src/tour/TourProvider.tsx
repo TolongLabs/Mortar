@@ -36,8 +36,16 @@ export function TourProvider({ children }: { children: ReactNode }) {
   const { snapshot } = useSnapshot()
   const location = useLocation()
   const navigate = useNavigate()
+  const fromAnotherProfile = location.state?.tourPersona === persona
   const [active, setActive] = useState(false)
-  const [index, setIndex] = useState(0)
+  const [launchKey, setLaunchKey] = useState<string>()
+  const [progress, setProgress] = useState({ persona, index: 0 })
+  const index = progress.persona === persona ? progress.index : 0
+  if (progress.persona !== persona) setProgress({ persona, index })
+  if (fromAnotherProfile && launchKey !== location.key) {
+    setLaunchKey(location.key)
+    setActive(true)
+  }
   const requestedPath = useRef<string | null>(null)
   const ignorePersonaPathChange = useRef(false)
   const lastPath = useRef(location.pathname)
@@ -48,24 +56,30 @@ export function TourProvider({ children }: { children: ReactNode }) {
   const goTo = useCallback(
     (nextIndex: number) => {
       if (nextIndex < 0 || nextIndex >= steps.length) return
-      setIndex(nextIndex)
+      setProgress({ persona, index: nextIndex })
       const next = steps[nextIndex]
       const target = resolveRoute(next, snapshot)
       requestedPath.current = target
       if (location.pathname !== target) navigate(target)
     },
-    [steps, snapshot, location.pathname, navigate]
+    [steps, snapshot, persona, location.pathname, navigate]
   )
 
   const start = useCallback(
     (forPersona: Persona = persona) => {
-      if (forPersona !== persona) setPersona(forPersona)
-      setIndex(0)
+      const firstRoute = TOUR_STEPS[forPersona][0].route
+      if (forPersona !== persona) {
+        // Changing profiles remounts the workspace with that profile's data.
+        setPersona(forPersona)
+        navigate(firstRoute, { state: { tourPersona: forPersona } })
+        return
+      }
+      setProgress({ persona, index: 0 })
       setActive(true)
-      requestedPath.current = TOUR_STEPS[forPersona][0]?.route ?? home
-      if (location.pathname !== requestedPath.current) navigate(requestedPath.current)
+      requestedPath.current = firstRoute
+      if (location.pathname !== firstRoute || location.search) navigate(firstRoute)
     },
-    [persona, setPersona, home, location.pathname, navigate]
+    [persona, setPersona, location.pathname, location.search, navigate]
   )
 
   const stop = useCallback(
@@ -77,17 +91,20 @@ export function TourProvider({ children }: { children: ReactNode }) {
     [home, navigate]
   )
 
+  useEffect(() => {
+    if (!fromAnotherProfile) return
+    requestedPath.current = location.pathname
+    navigate(location.pathname, { replace: true, state: null })
+  }, [fromAnotherProfile, location.pathname, navigate])
+
   // Persona changes restart the active tour at the new persona’s first step.
   const personaRef = useRef(persona)
   useEffect(() => {
     if (personaRef.current === persona) return
     personaRef.current = persona
     if (!active) return
-    ignorePersonaPathChange.current = location.pathname !== TOUR_STEPS[persona][0].route
-    // A persona switch is an external state change: restart the active tour at its first step.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setIndex(0)
     const firstRoute = TOUR_STEPS[persona][0].route
+    ignorePersonaPathChange.current = location.pathname !== firstRoute
     requestedPath.current = firstRoute
     if (location.pathname !== firstRoute) navigate(firstRoute)
   }, [persona, active, location.pathname, navigate])
@@ -112,6 +129,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!active) return
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return
       const target = event.target instanceof Element ? event.target : null
       // A control that reads the arrows itself keeps them: a radio group moves
       // between its options, as a task's close-out does.
