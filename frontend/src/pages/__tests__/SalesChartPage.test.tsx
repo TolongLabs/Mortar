@@ -148,6 +148,15 @@ describe('SalesChartPage', () => {
     ).toBe('/bookings/BK-9001')
   })
 
+  it("labels a desk viewer's own figures as hers and the units line as the project's", async () => {
+    renderPage('sales-admin')
+    expect(await screen.findByRole('heading', { name: 'Sales Chart' })).toBeTruthy()
+    for (const label of ['Your Units Booked', 'Your SPA Signed', 'Your Needs Action'])
+      expect(screen.getAllByText(label).length).toBeGreaterThan(0)
+    expect(screen.getByText(/held units signed in the project/)).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Needs Your Attention' })).toBeTruthy()
+  })
+
   it('names the desk holding a unit the viewer cannot open, and opens nothing', async () => {
     renderPage('sales-admin', {
       units: [{ code: 'C-03-01', state: 'needs_action', bookingId: null, heldBy: 'Farah Izzati' }]
