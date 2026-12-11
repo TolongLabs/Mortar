@@ -87,10 +87,7 @@ function makeApp(mcp: ReturnType<typeof readMcpOptions>): App {
 
 const asProfile = (id: string) => readMcpOptions({ token: TOKEN, profile: id }, true, profileFor)
 
-let rpcId = 0
-/** One JSON-RPC call, the way a Streamable HTTP client sends it. Reads a JSON or an event-stream answer. */
-async function rpc(app: App, method: string, params: unknown = {}, token: string | null = TOKEN) {
-  rpcId += 1
+async function postRpc(app: App, body: string, token: string | null = TOKEN): Promise<Response> {
   const res = await app.fetch(
     new Request('http://test/api/mcp', {
       method: 'POST',
@@ -100,10 +97,18 @@ async function rpc(app: App, method: string, params: unknown = {}, token: string
         'mcp-protocol-version': '2025-06-18',
         ...(token ? { authorization: `Bearer ${token}` } : {})
       },
-      body: JSON.stringify({ jsonrpc: '2.0', id: rpcId, method, params })
+      body
     })
   )
   if (!res) throw new Error('the route did not answer')
+  return res
+}
+
+let rpcId = 0
+/** One JSON-RPC call, the way a Streamable HTTP client sends it. Reads a JSON or an event-stream answer. */
+async function rpc(app: App, method: string, params: unknown = {}, token: string | null = TOKEN) {
+  rpcId += 1
+  const res = await postRpc(app, JSON.stringify({ jsonrpc: '2.0', id: rpcId, method, params }), token)
   const text = await res.text()
   const data = text.startsWith('{')
     ? text
@@ -168,6 +173,53 @@ describe('/api/mcp', () => {
     const tools = body.result.tools as { name: string; annotations?: { readOnlyHint?: boolean } }[]
     expect(tools.map((t) => t.name)).toEqual(TOOL_DECLARATIONS.map((d) => d.name))
     expect(tools.every((t) => t.annotations?.readOnlyHint === true)).toBe(true)
+  })
+
+  test('does not spend the tool budget on initialize, notifications or tools/list', async () => {
+    const app = makeApp(asProfile('manager'))
+    for (let i = 0; i < 16; i += 1) {
+      const init = await rpc(app, 'initialize', {
+        protocolVersion: '2025-06-18',
+        capabilities: {},
+        clientInfo: { name: 'test', version: '1.0.0' }
+      })
+      expect(init.status).toBe(200)
+      const initialized = await postRpc(app, JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }))
+      expect(initialized.status).toBe(202)
+      expect((await rpc(app, 'tools/list')).status).toBe(200)
+    }
+  })
+
+  const toolParams = { name: 'find_bookings', arguments: {} }
+
+  test('accepts eight tool calls and rate-limits the ninth', async () => {
+    const app = makeApp(asProfile('manager'))
+    for (let i = 0; i < 8; i += 1) expect((await rpc(app, 'tools/call', toolParams)).status).toBe(200)
+    expect((await rpc(app, 'tools/call', toolParams)).status).toBe(429)
+    expect((await rpc(app, 'tools/list')).status).toBe(200)
+  })
+
+  test('counts invalid JSON as one request against the tool budget', async () => {
+    const app = makeApp(asProfile('manager'))
+    const malformed = await postRpc(app, '{')
+    expect(malformed.status).toBe(400)
+    for (let i = 0; i < 7; i += 1) expect((await rpc(app, 'tools/call', toolParams)).status).toBe(200)
+    expect((await rpc(app, 'tools/call', toolParams)).status).toBe(429)
+  })
+
+  test('counts every tool call in a mixed JSON-RPC batch', async () => {
+    const app = makeApp(asProfile('manager'))
+    const calls = Array.from({ length: 7 }, (_, id) => ({
+      jsonrpc: '2.0',
+      id,
+      method: 'tools/call',
+      params: toolParams
+    }))
+    const batch = await postRpc(app, JSON.stringify([...calls, { jsonrpc: '2.0', id: 7, method: 'tools/list' }]))
+    expect(batch.status).toBe(200)
+    await batch.text()
+    expect((await rpc(app, 'tools/call', toolParams)).status).toBe(200)
+    expect((await rpc(app, 'tools/call', toolParams)).status).toBe(429)
   })
 
   test('runs every call as the configured profile: a booking outside its scope is not returned', async () => {

@@ -90,9 +90,12 @@ export const TOOL_DECLARATIONS = [
             'lapsed'
           ]
         },
-        // Likewise `stalled`: leaving it out returns stalled and unstalled cases
-        // alike, which is what the code does.
-        stalled: { type: 'boolean', description: 'Only stalled cases. Leave it out to return every case.' },
+        stalled: { type: 'boolean', description: 'Set to true to return only stalled cases.' },
+        minDaysStalled: {
+          type: 'integer',
+          minimum: 1,
+          description: 'Stalled cases with over this many days since the last update. Use 10 for 11 days or more.'
+        },
         limit: { type: 'integer', minimum: 1, maximum: RESULT_LIMIT, default: 6 }
       }
     }
@@ -331,6 +334,7 @@ export interface ToolInput {
   waitingOn?: string
   stage?: string
   stalled?: boolean
+  minDaysStalled?: number
   limit?: number
   bookingId?: string
   desk?: string
@@ -351,11 +355,16 @@ export async function runTool(name: string, args: ToolInput, profile: StaffProfi
     case 'find_bookings': {
       const words = wordsOf(args.text)
       const party = WAITING_PARTIES.includes(args.waitingOn as WaitingParty) ? (args.waitingOn as WaitingParty) : null
-      const wantStalled = args.stalled === true
+      const { minDaysStalled } = args
+      if (minDaysStalled !== undefined && (!Number.isInteger(minDaysStalled) || minDaysStalled < 1)) {
+        return 'minDaysStalled must be an integer of at least 1.'
+      }
+      const wantStalled = args.stalled === true || minDaysStalled !== undefined
       const wantStage = typeof args.stage === 'string' && args.stage.length > 0 ? args.stage : null
       const limit = cap(args.limit, RESULT_LIMIT, 6)
       const hits = cases.filter((c) => {
         if (wantStalled && c.stallReasons.length === 0) return false
+        if (minDaysStalled !== undefined && c.daysSinceEvidence <= minDaysStalled) return false
         if (wantStage && c.stage !== wantStage) return false
         if (party !== null && ballInCourt(c).holder !== party) return false
         if (words.length > 0 && !words.some((w) => haystackFor(c.bookingId, snapshot).includes(w))) return false
@@ -364,14 +373,20 @@ export async function runTool(name: string, args: ToolInput, profile: StaffProfi
       if (hits.length === 0) {
         return 'No booking matches that. Widen the filter or try different words.'
       }
-      // Value first: a person asking which cases to chase wants the money at
-      // the top of the list, and it keeps the cap from hiding it.
       const price = (id: string) => snapshot.bookings.find((b) => b.id === id)?.priceRm ?? 0
-      const ordered = [...hits].sort((a, b) => price(b.bookingId) - price(a.bookingId)).slice(0, limit)
-      return [
-        `${hits.length} booking(s) match. Here are up to ${ordered.length} of them, largest value first.`,
-        ...ordered.map((c) => bookingLine(c.bookingId, c, snapshot))
-      ].join('\n')
+      const ordered = hits
+        .sort((a, b) => {
+          const stallOrder = wantStalled ? b.daysSinceEvidence - a.daysSinceEvidence : 0
+          return stallOrder || price(b.bookingId) - price(a.bookingId)
+        })
+        .slice(0, limit)
+      const leftOut = hits.length - ordered.length
+      const order = wantStalled ? 'longest without an update first' : 'largest value first'
+      const lines = [`${hits.length} booking(s) match. Here are up to ${ordered.length} of them, ${order}.`]
+      if (leftOut > 0) {
+        lines.push(`A narrower filter can show the ${leftOut} matching booking${leftOut === 1 ? '' : 's'} left out.`)
+      }
+      return [...lines, ...ordered.map((c) => bookingLine(c.bookingId, c, snapshot))].join('\n')
     }
 
     case 'get_case': {

@@ -98,6 +98,44 @@ function serverFor(profile: StaffProfile, db: Database): McpServer {
   return server
 }
 
+/** Count tool calls without consuming the handler's body or reading beyond its byte limit. */
+async function countToolCalls(req: Request): Promise<number> {
+  if (req.method !== 'POST' || Number(req.headers.get('content-length')) > MAX_MCP_BODY_BYTES) return 0
+
+  try {
+    const reader = req.clone().body?.getReader()
+    if (!reader) return 1
+
+    const decoder = new TextDecoder()
+    let bytes = 0
+    let text = ''
+    try {
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        bytes += value.byteLength
+        if (bytes > MAX_MCP_BODY_BYTES) {
+          // Let the SDK reject the original body with its standard 413.
+          void reader.cancel().catch(() => {})
+          return 0
+        }
+        text += decoder.decode(value, { stream: true })
+      }
+    } finally {
+      reader.releaseLock()
+    }
+
+    const body: unknown = JSON.parse(text + decoder.decode())
+    const messages = Array.isArray(body) ? body : [body]
+    return messages.filter(
+      (message: unknown) =>
+        message !== null && typeof message === 'object' && 'method' in message && message.method === 'tools/call'
+    ).length
+  } catch {
+    return 1
+  }
+}
+
 /**
  * The route. The caller in `app.ts` sends `/api/mcp` here before any session
  * check, because an agent has a token and no cookie; nothing else reaches it.
@@ -116,8 +154,12 @@ export function createMcpRoute(db: Database, options: McpOptions): (req: Request
     // A browser page on another site may not drive this endpoint, even with a token.
     const origin = req.headers.get('origin')
     if (origin && originHost(origin) !== new URL(req.url).host) return error(403, 'origin not allowed')
-    const limited = limiter.check(clientIp(req))
-    if (limited) return limited
+    const ip = clientIp(req)
+    const calls = await countToolCalls(req)
+    for (let i = 0; i < calls; i += 1) {
+      const limited = limiter.check(ip)
+      if (limited) return limited
+    }
     return handler.fetch(req)
   }
 }
