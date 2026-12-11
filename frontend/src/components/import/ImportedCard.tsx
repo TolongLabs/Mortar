@@ -26,6 +26,8 @@ import {
   DialogTrigger
 } from '@/components/ui/dialog'
 import { notify } from '@/components/ui/toastConfig'
+import { CARD, SMALL_GHOST, SMALL_SECONDARY } from '@/components/v2/Card'
+import { cn } from '@/lib/utils'
 
 /** How many imported booking ids the card lists before summing up the rest. */
 const SHOWN_IDS = 12
@@ -70,13 +72,13 @@ export function ImportedCard({
   }
 
   return (
-    <Card className="mt-4">
-      <CardContent className="flex flex-col gap-3 p-4">
+    <Card className={cn(CARD, 'text-v2-text')}>
+      <CardContent className="flex flex-col gap-3 p-5">
         <div className="flex items-center gap-2">
-          <CheckCircle2 aria-hidden="true" className="size-4 text-status-positive-fg" />
-          <h2 className="text-base font-semibold">{bookingsWord(bookings.length)} Imported</h2>
+          <CheckCircle2 aria-hidden="true" className="size-4 text-v2-positive-fg" />
+          <h2 className="text-[17px] font-medium leading-6">{bookingsWord(bookings.length)} Imported</h2>
         </div>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-v2-text-muted">
           They Are On The Bookings Desk Now, Each Waiting On The Developer To Collect The Loan Documents.
         </p>
         <div className="flex flex-wrap gap-1.5">
@@ -84,31 +86,37 @@ export function ImportedCard({
             <Link
               key={b.id}
               to={`/bookings/${b.id}`}
-              className="rounded-sm border border-border px-2 py-0.5 font-mono text-[13px] font-medium hover:bg-accent"
+              className="rounded-v2-xs border border-v2-hairline px-2 py-0.5 font-v2-mono text-[13px] font-medium outline-none hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-v2-focus"
             >
               {b.id}
             </Link>
           ))}
           {bookings.length > SHOWN_IDS ? (
-            <span className="px-1 text-[13px] text-muted-foreground">
+            <span className="px-1 text-[13px] text-v2-text-muted">
               And {(bookings.length - SHOWN_IDS).toLocaleString()} More
             </span>
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button asChild size="sm">
-            <Link to="/bookings">Open Bookings</Link>
-          </Button>
+          <Link
+            to="/bookings"
+            className={cn(SMALL_SECONDARY, 'motion-reduce:transition-none motion-reduce:active:scale-100')}
+          >
+            Open Bookings
+          </Link>
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-              <Button type="button" variant="secondary" size="sm">
+              <button
+                type="button"
+                className={cn(SMALL_GHOST, 'motion-reduce:transition-none motion-reduce:active:scale-100')}
+              >
                 Undo This Import
-              </Button>
+              </button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className={cn(CARD, 'font-v2-sans text-v2-text motion-reduce:animate-none')}>
               <DialogHeader>
                 <DialogTitle>Undo This Import?</DialogTitle>
-                <DialogDescription>
+                <DialogDescription className="text-v2-text-secondary">
                   Removes {range} from every desk. Mortar will not remove them once any has had an update, a message or
                   a task since the import.
                 </DialogDescription>
