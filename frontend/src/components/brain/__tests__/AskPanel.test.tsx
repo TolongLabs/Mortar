@@ -191,10 +191,18 @@ describe('AskPanel', () => {
     renderPanel()
     const chip = screen.getByText('Which Documents Are We Still Chasing?')
     expect(chip).toBeTruthy()
-    // A design-system Button, not a bare element: the panel has no controls of
-    // its own shape.
-    expect(chip.closest('button')?.className).toContain('border-input')
+    // A tile with its question's icon, as the Start frame draws it.
+    expect(chip.closest('button')?.querySelectorAll('svg')).toHaveLength(2)
     expect(screen.getAllByRole('button').filter((button) => button.textContent?.includes('?'))).toHaveLength(4)
+  })
+
+  it('shows the question being answered above the Thinking card', async () => {
+    mocks.askAssistantStream.mockImplementation(() => new Promise(() => {}))
+    renderPanel()
+    ask('Which bookings are stuck with the bank?')
+    submit()
+    await waitFor(() => expect(mocks.askAssistantStream).toHaveBeenCalledTimes(1))
+    expect(screen.getByText('Which bookings are stuck with the bank?')).toBeTruthy()
   })
 
   it('sends the question, the desk, and the last few exchanges', async () => {

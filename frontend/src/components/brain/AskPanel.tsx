@@ -11,7 +11,29 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
-import { ArrowUp, ArrowUpRight, ChevronDown, ChevronRight, Paperclip, RefreshCw, X } from 'lucide-react'
+import {
+  ArrowUp,
+  ArrowUpRight,
+  Ban,
+  CalendarX,
+  ChevronDown,
+  ChevronRight,
+  CircleCheck,
+  Clock,
+  Coins,
+  FileText,
+  Hourglass,
+  Landmark,
+  ListChecks,
+  MessageCircleQuestion,
+  Paperclip,
+  RefreshCw,
+  Scale,
+  TriangleAlert,
+  UserX,
+  X,
+  type LucideIcon
+} from 'lucide-react'
 import type { AskAction, AskReply, Booking, DocumentKind } from '@mortar/core'
 import { askBrain, buildAskContext, suggestedQuestions } from '@mortar/core'
 import { useSnapshot } from '@/lib/data'
@@ -22,6 +44,7 @@ import { formatDate } from '@/components/case/format'
 import { StatusPill as V2StatusPill } from '@/components/v2/Card'
 import { notify } from '@/components/ui/toastConfig'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
@@ -105,7 +128,22 @@ function Citations({ ids, onNavigate }: { ids: string[]; onNavigate: () => void 
   )
 }
 
-/** Try Asking: the desk's own questions as a 2 by 2 grid of white chips. */
+/** Each suggested question's icon, as the Start frame draws them; any other question takes the question mark. */
+const QUESTION_ICONS: Record<string, LucideIcon> = {
+  'ASK-001': Coins,
+  'ASK-002': Landmark,
+  'ASK-003': TriangleAlert,
+  'ASK-004': FileText,
+  'ASK-005': Clock,
+  'ASK-006': Ban,
+  'ASK-007': Hourglass,
+  'ASK-008': UserX,
+  'ASK-009': ListChecks,
+  'ASK-010': Scale,
+  'ASK-011': CalendarX
+}
+
+/** Try Asking: the desk's own questions as a 2 by 2 grid of grey tiles, each with its icon. */
 function SuggestionChips({
   questions,
   onAsk
@@ -117,19 +155,26 @@ function SuggestionChips({
     <div className="flex flex-col gap-2">
       <p className="text-[12px] font-medium leading-4 text-v2-text-secondary">Try Asking</p>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        {questions.map((q) => (
-          <Button
-            key={q.id}
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => onAsk(q.question)}
-            className="h-auto min-h-8 w-full justify-start gap-1 whitespace-normal rounded-v2-md bg-v2-surface px-3 py-2 text-left text-[13px] font-normal leading-[18px] text-v2-text-secondary hover:text-v2-text"
-          >
-            <span className="min-w-0 flex-1">{q.question}</span>
-            <ArrowUpRight aria-hidden="true" className="size-3 shrink-0 text-v2-text-muted" />
-          </Button>
-        ))}
+        {questions.map((q) => {
+          const Icon = QUESTION_ICONS[q.id] ?? MessageCircleQuestion
+          return (
+            <button
+              key={q.id}
+              type="button"
+              onClick={() => onAsk(q.question)}
+              className="flex min-h-[52px] w-full items-center gap-3 rounded-v2-md bg-v2-surface-muted p-3 text-left text-[14px] leading-5 text-v2-text outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-v2-focus active:scale-[0.98] motion-reduce:active:scale-100"
+            >
+              <span
+                aria-hidden="true"
+                className="flex size-8 shrink-0 items-center justify-center rounded-full bg-v2-tint-lavender text-v2-link"
+              >
+                <Icon className="size-4" />
+              </span>
+              <span className="min-w-0 flex-1">{q.question}</span>
+              <ArrowUpRight aria-hidden="true" className="size-3.5 shrink-0 text-v2-text-muted" />
+            </button>
+          )
+        })}
       </div>
     </div>
   )
@@ -154,6 +199,8 @@ export function AskPanel({
   const [acted, setActed] = useState<ReadonlySet<number>>(new Set())
   const [working, setWorking] = useState(false)
   const [thinking, setThinking] = useState(false)
+  // The question being answered, shown above the Thinking card as the frame does.
+  const [pending, setPending] = useState('')
   const [activeTools, setActiveTools] = useState<string[]>([])
   const [expandedTools, setExpandedTools] = useState<ReadonlySet<number>>(new Set())
   const [image, setImage] = useState<{ name: string; preview: string; data: AssistantImage } | null>(null)
@@ -218,6 +265,7 @@ export function AskPanel({
       const controller = new AbortController()
       requestController.current = controller
       setThinking(true)
+      setPending(trimmed)
       setActiveTools([])
       // The model reads the last few exchanges, so "what about the other one?"
       // still knows which one. Answers are the only text carried back; the
@@ -536,6 +584,9 @@ export function AskPanel({
 
             {thinking && (
               <div className="flex flex-col gap-4">
+                <p className="self-end rounded-v2-lg bg-v2-hover px-4 py-2 text-[15px] leading-[22px] break-words text-v2-text">
+                  {pending}
+                </p>
                 <div className="flex flex-col gap-3 rounded-v2-lg bg-v2-tint-lavender p-4" aria-live="polite">
                   <div className="flex items-center gap-2">
                     <MascotTile tile={24} image={18} />
@@ -544,7 +595,7 @@ export function AskPanel({
                       {[0, 1, 2].map((i) => (
                         <motion.span
                           key={i}
-                          className="size-1.5 rounded-full bg-v2-text-muted"
+                          className="size-1.5 rounded-full bg-v2-link"
                           animate={reduceMotion ? { opacity: 0.5 } : { opacity: [0.25, 1, 0.25] }}
                           transition={
                             reduceMotion
@@ -557,11 +608,28 @@ export function AskPanel({
                   </div>
                   <div className="flex flex-col gap-1.5">
                     {activeTools.length ? (
-                      activeTools.map((tool, index) => (
-                        <p key={`${tool}-${index}`} className="text-[13px] leading-[18px] text-v2-text-secondary">
-                          {tool}
-                        </p>
-                      ))
+                      activeTools.map((tool, index) => {
+                        const current = index === activeTools.length - 1
+                        return (
+                          <p
+                            key={`${tool}-${index}`}
+                            className={cn(
+                              'flex items-center gap-2 text-[13px] leading-[18px]',
+                              current ? 'text-v2-text' : 'text-v2-text-secondary'
+                            )}
+                          >
+                            {current ? (
+                              <RefreshCw
+                                aria-hidden="true"
+                                className="size-4 shrink-0 text-v2-link motion-safe:animate-spin motion-safe:[animation-duration:1.6s]"
+                              />
+                            ) : (
+                              <CircleCheck aria-hidden="true" className="size-4 shrink-0 text-v2-positive-fg" />
+                            )}
+                            {tool}
+                          </p>
+                        )
+                      })
                     ) : (
                       <>
                         <Skeleton className="h-4 w-48 rounded-full bg-v2-hover" />
@@ -655,7 +723,7 @@ export function AskPanel({
                     size="icon"
                     disabled={!context || thinking || draft.trim().length === 0}
                     aria-label="Ask"
-                    className="size-9 shrink-0 rounded-full bg-v2-accent text-v2-on-accent hover:bg-v2-accent-hover disabled:bg-v2-hover disabled:text-v2-text-muted"
+                    className="size-9 shrink-0 rounded-full bg-v2-accent text-v2-on-accent hover:bg-v2-accent-hover disabled:opacity-100 disabled:bg-v2-accent disabled:text-v2-on-accent"
                   >
                     <ArrowUp aria-hidden="true" className="size-5" />
                   </Button>
