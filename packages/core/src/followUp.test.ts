@@ -102,7 +102,8 @@ describe('followUpDraft', () => {
         drafts++
         expect(draft.text).not.toMatch(/\d{6}-\d{2}-\d{4}|000000-00-/)
         expect(draft.text).not.toMatch(/\+60/)
-        expect(draft.text).not.toContain(String(booking.priceRm))
+        // No amount in any form: a raw figure, a grouped one, or one after RM.
+        expect(draft.text).not.toMatch(/RM\s*\d|\d{1,3}(?:,\d{3})+|\d{4,}/)
         expect(draft.text).not.toContain(String(booking.buyer.grossMonthlyIncomeRm))
         expect(draft.text).toContain(booking.unit)
         const names = {
