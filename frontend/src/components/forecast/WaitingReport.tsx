@@ -17,7 +17,7 @@ function WaitingTable({ rows }: { rows: InsightBooking[] }) {
         {
           label: 'Waiting For',
           cell: ({ waitingFor, stage, daysInStage }) => (
-            <div className="max-w-[clamp(10rem,19vw,22rem)] text-[13px] leading-4">
+            <div className="max-w-[clamp(8rem,13vw,22rem)] text-[13px] leading-4">
               <p className="truncate">{waitingFor || '\u2014'}</p>
               <p className="mt-0.5 text-muted-foreground">
                 {STAGE_LABELS[stage]} · {daysInStage === null ? UNKNOWN_PROGRESS : formatDays(daysInStage)}
