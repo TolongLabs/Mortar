@@ -1,6 +1,7 @@
 import { useId, useRef, useState, type ReactNode } from 'react'
 import { FileSpreadsheet, Lock, Upload, X } from 'lucide-react'
-import { CARD, SMALL_GHOST } from '@/components/v2/Card'
+import { CARD } from '@/components/v2/Card'
+import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { sheetKind } from './readSheetFile'
 
@@ -65,15 +66,17 @@ export function DropZone({
           </p>
         </div>
         {badge}
-        <button
+        <Button
           type="button"
-          className={cn(SMALL_GHOST, 'motion-reduce:transition-none motion-reduce:active:scale-100')}
+          variant="ghost"
+          size="sm"
+          className="motion-reduce:transition-none motion-reduce:active:scale-100"
           onClick={clear}
           aria-label={`Remove ${file.name}`}
         >
           <X aria-hidden="true" className="size-4" />
           Remove
-        </button>
+        </Button>
         {children && (
           <div className="flex w-full flex-wrap items-center gap-1 border-t border-v2-hairline pt-2">{children}</div>
         )}
@@ -115,14 +118,16 @@ export function DropZone({
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-1">
-          <button
+          <Button
             type="button"
+            variant="accent"
+            size="default"
             aria-describedby={describedBy}
             onClick={() => inputRef.current?.click()}
-            className="h-9 rounded-full bg-v2-accent px-4 text-[14px] font-medium text-v2-on-accent outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-accent-hover focus-visible:ring-2 focus-visible:ring-v2-focus motion-reduce:transition-none"
+            className="motion-reduce:transition-none"
           >
             Choose A File
-          </button>
+          </Button>
           {children}
         </div>
         <p className="flex items-center justify-center gap-2 text-[12px] leading-4 text-v2-text-muted">

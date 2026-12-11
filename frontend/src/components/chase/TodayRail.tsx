@@ -142,14 +142,15 @@ export function TasksShortcut({ count, onOpen }: { count: number; onOpen: () => 
         <ListChecks aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
         <span className="text-[13px] leading-[18px] text-muted-foreground">Your Tasks</span>
       </span>
-      <button
+      <Button
         type="button"
+        variant="link"
         onClick={onOpen}
-        className="-mx-1 flex items-center gap-1 rounded-sm px-1 text-sm font-medium leading-6 text-foreground outline-none transition-colors duration-[var(--motion-fast)] hover:text-link focus-visible:ring-2 focus-visible:ring-ring"
+        className="-mx-1 flex items-center gap-1 px-1 text-sm font-medium leading-6"
       >
         {dueOrOverduePhrase(count)}
         <ChevronRight aria-hidden="true" className="size-4" />
-      </button>
+      </Button>
       <span className={LABEL}>Assigned To You</span>
     </div>
   )
@@ -233,6 +234,8 @@ function DuePill({ dueOn, referenceDate }: { dueOn: string; referenceDate: strin
 
 const TEXT_LINK =
   'relative rounded-sm font-medium text-foreground underline underline-offset-4 outline-none after:absolute after:-inset-y-[3px] after:inset-x-0 hover:text-link focus-visible:ring-2 focus-visible:ring-ring'
+
+const LINK_AFTER = 'relative after:absolute after:-inset-y-[3px] after:inset-x-0'
 
 /**
  * Your Tasks: every open task in scope, Manager follow-ups first, then by due
@@ -396,9 +399,10 @@ export function YourTasks({
             { label: 'Mine', on: mineOnly, value: true },
             { label: 'Everyone', on: !mineOnly, value: false }
           ].map((option) => (
-            <button
+            <Button
               key={option.label}
               type="button"
+              variant="chip"
               aria-pressed={option.on}
               disabled={closingBatch}
               onClick={() => {
@@ -406,13 +410,9 @@ export function YourTasks({
                 pagination.onPageChange(1)
                 clear()
               }}
-              className={cn(
-                'h-8 rounded-sm px-3 text-[13px] font-medium outline-none transition-colors duration-[var(--motion-fast)] focus-visible:ring-2 focus-visible:ring-ring',
-                option.on ? 'bg-card text-foreground shadow-card' : 'text-muted-foreground hover:text-foreground'
-              )}
             >
               {option.label}
-            </button>
+            </Button>
           ))}
         </div>
       </ViewHeader>
@@ -729,9 +729,9 @@ function RecentBookingRow({
                     </span>
                   ) : null}
                   {canOpen ? (
-                    <button type="button" onClick={onOpen} className={TEXT_LINK}>
+                    <Button type="button" variant="link" onClick={onOpen} className={LINK_AFTER}>
                       Open Case
-                    </button>
+                    </Button>
                   ) : null}
                 </div>
               }
@@ -982,13 +982,9 @@ function FollowUpRow({
                 {followUp?.status === 'done' && nextDueOn ? (
                   <span className="text-muted-foreground">Next Follow-Up {formatDate(nextDueOn)}</span>
                 ) : null}
-                <button
-                  type="button"
-                  onClick={() => onOpen(booking.id)}
-                  className="relative rounded-sm font-medium text-foreground underline underline-offset-4 outline-none after:absolute after:-inset-y-[3px] after:inset-x-0 hover:text-link focus-visible:ring-2 focus-visible:ring-ring"
-                >
+                <Button type="button" variant="link" onClick={() => onOpen(booking.id)} className={LINK_AFTER}>
                   Open Case
-                </button>
+                </Button>
               </div>
             }
           />

@@ -19,6 +19,7 @@ import type { Booking, CaseSummary, Task } from '@mortar/core'
 import { RiskChip, STAGE_LABELS, formatDate, formatRm } from '@/components/case'
 import { DESK_LABELS, DESK_OF_ROLE, RoleLabel } from '@/components/people/RoleLabel'
 import type { NextStep } from '@/components/case/nextStep'
+import { Button } from '@/components/ui/button'
 import { StatusPill } from '@/components/ui/status-pill'
 import { ReadingsToReviewLink } from '@/components/bookings/MessagesPanel'
 import { blockerIcon, documentStepLabel } from './chase'
@@ -26,8 +27,7 @@ import { OVERDUE_DAYS } from '@/components/overview/queue'
 import { headlineBlocker } from './today'
 import { ClockPill, RowBlocker, RowDetails, RowIdentity, WorklistRow, daysTitle } from './worklist'
 
-const TEXT_LINK_BUTTON =
-  'relative rounded-sm font-medium text-foreground underline underline-offset-4 outline-none after:absolute after:-inset-y-[3px] after:inset-x-0 hover:text-link focus-visible:ring-2 focus-visible:ring-ring disabled:text-disabled-foreground'
+const LINK_AFTER = 'relative after:absolute after:-inset-y-[3px] after:inset-x-0'
 
 export function ChaseCard({
   tourTarget,
@@ -155,20 +155,21 @@ export function ChaseCard({
                   <p className="text-[13px] leading-[18px] text-muted-foreground">
                     Mortar AI Suggests {documentStepLabel(alternativeStep.label, alternativeStep.document)} ·{' '}
                     {DESK_LABELS[DESK_OF_ROLE[alternativeStep.ownerRole]]} ·{' '}
-                    <button
+                    <Button
                       type="button"
+                      variant="link"
                       aria-label={`Use This Action For ${booking.unit}`}
                       disabled={creating}
                       onClick={() => onCreateTask(alternativeStep)}
-                      className={TEXT_LINK_BUTTON}
+                      className={LINK_AFTER}
                     >
                       {creating ? 'Creating…' : 'Use This Action'}
-                    </button>
+                    </Button>
                   </p>
                 ) : null}
-                <button type="button" onClick={onInspect} className={TEXT_LINK_BUTTON}>
+                <Button type="button" variant="link" onClick={onInspect} className={LINK_AFTER}>
                   Open Case
-                </button>
+                </Button>
               </div>
             }
           />

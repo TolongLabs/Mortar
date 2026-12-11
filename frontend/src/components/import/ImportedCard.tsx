@@ -26,7 +26,7 @@ import {
   DialogTrigger
 } from '@/components/ui/dialog'
 import { notify } from '@/components/ui/toastConfig'
-import { CARD, SMALL_GHOST, SMALL_SECONDARY } from '@/components/v2/Card'
+import { CARD, SMALL_SECONDARY } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
 
 /** How many imported booking ids the card lists before summing up the rest. */
@@ -106,12 +106,14 @@ export function ImportedCard({
           </Link>
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-              <button
+              <Button
                 type="button"
-                className={cn(SMALL_GHOST, 'motion-reduce:transition-none motion-reduce:active:scale-100')}
+                variant="ghost"
+                size="sm"
+                className="motion-reduce:transition-none motion-reduce:active:scale-100"
               >
                 Undo This Import
-              </button>
+              </Button>
             </DialogTrigger>
             <DialogContent className={cn(CARD, 'font-v2-sans text-v2-text motion-reduce:animate-none')}>
               <DialogHeader>

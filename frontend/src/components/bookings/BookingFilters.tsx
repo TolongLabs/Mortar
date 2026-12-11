@@ -1,11 +1,10 @@
 import type { RiskLevel, Stage } from '@mortar/core'
 import { STAGE_LABELS } from '@/components/case/StagePill'
 import { RISK_LABELS } from '@/components/case/RiskChip'
+import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { SMALL_SECONDARY } from '@/components/v2/Card'
-import { cn } from '@/lib/utils'
 import type { PipelineStageId } from './BookingPipelineFlow'
 
 export type View = 'active' | 'closed'
@@ -73,8 +72,7 @@ export function BookingFilters({
   ].filter(Boolean)
   const stageFiltered = stageValues.length > 0
   const waitingOnFiltered = waitingOnValues.length > 0
-  const chip = (filtered: boolean) =>
-    cn(SMALL_SECONDARY, 'border-v2-hairline', filtered && 'border-v2-data-lavender bg-v2-tint-lavender')
+  const chipActive = (filtered: boolean) => (filtered ? 'border-v2-data-lavender bg-v2-tint-lavender' : undefined)
   const panel =
     'max-h-[var(--radix-popover-content-available-height)] w-64 overflow-y-auto rounded-v2-md border-v2-hairline bg-v2-surface text-v2-text motion-reduce:animate-none'
 
@@ -82,9 +80,9 @@ export function BookingFilters({
     <div data-tour="booking-filters" className="flex flex-wrap items-center gap-3">
       <Popover>
         <PopoverTrigger asChild>
-          <button type="button" className={chip(stageFiltered)} aria-pressed={stageFiltered}>
+          <Button type="button" variant="chip" aria-pressed={stageFiltered} className={chipActive(stageFiltered)}>
             Stage{stageFiltered && `: ${stageValues.join(', ')}`}
-          </button>
+          </Button>
         </PopoverTrigger>
         <PopoverContent align="start" aria-label="Stage Filters" className={panel}>
           {onViewChange && (
@@ -116,22 +114,24 @@ export function BookingFilters({
             )
           )}
           {!active && onExportClosed && (
-            <button
-              className={cn(SMALL_SECONDARY, 'mt-2 w-full')}
+            <Button
+              variant="secondary"
+              size="sm"
+              className="mt-2 w-full"
               type="button"
               disabled={exportDisabled || exporting}
               onClick={onExportClosed}
             >
               {exporting ? 'Exporting…' : 'Export To Excel'}
-            </button>
+            </Button>
           )}
         </PopoverContent>
       </Popover>
       <Popover>
         <PopoverTrigger asChild>
-          <button type="button" className={chip(riskFiltered)} aria-pressed={riskFiltered}>
+          <Button type="button" variant="chip" aria-pressed={riskFiltered} className={chipActive(riskFiltered)}>
             Risk{filter.risk !== 'all' && `: ${RISK_LABELS[filter.risk]}`}
-          </button>
+          </Button>
         </PopoverTrigger>
         <PopoverContent align="start" aria-label="Risk Filters" className={panel}>
           {check('bookings-risk-all', 'All Risk Levels', filter.risk === 'all', (checked) => {
@@ -146,9 +146,14 @@ export function BookingFilters({
       </Popover>
       <Popover>
         <PopoverTrigger asChild>
-          <button type="button" className={chip(waitingOnFiltered)} aria-pressed={waitingOnFiltered}>
+          <Button
+            type="button"
+            variant="chip"
+            aria-pressed={waitingOnFiltered}
+            className={chipActive(waitingOnFiltered)}
+          >
             Waiting On{waitingOnFiltered && `: ${waitingOnValues.join(', ')}`}
-          </button>
+          </Button>
         </PopoverTrigger>
         <PopoverContent align="start" aria-label="Waiting On Filters" className={panel}>
           {active && onHolderChange && (

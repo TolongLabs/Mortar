@@ -16,7 +16,7 @@ import { DEFAULT_PROJECT_SETTINGS, forecast, type ChartUnit, type UnitState } fr
 import { useCases, useSnapshot } from '@/lib/data'
 import { usePersona } from '@/lib/persona'
 import { cn } from '@/lib/utils'
-import { CARD, SMALL_GHOST, SMALL_SECONDARY, StatusPill, WidgetCard } from '@/components/v2/Card'
+import { CARD, SMALL_GHOST, StatusPill, WidgetCard } from '@/components/v2/Card'
 import { HeroCard } from '@/components/v2/HeroCard'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import {
@@ -27,6 +27,7 @@ import {
   Segmented
 } from '@/components/sales-chart/ViewControls'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { RefreshErrorBanner } from '@/components/ui/RefreshErrorBanner'
 import { CaseQuickView } from '@/components/bookings/CaseQuickView'
@@ -437,9 +438,9 @@ export function SalesChartPage() {
         <WidgetCard title="Could Not Load Your Bookings" className="mx-2 lg:mx-6">
           <StatusPill tone="danger">Could Not Load</StatusPill>
           <p className="my-3 text-sm text-v2-text-secondary">{error}</p>
-          <button type="button" className={SMALL_SECONDARY} onClick={() => void refresh()}>
+          <Button type="button" variant="secondary" size="sm" onClick={() => void refresh()}>
             Try Again
-          </button>
+          </Button>
         </WidgetCard>
       ) : loading && !snapshot ? (
         <div
@@ -657,22 +658,21 @@ export function SalesChartPage() {
                     const active = stateParam === state
                     return (
                       <li key={state}>
-                        <button
+                        <Button
                           type="button"
+                          variant="chip"
                           aria-pressed={active}
                           onClick={() => setState(active ? null : state)}
                           className={cn(
-                            CHART_FOCUS,
-                            'flex w-full items-center gap-1.5 rounded-full text-left font-medium hover:bg-v2-hover',
-                            expanded ? 'min-h-5 text-[12px] @[780px]:whitespace-nowrap' : 'min-h-6 px-1.5 text-[11px]',
-                            expanded && state === 'available' && !active && 'opacity-40',
-                            active && 'bg-v2-surface shadow-v2-card'
+                            'flex w-full items-center justify-start gap-1.5 text-left',
+                            expanded && '@[780px]:whitespace-nowrap',
+                            expanded && state === 'available' && !active && 'opacity-40'
                           )}
                         >
                           <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', UNIT_FILL[state])} />
                           {STATE_LABELS[state]}
                           <span className="tabular-nums text-v2-text-muted">{legend[state]}</span>
-                        </button>
+                        </Button>
                       </li>
                     )
                   })}
@@ -779,13 +779,15 @@ export function SalesChartPage() {
                         <TooltipProvider>
                           <Tooltip>
                             <TooltipTrigger asChild>
-                              <button
+                              <Button
                                 type="button"
+                                variant="ghost"
+                                size="icon-sm"
                                 aria-label="About Booking Owner"
-                                className={cn(CHART_FOCUS, 'grid size-6 place-items-center rounded-full')}
+                                className="size-6"
                               >
-                                <Info aria-hidden="true" className="size-3.5" />
-                              </button>
+                                <Info aria-hidden="true" />
+                              </Button>
                             </TooltipTrigger>
                             <TooltipContent>{OWNER_HINT}</TooltipContent>
                           </Tooltip>

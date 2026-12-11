@@ -61,12 +61,7 @@ export function SignInPage() {
                 Keep Me Signed In
               </Label>
             </div>
-            <Button
-              type="button"
-              variant="secondary"
-              disabled
-              className="w-full disabled:cursor-not-allowed disabled:border-input disabled:bg-card"
-            >
+            <Button type="button" variant="secondary" disabled className="w-full">
               Sign In
             </Button>
             <div className="flex flex-col gap-2">

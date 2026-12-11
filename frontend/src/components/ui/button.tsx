@@ -1,47 +1,100 @@
 import * as React from 'react'
 import { Slot } from '@radix-ui/react-slot'
 import { cva, type VariantProps } from 'class-variance-authority'
+import { Loader2 } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
 
-const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors duration-[var(--motion-fast)] disabled:pointer-events-none disabled:text-disabled-foreground [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
+const primary = 'bg-v2-primary text-v2-on-primary hover:bg-v2-primary-hover'
+const secondary = 'border border-v2-strong bg-v2-surface text-v2-text hover:bg-v2-hover'
+
+const buttonStyles = cva(
+  [
+    'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full font-v2-sans font-medium select-none',
+    'transition-[background-color,border-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)]',
+    'outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus',
+    'motion-safe:active:scale-[0.98]',
+    'disabled:cursor-not-allowed disabled:bg-v2-hover disabled:text-v2-text-muted disabled:border-transparent disabled:shadow-none',
+    '[&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0'
+  ],
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-primary-hover disabled:bg-disabled',
-        destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/90 disabled:bg-disabled',
-        secondary:
-          'border border-input bg-card text-foreground hover:bg-accent disabled:border-transparent disabled:bg-disabled',
-        // Same rendering as secondary; kept as an alias for shadcn call sites.
-        outline:
-          'border border-input bg-card text-foreground hover:bg-accent disabled:border-transparent disabled:bg-disabled',
-        ghost: 'text-foreground hover:bg-accent',
-        link: 'text-link underline-offset-4 hover:underline'
+        default: primary,
+        primary,
+        accent: 'bg-v2-accent text-v2-on-accent hover:bg-v2-accent-hover',
+        secondary,
+        outline: secondary,
+        ghost: 'text-v2-text hover:bg-v2-hover',
+        destructive: 'border border-v2-strong bg-v2-surface text-v2-danger-fg hover:bg-v2-hover',
+        link: 'h-auto rounded-none px-0 text-v2-link underline-offset-4 hover:underline disabled:no-underline',
+        raised: 'bg-v2-surface text-v2-text shadow-v2-raised hover:bg-v2-hover',
+        chip: [
+          'border border-v2-hairline bg-v2-surface text-v2-text hover:bg-v2-hover',
+          'not-disabled:aria-pressed:border-transparent not-disabled:aria-pressed:bg-v2-inverse not-disabled:aria-pressed:text-v2-on-primary',
+          'not-disabled:data-[state=on]:border-transparent not-disabled:data-[state=on]:bg-v2-inverse not-disabled:data-[state=on]:text-v2-on-primary'
+        ]
       },
       size: {
-        default: 'h-9 px-4',
-        sm: 'h-8 px-3',
-        lg: 'h-10 px-5',
-        icon: 'size-9'
+        default: 'text-[14px] leading-5 tracking-[-0.07px]',
+        sm: 'text-[12px] leading-4',
+        lg: 'text-[14px] leading-5',
+        icon: '[&_svg]:size-5',
+        'icon-sm': '[&_svg]:size-4'
       }
     },
     defaultVariants: {
-      variant: 'default',
-      size: 'default'
+      variant: 'default'
     }
   }
 )
 
+const buttonLayout = {
+  default: 'h-9 px-4',
+  sm: 'h-8 px-3',
+  lg: 'h-11 px-5',
+  icon: 'size-9 p-0',
+  'icon-sm': 'size-8 p-0'
+}
+
+function buttonVariants({
+  variant,
+  size = variant === 'chip' ? 'sm' : 'default',
+  ...props
+}: NonNullable<Parameters<typeof buttonStyles>[0]> = {}) {
+  return cn(variant !== 'link' && size && buttonLayout[size], buttonStyles({ variant, size, ...props }))
+}
+
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {
   asChild?: boolean
+  loading?: boolean
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, ...props }, ref) => {
-    const Comp = asChild ? Slot : 'button'
-    return <Comp className={cn(buttonVariants({ variant, size, className }))} ref={ref} {...props} />
+  ({ className, variant, size, asChild = false, loading, children, ...props }, ref) => {
+    const classes = buttonVariants({ variant, size, className })
+
+    if (asChild) {
+      return (
+        <Slot className={classes} ref={ref} {...props}>
+          {children}
+        </Slot>
+      )
+    }
+
+    return (
+      <button
+        className={classes}
+        ref={ref}
+        {...props}
+        disabled={props.disabled || loading}
+        aria-busy={loading ? true : props['aria-busy']}
+      >
+        {loading && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}
+        {children}
+      </button>
+    )
   }
 )
 Button.displayName = 'Button'

@@ -3,8 +3,9 @@ import { usePersona } from '@/lib/persona'
 import type { Snapshot } from '@mortar/core'
 import { notify } from '@/components/ui/toastConfig'
 import { addDemoData, deleteDemoData } from '@/lib/api'
+import { Button } from '@/components/ui/button'
 import { CardContent } from '@/components/ui/card'
-import { CARD, SMALL_SECONDARY } from '@/components/v2/Card'
+import { CARD } from '@/components/v2/Card'
 import {
   Dialog,
   DialogClose,
@@ -16,8 +17,7 @@ import {
   DialogTrigger
 } from '@/components/ui/dialog'
 
-const SECONDARY = `${SMALL_SECONDARY} motion-reduce:transition-none motion-reduce:active:scale-100`
-const DESTRUCTIVE = `${SECONDARY} text-v2-danger-fg disabled:border-v2-hairline disabled:bg-v2-surface-muted`
+const MOTION = 'motion-reduce:transition-none motion-reduce:active:scale-100'
 
 export function DemoDataCard({
   snapshot,
@@ -86,19 +86,27 @@ export function DemoDataCard({
           </dl>
         </div>
         <div hidden={!canManage} className="flex flex-wrap gap-2 [&[hidden]]:hidden">
-          <button
+          <Button
             type="button"
-            className={SECONDARY}
+            variant="secondary"
+            size="sm"
+            className={MOTION}
             disabled={!canManage || hasDemoData || busy}
             onClick={() => void run('add')}
           >
             Add Demo Data
-          </button>
+          </Button>
           <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
             <DialogTrigger asChild>
-              <button type="button" className={DESTRUCTIVE} disabled={!canManage || !hasDemoData || busy}>
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                className={MOTION}
+                disabled={!canManage || !hasDemoData || busy}
+              >
                 Delete Demo Data
-              </button>
+              </Button>
             </DialogTrigger>
             <DialogContent className="rounded-v2-lg border-v2-hairline bg-v2-surface font-v2-sans text-v2-text shadow-v2-card motion-reduce:animate-none">
               <DialogHeader>
@@ -109,13 +117,20 @@ export function DemoDataCard({
               </DialogHeader>
               <DialogFooter className="gap-2">
                 <DialogClose asChild>
-                  <button type="button" className={SECONDARY} autoFocus>
+                  <Button type="button" variant="secondary" size="sm" className={MOTION} autoFocus>
                     Cancel
-                  </button>
+                  </Button>
                 </DialogClose>
-                <button type="button" className={DESTRUCTIVE} disabled={busy} onClick={() => void run('delete')}>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  className={MOTION}
+                  disabled={busy}
+                  onClick={() => void run('delete')}
+                >
                   {busy ? 'Deleting…' : 'Delete Demo Data'}
-                </button>
+                </Button>
               </DialogFooter>
             </DialogContent>
           </Dialog>

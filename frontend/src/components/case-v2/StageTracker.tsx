@@ -1,7 +1,8 @@
 import { useId, useState } from 'react'
 import type { BookingJourneyModel, JourneyStopId } from '@/components/bookings/bookingJourney'
 import { journeyDetails } from '@/components/bookings/journey/details'
-import { SMALL_GHOST, StatusPill, WidgetCard } from '@/components/v2/Card'
+import { Button } from '@/components/ui/button'
+import { StatusPill, WidgetCard } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
 
 export function StageTracker({ model, onLoanHistory }: { model: BookingJourneyModel; onLoanHistory: () => void }) {
@@ -111,14 +112,16 @@ export function StageTracker({ model, onLoanHistory }: { model: BookingJourneyMo
         </div>
       </div>
       {model.detour && (
-        <button
+        <Button
           type="button"
-          className={cn(SMALL_GHOST, 'mt-1')}
+          variant="ghost"
+          size="sm"
+          className="mt-1"
           aria-label={`${model.detour.flag}. View Loan History`}
           onClick={onLoanHistory}
         >
           {model.detour.flag}
-        </button>
+        </Button>
       )}
     </div>
   )

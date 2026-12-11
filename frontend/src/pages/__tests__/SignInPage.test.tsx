@@ -58,10 +58,10 @@ describe('SignInPage', () => {
   it('makes the live guest button the primary action and the dead button solid, never see-through', () => {
     renderSignIn()
 
-    expect(screen.getByRole('button', { name: 'Sign In As Guest' }).className).toContain('bg-primary')
+    expect(screen.getByRole('button', { name: 'Sign In As Guest' }).className).toContain('bg-v2-primary')
     const dead = screen.getByRole('button', { name: 'Sign In' })
-    expect(dead.className).toContain('disabled:bg-card')
-    expect(dead.className).toContain('disabled:border-input')
+    expect(dead.className).toContain('disabled:bg-v2-hover')
+    expect(dead.className).toContain('disabled:cursor-not-allowed')
   })
 
   it('renders the joinery mark on the selected ground in the hero plate', () => {
