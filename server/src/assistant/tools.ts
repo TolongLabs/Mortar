@@ -113,11 +113,13 @@ export const TOOL_DECLARATIONS = [
   },
   {
     name: 'get_my_queue',
-    description: `The desk's own work right now: the stalled bookings it owns the next step for, and the tasks waiting on it. Pass the desk of the person asking: 'sales-admin', 'loan-admin' or 'legal-admin'.`,
+    description:
+      'Lists stalled bookings, open tasks and proposals waiting for a person to confirm. Staff see their own desk. ' +
+      "The Manager can select a desk, pass 'manager' or omit desk for the whole team.",
     parameters: {
       type: 'object',
       properties: {
-        desk: { type: 'string', enum: ['sales-admin', 'loan-admin', 'legal-admin'] },
+        desk: { type: 'string', enum: ['sales-admin', 'loan-admin', 'legal-admin', 'manager'] },
         limit: { type: 'integer', minimum: 1, maximum: RESULT_LIMIT, default: 8 }
       }
     }
@@ -406,12 +408,17 @@ export async function runTool(name: string, args: ToolInput, profile: StaffProfi
           ? (args.desk as Persona)
           : profile.persona
       const limit = cap(args.limit, RESULT_LIMIT, 8)
-      const stalled = cases
-        .filter((c) => c.stallReasons.length > 0 && (desk === 'manager' || deskOfNextMove(c) === desk))
+      const deskCases = desk === 'manager' ? cases : cases.filter((c) => deskOfNextMove(c) === desk)
+      const stalled = deskCases
+        .filter((c) => c.stallReasons.length > 0)
         .sort((a, b) => b.bookingAgeDays - a.bookingAgeDays)
       const tasks = snapshot.tasks.filter(
         (t) => t.status === 'open' && (desk === 'manager' || deskOfOwnerRole(t.ownerRole) === desk)
       )
+      const deskBookingIds = new Set(deskCases.map((c) => c.bookingId))
+      const proposals = snapshot.events
+        .filter((e) => e.status === 'provisional' && deskBookingIds.has(e.bookingId))
+        .sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt))
       const lines = [
         `The ${desk.replace('-', ' ')} desk owns ${stalled.length} stalled booking(s) and has ${tasks.length} open task(s).`,
         `Stalled bookings waiting on this desk, longest first${stalled.length > 0 ? ':' : ': none.'}`
@@ -420,6 +427,10 @@ export async function runTool(name: string, args: ToolInput, profile: StaffProfi
       lines.push(tasks.length > 0 ? 'Open tasks:' : 'Open tasks: none.')
       for (const t of tasks.slice(0, limit)) {
         lines.push(`  ${t.dueOn} ${t.bookingId} ${t.action.replace(/_/g, ' ')}: ${t.title} (${t.ownerName})`)
+      }
+      lines.push(`Proposals waiting for a person to confirm: ${proposals.length || 'none'}.`)
+      for (const e of proposals.slice(0, limit)) {
+        lines.push(`  ${day(e.occurredAt.slice(0, 10))} ${e.bookingId} ${e.kind.replace(/_/g, ' ')}`)
       }
       return lines.join('\n')
     }
