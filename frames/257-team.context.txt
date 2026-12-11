@@ -1,0 +1,8 @@
+Team, Manager (Figma node 148:10458, page Website v2). Distilled by orchestrator B from the frame. Same tokens and table pattern as 257-bookings.context.txt (read it too).
+1. Hero (HeroCard, Compact, image "team", numeral "02", title "Team"). Meta line top-right: "Who Owns Each Follow-Up, Desk By Desk".
+   Stats: "59" / "open bookings", "15" / "overdue cases". Action: accent pill "Request Follow-Up" with trailing arrow.
+2. Section "Desk By Desk" (34px title left; right side 15px text/secondary, about 420px wide, three lines:
+   "The named person owns the chase, not necessarily the delay. Stalled value is the full booking price, not a loss estimate.").
+3. Table card (white, radius lg, padding 16-24px). Header labels 12px text/muted, no muted header band in this frame: select checkbox, Person, Stalled, Overdue, Longest Wait, Stalled Booking Value, Open Tasks (numbers right-aligned).
+   Rows about 72px: checkbox; 36px avatar; name 15px text/primary over a role pill (person icon + "Loan Admin" / "Sales Admin" / "Legal Admin", role tint colours as the shell's RoleLabel);
+   Stalled "22", Overdue "8", Longest Wait "23 Working Days", Stalled Booking Value "RM 12.6m", Open Tasks "0", all 15px right-aligned. Rows separated by border/hairline.
