@@ -45,6 +45,19 @@ describe('NotificationPopover', () => {
     expect(screen.getByTestId('sidebar').contains(panel)).toBe(false)
   })
 
+  it('shows a focus scrim while the panel is open and removes it on close', async () => {
+    render(<NotificationPopover />)
+    const bell = screen.getByRole('button', { name: 'Notifications' })
+
+    fireEvent.click(bell)
+    const panel = await screen.findByRole('dialog', { name: 'Notifications' })
+    expect(document.body.querySelector('[data-focus-scrim]')).not.toBeNull()
+
+    fireEvent.keyDown(panel, { key: 'Escape' })
+
+    await waitFor(() => expect(document.body.querySelector('[data-focus-scrim]')).toBeNull())
+  })
+
   it('closes on Escape and returns focus to the bell', async () => {
     notificationStore.push('Success', 'Proposal confirmed.')
     render(<NotificationPopover />)

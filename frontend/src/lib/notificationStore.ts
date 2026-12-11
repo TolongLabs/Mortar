@@ -4,10 +4,10 @@
  * Backs the bell icon in the app header with a localStorage-persisted list
  * (key `mortar.notifications.<profile>`, capped at 50 entries). Components subscribe via
  * `notificationStore.subscribe(listener)` and receive the full list on every
- * mutation; the convenience hook around this lives in
- * `components/ui/NotificationPopover.tsx`.
+ * mutation. React components can use `useNotifications`.
  */
 
+import { useEffect, useState } from 'react'
 import { REFERENCE_DATE, simNow } from '@mortar/core'
 import type { Notification } from '@/components/ui/NotificationPopover'
 
@@ -135,4 +135,18 @@ export const notificationStore = {
     listeners.add(listener)
     return () => listeners.delete(listener)
   }
+}
+
+/** Subscribes to `notificationStore` and returns the current list. */
+export function useNotifications() {
+  const [notifications, setNotifications] = useState(notificationStore.get)
+
+  useEffect(() => {
+    const unsub = notificationStore.subscribe(setNotifications)
+    return () => {
+      unsub()
+    }
+  }, [])
+
+  return notifications
 }
