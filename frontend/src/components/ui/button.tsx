@@ -12,7 +12,7 @@ const buttonStyles = cva(
   [
     'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full font-v2-sans font-medium select-none',
     'transition-[background-color,border-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)]',
-    'outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus',
+    'outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-v2-focus',
     'motion-safe:active:scale-[0.98]',
     'disabled:cursor-not-allowed disabled:bg-v2-hover disabled:text-v2-text-muted disabled:border-transparent disabled:shadow-none',
     '[&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0'

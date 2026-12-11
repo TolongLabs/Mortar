@@ -14,7 +14,7 @@ function RadioGroupItem({ className, children, ...props }: React.ComponentProps<
       data-slot="radio-group-item"
       className={cn(
         'aspect-square size-[18px] shrink-0 rounded-full border border-v2-strong bg-v2-surface motion-safe:transition-colors',
-        'outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus!',
+        'outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-v2-focus!',
         'data-[state=checked]:border-v2-primary',
         'disabled:cursor-not-allowed disabled:data-[state]:border-v2-hairline disabled:data-[state]:bg-v2-hover',
         'disabled:[&+label,&+input[aria-hidden=true]+label,label:has(>&)]:text-v2-text-muted',

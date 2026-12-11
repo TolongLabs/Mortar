@@ -183,7 +183,7 @@ export function PlaybooksPanel({
               <li key={playbook.id} className="rounded-md border border-border p-3">
                 <button
                   type="button"
-                  className="flex w-full items-start justify-between gap-2 text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
+                  className="flex w-full items-start justify-between gap-2 text-left outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
                   onClick={() => setExpandedId(expanded ? null : playbook.id)}
                   aria-expanded={expanded}
                 >

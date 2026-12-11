@@ -142,7 +142,7 @@ function CalendarDayButton({ className, day, modifiers, ...props }: React.Compon
       className={cn(
         'flex size-(--cell-size) items-center justify-center rounded-full text-sm leading-none hover:bg-v2-hover motion-safe:transition-colors motion-safe:duration-[var(--motion-fast)]',
         'data-[range-end=true]:bg-v2-primary data-[range-end=true]:text-v2-on-primary data-[range-start=true]:bg-v2-primary data-[range-start=true]:text-v2-on-primary data-[selected-single=true]:bg-v2-primary data-[selected-single=true]:text-v2-on-primary',
-        'outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus disabled:pointer-events-none disabled:text-v2-text-muted disabled:line-through',
+        'outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-v2-focus disabled:pointer-events-none disabled:text-v2-text-muted disabled:line-through',
         defaultClassNames.day,
         className
       )}
