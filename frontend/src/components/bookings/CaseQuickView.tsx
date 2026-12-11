@@ -7,6 +7,7 @@
  * the full case page. The full case is one link away.
  */
 
+import { useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
 import { ballInCourt, PERSONA_STAFF } from '@mortar/core'
@@ -42,39 +43,57 @@ export function CaseQuickView({
   onChanged: () => Promise<void>
 }) {
   const { persona, profile } = usePersona()
+  // The sheet has no trigger of its own (any row can open it), so it puts focus back by hand.
+  const opener = useRef<HTMLElement | null>(null)
+  const closed = row?.summary.stage === 'cancelled' || row?.summary.stage === 'lapsed'
+  const hasTask = row ? Boolean(row.openTask) || (row.otherOpen ?? 0) > 0 : false
   return (
     <Sheet open={row !== null} onOpenChange={(open) => (open ? undefined : onClose())}>
       {row ? (
         <SheetContent
           side="floating"
+          className="gap-6"
           // Focus the panel itself on open. Left to the default, focus lands on
           // the first control, the risk chip, and pops its tooltip unasked.
           onOpenAutoFocus={(e) => {
             e.preventDefault()
+            opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
             ;(e.currentTarget as HTMLElement).focus()
           }}
+          onCloseAutoFocus={(e) => {
+            if (!opener.current?.isConnected) return
+            e.preventDefault()
+            opener.current.focus()
+          }}
         >
-          <SheetHeader>
-            <SheetTitle className="text-xl leading-tight">
-              <span className="font-mono font-medium">{row.booking.unit}</span>
-              <span className="text-muted-foreground"> · </span>
-              {row.booking.buyer.name}
-            </SheetTitle>
-            <SheetDescription>
-              {row.booking.id} · {formatRm(row.booking.priceRm)} · Booked {formatDate(row.booking.bookingDate)} ·{' '}
-              {formatDaysLong(row.summary.bookingAgeDays)} Ago
-            </SheetDescription>
+          <SheetHeader className="gap-3">
+            <div className="flex flex-col gap-1">
+              <SheetTitle className="text-[22px] leading-7 tracking-[-0.02em]">
+                <span className="font-v2-mono font-medium">{row.booking.unit}</span>
+                <span className="text-v2-text-muted"> · </span>
+                {row.booking.buyer.name}
+              </SheetTitle>
+              <SheetDescription className="text-[13px] leading-[18px] text-v2-text-secondary">
+                <span className="font-v2-mono">{row.booking.id}</span> · {formatRm(row.booking.priceRm)} · Booked{' '}
+                {formatDate(row.booking.bookingDate)} · {formatDaysLong(row.summary.bookingAgeDays)} Ago
+              </SheetDescription>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <StagePill stage={row.summary.stage} />
+              <RiskChip risk={row.summary.risk} />
+              <ReadingsToReviewLink bookingId={row.booking.id} count={readingsToReview} />
+            </div>
           </SheetHeader>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <StagePill stage={row.summary.stage} />
-            <RiskChip risk={row.summary.risk} />
-            <ReadingsToReviewLink bookingId={row.booking.id} count={readingsToReview} />
-          </div>
-          <CaseJourney
-            summary={row.summary}
-            confirmedKinds={row.confirmedKinds}
-            stalled={ballInCourt(row.summary).stalled}
-          />
+          <section aria-labelledby="quick-view-journey" className="flex flex-col gap-3">
+            <h2 id="quick-view-journey" className="text-[14px] font-medium leading-5 tracking-[-0.005em]">
+              Booking Journey
+            </h2>
+            <CaseJourney
+              summary={row.summary}
+              confirmedKinds={row.confirmedKinds}
+              stalled={ballInCourt(row.summary).stalled}
+            />
+          </section>
           <WaitingOnPanel
             key={row.booking.id}
             booking={row.booking}
@@ -84,16 +103,10 @@ export function CaseQuickView({
             // Jev's cached answer, so the alternative reads the same here as it
             // does on Today and on the case page.
             suggestion={suggestion}
-            className="border-t border-border pt-4"
+            className="rounded-v2-lg bg-v2-surface-muted p-5"
           />
-          {(row.openTask || (row.otherOpen ?? 0) > 0) && (
-            <div className="flex items-center gap-2 border-t border-border pt-4">
-              <span className="text-sm font-medium">Task</span>
-              <TaskCell openTask={row.openTask} otherOpen={row.otherOpen} />
-            </div>
-          )}
           {/* A closed case takes no more updates. */}
-          {row.summary.stage !== 'cancelled' && row.summary.stage !== 'lapsed' && (
+          {!closed && (
             <RecordUpdateForm
               key={row.booking.id}
               booking={row.booking}
@@ -103,10 +116,18 @@ export function CaseQuickView({
               reportedBy={profile?.name ?? PERSONA_STAFF[persona].name}
               onRecorded={onChanged}
               collapsible
-              className="border-t border-border pt-4"
+              className="border-t-0 pt-0"
             />
           )}
-          <SheetFooter className="border-t border-border pt-4">
+          <SheetFooter className="items-center justify-between">
+            {hasTask ? (
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="text-[12px] font-medium leading-4 text-v2-text-muted">Task</span>
+                <TaskCell openTask={row.openTask} otherOpen={row.otherOpen} />
+              </div>
+            ) : (
+              <span />
+            )}
             <Button variant="secondary" size="sm" asChild>
               <Link to={`/bookings/${row.booking.id}`}>
                 Open Full Case

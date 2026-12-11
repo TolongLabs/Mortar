@@ -32,7 +32,7 @@ import { nextStepFor, stepToTask } from '@/components/case/nextStep'
 import { NEXT_ACTION_ICONS, NEXT_ACTION_LABELS, documentStepLabel } from '@/components/chase/chase'
 import { Button } from '@/components/ui/button'
 import { StatusPill } from '@/components/ui/status-pill'
-import { SuggestionCard } from '@/components/v2/Card'
+import { StatusPill as V2StatusPill, SuggestionCard } from '@/components/v2/Card'
 import { notify } from '@/components/ui/toastConfig'
 import { ApiError, postTask } from '@/lib/api'
 import { usePersonaSafe } from '@/lib/persona'
@@ -89,6 +89,9 @@ export function WaitingOnCell({
   )
 }
 
+/** A panel's small label: v2/Label/S in the muted text colour, never an all-caps eyebrow. */
+const PANEL_LABEL = 'text-[12px] font-medium leading-4 text-v2-text-muted'
+
 export function CaseJourney({
   summary,
   confirmedKinds,
@@ -112,20 +115,18 @@ export function CaseJourney({
               aria-hidden="true"
               className={cn(
                 'h-1 rounded-full',
-                // The next step is info-blue, so it never reads as one more done step.
-                done ? 'bg-inverse' : current ? (stalled ? 'bg-status-danger' : 'bg-status-info') : 'bg-input'
+                // The step being waited on is the accent (red when stuck), so it never reads as one more done step.
+                done ? 'bg-v2-text' : current ? (stalled ? 'bg-v2-danger-fg' : 'bg-v2-accent') : 'bg-v2-strong'
               )}
             />
             <span
               className={cn(
-                'text-[11px] font-medium leading-tight',
+                'text-[12px] leading-4',
                 done
-                  ? 'text-foreground'
+                  ? 'text-v2-text'
                   : current
-                    ? stalled
-                      ? 'text-status-danger-fg'
-                      : 'text-status-info-fg'
-                    : 'text-muted-foreground'
+                    ? cn('font-medium', stalled ? 'text-v2-danger-fg' : 'text-v2-text')
+                    : 'text-v2-text-muted'
               )}
             >
               {label}
@@ -257,8 +258,8 @@ export function WaitingOnPanel({
   if (ball.holder === null || ball.nextMove === null) {
     return (
       <div className={cn('flex flex-col gap-1', className)}>
-        <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Waiting On</h2>
-        <p className="text-sm text-muted-foreground">{ball.waitingFor}.</p>
+        <h2 className={PANEL_LABEL}>Waiting On</h2>
+        <p className="text-[13px] leading-[18px] text-v2-text-secondary">{ball.waitingFor}.</p>
         {/* A closed case still has guidance: refunds, forfeiture, a post-SPA rejection. */}
         {onWhatToDo ? (
           <Button
@@ -281,47 +282,42 @@ export function WaitingOnPanel({
   const alternative = next.alternativeStep
 
   return (
-    <div className={cn(wide ? 'grid grid-cols-1 gap-4 lg:grid-cols-2' : 'flex flex-col gap-3', className)}>
-      <div className="flex flex-col gap-3">
+    <div className={cn('grid grid-cols-1 gap-5', wide ? 'lg:grid-cols-2' : 'sm:grid-cols-2', className)}>
+      <div className="flex min-w-0 flex-col gap-3">
         <div className="flex flex-col gap-1">
-          <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Waiting On</h2>
-          <p className="flex items-center gap-2 text-base font-semibold">
-            <HolderIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          <h2 className={PANEL_LABEL}>Waiting On</h2>
+          <p className="flex items-center gap-2 text-[17px] font-medium leading-6 tracking-[-0.01em]">
+            <HolderIcon aria-hidden="true" className="size-4 shrink-0 text-v2-text-muted" />
             {holderDetail?.title ?? BALL_HOLDER_LABELS[ball.holder]}
           </p>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-[13px] leading-[18px] text-v2-text-secondary">
             {holderDetail ? holderDetail.detail : `Waiting For ${ball.waitingFor}.`}
           </p>
         </div>
         {ball.stalled ? (
           <div className="flex flex-wrap gap-1.5">
             {summary.stallReasons.map((reason) => (
-              <StatusPill key={reason} tone="danger">
+              <V2StatusPill key={reason} tone="danger">
                 {reason}
-              </StatusPill>
+              </V2StatusPill>
             ))}
           </div>
         ) : (
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-[13px] leading-[18px] text-v2-text-muted">
             {summary.daysSinceEvidence === 0
               ? 'Updated Today. Nothing Is Stuck.'
               : `Last Update ${formatDaysLong(summary.daysSinceEvidence)} Ago. Nothing Is Stuck Yet.`}
           </p>
         )}
       </div>
-      <div
-        className={cn(
-          'flex flex-col gap-2 border-t border-border pt-3',
-          wide && 'lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0'
-        )}
-      >
-        <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Next Step</h3>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-2 text-sm font-medium">
-            <MoveIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+      <div className="flex min-w-0 flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <h3 className={PANEL_LABEL}>Next Step</h3>
+          <span className="inline-flex items-center gap-2 text-[17px] font-medium leading-6 tracking-[-0.01em]">
+            <MoveIcon aria-hidden="true" className="size-4 shrink-0 text-v2-text-muted" />
             {documentStepLabel(next.defaultStep.label, next.defaultStep.document)}
           </span>
-          <OwnerBadge role={ownerRole} name={owner} />
+          <OwnerBadge role={ownerRole} name={owner} className="self-start" />
         </div>
         {alternative && addAlternative ? (
           <SuggestionCard suggestion={documentStepLabel(alternative.label, alternative.document)} />
@@ -350,7 +346,7 @@ export function WaitingOnPanel({
             </Button>
           ) : null}
           {summary.openTasks > 0 && !added ? (
-            <span className="text-[13px] text-muted-foreground">
+            <span className="text-[13px] leading-[18px] text-v2-text-muted">
               {summary.openTasks} Open {summary.openTasks === 1 ? 'Task' : 'Tasks'} On This Case
             </span>
           ) : null}
