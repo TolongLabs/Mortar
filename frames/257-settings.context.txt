@@ -1,0 +1,10 @@
+Settings, Sales Admin (Figma 148:33044). Distilled by orchestrator B. Tokens and type as 257-bookings.context.txt. The frame shows the top 900px; sections below continue in the same pattern.
+1. Hero (HeroCard, Compact, image "settings", numeral "00", title "Settings", meta "Aster Heights   18 Sep 2026"). No stats, no action.
+2. Section "Project Layout" (34px title) with a small neutral pill "Saved By The Manager" beside the title; right-aligned 15px text/secondary:
+   "Only a manager can change these settings. You can read them here." (shown to non-managers; a Manager sees the editable form instead).
+   White card (radius lg, padding 24px): a 3-column grid of labelled fields (label 12px text/secondary above a 40px field, bg/surface-muted, radius sm, 15px text):
+   Project Name, Blocks, Floor And Unit Numbering / First Floor, Last Floor, Units Per Floor / Default Panel Law Firm (spans), Unit Range ("A-03-01 to C-28-12 (936 units)").
+   For a non-manager the fields are read-only (muted). Then "Unit Layouts" label and rows: "Layout 2 Bed" ... "5 rooms" muted + positive pill "DXF Ready", divided by border/hairline.
+3. Section "Demo Data" (34px title), right text "Only a manager can add or delete shared demo data.", white card with small labelled values (12px label over mono 13px value):
+   the demo data's identifier and "Reference Date 18 Sep 2026", then the Add Demo Data and Delete Demo Data buttons for a Manager.
+4. Below (not in the frame): the page's other cards (Renovation Packages, System Status) as sections with the same 34px title + white card pattern.
