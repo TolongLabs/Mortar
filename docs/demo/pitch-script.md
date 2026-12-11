@@ -110,7 +110,7 @@ The 10 minutes before the slot, in order. The full day-before and hour-before st
 
 **Why it works:** the first screen answers "who do I chase, and why".
 
-### Beat 2. A Message Becomes An Update: 03:30 – 06:30, 191 Words
+### Beat 2. A Message Becomes An Update: 03:30 – 06:30, 214 Words
 
 **Driver:** on BK-9001. Click Review Reading. Stop, and look at the presenter.
 
@@ -129,6 +129,10 @@ The 10 minutes before the slot, in order. The full day-before and hour-before st
 **Driver:** Confirm.
 
 **Presenter:** "The payslip request clears for Apex Bank, and the bank's decision clock starts again. Two messages, two proposals, two confirmations by a person. No retyping into a status sheet. The history keeps when it happened, when it was recorded, and who confirmed it. And the bank still decides the loan. We do not claim otherwise."
+
+**Driver:** on the next-step card, Copy Message. Choose Bahasa Malaysia, then Copy.
+
+**Presenter:** "Mortar also drafts the next message, in English or Malay. Nurul copies it into her own chat. Mortar never sends a message itself."
 
 **Why it works:** the judge's "now" proves a person is in charge, not the AI.
 
@@ -267,10 +271,10 @@ Do not debug in front of the room.
 | Part          | Slides and beats            | Budget | Written |
 | ------------- | --------------------------- | ------ | ------- |
 | Who we are    | 1, 2                        | 130    | 116     |
-| Live          | 3, 4, 5, beats 1 to 5, 6, 7 | 1,300  | 1,010   |
+| Live          | 3, 4, 5, beats 1 to 5, 6, 7 | 1,300  | 1,033   |
 | Limits        | 8                           | 260    | 245     |
 | Pilot and ask | 9, 10                       | 390    | 317     |
-| **Total**     |                             | 2,080  | 1,688   |
+| **Total**     |                             | 2,080  | 1,711   |
 
 Beat 6 is outside the budget. Spare time goes to questions first, and to beat 6 only if time is left. The word counts above are ceilings, not targets: the test is a timed read with the clicks at 18 minutes or less.
 
