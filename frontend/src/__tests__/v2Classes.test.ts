@@ -39,10 +39,7 @@ const PENDING: string[] = [
   'components/bookings/StageTracker.tsx',
   'components/bookings/TaskCell.tsx',
   'components/bookings/TasksPanel.tsx',
-  'components/bookings/WaitingOn.tsx',
-  'components/import/DirectTableImport.tsx',
-  'components/import/SheetReview.tsx',
-  'components/import/UnitAutocompleteInput.tsx'
+  'components/bookings/WaitingOn.tsx'
 ]
 
 function sources(dir: string): string[] {
