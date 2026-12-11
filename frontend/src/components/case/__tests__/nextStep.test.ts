@@ -88,6 +88,18 @@ describe('nextStepFor', () => {
     expect(result.alternativeStep).toBeUndefined()
   })
 
+  it('drops a stale suggestion, given for an earlier state of the case', () => {
+    // BK-9001 after a confirmed Loan Approved: the cached answer still says ask for a document.
+    const stale = {
+      ...suggestion('call_buyer', 'sales'),
+      meta: { source: 'cache' as const, stale: true, latencyMs: null }
+    }
+    const result = next(WITH_BANK, stale)
+
+    expect(result.defaultStep.action).toBe('chase_banker')
+    expect(result.alternativeStep).toBeUndefined()
+  })
+
   it('offers Jev’s move as the alternative only where the two differ', () => {
     // The rule says chase the banker; Jev says ring the buyer instead.
     const result = next(WITH_BANK, suggestion('call_buyer', 'sales'))

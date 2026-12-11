@@ -15,10 +15,10 @@ import { LEGAL_FIRST_DIR, isLegalStall, sortLegalRows, type LegalRow, type Legal
 const COLUMNS = [
   { key: 'unit', label: 'Unit', width: 124 },
   { key: 'buyer', label: 'Buyer' },
-  { key: 'firm', label: 'Firm', width: 188, wideWidth: '@min-[1050px]:w-[200px]!' },
+  { key: 'firm', label: 'Firm', width: 164, wideWidth: '@min-[1050px]:w-[186px]!' },
   { key: 'days', label: 'Days Waiting', width: 108, numeric: true },
   { key: 'appointment', label: 'SPA Appointment', width: 168, wideWidth: '@min-[1050px]:w-[240px]!' },
-  { key: 'value', label: 'Value', width: 112, wideWidth: '@min-[1050px]:w-[122px]!', numeric: true }
+  { key: 'value', label: 'Value', width: 136, numeric: true }
 ] as const satisfies ReadonlyArray<{
   key: LegalSortKey
   label: string
@@ -216,7 +216,7 @@ export function LegalQueueTable({
                       flagged && 'font-medium text-v2-danger-fg'
                     )}
                   >
-                    {!passed && daysWaiting}
+                    {daysWaiting}
                   </TableCell>
                   <TableCell className="text-v2-text-secondary">
                     {passed ? (

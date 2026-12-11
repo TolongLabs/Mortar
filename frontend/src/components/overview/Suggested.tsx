@@ -111,7 +111,8 @@ export function OverviewSuggested({
       const summary = byId.get(booking.id)
       const next = steps.get(booking.id)
       const ai = suggestions.get(booking.id)
-      if (!summary || !next || next.waitingOnNobody || !ai || ai.meta.source === 'unavailable') return []
+      if (!summary || !next || next.waitingOnNobody || !ai || ai.meta.source === 'unavailable' || ai.meta.stale)
+        return []
       const step = next.alternativeStep ?? next.defaultStep
       if (
         hidden.has(booking.id) ||

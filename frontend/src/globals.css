@@ -653,6 +653,11 @@ html {
   scrollbar-gutter: stable;
 }
 
+/* The app shell never scrolls the window (its main pane does), so the reserved lane would only narrow the shell. */
+html:has([data-app-shell]) {
+  scrollbar-gutter: auto;
+}
+
 /* A Radix Select, Dialog or Sheet locks scrolling through react-remove-scroll-bar, which adds a body margin the width
    of the scrollbar it hides. The gutter above already keeps that space, so the margin would count it twice and push
    the page left each time a dropdown opened. */

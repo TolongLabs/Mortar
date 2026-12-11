@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useSnapshot } from '@/lib/data'
 import { fetchHealth, type Health } from '@/lib/api'
 import { usePersona } from '@/lib/persona'
@@ -53,30 +53,24 @@ export function SettingsPage() {
   const [health, setHealth] = useState<Health | null>(null)
   const [healthFailed, setHealthFailed] = useState(false)
 
+  const latestHealthRequest = useRef<ReturnType<typeof fetchHealth> | null>(null)
+
   const checkHealth = useCallback(async () => {
+    const request = fetchHealth()
+    latestHealthRequest.current = request
     try {
-      setHealth(await fetchHealth())
+      const nextHealth = await request
+      if (latestHealthRequest.current !== request) return
+      setHealth(nextHealth)
       setHealthFailed(false)
     } catch {
-      setHealthFailed(true)
+      if (latestHealthRequest.current === request) setHealthFailed(true)
     }
   }, [])
 
   useEffect(() => {
-    let live = true
-    fetchHealth()
-      .then((h) => {
-        if (!live) return
-        setHealth(h)
-        setHealthFailed(false)
-      })
-      .catch(() => {
-        if (live) setHealthFailed(true)
-      })
-    return () => {
-      live = false
-    }
-  }, [])
+    if (!latestHealthRequest.current) void checkHealth()
+  }, [checkHealth])
 
   const onDemoDataChange = async () => {
     await refresh()
@@ -133,7 +127,11 @@ export function SettingsPage() {
               <LayoutsCard />
             </ProjectSettingsCard>
           </SettingsSection>
-          <SettingsSection id="demo-data" title="Demo Data" note="Only a manager can add or delete shared demo data.">
+          <SettingsSection
+            id="demo-data"
+            title="Demo Data"
+            note={persona !== 'manager' ? 'Only a manager can add or delete shared demo data.' : undefined}
+          >
             <DemoDataCard
               snapshot={snapshot}
               referenceDate={referenceDate}

@@ -64,6 +64,15 @@ export function BookingFilters({
     </div>
   )
   const active = view === 'active'
+  const stageValues = [!active && 'Closed', filter.stage !== 'all' && STAGE_LABELS[filter.stage]].filter(Boolean)
+  const riskFiltered = filter.risk !== 'all'
+  const waitingOnValues = [
+    active && holder !== null && HOLDERS[holder],
+    filter.stalledOnly && 'Stalled Only',
+    filter.unknownOnly && 'No Update 10+ Days'
+  ].filter(Boolean)
+  const stageFiltered = stageValues.length > 0
+  const waitingOnFiltered = waitingOnValues.length > 0
   const chip = (filtered: boolean) =>
     cn(SMALL_SECONDARY, 'border-v2-hairline', filtered && 'border-v2-data-lavender bg-v2-tint-lavender')
   const panel =
@@ -73,8 +82,8 @@ export function BookingFilters({
     <div data-tour="booking-filters" className="flex flex-wrap items-center gap-3">
       <Popover>
         <PopoverTrigger asChild>
-          <button type="button" className={chip(!active || filter.stage !== 'all')}>
-            Stage
+          <button type="button" className={chip(stageFiltered)} aria-pressed={stageFiltered}>
+            Stage{stageFiltered && `: ${stageValues.join(', ')}`}
           </button>
         </PopoverTrigger>
         <PopoverContent align="start" aria-label="Stage Filters" className={panel}>
@@ -120,8 +129,8 @@ export function BookingFilters({
       </Popover>
       <Popover>
         <PopoverTrigger asChild>
-          <button type="button" className={chip(filter.risk !== 'all')}>
-            Risk
+          <button type="button" className={chip(riskFiltered)} aria-pressed={riskFiltered}>
+            Risk{filter.risk !== 'all' && `: ${RISK_LABELS[filter.risk]}`}
           </button>
         </PopoverTrigger>
         <PopoverContent align="start" aria-label="Risk Filters" className={panel}>
@@ -137,11 +146,8 @@ export function BookingFilters({
       </Popover>
       <Popover>
         <PopoverTrigger asChild>
-          <button
-            type="button"
-            className={chip((active && holder !== null) || filter.stalledOnly || filter.unknownOnly)}
-          >
-            Waiting On
+          <button type="button" className={chip(waitingOnFiltered)} aria-pressed={waitingOnFiltered}>
+            Waiting On{waitingOnFiltered && `: ${waitingOnValues.join(', ')}`}
           </button>
         </PopoverTrigger>
         <PopoverContent align="start" aria-label="Waiting On Filters" className={panel}>

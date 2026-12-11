@@ -151,6 +151,10 @@ function AdminToday({ all }: { all: boolean }) {
     () => queueRows({ snapshot, cases, suggestions, riskFilter, ownerFilter }),
     [snapshot, cases, suggestions, riskFilter, ownerFilter]
   )
+  const items = useMemo(
+    () => (all ? [] : myQueueItems({ snapshot, cases, profile, suggestions })),
+    [all, snapshot, cases, profile, suggestions]
+  )
   const allStalled = useMemo(() => cases.filter((c) => c.stallReasons.length > 0), [cases])
   const assignedTasks = useMemo(() => assignedTasksFor(openTasks, profile), [openTasks, profile])
 
@@ -427,7 +431,6 @@ function AdminToday({ all }: { all: boolean }) {
     />
   )
   if (!all) {
-    const items = myQueueItems({ snapshot, cases, profile, suggestions })
     return (
       <>
         <RoleOverview

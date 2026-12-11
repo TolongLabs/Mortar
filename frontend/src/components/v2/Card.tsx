@@ -11,7 +11,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { cn } from '@/lib/utils'
 
 /** The opaque white card: hairline edge, card shadow, `radius/lg`. */
-export const CARD = 'rounded-v2-lg border border-v2-hairline bg-v2-surface shadow-v2-card'
+export const CARD = 'rounded-v2-lg bg-v2-surface shadow-v2-card'
 
 /**
  * A titled card. `meta` is the short chip after the title, `action` sits at the

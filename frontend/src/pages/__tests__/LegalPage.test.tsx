@@ -170,12 +170,13 @@ describe('LegalPage', () => {
     )
     expect(widths).toHaveLength(7)
     expect(widths.slice(0, 2)).toEqual([56, 124])
-    expect(widths[3]).toBe(188)
+    expect(widths[3]).toBe(164)
     expect(widths[4]).toBe(108)
     expect(widths[5]).toBe(168)
-    expect(widths[6]).toBe(112)
-    expect(widths[3] - 16).toBeGreaterThanOrEqual(172)
+    expect(widths[6]).toBe(136)
+    expect(widths[3] - 16).toBeGreaterThanOrEqual(148)
     expect(widths[5] - 16).toBeGreaterThanOrEqual(144)
+    expect(widths[6] - 20).toBeGreaterThanOrEqual(116)
     expect(parseInt(table.style.minWidth, 10)).toBeLessThanOrEqual(886)
   })
 
@@ -198,7 +199,7 @@ describe('LegalPage', () => {
       expect(table).toBeTruthy()
       const surface = table?.closest('[data-slot="table-container"]')?.parentElement
       expect(surface?.className).toContain('bg-v2-surface')
-      expect(surface?.className).toContain('border-v2-hairline')
+      expect(surface?.className).not.toContain('border-v2-hairline')
       expect(surface?.className).toContain('shadow-v2-card')
     }
   })

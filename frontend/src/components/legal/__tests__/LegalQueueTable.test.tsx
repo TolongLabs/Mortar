@@ -139,7 +139,7 @@ describe('LegalQueueTable', () => {
     expect(within(upcomingRow).queryByRole('button')).toBeNull()
 
     expect(screen.queryByRole('button', { name: /Record (Appointment|Signing)|Reschedule|More Actions/ })).toBeNull()
-    expect(within(missedRow).getAllByRole('cell')[4].textContent).toBe('')
+    expect(within(missedRow).getAllByRole('cell')[4].textContent).toBe('40 d')
     expect(within(upcomingRow).getAllByRole('cell')[4].textContent).toBe('20 d')
     const caseLink = within(missedRow).getByRole('link', { name: 'Open Booking BK-1001' })
     expect(caseLink.getAttribute('href')).toBe('/bookings/BK-1001')
