@@ -69,17 +69,18 @@ export function BookingsTable({
   return (
     <Table
       aria-label="Bookings"
-      className="min-w-[1032px] table-fixed text-[15px] text-v2-text [&_td]:px-2 [&_td]:py-3 [&_th]:px-2 [&_:is(td,th):first-child]:pl-4 [&_:is(td,th):last-child]:pr-4"
+      className="w-full min-w-[860px] table-fixed text-[15px] text-v2-text [&_td]:px-2 [&_td]:py-3 [&_th]:px-2 [&_:is(td,th):first-child]:pl-4 [&_:is(td,th):last-child]:pr-4"
     >
       <colgroup>
-        <col style={{ width: 56 }} />
-        <col style={{ width: 128 }} />
-        <col style={{ width: 226 }} />
-        <col style={{ width: 64 }} />
-        <col style={{ width: 166 }} />
-        <col style={{ width: 146 }} />
-        <col style={{ width: 136 }} />
+        {/* Fixed widths fit the 860 px the card has at 1280 wide; Buyer takes whatever is left. */}
+        <col style={{ width: 44 }} />
+        <col style={{ width: 112 }} />
         <col />
+        <col style={{ width: 56 }} />
+        <col style={{ width: 140 }} />
+        <col style={{ width: 132 }} />
+        <col style={{ width: 120 }} />
+        <col style={{ width: 116 }} />
       </colgroup>
       <thead className="text-left text-[12px] text-v2-text-muted [&_th]:h-10 [&_th]:bg-v2-surface-muted [&_th]:font-medium">
         <tr>
