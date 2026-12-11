@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { ballInCourt, type CaseSummary } from '@mortar/core'
 import type { Persona } from '@/lib/persona'
+import { Button } from '@/components/ui/button'
 import { SMALL_GHOST } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
 
@@ -36,9 +37,9 @@ export function CasePager({ id, previous, next }: { id: string; previous?: strin
         <Icon aria-hidden="true" className="size-4" />
       </Link>
     ) : (
-      <button type="button" disabled className={cn(SMALL_GHOST, 'size-8 px-0')} aria-label={label}>
+      <Button type="button" disabled variant="ghost" size="icon-sm" aria-label={label}>
         <Icon aria-hidden="true" className="size-4" />
-      </button>
+      </Button>
     )
 
   return (

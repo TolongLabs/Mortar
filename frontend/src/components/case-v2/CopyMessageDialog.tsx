@@ -13,7 +13,6 @@ import {
   DialogTrigger
 } from '@/components/ui/dialog'
 import { notify } from '@/components/ui/toastConfig'
-import { SMALL_GHOST } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
 
 const LANGUAGES = [
@@ -57,9 +56,9 @@ export function CopyMessageDialog({ booking, summary, applications }: FollowUpIn
       }}
     >
       <DialogTrigger asChild>
-        <button type="button" className={SMALL_GHOST}>
+        <Button type="button" variant="ghost" size="sm">
           Copy Message
-        </button>
+        </Button>
       </DialogTrigger>
       <DialogContent className="max-w-md rounded-v2-lg border-v2-hairline bg-v2-surface text-v2-text">
         <DialogHeader>
