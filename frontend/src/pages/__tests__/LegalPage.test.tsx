@@ -198,7 +198,7 @@ describe('LegalPage', () => {
       expect(table).toBeTruthy()
       const surface = table?.closest('[data-slot="table-container"]')?.parentElement
       expect(surface?.className).toContain('bg-v2-surface')
-      expect(surface?.className).toContain('border-v2-hairline')
+      expect(surface?.className).not.toContain('border-v2-hairline')
       expect(surface?.className).toContain('shadow-v2-card')
     }
   })

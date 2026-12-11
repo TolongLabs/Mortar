@@ -51,7 +51,10 @@ export function AppLayout({ children, minimalNav }: AppLayoutProps) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-v2-canvas font-v2-sans lg:flex-row lg:gap-4 lg:p-4">
+    <div
+      data-app-shell=""
+      className="flex h-dvh flex-col overflow-hidden bg-v2-canvas font-v2-sans lg:flex-row lg:gap-4 lg:p-4"
+    >
       <AppSidebar mobileOpen={mobileSidebarOpen} onMobileClose={() => setMobileSidebarOpen(false)} />
       {!desktop && <AppNav minimal={minimalNav} onMenuClick={() => setMobileSidebarOpen(true)} />}
       <TourProvider>
