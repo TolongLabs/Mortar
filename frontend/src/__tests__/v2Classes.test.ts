@@ -20,18 +20,22 @@ const PUBLIC = [
   'components/landing/'
 ]
 
+/**
+ * The Sales Chart's unit colours are one data palette shared with the 3D scene
+ * (`sales-chart/sceneColors.ts` reads the same `--status-*` variables), so the
+ * legend swatches keep those classes to match the units drawn in the scene.
+ */
+const UNIT_PALETTE = {
+  file: 'components/sales-chart/unitTone.tsx',
+  allowed: /bg-status-(?:info|positive|warning|danger|signed)\b/g
+}
+
 const PENDING: string[] = [
   'components/bookings/AddMessageForm.tsx',
   'components/bookings/ApplicationsCard.tsx',
-  'components/bookings/BookingJourney.tsx',
-  'components/bookings/BookingPipelineFlow.tsx',
   'components/bookings/CaseActionSheet.tsx',
-  'components/bookings/CaseDetails.tsx',
-  'components/bookings/CaseHeader.tsx',
   'components/bookings/CaseHistory.tsx',
-  'components/bookings/CaseViews.tsx',
   'components/bookings/EvidenceLog.tsx',
-  'components/bookings/LatestMessage.tsx',
   'components/bookings/MessagesPanel.tsx',
   'components/bookings/PlaybooksPanel.tsx',
   'components/bookings/RecordUpdateForm.tsx',
@@ -41,21 +45,11 @@ const PENDING: string[] = [
   'components/bookings/TaskCell.tsx',
   'components/bookings/TasksPanel.tsx',
   'components/bookings/WaitingOn.tsx',
-  'components/brain/AskPanel.tsx',
   'components/case/ProbabilityBar.tsx',
-  'components/charts/ChartTooltipContent.tsx',
   'components/documents/DocumentsList.tsx',
-  'components/forecast/ReportPane.tsx',
   'components/import/DirectTableImport.tsx',
   'components/import/SheetReview.tsx',
-  'components/import/UnitAutocompleteInput.tsx',
-  'components/manager/ManagerCard.tsx',
-  'components/sales-chart/interior/InteriorScene.tsx',
-  'components/sales-chart/SalesChartBuilding.tsx',
-  'components/sales-chart/unitTone.tsx',
-  'components/StatCard.tsx',
-  'components/ui/separator.tsx',
-  'pages/NotFoundPage.tsx'
+  'components/import/UnitAutocompleteInput.tsx'
 ]
 
 function sources(dir: string): string[] {
@@ -84,6 +78,7 @@ describe('v2 classes', () => {
       .flatMap((file) =>
         withoutComments(readFileSync(join(SRC, file), 'utf8'))
           .split('\n')
+          .map((line) => (file === UNIT_PALETTE.file ? line.replace(UNIT_PALETTE.allowed, '') : line))
           .filter((line) => V1.test(line))
           .map((line) => `${file}: ${line.trim().slice(0, 80)}`)
       )

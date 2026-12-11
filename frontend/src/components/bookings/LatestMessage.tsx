@@ -25,15 +25,15 @@ export function LatestMessage({ messages, onViewAll }: { messages: Message[]; on
         </div>
         {latest ? (
           <div className="flex flex-col gap-2">
-            <p className="text-[13px] leading-[18px] text-muted-foreground">
-              <span className="font-medium text-foreground">{latest.senderName}</span>
+            <p className="text-[13px] leading-[18px] text-v2-text-muted">
+              <span className="font-medium text-v2-text">{latest.senderName}</span>
               {' · '}
               {SENDER_ROLE_LABELS[latest.senderRole]} · {formatDateTime(latest.sentAt)}
             </p>
             <p className="whitespace-pre-wrap text-sm">{latest.body}</p>
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">No Messages Yet.</p>
+          <p className="text-sm text-v2-text-muted">No Messages Yet.</p>
         )}
       </CardContent>
     </Card>

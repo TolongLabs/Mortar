@@ -14,14 +14,14 @@ export function NotFoundPage() {
       {/* Error content */}
       <div className="relative animate-fade-in-up">
         <div className="mb-8 flex justify-center">
-          <div className="flex h-20 w-20 items-center justify-center rounded-md border border-border bg-card">
-            <FileQuestion className="h-10 w-10 text-muted-foreground" />
+          <div className="flex h-20 w-20 items-center justify-center rounded-v2-sm border border-v2-hairline bg-v2-surface">
+            <FileQuestion className="h-10 w-10 text-v2-text-muted" />
           </div>
         </div>
 
-        <h1 className="font-heading text-7xl font-bold tracking-tight text-foreground sm:text-8xl">404</h1>
-        <p className="mt-4 text-xl font-medium text-foreground">Page Not Found</p>
-        <p className="mt-2 max-w-md text-muted-foreground">
+        <h1 className="font-heading text-7xl font-bold tracking-tight text-v2-text sm:text-8xl">404</h1>
+        <p className="mt-4 text-xl font-medium text-v2-text">Page Not Found</p>
+        <p className="mt-2 max-w-md text-v2-text-secondary">
           The Page You Are Looking For Does Not Exist Or Has Been Moved. Let Us Get You Back On Track.
         </p>
 

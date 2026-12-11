@@ -108,7 +108,7 @@ export function BookingReference({ bookingId, unit }: Pick<InsightBooking, 'book
     <span className="inline-flex flex-col items-start gap-0.5 whitespace-nowrap text-[13px] leading-4">
       <Link
         to={`/bookings/${encodeURIComponent(bookingId)}`}
-        className="rounded-v2-xs font-mono font-medium text-v2-link underline-offset-4 outline-hidden hover:underline focus-visible:ring-2 focus-visible:ring-v2-focus"
+        className="rounded-v2-xs font-v2-mono font-medium text-v2-link underline-offset-4 outline-hidden hover:underline focus-visible:ring-2 focus-visible:ring-v2-focus"
       >
         {unit}
       </Link>
