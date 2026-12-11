@@ -653,7 +653,8 @@ html {
   scrollbar-gutter: stable;
 }
 
-/* The app shell never scrolls the window (its main pane does), so the reserved lane would only narrow the shell. */
+/* The app shell never scrolls the window (its main pane does, and reserves its own lane), so the window's lane would
+   only narrow the shell. */
 html:has([data-app-shell]) {
   scrollbar-gutter: auto;
 }
