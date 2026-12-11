@@ -144,7 +144,8 @@ describe('Sales Chart matched-units strip (A42)', () => {
   it('lists the matched units with their count and combined full booking price', async () => {
     renderPage('manager', PATCH, '/sales-chart?filter=release_review')
     const strip = await screen.findByRole('region', { name: 'Matched Units' })
-    expect(strip.textContent).toMatch(/2 Units Matched/i)
+    expect(within(strip).getByText('2')).toBeTruthy()
+    expect(within(strip).getByRole('heading', { name: 'Matched Units' })).toBeTruthy()
     expect(strip.textContent).toMatch(/full booking price/i)
     expect(strip.textContent).toMatch(COMBINED_1_17M)
     expect(within(strip).getByRole('button', { name: /A-03-01/ })).toBeTruthy()

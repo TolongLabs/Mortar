@@ -19,19 +19,17 @@ import {
   useMemo,
   useRef,
   useState,
-  type ReactNode,
   type RefObject
 } from 'react'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import type { ChartUnit } from '@mortar/core'
-import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { cn } from '@/lib/utils'
 import { modelKey, towerModel, type Box, type TowerModel, type Vec3 } from './towerModel'
 import { sceneColors, type SceneColors } from './sceneColors'
 import { siteModel, type SiteMaterial, type SiteModel } from './siteModel'
-import { BUILDING_OVERLAY_GLASS, ViewControls } from './ViewControls'
+import { Segmented, ViewControls } from './ViewControls'
 import { clampToBounds } from './panClamp'
 import { UnitTooltip, type TooltipAnchor } from './UnitTooltip'
 import type { PlanJson } from '@mortar/core'
@@ -77,9 +75,7 @@ type SalesChartBuildingProps = {
   onClearSelection?: () => void
   /** The renovation package on the selected unit's booking, if it has one: such a unit opens Renovated. */
   renovationPackageId?: string | null
-  railHidden: boolean
-  onToggleRail: () => void
-  unitCard?: ReactNode
+  expanded?: boolean
 }
 
 type Side = 'front' | 'back'
@@ -1158,37 +1154,6 @@ function Scene({
   )
 }
 
-function Segmented<T extends string | null>({
-  label,
-  options,
-  value,
-  onPick
-}: {
-  label: string
-  options: { id: T; label: string }[]
-  value: T
-  onPick: (id: T) => void
-}) {
-  return (
-    <div role="group" aria-label={label} className={cn('flex p-0.5', BUILDING_OVERLAY_GLASS)}>
-      {options.map((option) => (
-        <button
-          key={option.label}
-          type="button"
-          aria-pressed={value === option.id}
-          onClick={() => onPick(option.id)}
-          className={cn(
-            'h-7 min-w-8 rounded-sm px-2.5 text-xs font-medium outline-none transition-colors duration-[var(--motion-fast)] focus-visible:ring-2 focus-visible:ring-ring',
-            value === option.id ? 'bg-card text-foreground shadow-card' : 'text-muted-foreground hover:text-foreground'
-          )}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
-  )
-}
-
 export function SalesChartBuilding(props: SalesChartBuildingProps) {
   const model = useMemo(() => towerModel(props.units), [props.units])
   const site = useMemo(() => siteModel(model, props.projectName ?? 'The Project'), [model, props.projectName])
@@ -1199,14 +1164,16 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
   // Every click reframes, even on the preset already pressed.
   const [nonce, setNonce] = useState(0)
   const reframe = () => setNonce((n) => n + 1)
-  const blocks = [{ id: null, label: 'All' }, ...model.towers.map((t) => ({ id: t.block, label: `Block ${t.block}` }))]
+  const blocks = [
+    { id: null, label: 'All' },
+    ...model.towers.map((t) => ({ id: t.block, label: t.block, accessibleLabel: `Block ${t.block}` }))
+  ]
 
   const zoomRef = useRef<((factor: number) => void) | null>(null)
   const resumeRef = useRef<CameraState | null>(null)
   const [tooltip, setTooltip] = useState<HoveredTooltip | null>(null)
   const [pointerDown, setPointerDown] = useState(false)
   const pointerDownRef = useRef(false)
-  const isLg = useMediaQuery(LG_MEDIA_QUERY)
 
   useEffect(() => {
     const press = () => {
@@ -1405,7 +1372,7 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
     []
   )
   useEffect(() => {
-    if (!inside || leaving) return
+    if (!inside || leaving || props.expanded) return
     const onKey = (event: KeyboardEvent) => {
       // An open package list or case panel closes first; a key someone else already took is theirs.
       if (
@@ -1421,7 +1388,7 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [inside, leaving, back])
+  }, [inside, leaving, back, props.expanded])
   const interior: InteriorState | null = inside
     ? {
         inside,
@@ -1453,7 +1420,7 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
       </p>
       <div className="relative min-h-0 flex-1 w-full overflow-hidden">
         {inside ? null : (
-          <div className="absolute left-3 top-3 z-[1] flex flex-wrap gap-2">
+          <div className="absolute inset-x-4 top-14 z-[4] flex flex-wrap gap-2 @[530px]:left-[148px] @[530px]:right-24 @[530px]:top-4">
             <Segmented
               label="Frame the building"
               options={blocks}
@@ -1524,30 +1491,30 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
         {tooltip && !pointerDown && !inside && tooltip.unit.code !== selected ? (
           <UnitTooltip unit={tooltip.unit} anchor={tooltip.anchor} panel={tooltip.panel} />
         ) : null}
-        <ViewControls
-          onZoom={(factor) => zoomRef.current?.(factor)}
-          onReset={resetView}
-          railHidden={props.railHidden}
-          onToggleRail={props.onToggleRail}
-          showRailToggle={isLg && inside === null}
-        />
-        {props.unitCard}
+        <ViewControls onZoom={(factor) => zoomRef.current?.(factor)} onReset={resetView} expanded={props.expanded} />
         {inside && tier === 'desktop' ? (
           <Suspense fallback={null}>
-            <InteriorChrome
-              plan={inside.plan}
-              active={preset.id}
-              onPreset={(id) => setPreset((p) => ({ id, n: p.n + 1 }))}
-              onBack={back}
-              renovation={renovation}
-              variant="glass"
-            />
+            <div
+              className={cn(
+                'pointer-events-none absolute inset-0 z-[2] [&>*]:pointer-events-auto [&>button]:rounded-full [&_[aria-label=Rooms]]:rounded-full [&_[aria-label=Rooms]_button]:rounded-full',
+                props.expanded && '@[760px]:right-[calc(var(--sales-rail)+1rem)]'
+              )}
+            >
+              <InteriorChrome
+                plan={inside.plan}
+                active={preset.id}
+                onPreset={(id) => setPreset((p) => ({ id, n: p.n + 1 }))}
+                onBack={back}
+                renovation={renovation}
+                variant="glass"
+              />
+            </div>
           </Suspense>
         ) : null}
       </div>
       {inside && tier === 'phone' ? (
         <Suspense fallback={null}>
-          <div className="shrink-0 border-t border-border bg-card p-3">
+          <div className="shrink-0 border-t border-v2-hairline bg-v2-surface p-3">
             <InteriorChrome
               plan={inside.plan}
               active={preset.id}

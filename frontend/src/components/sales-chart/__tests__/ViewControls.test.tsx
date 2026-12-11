@@ -1,27 +1,27 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
-import { ViewControls } from '@/components/sales-chart/ViewControls'
+import { ChartActions, ViewControls } from '@/components/sales-chart/ViewControls'
 
 function Harness({
-  initialRailHidden = false,
-  showRailToggle = true,
+  initialExpanded = false,
+  showChartActions = true,
   onZoom,
   onReset,
-  onToggleRail
+  onToggleExpanded
 }: {
-  initialRailHidden?: boolean
-  showRailToggle?: boolean
+  initialExpanded?: boolean
+  showChartActions?: boolean
   onZoom?: (factor: number) => void
   onReset?: () => void
-  onToggleRail?: () => void
+  onToggleExpanded?: () => void
 }) {
-  const [railHidden, setRailHidden] = useState(initialRailHidden)
+  const [expanded, setExpanded] = useState(initialExpanded)
   const [zoom, setZoom] = useState(1)
   return (
     <div>
       <span data-testid="camera-zoom">{zoom}</span>
-      <span data-testid="rail-state">{railHidden ? 'hidden' : 'shown'}</span>
+      <span data-testid="expanded-state">{expanded ? 'expanded' : 'collapsed'}</span>
       <ViewControls
         onZoom={(factor) => {
           setZoom((z) => z * factor)
@@ -31,13 +31,19 @@ function Harness({
           setZoom(1)
           onReset?.()
         }}
-        railHidden={railHidden}
-        onToggleRail={() => {
-          setRailHidden((hidden) => !hidden)
-          onToggleRail?.()
-        }}
-        showRailToggle={showRailToggle}
+        expanded={expanded}
       />
+      {showChartActions && (
+        <ChartActions
+          expanded={expanded}
+          onToggleExpanded={() => {
+            setExpanded((current) => !current)
+            onToggleExpanded?.()
+          }}
+        >
+          <p>Use The Grid To Move Between Units</p>
+        </ChartActions>
+      )}
     </div>
   )
 }
@@ -67,48 +73,42 @@ describe('ViewControls', () => {
     expect(screen.getByTestId('camera-zoom').textContent).toBe('1')
   })
 
-  it('toggles between Hide Panel and Show Panel and calls onToggleRail', () => {
-    const onToggleRail = vi.fn()
-    render(<Harness onToggleRail={onToggleRail} />)
-    const hideButton = screen.getByRole('button', { name: 'Hide Panel' })
-    expect(hideButton).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Show Panel' })).toBeNull()
-    fireEvent.click(hideButton)
-    expect(onToggleRail).toHaveBeenCalledTimes(1)
-    expect(screen.getByTestId('rail-state').textContent).toBe('hidden')
-    const showButton = screen.getByRole('button', { name: 'Show Panel' })
-    expect(showButton).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Hide Panel' })).toBeNull()
-    fireEvent.click(showButton)
-    expect(onToggleRail).toHaveBeenCalledTimes(2)
-    expect(screen.getByTestId('rail-state').textContent).toBe('shown')
+  it('toggles between Expand and Collapse and calls onToggleExpanded', () => {
+    const onToggleExpanded = vi.fn()
+    render(<Harness onToggleExpanded={onToggleExpanded} />)
+    const expandButton = screen.getByRole('button', { name: 'Expand' })
+    expect(expandButton).toBeTruthy()
+    expect(expandButton.getAttribute('aria-keyshortcuts')).toBe('F')
+    expect(screen.queryByRole('button', { name: 'Collapse' })).toBeNull()
+    fireEvent.click(expandButton)
+    expect(onToggleExpanded).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('expanded-state').textContent).toBe('expanded')
+    const collapseButton = screen.getByRole('button', { name: 'Collapse' })
+    expect(collapseButton).toBeTruthy()
+    expect(collapseButton.getAttribute('aria-keyshortcuts')).toBe('Escape')
+    expect(screen.queryByRole('button', { name: 'Expand' })).toBeNull()
+    fireEvent.click(collapseButton)
+    expect(onToggleExpanded).toHaveBeenCalledTimes(2)
+    expect(screen.getByTestId('expanded-state').textContent).toBe('collapsed')
   })
 
-  it('omits the panel toggle button when showRailToggle is false', () => {
-    const { rerender } = render(<Harness showRailToggle={false} initialRailHidden={false} />)
+  it('renders only zoom and reset when the chart actions are absent', () => {
+    const { rerender } = render(<Harness showChartActions={false} initialExpanded={false} />)
     expect(screen.getByRole('button', { name: 'Zoom In' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Zoom Out' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Reset View' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Hide Panel' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Show Panel' })).toBeNull()
-    rerender(
-      <ViewControls
-        onZoom={() => {}}
-        onReset={() => {}}
-        railHidden={true}
-        onToggleRail={() => {}}
-        showRailToggle={false}
-      />
-    )
-    expect(screen.queryByRole('button', { name: 'Show Panel' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Hide Panel' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Expand' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Collapse' })).toBeNull()
+    rerender(<ViewControls onZoom={() => {}} onReset={() => {}} expanded={true} />)
+    expect(screen.queryByRole('button', { name: 'Collapse' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Expand' })).toBeNull()
   })
 
   it('never renders an aria-modal dialog or locks the document behind a modal', () => {
     render(<Harness />)
     fireEvent.click(screen.getByRole('button', { name: 'Zoom In' }))
     fireEvent.click(screen.getByRole('button', { name: 'Reset View' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Hide Panel' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Expand' }))
     expect(document.querySelector('[aria-modal]')).toBeNull()
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(document.body.style.overflow).toBe('')
@@ -117,7 +117,7 @@ describe('ViewControls', () => {
   it('uses glass styling and avoids native title tooltips on every button', () => {
     render(<Harness />)
     const buttons = screen.getAllByRole('button')
-    expect(buttons).toHaveLength(4)
+    expect(buttons).toHaveLength(5)
     for (const button of buttons) {
       expect(button.getAttribute('title')).toBeNull()
       expect(button.className).toContain('backdrop-blur-md')
