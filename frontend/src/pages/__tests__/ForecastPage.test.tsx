@@ -69,6 +69,12 @@ const DEMO: Dataset = {
 
 vi.mock('@/components/ui/toastConfig', () => ({ notify: { success: vi.fn(), error: vi.fn() } }))
 
+const api = vi.hoisted(() => ({
+  fetchHealth: vi.fn(async () => ({ ok: true, channelSummary: false })),
+  sendWeeklySummary: vi.fn(async (): Promise<{ sent: true } | { sent: false; error: string }> => ({ sent: true }))
+}))
+vi.mock('@/lib/api', () => api)
+
 let current: Snapshot | null = SNAP
 let currentError: string | null = null
 let refreshCalls = 0
@@ -460,5 +466,42 @@ describe('ForecastPage', () => {
     expect(screen.getByText('Could Not Load Your Bookings')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Try Again' }))
     expect(refreshCalls).toBe(1)
+  })
+
+  describe('Send Weekly Summary', () => {
+    beforeEach(() => {
+      vi.clearAllMocks()
+    })
+
+    it('stays hidden when the server has no team channel', async () => {
+      current = snapshot(DEMO)
+      api.fetchHealth.mockResolvedValueOnce({ ok: true, channelSummary: false })
+      renderPage('manager')
+      await waitFor(() => expect(api.fetchHealth).toHaveBeenCalled())
+      expect(screen.queryByRole('button', { name: 'Send Weekly Summary' })).toBeNull()
+    })
+
+    it('sends to the channel and confirms when the server reports sent', async () => {
+      current = snapshot(DEMO)
+      api.fetchHealth.mockResolvedValueOnce({ ok: true, channelSummary: true })
+      api.sendWeeklySummary.mockResolvedValueOnce({ sent: true })
+      renderPage('manager')
+      fireEvent.click(await screen.findByRole('button', { name: 'Send Weekly Summary' }))
+      await waitFor(() => expect(notify.success).toHaveBeenCalledWith('Weekly summary sent to the team channel.'))
+      expect(api.sendWeeklySummary).toHaveBeenCalledOnce()
+    })
+
+    it("shows the server's error when the channel refuses", async () => {
+      current = snapshot(DEMO)
+      api.fetchHealth.mockResolvedValueOnce({ ok: true, channelSummary: true })
+      api.sendWeeklySummary.mockResolvedValueOnce({
+        sent: false,
+        error: 'The team channel did not accept the message.'
+      })
+      renderPage('manager')
+      fireEvent.click(await screen.findByRole('button', { name: 'Send Weekly Summary' }))
+      await waitFor(() => expect(notify.error).toHaveBeenCalledWith('The team channel did not accept the message.'))
+      expect(notify.success).not.toHaveBeenCalledWith('Weekly summary sent to the team channel.')
+    })
   })
 })

@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ChevronDown } from 'lucide-react'
 import {
@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { notify } from '@/components/ui/toastConfig'
 import { CARD } from '@/components/v2/Card'
 import { HeroCard } from '@/components/v2/HeroCard'
+import { fetchHealth, sendWeeklySummary } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ForecastReports } from '../ForecastReports'
 import { ForecastRate } from './ForecastRate'
@@ -52,6 +53,31 @@ export function ManagerForecast({ data, children }: { data: ForecastData | null;
     }
   }
 
+  // Send Weekly Summary shows only when the server has a team channel set up.
+  const [channel, setChannel] = useState(false)
+  const [sending, setSending] = useState(false)
+  useEffect(() => {
+    let current = true
+    fetchHealth()
+      .then((health) => current && setChannel(health.channelSummary === true))
+      .catch(() => current && setChannel(false))
+    return () => {
+      current = false
+    }
+  }, [])
+  const sendSummary = async () => {
+    setSending(true)
+    try {
+      const result = await sendWeeklySummary()
+      if (result.sent) notify.success('Weekly summary sent to the team channel.')
+      else notify.error(result.error)
+    } catch (error) {
+      notify.error(error instanceof Error ? error.message : 'Could not send the weekly summary. Try again.')
+    } finally {
+      setSending(false)
+    }
+  }
+
   return (
     <div className="@container mx-auto flex w-full max-w-[1600px] flex-col gap-8 px-2 pt-2 pb-12 font-v2-sans text-v2-text">
       <HeroCard
@@ -68,6 +94,11 @@ export function ManagerForecast({ data, children }: { data: ForecastData | null;
             : []
         }
         action={data ? { label: 'Copy Weekly Summary', onClick: () => void copySummary() } : undefined}
+        secondaryAction={
+          data && channel
+            ? { label: 'Send Weekly Summary', onClick: () => void sendSummary(), disabled: sending }
+            : undefined
+        }
         className="@max-3xl:h-auto @max-3xl:min-h-[200px] @max-3xl:pt-14 @max-3xl:pb-5 @max-3xl:[&>div:last-child]:relative @max-3xl:[&>div:last-child]:inset-auto @max-3xl:[&>div:last-child]:mx-5 @max-3xl:[&>div:last-child]:flex-col @max-3xl:[&>div:last-child]:items-start @max-3xl:[&>div:last-child]:gap-3 @max-3xl:[&>div:last-child>div]:flex-wrap @max-3xl:[&_h1]:text-[48px] @max-3xl:[&_h1]:leading-[52px]"
       />
       {children}

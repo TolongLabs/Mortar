@@ -104,9 +104,14 @@ export interface Health {
   aiProvider?: { name: 'gemini' | 'openai-compatible'; model: string } | null
   /** Stored `jev_answers` rows; `null` when the database is unreachable. */
   jevAnswers: number | null
+  /** Whether a team channel is set up for Send Weekly Summary. */
+  channelSummary?: boolean
 }
 
 export const fetchHealth = () => request<Health>('/api/health')
+
+/** Posts the weekly summary to the team channel (Manager only). */
+export const sendWeeklySummary = () => post<{ sent: true } | { sent: false; error: string }>('/api/admin/summary/send')
 
 export const fetchProjectSettings = () => request<{ settings: ProjectSettings }>('/api/settings')
 export const saveProjectSettings = (settings: ProjectSettings) =>
