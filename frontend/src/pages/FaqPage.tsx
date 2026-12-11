@@ -11,7 +11,7 @@ const FAQS: { question: string; answer: string[] }[] = [
     question: 'What Is Mortar?',
     answer: [
       'Mortar is an internal operations tool for a Malaysian property developer. It tracks every unit booking from the paid deposit to a signed Sale & Purchase Agreement (SPA).',
-      'Bookings stall quietly, a rejected loan, a missing payslip, a buyer gone quiet, while the unit sits off the market. Mortar keeps one shared booking record and surfaces every stall for a person to chase. This is a prototype: everything in it runs on simulated data.'
+      'Bookings stall quietly, a rejected loan, a missing payslip, a buyer gone quiet, while the unit sits off the market. Mortar keeps one shared booking record and surfaces every stall for a person to chase.'
     ]
   },
   {
@@ -20,12 +20,6 @@ const FAQS: { question: string; answer: string[] }[] = [
       'Four staff roles, chosen as named demo profiles on the sign-in page or switched in the header. Each persona sees only its own pages. Sales Admin: Today (home), Sales Chart, Bookings, Add Bookings, Forecast, Settings. Loan Admin: Bookings (home), Today, Sales Chart, Forecast, Settings. Legal Admin: Legal (home), Today, Sales Chart, Bookings, Forecast, Settings. Manager: Today (home), Team, Sales Chart, Bookings, Legal, Add Bookings, Forecast, Settings. Switching persona in the top bar opens that persona’s home.',
       'Today lists stalled bookings, with the ones awaiting a person’s review first; each card names the blocker, the one next step and who owns it. A sales admin sees only the bookings they took; loan and legal admins see only cases currently assigned to them or with an open task assigned to them; and the Manager sees everything.',
       'The Bookings page’s strip, Who Holds Each Booking, filters the table by Buyer, Bank, Solicitor, Signed or Us. Clicking any booking opens a case panel where you can record what happened.'
-    ]
-  },
-  {
-    question: 'Is The Data Real?',
-    answer: [
-      'No. Every booking, buyer, banker, bank and law firm is invented, and every screen carries a Simulated Data badge with its seed and as-of date. A seeded generator produces the bookings, calibrated on public Malaysian figures, Bank Negara Malaysia loan tables, REHDA survey results, and an anonymous practitioner survey of eight industry respondents. Nothing shown is a real person, a real file or a real result.'
     ]
   },
   {
@@ -60,7 +54,7 @@ const FAQS: { question: string; answer: string[] }[] = [
   {
     question: 'Where Does The Data Come From, And How Is It Refreshed?',
     answer: [
-      'In this prototype, from the seeded simulation: no files are loaded. Add Bookings is the placeholder for the real intake: the bookings spreadsheet the team already exports, refreshed whenever a new export lands. Today is a daily tool, so a daily refresh is the working assumption.',
+      'In this prototype, no files are loaded. Add Bookings is the placeholder for the real intake: the bookings spreadsheet the team already exports, refreshed whenever a new export lands. Today is a daily tool, so a daily refresh is the working assumption.',
       'For the demo, Settings can add the example dataset to an empty account or remove it again. Removing it wipes every example booking and everything on it; the bookings you created yourself stay.'
     ]
   },
@@ -68,13 +62,13 @@ const FAQS: { question: string; answer: string[] }[] = [
     question: 'How Does The Forecast Work?',
     answer: [
       'It counts signed SPAs, not bookings. A booking is a promise; only a signed SPA, with 10% of the price due on signing, makes the unit sold. The headline is expected signings within 30 days of booking, with a range around it.',
-      'Each live booking gets a chance of signing from how resolved bookings at the same stage actually converted, and the chances add up to the headline. The accuracy check under How This Is Counted runs the same method 30 days back and sets what it expected beside what happened, including where it was over-confident. It runs on simulated history, so it tests the method, not how the business behaves.'
+      'Each live booking gets a chance of signing from how resolved bookings at the same stage actually converted, and the chances add up to the headline. The accuracy check under How This Is Counted runs the same method 30 days back and sets what it expected beside what happened, including where it was over-confident. It has not been measured on real bookings, so it tests the method, not how the business behaves.'
     ]
   },
   {
     question: 'Why Is There No Real Sign-In?',
     answer: [
-      'Because there is nothing to protect: the prototype holds only synthetic data. The sign-in page is theatre: the email and password fields are disabled, you pick a named demo profile with a signed server session, and Sign In As Guest drops you on that role’s home page. Real accounts and single sign-on are on the production roadmap.'
+      'Because this is a prototype. The sign-in page is theatre: the email and password fields are disabled, you pick a named demo profile with a signed server session, and Sign In As Guest drops you on that role’s home page. Real accounts and single sign-on are on the production roadmap.'
     ]
   }
 ]
@@ -90,8 +84,7 @@ export function FaqPage() {
           </p>
           <h1 className="text-2xl font-semibold tracking-[-0.02em] text-foreground">Frequently Asked Questions</h1>
           <p className="text-muted-foreground">
-            What Mortar Is, Who It Is For, And How To Read It. Every Answer Describes The Prototype, Which Runs On
-            Simulated Data.
+            What Mortar Is, Who It Is For, And How To Read It. Every Answer Describes The Prototype.
           </p>
         </div>
         <div className="mt-10 flex flex-col divide-y divide-border border-y border-border">

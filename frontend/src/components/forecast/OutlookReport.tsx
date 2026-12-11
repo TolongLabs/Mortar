@@ -75,7 +75,7 @@ function AccuracyCheck({ accuracy, reach }: { accuracy: Backtest | null; reach: 
           ))}
         </TableBody>
       </Table>
-      <p className="text-[13px]">Simulated history; not measured on real bookings.</p>
+      <p className="text-[13px]">Not measured on real bookings.</p>
     </div>
   )
 }

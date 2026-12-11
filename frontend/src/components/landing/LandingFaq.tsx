@@ -16,13 +16,7 @@ const QUESTIONS: { q: string; a: string[] }[] = [
     q: 'What Is Mortar?',
     a: [
       'Mortar is an internal operations tool for a property developer’s sales, loan and finance staff. It tracks every unit booking from the booking fee to the Sale & Purchase Agreement: the point where a unit is actually sold.',
-      'Bookings stall quietly, a rejected loan, a missing payslip, a buyer gone quiet, while the unit sits off the market. Mortar keeps one shared case record and surfaces every stall for a person to chase. This is a prototype: everything in it runs on simulated data.'
-    ]
-  },
-  {
-    q: 'Is The Data Real?',
-    a: [
-      'No. Every booking, buyer, banker, bank and law firm is invented, and every screen carries a Simulated Data badge with its seed and as-of date. A seeded generator produces the cases, calibrated on public Malaysian figures and an anonymous practitioner survey of five industry respondents.'
+      'Bookings stall quietly, a rejected loan, a missing payslip, a buyer gone quiet, while the unit sits off the market. Mortar keeps one shared case record and surfaces every stall for a person to chase.'
     ]
   },
   {
