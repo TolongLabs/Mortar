@@ -7,7 +7,8 @@ import { OWNER_ROLE_LABELS } from '@/components/case/OwnerBadge'
 import { STAGE_LABELS } from '@/components/case/StagePill'
 import { nextStepFor } from '@/components/case/nextStep'
 import { NEXT_ACTION_LABELS, ownerName } from '@/components/chase/chase'
-import { CARD, SMALL_GHOST, SMALL_SECONDARY, StatusPill, type V2Tone } from '@/components/v2/Card'
+import { Button } from '@/components/ui/button'
+import { CARD, StatusPill, type V2Tone } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
 import { STATE_LABELS } from './salesChart'
 import type { UnitOverview } from './unitOverview'
@@ -105,14 +106,16 @@ export function UnitCard({
       </div>
 
       {showClose && (
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon-sm"
           onClick={onClose}
           aria-label="Close"
-          className={cn(SMALL_GHOST, 'absolute right-3 top-3 size-8 p-0')}
+          className="absolute right-3 top-3"
         >
           <X aria-hidden="true" className="size-4" />
-        </button>
+        </Button>
       )}
 
       {(!inDrawer || overview.kind !== 'case') && <p className="text-[12px] text-v2-text-muted">{overview.location}</p>}
@@ -157,19 +160,20 @@ export function UnitCard({
               )}
             </dd>
           </dl>
-          <button type="button" className={SMALL_SECONDARY} onClick={onOpenCase}>
+          <Button type="button" variant="secondary" size="sm" onClick={onOpenCase}>
             Open Case
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className={SMALL_GHOST}
+            variant="ghost"
+            size="sm"
             onClick={() =>
               askMortarAI(`What should I know about unit ${overview.code}, booking ${overview.bookingId}?`)
             }
           >
             <Sparkles aria-hidden="true" className="size-4" />
             Ask Mortar AI About This Unit
-          </button>
+          </Button>
         </>
       ) : overview.kind === 'held' ? (
         <p className="text-v2-text-secondary">{`Held By ${overview.heldBy}’s Desk`}</p>

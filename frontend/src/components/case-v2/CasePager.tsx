@@ -1,7 +1,9 @@
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { ballInCourt, type CaseSummary } from '@mortar/core'
 import type { Persona } from '@/lib/persona'
+import { Button } from '@/components/ui/button'
 import { SMALL_GHOST } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
 
@@ -26,6 +28,38 @@ export function caseNeighbors(cases: CaseSummary[], current: CaseSummary, person
 }
 
 export function CasePager({ id, previous, next }: { id: string; previous?: string; next?: string }) {
+  const anchorRef = useRef<HTMLDivElement>(null)
+  const [visible, setVisible] = useState(false)
+
+  useEffect(() => {
+    const page = anchorRef.current?.parentElement
+    if (!page) return
+
+    let scrollContainer: HTMLElement | null = page
+    while (scrollContainer && !['auto', 'scroll'].includes(getComputedStyle(scrollContainer).overflowY)) {
+      scrollContainer = scrollContainer.parentElement
+    }
+
+    const scrollTarget = scrollContainer ?? window
+    const scrollElement = scrollContainer ?? document.scrollingElement ?? document.documentElement
+    const update = () => {
+      const scrolled = scrollElement.scrollTop > 24
+      setVisible(scrolled || scrollElement.scrollHeight <= scrollElement.clientHeight)
+    }
+
+    update()
+    scrollTarget.addEventListener('scroll', update, { passive: true })
+    window.addEventListener('resize', update)
+    const resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null
+    resizeObserver?.observe(scrollElement)
+    if (page !== scrollElement) resizeObserver?.observe(page)
+    return () => {
+      scrollTarget.removeEventListener('scroll', update)
+      window.removeEventListener('resize', update)
+      resizeObserver?.disconnect()
+    }
+  }, [])
+
   const controls = [
     { label: 'Previous Case', id: previous, icon: ChevronLeft },
     { label: 'Next Case', id: next, icon: ChevronRight }
@@ -36,14 +70,25 @@ export function CasePager({ id, previous, next }: { id: string; previous?: strin
         <Icon aria-hidden="true" className="size-4" />
       </Link>
     ) : (
-      <button type="button" disabled className={cn(SMALL_GHOST, 'size-8 px-0')} aria-label={label}>
+      <Button type="button" disabled variant="ghost" size="icon-sm" aria-label={label}>
         <Icon aria-hidden="true" className="size-4" />
-      </button>
+      </Button>
     )
 
   return (
-    <nav aria-label="Case Pager" className="pointer-events-none sticky bottom-4 z-20 mt-auto flex justify-center py-2">
-      <div className="pointer-events-auto inline-flex h-10 max-w-full items-center gap-1.5 rounded-full border border-v2-glass-edge bg-v2-glass-float px-2 text-[13px] text-v2-text shadow-v2-overlay backdrop-blur-md">
+    <div ref={anchorRef} className="pointer-events-none sticky bottom-4 z-20 mt-auto flex justify-center py-2">
+      <nav
+        aria-label="Case Pager"
+        aria-hidden={visible ? undefined : true}
+        inert={!visible}
+        className={cn(
+          'inline-flex h-10 max-w-full items-center gap-1.5 rounded-full border border-v2-glass-edge bg-v2-glass-float px-2 text-[13px] text-v2-text shadow-v2-overlay backdrop-blur-md',
+          'motion-safe:transition-[opacity,transform,translate] motion-safe:duration-[var(--motion-base)] motion-safe:ease-[var(--ease-out)] motion-reduce:transition-none! motion-reduce:translate-y-0',
+          visible
+            ? 'pointer-events-auto opacity-100 motion-safe:translate-y-0'
+            : 'pointer-events-none opacity-0 motion-safe:translate-y-2'
+        )}
+      >
         {arrow(controls[0]!)}
         <Link
           to="/bookings"
@@ -58,7 +103,7 @@ export function CasePager({ id, previous, next }: { id: string; previous?: strin
           {id}
         </span>
         {arrow(controls[1]!)}
-      </div>
-    </nav>
+      </nav>
+    </div>
   )
 }

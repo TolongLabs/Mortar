@@ -22,6 +22,7 @@ import { CasePager, caseNeighbors } from '@/components/case-v2/CasePager'
 import { CaseTimeline } from '@/components/case-v2/CaseTimeline'
 import { NextStepCard, type CaseHolder } from '@/components/case-v2/NextStepCard'
 import { StageTracker } from '@/components/case-v2/StageTracker'
+import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { RefreshErrorBanner } from '@/components/ui/RefreshErrorBanner'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -216,9 +217,9 @@ function CaseContent({
         />
         <div className="flex justify-end px-2 pt-2 sm:px-6">
           <AddMenu bookingId={id} persona={persona} align="end">
-            <button ref={addUpdate} type="button" data-tour="case-message" className={SMALL_SECONDARY}>
+            <Button ref={addUpdate} type="button" data-tour="case-message" variant="secondary" size="sm">
               <Plus aria-hidden="true" className="size-4" /> Add Update
-            </button>
+            </Button>
           </AddMenu>
         </div>
       </header>
@@ -413,9 +414,9 @@ function CasePageState({
                 <p className="text-sm text-v2-text-secondary">
                   Messages and updates did not arrive. You can try again.
                 </p>
-                <button type="button" className={SMALL_SECONDARY} onClick={() => void onRetry()}>
+                <Button type="button" variant="secondary" size="sm" onClick={() => void onRetry()}>
                   Try Again
-                </button>
+                </Button>
               </>
             ) : (
               <>

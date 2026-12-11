@@ -42,13 +42,14 @@ export function SortHeader<K extends string>({
         size="sm"
         onClick={() => onSort(columnKey)}
         className={cn(
-          'h-auto p-0 inline-flex items-center gap-1 rounded-sm text-[11px] font-semibold uppercase tracking-[0.08em] hover:bg-transparent [&_svg]:size-3',
-          active ? 'text-foreground' : 'text-muted-foreground',
+          'h-auto gap-1 rounded-v2-xs p-0 font-v2-sans text-xs font-medium hover:bg-transparent hover:text-v2-text [&_svg]:size-3.5',
+          'outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-v2-focus',
+          active ? 'text-v2-text' : 'text-v2-text-muted',
           className?.includes('text-right') && 'flex-row-reverse'
         )}
       >
         {label}
-        <Icon aria-hidden="true" className="size-3 shrink-0" />
+        <Icon aria-hidden="true" className="size-3.5 shrink-0" />
       </Button>
     </TableHead>
   )

@@ -6,7 +6,7 @@
  * sheet dropped again, so the sheet stays the team's record.
  */
 
-import { FileWarning, Info } from 'lucide-react'
+import { Info } from 'lucide-react'
 import { SHEET_FIELD_LABELS, type SheetReading, type SheetRow } from '@mortar/core'
 import { formatDate, formatRm } from '@/components/case/format'
 import { Button } from '@/components/ui/button'
@@ -61,7 +61,6 @@ export function SheetReview({
   if (sheet.headerLine === null) {
     return (
       <EmptyState
-        icon={FileWarning}
         title="No Header Row Found"
         description="Put The Column Names (Unit, Buyer Name, IC Number And So On) In The First Row, Then Drop The Sheet Again."
       />
@@ -89,7 +88,6 @@ export function SheetReview({
   if (sheet.rows.length === 0) {
     return (
       <EmptyState
-        icon={FileWarning}
         title="No Bookings Under The Header"
         description={`Row ${sheet.headerLine} Holds The Column Names, But No Row Below It Has A Booking.`}
       />

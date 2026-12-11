@@ -4,9 +4,10 @@ import { fetchHealth, type Health } from '@/lib/api'
 import { usePersona } from '@/lib/persona'
 import { useProjectSettings } from '@/lib/projectSettings'
 import { formatDate } from '@/components/case/format'
-import { CARD, SMALL_SECONDARY, StatusPill } from '@/components/v2/Card'
+import { CARD, StatusPill } from '@/components/v2/Card'
 import { HeroCard } from '@/components/v2/HeroCard'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Button } from '@/components/ui/button'
 import { DemoDataCard } from '@/components/settings/DemoDataCard'
 import { ProjectSettingsCard } from '@/components/settings/ProjectSettingsCard'
 import { LayoutsCard } from '@/components/settings/LayoutsCard'
@@ -99,13 +100,15 @@ export function SettingsPage() {
         <div className="px-2 sm:px-6">
           <div className={`${CARD} flex flex-col items-center gap-3 p-6`} role="alert">
             <h2 className="text-[17px] font-medium">Settings Could Not Load</h2>
-            <button
+            <Button
               type="button"
-              className={`${SMALL_SECONDARY} motion-reduce:transition-none motion-reduce:active:scale-100`}
+              variant="secondary"
+              size="sm"
+              className="motion-reduce:transition-none motion-reduce:active:scale-100"
               onClick={() => void refresh()}
             >
               Try Again
-            </button>
+            </Button>
           </div>
         </div>
       ) : loading && !snapshot ? (

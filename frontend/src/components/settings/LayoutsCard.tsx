@@ -24,15 +24,14 @@ import {
 import { usePersona } from '@/lib/persona'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { SMALL_GHOST, SMALL_SECONDARY, StatusPill } from '@/components/v2/Card'
+import { StatusPill } from '@/components/v2/Card'
 import { notify } from '@/components/ui/toastConfig'
 import { clearUnitLayoutCache } from '@/components/sales-chart/interior/layoutLookup'
 
 const LABEL = 'text-xs leading-4 text-v2-text-secondary'
 const FIELD =
   'h-10 min-w-0 rounded-v2-sm border-v2-hairline bg-v2-surface-muted text-[15px] focus:border-v2-focus focus:ring-v2-focus disabled:border-v2-hairline disabled:bg-v2-surface-muted disabled:text-v2-text-muted motion-reduce:transition-none'
-const SECONDARY = `${SMALL_SECONDARY} motion-reduce:transition-none motion-reduce:active:scale-100`
-const GHOST = `${SMALL_GHOST} motion-reduce:transition-none motion-reduce:active:scale-100`
+const MOTION = 'motion-reduce:transition-none motion-reduce:active:scale-100'
 
 /** The server names what is missing and what was found; say it once, in order, with the next step. */
 function plainFailure(message: string): string {
@@ -173,15 +172,17 @@ export function LayoutsCard() {
                   )}
                   <StatusPill tone={plan ? 'positive' : 'neutral'}>{plan ? 'DXF Ready' : 'No Plan'}</StatusPill>
                   {canEdit && (
-                    <button
+                    <Button
                       type="button"
-                      className={SECONDARY}
+                      variant="secondary"
+                      size="sm"
+                      className={MOTION}
                       disabled={locked}
                       onClick={() => choose(name)}
                       aria-label={`${plan ? 'Replace' : 'Upload'} DXF for layout ${name}`}
                     >
                       {plan ? 'Replace' : 'Upload DXF'}
-                    </button>
+                    </Button>
                   )}
                 </div>
               </li>
@@ -223,9 +224,15 @@ export function LayoutsCard() {
                   className={FIELD}
                   maxLength={40}
                 />
-                <button type="button" className={`${SECONDARY} shrink-0 whitespace-nowrap`} onClick={addLayout}>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className={`${MOTION} shrink-0 whitespace-nowrap`}
+                  onClick={addLayout}
+                >
                   <Plus aria-hidden="true" className="size-4" /> Add Layout
-                </button>
+                </Button>
               </div>
             </div>
             {failure && (
@@ -235,12 +242,18 @@ export function LayoutsCard() {
                   {plainFailure(failure.message)}
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  <button type="button" className={SECONDARY} onClick={() => choose(target.current)}>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className={MOTION}
+                    onClick={() => choose(target.current)}
+                  >
                     Choose Another File
-                  </button>
-                  <button type="button" className={GHOST} onClick={() => setShowRule(true)}>
+                  </Button>
+                  <Button type="button" variant="ghost" size="sm" className={MOTION} onClick={() => setShowRule(true)}>
                     See Layer Rule
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
@@ -288,7 +301,7 @@ export function LayoutsCard() {
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className={`${GHOST} px-0`}
+                    className={MOTION}
                     aria-label={`Remove Range ${i + 1}`}
                     onClick={() => {
                       setRules((current) => current.filter((_, j) => j !== i))
@@ -303,26 +316,35 @@ export function LayoutsCard() {
               {rules.length > 0 && <p className="text-xs text-v2-text-muted">Enter unit numbers like 01 or 03A.</p>}
             </div>
             <div className="flex gap-2">
-              <button
+              <Button
                 type="button"
-                className={SECONDARY}
+                variant="secondary"
+                size="sm"
+                className={MOTION}
                 onClick={() => {
                   setRules((current) => [...current, { block: '', from: '01', to: '01', layout: names[0] ?? '' }])
                   setDirty(true)
                 }}
               >
                 <Plus aria-hidden="true" className="size-4" /> Add A Range
-              </button>
-              <button type="button" className={SECONDARY} disabled={!dirty} onClick={() => void save()}>
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className={MOTION}
+                disabled={!dirty}
+                onClick={() => void save()}
+              >
                 Save Ranges
-              </button>
+              </Button>
             </div>
 
             <p className="mt-2 text-sm font-medium">Site Plan (Optional)</p>
             <button
               type="button"
               onClick={() => choose('site-plan')}
-              className="rounded-v2-sm border border-dashed border-v2-strong p-3 text-left text-[13px] text-v2-text-secondary hover:bg-v2-hover focus-visible:outline-2 focus-visible:outline-v2-focus disabled:text-v2-text-muted"
+              className="rounded-v2-sm border border-dashed border-v2-strong p-3 text-left text-[13px] text-v2-text-secondary hover:bg-v2-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-v2-focus disabled:text-v2-text-muted"
             >
               Choose Site Plan DXF
             </button>
@@ -354,7 +376,7 @@ export function LayoutsCard() {
           </dl>
           <DialogFooter>
             <DialogClose asChild>
-              <Button type="button" variant="secondary" className={SECONDARY}>
+              <Button type="button" variant="secondary" size="sm" className={MOTION}>
                 Close
               </Button>
             </DialogClose>

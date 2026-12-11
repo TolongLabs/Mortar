@@ -9,7 +9,8 @@ import {
   SENDER_ROLE_LABELS
 } from '@/components/bookings/labels'
 import { formatDate } from '@/components/case/format'
-import { SMALL_GHOST, SMALL_SECONDARY, StatusPill, WidgetCard } from '@/components/v2/Card'
+import { Button } from '@/components/ui/button'
+import { StatusPill, WidgetCard } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
 
 type MessageEntry = {
@@ -83,9 +84,9 @@ function MessageRow({ entry, review }: { entry: MessageEntry; review: ReviewProp
         {extraction?.event.value === 'no_update' && <span>No Case Update In This Message.</span>}
         {!extraction && <span>Mortar AI Has Not Checked This Message Yet.</span>}
         {!entry.hasReading && (
-          <button type="button" className={cn(SMALL_GHOST, 'h-auto px-1 py-0.5')} disabled={pending} onClick={askAgain}>
+          <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={askAgain}>
             {asking ? 'Asking Mortar AI…' : extraction ? 'Ask Mortar AI Again' : 'Ask Mortar AI'}
-          </button>
+          </Button>
         )}
       </div>
     </TimelineEntry>
@@ -115,16 +116,17 @@ function ReadingRow({
         {EXTRACTED_EVENT_LABELS[extraction.event.value]}
         {extraction.document.value !== 'none' ? ` · ${DOCUMENT_LABELS[extraction.document.value]}` : ''}
       </p>
-      <button
+      <Button
         type="button"
         id={readingId}
-        className={cn(SMALL_GHOST, 'h-7 px-2')}
+        variant="ghost"
+        size="sm"
         aria-expanded={open}
         aria-controls={`${readingId}-detail`}
         onClick={onToggle}
       >
         {canReview ? 'Review Reading' : 'Reading Details'}
-      </button>
+      </Button>
       <div id={`${readingId}-detail`} hidden={!open}>
         {open && (
           <>
@@ -142,9 +144,9 @@ function ReadingRow({
               pending={pending}
               onReview={onReview}
             />
-            <button type="button" className={SMALL_GHOST} disabled={pending} onClick={askAgain}>
+            <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={askAgain}>
               {asking ? 'Asking Mortar AI…' : 'Ask Mortar AI Again'}
-            </button>
+            </Button>
           </>
         )}
       </div>
@@ -236,9 +238,9 @@ export function CaseTimeline({
         index={3}
         action={
           events.length > 0 && (
-            <button type="button" className={SMALL_GHOST} onClick={onHistory} aria-haspopup="dialog">
+            <Button type="button" variant="ghost" size="sm" onClick={onHistory} aria-haspopup="dialog">
               View History
-            </button>
+            </Button>
           )
         }
       >
@@ -296,19 +298,19 @@ export function CaseTimeline({
                 : 'Record an update or paste a message to start the timeline.'}
             </p>
             {unavailable ? (
-              <button type="button" className={SMALL_SECONDARY} onClick={onRetry}>
+              <Button type="button" variant="secondary" size="sm" onClick={onRetry}>
                 Try Again
-              </button>
+              </Button>
             ) : (
               <div className="flex flex-wrap justify-center gap-2">
                 {onRecord && (
-                  <button type="button" className={SMALL_SECONDARY} onClick={onRecord}>
+                  <Button type="button" variant="secondary" size="sm" onClick={onRecord}>
                     Record An Update
-                  </button>
+                  </Button>
                 )}
-                <button type="button" className={SMALL_GHOST} onClick={onPaste}>
+                <Button type="button" variant="ghost" size="sm" onClick={onPaste}>
                   Paste A Message
-                </button>
+                </Button>
               </div>
             )}
           </div>

@@ -15,7 +15,10 @@ import { blockerIcon, documentStepLabel } from '@/components/chase/chase'
 import { headlineBlocker } from '@/components/chase/today'
 import { ClockPill, RowBlocker, RowDetails, RowIdentity, WorklistRow, daysTitle } from '@/components/chase/worklist'
 import { DESK_OF_PERSONA, RoleLabel } from '@/components/people/RoleLabel'
+import { Button } from '@/components/ui/button'
 import { overdueBy, type OverdueCase } from './managerQueue'
+
+const LINK_AFTER = 'relative after:absolute after:-inset-y-[3px] after:inset-x-0'
 
 export function ManagerCard({
   item,
@@ -98,13 +101,9 @@ export function ManagerCard({
                   {recipient ? `Waiting On ${recipient.name}` : 'No One On The Team'}
                 </span>
                 <span className="text-muted-foreground">{`${late} ${unit} Beyond The Expected Wait`}</span>
-                <button
-                  type="button"
-                  onClick={onInspect}
-                  className="relative rounded-sm font-medium text-foreground underline underline-offset-4 outline-none after:absolute after:-inset-y-[3px] after:inset-x-0 hover:text-link focus-visible:ring-2 focus-visible:ring-ring"
-                >
+                <Button type="button" variant="link" onClick={onInspect} className={LINK_AFTER}>
                   Open Case
-                </button>
+                </Button>
               </div>
             }
           />

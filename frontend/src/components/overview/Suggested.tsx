@@ -13,7 +13,8 @@ import { DOCUMENT_LABELS, EXTRACTED_EVENT_LABELS } from '@/components/bookings/l
 import { documentStepLabel } from '@/components/chase/chase'
 import { matchesSuggestedTask } from '@/components/chase/today'
 import type { CaseNextStep, NextStep } from '@/components/case/nextStep'
-import { SMALL_GHOST, SMALL_SECONDARY, SuggestionCard } from '@/components/v2/Card'
+import { SMALL_SECONDARY, SuggestionCard } from '@/components/v2/Card'
+import { Button } from '@/components/ui/button'
 import { ApiError, reviewEvent } from '@/lib/api'
 import { notify } from '@/components/ui/toastConfig'
 import type { OverdueCase } from '@/components/manager/managerQueue'
@@ -55,12 +56,12 @@ export function ManagerSuggested({
       }
       actions={
         <>
-          <button type="button" className={SMALL_SECONDARY} disabled={busy} onClick={() => void send()}>
+          <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={() => void send()}>
             Send Follow-Up
-          </button>
-          <button type="button" className={SMALL_GHOST} disabled={busy} onClick={dismiss}>
+          </Button>
+          <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={dismiss}>
             Dismiss
-          </button>
+          </Button>
         </>
       }
     />
@@ -184,9 +185,9 @@ export function OverviewSuggested({
               <Link className={SMALL_SECONDARY} to={`/bookings/${reading.event.bookingId}?view=messages`}>
                 Review Reading
               </Link>
-              <button type="button" className={SMALL_GHOST} disabled={busy} onClick={dismissReading}>
+              <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={dismissReading}>
                 Dismiss
-              </button>
+              </Button>
             </>
           }
         />
@@ -195,12 +196,13 @@ export function OverviewSuggested({
           suggestion={`${documentStepLabel(suggestion.step.label, suggestion.step.document)} for ${suggestion.booking.unit}, ${suggestion.booking.buyer.name}.`}
           actions={
             <>
-              <button type="button" className={SMALL_SECONDARY} disabled={busy} onClick={confirmSuggestion}>
+              <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={confirmSuggestion}>
                 Confirm
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                className={SMALL_GHOST}
+                variant="ghost"
+                size="sm"
                 disabled={busy}
                 onClick={() => {
                   setFailure(null)
@@ -208,7 +210,7 @@ export function OverviewSuggested({
                 }}
               >
                 Dismiss
-              </button>
+              </Button>
             </>
           }
         />

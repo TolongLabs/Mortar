@@ -9,6 +9,17 @@ import { ReportTable, ReportTableTabs, assignedToColumn, unitColumn, valueColumn
 
 const VALUE_SORT = 'Highest Value First'
 
+// At 1280 a date may take two lines, but only before the year.
+function YearBreak({ date }: { date: string }) {
+  const space = date.lastIndexOf(' ')
+  return (
+    <>
+      <span className="whitespace-nowrap">{date.slice(0, space)}</span>
+      {date.slice(space)}
+    </>
+  )
+}
+
 function LostTables({ exits, secondBank }: Pick<ForecastInsights, 'exits' | 'secondBank'>) {
   const reviews = [...secondBank.followUp].sort((a, b) => b.priceRm - a.priceRm)
   const retries = [...secondBank.rows].sort((a, b) => b.priceRm - a.priceRm)
@@ -26,12 +37,9 @@ function LostTables({ exits, secondBank }: Pick<ForecastInsights, 'exits' | 'sec
               rows={exits.rows}
               columns={[
                 unitColumn,
-                {
-                  label: 'Outcome',
-                  cell: ({ outcome }) => <StatusPill tone="neutral">{STAGE_LABELS[outcome]}</StatusPill>
-                },
-                { label: 'Cause', cell: ({ cause }) => <span className="block max-w-32 truncate">{cause}</span> },
-                { label: 'Exit Date', cell: ({ closedOn }) => formatDate(closedOn) },
+                { label: 'Outcome', cell: ({ outcome }) => STAGE_LABELS[outcome] },
+                { label: 'Cause', cell: ({ cause }) => <span className="line-clamp-2">{cause}</span> },
+                { label: 'Exit Date', cell: ({ closedOn }) => <YearBreak date={formatDate(closedOn)} /> },
                 { label: 'Days', numeric: true, cell: ({ daysToExit }) => daysToExit },
                 valueColumn
               ]}
@@ -52,7 +60,7 @@ function LostTables({ exits, secondBank }: Pick<ForecastInsights, 'exits' | 'sec
                 { label: 'Stage', cell: ({ stage }) => STAGE_LABELS[stage] },
                 {
                   label: 'Waiting For',
-                  cell: ({ waitingFor }) => <span className="block max-w-48 truncate">{waitingFor || '\u2014'}</span>
+                  cell: ({ waitingFor }) => <span className="line-clamp-2">{waitingFor || '\u2014'}</span>
                 },
                 assignedToColumn,
                 valueColumn

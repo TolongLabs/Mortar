@@ -39,7 +39,7 @@ export function BackToTop({ target }: { target: RefObject<HTMLElement | null> })
   return (
     <button
       type="button"
-      className="land-top"
+      className="land-top outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
       onClick={toTop}
       aria-label="Back To Top"
       aria-hidden={!show}

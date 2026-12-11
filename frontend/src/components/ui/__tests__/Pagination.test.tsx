@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
-import { Pagination, usePagination } from '../Pagination'
+import { describe, expect, it, vi } from 'vitest'
+import { getPageSlots, Pagination, usePagination } from '../Pagination'
 
 function Harness({ rows }: { rows: number[] }) {
   const { pageRows, pagination } = usePagination(rows)
@@ -20,6 +20,26 @@ function Harness({ rows }: { rows: number[] }) {
 }
 
 const rows = (n: number) => Array.from({ length: n }, (_, i) => i + 1)
+
+describe('Pagination page slots', () => {
+  it.each([
+    { page: 1, pageCount: 10, slots: [1, 2, 3, '...', 10] },
+    { page: 5, pageCount: 10, slots: [1, '...', 4, 5, 6, '...', 10] },
+    { page: 10, pageCount: 10, slots: [1, '...', 8, 9, 10] },
+    { page: 4, pageCount: 7, slots: [1, 2, 3, 4, 5, 6, 7] }
+  ])('shows the expected slots for page $page of $pageCount', ({ page, pageCount, slots }) => {
+    expect(getPageSlots(page, pageCount)).toEqual(slots)
+
+    const { container } = render(
+      <Pagination total={pageCount * 15} page={page} pageCount={pageCount} pageSize={15} onPageChange={vi.fn()} />
+    )
+    const renderedSlots = Array.from(container.querySelectorAll('button, span[aria-hidden="true"]')).slice(1, -1)
+
+    expect(renderedSlots.map((slot) => slot.textContent)).toEqual(slots.map(String))
+    expect(screen.queryByRole('button', { name: '...' })).toBeNull()
+    expect(screen.getByRole('button', { name: String(page) }).getAttribute('aria-current')).toBe('page')
+  })
+})
 
 describe('usePagination + Pagination', () => {
   it('pages a 30-row list 15 at a time with no rows-per-page control', () => {

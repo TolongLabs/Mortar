@@ -6,7 +6,8 @@ import { documentStepLabel } from '@/components/chase/chase'
 import type { useWaitingOnTask } from '@/components/bookings/WaitingOn'
 import { DESK_OF_PERSONA, DESK_OF_ROLE } from '@/components/people/RoleLabel'
 import { RoleBadge } from '@/components/people/StaffIdentity'
-import { CARD, SMALL_GHOST, SMALL_SECONDARY, StatusPill, SuggestionCard } from '@/components/v2/Card'
+import { Button } from '@/components/ui/button'
+import { CARD, StatusPill, SuggestionCard } from '@/components/v2/Card'
 import { usePersona } from '@/lib/persona'
 import { cn } from '@/lib/utils'
 import { PersonInitials, StaffAvatar } from './AssignedTeam'
@@ -44,28 +45,35 @@ export function NextStepCard({
     <>
       <div className="flex flex-wrap items-center gap-2">
         {!next.waitingOnNobody && (
-          <button
+          <Button
             type="button"
-            className={SMALL_SECONDARY}
+            variant="secondary"
+            size="sm"
             onClick={task.addDefault}
             disabled={task.added || task.adding !== null}
           >
             {task.primaryLabel}
-          </button>
+          </Button>
         )}
         <div role="group" aria-label="Secondary Actions" className="flex flex-wrap gap-1">
           {!next.waitingOnNobody && task.addAlternative && (
-            <button type="button" className={SMALL_GHOST} onClick={task.addAlternative} disabled={task.adding !== null}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={task.addAlternative}
+              disabled={task.adding !== null}
+            >
               {task.addingAlternative ? 'Adding…' : 'Use This Action'}
-            </button>
+            </Button>
           )}
-          <button type="button" className={SMALL_GHOST} onClick={onGuidance} aria-haspopup="dialog">
+          <Button type="button" variant="ghost" size="sm" onClick={onGuidance} aria-haspopup="dialog">
             What To Do <ChevronDown aria-hidden="true" className="size-4" />
-          </button>
+          </Button>
           {onRecord && (
-            <button type="button" className={SMALL_GHOST} onClick={onRecord} aria-haspopup="dialog">
+            <Button type="button" variant="ghost" size="sm" onClick={onRecord} aria-haspopup="dialog">
               Record An Update
-            </button>
+            </Button>
           )}
           <CopyMessageDialog booking={booking} summary={summary} applications={applications} />
         </div>

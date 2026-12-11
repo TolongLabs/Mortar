@@ -705,16 +705,19 @@ h3 {
   letter-spacing: -0.015em;
 }
 
-/* FOCUS RING: 2px --ring outline at a 2px offset, keyboard focus only, no glow. */
-button:focus-visible,
-[role='button']:focus-visible,
-a:focus-visible,
-input:focus-visible,
-textarea:focus-visible,
-select:focus-visible,
-[tabindex]:not([tabindex='-1']):focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
+/* FOCUS RING: the v2 border/focus colour, a 2px outline at a 2px offset, keyboard focus only, no glow. In the base
+   layer, so a component's own focus style (a field's focus border, `outline-none`) wins over it. */
+@layer base {
+  button:focus-visible,
+  [role='button']:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible,
+  [tabindex]:not([tabindex='-1']):focus-visible {
+    outline: 2px solid var(--v2-focus);
+    outline-offset: 2px;
+  }
 }
 
 /* Tailwind 4 gives a bare `border` utility currentColor, so every card and hairline would draw in ink. Default it to

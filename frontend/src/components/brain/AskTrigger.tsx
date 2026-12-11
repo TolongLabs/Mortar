@@ -13,6 +13,7 @@ import { useMatch } from 'react-router-dom'
 import { Sparkles } from 'lucide-react'
 import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { Button } from '@/components/ui/button'
 import { usePersonaSafe } from '@/lib/persona'
 import { AskPanel } from './AskPanel'
 import { ASK_EVENT, type AskRequest } from './askBus'
@@ -64,14 +65,16 @@ export function AskTrigger({ children }: { children?: ReactElement } = {}) {
           <Tooltip>
             <TooltipTrigger asChild>
               <DialogTrigger asChild>
-                <button
+                <Button
                   data-tour="ask-mortar"
                   type="button"
                   aria-label="Ask Mortar AI"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                  variant="ghost"
+                  size="icon"
+                  className="shrink-0"
                 >
                   <Sparkles className="h-5 w-5" />
-                </button>
+                </Button>
               </DialogTrigger>
             </TooltipTrigger>
             <TooltipContent>Ask Mortar AI</TooltipContent>

@@ -58,7 +58,7 @@ export function FindBooking({
       >
         <DialogTitle className="text-[17px] font-medium leading-6 tracking-[-0.01em]">{title}</DialogTitle>
         <DialogDescription className="sr-only">Search by unit, booking ID or buyer.</DialogDescription>
-        <label className="flex h-9 items-center gap-2 rounded-v2-sm bg-v2-hover px-3">
+        <label className="flex h-9 items-center gap-2 rounded-v2-sm bg-v2-hover px-3 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-v2-focus has-[input:focus-visible]:outline-solid">
           <Search aria-hidden="true" className="size-3.5 text-v2-text-muted" />
           <input
             autoFocus

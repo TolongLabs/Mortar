@@ -1,0 +1,131 @@
+// Keyboard-only new-user walk of the Guided Tour for every demo profile.
+// Usage: node scripts/demo/tour-walk.mjs <base-url>
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { TOUR_STEPS as STEPS } from '../../frontend/src/tour/tourSteps.ts'
+
+function loadChromium() {
+  const dir = process.env.DEMO_DIR || join(tmpdir(), 'mortar-demo')
+  try {
+    return createRequire(join(dir, 'package.json'))('playwright').chromium
+  } catch {
+    return createRequire(import.meta.url)('playwright').chromium
+  }
+}
+const chromium = loadChromium()
+
+if (!process.argv[2]) {
+  console.error('Usage: node scripts/demo/tour-walk.mjs <base-url>')
+  process.exit(2)
+}
+const base = new URL(process.argv[2]).origin
+const PROFILES = {
+  'sales-nurul-aina': 'sales-admin',
+  'loan-tan-mei-ling': 'loan-admin',
+  'legal-admin': 'legal-admin',
+  manager: 'manager'
+}
+const VIEWPORTS = [
+  [1440, 900],
+  [1280, 720]
+]
+const results = []
+const b = await chromium.launch()
+
+async function tabTo(page, name, max = 80) {
+  for (let n = 0; n < max; n++) {
+    const label = await page.evaluate(() => {
+      const { document } = globalThis
+      const el = document.activeElement
+      return el?.getAttribute('aria-label') || el?.textContent?.trim() || ''
+    })
+    if (label === name) return true
+    await page.keyboard.press('Tab')
+  }
+  return false
+}
+
+for (const [profile, persona] of Object.entries(PROFILES)) {
+  for (const [w, h] of VIEWPORTS) {
+    const ctx = await b.newContext({ viewport: { width: w, height: h } })
+    const page = await ctx.newPage()
+    let errors = []
+    page.on('console', (m) => m.type() === 'error' && errors.push(m.text().slice(0, 160)))
+    page.on('pageerror', (e) => errors.push(String(e).slice(0, 160)))
+    const run = { profile, viewport: `${w}x${h}`, steps: [], problems: [] }
+    results.push(run)
+    try {
+      await page.request.post(`${base}/api/session`, { data: { profileId: profile } })
+      await page.goto(`${base}/sign-in`)
+      await page.evaluate((id) => {
+        localStorage.clear()
+        localStorage.setItem('mortar.profile', id)
+      }, profile)
+      await page.goto(`${base}/chase`)
+      await page.waitForLoadState('networkidle')
+      await page.locator('body').click({ position: { x: 1, y: 1 } })
+      if (!(await tabTo(page, 'Take A Guided Tour'))) throw new Error('Take A Guided Tour not reachable by Tab')
+      await page.keyboard.press('Enter')
+      await page.getByRole('dialog', { name: 'Take A Guided Tour?' }).waitFor()
+      if (!(await tabTo(page, 'Start Tour', 20))) throw new Error('Start Tour not reachable by Tab')
+      await page.keyboard.press('Enter')
+      const expected = STEPS[persona]
+      for (const [i, step] of expected.entries()) {
+        errors = []
+        await page.waitForTimeout(1200)
+        const s = await page.evaluate(({ target, caption }) => {
+          const { document, innerHeight, innerWidth, location } = globalThis
+          const t = document.querySelector(target)
+          const ring = document.querySelector('[data-tour-overlay][aria-hidden="true"]')
+          const card = document.querySelector('section[data-tour-overlay]')
+          const tr = t?.getBoundingClientRect()
+          const rr = ring?.getBoundingClientRect()
+          const onScreen =
+            !!tr &&
+            tr.width > 0 &&
+            tr.height > 0 &&
+            tr.top < innerHeight &&
+            tr.bottom > 0 &&
+            tr.left < innerWidth &&
+            tr.right > 0
+          const lit =
+            !!tr &&
+            !!rr &&
+            rr.left <= tr.left + 1 &&
+            rr.top <= tr.top + 1 &&
+            rr.right >= tr.right - 1 &&
+            rr.bottom >= tr.bottom - 1
+          const text = card?.innerText.replace(/\s+/g, ' ') ?? ''
+          return {
+            path: location.pathname,
+            found: !!t,
+            onScreen,
+            lit,
+            captionOk: text.includes(caption),
+            card: text.slice(0, 120)
+          }
+        }, step)
+        const row = { n: i + 1, label: step.label, ...s, errors: [...errors] }
+        run.steps.push(row)
+        const optional = step.target === '[data-tour="legal-no-appointment"]' && !s.found
+        if (!optional && !(s.found && s.onScreen && s.lit))
+          run.problems.push(
+            `step ${i + 1} ${step.label}: target found=${s.found} onScreen=${s.onScreen} lit=${s.lit} at ${s.path}`
+          )
+        if (!s.captionOk) run.problems.push(`step ${i + 1} ${step.label}: caption mismatch, card reads "${s.card}"`)
+        if (errors.length) run.problems.push(`step ${i + 1} ${step.label}: console ${errors.join(' | ')}`)
+        await page.keyboard.press('ArrowRight')
+      }
+    } catch (e) {
+      run.problems.push(`aborted: ${e.message.split('\n')[0]}`)
+    }
+    await ctx.close()
+  }
+}
+await b.close()
+for (const r of results) {
+  console.log(`${r.problems.length ? 'FAIL' : 'PASS'} ${r.profile} ${r.viewport}: ${r.steps.length} steps`)
+  for (const p of r.problems) console.log(`   - ${p}`)
+}
+process.exitCode = results.some((r) => r.problems.length) ? 1 : 0

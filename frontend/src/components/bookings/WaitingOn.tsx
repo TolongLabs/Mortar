@@ -82,7 +82,7 @@ export function WaitingOnCell({
         }
       }}
       aria-label={`Quick View ${unit}: Waiting On ${label}${ball.stalled ? `, No Update For ${formatDaysLong(daysSinceEvidence)}` : ''}`}
-      className="-mx-1 inline-flex items-center rounded-sm px-1 py-0.5 transition-colors duration-[var(--motion-fast)] hover:bg-accent"
+      className="-mx-1 inline-flex items-center rounded-sm px-1 py-0.5 transition-colors duration-[var(--motion-fast)] hover:bg-accent outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
     >
       {content}
     </button>
