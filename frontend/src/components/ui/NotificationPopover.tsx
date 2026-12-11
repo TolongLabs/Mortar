@@ -113,7 +113,7 @@ export function NotificationPopover() {
                   className="min-w-0 flex-1 rounded-v2-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-v2-focus"
                 >
                   <span className="flex items-baseline justify-between gap-3">
-                    <span className="text-[15px] font-medium leading-[22px] tracking-[-0.005em] text-v2-text">
+                    <span className="min-w-0 text-[15px] font-medium leading-[22px] tracking-[-0.005em] text-v2-text [overflow-wrap:anywhere]">
                       {!notification.read && <span className="sr-only">Unread · </span>}
                       {notification.title}
                     </span>

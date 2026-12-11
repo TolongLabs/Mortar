@@ -13,7 +13,7 @@ const FILLS: Record<StatusPillTone, string> = {
   positive: 'bg-v2-positive-fg',
   warning: 'bg-v2-warning-fg',
   danger: 'bg-v2-danger-fg',
-  signed: 'bg-v2-signed-fg'
+  signed: 'bg-v2-signed-bg'
 }
 
 export function ProbabilityBar({

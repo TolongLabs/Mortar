@@ -1,5 +1,4 @@
 import { DEMO_PROFILES, HORIZON_DAYS, type CohortResult, type ForecastInsights, type TeamSummary } from '@mortar/core'
-import { useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { formatDate, formatRm, formatRmCompact, STAGE_LABELS } from '@/components/case'
 import { addDays } from '@/components/forecast/forecast'
@@ -11,35 +10,10 @@ import { ChartTip } from '@/components/v2/ChartTip'
 import { WidgetCard } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
 import { WidgetLink } from './Overview'
+import { useFitRows } from './useFitRows'
 
 const shortDate = (date: string) => formatDate(date).replace(/ \d{4}$/, '')
 const EMPTY_FIGURE = '·'
-
-/**
- * How many list rows of `rowPx` (with `gapPx` between them) fit the box the
- * ref measures, so a widget on the never-scrolling Overview shows fewer rows
- * instead of spilling (#395). With `minColPx` it also counts tile columns.
- * Before layout, and where nothing is measured (jsdom), every row shows.
- */
-function useFitRows(max: number, rowPx: number, gapPx: number, minColPx?: number) {
-  const ref = useRef<HTMLDivElement>(null)
-  const [count, setCount] = useState(max)
-  useLayoutEffect(() => {
-    const box = ref.current
-    if (!box) return
-    const fit = () => {
-      if (!box.clientHeight) return setCount(max)
-      const rows = Math.max(1, Math.floor((box.clientHeight + gapPx) / (rowPx + gapPx)))
-      const cols = minColPx ? Math.max(1, Math.floor((box.clientWidth + gapPx) / (minColPx + gapPx))) : 1
-      setCount(Math.min(max, rows * cols))
-    }
-    const observer = new ResizeObserver(fit)
-    observer.observe(box)
-    fit()
-    return () => observer.disconnect()
-  }, [max, rowPx, gapPx, minColPx])
-  return [ref, count] as const
-}
 
 /** The link a widget shows when it had to leave rows out. */
 function viewAll(to: string, shown: number, total: number) {
@@ -80,8 +54,8 @@ export function SigningWeeks({
       ) : insights.forecast.support !== 'supported' ? (
         <WidgetNote>There aren’t enough past signings for an estimate.</WidgetNote>
       ) : (
-        <ul className="flex h-full min-h-0 items-stretch justify-around gap-2 text-center text-[12px] tabular-nums">
-          {weeks.map(({ date, expected }) => (
+        <ul className="@container/chart flex h-full min-h-0 items-stretch justify-around gap-2 text-center text-[12px] tabular-nums">
+          {weeks.map(({ date, expected }, index) => (
             <li key={date} className="flex min-w-0 flex-1 flex-col items-center gap-1">
               <span className="font-medium">{expected.toFixed(1)}</span>
               <div className="flex min-h-0 flex-1 items-end" aria-hidden="true">
@@ -93,7 +67,15 @@ export function SigningWeeks({
                   style={{ height: peak ? `${(expected / peak) * 100}%` : 0 }}
                 />
               </div>
-              <span className="whitespace-nowrap text-v2-text-muted">{shortDate(date)}</span>
+              <span
+                // A narrow chart labels every other week, so the dates never run into each other.
+                className={cn(
+                  'whitespace-nowrap text-v2-text-muted',
+                  index % 2 === 1 && '@max-[320px]/chart:invisible'
+                )}
+              >
+                {shortDate(date)}
+              </span>
             </li>
           ))}
         </ul>
@@ -322,7 +304,7 @@ export function SpaRate({ result }: { result: CohortResult }) {
         <span className="self-center pr-1 text-[clamp(28px,12cqw,40px)] leading-none tracking-[-0.04em] tabular-nums [grid-area:rate] @[300px]:self-end">
           {result.rate === null ? EMPTY_FIGURE : `${Math.round(100 * result.rate)}%`}
         </span>
-        <div className="flex w-0 min-w-full flex-col self-start [grid-area:text] @max-[299px]:sr-only @[440px]:self-center">
+        <div className="flex w-0 min-w-full flex-col self-start [grid-area:text] @max-[299px]:sr-only @max-[299px]:min-w-0 @[440px]:self-center">
           <p className="text-[11px] leading-[14px] text-v2-text-secondary @[440px]:truncate @[440px]:text-[13px] @[440px]:leading-[18px] @[440px]:font-medium @[440px]:text-v2-text">
             Verified signed by day 30
           </p>
