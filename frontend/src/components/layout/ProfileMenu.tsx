@@ -83,6 +83,7 @@ export function ProfileMenu({ compact = false }: { compact?: boolean }) {
         <DropdownMenuTrigger asChild>
           <button
             type="button"
+            data-tour="profile-menu"
             aria-label={`${who(profile)}. ${open ? 'Close' : 'Open'} profile menu${hasUnread ? ', New notifications' : ''}`}
             className={cn(
               'flex h-10 shrink-0 items-center gap-3 rounded-v2-sm text-left outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-v2-focus focus-visible:ring-offset-2 focus-visible:ring-offset-v2-sidebar',

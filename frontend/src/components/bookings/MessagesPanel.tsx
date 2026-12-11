@@ -210,7 +210,7 @@ export function ProposalBlock({
   const bank = proposal ? proposalBank(proposal, applications) : undefined
   const askDate = proposal?.kind === 'spa_appointment_set' && proposal.status !== 'confirmed'
   return (
-    <div className="mt-2 rounded-v2-md bg-v2-tint-lavender p-4 font-v2-sans">
+    <div data-tour="case-ai-suggests" className="mt-2 rounded-v2-md bg-v2-tint-lavender p-4 font-v2-sans">
       <span className="flex items-center gap-1.5 text-[12px] font-medium leading-4 text-v2-link">
         <Sparkles aria-hidden="true" className="size-4" />
         Mortar AI Suggests

@@ -103,6 +103,7 @@ export function UploadDocumentPage() {
             />
           ) : (
             <section
+              data-tour="upload-drop"
               aria-labelledby="upload-drop-title"
               onDragOver={(e) => {
                 e.preventDefault()

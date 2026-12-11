@@ -104,7 +104,10 @@ export function ForecastReports({
   }
 
   return (
-    <div className="mt-4 grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[232px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
+    <div
+      data-tour="forecast-reports"
+      className="mt-4 grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[232px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]"
+    >
       <nav aria-label="Reports" className="flex min-h-0 flex-col gap-3 font-v2-sans lg:overflow-y-auto">
         <div className={cn(REPORT_CARD, 'shrink-0 divide-y divide-v2-hairline overflow-hidden')}>
           {REPORT_IDS.map((id, index) => {

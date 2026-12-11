@@ -56,7 +56,7 @@ export function CopyMessageDialog({ booking, summary, applications }: FollowUpIn
       }}
     >
       <DialogTrigger asChild>
-        <Button type="button" variant="ghost" size="sm">
+        <Button type="button" variant="ghost" size="sm" data-tour="case-copy-message">
           Copy Message
         </Button>
       </DialogTrigger>
