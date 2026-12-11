@@ -144,7 +144,8 @@ function OutlookTables({ outlook, appointments }: Pick<ForecastInsights, 'outloo
                       'No Estimate'
                     ) : (
                       <span className="flex items-center justify-between gap-2">
-                        <span className="w-16 shrink-0">
+                        {/* The bar gives way below 1400 px so every column fits the card at 1280. */}
+                        <span className="hidden w-16 shrink-0 min-[1400px]:block">
                           <BarTrack share={probability} />
                         </span>
                         {formatPercent(probability)}
