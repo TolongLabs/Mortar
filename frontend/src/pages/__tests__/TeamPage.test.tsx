@@ -37,16 +37,14 @@ describe('TeamPage', () => {
     data = snapshot({ bookings: [booking('BK-9001', { bookingDate: '2026-09-03' })] })
   })
 
-  it('opens on the four figures, each a way into the view behind it', () => {
+  // The v2 hero (#257) carries two figures and one action, as its Figma frame.
+  it('opens on the hero figures and the Request Follow-Up action', () => {
     show()
     expect(screen.getByRole('heading', { level: 1, name: 'Team' })).toBeTruthy()
-    expect(screen.getByRole('link', { name: /Open Bookings/ }).getAttribute('href')).toBe('/bookings')
-    expect(screen.getByRole('link', { name: /Overdue Cases/ }).getAttribute('href')).toBe('/chase')
-    expect(screen.getByRole('link', { name: /Stalled Booking Value/ }).getAttribute('href')).toBe('/bookings?stalled=1')
-    // The booking-day-30 wording Forecast uses, not "in the next 30 days".
-    expect(screen.getByRole('link', { name: /Estimated SPAs By Booking Day 30/ }).getAttribute('href')).toBe(
-      '/forecast'
-    )
+    expect(screen.getByText('open bookings')).toBeTruthy()
+    expect(screen.getByText('overdue cases')).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Request Follow-Up/ }).getAttribute('href')).toBe('/bookings?stalled=1')
+    expect(screen.queryByText(/Estimated SPAs By Booking Day 30/)).toBeNull()
     expect(screen.queryByText(/Expected Signings In/)).toBeNull()
   })
 
@@ -55,11 +53,11 @@ describe('TeamPage', () => {
     show()
     expect(screen.queryByText(/At Risk/)).toBeNull()
     expect(screen.queryByText('Waiting On Them')).toBeNull()
-    expect(screen.getByRole('columnheader', { name: 'Follow-Up Owner' })).toBeTruthy()
+    expect(screen.getByRole('columnheader', { name: 'Person' })).toBeTruthy()
     expect(screen.getByRole('columnheader', { name: /Stalled Booking Value/ })).toBeTruthy()
     expect(
       screen.getByText(
-        'Stalled Booking Value Is Full Booking Prices, Not A Loss Estimate. The Named Person Owns The Chase, Not Necessarily The Delay.'
+        'The named person owns the chase, not necessarily the delay. Stalled value is the full booking price, not a loss estimate.'
       )
     ).toBeTruthy()
   })
