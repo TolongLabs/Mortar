@@ -43,13 +43,13 @@ export function SignInPage() {
           </Link>
           <h1 className="text-2xl font-semibold tracking-[-0.02em] text-foreground">Sign In</h1>
           <div className="flex flex-col gap-4">
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-1.5">
               <Label htmlFor={emailId} className="text-muted-foreground">
                 Email
               </Label>
               <Input id={emailId} type="email" placeholder="you@example.com" autoComplete="off" disabled />
             </div>
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-1.5">
               <Label htmlFor={passwordId} className="text-muted-foreground">
                 Password
               </Label>
@@ -64,7 +64,7 @@ export function SignInPage() {
             <Button type="button" variant="secondary" disabled className="w-full">
               Sign In
             </Button>
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-1.5">
               <Label htmlFor={profileId}>Sign In As</Label>
               <Select value={chosen} onValueChange={setChosen}>
                 <SelectTrigger id={profileId} aria-describedby={scopeId} className="w-full min-w-0">
