@@ -6,6 +6,7 @@ import type { FirmLoad } from '@/components/legal/legal'
 import { AvatarPhoto } from '@/components/people/StaffIdentity'
 import { STALLED_VALUE_DEFINITION } from '@/components/chase/TodayRail'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { ChartTip } from '@/components/v2/ChartTip'
 import { WidgetCard } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
 import { WidgetLink } from './Overview'
@@ -123,7 +124,12 @@ export function ExpectedByStage({ insights }: { insights: ForecastInsights }) {
               <span className="truncate">
                 {STAGE_LABELS[stage]} · {insights.waiting.rows.filter((row) => row.stage === stage).length}
               </span>
-              <Bar value={expected} max={peak} highlight={index === 0} />
+              <Bar
+                value={expected}
+                max={peak}
+                highlight={index === 0}
+                tip={`${STAGE_LABELS[stage]}: ${expected.toFixed(1)} expected to sign`}
+              />
               <span className="text-right tabular-nums">{expected.toFixed(1)}</span>
             </li>
           ))}
@@ -158,7 +164,12 @@ export function PanelLoad({ firms, count, manager = false }: { firms: FirmLoad[]
             >
               <span className="block truncate text-[11px]">{firm.firm}</span>
               {!manager && <span className="block text-[17px] tabular-nums">{firm.awaiting}</span>}
-              <Bar value={firm.awaiting} max={peak} highlight={index === 0} />
+              <Bar
+                value={firm.awaiting}
+                max={peak}
+                highlight={index === 0}
+                tip={`${firm.firm}: ${firm.awaiting} awaiting SPA`}
+              />
               {manager ? (
                 <span className="text-right tabular-nums">{firm.awaiting}</span>
               ) : (
@@ -217,7 +228,12 @@ export function TeamLoad({ team }: { team: TeamSummary }) {
                     </Tooltip>
                   </TooltipProvider>
                 </span>
-                <Bar value={row.stalled} max={peak} highlight={index === 0} />
+                <Bar
+                  value={row.stalled}
+                  max={peak}
+                  highlight={index === 0}
+                  tip={`${row.name}: ${row.stalled} stalled`}
+                />
                 <span className="text-right tabular-nums">{row.stalled}</span>
               </li>
             )
@@ -242,7 +258,7 @@ export function SpaRate({ result }: { result: CohortResult }) {
         </span>
         <div className="flex min-w-0 flex-col gap-0.5">
           <p className="text-sm leading-5 font-medium">Verified signed by day 30</p>
-          <p className="font-v2-serif text-[15px] leading-[22px] text-v2-text-secondary">
+          <p className="v2-body text-v2-text-secondary">
             {result.signedByDay30} of {result.enrolled} bookings made {shortDate(result.from)} to {shortDate(result.to)}
             .
           </p>
@@ -266,17 +282,19 @@ export function SpaRate({ result }: { result: CohortResult }) {
   )
 }
 
-function Bar({ value, max, highlight }: { value: number; max: number; highlight: boolean }) {
+function Bar({ value, max, highlight, tip }: { value: number; max: number; highlight: boolean; tip: string }) {
   return (
-    <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-v2-surface-muted">
-      <div
-        className={cn('h-full rounded-full', highlight ? 'bg-v2-data-coral' : 'bg-v2-data-lavender')}
-        style={{ width: max ? `${(value / max) * 100}%` : 0 }}
-      />
-    </div>
+    <ChartTip tip={tip}>
+      <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-v2-surface-muted">
+        <div
+          className={cn('h-full rounded-full', highlight ? 'bg-v2-data-coral' : 'bg-v2-data-lavender')}
+          style={{ width: max ? `${(value / max) * 100}%` : 0 }}
+        />
+      </div>
+    </ChartTip>
   )
 }
 
 function WidgetNote({ children }: { children: string }) {
-  return <p className="font-v2-serif text-[15px] leading-[22px] text-v2-text-secondary">{children}</p>
+  return <p className="v2-body text-v2-text-secondary">{children}</p>
 }

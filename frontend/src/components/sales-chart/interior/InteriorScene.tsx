@@ -7,6 +7,7 @@ import {
   Component,
   Suspense,
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -72,6 +73,8 @@ export interface UnitInteriorProps {
   finishId: string
   mode: 'bare' | 'renovated'
   tier: Tier
+  /** Called once the room's assets are in, its shaders are compiled and its first frame is drawn; the fly-in starts then. */
+  onReady?: () => void
   /** Called when the fly-in has finished and the camera has landed inside the unit. */
   onEntered?: () => void
   /** Called when the fly-out has finished; the parent then unmounts this. */
@@ -89,6 +92,8 @@ export interface UnitInteriorProps {
 const fovInside = (aspect: number) =>
   Math.min(80, Math.max(50, (2 * Math.atan(Math.tan((47 * Math.PI) / 180) / aspect) * 180) / Math.PI))
 const FADE = 0.06
+/** The longest the walk-in waits for the room's assets before it flies in anyway. */
+const READY_CAP_MS = 6000
 /** The tower's slab top sits at the floor line; the interior stands this far (mm) above it so the two never z-fight. */
 const SLAB_LIFT = 25
 const WET = new Set(['BATH', 'KITCHEN', 'YARD', 'BALCONY'])
@@ -106,6 +111,33 @@ function loadManifest(): Promise<Manifest> {
   })
   manifestCache.catch(() => (manifestCache = null))
   return manifestCache
+}
+
+/**
+ * Fetches and decodes the interior's finishes while the page is idle, so a first walk-in does not wait on the
+ * network or on image decoding. Furniture (about 4 MB) loads only when a room needs it, under the walk-in cover.
+ * The phone tier warms only the bare finish.
+ */
+export function prewarmInterior(tier: Tier) {
+  loadManifest().then(
+    (m) => {
+      const prefix = tier === 'phone' ? m.phonePrefix : ''
+      const finishes = tier === 'phone' ? [m.finishes.bare] : Object.values(m.finishes)
+      for (const f of finishes) {
+        if (!f) continue
+        // Same order as Textured's `urls`: the loader cache is keyed on the whole list.
+        const files = [f.floor, f.wet, f.wallNormal, ...(tier === 'desktop' ? [f.floorNormal, f.wetNormal] : [])]
+        useTexture.preload(files.map((file) => `/interior/${prefix}${file}`))
+      }
+    },
+    () => undefined
+  )
+}
+
+/** Calls `onMount` once it mounts: marks a Suspense or Guard branch as settled. */
+function Mounted({ onMount }: { onMount: () => void }) {
+  useEffect(() => onMount(), [onMount])
+  return null
 }
 
 /** Falls back to `fallback` when a texture or model fails to load, so a bad asset never blanks the unit. */
@@ -437,14 +469,17 @@ function Textured({
   finish,
   tier,
   prefix,
-  sky
+  sky,
+  onShown
 }: {
   plan: PlanJson
   finish: Finish
   tier: Tier
   prefix: string
   sky: THREE.Texture
+  onShown: () => void
 }) {
+  useEffect(() => onShown(), [onShown])
   const url = (f: string) => `/interior/${prefix}${f}`
   const urls = {
     floor: url(finish.floor),
@@ -568,6 +603,7 @@ function useSky() {
 /** Flies the camera in, between rooms and back out; keeps the eye inside a loose box round the unit. */
 export function Rig({
   frame,
+  ready = true,
   plan,
   vps,
   preset,
@@ -577,6 +613,8 @@ export function Rig({
   onExit
 }: {
   frame: ReturnType<typeof useFrameOf>
+  /** The fly-in waits for this, so it never starts while the room is still loading. */
+  ready?: boolean
   plan: PlanJson
   vps: Viewpoint[]
   preset: UnitInteriorProps['preset']
@@ -653,9 +691,13 @@ export function Rig({
       end()
       return
     }
-    const start = performance.now()
+    // Each frame advances at most 1/30 s, so a stalled frame slows the flight instead of skipping part of it.
+    let last = performance.now()
+    let t = 0
     const step = (now: number) => {
-      const k = Math.min(1, (now - start) / ms)
+      t += Math.min(now - last, 1000 / 30)
+      last = now
+      const k = Math.min(1, t / ms)
       apply(k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2)
       if (k < 1) raf.current = requestAnimationFrame(step)
       else end()
@@ -717,10 +759,20 @@ export function Rig({
     begin()
   }
 
-  // Entry: remember the tower camera, fly in. The controls may mount a frame after this does.
+  // Entry: once the room is ready, remember the tower camera and fly in. The controls may mount a frame after this does.
+  const started = useRef(false)
+  const startEntryRef = useRef(startEntry)
   useEffect(() => {
-    startEntry()
+    startEntryRef.current = startEntry
+  })
+  useEffect(() => {
+    if (!ready || started.current) return
+    started.current = true
+    startEntryRef.current()
+  }, [ready])
+  useEffect(() => {
     return () => {
+      started.current = false
       cancelAnimationFrame(entryWait.current)
       cancelAnimationFrame(raf.current)
       const tc = towerCam.current ?? savedCam.current
@@ -892,6 +944,12 @@ export default function UnitInterior(props: UnitInteriorProps) {
     [plan, pack]
   )
   const prefix = tier === 'phone' ? (manifest?.phonePrefix ?? 'phone/') : ''
+  // A model that fails counts as in too: its Guard shows nothing, and the walk-in must not wait on it.
+  // Stable, so a failed model's fallback counts it once instead of on every render.
+  const countLoaded = useCallback(() => {
+    const key = `${mode}:${props.packId}`
+    setLoaded((l) => (l.key === key ? { key, n: l.n + 1 } : { key, n: 1 }))
+  }, [mode, props.packId])
   const flatShell = (
     <>
       <Floors plan={plan} tex={null} tile={1200} tier={tier} />
@@ -901,6 +959,44 @@ export default function UnitInterior(props: UnitInteriorProps) {
   const setKey = `${mode}:${props.packId}`
   const settled = loaded.key === setKey && loaded.n >= placed.length
   useEffect(() => invalidate(), [invalidate, placed, finish, loaded])
+
+  // Ready for the walk-in once the finish and the furniture are in (loaded or failed to their fallback), or after
+  // READY_CAP_MS at the latest. The shaders are compiled before the first frame so it holds the thread only once.
+  const [texDone, setTexDone] = useState(false)
+  const texShown = useCallback(() => setTexDone(true), [])
+  const assetsIn = (failed || (!!manifest && (texDone || !finish))) && (placed.length === 0 || settled)
+  const [capped, setCapped] = useState(false)
+  useEffect(() => {
+    const id = window.setTimeout(() => setCapped(true), READY_CAP_MS)
+    return () => window.clearTimeout(id)
+  }, [])
+  const [ready, setReady] = useState(false)
+  const scene = useThree((st) => st.scene)
+  const camera = useThree((st) => st.camera)
+  const onReady = useRef(props.onReady)
+  useEffect(() => {
+    onReady.current = props.onReady
+  })
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+  const compiling = useRef(false)
+  useEffect(() => {
+    if (ready || compiling.current || !(assetsIn || capped)) return
+    compiling.current = true
+    const done = () => {
+      if (!mounted.current) return
+      setReady(true)
+      invalidate()
+      // After the frame that draws the room, so the cover lifts onto a drawn room.
+      requestAnimationFrame(() => requestAnimationFrame(() => mounted.current && onReady.current?.()))
+    }
+    gl.compileAsync(scene, camera).then(done, done)
+  }, [ready, assetsIn, capped, gl, scene, camera, invalidate])
   // Once the viewer really leaves: free every model this visit loaded and forget it.
   useUnmount(() => {
     for (const [url, root] of models.current) {
@@ -914,6 +1010,7 @@ export default function UnitInterior(props: UnitInteriorProps) {
     <>
       <Rig
         frame={frame}
+        ready={ready}
         plan={plan}
         vps={vps}
         preset={props.preset}
@@ -940,9 +1037,18 @@ export default function UnitInterior(props: UnitInteriorProps) {
             {failed || !finish ? (
               flatShell
             ) : (
-              <Guard key={`${props.finishId}:${mode}`} fallback={flatShell}>
+              <Guard
+                key={`${props.finishId}:${mode}`}
+                fallback={
+                  <>
+                    {flatShell}
+                    <Mounted onMount={texShown} />
+                  </>
+                }
+              >
                 <Suspense fallback={flatShell}>
                   <Textured
+                    onShown={texShown}
                     key={`${props.finishId}:${mode}`}
                     plan={plan}
                     finish={finish}
@@ -959,7 +1065,7 @@ export default function UnitInterior(props: UnitInteriorProps) {
                   if (!item) return null
                   const url = `/interior/${prefix}${item.glb}`
                   return (
-                    <Guard key={`${p.slot}:${i}:${url}`} fallback={null}>
+                    <Guard key={`${p.slot}:${i}:${url}`} fallback={<Mounted onMount={countLoaded} />}>
                       <Suspense fallback={null}>
                         <Furn
                           slot={p.slot}
@@ -970,7 +1076,7 @@ export default function UnitInterior(props: UnitInteriorProps) {
                           tier={tier}
                           onLoaded={(u, root) => {
                             models.current.set(u, root)
-                            setLoaded((l) => (l.key === setKey ? { key: setKey, n: l.n + 1 } : { key: setKey, n: 1 }))
+                            countLoaded()
                           }}
                         />
                       </Suspense>

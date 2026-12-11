@@ -109,6 +109,16 @@ describe('AskPanel', () => {
     })
   })
 
+  it('sets the answer in Inter body text, not the serif, and shows the composer key hints', async () => {
+    mocks.askAssistantStream.mockImplementation(noModel)
+    render(strictPanel(FORECAST_DOCUMENT_QUESTIONS.outlook))
+
+    const answer = await screen.findByText(/The booking-day-30 outlook is unavailable|The estimate is/)
+    expect(answer.closest('.font-v2-serif')).toBeNull()
+    expect(answer.closest('.v2-body')).not.toBeNull()
+    expect(screen.getByText('Enter to send · Shift+Enter for a new line · Esc to close')).toBeTruthy()
+  })
+
   it('does not resend the initial question when the snapshot refreshes and the panel rerenders', async () => {
     mocks.askAssistantStream.mockImplementation(noModel)
     const view = render(strictPanel(FORECAST_DOCUMENT_QUESTIONS.outlook))
@@ -174,7 +184,7 @@ describe('AskPanel', () => {
   it('is titled Ask MortarAI, and says where the answers come from', () => {
     renderPanel()
     expect(screen.getByText('Ask Mortar AI')).toBeTruthy()
-    expect(screen.getByText("Answers Come From Mortar's Data. Check Before Acting.")).toBeTruthy()
+    expect(screen.getByText("Answers come from Mortar's data. Check before acting.")).toBeTruthy()
   })
 
   it('offers the desk its own questions before anything is typed', () => {

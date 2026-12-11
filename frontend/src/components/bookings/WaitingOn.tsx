@@ -32,6 +32,7 @@ import { nextStepFor, stepToTask } from '@/components/case/nextStep'
 import { NEXT_ACTION_ICONS, NEXT_ACTION_LABELS, documentStepLabel } from '@/components/chase/chase'
 import { Button } from '@/components/ui/button'
 import { StatusPill } from '@/components/ui/status-pill'
+import { SuggestionCard } from '@/components/v2/Card'
 import { notify } from '@/components/ui/toastConfig'
 import { ApiError, postTask } from '@/lib/api'
 import { usePersonaSafe } from '@/lib/persona'
@@ -323,9 +324,7 @@ export function WaitingOnPanel({
           <OwnerBadge role={ownerRole} name={owner} />
         </div>
         {alternative && addAlternative ? (
-          <p className="text-[13px] text-muted-foreground">
-            Mortar AI Suggests: {documentStepLabel(alternative.label, alternative.document)}
-          </p>
+          <SuggestionCard suggestion={documentStepLabel(alternative.label, alternative.document)} />
         ) : null}
         <div className="flex flex-wrap items-center gap-3">
           <Button type="button" size="sm" onClick={addDefault} disabled={adding !== null || added}>

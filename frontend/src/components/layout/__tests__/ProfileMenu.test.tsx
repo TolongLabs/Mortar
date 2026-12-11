@@ -113,14 +113,14 @@ describe('ProfileMenu', () => {
     expect(screen.getByTestId('location').textContent).toBe('/settings')
   })
 
-  it("shows the Manager's overdue cases and follow-ups awaiting reply, and Legal under More", () => {
+  it("shows the Manager's overdue cases and follow-ups awaiting reply, and Settings alone under More", () => {
     window.localStorage.setItem('mortar.profile', 'manager')
     renderMenu()
     const menu = openMenu('Robert Khoo, Manager. Open profile menu')
 
     expect(within(menu).getByText('Overdue Cases')).toBeTruthy()
     expect(within(menu).getByText('Awaiting Reply').nextElementSibling?.textContent).toBe('0')
-    expect(within(menu).getByRole('menuitem', { name: 'Legal' })).toBeTruthy()
+    expect(within(menu).queryByRole('menuitem', { name: 'Legal' })).toBeNull()
     expect(within(menu).queryByRole('menuitem', { name: 'Forecast' })).toBeNull()
   })
 })

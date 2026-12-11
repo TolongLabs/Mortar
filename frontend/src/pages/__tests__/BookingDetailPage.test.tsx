@@ -129,6 +129,21 @@ describe('BookingDetailPage', () => {
     expect(approval.getAttribute('aria-expanded')).toBe('true')
     expect(screen.getByRole('region', { name: /^Loan Approved/ }).textContent).toContain('Awaiting Decision')
   })
+  it('reveals the stop detail as a drawer card and closes it again', async () => {
+    renderDetail('BK-9002')
+    const list = await screen.findByRole('list', { name: 'Booking Journey' })
+    const approval = within(list).getByRole('button', { name: 'Loan Approved' })
+    const drawer = document.getElementById(approval.getAttribute('aria-controls')!)!
+    expect(drawer.hasAttribute('inert')).toBe(true)
+    fireEvent.click(approval)
+    expect(drawer.hasAttribute('inert')).toBe(false)
+    expect(drawer.querySelector('.bg-v2-surface.shadow-v2-card')?.textContent).toContain('Awaiting Decision')
+    fireEvent.keyDown(approval, { key: 'Escape' })
+    expect(approval.getAttribute('aria-expanded')).toBe('false')
+    expect(drawer.hasAttribute('inert')).toBe(true)
+    // The content stays while the drawer closes, so the close can animate.
+    expect(drawer.textContent).toContain('Awaiting Decision')
+  })
   it('names the case holder and shows the assigned team', async () => {
     renderDetail('BK-9002')
 
@@ -187,10 +202,11 @@ describe('BookingDetailPage', () => {
         name: 'Review Reading'
       })
     )
-    // One line, built from three spans, so match the block that holds them.
-    const line = [...document.body.querySelectorAll('p')]
-      .map((p) => p.textContent)
-      .find((t) => t?.startsWith('Mortar AI Suggests:'))
+    // The suggestion card holds the chip, the reading and the certainty.
+    const line = [...document.body.querySelectorAll('span')]
+      .filter((s) => s.textContent === 'Mortar AI Suggests')
+      .map((s) => [...s.parentElement!.children].map((c) => c.textContent))
+      .map(([, reading, reason]) => `Mortar AI Suggests: ${reading} · ${reason}`)[0]
     expect(line).toContain('Documents Requested')
     expect(line).toContain('Payslip')
     expect(line).toContain('Mortar AI Is Sure')
@@ -443,9 +459,10 @@ describe('BookingDetailPage', () => {
     expect(await screen.findByText(/Passing my payslips and bank statement/)).toBeTruthy()
     const item = screen.getByText('Documents Received · Payslip').closest('li')!
     fireEvent.click(within(item).getByRole('button', { name: 'Reading Details' }))
-    const line = [...item.querySelectorAll('p')]
-      .map((p) => p.textContent)
-      .find((t) => t?.startsWith('Mortar AI Suggests:'))
+    const line = [...item.querySelectorAll('span')]
+      .filter((s) => s.textContent === 'Mortar AI Suggests')
+      .map((s) => [...s.parentElement!.children].map((c) => c.textContent))
+      .map(([, reading, reason]) => `Mortar AI Suggests: ${reading} · ${reason}`)[0]
     expect(line).toContain('Documents Received')
     expect(line).toContain('Payslip')
     expect(within(item).queryByText('Confirmed')).toBeNull()

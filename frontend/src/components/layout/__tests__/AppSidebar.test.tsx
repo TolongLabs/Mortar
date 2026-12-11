@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { PERSONA_STORAGE_KEY, PersonaProvider } from '@/lib/persona'
 import { ThemeProvider } from '@/hooks/useTheme'
@@ -104,10 +104,10 @@ describe('AppSidebar', () => {
     expect(hrefs()).toEqual(['/chase', '/legal', '/bookings'])
   })
 
-  it('gives the Manager five pages', () => {
+  it('gives the Manager six pages, Legal last', () => {
     window.localStorage.setItem('mortar.profile', 'manager')
     renderSidebar()
-    expect(hrefs()).toEqual(['/chase', '/team', '/forecast', '/sales-chart', '/bookings'])
+    expect(hrefs()).toEqual(['/chase', '/team', '/forecast', '/sales-chart', '/bookings', '/legal'])
   })
 
   it('keeps Bookings highlighted on a case', () => {
@@ -125,6 +125,16 @@ describe('AppSidebar', () => {
     expect(screen.getByRole('button', { name: 'Ask Mortar AI' }).getAttribute('data-tour')).toBe('ask-mortar')
     expect(screen.getByRole('button', { name: 'Search bookings' }).getAttribute('aria-keyshortcuts')).toBe('/')
     expect(screen.queryByText(/Simulated Data/)).toBeNull()
+  })
+
+  it('turns the Light and Dark switch into one round theme button when the sidebar collapses, and back', async () => {
+    renderSidebar()
+    expect(screen.getByRole('radiogroup', { name: 'Theme' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+    expect(await screen.findByRole('button', { name: /^Switch to (dark|light) theme$/ })).toBeTruthy()
+    await waitFor(() => expect(screen.queryByRole('radiogroup', { name: 'Theme' })).toBeNull())
+    fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }))
+    expect(await screen.findByRole('radiogroup', { name: 'Theme' })).toBeTruthy()
   })
 
   it('opens Find A Booking on the slash key and goes to the picked case', () => {

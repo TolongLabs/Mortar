@@ -15,3 +15,12 @@ Element.prototype.matches = function (this: Element, selector: string) {
   if (selector === ':fullscreen' || selector === ':modal') return false
   return matches.call(this, selector)
 }
+
+// jsdom has no ResizeObserver; Radix measures the tooltip arrow with one.
+if (!('ResizeObserver' in globalThis)) {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+}

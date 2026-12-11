@@ -7,19 +7,27 @@ import {
   useMemo,
   useRef,
   useState,
-  type CSSProperties
+  type FormEvent
 } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ChevronRight, Info } from 'lucide-react'
+import { ChevronRight, Info, Search, X } from 'lucide-react'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { DEFAULT_PROJECT_SETTINGS, forecast, type ChartUnit, type UnitState } from '@mortar/core'
 import { useCases, useSnapshot } from '@/lib/data'
 import { usePersona } from '@/lib/persona'
 import { cn } from '@/lib/utils'
-import { CARD, SMALL_SECONDARY, StatusPill, WidgetCard } from '@/components/v2/Card'
+import { CARD, SMALL_GHOST, SMALL_SECONDARY, StatusPill, WidgetCard } from '@/components/v2/Card'
 import { HeroCard } from '@/components/v2/HeroCard'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import { BUILDING_OVERLAY_GLASS, CHART_FOCUS, ChartActions, Segmented } from '@/components/sales-chart/ViewControls'
+import {
+  BUILDING_OVERLAY_GLASS,
+  CHART_FOCUS,
+  CHART_KEY_HINT,
+  ChartActions,
+  Segmented
+} from '@/components/sales-chart/ViewControls'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Input } from '@/components/ui/input'
 import { RefreshErrorBanner } from '@/components/ui/RefreshErrorBanner'
 import { CaseQuickView } from '@/components/bookings/CaseQuickView'
 import { quickViewRow } from '@/components/bookings/quickViewRow'
@@ -80,7 +88,13 @@ export function SalesChartPage() {
   const [selected, setSelected] = useState<string | null>(null)
   const [inspecting, setInspecting] = useState<string | null>(null)
   const [expanded, setExpanded] = useState(false)
-  const [expandedStyle, setExpandedStyle] = useState<CSSProperties>()
+  const [toolbarPresets, setToolbarPresets] = useState<HTMLDivElement | null>(null)
+  const [noUnitMatch, setNoUnitMatch] = useState(false)
+  const viewportRef = useRef<HTMLDivElement>(null)
+  const findUnitRef = useRef<HTMLInputElement>(null)
+  const restoreExpandFocus = useRef(false)
+  const reduceMotion = useReducedMotion()
+  const overlayDuration = reduceMotion ? 0.12 : 0.25
   /** The camera is inside a unit: Back To Building is the way out, so the card hides its close button. */
   const [insideUnit, setInsideUnit] = useState(false)
   const [cardReady, setCardReady] = useState(false)
@@ -205,32 +219,75 @@ export function SalesChartPage() {
     setCardReady(false)
     setSelected(null)
   }, [selected, view])
-  const toggleExpanded = useCallback(() => setExpanded((current) => !current), [])
+  const toggleExpanded = useCallback(() => {
+    setExpanded((current) => !current)
+    setNoUnitMatch(false)
+  }, [])
   useLayoutEffect(() => {
-    if (!expanded) return
-    const shell = chartRef.current?.closest('[data-content-shell]')
-    if (!shell) return
-    const place = () => {
-      const { top, left, width, height } = shell.getBoundingClientRect()
-      setExpandedStyle({ top: top + 8, left: left + 8, width: width - 16, height: height - 16 })
+    const viewport = viewportRef.current
+    if (!viewport) return
+    if (!expanded) {
+      if (restoreExpandFocus.current) viewport.querySelector<HTMLElement>('[aria-label="Expand"]')?.focus()
+      restoreExpandFocus.current = false
+      return
     }
-    place()
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place)
-    observer?.observe(shell)
-    window.addEventListener('resize', place)
+
+    const shell = viewport.closest('[data-app-shell]')
+    const inertSiblings: HTMLElement[] = []
+    for (let child: HTMLElement | null = viewport; shell && child && child !== shell; child = child.parentElement) {
+      for (const sibling of child.parentElement?.children ?? []) {
+        if (
+          sibling !== child &&
+          sibling instanceof HTMLElement &&
+          !sibling.inert &&
+          !sibling.hasAttribute('data-sales-scrim')
+        ) {
+          sibling.inert = true
+          inertSiblings.push(sibling)
+        }
+      }
+    }
+    restoreExpandFocus.current = true
+    viewport.focus()
     return () => {
-      observer?.disconnect()
-      window.removeEventListener('resize', place)
+      for (const sibling of inertSiblings) sibling.inert = false
     }
   }, [expanded])
 
+  const findUnit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const query = findUnitRef.current?.value.trim().toLowerCase()
+    if (!query) return
+    const match =
+      units.find((unit) => unit.code.toLowerCase() === query) ??
+      units.find((unit) => unit.code.toLowerCase().startsWith(query))
+    setNoUnitMatch(!match)
+    if (match) select(match)
+  }
+
   useEffect(() => {
     if (!snapshot || inspecting) return
+    const canHandleKey = (event: KeyboardEvent) =>
+      !event.defaultPrevented &&
+      ![...document.querySelectorAll('[role="dialog"]:not([data-expanded]), [role="listbox"], [role="menu"]')].some(
+        (layer) => !layer.closest('[inert], [aria-hidden="true"]')
+      )
+
+    const onFindShortcut = (event: KeyboardEvent) => {
+      const input = findUnitRef.current
+      if (!input || event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey) || event.altKey) return
+      if (!canHandleKey(event)) return
+      // Take the shortcut before it reaches the sidebar's Ask Mortar AI listener.
+      event.preventDefault()
+      event.stopPropagation()
+      input.focus()
+    }
+
     const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || document.querySelector('[role="dialog"], [role="listbox"]')) return
+      if (!canHandleKey(event)) return
       if (event.key === 'Escape') {
-        if (expanded) setExpanded(false)
-        else if (selected) closeCard()
+        if (selected) closeCard()
+        else if (expanded) toggleExpanded()
         return
       }
       const target = event.target instanceof Element ? event.target : document.activeElement
@@ -246,8 +303,12 @@ export function SalesChartPage() {
         toggleExpanded()
       }
     }
+    window.addEventListener('keydown', onFindShortcut, true)
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onFindShortcut, true)
+      window.removeEventListener('keydown', onKey)
+    }
   }, [snapshot, selected, inspecting, closeCard, expanded, toggleExpanded])
 
   // A desk's figures count its own bookings, while the units line and the legend count the whole project.
@@ -282,11 +343,14 @@ export function SalesChartPage() {
   ]
 
   const showCard = overview !== null && (view === 'grid' || cardReady)
+  const showDrawer = expanded && showCard
+  const showToolbar = expanded && (view !== 'building' || !insideUnit)
   const unitCard = showCard ? (
     <UnitCard
       overview={overview}
       row={selectedRow}
-      showClose={view === 'grid' || !insideUnit}
+      inDrawer={expanded}
+      showClose={!expanded && (view === 'grid' || !insideUnit)}
       onOpenCase={() => {
         if (selectedUnit?.bookingId) setInspecting(selectedUnit.bookingId)
       }}
@@ -303,6 +367,7 @@ export function SalesChartPage() {
   const viewPicker = (
     <Segmented
       label="Chart view"
+      toolbar={expanded}
       options={[
         { id: 'building', label: 'Building', disabled: !webgl },
         { id: 'grid', label: 'Grid' }
@@ -310,6 +375,40 @@ export function SalesChartPage() {
       value={view}
       onPick={setView}
     />
+  )
+
+  const emptyFilterNotice =
+    lit && lit.size === 0 ? (
+      <p role="status" className={cn('mx-2 text-sm text-v2-text-muted lg:mx-6', expanded && 'sr-only')}>
+        {soldBy !== null
+          ? persona === 'manager'
+            ? `None Of ${soldBy}’s Units Match This Filter.`
+            : `None Of ${soldBy}’s Units You Can Open Match This Filter.`
+          : persona === 'manager'
+            ? 'No Units Match This Filter.'
+            : 'None Of Your Bookings Match This Filter. Other Desks’ Units Stay Grey.'}
+      </p>
+    ) : null
+
+  const chartActions = (
+    <ChartActions expanded={expanded} inToolbar={showToolbar} onToggleExpanded={toggleExpanded}>
+      <h2 className="mb-2 text-[17px] font-medium">Sales Chart Help</h2>
+      <p className="mb-3 text-sm">
+        Select a unit to see its details. Use the Grid to move between units with the arrow keys.
+      </p>
+      <dl className="space-y-2 text-[13px]">
+        {[...figureRows, ...CHART_FILTERS.filter((f) => f.id !== 'needs_action')].map(({ label, info }) => (
+          <div key={label}>
+            <dt className="font-medium">{label}</dt>
+            <dd className="text-v2-text-secondary">{info}</dd>
+          </div>
+        ))}
+        <div>
+          <dt className="font-medium">Booking Owner</dt>
+          <dd className="text-v2-text-secondary">{OWNER_HINT}</dd>
+        </div>
+      </dl>
+    </ChartActions>
   )
 
   return (
@@ -354,44 +453,133 @@ export function SalesChartPage() {
       ) : (
         <>
           {error ? <RefreshErrorBanner onRetry={() => void refresh()} /> : null}
-          {lit && lit.size === 0 ? (
-            <p role="status" className={cn('mx-2 text-sm text-v2-text-muted lg:mx-6', expanded && 'sr-only')}>
-              {soldBy !== null
-                ? persona === 'manager'
-                  ? `None Of ${soldBy}’s Units Match This Filter.`
-                  : `None Of ${soldBy}’s Units You Can Open Match This Filter.`
-                : persona === 'manager'
-                  ? 'No Units Match This Filter.'
-                  : 'None Of Your Bookings Match This Filter. Other Desks’ Units Stay Grey.'}
-            </p>
-          ) : null}
-          <p className="sr-only" aria-live="polite">
-            {selectedUnit ? `${selectedUnit.code}, ${STATE_LABELS[selectedUnit.state]}` : ''}
-          </p>
+          {!expanded && emptyFilterNotice}
 
-          <div
+          <AnimatePresence>
+            {expanded && (
+              <motion.div
+                aria-hidden="true"
+                data-sales-scrim=""
+                className="fixed inset-0 z-[69] bg-v2-overlay-modal backdrop-blur-[6px]"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0, transition: { duration: 0.12 } }}
+                transition={{ duration: overlayDuration, ease: [0.2, 0.7, 0.3, 1] }}
+              />
+            )}
+          </AnimatePresence>
+          <motion.div
+            ref={viewportRef}
             data-expanded={expanded}
-            style={expanded ? expandedStyle : undefined}
+            role={expanded ? 'dialog' : undefined}
+            aria-modal={expanded || undefined}
+            aria-label={expanded ? 'Expanded Sales Chart' : undefined}
+            tabIndex={expanded ? -1 : undefined}
+            initial={false}
+            animate={expanded ? { opacity: [0, 1] } : { opacity: 1 }}
+            transition={{ duration: expanded ? overlayDuration : 0, ease: [0.2, 0.7, 0.3, 1] }}
             className={cn(
-              '@container relative grid min-w-0 items-start gap-4 [--sales-rail:320px]',
+              'min-w-0',
               expanded
-                ? 'fixed inset-2 z-[35] block overflow-y-auto rounded-v2-lg bg-v2-surface'
-                : 'mx-2 pb-10 lg:mx-6 xl:grid-cols-[minmax(0,1fr)_352px]'
+                ? 'fixed inset-6 z-[70] overflow-hidden rounded-v2-xl bg-v2-surface shadow-v2-overlay outline-none [--sales-drawer:0px]'
+                : '@container relative mx-2 grid items-start gap-4 pb-10 lg:mx-6 xl:grid-cols-[minmax(0,1fr)_352px]',
+              showDrawer && '[--sales-drawer:min(360px,45vw)]'
             )}
           >
+            <p className="sr-only" aria-live="polite">
+              {selectedUnit ? `${selectedUnit.code}, ${STATE_LABELS[selectedUnit.state]}` : ''}
+            </p>
+            {expanded && emptyFilterNotice}
             <section
               ref={chartRef}
               tabIndex={-1}
               aria-label="Units"
               className={cn(
-                CARD,
+                !expanded && CARD,
                 '@container relative isolate flex min-w-0 flex-col overflow-hidden outline-none',
-                expanded ? 'h-full min-h-[420px]' : 'h-[clamp(440px,calc(100dvh-320px),780px)]'
+                expanded ? 'h-full' : 'h-[clamp(440px,calc(100dvh-320px),780px)]'
               )}
             >
-              <div className={cn('absolute left-4 top-4 z-[6]', view === 'building' && insideUnit && 'hidden')}>
-                {viewPicker}
-              </div>
+              {showToolbar && (
+                <div className="@container absolute top-6 right-[calc(var(--sales-drawer)+1.5rem)] left-6 z-10">
+                  <div role="group" aria-label="Sales Chart Toolbar" className="flex h-10 items-center gap-2">
+                    <h2
+                      className={cn(
+                        BUILDING_OVERLAY_GLASS,
+                        'min-w-0 truncate px-4 py-2 text-[17px] leading-[22px] font-medium @max-[900px]:px-2 @max-[900px]:text-[14px] @max-[700px]:sr-only'
+                      )}
+                    >
+                      {settings.projectName} · {units.length} Units
+                    </h2>
+                    {viewPicker}
+                    {view === 'building' && (
+                      <div
+                        ref={setToolbarPresets}
+                        className="flex min-w-0 shrink-0 items-center gap-2 empty:hidden @max-[1010px]:[&_button]:min-w-7 @max-[1010px]:[&_button]:px-1.5 @max-[700px]:shrink @max-[700px]:overflow-x-auto"
+                      />
+                    )}
+                    <div className="flex-1 @max-[700px]:hidden" />
+                    <form
+                      onSubmit={findUnit}
+                      className={cn(
+                        'relative min-w-0 @min-[700px]:min-w-[128px]',
+                        showDrawer ? 'w-[173px]' : 'w-[280px]'
+                      )}
+                    >
+                      <Search
+                        aria-hidden="true"
+                        className="pointer-events-none absolute top-3 left-3 size-4 text-v2-text-muted"
+                      />
+                      <Input
+                        ref={findUnitRef}
+                        aria-label="Find A Unit"
+                        aria-keyshortcuts="Meta+K Control+K"
+                        placeholder="Find A Unit"
+                        autoComplete="off"
+                        onChange={() => setNoUnitMatch(false)}
+                        className="h-10 rounded-full border-v2-hairline bg-v2-surface pr-12 pl-9 text-[15px] placeholder:text-v2-text-muted focus:border-v2-focus focus:ring-v2-focus @max-[900px]:pr-2"
+                      />
+                      <kbd
+                        aria-hidden="true"
+                        className={cn(
+                          CHART_KEY_HINT,
+                          'pointer-events-none absolute top-2.5 right-3 @max-[900px]:hidden'
+                        )}
+                      >
+                        ⌘K
+                      </kbd>
+                      {noUnitMatch && (
+                        <p
+                          role="status"
+                          className="absolute top-full mt-1 whitespace-nowrap px-3 text-[12px] text-v2-text-secondary"
+                        >
+                          No Unit Matches
+                        </p>
+                      )}
+                    </form>
+                    {chartActions}
+                  </div>
+                  <section aria-label="Sales figures" className={cn('flex justify-end', noUnitMatch ? 'mt-7' : 'mt-3')}>
+                    <dl className={cn(BUILDING_OVERLAY_GLASS, 'flex gap-5 px-5 py-2')}>
+                      {[
+                        ['Booked', totals.booked],
+                        ['Signed', totals.signed],
+                        ['Needs Action', counts.needs_action]
+                      ].map(([label, value]) => (
+                        <div key={label} className="flex items-baseline gap-1.5 whitespace-nowrap">
+                          <dt className="text-[12px] text-v2-text-secondary">{label}</dt>
+                          <dd className="text-[14px] leading-5 font-medium tabular-nums">{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </section>
+                </div>
+              )}
+              {!expanded && (
+                <div className={cn('absolute left-4 top-4 z-[6]', view === 'building' && insideUnit && 'hidden')}>
+                  {viewPicker}
+                </div>
+              )}
               <ChartEvidenceAge.Provider value={evidenceAge}>
                 {view === 'building' ? (
                   <BuildingBoundary
@@ -409,6 +597,7 @@ export function SalesChartPage() {
                         onSelect={select}
                         projectName={settings.projectName}
                         expanded={expanded}
+                        toolbarPresets={toolbarPresets}
                         onInteriorChange={setInsideUnit}
                         onCardReady={setCardReady}
                         onClearSelection={closeCard}
@@ -420,7 +609,10 @@ export function SalesChartPage() {
                   </BuildingBoundary>
                 ) : (
                   <>
-                    <div className="h-[60px] shrink-0" aria-hidden="true" />
+                    <div
+                      className={cn('shrink-0', expanded ? (noUnitMatch ? 'h-[140px]' : 'h-[124px]') : 'h-[60px]')}
+                      aria-hidden="true"
+                    />
                     {!webgl && (
                       <p role={sceneFailed ? 'status' : undefined} className="px-4 pb-2 text-[12px] text-v2-text-muted">
                         {sceneFailed
@@ -428,45 +620,37 @@ export function SalesChartPage() {
                           : 'This Browser Cannot Draw 3D. The Grid Shows The Same Units.'}
                       </p>
                     )}
-                    <div className={cn('min-h-0 flex-1', expanded && '@[760px]:pr-[calc(var(--sales-rail)+2rem)]')}>
+                    <div className={cn('min-h-0 flex-1', expanded && 'mr-(--sales-drawer) mb-28')}>
                       <SalesChartGrid units={units} lit={lit} selected={selected} onSelect={select} />
                     </div>
                   </>
                 )}
               </ChartEvidenceAge.Provider>
-              <ChartActions expanded={expanded} onToggleExpanded={toggleExpanded}>
-                <h2 className="mb-2 text-[17px] font-medium">Sales Chart Help</h2>
-                <p className="mb-3 text-sm">
-                  Select a unit to see its details. Use the Grid to move between units with the arrow keys.
-                </p>
-                <dl className="space-y-2 text-[13px]">
-                  {[...figureRows, ...CHART_FILTERS.filter((f) => f.id !== 'needs_action')].map(({ label, info }) => (
-                    <div key={label}>
-                      <dt className="font-medium">{label}</dt>
-                      <dd className="text-v2-text-secondary">{info}</dd>
-                    </div>
-                  ))}
-                  <div>
-                    <dt className="font-medium">Booking Owner</dt>
-                    <dd className="text-v2-text-secondary">{OWNER_HINT}</dd>
-                  </div>
-                </dl>
-              </ChartActions>
+              {!showToolbar && chartActions}
 
               <div
                 className={cn(
-                  'pointer-events-none z-[4] px-4 pb-4',
-                  view === 'building' && 'absolute bottom-0 left-0 right-14',
-                  insideUnit && view === 'building' && 'bottom-14',
-                  expanded && '@[760px]:max-w-[calc(100%_-_var(--sales-rail)_-_3.5rem)]'
+                  'pointer-events-none z-[4]',
+                  expanded
+                    ? cn(
+                        '@container absolute bottom-6 left-6 right-[calc(var(--sales-drawer)+5rem)]',
+                        insideUnit && view === 'building' && 'bottom-20'
+                      )
+                    : cn(
+                        'px-4 pb-4',
+                        view === 'building' && 'absolute bottom-0 left-0 right-14',
+                        insideUnit && view === 'building' && 'bottom-14'
+                      )
                 )}
               >
                 <ul
                   aria-label="Unit states"
                   className={cn(
                     BUILDING_OVERLAY_GLASS,
-                    'pointer-events-auto inline-grid max-w-full grid-cols-2 gap-x-1 rounded-v2-lg p-1 sm:grid-cols-3',
-                    expanded && '@[1000px]:grid-cols-6'
+                    'pointer-events-auto inline-grid max-w-full',
+                    expanded
+                      ? 'grid-cols-3 gap-x-4 rounded-v2-lg px-4 py-2 @[780px]:inline-flex @[780px]:rounded-full'
+                      : 'grid-cols-2 gap-x-1 rounded-v2-lg p-1 sm:grid-cols-3'
                   )}
                 >
                   {UNIT_STATES.map((state) => {
@@ -479,7 +663,9 @@ export function SalesChartPage() {
                           onClick={() => setState(active ? null : state)}
                           className={cn(
                             CHART_FOCUS,
-                            'flex min-h-6 w-full items-center gap-1.5 rounded-full px-1.5 text-left text-[11px] font-medium hover:bg-v2-hover',
+                            'flex w-full items-center gap-1.5 rounded-full text-left font-medium hover:bg-v2-hover',
+                            expanded ? 'min-h-5 text-[12px] @[780px]:whitespace-nowrap' : 'min-h-6 px-1.5 text-[11px]',
+                            expanded && state === 'available' && !active && 'opacity-40',
                             active && 'bg-v2-surface shadow-v2-card'
                           )}
                         >
@@ -494,15 +680,38 @@ export function SalesChartPage() {
               </div>
             </section>
 
+            {showDrawer && (
+              <motion.aside
+                aria-label="Selected Unit"
+                initial={{ opacity: 0, x: reduceMotion ? 0 : 24 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ duration: overlayDuration, ease: [0.2, 0.7, 0.3, 1] }}
+                className="absolute inset-y-0 right-0 z-20 flex w-(--sales-drawer) flex-col gap-4 overflow-y-auto overscroll-contain bg-v2-surface p-6 pb-20 shadow-v2-overlay"
+              >
+                <header className="flex items-center justify-between gap-2">
+                  <h2 className="text-[17px] leading-6 font-medium">Selected Unit</h2>
+                  <button
+                    type="button"
+                    aria-label="Close"
+                    className={cn(SMALL_GHOST, 'size-9 shrink-0 p-0')}
+                    onClick={closeCard}
+                  >
+                    <X aria-hidden="true" className="size-5" />
+                  </button>
+                </header>
+                {unitCard}
+                {lit !== null && (
+                  <MatchedStrip matched={matched} showEmpty onSelect={select} inDrawer selected={selected} />
+                )}
+              </motion.aside>
+            )}
             <aside
               aria-label="Sales Chart Details"
-              className={cn(
-                'flex min-w-0 flex-col gap-4',
-                expanded &&
-                  'p-4 @[760px]:absolute @[760px]:bottom-4 @[760px]:right-4 @[760px]:top-16 @[760px]:z-10 @[760px]:w-(--sales-rail) @[760px]:overflow-y-auto @[760px]:p-0'
-              )}
+              hidden={expanded}
+              className={cn('min-w-0 flex-col gap-4', !expanded && 'flex')}
             >
-              {unitCard ?? (
+              {!expanded && unitCard}
+              {!expanded && !unitCard && (
                 <>
                   <WidgetCard
                     title={settings.projectName}
@@ -520,7 +729,7 @@ export function SalesChartPage() {
                       ))}
                     </div>
                     <div className="my-3 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                      <p className="font-v2-serif text-[15px]">Booked is not sold.</p>
+                      <p className="v2-body">Booked is not sold.</p>
                       <p className="text-[12px] text-v2-text-muted tabular-nums">
                         {legend.signed} of {units.length - legend.available} held units signed
                         {yours ? ' in the project' : ''}
@@ -629,9 +838,9 @@ export function SalesChartPage() {
                   </WidgetCard>
                 </>
               )}
-              {lit !== null && <MatchedStrip matched={matched} showEmpty={showCard} onSelect={select} />}
+              {!expanded && lit !== null && <MatchedStrip matched={matched} showEmpty={showCard} onSelect={select} />}
             </aside>
-          </div>
+          </motion.div>
         </>
       )}
 
@@ -648,23 +857,37 @@ export function SalesChartPage() {
 function MatchedStrip({
   matched,
   showEmpty,
-  onSelect
+  onSelect,
+  inDrawer = false,
+  selected
 }: {
   matched: { unit: ChartUnit; buyer: string; price: number; age: number }[]
   showEmpty: boolean
   onSelect: (unit: ChartUnit) => void
+  inDrawer?: boolean
+  selected?: string | null
 }) {
   const count = matched.length
   if (!count && !showEmpty) return null
   const shownRows = matched.slice(0, 6)
   return (
-    <WidgetCard title="Matched Units" meta={count} aria-label="Matched Units" className="shrink-0 gap-2 p-5">
+    <WidgetCard
+      title="Matched Units"
+      meta={count}
+      aria-label="Matched Units"
+      className={cn(
+        'shrink-0 gap-2',
+        inDrawer ? 'rounded-none p-0 shadow-none [&>header]:justify-between [&>header>span:last-child]:hidden' : 'p-5'
+      )}
+    >
       {count ? (
         <>
-          <p className="mb-1 text-[12px] text-v2-text-muted">
-            Full Booking Price{' '}
-            <span className="tabular-nums">{formatRmCompact(matched.reduce((sum, m) => sum + m.price, 0))}</span>
-          </p>
+          {!inDrawer && (
+            <p className="mb-1 text-[12px] text-v2-text-muted">
+              Full Booking Price{' '}
+              <span className="tabular-nums">{formatRmCompact(matched.reduce((sum, m) => sum + m.price, 0))}</span>
+            </p>
+          )}
           <ul>
             {shownRows.map(({ unit, buyer, price, age }) => (
               <li key={unit.code}>
@@ -672,8 +895,11 @@ function MatchedStrip({
                   type="button"
                   className={cn(
                     CHART_FOCUS,
-                    'grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-2 rounded-v2-xs px-1 py-1.5 text-left text-[13px] hover:bg-v2-hover'
+                    'grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-2 rounded-v2-xs px-1 py-1.5 text-left text-[13px] hover:bg-v2-hover',
+                    inDrawer && 'px-2',
+                    selected === unit.code && 'bg-v2-surface-muted'
                   )}
+                  aria-current={selected === unit.code || undefined}
                   onClick={() => onSelect(unit)}
                 >
                   <span className="font-v2-mono">{unit.code}</span>

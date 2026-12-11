@@ -111,7 +111,7 @@ function ReadingRow({
   if (!extraction) return null
   return (
     <TimelineEntry at={entry.at} who="Mortar AI" kind="Mortar AI">
-      <p className="font-v2-serif text-[15px] leading-[22px]">
+      <p className="v2-body">
         {EXTRACTED_EVENT_LABELS[extraction.event.value]}
         {extraction.document.value !== 'none' ? ` · ${DOCUMENT_LABELS[extraction.document.value]}` : ''}
       </p>
@@ -290,7 +290,7 @@ export function CaseTimeline({
               </span>
             )}
             <p className="font-medium">{unavailable ? 'Could Not Load The Timeline' : 'No Updates Yet'}</p>
-            <p className="font-v2-serif text-[15px] text-v2-text-secondary">
+            <p className="v2-body text-v2-text-secondary">
               {unavailable
                 ? 'Messages and updates did not arrive. You can try again.'
                 : 'Record an update or paste a message to start the timeline.'}

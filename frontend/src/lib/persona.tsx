@@ -73,7 +73,7 @@ export const PERSONA_PAGES: readonly PersonaPage[] = [
     label: 'Legal',
     group: 'account',
     personas: ['legal-admin', 'manager'],
-    sidebar: { 'legal-admin': 1 }
+    sidebar: { 'legal-admin': 1, manager: 5 }
   },
   {
     to: '/sales-chart',

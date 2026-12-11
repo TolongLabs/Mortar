@@ -83,7 +83,7 @@ export function Overview({
               ? undefined
               : empty
                 ? { label: 'Open Bookings', to: '/bookings' }
-                : { label: 'Open My Queue', onClick: () => document.getElementById('overview-queue')?.focus() }
+                : { label: 'Open My Queue', to: ALL_ACTIONS }
           }
         />
       </div>
@@ -316,7 +316,7 @@ export function OverviewQueue({
             className="mb-1 h-16 w-32 rounded-v2-md bg-v2-surface-muted [background-image:repeating-linear-gradient(118deg,transparent_0_13px,var(--v2-hairline)_14px_15px)]"
           />
           <p className="text-[17px] font-medium">{onFollowUp ? 'No Decisions Waiting' : 'Nothing Overdue'}</p>
-          <p className="font-v2-serif text-[15px] text-v2-text-secondary">You’re all caught up.</p>
+          <p className="v2-body text-v2-text-secondary">You’re all caught up.</p>
         </div>
       ) : (
         <>

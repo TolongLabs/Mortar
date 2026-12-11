@@ -60,7 +60,7 @@ export function AppLayout({ children, minimalNav }: AppLayoutProps) {
       <TourProvider>
         <main
           data-content-shell
-          className="relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden bg-v2-shell lg:rounded-v2-xl lg:shadow-v2-shell"
+          className="relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden bg-v2-shell [scrollbar-gutter:stable] lg:rounded-v2-xl lg:shadow-v2-shell"
         >
           {children}
         </main>

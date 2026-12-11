@@ -10,19 +10,22 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronDown, ChevronRight, CornerDownLeft, Paperclip, X } from 'lucide-react'
+import { motion, useReducedMotion } from 'framer-motion'
+import { ArrowUp, ArrowUpRight, ChevronDown, ChevronRight, Paperclip, RefreshCw, X } from 'lucide-react'
 import type { AskAction, AskReply, Booking, DocumentKind } from '@mortar/core'
 import { askBrain, buildAskContext, suggestedQuestions } from '@mortar/core'
 import { useSnapshot } from '@/lib/data'
 import { usePersona } from '@/lib/persona'
 import { askAssistantStream, postTask, type AssistantImage, type AssistantStreamEvent } from '@/lib/api'
 import { addDays, ownerName, taskTitle } from '@/components/chase/chase'
+import { formatDate } from '@/components/case/format'
+import { StatusPill as V2StatusPill } from '@/components/v2/Card'
 import { notify } from '@/components/ui/toastConfig'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { StatusPill } from '@/components/ui/status-pill'
 import { Skeleton } from '@/components/ui/skeleton'
-import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { DialogClose, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
 /** One exchange, frozen at the moment it was asked. */
 type Turn = {
@@ -66,21 +69,68 @@ function Mascot({ size = 40 }: { size?: number }) {
   )
 }
 
+/** The mascot in its white hairline tile: 40 px in the header, 24 px in a reply card. */
+function MascotTile({ tile, image }: { tile: number; image: number }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="flex shrink-0 items-center justify-center overflow-hidden rounded-v2-md border border-v2-hairline bg-v2-surface"
+      style={{ width: tile, height: tile }}
+    >
+      <Mascot size={image} />
+    </span>
+  )
+}
+
 /** The BK ids inside an answer, each already a link to its case. */
 function Citations({ ids, onNavigate }: { ids: string[]; onNavigate: () => void }) {
   if (ids.length === 0) return null
   return (
-    <div className="flex flex-wrap gap-1.5">
-      {ids.map((id) => (
-        <Link
-          key={id}
-          to={`/bookings/${id}`}
-          onClick={onNavigate}
-          className="rounded-sm border border-border px-2 py-0.5 font-mono text-xs text-foreground no-underline transition-colors hover:bg-accent"
-        >
-          {id}
-        </Link>
-      ))}
+    <div className="flex flex-col gap-2">
+      <p className="text-[12px] font-medium leading-4 text-v2-text-secondary">Bookings Cited</p>
+      <div className="flex flex-wrap gap-1.5">
+        {ids.map((id) => (
+          <Link
+            key={id}
+            to={`/bookings/${id}`}
+            onClick={onNavigate}
+            className="inline-flex items-center gap-1 rounded-full border border-v2-hairline bg-v2-surface px-2.5 py-1 font-v2-mono text-[13px] font-medium leading-[18px] text-v2-text no-underline outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-v2-focus"
+          >
+            {id}
+            <ArrowUpRight aria-hidden="true" className="size-3 shrink-0 text-v2-text-muted" />
+          </Link>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** Try Asking: the desk's own questions as a 2 by 2 grid of white chips. */
+function SuggestionChips({
+  questions,
+  onAsk
+}: {
+  questions: { id: string; question: string }[]
+  onAsk: (question: string) => void
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-[12px] font-medium leading-4 text-v2-text-secondary">Try Asking</p>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {questions.map((q) => (
+          <Button
+            key={q.id}
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => onAsk(q.question)}
+            className="h-auto min-h-8 w-full justify-start gap-1 whitespace-normal rounded-v2-md bg-v2-surface px-3 py-2 text-left text-[13px] font-normal leading-[18px] text-v2-text-secondary hover:text-v2-text"
+          >
+            <span className="min-w-0 flex-1">{q.question}</span>
+            <ArrowUpRight aria-hidden="true" className="size-3 shrink-0 text-v2-text-muted" />
+          </Button>
+        ))}
+      </div>
     </div>
   )
 }
@@ -109,6 +159,7 @@ export function AskPanel({
   const [image, setImage] = useState<{ name: string; preview: string; data: AssistantImage } | null>(null)
   const [imageError, setImageError] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const reduceMotion = useReducedMotion()
 
   // The shared calculated context is built once per snapshot.
   const context = useMemo(() => (snapshot ? buildAskContext(snapshot) : null), [snapshot])
@@ -145,6 +196,16 @@ export function AskPanel({
     setImage(null)
     setImageError(null)
     if (fileRef.current) fileRef.current.value = ''
+  }, [])
+
+  /** New Chat: forget this conversation. The draft and any attached photo stay. */
+  const startNewChat = useCallback(() => {
+    requestController.current?.abort()
+    setThinking(false)
+    setActiveTools([])
+    setTurns([])
+    setActed(new Set())
+    setExpandedTools(new Set())
   }, [])
 
   const ask = useCallback(
@@ -293,205 +354,334 @@ export function AskPanel({
 
   const lastMissed = turns.length > 0 && !turns[turns.length - 1].answer && !turns[turns.length - 1].reply
 
+  const firstName = profile?.name?.split(' ')[0]
+  const hour = new Date().getHours()
+  const dayPart = hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'
+  const greeting = `Good ${dayPart}${firstName ? `, ${firstName}` : ''}. What do you want to know about your bookings?`
+  const contextLine = [
+    profile?.name,
+    persona === 'manager' ? 'All Departments' : 'Your Permitted Bookings',
+    snapshot ? `Data To ${formatDate(snapshot.meta.referenceDate)}` : null
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
   return (
     <>
-      <DialogHeader>
+      <DialogHeader className="shrink-0 border-b border-v2-hairline px-6 py-4">
         <div className="flex items-center gap-3">
-          <Mascot />
-          <div className="min-w-0">
+          <MascotTile tile={40} image={28} />
+          <div className="min-w-0 flex-1">
             <DialogTitle>Ask Mortar AI</DialogTitle>
-            <p className="text-xs text-muted-foreground">
-              {profile?.name} &middot; {persona === 'manager' ? 'All Departments' : 'Your Permitted Bookings'}
-            </p>
-            <DialogDescription>
+            <p className="truncate font-v2-mono text-[12px] leading-4 text-v2-text-secondary">{contextLine}</p>
+            <DialogDescription className="sr-only">
               Answers from Mortar&apos;s own bookings, on the desk you are working. It does not change anything.
             </DialogDescription>
           </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={startNewChat}
+            className="h-9 shrink-0 rounded-full px-3 text-[14px] font-medium leading-5 text-v2-text hover:bg-v2-hover"
+          >
+            <RefreshCw aria-hidden="true" className="size-4" />
+            New Chat
+          </Button>
+          <DialogClose asChild>
+            <button
+              type="button"
+              aria-label="Close"
+              className="flex size-9 shrink-0 items-center justify-center rounded-full border border-v2-hairline bg-v2-surface text-v2-text outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-v2-focus"
+            >
+              <X aria-hidden="true" className="size-5" />
+            </button>
+          </DialogClose>
         </div>
       </DialogHeader>
 
       {loading && !snapshot ? (
-        <Skeleton className="h-40" />
+        <div className="min-h-0 flex-1 overflow-y-auto px-6">
+          <div className="mx-auto w-full max-w-[640px] pt-6">
+            <Skeleton className="h-40 rounded-v2-lg bg-v2-hover" />
+          </div>
+        </div>
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto">
-          {turns.map((turn) => {
-            const text = turn.answer?.text ?? turn.reply?.text
-            const citations = turn.answer?.citations ?? turn.reply?.citations ?? []
-            return (
-              <div key={turn.id} className="flex flex-col gap-2">
-                <p className="text-sm font-medium text-foreground">{turn.question}</p>
-                <div className="flex gap-3">
-                  <Mascot size={28} />
-                  <div className="flex min-w-0 flex-col items-start gap-2">
+        <div className="min-h-0 flex-1 overflow-y-auto px-6">
+          <div className="mx-auto flex w-full max-w-[640px] flex-col gap-4 pb-4 pt-6">
+            {turns.map((turn) => {
+              const text = turn.answer?.text ?? turn.reply?.text
+              const citations = turn.answer?.citations ?? turn.reply?.citations ?? []
+              return (
+                <motion.div
+                  key={turn.id}
+                  initial={{ opacity: 0, y: reduceMotion ? 0 : 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: reduceMotion ? 0.12 : 0.2, ease: [0.2, 0.7, 0.3, 1] }}
+                  className="flex flex-col gap-4"
+                >
+                  <p className="self-end rounded-v2-lg bg-v2-hover px-4 py-2 text-[15px] leading-[22px] break-words text-v2-text">
+                    {turn.question}
+                  </p>
+                  <div className="flex flex-col gap-3 rounded-v2-lg bg-v2-tint-lavender p-4">
+                    <div className="flex items-center gap-2">
+                      <MascotTile tile={24} image={18} />
+                      <p className="text-[14px] font-medium leading-5 text-v2-text">Mortar AI</p>
+                      <span className="min-w-0 flex-1" />
+                      {text &&
+                        (turn.source === 'scripted' ? (
+                          <V2StatusPill tone="neutral">Counted From Your Bookings</V2StatusPill>
+                        ) : (
+                          <V2StatusPill tone="neutral">From Mortar&apos;s Data</V2StatusPill>
+                        ))}
+                    </div>
                     {text ? (
                       <>
                         {turn.tools.length > 0 && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            aria-expanded={expandedTools.has(turn.id)}
-                            className="h-auto p-0 gap-1 text-xs text-muted-foreground hover:bg-transparent hover:text-foreground"
-                            onClick={() =>
-                              setExpandedTools((prev) => {
-                                const next = new Set(prev)
-                                if (next.has(turn.id)) next.delete(turn.id)
-                                else next.add(turn.id)
-                                return next
-                              })
-                            }
-                          >
-                            {expandedTools.has(turn.id) ? (
-                              <ChevronDown className="size-3" />
-                            ) : (
-                              <ChevronRight className="size-3" />
+                          <div className="flex flex-col items-start gap-2">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              aria-expanded={expandedTools.has(turn.id)}
+                              className="h-auto gap-1 rounded-full p-0 text-[12px] font-normal leading-4 text-v2-text-secondary hover:bg-transparent hover:text-v2-text"
+                              onClick={() =>
+                                setExpandedTools((prev) => {
+                                  const next = new Set(prev)
+                                  if (next.has(turn.id)) next.delete(turn.id)
+                                  else next.add(turn.id)
+                                  return next
+                                })
+                              }
+                            >
+                              {expandedTools.has(turn.id) ? (
+                                <ChevronDown className="size-3" />
+                              ) : (
+                                <ChevronRight className="size-3" />
+                              )}
+                              {turn.tools.length} checks completed
+                            </Button>
+                            {expandedTools.has(turn.id) && (
+                              <div className="flex flex-wrap gap-1.5">
+                                {turn.tools.map((tool, index) => (
+                                  <span
+                                    key={`${tool}-${index}`}
+                                    className="rounded-full border border-v2-hairline bg-v2-surface px-2 py-0.5 font-v2-mono text-[12px] leading-4 text-v2-text-secondary"
+                                  >
+                                    {tool}
+                                  </span>
+                                ))}
+                              </div>
                             )}
-                            {turn.tools.length} checks completed
-                          </Button>
+                          </div>
                         )}
-                        {expandedTools.has(turn.id) &&
-                          turn.tools.map((tool, index) => (
-                            <p key={`${tool}-${index}`} className="text-xs text-muted-foreground">
-                              {tool}
-                            </p>
-                          ))}
-                        <p className="text-sm leading-6 text-muted-foreground">{text}</p>
+                        <p className="v2-body break-words text-v2-text">{text}</p>
                         <Citations ids={citations} onNavigate={onNavigate} />
+                        {turn.reply?.action && !acted.has(turn.id) && (
+                          <div className="flex flex-wrap items-center gap-3">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={working}
+                              onClick={() => {
+                                const action = turn.reply?.action
+                                if (action) void runAction(turn.id, action)
+                              }}
+                              className="h-8 shrink-0 rounded-full bg-v2-surface px-3 text-[12px] font-medium leading-4 text-v2-text hover:bg-v2-hover"
+                            >
+                              {working ? 'Adding…' : turn.reply.action.label}
+                            </Button>
+                            <p className="text-[12px] leading-4 text-v2-text-secondary">
+                              Adds {turn.reply.action.bookingIds.length}{' '}
+                              {turn.reply.action.bookingIds.length === 1 ? 'task' : 'tasks'} to your Overview. Nothing
+                              is sent.
+                            </p>
+                          </div>
+                        )}
+                        {turn.reply?.action && acted.has(turn.id) && (
+                          <V2StatusPill tone="positive">On Today&apos;s List</V2StatusPill>
+                        )}
                         {turn.followUps.length > 0 && (
                           <div className="flex flex-wrap gap-2">
                             {turn.followUps.map((q) => (
-                              <Button key={q} type="button" variant="outline" size="sm" onClick={() => void ask(q)}>
+                              <Button
+                                key={q}
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => void ask(q)}
+                                className="h-8 rounded-full bg-v2-surface px-3 text-[12px] font-medium leading-4 text-v2-text hover:bg-v2-hover"
+                              >
                                 {q}
                               </Button>
                             ))}
                           </div>
                         )}
-                        {turn.source === 'scripted' ? (
-                          <StatusPill tone="neutral">Counted From Your Bookings</StatusPill>
-                        ) : (
-                          <StatusPill tone="neutral">From Mortar&apos;s Data</StatusPill>
-                        )}
-                        {turn.reply?.action && !acted.has(turn.id) && (
-                          <Button
-                            type="button"
-                            disabled={working}
-                            onClick={() => {
-                              const action = turn.reply?.action
-                              if (action) void runAction(turn.id, action)
-                            }}
-                          >
-                            {working ? 'Adding…' : turn.reply.action.label}
-                          </Button>
-                        )}
-                        {turn.reply?.action && acted.has(turn.id) && (
-                          <StatusPill tone="positive">On Today&apos;s List</StatusPill>
-                        )}
+                        <p className="border-t border-v2-hairline pt-3 text-[12px] leading-4 text-v2-text-muted">
+                          {turn.source === 'scripted'
+                            ? 'Counted From Your Bookings. Check Before Acting.'
+                            : "From Mortar's Data. Check Before Acting."}
+                        </p>
                       </>
                     ) : (
-                      <p className="text-sm leading-6 text-muted-foreground">
+                      <p className="v2-body text-v2-text-secondary">
                         Mortar&apos;s bookings do not hold the answer to that. Here is what it can answer.
                       </p>
                     )}
                   </div>
+                </motion.div>
+              )
+            })}
+
+            {thinking && (
+              <div className="flex flex-col gap-4">
+                <div className="flex flex-col gap-3 rounded-v2-lg bg-v2-tint-lavender p-4" aria-live="polite">
+                  <div className="flex items-center gap-2">
+                    <MascotTile tile={24} image={18} />
+                    <p className="text-[14px] font-medium leading-5 text-v2-text">Mortar AI</p>
+                    <span aria-hidden="true" className="flex items-center gap-1">
+                      {[0, 1, 2].map((i) => (
+                        <motion.span
+                          key={i}
+                          className="size-1.5 rounded-full bg-v2-text-muted"
+                          animate={reduceMotion ? { opacity: 0.5 } : { opacity: [0.25, 1, 0.25] }}
+                          transition={
+                            reduceMotion
+                              ? { duration: 0.12 }
+                              : { duration: 1.2, repeat: Infinity, delay: i * 0.2, ease: 'easeInOut' }
+                          }
+                        />
+                      ))}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    {activeTools.length ? (
+                      activeTools.map((tool, index) => (
+                        <p key={`${tool}-${index}`} className="text-[13px] leading-[18px] text-v2-text-secondary">
+                          {tool}
+                        </p>
+                      ))
+                    ) : (
+                      <>
+                        <Skeleton className="h-4 w-48 rounded-full bg-v2-hover" />
+                        <Skeleton className="h-4 w-32 rounded-full bg-v2-hover" />
+                      </>
+                    )}
+                  </div>
                 </div>
               </div>
-            )
-          })}
+            )}
 
-          {thinking && (
-            <div className="flex gap-3">
-              <Mascot size={28} />
-              <div className="flex flex-col gap-2">
-                {activeTools.length ? (
-                  activeTools.map((tool, index) => (
-                    <p key={`${tool}-${index}`} className="text-sm text-muted-foreground">
-                      {tool}
-                    </p>
-                  ))
-                ) : (
-                  <Skeleton className="h-6 w-48" />
-                )}
-              </div>
-            </div>
-          )}
+            {turns.length === 0 && !thinking && (
+              <>
+                <div className="flex flex-col items-center gap-3 pt-6 text-center">
+                  <MascotTile tile={48} image={36} />
+                  <p className="v2-lead max-w-[440px] text-v2-text">{greeting}</p>
+                  <p className="text-[13px] leading-[18px] text-v2-text-muted">
+                    Answers come from Mortar&apos;s own data. It never changes a booking.
+                  </p>
+                </div>
+                <SuggestionChips questions={chips} onAsk={(q) => void ask(q)} />
+              </>
+            )}
 
-          {(turns.length === 0 || lastMissed) && !thinking && (
-            <div className="flex flex-wrap gap-2">
-              {chips.map((q) => (
-                <Button
-                  key={q.id}
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void ask(q.question)}
-                  className="h-auto max-w-full justify-start whitespace-normal py-1.5 text-left text-xs font-normal text-muted-foreground hover:text-foreground"
-                >
-                  {q.question}
-                </Button>
-              ))}
-            </div>
-          )}
+            {lastMissed && !thinking && <SuggestionChips questions={chips} onAsk={(q) => void ask(q)} />}
+          </div>
         </div>
       )}
 
       <form
-        className="mt-auto flex shrink-0 flex-col gap-2 border-t border-border pt-3"
+        className="shrink-0 px-6 pb-4 pt-3"
         onSubmit={(e) => {
           e.preventDefault()
           void ask(draft)
         }}
       >
-        {image && (
-          <div className="flex items-center gap-3 rounded-md border border-border p-2">
-            <img src={image.preview} alt="" className="size-10 shrink-0 rounded-sm object-cover" />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[13px] font-medium">{image.name}</p>
-              <p className="text-[13px] text-muted-foreground">Ready To Send With The Next Question</p>
+        <div className="mx-auto flex w-full max-w-[640px] flex-col gap-2">
+          {image && (
+            <div className="flex items-center gap-3 rounded-v2-md border border-v2-hairline bg-v2-surface p-2">
+              <img src={image.preview} alt="" className="size-10 shrink-0 rounded-v2-xs object-cover" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[13px] font-medium leading-[18px] text-v2-text">{image.name}</p>
+                <p className="text-[13px] leading-[18px] text-v2-text-muted">Ready To Send With The Next Question</p>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={dropImage}
+                aria-label={`Remove ${image.name}`}
+                className="shrink-0 rounded-full text-v2-text hover:bg-v2-hover"
+              >
+                <X aria-hidden="true" />
+                Remove
+              </Button>
             </div>
-            <Button type="button" variant="ghost" size="sm" onClick={dropImage} aria-label={`Remove ${image.name}`}>
-              <X aria-hidden="true" />
-              Remove
-            </Button>
+          )}
+
+          <div className="flex h-[72px] items-center gap-2 rounded-v2-lg border border-v2-hairline bg-v2-surface p-3">
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => fileRef.current?.click()}
+                    disabled={!context}
+                    aria-label="Attach A Photo Or A Scan"
+                    className="size-9 shrink-0 rounded-full text-v2-text-secondary hover:bg-v2-hover hover:text-v2-text"
+                  >
+                    <Paperclip aria-hidden="true" className="size-5" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Attach A Photo Or A Scan</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+            <Input
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder="Ask about your bookings"
+              aria-label="Ask about your bookings"
+              disabled={!context}
+              className="h-auto min-w-0 flex-1 border-0 bg-transparent px-1 text-[15px] leading-[22px] text-v2-text shadow-none placeholder:text-v2-text-muted focus:border-transparent focus:ring-0"
+            />
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="submit"
+                    size="icon"
+                    disabled={!context || thinking || draft.trim().length === 0}
+                    aria-label="Ask"
+                    className="size-9 shrink-0 rounded-full bg-v2-accent text-v2-on-accent hover:bg-v2-accent-hover disabled:bg-v2-hover disabled:text-v2-text-muted"
+                  >
+                    <ArrowUp aria-hidden="true" className="size-5" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Ask</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
           </div>
-        )}
-
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => fileRef.current?.click()}
-            disabled={!context}
-            aria-label="Attach A Photo Or A Scan"
-          >
-            <Paperclip aria-hidden="true" />
-            Attach
-          </Button>
-          <Input
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder="Ask about your bookings"
-            aria-label="Ask about your bookings"
-            disabled={!context}
+          {/* The browser cannot open a file picker without one; it is the mechanism
+              the Attach button triggers, never a control in its own right. */}
+          <input
+            ref={fileRef}
+            type="file"
+            accept={ACCEPT}
+            className="sr-only"
+            tabIndex={-1}
+            aria-hidden="true"
+            onChange={(e) => attach(e.target.files?.[0] ?? null)}
           />
-          <Button type="submit" disabled={!context || thinking || draft.trim().length === 0}>
-            <CornerDownLeft className="h-4 w-4" />
-            Ask
-          </Button>
-        </div>
-        {/* The browser cannot open a file picker without one; it is the mechanism
-            the Attach button triggers, never a control in its own right. */}
-        <input
-          ref={fileRef}
-          type="file"
-          accept={ACCEPT}
-          className="sr-only"
-          tabIndex={-1}
-          aria-hidden="true"
-          onChange={(e) => attach(e.target.files?.[0] ?? null)}
-        />
 
-        {imageError && <p className="text-[13px] text-status-danger-fg">{imageError}</p>}
-        <p className="text-[13px] text-muted-foreground">Answers Come From Mortar&apos;s Data. Check Before Acting.</p>
+          {imageError && <p className="text-[13px] leading-[18px] text-v2-danger-fg">{imageError}</p>}
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[12px] leading-4 text-v2-text-muted">
+            <p>Enter to send · Shift+Enter for a new line · Esc to close</p>
+            <p>Answers come from Mortar&apos;s data. Check before acting.</p>
+          </div>
+        </div>
       </form>
     </>
   )

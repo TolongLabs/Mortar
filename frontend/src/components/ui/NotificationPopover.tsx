@@ -1,31 +1,35 @@
 /**
- * Notification bell + popover for the app header.
+ * Notification bell + panel for the app sidebar (docs/DESIGN.md, Notifications).
  *
- * Reads from `notificationStore` (localStorage-backed) and renders an
- * animated popover listing the user's recent notifications. Clicking the
- * bell toggles the popover; clicking a notification marks it read; the
- * X button dismisses it; "Clear all" empties the list.
+ * Reads from `notificationStore` (localStorage-backed). The panel opens like
+ * the sidebar's Add menu: a Radix popover (not a menu, so Tab reaches its rows) portalled to the body, so it sits
+ * above the sidebar and the content shell at every width instead of inside
+ * the sidebar where the shell covered it. No scrim: Escape or a click outside
+ * closes it and focus returns to the bell. Clicking a notification marks it
+ * read; the X button dismisses it; "Clear All" empties the list.
  *
  * Notifications come from `lib/notificationStore.ts` and are pushed by
  * `notify.success` (toastConfig) and any other producer that wants a
  * persistent record.
  */
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Bell, X } from 'lucide-react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
 import { formatDate } from '@/components/case/format'
-import { Button } from '@/components/ui/button'
+import { SMALL_GHOST } from '@/components/v2/Card'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { notificationStore } from '@/lib/notificationStore'
+import { cn } from '@/lib/utils'
 
-/** A single stored notification rendered in the popover. */
+/** A single stored notification rendered in the panel. */
 export type Notification = {
   id: string
   title: string
   description: string
   /** Simulated time (`simNow`): the reference date with the wall-clock time. */
   timestamp: string
-  /** `false` until the user opens the popover and clicks this notification. */
+  /** `false` until the user opens the panel and clicks this notification. */
   read: boolean
 }
 
@@ -44,110 +48,109 @@ function useNotifications() {
 }
 
 /**
- * Bell button + animated notification popover. Auto-closes when the user
- * clicks outside the popover container. Shows the unread count as a badge
- * on the bell.
+ * Bell button + notifications panel. Shows the unread count as a badge on
+ * the bell. The panel is a v2 overlay surface (docs/DESIGN.md, Menus And
+ * Overlays): 17 px Medium heading, 15 px titles, 13 px second lines and the
+ * 12 px date on the right of each row.
  */
 export function NotificationPopover() {
-  const [isOpen, setIsOpen] = useState(false)
-  const containerRef = useRef<HTMLDivElement>(null)
+  const [open, setOpen] = useState(false)
+  const reduce = useReducedMotion()
   const notifications = useNotifications()
   const unreadCount = notifications.filter((n) => !n.read).length
 
-  useEffect(() => {
-    if (!isOpen) return
-    const handlePointerDown = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setIsOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handlePointerDown)
-    return () => document.removeEventListener('mousedown', handlePointerDown)
-  }, [isOpen])
-
   return (
-    <div ref={containerRef} className="relative">
-      <Button
-        onClick={() => setIsOpen(!isOpen)}
-        variant="ghost"
-        size="icon"
-        className="relative h-9 w-9"
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label="Notifications"
+          className="relative flex size-9 shrink-0 items-center justify-center rounded-full text-v2-text-secondary outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover hover:text-v2-text focus-visible:ring-2 focus-visible:ring-v2-focus active:scale-[0.98] motion-reduce:active:scale-100"
+        >
+          <Bell aria-hidden="true" className="size-[18px]" />
+          {unreadCount > 0 && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-v2-accent px-1 text-[10px] font-medium leading-4 text-v2-on-accent tabular-nums"
+            >
+              {unreadCount}
+            </span>
+          )}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        side="bottom"
+        sideOffset={8}
+        collisionPadding={16}
+        role="dialog"
         aria-label="Notifications"
-        aria-haspopup="true"
-        aria-expanded={isOpen}
+        className="max-h-[400px] w-[380px] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-v2-lg border-v2-hairline bg-v2-surface p-5 font-v2-sans text-v2-text shadow-v2-overlay duration-200"
       >
-        <Bell className="h-4 w-4" />
-        {unreadCount > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-status-info-bg text-[10px] font-medium text-status-info-fg">
-            {unreadCount}
-          </span>
-        )}
-      </Button>
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="text-[17px] font-medium leading-6 tracking-[-0.01em]">Notifications</h3>
+          {notifications.length > 0 && (
+            <button
+              type="button"
+              onClick={() => notificationStore.clearAll()}
+              className={cn(SMALL_GHOST, '-mr-2 shrink-0 motion-reduce:transition-none motion-reduce:active:scale-100')}
+            >
+              Clear All
+            </button>
+          )}
+        </div>
 
-      <AnimatePresence>
-        {isOpen && (
-          <motion.div
-            initial={{ opacity: 0, y: 10, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 10, scale: 0.95 }}
-            transition={{ duration: 0.2 }}
-            className="absolute right-0 z-50 mt-2 w-[min(20rem,calc(100vw-2rem))] max-h-[400px] overflow-x-hidden overflow-y-auto rounded-md border border-border bg-popover shadow-[var(--shadow-overlay)]"
-          >
-            <div className="flex items-center justify-between border-b border-border p-4">
-              <h3 className="text-sm font-semibold">Notifications</h3>
-              {notifications.length > 0 && (
-                <Button onClick={() => notificationStore.clearAll()} variant="ghost" size="sm" className="h-7 text-xs">
-                  Clear all
-                </Button>
-              )}
-            </div>
-
-            {notifications.length === 0 ? (
-              <div className="p-6 text-center">
-                <Bell className="mx-auto h-8 w-8 text-muted-foreground/40" />
-                <p className="mt-2 text-sm text-muted-foreground">No notifications</p>
-              </div>
-            ) : (
-              <div className="divide-y divide-border">
-                {notifications.map((notification, index) => (
-                  <motion.div
-                    key={notification.id}
-                    initial={{ opacity: 0, x: 20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.2, delay: index * 0.05 }}
-                    className="group relative p-4 transition-colors hover:bg-accent"
-                    onClick={() => notificationStore.markAsRead(notification.id)}
-                  >
-                    <div className="flex items-start gap-2 pr-6">
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2">
-                          {!notification.read && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-status-info" />}
-                          <h4 className="text-sm font-medium text-foreground">{notification.title}</h4>
-                        </div>
-                        <p className="mt-1 text-xs text-muted-foreground">{notification.description}</p>
-                        <p className="mt-1 text-[10px] text-muted-foreground/60">
-                          {formatDate(notification.timestamp)}
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      aria-label={`Dismiss ${notification.title}`}
-                      className="absolute right-3 top-3 rounded-md p-0.5 text-muted-foreground/50 opacity-100 transition-opacity hover:text-foreground sm:opacity-0 sm:group-hover:opacity-100"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        notificationStore.dismiss(notification.id)
-                      }}
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </motion.div>
-                ))}
-              </div>
-            )}
-          </motion.div>
+        {notifications.length === 0 ? (
+          <p className="mt-4 text-[13px] leading-[18px] text-v2-text-muted">No Notifications</p>
+        ) : (
+          <div className="mt-4 flex flex-col gap-4">
+            {notifications.map((notification, index) => (
+              <motion.div
+                key={notification.id}
+                initial={{ opacity: 0, y: reduce ? 0 : 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  duration: reduce ? 0.12 : 0.2,
+                  ease: [0.2, 0.7, 0.3, 1],
+                  delay: Math.min(index, 5) * 0.04
+                }}
+                className="group flex items-start gap-3"
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn('mt-[7px] size-2 shrink-0 rounded-full', !notification.read && 'bg-v2-accent')}
+                />
+                <button
+                  type="button"
+                  onClick={() => notificationStore.markAsRead(notification.id)}
+                  className="min-w-0 flex-1 rounded-v2-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-v2-focus"
+                >
+                  <span className="flex items-baseline justify-between gap-3">
+                    <span className="text-[15px] font-medium leading-[22px] tracking-[-0.005em] text-v2-text">
+                      {!notification.read && <span className="sr-only">Unread · </span>}
+                      {notification.title}
+                    </span>
+                    <span className="shrink-0 text-[12px] leading-4 text-v2-text-muted tabular-nums">
+                      {formatDate(notification.timestamp)}
+                    </span>
+                  </span>
+                  <span className="mt-0.5 block text-[13px] leading-[18px] text-v2-text-muted">
+                    {notification.description}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Dismiss ${notification.title}`}
+                  className="flex size-6 shrink-0 items-center justify-center rounded-full text-v2-text-muted outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover hover:text-v2-text focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-v2-focus group-focus-within:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+                  onClick={() => notificationStore.dismiss(notification.id)}
+                >
+                  <X aria-hidden="true" className="size-3.5" />
+                </button>
+              </motion.div>
+            ))}
+          </div>
         )}
-      </AnimatePresence>
-    </div>
+      </PopoverContent>
+    </Popover>
   )
 }

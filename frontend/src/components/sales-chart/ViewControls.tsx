@@ -15,24 +15,33 @@ const ROUND_CONTROL = cn(
   'grid size-9 shrink-0 place-items-center text-v2-text hover:bg-v2-surface'
 )
 
+export const CHART_KEY_HINT =
+  'shrink-0 rounded-v2-xs bg-v2-surface-muted px-1 py-0.5 font-v2-mono text-[12px] leading-4 text-v2-text-secondary'
+
 export function Segmented<T extends string | null>({
   label,
   options,
   value,
   onPick,
-  glass = true
+  glass = true,
+  toolbar = false
 }: {
   label: string
   options: readonly { id: T; label: string; accessibleLabel?: string; disabled?: boolean }[]
   value: T
   onPick: (id: T) => void
   glass?: boolean
+  toolbar?: boolean
 }) {
   return (
     <div
       role="group"
       aria-label={label}
-      className={cn('inline-flex p-0.5', glass ? BUILDING_OVERLAY_GLASS : 'rounded-full bg-v2-surface-muted')}
+      className={cn(
+        'inline-flex shrink-0 items-center p-0.5',
+        glass ? BUILDING_OVERLAY_GLASS : 'rounded-full bg-v2-surface-muted',
+        toolbar && 'h-10'
+      )}
     >
       {options.map((option) => (
         <button
@@ -45,6 +54,7 @@ export function Segmented<T extends string | null>({
           className={cn(
             CHART_FOCUS,
             'h-7 min-w-8 rounded-full px-2.5 text-[12px] font-medium hover:text-v2-text disabled:opacity-50',
+            toolbar && 'h-[34px]',
             value === option.id ? 'bg-v2-hover text-v2-text shadow-v2-card' : 'text-v2-text-secondary'
           )}
         >
@@ -58,11 +68,13 @@ export function Segmented<T extends string | null>({
 function ControlButton({
   label,
   shortcut,
+  expanded,
   onClick,
   children
 }: {
   label: string
   shortcut?: string
+  expanded?: boolean
   onClick: () => void
   children: ReactNode
 }) {
@@ -74,7 +86,7 @@ function ControlButton({
           aria-label={label}
           aria-keyshortcuts={shortcut}
           onClick={onClick}
-          className={ROUND_CONTROL}
+          className={cn(ROUND_CONTROL, expanded && 'size-[38px]')}
         >
           {children}
         </button>
@@ -89,18 +101,26 @@ function ControlButton({
 export function ChartActions({
   expanded,
   onToggleExpanded,
+  inToolbar = false,
   children
 }: {
   expanded: boolean
   onToggleExpanded: () => void
+  inToolbar?: boolean
   children: ReactNode
 }) {
   return (
-    <div className="absolute right-4 top-4 z-10 flex gap-2">
+    <div
+      className={cn(
+        'flex shrink-0 items-center gap-2',
+        !inToolbar && 'absolute right-4 top-4 z-10',
+        expanded && !inToolbar && 'top-6 right-[calc(var(--sales-drawer)+1.5rem)]'
+      )}
+    >
       <Popover>
         <PopoverTrigger asChild>
-          <button type="button" aria-label="Sales Chart Help" className={ROUND_CONTROL}>
-            <CircleHelp aria-hidden="true" className="size-4" />
+          <button type="button" aria-label="Sales Chart Help" className={cn(ROUND_CONTROL, expanded && 'size-[38px]')}>
+            <CircleHelp aria-hidden="true" className={expanded ? 'size-5' : 'size-4'} />
           </button>
         </PopoverTrigger>
         <PopoverContent
@@ -111,19 +131,32 @@ export function ChartActions({
           {children}
         </PopoverContent>
       </Popover>
-      <TooltipProvider>
-        <ControlButton
-          label={expanded ? 'Collapse' : 'Expand'}
-          shortcut={expanded ? 'Escape' : 'F'}
+      {expanded ? (
+        <button
+          type="button"
+          aria-label="Collapse"
+          aria-keyshortcuts="Escape"
           onClick={onToggleExpanded}
-        >
-          {expanded ? (
-            <Minimize2 aria-hidden="true" className="size-4" />
-          ) : (
-            <Maximize2 aria-hidden="true" className="size-4" />
+          className={cn(
+            BUILDING_OVERLAY_GLASS,
+            CHART_FOCUS,
+            'flex h-10 items-center gap-2 px-4 text-[12px] font-medium hover:bg-v2-surface',
+            inToolbar && '@max-[900px]:px-2.5'
           )}
-        </ControlButton>
-      </TooltipProvider>
+        >
+          <Minimize2 aria-hidden="true" className="size-4" />
+          Collapse
+          <kbd aria-hidden="true" className={CHART_KEY_HINT}>
+            Esc
+          </kbd>
+        </button>
+      ) : (
+        <TooltipProvider>
+          <ControlButton label="Expand" shortcut="F" onClick={onToggleExpanded}>
+            <Maximize2 aria-hidden="true" className="size-4" />
+          </ControlButton>
+        </TooltipProvider>
+      )}
     </div>
   )
 }
@@ -142,16 +175,17 @@ export function ViewControls({
       <div
         className={cn(
           'absolute bottom-4 right-4 z-[4] flex flex-col gap-2',
-          expanded && '@[760px]:right-[calc(var(--sales-rail)+2rem)]'
+          // 56 px up, not the frame's 24, so the window-pinned tour button in the corner never covers Reset View.
+          expanded && 'bottom-14 right-[calc(var(--sales-drawer,0px)+1.5rem)]'
         )}
       >
-        <ControlButton label="Zoom In" onClick={() => onZoom(ZOOM_STEP)}>
+        <ControlButton label="Zoom In" expanded={expanded} onClick={() => onZoom(ZOOM_STEP)}>
           <Plus aria-hidden="true" className="size-4" />
         </ControlButton>
-        <ControlButton label="Zoom Out" onClick={() => onZoom(1 / ZOOM_STEP)}>
+        <ControlButton label="Zoom Out" expanded={expanded} onClick={() => onZoom(1 / ZOOM_STEP)}>
           <Minus aria-hidden="true" className="size-4" />
         </ControlButton>
-        <ControlButton label="Reset View" onClick={onReset}>
+        <ControlButton label="Reset View" expanded={expanded} onClick={onReset}>
           <RotateCcw aria-hidden="true" className="size-4" />
         </ControlButton>
       </div>

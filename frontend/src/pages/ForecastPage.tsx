@@ -72,13 +72,15 @@ export function ForecastPage() {
     <PageContainer className="flex flex-col lg:h-[calc(100dvh-3.5rem)] lg:min-h-0 lg:overflow-hidden lg:py-6">
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <h1 className="text-[32px] font-semibold leading-[1.16] tracking-[-0.02em] text-foreground">Forecast</h1>
+          <h1 className="text-[32px] font-semibold leading-[1.16] tracking-[-0.02em] text-v2-text">Forecast</h1>
           {snapshot ? (
-            <span className="rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">
+            <span className="rounded-full bg-v2-surface-muted px-2.5 py-1 text-xs text-v2-text-muted">
               Records To {formatDate(snapshot.meta.referenceDate)}
             </span>
           ) : null}
-          <span className="rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">{REACH_LABEL[reach]}</span>
+          <span className="rounded-full bg-v2-surface-muted px-2.5 py-1 text-xs text-v2-text-muted">
+            {REACH_LABEL[reach]}
+          </span>
         </div>
         {data ? (
           <Button type="button" variant="outline" onClick={() => askMortarAI(FORECAST_DOCUMENT_QUESTIONS[report])}>

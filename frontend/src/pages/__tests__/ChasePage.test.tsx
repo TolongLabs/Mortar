@@ -239,6 +239,19 @@ describe('ChasePage', () => {
     expect(within(screen.getByRole('dialog')).getByText(/BK-MINE/)).toBeTruthy()
   })
 
+  it('opens the full queue from the hero’s Open My Queue', () => {
+    window.localStorage.setItem(PERSONA_STORAGE_KEY, 'sales-nurul-aina')
+    SNAP = snapshot({
+      bookings: [booking('BK-TASK', { unit: 'A-01-02' })],
+      tasks: [task('BK-TASK', { ownerName: 'Nurul Aina', ownerRole: 'sales_admin', dueOn: '2026-09-03' })]
+    })
+    CASES = [stalledCase('BK-TASK', { stallReasons: [], daysSinceEvidence: 8 })]
+    renderPage('/chase')
+    expect(screen.queryByRole('heading', { name: 'All Actions' })).toBeNull()
+    fireEvent.click(screen.getByRole('link', { name: 'Open My Queue' }))
+    expect(screen.getByRole('heading', { name: 'All Actions' })).toBeTruthy()
+  })
+
   it('opens the full action table from View All and exposes bulk task creation', async () => {
     mocks.postTask.mockResolvedValueOnce({})
     mocks.refresh.mockResolvedValueOnce(undefined)
@@ -580,7 +593,9 @@ describe('ChasePage', () => {
       fireEvent.click(screen.getByRole('button', { name: /^Quick View A-12-03: BK-9001/ }))
 
       const sheet = document.querySelector<HTMLElement>('[role="dialog"]')!
-      expect(within(sheet).getByText('Mortar AI Suggests: Ask For The Missing Document')).toBeTruthy()
+      expect(
+        within(sheet).getByText('Ask For The Missing Document').closest('.bg-v2-tint-lavender')?.textContent
+      ).toContain('Mortar AI Suggests')
     })
 
     it('refreshes the queue after a save in the sheet', async () => {

@@ -48,7 +48,11 @@ export function ManagerSuggested({
     .join(' ')
   return (
     <SuggestionCard
-      suggestion={`Ask ${item.recipient.name} to ${step} about ${item.booking.unit}.`}
+      suggestion={
+        <>
+          Ask {item.recipient.name} to <strong className="font-medium">{step}</strong> about {item.booking.unit}.
+        </>
+      }
       actions={
         <>
           <button type="button" className={SMALL_SECONDARY} disabled={busy} onClick={() => void send()}>
@@ -170,7 +174,11 @@ export function OverviewSuggested({
     <>
       {reading ? (
         <SuggestionCard
-          suggestion={`${reading.label} For ${reading.event.bookingId}`}
+          suggestion={
+            <>
+              <strong className="font-medium">{reading.label}</strong> For {reading.event.bookingId}
+            </>
+          }
           actions={
             <>
               <Link className={SMALL_SECONDARY} to={`/bookings/${reading.event.bookingId}?view=messages`}>

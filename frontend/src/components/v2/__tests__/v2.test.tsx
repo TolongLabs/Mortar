@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { ThemeProvider } from '@/hooks/useTheme'
 import { HeroCard } from '../HeroCard'
 import { KpiStrip, StatusPill, SuggestionCard, WidgetCard } from '../Card'
+import { ChartTip } from '../ChartTip'
 
 vi.hoisted(() => {
   window.matchMedia = (query: string) =>
@@ -44,6 +45,24 @@ describe('HeroCard', () => {
     expect(screen.getByRole('link', { name: 'Open My Queue' }).getAttribute('href')).toBe('/chase')
     expect(container.querySelector('img')!.getAttribute('src')).toBe('/heroes/overview.webp')
     expect(screen.getByText('Good morning, Nurul.')).toBeTruthy()
+  })
+})
+
+describe('HeroCard action arrow', () => {
+  it('draws the arrow on an action that moves to another page and none on one that acts in place', () => {
+    render(
+      <MemoryRouter>
+        <HeroCard image="overview" numeral="01" title="One" action={{ label: 'Open Bookings', to: '/bookings' }} />
+        <HeroCard
+          image="forecast"
+          numeral="02"
+          title="Two"
+          action={{ label: 'Copy Weekly Summary', onClick: () => {} }}
+        />
+      </MemoryRouter>
+    )
+    expect(screen.getByRole('link', { name: 'Open Bookings' }).querySelector('svg')).not.toBeNull()
+    expect(screen.getByRole('button', { name: 'Copy Weekly Summary' }).querySelector('svg')).toBeNull()
   })
 })
 
@@ -117,6 +136,19 @@ describe('v2 cards', () => {
   it('labels a suggestion as Mortar AI Suggests', () => {
     wrap(<SuggestionCard suggestion="Ask Raymond for payslips." reason="From 1 reading on BK-9001" />)
     expect(screen.getByText('Mortar AI Suggests')).toBeTruthy()
-    expect(screen.getByText('Ask Raymond for payslips.').className).toContain('font-v2-serif')
+    expect(screen.getByText('Ask Raymond for payslips.').className).toContain('v2-body')
+  })
+})
+
+describe('ChartTip', () => {
+  it('names the figure when the pointer rests on a chart mark', async () => {
+    render(
+      <ChartTip tip="Loan Submitted: 3.4 expected to sign">
+        <div data-testid="bar" />
+      </ChartTip>
+    )
+    expect(screen.queryByRole('tooltip')).toBeNull()
+    fireEvent.pointerMove(screen.getByTestId('bar'), { pointerType: 'mouse' })
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Loan Submitted: 3.4 expected to sign')
   })
 })
