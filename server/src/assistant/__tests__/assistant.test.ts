@@ -957,9 +957,19 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
       const { response, seen } = await askOnPage({ page: { name } })
       expect(response.status).toBe(200)
       expect(await response.text()).toContain('Checked.')
-      expect(provider.system(seen[0].body)).toContain(
-        name === 'Case' ? 'no booking is available on this page' : `The user is on the ${name} page.`
+      const prompt = provider.system(seen[0].body)
+      expect(prompt).toContain(
+        name === 'Case'
+          ? 'no booking is available on this page'
+          : `The user is on the ${name} page, and "here" means that page.`
       )
+      expect(prompt).toContain('ask which booking they mean')
+      expect(prompt).not.toContain('Interpret "this", "here" and "this booking" as references to that page.')
+    })
+
+    test('with no page, the model is still told to ask which booking rather than pick one', async () => {
+      const { seen } = await askOnPage({})
+      expect(provider.system(seen[0].body)).toContain('Never pick one yourself')
     })
 
     test.each([
