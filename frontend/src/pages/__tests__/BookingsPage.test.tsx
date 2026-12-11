@@ -128,7 +128,7 @@ function renderBookings(initialPersona: Persona = 'loan-admin') {
   )
 }
 
-function ensureFiltersOpen(name = 'Stage') {
+function ensureFiltersOpen(name: string | RegExp = /^Stage(?::|$)/) {
   const trigger = screen.getByRole('button', { name })
   if (trigger.getAttribute('aria-expanded') !== 'true') fireEvent.click(trigger)
 }
@@ -154,7 +154,8 @@ describe('BookingsPage', () => {
       within(chips)
         .getAllByRole('button')
         .map((chip) => chip.textContent)
-    ).toEqual(['Stage', 'Risk', 'Waiting On'])
+    ).toEqual(['Stage', 'Risk', 'Waiting On: Bank'])
+    expect(within(chips).getByRole('button', { name: 'Waiting On: Bank', pressed: true })).toBeTruthy()
     // Collapsed strip keeps counts visible and exposes its caption only as tooltip.
     expect(screen.getByText('Who Holds Each Booking')).toBeTruthy()
     expect(screen.getByRole('button', { name: /Who Holds Each Booking/i }).getAttribute('aria-expanded')).toBe('false')
@@ -302,7 +303,7 @@ describe('BookingsPage', () => {
     renderBookings()
     await screen.findByText('BK-9001')
 
-    ensureFiltersOpen('Waiting On')
+    ensureFiltersOpen('Waiting On: Bank')
     fireEvent.click(screen.getByRole('checkbox', { name: 'No Update 10+ Days' }))
 
     await waitFor(() => expect(screen.queryByText('BK-9001')).toBeNull())

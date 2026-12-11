@@ -47,13 +47,14 @@ vi.mock('@/components/ui/toastConfig', () => ({
 
 import { SettingsPage } from '@/pages/SettingsPage'
 
-function renderPage() {
+function renderPage(reactStrictMode = false) {
   return render(
     <MemoryRouter>
       <PersonaProvider>
         <SettingsPage />
       </PersonaProvider>
-    </MemoryRouter>
+    </MemoryRouter>,
+    { reactStrictMode }
   )
 }
 
@@ -75,7 +76,7 @@ describe('SettingsPage', () => {
   })
 
   it('shows the demo-data identity, record counts and Jev status', async () => {
-    renderPage()
+    renderPage(true)
     expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeTruthy()
     const hero = screen.getByRole('region', { name: 'Settings' })
     expect(within(hero).getByText('Aster Heights')).toBeTruthy()
@@ -94,7 +95,8 @@ describe('SettingsPage', () => {
     expect(screen.getByText('Mortar AI Answers')).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Add Demo Data' }) as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByRole('button', { name: 'Delete Demo Data' }) as HTMLButtonElement).disabled).toBe(false)
-    await waitFor(() => expect(mocks.fetchHealth).toHaveBeenCalled())
+    expect(within(demo).queryByText('Only a manager can add or delete shared demo data.')).toBeNull()
+    await waitFor(() => expect(mocks.fetchHealth).toHaveBeenCalledOnce())
   })
 
   it('keeps shared demo-data controls manager-only', () => {
