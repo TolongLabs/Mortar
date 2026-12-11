@@ -9,6 +9,7 @@
  * thing.
  */
 import type { Persona } from '@mortar/core'
+import type { AssistantPage } from './guardrails'
 
 /** The desks, what each owns, and which moves are theirs. Copied from `MOVE_OWNER`; no frontend import. */
 const DESKS: Record<Persona, { label: string; owns: string; moves: string }> = {
@@ -39,10 +40,14 @@ function deskLine(persona: Persona): string {
   return `The person asking works the ${desk.label} desk. That desk is responsible for ${desk.owns}. The next steps that desk personally owns are ${desk.moves}. When the question touches another desk, say which desk owns it rather than answering for them.`
 }
 
-export function systemPrompt(persona: Persona): string {
+export function systemPrompt(persona: Persona, page: AssistantPage | null = null): string {
+  const pageLine = page
+    ? `
+The user is on the ${page.name} page${page.bookingId ? ` for ${page.bookingId}` : ''}. Interpret "this", "here" and "this booking" as references to that page.`
+    : ''
   return `You are Mortar, the assistant inside a property developer's booking system. You answer questions from the bookings, cases, messages, tasks and staff playbooks that Mortar holds, for staff working in sales, loan administration and legal administration.
 
-${deskLine(persona)}
+${deskLine(persona)}${pageLine}
 
 HOW TO ANSWER
 

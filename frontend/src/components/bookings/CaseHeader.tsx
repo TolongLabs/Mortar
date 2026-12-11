@@ -28,14 +28,14 @@ export function CaseHeader({
   return (
     <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
       <div className="min-w-0">
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] leading-[18px] text-muted-foreground">
-          <span className="font-mono font-medium text-foreground">{booking.unit}</span>
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] leading-[18px] text-v2-text-muted">
+          <span className="font-v2-mono font-medium text-v2-text">{booking.unit}</span>
           <span aria-hidden="true">·</span>
           <span>{booking.project}</span>
           <StagePill stage={summary.stage} />
         </p>
         <h1 className="mt-1 text-2xl font-semibold leading-8 tracking-[-0.02em]">{booking.buyer.name}</h1>
-        <p className="mt-1 text-[13px] leading-[18px] tabular-nums text-muted-foreground">
+        <p className="mt-1 text-[13px] leading-[18px] tabular-nums text-v2-text-muted">
           {formatRm(booking.priceRm)} · Booked {formatDate(booking.bookingDate)}
         </p>
       </div>

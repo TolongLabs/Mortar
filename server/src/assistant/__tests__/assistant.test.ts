@@ -925,6 +925,87 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
       refuses({ ...QUESTION, bookingId: 'BK-42' }, /bookingId must be a booking id/))
   })
 
+  describe.each(['/api/assistant', '/api/assistant/stream'])('page context on %s', (path) => {
+    async function askOnPage(context: Record<string, unknown>, modelAnswer = 'Checked.') {
+      const model = scriptedFetch([{ text: modelAnswer }])
+      const db = new FakeDb()
+      db.bookings = db.bookings.map((booking) =>
+        booking.id === 'BK-9002' ? { ...booking, salesOwner: 'Farah Izzati' } : booking
+      )
+      const app = makeApp(db, model.impl)
+      const request = new Request(`http://test${path}`, {
+        method: 'POST',
+        body: JSON.stringify({ ...QUESTION, persona: 'manager', ...context })
+      })
+      const response = await app.fetch(await withSession(app, request, 'sales-nurul-aina'))
+      if (!response) throw new Error('the route did not answer')
+      return { response, seen: model.seen }
+    }
+
+    test.each([
+      'Overview',
+      'Bookings',
+      'Case',
+      'Legal',
+      'Team',
+      'Sales Chart',
+      'Forecast',
+      'Upload Document',
+      'Add Bookings',
+      'Settings'
+    ])('accepts the %s page', async (name) => {
+      const { response, seen } = await askOnPage({ page: { name } })
+      expect(response.status).toBe(200)
+      expect(await response.text()).toContain('Checked.')
+      expect(provider.system(seen[0].body)).toContain(`The user is on the ${name} page.`)
+    })
+
+    test.each([
+      ['an unknown page name', { name: 'Dashboard' }],
+      ['a name with different casing', { name: 'overview' }],
+      ['a name with extra whitespace', { name: ' Overview ' }],
+      ['a missing name', {}],
+      ['a null page', null],
+      ['an array as page', []],
+      ['a bad page booking ID', { name: 'Case', bookingId: 'BK-42' }],
+      ['a null page booking ID', { name: 'Case', bookingId: null }],
+      ['a page booking ID outside Case', { name: 'Bookings', bookingId: 'BK-9001' }]
+    ] as const)('refuses %s before calling the model', async (_label, page) => {
+      const { response, seen } = await askOnPage({ page })
+      expect(response.status).toBe(400)
+      expect(seen).toHaveLength(0)
+    })
+
+    test('adds the normalized in-scope Case context and ignores other page fields', async () => {
+      const answer = 'Check BK-9001.'
+      const { response, seen } = await askOnPage(
+        { page: { name: 'Case', bookingId: ' bk-9001 ', title: 'private title', text: 'private text' } },
+        answer
+      )
+      expect(response.status).toBe(200)
+      expect(await response.text()).toContain(JSON.stringify({ answer, citations: ['BK-9001'] }))
+      const prompt = provider.system(seen[0].body)
+      expect(prompt).toContain('The user is on the Case page for BK-9001.')
+      expect(prompt).toContain('Interpret "this", "here" and "this booking" as references to that page.')
+      expect(JSON.stringify(seen[0].body)).not.toMatch(/private title|private text/)
+    })
+
+    test.each(['BK-9002', 'BK-9999'])('silently drops inaccessible page booking %s', async (bookingId) => {
+      const { response, seen } = await askOnPage({ page: { name: 'Case', bookingId } }, `Check ${bookingId}.`)
+      expect(response.status).toBe(200)
+      expect(await response.text()).toContain(JSON.stringify({ answer: 'Check [unavailable booking].', citations: [] }))
+      expect(provider.system(seen[0].body)).toContain('The user is on the Case page.')
+      expect(JSON.stringify(seen[0].body)).not.toContain(bookingId)
+    })
+
+    test('answers without a page line when page is omitted', async () => {
+      const { response, seen } = await askOnPage({})
+      expect(response.status).toBe(200)
+      expect(await response.text()).toContain(JSON.stringify({ answer: 'Checked.', citations: [] }))
+      expect(provider.system(seen[0].body)).not.toContain('The user is on the')
+    })
+  })
+
   test('refuses a ninth question from one address in a minute', async () => {
     const db = new FakeDb()
     const gemini = scriptedFetch(Array.from({ length: 20 }, () => ({ text: 'BK-9001.' })))

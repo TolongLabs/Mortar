@@ -1,6 +1,6 @@
 import { StrictMode } from 'react'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Snapshot } from '@mortar/core'
 import { DEFAULT_SEED, FORECAST_DOCUMENT_QUESTIONS, PLAYBOOKS, REFERENCE_DATE, STORIES, generate } from '@mortar/core'
@@ -38,18 +38,26 @@ vi.mock('@/components/ui/toastConfig', () => ({
   notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }
 }))
 
-function renderPanel() {
-  return render(
-    <MemoryRouter>
-      <PersonaProvider>
-        <Dialog open>
-          <DialogContent>
-            <AskPanel onNavigate={vi.fn()} />
-          </DialogContent>
-        </Dialog>
-      </PersonaProvider>
-    </MemoryRouter>
+function renderPanel(path = '/') {
+  const router = createMemoryRouter(
+    [
+      {
+        path: '*',
+        element: (
+          <PersonaProvider>
+            <Dialog open>
+              <DialogContent>
+                <AskPanel onNavigate={vi.fn()} />
+              </DialogContent>
+            </Dialog>
+          </PersonaProvider>
+        )
+      }
+    ],
+    { initialEntries: [path] }
   )
+  render(<RouterProvider router={router} />)
+  return router
 }
 
 function strictPanel(question: string, panelKey = 'profile-a') {
@@ -181,10 +189,10 @@ describe('AskPanel', () => {
     expect(screen.getAllByText('Counted From Your Bookings')).toHaveLength(1)
   })
 
-  it('is titled Ask MortarAI, and says where the answers come from', () => {
+  it('is titled Ask MortarAI, with no data disclaimer under the input', () => {
     renderPanel()
     expect(screen.getByText('Ask Mortar AI')).toBeTruthy()
-    expect(screen.getByText("Answers come from Mortar's data. Check before acting.")).toBeTruthy()
+    expect(screen.queryByText("Answers come from Mortar's data. Check before acting.")).toBeNull()
   })
 
   it('offers the desk its own questions before anything is typed', () => {
@@ -215,6 +223,48 @@ describe('AskPanel', () => {
       persona: 'sales-admin',
       history: []
     })
+  })
+
+  it('shows the case pill beside the input and sends the case context', async () => {
+    renderPanel('/bookings/BK-9001')
+    const composer = screen.getByLabelText('Ask about your bookings').closest('form')
+    expect(composer?.contains(screen.getByText('Case BK-9001'))).toBe(true)
+
+    ask('What is blocking this booking?')
+    submit()
+
+    await screen.findByText('Nothing to add.')
+    expect(mocks.askAssistantStream.mock.calls[0][0].page).toEqual({ name: 'Case', bookingId: 'BK-9001' })
+  })
+
+  it('updates the pill and sends the current route after navigating with a draft', async () => {
+    const router = renderPanel('/bookings/BK-9001')
+    ask('What should I check here?')
+
+    await act(() => router.navigate('/chase'))
+
+    expect(screen.queryByText('Case BK-9001')).toBeNull()
+    expect(screen.getByText('Overview')).toBeTruthy()
+    submit()
+
+    await screen.findByText('Nothing to add.')
+    expect(mocks.askAssistantStream.mock.calls[0][0]).toMatchObject({
+      question: 'What should I check here?',
+      page: { name: 'Overview' }
+    })
+  })
+
+  it('hides the pill and omits page after navigating to an unmapped route', async () => {
+    const router = renderPanel('/bookings/BK-9001')
+
+    await act(() => router.navigate('/faq'))
+
+    expect(screen.queryByText('Case BK-9001')).toBeNull()
+    ask('What needs follow up?')
+    submit()
+
+    await screen.findByText('Nothing to add.')
+    expect(mocks.askAssistantStream.mock.calls[0][0]).not.toHaveProperty('page')
   })
 
   it('shows the answer the server gave, with every booking it named as a link', async () => {
