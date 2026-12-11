@@ -3,7 +3,18 @@
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { TOUR_STEPS as STEPS } from '../../frontend/src/tour/tourSteps.ts'
+import { legalAdminSteps } from '../../frontend/src/tour/steps/legal-admin.ts'
+import { loanAdminSteps } from '../../frontend/src/tour/steps/loan-admin.ts'
+import { managerSteps } from '../../frontend/src/tour/steps/manager.ts'
+import { salesAdminSteps } from '../../frontend/src/tour/steps/sales-admin.ts'
+
+// The step files directly: Node needs file extensions, which the app's own index leaves off.
+const STEPS = {
+  'sales-admin': salesAdminSteps,
+  'loan-admin': loanAdminSteps,
+  'legal-admin': legalAdminSteps,
+  manager: managerSteps
+}
 
 function loadChromium() {
   const dir = process.env.DEMO_DIR || join(tmpdir(), 'mortar-demo')
@@ -75,9 +86,16 @@ for (const [profile, persona] of Object.entries(PROFILES)) {
         errors = []
         await page.waitForTimeout(1200)
         const s = await page.evaluate(({ target, caption }) => {
-          const { document, innerHeight, innerWidth, location } = globalThis
+          const { document, innerHeight, innerWidth, location, getComputedStyle } = globalThis
           const t = document.querySelector(target)
-          const ring = document.querySelector('[data-tour-overlay][aria-hidden="true"]')
+          const ring = document.querySelector('[data-tour-focus]')
+          const veil = document.querySelectorAll('[data-tour-veil]').length
+          const outlined = [...document.querySelectorAll('[data-tour-overlay]')].some(
+            (el) => getComputedStyle(el).borderTopWidth !== '0px' && el.matches('[aria-hidden="true"]')
+          )
+          const bookmark = [...document.querySelectorAll('button')].some((b) =>
+            /^Tour, Step \d+ Of \d+$/.test(b.textContent?.trim() ?? '')
+          )
           const card = document.querySelector('section[data-tour-overlay]')
           const tr = t?.getBoundingClientRect()
           const rr = ring?.getBoundingClientRect()
@@ -98,7 +116,10 @@ for (const [profile, persona] of Object.entries(PROFILES)) {
             rr.bottom >= tr.bottom - 1
           const text = card?.innerText.replace(/\s+/g, ' ') ?? ''
           return {
-            path: location.pathname,
+            path: location.pathname + location.search,
+            veil,
+            outlined,
+            bookmark,
             found: !!t,
             onScreen,
             lit,
@@ -113,6 +134,9 @@ for (const [profile, persona] of Object.entries(PROFILES)) {
           run.problems.push(
             `step ${i + 1} ${step.label}: target found=${s.found} onScreen=${s.onScreen} lit=${s.lit} at ${s.path}`
           )
+        if (s.found && (s.veil !== 4 || s.outlined))
+          run.problems.push(`step ${i + 1} ${step.label}: veil panels=${s.veil} outlined=${s.outlined}`)
+        if (!s.bookmark) run.problems.push(`step ${i + 1} ${step.label}: no bookmark tab`)
         if (!s.captionOk) run.problems.push(`step ${i + 1} ${step.label}: caption mismatch, card reads "${s.card}"`)
         if (errors.length) run.problems.push(`step ${i + 1} ${step.label}: console ${errors.join(' | ')}`)
         await page.keyboard.press('ArrowRight')
@@ -123,9 +147,133 @@ for (const [profile, persona] of Object.entries(PROFILES)) {
     await ctx.close()
   }
 }
+// The Take A Guided Tour button stays on top and clickable over every layer the app opens.
+const LAYERS = [
+  { name: 'nothing open', route: '/chase' },
+  { name: 'page scrolled', route: '/chase', scroll: true },
+  { name: 'Add menu', route: '/chase', open: '[data-tour="add-menu"]' },
+  { name: 'profile menu', route: '/chase', open: '[data-tour="profile-menu"]' },
+  { name: 'notifications', route: '/chase', open: '[data-tour="notifications"]' },
+  { name: 'Ask Mortar AI', route: '/chase', open: '[data-tour="ask-mortar"]', modal: true },
+  { name: 'Find A Booking', route: '/chase', open: '[data-tour="header-search"]', modal: true },
+  { name: 'quick view', route: '/chase', open: '[data-tour="today-quick-view"]', modal: true },
+  { name: 'toast', route: '/forecast', open: '[data-tour="forecast-copy-summary"]', toast: true }
+]
+const BUTTON = '[data-tour-button]'
+
+async function buttonState(page) {
+  return page.evaluate((sel) => {
+    const { document, getComputedStyle } = globalThis
+    const button = document.querySelector(sel)
+    if (!button) return { found: false }
+    const r = button.getBoundingClientRect()
+    const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+    return {
+      found: true,
+      rect: { left: r.left, top: r.top, right: r.right, bottom: r.bottom },
+      onTop: !!top && button.contains(top),
+      covers: top && !button.contains(top) ? `${top.tagName}.${String(top.className).slice(0, 60)}` : '',
+      clickable: getComputedStyle(button).pointerEvents !== 'none'
+    }
+  }, BUTTON)
+}
+
+for (const [w, h] of [
+  [1024, 600],
+  [1280, 720],
+  [1440, 900],
+  [1920, 1080]
+]) {
+  const ctx = await b.newContext({
+    viewport: { width: w, height: h },
+    permissions: ['clipboard-read', 'clipboard-write']
+  })
+  const page = await ctx.newPage()
+  const run = { profile: 'tour button (manager)', viewport: `${w}x${h}`, steps: [], problems: [] }
+  results.push(run)
+  try {
+    await page.request.post(`${base}/api/session`, { data: { profileId: 'manager' } })
+    await page.goto(`${base}/sign-in`)
+    await page.evaluate(() => {
+      localStorage.clear()
+      localStorage.setItem('mortar.profile', 'manager')
+    })
+    for (const layer of LAYERS) {
+      await page.goto(`${base}${layer.route}`)
+      await page.waitForTimeout(1500)
+      if (layer.scroll)
+        await page.evaluate(() => {
+          const main = globalThis.document.querySelector('[data-content-shell]')
+          main?.scrollTo(0, main.scrollHeight)
+        })
+      if (layer.open) {
+        const opener = page.locator(layer.open).first()
+        if (!(await opener.count())) {
+          run.problems.push(`${layer.name}: nothing to open at ${layer.open}`)
+          continue
+        }
+        await opener.click()
+        await page.waitForTimeout(700)
+      }
+      const s = await buttonState(page)
+      run.steps.push({ layer: layer.name, ...s })
+      if (!s.found) run.problems.push(`${layer.name}: no tour button`)
+      else if (!s.onTop || !s.clickable)
+        run.problems.push(`${layer.name}: button onTop=${s.onTop} clickable=${s.clickable} covered by ${s.covers}`)
+      if (layer.modal && s.found) {
+        // A real click at the button's centre: the modal closes and the tour dialog opens, with focus inside it.
+        const r = s.rect
+        await page.mouse.click((r.left + r.right) / 2, (r.top + r.bottom) / 2)
+        const tour = page.getByRole('dialog', { name: 'Take A Guided Tour?' })
+        const opened = await tour.waitFor({ timeout: 2000 }).then(
+          () => true,
+          () => false
+        )
+        const dialogs = await page.getByRole('dialog').count()
+        const focusInside = opened && (await tour.evaluate((d) => d.contains(globalThis.document.activeElement)))
+        if (!opened || dialogs !== 1 || !focusInside)
+          run.problems.push(
+            `${layer.name}: click opened tour=${opened}, dialogs open=${dialogs}, focus in tour=${focusInside}`
+          )
+        if (opened) await page.keyboard.press('Escape')
+      } else if (layer.open && !layer.toast) await page.keyboard.press('Escape')
+    }
+    // During a tour the button hides; the bookmark tab and bar must stay clear of where it sits.
+    const home = await buttonState(page)
+    await page.locator(BUTTON).click()
+    await page.getByRole('button', { name: 'Start Tour' }).click()
+    await page.waitForTimeout(1200)
+    await page.getByRole('button', { name: /^Tour, Step/ }).hover()
+    await page.waitForTimeout(600)
+    const overlap = await page.evaluate((r) => {
+      const hit = (el) => {
+        const o = el.getBoundingClientRect()
+        return o.width > 0 && o.left < r.right && o.right > r.left && o.top < r.bottom && o.bottom > r.top
+      }
+      const bar = globalThis.document.querySelector('[aria-label="Walkthrough Progress"]')
+      const tab = [...globalThis.document.querySelectorAll('button')].find((x) =>
+        /^Tour, Step/.test(x.textContent ?? '')
+      )
+      return { bar: !!bar && hit(bar), tab: !!tab && hit(tab) }
+    }, home.rect)
+    if (overlap.bar || overlap.tab)
+      run.problems.push(`bookmark bar overlaps the button's place: ${JSON.stringify(overlap)}`)
+    for (const name of ['Restart', 'Skip'])
+      if (!(await page.getByRole('button', { name }).count())) run.problems.push(`bar has no ${name}`)
+    if (!(await page.getByRole('combobox', { name: 'Switch Role' }).count()))
+      run.problems.push('bar has no Switch Role')
+    run.steps.push({ layer: 'bookmark bar', ...overlap })
+  } catch (e) {
+    run.problems.push(`aborted: ${e.message.split('\n')[0]}`)
+  }
+  await ctx.close()
+}
+
 await b.close()
 for (const r of results) {
-  console.log(`${r.problems.length ? 'FAIL' : 'PASS'} ${r.profile} ${r.viewport}: ${r.steps.length} steps`)
+  console.log(
+    `${r.problems.length ? 'FAIL' : 'PASS'} ${r.profile} ${r.viewport}: ${r.steps.length} ${r.profile.startsWith('tour button') ? 'checks' : 'steps'}`
+  )
   for (const p of r.problems) console.log(`   - ${p}`)
 }
 process.exitCode = results.some((r) => r.problems.length) ? 1 : 0

@@ -24,7 +24,15 @@ function resolveRoute(step: TourStep, snapshot: ReturnType<typeof useSnapshot>['
         snapshot.meta.referenceDate
       )
     : []
+  // A case with a message Mortar AI read and no one has confirmed yet, so every case step has its target.
+  const proposed = new Set(
+    (snapshot?.events ?? [])
+      .filter((event) => event.messageId && event.status === 'provisional')
+      .map((event) => event.bookingId)
+  )
   const preferred =
+    summaries.find((item) => proposed.has(item.bookingId) && item.stallReasons.length > 0) ??
+    summaries.find((item) => proposed.has(item.bookingId)) ??
     summaries.find((item) => item.stallReasons.length > 0) ??
     summaries.find((item) => !['spa_signed', 'disbursed', 'cancelled', 'lapsed'].includes(item.stage))
   const booking = snapshot?.bookings.find((item) => item.id === preferred?.bookingId)
@@ -36,6 +44,8 @@ export function TourProvider({ children }: { children: ReactNode }) {
   const { snapshot } = useSnapshot()
   const location = useLocation()
   const navigate = useNavigate()
+  // Steps can carry a query string, so the current route is path plus search.
+  const currentPath = location.pathname + location.search
   const fromAnotherProfile = location.state?.tourPersona === persona
   const [active, setActive] = useState(false)
   const [launchKey, setLaunchKey] = useState<string>()
@@ -48,7 +58,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
   }
   const requestedPath = useRef<string | null>(null)
   const ignorePersonaPathChange = useRef(false)
-  const lastPath = useRef(location.pathname)
+  const lastPath = useRef(currentPath)
   const steps = TOUR_STEPS[persona]
   const step = steps[index]
   const route = step ? resolveRoute(step, snapshot) : home
@@ -60,9 +70,9 @@ export function TourProvider({ children }: { children: ReactNode }) {
       const next = steps[nextIndex]
       const target = resolveRoute(next, snapshot)
       requestedPath.current = target
-      if (location.pathname !== target) navigate(target)
+      if (currentPath !== target) navigate(target)
     },
-    [steps, snapshot, persona, location.pathname, navigate]
+    [steps, snapshot, persona, currentPath, navigate]
   )
 
   const start = useCallback(
@@ -77,9 +87,9 @@ export function TourProvider({ children }: { children: ReactNode }) {
       setProgress({ persona, index: 0 })
       setActive(true)
       requestedPath.current = firstRoute
-      if (location.pathname !== firstRoute || location.search) navigate(firstRoute)
+      if (currentPath !== firstRoute) navigate(firstRoute)
     },
-    [persona, setPersona, location.pathname, location.search, navigate]
+    [persona, setPersona, currentPath, navigate]
   )
 
   const stop = useCallback(
@@ -93,9 +103,9 @@ export function TourProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!fromAnotherProfile) return
-    requestedPath.current = location.pathname
-    navigate(location.pathname, { replace: true, state: null })
-  }, [fromAnotherProfile, location.pathname, navigate])
+    requestedPath.current = currentPath
+    navigate(currentPath, { replace: true, state: null })
+  }, [fromAnotherProfile, currentPath, navigate])
 
   // Persona changes restart the active tour at the new persona’s first step.
   const personaRef = useRef(persona)
@@ -104,21 +114,21 @@ export function TourProvider({ children }: { children: ReactNode }) {
     personaRef.current = persona
     if (!active) return
     const firstRoute = TOUR_STEPS[persona][0].route
-    ignorePersonaPathChange.current = location.pathname !== firstRoute
+    ignorePersonaPathChange.current = currentPath !== firstRoute
     requestedPath.current = firstRoute
-    if (location.pathname !== firstRoute) navigate(firstRoute)
-  }, [persona, active, location.pathname, navigate])
+    if (currentPath !== firstRoute) navigate(firstRoute)
+  }, [persona, active, currentPath, navigate])
 
   useEffect(() => {
     if (personaRef.current !== persona) return
-    if (lastPath.current === location.pathname) return
-    lastPath.current = location.pathname
+    if (lastPath.current === currentPath) return
+    lastPath.current = currentPath
     if (ignorePersonaPathChange.current) {
       ignorePersonaPathChange.current = false
       return
     }
-    if (active && requestedPath.current && location.pathname !== requestedPath.current) stop()
-  }, [active, location.pathname, stop, persona])
+    if (active && requestedPath.current && currentPath !== requestedPath.current) stop()
+  }, [active, currentPath, stop, persona])
 
   useEffect(() => {
     if (!active || !step?.route.includes(':id') || route === '/bookings' || location.pathname !== '/bookings') return
@@ -164,9 +174,15 @@ export function TourProvider({ children }: { children: ReactNode }) {
       {children}
       {active && step ? (
         <>
-          <TourStepBar steps={steps} index={index} onGoTo={goTo} onEnd={() => stop()} />
+          <TourStepBar
+            steps={steps}
+            index={index}
+            onGoTo={goTo}
+            onEnd={() => stop()}
+            persona={persona}
+            onSwitchRole={start}
+          />
           <Spotlight
-            key={`${persona}-${index}`}
             step={step}
             onBack={() => goTo(index - 1)}
             onNext={() => (index === steps.length - 1 ? stop(true) : goTo(index + 1))}

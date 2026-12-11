@@ -119,6 +119,7 @@ function ReadingRow({
       <Button
         type="button"
         id={readingId}
+        data-tour={canReview ? 'case-review-reading' : undefined}
         variant="ghost"
         size="sm"
         aria-expanded={open}

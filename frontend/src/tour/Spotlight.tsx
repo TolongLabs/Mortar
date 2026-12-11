@@ -97,20 +97,52 @@ export function Spotlight({
   const left = rect
     ? Math.min(Math.max(16, rect.left + rect.width / 2 - 176), Math.max(16, window.innerWidth - 368))
     : undefined
+  const pad = 8
+  const hole = rect
+    ? { top: rect.top - pad, left: rect.left - pad, width: rect.width + pad * 2, height: rect.height + pad * 2 }
+    : null
+  const holeTop = hole ? Math.max(0, hole.top) : 0
+  const holeLeft = hole ? Math.max(0, hole.left) : 0
+  const holeBottom = hole ? Math.min(window.innerHeight, hole.top + hole.height) : 0
+  const holeRight = hole ? Math.min(window.innerWidth, hole.left + hole.width) : 0
+  const veilPanels = hole
+    ? [
+        { top: 0, left: 0, width: window.innerWidth, height: holeTop },
+        {
+          top: holeBottom,
+          left: 0,
+          width: window.innerWidth,
+          height: Math.max(0, window.innerHeight - holeBottom)
+        },
+        { top: holeTop, left: 0, width: holeLeft, height: Math.max(0, holeBottom - holeTop) },
+        {
+          top: holeTop,
+          left: holeRight,
+          width: Math.max(0, window.innerWidth - holeRight),
+          height: Math.max(0, holeBottom - holeTop)
+        }
+      ]
+    : []
   return (
     <>
-      {rect ? (
+      {veilPanels.map((panel, panelIndex) => (
         <motion.div
+          key={panelIndex}
           {...fade}
           data-tour-overlay
+          data-tour-veil=""
           aria-hidden="true"
-          className="pointer-events-none fixed z-[90] rounded-v2-sm border-2 border-v2-focus motion-safe:transition-[top,left,width,height] motion-safe:duration-[var(--motion-base)]"
-          style={{
-            top: rect.top - 4,
-            left: rect.left - 4,
-            width: rect.width + 8,
-            height: rect.height + 8
-          }}
+          className="pointer-events-none fixed z-[80] bg-black/20 backdrop-blur-[3px] motion-safe:transition-[top,left,width,height] motion-safe:duration-[var(--motion-base)] dark:bg-black/40"
+          style={panel}
+        />
+      ))}
+      {hole ? (
+        <div
+          data-tour-overlay
+          data-tour-focus=""
+          aria-hidden="true"
+          className="pointer-events-none invisible fixed z-[80]"
+          style={hole}
         />
       ) : null}
       <motion.section
@@ -125,7 +157,15 @@ export function Spotlight({
         )}
         style={rect ? { top, left } : undefined}
       >
-        <p className="text-sm leading-5">{step.caption}</p>
+        <motion.p
+          key={`${step.target}-${step.caption}`}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: reduce ? 0.12 : 0.2 }}
+          className="text-sm leading-5"
+        >
+          {step.caption}
+        </motion.p>
         <div className="mt-3 flex justify-between gap-2">
           <Button type="button" variant="secondary" size="sm" disabled={!canBack} onClick={onBack}>
             Back

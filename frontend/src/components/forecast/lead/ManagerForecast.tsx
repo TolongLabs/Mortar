@@ -157,6 +157,7 @@ function DetailedReports({ insights, dataset }: ForecastData) {
           type="button"
           variant="ghost"
           aria-expanded={open}
+          data-tour="forecast-reports"
           aria-controls={contentId}
           aria-describedby={descriptionId}
           onClick={() => setOpen(!open)}
