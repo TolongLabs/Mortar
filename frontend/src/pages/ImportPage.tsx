@@ -62,7 +62,7 @@ const OPTIONAL_COLUMNS = (Object.keys(SHEET_FIELD_LABELS) as SheetField[])
   .map((field) => SHEET_FIELD_LABELS[field])
 
 const TAB =
-  'h-8 rounded-full! px-4 py-0 text-[13px] text-v2-text-muted after:hidden hover:text-v2-text focus-visible:ring-2 focus-visible:ring-v2-focus data-[state=active]:bg-v2-surface data-[state=active]:text-v2-text data-[state=active]:shadow-v2-card motion-reduce:transition-none'
+  'h-8 rounded-full! px-4 py-0 text-[13px] text-v2-text-secondary after:hidden hover:text-v2-text focus-visible:ring-2 focus-visible:ring-v2-focus data-[state=active]:bg-v2-surface data-[state=active]:text-v2-text data-[state=active]:shadow-v2-card motion-reduce:transition-none'
 
 const IMPORT_CARD = cn(CARD, 'min-w-0 [&>*]:border-0 [&>*]:bg-transparent [&>*]:shadow-none')
 
