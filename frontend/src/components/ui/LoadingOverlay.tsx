@@ -35,11 +35,11 @@ export function LoadingOverlay({ hints = DEFAULT_HINTS }: { hints?: string[] }) 
   }, [hints])
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-[var(--scrim-blur)]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-v2-overlay-modal backdrop-blur-[6px]">
       <div className="flex flex-col items-center gap-4">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <Loader2 className="h-8 w-8 text-v2-text motion-safe:animate-spin" />
         <p
-          className={`text-sm text-muted-foreground transition-opacity duration-300 ${fade ? 'opacity-100' : 'opacity-0'}`}
+          className={`text-sm text-v2-text-muted motion-safe:transition-opacity motion-safe:duration-300 ${fade ? 'motion-safe:opacity-100' : 'motion-safe:opacity-0'}`}
         >
           {hints[hintIndex]}
         </p>

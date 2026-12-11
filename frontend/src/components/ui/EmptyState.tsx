@@ -1,28 +1,22 @@
-/**
- * Empty-state panel for pages and lists with no data yet.
- * Centres an icon, title, and one-line description inside a Card.
- */
-
-import type { LucideIcon } from 'lucide-react'
-import { Card, CardContent } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
 
 type EmptyStateProps = {
-  icon: LucideIcon
   title: string
   description: string
+  action?: { label: string; onClick: () => void }
 }
 
-/** Renders a centred empty state inside a card. */
-export function EmptyState({ icon: Icon, title, description }: EmptyStateProps) {
+export function EmptyState({ title, description, action }: EmptyStateProps) {
   return (
-    <Card>
-      <CardContent className="flex flex-col items-center gap-2 py-16 text-center">
-        <div className="flex h-10 w-10 items-center justify-center rounded-md bg-muted">
-          <Icon className="h-5 w-5 text-muted-foreground" />
-        </div>
-        <p className="font-heading text-base font-semibold text-foreground">{title}</p>
-        <p className="max-w-sm text-sm text-muted-foreground">{description}</p>
-      </CardContent>
-    </Card>
+    <div className="flex flex-col items-center gap-4 rounded-v2-lg bg-v2-surface p-8 text-center shadow-v2-card">
+      <img src="/empty-state-art.svg" alt="" width={160} height={100} />
+      <p className="font-v2-sans text-[17px] leading-6 font-medium tracking-[-0.17px] text-v2-text">{title}</p>
+      <p className="v2-body max-w-sm text-v2-text-secondary">{description}</p>
+      {action && (
+        <Button type="button" variant="secondary" onClick={action.onClick}>
+          {action.label}
+        </Button>
+      )}
+    </div>
   )
 }

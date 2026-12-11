@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { SearchX, Sparkles } from 'lucide-react'
+import { Sparkles } from 'lucide-react'
 import { FORECAST_DOCUMENT_QUESTIONS, forecastInsights, type Persona } from '@mortar/core'
 import { askMortarAI } from '@/components/brain/askBus'
 import { datasetFor, forecastReport } from '@/components/forecast/forecast'
@@ -49,7 +49,7 @@ export function ForecastPage() {
       <RefreshErrorBanner onRetry={() => void refresh()} />
     ) : (
       <div className="mt-4 space-y-3">
-        <EmptyState icon={SearchX} title="Could Not Load Your Bookings" description={error} />
+        <EmptyState title="Could Not Load Your Bookings" description={error} />
         <div className="flex justify-center">
           <Button type="button" variant="outline" onClick={() => void refresh()}>
             Try Again

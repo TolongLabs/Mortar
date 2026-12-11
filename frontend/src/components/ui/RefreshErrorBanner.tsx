@@ -19,7 +19,7 @@ export function RefreshErrorBanner({
   return (
     <div
       role="alert"
-      className="mt-4 flex flex-wrap items-center gap-3 rounded-md border border-status-danger bg-status-danger-bg px-3 py-2 text-[13px] text-status-danger-fg"
+      className="mt-4 flex flex-wrap items-center gap-3 rounded-v2-md bg-v2-danger-bg px-4 py-3 text-[13px] leading-[18px] text-v2-danger-fg"
     >
       <span>{message}</span>
       <Button type="button" size="sm" variant="secondary" className="ml-auto shrink-0" onClick={onRetry}>
