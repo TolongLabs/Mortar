@@ -101,7 +101,7 @@ export async function addDemoData(sql: SQL): Promise<SimulationMeta> {
     const reserved = dataset.bookings.filter((b) => held.has(unitKey(b.project, b.unit))).map((b) => b.unit)
     const placed = uniqueUnits(dataset.bookings, DEFAULT_PROJECT_SETTINGS, [...reserved, ...story.map((b) => b.unit)])
     // The demo bookings sit in the demo layout, so seeding restores it.
-    await tx`insert into meta (key, value) values ('project_settings', ${JSON.stringify(DEFAULT_PROJECT_SETTINGS)}::jsonb)
+    await tx`insert into meta (key, value) values ('project_settings', ${JSON.stringify(DEFAULT_PROJECT_SETTINGS)}::text::jsonb)
       on conflict (key) do update set value = excluded.value`
     // Multi-row inserts: one round trip per chunk instead of one per row.
     const chunks = <T>(rows: T[]) => {
