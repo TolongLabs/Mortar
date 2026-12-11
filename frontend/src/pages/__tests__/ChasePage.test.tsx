@@ -360,6 +360,12 @@ describe('ChasePage', () => {
     expect(within(screen.getByTestId('chase-card-BK-9001')).getByText('Loan Admin')).toBeTruthy()
   })
 
+  it('greets the Loan Admin by her given name, not her surname', () => {
+    window.localStorage.setItem(PERSONA_STORAGE_KEY, 'loan-admin')
+    renderPage('/chase')
+    expect(screen.getByText(/^Good morning, Mei Ling\./)).toBeTruthy()
+  })
+
   it('creates the default step’s task from the island, not Jev’s', async () => {
     mocks.postTask.mockResolvedValue({})
     SNAP = { ...SNAP, tasks: [], nextActions: [] }

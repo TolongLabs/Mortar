@@ -162,7 +162,7 @@ export function RoleOverview({
     (oldest, item) => (!oldest || item.since > oldest.since ? item : oldest),
     undefined
   )
-  const [first] = profile.name.split(' ')
+  const first = profile.callName ?? profile.name.split(' ')[0]
   let detail = 'Nothing is waiting on you today.'
   if (layout.failed) {
     detail = 'Your queue could not load.'

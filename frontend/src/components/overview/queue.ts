@@ -38,7 +38,8 @@ export type QueueItem = {
 }
 
 const DAY_MS = 86_400_000
-const OVERDUE_DAYS = 10
+/** Days without new evidence before a case reads as overdue, on Overview and in the full list. */
+export const OVERDUE_DAYS = 10
 
 export function personalQueue({
   actions,
