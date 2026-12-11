@@ -53,10 +53,10 @@ export function WidgetCard({
       )}
       {...(rest as object)}
     >
-      <header className="flex min-w-0 shrink-0 items-center gap-2">
+      <header className="@container/head flex min-w-0 shrink-0 items-center gap-2">
         <h2 className="truncate text-[17px] font-medium leading-6 tracking-[-0.01em]">{title}</h2>
         {meta !== undefined && meta !== null && (
-          <span className="shrink-0 rounded-full bg-v2-surface-muted px-2 py-0.5 text-[12px] font-medium leading-4 text-v2-text-secondary tabular-nums">
+          <span className="shrink-0 rounded-full bg-v2-surface-muted px-2 py-0.5 text-[12px] font-medium leading-4 text-v2-text-secondary tabular-nums @max-[240px]/head:hidden">
             {meta}
           </span>
         )}
