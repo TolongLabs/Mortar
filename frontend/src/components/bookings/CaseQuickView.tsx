@@ -20,6 +20,7 @@ import { usePersona } from '@/lib/persona'
 import type { BookingRow } from './BookingsTable'
 import { ReadingsToReviewLink } from './MessagesPanel'
 import { RecordUpdateForm } from './RecordUpdateForm'
+import { TaskCell } from './TaskCell'
 import { CaseJourney, WaitingOnPanel } from './WaitingOn'
 
 export function CaseQuickView({
@@ -85,6 +86,12 @@ export function CaseQuickView({
             suggestion={suggestion}
             className="border-t border-border pt-4"
           />
+          {(row.openTask || (row.otherOpen ?? 0) > 0) && (
+            <div className="flex items-center gap-2 border-t border-border pt-4">
+              <span className="text-sm font-medium">Task</span>
+              <TaskCell openTask={row.openTask} otherOpen={row.otherOpen} />
+            </div>
+          )}
           {/* A closed case takes no more updates. */}
           {row.summary.stage !== 'cancelled' && row.summary.stage !== 'lapsed' && (
             <RecordUpdateForm

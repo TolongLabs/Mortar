@@ -20,7 +20,8 @@ export {
   bookedAgainstExpected,
   secondBankScenario,
   sensitivity,
-  weeklySummary
+  weeklySummary,
+  weeklySummaryText
 } from './sim/planning'
 export type { BookedAgainstExpected, SecondBankScenario, SensitivityRow, WeeklySummary } from './sim/planning'
 export type { CohortResult } from './sim/cohort'

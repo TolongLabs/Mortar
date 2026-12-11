@@ -3,7 +3,14 @@ import type { Booking, CaseEvent, EventKind, IsoDate } from '../types'
 import { DEFAULT_SEED, REFERENCE_DATE, generate } from '../sim'
 import { cohortResult, defaultCohortWindow } from './cohort'
 import { evidenceBackedData, forecastInsights, type ForecastInsights } from './insights'
-import { bookedAgainstExpected, secondBankScenario, sensitivity, weeklySummary } from './planning'
+import {
+  bookedAgainstExpected,
+  secondBankScenario,
+  sensitivity,
+  weeklySummary,
+  weeklySummaryText,
+  type WeeklySummary
+} from './planning'
 
 const DEMO = generate({ seed: DEFAULT_SEED, referenceDate: REFERENCE_DATE, bookings: 148 })
 const INSIGHTS = forecastInsights(DEMO, REFERENCE_DATE)
@@ -151,5 +158,28 @@ describe('evidenceBackedData', () => {
       REFERENCE_DATE
     )
     expect(data.applications.map((a) => a.id)).toEqual(['APP-BACKED'])
+  })
+})
+
+describe('weeklySummaryText', () => {
+  const summary: WeeklySummary = {
+    asOf: '2026-09-18',
+    rate: { from: '2026-07-23', to: '2026-08-19', rate: 0.44, signedByDay30: 11, enrolled: 25 },
+    bookedRm: 1_234_500,
+    expectedRm: 600_000,
+    newStalls: 2,
+    newStallIds: ['BK-0003', 'BK-0044']
+  }
+
+  it('names the new stalls and gives the estimate when the forecast is supported', () => {
+    const lines = weeklySummaryText(summary, true).split('\n')
+    expect(lines).toContain('Expected By Day 30: RM 600,000')
+    expect(lines[lines.length - 1]).toBe('New Stalls: BK-0003, BK-0044')
+  })
+
+  it('withholds the estimate on thin history and says None when nothing stalled', () => {
+    const lines = weeklySummaryText({ ...summary, newStalls: 0, newStallIds: [] }, false).split('\n')
+    expect(lines).toContain('Expected By Day 30: Not enough history for an estimate.')
+    expect(lines[lines.length - 1]).toBe('New Stalls: None')
   })
 })

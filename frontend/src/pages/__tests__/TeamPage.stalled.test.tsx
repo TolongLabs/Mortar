@@ -25,7 +25,7 @@ describe('TeamPage Stalled Booking Value link (A27)', () => {
     data = snapshot({ bookings: [booking('BK-9001', { bookingDate: '2026-09-03' })] })
   })
 
-  it('links to /bookings?stalled=1 while Open Bookings stays on /bookings', () => {
+  it('Request Follow-Up links to /bookings?stalled=1', () => {
     render(
       <MemoryRouter initialEntries={['/team']}>
         <PersonaProvider>
@@ -36,8 +36,8 @@ describe('TeamPage Stalled Booking Value link (A27)', () => {
         </PersonaProvider>
       </MemoryRouter>
     )
-    expect(screen.getByRole('link', { name: /Open Bookings/ }).getAttribute('href')).toBe('/bookings')
-    const stalled = screen.getByRole('link', { name: /Stalled Booking Value/ })
+    expect(screen.getByText('open bookings')).toBeTruthy()
+    const stalled = screen.getByRole('link', { name: /Request Follow-Up/ })
     expect(stalled.getAttribute('href')).toBe('/bookings?stalled=1')
     fireEvent.click(stalled)
     expect(screen.getByTestId('location').textContent).toBe('/bookings?stalled=1')

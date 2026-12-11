@@ -9,7 +9,7 @@
  * pointed at a page that no longer holds it fails here rather than in front of
  * a person halfway through a walkthrough.
  */
-import { render, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CaseEvent, CaseSummary, IsoDate, Snapshot, Task } from '@mortar/core'
@@ -51,6 +51,7 @@ vi.mock('@/lib/api', async (importOriginal) => {
 })
 
 // The date fields open inline: Radix's popover positioning stalls jsdom (see inlinePopover).
+vi.mock('@/components/sales-chart/webgl', () => ({ canUseWebGL: () => false }))
 vi.mock('@/components/ui/popover', () => import('@/components/bookings/__tests__/inlinePopover'))
 vi.mock('@/components/ui/toastConfig', () => ({ notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }))
 
@@ -68,19 +69,21 @@ import { App } from '@/App'
  * the shell that has to agree with the route, so an anchor can never be found
  * on a page the walkthrough did not actually reach.
  */
-const BREADCRUMB: Record<string, RegExp> = {
-  '/chase': /^Today$/,
+const BREADCRUMB: Partial<Record<string, RegExp>> = {
+  '/chase': /^Overview$/,
   '/bookings': /^Bookings$/,
   '/bookings/:id': new RegExp(`^Booking ${CASE_ID}$`),
-  '/import': /^Add Bookings$/,
+  '/sales-chart': /^Sales Chart$/,
+  '/forecast': /^Forecast$/,
   '/legal': /^Legal$/,
   '/team': /^Team$/
 }
 const PAGE_OF: Record<string, string> = {
-  '/chase': 'Today',
+  '/chase': 'Overview',
   '/bookings': 'Bookings',
   '/bookings/:id': 'The Case Page',
-  '/import': 'Add Bookings',
+  '/sales-chart': 'Sales Chart',
+  '/forecast': 'Forecast',
   '/legal': 'Legal',
   '/team': 'Team'
 }
@@ -135,16 +138,19 @@ describe('tour anchors', () => {
     for (const [index, step] of TOUR_STEPS[persona].entries()) {
       const name = `${persona} step ${index + 1}: ${step.label}`
 
-      it(`${name} has its anchor on ${PAGE_OF[step.route]}`, async () => {
+      it(`${name} has its anchor on ${PAGE_OF[step.route] ?? step.route}`, async () => {
+        const crumb = BREADCRUMB[step.route]
+        if (!crumb) throw new Error(`Missing breadcrumb for ${step.route}`)
         renderTour(persona, entryFor(step.route))
+        if (step.label === 'Add') fireEvent.click(screen.getByRole('button', { name: 'Open menu' }))
         // Both halves wait: the breadcrumb for the route, the target for the
         // data, since a card or a queue only draws once the snapshot has landed.
         await waitFor(
           () => {
-            expect(breadcrumbs().at(-1)).toMatch(BREADCRUMB[step.route])
+            expect(breadcrumbs().at(-1)).toMatch(crumb)
             expect(document.querySelector(step.target), `${name} has no element for ${step.target}`).toBeTruthy()
           },
-          { timeout: 5000 }
+          { timeout: 3000 }
         )
       })
     }
@@ -159,9 +165,8 @@ function breadcrumbs() {
 /**
  * One mocked snapshot, built to draw every anchor: the shared bookings fixture
  * for the ledger and the case page, then the few records the other pages hold
- * back until there is something to show: two stalled cases with next steps for
- * Today's cards, an open task per persona for Open Tasks, and two approved,
- * unsigned cases with a panel firm each, one appointment set and one not.
+ * back until there is something to show: open work for My Queue and two approved,
+ * unsigned cases with a panel firm each. One case has an appointment.
  */
 function buildTourSnapshot(): { snapshot: Snapshot; cases: CaseSummary[] } {
   const shared = buildSnapshot()
@@ -188,8 +193,8 @@ function buildTourSnapshot(): { snapshot: Snapshot; cases: CaseSummary[] } {
     bookingDate: on(-70 - index),
     buyer: {
       name: index === 0 ? 'Siti Hajar Binti Omar' : 'Arjun Pillai',
-      ic: `920311-0${index}-0001`,
-      phone: `+60 00-000 0${index}01`,
+      ic: '000000-00-XXXX',
+      phone: '+60 00-000 XXXX',
       age: 34 + index,
       grossMonthlyIncomeRm: 8500 + index * 1500,
       monthlyCommitmentsRm: 1200,

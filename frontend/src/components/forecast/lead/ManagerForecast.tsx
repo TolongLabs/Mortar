@@ -7,10 +7,11 @@ import {
   defaultCohortWindow,
   secondBankScenario,
   weeklySummary,
+  weeklySummaryText,
   type Dataset,
   type ForecastInsights
 } from '@mortar/core'
-import { formatDate, formatPercent, formatRm, formatRmCompact } from '@/components/case/format'
+import { formatDate, formatPercent, formatRmCompact } from '@/components/case/format'
 import { Button } from '@/components/ui/button'
 import { notify } from '@/components/ui/toastConfig'
 import { CARD } from '@/components/v2/Card'
@@ -35,15 +36,7 @@ export function ManagerForecast({ data, children }: { data: ForecastData | null;
 
   async function copySummary() {
     if (!data) return
-    const { asOf, rate, bookedRm, expectedRm, newStalls } = weeklySummary(data.dataset, data.insights)
-    const recorded = rate.rate === null ? 'No bookings in this window.' : formatPercent(rate.rate)
-    const text = [
-      `Forecast Weekly Summary | Records To ${formatDate(asOf)}`,
-      `30-Day SPA Rate: ${recorded} (${rate.signedByDay30} of ${rate.enrolled} bookings, ${formatDate(rate.from)} to ${formatDate(rate.to)})`,
-      `Booked Value: ${formatRm(bookedRm)}`,
-      `Expected By Day 30: ${supported ? formatRm(expectedRm) : 'Not enough history for an estimate.'}`,
-      `New Stalls In The Past Week: ${newStalls}`
-    ].join('\n')
+    const text = weeklySummaryText(weeklySummary(data.dataset, data.insights), supported)
 
     try {
       await navigator.clipboard.writeText(text)
@@ -80,27 +73,29 @@ export function ManagerForecast({ data, children }: { data: ForecastData | null;
 
   return (
     <div className="@container mx-auto flex w-full max-w-[1600px] flex-col gap-8 px-2 pt-2 pb-12 font-v2-sans text-v2-text">
-      <HeroCard
-        image="forecast"
-        numeral="03"
-        title="Forecast"
-        meta={asOf && `Records To ${formatDate(asOf)}`}
-        stats={
-          value
-            ? [
-                { value: recordedRate, label: '30-day SPA rate' },
-                { value: supported ? formatRmCompact(value.expectedRm) : 'No Data', label: 'expected by day 30' }
-              ]
-            : []
-        }
-        action={data ? { label: 'Copy Weekly Summary', onClick: () => void copySummary() } : undefined}
-        secondaryAction={
-          data && channel
-            ? { label: 'Send Weekly Summary', onClick: () => void sendSummary(), disabled: sending }
-            : undefined
-        }
-        className="@max-3xl:h-auto @max-3xl:min-h-[200px] @max-3xl:pt-14 @max-3xl:pb-5 @max-3xl:[&>div:last-child]:relative @max-3xl:[&>div:last-child]:inset-auto @max-3xl:[&>div:last-child]:mx-5 @max-3xl:[&>div:last-child]:flex-col @max-3xl:[&>div:last-child]:items-start @max-3xl:[&>div:last-child]:gap-3 @max-3xl:[&>div:last-child>div]:flex-wrap @max-3xl:[&_h1]:text-[48px] @max-3xl:[&_h1]:leading-[52px]"
-      />
+      <div data-tour="forecast-hero">
+        <HeroCard
+          image="forecast"
+          numeral="03"
+          title="Forecast"
+          meta={asOf && `Records To ${formatDate(asOf)}`}
+          stats={
+            value
+              ? [
+                  { value: recordedRate, label: '30-day SPA rate' },
+                  { value: supported ? formatRmCompact(value.expectedRm) : 'No Data', label: 'expected by day 30' }
+                ]
+              : []
+          }
+          action={data ? { label: 'Copy Weekly Summary', onClick: () => void copySummary() } : undefined}
+          secondaryAction={
+            data && channel
+              ? { label: 'Send Weekly Summary', onClick: () => void sendSummary(), disabled: sending }
+              : undefined
+          }
+          className="@max-3xl:h-auto @max-3xl:min-h-[200px] @max-3xl:pt-14 @max-3xl:pb-5 @max-3xl:[&>div:last-child]:relative @max-3xl:[&>div:last-child]:inset-auto @max-3xl:[&>div:last-child]:mx-5 @max-3xl:[&>div:last-child]:flex-col @max-3xl:[&>div:last-child]:items-start @max-3xl:[&>div:last-child]:gap-3 @max-3xl:[&>div:last-child>div]:flex-wrap @max-3xl:[&_h1]:text-[48px] @max-3xl:[&_h1]:leading-[52px]"
+        />
+      </div>
       {children}
       {cohort && value && data ? (
         <>

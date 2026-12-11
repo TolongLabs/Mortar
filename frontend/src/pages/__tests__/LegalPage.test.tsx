@@ -104,8 +104,8 @@ function renderPage() {
   )
 }
 
-/** The figure rendered in the stat tile carrying `label`. */
-const stat = (label: string) => screen.getByText(label).closest('div')!.parentElement!.textContent ?? ''
+const bookingId = (row: HTMLElement) =>
+  within(row).getByRole('link', { name: /Open Booking/ }).lastElementChild?.textContent
 
 describe('LegalPage', () => {
   beforeEach(() => {
@@ -124,15 +124,16 @@ describe('LegalPage', () => {
     expect(document.querySelector('[data-tour="legal-no-appointment"]')).toBeTruthy()
     expect(document.querySelector('[data-tour="legal-appointment-set"]')).toBeTruthy()
     expect(document.querySelector('[data-tour="legal-panel-load"]')).toBeTruthy()
-    expect(stat('Awaiting SPA')).toContain('4')
-    expect(stat('Past The Threshold')).toContain('1')
-    expect(stat('Longest Wait')).toContain('67 d')
+    expect(screen.getByText('awaiting spa').nextElementSibling?.textContent).toBe('4')
+    expect(screen.getByText('past the threshold').nextElementSibling?.textContent).toBe('1')
+    expect(screen.getByText('Longest Wait').nextElementSibling?.textContent).toBe('67 d')
+    expect(screen.getByText('Value Held').nextElementSibling?.textContent).toContain('RM 2,330,000')
   })
 
   it('lists the waiting cases across the two sections and leaves the loan-stage one out', () => {
     renderPage()
     const rows = screen.getAllByRole('row', { name: /Open Booking/ })
-    const ids = rows.map((r) => within(r).getAllByRole('cell')[1].textContent)
+    const ids = rows.map(bookingId)
     // The no-appointment section comes first on the page, then the set-but-unsigned one.
     expect(ids).toEqual(['BK-0500', 'BK-0600', 'BK-0024', 'BK-0113'])
     expect(ids).not.toContain('BK-0900')
@@ -143,11 +144,11 @@ describe('LegalPage', () => {
     // A set appointment whose date has gone by with nothing signed is the case
     // to chase, so the cell says what happened rather than reading as a plan.
     const passed = within(screen.getByRole('row', { name: /BK-0024/ })).getByText('Was On 29 Jul 2026')
-    expect(passed.className).toContain('text-status-danger-fg')
+    expect(passed.className).toContain('text-v2-danger-fg')
     expect(within(screen.getByRole('row', { name: /BK-0024/ })).queryByText('29 Jul 2026')).toBeNull()
 
     const upcoming = within(screen.getByRole('row', { name: /BK-0113/ })).getByText('5 Oct 2026')
-    expect(upcoming.className).not.toContain('text-status-danger-fg')
+    expect(upcoming.className).not.toContain('text-v2-danger-fg')
   })
 
   it('carries the appointment date alone, never the note it was written into', () => {
@@ -156,88 +157,82 @@ describe('LegalPage', () => {
     // cell only ever left less room for the date.
     const appointmentCells = screen
       .getAllByRole('row', { name: /Open Booking/ })
-      .map((row) => within(row).getAllByRole('cell')[6].textContent)
+      .map((row) => within(row).getAllByRole('cell')[5].textContent)
     expect(appointmentCells).toEqual(['Not Set', 'Not Set', 'Was On 29 Jul 2026', '5 Oct 2026'])
   })
 
   it('sizes the columns so no cell text truncates at 1280 or 1440', () => {
     renderPage()
-    const table = screen.getAllByRole('columnheader', { name: 'Booking' })[0].closest('table') as HTMLTableElement
+    const table = screen.getAllByRole('columnheader', { name: /^Unit/ })[0].closest('table') as HTMLTableElement
 
-    // Every fixed column is declared, and the widths are the ones the longest
-    // real cell in each column needs: the slack lands on Buyer rather than
-    // truncating somebody else's text.
-    const widths = [...table.querySelectorAll('col')].map((col) => parseInt((col as HTMLTableElement).style.width, 10))
-    expect(widths).toHaveLength(8)
-    expect(widths.slice(0, 3)).toEqual([40, 80, 80])
-    expect(widths[4]).toBe(196) // Firm: "Kuan & Teh Advocates", 172px of 14px text
-    expect(widths[5]).toBe(116) // Days Since Loan Approved
-    expect(widths[6]).toBe(148) // Appointment: "Was On 29 Jul 2026"
-    expect(widths[7]).toBe(108) // Value: "RM 778,000"
-    expect(widths[4] - 24).toBeGreaterThanOrEqual(172)
-    expect(widths[6] - 24).toBeGreaterThanOrEqual(124)
-    // The table fits inside the 1150px card width at 1280px, so nothing
-    // scrolls sideways at 1280 either.
-    expect(parseInt(table.style.minWidth, 10)).toBeLessThanOrEqual(1150)
+    const widths = [...table.querySelectorAll('col')].map((col) =>
+      parseInt((col as HTMLTableColElement).style.width, 10)
+    )
+    expect(widths).toHaveLength(7)
+    expect(widths.slice(0, 2)).toEqual([56, 124])
+    expect(widths[3]).toBe(188)
+    expect(widths[4]).toBe(108)
+    expect(widths[5]).toBe(168)
+    expect(widths[6]).toBe(112)
+    expect(widths[3] - 16).toBeGreaterThanOrEqual(172)
+    expect(widths[5] - 16).toBeGreaterThanOrEqual(144)
+    expect(parseInt(table.style.minWidth, 10)).toBeLessThanOrEqual(886)
   })
 
   it('splits the queue into No Appointment Yet and Appointment Set, Not Signed sections', () => {
     renderPage()
-    expect(screen.getByText(/No Appointment Yet \(2\)/)).toBeTruthy()
-    expect(screen.getByText(/Appointment Set, Not Signed \(2\)/)).toBeTruthy()
+    const unscheduled = screen.getByRole('region', { name: 'No Appointment Yet' })
+    const scheduled = screen.getByRole('region', { name: 'Appointment Set, Not Signed' })
+    expect(within(unscheduled).getByText(/2 Bookings With An Approved Loan And No Signing Date/)).toBeTruthy()
+    expect(within(scheduled).getByText('2 Bookings With A Signing Date. 1 Date Has Already Passed.')).toBeTruthy()
   })
 
   it('puts each queue table on a solid card surface', () => {
     renderPage()
     const sections = [
-      screen.getByText(/No Appointment Yet/).closest('section'),
-      screen.getByText(/Appointment Set, Not Signed/).closest('section')
+      screen.getByRole('heading', { name: 'No Appointment Yet' }).closest('section'),
+      screen.getByRole('heading', { name: 'Appointment Set, Not Signed' }).closest('section')
     ]
     for (const section of sections) {
       const table = section?.querySelector('table')
       expect(table).toBeTruthy()
       const surface = table?.closest('[data-slot="table-container"]')?.parentElement
-      expect(surface?.className).toContain('bg-card')
-      expect(surface?.className).toContain('border-card-border')
-      expect(surface?.className).toContain('shadow-card')
+      expect(surface?.className).toContain('bg-v2-surface')
+      expect(surface?.className).toContain('border-v2-hairline')
+      expect(surface?.className).toContain('shadow-v2-card')
     }
   })
 
-  it('renders Days Since Loan Approved column header instead of Days Since LO', () => {
+  it('labels Days Waiting in full and explains when the count starts', () => {
     renderPage()
-    expect(screen.getAllByRole('columnheader', { name: 'Days Since Loan Approved' }).length).toBeGreaterThan(0)
+    expect(screen.getAllByRole('columnheader', { name: 'Days Waiting' }).length).toBeGreaterThan(0)
     expect(screen.queryByRole('columnheader', { name: 'Days Since LO' })).toBeNull()
+    expect(screen.getByText(/Days Count From Loan Approval/)).toBeTruthy()
   })
 
   it('groups the panel load by firm and refuses to read it as performance', () => {
     renderPage()
-    const load = screen.getByRole('columnheader', { name: 'Awaiting' }).closest('table')!
+    const load = screen.getByRole('list', { name: 'Awaiting By Firm' })
     const firms = within(load)
-      .getAllByRole('row')
-      .slice(1)
-      .map((r) =>
-        within(r)
-          .getAllByRole('cell')
-          .map((c) => c.textContent)
-      )
-    // Two cases with Kuan & Teh, two with Lim Yap; the median of a pair is
-    // their mean.
+      .getAllByRole('listitem')
+      .map((item) => [...item.querySelectorAll('p, span:not([aria-hidden])')].map((cell) => cell.textContent))
     expect(firms).toEqual([
-      ['Kuan & Teh Advocates', '3', '65 d', 'RM 1.9m'],
-      ['Lim Yap & Associates', '1', '4 d', 'RM 430.0k']
+      ['Kuan & Teh Advocates', 'Median 65 d · RM 1.9m', '3'],
+      ['Lim Yap & Associates', 'Median 4 d · RM 430.0k', '1']
     ])
+    expect(screen.getByRole('heading', { name: 'Reading This Table' })).toBeTruthy()
     expect(screen.getByText(/Load, not performance/)).toBeTruthy()
   })
 
   it('sorts queue by firm ascending, descending, and back to default across clicks', () => {
     renderPage()
-    const queueTable = screen.getAllByRole('columnheader', { name: 'Booking' })[0].closest('table')!
+    const queueTable = screen.getAllByRole('columnheader', { name: /^Unit/ })[0].closest('table')!
     const firmHeader = within(queueTable).getByRole('columnheader', { name: 'Firm' })
     const firmButton = within(firmHeader).getByRole('button', { name: 'Firm' })
 
     const queueRows = () => within(queueTable).getAllByRole('row', { name: /Open Booking/ })
-    const rowIds = () => queueRows().map((r) => within(r).getAllByRole('cell')[1].textContent)
-    const firmCells = () => queueRows().map((r) => within(r).getAllByRole('cell')[4].textContent)
+    const rowIds = () => queueRows().map(bookingId)
+    const firmCells = () => queueRows().map((r) => within(r).getAllByRole('cell')[3].textContent)
 
     fireEvent.click(firmButton)
     expect(firmHeader.getAttribute('aria-sort')).toBe('ascending')
@@ -258,7 +253,7 @@ describe('LegalPage', () => {
     renderPage()
 
     // Neither queue table carries any button inside tbody.
-    for (const table of screen.getAllByRole('columnheader', { name: 'Booking' }).map((h) => h.closest('table')!)) {
+    for (const table of screen.getAllByRole('columnheader', { name: /^Unit/ }).map((h) => h.closest('table')!)) {
       expect(within(table.querySelector('tbody')!).queryAllByRole('button')).toHaveLength(0)
       for (const button of within(table).getAllByRole('button')) {
         expect(button.className).not.toContain('bg-primary')
@@ -277,17 +272,21 @@ describe('LegalPage', () => {
       'Clear Selection'
     ])
     for (const button of buttons.slice(0, 4)) {
-      expect(button.className).toContain('border-input')
+      expect(button.className).toContain('border-v2-strong')
       expect(button.className).not.toContain('bg-primary')
     }
     expect((within(island).getByRole('button', { name: 'Record Appointment' }) as HTMLButtonElement).disabled).toBe(
       false
     )
     const signingBtn = within(island).getByRole('button', { name: 'Record Signing' }) as HTMLButtonElement
-    expect(signingBtn.disabled).toBe(true)
-    expect((within(island).getByRole('button', { name: 'Reschedule' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(signingBtn.getAttribute('aria-disabled')).toBe('true')
+    const rescheduleBtn = within(island).getByRole('button', { name: 'Reschedule' })
+    expect(rescheduleBtn.getAttribute('aria-disabled')).toBe('true')
+    fireEvent.click(signingBtn)
+    fireEvent.click(rescheduleBtn)
+    expect(screen.queryByRole('dialog')).toBeNull()
 
-    fireEvent.focus(signingBtn.parentElement!)
+    fireEvent.focus(signingBtn)
     expect(await screen.findByRole('tooltip')).toHaveProperty(
       'textContent',
       'Only For Bookings With An Appointment Set'
@@ -298,7 +297,7 @@ describe('LegalPage', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-0024' }))
     const updatedIsland = screen.getByRole('region', { name: 'Selected bookings actions' })
     const apptBtn = within(updatedIsland).getByRole('button', { name: 'Record Appointment' }) as HTMLButtonElement
-    expect(apptBtn.disabled).toBe(true)
+    expect(apptBtn.getAttribute('aria-disabled')).toBe('true')
     expect((within(updatedIsland).getByRole('button', { name: 'Record Signing' }) as HTMLButtonElement).disabled).toBe(
       false
     )
@@ -306,7 +305,7 @@ describe('LegalPage', () => {
       false
     )
 
-    fireEvent.focus(apptBtn.parentElement!)
+    fireEvent.focus(apptBtn)
     expect(await screen.findByRole('tooltip')).toHaveProperty(
       'textContent',
       'Only For Bookings With No Appointment Yet'
@@ -321,8 +320,8 @@ describe('LegalPage', () => {
 
     const island = screen.getByRole('region', { name: 'Selected bookings actions' })
     const signingBtn = within(island).getByRole('button', { name: 'Record Signing' }) as HTMLButtonElement
-    expect(signingBtn.disabled).toBe(true)
-    fireEvent.focus(signingBtn.parentElement!)
+    expect(signingBtn.getAttribute('aria-disabled')).toBe('true')
+    fireEvent.focus(signingBtn)
     expect(await screen.findByRole('tooltip')).toHaveProperty(
       'textContent',
       'Only For Bookings With An Appointment Set'
@@ -332,7 +331,16 @@ describe('LegalPage', () => {
   it('records an SPA appointment from the island, preset, without opening the case', async () => {
     renderPage()
 
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-0500' }))
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView')
+    fireEvent.click(screen.getByRole('button', { name: 'Book An SPA Signing' }))
+
+    const first = screen.getByRole('checkbox', { name: 'Select BK-0500' })
+    expect(scroll).toHaveBeenCalledWith({ block: 'start', behavior: 'instant' })
+    expect(scroll.mock.contexts[0]).toBe(screen.getByRole('region', { name: 'No Appointment Yet' }))
+    expect(document.activeElement).toBe(first)
+    expect(first.getAttribute('aria-checked')).toBe('false')
+    scroll.mockRestore()
+    fireEvent.click(first)
     fireEvent.click(screen.getByRole('button', { name: 'Record Appointment' }))
 
     const dialog = await screen.findByRole('dialog')

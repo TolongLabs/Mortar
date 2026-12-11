@@ -12,7 +12,7 @@
  * a role can never be shown a page it cannot open.
  */
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useMatch, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { PanelLeft, Plus, Search, Sparkles, X } from 'lucide-react'
@@ -20,9 +20,10 @@ import { MortarMark } from '@/components/brand/MortarMark'
 import { AskTrigger } from '@/components/brain/AskTrigger'
 import { NotificationPopover } from '@/components/ui/NotificationPopover'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import { useTodayFigures } from '@/components/chase/today'
+import { managerQueue } from '@/components/manager/managerQueue'
+import { myQueueItems } from '@/components/overview/queue'
 import { useTheme } from '@/hooks/useTheme'
-import { useSnapshot } from '@/lib/data'
+import { useCases, useSnapshot } from '@/lib/data'
 import { pagesForPersona, usePersona, type PersonaPage } from '@/lib/persona'
 import { cn } from '@/lib/utils'
 import { AddMenu } from './AddMenu'
@@ -75,13 +76,18 @@ export function useIsDesktop() {
   return desktop
 }
 
-/** The count beside a link: the persona's due work on Overview, its bookings on Bookings. */
+/** The count beside a link: the persona's My Queue (the Manager's Decisions For You) on Overview, its bookings on Bookings. */
 function useNavCounts(): Record<string, number | undefined> {
   const { snapshot } = useSnapshot()
-  const figures = useTodayFigures()
-  const { persona } = usePersona()
-  const due = figures ? figures[persona === 'manager' ? 0 : 1].value : undefined
-  return { '/chase': due, '/bookings': snapshot?.bookings.length }
+  const cases = useCases()
+  const { profile } = usePersona()
+  const queue = useMemo(() => {
+    if (!snapshot) return undefined
+    if (profile.persona === 'manager') return managerQueue(snapshot, cases).decisions.length
+    const suggestions = new Map(snapshot.nextActions.map((s) => [s.bookingId, s]))
+    return myQueueItems({ snapshot, cases, profile, suggestions }).length
+  }, [snapshot, cases, profile])
+  return { '/chase': queue, '/bookings': snapshot?.bookings.length }
 }
 
 /** Fades a label in from 4 px left, `index` steps of 40 ms after the width starts to open. */
@@ -327,7 +333,7 @@ function SidebarBody({
           </button>
           <div className="flex gap-2">
             <AddMenu persona={persona} bookingId={caseMatch?.params.id}>
-              <button type="button" className={QUICK}>
+              <button type="button" data-tour="add-menu" className={QUICK}>
                 <Plus aria-hidden="true" className="size-3.5" />
                 Add
               </button>

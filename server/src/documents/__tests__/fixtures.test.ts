@@ -3,8 +3,8 @@
  * writes every fixture plus `manifest.json` = [{ file, docType, format, ic, name }] into outDir
  * (default `server/src/documents/__tests__/fixtures/`). Deterministic. Made-up data only.
  */
-import { describe, expect, test } from 'bun:test'
-import { mkdtempSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { afterAll, describe, expect, test } from 'bun:test'
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { readDocument } from '@mortar/core'
@@ -58,6 +58,10 @@ describe('the generator', () => {
   const b = mkdtempSync(path.join(tmpdir(), 'b6-b-'))
   const manifest = generate(a)
   generate(b)
+  afterAll(() => {
+    rmSync(a, { recursive: true, force: true })
+    rmSync(b, { recursive: true, force: true })
+  })
 
   test('covers every document type in every format', () => {
     for (const type of TYPES) {

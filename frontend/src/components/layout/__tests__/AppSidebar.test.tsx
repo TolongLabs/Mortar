@@ -3,12 +3,14 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { PERSONA_STORAGE_KEY, PersonaProvider } from '@/lib/persona'
 import { ThemeProvider } from '@/hooks/useTheme'
-import { snapshot } from '@/pages/__tests__/mockSnapshot'
+import type { CaseSummary } from '@mortar/core'
+import { snapshot, stalledCase } from '@/pages/__tests__/mockSnapshot'
 import { AppSidebar } from '../AppSidebar'
 
+const data = vi.hoisted(() => ({ cases: [] as CaseSummary[] }))
 vi.mock('@/lib/data', () => ({
   useSnapshot: () => ({ snapshot: snapshot(), loading: false, error: null, refresh: vi.fn() }),
-  useCases: () => []
+  useCases: () => data.cases
 }))
 
 // The desktop shell unless a test turns `desktop` off; reduced motion settles every move at once.
@@ -54,7 +56,10 @@ const hrefs = () =>
     .getAllByRole('link')
     .map((a) => a.getAttribute('href'))
 
-afterEach(() => window.localStorage.clear())
+afterEach(() => {
+  window.localStorage.clear()
+  data.cases = []
+})
 
 describe('AppSidebar', () => {
   it('keeps the closed mobile scrim inert so it cannot swallow taps', () => {
@@ -84,6 +89,13 @@ describe('AppSidebar', () => {
         .getAttribute('aria-current')
     ).toBe('page')
     expect(hrefs()).not.toContain('/documents/upload')
+  })
+
+  it('counts My Queue beside Overview, not only the tasks due today', () => {
+    // Two stalled cases are the Sales Admin's next move; no task is due.
+    data.cases = [stalledCase('BK-9001'), stalledCase('BK-0040')]
+    renderSidebar()
+    expect(pages().getByRole('link', { name: /Overview/ }).textContent).toContain('2')
   })
 
   it('gives a Legal Admin Overview, Legal and Bookings', () => {

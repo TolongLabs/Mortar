@@ -433,6 +433,8 @@ export type Persona = 'sales-admin' | 'loan-admin' | 'legal-admin' | 'manager'
 export interface StaffProfile {
   id: string
   name: string
+  /** What the app calls them in a greeting, when it is not the first word of `name` (a surname first). */
+  callName?: string
   persona: Persona
 }
 
