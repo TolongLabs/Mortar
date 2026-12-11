@@ -41,6 +41,8 @@ Contents:
 
 Nobody narrates a click. When the presenter says "Watch the case", the driver has already clicked.
 
+Before rehearsing, each pitcher runs the Guided Tour once per profile: the Take A Guided Tour button, bottom right of every screen, then Start Tour. It is not on stage.
+
 This repository is public, so names stay off the deck and this table. Write them into the room copy of the deck and the script, outside the repository.
 
 ## Before The Slot
