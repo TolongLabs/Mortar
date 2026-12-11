@@ -12,7 +12,7 @@ Contents:
 1.  [Orchestrators](#orchestrators)
 1.  [Workers](#workers)
 1.  [Worker Brief Template](#worker-brief-template)
-1.  [Demo Facts](#demo-facts)
+1.  [Facts](#facts)
 1.  [Known Traps](#known-traps)
 1.  [Done](#done)
 1.  [Branches And Merging](#branches-and-merging)
@@ -24,22 +24,21 @@ Contents:
 
 ## Goal
 
-The sponsor's problem statement is `docs/research/source/problem-statement.md`. Mortar already answers its operational half: one case record for Sales, Loan and Legal, a morning queue, and AI that proposes while a person confirms. This pass closes four gaps:
+The sponsor's problem statement is `docs/research/source/problem-statement.md`. Mortar already answers its operational half: one case record for Sales, Loan and Legal, a morning queue, and AI that proposes while a person confirms. This pass closes three gaps:
 
 1.  **The screens are cluttered.** The users are busy, non-technical sales staff with little patience. Each screen must show one job and one primary action.
 1.  **No number is attached to a change.** The problem statement asks for one practical change with a measurable number and its derivation. The app computes the inputs and shows none of it.
 1.  **The AI layer is fixed to one provider and has one door.** It must move between a cloud provider and a self-hosted model, and agents must be able to read Mortar through MCP.
-1.  **The demo material is stale.** The script runs 22 minutes for a 20-minute slot and the scripted walk is broken in five steps.
 
-The parent issue is #270. Every item below names its ticket.
+The parent issue is #270. Every item below names its ticket. The pitch and demo preparation is not part of this pass: it runs apart, from `docs/demo/presentation-prep.md` (#405).
 
 ## Decisions Already Made
 
 The owner made these. Do not reopen them.
 
 - **A number goes on screen.** It lives in the revamped Manager Forecast (#256): one scenario, labelled a planning assumption. No figure is called cash, revenue or a recovered amount.
-- **No code freeze.** Work ships as fast as it is ready. The presentation runs from the live site, so the build presented is the build last rehearsed.
-- **The 3D walk-in stays in the demo.** It gets minor changes only (#258).
+- **No code freeze.** Work ships as fast as it is ready.
+- **The 3D walk-in gets minor changes only** (#258).
 - **MCP is approved as a second access path,** read-only and token-gated (#264).
 - **Review is optional.** The ruleset on `main` requires no approval. Auto-merge is on.
 - **Implementation runs on AgentRun** with `gpt-6.2-sol` at effort `high`, falling back to `gpt-6.2-astra`. A second opinion comes from a Claude Code subagent on `claude-fable-5-2`. Code review and QA run once per batch on a Claude Code subagent, `claude-opus-5-5`. OMP is not used.
@@ -69,7 +68,7 @@ The owner made these. Do not reopen them.
 ## Rules For The Orchestrator
 
 - **Read the repository rules first.** `CLAUDE.md` imports them. `docs/agents/invariants.md` holds everywhere. Read `.claude/rules/frontend.md`, `server.md`, `core.md`, `security.md` or `supply-chain.md` before editing that area.
-- **The Figma gate holds.** No revamp code for #253 to #257 starts until the owner has written approved on the proposed frames in #252. Track B, #259, #266 and #267 do not wait for it.
+- **The Figma gate holds.** No revamp code for #253 to #257 starts until the owner has written approved on the proposed frames in #252. Track B and #259 do not wait for it.
 - **Design work never goes to a fanout worker.** Workers take fully specified, mechanical chunks. The orchestrator reviews every patch and runs every check itself.
 - **At most 5 worker runs at once,** shared by all three orchestrators. [Workers](#workers) says which worker does what.
 - **One owner per file set.** Each ticket's File Scope is its lane. Two workers never edit the same file in the same hour. #253 lands first and alone.
@@ -94,8 +93,8 @@ The owner made these. Do not reopen them.
       +-----------------+------------------+
       |                 |                  |
 ORCHESTRATOR A    ORCHESTRATOR B     ORCHESTRATOR C
-frontend revamp   AI and connectors  demo and pitch
-owns `revamp`     branches off main  branches off main
+frontend revamp   AI and connectors  review-round tickets
+owns `revamp`     branches off main  branches off revamp
       |                 |                  |
       +-----------------+------------------+
                         |
@@ -123,7 +122,7 @@ owns `revamp`     branches off main  branches off main
         +---------------+----------------+
         |                                |
    into `revamp`                    into `main`
-   (Track A, #262)                  (Track B, Track C)
+   (Track A, #262, C)               (Track B)
         |                                |
         v                                |
   8 BATCH    when the demo path works    |
@@ -145,13 +144,13 @@ owns `revamp`     branches off main  branches off main
 
 ## Orchestrators
 
-Three orchestrators run at once, one per track. Each is a Claude Code session started by the owner with this file and its track file.
+Three orchestrators run at once. A and B each work one track; C takes the owner's review-round tickets the Lead assigns on #270. Each is a Claude Code session started by the owner with this file and, for A and B, its track file.
 
 | Orchestrator | Reads                 | Owns                                            | Branches from |
 | ------------ | --------------------- | ----------------------------------------------- | ------------- |
 | A            | `finals-track-a.md`   | #253 to #260, #262, the `revamp` branch, batches | `revamp`      |
 | B            | `finals-track-b.md`   | #261, #263, #264, #265                          | `main`        |
-| C            | `finals-track-c.md`   | #266 to #269, #272                              | `main`        |
+| C            | this file             | review-round tickets assigned on #270           | `revamp`      |
 
 #252 belongs to the owner's own Figma session.
 
@@ -175,7 +174,7 @@ Three orchestrators run at once, one per track. Each is a Claude Code session st
 | `docs/agents/invariants.md`                  | B     | Ask on #264                                        |
 | `docs/DESIGN.md`                             | A     | Ask on #253                                        |
 | `docs/architecture/api.md`                   | B     | Ask on the ticket that changes the API             |
-| `docs/operations/environments.md`            | B     | C adds its lines through a comment on #261         |
+| `docs/operations/environments.md`            | B     | Ask on #261                                        |
 | `frontend/src/components/forecast/`          | A     | B's Send Weekly Summary button (#263) lands after #256, through A |
 | `bun.lock`, `package.json` files             | B     | One dependency change in flight at a time          |
 
@@ -271,7 +270,7 @@ what you changed, what you did not finish, which checks you ran, which failed, w
 Do not push. Do not open a pull request.
 ```
 
-## Demo Facts
+## Facts
 
 Use these; do not rediscover them.
 
@@ -283,10 +282,7 @@ Use these; do not rediscover them.
 | Demo data            | 148 synthetic bookings on Aster Heights, 936 units, three blocks                                                                                                                      |
 | Profiles             | `sales-nurul-aina`, `sales-farah-izzati`, `loan-tan-mei-ling`, `legal-admin`, `manager` (`DEMO_PROFILES` in `packages/core/src/profiles.ts`)                                          |
 | Sign in from a script | `POST /api/session` with `{"profileId":"<id>"}`, then set `localStorage['mortar.profile']`                                                                                           |
-| Story booking, Sales | BK-9001, unit A-12-03, Raymond Tan Wei Hong: Apex Bank has not decided after 10 working days                                                                                           |
-| Story booking, Legal | BK-9006, unit A-23A-02, Chen Jia Hao: loan approved, no SPA appointment. A review said its solicitor message names 25 September; confirm in `packages/core/src/fixtures/stories.ts` |
 | Reset                | As Manager: Settings, Delete Demo Data, then Add Demo Data. Delete first; Add does nothing when demo rows exist                                                                       |
-| Protect the data     | `MORTAR_DEMO_RESET=off` on Render turns the demo data actions off. Changing it restarts the service                                                                                   |
 | AI keys              | `GEMINI_API_KEY`, `TYPESAFE_API_KEY`, `JEV_PROXY_URL` on the server only. Without a key Jev serves cached answers and Ask Mortar AI returns 503 with a fallback                       |
 | Local run            | `bun run dev` (server on 8787, Vite on 5173); `bun run db:reset` loads demo data                                                                                                      |
 | CI                   | One required check, `Lint, typecheck, unit tests, build`, about 4 minutes                                                                                                             |
@@ -300,7 +296,7 @@ Use these; do not rediscover them.
 - **`LostReport.tsx`** tells the Manager that no recoverable units are forecast. #256 rewrites that sentence; leaving it beside the new scenario contradicts the page.
 - **`scripts/demo/walk.mjs`** seeds `mortar.persona`; the app reads `mortar.profile`.
 - **Any visitor can pick Manager** on the live site. Nothing that takes an address, a file path or a token may be settable from a screen.
-- **The 3D Building view** pauses for about two seconds on the first walk into a unit (#209). Visit the demo unit once before a rehearsal.
+- **The 3D Building view** pauses for about two seconds on the first walk into a unit (#209).
 - **Three suites time out** when the whole frontend test run is under load and pass alone. Rerun before treating that as a failure, and say so in the report.
 - **`bun.lock` conflicts** when two branches add a dependency. One dependency change in flight at a time, owned by orchestrator B.
 
@@ -308,9 +304,8 @@ Use these; do not rediscover them.
 
 The pass is done when all of these hold:
 
-1.  #253 to #256, #259, #266, #267, #268, #269 and #272 are closed, each by a merged pull request.
-1.  The smoke path passes against the live site on the commit that will be presented.
-1.  Three timed full runs and one question drill are recorded on #269 and #272.
+1.  #253 to #256 and #259 are closed, each by a merged pull request, and every review-round ticket is built and reported back on #270.
+1.  The smoke path passes against the live site on the final commit.
 1.  No pull request from this pass is open, and `revamp` is level with `main`.
 1.  Every dropped ticket carries a comment that says it was dropped and why, and is moved to the After Presentation milestone.
 
@@ -324,12 +319,11 @@ The pass is done when all of these hold:
 | `revamp` batch                    | `revamp`      | `main`      | Pull request, merge commit, `gh pr merge --auto --merge`            |
 | Track B server (#261, #263 to #265) | `main`      | `main`      | Pull request, squash, `gh pr merge --auto --squash --delete-branch` |
 | #262 (touches the case page)      | `revamp`      | `revamp`    | Pull request, squash                                                |
-| Track C (#266 to #269, #272)            | `main`        | `main`      | Pull request, squash                                                |
+| Orchestrator C review-round tickets | `revamp` | `revamp`    | Pull request, squash                                                |
 
 - **Batches.** `revamp` reaches `main` two or three times a day, each time at a point where the demo path works end to end. A batch uses a merge commit so `revamp` and `main` do not diverge. Never squash a batch.
-- **Keep `revamp` current.** Merge `main` into `revamp` after each Track B or Track C merge. Do not rebase `revamp`.
+- **Keep `revamp` current.** Merge `main` into `revamp` after each Track B merge. Do not rebase `revamp`.
 - **After each deploy** run the smoke path (#266) against the live site, once it exists. A red smoke run is fixed before the next batch.
-- **Record the rehearsed commit.** After each full rehearsal, write the commit on #269. That is the rollback target.
 - **Never delete `revamp`** until the owner says so.
 
 ## Screen Audit
@@ -357,21 +351,20 @@ Each track has its own file with a brief per ticket: where to start, what to bui
 | --------------------- | ------------------------------------- | ---------------------- |
 | A, frontend revamp    | `.claude/specs/finals-track-a.md`     | #252 to #260, #262     |
 | B, AI and connectors  | `.claude/specs/finals-track-b.md`     | #261, #263, #264, #265 |
-| C, demo and pitch     | `.claude/specs/finals-track-c.md`     | #266 to #269, #272     |
 
 ## Order And Cut Line
 
-1.  #252 (Figma) and, in parallel, #261, #264, #265, #267 and #259.
+1.  #252 (Figma) and, in parallel, #261, #264, #265 and #259.
 1.  #253, alone.
 1.  #254, #255 and #256 in parallel, one owner each. #262 follows #255. #258 any time after #253.
-1.  First `revamp` batch to `main` once Today, Case and Forecast work together. Then #266.
-1.  #263, #257, #268, #272, #269, then #260.
+1.  First `revamp` batch to `main` once Today, Case and Forecast work together.
+1.  #263, #257, then #260.
 
-If time runs short, drop in this order: #260, #263, #257, #265, #261. Never drop #253 to #256, #259, #266, #267, #268, #269 or #272.
+If time runs short, drop in this order: #260, #263, #257, #265, #261. Never drop #253 to #256 or #259.
 
 ## Out Of Scope
 
-Each of these is one honest line on a "prototype against production" slide, and nothing more this week:
+None of these is built this week:
 
 - Real single sign-on
 - More than one project per deployment
