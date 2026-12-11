@@ -30,17 +30,7 @@ const UNIT_PALETTE = {
   allowed: /bg-status-(?:info|positive|warning|danger|signed)\b/g
 }
 
-const PENDING: string[] = [
-  'components/bookings/AddMessageForm.tsx',
-  'components/bookings/CaseActionSheet.tsx',
-  'components/bookings/CaseHistory.tsx',
-  'components/bookings/RecordUpdateForm.tsx',
-  'components/bookings/RenovationField.tsx',
-  'components/bookings/StageTracker.tsx',
-  'components/bookings/TaskCell.tsx',
-  'components/bookings/TasksPanel.tsx',
-  'components/bookings/WaitingOn.tsx'
-]
+const PENDING: string[] = []
 
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
