@@ -17,7 +17,8 @@ import { DOCUMENT_LABELS } from '@/components/bookings/labels'
 import { RISK_LABELS } from '@/components/case/RiskChip'
 import { formatPercent, formatRm } from '@/components/case/format'
 import { DocumentsList } from '@/components/documents/DocumentsList'
-import { SMALL_SECONDARY, StatusPill, WidgetCard } from '@/components/v2/Card'
+import { Button } from '@/components/ui/button'
+import { StatusPill, WidgetCard } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
 
 function FactSection({
@@ -81,9 +82,9 @@ function DocumentSection({
             ))}
           </ul>
         )}
-        <Link className={SMALL_SECONDARY} to="/documents/upload">
-          Upload A Document
-        </Link>
+        <Button asChild variant="secondary" size="sm">
+          <Link to="/documents/upload">Upload A Document</Link>
+        </Button>
         <DocumentsList bookingId={bookingId} refreshKey={refreshKey} onChanged={onChanged} />
       </div>
     </FactSection>

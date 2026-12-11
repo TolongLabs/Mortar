@@ -4,7 +4,6 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { ballInCourt, type CaseSummary } from '@mortar/core'
 import type { Persona } from '@/lib/persona'
 import { Button } from '@/components/ui/button'
-import { SMALL_GHOST } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
 
 const closed = (summary: CaseSummary) => ['disbursed', 'cancelled', 'lapsed'].includes(summary.stage)
@@ -69,9 +68,11 @@ export function CasePager({ id, previous, next }: { id: string; previous?: strin
   ]
   const arrow = ({ label, id, icon: Icon }: (typeof controls)[number]) =>
     id ? (
-      <Link className={cn(SMALL_GHOST, 'size-8 px-0')} to={`/bookings/${encodeURIComponent(id)}`} aria-label={label}>
-        <Icon aria-hidden="true" className="size-4" />
-      </Link>
+      <Button asChild variant="ghost" size="sm" className="w-8 px-0">
+        <Link to={`/bookings/${encodeURIComponent(id)}`} aria-label={label}>
+          <Icon aria-hidden="true" className="size-4" />
+        </Link>
+      </Button>
     ) : (
       <Button type="button" disabled variant="ghost" size="icon-sm" aria-label={label}>
         <Icon aria-hidden="true" className="size-4" />

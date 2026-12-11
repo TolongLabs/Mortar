@@ -9,17 +9,19 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { SelectionIsland, useRowSelection } from '@/components/ui/RowSelection'
 import { HeroCard, type HeroStat } from '@/components/v2/HeroCard'
-import { CARD, KpiStrip, SMALL_GHOST, StatusPill, WidgetCard, type KpiCell } from '@/components/v2/Card'
+import { CARD, KpiStrip, StatusPill, WidgetCard, type KpiCell } from '@/components/v2/Card'
 import type { QueueItem } from './queue'
 
 export const ALL_ACTIONS = '/chase?view=all'
 
 export function WidgetLink({ to, children }: { to: string; children: ReactNode }) {
   return (
-    <Link to={to} className={cn(SMALL_GHOST, 'shrink-0 gap-1 px-1 text-v2-link')}>
-      {children}
-      <ChevronRight size={14} aria-hidden="true" />
-    </Link>
+    <Button asChild variant="link" size="sm" className="h-8 shrink-0 gap-1 px-1 [&_svg]:size-3.5">
+      <Link to={to}>
+        {children}
+        <ChevronRight size={14} aria-hidden="true" />
+      </Link>
+    </Button>
   )
 }
 
@@ -236,13 +238,15 @@ export function OverviewErrorToast({
           <AlertCircle size={17} aria-hidden="true" />
           {message}
           {onRetry && (
-            <button
+            <Button
               type="button"
+              variant="link"
+              size="default"
               onClick={onRetry}
-              className="rounded-full px-2 py-1 font-medium underline outline-none focus-visible:ring-2 focus-visible:ring-current"
+              className="px-2 py-1 text-v2-on-primary underline focus-visible:outline-v2-on-primary"
             >
               Try Again
-            </button>
+            </Button>
           )}
         </motion.div>
       )}

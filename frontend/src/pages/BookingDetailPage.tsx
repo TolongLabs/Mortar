@@ -26,7 +26,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { RefreshErrorBanner } from '@/components/ui/RefreshErrorBanner'
 import { Skeleton } from '@/components/ui/skeleton'
-import { SMALL_SECONDARY, StatusPill, WidgetCard } from '@/components/v2/Card'
+import { StatusPill, WidgetCard } from '@/components/v2/Card'
 import { HeroCard } from '@/components/v2/HeroCard'
 
 const ROW = 'grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,2.07fr)_minmax(0,1fr)]'
@@ -432,9 +432,9 @@ function CasePageState({
             ) : (
               <>
                 <p>No Booking Matches {id ?? 'This Reference'}.</p>
-                <Link to="/bookings" className={SMALL_SECONDARY}>
-                  Back To Bookings
-                </Link>
+                <Button asChild variant="secondary" size="sm">
+                  <Link to="/bookings">Back To Bookings</Link>
+                </Button>
               </>
             )}
           </WidgetCard>
