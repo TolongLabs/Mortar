@@ -96,11 +96,9 @@ export function createAssistant(options: AssistantOptions) {
       if (input.bookingId && allowedBookingIds.has(input.bookingId)) known.add(input.bookingId)
       const page = input.page
       if (page?.bookingId) {
-        if ((await canAccess(page.bookingId, profile!)) && allowedBookingIds.has(page.bookingId)) {
-          known.add(page.bookingId)
-        } else {
-          page.bookingId = null
-        }
+        // allowedBookingIds is scopeSnapshot's result, so this is canAccessBooking for the session.
+        if (allowedBookingIds.has(page.bookingId)) known.add(page.bookingId)
+        else page.bookingId = null
       }
       const contents: ModelContent[] = [
         ...input.history.flatMap((turn) => [
