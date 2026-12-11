@@ -293,7 +293,7 @@ export function OutlookReport({
       }
     >
       {!supported ? (
-        <p role="status" className="px-6 pb-3 text-[13px] text-muted-foreground">
+        <p role="status" className="px-6 pb-3 text-[13px] text-v2-text-muted">
           The signing estimate needs more resolved booking history.
         </p>
       ) : null}
