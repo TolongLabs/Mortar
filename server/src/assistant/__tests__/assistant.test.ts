@@ -963,7 +963,11 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
           ? 'no booking is available on this page'
           : `The user is on the ${name} page, and "here" means that page.`
       )
-      expect(prompt).toContain('ask which booking they mean')
+      expect(prompt).toContain(
+        name === 'Case'
+          ? 'If they ask about "this booking" or "here", ask which booking they mean.'
+          : 'without naming any booking'
+      )
       expect(prompt).not.toContain('Interpret "this", "here" and "this booking" as references to that page.')
     })
 
@@ -1016,7 +1020,9 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
       const absent = await askOnPage({ page: { name: 'Case' } })
       expect(provider.system(hidden.seen[0].body)).toBe(provider.system(missing.seen[0].body))
       expect(provider.system(absent.seen[0].body)).toBe(provider.system(missing.seen[0].body))
-      expect(provider.system(hidden.seen[0].body)).toContain('ask which booking they mean')
+      expect(provider.system(hidden.seen[0].body)).toContain(
+        'If they ask about "this booking" or "here", ask which booking they mean.'
+      )
     })
 
     test('answers without a page line when page is omitted', async () => {
