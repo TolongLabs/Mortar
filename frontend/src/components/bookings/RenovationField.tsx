@@ -60,7 +60,7 @@ export function RenovationField({ booking, onChanged }: { booking: Booking; onCh
             <p className="text-sm">{current ? `${current.name} · ${formatRm(current.priceRm)}` : 'None'}</p>
           )}
         </div>
-        <p className="text-[13px] text-muted-foreground">
+        <p className="text-[13px] text-v2-text-secondary">
           {current
             ? `Price ${formatRm(current.priceRm)}, set in Settings. Not included in the SPA price.`
             : 'Packages are set in Settings.'}
