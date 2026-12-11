@@ -9,17 +9,21 @@ function Checkbox({ className, ...props }: React.ComponentProps<typeof CheckboxP
     <CheckboxPrimitive.Root
       data-slot="checkbox"
       className={cn(
-        'peer size-4 shrink-0 rounded-sm border border-input bg-card transition-colors',
-        'data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground',
-        'data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground',
-        'disabled:cursor-not-allowed disabled:border-input disabled:bg-(--disabled) disabled:text-(--disabled-foreground)',
-        'disabled:data-[state=checked]:border-input disabled:data-[state=checked]:bg-(--disabled)',
+        'peer size-[18px] shrink-0 rounded-v2-xs border border-v2-strong bg-v2-surface motion-safe:transition-colors',
+        'outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus!',
+        'data-[state=checked]:border-transparent data-[state=checked]:bg-v2-primary data-[state=checked]:text-v2-on-primary',
+        'data-[state=indeterminate]:border-transparent data-[state=indeterminate]:bg-v2-primary data-[state=indeterminate]:text-v2-on-primary',
+        'disabled:cursor-not-allowed disabled:data-[state]:border-v2-hairline disabled:data-[state]:bg-v2-hover',
+        'disabled:[&+label,&+input[aria-hidden=true]+label,label:has(>&)]:text-v2-text-muted',
         className
       )}
       {...props}
     >
-      <CheckboxPrimitive.Indicator data-slot="checkbox-indicator" className="grid place-content-center text-current">
-        {props.checked === 'indeterminate' ? <MinusIcon className="size-3" /> : <CheckIcon className="size-3" />}
+      <CheckboxPrimitive.Indicator
+        data-slot="checkbox-indicator"
+        className="grid place-content-center text-current data-[state=indeterminate]:before:h-0.5 data-[state=indeterminate]:before:w-2 data-[state=indeterminate]:before:bg-v2-on-primary data-[state=indeterminate]:[&>svg]:hidden"
+      >
+        {props.checked === 'indeterminate' ? <MinusIcon className="size-3" /> : <CheckIcon className="size-3.5" />}
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
   )
