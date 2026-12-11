@@ -200,28 +200,16 @@ export function forecastInsights(
   asOf: IsoDate,
   options: { model?: ForecastModel } = {}
 ): ForecastInsights {
-  const bookings = data.bookings.filter((booking) => booking.bookingDate <= asOf)
-  const events = data.events
-    .filter(
-      (event) => event.status === 'confirmed' && dateOf(event.occurredAt) <= asOf && dateOf(event.recordedAt) <= asOf
-    )
-    .sort(byOccurred)
+  const operationalData = evidenceBackedData(data, asOf)
+  const { bookings, events } = operationalData
   const eventsByBooking = groupBy(events, (event) => event.bookingId)
   const allAppsByBooking = groupBy(data.applications, (application) => application.bookingId)
-  const appsWithEvidence = (bookingId: string) => {
-    const eventAppIds = new Set(
-      (eventsByBooking.get(bookingId) ?? [])
-        .filter((event) => event.applicationId !== null && APP_EVIDENCE.has(event.kind))
-        .map((event) => event.applicationId!)
-    )
-    return (allAppsByBooking.get(bookingId) ?? []).filter((application) => eventAppIds.has(application.id))
-  }
-  const operationalData = evidenceBackedData(data, asOf)
+  const appsByBooking = groupBy(operationalData.applications, (application) => application.bookingId)
   const summaries = summarizeCases(operationalData, asOf, DEFAULT_ASSUMPTIONS)
   const summariesById = new Map(summaries.map((summary) => [summary.bookingId, summary]))
   const cases: InsightCase[] = bookings.map((booking) => {
     const bookingEvents = eventsByBooking.get(booking.id) ?? []
-    const facts = deriveCase(booking, appsWithEvidence(booking.id), bookingEvents, asOf)
+    const facts = deriveCase(booking, appsByBooking.get(booking.id) ?? [], bookingEvents, asOf)
     const summary = summariesById.get(booking.id)!
     const court = ballInCourt(summary)
     const enteredAge = facts.funnelRank >= 0 ? facts.enteredAges[facts.funnelRank] : null

@@ -18,7 +18,7 @@ export function createAssignmentAccessContext(data: CaseData, asOf: IsoDate): As
 export const DEMO_PROFILES: StaffProfile[] = [
   { id: 'sales-nurul-aina', name: 'Nurul Aina', persona: 'sales-admin' },
   { id: 'sales-farah-izzati', name: 'Farah Izzati', persona: 'sales-admin' },
-  { id: 'loan-tan-mei-ling', name: 'Tan Mei Ling', persona: 'loan-admin' },
+  { id: 'loan-tan-mei-ling', name: 'Tan Mei Ling', callName: 'Mei Ling', persona: 'loan-admin' },
   { id: 'legal-admin', name: 'Arvind Raj', persona: 'legal-admin' },
   { id: 'manager', name: 'Robert Khoo', persona: 'manager' }
 ]
