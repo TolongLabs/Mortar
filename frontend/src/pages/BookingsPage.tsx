@@ -553,10 +553,7 @@ export function BookingsPage() {
                     Sort: {currentSort.label}
                   </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  align="end"
-                  className="rounded-v2-md border-v2-hairline bg-v2-surface text-v2-text motion-reduce:animate-none"
-                >
+                <DropdownMenuContent align="end" className="motion-reduce:animate-none">
                   <DropdownMenuRadioGroup
                     value={currentSort.label}
                     onValueChange={(label) => changeSort(SORT_OPTIONS.find((option) => option.label === label)!.sort)}
