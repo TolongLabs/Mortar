@@ -26,8 +26,6 @@ import { OVERDUE_DAYS } from '@/components/overview/queue'
 import { headlineBlocker } from './today'
 import { ClockPill, RowBlocker, RowDetails, RowIdentity, WorklistRow, daysTitle } from './worklist'
 
-/** Days without a confirmed update before a row calls itself overdue. */
-
 const TEXT_LINK_BUTTON =
   'relative rounded-sm font-medium text-foreground underline underline-offset-4 outline-none after:absolute after:-inset-y-[3px] after:inset-x-0 hover:text-link focus-visible:ring-2 focus-visible:ring-ring disabled:text-disabled-foreground'
 
