@@ -36,6 +36,7 @@ import {
 import { DESK_LABELS, DESK_OF_PERSONA } from '@/components/people/RoleLabel'
 import { AvatarPhoto, RoleBadge } from '@/components/people/StaffIdentity'
 import { useTodayFigures } from '@/components/chase/today'
+import { useNotifications } from '@/lib/notificationStore'
 import { PERSONAS, pagesForPersona, usePersona } from '@/lib/persona'
 import { signOut } from '@/lib/session'
 import { cn } from '@/lib/utils'
@@ -66,6 +67,7 @@ export function ProfileMenu({ compact = false }: { compact?: boolean }) {
   const navigate = useNavigate()
   const figures = useTodayFigures()
   const [open, setOpen] = useState(false)
+  const hasUnread = useNotifications().some((notification) => !notification.read)
   const desk = DESK_OF_PERSONA[profile.persona]
   const more = pagesForPersona(persona, 'account')
 
@@ -81,13 +83,21 @@ export function ProfileMenu({ compact = false }: { compact?: boolean }) {
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            aria-label={`${who(profile)}. ${open ? 'Close' : 'Open'} profile menu`}
+            aria-label={`${who(profile)}. ${open ? 'Close' : 'Open'} profile menu${hasUnread ? ', New notifications' : ''}`}
             className={cn(
               'flex h-10 shrink-0 items-center gap-3 rounded-v2-sm text-left outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-v2-focus focus-visible:ring-offset-2 focus-visible:ring-offset-v2-sidebar',
               compact ? 'w-12 justify-center' : 'w-full p-2'
             )}
           >
-            <AvatarPhoto profile={profile} size={32} />
+            <span className="relative inline-flex shrink-0">
+              <AvatarPhoto profile={profile} size={32} />
+              {hasUnread && (
+                <span
+                  aria-hidden="true"
+                  className="absolute right-0 top-0 size-2 rounded-full bg-v2-accent ring-2 ring-v2-sidebar"
+                />
+              )}
+            </span>
             {!compact && (
               <>
                 <span aria-hidden="true" className="flex min-w-0 grow flex-col">

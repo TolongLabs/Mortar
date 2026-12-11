@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { notificationStore } from '@/lib/notificationStore'
 import { PERSONA_STORAGE_KEY, PersonaProvider } from '@/lib/persona'
 import { snapshot, stalledCase } from '@/pages/__tests__/mockSnapshot'
 import { ProfileMenu } from '../ProfileMenu'
@@ -42,11 +43,11 @@ function LocationProbe() {
   return <p data-testid="location">{useLocation().pathname}</p>
 }
 
-function renderMenu(path = '/') {
+function renderMenu(path = '/', compact = false) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <PersonaProvider>
-        <ProfileMenu />
+        <ProfileMenu compact={compact} />
         <Routes>
           <Route path="*" element={<LocationProbe />} />
         </Routes>
@@ -60,6 +61,7 @@ function openMenu(name = 'Nurul Aina, Sales Admin. Open profile menu') {
   return screen.getByRole('menu')
 }
 
+beforeEach(() => notificationStore.clearAll())
 afterEach(() => window.localStorage.clear())
 
 describe('ProfileMenu', () => {
@@ -67,6 +69,23 @@ describe('ProfileMenu', () => {
     renderMenu()
     const trigger = screen.getByRole('button', { name: 'Nurul Aina, Sales Admin. Open profile menu' })
     expect(trigger.textContent).toBe('Nurul AinaSales Admin')
+  })
+
+  it.each([false, true])('shows and clears the unread indicator (compact: %s)', (compact) => {
+    notificationStore.push('Success', 'Proposal confirmed.')
+    const [notification] = notificationStore.get()
+    renderMenu('/', compact)
+
+    const trigger = screen.getByRole('button', {
+      name: 'Nurul Aina, Sales Admin. Open profile menu, New notifications'
+    })
+    const dot = trigger.querySelector('.bg-v2-accent')
+    expect(dot?.getAttribute('aria-hidden')).toBe('true')
+
+    act(() => notificationStore.markAsRead(notification.id))
+
+    expect(screen.getByRole('button', { name: 'Nurul Aina, Sales Admin. Open profile menu' })).toBe(trigger)
+    expect(trigger.querySelector('.bg-v2-accent')).toBeNull()
   })
 
   it("opens on the Signed In As card with the persona's two figures and a Sign Out", () => {
