@@ -42,12 +42,31 @@ export interface AssistantImage {
   data: string
 }
 
+const PAGE_NAMES = [
+  'Overview',
+  'Bookings',
+  'Case',
+  'Legal',
+  'Team',
+  'Sales Chart',
+  'Forecast',
+  'Upload Document',
+  'Add Bookings',
+  'Settings'
+] as const
+
+export interface AssistantPage {
+  name: (typeof PAGE_NAMES)[number]
+  bookingId: string | null
+}
+
 export interface AssistantRequest {
   question: string
   persona: Persona
   bookingId: string | null
   history: HistoryTurn[]
   image: AssistantImage | null
+  page: AssistantPage | null
 }
 
 /**
@@ -117,12 +136,32 @@ export function readAssistantRequest(body: Record<string, unknown> | null): Assi
     image = { mimeType: mimeType as AssistantImage['mimeType'], data }
   }
 
+  let page: AssistantPage | null = null
+  if (body.page !== undefined) {
+    if (body.page === null || typeof body.page !== 'object' || Array.isArray(body.page)) {
+      return error(400, 'page must be { name, bookingId? }')
+    }
+    const { name, bookingId: pageBookingId } = body.page as Record<string, unknown>
+    if (!PAGE_NAMES.includes(name as AssistantPage['name'])) {
+      return error(400, `page.name must be one of: ${PAGE_NAMES.join(', ')}`)
+    }
+    page = { name: name as AssistantPage['name'], bookingId: null }
+    if (pageBookingId !== undefined) {
+      if (name !== 'Case') return error(400, 'page.bookingId is only allowed on the Case page')
+      if (typeof pageBookingId !== 'string' || !BOOKING_ID.test(pageBookingId.trim())) {
+        return error(400, 'page.bookingId must be a booking id, e.g. BK-0042')
+      }
+      page.bookingId = pageBookingId.trim().toUpperCase()
+    }
+  }
+
   return {
     question: body.question.trim(),
     persona: body.persona as Persona,
     bookingId,
     history,
-    image
+    image,
+    page
   }
 }
 

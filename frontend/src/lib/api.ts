@@ -291,6 +291,21 @@ export interface AssistantImage {
   data: string
 }
 
+export type AssistantPage =
+  | { name: 'Case'; bookingId?: string }
+  | {
+      name:
+        | 'Overview'
+        | 'Bookings'
+        | 'Legal'
+        | 'Team'
+        | 'Sales Chart'
+        | 'Forecast'
+        | 'Upload Document'
+        | 'Add Bookings'
+        | 'Settings'
+    }
+
 export interface AssistantAnswer {
   answer: string
   /** The booking ids the answer named, which the panel renders as links. */
@@ -313,6 +328,7 @@ export const askAssistant = (input: {
   question: string
   persona: Persona
   bookingId?: string
+  page?: AssistantPage
   /** The last few exchanges, oldest first, so the model can follow a thread. */
   history?: { question: string; answer: string }[]
   image?: AssistantImage
