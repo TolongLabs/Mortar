@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useReducedMotion } from 'framer-motion'
 import { Button } from '@/components/ui/button'
 import { CARD } from '@/components/v2/Card'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { PERSONAS, type Persona } from '@/lib/persona'
 import { cn } from '@/lib/utils'
 import type { TourStep } from './tourSteps'
 
@@ -9,12 +11,16 @@ export function TourStepBar({
   steps,
   index,
   onGoTo,
-  onEnd
+  onEnd,
+  persona,
+  onSwitchRole
 }: {
   steps: TourStep[]
   index: number
   onGoTo: (index: number) => void
   onEnd: () => void
+  persona: Persona
+  onSwitchRole: (persona: Persona) => void
 }) {
   const [expanded, setExpanded] = useState(false)
   // A tap pins the bar for the step it was tapped on; moving to another step unpins it.
@@ -24,12 +30,14 @@ export function TourStepBar({
     setPinnedAt((at) => ((typeof value === 'function' ? value(at === index) : value) ? index : null))
   const [hovered, setHovered] = useState(false)
   const [focusedWithin, setFocusedWithin] = useState(false)
+  // The role menu draws outside the bar, so the bar stays up while it is open.
+  const [roleMenuOpen, setRoleMenuOpen] = useState(false)
   const reduce = useReducedMotion()
   const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const lastPointerType = useRef<string | undefined>(undefined)
   const container = useRef<HTMLDivElement>(null)
   const current = steps[index]
-  const open = pinned || hovered || focusedWithin || current?.needsClick === true
+  const open = pinned || hovered || focusedWithin || roleMenuOpen || current?.needsClick === true
 
   useEffect(() => () => clearTimeout(closeTimer.current), [])
 
@@ -116,6 +124,26 @@ export function TourStepBar({
           <Button type="button" variant="ghost" size="sm" onClick={onEnd}>
             Skip
           </Button>
+          <Button type="button" variant="ghost" size="sm" onClick={() => onGoTo(0)} disabled={index === 0}>
+            Restart
+          </Button>
+          <Select
+            value={persona}
+            open={roleMenuOpen}
+            onOpenChange={setRoleMenuOpen}
+            onValueChange={(value) => onSwitchRole(value as Persona)}
+          >
+            <SelectTrigger aria-label="Switch Role" className="h-8 w-auto gap-1 text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="z-[96]">
+              {PERSONAS.map((item) => (
+                <SelectItem key={item.id} value={item.id}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <Button
             type="button"
             variant="ghost"

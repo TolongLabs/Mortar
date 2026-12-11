@@ -31,7 +31,8 @@ export function TourButton() {
           data-tour-button=""
           onClick={() => setSelected(persona)}
           // Above every overlay, menu, panel and toast (react-hot-toast sits at 9999), pinned to the window's corner.
-          className="fixed right-4 bottom-4 z-[10000] rounded-v2-md lg:right-8 lg:bottom-8"
+          // An open Radix modal sets pointer-events: none on <body>; this keeps the button clickable over it.
+          className="pointer-events-auto fixed right-4 bottom-4 z-[10000] rounded-v2-md lg:right-8 lg:bottom-8"
         >
           <CircleHelp aria-hidden="true" className="size-4" />
         </Button>
