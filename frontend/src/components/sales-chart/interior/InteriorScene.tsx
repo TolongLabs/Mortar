@@ -1160,20 +1160,17 @@ export function InteriorChrome({
 
   return (
     <>
-      <button
+      <Button
         ref={backRef}
         type="button"
+        variant={g ? 'ghost' : 'secondary'}
+        size={g ? 'sm' : 'lg'}
         onClick={onBack}
-        className={cn(
-          'inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-medium outline-none transition-colors duration-[var(--motion-fast)] focus-visible:ring-2 focus-visible:ring-ring',
-          g
-            ? `absolute left-3 top-3 z-[2] h-9 px-3 text-xs hover:bg-accent ${GLASS}`
-            : 'h-11 w-full rounded-md border border-border bg-card text-sm'
-        )}
+        className={cn('gap-1.5 whitespace-nowrap', g ? `absolute left-3 top-3 z-[2] h-9 ${GLASS}` : 'w-full')}
       >
         <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />
         <span>Back To Building</span>
-      </button>
+      </Button>
       {renovation ? (
         <div
           className={cn(

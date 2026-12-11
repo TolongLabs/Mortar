@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { CARD, SMALL_GHOST } from '@/components/v2/Card'
+import { CARD } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
 import type { TourStep } from './tourSteps'
 
@@ -43,15 +43,15 @@ export function TourStepBar({
         <span className="whitespace-nowrap text-xs">
           {index + 1} / {steps.length} · {current.label}
         </span>
-        <Button type="button" variant={null} size={null} className={SMALL_GHOST} onClick={onEnd}>
+        <Button type="button" variant="ghost" size="sm" onClick={onEnd}>
           Skip
         </Button>
         <Button
           type="button"
-          variant={null}
-          size={null}
+          variant="ghost"
+          size="sm"
           aria-expanded={expanded}
-          className={cn(SMALL_GHOST, 'hidden sm:inline-flex')}
+          className="hidden sm:inline-flex"
           onClick={() => setExpanded((v) => !v)}
         >
           {expanded ? 'Hide Steps' : 'Steps'}
@@ -63,11 +63,11 @@ export function TourStepBar({
             <li key={`${step.label}-${i}`}>
               <Button
                 type="button"
-                variant={null}
-                size={null}
+                variant="ghost"
+                size="sm"
                 aria-current={i === index ? 'step' : undefined}
                 onClick={() => onGoTo(i)}
-                className={cn(SMALL_GHOST, 'h-auto px-2 py-1 aria-[current=step]:font-semibold')}
+                className="h-auto px-2 py-1 aria-[current=step]:font-semibold"
               >
                 {i + 1}. {step.label}
               </Button>
