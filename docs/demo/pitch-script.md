@@ -159,11 +159,11 @@ The 10 minutes before the slot, in order. The full day-before and hour-before st
 
 **Check before rehearsal:** walk into A-23A-02 once before the slot.
 
-### Beat 5. The Number: 09:15 – 10:45, 121 Words
+### Beat 5. The Number: 09:15 – 10:45, 151 Words
 
-**Driver:** open `/forecast`. Stop on the first number.
+**Driver:** open `/forecast`. Stop on the first number, then scroll to What To Change.
 
-**Presenter:** "And the question we asked you at the start. How many will sign? This is the manager's answer. It counts only confirmed updates, and for each live booking it asks: of past bookings at the same stage and age, how many signed within thirty days? Then it adds them up. It is arithmetic, not AI, and every rate shows how many bookings it rests on. Below it: booked value against the value expected to sign. And one scenario, labelled a planning assumption: if follow-up lifts stalled bookings from twenty to forty percent, here is what would change. That is the number the pilot tests. We do not call it cash."
+**Presenter:** "And the question we asked you at the start. How many will sign? This is the manager's answer. Of the bookings made from 23 July to 19 August, eleven of twenty-five signed by day thirty: forty-four percent, with exits kept in the count. Beside it, booked value against the value expected to sign: about twenty-one SPAs, likely seventeen to twenty-five. It is arithmetic, not AI: for each live booking, the share of similar past bookings that signed within thirty days, added up. Below it, one change to test: after a bank rejects, get the buyer to a second bank. Here are the bookings eligible now, and who owns each. If that rate lifts twenty points, that is four more SPAs for every twenty eligible bookings. The lift is a planning assumption the pilot measures. We do not call it cash."
 
 **Driver:** Copy Weekly Summary.
 
@@ -193,9 +193,9 @@ Run this beat only when the agent endpoint (#264) is on the live site and passed
 
 **Why it works:** it names the tools the judges' staff use today.
 
-### 7. The Number Slide: 11:45 – 13:00, 127 Words
+### 7. The Number Slide: 11:45 – 13:00, 128 Words
 
-**Presenter:** "One measure judges all of this: the thirty-day verified SPA rate. Of the bookings made in a period, how many signed an SPA within thirty days, with cancellations kept in the count, and every signing checked by Legal. In our simulated data, eleven of twenty-five bookings signed by day thirty: forty-four percent. That figure is simulated, and so is the scenario beside it. The scenario says: if a follow-up change lifts forty stalled bookings from twenty to forty percent, that is eight more signed SPAs. Every input to that is an assumption, and the pilot replaces each one with a measured value. We chose thirty days so a cohort can be booked and read inside one quarter. It measures a contract secured. It does not measure cash."
+**Presenter:** "One measure judges all of this: the thirty-day verified SPA rate. Of the bookings made in a period, how many signed an SPA within thirty days, with cancellations kept in the count, and every signing checked by Legal. In our simulated data, eleven of twenty-five bookings signed by day thirty: forty-four percent. The change we propose to test is narrow. After a bank rejects, get the buyer to a second bank, fast. If that lifts the second-bank signing rate by twenty points, that is four more signed SPAs for every twenty eligible bookings. That lift is an assumption, and the pilot measures it. We chose thirty days so a cohort can be booked and read inside one quarter. It measures a contract secured. It does not measure cash."
 
 **Why it works:** the problem statement asks for one change with a number and its derivation; this is that slide.
 
@@ -264,10 +264,10 @@ Do not debug in front of the room.
 | Part          | Slides and beats            | Budget | Written |
 | ------------- | --------------------------- | ------ | ------- |
 | Who we are    | 1, 2                        | 130    | 116     |
-| Live          | 3, 4, 5, beats 1 to 5, 6, 7 | 1,300  | 979     |
+| Live          | 3, 4, 5, beats 1 to 5, 6, 7 | 1,300  | 1,010   |
 | Limits        | 8                           | 260    | 245     |
 | Pilot and ask | 9, 10                       | 390    | 317     |
-| **Total**     |                             | 2,080  | 1,657   |
+| **Total**     |                             | 2,080  | 1,688   |
 
 Beat 6 is outside the budget. Spare time goes to questions first, and to beat 6 only if time is left. The word counts above are ceilings, not targets: the test is a timed read with the clicks at 18 minutes or less.
 
@@ -282,7 +282,7 @@ Beat 6 is outside the budget. Spare time goes to questions first, and to beat 6 
 | 5 of 8 say bookings stall at credit assessment | Survey     | Practitioner survey, n = 8                                                |
 | 20.8 expected SPAs by booking day 30, 17–25    | Prototype  | Simulated; 50 bookings' chances added up; moves as the demo runs          |
 | Aster Heights: 936 units, 148 bookings         | Prototype  | Simulated layout; real inventory comes from the developer's unit register |
-| 11 of 25 signed by day 30 (44%), 23 Jul–19 Aug | Prototype  | Simulated; Forecast's Cohort Result, exits kept in the count              |
+| 11 of 25 signed by day 30 (44%), 23 Jul–19 Aug | Prototype  | Simulated; Forecast's 30-Day SPA Rate, exits kept in the count            |
 | Follow-up lifts stalled bookings 20% to 40%    | Assumption | Planning input the pilot replaces                                         |
 | Chin Hin's leaks follow the survey's order     | Assumption | Rebuilt from closed files in pilot weeks 1–2                              |
 

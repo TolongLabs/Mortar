@@ -35,18 +35,18 @@ Contents:
 
 ## Finance
 
-| Question                                                       | One-sentence answer                                                                                                                                                                             | Show                                           |
-| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| Can Treasury use the expected-to-sign value for cash planning? | No: it weights full booking prices by the chance of a signed SPA, and cash needs payment amounts and dates that Mortar does not hold.                                                           | Forecast, as `manager`                         |
-| Is the forecast AI?                                            | No, arithmetic: for each live booking we take the share of similar past cases, at the same stage and age, that signed within 30 days, and add them up, with every rate showing its sample size. | Forecast, How This Is Counted                  |
-| How often was the forecast right?                              | Run at 19 August on what was recorded by then, it expected 9.9 signings by booking day 30 and 10 happened, on simulated history, not on the group's data.                                       | Forecast, Signing Outlook, How This Is Counted |
-| Where is the one number?                                       | The 30-day verified SPA rate: for 23 July to 19 August, 11 of 25 bookings signed by booking day 30 (44%), with cancellations and lapses kept in the count.                                      | Forecast, Cohort Result                        |
-| Where does "eight extra SPAs" come from?                       | Arithmetic on assumptions: 40 stalled bookings times a 20-point lift, a planning input the pilot replaces, not a result.                                                                        | Forecast, the scenario                         |
-| What is Release Review?                                        | A list for a person's decision, never an action: a withdrawn buyer, two rejections with no bank left, or a month with no live application; Mortar never cancels a booking.                      | Team, Release Review                           |
-| Does Stalled Booking Value mean that person lost the money?    | No: it is the full booking price of stalled bookings whose next move sits with that person, not a loss estimate.                                                                                | Team                                           |
-| Who confirmed that update, and when did it happen?             | History shows Occurred On and Recorded On, who reported it and who confirmed it, so a month-end cut-off is checkable.                                                                           | Case, History                                  |
-| Why 30 days?                                                   | A horizon short enough to enrol and read a cohort within one quarter; it measures a contract secured, not cash received.                                                                        | Forecast, Cohort Result                        |
-| What does this problem cost the group?                         | Not yet known: no public figure gives the group's own leakage rate, and pilot weeks 1 and 2 rebuild it from closed files.                                                                       | None                                           |
+| Question                                                       | One-sentence answer                                                                                                                                                                                        | Show                                        |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| Can Treasury use the expected-to-sign value for cash planning? | No: it weights full booking prices by the chance of a signed SPA, and cash needs payment amounts and dates that Mortar does not hold.                                                                      | Forecast, as `manager`                      |
+| Is the forecast AI?                                            | No, arithmetic: for each live booking we take the share of similar past cases, at the same stage and age, that signed within 30 days, and add them up, with every rate showing its sample size.            | Forecast, How This Is Counted               |
+| How often was the forecast right?                              | Run at 19 August on what was recorded by then, it expected 9.9 signings by booking day 30 and 10 happened, on simulated history, not on the group's data.                                                  | Forecast, Detailed Reports, Signing Outlook |
+| Where is the one number?                                       | The 30-day verified SPA rate: for 23 July to 19 August, 11 of 25 bookings signed by booking day 30 (44%), with cancellations and lapses kept in the count.                                                 | Forecast, 30-Day SPA Rate                   |
+| Where does the scenario's number come from?                    | Arithmetic on an assumption: if the signing rate after a second bank lifts 20 points, that is 4 more SPAs per 20 eligible bookings, 0.6 for the 3 eligible today, and the lift is what the pilot measures. | Forecast, What To Change                    |
+| What is Release Review?                                        | A list for a person's decision, never an action: a withdrawn buyer, two rejections with no bank left, or a month with no live application; Mortar never cancels a booking.                                 | Team, Release Review                        |
+| Does Stalled Booking Value mean that person lost the money?    | No: it is the full booking price of stalled bookings whose next move sits with that person, not a loss estimate.                                                                                           | Team                                        |
+| Who confirmed that update, and when did it happen?             | History shows Occurred On and Recorded On, who reported it and who confirmed it, so a month-end cut-off is checkable.                                                                                      | Case, History                               |
+| Why 30 days?                                                   | A horizon short enough to enrol and read a cohort within one quarter; it measures a contract secured, not cash received.                                                                                   | Forecast, 30-Day SPA Rate                   |
+| What does this problem cost the group?                         | Not yet known: no public figure gives the group's own leakage rate, and pilot weeks 1 and 2 rebuild it from closed files.                                                                                  | None                                        |
 
 ## IT
 
@@ -89,15 +89,15 @@ Every figure the team may quote. Public figures name their source; surveyed figu
 | 7 of 8 name loan rejection the biggest cause        | Surveyed   | Practitioner survey, n = 8, mixed roles                             |
 | 5 of 8 say bookings stall at credit assessment      | Surveyed   | Practitioner survey, n = 8                                          |
 | 148 bookings, 936 units, three blocks               | Simulated  | Demo data, Aster Heights                                            |
-| 11 of 25 signed by booking day 30 (44%)             | Simulated  | Forecast, Cohort Result, 23 July to 19 August                       |
+| 11 of 25 signed by booking day 30 (44%)             | Simulated  | Forecast, 30-Day SPA Rate, 23 July to 19 August                     |
 | 20.8 expected signings by booking day 30, 17 to 25  | Simulated  | Forecast; the 50 live bookings' chances added up                    |
 | 9.9 expected and 10 signed in the accuracy check    | Simulated  | Forecast, How This Is Counted, run at 19 August                     |
 | 9 working days before a bank counts as undecided    | Public     | Association of Banks in Malaysia, October 2017: 2 to 9 working days |
 | 0.60 confidence, below which a reading needs review | Prototype  | `JEV_REVIEW_THRESHOLD` in `packages/core/src/jev.ts`                |
-| 20% to 40% lift for stalled bookings                | Assumption | A planning input the pilot replaces                                 |
+| 20-point lift in second-bank signing                | Assumption | Forecast, What To Change; the pilot measures it                     |
 
 ## Figures To Avoid
 
 - "60 percent of loans rejected": a misread of Bank Negara Malaysia's approval-by-value ratio.
 - The group's RM5.41 billion order pipeline: it is not property bookings.
-- Any cash figure from the 40 times 20% arithmetic, and any claim of recovered revenue or a measured lift.
+- Any cash figure from the scenario arithmetic, and any claim of recovered revenue or a measured lift.
