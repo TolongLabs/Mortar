@@ -107,7 +107,7 @@ export function ProjectSettingsCard({
           className="flex min-w-0 flex-col gap-5 [&_label]:text-xs [&_label]:leading-4 [&_label]:text-v2-text-secondary"
         >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="flex min-w-0 flex-col gap-1">
+            <div className="flex min-w-0 flex-col gap-1.5">
               <Label htmlFor="setting-project">Project Name</Label>
               <Input
                 id="setting-project"
@@ -116,7 +116,7 @@ export function ProjectSettingsCard({
                 className={FIELD}
               />
             </div>
-            <div className="flex min-w-0 flex-col gap-1">
+            <div className="flex min-w-0 flex-col gap-1.5">
               <Label htmlFor="setting-blocks">Blocks</Label>
               <Input
                 id="setting-blocks"
@@ -135,7 +135,7 @@ export function ProjectSettingsCard({
               />
               {canEdit && <span className="text-xs text-v2-text-muted">Separate block names with commas.</span>}
             </div>
-            <div className="flex min-w-0 flex-col gap-1">
+            <div className="flex min-w-0 flex-col gap-1.5">
               <Label htmlFor="setting-numbering">Floor And Unit Numbering</Label>
               <Select
                 disabled={!canEdit || loading || saving}
@@ -155,7 +155,7 @@ export function ProjectSettingsCard({
                 </SelectContent>
               </Select>
             </div>
-            <div className="flex min-w-0 flex-col gap-1">
+            <div className="flex min-w-0 flex-col gap-1.5">
               <Label htmlFor="setting-min-floor">First Floor</Label>
               <Input
                 id="setting-min-floor"
@@ -165,7 +165,7 @@ export function ProjectSettingsCard({
                 className={FIELD}
               />
             </div>
-            <div className="flex min-w-0 flex-col gap-1">
+            <div className="flex min-w-0 flex-col gap-1.5">
               <Label htmlFor="setting-max-floor">Last Floor</Label>
               <Input
                 id="setting-max-floor"
@@ -175,7 +175,7 @@ export function ProjectSettingsCard({
                 className={FIELD}
               />
             </div>
-            <div className="flex min-w-0 flex-col gap-1">
+            <div className="flex min-w-0 flex-col gap-1.5">
               <Label htmlFor="setting-units">Units Per Floor</Label>
               <Input
                 id="setting-units"
@@ -186,7 +186,7 @@ export function ProjectSettingsCard({
               />
             </div>
             <div className="grid grid-cols-1 gap-4 sm:col-span-3 sm:grid-cols-2">
-              <div className="flex min-w-0 flex-col gap-1">
+              <div className="flex min-w-0 flex-col gap-1.5">
                 <Label htmlFor="setting-law-firm">Default Panel Law Firm</Label>
                 <Select
                   disabled={!canEdit || loading || saving}
@@ -220,7 +220,7 @@ export function ProjectSettingsCard({
           )}
           <div hidden={!canEdit} className="flex flex-col gap-3 border-t border-v2-hairline pt-4 [&[hidden]]:hidden">
             <h3 className="text-[15px] font-medium">Layout Names And Prices</h3>
-            <div className="flex min-w-0 flex-col gap-1">
+            <div className="flex min-w-0 flex-col gap-1.5">
               <Label htmlFor="setting-price">Default SPA Price</Label>
               <div className="relative">
                 <span className="absolute left-3 top-2.5 text-xs text-v2-text-muted">RM</span>
@@ -239,7 +239,7 @@ export function ProjectSettingsCard({
                 key={model.id}
                 className="grid grid-cols-1 items-end gap-2 rounded-v2-sm border border-v2-hairline p-3 sm:grid-cols-3"
               >
-                <div className="flex flex-col gap-1">
+                <div className="flex flex-col gap-1.5">
                   <Label htmlFor={`model-name-${model.id}`}>Name</Label>
                   <Input
                     id={`model-name-${model.id}`}
@@ -248,7 +248,7 @@ export function ProjectSettingsCard({
                     className={FIELD}
                   />
                 </div>
-                <div className="flex flex-col gap-1">
+                <div className="flex flex-col gap-1.5">
                   <Label htmlFor={`model-layout-${model.id}`}>Layout</Label>
                   <Input
                     id={`model-layout-${model.id}`}
@@ -258,7 +258,7 @@ export function ProjectSettingsCard({
                   />
                 </div>
                 <div className="flex items-end gap-2">
-                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                     <Label htmlFor={`model-price-${model.id}`}>Price (RM)</Label>
                     <Input
                       id={`model-price-${model.id}`}
@@ -312,7 +312,7 @@ export function ProjectSettingsCard({
                 <Plus className="size-4" />
                 Add Layout Name
               </Button>
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-1.5">
                 <Label htmlFor="setting-default-model">Default Layout</Label>
                 <Select
                   disabled={loading || saving}
