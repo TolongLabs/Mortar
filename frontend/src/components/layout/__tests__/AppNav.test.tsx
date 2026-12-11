@@ -57,6 +57,12 @@ describe('AppNav', () => {
     expect(screen.getAllByText('Bookings').length).toBeGreaterThan(0)
   })
 
+  it('calls the home page Overview in the mobile crumb', () => {
+    renderNav('/chase')
+
+    expect(screen.getAllByText('Overview').some((crumb) => crumb.classList.contains('sm:hidden'))).toBe(true)
+  })
+
   it('does not carry the simulated-data badge; the seed and date live on /settings', () => {
     renderNav()
 

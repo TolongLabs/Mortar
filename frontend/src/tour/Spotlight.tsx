@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
+import { motion, useReducedMotion } from 'framer-motion'
 import { Button } from '@/components/ui/button'
+import { CARD, SMALL_SECONDARY } from '@/components/v2/Card'
+import { cn } from '@/lib/utils'
 import type { TourStep } from './tourSteps'
 
-type Rect = { top: number; left: number; width: number; height: number; radius: string }
+type Rect = { top: number; left: number; width: number; height: number }
 export function Spotlight({
   step,
   onBack,
@@ -17,6 +20,8 @@ export function Spotlight({
   last: boolean
 }) {
   const [rect, setRect] = useState<Rect | null>(null)
+  const reduce = useReducedMotion()
+  const fade = { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: reduce ? 0.12 : 0.2 } }
   useEffect(() => {
     let frame = 0
     let observer: ResizeObserver | undefined
@@ -32,7 +37,7 @@ export function Spotlight({
         return
       }
       // A hidden target is no target: the caption sits at the bottom instead of boxing the corner.
-      if (target && typeof target.checkVisibility === 'function' && !target.checkVisibility()) target = null
+      if (target?.closest('[inert]') || target?.checkVisibility?.() === false) target = null
       if (target !== observedTarget) {
         observer?.disconnect()
         observedTarget = target
@@ -47,8 +52,7 @@ export function Spotlight({
           top: box.top,
           left: box.left,
           width: box.width,
-          height: box.height,
-          radius: getComputedStyle(target).borderRadius || '6px'
+          height: box.height
         }
         setRect((current) =>
           current && Object.keys(next).every((key) => current[key as keyof Rect] === next[key as keyof Rect])
@@ -69,8 +73,9 @@ export function Spotlight({
     window.addEventListener('scroll', schedule, true)
     const initial = window.setTimeout(() => {
       const target = document.querySelector(step.target)
-      const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-      target?.scrollIntoView?.({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' })
+      if (target && !target.closest('[inert]') && target.checkVisibility?.() !== false) {
+        target.scrollIntoView?.({ behavior: reduce ? 'instant' : 'smooth', block: 'center' })
+      }
       schedule()
     }, 90)
     schedule()
@@ -82,7 +87,7 @@ export function Spotlight({
       window.removeEventListener('resize', schedule)
       window.removeEventListener('scroll', schedule, true)
     }
-  }, [step.target])
+  }, [step.target, reduce])
 
   const top = rect
     ? rect.top + rect.height + 12 + 120 < window.innerHeight
@@ -95,36 +100,54 @@ export function Spotlight({
   return (
     <>
       {rect ? (
-        <div
+        <motion.div
+          {...fade}
           data-tour-overlay
           aria-hidden="true"
-          className="pointer-events-none fixed z-[90] border-2 border-foreground transition-[top,left,width,height] duration-[var(--motion-base)] motion-reduce:transition-none"
+          className="pointer-events-none fixed z-[90] rounded-v2-sm border-2 border-v2-focus motion-safe:transition-[top,left,width,height] motion-safe:duration-[var(--motion-base)]"
           style={{
             top: rect.top - 4,
             left: rect.left - 4,
             width: rect.width + 8,
-            height: rect.height + 8,
-            borderRadius: rect.radius
+            height: rect.height + 8
           }}
         />
       ) : null}
-      <section
+      <motion.section
+        {...fade}
         data-tour-overlay
         role="alert"
         aria-live="polite"
-        className={`fixed z-[90] w-[min(22rem,calc(100vw-2rem))] rounded-md border border-border bg-popover p-4 text-popover-foreground shadow-[var(--shadow-overlay)] transition-[top,left] duration-[var(--motion-base)] motion-reduce:transition-none ${rect ? '' : 'bottom-5 left-1/2 -translate-x-1/2'}`}
+        className={cn(
+          CARD,
+          'fixed z-[90] w-[min(22rem,calc(100vw-2rem))] p-4 font-v2-sans text-v2-text shadow-v2-overlay motion-safe:transition-[top,left] motion-safe:duration-[var(--motion-base)]',
+          !rect && 'bottom-5 left-1/2 -translate-x-1/2'
+        )}
         style={rect ? { top, left } : undefined}
       >
         <p className="text-sm leading-5">{step.caption}</p>
         <div className="mt-3 flex justify-between gap-2">
-          <Button type="button" variant="secondary" size="sm" disabled={!canBack} onClick={onBack}>
+          <Button
+            type="button"
+            variant={null}
+            size={null}
+            className={SMALL_SECONDARY}
+            disabled={!canBack}
+            onClick={onBack}
+          >
             Back
           </Button>
-          <Button type="button" size="sm" onClick={onNext}>
+          <Button
+            type="button"
+            variant={null}
+            size="sm"
+            className="rounded-full bg-v2-accent text-v2-on-accent hover:bg-v2-accent-hover focus-visible:outline-v2-focus"
+            onClick={onNext}
+          >
             {last ? 'Finish' : 'Next'}
           </Button>
         </div>
-      </section>
+      </motion.section>
     </>
   )
 }

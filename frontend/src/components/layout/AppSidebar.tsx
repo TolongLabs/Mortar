@@ -333,7 +333,7 @@ function SidebarBody({
           </button>
           <div className="flex gap-2">
             <AddMenu persona={persona} bookingId={caseMatch?.params.id}>
-              <button type="button" className={QUICK}>
+              <button type="button" data-tour="add-menu" className={QUICK}>
                 <Plus aria-hidden="true" className="size-3.5" />
                 Add
               </button>
