@@ -660,11 +660,6 @@
   line-height: 27px;
 }
 
-/* The Sales Chart's expanded view covers the window with its own Help, so the tour button steps aside. */
-body[data-chart-expanded] [data-tour-button] {
-  display: none;
-}
-
 /* BASE STYLES */
 html {
   scroll-behavior: smooth;

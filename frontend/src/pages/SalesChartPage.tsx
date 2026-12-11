@@ -265,16 +265,6 @@ export function SalesChartPage() {
     if (match) select(match)
   }
 
-  // The expanded view covers the window and carries its own Help, so the floating tour button would only sit on its
-  // zoom stack; it steps aside until the view collapses.
-  useEffect(() => {
-    if (!expanded) return
-    document.body.dataset.chartExpanded = ''
-    return () => {
-      delete document.body.dataset.chartExpanded
-    }
-  }, [expanded])
-
   useEffect(() => {
     if (!snapshot || inspecting) return
     const canHandleKey = (event: KeyboardEvent) =>
@@ -696,7 +686,7 @@ export function SalesChartPage() {
                 initial={{ opacity: 0, x: reduceMotion ? 0 : 24 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ duration: overlayDuration, ease: [0.2, 0.7, 0.3, 1] }}
-                className="absolute inset-y-0 right-0 z-20 flex w-(--sales-drawer) flex-col gap-4 overflow-y-auto overscroll-contain bg-v2-surface p-6 shadow-v2-overlay"
+                className="absolute inset-y-0 right-0 z-20 flex w-(--sales-drawer) flex-col gap-4 overflow-y-auto overscroll-contain bg-v2-surface p-6 pb-20 shadow-v2-overlay"
               >
                 <header className="flex items-center justify-between gap-2">
                   <h2 className="text-[17px] leading-6 font-medium">Selected Unit</h2>
