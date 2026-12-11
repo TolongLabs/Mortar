@@ -13,7 +13,7 @@ import { DOCUMENT_LABELS, EXTRACTED_EVENT_LABELS } from '@/components/bookings/l
 import { documentStepLabel } from '@/components/chase/chase'
 import { matchesSuggestedTask } from '@/components/chase/today'
 import type { CaseNextStep, NextStep } from '@/components/case/nextStep'
-import { SMALL_SECONDARY, SuggestionCard } from '@/components/v2/Card'
+import { SuggestionCard } from '@/components/v2/Card'
 import { Button } from '@/components/ui/button'
 import { ApiError, reviewEvent } from '@/lib/api'
 import { notify } from '@/components/ui/toastConfig'
@@ -182,9 +182,9 @@ export function OverviewSuggested({
           }
           actions={
             <>
-              <Link className={SMALL_SECONDARY} to={`/bookings/${reading.event.bookingId}?view=messages`}>
-                Review Reading
-              </Link>
+              <Button asChild variant="secondary" size="sm">
+                <Link to={`/bookings/${reading.event.bookingId}?view=messages`}>Review Reading</Link>
+              </Button>
               <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={dismissReading}>
                 Dismiss
               </Button>

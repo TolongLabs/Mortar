@@ -4,7 +4,7 @@ import type { BookedAgainstExpected, CohortResult } from '@mortar/core'
 import { formatRm, formatRmCompact } from '@/components/case/format'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import { SMALL_GHOST, WidgetCard } from '@/components/v2/Card'
+import { WidgetCard } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
 
 export function ForecastRate({
@@ -122,7 +122,7 @@ export function HowThisIsCounted({ method }: { method: ReactNode }) {
         aria-expanded={open}
         aria-controls={contentId}
         onClick={() => setOpen(!open)}
-        className={cn(SMALL_GHOST, '-ml-2 h-6 px-2 text-v2-text-secondary motion-reduce:active:scale-100')}
+        className="-ml-2 h-6 px-2"
       >
         How This Is Counted
         <ChevronDown aria-hidden="true" className={cn(open && 'rotate-180')} />
