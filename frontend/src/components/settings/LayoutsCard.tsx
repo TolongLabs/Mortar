@@ -23,14 +23,16 @@ import {
 } from '@/lib/api'
 import { usePersona } from '@/lib/persona'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { StatusPill } from '@/components/ui/status-pill'
-import { InfoTooltip } from '@/components/ui/InfoTooltip'
+import { SMALL_GHOST, SMALL_SECONDARY, StatusPill } from '@/components/v2/Card'
 import { notify } from '@/components/ui/toastConfig'
 import { clearUnitLayoutCache } from '@/components/sales-chart/interior/layoutLookup'
 
-const EYEBROW = 'text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground'
+const LABEL = 'text-xs leading-4 text-v2-text-secondary'
+const FIELD =
+  'h-10 min-w-0 rounded-v2-sm border-v2-hairline bg-v2-surface-muted text-[15px] focus:border-v2-focus focus:ring-v2-focus disabled:border-v2-hairline disabled:bg-v2-surface-muted disabled:text-v2-text-muted motion-reduce:transition-none'
+const SECONDARY = `${SMALL_SECONDARY} motion-reduce:transition-none motion-reduce:active:scale-100`
+const GHOST = `${SMALL_GHOST} motion-reduce:transition-none motion-reduce:active:scale-100`
 
 /** The server names what is missing and what was found; say it once, in order, with the next step. */
 function plainFailure(message: string): string {
@@ -93,13 +95,14 @@ export function LayoutsCard() {
     ...new Set([...(data?.plans.map((p) => p.name) ?? []), ...rules.map((r) => r.layout).filter(Boolean), ...extra])
   ].sort()
   const planFor = (name: string) => data?.plans.find((p) => p.name === name)
+  const locked = busy || data === null || loadError !== null
 
   const choose = (to: string | 'site-plan') => {
     target.current = to
     fileInput.current?.click()
   }
   const onFile = async (file: File | undefined) => {
-    if (!file) return
+    if (!canEdit || locked || !file) return
     const to = target.current
     setBusy(true)
     setFailure(null)
@@ -145,30 +148,50 @@ export function LayoutsCard() {
   }
 
   return (
-    <Card className="border-border shadow-card">
-      <CardContent className="flex flex-col gap-5 p-4 sm:p-5">
-        <div>
-          <h2 className="flex items-center text-base font-semibold">
-            Layouts
-            <InfoTooltip
-              label="About Layouts"
-              text="Upload A DXF Per Layout. Mortar Raises Walls, Doors And Windows Into 3D."
-            />
-          </h2>
-          <p className="text-[13px] text-muted-foreground">
-            Upload A DXF Per Layout. DWG? Save As DXF From AutoCAD, Then Upload.
-          </p>
-        </div>
-        {!canEdit && (
-          <p className="rounded-md border border-border p-3 text-sm text-muted-foreground">
-            Only A Manager Can Change Layouts.
-          </p>
-        )}
-        {loadError && (
-          <p role="alert" className="text-sm text-status-danger-fg">
-            {loadError}
-          </p>
-        )}
+    <div className="flex min-w-0 flex-col gap-2">
+      <h3 className={LABEL}>Unit Layouts</h3>
+      {loadError ? (
+        <p role="alert" className="text-sm text-v2-danger-fg">
+          {loadError}
+        </p>
+      ) : data === null ? (
+        <p role="status" className="text-[13px] text-v2-text-muted">
+          Loading Layouts…
+        </p>
+      ) : names.length ? (
+        <ul className="divide-y divide-v2-hairline">
+          {names.map((name) => {
+            const plan = planFor(name)
+            return (
+              <li key={name} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
+                <span className="min-w-0 break-words text-[15px]">Layout {name}</span>
+                <div className="flex flex-wrap items-center gap-4">
+                  {plan && (
+                    <span className="text-[13px] text-v2-text-secondary">
+                      {plan.rooms} {plan.rooms === 1 ? 'room' : 'rooms'}
+                    </span>
+                  )}
+                  <StatusPill tone={plan ? 'positive' : 'neutral'}>{plan ? 'DXF Ready' : 'No Plan'}</StatusPill>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      className={SECONDARY}
+                      disabled={locked}
+                      onClick={() => choose(name)}
+                      aria-label={`${plan ? 'Replace' : 'Upload'} DXF for layout ${name}`}
+                    >
+                      {plan ? 'Replace' : 'Upload DXF'}
+                    </button>
+                  )}
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      ) : (
+        <p className="text-[13px] text-v2-text-muted">No Layouts Yet</p>
+      )}
+      {canEdit && (
         <input
           ref={fileInput}
           type="file"
@@ -177,57 +200,18 @@ export function LayoutsCard() {
           aria-label="Choose a DXF file"
           onChange={(e) => void onFile(e.target.files?.[0])}
         />
+      )}
+      {canEdit && (
         <fieldset
-          disabled={!canEdit || busy || data === null || loadError !== null}
-          className="grid grid-cols-1 gap-6 disabled:opacity-60 lg:grid-cols-2"
+          disabled={locked}
+          className="grid min-w-0 grid-cols-1 gap-6 border-t border-v2-hairline pt-4 xl:grid-cols-2"
         >
-          <div className="flex flex-col gap-3">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left text-xs text-muted-foreground">
-                    <th className="py-1 pr-2 font-medium">Layout</th>
-                    <th className="py-1 pr-2 font-medium">Plan</th>
-                    <th className="py-1 pr-2 font-medium">Rooms</th>
-                    <th className="py-1" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {names.map((name) => {
-                    const plan = planFor(name)
-                    return (
-                      <tr key={name} className="border-t border-border">
-                        <td className="py-2 pr-2 font-medium">Layout {name}</td>
-                        <td className="py-2 pr-2">
-                          <StatusPill tone={plan ? 'positive' : 'neutral'}>{plan ? 'DXF Ready' : 'No Plan'}</StatusPill>
-                        </td>
-                        <td className="py-2 pr-2">{plan ? plan.rooms : 'None'}</td>
-                        <td className="py-2 text-right">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant={plan ? 'secondary' : 'default'}
-                            onClick={() => choose(name)}
-                            aria-label={`${plan ? 'Replace' : 'Upload'} DXF for layout ${name}`}
-                          >
-                            {plan ? 'Replace' : 'Upload DXF'}
-                          </Button>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                  {names.length === 0 && (
-                    <tr>
-                      <td colSpan={4} className="py-3 text-muted-foreground">
-                        No Layouts Yet. Add One Below.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+          <div className="flex min-w-0 flex-col gap-3">
+            <p className="text-[13px] text-v2-text-secondary">
+              Upload one DXF per layout. If you have a DWG file, save it as DXF in AutoCAD first.
+            </p>
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="new-layout-name" className="text-sm font-medium">
+              <label htmlFor="new-layout-name" className={LABEL}>
                 New Layout Name
               </label>
               <div className="flex items-center gap-2">
@@ -236,41 +220,41 @@ export function LayoutsCard() {
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="For example C"
-                  className="h-9"
+                  className={FIELD}
                   maxLength={40}
                 />
-                <Button type="button" variant="secondary" size="sm" onClick={addLayout}>
-                  <Plus /> Add Layout
-                </Button>
+                <button type="button" className={SECONDARY} onClick={addLayout}>
+                  <Plus aria-hidden="true" className="size-4" /> Add Layout
+                </button>
               </div>
             </div>
             {failure && (
-              <div role="alert" className="rounded-md border border-status-danger bg-status-danger-bg p-3 text-sm">
-                <p className="break-words text-[13px] text-status-danger-fg">
+              <div role="alert" className="rounded-v2-sm bg-v2-danger-bg p-3 text-sm">
+                <p className="break-words text-[13px] text-v2-danger-fg">
                   <span className="font-semibold">{failure.file} Could Not Be Read.</span>{' '}
                   {plainFailure(failure.message)}
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  <Button type="button" variant="secondary" size="sm" onClick={() => choose(target.current)}>
+                  <button type="button" className={SECONDARY} onClick={() => choose(target.current)}>
                     Choose Another File
-                  </Button>
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setShowRule(true)}>
+                  </button>
+                  <button type="button" className={GHOST} onClick={() => setShowRule(true)}>
                     See Layer Rule
-                  </Button>
+                  </button>
                 </div>
               </div>
             )}
           </div>
 
           <div className="flex flex-col gap-3">
-            <p className="text-sm font-medium">Unit To Layout</p>
+            <p className={LABEL}>Unit To Layout</p>
             <div className="flex flex-col gap-2">
               {rules.length > 0 && (
                 <div className="grid grid-cols-[3.5rem_1fr_1fr_1fr_auto] items-center gap-2" aria-hidden="true">
-                  <span className={EYEBROW}>Block</span>
-                  <span className={EYEBROW}>First Unit</span>
-                  <span className={EYEBROW}>Last Unit</span>
-                  <span className={EYEBROW}>Layout</span>
+                  <span className={LABEL}>Block</span>
+                  <span className={LABEL}>First Unit</span>
+                  <span className={LABEL}>Last Unit</span>
+                  <span className={LABEL}>Layout</span>
                   <span className="w-9" />
                 </div>
               )}
@@ -280,30 +264,31 @@ export function LayoutsCard() {
                     value={r.block}
                     onChange={(e) => edit(i, 'block', e.target.value)}
                     aria-label={`Block, range ${i + 1}`}
-                    className="h-9 px-2"
+                    className={`${FIELD} px-2`}
                   />
                   <Input
                     value={r.from}
                     onChange={(e) => edit(i, 'from', e.target.value)}
                     aria-label={`First unit, range ${i + 1}`}
-                    className="h-9 px-2"
+                    className={`${FIELD} px-2`}
                   />
                   <Input
                     value={r.to}
                     onChange={(e) => edit(i, 'to', e.target.value)}
                     aria-label={`Last unit, range ${i + 1}`}
-                    className="h-9 px-2"
+                    className={`${FIELD} px-2`}
                   />
                   <Input
                     value={r.layout}
                     onChange={(e) => edit(i, 'layout', e.target.value)}
                     aria-label={`Layout, range ${i + 1}`}
-                    className="h-9 px-2"
+                    className={`${FIELD} px-2`}
                   />
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon"
+                    className={`${GHOST} px-0`}
                     aria-label={`Remove Range ${i + 1}`}
                     onClick={() => {
                       setRules((current) => current.filter((_, j) => j !== i))
@@ -314,71 +299,68 @@ export function LayoutsCard() {
                   </Button>
                 </div>
               ))}
-              {rules.length === 0 && <p className="text-[13px] text-muted-foreground">No Ranges Set Yet.</p>}
-              {rules.length > 0 && <p className="text-xs text-muted-foreground">Units Look Like 01 Or 03A.</p>}
+              {rules.length === 0 && <p className="text-[13px] text-v2-text-muted">No Ranges Set Yet</p>}
+              {rules.length > 0 && <p className="text-xs text-v2-text-muted">Enter unit numbers like 01 or 03A.</p>}
             </div>
             <div className="flex gap-2">
-              <Button
+              <button
                 type="button"
-                variant="secondary"
-                size="sm"
+                className={SECONDARY}
                 onClick={() => {
                   setRules((current) => [...current, { block: '', from: '01', to: '01', layout: names[0] ?? '' }])
                   setDirty(true)
                 }}
               >
-                <Plus /> Add A Range
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                disabled={!dirty || data === null || loadError !== null}
-                onClick={() => void save()}
-              >
+                <Plus aria-hidden="true" className="size-4" /> Add A Range
+              </button>
+              <button type="button" className={SECONDARY} disabled={!dirty} onClick={() => void save()}>
                 Save Ranges
-              </Button>
+              </button>
             </div>
 
             <p className="mt-2 text-sm font-medium">Site Plan (Optional)</p>
             <button
               type="button"
               onClick={() => choose('site-plan')}
-              className="rounded-md border border-dashed border-input p-3 text-left text-[13px] text-muted-foreground hover:bg-accent"
+              className="rounded-v2-sm border border-dashed border-v2-strong p-3 text-left text-[13px] text-v2-text-secondary hover:bg-v2-hover focus-visible:outline-2 focus-visible:outline-v2-focus disabled:text-v2-text-muted"
             >
-              Choose site-plan.dxf. It Fills Units Not Covered Above; Ranges You Set By Hand Win.
+              Choose Site Plan DXF
             </button>
-            {siteResult && <p className="text-[13px] text-muted-foreground">{siteResult}</p>}
+            <p className="text-[13px] text-v2-text-secondary">
+              The site plan fills units outside the ranges you set here.
+            </p>
+            {siteResult && <p className="text-[13px] text-v2-text-muted">{siteResult}</p>}
             {!siteResult && data && data.siteUnits > 0 && (
-              <p className="text-[13px] text-muted-foreground">Site Plan On File: {data.siteUnits} Units.</p>
+              <p className="text-[13px] text-v2-text-muted">Site Plan On File: {data.siteUnits} Units.</p>
             )}
           </div>
         </fieldset>
-        <Dialog open={showRule} onOpenChange={setShowRule}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Layer Rule For Floor Plans</DialogTitle>
-              <DialogDescription>
-                Draw each shape on the layer named below, in millimetres, and save the drawing as DXF.
-              </DialogDescription>
-            </DialogHeader>
-            <dl className="flex flex-col gap-2 text-sm">
-              {LAYER_HELP.map(([layer, what]) => (
-                <div key={layer}>
-                  <dt className="font-mono font-semibold">{layer}</dt>
-                  <dd className="text-muted-foreground">{what}</dd>
-                </div>
-              ))}
-            </dl>
-            <DialogFooter>
-              <DialogClose asChild>
-                <Button type="button" variant="secondary">
-                  Close
-                </Button>
-              </DialogClose>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      </CardContent>
-    </Card>
+      )}
+      <Dialog open={showRule} onOpenChange={setShowRule}>
+        <DialogContent className="rounded-v2-lg border-v2-hairline bg-v2-surface font-v2-sans text-v2-text shadow-v2-card motion-reduce:animate-none">
+          <DialogHeader>
+            <DialogTitle>Layer Rule For Floor Plans</DialogTitle>
+            <DialogDescription className="text-v2-text-secondary">
+              Draw each shape on the layer named below, in millimetres, and save the drawing as DXF.
+            </DialogDescription>
+          </DialogHeader>
+          <dl className="flex flex-col gap-2 text-sm">
+            {LAYER_HELP.map(([layer, what]) => (
+              <div key={layer}>
+                <dt className="font-v2-mono font-semibold">{layer}</dt>
+                <dd className="text-v2-text-muted">{what}</dd>
+              </div>
+            ))}
+          </dl>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button type="button" variant="secondary" className={SECONDARY}>
+                Close
+              </Button>
+            </DialogClose>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
   )
 }

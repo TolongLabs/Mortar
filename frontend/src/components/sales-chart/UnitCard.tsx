@@ -1,18 +1,19 @@
-/**
- * The Sales Chart's unit card: the selected unit's overview, inside the
- * viewport while the chart stays live behind it. Not a modal: nothing dims,
- * focus stays where it was, and clicking another unit swaps it.
- */
 import type { UnitState } from '@mortar/core'
-import { X } from 'lucide-react'
+import { Sparkles, X } from 'lucide-react'
+import { askMortarAI } from '@/components/brain/askBus'
+import type { BookingRow } from '@/components/bookings/BookingsTable'
+import { PersonInitials, StaffAvatar } from '@/components/case-v2/AssignedTeam'
+import { OWNER_ROLE_LABELS } from '@/components/case/OwnerBadge'
+import { STAGE_LABELS } from '@/components/case/StagePill'
+import { nextStepFor } from '@/components/case/nextStep'
+import { NEXT_ACTION_LABELS, ownerName } from '@/components/chase/chase'
+import { CARD, SMALL_GHOST, SMALL_SECONDARY, StatusPill, type V2Tone } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
-import { Button } from '@/components/ui/button'
-import { StatusPill, type StatusPillTone } from '@/components/ui/status-pill'
 import { STATE_LABELS } from './salesChart'
 import type { UnitOverview } from './unitOverview'
-import { UNIT_FILL } from './unitTone'
 
-const STATE_TONE: Record<Exclude<UnitState, 'available'>, StatusPillTone> = {
+const STATE_TONE: Record<UnitState, V2Tone> = {
+  available: 'neutral',
   booked: 'info',
   loan_approved: 'positive',
   needs_action: 'warning',
@@ -20,74 +21,156 @@ const STATE_TONE: Record<Exclude<UnitState, 'available'>, StatusPillTone> = {
   signed: 'signed'
 }
 
+const MILESTONES = [
+  ['booked', 'Booked'],
+  ['documents_received', 'Documents Received'],
+  ['loan_submitted', 'Loan Submitted'],
+  ['loan_approved', 'Loan Approved'],
+  ['spa_signed', 'SPA Signed']
+] as const
+
+function UnitStage({ row }: { row: BookingRow }) {
+  const { stage, spaSigned, bookingAgeDays } = row.summary
+  const closed = stage === 'cancelled' || stage === 'lapsed'
+  const current =
+    closed || spaSigned
+      ? null
+      : stage === 'lo_issued'
+        ? 'loan_approved'
+        : stage === 'loan_applied'
+          ? 'loan_submitted'
+          : row.confirmedKinds.has('documents_received')
+            ? 'documents_received'
+            : 'booked'
+  const label =
+    current === 'loan_submitted'
+      ? 'Loan Submitted'
+      : current === 'documents_received'
+        ? 'Documents Received'
+        : STAGE_LABELS[stage]
+  return (
+    <div>
+      <ol aria-label="Booking Stage" className="mb-1.5 grid grid-cols-5 gap-1">
+        {MILESTONES.map(([id, name]) => (
+          <li
+            key={id}
+            aria-current={id === current ? 'step' : undefined}
+            className={cn(
+              'h-1 rounded-full',
+              id === current
+                ? 'bg-v2-data-coral'
+                : id === 'booked' || row.confirmedKinds.has(id)
+                  ? 'bg-v2-inverse'
+                  : 'bg-v2-surface-muted'
+            )}
+          >
+            <span className="sr-only">{name}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="text-[12px] text-v2-text-secondary tabular-nums">
+        {label} · {bookingAgeDays} {bookingAgeDays === 1 ? 'day' : 'days'} since booking
+      </p>
+    </div>
+  )
+}
+
 export function UnitCard({
   overview,
+  row,
   onOpenCase,
   onClose,
   showClose
 }: {
   overview: UnitOverview
+  row?: BookingRow | null
   onOpenCase: () => void
   onClose: () => void
   showClose: boolean
 }) {
+  const next = row ? nextStepFor(row.booking, row.summary, NEXT_ACTION_LABELS) : null
+  const step = next && !next.waitingOnNobody ? next.defaultStep : null
+  const owner = step && row ? ownerName(step.ownerRole, row.booking) : null
+
   return (
     <section
-      role="region"
       aria-label="Selected Unit"
-      className="absolute right-3 top-3 z-[3] w-[272px] rounded-md border border-border bg-card/85 p-4 shadow-[var(--shadow-overlay)] backdrop-blur-md duration-[var(--motion-base)] animate-in fade-in-0"
+      className={cn(CARD, 'relative flex shrink-0 flex-col gap-3 p-5 text-[13px] text-v2-text')}
     >
       <div className={cn('flex flex-wrap items-center gap-2', showClose && 'pr-8')}>
-        <span className="font-mono text-[13px] font-medium text-foreground">{overview.code}</span>
-        {overview.state === 'available' ? (
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground">
-            <span aria-hidden="true" className={cn('size-2.5 shrink-0 rounded-[2px]', UNIT_FILL.available)} />
-            <span>{STATE_LABELS.available}</span>
-          </span>
-        ) : (
-          <StatusPill tone={STATE_TONE[overview.state]}>{STATE_LABELS[overview.state]}</StatusPill>
-        )}
+        <h2 className="font-v2-mono text-[14px] font-medium">{overview.code}</h2>
+        <StatusPill tone={STATE_TONE[overview.state]}>{STATE_LABELS[overview.state]}</StatusPill>
       </div>
 
-      {showClose ? (
-        <Button
+      {showClose && (
+        <button
           type="button"
-          variant="ghost"
-          size="icon"
           onClick={onClose}
           aria-label="Close"
-          className="absolute right-3 top-3 size-7 text-muted-foreground hover:text-foreground"
+          className={cn(SMALL_GHOST, 'absolute right-3 top-3 size-8 p-0')}
         >
-          <X aria-hidden="true" />
-        </Button>
-      ) : null}
+          <X aria-hidden="true" className="size-4" />
+        </button>
+      )}
 
-      <p className="mt-1.5 text-[13px] leading-[18px] text-muted-foreground">{overview.location}</p>
+      <p className="text-[12px] text-v2-text-muted">{overview.location}</p>
 
       {overview.kind === 'case' ? (
         <>
-          <dl className="mt-3 flex flex-col gap-2">
+          <div className="flex items-center gap-2">
+            <PersonInitials name={overview.buyer} />
             <div>
-              <dt className="text-xs text-muted-foreground">Buyer</dt>
-              <dd className="text-sm text-pretty text-foreground">
-                {overview.buyer} · {overview.bookingId}
-              </dd>
+              <span className="sr-only">Buyer</span>
+              <p className="font-medium">{overview.buyer}</p>
+              <p className="font-v2-mono text-[12px] text-v2-text-muted">{overview.bookingId}</p>
             </div>
+          </div>
+          <dl className="grid grid-cols-2 gap-x-3">
             <div>
-              <dt className="text-xs text-muted-foreground">Booking Price</dt>
-              <dd className="text-sm tabular-nums text-pretty text-foreground">{overview.price}</dd>
+              <dt className="text-[12px] text-v2-text-muted">Booking Price</dt>
+              <dd className="mt-1 text-[15px] tabular-nums">{overview.price}</dd>
             </div>
-            <div>
-              <dt className="text-xs text-muted-foreground">Next Step</dt>
-              <dd className="text-sm text-pretty text-foreground">{overview.nextStep ?? 'Nobody Owes A Move'}</dd>
-            </div>
+            {row && (
+              <div>
+                <dt className="text-[12px] text-v2-text-muted">Booking Owner</dt>
+                <dd className="mt-1 flex items-center gap-1.5">
+                  <StaffAvatar name={row.booking.salesOwner} desk="sales" size={24} />
+                  {row.booking.salesOwner}
+                </dd>
+              </div>
+            )}
           </dl>
-          <Button type="button" size="sm" className="mt-3 w-full" onClick={onOpenCase}>
+          {row && <UnitStage row={row} />}
+          <dl>
+            <dt className="text-[12px] text-v2-text-muted">Next Step</dt>
+            <dd className="mt-0.5">
+              <p className="text-[15px]">
+                {step?.label ?? (row ? 'Nobody Owes A Move' : (overview.nextStep ?? 'Nobody Owes A Move'))}
+              </p>
+              {step && owner && (
+                <p className="mt-1 flex items-center gap-1.5 text-[12px] text-v2-text-secondary">
+                  <PersonInitials name={owner} size={24} />
+                  {OWNER_ROLE_LABELS[step.ownerRole]} · {owner}
+                </p>
+              )}
+            </dd>
+          </dl>
+          <button type="button" className={SMALL_SECONDARY} onClick={onOpenCase}>
             Open Case
-          </Button>
+          </button>
+          <button
+            type="button"
+            className={SMALL_GHOST}
+            onClick={() =>
+              askMortarAI(`What should I know about unit ${overview.code}, booking ${overview.bookingId}?`)
+            }
+          >
+            <Sparkles aria-hidden="true" className="size-4" />
+            Ask Mortar AI About This Unit
+          </button>
         </>
       ) : overview.kind === 'held' ? (
-        <p className="mt-3 text-sm text-muted-foreground">{`Held By ${overview.heldBy}’s Desk`}</p>
+        <p className="text-v2-text-secondary">{`Held By ${overview.heldBy}’s Desk`}</p>
       ) : null}
     </section>
   )

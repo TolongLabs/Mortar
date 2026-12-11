@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from 'framer-motion'
-import type { Booking, CaseSummary } from '@mortar/core'
+import type { FollowUpInput } from '@mortar/core'
 import { ChevronDown } from 'lucide-react'
 import { BALL_HOLDER_LABELS } from '@/components/case/ball'
 import { documentStepLabel } from '@/components/chase/chase'
@@ -10,20 +10,20 @@ import { CARD, SMALL_GHOST, SMALL_SECONDARY, StatusPill, SuggestionCard } from '
 import { usePersona } from '@/lib/persona'
 import { cn } from '@/lib/utils'
 import { PersonInitials, StaffAvatar } from './AssignedTeam'
+import { CopyMessageDialog } from './CopyMessageDialog'
 
 export type CaseHolder = { title: string; detail: string; name?: string }
 
 export function NextStepCard({
   booking,
   summary,
+  applications,
   task,
   holder,
   onRecord,
   onGuidance,
   readings = 0
-}: {
-  booking: Booking
-  summary: CaseSummary
+}: FollowUpInput & {
   task: ReturnType<typeof useWaitingOnTask>
   holder?: CaseHolder
   onRecord?: () => void
@@ -67,6 +67,7 @@ export function NextStepCard({
               Record An Update
             </button>
           )}
+          <CopyMessageDialog booking={booking} summary={summary} applications={applications} />
         </div>
       </div>
     </>

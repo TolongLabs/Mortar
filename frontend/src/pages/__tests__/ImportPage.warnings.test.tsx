@@ -70,6 +70,7 @@ describe('ImportPage sheet warnings', () => {
     window.localStorage.setItem('mortar.profile', 'sales-nurul-aina')
     renderImport()
     await screen.findByRole('heading', { name: 'Add Bookings' })
+    expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull()
     drop(SHEET.split('\n').slice(0, 2).join('\n'))
     expect(await screen.findByText(/Rows? Read/)).toBeTruthy()
     expect(await screen.findByText(/Assigned To Nurul Aina On Import/)).toBeTruthy()

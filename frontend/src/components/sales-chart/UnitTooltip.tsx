@@ -2,13 +2,14 @@
  * Floating tooltip for a unit cell or 3D unit under the pointer or keyboard
  * focus. Measures its own rendered size and clamps inside the chart panel.
  */
-import { useLayoutEffect, useRef, useState, type JSX } from 'react'
+import { createContext, useContext, useLayoutEffect, useRef, useState, type JSX } from 'react'
 import type { ChartUnit } from '@mortar/core'
 import { cn } from '@/lib/utils'
 import { STATE_LABELS } from './salesChart'
 import { UNIT_FILL } from './unitTone'
 
 const PANEL_MARGIN = 8
+export const ChartEvidenceAge = createContext<ReadonlyMap<string, number> | null>(null)
 
 export type TooltipAnchor = { x: number; top: number; bottom: number }
 
@@ -36,6 +37,7 @@ export function UnitTooltip({
   anchor: TooltipAnchor
   panel: { width: number; height: number }
 }): JSX.Element {
+  const evidenceAge = useContext(ChartEvidenceAge)?.get(unit.bookingId ?? '')
   const ref = useRef<HTMLDivElement | null>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
 
@@ -46,7 +48,7 @@ export function UnitTooltip({
     const width = rect.width || node.offsetWidth
     const height = rect.height || node.offsetHeight
     setSize((current) => (current.width === width && current.height === height ? current : { width, height }))
-  }, [unit.code, unit.state, unit.heldBy, panel.width])
+  }, [unit.code, unit.state, unit.heldBy, panel.width, evidenceAge])
 
   const pos = tooltipPosition(anchor, size, panel)
   const maxWidth = panel.width > 0 ? Math.max(0, panel.width - PANEL_MARGIN * 2) : undefined
@@ -56,18 +58,22 @@ export function UnitTooltip({
       ref={ref}
       role="tooltip"
       style={{ left: pos.left, top: pos.top, maxWidth }}
-      className="pointer-events-none absolute z-[3] rounded-md bg-inverse px-3 py-2 text-inverse-foreground shadow-[var(--shadow-overlay)]"
+      className="pointer-events-none absolute z-[5] rounded-v2-sm bg-v2-inverse px-3 py-1.5 text-v2-on-primary shadow-v2-card"
     >
       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-        <span className="font-mono text-[13px] font-medium">{unit.code}</span>
+        <span className="font-v2-mono text-[12px] font-medium">{unit.code}</span>
         <span className="flex items-center gap-1.5 text-xs font-medium">
-          <span aria-hidden="true" className={cn('size-2.5 rounded-[2px]', UNIT_FILL[unit.state])} />
+          <span aria-hidden="true" className={cn('size-2 rounded-full', UNIT_FILL[unit.state])} />
           {STATE_LABELS[unit.state]}
         </span>
+        <p className="break-words text-[12px] opacity-80">
+          {unit.state === 'needs_action' && evidenceAge !== undefined
+            ? `No update for ${evidenceAge} ${evidenceAge === 1 ? 'day' : 'days'}`
+            : unit.state === 'available' || unit.heldBy === null
+              ? 'No Booking Holds This Unit'
+              : `${unit.heldBy}’s Desk`}
+        </p>
       </div>
-      <p className="mt-0.5 break-words text-[13px] opacity-70">
-        {unit.state === 'available' || unit.heldBy === null ? 'No Booking Holds This Unit' : `${unit.heldBy}’s Desk`}
-      </p>
     </div>
   )
 }

@@ -1,9 +1,9 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { configure, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { PersonaProvider } from '@/lib/persona'
 import { SnapshotProvider } from '@/lib/data'
-import { importBookings, undoImport } from '@/lib/api'
+import { fetchProjectSettings, importBookings, undoImport } from '@/lib/api'
 import { ImportPage } from '@/pages/ImportPage'
 
 vi.mock('@/lib/api', async () => {
@@ -44,9 +44,9 @@ const SHEET = [
   'D-14-02,Arjun Pillai,950102-00-0003,+60 00-000 0103,"575,500",15/9/2026,,'
 ].join('\n')
 
-function renderImport() {
+function renderImport(path = '/import') {
   return render(
-    <MemoryRouter initialEntries={['/import']}>
+    <MemoryRouter initialEntries={[path]}>
       <PersonaProvider>
         <SnapshotProvider>
           <ImportPage />
@@ -85,9 +85,15 @@ describe('ImportPage', () => {
     await screen.findByRole('heading', { name: 'Add Bookings' })
     openUploadTab()
     expect(document.querySelector('[data-tour="import-header"]')).toBeTruthy()
-    expect(screen.queryByText('Upload A Spreadsheet, Or Type Bookings In One By One.')).toBeNull()
-    expect(screen.getByRole('heading', { name: 'Add Bookings' }).parentElement?.querySelector('button')).toBeTruthy()
-    drop(SHEET)
+    expect(screen.queryByText('Upload A Spreadsheet, Or Demo Entry One By One.')).toBeNull()
+    const hero = within(screen.getByRole('region', { name: 'Add Bookings' }))
+    expect(hero.getByText('Bring existing bookings in from a sheet, or type them in.')).toBeTruthy()
+    expect(hero.queryByRole('button')).toBeNull()
+    const zone = screen.getByRole('region', { name: 'Drop The Booking Sheet' })
+    const dataTransfer = { files: [new File([SHEET], 'september.csv', { type: 'text/csv' })] }
+    fireEvent.dragOver(zone, { dataTransfer })
+    expect(screen.getByRole('heading', { name: 'Release To Add The File' })).toBeTruthy()
+    fireEvent.drop(zone, { dataTransfer })
 
     expect(await screen.findByText('3 Rows Read')).toBeTruthy()
     expect(screen.getByText('2 To Review')).toBeTruthy()
@@ -136,13 +142,37 @@ describe('ImportPage', () => {
     renderImport()
     openUploadTab()
     expect(await screen.findByRole('heading', { name: 'What The Sheet Needs' })).toBeTruthy()
-    expect(screen.getByText('One Row Per Unit Booking, Under A Row Of Column Names.')).toBeTruthy()
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Unit',
+      'Buyer Name',
+      'IC Number',
+      'Phone',
+      'Price',
+      'Booking Date',
+      'Gross Monthly Income'
+    ])
+    expect(
+      screen.getByText(/Optional: Monthly Commitments, Properties Owned, Age, Project, Sales Agent And Solicitor/)
+    ).toBeTruthy()
+    expect(screen.getByText('You review every row before anything is added.')).toBeTruthy()
+    for (const [name, href] of [
+      ['Download The Excel Template', '/booking-sheet-template.xlsx'],
+      ['Or The CSV Version', '/booking-sheet-template.csv']
+    ]) {
+      const link = screen.getByRole('link', { name })
+      expect(link.getAttribute('href')).toBe(href)
+      expect(link.hasAttribute('download')).toBe(true)
+    }
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]')!
+    const picker = vi.spyOn(input, 'click')
+    fireEvent.click(screen.getByRole('button', { name: 'Choose A File' }))
+    expect(picker).toHaveBeenCalledOnce()
+    picker.mockRestore()
     expect(screen.queryByText(/This Demo Is Public/)).toBeNull()
     expect(screen.queryByText(/Import Made-Up Buyers Only/)).toBeNull()
   })
 
-  // Issue #75: the sheet is the first screen; hand entry is labelled as the demo route it is.
-  it('opens on the sheet upload, with direct entry labelled Demo Entry', async () => {
+  it('opens on the sheet upload with a Demo Entry tab', async () => {
     renderImport()
     await screen.findByRole('heading', { name: 'Add Bookings' })
     expect(screen.getByRole('tab', { name: 'Upload A Sheet' }).getAttribute('aria-selected')).toBe('true')
@@ -157,7 +187,29 @@ describe('ImportPage', () => {
     fireEvent.mouseDown(screen.getByRole('tab', { name: 'Demo Entry' }), { button: 0 })
     fireEvent.click(screen.getByRole('tab', { name: 'Demo Entry' }))
     expect(await screen.findByText(/Enter Buyer Names And Choose Available Units/)).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Booking Settings' })).toBeTruthy()
   }, 10_000)
+
+  it('opens New Booking on the typing tab and can switch back to upload', async () => {
+    renderImport('/import?tab=type')
+    expect(screen.getByRole('tab', { name: 'Demo Entry' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.queryByRole('button', { name: 'Choose A File' })).toBeNull()
+    expect(await screen.findByText(/Enter Buyer Names And Choose Available Units/)).toBeTruthy()
+    openUploadTab()
+    expect(screen.getByRole('tab', { name: 'Upload A Sheet' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByRole('button', { name: 'Choose A File' })).toBeTruthy()
+  })
+
+  it('shows the saved project and law firm with an Edit link for the Manager', async () => {
+    const { DEFAULT_PROJECT_SETTINGS } = await import('@mortar/core')
+    vi.mocked(fetchProjectSettings).mockResolvedValueOnce({
+      settings: { ...DEFAULT_PROJECT_SETTINGS, projectName: 'Test Heights', defaultLawFirm: 'Example Law Firm' }
+    })
+    renderImport()
+    expect(await screen.findByText('Test Heights')).toBeTruthy()
+    expect(screen.getByText('Example Law Firm')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Edit' }).getAttribute('href')).toBe('/settings')
+  })
 
   it('names the required columns a sheet is missing', async () => {
     renderImport()
