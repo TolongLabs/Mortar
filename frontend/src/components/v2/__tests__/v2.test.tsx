@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { ThemeProvider } from '@/hooks/useTheme'
 import { HeroCard } from '../HeroCard'
 import { KpiStrip, StatusPill, SuggestionCard, WidgetCard } from '../Card'
+import { ChartTip } from '../ChartTip'
 
 vi.hoisted(() => {
   window.matchMedia = (query: string) =>
@@ -136,5 +137,18 @@ describe('v2 cards', () => {
     wrap(<SuggestionCard suggestion="Ask Raymond for payslips." reason="From 1 reading on BK-9001" />)
     expect(screen.getByText('Mortar AI Suggests')).toBeTruthy()
     expect(screen.getByText('Ask Raymond for payslips.').className).toContain('font-v2-serif')
+  })
+})
+
+describe('ChartTip', () => {
+  it('names the figure when the pointer rests on a chart mark', async () => {
+    render(
+      <ChartTip tip="Loan Submitted: 3.4 expected to sign">
+        <div data-testid="bar" />
+      </ChartTip>
+    )
+    expect(screen.queryByRole('tooltip')).toBeNull()
+    fireEvent.pointerMove(screen.getByTestId('bar'), { pointerType: 'mouse' })
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Loan Submitted: 3.4 expected to sign')
   })
 })
