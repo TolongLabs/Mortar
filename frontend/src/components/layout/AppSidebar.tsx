@@ -313,14 +313,14 @@ function SidebarBody({
       </div>
 
       <Collapsible show={expanded}>
-        <div className="flex flex-col gap-1 pt-1.5">
+        <div className="flex flex-col gap-1 pt-2.5">
           <button
             ref={searchButton}
             type="button"
             onClick={() => setFinding(true)}
             aria-label="Search bookings"
             aria-keyshortcuts="/"
-            className="flex h-[34px] w-full items-center gap-2 rounded-v2-sm bg-v2-hover px-3 text-left outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-surface-muted focus-visible:ring-2 focus-visible:ring-v2-focus"
+            className="flex h-9 w-full items-center gap-2 rounded-v2-sm bg-v2-hover px-3 text-left outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-surface-muted focus-visible:ring-2 focus-visible:ring-v2-focus"
           >
             <Search aria-hidden="true" className="size-3.5 text-v2-text-muted" />
             <span className="flex-1 text-[13px] leading-[18px] text-v2-text-muted">Search</span>
