@@ -688,7 +688,7 @@ export function AskPanel({
             </div>
           )}
 
-          <div className="flex h-[72px] items-center gap-2 rounded-v2-lg border border-v2-hairline bg-v2-surface p-3">
+          <div className="flex h-[72px] items-center gap-2 rounded-v2-lg border border-v2-hairline bg-v2-surface p-3 has-[input:focus-visible]:border-v2-focus">
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -713,7 +713,7 @@ export function AskPanel({
               placeholder="Ask about your bookings"
               aria-label="Ask about your bookings"
               disabled={!context}
-              className="h-auto min-w-0 flex-1 border-0 bg-transparent px-1 text-[15px] leading-[22px] text-v2-text shadow-none placeholder:text-v2-text-muted focus:border-transparent focus:ring-0"
+              className="h-auto min-w-0 flex-1 border-0 bg-transparent px-1 text-[15px] leading-[22px] text-v2-text shadow-none placeholder:text-v2-text-muted focus:border-transparent focus:ring-0 focus-visible:shadow-none"
             />
             <TooltipProvider>
               <Tooltip>
