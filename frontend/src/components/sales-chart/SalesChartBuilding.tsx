@@ -21,6 +21,7 @@ import {
   useState,
   type RefObject
 } from 'react'
+import { createPortal } from 'react-dom'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { OrbitControls } from '@react-three/drei'
@@ -79,6 +80,7 @@ type SalesChartBuildingProps = {
   /** The renovation package on the selected unit's booking, if it has one: such a unit opens Renovated. */
   renovationPackageId?: string | null
   expanded?: boolean
+  toolbarPresets?: HTMLDivElement | null
 }
 
 type Side = 'front' | 'back'
@@ -1431,6 +1433,34 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
       }
     : null
 
+  const presets = (
+    <>
+      <Segmented
+        label="Frame the building"
+        toolbar={props.expanded}
+        options={blocks}
+        value={focus}
+        onPick={(id) => {
+          setFocus(id)
+          reframe()
+        }}
+      />
+      <Segmented
+        label="Side of the building"
+        toolbar={props.expanded}
+        options={[
+          { id: 'front' as Side, label: 'Front' },
+          { id: 'back' as Side, label: 'Back' }
+        ]}
+        value={side}
+        onPick={(id) => {
+          setSide(id)
+          reframe()
+        }}
+      />
+    </>
+  )
+
   return (
     <div
       ref={viewerRef}
@@ -1445,31 +1475,14 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
         Building View Of {props.projectName ?? 'The Project'}. Use The Grid View To Move Between Units By Keyboard.
       </p>
       <div className="relative min-h-0 flex-1 w-full overflow-hidden">
-        {inside ? null : (
-          <div className="absolute inset-x-4 top-14 z-[4] flex flex-wrap gap-2 @[530px]:left-[148px] @[530px]:right-24 @[530px]:top-4">
-            <Segmented
-              label="Frame the building"
-              options={blocks}
-              value={focus}
-              onPick={(id) => {
-                setFocus(id)
-                reframe()
-              }}
-            />
-            <Segmented
-              label="Side of the building"
-              options={[
-                { id: 'front' as Side, label: 'Front' },
-                { id: 'back' as Side, label: 'Back' }
-              ]}
-              value={side}
-              onPick={(id) => {
-                setSide(id)
-                reframe()
-              }}
-            />
-          </div>
-        )}
+        {!inside &&
+          (props.expanded ? (
+            props.toolbarPresets && createPortal(presets, props.toolbarPresets)
+          ) : (
+            <div className="absolute inset-x-4 top-14 z-[4] flex flex-wrap gap-2 @[530px]:left-[148px] @[530px]:right-24 @[530px]:top-4">
+              {presets}
+            </div>
+          ))}
         <div aria-hidden="true" className="relative h-full w-full overflow-hidden">
           <div className={cn('pointer-events-none absolute inset-0 z-[1] select-none', inside && 'hidden')}>
             {anchors.map((anchor) => (
@@ -1535,7 +1548,7 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
             <div
               className={cn(
                 'pointer-events-none absolute inset-0 z-[2] [&>*]:pointer-events-auto [&>button]:rounded-full [&_[aria-label=Rooms]]:rounded-full [&_[aria-label=Rooms]_button]:rounded-full',
-                props.expanded && '@[760px]:right-[calc(var(--sales-rail)+1rem)]'
+                props.expanded && 'right-(--sales-drawer)'
               )}
             >
               <InteriorChrome

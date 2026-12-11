@@ -370,6 +370,7 @@ describe('SalesChartPage', () => {
       input.focus()
       fireEvent.keyDown(input, { key: 'f' })
       expect(screen.getByRole('button', { name: 'Expand' })).toBeTruthy()
+      expect(document.body.dataset.chartExpanded).toBeUndefined()
     } finally {
       input.remove()
     }
@@ -377,6 +378,95 @@ describe('SalesChartPage', () => {
     expect(screen.getByRole('button', { name: 'Collapse' })).toBeTruthy()
     fireEvent.keyDown(window, { key: 'F' })
     expect(screen.getByRole('button', { name: 'Expand' })).toBeTruthy()
+  })
+
+  it('shows the expanded title and scoped figures without a Needs Attention card', async () => {
+    renderPage('sales-admin', {
+      projectSettings: { ...DEFAULT_PROJECT_SETTINGS, blocks: ['A'], minFloor: 12, maxFloor: 12, unitsPerFloor: 3 }
+    })
+    const pageFigures = await screen.findByRole('region', { name: 'Sales figures' })
+    const labels = ['Your Units Booked', 'Your SPA Signed', 'Your Needs Action']
+    const values = labels.map(
+      (label) => within(pageFigures).getByText(label).parentElement?.querySelector('dd')?.textContent
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Expand' }))
+
+    const viewport = screen.getByRole('dialog', { name: 'Expanded Sales Chart' })
+    const toolbar = within(viewport).getByRole('group', { name: 'Sales Chart Toolbar' })
+    expect(
+      within(toolbar).getByRole('heading', { name: `${DEFAULT_PROJECT_SETTINGS.projectName} · 3 Units` })
+    ).toBeTruthy()
+    const figures = within(viewport).getByRole('region', { name: 'Sales figures' })
+    expect([...figures.querySelectorAll('dt')].map((label) => label.textContent)).toEqual([
+      'Booked',
+      'Signed',
+      'Needs Action'
+    ])
+    expect([...figures.querySelectorAll('dd')].map((value) => value.textContent)).toEqual(values)
+    expect(within(viewport).queryByRole('heading', { name: /Needs (Your )?Attention/ })).toBeNull()
+    expect(within(viewport).queryByRole('complementary')).toBeNull()
+    // The floating tour button steps aside while the expanded view covers the window.
+    expect(document.body.dataset.chartExpanded).toBe('')
+  })
+
+  it('opens the expanded Selected Unit drawer and clears selection with Close', async () => {
+    renderPage('manager', {
+      projectSettings: { ...DEFAULT_PROJECT_SETTINGS, blocks: ['A'], minFloor: 12, maxFloor: 12, unitsPerFloor: 3 }
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Expand' }))
+    fireEvent.click(screen.getByRole('button', { name: label9001() }))
+    const drawer = screen.getByRole('complementary', { name: 'Selected Unit' })
+    expect(within(drawer).getByRole('heading', { name: 'Selected Unit' })).toBeTruthy()
+    expect(within(drawer).getByText('A-12-03')).toBeTruthy()
+    expect(within(drawer).getByRole('button', { name: 'Open Case' })).toBeTruthy()
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('complementary', { name: 'Selected Unit' })).toBeNull()
+    expect(document.querySelector('[aria-live="polite"]')?.textContent).toBe('')
+    expect(screen.getByRole('button', { name: 'Collapse' })).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: label9001() }))
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('complementary', { name: 'Selected Unit' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Collapse' })).toBeTruthy()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.getByRole('button', { name: 'Expand' })).toBeTruthy()
+  })
+
+  it('finds units by exact code or prefix on Enter and reports no match', async () => {
+    renderPage('manager', {
+      projectSettings: { ...DEFAULT_PROJECT_SETTINGS, blocks: ['A'], minFloor: 3, maxFloor: 3, unitsPerFloor: 3 },
+      units: []
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Expand' }))
+    const viewport = screen.getByRole('dialog', { name: 'Expanded Sales Chart' })
+    const input = within(viewport).getByRole('textbox', { name: 'Find A Unit' })
+    const shellShortcut = vi.fn()
+    window.addEventListener('keydown', shellShortcut)
+    try {
+      fireEvent.keyDown(viewport, { key: 'k', ctrlKey: true })
+      expect(document.activeElement).toBe(input)
+      input.blur()
+      fireEvent.keyDown(viewport, { key: 'k', metaKey: true })
+      expect(document.activeElement).toBe(input)
+      expect(shellShortcut).not.toHaveBeenCalled()
+    } finally {
+      window.removeEventListener('keydown', shellShortcut)
+    }
+    expect(input.closest('form')).toBeTruthy()
+
+    const submit = (query: string) => {
+      fireEvent.change(input, { target: { value: query } })
+      fireEvent.submit(input.closest('form')!)
+    }
+    submit(' a-03-02 ')
+    let drawer = screen.getByRole('complementary', { name: 'Selected Unit' })
+    expect(within(drawer).getByRole('heading', { name: 'A-03-02' })).toBeTruthy()
+    submit('a-03')
+    drawer = screen.getByRole('complementary', { name: 'Selected Unit' })
+    expect(within(drawer).getByRole('heading', { name: 'A-03-01' })).toBeTruthy()
+    submit('Z-99-99')
+    expect(screen.getByText('No Unit Matches')).toBeTruthy()
+    expect(within(drawer).getByRole('heading', { name: 'A-03-01' })).toBeTruthy()
   })
 
   it('announces only the selected unit in the polite live region, with no readout prompt', async () => {
