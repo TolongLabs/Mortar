@@ -32,7 +32,7 @@ const r3fState = vi.hoisted(() => ({
       addEventListener: ReturnType<typeof vi.fn>
       removeEventListener: ReturnType<typeof vi.fn>
     }
-    gl: { domElement: HTMLCanvasElement }
+    gl: { domElement: HTMLCanvasElement; compileAsync: () => Promise<void> }
     invalidate: ReturnType<typeof vi.fn>
     get: () => unknown
   }
@@ -71,7 +71,7 @@ vi.mock('@/lib/renovation', () => ({
 }))
 
 import { Framing, SalesChartBuilding, WheelZoom } from '../SalesChartBuilding'
-import { InteriorChrome, Rig } from '../interior/InteriorScene'
+import UnitInterior, { InteriorChrome, Rig } from '../interior/InteriorScene'
 import { entryViewpoint, viewpoints } from '../interior/geometry'
 import type { TowerCam } from '../interior/types'
 import { siteModel } from '../siteModel'
@@ -100,7 +100,7 @@ Object.assign(r3fState.state, {
   size: { width: 800, height: 600 },
   camera,
   controls,
-  gl: { domElement },
+  gl: { domElement, compileAsync: async () => {} },
   invalidate,
   get: () => r3fState.state
 })
@@ -408,6 +408,16 @@ describe('SalesChartBuilding camera and HUD fixes', () => {
       callbacks.delete(id)
     }) as typeof window.cancelAnimationFrame
     performance.now = () => now
+    // Frames at 60 fps until the flight's animation frames stop.
+    const flyToEnd = () => {
+      for (let i = 0; i < 400; i++) {
+        const step = [...callbacks.values()].pop()
+        if (!step) return
+        callbacks.clear()
+        now += 16
+        step(now)
+      }
+    }
     try {
       const vps = viewpoints(PLAN)
       const frame = makeFrame()
@@ -441,10 +451,7 @@ describe('SalesChartBuilding camera and HUD fixes', () => {
           onExit={onExit}
         />
       )
-      now = 1000
-      const roomStep = [...callbacks.values()].pop()
-      callbacks.clear()
-      roomStep?.(1000)
+      flyToEnd()
       expect(onEntered).toHaveBeenCalledTimes(1)
 
       onEntered.mockClear()
@@ -473,15 +480,104 @@ describe('SalesChartBuilding camera and HUD fixes', () => {
         />
       )
       expect(onExit).not.toHaveBeenCalled()
-      now = 2500
-      const reEntryStep = [...callbacks.values()].pop()
-      callbacks.clear()
-      reEntryStep?.(2500)
+      flyToEnd()
       expect(onEntered).toHaveBeenCalledTimes(1)
     } finally {
       window.requestAnimationFrame = origRaf
       window.cancelAnimationFrame = origCancel
       performance.now = origNow
+      restore()
+    }
+  })
+
+  it('waits for the room to be ready before flying in, and slows on a stalled frame instead of skipping', () => {
+    const restore = stubMatchMedia({ reduced: false })
+    const callbacks = new Map<number, FrameRequestCallback>()
+    let nextId = 1
+    let now = 0
+    const origRaf = window.requestAnimationFrame
+    const origCancel = window.cancelAnimationFrame
+    const origNow = performance.now
+    window.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+      const id = nextId++
+      callbacks.set(id, cb)
+      return id
+    }) as typeof window.requestAnimationFrame
+    window.cancelAnimationFrame = ((id: number) => {
+      callbacks.delete(id)
+    }) as typeof window.cancelAnimationFrame
+    performance.now = () => now
+    try {
+      const vps = viewpoints(PLAN)
+      const frame = makeFrame()
+      const onEntered = vi.fn()
+      const props = {
+        frame,
+        plan: PLAN,
+        vps,
+        preset: { id: '', n: 0 },
+        leaving: false,
+        towerCam: { current: null as TowerCam | null },
+        onEntered,
+        onExit: vi.fn()
+      }
+      const { rerender } = render(<Rig {...props} ready={false} />)
+      expect(callbacks.size).toBe(0)
+
+      rerender(<Rig {...props} ready />)
+      expect(callbacks.size).toBe(1)
+      // One frame stalls for 2 s, longer than the whole 1.3 s flight, as a cold room's first upload can.
+      const stalled = [...callbacks.values()].pop()
+      callbacks.clear()
+      now = 2000
+      stalled?.(now)
+      expect(onEntered).not.toHaveBeenCalled()
+      expect(callbacks.size).toBe(1)
+    } finally {
+      window.requestAnimationFrame = origRaf
+      window.cancelAnimationFrame = origCancel
+      performance.now = origNow
+      restore()
+    }
+  })
+
+  it('reports ready once the room is loaded and compiled, so the walk-in cover lifts', async () => {
+    const restore = stubMatchMedia({ reduced: true })
+    const origFetch = globalThis.fetch
+    globalThis.fetch = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ phonePrefix: 'phone/', packs: { bare: { name: 'Bare', items: {} } }, finishes: {} })
+    })) as unknown as typeof fetch
+    try {
+      const onReady = vi.fn()
+      const unit = (
+        <UnitInterior
+          unit="A-12-03"
+          plan={PLAN}
+          packId="bare"
+          finishId="bare"
+          mode="bare"
+          tier="desktop"
+          onReady={onReady}
+          onExit={vi.fn()}
+          place={{ center: [0, 0, 0], size: [10, 10], back: false }}
+          leaving={false}
+          preset={{ id: '', n: 0 }}
+          towerCam={{ current: null }}
+        />
+      )
+      const { rerender } = render(unit)
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 100))
+      })
+      // A later render, as setting ready itself causes, must not cancel the pending report.
+      rerender(unit)
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 100))
+      })
+      expect(onReady).toHaveBeenCalledTimes(1)
+    } finally {
+      globalThis.fetch = origFetch
       restore()
     }
   })
