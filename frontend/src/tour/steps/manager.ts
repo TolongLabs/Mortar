@@ -32,7 +32,7 @@ export const managerSteps: TourStep[] = [
     route: '/chase?view=all',
     target: '[data-tour="all-actions-list"]',
     caption:
-      'All Actions lists every Decisions For You case beyond its expected wait. Select cases, then choose Request Follow-Up.'
+      'Booking, Blocker and Next Step label each row in All Actions. Select cases, then choose Request Follow-Up.'
   },
   {
     label: 'All Actions Filters',
