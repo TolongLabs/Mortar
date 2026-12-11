@@ -93,69 +93,60 @@ export function TeamPage() {
               </p>
             </div>
 
-            {team.rows.length === 0 ? (
-              <WidgetCard title="Desks" bodyClassName="flex flex-col items-center gap-3 pb-6 text-center">
-                <p className="text-[17px] font-medium text-v2-text">No Desks To Show</p>
-                <p className="max-w-sm text-[15px] leading-[22px] text-v2-text-secondary">
-                  No Open Bookings Are Waiting On Anyone Right Now.
-                </p>
-              </WidgetCard>
-            ) : (
-              <div className={cn(CARD, 'overflow-x-auto p-4 sm:p-6')}>
-                <table
-                  className="w-full min-w-[820px] border-collapse font-v2-sans text-v2-text"
-                  aria-label="Bookings each person follows up"
-                >
-                  <thead>
-                    <tr className="border-b border-v2-hairline text-left">
-                      <th scope="col" className={HEADER}>
-                        Person
+            <div className={cn(CARD, 'overflow-x-auto p-4 sm:p-6')}>
+              <table
+                className="w-full min-w-[820px] border-collapse font-v2-sans text-v2-text"
+                aria-label="Bookings each person follows up"
+              >
+                <thead>
+                  <tr className="border-b border-v2-hairline text-left">
+                    <th scope="col" className={HEADER}>
+                      Person
+                    </th>
+                    {['Stalled', 'Overdue', 'Longest Wait', 'Stalled Booking Value', 'Open Tasks'].map((h) => (
+                      <th key={h} scope="col" className={cn(HEADER, 'text-right')}>
+                        {h}
                       </th>
-                      {['Stalled', 'Overdue', 'Longest Wait', 'Stalled Booking Value', 'Open Tasks'].map((h) => (
-                        <th key={h} scope="col" className={cn(HEADER, 'text-right')}>
-                          {h}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {team.rows.map((row) => {
-                      const to = `/bookings?waitingOn=${encodeURIComponent(row.profileId)}`
-                      const desk = DESK_OF_PERSONA[row.persona]
-                      return (
-                        <tr
-                          key={row.profileId}
-                          data-testid={`team-row-${row.profileId}`}
-                          onClick={() => navigate(to)}
-                          className="h-[72px] cursor-pointer border-b border-v2-hairline transition-colors duration-[var(--motion-fast)] last:border-b-0 hover:bg-v2-hover motion-reduce:transition-none"
-                        >
-                          <td className={cn(CELL, 'py-3')}>
-                            <span className="flex min-w-0 items-center gap-3">
-                              <ProfileAvatar desk={desk} size={36} />
-                              <span className="flex min-w-0 flex-col items-start gap-1">
-                                <Link
-                                  to={to}
-                                  onClick={(e) => e.stopPropagation()}
-                                  className="truncate rounded-v2-xs font-medium text-v2-text underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-v2-focus"
-                                >
-                                  {row.name}
-                                </Link>
-                                <RoleLabel desk={desk} />
-                              </span>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {team.rows.map((row) => {
+                    const to = `/bookings?waitingOn=${encodeURIComponent(row.profileId)}`
+                    const desk = DESK_OF_PERSONA[row.persona]
+                    return (
+                      <tr
+                        key={row.profileId}
+                        data-testid={`team-row-${row.profileId}`}
+                        onClick={() => navigate(to)}
+                        className="h-[72px] cursor-pointer border-b border-v2-hairline transition-colors duration-[var(--motion-fast)] last:border-b-0 hover:bg-v2-hover motion-reduce:transition-none"
+                      >
+                        <td className={cn(CELL, 'py-3')}>
+                          <span className="flex min-w-0 items-center gap-3">
+                            <ProfileAvatar desk={desk} size={36} />
+                            <span className="flex min-w-0 flex-col items-start gap-1">
+                              <Link
+                                to={to}
+                                onClick={(e) => e.stopPropagation()}
+                                className="truncate rounded-v2-xs font-medium text-v2-text underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-v2-focus"
+                              >
+                                {row.name}
+                              </Link>
+                              <RoleLabel desk={desk} />
                             </span>
-                          </td>
-                          <td className={cn(CELL, 'text-right tabular-nums')}>{row.stalled}</td>
-                          <td className={cn(CELL, 'text-right tabular-nums')}>{row.overdue}</td>
-                          <td className={cn(CELL, 'whitespace-nowrap text-right tabular-nums')}>{longestWait(row)}</td>
-                          <td className={cn(CELL, 'text-right tabular-nums')}>{formatRmCompact(row.valueAtRisk)}</td>
-                          <td className={cn(CELL, 'text-right tabular-nums')}>{row.openTasks}</td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
+                          </span>
+                        </td>
+                        <td className={cn(CELL, 'text-right tabular-nums')}>{row.stalled}</td>
+                        <td className={cn(CELL, 'text-right tabular-nums')}>{row.overdue}</td>
+                        <td className={cn(CELL, 'whitespace-nowrap text-right tabular-nums')}>{longestWait(row)}</td>
+                        <td className={cn(CELL, 'text-right tabular-nums')}>{formatRmCompact(row.valueAtRisk)}</td>
+                        <td className={cn(CELL, 'text-right tabular-nums')}>{row.openTasks}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
             {team.unassigned > 0 ? (
               <p className="text-[13px] leading-[18px] text-v2-text-muted">
                 {team.unassigned} Other Open {team.unassigned === 1 ? 'Booking Has' : 'Bookings Have'} No Move Waiting
