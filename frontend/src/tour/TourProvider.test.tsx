@@ -12,14 +12,22 @@ const mocks = vi.hoisted(() => ({ snapshot: null as ReturnType<typeof buildSnaps
 
 vi.mock('@/lib/data', () => ({ useSnapshot: () => ({ snapshot: mocks.snapshot }) }))
 
+vi.mock('@/components/ui/toastConfig', () => ({
+  notify: { info: vi.fn(), success: vi.fn(), error: vi.fn(), warning: vi.fn() }
+}))
+
+import { notify } from '@/components/ui/toastConfig'
+
 function Harness({ missingTargets = false }: { missingTargets?: boolean }) {
   const { start } = useTour()
-  const { setPersona } = usePersona()
+  const { persona, profile, setPersona } = usePersona()
   const location = useLocation()
   const navigate = useNavigate()
   return (
     <>
       <output data-testid="location">{location.pathname + location.search}</output>
+      <output data-testid="persona">{persona}</output>
+      <output data-testid="profile">{profile.id}</output>
       <button type="button" onClick={() => start()}>
         Start tour
       </button>
@@ -104,6 +112,7 @@ function caseIndex(persona: Persona) {
 describe('TourProvider', () => {
   beforeEach(() => {
     window.localStorage.clear()
+    vi.mocked(notify.info).mockClear()
     mocks.snapshot = buildSnapshot()
     Element.prototype.scrollIntoView = () => {}
   })
@@ -175,7 +184,7 @@ describe('TourProvider', () => {
     expect(progress().textContent).toContain(`1 / ${TOUR_STEPS['legal-admin'].length}`)
   })
 
-  it('ends when navigation leaves the route requested by the current step', async () => {
+  it('ends when navigation leaves the route requested by the current step, with one toast', async () => {
     renderTour()
     fireEvent.click(screen.getByRole('button', { name: 'Start tour' }))
     fireEvent.click(screen.getByRole('button', { name: 'Leave tour route' }))
@@ -183,6 +192,8 @@ describe('TourProvider', () => {
       expect(screen.queryByRole('navigation', { name: 'Walkthrough Progress', hidden: true })).toBeNull()
     )
     expect(screen.getByTestId('location').textContent).toBe('/forecast')
+    expect(notify.info).toHaveBeenCalledTimes(1)
+    expect(notify.info).toHaveBeenCalledWith('Tour Ended. Take A Guided Tour To Start Again.')
   })
 
   it('keeps going when the page writes its own state to the query', async () => {
@@ -264,6 +275,56 @@ describe('TourProvider', () => {
     await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/chase'))
     expect(progress().textContent).toContain(`1 / ${TOUR_STEPS.manager.length}`)
     expect(screen.getByText(TOUR_STEPS.manager[0].caption)).toBeTruthy()
+  })
+
+  it('restores the starting profile when a role-switched tour is skipped, with no toast', async () => {
+    render(
+      <MemoryRouter initialEntries={['/bookings']}>
+        <PersonaProvider initialPersona="sales-admin">
+          <ProfileWorkspace missingTargets={false} />
+        </PersonaProvider>
+      </MemoryRouter>
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Start manager tour' }))
+    await waitFor(() => expect(screen.getByTestId('profile').textContent).toBe('manager'))
+    expect(progress().textContent).toContain(`1 / ${TOUR_STEPS.manager.length}`)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
+    await waitFor(() => expect(screen.getByTestId('profile').textContent).toBe('sales-nurul-aina'))
+    expect(screen.getByTestId('persona').textContent).toBe('sales-admin')
+    expect(screen.queryByRole('navigation', { name: 'Walkthrough Progress', hidden: true })).toBeNull()
+    expect(notify.info).not.toHaveBeenCalled()
+  })
+
+  it('restores the starting profile on Escape after a role switch, with no toast', async () => {
+    renderTour()
+    fireEvent.click(screen.getByRole('button', { name: 'Start manager tour' }))
+    await waitFor(() => expect(screen.getByTestId('persona').textContent).toBe('manager'))
+    await waitFor(() => expect(progress().textContent).toContain(`1 / ${TOUR_STEPS.manager.length}`))
+
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    await waitFor(() => expect(screen.getByTestId('profile').textContent).toBe('sales-nurul-aina'))
+    expect(screen.queryByRole('navigation', { name: 'Walkthrough Progress', hidden: true })).toBeNull()
+    expect(notify.info).not.toHaveBeenCalled()
+  })
+
+  it('restores the starting profile and shows one toast when a role-switched tour is left', async () => {
+    render(
+      <MemoryRouter initialEntries={['/bookings']}>
+        <PersonaProvider initialPersona="sales-admin">
+          <ProfileWorkspace missingTargets={false} />
+        </PersonaProvider>
+      </MemoryRouter>
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Start manager tour' }))
+    await waitFor(() => expect(screen.getByTestId('profile').textContent).toBe('manager'))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Leave tour route' }))
+    await waitFor(() => expect(screen.getByTestId('profile').textContent).toBe('sales-nurul-aina'))
+    expect(screen.getByTestId('location').textContent).toBe('/forecast')
+    expect(screen.queryByRole('navigation', { name: 'Walkthrough Progress', hidden: true })).toBeNull()
+    expect(notify.info).toHaveBeenCalledTimes(1)
+    expect(notify.info).toHaveBeenCalledWith('Tour Ended. Take A Guided Tour To Start Again.')
   })
 
   it('finishes the loan tour at that persona home', async () => {

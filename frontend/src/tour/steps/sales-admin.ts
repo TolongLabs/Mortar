@@ -17,7 +17,7 @@ export const salesAdminSteps: TourStep[] = [
     label: 'My Queue',
     route: '/chase',
     target: '[data-tour="today-card"]',
-    caption: 'My Queue lists each booking that waits on you. Open a row to view its case.'
+    caption: 'This row in My Queue is the first booking waiting on you. Open a row to view its case.'
   },
   {
     label: 'Row Actions',
@@ -33,10 +33,10 @@ export const salesAdminSteps: TourStep[] = [
       'Suggested shows Mortar AI Suggests ideas for your bookings. Review Reading opens a reading, and Confirm or Dismiss decides it.'
   },
   {
-    label: 'Open Tasks',
+    label: 'Full Queue',
     route: '/chase',
     target: '[data-tour="open-tasks"]',
-    caption: 'Open Tasks points to My Queue, the bookings waiting on you. Work through them from this list.'
+    caption: 'My Queue holds the full list behind that first row. Work through every row here, then open a case.'
   },
   {
     label: 'View All',
@@ -48,7 +48,7 @@ export const salesAdminSteps: TourStep[] = [
     label: 'All Actions List',
     route: '/chase?view=all',
     target: '[data-tour="all-actions-list"]',
-    caption: 'All Actions lists Recommended Actions for every booking you can open. Open a row for its details.'
+    caption: 'Booking, Blocker and Next Step label each row in All Actions. Open a row for its details.'
   },
   {
     label: 'All Actions Filters',
@@ -147,6 +147,7 @@ export const salesAdminSteps: TourStep[] = [
     label: 'Profile Menu',
     route: '/chase',
     target: '[data-tour="profile-menu"]',
-    caption: 'Profile menu holds Settings, Switch Profile and Sign Out. Use Light or Dark to switch theme.'
+    caption:
+      'Profile menu holds Settings, Switch Profile and Sign Out. Light and Dark sit below the profile menu in the sidebar.'
   }
 ]

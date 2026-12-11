@@ -518,7 +518,12 @@ function AdminToday({ all }: { all: boolean }) {
         ]}
         panels={{
           actions: (
-            <section ref={actionsSectionRef} aria-label="Work queue" className="flex flex-col gap-3">
+            <section
+              ref={actionsSectionRef}
+              data-tour="all-actions-list"
+              aria-label="Work queue"
+              className="flex flex-col gap-3"
+            >
               <ViewHeader
                 title="Recommended Actions"
                 headingId="today-queue-heading"
@@ -570,7 +575,6 @@ function AdminToday({ all }: { all: boolean }) {
               ) : (
                 <Worklist
                   label="Recommended actions"
-                  tour="all-actions-list"
                   selection={{
                     allSelected: allPageSelected,
                     someSelected: somePageSelected,
@@ -902,7 +906,12 @@ function ManagerToday({ all }: { all: boolean }) {
         ]}
         panels={{
           decisions: (
-            <section ref={decisionsSectionRef} aria-label="Work queue" className="flex flex-col gap-3">
+            <section
+              ref={decisionsSectionRef}
+              data-tour="all-actions-list"
+              aria-label="Work queue"
+              className="flex flex-col gap-3"
+            >
               <ViewHeader
                 title="Decisions For You"
                 headingId="today-queue-heading"
@@ -954,7 +963,6 @@ function ManagerToday({ all }: { all: boolean }) {
               ) : (
                 <Worklist
                   label="Decisions for you"
-                  tour="all-actions-list"
                   selection={{
                     allSelected: allPageSelected,
                     someSelected: somePageSelected,
