@@ -22,6 +22,11 @@ import { error } from './util'
 export const MIN_MCP_TOKEN_CHARS = 32
 /** Tool arguments are a few short fields; nothing near this is legitimate. */
 export const MAX_MCP_BODY_BYTES = 64 * 1024
+/** All requests from one address share this limit before authentication. */
+const MCP_REQUESTS_PER_MINUTE = 60
+/** The address comes from a header a client can set, so the map has a ceiling; the oldest address goes first. */
+export const MAX_MCP_TRACKED_IPS = 5_000
+const MINUTE_MS = 60_000
 
 export interface McpOptions {
   /** From `MORTAR_MCP_TOKEN`. */
@@ -98,26 +103,85 @@ function serverFor(profile: StaffProfile, db: Database): McpServer {
   return server
 }
 
+/** Count tool calls without consuming the handler's body or reading beyond its byte limit. */
+async function countToolCalls(req: Request): Promise<number> {
+  if (req.method !== 'POST' || Number(req.headers.get('content-length')) > MAX_MCP_BODY_BYTES) return 0
+
+  try {
+    const reader = req.clone().body?.getReader()
+    if (!reader) return 1
+
+    const decoder = new TextDecoder()
+    let bytes = 0
+    let text = ''
+    try {
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        bytes += value.byteLength
+        if (bytes > MAX_MCP_BODY_BYTES) {
+          // Let the SDK reject the original body with its standard 413.
+          void reader.cancel().catch(() => {})
+          return 0
+        }
+        text += decoder.decode(value, { stream: true })
+      }
+    } finally {
+      reader.releaseLock()
+    }
+
+    const body: unknown = JSON.parse(text + decoder.decode())
+    const messages = Array.isArray(body) ? body : [body]
+    return messages.filter(
+      (message: unknown) =>
+        message !== null && typeof message === 'object' && 'method' in message && message.method === 'tools/call'
+    ).length
+  } catch {
+    return 1
+  }
+}
+
 /**
  * The route. The caller in `app.ts` sends `/api/mcp` here before any session
  * check, because an agent has a token and no cookie; nothing else reaches it.
  */
 export function createMcpRoute(db: Database, options: McpOptions): (req: Request) => Promise<Response> {
   const limiter = new RateLimiter()
+  const requestHits = new Map<string, number[]>()
   // The handler reads the body under this bound itself, chunked bodies included.
   const handler = createMcpHandler(() => serverFor(options.profile, db), {
     maxRequestBodySize: MAX_MCP_BODY_BYTES,
     onerror: (e) => console.error('mcp:', e.message)
   })
   return async (req) => {
+    const ip = clientIp(req)
+    const now = performance.now()
+    const cutoff = now - MINUTE_MS
+    for (const [address, times] of requestHits) {
+      if (times[times.length - 1]! > cutoff) break
+      requestHits.delete(address)
+    }
+    const recent = (requestHits.get(ip) ?? []).filter((at) => at > cutoff)
+    if (recent.length >= MCP_REQUESTS_PER_MINUTE) {
+      return error(429, 'Too Many Questions At Once. Wait A Moment And Try Again.')
+    }
+    recent.push(now)
+    // Move this address to the end so expiry can stop at the first active address.
+    requestHits.delete(ip)
+    requestHits.set(ip, recent)
+    if (requestHits.size > MAX_MCP_TRACKED_IPS) requestHits.delete(requestHits.keys().next().value!)
+
     if (!hasToken(req, options.token)) {
       return Response.json({ error: 'unauthorized' }, { status: 401, headers: { 'www-authenticate': 'Bearer' } })
     }
     // A browser page on another site may not drive this endpoint, even with a token.
     const origin = req.headers.get('origin')
     if (origin && originHost(origin) !== new URL(req.url).host) return error(403, 'origin not allowed')
-    const limited = limiter.check(clientIp(req))
-    if (limited) return limited
+    const calls = await countToolCalls(req)
+    for (let i = 0; i < calls; i += 1) {
+      const limited = limiter.check(ip)
+      if (limited) return limited
+    }
     return handler.fetch(req)
   }
 }
