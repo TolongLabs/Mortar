@@ -166,7 +166,6 @@ export function TourProvider({ children }: { children: ReactNode }) {
         <>
           <TourStepBar steps={steps} index={index} onGoTo={goTo} onEnd={() => stop()} />
           <Spotlight
-            key={`${persona}-${index}`}
             step={step}
             onBack={() => goTo(index - 1)}
             onNext={() => (index === steps.length - 1 ? stop(true) : goTo(index + 1))}

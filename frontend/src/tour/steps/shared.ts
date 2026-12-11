@@ -1,5 +1,5 @@
 /** The step shape and the steps more than one role's tour reuses. */
-export type TourStep = { label: string; route: string; target: string; caption: string }
+export type TourStep = { label: string; route: string; target: string; caption: string; needsClick?: boolean }
 
 export const overview: TourStep = {
   label: 'Overview',

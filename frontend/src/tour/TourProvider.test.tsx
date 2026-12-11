@@ -84,7 +84,7 @@ function renderTour(path = '/chase', persona: Persona = 'sales-admin', missingTa
 }
 
 function progress() {
-  return screen.getByRole('navigation', { name: 'Walkthrough Progress' })
+  return screen.getByRole('navigation', { name: 'Walkthrough Progress', hidden: true })
 }
 
 describe('TourProvider', () => {
@@ -128,7 +128,9 @@ describe('TourProvider', () => {
     renderTour()
     fireEvent.click(screen.getByRole('button', { name: 'Start tour' }))
     fireEvent.click(screen.getByRole('button', { name: 'Leave tour route' }))
-    await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Walkthrough Progress' })).toBeNull())
+    await waitFor(() =>
+      expect(screen.queryByRole('navigation', { name: 'Walkthrough Progress', hidden: true })).toBeNull()
+    )
     expect(screen.getByTestId('location').textContent).toBe('/forecast')
   })
 
@@ -154,35 +156,38 @@ describe('TourProvider', () => {
     expect(screen.getByRole('alert').className).toContain('bottom-5')
   })
 
-  it('focuses the step bar on every step and supports keyboard navigation and Escape', () => {
+  it('leaves the step bar hidden behind its bookmark tab and keeps keyboard navigation working', () => {
     renderTour()
     fireEvent.click(screen.getByRole('button', { name: 'Start tour' }))
-    expect(document.activeElement).toBe(progress())
+    expect(screen.getByRole('button', { name: /Tour, Step 1 Of/ })).toBeTruthy()
+    expect(progress().className).toContain('invisible')
+    expect(document.activeElement).not.toBe(progress())
 
     const next = screen.getByRole('button', { name: 'Next' })
     next.focus()
     fireEvent.keyDown(next, { key: 'ArrowRight' })
     expect(progress().textContent).toContain('2 / 8')
-    expect(document.activeElement).toBe(progress())
+    expect(document.activeElement).toBe(next)
 
     const back = screen.getByRole('button', { name: 'Back' })
     back.focus()
     fireEvent.keyDown(back, { key: 'ArrowLeft' })
     expect(progress().textContent).toContain('1 / 8')
-    expect(document.activeElement).toBe(progress())
+    expect(document.activeElement).not.toBe(progress())
 
     fireEvent.keyDown(progress(), { key: 'Escape' })
-    expect(screen.queryByRole('navigation', { name: 'Walkthrough Progress' })).toBeNull()
+    expect(screen.queryByRole('navigation', { name: 'Walkthrough Progress', hidden: true })).toBeNull()
   })
 
   it('offers a focusable Skip button that ends the tour on the current page', () => {
     renderTour()
     fireEvent.click(screen.getByRole('button', { name: 'Start tour' }))
+    screen.getByRole('button', { name: /Tour, Step 1 Of/ }).focus()
     const skip = screen.getByRole('button', { name: 'Skip' })
     skip.focus()
     expect(document.activeElement).toBe(skip)
     fireEvent.click(skip, { detail: 0 })
-    expect(screen.queryByRole('navigation', { name: 'Walkthrough Progress' })).toBeNull()
+    expect(screen.queryByRole('navigation', { name: 'Walkthrough Progress', hidden: true })).toBeNull()
     expect(screen.getByTestId('location').textContent).toBe('/chase')
   })
 
@@ -207,7 +212,9 @@ describe('TourProvider', () => {
     await waitFor(() => expect(screen.getByTestId('location').textContent).toMatch(/^\/bookings\/BK-\d{4}$/))
     for (let i = 0; i < 3; i++) fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     fireEvent.click(screen.getByRole('button', { name: 'Finish' }))
-    await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Walkthrough Progress' })).toBeNull())
+    await waitFor(() =>
+      expect(screen.queryByRole('navigation', { name: 'Walkthrough Progress', hidden: true })).toBeNull()
+    )
     expect(screen.getByTestId('location').textContent).toBe('/chase')
   })
 })
