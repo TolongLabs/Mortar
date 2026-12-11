@@ -8,12 +8,12 @@ import { cn } from '@/lib/utils'
 import { formatPercent } from './format'
 
 const FILLS: Record<StatusPillTone, string> = {
-  neutral: 'bg-status-neutral',
-  info: 'bg-status-info',
-  positive: 'bg-status-positive',
-  warning: 'bg-status-warning',
-  danger: 'bg-status-danger',
-  signed: 'bg-status-signed'
+  neutral: 'bg-v2-neutral-fg',
+  info: 'bg-v2-info-fg',
+  positive: 'bg-v2-positive-fg',
+  warning: 'bg-v2-warning-fg',
+  danger: 'bg-v2-danger-fg',
+  signed: 'bg-v2-signed-fg'
 }
 
 export function ProbabilityBar({
@@ -36,14 +36,14 @@ export function ProbabilityBar({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={pct}
-        className="h-1 w-16 shrink-0 overflow-hidden rounded-full bg-input"
+        className="h-1 w-16 shrink-0 overflow-hidden rounded-full bg-v2-strong"
       >
         <span
-          className={cn('block h-full rounded-full', tone ? FILLS[tone] : 'bg-inverse')}
+          className={cn('block h-full rounded-full', tone ? FILLS[tone] : 'bg-v2-inverse')}
           style={{ width: `${pct}%` }}
         />
       </span>
-      <span className="text-xs tabular-nums text-muted-foreground">{formatPercent(probability)}</span>
+      <span className="text-xs tabular-nums text-v2-text-muted">{formatPercent(probability)}</span>
     </span>
   )
 }

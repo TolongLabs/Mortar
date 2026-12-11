@@ -192,7 +192,7 @@ export function ProposalBlock({
   const needsReview = event.confidence < JEV_REVIEW_THRESHOLD
   if (event.value === 'no_update') {
     return (
-      <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
+      <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-v2-text-secondary">
         <JevTag meta={meta} />
         <span>No Case Update In This Message.</span>
         {needsReview && <StatusPill tone="warning">Needs Review</StatusPill>}
@@ -228,7 +228,7 @@ export function ProposalBlock({
               {proposal.status === 'disputed' && <EvidencePill status="disputed" />}
               {bank !== undefined ? (
                 <span className="text-[13px]">
-                  <span className="text-muted-foreground">Updates </span>
+                  <span className="text-v2-text-muted">Updates </span>
                   <span className="font-medium">{bank ?? 'No Bank'}</span>
                 </span>
               ) : null}
@@ -262,7 +262,7 @@ export function ProposalBlock({
                 Dismiss
               </Button>
             </div>
-            <p className="mt-1.5 text-[13px] text-muted-foreground">
+            <p className="mt-1.5 text-[13px] text-v2-text-secondary">
               {bank !== undefined ? 'Wrong Reading Or Bank?' : 'Wrong Reading?'} Dismiss It, Then Record An Update.
             </p>
           </>
@@ -345,11 +345,11 @@ function MessageItem({
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="text-sm font-medium">{message.senderName}</span>
         <Badge variant="secondary">{SENDER_ROLE_LABELS[message.senderRole]}</Badge>
-        <span className="text-[13px] text-muted-foreground tabular-nums">{formatDateTime(message.sentAt)}</span>
+        <span className="text-[13px] text-v2-text-muted tabular-nums">{formatDateTime(message.sentAt)}</span>
         <Button
           size="sm"
           variant="ghost"
-          className="ml-auto h-7 px-2 text-xs text-muted-foreground transition-opacity duration-[var(--motion-fast)] group-focus-within:opacity-100 group-hover:opacity-100 sm:opacity-0"
+          className="ml-auto h-7 px-2 text-xs text-v2-text-muted transition-opacity duration-[var(--motion-fast)] group-focus-within:opacity-100 group-hover:opacity-100 sm:opacity-0"
           disabled={pending}
           onClick={askAgain}
         >
@@ -369,7 +369,7 @@ function MessageItem({
           onReview={onReview}
         />
       ) : (
-        <p className="mt-2 text-[13px] text-muted-foreground">Mortar AI Has Not Checked This Message Yet.</p>
+        <p className="mt-2 text-[13px] text-v2-text-secondary">Mortar AI Has Not Checked This Message Yet.</p>
       )}
     </li>
   )
@@ -402,13 +402,13 @@ export function MessagesPanel({
   return (
     <Card>
       <CardContent className="flex flex-col gap-3 p-4">
-        <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+        <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-v2-text-muted">
           Messages · {messages.length}
         </h2>
         {messages.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No Messages Yet.</p>
+          <p className="text-sm text-v2-text-muted">No Messages Yet.</p>
         ) : (
-          <ul className="divide-y divide-border">
+          <ul className="divide-y divide-v2-hairline">
             {[...messages]
               .sort((a, b) => b.sentAt.localeCompare(a.sentAt) || b.id.localeCompare(a.id))
               .map((message) => {

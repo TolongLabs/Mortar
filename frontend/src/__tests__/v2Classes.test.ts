@@ -32,21 +32,14 @@ const UNIT_PALETTE = {
 
 const PENDING: string[] = [
   'components/bookings/AddMessageForm.tsx',
-  'components/bookings/ApplicationsCard.tsx',
   'components/bookings/CaseActionSheet.tsx',
   'components/bookings/CaseHistory.tsx',
-  'components/bookings/EvidenceLog.tsx',
-  'components/bookings/MessagesPanel.tsx',
-  'components/bookings/PlaybooksPanel.tsx',
   'components/bookings/RecordUpdateForm.tsx',
   'components/bookings/RenovationField.tsx',
-  'components/bookings/SignalsPanel.tsx',
   'components/bookings/StageTracker.tsx',
   'components/bookings/TaskCell.tsx',
   'components/bookings/TasksPanel.tsx',
   'components/bookings/WaitingOn.tsx',
-  'components/case/ProbabilityBar.tsx',
-  'components/documents/DocumentsList.tsx',
   'components/import/DirectTableImport.tsx',
   'components/import/SheetReview.tsx',
   'components/import/UnitAutocompleteInput.tsx'
