@@ -192,7 +192,7 @@ export function LostReport({ title, summary, insights, scope }: ReportProps) {
               />
             ) : (
               <ChartBlock title="Confirmed Cause">
-                <p className="text-[13px] text-muted-foreground">No recorded cancellations or lapses.</p>
+                <p className="text-[13px] text-v2-text-muted">No recorded cancellations or lapses.</p>
               </ChartBlock>
             )}
             <StackedBar

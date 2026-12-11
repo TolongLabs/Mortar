@@ -19,7 +19,7 @@ function WaitingTable({ rows }: { rows: InsightBooking[] }) {
           cell: ({ waitingFor, stage, daysInStage }) => (
             <div className="max-w-[clamp(8rem,13vw,22rem)] text-[13px] leading-4">
               <p className="truncate">{waitingFor || '\u2014'}</p>
-              <p className="mt-0.5 text-muted-foreground">
+              <p className="mt-0.5 text-v2-text-muted">
                 {STAGE_LABELS[stage]} · {daysInStage === null ? UNKNOWN_PROGRESS : formatDays(daysInStage)}
               </p>
             </div>
@@ -53,7 +53,7 @@ export function WaitingReport({ title, summary, insights, scope }: ReportProps) 
       />
     ) : (
       <ChartBlock title="Who Holds The Next Move">
-        <p className="text-[13px] text-muted-foreground">No open bookings are waiting on a recorded holder.</p>
+        <p className="text-[13px] text-v2-text-muted">No open bookings are waiting on a recorded holder.</p>
       </ChartBlock>
     )
   const oldest =
