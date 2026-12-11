@@ -31,7 +31,7 @@ const band = (score: number) => Math.min(2, Math.max(0, Math.round(score)))
 
 export function SignalChips({ signals, className }: { signals?: BuyerSignals | null; className?: string }) {
   if (!signals) {
-    return <span className={cn('text-muted-foreground', className)}>No Messages Yet</span>
+    return <span className={cn('text-v2-text-muted', className)}>No Messages Yet</span>
   }
   const responsiveness = RESPONSIVENESS[band(signals.responsiveness.score)]
   const hesitation = HESITATION[band(signals.hesitation.score)]
@@ -39,7 +39,7 @@ export function SignalChips({ signals, className }: { signals?: BuyerSignals | n
     <TooltipProvider delayDuration={300}>
       <Tooltip>
         <TooltipTrigger asChild>
-          <button type="button" className={cn('inline-flex cursor-default rounded-sm', className)}>
+          <button type="button" className={cn('inline-flex cursor-default rounded-full', className)}>
             <span role="group" aria-label="Buyer response" className="inline-flex items-center gap-1">
               <StatusPill tone={responsiveness.tone}>{responsiveness.label}</StatusPill>
               <StatusPill tone={hesitation.tone}>{hesitation.label}</StatusPill>

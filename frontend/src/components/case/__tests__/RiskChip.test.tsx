@@ -29,7 +29,7 @@ describe('RiskChip', () => {
   it('shows the level word with the danger tone on a focusable trigger', () => {
     render(<RiskChip risk={RISK} />)
     const trigger = screen.getByRole('button', { name: 'High Risk' })
-    expect(trigger.querySelector('span')?.className).toContain('bg-status-danger-bg')
+    expect(trigger.querySelector('span')?.className).toContain('bg-v2-danger-bg')
   })
 
   it('explains the risk in plain words on keyboard focus', () => {
