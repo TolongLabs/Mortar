@@ -107,7 +107,8 @@ function jevStep(
   document: DocumentKind | undefined,
   labels: Record<NextAction, string>
 ): NextStep | undefined {
-  if (!suggestion) return undefined
+  // A stale answer was given for an earlier state of the case, so it no longer speaks for it.
+  if (!suggestion || suggestion.meta.stale) return undefined
   const action = suggestion.action.value
   return stepFor(action, labels[action], MOVE_OWNER[action], document)
 }
