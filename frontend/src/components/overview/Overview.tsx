@@ -9,14 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { SelectionIsland, useRowSelection } from '@/components/ui/RowSelection'
 import { HeroCard, type HeroStat } from '@/components/v2/HeroCard'
-import {
-  CARD,
-  KpiStrip,
-  SMALL_GHOST,
-  StatusPill,
-  WidgetCard,
-  type KpiCell
-} from '@/components/v2/Card'
+import { CARD, KpiStrip, SMALL_GHOST, StatusPill, WidgetCard, type KpiCell } from '@/components/v2/Card'
 import type { QueueItem } from './queue'
 
 export const ALL_ACTIONS = '/chase?view=all'

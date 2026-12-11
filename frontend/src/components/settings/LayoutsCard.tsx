@@ -251,13 +251,7 @@ export function LayoutsCard() {
                   >
                     Choose Another File
                   </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className={MOTION}
-                    onClick={() => setShowRule(true)}
-                  >
+                  <Button type="button" variant="ghost" size="sm" className={MOTION} onClick={() => setShowRule(true)}>
                     See Layer Rule
                   </Button>
                 </div>

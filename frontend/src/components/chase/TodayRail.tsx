@@ -982,12 +982,7 @@ function FollowUpRow({
                 {followUp?.status === 'done' && nextDueOn ? (
                   <span className="text-muted-foreground">Next Follow-Up {formatDate(nextDueOn)}</span>
                 ) : null}
-                <Button
-                  type="button"
-                  variant="link"
-                  onClick={() => onOpen(booking.id)}
-                  className={LINK_AFTER}
-                >
+                <Button type="button" variant="link" onClick={() => onOpen(booking.id)} className={LINK_AFTER}>
                   Open Case
                 </Button>
               </div>
