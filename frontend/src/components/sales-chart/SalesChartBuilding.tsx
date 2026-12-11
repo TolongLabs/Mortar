@@ -1244,7 +1244,8 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
   const reduceMotion = useReducedMotion()
   const enter = (found: Inside) => {
     if (!modelRef.current.units.has(found.code)) return
-    setCover(found.code)
+    // Re-picking the unit still on screen (during its fly-out) keeps the drawn room, so no cover is needed.
+    if (insideRef.current?.code !== found.code) setCover(found.code)
     // Two frames later, so the cover is painted before the room's first render holds the thread.
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {

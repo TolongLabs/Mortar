@@ -260,6 +260,13 @@ describe('ChasePage', () => {
     )
   })
 
+  it('offers no Mortar AI suggestion from an answer given for an earlier state of the case', () => {
+    SNAP = { ...SNAP, nextActions: SNAP.nextActions.map((a) => ({ ...a, meta: { ...a.meta, stale: true } })) }
+    renderPage('/chase')
+    expect(screen.getByText('Nothing needs a decision today.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull()
+  })
+
   it('only saves a suggested task after explicit confirmation and makes a failed save retryable', async () => {
     mocks.postTask.mockRejectedValueOnce(new ApiError('Please try again.', 409)).mockResolvedValueOnce({})
     mocks.refresh.mockResolvedValueOnce(undefined)
