@@ -18,7 +18,8 @@ export function WidgetLink({ to, children }: { to: string; children: ReactNode }
   return (
     <Button asChild variant="link" size="sm" className="h-8 shrink-0 gap-1 px-1 [&_svg]:size-3.5">
       <Link to={to}>
-        {children}
+        {/* A narrow card keeps only the chevron; the words stay for screen readers. */}
+        <span className="@max-[240px]/head:sr-only">{children}</span>
         <ChevronRight size={14} aria-hidden="true" />
       </Link>
     </Button>
@@ -64,7 +65,7 @@ export function Overview({
           ]
   const queueTitle = persona === 'manager' ? 'Decisions For You' : 'My Queue'
   return (
-    <div className="flex min-w-0 flex-col gap-4 p-2 lg:h-full lg:gap-8 lg:overflow-hidden">
+    <div className="flex min-w-0 flex-col gap-4 p-2 lg:h-full lg:gap-8 lg:overflow-hidden lg:[@media(max-height:859px)]:gap-3">
       <div data-tour="today-header" className="shrink-0">
         <HeroCard
           image="overview"
@@ -72,7 +73,7 @@ export function Overview({
           title="Overview"
           meta={loading ? 'Getting your queue ready.' : meta}
           stats={loading || failed ? [] : stats}
-          className="max-sm:[&_dl]:hidden max-sm:[&_h1]:text-[42px]"
+          className="max-sm:[&_dl]:hidden max-sm:[&_h1]:text-[42px] lg:[@media(max-height:859px)]:h-[136px] lg:[@media(max-height:679px)]:h-[116px] lg:[@media(max-height:679px)]:[&>div:nth-of-type(2)]:top-4 lg:[@media(max-height:859px)]:[&_h1]:text-[clamp(32px,4.4cqw,48px)] lg:[@media(max-height:679px)]:[&>div:last-of-type]:bottom-5"
           action={
             loading || failed
               ? undefined
@@ -84,7 +85,7 @@ export function Overview({
       </div>
       <div
         aria-busy={loading}
-        className="grid min-h-0 flex-1 grid-cols-1 gap-4 px-2 pb-4 lg:grid-rows-[auto_minmax(168px,1fr)_minmax(0,1.35fr)] lg:px-6 lg:pb-10 lg:[@media(max-height:859px)]:grid-rows-[auto_minmax(0,1fr)]"
+        className="grid min-h-0 flex-1 grid-cols-1 gap-4 px-2 pb-4 lg:grid-rows-[auto_minmax(0,1fr)_minmax(0,1fr)] lg:px-6 lg:pb-10 lg:[@media(max-height:859px)]:pb-4 lg:[@media(max-height:859px)]:gap-3 lg:[@media(max-height:679px)]:pb-2"
       >
         {loading ? (
           <div aria-label="Loading figures" className={cn(CARD, 'grid grid-cols-4 divide-x divide-v2-hairline')}>
@@ -99,14 +100,14 @@ export function Overview({
           <section aria-label="Overview figures">
             <KpiStrip
               cells={failed ? cells.map(({ label }) => ({ label, value: '·' })) : cells}
-              className="max-sm:flex-wrap max-sm:[&>div]:basis-1/2 max-lg:[&>div]:p-3 [@media(max-height:859px)]:[&>div]:py-4"
+              className="max-sm:flex-wrap max-sm:[&>div]:basis-1/2 max-lg:[&>div]:p-3 [@media(max-height:859px)]:[&>div]:py-4 lg:[@media(max-height:859px)]:[&>div]:gap-1 lg:[@media(max-height:859px)]:[&>div]:py-2.5 max-xl:[&>div]:px-4 [&_dd]:text-[clamp(24px,2.3vw,30px)] [&_dd]:leading-[1.2]"
             />
           </section>
         )}
         <div
           className={cn(
-            'grid min-h-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:[@media(max-height:859px)]:hidden',
-            '[@media(max-height:849px)]:[&>section]:p-4',
+            'grid min-h-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:[@media(max-height:859px)]:gap-3',
+            '[@media(max-height:849px)]:[&>section]:p-4 [@media(max-height:679px)]:[&>section]:p-3',
             titles.length === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]'
           )}
         >
@@ -127,7 +128,7 @@ export function Overview({
               ))
             : widgets}
         </div>
-        <div className="grid min-h-0 grid-cols-1 gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="grid min-h-0 grid-cols-1 gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:max-xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:[@media(max-height:859px)]:gap-3">
           {loading || failed ? (
             <WidgetCard
               title={queueTitle}
@@ -152,7 +153,11 @@ export function Overview({
           ) : (
             queue
           )}
-          <WidgetCard title="Suggested" index={4} className="gap-3 [@media(max-height:679px)]:p-3">
+          <WidgetCard
+            title="Suggested"
+            index={4}
+            className="gap-3 lg:[@media(max-height:679px)]:p-3 lg:[@media(max-height:679px)]:[&>header]:sr-only lg:[@media(max-height:679px)]:[&>div>div]:gap-2 lg:[@media(max-height:679px)]:[&>div>div]:p-3"
+          >
             {loading ? (
               <div className="rounded-v2-md bg-v2-tint-lavender p-4">
                 <WidgetPlaceholder />
@@ -255,7 +260,7 @@ export function OverviewErrorToast({
 }
 
 function usePreviewSize() {
-  const query = '(max-height: 679px) and (min-width: 1024px)'
+  const query = '(max-height: 759px) and (min-width: 1024px)'
   const [short, setShort] = useState(() => window.matchMedia?.(query).matches ?? false)
   useEffect(() => {
     const media = window.matchMedia?.(query)

@@ -26,14 +26,14 @@ The format to follow is the team's finals pack for the Kotak project. The gaps a
 
 One path, used by the smoke test, the script and the rehearsals. Two profile switches at most.
 
-| Beat | Profile            | Route                          | What happens                                                                                              | What it proves                                   |
-| ---- | ------------------ | ------------------------------ | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| 1    | `sales-nurul-aina` | `/chase`                       | Her own list opens. She opens the top row.                                                                | A sales admin knows who to chase, and why        |
-| 2    | `sales-nurul-aina` | `/bookings/BK-9001`            | She pastes a banker's message through Add Update. Mortar AI proposes. She confirms. She copies a follow-up. | AI reads a message; a person confirms            |
-| 3    | `legal-admin`      | `/legal`, then BK-9006         | The no-appointment queue. A solicitor's message names a date. He confirms it. The case moves to scheduled. | Three desks share one record                     |
-| 4    | `manager`          | `/sales-chart`                 | The building. One walk into the unit BK-9006 holds, about 20 seconds.                                     | A held unit is real stock                        |
-| 5    | `manager`          | `/forecast`                    | The one number, booked against expected, the one scenario, Copy Weekly Summary.                           | The number, and the change with a number attached |
-| 6    | `manager`          | An MCP client, if #264 merged  | One question about stalled bookings, answered from Mortar.                                                | Agents read Mortar with the same limits          |
+| Beat | Profile            | Route                         | What happens                                                                                                | What it proves                                    |
+| ---- | ------------------ | ----------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| 1    | `sales-nurul-aina` | `/chase`                      | Her own list opens. She opens the top row.                                                                  | A sales admin knows who to chase, and why         |
+| 2    | `sales-nurul-aina` | `/bookings/BK-9001`           | She pastes a banker's message through Add Update. Mortar AI proposes. She confirms. She copies a follow-up. | AI reads a message; a person confirms             |
+| 3    | `legal-admin`      | `/legal`, then BK-9006        | The no-appointment queue. A solicitor's message names a date. He confirms it. The case moves to scheduled.  | Three desks share one record                      |
+| 4    | `manager`          | `/sales-chart`                | The building. One walk into the unit BK-9006 holds, about 20 seconds.                                       | A held unit is real stock                         |
+| 5    | `manager`          | `/forecast`                   | The one number, booked against expected, the one scenario, Copy Weekly Summary.                             | The number, and the change with a number attached |
+| 6    | `manager`          | An MCP client, if #264 merged | One question about stalled bookings, answered from Mortar.                                                  | Agents read Mortar with the same limits           |
 
 Beat 3 must not record BK-9006 as signed: the demo clock is 18 September and the appointment is later. Beat 6 is dropped whole if #264 has not merged or the client fails in rehearsal.
 
@@ -88,13 +88,13 @@ A document upload is not on the path unless #267 proves its fixture lands on the
 
 **Run of show:**
 
-| Minutes | Part                                                                                         | Spoken words |
-| ------- | -------------------------------------------------------------------------------------------- | ------------ |
-| 1       | Who we are, and a question for the room                                                      | 130          |
-| 12      | Live: the finals path                                                                        | 1,300        |
-| 2       | Limits: where AI helps and where it is premature; prototype against production               | 260          |
-| 3       | The 12-week pilot and the ask                                                                | 390          |
-| 2       | Spare                                                                                        | 0            |
+| Minutes | Part                                                                           | Spoken words |
+| ------- | ------------------------------------------------------------------------------ | ------------ |
+| 1       | Who we are, and a question for the room                                        | 130          |
+| 12      | Live: the finals path                                                          | 1,300        |
+| 2       | Limits: where AI helps and where it is premature; prototype against production | 260          |
+| 3       | The 12-week pilot and the ask                                                  | 390          |
+| 2       | Spare                                                                          | 0            |
 
 **Deck rules:**
 
