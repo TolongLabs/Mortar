@@ -84,6 +84,7 @@ describe('LegalQueueTable', () => {
     expect(screen.getByTestId('selected-ids').textContent).toBe('BK-1001')
     expect(row1.getAttribute('data-state')).toBe('selected')
     expect(row2.getAttribute('data-state')).toBeNull()
+    expect(screen.getByRole('checkbox', { name: 'Select all bookings' }).getAttribute('aria-checked')).toBe('mixed')
     expect(screen.getByTestId('location').textContent).toBe('/legal')
   })
 
@@ -130,15 +131,19 @@ describe('LegalQueueTable', () => {
     render(<StatefulTable rows={rows} />)
 
     const missedRow = screen.getByRole('row', { name: /Open Booking BK-1001/ })
-    expect(within(missedRow).getByText('Was On 10 Sep 2026').className).toContain('text-status-danger-fg')
+    expect(within(missedRow).getByText('Was On 10 Sep 2026').className).toContain('text-v2-danger-fg')
     expect(within(missedRow).queryByRole('button')).toBeNull()
 
     const upcomingRow = screen.getByRole('row', { name: /Open Booking BK-1002/ })
-    expect(within(upcomingRow).getByText('5 Oct 2026').className).not.toContain('text-status-danger-fg')
+    expect(within(upcomingRow).getByText('5 Oct 2026').className).not.toContain('text-v2-danger-fg')
     expect(within(upcomingRow).queryByRole('button')).toBeNull()
 
     expect(screen.queryByRole('button', { name: /Record (Appointment|Signing)|Reschedule|More Actions/ })).toBeNull()
-    fireEvent.click(missedRow)
+    expect(within(missedRow).getAllByRole('cell')[4].textContent).toBe('')
+    expect(within(upcomingRow).getAllByRole('cell')[4].textContent).toBe('20 d')
+    const caseLink = within(missedRow).getByRole('link', { name: 'Open Booking BK-1001' })
+    expect(caseLink.getAttribute('href')).toBe('/bookings/BK-1001')
+    fireEvent.keyDown(caseLink, { key: ' ' })
     expect(screen.getByTestId('location').textContent).toBe('/bookings/BK-1001')
   })
 
@@ -174,7 +179,8 @@ describe('LegalQueueTable', () => {
 
     render(<DynamicTable />)
     const bodyRows = () => within(screen.getByRole('table').querySelector('tbody')!).getAllByRole('row')
-    const bodyIds = () => bodyRows().map((row) => within(row).getAllByRole('cell')[1].textContent)
+    const bodyIds = () =>
+      bodyRows().map((row) => within(row).getByRole('link', { name: /Open Booking/ }).lastElementChild?.textContent)
     const expectedFirst15 = Array.from({ length: 15 }, (_, i) => `BK-10${String(i + 1).padStart(2, '0')}`)
 
     expect(screen.getByText('Showing 1 To 15 Of 16')).toBeTruthy()

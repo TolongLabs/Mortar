@@ -86,7 +86,7 @@ const signedSectionIds = () => {
   const section = document.querySelector('[data-tour="legal-appointment-set"]')!
   return within(section as HTMLElement)
     .getAllByRole('row', { name: /Open Booking/ })
-    .map((r) => within(r).getAllByRole('cell')[1].textContent)
+    .map((r) => within(r).getByRole('link', { name: /Open Booking/ }).lastElementChild?.textContent)
 }
 
 describe('LegalPage missed appointments (A37)', () => {
@@ -94,6 +94,7 @@ describe('LegalPage missed appointments (A37)', () => {
 
   it('lists missed appointments first, oldest missed date first, then upcoming by longest wait', () => {
     renderPage()
+    expect(screen.getByText('4 Bookings With A Signing Date. 2 Dates Have Already Passed.')).toBeTruthy()
     expect(signedSectionIds()).toEqual(['BK-MISSOLD', 'BK-MISSNEW', 'BK-UPLONG', 'BK-TODAY'])
   })
 
@@ -101,12 +102,12 @@ describe('LegalPage missed appointments (A37)', () => {
     renderPage()
     const today = screen.getByRole('row', { name: /BK-TODAY/ })
     expect(within(today).queryByText(/Was On/)).toBeNull()
-    expect(within(today).getByText('18 Sep 2026').className).not.toContain('text-status-danger-fg')
+    expect(within(today).getByText('18 Sep 2026').className).not.toContain('text-v2-danger-fg')
     expect(within(today).queryByRole('button')).toBeNull()
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-TODAY' }))
     const signingButton = screen.getByRole('button', { name: 'Record Signing' })
-    expect(signingButton.className).toContain('border-input')
+    expect(signingButton.className).toContain('border-v2-strong')
     expect(signingButton.className).not.toContain('bg-primary')
   })
 
@@ -122,8 +123,8 @@ describe('LegalPage missed appointments (A37)', () => {
       const signing = within(island).getByRole('button', { name: 'Record Signing' }) as HTMLButtonElement
       expect(reschedule.disabled).toBe(false)
       expect(signing.disabled).toBe(false)
-      expect(reschedule.className).toContain('border-input')
-      expect(signing.className).toContain('border-input')
+      expect(reschedule.className).toContain('border-v2-strong')
+      expect(signing.className).toContain('border-v2-strong')
       expect(reschedule.className).not.toContain('bg-primary')
       expect(signing.className).not.toContain('bg-primary')
       fireEvent.click(within(island).getByRole('button', { name: 'Clear Selection' }))
@@ -134,8 +135,8 @@ describe('LegalPage missed appointments (A37)', () => {
     renderPage()
     const missed = screen.getByRole('row', { name: /BK-MISSOLD/ })
     const upcoming = screen.getByRole('row', { name: /BK-UPLONG/ })
-    expect(within(missed).getByText('Was On 1 Aug 2026').className).toContain('text-status-danger-fg')
-    expect(within(upcoming).getByText('30 Oct 2026').className).not.toContain('text-status-danger-fg')
+    expect(within(missed).getByText('Was On 1 Aug 2026').className).toContain('text-v2-danger-fg')
+    expect(within(upcoming).getByText('30 Oct 2026').className).not.toContain('text-v2-danger-fg')
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-MISSOLD' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-UPLONG' }))
