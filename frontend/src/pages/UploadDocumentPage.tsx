@@ -7,11 +7,13 @@ import { CARD, WidgetCard } from '@/components/v2/Card'
 import { HeroCard } from '@/components/v2/HeroCard'
 import { uploadDocument, type UploadedDocument, type UploadResult } from '@/lib/api'
 import { useCases, useSnapshot } from '@/lib/data'
+import { heicToJpeg, isHeicFile } from '@/lib/heic'
 import { usePersona } from '@/lib/persona'
 import { cn } from '@/lib/utils'
 
 const MAX_BYTES = 15 * 1024 * 1024
 const ALLOWED = /\.(pdf|jpe?g|png|docx)$/i
+const HAS_EXTENSION = /[^.]\.[^.\s]+$/
 const REFUSAL = 'Upload a JPG, PNG, PDF or Word file.'
 
 // The reader groups these file types by the booking update they record (packages/core/src/documents/decide.ts).
@@ -54,8 +56,11 @@ export function UploadDocumentPage() {
 
   async function take(file: File | undefined) {
     if (!file || reading.current) return
-    if (!ALLOWED.test(file.name)) return setPhase({ kind: 'idle', error: REFUSAL })
-    if (file.size > MAX_BYTES) {
+    const heic = isHeicFile(file)
+    if (!heic && HAS_EXTENSION.test(file.name) && !ALLOWED.test(file.name)) {
+      return setPhase({ kind: 'idle', error: REFUSAL })
+    }
+    if (!heic && file.size > MAX_BYTES) {
       // Rounded up to one decimal, so 15.02 MB never reads as "15 MB. Limit Is 15 MB."
       const mb = Math.ceil((file.size / (1024 * 1024)) * 10) / 10
       return setPhase({ kind: 'idle', error: `Too Big: ${mb} MB. Limit Is 15 MB.` })
@@ -63,7 +68,12 @@ export function UploadDocumentPage() {
     reading.current = true
     setPhase({ kind: 'reading', name: file.name })
     try {
-      const { document, result } = await uploadDocument(file)
+      const ready = heic ? await heicToJpeg(file) : file
+      if (heic && ready.size > MAX_BYTES) {
+        const mb = Math.ceil((ready.size / (1024 * 1024)) * 10) / 10
+        return setPhase({ kind: 'idle', error: `Too Big: ${mb} MB. Limit Is 15 MB.` })
+      }
+      const { document, result } = await uploadDocument(ready)
       setPhase({ kind: 'result', document, result })
       if (result.outcome !== 'no_match') void refresh()
     } catch (e) {
@@ -193,7 +203,7 @@ export function UploadDocumentPage() {
         <input
           ref={pickRef}
           type="file"
-          accept=".pdf,.jpg,.jpeg,.png,.docx"
+          accept=".pdf,.jpg,.jpeg,.png,.docx,.heic,.heif"
           className="sr-only"
           tabIndex={-1}
           aria-hidden="true"
