@@ -43,6 +43,21 @@ export function usePagination<T>(rows: T[], pageSize = PAGE_SIZE): { pageRows: T
   }
 }
 
+export function getPageSlots(page: number, pageCount: number): (number | '...')[] {
+  if (pageCount <= 7) return Array.from({ length: pageCount }, (_, index) => index + 1)
+
+  const first = Math.max(2, Math.min(page - 1, pageCount - 2))
+  const last = Math.min(pageCount - 1, Math.max(page + 1, 3))
+  const slots: (number | '...')[] = [1]
+
+  if (first > 2) slots.push('...')
+  for (let pageNumber = first; pageNumber <= last; pageNumber++) slots.push(pageNumber)
+  if (last < pageCount - 1) slots.push('...')
+
+  slots.push(pageCount)
+  return slots
+}
+
 export function Pagination({
   total,
   page,
@@ -57,11 +72,11 @@ export function Pagination({
   const to = Math.min(total, page * pageSize)
 
   return (
-    <div className={cn('flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-v2-hairline px-3 py-2', className)}>
+    <div className={cn('flex flex-wrap items-center gap-x-1 gap-y-2 border-t border-v2-hairline px-3 py-2', className)}>
       <p className="font-v2-sans text-xs text-v2-text-muted tabular-nums">
         Showing {from} To {to} Of {total}
       </p>
-      <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+      <div className="ml-auto flex flex-nowrap items-center justify-end gap-1">
         <TooltipProvider delayDuration={300}>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -78,18 +93,25 @@ export function Pagination({
             </TooltipTrigger>
             <TooltipContent>Previous Page</TooltipContent>
           </Tooltip>
-          {Array.from({ length: pageCount }, (_, index) => index + 1).map((pageNumber) => (
-            <Button
-              key={pageNumber}
-              type="button"
-              variant={pageNumber === page ? 'secondary' : 'ghost'}
-              size="sm"
-              aria-current={pageNumber === page ? 'page' : undefined}
-              onClick={() => onPageChange(pageNumber)}
-            >
-              {pageNumber}
-            </Button>
-          ))}
+          {getPageSlots(page, pageCount).map((slot, index) =>
+            slot === '...' ? (
+              <span key={`ellipsis-${index}`} aria-hidden="true" className="text-xs text-v2-text-muted">
+                ...
+              </span>
+            ) : (
+              <Button
+                key={slot}
+                type="button"
+                variant={slot === page ? 'secondary' : 'ghost'}
+                size="sm"
+                className="px-2"
+                aria-current={slot === page ? 'page' : undefined}
+                onClick={() => onPageChange(slot)}
+              >
+                {slot}
+              </Button>
+            )
+          )}
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
