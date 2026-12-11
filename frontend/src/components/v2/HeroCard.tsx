@@ -165,6 +165,7 @@ export function HeroCard({
   )
 }
 
+/** The arrow marks a move to another page, so only a link carries it; a button that acts in place (copy, open a dialog) has none. */
 function HeroActionButton({ action }: { action: HeroAction }) {
   return 'to' in action ? (
     <Link to={action.to} className={ACTION}>
@@ -174,7 +175,6 @@ function HeroActionButton({ action }: { action: HeroAction }) {
   ) : (
     <button type="button" onClick={action.onClick} className={ACTION}>
       {action.label}
-      <ArrowRight aria-hidden="true" className="size-4" />
     </button>
   )
 }

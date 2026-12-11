@@ -83,7 +83,7 @@ export function Overview({
               ? undefined
               : empty
                 ? { label: 'Open Bookings', to: '/bookings' }
-                : { label: 'Open My Queue', onClick: () => document.getElementById('overview-queue')?.focus() }
+                : { label: 'Open My Queue', to: ALL_ACTIONS }
           }
         />
       </div>
