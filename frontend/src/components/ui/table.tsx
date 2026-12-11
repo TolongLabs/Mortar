@@ -51,19 +51,13 @@ function Table({ className, ...props }: React.ComponentProps<'table'>) {
       className="relative w-full overflow-x-auto"
       style={canScrollRight ? { maskImage: RIGHT_FADE_MASK, WebkitMaskImage: RIGHT_FADE_MASK } : undefined}
     >
-      <table data-slot="table" className={cn('w-full caption-bottom text-sm', className)} {...props} />
+      <table data-slot="table" className={cn('w-full caption-bottom font-v2-sans text-sm', className)} {...props} />
     </div>
   )
 }
 
 function TableHeader({ className, ...props }: React.ComponentProps<'thead'>) {
-  return (
-    <thead
-      data-slot="table-header"
-      className={cn('bg-muted [&_tr]:border-b [&_tr]:border-border', className)}
-      {...props}
-    />
-  )
+  return <thead data-slot="table-header" className={className} {...props} />
 }
 
 function TableBody({ className, ...props }: React.ComponentProps<'tbody'>) {
@@ -74,7 +68,7 @@ function TableFooter({ className, ...props }: React.ComponentProps<'tfoot'>) {
   return (
     <tfoot
       data-slot="table-footer"
-      className={cn('border-t border-border bg-muted font-medium [&>tr]:last:border-b-0', className)}
+      className={cn('bg-v2-surface-muted font-medium [&>tr]:last:border-b-0', className)}
       {...props}
     />
   )
@@ -85,7 +79,10 @@ function TableRow({ className, ...props }: React.ComponentProps<'tr'>) {
     <tr
       data-slot="table-row"
       className={cn(
-        'h-11 border-b border-border transition-colors duration-[var(--motion-fast)] hover:bg-accent data-[state=selected]:bg-selected data-[state=selected]:shadow-[inset_2px_0_0_0_var(--primary)]',
+        'h-12 border-b border-v2-hairline motion-safe:transition-colors motion-safe:duration-[var(--motion-fast)] in-[tbody]:hover:bg-v2-hover',
+        'in-[thead]:h-10 in-[thead]:border-0 in-[thead]:bg-v2-surface-muted in-[thead]:hover:bg-v2-surface-muted in-[thead]:[clip-path:inset(0_round_var(--radius-v2-sm))]',
+        'data-[state=selected]:bg-v2-tint-lavender data-[state=selected]:shadow-[inset_2px_0_0_var(--v2-data-purple)]',
+        'aria-selected:bg-v2-tint-lavender aria-selected:shadow-[inset_2px_0_0_var(--v2-data-purple)]',
         className
       )}
       {...props}
@@ -98,7 +95,7 @@ function TableHead({ className, ...props }: React.ComponentProps<'th'>) {
     <th
       data-slot="table-head"
       className={cn(
-        'h-9 px-4 text-left align-middle text-[11px] font-semibold uppercase tracking-[0.08em] whitespace-nowrap text-muted-foreground [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]',
+        'px-4 text-left align-middle text-xs font-medium whitespace-nowrap text-v2-text-muted first:rounded-l-v2-sm last:rounded-r-v2-sm [&>[role=checkbox]]:translate-y-[2px]',
         className
       )}
       {...props}
@@ -111,7 +108,7 @@ function TableCell({ className, ...props }: React.ComponentProps<'td'>) {
     <td
       data-slot="table-cell"
       className={cn(
-        'px-4 py-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]',
+        'px-4 py-2 align-middle text-sm whitespace-nowrap text-v2-text [&>[role=checkbox]]:translate-y-[2px]',
         className
       )}
       {...props}
@@ -120,9 +117,7 @@ function TableCell({ className, ...props }: React.ComponentProps<'td'>) {
 }
 
 function TableCaption({ className, ...props }: React.ComponentProps<'caption'>) {
-  return (
-    <caption data-slot="table-caption" className={cn('mt-4 text-sm text-muted-foreground', className)} {...props} />
-  )
+  return <caption data-slot="table-caption" className={cn('mt-4 text-xs text-v2-text-muted', className)} {...props} />
 }
 
 export { Table, TableHeader, TableBody, TableFooter, TableHead, TableRow, TableCell, TableCaption }
