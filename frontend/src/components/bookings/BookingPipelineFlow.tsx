@@ -80,7 +80,7 @@ export function BookingPipelineFlow({ counts, selection, onSelect, onClear, clas
 
   return (
     <div
-      className={cn('rounded-md border border-border bg-card p-3 transition-colors', className)}
+      className={cn('rounded-v2-sm border border-v2-hairline bg-v2-surface p-3 transition-colors', className)}
       data-testid="booking-pipeline-flow"
     >
       <div className="flex items-center justify-between gap-3">
@@ -93,7 +93,7 @@ export function BookingPipelineFlow({ counts, selection, onSelect, onClear, clas
           onClick={() => setExpanded((value) => !value)}
         >
           <ChevronDown aria-hidden="true" className={cn('size-4 transition-transform', expanded && 'rotate-180')} />
-          <h2 className="text-sm font-semibold text-foreground">Who Holds Each Booking</h2>
+          <h2 className="text-sm font-semibold text-v2-text">Who Holds Each Booking</h2>
         </Button>
         <div className="flex items-center gap-2">
           <InfoTooltip text="Click A Holder To Filter The Bookings Below." />
@@ -105,7 +105,7 @@ export function BookingPipelineFlow({ counts, selection, onSelect, onClear, clas
                 return (
                   <span
                     key={step.id}
-                    className="inline-flex items-center gap-1 text-xs tabular-nums text-muted-foreground"
+                    className="inline-flex items-center gap-1 text-xs tabular-nums text-v2-text-muted"
                     aria-label={`${step.title}: ${count}`}
                   >
                     <Icon className="size-3.5" aria-hidden="true" />
@@ -154,34 +154,34 @@ export function BookingPipelineFlow({ counts, selection, onSelect, onClear, clas
                 aria-label={`Filter by ${step.title}: ${totalCount} bookings${stalledCount > 0 ? `, ${stalledCount} stalled` : ''}`}
                 onClick={() => handleCardClick(step.id)}
                 className={cn(
-                  'group relative flex h-auto flex-1 flex-col items-stretch justify-between rounded-md border p-3.5 sm:p-4 text-left whitespace-normal font-normal cursor-pointer transition-colors',
+                  'group relative flex h-auto flex-1 flex-col items-stretch justify-between rounded-v2-sm border p-3.5 sm:p-4 text-left whitespace-normal font-normal cursor-pointer transition-colors',
                   isSelected
-                    ? 'border-primary bg-accent ring-2 ring-primary ring-offset-2 ring-offset-background'
-                    : 'border-border bg-card hover:bg-accent hover:border-foreground/25'
+                    ? 'border-v2-text bg-v2-hover ring-2 ring-v2-focus ring-offset-2 ring-offset-v2-surface'
+                    : 'border-v2-hairline bg-v2-surface hover:bg-v2-hover hover:border-v2-strong'
                 )}
               >
                 {/* Top Row: Icon & Title */}
                 <div className="flex items-center gap-2">
                   <div
                     className={cn(
-                      'flex size-7 items-center justify-center rounded-md border transition-colors',
+                      'flex size-7 items-center justify-center rounded-v2-sm border transition-colors',
                       isSelected
-                        ? 'border-primary bg-primary text-primary-foreground'
-                        : 'border-border bg-muted text-muted-foreground group-hover:text-foreground'
+                        ? 'border-v2-text bg-v2-primary text-v2-on-primary'
+                        : 'border-v2-hairline bg-v2-surface-muted text-v2-text-muted group-hover:text-v2-text'
                     )}
                   >
                     <Icon className="size-4" aria-hidden="true" />
                   </div>
-                  <span className="block text-xs font-semibold leading-tight text-foreground">{step.title}</span>
+                  <span className="block text-xs font-semibold leading-tight text-v2-text">{step.title}</span>
                 </div>
 
                 {/* Middle: Big Figure and Label */}
                 <div className="my-3">
                   <div className="flex items-baseline gap-2">
-                    <p className="text-3xl sm:text-4xl font-semibold tracking-[-0.03em] text-foreground tabular-nums">
+                    <p className="text-3xl sm:text-4xl font-semibold tracking-[-0.03em] text-v2-text tabular-nums">
                       {totalCount}
                     </p>
-                    <span className="text-xs text-muted-foreground font-medium">{isSpa ? 'signed' : 'bookings'}</span>
+                    <span className="text-xs text-v2-text-muted font-medium">{isSpa ? 'signed' : 'bookings'}</span>
                   </div>
 
                   {/* Stall indicator, or nothing on the signed step: its count
@@ -190,12 +190,12 @@ export function BookingPipelineFlow({ counts, selection, onSelect, onClear, clas
                   {isSpa ? null : (
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
                       {stalledCount > 0 ? (
-                        <span className="inline-flex items-center gap-1 rounded-sm bg-status-danger-bg px-2 py-0.5 text-[11px] font-medium text-status-danger-fg border border-status-danger/25">
+                        <span className="inline-flex items-center gap-1 rounded-v2-xs bg-v2-danger-bg px-2 py-0.5 text-[11px] font-medium text-v2-danger-fg border border-v2-danger-fg/25">
                           <AlertTriangle className="size-3 shrink-0" />
                           {stalledCount} Stalled
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 rounded-sm bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                        <span className="inline-flex items-center gap-1 rounded-v2-xs bg-v2-surface-muted px-2 py-0.5 text-[11px] font-medium text-v2-text-muted">
                           0 Stalled
                         </span>
                       )}

@@ -38,6 +38,7 @@ export function Segmented<T extends string | null>({
   return (
     <div
       role="group"
+      data-tour={label === 'Chart view' ? 'sales-chart-view' : undefined}
       aria-label={label}
       className={cn(
         'inline-flex shrink-0 items-center p-0.5',

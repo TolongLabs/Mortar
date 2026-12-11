@@ -50,6 +50,7 @@ export function NotificationPopover() {
       <PopoverTrigger asChild>
         <button
           type="button"
+          data-tour="notifications"
           aria-label="Notifications"
           className="relative flex size-9 shrink-0 items-center justify-center rounded-full text-v2-text-secondary outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover hover:text-v2-text focus-visible:ring-2 focus-visible:ring-v2-focus active:scale-[0.98] motion-reduce:active:scale-100"
         >

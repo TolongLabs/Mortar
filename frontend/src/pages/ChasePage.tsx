@@ -525,7 +525,7 @@ function AdminToday({ all }: { all: boolean }) {
                 detail={queueDetail}
                 info="Missed SPA appointments first, then updates awaiting review, then longest without an update, booking value and age."
               >
-                <Filters>
+                <Filters tour="all-actions-filters">
                   <FilterSelect
                     label="Risk"
                     ariaLabel="Filter by risk"
@@ -570,6 +570,7 @@ function AdminToday({ all }: { all: boolean }) {
               ) : (
                 <Worklist
                   label="Recommended actions"
+                  tour="all-actions-list"
                   selection={{
                     allSelected: allPageSelected,
                     someSelected: somePageSelected,
@@ -908,7 +909,7 @@ function ManagerToday({ all }: { all: boolean }) {
                 detail={`${decisions.length} ${decisions.length === 1 ? 'Case Needs' : 'Cases Need'} A Follow-Up`}
                 info="Cases beyond their expected wait, in the existing priority order."
               >
-                <Filters>
+                <Filters tour="all-actions-filters">
                   <FilterSelect
                     label="Risk"
                     ariaLabel="Filter by risk"
@@ -953,6 +954,7 @@ function ManagerToday({ all }: { all: boolean }) {
               ) : (
                 <Worklist
                   label="Decisions for you"
+                  tour="all-actions-list"
                   selection={{
                     allSelected: allPageSelected,
                     someSelected: somePageSelected,
@@ -1127,8 +1129,12 @@ function TodayLayout({
 }
 
 /** The Risk and Desk selects, side by side, a row of their own on phones. */
-function Filters({ children }: { children: ReactNode }) {
-  return <div className="grid grid-cols-2 gap-2 max-sm:w-full sm:flex">{children}</div>
+function Filters({ children, tour }: { children: ReactNode; tour?: string }) {
+  return (
+    <div data-tour={tour} className="grid grid-cols-2 gap-2 max-sm:w-full sm:flex">
+      {children}
+    </div>
+  )
 }
 
 function FilterSelect({
