@@ -384,7 +384,11 @@ export async function runTool(name: string, args: ToolInput, profile: StaffProfi
       const order = wantStalled ? 'longest without an update first' : 'largest value first'
       const lines = [`${hits.length} booking(s) match. Here are up to ${ordered.length} of them, ${order}.`]
       if (leftOut > 0) {
-        lines.push(`A narrower filter can show the ${leftOut} matching booking${leftOut === 1 ? '' : 's'} left out.`)
+        const how =
+          ordered.length < RESULT_LIMIT
+            ? `A higher limit (up to ${RESULT_LIMIT}) or a narrower filter`
+            : 'A narrower filter'
+        lines.push(`${how} can show the ${leftOut} matching booking${leftOut === 1 ? '' : 's'} left out.`)
       }
       return [...lines, ...ordered.map((c) => bookingLine(c.bookingId, c, snapshot))].join('\n')
     }

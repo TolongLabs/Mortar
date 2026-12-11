@@ -35,11 +35,11 @@ Booking-scoped endpoints evaluate `canAccessBooking` (`packages/core/src/profile
 
 ### Assistant
 
-| Method | Path                    | Who may call              | Request                                                        | Response                                                                                                                                                                |
-| ------ | ----------------------- | ------------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST` | `/api/assistant`        | Signed-in user            | `{ question, persona?, bookingId?, history?, image? }`         | `{ answer, citations }`                                                                                                                                                 |
-| `POST` | `/api/assistant/stream` | Signed-in user            | Same assistant request                                         | `text/event-stream` SSE progress/answers                                                                                                                                |
-| `POST` | `/api/mcp`              | Bearer `MORTAR_MCP_TOKEN` | MCP JSON-RPC over Streamable HTTP (`tools/list`, `tools/call`) | The assistant's five read-only tools, as `MORTAR_MCP_PROFILE`; `403` for a browser `Origin` from another host, `413` over 64 KiB, `429` past the assistant's rate limit |
+| Method | Path                    | Who may call              | Request                                                        | Response                                                                                                                                                                                          |
+| ------ | ----------------------- | ------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST` | `/api/assistant`        | Signed-in user            | `{ question, persona?, bookingId?, history?, image? }`         | `{ answer, citations }`                                                                                                                                                                           |
+| `POST` | `/api/assistant/stream` | Signed-in user            | Same assistant request                                         | `text/event-stream` SSE progress/answers                                                                                                                                                          |
+| `POST` | `/api/mcp`              | Bearer `MORTAR_MCP_TOKEN` | MCP JSON-RPC over Streamable HTTP (`tools/list`, `tools/call`) | The assistant's five read-only tools, as `MORTAR_MCP_PROFILE`; `403` for a browser `Origin` from another host, `413` over 64 KiB, `429` past the assistant's rate limit, counted per `tools/call` |
 
 ### Cases, messages, events, applications, and tasks
 
