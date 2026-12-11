@@ -30,7 +30,7 @@ export function ApplicationsCard({ applications, summary }: { applications: Loan
       <CardContent className="flex flex-col gap-3 p-4 md:p-6">
         <h2 className="text-base font-semibold leading-6 tracking-[-0.01em]">Bank Applications</h2>
         {applications.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No Applications Yet.</p>
+          <p className="text-sm text-v2-text-muted">No Applications Yet.</p>
         ) : (
           <ul className="flex flex-col gap-2.5">
             {ordered.map((app) => {
@@ -43,7 +43,7 @@ export function ApplicationsCard({ applications, summary }: { applications: Loan
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">{app.bank}</p>
-                      <p className="truncate text-[13px] text-muted-foreground">{app.banker}</p>
+                      <p className="truncate text-[13px] text-v2-text-muted">{app.banker}</p>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
                       {wait !== null && (
@@ -55,11 +55,11 @@ export function ApplicationsCard({ applications, summary }: { applications: Loan
                     </div>
                   </div>
                   {docs.length > 0 && (
-                    <p className="text-[13px] text-muted-foreground">
+                    <p className="text-[13px] text-v2-text-secondary">
                       Open: {docs.map((d) => DOCUMENT_LABELS[d]).join(', ')}
                     </p>
                   )}
-                  {facts?.note && <p className="text-[13px] text-muted-foreground">Note: {facts.note}</p>}
+                  {facts?.note && <p className="text-[13px] text-v2-text-secondary">Note: {facts.note}</p>}
                 </li>
               )
             })}

@@ -75,23 +75,23 @@ export function DocumentsList({
           </Button>
         </div>
         {failed ? (
-          <p className="text-[13px] text-status-danger-fg">Could not load the list. Refresh to try again.</p>
+          <p className="text-[13px] text-v2-danger-fg">Could not load the list. Refresh to try again.</p>
         ) : documents === null ? (
-          <p className="text-[13px] text-muted-foreground">Loading…</p>
+          <p className="text-[13px] text-v2-text-muted">Loading…</p>
         ) : documents.length === 0 ? (
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-[13px] text-v2-text-secondary">
             No Documents Yet. Upload one and Mortar will file it here.
           </p>
         ) : (
-          <ul className="divide-y divide-border">
-            {undoError ? <li className="py-2 text-[13px] text-status-danger-fg">{undoError}</li> : null}
+          <ul className="divide-y divide-v2-hairline">
+            {undoError ? <li className="py-2 text-[13px] text-v2-danger-fg">{undoError}</li> : null}
             {documents.map((doc) => (
               <li key={doc.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5">
                 <span className="min-w-0 flex-1 basis-48 truncate text-sm font-medium">{doc.fileName}</span>
-                <span className="w-40 text-[13px] text-muted-foreground">
+                <span className="w-40 text-[13px] text-v2-text-muted">
                   {doc.docType ? (DOC_TYPE_LABELS[doc.docType] ?? 'Document') : 'Document'}
                 </span>
-                <span className="w-40 text-[13px] text-muted-foreground tabular-nums">{addedBy(doc)}</span>
+                <span className="w-40 text-[13px] text-v2-text-muted tabular-nums">{addedBy(doc)}</span>
                 {undoOpen(doc) ? (
                   <Button
                     type="button"
@@ -121,7 +121,7 @@ export function DocumentsList({
                       href={documentFileUrl(doc.id)}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-sm font-medium text-link hover:underline"
+                      className="text-sm font-medium text-v2-link hover:underline"
                     >
                       Open
                     </a>
