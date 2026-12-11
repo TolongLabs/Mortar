@@ -152,7 +152,101 @@ export const BEATS = [
   }
 ]
 
-const ROUTES = [['/chase'], ['/bookings/BK-9001'], ['/legal', '/bookings/BK-9006'], ['/sales-chart'], ['/forecast']]
+const visible = (locator) => locator.waitFor({ state: 'visible' })
+const button = (scope, name) => scope.getByRole('button', { name, exact: true })
+const timeline = (page) => page.getByRole('list', { name: 'Timeline', exact: true })
+
+async function checkChaseScreen(page, { base }) {
+  await visible(page.getByRole('heading', { level: 1, name: 'Overview', exact: true }))
+  await visible(page.getByRole('heading', { name: 'My Queue', exact: true }))
+  await page.keyboard.press('/')
+
+  const search = page.getByRole('dialog', { name: 'Find A Booking', exact: true })
+  const name = /^(?:Search|Unit, booking ID or buyer)$/
+  await search.getByRole('searchbox', { name }).or(search.getByRole('textbox', { name })).fill('A-12-03')
+  await search.getByRole('button', { name: /\b(?:BK-9001|A-12-03)\b/ }).click()
+  await page.waitForURL(`${base}/bookings/${SALES_BOOKING}`)
+}
+
+async function checkPayslipScreen(page, { mode }) {
+  await button(page, 'Add Update').click()
+  try {
+    await visible(page.getByRole('menuitem', { name: 'Paste A Message', exact: true }))
+  } finally {
+    await page.keyboard.press('Escape')
+  }
+
+  const entries = timeline(page)
+  await visible(entries)
+  if (mode === 'check') {
+    await button(entries, 'Review Reading').click()
+    for (const action of ['Confirm', 'Dispute', 'Dismiss']) {
+      await visible(button(entries, action))
+    }
+    requireThat((await entries.innerText()).includes('Updates Apex Bank'), 'expected Updates Apex Bank in Timeline')
+    return
+  }
+
+  const expected = new Set(['Documents Requested', 'Documents Received'])
+  for (const row of await entries.getByRole('listitem').all()) {
+    const text = await row.innerText()
+    for (const kind of expected) {
+      if (!text.includes(`${kind} · Apex Bank · Payslip`)) continue
+      requireThat((await button(row, 'Confirm').count()) === 0, `unexpected Confirm for confirmed ${kind}`)
+      expected.delete(kind)
+    }
+  }
+  requireThat(expected.size === 0, `missing confirmed payslip updates in Timeline: ${[...expected].join(', ')}`)
+}
+
+async function checkLegalQueueScreen(page, { mode }) {
+  if (mode === 'check') {
+    await visible(page.getByRole('row', { name: `Open Booking ${LEGAL_BOOKING}`, exact: true }))
+  }
+}
+
+async function checkAppointmentScreen(page, { mode }) {
+  const entries = timeline(page)
+  await visible(entries)
+  const solicitorMessage = 'We have scheduled the SPA execution appointment'
+  const text = await entries.innerText()
+  requireThat(text.includes(solicitorMessage), 'expected the solicitor’s message in Timeline')
+  if (mode === 'check') {
+    await button(entries, 'Review Reading').click()
+    const quote = entries.getByRole('blockquote')
+    await visible(quote)
+    requireThat(
+      (await quote.innerText()).includes(solicitorMessage),
+      'expected the reading for the solicitor’s message'
+    )
+    await visible(button(entries, 'Confirm'))
+  } else {
+    requireThat(/25 Sep(tember)? 2026/.test(text), 'expected the appointment date 25 Sep 2026 in Timeline')
+    requireThat(text.includes('SPA Appointment Set'), 'expected the confirmed SPA appointment update in Timeline')
+  }
+}
+
+async function checkSalesChartScreen(page) {
+  const view = page.getByRole('group', { name: 'Chart view', exact: true })
+  await visible(button(view, 'Building'))
+  await button(view, 'Grid').click()
+  await visible(page.getByRole('button', { name: /^A-23A-02,/ }))
+}
+
+async function checkForecastScreen(page) {
+  await visible(button(page, 'Copy Weekly Summary'))
+}
+
+const ROUTES = [
+  [['/chase', checkChaseScreen]],
+  [['/bookings/BK-9001', checkPayslipScreen]],
+  [
+    ['/legal', checkLegalQueueScreen],
+    ['/bookings/BK-9006', checkAppointmentScreen]
+  ],
+  [['/sales-chart', checkSalesChartScreen]],
+  [['/forecast', checkForecastScreen]]
+]
 
 export function parseArgs(args) {
   const [address, flag] = args
@@ -193,7 +287,7 @@ async function prepareBrowser(page, base, mode) {
     })
   }
 
-  const profiles = Object.fromEntries(ROUTES.flatMap((routes, i) => routes.map((path) => [path, BEATS[i].profile])))
+  const profiles = Object.fromEntries(ROUTES.flatMap((routes, i) => routes.map(([path]) => [path, BEATS[i].profile])))
   await page.addInitScript(
     ({ origin, profiles }) => {
       const { location, localStorage } = globalThis
@@ -205,7 +299,7 @@ async function prepareBrowser(page, base, mode) {
   )
 }
 
-async function checkRoutes(page, base, paths, cookie) {
+async function checkRoutes(page, base, routes, cookie, mode) {
   const separator = cookie.indexOf('=')
   try {
     await page.context().addCookies([
@@ -222,7 +316,7 @@ async function checkRoutes(page, base, paths, cookie) {
     throw new Error('could not set the browser demo session')
   }
 
-  for (const path of paths) {
+  for (const [path, checkScreen] of routes) {
     const url = `${base}${path}`
     const response = await page.goto(url, { waitUntil: 'networkidle' })
     requireThat(response?.ok(), `${path} did not load successfully`)
@@ -233,6 +327,7 @@ async function checkRoutes(page, base, paths, cookie) {
       throw new Error(`${path} has no visible main landmark`)
     }
     requireThat((await page.getByRole('alert', { includeHidden: true }).count()) === 0, `${path} has an alert`)
+    await checkScreen(page, { base, mode })
   }
 }
 
@@ -297,7 +392,7 @@ export async function runSmoke({ base, mode, fetchImpl = fetch, page, log = cons
       }
       if (page) {
         if (i === 0) await prepareBrowser(page, base, mode)
-        await checkRoutes(page, base, ROUTES[i], session.cookie)
+        await checkRoutes(page, base, ROUTES[i], session.cookie, mode)
       }
     }
     failedBeat = null

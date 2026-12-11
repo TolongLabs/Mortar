@@ -127,15 +127,109 @@ function fakeServer({ snapshot = seed(), noProposal = false, refuseDelete = fals
   }
 }
 
-function fakePage({ alertOn } = {}) {
+function fakePage({ alertOn, missing, mode = 'check', snapshot = seed, staleConfirm = false } = {}) {
   const visits = []
+  const lookups = []
+  const clicks = []
+  const solicitorMessage = 'We have scheduled the SPA execution appointment for 25 September 2026.'
   let cookies
   let initScript
   let initArg
   let current
   let guard
+  let openMenu
+  let openSearch
+  let searchQuery
+  let openReading
+  let grid
+
+  function lookup(role, { name, level } = {}) {
+    const path = current.pathname
+    lookups.push({ path, role, name })
+    const { events } = snapshot()
+    const hasPending = events.some(({ bookingId, status }) => path.endsWith(bookingId) && status === 'provisional')
+    const findMatch = () =>
+      [
+        ['main'],
+        ['alert', undefined, path === alertOn],
+        ['heading', 'Overview', path === '/chase', 1],
+        ['heading', 'My Queue', path === '/chase', 2],
+        ['dialog', 'Find A Booking', openSearch],
+        ['searchbox', 'Search', openSearch],
+        ['button', 'A-12-03 Raymond Tan Wei Hong BK-9001', openSearch && searchQuery === 'A-12-03'],
+        ['button', 'Add Update', path === '/bookings/BK-9001'],
+        ['menuitem', 'Paste A Message', openMenu],
+        ['list', 'Timeline', path.startsWith('/bookings/')],
+        ['button', 'Review Reading', hasPending],
+        ['button', 'Confirm', (hasPending && openReading) || staleConfirm],
+        ['button', 'Dispute', hasPending && openReading],
+        ['button', 'Dismiss', hasPending && openReading],
+        ['blockquote', undefined, openReading && path === '/bookings/BK-9006'],
+        ['row', 'Open Booking BK-9006', path === '/legal'],
+        ['group', 'Chart view', path === '/sales-chart'],
+        ['button', 'Building', path === '/sales-chart'],
+        ['button', 'Grid', path === '/sales-chart'],
+        ['button', 'A-23A-02, Booked', grid],
+        ['button', 'Copy Weekly Summary', path === '/forecast']
+      ].find(
+        ([candidateRole, label, shown = true, headingLevel]) =>
+          shown &&
+          candidateRole === role &&
+          (level === undefined || level === headingLevel) &&
+          (missing === undefined || label !== missing) &&
+          (name instanceof RegExp ? name.test(label) : name === label)
+      )
+    const waitFor = async () => assert.ok(findMatch(), `missing ${role} ${name ?? ''} on ${path}`)
+    const locator = {
+      first: () => locator,
+      waitFor,
+      count: async () => Number(Boolean(findMatch())),
+      getByRole: lookup,
+      or: (other) => ({ fill: (value) => (findMatch() ? locator : other).fill(value) }),
+      async fill(value) {
+        await waitFor()
+        assert.equal(role, 'searchbox')
+        searchQuery = value
+      },
+      async innerText() {
+        await waitFor()
+        if (path === '/bookings/BK-9001') return openReading ? 'Updates Apex Bank' : ''
+        return events.some(({ kind, status }) => kind === 'spa_appointment_set' && status === 'confirmed')
+          ? `${solicitorMessage}\nSPA Appointment Set`
+          : solicitorMessage
+      },
+      async all() {
+        assert.equal(role, 'listitem')
+        return events
+          .filter(({ bookingId, status }) => path.endsWith(bookingId) && status === 'confirmed')
+          .map(({ kind }) => ({
+            innerText: async () =>
+              `${kind === 'documents_requested' ? 'Documents Requested' : 'Documents Received'} · Apex Bank · Payslip`,
+            getByRole: lookup
+          }))
+      },
+      async click() {
+        const match = findMatch()
+        clicks.push(match?.[1] ?? name)
+        await waitFor()
+        const [, label] = match
+        if (label === 'A-12-03 Raymond Tan Wei Hong BK-9001') {
+          current = new URL('/bookings/BK-9001', base)
+          openSearch = false
+          if (mode === 'check') assert.equal(guard('GET', current.href), true)
+        }
+        if (label === 'Add Update') openMenu = true
+        if (label === 'Review Reading') openReading = true
+        if (label === 'Grid') grid = true
+      }
+    }
+    return locator
+  }
+
   return {
     visits,
+    lookups,
+    clicks,
     async route(pattern, handler) {
       assert.equal(pattern, '**/*')
       guard = (method, url) =>
@@ -156,6 +250,8 @@ function fakePage({ alertOn } = {}) {
     }),
     async goto(url) {
       current = new URL(url)
+      openMenu = openSearch = openReading = grid = false
+      searchQuery = ''
       const storage = new Map()
       runInNewContext(`(${initScript})(arg)`, {
         arg: initArg,
@@ -167,18 +263,29 @@ function fakePage({ alertOn } = {}) {
       assert.deepEqual(cookies, [
         { name: 'mortar_session', value: `signed-${profile}`, url: base, httpOnly: true, sameSite: 'Lax', secure: true }
       ])
-      assert.equal(guard('GET', url), true)
-      assert.equal(guard('POST', `${base}/api/session`), true)
-      assert.equal(guard('POST', `${base}/api/messages`), false)
-      assert.equal(guard('DELETE', `${base}/api/session`), false)
+      if (mode === 'check') {
+        assert.equal(guard('GET', url), true)
+        assert.equal(guard('POST', `${base}/api/session`), true)
+        assert.equal(guard('POST', `${base}/api/messages`), false)
+        assert.equal(guard('DELETE', `${base}/api/session`), false)
+      }
       visits.push([current.pathname, profile])
       return { ok: () => true }
     },
     url: () => current.href,
-    getByRole(role) {
-      if (role === 'main') return { first: () => ({ waitFor: async () => {} }) }
-      assert.equal(role, 'alert')
-      return { count: async () => Number(current.pathname === alertOn) }
+    waitForURL: async (url) => assert.equal(current.href, url),
+    getByRole: lookup,
+    keyboard: {
+      async press(key) {
+        if (key === '/') {
+          assert.equal(current.pathname, '/chase')
+          openSearch = true
+          return
+        }
+        assert.equal(key, 'Escape')
+        assert.equal(openMenu, true)
+        openMenu = false
+      }
     }
   }
 }
@@ -204,6 +311,40 @@ test('--check visits five beats with only sign-in and GET requests', async () =>
     ['/forecast', 'manager']
   ])
   assert.deepEqual(server.snapshot(), seed())
+})
+
+for (const [failedBeat, role, missing] of [
+  ['Beat 1 (Chase)', 'button', 'A-12-03 Raymond Tan Wei Hong BK-9001'],
+  ['Beat 2 (Payslip request and receipt)', 'menuitem', 'Paste A Message'],
+  ['Beat 3 (SPA appointment)', 'row', 'Open Booking BK-9006'],
+  ['Beat 4 (Sales chart)', 'button', 'A-23A-02, Booked'],
+  ['Beat 5 (Forecast)', 'button', 'Copy Weekly Summary']
+]) {
+  test(`--check fails ${failedBeat} when ${missing} is missing`, async () => {
+    const server = fakeServer()
+    const page = fakePage({ missing })
+    const result = await runSmoke({ base, mode: 'check', fetchImpl: server.fetchImpl, page })
+    assert.equal(result.ok, false)
+    assert.equal(result.failedBeat, failedBeat)
+    assert.match(result.reason, new RegExp(`missing ${role}`))
+    assert.ok(
+      page.lookups.some(
+        (lookup) =>
+          lookup.role === role && (lookup.name instanceof RegExp ? lookup.name.test(missing) : lookup.name === missing)
+      )
+    )
+    assert.deepEqual(server.writes(), [])
+  })
+}
+
+test('--check never clicks write controls or Copy Weekly Summary', async () => {
+  const server = fakeServer()
+  const page = fakePage()
+  const result = await runSmoke({ base, mode: 'check', fetchImpl: server.fetchImpl, page })
+  assert.equal(result.ok, true)
+  for (const label of ['Confirm', 'Dismiss', 'Dispute', 'Add Message', 'Copy Weekly Summary']) {
+    assert.ok(!page.clicks.includes(label), `clicked ${label}`)
+  }
 })
 
 test('--check names beat 2 when the payslip request is already confirmed', async () => {
@@ -259,6 +400,22 @@ test('--full resets, confirms the three proposals, and restores the seed', async
       [deleteDemo, 'manager', undefined],
       [addDemo, 'manager', undefined]
     ]
+  )
+  assert.deepEqual(server.snapshot(), seed())
+})
+
+test('--full checks the confirmed payslip rows after its writes and resets after a screen failure', async () => {
+  const server = fakeServer()
+  const page = fakePage({ mode: 'full', snapshot: server.snapshot, staleConfirm: true })
+  const result = await runSmoke({ base, mode: 'full', fetchImpl: server.fetchImpl, page })
+  assert.deepEqual(result, {
+    ok: false,
+    failedBeat: 'Beat 2 (Payslip request and receipt)',
+    reason: 'unexpected Confirm for confirmed Documents Requested'
+  })
+  assert.deepEqual(
+    server.writes().map(({ path }) => path),
+    [deleteDemo, addDemo, requestReview, '/api/messages', receiptReview, deleteDemo, addDemo]
   )
   assert.deepEqual(server.snapshot(), seed())
 })
