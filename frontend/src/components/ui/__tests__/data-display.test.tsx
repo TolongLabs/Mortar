@@ -5,7 +5,7 @@ import paginationSource from '../Pagination.tsx?raw'
 import sortHeaderSource from '../SortHeader.tsx?raw'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../table'
 import tableSource from '../table.tsx?raw'
-import { Tabs, TabsList, TabsTrigger } from '../tabs'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '../tabs'
 import tabsSource from '../tabs.tsx?raw'
 
 it('uses v2 styles for table headers, body rows and either selected state', () => {
@@ -89,4 +89,19 @@ it.each([
 ])('%s uses no v1 tokens', (_, source) => {
   const classes = source.split(/[\s'"`]+/)
   expect(classes.filter((name) => v1Tokens.some((token) => name === token || name.endsWith(`:${token}`)))).toEqual([])
+})
+
+it('gives a tab panel its own keyboard focus ring, which the base-layer rule cannot draw past outline-none', () => {
+  render(
+    <Tabs defaultValue="one">
+      <TabsList>
+        <TabsTrigger value="one">One</TabsTrigger>
+      </TabsList>
+      <TabsContent value="one">Panel</TabsContent>
+    </Tabs>
+  )
+  const panel = screen.getByRole('tabpanel')
+  for (const ring of ['focus-visible:outline-2', 'focus-visible:outline-solid', 'focus-visible:outline-v2-focus']) {
+    expect(panel.className).toContain(ring)
+  }
 })

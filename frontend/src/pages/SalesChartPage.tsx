@@ -660,7 +660,7 @@ export function SalesChartPage() {
                       <li key={state}>
                         <Button
                           type="button"
-                          variant="chip"
+                          variant="segment"
                           aria-pressed={active}
                           onClick={() => setState(active ? null : state)}
                           className={cn(
