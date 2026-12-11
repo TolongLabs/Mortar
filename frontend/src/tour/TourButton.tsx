@@ -3,8 +3,6 @@ import { CircleHelp } from 'lucide-react'
 import { useTour } from './TourProvider'
 import { PERSONAS, usePersona } from '@/lib/persona'
 import { Button } from '@/components/ui/button'
-import { SMALL_SECONDARY } from '@/components/v2/Card'
-import { cn } from '@/lib/utils'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
   Dialog,
@@ -27,16 +25,13 @@ export function TourButton() {
       <DialogTrigger asChild>
         <Button
           type="button"
-          variant={null}
+          variant="raised"
           size="icon"
           aria-label="Take A Guided Tour"
           data-tour-button=""
           onClick={() => setSelected(persona)}
           // Above every overlay, menu, panel and toast (react-hot-toast sits at 9999), pinned to the window's corner.
-          className={cn(
-            SMALL_SECONDARY,
-            'fixed right-4 bottom-4 z-[10000] size-9 rounded-v2-md px-0 shadow-v2-raised lg:right-8 lg:bottom-8'
-          )}
+          className="fixed right-4 bottom-4 z-[10000] rounded-v2-md lg:right-8 lg:bottom-8"
         >
           <CircleHelp aria-hidden="true" className="size-4" />
         </Button>
@@ -64,7 +59,7 @@ export function TourButton() {
           </SelectContent>
         </Select>
         <DialogFooter>
-          <Button type="button" variant={null} size={null} className={SMALL_SECONDARY} onClick={() => setOpen(false)}>
+          <Button type="button" variant="secondary" size="sm" onClick={() => setOpen(false)}>
             Not Now
           </Button>
           <Button

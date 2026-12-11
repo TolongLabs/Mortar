@@ -16,7 +16,7 @@ import { DEFAULT_PROJECT_SETTINGS, forecast, type ChartUnit, type UnitState } fr
 import { useCases, useSnapshot } from '@/lib/data'
 import { usePersona } from '@/lib/persona'
 import { cn } from '@/lib/utils'
-import { CARD, SMALL_GHOST, StatusPill, WidgetCard } from '@/components/v2/Card'
+import { CARD, StatusPill, WidgetCard } from '@/components/v2/Card'
 import { HeroCard } from '@/components/v2/HeroCard'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import {
@@ -690,14 +690,16 @@ export function SalesChartPage() {
               >
                 <header className="flex items-center justify-between gap-2">
                   <h2 className="text-[17px] leading-6 font-medium">Selected Unit</h2>
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="icon"
                     aria-label="Close"
-                    className={cn(SMALL_GHOST, 'size-9 shrink-0 p-0')}
+                    className="shrink-0"
                     onClick={closeCard}
                   >
-                    <X aria-hidden="true" className="size-5" />
-                  </button>
+                    <X aria-hidden="true" />
+                  </Button>
                 </header>
                 {unitCard}
                 {lit !== null && (
