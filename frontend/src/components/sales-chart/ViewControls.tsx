@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { CircleHelp, Maximize2, Minimize2, Minus, Plus, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
@@ -106,6 +107,12 @@ export function ChartActions({
   inToolbar?: boolean
   children: ReactNode
 }) {
+  const [helpOpen, setHelpOpen] = useState(false)
+  const helpButton = (
+    <button type="button" aria-label="Sales Chart Help" className={cn(ROUND_CONTROL, expanded && 'size-[38px]')}>
+      <CircleHelp aria-hidden="true" className={expanded ? 'size-5' : 'size-4'} />
+    </button>
+  )
   return (
     <div
       className={cn(
@@ -114,20 +121,27 @@ export function ChartActions({
         expanded && !inToolbar && 'top-6 right-[calc(var(--sales-drawer)+1.5rem)]'
       )}
     >
-      <Popover>
-        <PopoverTrigger asChild>
-          <button type="button" aria-label="Sales Chart Help" className={cn(ROUND_CONTROL, expanded && 'size-[38px]')}>
-            <CircleHelp aria-hidden="true" className={expanded ? 'size-5' : 'size-4'} />
-          </button>
-        </PopoverTrigger>
-        <PopoverContent
-          align="end"
-          aria-label="Sales Chart Help"
-          className="max-h-[65dvh] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-v2-md bg-v2-surface text-v2-text shadow-v2-card motion-reduce:animate-none"
-        >
-          {children}
-        </PopoverContent>
-      </Popover>
+      {expanded ? (
+        <Popover>
+          <PopoverTrigger asChild>{helpButton}</PopoverTrigger>
+          <PopoverContent
+            align="end"
+            aria-label="Sales Chart Help"
+            className="max-h-[65dvh] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-v2-md bg-v2-surface text-v2-text shadow-v2-card motion-reduce:animate-none"
+          >
+            {children}
+          </PopoverContent>
+        </Popover>
+      ) : (
+        <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
+          <DialogTrigger asChild>{helpButton}</DialogTrigger>
+          <DialogContent aria-label="Sales Chart Help">
+            <DialogTitle className="sr-only">Sales Chart Help</DialogTitle>
+            <DialogDescription className="sr-only">Help for the Sales Chart.</DialogDescription>
+            {children}
+          </DialogContent>
+        </Dialog>
+      )}
       {expanded ? (
         <button
           type="button"

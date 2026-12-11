@@ -27,6 +27,7 @@ import type { RenovationPackage } from '@mortar/core/cad'
 import { formatRm } from '@/components/case/format'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Button } from '@/components/ui/button'
+import { BUILDING_OVERLAY_GLASS } from '@/components/sales-chart/ViewControls'
 import { cn } from '@/lib/utils'
 import type { Tier } from './tier'
 import type { TowerCam } from './types'
@@ -1185,7 +1186,7 @@ export function InteriorChrome({
             ref={switchRef}
             role="group"
             aria-label="Interior finish"
-            className={cn('flex shrink-0 gap-0.5 p-1', g ? GLASS : 'rounded-md bg-muted')}
+            className={cn('flex shrink-0 gap-0.5 p-1', g ? BUILDING_OVERLAY_GLASS : 'rounded-full bg-v2-surface-muted')}
           >
             {(['bare', 'renovated'] as const).map((m) => (
               <Button

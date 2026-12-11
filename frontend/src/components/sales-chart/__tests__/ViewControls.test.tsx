@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
 import { ChartActions, ViewControls } from '@/components/sales-chart/ViewControls'
 
@@ -112,6 +112,17 @@ describe('ViewControls', () => {
     expect(document.querySelector('[aria-modal]')).toBeNull()
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(document.body.style.overflow).toBe('')
+  })
+
+  it('opens Sales Chart Help as a dialog when not expanded and Escape returns focus to the Help button', async () => {
+    render(<Harness />)
+    const help = screen.getByRole('button', { name: 'Sales Chart Help' })
+    fireEvent.click(help)
+    const dialog = await screen.findByRole('dialog', { name: 'Sales Chart Help' })
+    expect(within(dialog).getByText('Use The Grid To Move Between Units')).toBeTruthy()
+    fireEvent.keyDown(dialog, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(document.activeElement).toBe(help)
   })
 
   it('uses glass styling and avoids native title tooltips on every button', () => {
