@@ -544,7 +544,7 @@ function AttachPicker({
           )
         : null}
       {kind === 'spa_appointment_set' ? (
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-1.5">
           <Label htmlFor="appointment-date">Appointment Date</Label>
           <DateField id="appointment-date" label="Appointment Date" value={date} onChange={setDate} today={today} />
         </div>

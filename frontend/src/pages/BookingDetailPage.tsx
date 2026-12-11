@@ -46,6 +46,17 @@ export function BookingDetailPage() {
 
   const booking = snapshot?.bookings.find((entry) => entry.id === id)
   const summary = cases.find((entry) => entry.bookingId === id)
+  const shownId = booking && summary ? booking.id : null
+
+  // The case remounts per booking, so a keyboard user who pressed Next or Previous Case loses focus to the page body.
+  // Give it to the new case's heading instead, without scrolling.
+  useEffect(() => {
+    if (!shownId || (document.activeElement && document.activeElement !== document.body)) return
+    const heading = page.current?.querySelector<HTMLElement>('h1')
+    if (!heading) return
+    heading.tabIndex = -1
+    heading.focus({ preventScroll: true })
+  }, [shownId])
   return (
     <div ref={page} className="flex min-h-full flex-col text-v2-text">
       {snapshot && booking && summary ? (

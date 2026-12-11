@@ -129,6 +129,14 @@ describe('BookingDetailPage', () => {
     expect(approval.getAttribute('aria-expanded')).toBe('true')
     expect(screen.getByRole('region', { name: /^Loan Approved/ }).textContent).toContain('Awaiting Decision')
   })
+  it('gives the case heading focus when a case change left focus on the page body', async () => {
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    renderDetail('BK-9002')
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Mohd Hafiz bin Razak' })
+    await waitFor(() => expect(document.activeElement).toBe(heading))
+    expect(heading.tabIndex).toBe(-1)
+  })
+
   it('reveals the stop detail as a drawer card and closes it again', async () => {
     renderDetail('BK-9002')
     const list = await screen.findByRole('list', { name: 'Booking Journey' })

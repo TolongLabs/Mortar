@@ -128,7 +128,7 @@ export function RenovationPackagesCard() {
                   className={`${FIELD} font-v2-mono tabular-nums`}
                 />
               </label>
-              <div className="flex min-w-0 flex-col gap-1">
+              <div className="flex min-w-0 flex-col gap-1.5">
                 <Label className={LABEL} htmlFor={`package-set-${i}`}>
                   Furniture Set
                 </Label>
