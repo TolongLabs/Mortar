@@ -56,6 +56,7 @@ The 10 minutes before the slot, in order. The full day-before and hour-before st
 1.  Open the [Input Card](input-card.md) on the driver's phone or on paper. Copy the buyer's reply to the clipboard.
 1.  Beat 1 opens BK-9001 by searching `A-12-03`: it is not the top row of Nurul's queue, because its next move is Loan Admin's.
 1.  Close every notification. Put the PDF of the deck on the desktop as the backup.
+1.  If beat 6 runs: open the agent client signed in with the manager's token, and have the question ready with "as of the demo date, 18 September 2026" in it. The demo's day counts run from that date, not today.
 
 ## Talk Track
 
@@ -179,9 +180,9 @@ The 10 minutes before the slot, in order. The full day-before and hour-before st
 
 Run this beat only when the agent endpoint (#264) is on the live site and passed the last full rehearsal. Otherwise drop it whole and say nothing about it.
 
-**Driver:** switch to the agent client, signed in with the manager's token. Ask: "Which bookings are stalled, and who owns the next move?"
+**Driver:** switch to the agent client, signed in with the manager's token. Ask: "As of the demo date, 18 September 2026, which bookings are stalled, and who owns the next move?"
 
-**Presenter:** "One more door. An agent can read Mortar too, with the same limits as the person it acts for. It can read. It cannot change a record."
+**Presenter:** "One more door. An agent can read Mortar too, with the same limits as the person it acts for. The demo's clock stands at 18 September 2026, so we ask as of that date. It can read. It cannot change a record."
 
 **Why it works:** agents get the same access rules as people.
 
