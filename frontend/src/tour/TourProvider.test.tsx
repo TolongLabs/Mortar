@@ -30,6 +30,9 @@ function Harness({ missingTargets = false }: { missingTargets?: boolean }) {
       <button type="button" onClick={() => navigate('/forecast')}>
         Leave tour route
       </button>
+      <button type="button" onClick={() => navigate(`${location.pathname}?tab=type`)}>
+        Write page state
+      </button>
       <Routes>
         <Route
           path="*"
@@ -141,6 +144,14 @@ describe('TourProvider', () => {
       expect(screen.queryByRole('navigation', { name: 'Walkthrough Progress', hidden: true })).toBeNull()
     )
     expect(screen.getByTestId('location').textContent).toBe('/forecast')
+  })
+
+  it('keeps going when the page writes its own state to the query', async () => {
+    renderTour()
+    fireEvent.click(screen.getByRole('button', { name: 'Start tour' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Write page state' }))
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toContain('?tab=type'))
+    expect(screen.getByRole('navigation', { name: 'Walkthrough Progress', hidden: true })).toBeTruthy()
   })
 
   it('does not consume tour keys from inputs or dialogs, but advances from the page', () => {
