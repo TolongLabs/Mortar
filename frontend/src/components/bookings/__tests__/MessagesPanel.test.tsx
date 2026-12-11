@@ -190,10 +190,11 @@ describe('MessagesPanel Jev line', () => {
         onChanged={vi.fn(async () => {})}
       />
     )
-    // The line is built from three spans, so match the block that holds them.
-    return [...container.querySelectorAll('p')]
-      .map((p) => p.textContent)
-      .find((t) => t?.startsWith('Mortar AI Suggests:'))!
+    // The suggestion card holds the chip, the reading and the certainty.
+    return [...container.querySelectorAll('span')]
+      .filter((s) => s.textContent === 'Mortar AI Suggests')
+      .map((s) => [...s.parentElement!.children].map((c) => c.textContent))
+      .map(([, reading, reason]) => `Mortar AI Suggests: ${reading} · ${reason}`)[0]!
   }
 
   it('reads the proposal on one line, with the document and who it lands on', () => {

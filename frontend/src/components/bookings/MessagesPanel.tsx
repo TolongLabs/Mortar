@@ -12,7 +12,7 @@
  */
 
 import { useState, type ReactNode } from 'react'
-import { Check } from 'lucide-react'
+import { Check, Sparkles } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { CaseEvent, EventKind, Extraction, ExtractedEvent, LoanApplication, Message, Snapshot } from '@mortar/core'
 import { JEV_REVIEW_THRESHOLD } from '@mortar/core'
@@ -210,13 +210,14 @@ export function ProposalBlock({
   const bank = proposal ? proposalBank(proposal, applications) : undefined
   const askDate = proposal?.kind === 'spa_appointment_set' && proposal.status !== 'confirmed'
   return (
-    <div className="mt-2 rounded-md border border-border bg-muted p-3">
-      <p className="text-sm">
-        <span className="text-muted-foreground">Mortar AI Suggests: </span>
-        <span className="font-medium">{reading.join(' · ')}</span>
-        <span className="text-muted-foreground"> · {certainty(event.confidence)}</span>
-      </p>
-      <div className="mt-1.5 flex flex-wrap items-center gap-2">
+    <div className="mt-2 rounded-v2-md bg-v2-tint-lavender p-4 font-v2-sans">
+      <span className="flex items-center gap-1.5 text-[12px] font-medium leading-4 text-v2-link">
+        <Sparkles aria-hidden="true" className="size-4" />
+        Mortar AI Suggests
+      </span>
+      <p className="mt-3 font-v2-serif text-[15px] leading-[22px] text-v2-text">{reading.join(' · ')}</p>
+      <p className="mt-1 text-[12px] font-medium leading-4 text-v2-text-secondary">{certainty(event.confidence)}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
         <JevTag meta={meta} />
         {needsReview && <StatusPill tone="warning">Needs Review</StatusPill>}
       </div>

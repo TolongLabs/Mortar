@@ -143,7 +143,9 @@ describe('WaitingOnPanel next step', () => {
     )
 
     expect(screen.getByText('Call The Banker')).toBeTruthy()
-    expect(screen.getByText('Mortar AI Suggests: Call The Buyer')).toBeTruthy()
+    expect(screen.getByText('Call The Buyer').closest('.bg-v2-tint-lavender')?.textContent).toContain(
+      'Mortar AI Suggests'
+    )
   })
 
   it('offers no alternative when Jev names the same move as the rule', () => {
