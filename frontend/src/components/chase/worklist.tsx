@@ -257,7 +257,7 @@ export function RowIdentity({
       type="button"
       onClick={onInspect}
       aria-label={`Quick View ${booking.unit}: ${booking.id} · ${booking.buyer.name}`}
-      className="-mx-1 -my-0.5 flex max-w-full flex-col items-start rounded-sm px-1 py-0.5 text-left transition-colors duration-[var(--motion-fast)] hover:bg-accent outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
+      className="-mx-1 -my-0.5 flex max-w-full flex-col items-start rounded-sm px-1 py-0.5 text-left transition-colors duration-[var(--motion-fast)] hover:bg-accent outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
     >
       <span className="flex flex-wrap items-baseline gap-x-2">
         <span className="font-mono text-[13px] font-medium leading-[18px] text-foreground underline decoration-border underline-offset-4">

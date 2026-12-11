@@ -34,7 +34,7 @@ export function TaskCell({ openTask, otherOpen = 0 }: { openTask: Task | null; o
           <button
             type="button"
             aria-label={`Task Open: ${detail}`}
-            className="inline-flex cursor-default rounded-sm p-0.5 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
+            className="inline-flex cursor-default rounded-sm p-0.5 outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
           >
             <StatusPill tone="info">Task Open</StatusPill>
           </button>

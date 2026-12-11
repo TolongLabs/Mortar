@@ -67,12 +67,12 @@ export function DateField({
           type="button"
           id={id}
           aria-label={`${label}, ${value ? formatDate(value) : 'not set'}`}
-          className="flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-card px-3 text-left text-sm transition-colors duration-[var(--motion-fast)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
+          className="v2-body flex h-10 w-full items-center justify-between gap-2 rounded-v2-sm border border-v2-strong bg-v2-surface px-3 text-left text-v2-text outline-none focus-visible:border-v2-focus focus-visible:shadow-[inset_0_0_0_1px_var(--v2-focus)] motion-safe:transition-colors motion-safe:duration-[var(--motion-fast)]"
         >
-          <span className={cn('truncate tabular-nums', !value && 'text-muted-foreground')}>
+          <span className={cn('truncate tabular-nums', !value && 'text-v2-text-muted')}>
             {value ? formatDate(value) : placeholder}
           </span>
-          <CalendarIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          <CalendarIcon aria-hidden="true" className="size-4 shrink-0 text-v2-text-muted" />
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto p-0">

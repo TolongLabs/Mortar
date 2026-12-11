@@ -43,7 +43,7 @@ export function SortHeader<K extends string>({
         onClick={() => onSort(columnKey)}
         className={cn(
           'h-auto gap-1 rounded-v2-xs p-0 font-v2-sans text-xs font-medium hover:bg-transparent hover:text-v2-text [&_svg]:size-3.5',
-          'outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus',
+          'outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-v2-focus',
           active ? 'text-v2-text' : 'text-v2-text-muted',
           className?.includes('text-right') && 'flex-row-reverse'
         )}

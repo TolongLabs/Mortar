@@ -344,7 +344,7 @@ export function LayoutsCard() {
             <button
               type="button"
               onClick={() => choose('site-plan')}
-              className="rounded-v2-sm border border-dashed border-v2-strong p-3 text-left text-[13px] text-v2-text-secondary hover:bg-v2-hover focus-visible:outline-2 focus-visible:outline-v2-focus disabled:text-v2-text-muted"
+              className="rounded-v2-sm border border-dashed border-v2-strong p-3 text-left text-[13px] text-v2-text-secondary hover:bg-v2-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-v2-focus disabled:text-v2-text-muted"
             >
               Choose Site Plan DXF
             </button>

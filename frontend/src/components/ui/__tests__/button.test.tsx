@@ -26,6 +26,8 @@ describe('Button', () => {
     const classes = [...screen.getByRole('button', { name: 'Action' }).classList]
     expect(classes).toContain(style)
     expect(classes).toContain('focus-visible:outline-2')
+    // outline-none sets the outline style to none; without outline-solid the ring never draws.
+    expect(classes).toContain('focus-visible:outline-solid')
     expect(classes).toContain('focus-visible:outline-offset-2')
     expect(classes).toContain('focus-visible:outline-v2-focus')
 
