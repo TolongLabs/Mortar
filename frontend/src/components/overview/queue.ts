@@ -25,6 +25,11 @@ import { daysTitle } from '@/components/chase/worklist'
 import type { V2Tone } from '@/components/v2/Card'
 import { overdueBy, type OverdueCase } from '@/components/manager/managerQueue'
 
+function specificBlocker(reasons: readonly string[]): string | undefined {
+  const headline = headlineBlocker(reasons)
+  return headline && !headline.generic ? headline.text : undefined
+}
+
 export type QueueItem = {
   id: string
   booking: Booking
@@ -70,7 +75,8 @@ export function personalQueue({
     rows.push({
       id: booking.id,
       booking,
-      blocker: headlineBlocker(summary.stallReasons)?.text ?? ballInCourt(summary).waitingFor,
+      // The generic "No Update For N Days" would repeat the status pill, so the row names who holds it instead.
+      blocker: specificBlocker(summary.stallReasons) ?? ballInCourt(summary).waitingFor,
       // Ten days with no update, not a missed due date: "Overdue" is kept for tasks past their due
       // date and the Manager's decisions, which is what Overview's due or overdue figure counts.
       status: overdue
