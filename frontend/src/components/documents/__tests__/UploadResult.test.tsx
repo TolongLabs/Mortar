@@ -102,6 +102,19 @@ const attachButton = () => screen.getByRole('button', { name: /^Attach$/ }) as H
 
 beforeEach(() => vi.clearAllMocks())
 
+it('gives upload result actions a single focus outline', () => {
+  card()
+  const actions = screen.getAllByRole('button')
+  fireEvent.click(screen.getByRole('button', { name: 'Attach To A Booking' }))
+  actions.push(...screen.getAllByRole('button'))
+
+  for (const action of actions) {
+    const classes = action.className.split(/\s+/)
+    expect(classes.filter((name) => name === 'focus-visible:outline-solid')).toHaveLength(1)
+    expect(classes.filter((name) => name.startsWith('focus-visible:ring'))).toHaveLength(0)
+  }
+})
+
 describe('finding 4: Pick Another Booking, then a failed attach', () => {
   it('dismisses once; a retry only links, and Cancel does not return to the dead proposal', async () => {
     api.reviewEvent.mockResolvedValue({})
