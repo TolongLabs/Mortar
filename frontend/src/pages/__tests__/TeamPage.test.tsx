@@ -54,6 +54,12 @@ describe('TeamPage', () => {
     expect(screen.queryByText(/At Risk/)).toBeNull()
     expect(screen.queryByText('Waiting On Them')).toBeNull()
     expect(screen.getByRole('columnheader', { name: 'Person' })).toBeTruthy()
+    expect(
+      screen
+        .getByRole('columnheader', { name: 'Person' })
+        .closest('tr')
+        ?.classList.contains('in-[thead]:bg-v2-surface-muted')
+    ).toBe(true)
     expect(screen.getByRole('columnheader', { name: /Stalled Booking Value/ })).toBeTruthy()
     expect(
       screen.getByText(

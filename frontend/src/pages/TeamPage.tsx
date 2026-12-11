@@ -21,19 +21,17 @@ import { DESK_OF_PERSONA, ProfileAvatar, RoleLabel } from '@/components/people/R
 import { RefreshErrorBanner } from '@/components/ui/RefreshErrorBanner'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { CARD, StatusPill, WidgetCard } from '@/components/v2/Card'
 import { HeroCard } from '@/components/v2/HeroCard'
 import { useCases, useSnapshot } from '@/lib/data'
 import { cn } from '@/lib/utils'
 
 function longestWait(row: TeamRow): string {
-  if (!row.longestWait) return '—'
+  if (!row.longestWait) return '\u2014'
   const { elapsed, unit } = row.longestWait
   return `${elapsed} ${unit === 'working days' ? 'Working Days' : elapsed === 1 ? 'Day' : 'Days'}`
 }
-
-const HEADER = 'px-4 py-3 text-[12px] font-medium leading-4 text-v2-text-muted'
-const CELL = 'px-4 text-[15px] leading-[22px] text-v2-text'
 
 export function TeamPage() {
   const { snapshot, loading, error, refresh } = useSnapshot()
@@ -94,35 +92,30 @@ export function TeamPage() {
               </p>
             </div>
 
-            <div className={cn(CARD, 'overflow-x-auto p-4 sm:p-6')}>
-              <table
-                className="w-full min-w-[820px] border-collapse font-v2-sans text-v2-text"
-                aria-label="Bookings each person follows up"
-              >
-                <thead>
-                  <tr className="border-b border-v2-hairline text-left">
-                    <th scope="col" className={HEADER}>
-                      Person
-                    </th>
+            <div className={cn(CARD, 'p-4 sm:p-6')}>
+              <Table className="min-w-[820px]" aria-label="Bookings each person follows up">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead scope="col">Person</TableHead>
                     {['Stalled', 'Overdue', 'Longest Wait', 'Stalled Booking Value', 'Open Tasks'].map((h) => (
-                      <th key={h} scope="col" className={cn(HEADER, 'text-right')}>
+                      <TableHead key={h} scope="col" className="text-right">
                         {h}
-                      </th>
+                      </TableHead>
                     ))}
-                  </tr>
-                </thead>
-                <tbody>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {team.rows.map((row) => {
                     const to = `/bookings?waitingOn=${encodeURIComponent(row.profileId)}`
                     const desk = DESK_OF_PERSONA[row.persona]
                     return (
-                      <tr
+                      <TableRow
                         key={row.profileId}
                         data-testid={`team-row-${row.profileId}`}
                         onClick={() => navigate(to)}
-                        className="h-[72px] cursor-pointer border-b border-v2-hairline transition-colors duration-[var(--motion-fast)] last:border-b-0 hover:bg-v2-hover motion-reduce:transition-none"
+                        className="cursor-pointer"
                       >
-                        <td className={cn(CELL, 'py-3')}>
+                        <TableCell className="py-0">
                           <span className="flex min-w-0 items-center gap-3">
                             <ProfileAvatar desk={desk} size={36} />
                             <span className="flex min-w-0 flex-col items-start gap-1">
@@ -136,17 +129,17 @@ export function TeamPage() {
                               <RoleLabel desk={desk} />
                             </span>
                           </span>
-                        </td>
-                        <td className={cn(CELL, 'text-right tabular-nums')}>{row.stalled}</td>
-                        <td className={cn(CELL, 'text-right tabular-nums')}>{row.overdue}</td>
-                        <td className={cn(CELL, 'whitespace-nowrap text-right tabular-nums')}>{longestWait(row)}</td>
-                        <td className={cn(CELL, 'text-right tabular-nums')}>{formatRmCompact(row.valueAtRisk)}</td>
-                        <td className={cn(CELL, 'text-right tabular-nums')}>{row.openTasks}</td>
-                      </tr>
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">{row.stalled}</TableCell>
+                        <TableCell className="text-right tabular-nums">{row.overdue}</TableCell>
+                        <TableCell className="text-right tabular-nums">{longestWait(row)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{formatRmCompact(row.valueAtRisk)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{row.openTasks}</TableCell>
+                      </TableRow>
                     )
                   })}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
             {team.unassigned > 0 ? (
               <p className="text-[13px] leading-[18px] text-v2-text-muted">
