@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 
-export const REPORT_CARD = 'rounded-md border border-card-border bg-card shadow-card'
+export const REPORT_CARD = 'rounded-v2-lg bg-v2-surface shadow-v2-card'
 
 export type ReportProps = { title: string; summary: string; insights: ForecastInsights; scope: ReactNode }
 
@@ -24,17 +24,25 @@ export function ReportPane({
   const heading = useId()
 
   return (
-    <section aria-labelledby={heading} className={cn(REPORT_CARD, 'flex min-h-0 min-w-0 flex-col overflow-hidden')}>
+    <section
+      aria-labelledby={heading}
+      className={cn(REPORT_CARD, 'flex min-h-0 min-w-0 flex-col overflow-hidden font-v2-sans text-v2-text')}
+    >
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-6 py-5">
         <div>
-          <h2 id={heading} className="text-base leading-5 font-semibold">
+          <h2 id={heading} className="text-[17px] font-medium leading-6 tracking-[-0.01em]">
             {title}
           </h2>
-          <p className="mt-0.5 text-[13px] leading-[18px] text-muted-foreground">{summary}</p>
+          <p className="mt-0.5 text-[13px] leading-[18px] text-v2-text-secondary">{summary}</p>
         </div>
         <Popover>
           <PopoverTrigger asChild>
-            <Button type="button" size="sm" variant="ghost" className="-mr-2 text-muted-foreground">
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="-mr-2 rounded-v2-sm text-v2-text-secondary outline-hidden hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-v2-focus"
+            >
               <Info aria-hidden="true" />
               How This Is Counted
             </Button>
@@ -42,7 +50,7 @@ export function ReportPane({
           <PopoverContent
             aria-label="How This Is Counted"
             align="end"
-            className="max-h-[min(70vh,var(--radix-popover-content-available-height))] w-[420px] max-w-[calc(100vw-2rem)] space-y-3 overflow-y-auto text-[13px] leading-5 text-muted-foreground"
+            className="max-h-[min(70vh,var(--radix-popover-content-available-height))] w-[420px] max-w-[calc(100vw-2rem)] space-y-3 overflow-y-auto rounded-v2-lg border-v2-hairline bg-v2-surface font-v2-sans text-[13px] leading-5 text-v2-text-secondary shadow-v2-card"
           >
             {method}
           </PopoverContent>
@@ -62,18 +70,18 @@ type Figure = {
 
 export function FigureStrip({ figures }: { figures: readonly [Figure, Figure, Figure, Figure] }) {
   return (
-    <dl className="grid shrink-0 grid-cols-1 border-y border-border min-[360px]:grid-cols-2 sm:grid-cols-4">
+    <dl className="grid shrink-0 grid-cols-1 border-y border-v2-hairline min-[360px]:grid-cols-2 sm:grid-cols-4">
       {figures.map(({ label, value, tone, pill }) => (
         <div
           key={label}
-          className="flex flex-col-reverse justify-end gap-0.5 border-border px-3 py-4 min-[360px]:odd:border-r sm:border-r sm:px-4 sm:last:border-r-0 lg:px-6"
+          className="flex min-w-0 flex-col-reverse justify-end gap-2 border-v2-hairline px-3 py-4 min-[360px]:even:border-l sm:border-l sm:px-4 sm:first:border-l-0 lg:px-6"
         >
-          <dt className="text-[13px] leading-4 text-muted-foreground">{label}</dt>
+          <dt className="text-[13px] leading-[18px] text-v2-text-muted">{label}</dt>
           <dd className="flex flex-wrap items-center gap-x-2">
             <span
               className={cn(
-                'text-[28px] leading-8 font-semibold tabular-nums',
-                tone === 'warning' && 'text-status-warning-fg'
+                'text-[30px] leading-[34px] tracking-[-0.04em] text-v2-text tabular-nums',
+                tone === 'warning' && 'text-v2-warning-fg'
               )}
             >
               {value}
@@ -100,11 +108,11 @@ export function BookingReference({ bookingId, unit }: Pick<InsightBooking, 'book
     <span className="inline-flex flex-col items-start gap-0.5 text-[13px] leading-4">
       <Link
         to={`/bookings/${encodeURIComponent(bookingId)}`}
-        className="font-mono font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="rounded-v2-xs font-mono font-medium text-v2-link underline-offset-4 outline-hidden hover:underline focus-visible:ring-2 focus-visible:ring-v2-focus"
       >
         {unit}
       </Link>
-      <span className="text-muted-foreground">{bookingId}</span>
+      <span className="text-v2-text-muted">{bookingId}</span>
     </span>
   )
 }
