@@ -128,6 +128,25 @@ export function maskForAi(text: string, knownValues: KnownValue[] = []): Masked 
           if (pair.every((w) => w.length >= 3 && !VOCAB.has(w.toLowerCase()) && !/^(?:bin|binti|bte)$/i.test(w)))
             swap(pair)
         }
+        // A lone word of the name (a surname in a scanned letter), as written, Title Case or ALL CAPS only.
+        // Connectors and document words are never masked alone. Underscore counts as a word character, so the
+        // NAME in a `[NAME_1]` placeholder is never matched but `[Tan]` is.
+        for (const raw of words) {
+          const w = raw.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')
+          const connector = new RegExp(`^${CONN}$`, 'i')
+          if (
+            (w.match(/\p{L}/gu)?.length ?? 0) < 2 ||
+            VOCAB.has(w.toLowerCase()) ||
+            connector.test(raw) ||
+            connector.test(w)
+          )
+            continue
+          const title = w.toLowerCase().replace(/(^|[-'’])(\p{L})/gu, (_m, a: string, b: string) => a + b.toUpperCase())
+          const forms = [...new Set([w, title, w.toUpperCase()])].map(esc).join('|')
+          out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}_])(?:${forms})(?![\\p{L}\\p{N}_])`, 'gu'), () =>
+            put('NAME', nameKey(v), v)
+          )
+        }
       } else if (k.kind === 'ic') {
         const d = digitsOnly(v)
         if (d.length < 6) continue
