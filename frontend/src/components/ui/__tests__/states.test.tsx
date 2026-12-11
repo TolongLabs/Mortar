@@ -14,11 +14,15 @@ describe('EmptyState', () => {
   it('shows decorative art, a title and v2 body text', () => {
     render(<EmptyState title="No Bookings" description="Add a booking to get started." />)
 
-    const art = screen.getByAltText('')
+    // One tile per theme: the light one hides in dark mode, the dark one shows only there.
+    const [art, dark] = screen.getAllByAltText('')
     expect(art.tagName).toBe('IMG')
     expect(art.getAttribute('src')).toBe('/empty-state-art.svg')
     expect(art.getAttribute('width')).toBe('160')
     expect(art.getAttribute('height')).toBe('100')
+    expect(art.className).toContain('dark:hidden')
+    expect(dark.getAttribute('src')).toBe('/empty-state-art-dark.svg')
+    expect(dark.className).toContain('dark:block')
     expect(screen.getByText('No Bookings')).toBeTruthy()
     expect([...screen.getByText('Add a booking to get started.').classList]).toContain('v2-body')
     expect(screen.queryByRole('button')).toBeNull()

@@ -48,7 +48,7 @@ export function Segmented<T extends string | null>({
         <Button
           key={option.label}
           type="button"
-          variant="chip"
+          variant="segment"
           aria-label={option.accessibleLabel}
           aria-pressed={value === option.id}
           disabled={option.disabled}

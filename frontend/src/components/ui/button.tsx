@@ -33,6 +33,11 @@ const buttonStyles = cva(
           'border border-v2-hairline bg-v2-surface text-v2-text hover:bg-v2-hover',
           'not-disabled:aria-pressed:border-transparent not-disabled:aria-pressed:bg-v2-inverse not-disabled:aria-pressed:text-v2-on-primary',
           'not-disabled:data-[state=on]:border-transparent not-disabled:data-[state=on]:bg-v2-inverse not-disabled:data-[state=on]:text-v2-on-primary'
+        ],
+        // One option of a v2/Glass Control Segmented (Figma 169:14841): the chosen option is a white raised pill.
+        segment: [
+          'px-4 text-v2-text-secondary hover:text-v2-text',
+          'not-disabled:aria-pressed:bg-v2-surface not-disabled:aria-pressed:text-v2-text not-disabled:aria-pressed:shadow-v2-raised'
         ]
       },
       size: {
@@ -59,7 +64,7 @@ const buttonLayout = {
 
 function buttonVariants({
   variant,
-  size = variant === 'chip' ? 'sm' : 'default',
+  size = variant === 'chip' || variant === 'segment' ? 'sm' : 'default',
   ...props
 }: NonNullable<Parameters<typeof buttonStyles>[0]> = {}) {
   return cn(variant !== 'link' && size && buttonLayout[size], buttonStyles({ variant, size, ...props }))

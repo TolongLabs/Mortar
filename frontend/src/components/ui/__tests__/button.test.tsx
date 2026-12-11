@@ -16,7 +16,8 @@ const variants = [
   ['destructive', 'text-v2-danger-fg'],
   ['link', 'text-v2-link'],
   ['raised', 'shadow-v2-raised'],
-  ['chip', 'border-v2-hairline']
+  ['chip', 'border-v2-hairline'],
+  ['segment', 'text-v2-text-secondary']
 ] as const
 
 describe('Button', () => {
