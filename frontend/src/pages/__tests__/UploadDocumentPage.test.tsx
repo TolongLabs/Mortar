@@ -1,5 +1,5 @@
 /**
- * B5: the Upload A Document screen (AC-B8) against the approved design eyeball (Part B).
+ * Upload Document on the v2 shell, with the existing upload and review flows.
  * Contract: page `frontend/src/pages/UploadDocumentPage.tsx` (named export `UploadDocumentPage`) at
  * `/documents/upload`, using `uploadDocument`, `undoDocument`, `reviewEvent`, `linkDocument` from `@/lib/api`
  * and the snapshot's bookings (already limited to what the profile may see) for the booking picker.
@@ -78,12 +78,45 @@ beforeEach(() => {
 describe('the page', () => {
   it('has the title, the lead line and says matching only searches bookings the user may see', () => {
     renderPage()
-    expect(screen.getByRole('heading', { name: 'Upload A Document' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Upload Document' })).toBeTruthy()
     expect(screen.getByText(/updates the booking for you/i)).toBeTruthy()
     expect(screen.getByText(/bookings you can (open|see)/i)).toBeTruthy()
     expect(screen.getByText(/Drop A File Here, Or Pick One/i)).toBeTruthy()
     expect(screen.getByText(/15 MB/)).toBeTruthy()
     expect(screen.getByRole('button', { name: /Choose A File/i })).toBeTruthy()
+    expect(screen.queryByRole('combobox')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Paste A Message Instead' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Recent Uploads' })).toBeNull()
+    expect(screen.queryByText('waiting for your check')).toBeNull()
+  })
+
+  it('shows what each recognised kind of document records', () => {
+    renderPage()
+    expect(screen.getByRole('heading', { name: 'What Mortar Reads' })).toBeTruthy()
+    for (const [name, record] of [
+      [/Bank Approval Letter/, 'Loan Approved'],
+      [/SPA Appointment Letter/, 'SPA Appointment Set'],
+      [/Signed SPA/, 'SPA Signed'],
+      [/Signed Loan Agreement/, 'Loan Agreement Signed'],
+      [/Payslip, EPF Statement, Employment Letter, Bank Statement, IC Copy Or Tax Form/, 'Documents Received']
+    ] as const) {
+      const row = screen.getByText(name).closest('dt')?.parentElement
+      expect(row).toBeTruthy()
+      expect(within(row!).getByText(record)).toBeTruthy()
+    }
+    expect(
+      screen.getByText('Clear matches update the booking. Anything Mortar is unsure of waits for your check.')
+    ).toBeTruthy()
+  })
+
+  it('opens the hidden file picker from Choose A File', () => {
+    renderPage()
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement
+    const openPicker = vi.spyOn(input, 'click')
+    fireEvent.click(screen.getByRole('button', { name: 'Choose A File' }))
+    expect(openPicker).toHaveBeenCalledTimes(1)
+    expect(input.tabIndex).toBe(-1)
+    expect(input.getAttribute('aria-hidden')).toBe('true')
   })
 
   it('does not promise HEIC (the server refuses it)', () => {
@@ -134,6 +167,8 @@ describe('refusals before anything is sent', () => {
     renderPage()
     pick(pdf())
     expect(await screen.findByText('Upload a JPG, PNG, PDF or Word file.')).toBeTruthy()
+    expect(screen.getByRole('alert').textContent).toBe('Upload a JPG, PNG, PDF or Word file.')
+    expect(api.uploadDocument).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -143,6 +178,8 @@ describe('while it reads', () => {
     renderPage()
     pick(pdf('Payslip-Mar.pdf'))
     expect(await screen.findByText(/Reading.*Payslip-Mar\.pdf/)).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toContain('Payslip-Mar.pdf')
+    expect(screen.getByRole('button', { name: 'Choose A File' }).hasAttribute('disabled')).toBe(true)
   })
 
   it('drag and drop works like picking', async () => {
@@ -349,7 +386,7 @@ describe('attaching a document by hand: what is it?', () => {
   it('offers the five kinds the server accepts', async () => {
     await open()
     fireEvent.click(screen.getAllByRole('combobox')[0]!)
-    const text = document.body.textContent ?? ''
+    const options = within(await screen.findByRole('listbox'))
     for (const label of [
       'Signed SPA',
       'Letter Of Offer',
@@ -357,7 +394,7 @@ describe('attaching a document by hand: what is it?', () => {
       'Loan Agreement Signed',
       'SPA Appointment Letter'
     ]) {
-      expect(text).toContain(label)
+      expect(options.getByRole('option', { name: label })).toBeTruthy()
     }
   })
 
