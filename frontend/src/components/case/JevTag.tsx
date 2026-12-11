@@ -45,7 +45,7 @@ export function JevTag({ meta, className }: { meta: JevMeta; className?: string 
     <TooltipProvider delayDuration={300}>
       <Tooltip>
         <TooltipTrigger asChild>
-          <span className={cn('inline-flex items-center align-middle text-muted-foreground', className)}>
+          <span className={cn('inline-flex items-center align-middle text-v2-text-muted', className)}>
             <Clock aria-label={OUT_OF_DATE} className="size-3.5" />
           </span>
         </TooltipTrigger>

@@ -11,12 +11,12 @@ describe('JevTag', () => {
     { name: 'a live read with no latency recorded', meta: { source: 'live', stale: false, latencyMs: null } as JevMeta }
   ])('keeps $name as a positive pill', ({ meta }) => {
     render(<JevTag meta={meta} />)
-    expect(screen.getByText('Mortar AI Checked Just Now').className).toContain('bg-status-positive-bg')
+    expect(screen.getByText('Mortar AI Checked Just Now').className).toContain('bg-v2-positive-bg')
   })
 
   it('keeps an unavailable read as a danger pill', () => {
     render(<JevTag meta={{ source: 'unavailable', stale: false, latencyMs: null }} />)
-    expect(screen.getByText('Mortar AI Could Not Check').className).toContain('bg-status-danger-bg')
+    expect(screen.getByText('Mortar AI Could Not Check').className).toContain('bg-v2-danger-bg')
   })
 
   it('says nothing for a cached answer the case has not moved past', () => {

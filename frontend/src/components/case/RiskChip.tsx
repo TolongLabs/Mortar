@@ -38,7 +38,7 @@ export function RiskChip({ risk, className }: { risk: FinancingRisk; className?:
     <TooltipProvider delayDuration={300}>
       <Tooltip>
         <TooltipTrigger asChild>
-          <button type="button" className="inline-flex cursor-default rounded-sm items-center">
+          <button type="button" className="inline-flex cursor-default items-center rounded-full">
             <StatusPill tone={RISK_TONES[risk.level]} className={className}>
               {RISK_LABELS[risk.level]}
             </StatusPill>
