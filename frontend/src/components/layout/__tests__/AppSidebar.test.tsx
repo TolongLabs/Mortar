@@ -104,10 +104,10 @@ describe('AppSidebar', () => {
     expect(hrefs()).toEqual(['/chase', '/legal', '/bookings'])
   })
 
-  it('gives the Manager five pages', () => {
+  it('gives the Manager six pages, Legal last', () => {
     window.localStorage.setItem('mortar.profile', 'manager')
     renderSidebar()
-    expect(hrefs()).toEqual(['/chase', '/team', '/forecast', '/sales-chart', '/bookings'])
+    expect(hrefs()).toEqual(['/chase', '/team', '/forecast', '/sales-chart', '/bookings', '/legal'])
   })
 
   it('keeps Bookings highlighted on a case', () => {
