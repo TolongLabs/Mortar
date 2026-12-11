@@ -47,12 +47,12 @@ export function CaseHistory({
               onClick={() => onTrackChange(t.value)}
             >
               {t.label}
-              <span className="tabular-nums text-muted-foreground">{count(t.value)}</span>
+              <span className="tabular-nums text-v2-text-muted">{count(t.value)}</span>
             </Button>
           ))}
         </div>
         {shown.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-v2-text-muted">
             {track === 'all' ? 'No Updates Yet.' : `No ${label} Updates Yet.`}
           </p>
         ) : (

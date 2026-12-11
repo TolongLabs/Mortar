@@ -52,7 +52,7 @@ export function WaitingOnCell({
   /** Opens the quick view; without it the cell is plain content. */
   onInspect?: () => void
 }) {
-  if (ball.holder === null) return <span className="text-[13px] text-muted-foreground">None</span>
+  if (ball.holder === null) return <span className="text-[13px] text-v2-text-muted">None</span>
   const label = BALL_HOLDER_LABELS[ball.holder]
   const Icon = BALL_HOLDER_ICONS[ball.holder]
   const content = ball.stalled ? (
@@ -60,7 +60,7 @@ export function WaitingOnCell({
       {label} · {daysSinceEvidence} d
     </StatusPill>
   ) : (
-    <span className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
+    <span className="inline-flex items-center gap-1.5 text-[13px] text-v2-text-muted">
       <Icon aria-hidden="true" className="size-4 shrink-0" />
       {label}
     </span>
@@ -82,7 +82,7 @@ export function WaitingOnCell({
         }
       }}
       aria-label={`Quick View ${unit}: Waiting On ${label}${ball.stalled ? `, No Update For ${formatDaysLong(daysSinceEvidence)}` : ''}`}
-      className="-mx-1 inline-flex items-center rounded-sm px-1 py-0.5 transition-colors duration-[var(--motion-fast)] hover:bg-accent outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
+      className="-mx-1 inline-flex items-center rounded-v2-xs px-1 py-0.5 transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
     >
       {content}
     </button>

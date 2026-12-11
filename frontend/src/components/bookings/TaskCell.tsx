@@ -16,12 +16,12 @@ export function TaskCell({ openTask, otherOpen = 0 }: { openTask: Task | null; o
   if (!openTask) {
     if (otherOpen > 0) {
       return (
-        <span className="text-[13px] text-muted-foreground">
+        <span className="text-[13px] text-v2-text-muted">
           {otherOpen} Other {otherOpen === 1 ? 'Task' : 'Tasks'} Open
         </span>
       )
     }
-    return <span className="text-[13px] text-muted-foreground">—</span>
+    return <span className="text-[13px] text-v2-text-muted">—</span>
   }
 
   const detail = `${openTask.title} · Due ${formatDate(openTask.dueOn)} · ${openTask.ownerName}`
@@ -34,7 +34,7 @@ export function TaskCell({ openTask, otherOpen = 0 }: { openTask: Task | null; o
           <button
             type="button"
             aria-label={`Task Open: ${detail}`}
-            className="inline-flex cursor-default rounded-sm p-0.5 outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
+            className="inline-flex cursor-default rounded-v2-xs p-0.5 outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
           >
             <StatusPill tone="info">Task Open</StatusPill>
           </button>

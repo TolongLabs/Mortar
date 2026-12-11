@@ -55,7 +55,10 @@ export function StageTracker({
             className={cn('inline-flex cursor-default items-center gap-0.5', className)}
           >
             {SEGMENTS.map((label, i) => (
-              <span key={label} className={cn('h-1 w-2.5 rounded-full', i < progress ? 'bg-inverse' : 'bg-input')} />
+              <span
+                key={label}
+                className={cn('h-1 w-2.5 rounded-full', i < progress ? 'bg-v2-inverse' : 'bg-v2-strong')}
+              />
             ))}
           </span>
         </TooltipTrigger>
