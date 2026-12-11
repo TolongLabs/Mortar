@@ -128,8 +128,9 @@ function renderBookings(initialPersona: Persona = 'loan-admin') {
   )
 }
 
-function ensureFiltersOpen() {
-  if (!screen.queryByText('Filter Bookings')) fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+function ensureFiltersOpen(name = 'Stage') {
+  const trigger = screen.getByRole('button', { name })
+  if (trigger.getAttribute('aria-expanded') !== 'true') fireEvent.click(trigger)
 }
 
 describe('BookingsPage', () => {
@@ -138,17 +139,22 @@ describe('BookingsPage', () => {
     vi.clearAllMocks()
   })
 
-  it('renders the stat tiles, one filter menu, collapsed holder strip and booking rows', async () => {
+  it('renders the hero, filter chips, collapsed holder strip and booking rows', async () => {
     renderBookings()
 
     expect(await screen.findByRole('heading', { name: 'Bookings' })).toBeTruthy()
     expect(document.querySelector('[data-tour="booking-holder"]')).toBeTruthy()
     expect(document.querySelector('[data-tour="booking-filters"]')).toBeTruthy()
-    // Live Bookings and SPA Signed tiles are removed (Change 2)
     expect(screen.queryByText('Live Bookings')).toBeNull()
-    // Stalled and No Update 10+ Days tiles remain
-    expect(screen.getByText('Stalled')).toBeTruthy()
-    expect(screen.getAllByText('No Update 10+ Days').length).toBe(1)
+    expect(screen.getByText('stalled')).toBeTruthy()
+    expect(screen.getAllByText('no update 10+ days')).toHaveLength(1)
+    expect(screen.getByRole('heading', { name: 'All Bookings' })).toBeTruthy()
+    const chips = document.querySelector<HTMLElement>('[data-tour="booking-filters"]')!
+    expect(
+      within(chips)
+        .getAllByRole('button')
+        .map((chip) => chip.textContent)
+    ).toEqual(['Stage', 'Risk', 'Waiting On'])
     // Collapsed strip keeps counts visible and exposes its caption only as tooltip.
     expect(screen.getByText('Who Holds Each Booking')).toBeTruthy()
     expect(screen.getByRole('button', { name: /Who Holds Each Booking/i }).getAttribute('aria-expanded')).toBe('false')
@@ -166,7 +172,7 @@ describe('BookingsPage', () => {
 
     // Under Loan Admin preset (Bank), 12 of 20 bookings match
     expect(screen.getByText('12 Of 20 Bookings')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Add Booking' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'New Booking' })).toBeNull()
   })
 
   it('narrows Active to the bookings waiting on the person a Team row names, then clears', async () => {
@@ -198,14 +204,21 @@ describe('BookingsPage', () => {
     expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull()
   })
 
-  it('searches unit, buyer and booking id and removes the duplicate Add Booking entry point', async () => {
+  it('searches by unit, buyer, booking ID and bank', async () => {
     renderBookings()
     await screen.findByText('BK-9001')
-    expect(screen.queryByRole('button', { name: 'Add Booking' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'New Booking' })).toBeNull()
     const search = screen.getByRole('textbox', { name: 'Search bookings' })
-    fireEvent.change(search, { target: { value: 'Raymond Tan' } })
-    await waitFor(() => expect(screen.getByText('BK-9001')).toBeTruthy())
-    expect(screen.queryByText('BK-9007')).toBeNull()
+    expect(search.getAttribute('placeholder')).toBe('Search')
+    for (const query of ['A-12-03', 'Raymond Tan', 'BK-9001']) {
+      fireEvent.change(search, { target: { value: query } })
+      expect(screen.getByText('BK-9001')).toBeTruthy()
+      expect(screen.queryByText('BK-9007')).toBeNull()
+    }
+    const { buildSnapshot } = await import('@/components/bookings/__tests__/snapshotFixture')
+    const bank = buildSnapshot().applications.find((application) => application.bookingId === 'BK-9001')!.bank
+    fireEvent.change(search, { target: { value: bank.toLowerCase() } })
+    expect(screen.getByText('BK-9001')).toBeTruthy()
     fireEvent.change(search, { target: { value: 'does not match' } })
     await waitFor(() => expect(screen.queryByText('BK-9001')).toBeNull())
   })
@@ -267,24 +280,29 @@ describe('BookingsPage', () => {
     expect(rows.map((row) => row.booking)).toEqual(['BK-9002', 'BK-9003'])
   })
 
-  it('sorts stalled bookings first and keeps Age calm when Waiting On is red (Change 7)', async () => {
+  it('defaults to stalled bookings first and shows the waiting time', async () => {
     renderBookings()
     await screen.findByText('BK-9001')
 
     const firstRow = document.querySelector('tbody tr')!
     // Stalled booking BK-9007 sorts first
     expect(firstRow.textContent).toContain('BK-9007')
-    // Waiting On has the red danger status pill
-    expect(within(firstRow).getByText(/12 d/)).toBeTruthy()
-    // Age does not turn red because Waiting On is already red
-    expect(firstRow.children[2].className).not.toContain('text-status-danger-fg')
+    expect(within(firstRow).getByText('Bank · 12 d')).toBeTruthy()
+    expect(firstRow.children[3].className).toContain('text-v2-text-secondary')
+    const sort = screen.getByRole('button', { name: 'Sort: Stalled Bookings First' })
+    fireEvent.keyDown(sort, { key: 'Enter' })
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Recent Bookings First' }))
+    expect(screen.getByRole('button', { name: 'Sort: Recent Bookings First' })).toBeTruthy()
+    expect(screen.getByRole('columnheader', { name: 'Age' }).getAttribute('aria-sort')).toBe('ascending')
+    const ages = [...document.querySelectorAll('tbody tr')].map((row) => parseInt(row.children[3].textContent ?? ''))
+    expect(ages).toEqual([...ages].sort((a, b) => a - b))
   })
 
   it('keeps only unknown cases when the renamed filter is on (issue #22)', async () => {
     renderBookings()
     await screen.findByText('BK-9001')
 
-    ensureFiltersOpen()
+    ensureFiltersOpen('Waiting On')
     fireEvent.click(screen.getByRole('checkbox', { name: 'No Update 10+ Days' }))
 
     await waitFor(() => expect(screen.queryByText('BK-9001')).toBeNull())
@@ -297,8 +315,17 @@ describe('BookingsPage', () => {
 
     // Booking ID is shown neatly under the unit name
     expect(screen.getByText('BK-9001')).toBeTruthy()
-    // Buyer Response column is no longer in the table header
     expect(screen.queryByText('Buyer Response')).toBeNull()
+    expect(screen.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
+      '',
+      'Unit',
+      'Buyer',
+      'Age',
+      'Stage',
+      'Waiting On',
+      'Risk',
+      'Value'
+    ])
   })
 
   it('keeps a closed booking off the Active list until Closed is selected (issue #23)', async () => {
@@ -318,7 +345,7 @@ describe('BookingsPage', () => {
     vi.mocked(fetchSnapshot).mockResolvedValueOnce(buildLargeSnapshot())
     renderBookings()
 
-    await screen.findByRole('button', { name: 'Filters' })
+    await screen.findByRole('button', { name: 'Stage' })
     ensureFiltersOpen()
     expect(await screen.findByRole('checkbox', { name: 'Active (27)' })).toBeTruthy()
     expect(screen.getByRole('checkbox', { name: 'Closed (18)' })).toBeTruthy()
@@ -345,7 +372,7 @@ describe('BookingsPage', () => {
   it('offers only the current tab’s stages, and resets Stage to All when switching tabs (issue M10)', async () => {
     vi.mocked(fetchSnapshot).mockResolvedValueOnce(buildLargeSnapshot())
     renderBookings()
-    await screen.findByRole('button', { name: 'Filters' })
+    await screen.findByRole('button', { name: 'Stage' })
 
     // Clear the Bank holder preset to see all active stages.
     fireEvent.click(screen.getByRole('button', { name: /Who Holds Each Booking/i }))
@@ -374,7 +401,7 @@ describe('BookingsPage', () => {
 
     vi.mocked(fetchSnapshot).mockResolvedValueOnce(augmented)
     renderBookings()
-    await screen.findByRole('button', { name: 'Filters' })
+    await screen.findByRole('button', { name: 'Stage' })
 
     ensureFiltersOpen()
     expect(screen.getByRole('checkbox', { name: 'Active (27)' })).toBeTruthy()
@@ -382,11 +409,17 @@ describe('BookingsPage', () => {
   })
 
   it('keeps Add Bookings on the dedicated import route', async () => {
-    renderBookings()
+    const { unmount: unmountLoanDesk } = renderBookings()
     await screen.findByText('BK-9001')
-    expect(screen.queryByRole('button', { name: 'Add Booking' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'New Booking' })).toBeNull()
     expect(screen.queryByRole('dialog', { name: 'Add Booking' })).toBeNull()
     expect(importBookings).not.toHaveBeenCalled()
+    unmountLoanDesk()
+    for (const persona of ['sales-admin', 'manager'] as const) {
+      const { unmount } = renderBookings(persona)
+      expect(screen.getByRole('link', { name: 'New Booking' }).getAttribute('href')).toBe('/import?tab=type')
+      unmount()
+    }
   })
 
   it('opens the quick view when a row is clicked (Change 7)', async () => {
@@ -438,11 +471,9 @@ describe('BookingsPage', () => {
     renderBookings()
     await screen.findByText('BK-9001')
 
-    // Nine columns overflowed the 1280px container; the fix pairs compact
-    // cell padding with a scrollable container and a clipping card wrapper.
     const container = document.querySelector('[data-slot="table-container"]')!
     expect(container.className).toContain('overflow-x-auto')
-    expect(container.parentElement!.className).toContain('overflow-x-auto')
+    expect(container.parentElement!.className).toContain('min-w-0')
     const table = document.querySelector('[data-slot="table"]')!
     expect(table.className).toContain('[&_td]:px-2')
   })
@@ -456,7 +487,7 @@ describe('BookingsPage', () => {
     expect(table.className).toMatch(/min-w-\[\d+px\]/)
     const cols = [...table.querySelectorAll('colgroup col')] as HTMLElement[]
     expect(cols).toHaveLength(document.querySelectorAll('thead th').length)
-    // Buyer alone takes the leftover width; every other column is set.
+    // Value takes the leftover width; every other column is set.
     expect(cols.filter((col) => !col.style.width)).toHaveLength(1)
   })
 
@@ -487,11 +518,17 @@ describe('BookingsPage', () => {
     expect(screen.queryByTestId('location')).toBeNull()
   })
 
-  it('renders the Who Holds Each Booking pipeline tracker under the stat cards', async () => {
+  it('renders the holder strip between the toolbar and table', async () => {
     renderBookings()
     await screen.findByText('BK-9001')
 
-    expect(screen.getByTestId('booking-pipeline-flow')).toBeTruthy()
+    const strip = screen.getByTestId('booking-pipeline-flow')
+    expect(strip).toBeTruthy()
+    expect(strip.compareDocumentPosition(screen.getByRole('table')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(
+      screen.getByRole('textbox', { name: 'Search bookings' }).compareDocumentPosition(strip) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
     expect(screen.getByText('Who Holds Each Booking')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /Who Holds Each Booking/i }))
     expect(screen.getByRole('button', { name: /Filter by Buyer/i })).toBeTruthy()
@@ -566,7 +603,7 @@ describe('BookingsPage', () => {
     expect(screen.getByRole('button', { name: /Filter by Buyer: 4/i })).toBeTruthy()
   })
 
-  it('renders Low Risk as muted text rather than a pill (Change 7)', async () => {
+  it('renders Low Risk as a positive status pill', async () => {
     renderBookings()
     await screen.findByText('BK-9001')
 
@@ -574,9 +611,8 @@ describe('BookingsPage', () => {
     const lowRiskElements = screen.getAllByText('Low Risk')
     expect(lowRiskElements.length).toBeGreaterThan(0)
     for (const el of lowRiskElements) {
-      expect(el.className).toContain('text-muted-foreground')
-      // Must not be inside a StatusPill
-      expect(el.closest('[data-tone]')).toBeNull()
+      expect(el.className).toContain('text-v2-positive-fg')
+      expect(el.querySelector('[aria-hidden="true"]')).toBeTruthy()
     }
   })
 })

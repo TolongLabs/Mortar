@@ -61,7 +61,7 @@ function ownStepTask(): Task {
   } as Task
 }
 
-describe('BookingsPage Task column (A29)', () => {
+describe('BookingsPage Task Quick View (A29)', () => {
   beforeEach(() => {
     window.localStorage.clear()
     vi.clearAllMocks()
@@ -77,8 +77,12 @@ describe('BookingsPage Task column (A29)', () => {
     await screen.findByText('BK-9001')
     const row = screen.getByRole('row', { name: /Open Booking BK-9001/ })
     expect(within(row).queryByRole('button', { name: /Add Task/ })).toBeNull()
-    expect(screen.queryByLabelText(/^Task Open: .*Request Latest Three Months Payslips/)).toBeNull()
-    expect(row.textContent).toContain('1 Other Task Open')
+    fireEvent.click(within(row).getByText('BK-9001'))
+    const sheet = screen.getByRole('dialog')
+    expect(within(sheet).queryByLabelText(/^Task Open: .*Request Latest Three Months Payslips/)).toBeNull()
+    expect(sheet.textContent).toContain('1 Other Task Open')
+    fireEvent.keyDown(sheet, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-9001' }))
     fireEvent.click(screen.getByRole('button', { name: 'Create Tasks' }))
@@ -94,10 +98,10 @@ describe('BookingsPage Task column (A29)', () => {
       return { ...snap, tasks: snap.tasks.filter((t) => t.bookingId !== 'BK-9001').concat(own) }
     })
     show()
-    await screen.findByText('BK-9001')
-    expect(screen.getByLabelText(/^Task Open: /, { selector: 'button' }).closest('tr')!.textContent).toContain(
-      'BK-9001'
-    )
+    const booking = await screen.findByText('BK-9001')
     expect(screen.queryByRole('button', { name: /Add Task/ })).toBeNull()
+    fireEvent.click(booking)
+    const task = screen.getByLabelText(/^Task Open: /, { selector: 'button' })
+    expect(task.closest('[role="dialog"]')!.textContent).toContain('BK-9001')
   })
 })

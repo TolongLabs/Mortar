@@ -14,9 +14,9 @@ const CLOSED_STAGES: Stage[] = ['disbursed', 'cancelled', 'lapsed']
 
 describe('BookingFilters', () => {
   it('offers only the stages passed in, not every stage in the pipeline (issue M10)', () => {
-    render(<BookingFilters filter={FILTER} onChange={vi.fn()} shown={8} total={8} stages={CLOSED_STAGES} />)
+    render(<BookingFilters filter={FILTER} onChange={vi.fn()} stages={CLOSED_STAGES} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Stage' }))
     const menu = screen.getByRole('dialog')
     expect(within(menu).getByRole('checkbox', { name: 'Disbursed' })).toBeTruthy()
     expect(within(menu).getByRole('checkbox', { name: 'Cancelled' })).toBeTruthy()
@@ -26,9 +26,9 @@ describe('BookingFilters', () => {
   })
 
   it('offers the pipeline stages, not the closed ones, when given the Active list', () => {
-    render(<BookingFilters filter={FILTER} onChange={vi.fn()} shown={5} total={5} stages={ACTIVE_STAGES} />)
+    render(<BookingFilters filter={FILTER} onChange={vi.fn()} stages={ACTIVE_STAGES} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Stage' }))
     const menu = screen.getByRole('dialog')
     expect(within(menu).getByRole('checkbox', { name: 'Booked' })).toBeTruthy()
     expect(within(menu).getByRole('checkbox', { name: 'SPA Signed' })).toBeTruthy()
@@ -37,9 +37,9 @@ describe('BookingFilters', () => {
 
   it('reports the picked stage back through onChange', () => {
     const onChange = vi.fn()
-    render(<BookingFilters filter={FILTER} onChange={onChange} shown={5} total={5} stages={ACTIVE_STAGES} />)
+    render(<BookingFilters filter={FILTER} onChange={onChange} stages={ACTIVE_STAGES} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Stage' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Booked' }))
 
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ stage: 'booked' }))
@@ -47,9 +47,9 @@ describe('BookingFilters', () => {
 
   it('toggles Stalled Only checkbox through onChange', () => {
     const onChange = vi.fn()
-    render(<BookingFilters filter={FILTER} onChange={onChange} shown={5} total={5} stages={ACTIVE_STAGES} />)
+    render(<BookingFilters filter={FILTER} onChange={onChange} stages={ACTIVE_STAGES} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Waiting On' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Stalled Only' }))
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ stalledOnly: true }))
   })
@@ -60,8 +60,6 @@ describe('BookingFilters', () => {
       <BookingFilters
         filter={FILTER}
         onChange={vi.fn()}
-        shown={5}
-        total={5}
         stages={ACTIVE_STAGES}
         view="active"
         onViewChange={onViewChange}
@@ -70,7 +68,7 @@ describe('BookingFilters', () => {
       />
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Stage' }))
     expect(screen.getByRole('checkbox', { name: 'Active (20)' })).toBeTruthy()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Closed (8)' }))
     expect(onViewChange).toHaveBeenCalledWith('closed')
