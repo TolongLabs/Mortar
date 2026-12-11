@@ -11,10 +11,10 @@
       "name": "Modern warm",
       "items": {
         "SOFA": {
-          "glb": "models/sofa_02.glb",
-          "w": 1807,
-          "d": 818,
-          "h": 709,
+          "glb": "models/sofa-warm.glb",
+          "w": 1800,
+          "d": 850,
+          "h": 760,
           "scale": 1000,
           "room": "LIVING"
         },
@@ -62,7 +62,7 @@
         "KITCHEN_RUN": {
           "glb": "models/kitchen-run-warm.glb",
           "w": 3000,
-          "d": 620,
+          "d": 640,
           "h": 2100,
           "scale": 1000,
           "room": "KITCHEN"
@@ -78,7 +78,7 @@
         "MASTER_WARDROBE": {
           "glb": "models/wardrobe-warm.glb",
           "w": 1800,
-          "d": 620,
+          "d": 611,
           "h": 2100,
           "scale": 1000,
           "room": "MASTER BED"
@@ -102,7 +102,7 @@
         "WARDROBE": {
           "glb": "models/wardrobe-warm.glb",
           "w": 1800,
-          "d": 620,
+          "d": 611,
           "h": 2100,
           "scale": 1000,
           "room": "BED"
@@ -118,8 +118,9 @@
         "VANITY": {
           "glb": "models/vanity-warm.glb",
           "w": 800,
-          "d": 450,
-          "h": 870,
+          "d": 457,
+          "h": 490,
+          "lift": 380,
           "scale": 1000,
           "room": "BATH"
         },
@@ -137,10 +138,10 @@
       "name": "Scandi light",
       "items": {
         "SOFA": {
-          "glb": "models/sofa_02.glb",
-          "w": 1807,
-          "d": 818,
-          "h": 709,
+          "glb": "models/sofa-light.glb",
+          "w": 1800,
+          "d": 850,
+          "h": 760,
           "scale": 1000,
           "room": "LIVING"
         },
@@ -188,7 +189,7 @@
         "KITCHEN_RUN": {
           "glb": "models/kitchen-run-light.glb",
           "w": 3000,
-          "d": 620,
+          "d": 640,
           "h": 2100,
           "scale": 1000,
           "room": "KITCHEN"
@@ -204,7 +205,7 @@
         "MASTER_WARDROBE": {
           "glb": "models/wardrobe-light.glb",
           "w": 1800,
-          "d": 620,
+          "d": 611,
           "h": 2100,
           "scale": 1000,
           "room": "MASTER BED"
@@ -228,7 +229,7 @@
         "WARDROBE": {
           "glb": "models/wardrobe-light.glb",
           "w": 1800,
-          "d": 620,
+          "d": 611,
           "h": 2100,
           "scale": 1000,
           "room": "BED"
@@ -244,8 +245,9 @@
         "VANITY": {
           "glb": "models/vanity-light.glb",
           "w": 800,
-          "d": 450,
-          "h": 870,
+          "d": 457,
+          "h": 490,
+          "lift": 380,
           "scale": 1000,
           "room": "BATH"
         },
