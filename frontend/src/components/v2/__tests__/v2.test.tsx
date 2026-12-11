@@ -47,6 +47,24 @@ describe('HeroCard', () => {
   })
 })
 
+describe('HeroCard action arrow', () => {
+  it('draws the arrow on an action that moves to another page and none on one that acts in place', () => {
+    render(
+      <MemoryRouter>
+        <HeroCard image="overview" numeral="01" title="One" action={{ label: 'Open Bookings', to: '/bookings' }} />
+        <HeroCard
+          image="forecast"
+          numeral="02"
+          title="Two"
+          action={{ label: 'Copy Weekly Summary', onClick: () => {} }}
+        />
+      </MemoryRouter>
+    )
+    expect(screen.getByRole('link', { name: 'Open Bookings' }).querySelector('svg')).not.toBeNull()
+    expect(screen.getByRole('button', { name: 'Copy Weekly Summary' }).querySelector('svg')).toBeNull()
+  })
+})
+
 describe('HeroCard sticky bar', () => {
   it('shows the frosted bar with the title and action once the card has scrolled out, and hides it on the way back', async () => {
     let report: (entry: Partial<IntersectionObserverEntry>) => void = () => {}
