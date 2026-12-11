@@ -536,14 +536,14 @@ interface Anchor {
   className: string
 }
 
-const FLOOR_LABEL = 'font-mono text-[10px] text-muted-foreground'
-const FACILITY_LABEL = 'text-[10px] font-medium text-muted-foreground'
+const FLOOR_LABEL = 'font-v2-mono text-[10px] text-v2-text-muted'
+const FACILITY_LABEL = 'text-[10px] font-medium text-v2-text-muted'
 const NAMEPLATE_LABEL =
-  'rounded-sm border border-border bg-card px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-foreground'
+  'rounded-v2-xs border border-v2-hairline bg-v2-surface px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-v2-text'
 const NORTH_LABEL =
-  'flex size-6 items-center justify-center rounded-full border border-border bg-card text-[10px] font-semibold text-foreground'
+  'flex size-6 items-center justify-center rounded-full border border-v2-hairline bg-v2-surface text-[10px] font-semibold text-v2-text'
 const BLOCK_LABEL =
-  'rounded-sm border border-border bg-card px-1.5 py-0.5 text-xs font-semibold text-foreground shadow-card'
+  'rounded-v2-xs border border-v2-hairline bg-v2-surface px-1.5 py-0.5 text-xs font-semibold text-v2-text shadow-v2-card'
 
 /**
  * A pill above each roof; with a block framed, every fifth floor and the top
