@@ -1,15 +1,5 @@
-/**
- * Status card: the server's own health report: the API itself, the database
- * connection, whether a TypeSafe key is configured for Jev, and whether the
- * Ask MortarAI assistant has a model to work with, naming its provider and
- * model (never a key or an address). The page owns the
- * `GET /api/health` fetch and re-checks after demo data changes.
- */
-
 import type { Health } from '@/lib/api'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { StatusPill } from '@/components/ui/status-pill'
-import { InfoTooltip } from '@/components/ui/InfoTooltip'
+import { CARD, StatusPill } from '@/components/v2/Card'
 
 function row(
   label: string,
@@ -18,15 +8,15 @@ function row(
   pills: { up: string; down: string } = { up: 'Connected', down: 'Unavailable' }
 ) {
   return (
-    <div className="flex items-center justify-between gap-4 border-b border-border py-2 last:border-b-0">
+    <li className="flex items-center justify-between gap-4 border-b border-v2-hairline py-3 first:pt-0 last:border-b-0 last:pb-0">
       <div>
-        <p className="text-sm text-foreground">{label}</p>
-        <p className="text-[13px] text-muted-foreground">{note}</p>
+        <p className="text-[15px]">{label}</p>
+        <p className="text-[13px] text-v2-text-secondary">{note}</p>
       </div>
       <StatusPill tone={ok === null ? 'neutral' : ok ? 'positive' : 'danger'}>
         {ok === null ? 'Checking' : ok ? pills.up : pills.down}
       </StatusPill>
-    </div>
+    </li>
   )
 }
 
@@ -40,33 +30,17 @@ function assistantNote(health: Health | null): string {
 
 export function HealthCard({ health, failed }: { health: Health | null; failed: boolean }) {
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        <div className="flex items-center gap-2">
-          <CardTitle className="text-base">System Status</CardTitle>
-          <InfoTooltip
-            label="About System Status"
-            text="What The Server Reports Right Now. Mortar AI Falls Back To Cached Answers When Unavailable."
-          />
-        </div>
-      </CardHeader>
-      <CardContent>
-        {row('API', failed ? false : health ? health.ok : null, 'The Bun Server And Its Routes')}
-        {row('Database', failed ? false : health ? health.db : null, 'Where Your Bookings Are Stored')}
-        {row(
-          'Mortar AI Readings',
-          failed ? false : health ? health.jev : null,
-          'Whether message readings are configured.',
-          {
-            up: 'Configured',
-            down: 'Missing'
-          }
-        )}
-        {row('Ask Mortar AI', failed ? false : health ? health.assistant : null, assistantNote(health), {
-          up: 'Configured',
-          down: 'Missing'
-        })}
-      </CardContent>
-    </Card>
+    <ul className={`${CARD} p-6`}>
+      {row('Mortar Service', failed ? false : (health?.ok ?? null), 'Whether Mortar can be reached.')}
+      {row('Database', failed ? false : (health?.db ?? null), 'Where your bookings are stored.')}
+      {row('Mortar AI Readings', failed ? false : (health?.jev ?? null), 'Whether message readings are configured.', {
+        up: 'Configured',
+        down: 'Missing'
+      })}
+      {row('Ask Mortar AI', failed ? false : (health?.assistant ?? null), assistantNote(health), {
+        up: 'Configured',
+        down: 'Missing'
+      })}
+    </ul>
   )
 }

@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { DEFAULT_PROJECT_SETTINGS } from '@mortar/core'
 import { PersonaProvider } from '@/lib/persona'
 import { ProjectSettingsCard } from '@/components/settings/ProjectSettingsCard'
+import { useProjectSettings } from '@/lib/projectSettings'
 import { saveProjectSettings } from '@/lib/api'
 
 vi.mock('@/lib/api', () => ({
@@ -16,10 +17,14 @@ Element.prototype.scrollIntoView = () => {}
 Element.prototype.hasPointerCapture = () => false
 Element.prototype.releasePointerCapture = () => {}
 
+function ProjectSettings({ onSaved }: { onSaved?: () => void }) {
+  return <ProjectSettingsCard projectSettings={useProjectSettings()} onSaved={onSaved} />
+}
+
 async function renderCard(onSaved?: () => void) {
   render(
     <PersonaProvider initialPersona="manager">
-      <ProjectSettingsCard onSaved={onSaved} />
+      <ProjectSettings onSaved={onSaved} />
     </PersonaProvider>
   )
   await waitFor(() => expect(screen.queryByText('Loading Project Settings…')).toBeNull())

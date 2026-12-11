@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Check, Plus, Trash2 } from 'lucide-react'
 import {
   DEFAULT_PROJECT_SETTINGS,
@@ -6,17 +6,23 @@ import {
   PANEL_LAW_FIRMS,
   formatUnitRangeDescription,
   projectInventorySize,
-  useProjectSettings
+  type useProjectSettings
 } from '@/lib/projectSettings'
 import type { ProjectSettings, UnitModel } from '@/lib/projectSettings'
 import { usePersona } from '@/lib/persona'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
+import { CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { InfoTooltip } from '@/components/ui/InfoTooltip'
+import { CARD, SMALL_GHOST, SMALL_SECONDARY } from '@/components/v2/Card'
 import { notify } from '@/components/ui/toastConfig'
+
+const FIELD =
+  'h-10 w-full min-w-0 rounded-v2-sm border-v2-hairline bg-v2-surface-muted text-[15px] text-v2-text focus:border-v2-focus focus:ring-v2-focus disabled:border-v2-hairline disabled:bg-v2-surface-muted disabled:text-v2-text-muted motion-reduce:transition-none'
+const SELECT = `${FIELD} data-[size=default]:h-10 disabled:[&>svg]:hidden`
+const MENU = 'rounded-v2-sm border-v2-hairline bg-v2-surface text-v2-text shadow-v2-card motion-reduce:animate-none'
+const OPTION = 'focus:bg-v2-hover motion-reduce:transition-none'
 
 // Trims, drops empty entries and repeats; used while typing (preview) and on blur (tidy).
 const parseBlocks = (text: string) => [
@@ -28,9 +34,17 @@ const parseBlocks = (text: string) => [
   )
 ]
 
-export function ProjectSettingsCard({ onSaved }: { onSaved?: () => void | Promise<void> } = {}) {
+export function ProjectSettingsCard({
+  projectSettings,
+  onSaved,
+  children
+}: {
+  projectSettings: ReturnType<typeof useProjectSettings>
+  onSaved?: () => void | Promise<void>
+  children?: ReactNode
+}) {
   const { profile } = usePersona()
-  const { settings, loading, error, updateSettings } = useProjectSettings()
+  const { settings, loading, error, updateSettings } = projectSettings
   const [draftChanges, setDraftChanges] = useState<ProjectSettings | null>(null)
   // Raw Blocks text while the user types, so commas and spaces are not reformatted under the cursor.
   const [blocksText, setBlocksText] = useState<string | null>(null)
@@ -50,6 +64,7 @@ export function ProjectSettingsCard({ onSaved }: { onSaved?: () => void | Promis
     })
   }
   const save = async () => {
+    if (!canEdit || loading || saving || !dirty) return
     if (inventoryTooLarge) {
       notify.error(`Project Inventory Cannot Exceed ${MAX_PROJECT_UNITS.toLocaleString()} Units.`)
       return
@@ -79,40 +94,29 @@ export function ProjectSettingsCard({ onSaved }: { onSaved?: () => void | Promis
   const preview = formatUnitRangeDescription(draft)
 
   return (
-    <Card className="border-border shadow-card">
-      <CardContent className="flex flex-col gap-5 p-4 sm:p-5">
-        <div>
-          <h2 className="flex items-center text-base font-semibold">
-            Project Settings
-            <InfoTooltip
-              label="About Project Settings"
-              text="Set The Available Blocks, Unit Range, Layouts, And Default Law Firm."
-            />
-          </h2>
-        </div>
-        {!canEdit && (
-          <p className="rounded-md border border-border p-3 text-sm text-muted-foreground">
-            Only A Manager Can Change These Settings.
-          </p>
-        )}
+    <div className={CARD}>
+      <CardContent className="flex min-w-0 flex-col gap-5 p-6">
         {error && (
-          <p role="alert" className="text-sm text-status-danger-fg">
+          <p role="alert" className="text-sm text-v2-danger-fg">
             {error}
           </p>
         )}
-        {loading && <p className="text-sm text-muted-foreground">Loading Project Settings…</p>}
-        <fieldset disabled={!canEdit || loading || saving} className="flex flex-col gap-5 disabled:opacity-60">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
+        {loading && <p className="text-sm text-v2-text-muted">Loading Project Settings…</p>}
+        <fieldset
+          disabled={!canEdit || loading || saving}
+          className="flex min-w-0 flex-col gap-5 [&_label]:text-xs [&_label]:leading-4 [&_label]:text-v2-text-secondary"
+        >
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="flex min-w-0 flex-col gap-1">
               <Label htmlFor="setting-project">Project Name</Label>
               <Input
                 id="setting-project"
                 value={draft.projectName}
                 onChange={(e) => change('projectName', e.target.value)}
-                className="h-9"
+                className={FIELD}
               />
             </div>
-            <div className="flex flex-col gap-1.5">
+            <div className="flex min-w-0 flex-col gap-1">
               <Label htmlFor="setting-blocks">Blocks</Label>
               <Input
                 id="setting-blocks"
@@ -127,81 +131,113 @@ export function ProjectSettingsCard({ onSaved }: { onSaved?: () => void | Promis
                   setBlocksText(null)
                 }}
                 placeholder="A, B, C"
-                className="h-9"
+                className={FIELD}
               />
-              <span className="text-xs text-muted-foreground">Separate Block Names With Commas.</span>
+              {canEdit && <span className="text-xs text-v2-text-muted">Separate block names with commas.</span>}
             </div>
-            <div className="flex flex-col gap-1.5">
+            <div className="flex min-w-0 flex-col gap-1">
+              <Label htmlFor="setting-numbering">Floor And Unit Numbering</Label>
+              <Select
+                disabled={!canEdit || loading || saving}
+                value={draft.numbering ?? 'plain'}
+                onValueChange={(value) => change('numbering', value as ProjectSettings['numbering'])}
+              >
+                <SelectTrigger id="setting-numbering" className={SELECT}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className={MENU}>
+                  <SelectItem className={OPTION} value="skip-four">
+                    Skip Four (3A, 13A, 23A)
+                  </SelectItem>
+                  <SelectItem className={OPTION} value="plain">
+                    Plain (04, 14, 24)
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex min-w-0 flex-col gap-1">
               <Label htmlFor="setting-min-floor">First Floor</Label>
               <Input
                 id="setting-min-floor"
                 inputMode="numeric"
                 value={draft.minFloor}
                 onChange={(e) => change('minFloor', Number(e.target.value.replace(/\D/g, '')) || 0)}
-                className="h-9"
+                className={FIELD}
               />
             </div>
-            <div className="flex flex-col gap-1.5">
+            <div className="flex min-w-0 flex-col gap-1">
               <Label htmlFor="setting-max-floor">Last Floor</Label>
               <Input
                 id="setting-max-floor"
                 inputMode="numeric"
                 value={draft.maxFloor}
                 onChange={(e) => change('maxFloor', Number(e.target.value.replace(/\D/g, '')) || 0)}
-                className="h-9"
+                className={FIELD}
               />
             </div>
-            <div className="flex flex-col gap-1.5">
+            <div className="flex min-w-0 flex-col gap-1">
               <Label htmlFor="setting-units">Units Per Floor</Label>
               <Input
                 id="setting-units"
                 inputMode="numeric"
                 value={draft.unitsPerFloor}
                 onChange={(e) => change('unitsPerFloor', Number(e.target.value.replace(/\D/g, '')) || 0)}
-                className="h-9"
+                className={FIELD}
               />
             </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="setting-numbering">Floor And Unit Numbering</Label>
-              <Select
-                value={draft.numbering ?? 'plain'}
-                onValueChange={(value) => change('numbering', value as ProjectSettings['numbering'])}
-              >
-                <SelectTrigger id="setting-numbering" className="h-9">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="skip-four">Skip Four (3A, 13A, 23A)</SelectItem>
-                  <SelectItem value="plain">Plain (04, 14, 24)</SelectItem>
-                </SelectContent>
-              </Select>
+            <div className="grid grid-cols-1 gap-4 sm:col-span-3 sm:grid-cols-2">
+              <div className="flex min-w-0 flex-col gap-1">
+                <Label htmlFor="setting-law-firm">Default Panel Law Firm</Label>
+                <Select
+                  disabled={!canEdit || loading || saving}
+                  value={draft.defaultLawFirm}
+                  onValueChange={(value) => change('defaultLawFirm', value)}
+                >
+                  <SelectTrigger id="setting-law-firm" className={SELECT}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className={MENU}>
+                    {PANEL_LAW_FIRMS.map((firm) => (
+                      <SelectItem className={OPTION} key={firm} value={firm}>
+                        {firm}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <dl className="flex min-w-0 flex-col gap-1">
+                <dt className="text-xs leading-4 text-v2-text-secondary">Unit Range</dt>
+                <dd className="flex min-h-10 items-center rounded-v2-sm border border-v2-hairline bg-v2-surface-muted px-3 py-1 text-[15px] text-v2-text-muted">
+                  {preview}
+                </dd>
+              </dl>
             </div>
-            <div className="flex flex-col gap-1.5">
+          </div>
+          {inventoryTooLarge && (
+            <p role="alert" className="text-sm text-v2-danger-fg">
+              Project Inventory Cannot Exceed {MAX_PROJECT_UNITS.toLocaleString()} Units.
+            </p>
+          )}
+          <div hidden={!canEdit} className="flex flex-col gap-3 border-t border-v2-hairline pt-4 [&[hidden]]:hidden">
+            <h3 className="text-[15px] font-medium">Layout Names And Prices</h3>
+            <div className="flex min-w-0 flex-col gap-1">
               <Label htmlFor="setting-price">Default SPA Price</Label>
               <div className="relative">
-                <span className="absolute left-3 top-2.5 text-xs text-muted-foreground">RM</span>
+                <span className="absolute left-3 top-2.5 text-xs text-v2-text-muted">RM</span>
                 <Input
                   id="setting-price"
                   inputMode="numeric"
                   value={draft.defaultPriceRm || ''}
                   onChange={(e) => change('defaultPriceRm', Number(e.target.value.replace(/\D/g, '')) || 0)}
-                  className="h-9 pl-10 font-mono tabular-nums"
+                  className={`${FIELD} pl-10 font-v2-mono tabular-nums`}
                 />
               </div>
             </div>
-          </div>
-          <p className="font-mono text-xs text-muted-foreground">{preview}</p>
-          {inventoryTooLarge && (
-            <p role="alert" className="text-sm text-status-danger-fg">
-              Project Inventory Cannot Exceed {MAX_PROJECT_UNITS.toLocaleString()} Units.
-            </p>
-          )}
-          <div className="flex flex-col gap-2 border-t border-border pt-4">
-            <h3 className="text-sm font-semibold">Unit Layouts</h3>
+
             {draft.models.map((model) => (
               <div
                 key={model.id}
-                className="grid grid-cols-1 items-end gap-2 rounded-md border border-border p-3 sm:grid-cols-3"
+                className="grid grid-cols-1 items-end gap-2 rounded-v2-sm border border-v2-hairline p-3 sm:grid-cols-3"
               >
                 <div className="flex flex-col gap-1">
                   <Label htmlFor={`model-name-${model.id}`}>Name</Label>
@@ -209,7 +245,7 @@ export function ProjectSettingsCard({ onSaved }: { onSaved?: () => void | Promis
                     id={`model-name-${model.id}`}
                     value={model.name}
                     onChange={(e) => changeModel(model.id, 'name', e.target.value)}
-                    className="h-9"
+                    className={FIELD}
                   />
                 </div>
                 <div className="flex flex-col gap-1">
@@ -218,7 +254,7 @@ export function ProjectSettingsCard({ onSaved }: { onSaved?: () => void | Promis
                     id={`model-layout-${model.id}`}
                     value={model.layout}
                     onChange={(e) => changeModel(model.id, 'layout', e.target.value)}
-                    className="h-9"
+                    className={FIELD}
                   />
                 </div>
                 <div className="flex items-end gap-2">
@@ -229,12 +265,13 @@ export function ProjectSettingsCard({ onSaved }: { onSaved?: () => void | Promis
                       inputMode="numeric"
                       value={model.priceRm || ''}
                       onChange={(e) => changeModel(model.id, 'priceRm', Number(e.target.value.replace(/\D/g, '')) || 0)}
-                      className="h-9 font-mono"
+                      className={`${FIELD} font-v2-mono`}
                     />
                   </div>
                   <Button
                     type="button"
                     variant="ghost"
+                    className={`${SMALL_GHOST} motion-reduce:transition-none motion-reduce:active:scale-100`}
                     aria-label={`Remove ${model.name}`}
                     disabled={draft.models.length <= 1}
                     onClick={() => {
@@ -255,6 +292,7 @@ export function ProjectSettingsCard({ onSaved }: { onSaved?: () => void | Promis
               <Button
                 type="button"
                 variant="secondary"
+                className={`${SMALL_SECONDARY} self-end motion-reduce:transition-none motion-reduce:active:scale-100`}
                 onClick={() => {
                   const code = String.fromCharCode(65 + draft.models.length)
                   change('models', [
@@ -270,11 +308,12 @@ export function ProjectSettingsCard({ onSaved }: { onSaved?: () => void | Promis
                 }}
               >
                 <Plus className="size-4" />
-                Add Layout
+                Add Layout Name
               </Button>
               <div className="flex flex-col gap-1">
                 <Label htmlFor="setting-default-model">Default Layout</Label>
                 <Select
+                  disabled={loading || saving}
                   value={draft.defaultModelId}
                   onValueChange={(id) => {
                     const selected = draft.models.find((model) => model.id === id)
@@ -282,12 +321,12 @@ export function ProjectSettingsCard({ onSaved }: { onSaved?: () => void | Promis
                     if (selected) change('defaultPriceRm', selected.priceRm)
                   }}
                 >
-                  <SelectTrigger id="setting-default-model" className="h-9">
+                  <SelectTrigger id="setting-default-model" className={SELECT}>
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent className={MENU}>
                     {draft.models.map((model) => (
-                      <SelectItem key={model.id} value={model.id}>
+                      <SelectItem className={OPTION} key={model.id} value={model.id}>
                         {model.name}
                       </SelectItem>
                     ))}
@@ -296,30 +335,20 @@ export function ProjectSettingsCard({ onSaved }: { onSaved?: () => void | Promis
               </div>
             </div>
           </div>
-          <div className="flex flex-col gap-1 border-t border-border pt-4">
-            <Label htmlFor="setting-law-firm">Default Panel Law Firm</Label>
-            <Select value={draft.defaultLawFirm} onValueChange={(value) => change('defaultLawFirm', value)}>
-              <SelectTrigger id="setting-law-firm" className="h-9">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {PANEL_LAW_FIRMS.map((firm) => (
-                  <SelectItem key={firm} value={firm}>
-                    {firm}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <span className="text-xs text-muted-foreground">Used For New Bookings.</span>
-          </div>
         </fieldset>
         {canEdit && (
-          <div className="flex justify-between border-t border-border pt-3">
-            <Button type="button" variant="ghost" onClick={reset}>
+          <div className="flex flex-wrap justify-between gap-2">
+            <button
+              type="button"
+              className={`${SMALL_GHOST} motion-reduce:transition-none motion-reduce:active:scale-100`}
+              disabled={loading || saving}
+              onClick={reset}
+            >
               Reset Defaults
-            </Button>
+            </button>
             <Button
               type="button"
+              className="h-8 rounded-full bg-v2-primary px-3 text-xs text-v2-on-primary hover:bg-v2-primary-hover disabled:bg-v2-surface-muted disabled:text-v2-text-muted motion-reduce:transition-none"
               disabled={!dirty || loading || saving || inventoryTooLarge}
               onClick={() => void save()}
             >
@@ -328,7 +357,8 @@ export function ProjectSettingsCard({ onSaved }: { onSaved?: () => void | Promis
             </Button>
           </div>
         )}
+        {children}
       </CardContent>
-    </Card>
+    </div>
   )
 }

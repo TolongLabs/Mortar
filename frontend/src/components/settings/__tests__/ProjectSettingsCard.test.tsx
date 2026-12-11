@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { DEFAULT_PROJECT_SETTINGS } from '@mortar/core'
 import { PersonaProvider } from '@/lib/persona'
 import { ProjectSettingsCard } from '@/components/settings/ProjectSettingsCard'
+import { useProjectSettings } from '@/lib/projectSettings'
 import { fetchProjectSettings, saveProjectSettings } from '@/lib/api'
 
 vi.mock('@/lib/api', () => ({
@@ -14,10 +15,14 @@ Element.prototype.scrollIntoView = () => {}
 Element.prototype.hasPointerCapture = () => false
 Element.prototype.releasePointerCapture = () => {}
 
+function ProjectSettings({ onSaved }: { onSaved?: () => void }) {
+  return <ProjectSettingsCard projectSettings={useProjectSettings()} onSaved={onSaved} />
+}
+
 function renderCard(persona: 'manager' | 'sales-admin' = 'manager') {
   return render(
     <PersonaProvider initialPersona={persona}>
-      <ProjectSettingsCard />
+      <ProjectSettings />
     </PersonaProvider>
   )
 }
@@ -31,10 +36,10 @@ describe('ProjectSettingsCard', () => {
     renderCard()
     expect(await screen.findByDisplayValue('Aster Heights')).toBeTruthy()
     expect(screen.getByDisplayValue('A, B, C')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'About Project Settings' })).toBeTruthy()
+    expect(screen.getByRole('combobox', { name: 'Floor And Unit Numbering' })).toBeTruthy()
     expect(screen.getByDisplayValue('3')).toBeTruthy()
     expect(screen.getByDisplayValue('28')).toBeTruthy()
-    expect(screen.getByText('Default Panel Law Firm')).toBeTruthy()
+    expect(screen.getByRole('combobox', { name: 'Default Panel Law Firm' })).toBeTruthy()
     expect(fetchProjectSettings).toHaveBeenCalledOnce()
   })
 
@@ -81,7 +86,7 @@ describe('ProjectSettingsCard', () => {
     renderCard('sales-admin')
     const field = await screen.findByLabelText('Blocks')
     expect((field as HTMLInputElement).closest('fieldset')?.disabled).toBe(true)
-    expect(screen.getByText('Only A Manager Can Change These Settings.')).toBeTruthy()
+    expect(screen.getByRole('combobox', { name: 'Floor And Unit Numbering' }).matches(':disabled')).toBe(true)
     expect(screen.queryByRole('button', { name: 'Save Settings' })).toBeNull()
   })
 })
