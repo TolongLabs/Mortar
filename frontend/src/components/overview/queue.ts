@@ -3,11 +3,24 @@ import {
   currentCaseAssignee,
   type Booking,
   type CaseSummary,
+  type NextActionSuggestion,
+  type OwnerRole,
+  type RiskLevel,
+  type Snapshot,
   type StaffProfile,
   type Task
 } from '@mortar/core'
-import type { CaseNextStep } from '@/components/case/nextStep'
-import { headlineBlocker } from '@/components/chase/today'
+import { readingsByBooking } from '@/components/bookings/MessagesPanel'
+import { nextStepFor, type CaseNextStep } from '@/components/case/nextStep'
+import { NEXT_ACTION_LABELS } from '@/components/chase/chase'
+import {
+  assignedTasksFor,
+  coverOfStep,
+  defaultOwnerFilter,
+  headlineBlocker,
+  matchesSuggestedTask,
+  missedAppointment
+} from '@/components/chase/today'
 import { daysTitle } from '@/components/chase/worklist'
 import type { V2Tone } from '@/components/v2/Card'
 import { overdueBy, type OverdueCase } from '@/components/manager/managerQueue'
@@ -108,4 +121,131 @@ export function decisionItem(item: OverdueCase): QueueItem {
     overdue,
     since: item.summary.daysSinceEvidence
   }
+}
+
+const CLOSED_STAGES = ['spa_signed', 'disbursed', 'cancelled', 'lapsed']
+
+/**
+ * The desk queue's rows, as Overview and View All both read them. Stalled
+ * cases rank by what clears a stall soonest: a missed SPA appointment first,
+ * since its slot is already lost, then evidence awaiting review, then how long
+ * each case has sat still, then by booking price, then by age. Jev's urgency
+ * score is not in it: asking Jev must never move a card, or the queue
+ * reshuffles under the person reading it. Live cases with a reading to review
+ * but no stall rule follow the stalled ones, never counted as stalled.
+ */
+export function queueRows({
+  snapshot,
+  cases,
+  suggestions,
+  riskFilter,
+  ownerFilter
+}: {
+  snapshot: Snapshot | null
+  cases: readonly CaseSummary[]
+  suggestions: ReadonlyMap<string, NextActionSuggestion>
+  riskFilter: 'all' | RiskLevel
+  ownerFilter: 'all' | OwnerRole
+}) {
+  const bookings = new Map((snapshot?.bookings ?? []).map((b) => [b.id, b]))
+  const caseMap = new Map(cases.map((c) => [c.bookingId, c]))
+  const steps = new Map<string, CaseNextStep>()
+  for (const summary of cases) {
+    const booking = bookings.get(summary.bookingId)
+    if (!booking) continue
+    steps.set(summary.bookingId, nextStepFor(booking, summary, NEXT_ACTION_LABELS, suggestions.get(summary.bookingId)))
+  }
+  const awaitingReview = new Set(
+    (snapshot?.events ?? []).filter((e) => e.status === 'provisional').map((e) => e.bookingId)
+  )
+  // The owner filter's match for a case is the desk that makes its next step.
+  const ownerMatches = (c: CaseSummary) =>
+    ownerFilter === 'all' || steps.get(c.bookingId)?.defaultStep.ownerRole === ownerFilter
+  const riskMatches = (c: CaseSummary) => riskFilter === 'all' || c.risk.level === riskFilter
+  const stalled = cases
+    .filter((c) => c.stallReasons.length > 0 && riskMatches(c) && ownerMatches(c))
+    .sort(
+      (a, b) =>
+        Number(missedAppointment(b.stallReasons)) - Number(missedAppointment(a.stallReasons)) ||
+        Number(awaitingReview.has(b.bookingId)) - Number(awaitingReview.has(a.bookingId)) ||
+        b.daysSinceEvidence - a.daysSinceEvidence ||
+        (bookings.get(b.bookingId)?.priceRm ?? 0) - (bookings.get(a.bookingId)?.priceRm ?? 0) ||
+        b.bookingAgeDays - a.bookingAgeDays
+    )
+  const readings = readingsByBooking(snapshot)
+  const reviewOnly = cases
+    .filter(
+      (c) =>
+        c.stallReasons.length === 0 &&
+        readings.has(c.bookingId) &&
+        !CLOSED_STAGES.includes(c.stage) &&
+        riskMatches(c) &&
+        ownerMatches(c)
+    )
+    .sort((a, b) => a.bookingId.localeCompare(b.bookingId))
+  const openTasks = (snapshot?.tasks ?? []).filter((t) => t.status === 'open')
+  const openTasksByBooking = new Map<string, Task[]>()
+  for (const task of openTasks)
+    openTasksByBooking.set(task.bookingId, [...(openTasksByBooking.get(task.bookingId) ?? []), task])
+  // A recommendation is useful only if the same action is not already open.
+  const recommended = stalled.filter((c) => {
+    const proposed = steps.get(c.bookingId)?.defaultStep
+    const booking = bookings.get(c.bookingId)
+    return proposed && booking && !openTasks.some((task) => matchesSuggestedTask(task, booking, proposed))
+  })
+  const actionRows = [...recommended, ...reviewOnly]
+  const coverMap = new Map<string, ReturnType<typeof coverOfStep>>()
+  for (const summary of actionRows) {
+    const booking = bookings.get(summary.bookingId)
+    const next = steps.get(summary.bookingId)
+    if (!booking || !next) continue
+    coverMap.set(
+      summary.bookingId,
+      coverOfStep(openTasksByBooking.get(summary.bookingId) ?? [], booking, next.defaultStep)
+    )
+  }
+  return {
+    bookings,
+    caseMap,
+    steps,
+    stalled,
+    readings,
+    openTasks,
+    openTasksByBooking,
+    recommended,
+    reviewOnly,
+    actionRows,
+    coverMap
+  }
+}
+
+/** My Queue on Overview: the desk's rows at the default filters, less the ones an open task already covers, plus the person's own tasks. */
+export function myQueueItems({
+  snapshot,
+  cases,
+  profile,
+  suggestions
+}: {
+  snapshot: Snapshot | null
+  cases: readonly CaseSummary[]
+  profile: StaffProfile
+  suggestions: ReadonlyMap<string, NextActionSuggestion>
+}): QueueItem[] {
+  const rows = queueRows({
+    snapshot,
+    cases,
+    suggestions,
+    riskFilter: 'all',
+    ownerFilter: defaultOwnerFilter(profile.persona)
+  })
+  return personalQueue({
+    actions: rows.actionRows.filter((summary) => !rows.coverMap.get(summary.bookingId)?.openTask),
+    assignedTasks: assignedTasksFor(rows.openTasks, profile),
+    bookings: rows.bookings,
+    cases: rows.caseMap,
+    steps: rows.steps,
+    readings: rows.readings,
+    profile,
+    referenceDate: snapshot?.meta.referenceDate ?? ''
+  })
 }

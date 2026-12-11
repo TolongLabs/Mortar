@@ -21,7 +21,7 @@ import {
 } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { teamSummary } from '@mortar/core'
-import type { CaseSummary, EventKind, NextActionSuggestion, OwnerRole, RiskLevel, Task } from '@mortar/core'
+import type { EventKind, NextActionSuggestion, OwnerRole, RiskLevel, Task } from '@mortar/core'
 import { useCases, useSnapshot } from '@/lib/data'
 import { fetchNextAction, postTask, updateTask, type TaskCloseOut } from '@/lib/api'
 import { notify } from '@/components/ui/toastConfig'
@@ -61,8 +61,7 @@ import {
   coverOfStep,
   dueTodayCount,
   matchesSuggestedTask,
-  headlineFor,
-  missedAppointment
+  headlineFor
 } from '@/components/chase/today'
 import { ManagerCard } from '@/components/manager/ManagerCard'
 import { managerQueue } from '@/components/manager/managerQueue'
@@ -73,7 +72,7 @@ import { PERSONA_DESK_ROLE, usePersona } from '@/lib/persona'
 import { HeroCard } from '@/components/v2/HeroCard'
 import { RoleOverview } from '@/components/overview/RoleOverview'
 import { ManagerSuggested, OverviewSuggested } from '@/components/overview/Suggested'
-import { decisionItem, personalQueue } from '@/components/overview/queue'
+import { decisionItem, myQueueItems, queueRows } from '@/components/overview/queue'
 
 const RISK_OPTIONS: { value: 'all' | RiskLevel; label: string }[] = [
   { value: 'all', label: 'All Risk' },
@@ -130,111 +129,36 @@ function AdminToday({ all }: { all: boolean }) {
   const actionsSectionRef = useRef<HTMLElement>(null)
   const pendingFocusRef = useRef<{ orderedIds: string[]; removedIds: string[] } | null>(null)
 
-  const bookings = useMemo(() => new Map((snapshot?.bookings ?? []).map((b) => [b.id, b])), [snapshot])
-  const caseMap = useMemo(() => new Map(cases.map((c) => [c.bookingId, c])), [cases])
   const suggestions = useMemo(() => {
     const map = new Map((snapshot?.nextActions ?? []).map((s) => [s.bookingId, s]))
     for (const [id, s] of Object.entries(live)) map.set(id, s)
     return map
   }, [snapshot, live])
 
-  const steps = useMemo(() => {
-    const map = new Map<string, ReturnType<typeof nextStepFor>>()
-    for (const summary of cases) {
-      const booking = bookings.get(summary.bookingId)
-      if (!booking) continue
-      map.set(summary.bookingId, nextStepFor(booking, summary, NEXT_ACTION_LABELS, suggestions.get(summary.bookingId)))
-    }
-    return map
-  }, [cases, bookings, suggestions])
-
-  /** Bookings with evidence waiting for a person to confirm it. One
-   * confirmation can clear a stall outright, so they lead the queue. */
-  const awaitingReview = useMemo(
-    () => new Set((snapshot?.events ?? []).filter((e) => e.status === 'provisional').map((e) => e.bookingId)),
-    [snapshot]
-  )
-
-  /** The queue ranks by what clears a stall soonest: a missed SPA appointment
-   * first, since its slot is already lost, then evidence awaiting review, then
-   * how long each case has sat still, then by booking price, then by age.
-   * Jev's urgency score is not in it: asking Jev must never move a card, or
-   * the queue reshuffles under the person reading it. */
-  const stalled = useMemo(() => {
-    // The owner filter's match for a case is the desk that makes its next step.
-    const ownerFor = (c: CaseSummary): OwnerRole | undefined => steps.get(c.bookingId)?.defaultStep.ownerRole
-    return cases
-      .filter((c) => c.stallReasons.length > 0)
-      .filter((c) => riskFilter === 'all' || c.risk.level === riskFilter)
-      .filter((c) => ownerFilter === 'all' || ownerFor(c) === ownerFilter)
-      .sort(
-        (a, b) =>
-          Number(missedAppointment(b.stallReasons)) - Number(missedAppointment(a.stallReasons)) ||
-          Number(awaitingReview.has(b.bookingId)) - Number(awaitingReview.has(a.bookingId)) ||
-          b.daysSinceEvidence - a.daysSinceEvidence ||
-          (bookings.get(b.bookingId)?.priceRm ?? 0) - (bookings.get(a.bookingId)?.priceRm ?? 0) ||
-          b.bookingAgeDays - a.bookingAgeDays
-      )
-  }, [cases, riskFilter, ownerFilter, steps, bookings, awaitingReview])
-
-  const readings = useMemo(() => readingsByBooking(snapshot), [snapshot])
-  /** Live cases with a reading to review but no stall rule yet: listed after the stalled ones, never counted as stalled. */
-  const reviewOnly = useMemo(
-    () =>
-      cases
-        .filter(
-          (c) =>
-            c.stallReasons.length === 0 &&
-            readings.has(c.bookingId) &&
-            !['spa_signed', 'disbursed', 'cancelled', 'lapsed'].includes(c.stage) &&
-            (riskFilter === 'all' || c.risk.level === riskFilter) &&
-            (ownerFilter === 'all' || steps.get(c.bookingId)?.defaultStep.ownerRole === ownerFilter)
-        )
-        .sort((a, b) => a.bookingId.localeCompare(b.bookingId)),
-    [cases, readings, riskFilter, ownerFilter, steps]
+  const {
+    bookings,
+    caseMap,
+    steps,
+    stalled,
+    readings,
+    openTasks,
+    openTasksByBooking,
+    recommended,
+    reviewOnly,
+    actionRows,
+    coverMap
+  } = useMemo(
+    () => queueRows({ snapshot, cases, suggestions, riskFilter, ownerFilter }),
+    [snapshot, cases, suggestions, riskFilter, ownerFilter]
   )
   const allStalled = useMemo(() => cases.filter((c) => c.stallReasons.length > 0), [cases])
-  const openTasks = useMemo(() => (snapshot?.tasks ?? []).filter((t) => t.status === 'open'), [snapshot])
   const assignedTasks = useMemo(() => assignedTasksFor(openTasks, profile), [openTasks, profile])
 
   const headline = headlineFor(ownerFilter, deskRole, stalled.length)
   const dueToday = snapshot ? dueTodayCount(assignedTasks, snapshot.meta.referenceDate) : 0
 
-  /** Each booking's open tasks. */
-  const openTasksByBooking = useMemo(() => {
-    const map = new Map<string, Task[]>()
-    for (const task of openTasks) map.set(task.bookingId, [...(map.get(task.bookingId) ?? []), task])
-    return map
-  }, [openTasks])
-
-  /** A recommendation is useful only if the same action is not already open. */
-  const recommended = useMemo(
-    () =>
-      stalled.filter((c) => {
-        const proposed = steps.get(c.bookingId)?.defaultStep
-        const booking = bookings.get(c.bookingId)
-        return proposed && booking && !openTasks.some((task) => matchesSuggestedTask(task, booking, proposed))
-      }),
-    [stalled, steps, openTasks, bookings]
-  )
-
-  const actionRows = useMemo(() => [...recommended, ...reviewOnly], [recommended, reviewOnly])
   const { pageRows: actionPageRows, pagination: actionPagination } = usePagination(actionRows)
   const { selectedIds: rawSelectedIds, toggle, toggleAll, clear } = useRowSelection()
-
-  const coverMap = useMemo(() => {
-    const map = new Map<string, ReturnType<typeof coverOfStep>>()
-    for (const summary of actionRows) {
-      const booking = bookings.get(summary.bookingId)
-      const next = steps.get(summary.bookingId)
-      if (!booking || !next) continue
-      map.set(
-        summary.bookingId,
-        coverOfStep(openTasksByBooking.get(summary.bookingId) ?? [], booking, next.defaultStep)
-      )
-    }
-    return map
-  }, [actionRows, bookings, steps, openTasksByBooking])
 
   const selectableIds = useMemo(() => new Set(actionRows.map((c) => c.bookingId)), [actionRows])
   const selectedIds = useMemo(
@@ -503,16 +427,7 @@ function AdminToday({ all }: { all: boolean }) {
     />
   )
   if (!all) {
-    const items = personalQueue({
-      actions: actionRows.filter((summary) => !coverMap.get(summary.bookingId)?.openTask),
-      assignedTasks,
-      bookings,
-      cases: caseMap,
-      steps,
-      readings,
-      profile,
-      referenceDate: snapshot?.meta.referenceDate ?? ''
-    })
+    const items = myQueueItems({ snapshot, cases, profile, suggestions })
     return (
       <>
         <RoleOverview
