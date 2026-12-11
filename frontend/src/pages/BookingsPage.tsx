@@ -617,7 +617,7 @@ export function BookingsPage() {
                   </h3>
                   <p className="max-w-md text-[15px] text-v2-text-secondary">
                     {view === 'closed'
-                      ? 'Try clearing the Stage or Risk filters, or choose Active.'
+                      ? 'Try Clearing The Stage Or Risk Filters, Or Choose Active.'
                       : 'Try Clearing Your Search Or Changing The Filters.'}
                   </p>
                 </div>
