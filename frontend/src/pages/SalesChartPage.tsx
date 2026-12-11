@@ -520,7 +520,7 @@ export function SalesChartPage() {
                       ))}
                     </div>
                     <div className="my-3 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                      <p className="font-v2-serif text-[15px]">Booked is not sold.</p>
+                      <p className="v2-body">Booked is not sold.</p>
                       <p className="text-[12px] text-v2-text-muted tabular-nums">
                         {legend.signed} of {units.length - legend.available} held units signed
                         {yours ? ' in the project' : ''}

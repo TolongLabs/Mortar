@@ -276,7 +276,7 @@ export function LegalPage() {
               <WidgetCard title="Nothing Waiting On The Lawyers">
                 <div className="flex items-center gap-3">
                   <CalendarClock aria-hidden="true" className="size-5 shrink-0 text-v2-text-muted" />
-                  <p className="font-v2-serif text-[19px] leading-[27px]">
+                  <p className="text-[19px] leading-[27px]">
                     No Booking Is Sitting Between Loan Approval And A Signed SPA.
                   </p>
                 </div>
@@ -339,8 +339,8 @@ export function LegalPage() {
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
                   <FirmLoadCard firms={firms} />
                   <WidgetCard title="Reading This Table">
-                    <p className="font-v2-serif text-[19px] leading-[27px]">Load, not performance.</p>
-                    <p className="mt-3 font-v2-serif text-[15px] leading-[22px] text-v2-text-secondary">
+                    <p className="v2-lead">Load, not performance.</p>
+                    <p className="mt-3 v2-body text-v2-text-secondary">
                       The figures show how many bookings each firm is handling, how long those bookings have been
                       waiting, and their total value. Firms were assigned to these example bookings at random, so
                       differences in waiting times tell you little about how quickly a firm works.

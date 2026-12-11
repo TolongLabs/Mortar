@@ -99,9 +99,7 @@ export function SecondBankCard({ scenario }: { scenario: SecondBankScenario }) {
           </Table>
         </div>
       </div>
-      <p className="font-v2-serif text-[15px] leading-[22px] text-v2-text-secondary">
-        The lift is a planning assumption that a pilot measures.
-      </p>
+      <p className="v2-body text-v2-text-secondary">The lift is a planning assumption that a pilot measures.</p>
       <div>
         <HowThisIsCounted method="Went To A Second Bank counts bookings with a confirmed submission to a different bank after a rejection, and how each ended. Eligible Now lists open bookings rejected with no later submission and no bank still deciding. Each lift row is the eligible count times the points of lift, so 5 more points on 20 bookings is 1 more SPA by day 30. No lift has been measured; a pilot measures it." />
       </div>

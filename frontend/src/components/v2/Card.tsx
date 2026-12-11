@@ -134,7 +134,7 @@ export function StatusPill({ tone, children, className }: { tone: V2Tone; childr
 
 /**
  * The only way a Mortar AI suggestion appears: the lavender card with the
- * Mortar AI Suggests chip, the suggestion in the serif voice, a reason line
+ * Mortar AI Suggests chip, the suggestion in v2/Body/M, a reason line
  * and the actions. Nothing changes until a person confirms.
  */
 export function SuggestionCard({
@@ -154,7 +154,7 @@ export function SuggestionCard({
         <Sparkles aria-hidden="true" className="size-4" />
         Mortar AI Suggests
       </span>
-      <p className="font-v2-serif text-[15px] leading-[22px] text-v2-text">{suggestion}</p>
+      <p className="v2-body text-v2-text">{suggestion}</p>
       {reason && <p className="text-[12px] font-medium leading-4 text-v2-text-secondary">{reason}</p>}
       {actions && <div className="flex items-center gap-2">{actions}</div>}
     </div>

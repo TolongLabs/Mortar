@@ -136,7 +136,7 @@ describe('v2 cards', () => {
   it('labels a suggestion as Mortar AI Suggests', () => {
     wrap(<SuggestionCard suggestion="Ask Raymond for payslips." reason="From 1 reading on BK-9001" />)
     expect(screen.getByText('Mortar AI Suggests')).toBeTruthy()
-    expect(screen.getByText('Ask Raymond for payslips.').className).toContain('font-v2-serif')
+    expect(screen.getByText('Ask Raymond for payslips.').className).toContain('v2-body')
   })
 })
 
