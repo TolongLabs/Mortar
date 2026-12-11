@@ -105,8 +105,8 @@ export function ForecastReports({
 
   return (
     <div className="mt-4 grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[232px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
-      <nav aria-label="Reports" className="flex min-h-0 flex-col gap-3 lg:overflow-y-auto">
-        <div className={cn(REPORT_CARD, 'shrink-0 divide-y divide-border overflow-hidden')}>
+      <nav aria-label="Reports" className="flex min-h-0 flex-col gap-3 font-v2-sans lg:overflow-y-auto">
+        <div className={cn(REPORT_CARD, 'shrink-0 divide-y divide-v2-hairline overflow-hidden')}>
           {REPORT_IDS.map((id, index) => {
             const report = reports[id]
             return (
@@ -130,21 +130,19 @@ export function ForecastReports({
                   buttons.current[target]?.focus()
                 }}
                 className={cn(
-                  'relative flex h-auto w-full flex-col items-start gap-0.5 rounded-none px-4 py-3.5 text-left whitespace-normal focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-                  selected === id
-                    ? 'bg-muted before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-foreground'
-                    : 'text-muted-foreground'
+                  'relative flex h-auto w-full flex-col items-start gap-0.5 rounded-none px-4 py-3.5 text-left text-[14px] font-medium whitespace-normal text-v2-text ring-v2-focus outline-hidden hover:bg-v2-hover focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-inset',
+                  selected === id && 'bg-v2-tint-lavender'
                 )}
               >
                 <span className="leading-5">{report.title}</span>
-                <span className="text-2xl leading-7 font-semibold text-foreground tabular-nums">{report.value}</span>
-                <span className="text-[13px] leading-[18px] font-normal text-muted-foreground">{report.caption}</span>
+                <span className="text-[24px] leading-7 font-normal text-v2-text tabular-nums">{report.value}</span>
+                <span className="text-[13px] leading-[18px] font-normal text-v2-text-muted">{report.caption}</span>
               </Button>
             )
           })}
         </div>
         {insights.history.scope === 'project' ? (
-          <p className="mt-auto text-[13px] leading-[18px] text-muted-foreground">
+          <p className="mt-auto text-[13px] leading-[18px] text-v2-text-muted">
             Rates use project-wide history to {formatDate(insights.history.asOf)}. Case rows show your bookings only.
           </p>
         ) : null}
