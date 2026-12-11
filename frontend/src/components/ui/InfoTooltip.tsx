@@ -39,12 +39,12 @@ export function InfoTooltip({
             type="button"
             tabIndex={-1}
             aria-label={label}
-            className="ml-1 inline-flex align-middle text-muted-foreground hover:text-foreground"
+            className="ml-1 inline-flex align-middle text-v2-text-muted hover:text-v2-text"
           >
             <Info className="h-3.5 w-3.5" />
           </button>
         </TooltipTrigger>
-        <TooltipContent side="top" className={cn('max-w-xs whitespace-pre-line text-xs', contentClassName)}>
+        <TooltipContent side="top" className={cn('max-w-xs whitespace-pre-line', contentClassName)}>
           {children ?? text}
         </TooltipContent>
       </Tooltip>
