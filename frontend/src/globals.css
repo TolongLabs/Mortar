@@ -212,7 +212,6 @@
   --color-v2-overlay-modal: var(--v2-overlay-modal);
   --color-v2-overlay-focus: var(--v2-overlay-focus);
   --font-v2-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
-  --font-v2-serif: 'Newsreader', ui-serif, Georgia, serif;
   --font-v2-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   --radius-v2-xs: 6px;
   --radius-v2-sm: 10px;
@@ -645,8 +644,8 @@
   opacity: 0.7;
 }
 
-/* TYPE TOKENS (docs/DESIGN.md, Type). v2/Body/M: what Mortar says at 15px, in Inter. v2/Serif/Lead: the one-line
-   lead sentence and the Mortar AI greeting, in Newsreader. */
+/* TYPE TOKENS (docs/DESIGN.md, Type). v2/Body/M: what Mortar says at 15px. v2/Lead: the one-line lead sentence and
+   the Mortar AI greeting, larger. Both are Inter, the one text family. */
 @utility v2-body {
   font-family: var(--font-v2-sans);
   font-size: 15px;
@@ -655,9 +654,10 @@
 }
 
 @utility v2-lead {
-  font-family: var(--font-v2-serif);
+  font-family: var(--font-v2-sans);
   font-size: 19px;
   line-height: 27px;
+  letter-spacing: -0.19px;
 }
 
 /* BASE STYLES */

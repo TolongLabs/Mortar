@@ -77,4 +77,4 @@ Every record follows [`template.md`](template.md).
 | [0031](0031-v2-soft-ledger-design-system.md)       | The app shell uses the v2 Soft Ledger design system                                                                                                | Design   |
 | [0033](0033-mcp-agent-access.md)                   | An agent reads Mortar through a token-gated, read-only MCP endpoint as one profile                                                                 | Security |
 | [0034](0034-manager-forecast-one-scenario.md)      | The Manager Forecast leads with one planning scenario and labels its lift an assumption                                                            | Forecast |
-| [0035](0035-body-text-in-inter.md)                 | What Mortar says at 15 px is set in Inter, and Newsreader is kept for lead lines                                                                   | Design   |
+| [0035](0035-body-text-in-inter.md)                 | Every line Mortar sets is Inter, lead lines included, and no serif is loaded                                                                       | Design   |
