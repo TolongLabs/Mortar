@@ -22,7 +22,7 @@ export type HeroImage =
 
 export type HeroStat = { value: ReactNode; label: string }
 
-export type HeroAction = { label: string } & ({ to: string } | { onClick: () => void })
+export type HeroAction = { label: string; tour?: string } & ({ to: string } | { onClick: () => void })
 
 const ACTION =
   'inline-flex h-8 shrink-0 items-center justify-center gap-2 rounded-full bg-v2-accent px-3 text-[12px] font-medium leading-4 text-v2-on-accent outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-accent-hover focus-visible:ring-2 focus-visible:ring-v2-on-image focus-visible:ring-offset-2 focus-visible:ring-offset-v2-primary active:scale-[0.98]'
@@ -36,6 +36,7 @@ export function HeroCard({
   action,
   secondaryAction,
   stickyMeta,
+  tour,
   className
 }: {
   image: HeroImage
@@ -46,9 +47,11 @@ export function HeroCard({
   stats?: HeroStat[]
   action?: HeroAction
   /** A quieter second action beside the Accent one, as a frosted chip. */
-  secondaryAction?: { label: string; onClick: () => void; disabled?: boolean }
+  secondaryAction?: { label: string; onClick: () => void; disabled?: boolean; tour?: string }
   /** The sticky bar's quiet line, such as `Aster Heights · 18 Sep 2026`. */
   stickyMeta?: ReactNode
+  /** The Guided Tour anchor for the card. */
+  tour?: string
   className?: string
 }) {
   const resolved = useResolvedTheme()
@@ -109,6 +112,7 @@ export function HeroCard({
       )}
       <section
         ref={hero}
+        data-tour={tour}
         aria-label={typeof title === 'string' ? title : undefined}
         className={cn(
           '@container relative h-[200px] shrink-0 overflow-hidden rounded-v2-lg bg-v2-inverse font-v2-sans text-v2-on-image',
@@ -149,6 +153,7 @@ export function HeroCard({
               {secondaryAction && (
                 <button
                   type="button"
+                  data-tour={secondaryAction.tour}
                   onClick={secondaryAction.onClick}
                   disabled={secondaryAction.disabled}
                   className="inline-flex h-8 shrink-0 items-center rounded-full border border-v2-glass-chip-edge bg-v2-glass-chip px-3 text-[12px] font-medium leading-4 text-v2-on-image outline-none backdrop-blur-[20px] transition-colors duration-[var(--motion-fast)] hover:bg-v2-glass-chip-edge focus-visible:ring-2 focus-visible:ring-v2-on-image disabled:cursor-not-allowed disabled:text-v2-on-image-muted active:scale-[0.98]"
@@ -173,7 +178,7 @@ function HeroActionButton({ action }: { action: HeroAction }) {
       <ArrowRight aria-hidden="true" className="size-4" />
     </Link>
   ) : (
-    <button type="button" onClick={action.onClick} className={ACTION}>
+    <button type="button" data-tour={action.tour} onClick={action.onClick} className={ACTION}>
       {action.label}
     </button>
   )

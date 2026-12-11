@@ -9,7 +9,7 @@
  * answer rewriting itself under someone mid-read is worse than a stale one.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
 import {
   ArrowUp,
@@ -49,6 +49,7 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { DialogClose, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { assistantPage } from './assistantPage'
 
 /** One exchange, frozen at the moment it was asked. */
 type Turn = {
@@ -86,7 +87,7 @@ function Mascot({ size = 40 }: { size?: number }) {
       src="/ai-mascot-avatar.png"
       alt=""
       aria-hidden="true"
-      className="shrink-0 rounded-md bg-white object-cover"
+      className="shrink-0 rounded-v2-sm bg-white object-cover"
       style={{ width: size, height: size }}
     />
   )
@@ -207,6 +208,9 @@ export function AskPanel({
   const [imageError, setImageError] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const reduceMotion = useReducedMotion()
+  const { pathname } = useLocation()
+  const page = useMemo(() => assistantPage(pathname), [pathname])
+  const pageLabel = page?.name === 'Case' && page.bookingId ? `Case ${page.bookingId}` : page?.name
 
   // The shared calculated context is built once per snapshot.
   const context = useMemo(() => (snapshot ? buildAskContext(snapshot) : null), [snapshot])
@@ -291,6 +295,7 @@ export function AskPanel({
             question: trimmed,
             persona,
             ...(bookingId ? { bookingId } : {}),
+            ...(page ? { page } : {}),
             history,
             ...(image ? { image: image.data } : {})
           },
@@ -330,7 +335,7 @@ export function AskPanel({
       setActiveTools([])
       if (image) dropImage()
     },
-    [context, thinking, turns, persona, bookingId, image, dropImage, chips]
+    [context, thinking, turns, persona, bookingId, page, image, dropImage, chips]
   )
 
   // A page's question is sent once, as soon as there is a context to answer from.
@@ -690,6 +695,17 @@ export function AskPanel({
             </div>
           )}
 
+          {pageLabel && (
+            <motion.span
+              key={pageLabel}
+              initial={reduceMotion === false ? { opacity: 0 } : false}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.12 }}
+              className="self-start rounded-full bg-v2-surface-muted px-2.5 py-1 font-v2-sans text-[12px] font-medium leading-4 text-v2-text-secondary"
+            >
+              {pageLabel}
+            </motion.span>
+          )}
           <div className="flex h-[72px] items-center gap-2 rounded-v2-lg border border-v2-hairline bg-v2-surface p-3 has-[input:focus-visible]:border-v2-focus">
             <TooltipProvider>
               <Tooltip>
@@ -749,7 +765,6 @@ export function AskPanel({
           {imageError && <p className="text-[13px] leading-[18px] text-v2-danger-fg">{imageError}</p>}
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[12px] leading-4 text-v2-text-muted">
             <p>Enter to send · Shift+Enter for a new line · Esc to close</p>
-            <p>Answers come from Mortar&apos;s data. Check before acting.</p>
           </div>
         </div>
       </form>

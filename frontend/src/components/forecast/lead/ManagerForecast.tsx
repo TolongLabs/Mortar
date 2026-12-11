@@ -87,10 +87,19 @@ export function ManagerForecast({ data, children }: { data: ForecastData | null;
                 ]
               : []
           }
-          action={data ? { label: 'Copy Weekly Summary', onClick: () => void copySummary() } : undefined}
+          action={
+            data
+              ? { label: 'Copy Weekly Summary', onClick: () => void copySummary(), tour: 'forecast-copy-summary' }
+              : undefined
+          }
           secondaryAction={
             data && channel
-              ? { label: 'Send Weekly Summary', onClick: () => void sendSummary(), disabled: sending }
+              ? {
+                  label: 'Send Weekly Summary',
+                  onClick: () => void sendSummary(),
+                  disabled: sending,
+                  tour: 'forecast-send-summary'
+                }
               : undefined
           }
           className="@max-3xl:h-auto @max-3xl:min-h-[200px] @max-3xl:pt-14 @max-3xl:pb-5 @max-3xl:[&>div:last-child]:relative @max-3xl:[&>div:last-child]:inset-auto @max-3xl:[&>div:last-child]:mx-5 @max-3xl:[&>div:last-child]:flex-col @max-3xl:[&>div:last-child]:items-start @max-3xl:[&>div:last-child]:gap-3 @max-3xl:[&>div:last-child>div]:flex-wrap @max-3xl:[&_h1]:text-[48px] @max-3xl:[&_h1]:leading-[52px]"
@@ -107,7 +116,12 @@ export function ManagerForecast({ data, children }: { data: ForecastData | null;
             </ForecastSectionHeader>
             <ForecastRate cohort={cohort} rate={recordedRate} value={value} supported={supported} />
           </section>
-          <section id="what-to-change" aria-label="What To Change" className="space-y-6 px-2 @3xl:px-6">
+          <section
+            id="what-to-change"
+            data-tour="forecast-what-to-change"
+            aria-label="What To Change"
+            className="space-y-6 px-2 @3xl:px-6"
+          >
             <ForecastSectionHeader title="What To Change">
               Where one more action could turn a stalled booking into a signing.
             </ForecastSectionHeader>

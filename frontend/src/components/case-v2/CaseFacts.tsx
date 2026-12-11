@@ -130,7 +130,7 @@ export function CaseFacts({
   const embeddedCards =
     '[&_.shadow-card]:border-0 [&_.shadow-card]:bg-transparent [&_.shadow-card]:shadow-none [&_h2]:hidden'
   return (
-    <WidgetCard title="Case Facts" aria-label="Case Facts" index={4} className="self-start">
+    <WidgetCard title="Case Facts" data-tour="case-facts" aria-label="Case Facts" index={4} className="self-start">
       <FactSection title="Bank Applications" meta={applications.length}>
         <div className={cn(embeddedCards, '[&_li>div]:flex-wrap [&_.shadow-card>div]:p-0')}>
           <ApplicationsCard applications={applications} summary={summary} />

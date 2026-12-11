@@ -56,12 +56,12 @@ export function EvidenceLog({
     <Card>
       <CardContent className="flex flex-col gap-3 p-4">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Case History</h2>
+          <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-v2-text-muted">Case History</h2>
           {sorted.length > 0 && (
             <Button
               variant="ghost"
               size="sm"
-              className="h-6 px-2 text-[13px] text-muted-foreground"
+              className="h-6 px-2 text-[13px] text-v2-text-muted"
               aria-expanded={open}
               aria-controls="case-history-table"
               onClick={() => setOpen((was) => !was)}
@@ -71,7 +71,7 @@ export function EvidenceLog({
           )}
         </div>
         {sorted.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No Updates Yet.</p>
+          <p className="text-sm text-v2-text-muted">No Updates Yet.</p>
         ) : (
           open && <EvidenceTable events={sorted} applications={applications} />
         )}
@@ -117,7 +117,7 @@ function EvidenceTable({
             <TableCell className="whitespace-nowrap text-[13px] tabular-nums">
               {formatDateTime(event.occurredAt)}
             </TableCell>
-            <TableCell className="whitespace-nowrap text-[13px] tabular-nums text-muted-foreground">
+            <TableCell className="whitespace-nowrap text-[13px] tabular-nums text-v2-text-muted">
               {formatDateTime(event.recordedAt)}
             </TableCell>
             <TableCell className="text-[13px]">{TRACK_LABELS[event.track]}</TableCell>
@@ -127,12 +127,12 @@ function EvidenceTable({
               )}
               <span className="text-sm font-medium">{EVENT_KIND_LABELS[event.kind]}</span>
               {event.document && (
-                <span className="text-[13px] text-muted-foreground"> · {DOCUMENT_LABELS[event.document]}</span>
+                <span className="text-[13px] text-v2-text-muted"> · {DOCUMENT_LABELS[event.document]}</span>
               )}
             </TableCell>
             <TableCell
               className={cn(
-                'text-[13px] text-muted-foreground',
+                'text-[13px] text-v2-text-secondary',
                 wrapNotes ? 'min-w-56 whitespace-normal' : 'max-w-72 truncate'
               )}
             >

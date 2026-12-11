@@ -226,6 +226,7 @@ export function CaseTimeline({
 
   return (
     <div
+      data-tour="case-timeline"
       ref={(node) => {
         timeline.current = node
       }}
