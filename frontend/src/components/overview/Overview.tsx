@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 import { AvatarPhoto } from '@/components/people/StaffIdentity'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { SelectionIsland, useRowSelection } from '@/components/ui/RowSelection'
+import { SelectionIsland, islandActionClassName, useRowSelection } from '@/components/ui/RowSelection'
 import { HeroCard, type HeroStat } from '@/components/v2/HeroCard'
 import { CARD, KpiStrip, StatusPill, WidgetCard, type KpiCell } from '@/components/v2/Card'
 import type { QueueItem } from './queue'
@@ -408,19 +408,33 @@ export function OverviewQueue({
       )}
       <SelectionIsland count={selected.length} label="Selected cases actions" disabled={busy} onClear={clear}>
         {onFollowUp && (
-          <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={() => void followUp()}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className={islandActionClassName}
+            disabled={busy}
+            onClick={() => void followUp()}
+          >
             {busy ? 'Sending…' : 'Request Follow-Up'}
           </Button>
         )}
         {only?.release && (
-          <Button type="button" variant="secondary" size="sm" onClick={() => onInspect(only.booking.id)}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className={islandActionClassName}
+            onClick={() => onInspect(only.booking.id)}
+          >
             Decide On Release
           </Button>
         )}
         <Button
           type="button"
-          variant="secondary"
+          variant="ghost"
           size="sm"
+          className={islandActionClassName}
           disabled={!only || busy}
           onClick={() => only && onInspect(only.booking.id)}
         >

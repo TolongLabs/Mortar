@@ -4,7 +4,8 @@
  * bookings at once.
  */
 
-import { useCallback, useState, type ComponentProps, type JSX, type ReactNode } from 'react'
+import { useCallback, useState, type ComponentProps, type JSX, type KeyboardEvent, type ReactNode } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { X } from 'lucide-react'
 import { ApiError } from '@/lib/api'
 import { Button } from '@/components/ui/button'
@@ -128,16 +129,26 @@ export function useRowSelection(): {
   return { selectedIds, toggle, toggleAll, clear }
 }
 
+/**
+ * The one action style inside the island (Figma Selection Island 153:2228):
+ * a small ghost button on the inverse surface. Every table's island actions
+ * take it, so no call site styles its own.
+ */
+export const islandActionClassName =
+  'text-v2-on-primary hover:bg-v2-primary-hover hover:text-v2-on-primary focus-visible:outline-v2-on-primary disabled:bg-v2-inverse disabled:text-v2-on-primary/60 disabled:hover:bg-v2-inverse'
+
 /** An island action button that explains why it is disabled when selected rows do not all fit it. */
 export function IslandAction({
   disabledReason,
   disabled,
   children,
+  className,
   ...props
 }: ComponentProps<typeof Button> & { disabledReason?: string }): JSX.Element {
+  const classes = className ? `${islandActionClassName} ${className}` : islandActionClassName
   if (!disabledReason) {
     return (
-      <Button size="sm" variant="secondary" disabled={disabled} {...props}>
+      <Button size="sm" variant="ghost" className={classes} disabled={disabled} {...props}>
         {children}
       </Button>
     )
@@ -146,8 +157,11 @@ export function IslandAction({
     <Tooltip>
       <TooltipTrigger asChild>
         {/* Disabled buttons have pointer-events-none, so a focusable span hosts the tooltip. */}
-        <span tabIndex={0} className="inline-flex rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          <Button size="sm" variant="secondary" disabled {...props}>
+        <span
+          tabIndex={0}
+          className="inline-flex rounded-full outline-none focus-visible:ring-2 focus-visible:ring-v2-on-primary"
+        >
+          <Button size="sm" variant="ghost" className={classes} disabled {...props}>
             {children}
           </Button>
         </span>
@@ -169,22 +183,52 @@ export function SelectionIsland({
   disabled?: boolean
   onClear: () => void
   children: ReactNode
-}): JSX.Element | null {
-  if (count === 0) return null
+}): JSX.Element {
+  const reduce = useReducedMotion()
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape' && !disabled) onClear()
+  }
 
   return (
-    <div
-      className="fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-md border border-border bg-card/85 px-3 py-2 shadow-[var(--shadow-overlay)] backdrop-blur-md"
-      role="region"
-      aria-label={label}
-    >
-      <TooltipProvider delayDuration={300}>
-        <span className="whitespace-nowrap pr-2 text-sm font-medium">{count} Selected</span>
-        {children}
-        <Button size="sm" variant="ghost" aria-label="Clear Selection" disabled={disabled} onClick={onClear}>
-          <X aria-hidden="true" /> Clear Selection
-        </Button>
-      </TooltipProvider>
-    </div>
+    <AnimatePresence>
+      {count > 0 && (
+        <motion.div
+          key="selection-island"
+          role="region"
+          aria-label={label}
+          onKeyDown={handleKeyDown}
+          initial={{ opacity: 0, y: reduce ? 0 : 12, x: '-50%' }}
+          animate={{
+            opacity: 1,
+            y: 0,
+            x: '-50%',
+            transition: { duration: reduce ? 0.12 : 0.2, ease: [0.2, 0.7, 0.3, 1] }
+          }}
+          exit={{ opacity: 0, x: '-50%', transition: { duration: 0.12, ease: [0.4, 0, 1, 1] } }}
+          className="fixed bottom-6 left-1/2 z-50 flex h-12 items-center gap-3 rounded-full bg-v2-inverse py-2 pl-4 pr-2 font-v2-sans text-v2-on-primary shadow-v2-overlay"
+        >
+          <TooltipProvider delayDuration={300}>
+            <span className="whitespace-nowrap text-sm font-medium leading-5 tracking-[-0.07px]">{count} Selected</span>
+            {children}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  className={islandActionClassName}
+                  aria-label="Clear Selection"
+                  disabled={disabled}
+                  onClick={onClear}
+                >
+                  <X aria-hidden="true" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Clear Selection</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        </motion.div>
+      )}
+    </AnimatePresence>
   )
 }

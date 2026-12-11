@@ -34,6 +34,7 @@ import {
   SelectionIsland,
   bulkFailureMessage,
   focusNextCheckboxOrHeading,
+  islandActionClassName,
   runBulk,
   useRowSelection
 } from '@/components/ui/RowSelection'
@@ -630,7 +631,8 @@ function AdminToday({ all }: { all: boolean }) {
                   <Button
                     type="button"
                     size="sm"
-                    variant="secondary"
+                    variant="ghost"
+                    className={islandActionClassName}
                     disabled={bulkBusy}
                     onClick={() => void suggestSelected()}
                   >
@@ -988,7 +990,8 @@ function ManagerToday({ all }: { all: boolean }) {
                   <Button
                     type="button"
                     size="sm"
-                    variant="secondary"
+                    variant="ghost"
+                    className={islandActionClassName}
                     disabled={sending}
                     onClick={() => void sendSelected()}
                   >

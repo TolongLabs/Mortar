@@ -800,7 +800,7 @@ describe('ChasePage', () => {
         origin: 'jev'
       })
       await waitFor(() => expect(mocks.refresh).toHaveBeenCalledTimes(1))
-      expect(screen.queryByRole('region', { name: 'Selected cases actions' })).toBeNull()
+      await waitFor(() => expect(screen.queryByRole('region', { name: 'Selected cases actions' })).toBeNull())
     })
 
     it('stops on a failed middle Create Tasks call, leaves the third untouched and keeps both selected', async () => {
@@ -982,7 +982,7 @@ describe('ChasePage', () => {
       expect(card.textContent).toContain('Mortar AI Suggests Call The Buyer')
     })
 
-    it('pages 16 Actions rows at 15 per page and clears selection on filter and view changes', () => {
+    it('pages 16 Actions rows at 15 per page and clears selection on filter and view changes', async () => {
       const bookings = Array.from({ length: 16 }, (_, i) =>
         booking(`BK-${String(i + 1).padStart(4, '0')}`, { unit: `A-01-${String(i + 1).padStart(2, '0')}` })
       )
@@ -998,7 +998,7 @@ describe('ChasePage', () => {
 
       fireEvent.click(screen.getByRole('combobox', { name: 'Filter by desk' }))
       fireEvent.click(screen.getByRole('option', { name: 'Loan Admin' }))
-      expect(screen.queryByRole('region', { name: 'Selected cases actions' })).toBeNull()
+      await waitFor(() => expect(screen.queryByRole('region', { name: 'Selected cases actions' })).toBeNull())
 
       fireEvent.click(screen.getByRole('combobox', { name: 'Filter by desk' }))
       fireEvent.click(screen.getByRole('option', { name: 'All Desks' }))
@@ -1006,10 +1006,10 @@ describe('ChasePage', () => {
       expect(screen.getByRole('region', { name: 'Selected cases actions' })).toBeTruthy()
 
       fireEvent.mouseDown(screen.getByRole('tab', { name: /^Your Tasks/ }))
-      expect(screen.queryByRole('region', { name: 'Selected cases actions' })).toBeNull()
+      await waitFor(() => expect(screen.queryByRole('region', { name: 'Selected cases actions' })).toBeNull())
 
       fireEvent.mouseDown(screen.getByRole('tab', { name: /^Actions/ }))
-      expect(screen.queryByRole('region', { name: 'Selected cases actions' })).toBeNull()
+      await waitFor(() => expect(screen.queryByRole('region', { name: 'Selected cases actions' })).toBeNull())
       expect(within(screen.getByTestId('chase-card-BK-0001')).getByRole('checkbox').getAttribute('aria-checked')).toBe(
         'false'
       )

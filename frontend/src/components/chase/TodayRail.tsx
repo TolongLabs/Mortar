@@ -24,6 +24,7 @@ import {
   SelectionIsland,
   bulkFailureMessage,
   focusNextCheckboxOrHeading,
+  islandActionClassName,
   runBulk,
   useRowSelection
 } from '@/components/ui/RowSelection'
@@ -467,7 +468,8 @@ export function YourTasks({
             ref={completeButtonRef}
             type="button"
             size="sm"
-            variant="secondary"
+            variant="ghost"
+            className={islandActionClassName}
             disabled={closingBatch}
             onClick={() => setDialogOpen(true)}
           >
@@ -896,7 +898,14 @@ export function FollowUpsSent({
             if (!sending) clear()
           }}
         >
-          <Button type="button" size="sm" variant="secondary" disabled={sending} onClick={() => void reflagSelected()}>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className={islandActionClassName}
+            disabled={sending}
+            onClick={() => void reflagSelected()}
+          >
             <Send aria-hidden="true" />
             {sending ? 'Sending…' : 'Request Follow-Up Again'}
           </Button>

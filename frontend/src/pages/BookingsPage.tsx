@@ -54,7 +54,7 @@ import { CaseQuickView } from '@/components/bookings/CaseQuickView'
 import { readingsByBooking } from '@/components/bookings/MessagesPanel'
 import { buildClosedExportRows, downloadClosedExport, exportSelectedBookings } from '@/components/bookings/closedExport'
 import { Pagination, usePagination } from '@/components/ui/Pagination'
-import { SelectionIsland, useRowSelection } from '@/components/ui/RowSelection'
+import { SelectionIsland, islandActionClassName, useRowSelection } from '@/components/ui/RowSelection'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -654,37 +654,38 @@ export function BookingsPage() {
             onClose={() => setInspecting(null)}
             onChanged={refresh}
           />
-          <div className="[&_[role=region]]:w-max [&_[role=region]]:max-w-[calc(100%-2rem)] [&_[role=region]]:flex-wrap [&_[role=region]]:justify-center [&_[role=region]]:rounded-full [&_[role=region]]:border-v2-glass-edge [&_[role=region]]:bg-v2-glass-float [&_[role=region]]:shadow-v2-glass">
-            <SelectionIsland count={selectedIds.length} label="Selected bookings actions" onClear={clear}>
-              <Button
-                type="button"
-                variant="destructive"
-                size="sm"
-                disabled={bulkWorking}
-                onClick={() => setConfirmDelete(true)}
-              >
-                Delete
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={bulkWorking}
-                onClick={() => void createSelectedTasks()}
-              >
-                Create Tasks
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={bulkWorking}
-                onClick={() => void exportSelected()}
-              >
-                Export To Excel
-              </Button>
-            </SelectionIsland>
-          </div>
+          <SelectionIsland count={selectedIds.length} label="Selected bookings actions" onClear={clear}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className={`${islandActionClassName} text-v2-danger-fg hover:text-v2-danger-fg`}
+              disabled={bulkWorking}
+              onClick={() => setConfirmDelete(true)}
+            >
+              Delete
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className={islandActionClassName}
+              disabled={bulkWorking}
+              onClick={() => void createSelectedTasks()}
+            >
+              Create Tasks
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className={islandActionClassName}
+              disabled={bulkWorking}
+              onClick={() => void exportSelected()}
+            >
+              Export To Excel
+            </Button>
+          </SelectionIsland>
           <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
             <DialogContent>
               <DialogHeader>
