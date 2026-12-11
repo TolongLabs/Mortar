@@ -55,6 +55,8 @@ export function BookingDetailPage() {
     const heading = page.current?.querySelector<HTMLElement>('h1')
     if (!heading) return
     heading.tabIndex = -1
+    // A focus target, not a control: no ring, and no browser default outline over the hero image.
+    heading.classList.add('outline-none')
     heading.focus({ preventScroll: true })
   }, [shownId])
   return (
