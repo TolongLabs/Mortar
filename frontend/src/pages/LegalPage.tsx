@@ -16,7 +16,7 @@ import { usePersona } from '@/lib/persona'
 import { cn } from '@/lib/utils'
 import { PageContainer } from '@/components/layout/PageContainer'
 import { Button } from '@/components/ui/button'
-import { SelectionIsland, useRowSelection } from '@/components/ui/RowSelection'
+import { SelectionIsland, islandActionClassName, useRowSelection } from '@/components/ui/RowSelection'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { CARD, StatusPill, WidgetCard } from '@/components/v2/Card'
@@ -42,9 +42,9 @@ function IslandAction({
   const button = (
     <Button
       type="button"
-      variant="secondary"
+      variant="ghost"
       size="sm"
-      className="aria-disabled:cursor-not-allowed aria-disabled:text-v2-text-muted"
+      className={`${islandActionClassName} aria-disabled:cursor-not-allowed aria-disabled:text-v2-on-primary/60`}
       aria-disabled={disabledReason ? true : undefined}
       disabled={disabled}
       onClick={disabledReason ? undefined : onClick}
@@ -363,68 +363,62 @@ export function LegalPage() {
               </section>
             </>
           )}
-          <div
-            className={cn(
-              '[&>div]:bottom-6 lg:[&>div]:bottom-10 [&>div]:left-[calc(100%_-_50cqw_-_8px)] lg:[&>div]:left-[calc(100%_-_50cqw_-_24px)] [&>div]:w-max [&>div]:max-w-[calc(100cqw_-_1rem)] [&>div]:flex-wrap [&>div]:rounded-v2-lg [&>div]:border-v2-glass-edge [&>div]:bg-v2-glass-float [&>div]:shadow-v2-glass',
-              '[&>div>span]:text-[13px] [&>div>button:last-child]:rounded-full [&>div>button:last-child]:bg-transparent [&>div>button:last-child]:text-[12px] [&>div>button:last-child]:text-v2-text [&>div>button:last-child:hover]:bg-v2-hover'
-            )}
+          <SelectionIsland
+            count={selectedRows.length}
+            label="Selected bookings actions"
+            disabled={saving}
+            onClear={clear}
           >
-            <SelectionIsland
-              count={selectedRows.length}
-              label="Selected bookings actions"
-              disabled={saving}
-              onClear={clear}
+            <IslandAction
+              disabled={exporting || saving}
+              disabledReason={allNoAppointment ? undefined : 'Only For Bookings With No Appointment Yet'}
+              onClick={() =>
+                setRecording({
+                  kind: 'spa_appointment_set',
+                  reschedule: false,
+                  bookingIds: selectedRows.map((r) => r.booking.id)
+                })
+              }
             >
-              <IslandAction
-                disabled={exporting || saving}
-                disabledReason={allNoAppointment ? undefined : 'Only For Bookings With No Appointment Yet'}
-                onClick={() =>
-                  setRecording({
-                    kind: 'spa_appointment_set',
-                    reschedule: false,
-                    bookingIds: selectedRows.map((r) => r.booking.id)
-                  })
-                }
-              >
-                {LEGAL_UPDATES.spa_appointment_set.label}
-              </IslandAction>
-              <IslandAction
-                disabled={exporting || saving}
-                disabledReason={allAppointmentSet ? undefined : 'Only For Bookings With An Appointment Set'}
-                onClick={() =>
-                  setRecording({
-                    kind: 'spa_signed',
-                    reschedule: false,
-                    bookingIds: selectedRows.map((r) => r.booking.id)
-                  })
-                }
-              >
-                {LEGAL_UPDATES.spa_signed.label}
-              </IslandAction>
-              <IslandAction
-                disabled={exporting || saving}
-                disabledReason={allAppointmentSet ? undefined : 'Only For Bookings With An Appointment Set'}
-                onClick={() =>
-                  setRecording({
-                    kind: 'spa_appointment_set',
-                    reschedule: true,
-                    bookingIds: selectedRows.map((r) => r.booking.id)
-                  })
-                }
-              >
-                Reschedule
-              </IslandAction>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={exporting || saving}
-                onClick={() => void exportSelected()}
-              >
-                Export To Excel
-              </Button>
-            </SelectionIsland>
-          </div>
+              {LEGAL_UPDATES.spa_appointment_set.label}
+            </IslandAction>
+            <IslandAction
+              disabled={exporting || saving}
+              disabledReason={allAppointmentSet ? undefined : 'Only For Bookings With An Appointment Set'}
+              onClick={() =>
+                setRecording({
+                  kind: 'spa_signed',
+                  reschedule: false,
+                  bookingIds: selectedRows.map((r) => r.booking.id)
+                })
+              }
+            >
+              {LEGAL_UPDATES.spa_signed.label}
+            </IslandAction>
+            <IslandAction
+              disabled={exporting || saving}
+              disabledReason={allAppointmentSet ? undefined : 'Only For Bookings With An Appointment Set'}
+              onClick={() =>
+                setRecording({
+                  kind: 'spa_appointment_set',
+                  reschedule: true,
+                  bookingIds: selectedRows.map((r) => r.booking.id)
+                })
+              }
+            >
+              Reschedule
+            </IslandAction>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className={islandActionClassName}
+              disabled={exporting || saving}
+              onClick={() => void exportSelected()}
+            >
+              Export To Excel
+            </Button>
+          </SelectionIsland>
           {recording && selectedRows.length > 0 && (
             <RecordLegalUpdateDialog
               open

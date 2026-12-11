@@ -222,7 +222,7 @@ describe("The Manager's Today", () => {
     expect(screen.getByRole('dialog')).toBeTruthy()
   })
 
-  it('clears selection on filter change and on view switch', () => {
+  it('clears selection on filter change and on view switch', async () => {
     const second = booking('BK-9002', { unit: 'A-12-04', bookingDate: '2026-09-03', loanOwner: 'Tan Mei Ling' })
     data = snapshot({
       bookings: [data.bookings[0]!, second],
@@ -235,17 +235,17 @@ describe("The Manager's Today", () => {
     expect(screen.getByRole('region', { name: 'Selected cases actions' }).textContent).toContain('1 Selected')
 
     fireEvent.mouseDown(screen.getByRole('tab', { name: /^Follow-Ups/ }))
-    expect(screen.queryByRole('region', { name: 'Selected cases actions' })).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Selected cases actions' })).toBeNull())
 
     fireEvent.mouseDown(screen.getByRole('tab', { name: /^Decisions/ }))
-    expect(screen.queryByRole('region', { name: 'Selected cases actions' })).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Selected cases actions' })).toBeNull())
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select A-12-03 · Raymond Tan Wei Hong' }))
     expect(screen.getByRole('region', { name: 'Selected cases actions' }).textContent).toContain('1 Selected')
 
     fireEvent.click(screen.getByRole('combobox', { name: 'Filter by desk' }))
     fireEvent.click(screen.getByRole('option', { name: 'Sales Admin' }))
-    expect(screen.queryByRole('region', { name: 'Selected cases actions' })).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Selected cases actions' })).toBeNull())
   })
 
   it('expands on clicking the row blocker text and collapses on a second click', () => {
@@ -378,7 +378,7 @@ describe("The Manager's Today", () => {
     )
     await waitFor(() => expect(refreshMock).toHaveBeenCalledTimes(1))
     expect(notify.success).toHaveBeenCalledWith('Follow-up sent for 2 cases.')
-    expect(screen.queryByRole('region', { name: 'Selected cases actions' })).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Selected cases actions' })).toBeNull())
     expect(document.activeElement).toBe(document.getElementById('today-queue-heading'))
   })
 
