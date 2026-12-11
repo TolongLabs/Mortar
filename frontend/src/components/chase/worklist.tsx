@@ -27,7 +27,7 @@ export const ROW_GRID =
 const SELECT_ROW_GRID =
   'grid grid-cols-[40px_minmax(0,1fr)] gap-x-3 gap-y-1.5 md:grid-cols-[40px_minmax(0,1fr)_minmax(0,1.4fr)] lg:grid-cols-[40px_minmax(0,24fr)_minmax(0,34fr)_minmax(0,42fr)]'
 
-const EYEBROW = 'text-[11px] font-semibold uppercase leading-[14px] tracking-[0.08em] text-muted-foreground'
+const EYEBROW = 'text-[12px] font-medium leading-4 text-v2-text-muted'
 
 const WorklistSelectionContext = createContext({ hasSelection: false, disabled: false })
 
@@ -51,12 +51,12 @@ export function Worklist({
   children: ReactNode
 }) {
   return (
-    <div className="overflow-hidden rounded-md border border-card-border bg-card shadow-card">
+    <div className="overflow-hidden rounded-v2-lg bg-v2-surface p-2 shadow-v2-card lg:p-3">
       {selection ? (
         <div
           className={cn(
             SELECT_ROW_GRID,
-            'items-center border-b border-border px-3 py-2 text-xs text-muted-foreground lg:px-4'
+            'items-center rounded-v2-sm bg-v2-surface-muted px-3 py-2.5 text-[12px] leading-4 text-v2-text-muted lg:px-4'
           )}
         >
           <div className="flex w-10 items-center">
@@ -80,7 +80,10 @@ export function Worklist({
       ) : (
         <div
           aria-hidden="true"
-          className={cn(ROW_GRID, 'hidden border-b border-border px-4 py-2 text-xs text-muted-foreground lg:grid')}
+          className={cn(
+            ROW_GRID,
+            'hidden rounded-v2-sm bg-v2-surface-muted px-4 py-2.5 text-[12px] leading-4 text-v2-text-muted lg:grid'
+          )}
         >
           <span>Booking</span>
           <span>Blocker</span>
@@ -90,7 +93,7 @@ export function Worklist({
       <WorklistSelectionContext.Provider
         value={{ hasSelection: Boolean(selection), disabled: Boolean(selection?.disabled) }}
       >
-        <ol aria-label={label} className="divide-y divide-border">
+        <ol aria-label={label} className="divide-y divide-v2-hairline">
           {children}
         </ol>
       </WorklistSelectionContext.Provider>
@@ -190,7 +193,7 @@ export function WorklistRow({
         onClick={handleRowClick}
         className={cn(
           hasSelection ? SELECT_ROW_GRID : ROW_GRID,
-          'min-h-14 cursor-pointer px-3 py-2.5 transition-colors duration-[var(--motion-fast)] hover:bg-accent data-[state=selected]:bg-selected data-[state=selected]:shadow-[inset_2px_0_0_0_var(--primary)] lg:items-start lg:px-4 lg:py-2.5'
+          'min-h-14 cursor-pointer px-3 py-2.5 transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover data-[state=selected]:bg-v2-tint-lavender lg:items-start lg:px-4 lg:py-2.5'
         )}
       >
         {hasSelection ? (
@@ -257,15 +260,15 @@ export function RowIdentity({
       type="button"
       onClick={onInspect}
       aria-label={`Quick View ${booking.unit}: ${booking.id} · ${booking.buyer.name}`}
-      className="-mx-1 -my-0.5 flex max-w-full flex-col items-start rounded-sm px-1 py-0.5 text-left transition-colors duration-[var(--motion-fast)] hover:bg-accent outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
+      className="-mx-1 -my-0.5 flex max-w-full flex-col items-start rounded-v2-xs px-1 py-0.5 text-left transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
     >
       <span className="flex flex-wrap items-baseline gap-x-2">
-        <span className="font-mono text-[13px] font-medium leading-[18px] text-foreground underline decoration-border underline-offset-4">
+        <span className="font-v2-mono text-[13px] font-medium leading-[18px] text-v2-text underline decoration-v2-hairline underline-offset-4">
           {booking.unit}
         </span>
-        <span className="text-sm leading-5 text-foreground">{booking.buyer.name}</span>
+        <span className="text-sm leading-5 text-v2-text">{booking.buyer.name}</span>
       </span>
-      <span className="font-mono text-[13px] leading-[18px] text-muted-foreground">{booking.id}</span>
+      <span className="font-v2-mono text-[13px] leading-[18px] text-v2-text-muted">{booking.id}</span>
     </button>
   )
 }
@@ -285,13 +288,8 @@ export function RowBlocker({
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <p className="flex min-w-0 items-center gap-2" title={text}>
-        <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-        <span
-          className={cn(
-            'truncate text-sm leading-5',
-            generic ? 'text-muted-foreground' : 'font-medium text-foreground'
-          )}
-        >
+        <Icon aria-hidden="true" className="size-4 shrink-0 text-v2-text-muted" />
+        <span className={cn('truncate text-sm leading-5', generic ? 'text-v2-text-muted' : 'font-medium text-v2-text')}>
           {text}
         </span>
       </p>
@@ -309,7 +307,7 @@ export function ClockPill({ tone, label, clock }: { tone: 'danger' | 'warning'; 
           <span
             tabIndex={0}
             onClick={(event) => event.stopPropagation()}
-            className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="rounded-v2-xs outline-none focus-visible:ring-2 focus-visible:ring-v2-focus"
           >
             <StatusPill tone={tone}>{label}</StatusPill>
           </span>
@@ -340,7 +338,7 @@ export function RowDetails({
   return (
     <div
       className={cn(
-        'mt-2 grid gap-x-3 gap-y-4 border-t border-border pt-3 pb-3',
+        'mt-2 grid gap-x-3 gap-y-4 border-t border-v2-hairline pt-3 pb-3',
         hasSelection
           ? 'grid-cols-[40px_minmax(0,1fr)] lg:grid-cols-[40px_minmax(0,24fr)_minmax(0,34fr)_minmax(0,42fr)]'
           : 'grid-cols-1 lg:grid-cols-[minmax(0,24fr)_minmax(0,34fr)_minmax(0,42fr)]'
@@ -353,8 +351,8 @@ export function RowDetails({
         <dl className="flex min-w-0 flex-col gap-1.5">
           {facts.map((fact) => (
             <div key={fact.label} className="flex min-h-[18px] items-center gap-3">
-              <dt className="w-28 shrink-0 text-xs leading-4 text-muted-foreground">{fact.label}</dt>
-              <dd className={cn('min-w-0 text-[13px] leading-[18px] text-foreground', fact.numeric && 'tabular-nums')}>
+              <dt className="w-28 shrink-0 text-xs leading-4 text-v2-text-muted">{fact.label}</dt>
+              <dd className={cn('min-w-0 text-[13px] leading-[18px] text-v2-text', fact.numeric && 'tabular-nums')}>
                 {fact.value}
               </dd>
             </div>
@@ -366,23 +364,23 @@ export function RowDetails({
       >
         <h3 className={EYEBROW}>Blockers</h3>
         {blockers.length > 0 ? (
-          <ul className="flex flex-col gap-1.5 text-[13px] leading-[18px] text-foreground">
+          <ul className="flex flex-col gap-1.5 text-[13px] leading-[18px] text-v2-text">
             {blockers.map((reason, index) => (
               <li key={reason} className="flex items-start gap-2">
-                <span aria-hidden="true" className="mt-1.5 size-1.5 shrink-0 rounded-full bg-muted-foreground" />
+                <span aria-hidden="true" className="mt-1.5 size-1.5 shrink-0 rounded-full bg-v2-text-muted" />
                 <span className={index === 0 ? 'font-medium' : undefined}>{reason}</span>
               </li>
             ))}
           </ul>
         ) : (
-          <span className="text-[13px] leading-[18px] text-muted-foreground">None</span>
+          <span className="text-[13px] leading-[18px] text-v2-text-muted">None</span>
         )}
       </div>
       <div
         className={cn('flex min-w-0 flex-col gap-1.5', hasSelection ? 'col-start-2 lg:col-start-4' : 'lg:col-start-3')}
       >
         <h3 className={EYEBROW}>Next Step</h3>
-        <div className="text-[13px] leading-[18px] text-foreground">{step}</div>
+        <div className="text-[13px] leading-[18px] text-v2-text">{step}</div>
       </div>
     </div>
   )

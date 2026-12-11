@@ -171,7 +171,7 @@ describe('ChaseCard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Details For A-12-03 · Raymond Tan Wei Hong' }))
 
     const line = screen.getByText(/^Mortar AI Suggests Call The Buyer/).closest('p')!
-    expect(line.className).toContain('text-muted-foreground')
+    expect(line.className).toContain('text-v2-text-muted')
     expect(line.textContent).toContain('Sales Admin')
 
     fireEvent.click(within(line).getByRole('button', { name: /^Use This Action/ }))
@@ -186,14 +186,14 @@ describe('ChaseCard', () => {
     )
 
     const blocker = screen.getByText('Bank Has Not Decided After 10 Working Days')
-    expect(blocker.className).toContain('text-foreground')
+    expect(blocker.className).toContain('text-v2-text')
     expect(screen.queryByText('No Update For 8 Days')).toBeNull()
   })
 
   it('sets the generic no-update blocker quietly when it is the only one', () => {
     renderCard(null, undefined, summary({ stallReasons: ['No Update For 8 Days'] }))
 
-    expect(screen.getByText('No Update For 8 Days').className).toContain('text-muted-foreground')
+    expect(screen.getByText('No Update For 8 Days').className).toContain('text-v2-text-muted')
   })
 
   it('opens every fact and every blocker under Details, from a chevron that says what it does', () => {
