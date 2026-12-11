@@ -1094,7 +1094,7 @@ export default function UnitInterior(props: UnitInteriorProps) {
 }
 
 const GLASS =
-  'rounded-md border border-border bg-card/85 text-foreground shadow-[var(--shadow-overlay)] backdrop-blur-md'
+  'rounded-v2-sm border border-v2-hairline bg-v2-surface/85 text-v2-text shadow-[var(--shadow-overlay)] backdrop-blur-md'
 
 /** Back, finish switch and room presets. Glass over the scene on desktop; plain Mortar controls below it on phones. */
 export function InteriorChrome({

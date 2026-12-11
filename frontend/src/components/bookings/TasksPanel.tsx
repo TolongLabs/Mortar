@@ -61,9 +61,9 @@ export function TasksPanel({
   return (
     <Card>
       <CardContent className="flex flex-col gap-3 p-4">
-        <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Tasks</h2>
+        <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-v2-text-muted">Tasks</h2>
         {ordered.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No Tasks Yet.</p>
+          <p className="text-sm text-v2-text-muted">No Tasks Yet.</p>
         ) : (
           <ul className="flex flex-col gap-2.5">
             {ordered.map((task) => {
@@ -75,7 +75,7 @@ export function TasksPanel({
                       <p
                         className={cn(
                           'text-sm font-medium',
-                          task.status !== 'open' && 'text-muted-foreground line-through'
+                          task.status !== 'open' && 'text-v2-text-muted line-through'
                         )}
                       >
                         {task.title}
@@ -87,11 +87,11 @@ export function TasksPanel({
                         {task.managerFlaggedBy && (
                           <span className="text-xs font-medium">Manager Flag · {task.managerFlaggedBy}</span>
                         )}
-                        <span className="text-[13px] text-muted-foreground">Due {formatDate(task.dueOn)}</span>
+                        <span className="text-[13px] text-v2-text-muted">Due {formatDate(task.dueOn)}</span>
                       </div>
                       {task.status === 'done' && task.result ? (
                         <p className="mt-1 text-[13px]">
-                          <span className="text-muted-foreground">Result: </span>
+                          <span className="text-v2-text-muted">Result: </span>
                           {task.result}
                         </p>
                       ) : null}

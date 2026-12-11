@@ -40,7 +40,7 @@ import { TaskCloseOut } from './TaskCloseOut'
 import { dueOrOverduePhrase, headlineBlocker } from './today'
 import { RowBlocker, RowDetails, RowIdentity, Worklist, WorklistRow, daysTitle } from './worklist'
 
-export const EYEBROW = 'text-[11px] font-semibold uppercase leading-[14px] tracking-[0.08em] text-muted-foreground'
+export const EYEBROW = 'text-[11px] font-semibold uppercase leading-[14px] tracking-[0.08em] text-v2-text-muted'
 
 /**
  * What the money beside a person's name is, and is not: one hover away
@@ -49,8 +49,8 @@ export const EYEBROW = 'text-[11px] font-semibold uppercase leading-[14px] track
 export const STALLED_VALUE_DEFINITION =
   'Full booking prices of stalled bookings, not a loss estimate. The named person owns the chase, not necessarily the delay.'
 
-const SURFACE = 'rounded-md border border-card-border bg-card shadow-card'
-const LABEL = 'text-xs leading-4 text-muted-foreground'
+const SURFACE = 'rounded-v2-lg bg-v2-surface shadow-v2-card'
+const LABEL = 'text-xs leading-4 text-v2-text-muted'
 
 export type TodayFigureCell = {
   label: string
@@ -74,20 +74,23 @@ export function TodayOverview({ figures, third }: { figures: [TodayFigureCell, T
   return (
     <section
       aria-label="Today's figures"
-      className={cn(SURFACE, 'grid grid-cols-2 lg:grid-cols-[240px_320px_minmax(0,1fr)]')}
+      className={cn(
+        SURFACE,
+        'grid grid-cols-2 lg:grid-cols-[minmax(0,240px)_minmax(0,320px)_minmax(0,1fr)] [&>*]:min-w-0'
+      )}
     >
       {figures.map((f, i) => {
         const body = (
           <>
             <span className="flex items-center gap-1.5">
-              <f.icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-              <span className="text-[13px] leading-[18px] text-muted-foreground">{f.label}</span>
+              <f.icon aria-hidden="true" className="size-4 shrink-0 text-v2-text-muted" />
+              <span className="text-[13px] leading-[18px] text-v2-text-muted">{f.label}</span>
             </span>
             <span
               title={f.exact}
               className={cn(
-                'whitespace-nowrap text-2xl font-semibold leading-8 tracking-[-0.03em] tabular-nums sm:text-[30px] sm:leading-9',
-                f.tone === 'alert' ? 'text-status-danger-fg' : 'text-foreground'
+                'whitespace-nowrap text-2xl leading-8 tracking-[-0.04em] tabular-nums sm:text-[30px] sm:leading-[34px]',
+                f.tone === 'alert' ? 'text-v2-danger-fg' : 'text-v2-text'
               )}
             >
               {f.value}
@@ -99,14 +102,14 @@ export function TodayOverview({ figures, third }: { figures: [TodayFigureCell, T
         const className = cn(
           'flex grow flex-col items-start gap-1 text-left',
           (f.onClick || f.to) &&
-            'rounded-sm outline-none transition-colors duration-[var(--motion-fast)] hover:text-link focus-visible:ring-2 focus-visible:ring-ring'
+            'rounded-v2-xs outline-none transition-colors duration-[var(--motion-fast)] hover:text-v2-link focus-visible:ring-2 focus-visible:ring-v2-focus'
         )
         return (
           <div
             key={i}
             className={cn(
               'flex min-w-0 items-start gap-1 px-4 py-3 sm:px-5',
-              i === 0 ? 'border-r border-border' : 'lg:border-r lg:border-border'
+              i === 0 ? 'border-r border-v2-hairline' : 'lg:border-r lg:border-v2-hairline'
             )}
           >
             {f.to ? (
@@ -128,7 +131,7 @@ export function TodayOverview({ figures, third }: { figures: [TodayFigureCell, T
           </div>
         )
       })}
-      <div className="col-span-2 min-w-0 border-t border-border px-4 py-3 sm:px-5 lg:col-span-1 lg:border-t-0">
+      <div className="col-span-2 min-w-0 border-t border-v2-hairline px-4 py-3 sm:px-5 lg:col-span-1 lg:border-t-0">
         {third}
       </div>
     </section>
@@ -140,16 +143,16 @@ export function TasksShortcut({ count, onOpen }: { count: number; onOpen: () => 
   return (
     <div className="flex flex-col items-start gap-1">
       <span className="flex items-center gap-1.5">
-        <ListChecks aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-        <span className="text-[13px] leading-[18px] text-muted-foreground">Your Tasks</span>
+        <ListChecks aria-hidden="true" className="size-4 shrink-0 text-v2-text-muted" />
+        <span className="text-[13px] leading-[18px] text-v2-text-muted">Your Tasks</span>
       </span>
       <Button
         type="button"
         variant="link"
         onClick={onOpen}
-        className="-mx-1 flex items-center gap-1 px-1 text-sm font-medium leading-6"
+        className="-mx-1 flex max-w-full items-center gap-1 px-1 text-sm font-medium leading-6"
       >
-        {dueOrOverduePhrase(count)}
+        <span className="truncate">{dueOrOverduePhrase(count)}</span>
         <ChevronRight aria-hidden="true" className="size-4" />
       </Button>
       <span className={LABEL}>Assigned To You</span>
@@ -162,17 +165,17 @@ export function BusiestDesk({ row }: { row: TeamRow | undefined }) {
   if (!row)
     return (
       <div className="flex flex-col gap-1">
-        <span className="text-[13px] leading-[18px] text-muted-foreground">Busiest Desk</span>
-        <span className="text-sm text-muted-foreground">No Desk Has Stalled Work</span>
+        <span className="text-[13px] leading-[18px] text-v2-text-muted">Busiest Desk</span>
+        <span className="text-sm text-v2-text-muted">No Desk Has Stalled Work</span>
       </div>
     )
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
       <div className="flex min-w-0 flex-col gap-1">
-        <span className="text-[13px] leading-[18px] text-muted-foreground">Busiest Desk</span>
-        <span className="flex items-center gap-2">
+        <span className="text-[13px] leading-[18px] text-v2-text-muted">Busiest Desk</span>
+        <span className="flex min-w-0 items-center gap-2">
           <RoleLabel desk={DESK_OF_PERSONA[row.persona]} />
-          <span className="text-sm font-medium">{row.name}</span>
+          <span className="min-w-0 truncate text-sm font-medium">{row.name}</span>
         </span>
         <span className={LABEL}>
           {row.stalled} Stalled ·{' '}
@@ -184,7 +187,7 @@ export function BusiestDesk({ row }: { row: TeamRow | undefined }) {
       </div>
       <Link
         to="/team"
-        className="group flex items-center gap-1 rounded-sm text-[13px] font-medium outline-none hover:text-link focus-visible:ring-2 focus-visible:ring-ring"
+        className="group flex items-center gap-1 rounded-v2-xs text-[13px] font-medium outline-none hover:text-v2-link focus-visible:ring-2 focus-visible:ring-v2-focus"
       >
         Open Team
         <ArrowRight aria-hidden="true" className="size-3.5 transition-transform group-hover:translate-x-0.5" />
@@ -214,12 +217,12 @@ export function ViewHeader({
         <h2
           id={headingId}
           tabIndex={headingId ? -1 : undefined}
-          className="flex items-center gap-1 text-base font-semibold leading-6 tracking-[-0.01em] text-foreground outline-none"
+          className="flex items-center gap-1 text-[17px] font-medium leading-6 tracking-[-0.01em] text-v2-text outline-none"
         >
           {title}
           {info ? <InfoTooltip text={info} /> : null}
         </h2>
-        {detail ? <p className="text-[13px] leading-[18px] text-muted-foreground">{detail}</p> : null}
+        {detail ? <p className="text-[13px] leading-[18px] text-v2-text-muted">{detail}</p> : null}
       </div>
       {children}
     </div>
@@ -234,7 +237,7 @@ function DuePill({ dueOn, referenceDate }: { dueOn: string; referenceDate: strin
 }
 
 const TEXT_LINK =
-  'relative rounded-sm font-medium text-foreground underline underline-offset-4 outline-none after:absolute after:-inset-y-[3px] after:inset-x-0 hover:text-link focus-visible:ring-2 focus-visible:ring-ring'
+  'relative rounded-v2-xs font-medium text-v2-text underline underline-offset-4 outline-none after:absolute after:-inset-y-[3px] after:inset-x-0 hover:text-v2-link focus-visible:ring-2 focus-visible:ring-v2-focus'
 
 const LINK_AFTER = 'relative after:absolute after:-inset-y-[3px] after:inset-x-0'
 
@@ -395,7 +398,7 @@ export function YourTasks({
         headingId="today-tasks-heading"
         detail={`${tasks.length} Open · Manager Follow-Ups First, Then Due Date`}
       >
-        <div role="group" aria-label="Whose tasks" className="flex rounded-md bg-muted p-0.5">
+        <div role="group" aria-label="Whose tasks" className="flex rounded-v2-md bg-v2-surface-muted p-0.5">
           {[
             { label: 'Mine', on: mineOnly, value: true },
             { label: 'Everyone', on: !mineOnly, value: false }
@@ -419,9 +422,9 @@ export function YourTasks({
       </ViewHeader>
       {tasks.length === 0 ? (
         <div className={cn(SURFACE, 'px-4 py-6 text-center')}>
-          <p className="text-sm font-medium text-foreground">{mineOnly ? 'No Open Tasks For You' : 'No Open Tasks'}</p>
+          <p className="text-sm font-medium text-v2-text">{mineOnly ? 'No Open Tasks For You' : 'No Open Tasks'}</p>
           {mineOnly ? (
-            <p className="mt-1 text-[13px] text-muted-foreground">Recommended Actions Are Ready When You Are</p>
+            <p className="mt-1 text-[13px] text-v2-text-muted">Recommended Actions Are Ready When You Are</p>
           ) : null}
         </div>
       ) : (
@@ -564,20 +567,20 @@ function TaskRow({
           aria-label={
             booking ? `Open ${booking.unit}: ${booking.id} · ${booking.buyer.name}` : `Open ${task.bookingId}`
           }
-          className="-mx-1 flex max-w-full flex-col items-start rounded-sm px-1 py-0.5 text-left transition-colors duration-[var(--motion-fast)] hover:bg-accent"
+          className="-mx-1 flex max-w-full flex-col items-start rounded-v2-xs px-1 py-0.5 text-left transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover"
         >
           {booking ? (
             <>
               <span className="flex flex-wrap items-baseline gap-x-2">
-                <span className="font-mono text-[13px] font-medium leading-[18px] text-foreground underline decoration-border underline-offset-4">
+                <span className="font-v2-mono text-[13px] font-medium leading-[18px] text-v2-text underline decoration-v2-hairline underline-offset-4">
                   {booking.unit}
                 </span>
-                <span className="text-sm leading-5 text-foreground">{booking.buyer.name}</span>
+                <span className="text-sm leading-5 text-v2-text">{booking.buyer.name}</span>
               </span>
-              <span className="font-mono text-[13px] leading-[18px] text-muted-foreground">{task.bookingId}</span>
+              <span className="font-v2-mono text-[13px] leading-[18px] text-v2-text-muted">{task.bookingId}</span>
             </>
           ) : (
-            <span className="font-mono text-[13px] font-medium leading-[18px] text-foreground underline decoration-border underline-offset-4">
+            <span className="font-v2-mono text-[13px] font-medium leading-[18px] text-v2-text underline decoration-v2-hairline underline-offset-4">
               {task.bookingId}
             </span>
           )}
@@ -589,7 +592,7 @@ function TaskRow({
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <DuePill dueOn={task.dueOn} referenceDate={referenceDate} />
             {task.managerFlaggedBy ? (
-              <span className="text-xs text-muted-foreground">From {task.managerFlaggedBy}</span>
+              <span className="text-xs text-v2-text-muted">From {task.managerFlaggedBy}</span>
             ) : null}
           </div>
           {!mineOnly ? (
@@ -611,7 +614,7 @@ function TaskRow({
             blockers={caseSummary ? caseSummary.stallReasons : ['No Blocker Recorded']}
             step={
               <div className="flex flex-col items-start gap-1.5">
-                <span className="font-medium text-foreground">{task.title}</span>
+                <span className="font-medium text-v2-text">{task.title}</span>
                 <Link to={`/bookings/${task.bookingId}`} className={TEXT_LINK}>
                   Open Case
                 </Link>
@@ -645,7 +648,7 @@ export function RecentBookings({
     <section aria-label="Recent bookings" className="flex flex-col gap-3">
       <ViewHeader title="Recent Bookings" detail="Added In The Last 7 Days · Newest First" />
       {bookings.length === 0 ? (
-        <div className={cn(SURFACE, 'px-4 py-6 text-center text-sm font-medium text-foreground')}>
+        <div className={cn(SURFACE, 'px-4 py-6 text-center text-sm font-medium text-v2-text')}>
           No New Bookings This Week
         </div>
       ) : (
@@ -694,10 +697,10 @@ function RecentBookingRow({
         ) : (
           <div className="-mx-1 flex max-w-full flex-col items-start px-1 py-0.5 text-left">
             <span className="flex flex-wrap items-baseline gap-x-2">
-              <span className="font-mono text-[13px] font-medium leading-[18px] text-foreground">{booking.unit}</span>
-              <span className="text-sm leading-5 text-foreground">{booking.buyer.name}</span>
+              <span className="font-v2-mono text-[13px] font-medium leading-[18px] text-v2-text">{booking.unit}</span>
+              <span className="text-sm leading-5 text-v2-text">{booking.buyer.name}</span>
             </span>
-            <span className="font-mono text-[13px] leading-[18px] text-muted-foreground">{booking.id}</span>
+            <span className="font-v2-mono text-[13px] leading-[18px] text-v2-text-muted">{booking.id}</span>
           </div>
         )
       }
@@ -708,7 +711,7 @@ function RecentBookingRow({
           generic={headline?.generic ?? true}
         />
       }
-      action={<span className="text-sm font-medium tabular-nums text-foreground">{formatRm(booking.priceRm)}</span>}
+      action={<span className="text-sm font-medium tabular-nums text-v2-text">{formatRm(booking.priceRm)}</span>}
       details={
         expanded ? (
           summary ? (
@@ -724,7 +727,7 @@ function RecentBookingRow({
                 <div className="flex flex-col items-start gap-1.5">
                   {next ? (
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="font-medium text-foreground">
+                      <span className="font-medium text-v2-text">
                         {documentStepLabel(next.defaultStep.label, next.defaultStep.document)}
                       </span>
                       {!next.waitingOnNobody ? <RoleLabel desk={DESK_OF_ROLE[next.defaultStep.ownerRole]} /> : null}
@@ -742,7 +745,7 @@ function RecentBookingRow({
             <RowDetails
               facts={[{ label: 'Booking Value', value: formatRm(booking.priceRm), numeric: true }]}
               blockers={[]}
-              step={<span className="text-muted-foreground">No Case Data</span>}
+              step={<span className="text-v2-text-muted">No Case Data</span>}
             />
           )
         ) : null
@@ -860,8 +863,8 @@ export function FollowUpsSent({
       />
       {cases.length === 0 ? (
         <div className={cn(SURFACE, 'px-4 py-6 text-center')}>
-          <p className="text-sm font-medium text-foreground">No Follow-Ups Waiting On A Reply</p>
-          <p className="mt-1 text-[13px] text-muted-foreground">Request A Follow-Up From Decisions For You</p>
+          <p className="text-sm font-medium text-v2-text">No Follow-Ups Waiting On A Reply</p>
+          <p className="mt-1 text-[13px] text-v2-text-muted">Request A Follow-Up From Decisions For You</p>
         </div>
       ) : (
         <Worklist
@@ -956,12 +959,12 @@ function FollowUpRow({
         <div className="flex min-w-0 flex-col items-start gap-1">
           {recipient ? (
             <span className="flex flex-wrap items-center gap-1.5 text-[13px] leading-[18px]">
-              <span className="text-muted-foreground">To</span>
+              <span className="text-v2-text-muted">To</span>
               <RoleLabel desk={DESK_OF_PERSONA[recipient.persona]} />
-              <span className="font-medium text-foreground">{recipient.name}</span>
+              <span className="font-medium text-v2-text">{recipient.name}</span>
             </span>
           ) : (
-            <span className="text-[13px] leading-[18px] text-muted-foreground">No One On The Team</span>
+            <span className="text-[13px] leading-[18px] text-v2-text-muted">No One On The Team</span>
           )}
           {followUp?.status === 'open' ? (
             <StatusPill tone="neutral">Awaiting Reply</StatusPill>
@@ -981,15 +984,15 @@ function FollowUpRow({
             blockers={blockers}
             step={
               <div className="flex flex-col items-start gap-1.5">
-                <span className="font-medium text-foreground">{documentStepLabel(step.label, step.document)}</span>
+                <span className="font-medium text-v2-text">{documentStepLabel(step.label, step.document)}</span>
                 {followUp?.status === 'done' && followUp.result ? (
-                  <p className="text-foreground">
-                    <span className="text-muted-foreground">Result: </span>
+                  <p className="text-v2-text">
+                    <span className="text-v2-text-muted">Result: </span>
                     {followUp.result}
                   </p>
                 ) : null}
                 {followUp?.status === 'done' && nextDueOn ? (
-                  <span className="text-muted-foreground">Next Follow-Up {formatDate(nextDueOn)}</span>
+                  <span className="text-v2-text-muted">Next Follow-Up {formatDate(nextDueOn)}</span>
                 ) : null}
                 <Button type="button" variant="link" onClick={() => onOpen(booking.id)} className={LINK_AFTER}>
                   Open Case

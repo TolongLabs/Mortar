@@ -215,11 +215,11 @@ export function AddMessageForm({
           />
         </div>
         {timeError && (
-          <p id="add-message-sent-error" className="text-[13px] text-status-danger-fg sm:col-span-2">
+          <p id="add-message-sent-error" className="text-[13px] text-v2-danger-fg sm:col-span-2">
             {timeError}
           </p>
         )}
-        <p id="add-message-sent-hint" className="text-[13px] text-muted-foreground sm:col-span-2">
+        <p id="add-message-sent-hint" className="text-[13px] text-v2-text-secondary sm:col-span-2">
           Use The Original Message Time. If The Event Happened Earlier, Dismiss The Proposal And Use Record An Update.
         </p>
       </div>
@@ -244,7 +244,7 @@ export function AddMessageForm({
           {pending ? 'Sending…' : 'Add Message'}
         </Button>
         {result && !(result.event && reviewer) && (
-          <p className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
+          <p className="flex flex-wrap items-center gap-2 text-[13px] text-v2-text-secondary">
             <JevTag meta={result.extraction.meta} />
             <span>
               {EXTRACTED_EVENT_LABELS[result.extraction.event.value]}
@@ -285,8 +285,8 @@ export function AddMessageForm({
 
   if (!collapsible) {
     return (
-      <div className="flex flex-col gap-3 border-t border-border pt-4">
-        <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Add Message</h3>
+      <div className="flex flex-col gap-3 border-t border-v2-hairline pt-4">
+        <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-v2-text-muted">Add Message</h3>
         {form}
       </div>
     )
@@ -294,7 +294,7 @@ export function AddMessageForm({
 
   // The button says what it opens, so it needs no heading above it.
   return (
-    <div className="flex flex-col items-start gap-3 border-t border-border pt-4">
+    <div className="flex flex-col items-start gap-3 border-t border-v2-hairline pt-4">
       <Button
         type="button"
         size="sm"

@@ -28,7 +28,7 @@ function HeadingNote({ text, label }: { text: string; label: string }) {
       onBlur={() => setOpen(false)}
       onMouseEnter={() => setOpen(true)}
       onMouseLeave={() => setOpen(false)}
-      className="inline-flex rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2"
+      className="inline-flex rounded-v2-xs outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-v2-focus focus-visible:outline-offset-2"
     >
       <InfoTooltip text={text} open={open} />
     </span>
@@ -55,7 +55,7 @@ export function SignalsPanel({
   const body = (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Buyer Response</h2>
+        <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-v2-text-muted">Buyer Response</h2>
         {signals && (
           <HeadingNote
             label="Buyer signal confidences"
@@ -68,7 +68,7 @@ export function SignalsPanel({
       {signals ? (
         <SignalChips signals={signals} />
       ) : (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-v2-text-muted">
           {!hasBuyerMessages
             ? 'No Buyer Messages Have Arrived Yet.'
             : loading

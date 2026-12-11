@@ -154,8 +154,8 @@ function SuggestInput({
               role="option"
               aria-selected={i === active}
               className={cn(
-                'cursor-pointer rounded-sm px-2 py-1.5 text-sm',
-                i === active ? 'bg-accent text-accent-foreground' : 'hover:bg-accent'
+                'cursor-pointer rounded-v2-xs px-2 py-1.5 text-sm',
+                i === active ? 'bg-v2-hover text-v2-text' : 'hover:bg-v2-hover'
               )}
               // Keep the input focused so the click lands before the list closes.
               onMouseDown={(e) => e.preventDefault()}
@@ -254,7 +254,7 @@ const CONFIRM: Partial<Record<UpdateKind, { title: string; description: string; 
   }
 }
 
-const EYEBROW = 'text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground'
+const EYEBROW = 'text-[11px] font-semibold uppercase tracking-[0.08em] text-v2-text-muted'
 
 /** Runs when a save stops partway through or leaves a target in doubt. */
 export type PartialSaveDetail = { unknown: boolean }
@@ -534,7 +534,7 @@ export function RecordUpdateForm({
           {lockedKind ? (
             <>
               <span className="text-xs font-medium leading-none">What Happened</span>
-              <p className="flex h-9 items-center text-sm text-foreground">{LABEL_OF[lockedKind]}</p>
+              <p className="flex h-9 items-center text-sm text-v2-text">{LABEL_OF[lockedKind]}</p>
             </>
           ) : (
             <>
@@ -577,7 +577,7 @@ export function RecordUpdateForm({
       </div>
 
       {bulkUsesBank && (
-        <p role="alert" className="text-xs text-destructive">
+        <p role="alert" className="text-xs text-v2-danger-fg">
           This Update Must Be Recorded One Booking At A Time.
         </p>
       )}
@@ -594,12 +594,12 @@ export function RecordUpdateForm({
               placeholder="e.g. Apex Bank"
             />
             {bankAlreadyOpen && (
-              <p role="alert" className="text-xs text-destructive">
+              <p role="alert" className="text-xs text-v2-danger-fg">
                 {bank.trim()} Already Has An Open Application On This Booking
               </p>
             )}
             {!bankAlreadyOpen && bankRejected && (
-              <p className="text-xs text-muted-foreground">{bank.trim()} Previously Rejected This Booking</p>
+              <p className="text-xs text-v2-text-secondary">{bank.trim()} Previously Rejected This Booking</p>
             )}
           </div>
           <div className="flex flex-col gap-1.5">
@@ -620,7 +620,7 @@ export function RecordUpdateForm({
           {bankRequired && applications.length === 0 ? (
             <div className="flex flex-col gap-1.5">
               <span className="text-xs font-medium leading-none">Which Bank</span>
-              <p className="flex h-9 items-center text-sm text-muted-foreground">Record Submitted To A Bank First</p>
+              <p className="flex h-9 items-center text-sm text-v2-text-secondary">Record Submitted To A Bank First</p>
             </div>
           ) : bankRequired || (bankOptional && applications.length > 0) ? (
             <div className="flex flex-col gap-1.5">
@@ -634,13 +634,13 @@ export function RecordUpdateForm({
                   {applications.map((app) => (
                     <SelectItem key={app.id} value={app.id} disabled={decision && DECIDED.has(status(app))}>
                       <span>{app.bank}</span>
-                      <span className="text-muted-foreground">{`· ${APPLICATION_STATUS_LABELS[status(app)]}`}</span>
+                      <span className="text-v2-text-muted">{`· ${APPLICATION_STATUS_LABELS[status(app)]}`}</span>
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
               {receiptNeedsBank ? (
-                <p className="text-[13px] text-muted-foreground">
+                <p className="text-[13px] text-v2-text-secondary">
                   More Than One Bank Is Deciding: Name The Bank That Received It.
                 </p>
               ) : null}
@@ -700,7 +700,7 @@ export function RecordUpdateForm({
         <Button type="button" size="sm" variant="secondary" disabled={missing || busy} onClick={record}>
           {busy ? 'Recording…' : 'Record Update'}
         </Button>
-        <span className="text-[13px] text-muted-foreground">Recorded As {reportedBy}</span>
+        <span className="text-[13px] text-v2-text-muted">Recorded As {reportedBy}</span>
       </div>
 
       <Dialog
@@ -742,7 +742,7 @@ export function RecordUpdateForm({
     return (
       <section
         aria-labelledby="record-update-heading"
-        className={cn('flex flex-col gap-3 border-t border-border pt-4', className)}
+        className={cn('flex flex-col gap-3 border-t border-v2-hairline pt-4', className)}
       >
         <h2 id="record-update-heading" className={EYEBROW}>
           Record An Update
@@ -755,7 +755,7 @@ export function RecordUpdateForm({
   return (
     <section
       aria-label="Record An Update"
-      className={cn('flex flex-col items-start gap-3 border-t border-border pt-4', className)}
+      className={cn('flex flex-col items-start gap-3 border-t border-v2-hairline pt-4', className)}
     >
       <Button
         type="button"

@@ -28,7 +28,7 @@ function RowStatus({ row }: { row: SheetRow }) {
           <StatusPill tone="positive">Ready</StatusPill>
         )}
         {row.warnings.map((warning) => (
-          <span key={warning} className="text-[13px] text-status-warning-fg">
+          <span key={warning} className="text-[13px] text-v2-warning-fg">
             {warning}
           </span>
         ))}
@@ -39,7 +39,7 @@ function RowStatus({ row }: { row: SheetRow }) {
     <div className="flex flex-col items-start gap-1">
       <StatusPill tone="danger">To Fix</StatusPill>
       {row.errors.map((error) => (
-        <span key={error} className="text-[13px] text-status-danger-fg">
+        <span key={error} className="text-[13px] text-v2-danger-fg">
           {error}
         </span>
       ))}
@@ -72,12 +72,12 @@ export function SheetReview({
       <Card>
         <CardContent className="flex flex-col gap-2 p-4">
           <h2 className="text-base font-semibold">Columns Not Found</h2>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-v2-text-secondary">
             The Sheet Needs {sheet.missing.map((f) => SHEET_FIELD_LABELS[f]).join(', ')}. Add{' '}
             {sheet.missing.length === 1 ? 'That Column' : 'Those Columns'} And Drop The Sheet Again.
           </p>
           {found.length > 0 ? (
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-[13px] text-v2-text-secondary">
               Read From Row {sheet.headerLine}: {found.join(', ')}.
             </p>
           ) : null}
@@ -111,7 +111,7 @@ export function SheetReview({
           </Button>
         </div>
         {toFix > 0 ? (
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-[13px] text-v2-text-secondary">
             Rows To Fix Stay Out Of The Import. Correct Them In The Sheet And Drop It Again; Units Already Imported Are
             Caught As Held.
           </p>
@@ -119,14 +119,14 @@ export function SheetReview({
         {sheet.notes.length > 0 ? (
           <ul className="flex flex-col gap-1">
             {sheet.notes.map((note) => (
-              <li key={note} className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+              <li key={note} className="flex items-center gap-1.5 text-[13px] text-v2-text-secondary">
                 <Info aria-hidden="true" className="size-4 shrink-0" />
                 {note}
               </li>
             ))}
           </ul>
         ) : null}
-        <div className="overflow-hidden rounded-md border border-border">
+        <div className="overflow-hidden rounded-v2-sm border border-v2-hairline">
           <Table className="[&_td]:px-3 [&_th]:px-3">
             <TableHeader>
               <TableRow>
@@ -141,10 +141,10 @@ export function SheetReview({
             <TableBody>
               {pageRows.map((row) => (
                 <TableRow key={row.line}>
-                  <TableCell className="text-right font-mono text-[13px] tabular-nums text-muted-foreground">
+                  <TableCell className="text-right font-v2-mono text-[13px] tabular-nums text-v2-text-muted">
                     {row.line}
                   </TableCell>
-                  <TableCell className="font-mono text-[13px] font-medium">{row.unit || '—'}</TableCell>
+                  <TableCell className="font-v2-mono text-[13px] font-medium">{row.unit || '—'}</TableCell>
                   <TableCell className="max-w-44 truncate">{row.buyerName || '—'}</TableCell>
                   <TableCell className="tabular-nums">{formatDate(row.draft?.bookingDate)}</TableCell>
                   <TableCell className="text-right tabular-nums">{formatRm(row.draft?.priceRm)}</TableCell>

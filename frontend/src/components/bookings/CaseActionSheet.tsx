@@ -47,7 +47,7 @@ export function CaseActionSheet({
           <SheetHeader>
             <SheetTitle className="text-base leading-6">{TITLES[action]}</SheetTitle>
             <SheetDescription className="text-[13px] leading-[18px]">
-              <span className="font-mono font-medium text-foreground">{booking.unit}</span> · {booking.buyer.name}
+              <span className="font-v2-mono font-medium text-v2-text">{booking.unit}</span> · {booking.buyer.name}
             </SheetDescription>
           </SheetHeader>
           {children}

@@ -112,13 +112,13 @@ export function ChaseCard({
       action={
         <div className="flex min-w-0 flex-col gap-0.5">
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="text-sm font-medium leading-5 text-foreground">
+            <span className="text-sm font-medium leading-5 text-v2-text">
               {documentStepLabel(step.label, step.document)}
             </span>
             <RoleLabel desk={DESK_OF_ROLE[step.ownerRole]} />
           </span>
           {openTask ? (
-            <p className="flex min-w-0 items-center gap-2 text-[13px] text-muted-foreground">
+            <p className="flex min-w-0 items-center gap-2 text-[13px] text-v2-text-muted">
               <StatusPill tone="info" className="shrink-0">
                 Task Open
               </StatusPill>
@@ -127,7 +127,7 @@ export function ChaseCard({
               </span>
             </p>
           ) : otherOpen > 0 ? (
-            <span className="text-[13px] text-muted-foreground">
+            <span className="text-[13px] text-v2-text-muted">
               {otherOpen} Other {otherOpen === 1 ? 'Task' : 'Tasks'} Open
             </span>
           ) : null}
@@ -147,12 +147,12 @@ export function ChaseCard({
             step={
               <div className="flex flex-col items-start gap-1.5">
                 {openTask ? (
-                  <span className="text-muted-foreground">
+                  <span className="text-v2-text-muted">
                     Task Open · Due {formatDate(openTask.dueOn)} · {openTask.ownerName}
                   </span>
                 ) : null}
                 {alternativeStep ? (
-                  <p className="text-[13px] leading-[18px] text-muted-foreground">
+                  <p className="text-[13px] leading-[18px] text-v2-text-muted">
                     Mortar AI Suggests {documentStepLabel(alternativeStep.label, alternativeStep.document)} ·{' '}
                     {DESK_LABELS[DESK_OF_ROLE[alternativeStep.ownerRole]]} ·{' '}
                     <Button

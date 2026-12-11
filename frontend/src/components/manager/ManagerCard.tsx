@@ -74,12 +74,12 @@ export function ManagerCard({
       action={
         <div className="flex min-w-0 flex-col gap-0.5">
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="text-sm font-medium leading-5 text-foreground">
+            <span className="text-sm font-medium leading-5 text-v2-text">
               {documentStepLabel(step.label, step.document)}
             </span>
             {recipient ? <RoleLabel desk={DESK_OF_PERSONA[recipient.persona]} /> : null}
           </span>
-          <span className="text-[13px] leading-[18px] text-muted-foreground">
+          <span className="text-[13px] leading-[18px] text-v2-text-muted">
             {recipient ? recipient.name : 'No One On The Team'}
           </span>
         </div>
@@ -97,10 +97,10 @@ export function ManagerCard({
             blockers={blockers}
             step={
               <div className="flex flex-col items-start gap-1.5">
-                <span className="text-muted-foreground">
+                <span className="text-v2-text-muted">
                   {recipient ? `Waiting On ${recipient.name}` : 'No One On The Team'}
                 </span>
-                <span className="text-muted-foreground">{`${late} ${unit} Beyond The Expected Wait`}</span>
+                <span className="text-v2-text-muted">{`${late} ${unit} Beyond The Expected Wait`}</span>
                 <Button type="button" variant="link" onClick={onInspect} className={LINK_AFTER}>
                   Open Case
                 </Button>
