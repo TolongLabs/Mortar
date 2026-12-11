@@ -11,14 +11,13 @@ import { Button } from '@/components/ui/button'
 import { CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { CARD, SMALL_GHOST, SMALL_SECONDARY } from '@/components/v2/Card'
+import { CARD } from '@/components/v2/Card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { notify } from '@/components/ui/toastConfig'
 
 const FIELD =
   'h-10 w-full min-w-0 rounded-v2-sm border-v2-hairline bg-v2-surface-muted text-[15px] focus:border-v2-focus focus:ring-v2-focus disabled:border-v2-hairline disabled:bg-v2-surface-muted disabled:text-v2-text-muted motion-reduce:transition-none'
 const LABEL = 'text-xs leading-4 text-v2-text-secondary'
-const SECONDARY = `${SMALL_SECONDARY} motion-reduce:transition-none motion-reduce:active:scale-100`
 
 const FALLBACK_SETS = ['modern-warm', 'scandi-light']
 
@@ -159,7 +158,7 @@ export function RenovationPackagesCard() {
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className={`${SMALL_GHOST} mb-1 px-0 motion-reduce:transition-none motion-reduce:active:scale-100`}
+                  className="mb-1 motion-reduce:transition-none motion-reduce:active:scale-100"
                   aria-label={`Remove package ${i + 1}`}
                   onClick={() => {
                     setEdited(rows.filter((_, j) => j !== i))
@@ -178,12 +177,25 @@ export function RenovationPackagesCard() {
           {!locked && rows.length === 0 && <p className="text-sm text-v2-text-muted">No Packages Yet</p>}
           {canEdit && (
             <div className="flex flex-wrap gap-2">
-              <button type="button" className={SECONDARY} onClick={add}>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="motion-reduce:transition-none motion-reduce:active:scale-100"
+                onClick={add}
+              >
                 <Plus className="size-4" /> Add Package
-              </button>
-              <button type="button" className={SECONDARY} onClick={() => void save()} disabled={!dirty || locked}>
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="motion-reduce:transition-none motion-reduce:active:scale-100"
+                disabled={!dirty || locked}
+                onClick={() => void save()}
+              >
                 Save Packages
-              </button>
+              </Button>
             </div>
           )}
         </fieldset>

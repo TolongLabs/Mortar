@@ -32,10 +32,11 @@ import { DropZone } from '@/components/import/DropZone'
 import { ImportedCard } from '@/components/import/ImportedCard'
 import { SheetReview } from '@/components/import/SheetReview'
 import { SheetReadError, readSheetFile } from '@/components/import/readSheetFile'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { notify } from '@/components/ui/toastConfig'
-import { CARD, SMALL_GHOST, SMALL_SECONDARY, StatusPill, WidgetCard } from '@/components/v2/Card'
+import { CARD, SMALL_GHOST, StatusPill, WidgetCard } from '@/components/v2/Card'
 import { HeroCard } from '@/components/v2/HeroCard'
 
 /** The profiles a Manager may assign a booking to, the same ones the server accepts. */
@@ -76,13 +77,15 @@ function ImportAlert({ message, onRetry }: { message: string; onRetry?: () => vo
       <StatusPill tone="danger">Could Not Load</StatusPill>
       <p className="min-w-0 flex-1">{message}</p>
       {onRetry && (
-        <button
+        <Button
           type="button"
-          className={cn(SMALL_SECONDARY, 'motion-reduce:transition-none motion-reduce:active:scale-100')}
+          variant="secondary"
+          size="sm"
+          className="motion-reduce:transition-none motion-reduce:active:scale-100"
           onClick={onRetry}
         >
           Try Again
-        </button>
+        </Button>
       )}
     </div>
   )

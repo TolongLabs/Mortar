@@ -19,8 +19,9 @@ import { teamSummary, type TeamRow } from '@mortar/core'
 import { formatRmCompact } from '@/components/case'
 import { DESK_OF_PERSONA, ProfileAvatar, RoleLabel } from '@/components/people/RoleLabel'
 import { RefreshErrorBanner } from '@/components/ui/RefreshErrorBanner'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { CARD, SMALL_SECONDARY, StatusPill, WidgetCard } from '@/components/v2/Card'
+import { CARD, StatusPill, WidgetCard } from '@/components/v2/Card'
 import { HeroCard } from '@/components/v2/HeroCard'
 import { useCases, useSnapshot } from '@/lib/data'
 import { cn } from '@/lib/utils'
@@ -68,9 +69,9 @@ export function TeamPage() {
             <StatusPill tone="danger">Could Not Load</StatusPill>
             <p className="text-[17px] font-medium text-v2-text">Could Not Load The Team</p>
             <p className="max-w-sm text-[15px] leading-[22px] text-v2-text-secondary">{error}</p>
-            <button type="button" className={SMALL_SECONDARY} onClick={() => void refresh()}>
+            <Button type="button" variant="secondary" size="sm" onClick={() => void refresh()}>
               Try Again
-            </button>
+            </Button>
           </WidgetCard>
         ) : !team ? (
           loading ? (

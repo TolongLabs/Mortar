@@ -15,7 +15,7 @@ import { CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { CARD, SMALL_GHOST, SMALL_SECONDARY } from '@/components/v2/Card'
+import { CARD } from '@/components/v2/Card'
 import { notify } from '@/components/ui/toastConfig'
 
 const FIELD =
@@ -271,7 +271,8 @@ export function ProjectSettingsCard({
                   <Button
                     type="button"
                     variant="ghost"
-                    className={`${SMALL_GHOST} motion-reduce:transition-none motion-reduce:active:scale-100`}
+                    size="icon"
+                    className="motion-reduce:transition-none motion-reduce:active:scale-100"
                     aria-label={`Remove ${model.name}`}
                     disabled={draft.models.length <= 1}
                     onClick={() => {
@@ -292,7 +293,8 @@ export function ProjectSettingsCard({
               <Button
                 type="button"
                 variant="secondary"
-                className={`${SMALL_SECONDARY} self-end motion-reduce:transition-none motion-reduce:active:scale-100`}
+                size="sm"
+                className="self-end motion-reduce:transition-none motion-reduce:active:scale-100"
                 onClick={() => {
                   const code = String.fromCharCode(65 + draft.models.length)
                   change('models', [
@@ -338,17 +340,20 @@ export function ProjectSettingsCard({
         </fieldset>
         {canEdit && (
           <div className="flex flex-wrap justify-between gap-2">
-            <button
+            <Button
               type="button"
-              className={`${SMALL_GHOST} motion-reduce:transition-none motion-reduce:active:scale-100`}
+              variant="ghost"
+              className="motion-reduce:transition-none motion-reduce:active:scale-100"
               disabled={loading || saving}
               onClick={reset}
             >
               Reset Defaults
-            </button>
+            </Button>
             <Button
               type="button"
-              className="h-8 rounded-full bg-v2-primary px-3 text-xs text-v2-on-primary hover:bg-v2-primary-hover disabled:bg-v2-surface-muted disabled:text-v2-text-muted motion-reduce:transition-none"
+              variant="primary"
+              size="sm"
+              className="motion-reduce:transition-none"
               disabled={!dirty || loading || saving || inventoryTooLarge}
               onClick={() => void save()}
             >

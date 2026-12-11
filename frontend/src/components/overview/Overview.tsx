@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import type { Persona } from '@mortar/core'
 import { cn } from '@/lib/utils'
 import { AvatarPhoto } from '@/components/people/StaffIdentity'
+import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { SelectionIsland, useRowSelection } from '@/components/ui/RowSelection'
 import { HeroCard, type HeroStat } from '@/components/v2/HeroCard'
@@ -12,7 +13,6 @@ import {
   CARD,
   KpiStrip,
   SMALL_GHOST,
-  SMALL_SECONDARY,
   StatusPill,
   WidgetCard,
   type KpiCell
@@ -212,9 +212,9 @@ function LoadFailure({ title, detail, onRetry }: { title?: string; detail: strin
       <StatusPill tone="danger">Could Not Load</StatusPill>
       {title && <p className="text-[17px] font-medium text-v2-text">{title}</p>}
       <p>{detail}</p>
-      <button type="button" className={SMALL_SECONDARY} onClick={onRetry}>
+      <Button type="button" variant="secondary" size="sm" onClick={onRetry}>
         Try Again
-      </button>
+      </Button>
     </div>
   )
 }
@@ -406,23 +406,24 @@ export function OverviewQueue({
       )}
       <SelectionIsland count={selected.length} label="Selected cases actions" disabled={busy} onClear={clear}>
         {onFollowUp && (
-          <button type="button" className={SMALL_SECONDARY} disabled={busy} onClick={() => void followUp()}>
+          <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={() => void followUp()}>
             {busy ? 'Sending…' : 'Request Follow-Up'}
-          </button>
+          </Button>
         )}
         {only?.release && (
-          <button type="button" className={SMALL_SECONDARY} onClick={() => onInspect(only.booking.id)}>
+          <Button type="button" variant="secondary" size="sm" onClick={() => onInspect(only.booking.id)}>
             Decide On Release
-          </button>
+          </Button>
         )}
-        <button
+        <Button
           type="button"
-          className={SMALL_SECONDARY}
+          variant="secondary"
+          size="sm"
           disabled={!only || busy}
           onClick={() => only && onInspect(only.booking.id)}
         >
           Open Case
-        </button>
+        </Button>
       </SelectionIsland>
     </WidgetCard>
   )
