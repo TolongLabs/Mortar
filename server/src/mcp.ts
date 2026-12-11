@@ -24,6 +24,8 @@ export const MIN_MCP_TOKEN_CHARS = 32
 export const MAX_MCP_BODY_BYTES = 64 * 1024
 /** All requests from one address share this limit before authentication. */
 const MCP_REQUESTS_PER_MINUTE = 60
+/** The address comes from a header a client can set, so the map has a ceiling; the oldest address goes first. */
+export const MAX_MCP_TRACKED_IPS = 5_000
 const MINUTE_MS = 60_000
 
 export interface McpOptions {
@@ -167,6 +169,7 @@ export function createMcpRoute(db: Database, options: McpOptions): (req: Request
     // Move this address to the end so expiry can stop at the first active address.
     requestHits.delete(ip)
     requestHits.set(ip, recent)
+    if (requestHits.size > MAX_MCP_TRACKED_IPS) requestHits.delete(requestHits.keys().next().value!)
 
     if (!hasToken(req, options.token)) {
       return Response.json({ error: 'unauthorized' }, { status: 401, headers: { 'www-authenticate': 'Bearer' } })

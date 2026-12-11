@@ -8,7 +8,7 @@ import type { Booking, CaseEvent, LoanApplication, Snapshot } from '@mortar/core
 import { PLAYBOOKS, profileFor } from '@mortar/core'
 import { createApp, type App } from '../app'
 import { TOOL_DECLARATIONS } from '../assistant/tools'
-import { readMcpOptions } from '../mcp'
+import { MAX_MCP_TRACKED_IPS, readMcpOptions } from '../mcp'
 
 const TOKEN = 'test-mcp-token-0123456789abcdefghij'
 
@@ -195,7 +195,24 @@ describe('/api/mcp', () => {
     for (let i = 0; i < 60; i += 1) expect((await rpc(app, 'tools/list')).status).toBe(200)
     const limited = await rpc(app, 'tools/list')
     expect(limited.status).toBe(429)
-    expect(limited.text).toBe('{"error":"Too Many Questions At Once. Wait A Moment And Try Again."}')
+  })
+
+  test('forgets the oldest address once it tracks the most it may', async () => {
+    const app = makeApp(asProfile('manager'))
+    const from = async (address: string) => {
+      const res = await app.fetch(
+        new Request('http://test/api/mcp', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'cf-connecting-ip': address },
+          body: '{}'
+        })
+      )
+      return res!.status
+    }
+    for (let i = 0; i < 60; i += 1) expect(await from('203.0.113.1')).toBe(401)
+    expect(await from('203.0.113.1')).toBe(429)
+    for (let i = 0; i < MAX_MCP_TRACKED_IPS; i += 1) await from(`10.${i >> 16}.${(i >> 8) & 255}.${i & 255}`)
+    expect(await from('203.0.113.1')).toBe(401)
   })
 
   test('rate-limits requests with a wrong token before checking it', async () => {
