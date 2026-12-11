@@ -58,7 +58,7 @@ type InteriorState = {
   mode: 'bare' | 'renovated'
   onEntered: () => void
   onExit: () => void
-  /** Told once the first interior frame is drawn, to lift the walk-in cover. */
+  /** Told once the room is loaded and its first frame drawn, to lift the walk-in cover as the fly-in starts. */
   onDrawn: () => void
 }
 
@@ -1111,6 +1111,7 @@ function Scene({
             finishId={interior.finishId}
             mode={interior.mode}
             tier={interior.tier}
+            onReady={interior.onDrawn}
             onEntered={interior.onEntered}
             onExit={interior.onExit}
             leaving={interior.leaving}
@@ -1122,7 +1123,6 @@ function Scene({
               back: insideBox.side === 'back'
             }}
           />
-          <FirstFrame key={`drawn-${interior.inside.code}`} onDrawn={interior.onDrawn} />
         </Suspense>
       ) : null}
 
@@ -1257,6 +1257,15 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
     )
   }
   const drawn = useCallback(() => setCover(null), [])
+  // While the tower sits idle with no room open, fetch and decode the interior so the first walk-in is warm.
+  // Leaving a room frees its assets, so this runs again after each exit.
+  useEffect(() => {
+    if (inside) return
+    const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 1500))
+    const cancel = window.cancelIdleCallback ?? window.clearTimeout
+    const id = idle(() => void import('./interior/InteriorScene').then((m) => m.prewarmInterior(tier)))
+    return () => cancel(id)
+  }, [inside, tier])
   const enterRef = useRef(enter)
   useEffect(() => {
     enterRef.current = enter
@@ -1560,16 +1569,3 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
 }
 
 export default SalesChartBuilding
-
-/** Reports the first frame drawn after the interior mounts, so the walk-in cover can lift. */
-function FirstFrame({ onDrawn }: { onDrawn: () => void }) {
-  const invalidate = useThree((state) => state.invalidate)
-  const done = useRef(false)
-  useEffect(() => invalidate(), [invalidate])
-  useFrame(() => {
-    if (done.current) return
-    done.current = true
-    requestAnimationFrame(onDrawn)
-  })
-  return null
-}
