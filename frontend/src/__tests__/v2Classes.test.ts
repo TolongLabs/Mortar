@@ -41,7 +41,6 @@ const PENDING: string[] = [
   'components/bookings/TaskCell.tsx',
   'components/bookings/TasksPanel.tsx',
   'components/bookings/WaitingOn.tsx',
-  'components/brain/AskPanel.tsx',
   'components/case/ProbabilityBar.tsx',
   'components/charts/ChartTooltipContent.tsx',
   'components/documents/DocumentsList.tsx',
