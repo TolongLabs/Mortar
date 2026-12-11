@@ -22,6 +22,7 @@ import {
   type RefObject
 } from 'react'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import type { ChartUnit } from '@mortar/core'
@@ -57,6 +58,8 @@ type InteriorState = {
   mode: 'bare' | 'renovated'
   onEntered: () => void
   onExit: () => void
+  /** Told once the first interior frame is drawn, to lift the walk-in cover. */
+  onDrawn: () => void
 }
 
 type SalesChartBuildingProps = {
@@ -1119,6 +1122,7 @@ function Scene({
               back: insideBox.side === 'back'
             }}
           />
+          <FirstFrame key={`drawn-${interior.inside.code}`} onDrawn={interior.onDrawn} />
         </Suspense>
       ) : null}
 
@@ -1235,13 +1239,23 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
     onInteriorChangeRef.current = onInteriorChange
   })
 
+  // From the click until the first interior frame is drawn, a cover sits over the canvas.
+  const [cover, setCover] = useState<string | null>(null)
+  const reduceMotion = useReducedMotion()
   const enter = (found: Inside) => {
     if (!modelRef.current.units.has(found.code)) return
-    setLeaving(false)
-    setPreset({ id: '', n: 0 })
-    setTooltip(null)
-    setInside(found)
+    setCover(found.code)
+    // Two frames later, so the cover is painted before the room's first render holds the thread.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        setLeaving(false)
+        setPreset({ id: '', n: 0 })
+        setTooltip(null)
+        setInside(found)
+      })
+    )
   }
+  const drawn = useCallback(() => setCover(null), [])
   const enterRef = useRef(enter)
   useEffect(() => {
     enterRef.current = enter
@@ -1322,6 +1336,7 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
   }, [selected])
 
   const exited = useCallback(() => {
+    setCover(null)
     setInside(null)
     setLeaving(false)
     towerCam.current = null
@@ -1401,7 +1416,8 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
         finishId: shown?.finishId ?? 'bare',
         mode,
         onEntered: handleEntered,
-        onExit: exited
+        onExit: exited,
+        onDrawn: drawn
       }
     : null
 
@@ -1487,6 +1503,18 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
               onFramed={handleFramed}
             />
           </Canvas>
+          <AnimatePresence>
+            {cover ? (
+              <motion.div
+                key="walk-in-cover"
+                initial={false}
+                exit={{ opacity: 0, transition: { duration: reduceMotion ? 0 : 0.2 } }}
+                className="absolute inset-0 z-[3] flex items-center justify-center bg-v2-canvas font-v2-sans text-[15px] text-v2-text-secondary"
+              >
+                Walking Into {cover}
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
         </div>
         {tooltip && !pointerDown && !inside && tooltip.unit.code !== selected ? (
           <UnitTooltip unit={tooltip.unit} anchor={tooltip.anchor} panel={tooltip.panel} />
@@ -1531,3 +1559,16 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
 }
 
 export default SalesChartBuilding
+
+/** Reports the first frame drawn after the interior mounts, so the walk-in cover can lift. */
+function FirstFrame({ onDrawn }: { onDrawn: () => void }) {
+  const invalidate = useThree((state) => state.invalidate)
+  const done = useRef(false)
+  useEffect(() => invalidate(), [invalidate])
+  useFrame(() => {
+    if (done.current) return
+    done.current = true
+    requestAnimationFrame(onDrawn)
+  })
+  return null
+}
