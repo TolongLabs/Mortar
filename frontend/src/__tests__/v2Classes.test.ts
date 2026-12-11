@@ -36,13 +36,13 @@ function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name)
     if (statSync(path).isDirectory()) return name === '__tests__' ? [] : sources(path)
-    return path.endsWith('.tsx') ? [path] : []
+    return /\.tsx?$/.test(path) ? [path] : []
   })
 }
 
 /** A v1 token class at the start of a class name (after a space, quote or variant colon), never inside `v2-…`. */
 const V1 =
-  /(?:^|[\s"'`:])(?:text|bg|border|ring|decoration|divide|outline)-(?:muted-foreground|foreground|muted|background|card|card-border|card-foreground|primary|primary-foreground|secondary|accent|destructive|border|input|popover|selected|ring|inverse|skeleton)\b|(?:^|[\s"'`:])(?:bg|text|border)-status-|(?:^|[\s"'`:])rounded-(?:sm|md|lg|xl)\b|(?:^|[\s"'`:])(?:shadow-card|font-mono|font-serif)\b/
+  /(?:^|[\s"'`:])(?:text|bg|border|ring|decoration|divide|outline)-(?:muted-foreground|foreground|muted|background|card|card-border|card-foreground|primary|primary-foreground|secondary|accent|destructive|border|input|popover|selected|ring|inverse|skeleton)\b|(?:^|[\s"'`:])(?:bg|text|border)-status-|(?:^|[\s"'`:])rounded-(?:sm|md|lg|xl)\b|(?:^|[\s"'`:])(?:shadow-card|font-mono|font-serif)\b|var\(--(?:primary|border|ring|muted|card|foreground)\)/
 
 const withoutComments = (code: string) =>
   code
