@@ -358,3 +358,13 @@ describe('AskPanel', () => {
     expect(screen.getByText(/are waiting on a document/).textContent).toBe(answer)
   })
 })
+
+describe('AskPanel composer focus', () => {
+  // Frame 172:14842: no inner box in the composer; keyboard focus shows on the composer's own border instead.
+  it('shows focus on the composer border, not as a box inside it', () => {
+    renderPanel()
+    const field = screen.getByLabelText('Ask about your bookings')
+    expect(field.className).toContain('focus-visible:shadow-none')
+    expect(field.parentElement?.className).toContain('has-[input:focus-visible]:border-v2-focus')
+  })
+})
