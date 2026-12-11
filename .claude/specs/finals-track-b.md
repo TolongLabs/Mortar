@@ -122,7 +122,7 @@ Every ticket here is server-side and branches from `main`. None waits for Figma.
 
 ## What The Pitch May Say
 
-Track C quotes these, and only once the ticket has merged:
+The pitch and demo preparation (`docs/demo/presentation-prep.md`) quotes these, and only once the ticket has merged:
 
 | Claim                                                                     | True when         |
 | ------------------------------------------------------------------------- | ----------------- |
