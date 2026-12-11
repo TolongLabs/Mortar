@@ -420,7 +420,7 @@ export function AskPanel({
                   transition={{ duration: reduceMotion ? 0.12 : 0.2, ease: [0.2, 0.7, 0.3, 1] }}
                   className="flex flex-col gap-4"
                 >
-                  <p className="self-end rounded-v2-lg bg-v2-hover px-4 py-2 text-[15px] leading-[22px] text-v2-text">
+                  <p className="self-end rounded-v2-lg bg-v2-hover px-4 py-2 text-[15px] leading-[22px] break-words text-v2-text">
                     {turn.question}
                   </p>
                   <div className="flex flex-col gap-3 rounded-v2-lg bg-v2-tint-lavender p-4">
@@ -475,7 +475,7 @@ export function AskPanel({
                             )}
                           </div>
                         )}
-                        <p className="v2-body text-v2-text">{text}</p>
+                        <p className="v2-body break-words text-v2-text">{text}</p>
                         <Citations ids={citations} onNavigate={onNavigate} />
                         {turn.reply?.action && !acted.has(turn.id) && (
                           <div className="flex flex-wrap items-center gap-3">

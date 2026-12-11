@@ -2,7 +2,7 @@
  * Notification bell + panel for the app sidebar (docs/DESIGN.md, Notifications).
  *
  * Reads from `notificationStore` (localStorage-backed). The panel opens like
- * the sidebar's Add menu: a Radix dropdown portalled to the body, so it sits
+ * the sidebar's Add menu: a Radix popover (not a menu, so Tab reaches its rows) portalled to the body, so it sits
  * above the sidebar and the content shell at every width instead of inside
  * the sidebar where the shell covered it. No scrim: Escape or a click outside
  * closes it and focus returns to the bell. Clicking a notification marks it
@@ -18,7 +18,7 @@ import { Bell, X } from 'lucide-react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { formatDate } from '@/components/case/format'
 import { SMALL_GHOST } from '@/components/v2/Card'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/DropdownMenu'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { notificationStore } from '@/lib/notificationStore'
 import { cn } from '@/lib/utils'
 
@@ -60,8 +60,8 @@ export function NotificationPopover() {
   const unreadCount = notifications.filter((n) => !n.read).length
 
   return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
-      <DropdownMenuTrigger asChild>
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
         <button
           type="button"
           aria-label="Notifications"
@@ -77,12 +77,13 @@ export function NotificationPopover() {
             </span>
           )}
         </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
+      </PopoverTrigger>
+      <PopoverContent
         align="end"
         side="bottom"
         sideOffset={8}
         collisionPadding={16}
+        role="dialog"
         aria-label="Notifications"
         className="max-h-[400px] w-[380px] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-v2-lg border-v2-hairline bg-v2-surface p-5 font-v2-sans text-v2-text shadow-v2-overlay duration-200"
       >
@@ -149,7 +150,7 @@ export function NotificationPopover() {
             ))}
           </div>
         )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </PopoverContent>
+    </Popover>
   )
 }
