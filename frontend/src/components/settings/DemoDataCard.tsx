@@ -1,14 +1,10 @@
-/** Seeded examples and the visitor's current records. */
 import { useState } from 'react'
 import { usePersona } from '@/lib/persona'
 import type { Snapshot } from '@mortar/core'
 import { notify } from '@/components/ui/toastConfig'
-import { formatDate } from '@/components/case'
 import { addDemoData, deleteDemoData } from '@/lib/api'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { InfoTooltip } from '@/components/ui/InfoTooltip'
-import { StatusPill } from '@/components/ui/status-pill'
+import { CardContent } from '@/components/ui/card'
+import { CARD, SMALL_SECONDARY } from '@/components/v2/Card'
 import {
   Dialog,
   DialogClose,
@@ -20,12 +16,17 @@ import {
   DialogTrigger
 } from '@/components/ui/dialog'
 
+const SECONDARY = `${SMALL_SECONDARY} motion-reduce:transition-none motion-reduce:active:scale-100`
+const DESTRUCTIVE = `${SECONDARY} text-v2-danger-fg disabled:border-v2-hairline disabled:bg-v2-surface-muted`
+
 export function DemoDataCard({
   snapshot,
+  referenceDate,
   jevAnswers,
   onChange
 }: {
   snapshot: Snapshot
+  referenceDate: string
   jevAnswers: number | null
   onChange: () => Promise<void>
 }) {
@@ -36,9 +37,9 @@ export function DemoDataCard({
   const hasDemoData = snapshot.meta.seed !== 0
 
   const run = async (action: 'add' | 'delete') => {
+    if (!canManage || busy) return
     setBusy(true)
     try {
-      if (!canManage) return
       await (action === 'add' ? addDemoData() : deleteDemoData())
       notify.success(action === 'add' ? 'Demo Data Added.' : 'Demo Data Deleted.')
       setConfirmDelete(false)
@@ -61,70 +62,65 @@ export function DemoDataCard({
   ]
 
   return (
-    <Card className="h-full">
-      <CardHeader className="pb-2">
-        <div className="flex items-center gap-2">
-          <CardTitle className="text-base">Demo Data</CardTitle>
-          <StatusPill tone="neutral">Simulated Data</StatusPill>
-          <InfoTooltip label="About Demo Data" text="Example bookings and activity for exploring Mortar." />
-        </div>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        <dl className="grid grid-cols-1 gap-x-8 gap-y-2 sm:grid-cols-2">
-          <div className="flex items-baseline justify-between gap-4 border-b border-border py-1.5">
-            <dt className="text-[13px] text-muted-foreground">Seed</dt>
-            <dd className="font-mono text-[13px] tabular-nums">{hasDemoData ? snapshot.meta.seed : '—'}</dd>
+    <div className={CARD}>
+      <CardContent className="flex min-w-0 flex-col gap-5 p-6">
+        <dl className="flex flex-wrap gap-x-8 gap-y-2">
+          <div>
+            <dt className="text-xs leading-4 text-v2-text-secondary">Demo Version</dt>
+            <dd className="font-v2-mono text-[13px] leading-[18px]">{hasDemoData ? snapshot.meta.seed : 'None'}</dd>
           </div>
-          <div className="flex items-baseline justify-between gap-4 border-b border-border py-1.5">
-            <dt className="text-[13px] text-muted-foreground">Reference Date</dt>
-            <dd className="text-[13px] tabular-nums">{formatDate(snapshot.meta.referenceDate)}</dd>
+          <div>
+            <dt className="text-xs leading-4 text-v2-text-secondary">Reference Date</dt>
+            <dd className="font-v2-mono text-[13px] leading-[18px]">{referenceDate}</dd>
           </div>
         </dl>
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Records</p>
+          <h3 className="text-xs leading-4 text-v2-text-secondary">Records</h3>
           <dl className="mt-1 grid grid-cols-2 gap-x-8 gap-y-2 sm:grid-cols-3">
             {counts.map(([label, n]) => (
-              <div key={label} className="flex items-baseline justify-between gap-4 border-b border-border py-1.5">
-                <dt className="text-[13px] text-muted-foreground">{label}</dt>
-                <dd className="text-[13px] tabular-nums">{n === null ? '—' : n.toLocaleString()}</dd>
+              <div key={label} className="flex items-baseline justify-between gap-4 border-b border-v2-hairline py-1.5">
+                <dt className="text-[13px] text-v2-text-muted">{label}</dt>
+                <dd className="text-[13px] tabular-nums">{n === null ? 'Unavailable' : n.toLocaleString()}</dd>
               </div>
             ))}
           </dl>
         </div>
-        {!canManage && (
-          <p className="text-sm text-muted-foreground">Only A Manager Can Add Or Delete Shared Demo Data.</p>
-        )}
-        <div className="mt-auto flex flex-wrap gap-2">
-          <Button type="button" size="sm" disabled={!canManage || hasDemoData || busy} onClick={() => void run('add')}>
+        <div hidden={!canManage} className="flex flex-wrap gap-2 [&[hidden]]:hidden">
+          <button
+            type="button"
+            className={SECONDARY}
+            disabled={!canManage || hasDemoData || busy}
+            onClick={() => void run('add')}
+          >
             Add Demo Data
-          </Button>
+          </button>
           <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
             <DialogTrigger asChild>
-              <Button type="button" variant="destructive" size="sm" disabled={!canManage || !hasDemoData || busy}>
+              <button type="button" className={DESTRUCTIVE} disabled={!canManage || !hasDemoData || busy}>
                 Delete Demo Data
-              </Button>
+              </button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="rounded-v2-lg border-v2-hairline bg-v2-surface font-v2-sans text-v2-text shadow-v2-card motion-reduce:animate-none">
               <DialogHeader>
                 <DialogTitle>Delete Demo Data?</DialogTitle>
-                <DialogDescription>
+                <DialogDescription className="text-v2-text-secondary">
                   Every example booking and everything on it is removed. Bookings you created yourself are kept.
                 </DialogDescription>
               </DialogHeader>
               <DialogFooter className="gap-2">
                 <DialogClose asChild>
-                  <Button type="button" variant="secondary" autoFocus>
+                  <button type="button" className={SECONDARY} autoFocus>
                     Cancel
-                  </Button>
+                  </button>
                 </DialogClose>
-                <Button type="button" variant="destructive" disabled={busy} onClick={() => void run('delete')}>
+                <button type="button" className={DESTRUCTIVE} disabled={busy} onClick={() => void run('delete')}>
                   {busy ? 'Deleting…' : 'Delete Demo Data'}
-                </Button>
+                </button>
               </DialogFooter>
             </DialogContent>
           </Dialog>
         </div>
       </CardContent>
-    </Card>
+    </div>
   )
 }
