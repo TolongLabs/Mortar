@@ -94,6 +94,14 @@ export function createAssistant(options: AssistantOptions) {
         scopeSnapshot(await options.db.snapshot(), profile!).bookings.map((booking) => booking.id)
       )
       if (input.bookingId && allowedBookingIds.has(input.bookingId)) known.add(input.bookingId)
+      const page = input.page
+      if (page?.bookingId) {
+        if ((await canAccess(page.bookingId, profile!)) && allowedBookingIds.has(page.bookingId)) {
+          known.add(page.bookingId)
+        } else {
+          page.bookingId = null
+        }
+      }
       const contents: ModelContent[] = [
         ...input.history.flatMap((turn) => [
           { role: 'user' as const, parts: [{ text: turn.question }] },
@@ -104,7 +112,7 @@ export function createAssistant(options: AssistantOptions) {
 
       for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
         const response = await callModel(model, {
-          systemInstruction: systemPrompt(input.persona),
+          systemInstruction: systemPrompt(input.persona, page),
           contents,
           tools: TOOL_DECLARATIONS as unknown as unknown[],
           signal: controller.signal,
