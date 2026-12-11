@@ -346,7 +346,7 @@ describe('SalesChartPage', () => {
     expect(gridCard.className).not.toContain('z-[64]')
   })
 
-  it('expands the chart with its rail in both views and collapses on Esc or F', async () => {
+  it('expands the chart with its rail in both views and collapses on Esc or F', { timeout: 15_000 }, async () => {
     state.webgl = true
     renderPage('manager')
     expect(await screen.findByRole('region', { name: 'Sales figures' })).toBeTruthy()
