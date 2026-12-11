@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { Button } from '@/components/ui/button'
-import { CARD, SMALL_SECONDARY } from '@/components/v2/Card'
+import { CARD } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
 import type { TourStep } from './tourSteps'
 
@@ -127,23 +127,10 @@ export function Spotlight({
       >
         <p className="text-sm leading-5">{step.caption}</p>
         <div className="mt-3 flex justify-between gap-2">
-          <Button
-            type="button"
-            variant={null}
-            size={null}
-            className={SMALL_SECONDARY}
-            disabled={!canBack}
-            onClick={onBack}
-          >
+          <Button type="button" variant="secondary" size="sm" disabled={!canBack} onClick={onBack}>
             Back
           </Button>
-          <Button
-            type="button"
-            variant={null}
-            size="sm"
-            className="rounded-full bg-v2-accent text-v2-on-accent hover:bg-v2-accent-hover focus-visible:outline-v2-focus"
-            onClick={onNext}
-          >
+          <Button type="button" variant="accent" size="sm" onClick={onNext}>
             {last ? 'Finish' : 'Next'}
           </Button>
         </div>

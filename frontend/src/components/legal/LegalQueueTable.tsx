@@ -8,7 +8,7 @@ import { Pagination, usePagination } from '@/components/ui/Pagination'
 import { nextSort, type SortState } from '@/components/ui/SortHeader'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import { CARD, SMALL_GHOST, StatusPill } from '@/components/v2/Card'
+import { CARD, StatusPill } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
 import { LEGAL_FIRST_DIR, isLegalStall, sortLegalRows, type LegalRow, type LegalSortKey } from './legal'
 
@@ -50,8 +50,8 @@ function SortButton({
     <Button
       type="button"
       variant="ghost"
+      size="sm"
       className={cn(
-        SMALL_GHOST,
         'group/sort gap-0.5 px-0 text-v2-text-muted hover:bg-transparent [&_svg]:size-3',
         direction && 'text-v2-text',
         className

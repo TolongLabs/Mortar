@@ -231,7 +231,7 @@ export function AddMessageForm({
           onChange={(e) => setBody(e.target.value)}
           rows={3}
           placeholder="Paste the buyer, banker or solicitor message here."
-          className="flex w-full rounded-md border border-input bg-card px-3 py-2 text-sm transition-colors duration-[var(--motion-fast)] placeholder:text-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-foreground"
+          className="min-h-24 w-full rounded-v2-sm border border-v2-strong bg-v2-surface px-3 py-2 v2-body text-v2-text placeholder:text-v2-text-muted outline-none focus-visible:border-v2-focus focus-visible:shadow-[inset_0_0_0_1px_var(--v2-focus)] aria-invalid:border-v2-danger-fg disabled:cursor-not-allowed disabled:bg-v2-hover disabled:text-v2-text-muted motion-safe:transition-colors motion-safe:duration-[var(--motion-fast)]"
         />
       </div>
       <div className="flex flex-wrap items-center gap-3">

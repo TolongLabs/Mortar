@@ -66,7 +66,7 @@ export function AppNav({ minimal, onMenuClick }: { minimal?: boolean; onMenuClic
                     type="button"
                     aria-label="Open menu"
                     onClick={onMenuClick}
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                    className="flex size-9 shrink-0 items-center justify-center rounded-v2-sm text-v2-text-secondary transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover hover:text-v2-text"
                   >
                     <Menu className="h-5 w-5" />
                   </button>
@@ -81,17 +81,17 @@ export function AppNav({ minimal, onMenuClick }: { minimal?: boolean; onMenuClic
               <div className="hidden min-w-0 items-center gap-1 text-sm sm:flex">
                 {crumbs.map((crumb, i) => (
                   <span key={i} className="flex items-center gap-1">
-                    {i > 0 && <ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground/50" />}
+                    {i > 0 && <ChevronRight className="h-3 w-3 shrink-0 text-v2-text-muted" />}
                     {crumb.to ? (
                       <Link
                         to={crumb.to}
-                        className="flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground"
+                        className="flex items-center gap-1.5 text-v2-text-secondary transition-colors hover:text-v2-text"
                       >
                         {crumb.icon}
                         <span className="truncate">{crumb.label}</span>
                       </Link>
                     ) : (
-                      <span className="flex items-center gap-1.5 font-medium text-foreground">
+                      <span className="flex items-center gap-1.5 font-medium text-v2-text">
                         {crumb.icon}
                         <span className="truncate">{crumb.label}</span>
                       </span>
@@ -100,7 +100,7 @@ export function AppNav({ minimal, onMenuClick }: { minimal?: boolean; onMenuClic
                 ))}
               </div>
               {/* Current page only on mobile; `short` keeps long labels readable */}
-              <span className="flex min-w-0 items-center gap-1.5 truncate text-sm font-medium text-foreground sm:hidden">
+              <span className="flex min-w-0 items-center gap-1.5 truncate text-sm font-medium text-v2-text sm:hidden">
                 {lastCrumb?.icon}
                 {lastCrumb?.short ?? lastCrumb?.label}
               </span>

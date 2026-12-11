@@ -257,7 +257,7 @@ describe('LegalPage', () => {
     for (const table of screen.getAllByRole('columnheader', { name: /^Unit/ }).map((h) => h.closest('table')!)) {
       expect(within(table.querySelector('tbody')!).queryAllByRole('button')).toHaveLength(0)
       for (const button of within(table).getAllByRole('button')) {
-        expect(button.className).not.toContain('bg-primary')
+        expect(button.className).not.toContain('bg-v2-primary')
       }
     }
 
@@ -274,7 +274,7 @@ describe('LegalPage', () => {
     ])
     for (const button of buttons.slice(0, 4)) {
       expect(button.className).toContain('border-v2-strong')
-      expect(button.className).not.toContain('bg-primary')
+      expect(button.className).not.toContain('bg-v2-primary')
     }
     expect((within(island).getByRole('button', { name: 'Record Appointment' }) as HTMLButtonElement).disabled).toBe(
       false

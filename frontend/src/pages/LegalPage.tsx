@@ -19,7 +19,7 @@ import { Button } from '@/components/ui/button'
 import { SelectionIsland, useRowSelection } from '@/components/ui/RowSelection'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { CARD, SMALL_SECONDARY, StatusPill, WidgetCard } from '@/components/v2/Card'
+import { CARD, StatusPill, WidgetCard } from '@/components/v2/Card'
 import { HeroCard } from '@/components/v2/HeroCard'
 import { notify } from '@/components/ui/toastConfig'
 import { formatDate, formatRm, formatRmCompact } from '@/components/case'
@@ -43,7 +43,8 @@ function IslandAction({
     <Button
       type="button"
       variant="secondary"
-      className={cn(SMALL_SECONDARY, 'aria-disabled:cursor-not-allowed aria-disabled:text-v2-text-muted')}
+      size="sm"
+      className="aria-disabled:cursor-not-allowed aria-disabled:text-v2-text-muted"
       aria-disabled={disabledReason ? true : undefined}
       disabled={disabled}
       onClick={disabledReason ? undefined : onClick}
@@ -80,7 +81,7 @@ function LegalError({ initial, onRetry }: { initial: boolean; onRetry: () => voi
       <p className="flex-1 text-[15px] text-v2-text-secondary">
         {initial ? 'Try loading your bookings again.' : 'Showing the bookings from the last successful load.'}
       </p>
-      <Button type="button" variant="ghost" className={SMALL_SECONDARY} onClick={onRetry}>
+      <Button type="button" variant="secondary" size="sm" onClick={onRetry}>
         Try Again
       </Button>
     </div>
@@ -416,7 +417,7 @@ export function LegalPage() {
               <Button
                 type="button"
                 variant="secondary"
-                className={SMALL_SECONDARY}
+                size="sm"
                 disabled={exporting || saving}
                 onClick={() => void exportSelected()}
               >

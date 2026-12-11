@@ -36,7 +36,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { notify } from '@/components/ui/toastConfig'
-import { CARD, SMALL_GHOST, StatusPill, WidgetCard } from '@/components/v2/Card'
+import { CARD, StatusPill, WidgetCard } from '@/components/v2/Card'
 import { HeroCard } from '@/components/v2/HeroCard'
 
 /** The profiles a Manager may assign a booking to, the same ones the server accepts. */
@@ -63,8 +63,6 @@ const OPTIONAL_COLUMNS = (Object.keys(SHEET_FIELD_LABELS) as SheetField[])
 
 const TAB =
   'h-8 rounded-full px-4 text-[13px] text-v2-text-muted after:hidden hover:text-v2-text focus-visible:ring-2 focus-visible:ring-v2-focus data-[state=active]:bg-v2-surface data-[state=active]:text-v2-text data-[state=active]:shadow-v2-card motion-reduce:transition-none'
-
-const GHOST = cn(SMALL_GHOST, 'motion-reduce:transition-none motion-reduce:active:scale-100')
 
 const IMPORT_CARD = cn(CARD, 'min-w-0 [&>*]:border-0 [&>*]:bg-transparent [&>*]:shadow-none')
 
@@ -279,13 +277,17 @@ export function ImportPage() {
 
             <TabsContent value="upload" forceMount hidden={tab !== 'upload'} className="space-y-3">
               <DropZone key={zoneKey} onFile={(next) => void onFile(next)} detail={detail} badge={badge}>
-                <a href="/booking-sheet-template.xlsx" download className={GHOST}>
-                  <Download aria-hidden="true" className="size-4" />
-                  Download The Excel Template
-                </a>
-                <a href="/booking-sheet-template.csv" download className={GHOST}>
-                  Or The CSV Version
-                </a>
+                <Button asChild variant="ghost" size="sm" className="motion-reduce:transition-none">
+                  <a href="/booking-sheet-template.xlsx" download>
+                    <Download aria-hidden="true" className="size-4" />
+                    Download The Excel Template
+                  </a>
+                </Button>
+                <Button asChild variant="ghost" size="sm" className="motion-reduce:transition-none">
+                  <a href="/booking-sheet-template.csv" download>
+                    Or The CSV Version
+                  </a>
+                </Button>
               </DropZone>
               {readError && (
                 <p role="alert" className={cn(CARD, 'p-3 text-[13px] text-v2-danger-fg')}>
@@ -340,9 +342,9 @@ export function ImportPage() {
             <div className="mt-3 border-t border-v2-hairline pt-3">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-[15px] font-medium leading-[22px]">Booking Settings</h3>
-                <Link to="/settings" className={GHOST}>
-                  {persona === 'manager' ? 'Edit' : 'View'}
-                </Link>
+                <Button asChild variant="ghost" size="sm" className="motion-reduce:transition-none">
+                  <Link to="/settings">{persona === 'manager' ? 'Edit' : 'View'}</Link>
+                </Button>
               </div>
               {settingsError ? (
                 <ImportAlert message="Project Settings Could Not Be Loaded." onRetry={() => void refreshSettings()} />

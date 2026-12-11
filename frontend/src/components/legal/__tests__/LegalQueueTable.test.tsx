@@ -153,14 +153,14 @@ describe('LegalQueueTable', () => {
     const table = screen.getByRole('table')
     expect(within(table.querySelector('tbody')!).queryAllByRole('button')).toHaveLength(0)
     for (const button of within(table).getAllByRole('button')) {
-      expect(button.className).not.toContain('bg-primary')
+      expect(button.className).not.toContain('bg-v2-primary')
     }
 
     rerender(<StatefulTable rows={makeRows(2, 'Appointment On 2026-10-05')} />)
 
     expect(within(table.querySelector('tbody')!).queryAllByRole('button')).toHaveLength(0)
     for (const button of within(table).getAllByRole('button')) {
-      expect(button.className).not.toContain('bg-primary')
+      expect(button.className).not.toContain('bg-v2-primary')
     }
   })
 

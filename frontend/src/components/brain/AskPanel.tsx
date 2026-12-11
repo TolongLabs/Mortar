@@ -437,13 +437,15 @@ export function AskPanel({
             New Chat
           </Button>
           <DialogClose asChild>
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="icon"
               aria-label="Close"
-              className="flex size-9 shrink-0 items-center justify-center rounded-full border border-v2-hairline bg-v2-surface text-v2-text outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-v2-focus"
+              className="shrink-0 border-v2-hairline"
             >
-              <X aria-hidden="true" className="size-5" />
-            </button>
+              <X aria-hidden="true" />
+            </Button>
           </DialogClose>
         </div>
       </DialogHeader>

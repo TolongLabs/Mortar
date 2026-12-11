@@ -63,7 +63,7 @@ function CohortOutcomes({ result }: { result: CohortResult }) {
   if (result.enrolled === 0) {
     return (
       <ChartBlock title={title}>
-        <p className="text-[13px] text-muted-foreground">No bookings were made between these dates.</p>
+        <p className="text-[13px] text-v2-text-muted">No bookings were made between these dates.</p>
       </ChartBlock>
     )
   }
@@ -79,7 +79,7 @@ function CohortOutcomes({ result }: { result: CohortResult }) {
           { label: 'Still Unsigned', value: result.unsigned, fill: 'muted' }
         ]}
       />
-      {result.maturing > 0 ? <p className="text-[13px] text-muted-foreground">{MATURING_NOTE}</p> : null}
+      {result.maturing > 0 ? <p className="text-[13px] text-v2-text-muted">{MATURING_NOTE}</p> : null}
     </div>
   )
 }
@@ -145,9 +145,7 @@ export function ConversionReport({
       />
     ) : (
       <ChartBlock title="Signed By Day 30, By Stage">
-        <p className="text-[13px] text-muted-foreground">
-          No pre-signing stage outcomes are available in this history.
-        </p>
+        <p className="text-[13px] text-v2-text-muted">No pre-signing stage outcomes are available in this history.</p>
       </ChartBlock>
     )
   const ownBookings = reach === 'own' && result && result.enrolled > 0 ? ' Of Your Bookings' : ''

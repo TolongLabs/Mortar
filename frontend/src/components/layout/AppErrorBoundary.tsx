@@ -72,19 +72,19 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
     }
 
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background px-4">
-        <Card className="w-full max-w-lg border-border bg-card">
+      <div className="flex min-h-screen items-center justify-center bg-v2-canvas px-4 font-v2-sans text-v2-text">
+        <Card className="w-full max-w-lg border-0 bg-v2-surface shadow-v2-card">
           <CardHeader className="space-y-3">
             <CardTitle>Something Went Wrong</CardTitle>
             <CardDescription>Mortar hit an unexpected error while loading the workspace.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-v2-text-secondary">
               Reload the page to retry. If the issue persists, head back to your desk and reopen the case.
             </p>
             <div className="flex flex-col gap-3 sm:flex-row">
               <Button onClick={this.handleReload}>Reload</Button>
-              <Button variant="outline" onClick={this.handleHomeRedirect}>
+              <Button variant="secondary" onClick={this.handleHomeRedirect}>
                 Back To App
               </Button>
             </div>

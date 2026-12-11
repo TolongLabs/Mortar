@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { expect, it } from 'vitest'
 import { CasePager } from '../CasePager'
@@ -23,7 +23,7 @@ function renderPager(scrollHeight: number) {
   return shell
 }
 
-it('makes the pill inert at the top and reveals it when the shell scrolls', () => {
+it('reveals the pill on scroll or focus and hides it at the top when focus leaves', () => {
   const shell = renderPager(1200)
   const pill = shell.querySelector('nav[aria-label="Case Pager"]')!
   expect(pill.hasAttribute('inert')).toBe(true)
@@ -36,6 +36,15 @@ it('makes the pill inert at the top and reveals it when the shell scrolls', () =
 
   shell.scrollTop = 0
   fireEvent.scroll(shell)
+  expect(pill.hasAttribute('inert')).toBe(true)
+
+  const next = pill.querySelector<HTMLAnchorElement>('a[aria-label="Next Case"]')!
+  act(() => next.focus())
+  expect(pill.hasAttribute('inert')).toBe(false)
+  expect(document.activeElement).toBe(next)
+
+  shell.tabIndex = -1
+  act(() => shell.focus())
   expect(pill.hasAttribute('inert')).toBe(true)
 })
 

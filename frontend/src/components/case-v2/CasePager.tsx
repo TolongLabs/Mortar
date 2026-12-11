@@ -4,7 +4,6 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { ballInCourt, type CaseSummary } from '@mortar/core'
 import type { Persona } from '@/lib/persona'
 import { Button } from '@/components/ui/button'
-import { SMALL_GHOST } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
 
 const closed = (summary: CaseSummary) => ['disbursed', 'cancelled', 'lapsed'].includes(summary.stage)
@@ -29,7 +28,10 @@ export function caseNeighbors(cases: CaseSummary[], current: CaseSummary, person
 
 export function CasePager({ id, previous, next }: { id: string; previous?: string; next?: string }) {
   const anchorRef = useRef<HTMLDivElement>(null)
-  const [visible, setVisible] = useState(false)
+  const [scrolled, setScrolled] = useState(false)
+  const [hasFocus, setHasFocus] = useState(false)
+  const [cannotScroll, setCannotScroll] = useState(false)
+  const visible = scrolled || hasFocus || cannotScroll
 
   useEffect(() => {
     const page = anchorRef.current?.parentElement
@@ -43,8 +45,8 @@ export function CasePager({ id, previous, next }: { id: string; previous?: strin
     const scrollTarget = scrollContainer ?? window
     const scrollElement = scrollContainer ?? document.scrollingElement ?? document.documentElement
     const update = () => {
-      const scrolled = scrollElement.scrollTop > 24
-      setVisible(scrolled || scrollElement.scrollHeight <= scrollElement.clientHeight)
+      setScrolled(scrollElement.scrollTop > 24)
+      setCannotScroll(scrollElement.scrollHeight <= scrollElement.clientHeight)
     }
 
     update()
@@ -66,9 +68,11 @@ export function CasePager({ id, previous, next }: { id: string; previous?: strin
   ]
   const arrow = ({ label, id, icon: Icon }: (typeof controls)[number]) =>
     id ? (
-      <Link className={cn(SMALL_GHOST, 'size-8 px-0')} to={`/bookings/${encodeURIComponent(id)}`} aria-label={label}>
-        <Icon aria-hidden="true" className="size-4" />
-      </Link>
+      <Button asChild variant="ghost" size="sm" className="w-8 px-0">
+        <Link to={`/bookings/${encodeURIComponent(id)}`} aria-label={label}>
+          <Icon aria-hidden="true" className="size-4" />
+        </Link>
+      </Button>
     ) : (
       <Button type="button" disabled variant="ghost" size="icon-sm" aria-label={label}>
         <Icon aria-hidden="true" className="size-4" />
@@ -81,6 +85,10 @@ export function CasePager({ id, previous, next }: { id: string; previous?: strin
         aria-label="Case Pager"
         aria-hidden={visible ? undefined : true}
         inert={!visible}
+        onFocus={() => setHasFocus(true)}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setHasFocus(false)
+        }}
         className={cn(
           'inline-flex h-10 max-w-full items-center gap-1.5 rounded-full border border-v2-glass-edge bg-v2-glass-float px-2 text-[13px] text-v2-text shadow-v2-overlay backdrop-blur-md',
           'motion-safe:transition-[opacity,transform,translate] motion-safe:duration-[var(--motion-base)] motion-safe:ease-[var(--ease-out)] motion-reduce:transition-none! motion-reduce:translate-y-0',

@@ -104,7 +104,7 @@ export function CopyMessageDialog({ booking, summary, applications }: FollowUpIn
             setEdits((current) => ({ ...current, [language]: value }))
           }}
           rows={5}
-          className="w-full rounded-v2-sm border border-v2-hairline bg-v2-surface px-3 py-2 text-sm text-v2-text outline-none focus-visible:ring-2 focus-visible:ring-v2-focus"
+          className="v2-body w-full rounded-v2-sm border border-v2-strong bg-v2-surface px-3 py-2 text-v2-text outline-none focus-visible:border-v2-focus focus-visible:shadow-[inset_0_0_0_1px_var(--v2-focus)] motion-safe:transition-colors motion-safe:duration-[var(--motion-fast)]"
         />
         <DialogFooter className="gap-2 sm:space-x-0">
           <DialogClose asChild>
