@@ -14,7 +14,7 @@ The v1 ledger was flat, ink-only and Geist-only, and the finals revamp plan firs
 
 ## Decision
 
-The app shell moves to the v2 Soft Ledger system in `docs/DESIGN.md`: Inter for the interface, Newsreader for one-line explanations and Mortar AI's voice, Geist Mono for unit codes and booking IDs, and coral `#FD754D` as the single accent. Two opaque porcelain shells (sidebar and content) sit on a plain canvas, every page opens with a Hero Card holding its own image, the window is fixed and only the content shell scrolls, and Overview (renamed from Today) is a bento that never scrolls. Glass is only for floating controls, and modals and menus sit on dim and blur scrims. The public landing, FAQ and sign-in keep their own values.
+The app shell moves to the v2 Soft Ledger system in `docs/DESIGN.md`: Inter for the interface and Mortar AI's voice (record 0035), Geist Mono for unit codes and booking IDs, and coral `#FD754D` as the single accent. Two opaque porcelain shells (sidebar and content) sit on a plain canvas, every page opens with a Hero Card holding its own image, the window is fixed and only the content shell scrolls, and Overview (renamed from Today) is a bento that never scrolls. Glass is only for floating controls, and modals and menus sit on dim and blur scrims. The public landing, FAQ and sign-in keep their own values.
 
 ## Consequences
 

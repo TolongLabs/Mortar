@@ -25,11 +25,11 @@ The UI replaces native form and overlay controls with restyled Radix and shadcn 
 
 ## Alternatives
 
-| Option                                     | Why not                                                                                                  |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| Native browser selects, menus and dialogs  | OS-native controls ignore Mortar's token system, dark mode and consistent keyboard handling.             |
-| Looser marketing-page list density         | Spacious card padding pushes actionable bookings off screen during daily queue work.                     |
-| Geist and Geist Mono only, 44 px rows (v1) | Replaced for the app shell by Inter, Newsreader and Geist Mono in record 0031; the public pages keep it. |
+| Option                                     | Why not                                                                                                |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| Native browser selects, menus and dialogs  | OS-native controls ignore Mortar's token system, dark mode and consistent keyboard handling.           |
+| Looser marketing-page list density         | Spacious card padding pushes actionable bookings off screen during daily queue work.                   |
+| Geist and Geist Mono only, 44 px rows (v1) | Replaced for the app shell by Inter and Geist Mono in records 0031 and 0035; the public pages keep it. |
 
 ## References
 
