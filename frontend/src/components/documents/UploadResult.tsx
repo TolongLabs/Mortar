@@ -10,7 +10,6 @@ import type { Booking, CaseSummary, DocumentKind, LoanApplication } from '@morta
 import { DOCUMENT_LABELS } from '@/components/bookings/labels'
 import { DateField } from '@/components/bookings/DateField'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
@@ -22,7 +21,8 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { StatusPill } from '@/components/ui/status-pill'
+import { CARD, SMALL_GHOST, SMALL_SECONDARY, StatusPill } from '@/components/v2/Card'
+import { cn } from '@/lib/utils'
 import {
   dismissDocument,
   linkDocument,
@@ -55,6 +55,14 @@ const when = (iso: string) =>
     hour: '2-digit',
     minute: '2-digit'
   })
+
+const PRIMARY =
+  'rounded-full bg-v2-primary text-v2-on-primary hover:bg-v2-primary-hover focus-visible:ring-2 focus-visible:ring-v2-focus disabled:bg-v2-surface-muted disabled:text-v2-text-muted motion-reduce:transition-none'
+const SECONDARY = cn(
+  SMALL_SECONDARY,
+  'disabled:border-v2-hairline disabled:bg-v2-surface-muted motion-reduce:transition-none motion-reduce:active:scale-100'
+)
+const GHOST = cn(SMALL_GHOST, 'motion-reduce:transition-none motion-reduce:active:scale-100')
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'Something Went Wrong. Try Again.')
 
@@ -99,7 +107,7 @@ export function UploadResultCard({
 
   const booking = bookings.find((b) => b.id === result.bookingId)
   const bookingLink = result.bookingId ? (
-    <Button asChild variant="ghost" size="sm">
+    <Button asChild variant="ghost" size="sm" className={GHOST}>
       <Link to={`/bookings/${result.bookingId}`}>Open Booking</Link>
     </Button>
   ) : null
@@ -129,12 +137,12 @@ export function UploadResultCard({
       ) : (
         <StatusPill tone="neutral">Could Not Match</StatusPill>
       )}
-      {booking ? <span className="font-mono text-[13px] text-muted-foreground">{booking.unit}</span> : null}
+      {booking ? <span className="font-v2-mono text-[13px] text-v2-text-muted">{booking.unit}</span> : null}
     </div>
   )
 
   const reasons = result.reasons.length ? (
-    <ul className="list-disc space-y-1 pl-5 text-[13px] text-muted-foreground">
+    <ul className="list-disc space-y-1 pl-5 text-[13px] text-v2-text-muted">
       {result.reasons.map((r) => (
         <li key={r}>{r}</li>
       ))}
@@ -148,11 +156,11 @@ export function UploadResultCard({
         <p className="text-sm">{done.text}</p>
         <div className="flex flex-wrap gap-2">
           {done.bookingId ? (
-            <Button asChild variant="secondary" size="sm">
+            <Button asChild variant="secondary" size="sm" className={SECONDARY}>
               <Link to={`/bookings/${done.bookingId}`}>Open Booking</Link>
             </Button>
           ) : null}
-          <Button type="button" size="sm" onClick={onAnother}>
+          <Button type="button" size="sm" className={PRIMARY} onClick={onAnother}>
             Upload Another
           </Button>
         </div>
@@ -194,36 +202,38 @@ export function UploadResultCard({
     body = (
       <>
         <div className="flex flex-col gap-1">
-          <p className="text-sm font-semibold">{doc.fileName}</p>
-          <p className="text-[13px] text-muted-foreground">{result.message}</p>
+          <p className="wrap-anywhere text-[17px] font-medium leading-6">{doc.fileName}</p>
+          <p className="text-[13px] text-v2-text-muted">{result.message}</p>
           {reasons}
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-[13px] text-v2-text-muted">
             {open ? `Undo is open until ${when(result.undoUntil!)}.` : 'Undo Closed. Stays In History.'}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           {open ? (
-            <Button type="button" variant="secondary" size="sm" onClick={() => askUndo(true)}>
+            <Button type="button" variant="secondary" size="sm" className={SECONDARY} onClick={() => askUndo(true)}>
               Undo
             </Button>
           ) : null}
           {bookingLink}
         </div>
         <Dialog open={confirmUndo} onOpenChange={askUndo}>
-          <DialogContent>
+          <DialogContent className="rounded-v2-lg border-v2-hairline bg-v2-surface font-v2-sans text-v2-text shadow-v2-overlay motion-reduce:animate-none">
             <DialogHeader>
               <DialogTitle>Undo This Update?</DialogTitle>
-              <DialogDescription>
+              <DialogDescription className="text-v2-text-secondary">
                 The booking goes back to how it was before. The update and the file stay in its history.
               </DialogDescription>
             </DialogHeader>
-            {error ? <p className="text-[13px] text-status-danger-fg">{error}</p> : null}
+            {error ? <p className="text-[13px] text-v2-danger-fg">{error}</p> : null}
             <DialogFooter className="gap-2 sm:gap-0">
-              <Button type="button" variant="secondary" onClick={() => askUndo(false)}>
+              <Button type="button" variant="secondary" size="sm" className={SECONDARY} onClick={() => askUndo(false)}>
                 Keep It
               </Button>
               <Button
                 type="button"
+                size="sm"
+                className={PRIMARY}
                 disabled={busy}
                 onClick={async () => {
                   if (
@@ -247,15 +257,16 @@ export function UploadResultCard({
     body = (
       <>
         <div className="flex flex-col gap-1">
-          <p className="text-sm font-semibold">{doc.fileName}</p>
-          <p className="text-[13px] text-muted-foreground">{result.message}. Nothing on the booking has changed yet.</p>
+          <p className="wrap-anywhere text-[17px] font-medium leading-6">{doc.fileName}</p>
+          <p className="text-[13px] text-v2-text-muted">{result.message}. Nothing on the booking has changed yet.</p>
           {reasons}
         </div>
-        {error ? <p className="text-[13px] text-status-danger-fg">{error}</p> : null}
+        {error ? <p className="text-[13px] text-v2-danger-fg">{error}</p> : null}
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
             size="sm"
+            className={PRIMARY}
             disabled={busy || !result.eventId}
             onClick={() =>
               act(
@@ -271,6 +282,7 @@ export function UploadResultCard({
             type="button"
             variant="secondary"
             size="sm"
+            className={SECONDARY}
             disabled={busy}
             onClick={() => setPicking('dismiss-first')}
           >
@@ -280,6 +292,7 @@ export function UploadResultCard({
             type="button"
             variant="ghost"
             size="sm"
+            className={GHOST}
             disabled={busy || !result.eventId}
             onClick={() =>
               act(
@@ -297,42 +310,47 @@ export function UploadResultCard({
     body = (
       <>
         <div className="flex flex-col gap-1">
-          <p className="text-sm font-semibold">{doc.fileName}</p>
-          <p className="text-[13px] text-muted-foreground">Nothing on any booking was changed.</p>
+          <p className="wrap-anywhere text-[17px] font-medium leading-6">{doc.fileName}</p>
+          <p className="text-[13px] text-v2-text-muted">Nothing on any booking was changed.</p>
           {reasons}
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-[13px] text-v2-text-muted">
             Only you and Managers can see this file until it is attached.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" onClick={onAnother}>
+          <Button type="button" size="sm" className={PRIMARY} onClick={onAnother}>
             Choose Another File
           </Button>
-          <Button type="button" variant="secondary" size="sm" onClick={() => setPicking('direct')}>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className={SECONDARY}
+            onClick={() => setPicking('direct')}
+          >
             Attach To A Booking
           </Button>
           <Button
             type="button"
             variant="ghost"
             size="sm"
+            className={GHOST}
             disabled={busy}
             onClick={() => act(() => dismissDocument(doc.id), 'Removed. The file is deleted.')}
           >
             Remove File
           </Button>
         </div>
-        {error ? <p className="text-[13px] text-status-danger-fg">{error}</p> : null}
+        {error ? <p className="text-[13px] text-v2-danger-fg">{error}</p> : null}
       </>
     )
   }
 
   return (
-    <Card>
-      <CardContent className="flex flex-col gap-3 p-4 md:p-6">
-        {header}
-        {body}
-      </CardContent>
-    </Card>
+    <div className={cn(CARD, 'flex min-w-0 flex-col gap-4 p-4 font-v2-sans text-v2-text sm:p-6')}>
+      {header}
+      {body}
+    </div>
   )
 }
 
@@ -444,7 +462,7 @@ function AttachPicker({
         onChange={(e) => setQuery(e.target.value)}
         aria-label="Search bookings"
       />
-      <ul className="max-h-60 divide-y divide-border overflow-y-auto rounded-md border border-border">
+      <ul className="max-h-60 divide-y divide-v2-hairline overflow-y-auto rounded-v2-sm border border-v2-hairline">
         {shown.map((b) => (
           <li key={b.id}>
             <button
@@ -454,15 +472,18 @@ function AttachPicker({
                 setBookingId(b.id)
                 setApplicationId(null)
               }}
-              className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-accent ${bookingId === b.id ? 'bg-selected' : ''}`}
+              className={cn(
+                'flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-v2-focus',
+                bookingId === b.id && 'bg-v2-surface-muted'
+              )}
             >
-              <span className="font-mono text-[13px]">{b.unit}</span>
-              <span className="min-w-0 flex-1 truncate text-muted-foreground">{b.buyer.name}</span>
+              <span className="font-v2-mono text-[13px]">{b.unit}</span>
+              <span className="min-w-0 flex-1 truncate text-v2-text-muted">{b.buyer.name}</span>
             </button>
           </li>
         ))}
         {shown.length === 0 ? (
-          <li className="px-3 py-2 text-[13px] text-muted-foreground">No booking matches that.</li>
+          <li className="px-3 py-2 text-[13px] text-v2-text-muted">No booking matches that.</li>
         ) : null}
       </ul>
       {field(
@@ -481,7 +502,7 @@ function AttachPicker({
       )}
       {kind === 'loan_approved' ? (
         bookingId && banks.length === 0 ? (
-          <p className="text-[13px] text-muted-foreground">This booking has no bank application yet.</p>
+          <p className="text-[13px] text-v2-text-muted">This booking has no bank application yet.</p>
         ) : (
           field(
             'attach-bank',
@@ -519,11 +540,12 @@ function AttachPicker({
           <DateField id="appointment-date" label="Appointment Date" value={date} onChange={setDate} today={today} />
         </div>
       ) : null}
-      {error ? <p className="text-[13px] text-status-danger-fg">{error}</p> : null}
+      {error ? <p className="text-[13px] text-v2-danger-fg">{error}</p> : null}
       <div className="flex gap-2">
         <Button
           type="button"
           size="sm"
+          className={PRIMARY}
           disabled={busy || !ready}
           onClick={() =>
             onAttach({
@@ -537,7 +559,7 @@ function AttachPicker({
         >
           Attach
         </Button>
-        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+        <Button type="button" variant="ghost" size="sm" className={GHOST} onClick={onCancel}>
           Cancel
         </Button>
       </div>
