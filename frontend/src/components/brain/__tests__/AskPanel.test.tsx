@@ -193,7 +193,7 @@ describe('AskPanel', () => {
     expect(chip).toBeTruthy()
     // A design-system Button, not a bare element: the panel has no controls of
     // its own shape.
-    expect(chip.closest('button')?.className).toContain('border-input')
+    expect(chip.closest('button')?.className).toContain('border-v2-strong')
     expect(screen.getAllByRole('button').filter((button) => button.textContent?.includes('?'))).toHaveLength(4)
   })
 
