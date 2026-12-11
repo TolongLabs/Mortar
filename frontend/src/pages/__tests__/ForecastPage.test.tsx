@@ -298,7 +298,8 @@ describe('ForecastPage', () => {
           '30-Day SPA Rate: 44% (11 of 25 bookings, 23 Jul 2026 to 19 Aug 2026)',
           `Booked Value: ${formatRm(summary.bookedRm)}`,
           `Expected By Day 30: RM ${expectedRm}`,
-          `New Stalls In The Past Week: ${summary.newStalls}`
+          `New Stalls In The Past Week: ${summary.newStalls}`,
+          `New Stalls: ${summary.newStallIds.join(', ')}`
         ].join('\n')
       )
       await waitFor(() => expect(notify.success).toHaveBeenCalledWith('Weekly summary copied to the clipboard.'))
