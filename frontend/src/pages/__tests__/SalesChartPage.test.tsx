@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
@@ -19,40 +19,26 @@ vi.mock('@/components/sales-chart/SalesChartBuilding', () => {
     lit,
     selected,
     onSelect,
-    onCardReady,
-    unitCard,
-    railHidden,
-    onToggleRail
+    onCardReady
   }: {
     units: { code: string }[]
     lit: Set<string> | null
     selected: string | null
     onSelect: (unit: { code: string }) => void
     onCardReady?: (ready: boolean) => void
-    unitCard?: ReactNode
-    railHidden?: boolean
-    onToggleRail?: () => void
   }) {
     if (state.sceneFails) throw new Error('Error creating WebGL context.')
     useEffect(() => {
       onCardReady?.(false)
     }, [selected, onCardReady])
     return (
-      <div
-        data-testid="building"
-        data-rail-hidden={String(Boolean(railHidden))}
-        data-lit={JSON.stringify(lit === null ? null : [...lit].sort())}
-      >
-        <button type="button" onClick={() => onToggleRail?.()}>
-          Toggle Rail
-        </button>
+      <div data-testid="building" data-lit={JSON.stringify(lit === null ? null : [...lit].sort())}>
         <button type="button" onClick={() => onSelect(units[0]!)}>
           Pick The First Unit
         </button>
         <button type="button" onClick={() => onCardReady?.(true)}>
           Finish Landing
         </button>
-        {unitCard}
       </div>
     )
   }
@@ -132,7 +118,7 @@ describe('SalesChartPage', () => {
   it('shows the figures, lights a filter, and opens a case from its unit', { timeout: 15_000 }, async () => {
     renderPage('manager')
     expect(await screen.findByRole('heading', { name: 'Sales Chart' })).toBeTruthy()
-    for (const label of ['Units Booked', 'SPA Signed', 'Expected To Sign By Day 30', 'Needs Action'])
+    for (const label of ['Units Booked', 'SPA Signed', 'Expected By Day 30', 'Needs Action'])
       expect(screen.getAllByText(label).length).toBeGreaterThan(0)
     expect(screen.queryByText(/Bookings Under 30 Days Old/)).toBeNull()
 
@@ -226,7 +212,7 @@ describe('SalesChartPage', () => {
     // The card outlives the save and reads the new state.
     // The modal hides the card from the accessibility tree, and with it its name.
     const card = document.querySelector<HTMLElement>('section[aria-label="Selected Unit"]')!
-    expect(within(card).getByText('SPA Signed')).toBeTruthy()
+    expect(within(card).getByText('SPA Signed', { selector: 'h2 + span' })).toBeTruthy()
   })
 
   it('opens on the Building view where WebGL works, and remembers a switch to the Grid', async () => {
@@ -300,13 +286,13 @@ describe('SalesChartPage', () => {
     expect(screen.getByRole('region', { name: 'Selected Unit' })).toBeTruthy()
   })
 
-  it('places the card inside the viewport panel without a spacer below the chart', async () => {
+  it('places the card in the rail without a spacer below the chart', async () => {
     renderPage('manager', { units: [] })
     fireEvent.click(await screen.findByRole('button', { name: 'A-03-01, Available' }))
     expect(document.querySelector('[data-island-spacer]')).toBeNull()
     const viewport = screen.getByRole('region', { name: 'Units' })
     const card = screen.getByRole('region', { name: 'Selected Unit' })
-    expect(viewport.contains(card)).toBe(true)
+    expect(viewport.contains(card)).toBe(false)
     expect(card.parentElement).not.toBe(document.body)
   })
   it('keeps the card when another layer has already handled Esc', async () => {
@@ -318,16 +304,16 @@ describe('SalesChartPage', () => {
     expect(screen.getByRole('region', { name: 'Selected Unit' })).toBeTruthy()
   })
 
-  it('places the card inside the viewport at z-[3] with no fixed positioning', async () => {
+  it('places the card in the rail with no fixed positioning', async () => {
     renderPage('manager', { units: [] })
     fireEvent.click(await screen.findByRole('button', { name: 'A-03-01, Available' }))
     expect(document.querySelector('[data-island-spacer]')).toBeNull()
     const card = screen.getByRole('region', { name: 'Selected Unit' })
-    expect(card.className).toContain('z-[3]')
+    expect(card.closest('aside')?.getAttribute('aria-label')).toBe('Sales Chart Details')
     expect(card.className).not.toMatch(/\bfixed\b/)
   })
 
-  it('keeps the card inside the viewport panel across Building and Grid views', async () => {
+  it('keeps the card in the rail across Building and Grid views', async () => {
     state.webgl = true
     renderPage('manager', { units: [] })
     fireEvent.click(await screen.findByRole('button', { name: 'Pick The First Unit' }))
@@ -335,63 +321,53 @@ describe('SalesChartPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Finish Landing' }))
     const viewport = screen.getByRole('region', { name: 'Units' })
     const card = screen.getByRole('region', { name: 'Selected Unit' })
-    expect(viewport.contains(card)).toBe(true)
+    expect(viewport.contains(card)).toBe(false)
     expect(card.parentElement).not.toBe(document.body)
-    expect(card.className).toContain('z-[3]')
+    expect(card.closest('aside')?.getAttribute('aria-label')).toBe('Sales Chart Details')
     expect(card.className).not.toContain('z-40')
     expect(card.className).not.toContain('z-[64]')
     fireEvent.click(within(screen.getByRole('group', { name: 'Chart view' })).getByRole('button', { name: 'Building' }))
     expect(screen.getByRole('region', { name: 'Selected Unit' })).toBeTruthy()
     fireEvent.click(within(screen.getByRole('group', { name: 'Chart view' })).getByRole('button', { name: 'Grid' }))
     const gridCard = screen.getByRole('region', { name: 'Selected Unit' })
-    expect(viewport.contains(gridCard)).toBe(true)
+    expect(viewport.contains(gridCard)).toBe(false)
     expect(gridCard.parentElement).not.toBe(document.body)
-    expect(gridCard.className).toContain('z-[3]')
+    expect(gridCard.closest('aside')?.getAttribute('aria-label')).toBe('Sales Chart Details')
     expect(gridCard.className).not.toContain('z-40')
     expect(gridCard.className).not.toContain('z-[64]')
   })
 
-  it('applies the hidden-rail preference only in Building view at lg and up', async () => {
+  it('expands the chart with its rail in both views and collapses on Esc or F', async () => {
     state.webgl = true
-    const original = Object.getOwnPropertyDescriptor(window, 'matchMedia')
-    let isLg = true
-    const listeners = new Set<() => void>()
-    Object.defineProperty(window, 'matchMedia', {
-      configurable: true,
-      writable: true,
-      value: (query: string) => ({
-        matches: query.includes('1024px') ? isLg : false,
-        media: query,
-        addEventListener: (_: string, fn: () => void) => listeners.add(fn),
-        removeEventListener: (_: string, fn: () => void) => listeners.delete(fn)
-      })
-    })
+    renderPage('manager')
+    expect(await screen.findByRole('region', { name: 'Sales figures' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Expand' }))
+    expect(screen.getByRole('button', { name: 'Collapse' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Sales Chart' })).toBeNull()
+    expect(screen.getByRole('region', { name: 'Sales figures' })).toBeTruthy()
+    expect(screen.getByRole('list', { name: 'Unit states' })).toBeTruthy()
+
+    fireEvent.click(within(screen.getByRole('group', { name: 'Chart view' })).getByRole('button', { name: 'Grid' }))
+    expect(screen.getByRole('region', { name: 'Sales figures' })).toBeTruthy()
+    expect(screen.getByRole('list', { name: 'Unit states' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Collapse' })).toBeTruthy()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.getByRole('heading', { name: 'Sales Chart' })).toBeTruthy()
+    expect(screen.getByRole('list', { name: 'Unit states' })).toBeTruthy()
+
+    const input = document.createElement('input')
+    document.body.append(input)
     try {
-      renderPage('manager')
-      expect(await screen.findByRole('region', { name: 'Sales figures' })).toBeTruthy()
-      fireEvent.click(screen.getByRole('button', { name: 'Toggle Rail' }))
-      expect(screen.queryByRole('region', { name: 'Sales figures' })).toBeNull()
-      expect(screen.queryByRole('list', { name: 'Unit states' })).toBeNull()
-
-      fireEvent.click(within(screen.getByRole('group', { name: 'Chart view' })).getByRole('button', { name: 'Grid' }))
-      expect(screen.getByRole('region', { name: 'Sales figures' })).toBeTruthy()
-      expect(screen.getByRole('list', { name: 'Unit states' })).toBeTruthy()
-
-      fireEvent.click(
-        within(screen.getByRole('group', { name: 'Chart view' })).getByRole('button', { name: 'Building' })
-      )
-      expect(screen.queryByRole('region', { name: 'Sales figures' })).toBeNull()
-
-      act(() => {
-        isLg = false
-        listeners.forEach((fn) => fn())
-      })
-      expect(screen.getByRole('region', { name: 'Sales figures' })).toBeTruthy()
-      expect(screen.getByRole('list', { name: 'Unit states' })).toBeTruthy()
+      input.focus()
+      fireEvent.keyDown(input, { key: 'f' })
+      expect(screen.getByRole('button', { name: 'Expand' })).toBeTruthy()
     } finally {
-      if (original) Object.defineProperty(window, 'matchMedia', original)
-      else Reflect.deleteProperty(window, 'matchMedia')
+      input.remove()
     }
+    fireEvent.keyDown(window, { key: 'f' })
+    expect(screen.getByRole('button', { name: 'Collapse' })).toBeTruthy()
+    fireEvent.keyDown(window, { key: 'F' })
+    expect(screen.getByRole('button', { name: 'Expand' })).toBeTruthy()
   })
 
   it('announces only the selected unit in the polite live region, with no readout prompt', async () => {
@@ -463,12 +439,12 @@ describe('Sales Chart Booking Owner', () => {
   // Issue #75: the picker highlights a recorded owner's units; it claims no sales result.
   it('labels the picker Booking Owner, with a hint that the figures keep their scope', async () => {
     renderPage('manager', OWNER_PATCH)
-    const toolbar = await screen.findByRole('group', { name: 'Filter units' })
+    const toolbar = await screen.findByRole('complementary', { name: 'Sales Chart Details' })
     expect(within(toolbar).getByRole('combobox', { name: 'Booking Owner' })).toBeTruthy()
     expect(within(toolbar).queryByText('Sold By')).toBeNull()
-    fireEvent.focus(within(toolbar).getByText('Booking Owner').parentElement!.querySelector('button')!)
+    fireEvent.focus(within(toolbar).getByRole('button', { name: 'About Booking Owner' }))
     expect(
-      (await screen.findAllByText('Highlights units; the figures keep their current scope.')).length
+      (await screen.findAllByText('Highlights units. The figures keep their current scope.')).length
     ).toBeGreaterThan(0)
   })
 
@@ -476,7 +452,7 @@ describe('Sales Chart Booking Owner', () => {
     'lets %s pick sorted owners with merged counts and lights the same codes in both views',
     async (persona) => {
       renderPage(persona, OWNER_PATCH)
-      const toolbar = await screen.findByRole('group', { name: 'Filter units' })
+      const toolbar = await screen.findByRole('complementary', { name: 'Sales Chart Details' })
       const picker = within(toolbar).getByRole('combobox', { name: 'Booking Owner' })
       expect(picker.tagName).toBe('BUTTON')
       expect(picker.textContent).toContain('Everyone')
@@ -494,6 +470,22 @@ describe('Sales Chart Booking Owner', () => {
     }
   )
 
+  it('uses the signed-in person for Mine and clears that owner with Everyone', async () => {
+    renderPage('sales-admin', {
+      ...OWNER_PATCH,
+      units: [{ ...OWNER_UNITS[0]!, heldBy: 'Nurul Aina' }, OWNER_UNITS[2]!]
+    })
+    const scope = await screen.findByRole('group', { name: 'Booking Owner Scope' })
+    const mine = within(scope).getByRole('button', { name: 'Mine' })
+    fireEvent.click(mine)
+    expect(mine.getAttribute('aria-pressed')).toBe('true')
+    expect(urlParams().get('soldBy')).toBe('Nurul Aina')
+    await expectBothViews(['A-03-01'])
+    fireEvent.click(within(scope).getByRole('button', { name: 'Everyone' }))
+    expect(urlParams().has('soldBy')).toBe(false)
+    await expectBothViews(null)
+  })
+
   it('intersects a Manager’s person and filter, preserves params, and Everyone restores the filter', async () => {
     renderPage('manager', OWNER_PATCH, '/sales-chart?filter=needs_action&view=detail')
     await screen.findByRole('combobox', { name: 'Booking Owner' })
@@ -502,7 +494,9 @@ describe('Sales Chart Booking Owner', () => {
     await expectBothViews(['A-03-01'])
     expect(urlParams().get('filter')).toBe('needs_action')
     expect(urlParams().get('view')).toBe('detail')
-    fireEvent.click(screen.getByRole('button', { name: /Release Review ·/ }))
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Filter units' })).getByRole('button', { name: /Release Review/ })
+    )
     expect(screen.getByRole('status').textContent).toBe('None Of Zara’s Units Match This Filter.')
     await expectBothViews([])
     await chooseSoldBy('Everyone')
@@ -511,7 +505,9 @@ describe('Sales Chart Booking Owner', () => {
     expect(urlParams().get('view')).toBe('detail')
     expect(screen.getByTestId('location').getAttribute('data-navigation')).toBe('REPLACE')
     expect(screen.getByRole('status').textContent).toBe('No Units Match This Filter.')
-    fireEvent.click(screen.getByRole('button', { name: /Release Review ·/ }))
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Filter units' })).getByRole('button', { name: /Release Review/ })
+    )
     await expectBothViews(null)
   })
 
@@ -523,7 +519,9 @@ describe('Sales Chart Booking Owner', () => {
     await screen.findByRole('combobox', { name: 'Booking Owner' })
     await chooseSoldBy('Zara · 2')
     await expectBothViews(['A-03-01', 'A-03-02'])
-    fireEvent.click(screen.getByRole('button', { name: /Needs Action ·/ }))
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Filter units' })).getByRole('button', { name: /Needs Action/ })
+    )
     await expectBothViews([])
     expect(screen.getAllByRole('status')).toHaveLength(1)
     expect(screen.getByRole('status').textContent).toBe('None Of Zara’s Units You Can Open Match This Filter.')
@@ -535,7 +533,9 @@ describe('Sales Chart Booking Owner', () => {
     renderPage('manager', OWNER_PATCH, '/sales-chart?soldBy=%20zARA%20')
     expect((await screen.findByRole('combobox', { name: 'Booking Owner' })).textContent).toContain('Zara · 2')
     await expectBothViews(['A-03-01', 'A-03-02'])
-    fireEvent.click(screen.getByRole('button', { name: /Needs Action ·/ }))
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Filter units' })).getByRole('button', { name: /Needs Action/ })
+    )
     expect(urlParams().get('soldBy')).toBe(' zARA ')
     await expectBothViews(['A-03-01'])
   })
