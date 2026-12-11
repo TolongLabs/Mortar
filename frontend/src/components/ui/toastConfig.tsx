@@ -2,7 +2,7 @@
  * App-wide toast notifier wrapper around `react-hot-toast`.
  *
  * Wraps each toast variant (success / error / warning / info / loading) with
- * project-consistent styling (border colour, icon, duration, position) so the
+ * project-consistent styling and options (surface, icon, duration, position) so the
  * rest of the codebase can call `notify.success('...')` without re-specifying.
  *
  * `notify.success` ALSO pushes a persistent entry into `notificationStore` so
@@ -11,27 +11,60 @@
  */
 
 import toast from 'react-hot-toast'
-import type { ToastOptions } from 'react-hot-toast'
-import { CheckCircle, XCircle, AlertTriangle, Info, Loader2 } from 'lucide-react'
+import type { Toast, ToastOptions } from 'react-hot-toast'
+import { CircleCheck, CircleAlert, AlertTriangle, Info, Loader2 } from 'lucide-react'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { notificationStore } from '@/lib/notificationStore'
 
 /** Shared visual style applied to every toast variant. */
 const BASE_STYLE: React.CSSProperties = {
-  background: 'var(--popover)',
-  color: 'var(--popover-foreground)',
-  border: '1px solid var(--border)',
-  borderRadius: '6px',
-  padding: '12px 16px',
-  fontSize: '0.875rem',
-  boxShadow: 'var(--shadow-overlay)',
-  maxWidth: '420px'
+  background: 'var(--v2-inverse)',
+  color: 'var(--v2-on-primary)',
+  border: 'none',
+  borderRadius: 'var(--radius-v2-lg)',
+  boxShadow: 'var(--shadow-v2-overlay)',
+  width: '100%',
+  maxWidth: 360,
+  minHeight: 48,
+  padding: 16,
+  gap: 12,
+  fontFamily: 'var(--font-v2-sans)',
+  fontWeight: 500,
+  fontSize: 14,
+  lineHeight: '20px',
+  letterSpacing: '-0.07px',
+  // Clear ToastBar's inline animation so the motion utilities can take over.
+  animation: undefined
 }
 
 /** Default `ToastOptions` reused by every variant. */
 const baseOptions: ToastOptions = {
   duration: 2500,
   style: BASE_STYLE,
+  className: [
+    '[&>[role=status]]:m-0! [&>[role=status]]:min-w-0 [&>[role=status]]:justify-start',
+    'animate-in fade-in-0 fill-mode-forwards motion-safe:slide-in-from-bottom-[12px]',
+    '[animation-duration:var(--motion-base)] [animation-timing-function:var(--ease-out)]',
+    'has-data-[toast-exiting]:animate-out has-data-[toast-exiting]:fade-out-0',
+    'has-data-[toast-exiting]:[animation-duration:var(--motion-fast)] has-data-[toast-exiting]:ease-in',
+    'motion-reduce:[animation-duration:var(--motion-fast)]!'
+  ].join(' '),
   position: 'bottom-center'
+}
+
+const renderMessage =
+  (message: string) =>
+  ({ visible }: Toast) => (
+    <span data-toast-exiting={visible ? undefined : ''} className="wrap-anywhere">
+      {message}
+    </span>
+  )
+
+const ICON_CLASS = 'size-5 shrink-0'
+
+function LoadingIcon() {
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+  return <Loader2 aria-hidden="true" className={reducedMotion ? ICON_CLASS : `${ICON_CLASS} animate-spin`} />
 }
 
 /**
@@ -42,39 +75,35 @@ const baseOptions: ToastOptions = {
 export const notify = {
   success: (message: string) => {
     notificationStore.push('Success', message)
-    return toast.success(message, {
+    return toast.success(renderMessage(message), {
       ...baseOptions,
-      icon: <CheckCircle className="h-5 w-5 text-status-positive-fg" />,
-      style: { ...BASE_STYLE, borderColor: 'var(--status-positive-bg)' }
+      icon: <CircleCheck aria-hidden="true" className={ICON_CLASS} />
     })
   },
 
   error: (message: string) =>
-    toast.error(message, {
+    toast.error(renderMessage(message), {
       ...baseOptions,
       duration: 4000,
-      icon: <XCircle className="h-5 w-5 text-status-danger-fg" />,
-      style: { ...BASE_STYLE, borderColor: 'var(--status-danger-bg)' }
+      icon: <CircleAlert aria-hidden="true" className={ICON_CLASS} />
     }),
 
   warning: (message: string) =>
-    toast(message, {
+    toast(renderMessage(message), {
       ...baseOptions,
-      icon: <AlertTriangle className="h-5 w-5 text-status-warning-fg" />,
-      style: { ...BASE_STYLE, borderColor: 'var(--status-warning-bg)' }
+      icon: <AlertTriangle aria-hidden="true" className={ICON_CLASS} />
     }),
 
   info: (message: string) =>
-    toast(message, {
+    toast(renderMessage(message), {
       ...baseOptions,
-      icon: <Info className="h-5 w-5 text-status-info-fg" />,
-      style: { ...BASE_STYLE, borderColor: 'var(--status-info-bg)' }
+      icon: <Info aria-hidden="true" className={ICON_CLASS} />
     }),
 
   loading: (message: string) =>
-    toast.loading(message, {
+    toast.loading(renderMessage(message), {
       ...baseOptions,
-      icon: <Loader2 className="h-5 w-5 animate-spin text-primary" />,
+      icon: <LoadingIcon />,
       duration: Infinity
     }),
 
