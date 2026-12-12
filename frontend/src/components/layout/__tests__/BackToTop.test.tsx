@@ -14,7 +14,11 @@ describe('BackToTop', () => {
     vi.stubGlobal('scrollY', 0)
     const scrollTo = vi.fn()
     vi.stubGlobal('scrollTo', scrollTo)
-    render(<BackToTop />)
+    render(
+      <main>
+        <BackToTop />
+      </main>
+    )
     const button = screen.getByLabelText('Back To Top')
     expect(button.tabIndex).toBe(-1)
     expect(button.getAttribute('aria-hidden')).toBe('true')
@@ -29,5 +33,6 @@ describe('BackToTop', () => {
 
     fireEvent.click(button)
     expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }))
+    expect(document.activeElement?.tagName).toBe('MAIN')
   })
 })

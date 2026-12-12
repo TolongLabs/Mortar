@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 
 const FREE_FEATURES = [
-  'The three desks: Chase, Bookings, Forecast',
+  'The three pages: Chase, Bookings, Forecast',
   'Mortar AI proposals, each confirmed by a person',
   'The 30-day SPA forecast, with its accuracy check',
   'Demo data, resettable in one click'
@@ -13,7 +13,7 @@ const PRO_FEATURES = [
   'Real accounts and single sign-on',
   'Live spreadsheet intake and ERP integration',
   'Assumptions calibrated on company data',
-  'WhatsApp and document-scan intake'
+  'WhatsApp intake'
 ]
 
 const plans = [

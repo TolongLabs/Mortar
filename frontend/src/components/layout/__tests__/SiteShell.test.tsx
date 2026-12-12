@@ -42,7 +42,7 @@ describe('SiteShell', () => {
     try {
       vi.stubGlobal('innerHeight', 1000)
       vi.stubGlobal('scrollY', 0)
-      renderAt(route)
+      const view = renderAt(route)
       const bar = screen.getByRole('banner')
       const glass = () => bar.hasAttribute('data-glass')
       const scroll = (offset: number) => {
@@ -66,7 +66,10 @@ describe('SiteShell', () => {
       expect(glass()).toBe(false)
       scroll(-20)
       expect(glass()).toBe(false)
-      expect(bar.style.getPropertyValue('--bar-p')).toBe('')
+      // The scroll listener goes with the bar: a detached bar never turns to glass.
+      view.unmount()
+      scroll(100)
+      expect(glass()).toBe(false)
     } finally {
       vi.useRealTimers()
       vi.unstubAllGlobals()
