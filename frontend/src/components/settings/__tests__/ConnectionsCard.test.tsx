@@ -83,6 +83,8 @@ it('allows only tests for server connections', async () => {
     expect(button.hasAttribute('disabled')).toBe(!button.textContent?.includes('Test'))
   expect(screen.queryByLabelText('Slack Address')).toBeNull()
   expect(screen.getByLabelText('Answers As').hasAttribute('disabled')).toBe(true)
+  // A styled listbox, not a native select (DESIGN.md bans native controls).
+  expect(screen.getByRole('combobox', { name: 'Answers As' }).tagName).toBe('BUTTON')
 })
 it('shows only status and purpose to other staff', async () => {
   render(<ConnectionsCard manager={false} />)

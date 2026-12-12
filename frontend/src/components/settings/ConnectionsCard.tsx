@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogClose } from '@/components/ui/dialog'
 
 function Copy({ text }: { text: string }) {
@@ -191,20 +192,19 @@ function Connection({
             <>
               <p>Connect an artificial intelligence app using Model Context Protocol (MCP).</p>
               <Label htmlFor="profile">Answers As</Label>
-              <select
-                id="profile"
-                className="w-full rounded-v2-lg bg-v2-hover p-3 disabled:cursor-not-allowed disabled:opacity-50"
-                disabled={locked || busy}
-                value={profile}
-                onChange={(event) => choose(event.target.value)}
-              >
-                {DEMO_PROFILES.map((person) => (
-                  <option key={person.id} value={person.id}>
-                    {person.name}
-                    {person.persona === 'manager' ? ' (Manager)' : ''}
-                  </option>
-                ))}
-              </select>
+              <Select value={profile} onValueChange={choose} disabled={locked || busy}>
+                <SelectTrigger id="profile" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {DEMO_PROFILES.map((person) => (
+                    <SelectItem key={person.id} value={person.id}>
+                      {person.name}
+                      {person.persona === 'manager' ? ' (Manager)' : ''}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </>
           ) : locked ? null : (
             <>
@@ -228,8 +228,10 @@ function Connection({
             </>
           )}
           <div className="flex flex-wrap gap-2">
+            {/* Settings keeps one Primary action per view (DESIGN.md Acceptance 6): card actions are Secondary. */}
             <Button
               ref={primary}
+              variant="secondary"
               disabled={locked || busy}
               aria-describedby={locked ? `${kind}-reason` : undefined}
               onClick={() => (agent && !off ? ask('Replace Key') : void run('save'))}
