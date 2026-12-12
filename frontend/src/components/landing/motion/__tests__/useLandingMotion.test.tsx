@@ -34,3 +34,16 @@ it('skips loading under reduce, then starts once and disposes in StrictMode', as
   allowed.unmount()
   expect(dispose).toHaveBeenCalledTimes(1)
 })
+
+it('starts nothing when the page unmounts while the motion module is still loading', async () => {
+  vi.useFakeTimers()
+  vi.stubGlobal('requestIdleCallback', undefined)
+  vi.stubGlobal('matchMedia', () => ({ matches: false }))
+  start.mockClear()
+  const ref = { current: document.createElement('main') }
+  const view = renderHook(() => useLandingMotion(ref))
+  vi.advanceTimersByTime(300)
+  view.unmount()
+  await vi.dynamicImportSettled()
+  expect(start).not.toHaveBeenCalled()
+})

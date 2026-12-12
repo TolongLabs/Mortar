@@ -49,6 +49,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return stored ?? 'light'
   })
 
+  // Bumped when the OS scheme changes, so a 'system' theme re-resolves.
+  const [, setSystemChange] = useState(0)
   const resolved = resolveTheme(theme)
 
   const applyTheme = useCallback((t: 'light' | 'dark') => {
@@ -86,10 +88,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (theme !== 'system') return
     const mq = window.matchMedia('(prefers-color-scheme: dark)')
-    const handler = () => applyTheme(getSystemTheme())
+    const handler = () => setSystemChange((n) => n + 1)
     mq.addEventListener('change', handler)
     return () => mq.removeEventListener('change', handler)
-  }, [theme, applyTheme])
+  }, [theme])
 
   return <ThemeContext.Provider value={{ theme, resolved, setTheme, toggle }}>{children}</ThemeContext.Provider>
 }

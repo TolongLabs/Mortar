@@ -4,6 +4,7 @@
 @media (min-width: 900px) and (prefers-reduced-motion: no-preference) {
   [data-landing][data-motion='on'] [data-story] {
     height: 400vh;
+    scroll-margin-top: 0;
   }
   [data-landing][data-motion='on'] [data-story-stage] {
     display: grid;
@@ -17,7 +18,12 @@
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(90deg, var(--v2-canvas) 0%, transparent 58%);
+    background: linear-gradient(
+      90deg,
+      var(--v2-canvas) 0%,
+      color-mix(in oklab, var(--v2-canvas) 72%, transparent) 42%,
+      transparent 68%
+    );
   }
 }
 @keyframes landing-settle {
@@ -31,14 +37,15 @@
     transform: translateY(var(--rise, 8px));
   }
 }
+/* The insets reach past the line box so descenders (the g) stay inked. */
 @keyframes landing-ink {
   from {
-    clip-path: inset(0 100% 0 0);
+    clip-path: inset(-0.2em 100% -0.3em -0.05em);
   }
 }
 [data-hero-sweep-ink],
 [data-close-sweep] {
-  clip-path: inset(0);
+  clip-path: inset(-0.2em -0.05em -0.3em -0.05em);
 }
 @media (prefers-reduced-motion: no-preference) {
   [data-hero-media] img {
@@ -100,14 +107,17 @@
   transition: color var(--motion-fast) var(--ease-out);
 }
 [data-story-rail] li:not([data-active]) {
-  color: var(--v2-text-muted);
+  color: var(--v2-text-secondary);
 }
 [data-story-stage] {
   overflow: clip;
 }
-@media (max-height: 680px) {
-  [data-story-stage] > div {
-    scale: 0.86;
+/* Short or narrow stages shrink the tower's cells, never the whole stage, so its text keeps its size. */
+@media (max-width: 1180px), (max-height: 720px) {
+  [data-story-stage] .tower {
+    --cell-width: 30px;
+    --cell-height: 16px;
+    --cell-gap: 5px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

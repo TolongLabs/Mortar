@@ -68,7 +68,7 @@ export function Story() {
       </div>
       <div
         data-story-stage
-        className="sticky top-0 h-dvh grid-cols-[40%_60%] items-center rounded-v2-xl bg-v2-shell p-4 shadow-v2-shell"
+        className="sticky top-0 h-dvh grid-cols-[40%_60%] items-center rounded-v2-xl bg-v2-shell px-4 pt-16 pb-4 shadow-v2-shell"
       >
         <div className="space-y-8 px-6">
           {heading}
@@ -82,7 +82,7 @@ export function Story() {
         </div>
         <div className="grid justify-items-center gap-4">
           <div className="relative flex w-full items-center justify-between gap-4">
-            <div className="w-[42%] shrink-0 origin-left max-[1180px]:scale-75">
+            <div className="w-[42%] shrink-0 origin-left">
               <TowerFigure size="stage" />
             </div>
             <svg
