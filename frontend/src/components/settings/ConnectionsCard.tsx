@@ -278,7 +278,12 @@ function Connection({
               <DialogClose asChild>
                 <Button variant="secondary">Cancel</Button>
               </DialogClose>
-              <Button onClick={() => run(confirm === 'Replace Key' ? 'save' : 'off')}>{confirm}</Button>
+              <Button
+                variant={confirm === 'Turn Off' ? 'destructive' : 'primary'}
+                onClick={() => run(confirm === 'Replace Key' ? 'save' : 'off')}
+              >
+                {confirm}
+              </Button>
             </DialogContent>
           </Dialog>
         </>

@@ -1,76 +1,136 @@
 import { ArrowDown } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
+import { heroImages } from './landingImages'
 import { towerCounts } from './tower/towerCells'
-
 import { useResolvedTheme } from '@/hooks/useTheme'
+
+// Two halves that fly apart on scroll; words are spans spaced by margin, so no split pass can drop a space.
+const STATEMENT = ['Most bookings stall between the bank', 'and the SPA.']
 
 export function LandingHero() {
   const theme = useResolvedTheme()
+  const images = heroImages(theme)
   const { total, signed } = towerCounts()
   return (
-    <section
-      data-hero
-      className="relative m-2 flex h-[calc(100dvh-32px)] max-h-[980px] min-h-[560px] flex-col justify-between overflow-clip rounded-v2-lg bg-v2-shell px-4 pt-24 pb-10 shadow-v2-shell sm:m-4 sm:rounded-v2-xl md:flex-row md:items-end md:px-16 md:pb-18"
-    >
-      <picture data-hero-media className="absolute inset-0">
-        <source
-          media="(min-width: 768px)"
-          width={1920}
-          height={960}
-          sizes="100vw"
-          srcSet={`/landing/hero-wide-${theme}-1280.webp 1280w, /landing/hero-wide-${theme}-1920.webp 1920w`}
-        />
-        <img
-          src={`/landing/hero-tall-${theme}-828.webp`}
-          width={828}
-          height={1240}
-          fetchPriority="high"
-          alt=""
-          className="size-full object-cover md:object-right"
-        />
-      </picture>
-      <div data-hero-claim className="relative space-y-6 md:absolute md:bottom-18">
-        <h1 className="text-[clamp(2rem,0.6rem+5.2vw,6rem)] leading-[1.02] tracking-[-0.05em]">
-          <span className="sm:whitespace-nowrap">Booked Is Not Sold.</span>
-          <br />
-          <span className="relative inline-block whitespace-nowrap">
-            <span data-hero-sweep className="block text-v2-text-muted">
-              Signed Is.
-            </span>
-            <span data-hero-sweep-ink aria-hidden="true" className="absolute inset-0">
-              Signed Is.
-            </span>
-          </span>
-        </h1>
-        <p className="v2-lead text-v2-text-secondary">Mortar names the blocker on every stuck booking.</p>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button asChild size="lg" variant="primary">
-            <Link to="/sign-in">Open Mortar</Link>
-          </Button>
-          <Button asChild variant="ghost">
-            <a href="#story">
-              See How It Works
-              <ArrowDown aria-hidden="true" />
-            </a>
-          </Button>
-        </div>
-      </div>
-      <div className="relative flex flex-wrap gap-3 sm:ml-auto sm:flex-col">
-        {[
-          ['Units Booked', total],
-          ['SPA Signed', signed]
-        ].map(([label, count]) => (
+    <section data-hero-room className="relative">
+      <div
+        data-hero
+        className="relative flex h-[calc(100dvh-16px)] max-h-[980px] min-h-[560px] flex-col justify-between overflow-clip px-4 pt-24 pb-10 sm:px-6 md:px-16 md:pb-18"
+      >
+        <div
+          data-hero-media-wrap
+          className="absolute inset-2 overflow-clip rounded-[40px] bg-v2-shell shadow-v2-shell sm:inset-5"
+        >
+          <picture data-hero-media className="absolute inset-0">
+            <source
+              media="(min-width: 768px)"
+              type="image/avif"
+              width={2560}
+              height={1280}
+              sizes="100vw"
+              srcSet={images.wideAvif}
+            />
+            <source
+              media="(min-width: 768px)"
+              type="image/webp"
+              width={2560}
+              height={1280}
+              sizes="100vw"
+              srcSet={images.wideWebp}
+            />
+            <source
+              media="(max-width: 767px)"
+              type="image/avif"
+              width={1080}
+              height={1620}
+              sizes="100vw"
+              srcSet={images.tallAvif}
+            />
+            <source
+              media="(max-width: 767px)"
+              type="image/webp"
+              width={1080}
+              height={1620}
+              sizes="100vw"
+              srcSet={images.tallWebp}
+            />
+            <img
+              src={images.fallback}
+              width={828}
+              height={1240}
+              fetchPriority="high"
+              alt=""
+              className="size-full object-cover md:object-right"
+            />
+          </picture>
           <div
-            key={label}
-            data-hero-chip
-            className="grid rounded-v2-lg bg-v2-glass-float p-4 text-xs font-medium shadow-v2-glass"
-          >
-            <span className="text-[30px] leading-[34px] tabular-nums">{count}</span>
-            {label}
+            data-hero-overlay
+            aria-hidden="true"
+            className="absolute inset-0 bg-v2-card-ink opacity-0 backdrop-blur-[10px]"
+          />
+        </div>
+        <div data-hero-claim className="relative space-y-6 md:absolute md:bottom-18 md:left-16">
+          <h1 data-split="words" className="text-[clamp(2rem,0.6rem+5.2vw,6rem)] leading-[1.02] tracking-[-0.05em]">
+            <span className="sm:whitespace-nowrap">Booked Is Not Sold.</span>
+            <br />
+            <span className="whitespace-nowrap">Signed Is.</span>
+          </h1>
+          <p data-hero-lead data-split="lines" className="v2-lead max-w-xl text-v2-text-secondary">
+            Mortar names the blocker on every stuck booking.
+          </p>
+          <div data-hero-actions className="flex flex-wrap items-center gap-2">
+            <span data-hero-item>
+              <Button asChild size="lg" variant="primary">
+                <Link to="/sign-in">Open Mortar</Link>
+              </Button>
+            </span>
+            <span data-hero-item>
+              <Button asChild variant="ghost">
+                <a href="#story">
+                  See How It Works
+                  <ArrowDown aria-hidden="true" />
+                </a>
+              </Button>
+            </span>
           </div>
-        ))}
-        <span className="sr-only">Illustrative figures for an example tower.</span>
+        </div>
+        <div data-hero-chips className="relative flex flex-wrap gap-3 sm:ml-auto sm:flex-col">
+          {[
+            ['Units Booked', total],
+            ['SPA Signed', signed]
+          ].map(([label, count]) => (
+            <div
+              key={label}
+              data-hero-chip
+              className="grid rounded-v2-lg bg-v2-glass-float p-4 text-xs font-medium shadow-v2-glass"
+            >
+              <span className="text-[30px] leading-[34px] tabular-nums">{count}</span>
+              {label}
+            </div>
+          ))}
+          <span className="sr-only">Illustrative figures for an example tower.</span>
+        </div>
+        <p
+          data-hero-statement
+          className="absolute inset-0 flex flex-col items-center justify-center gap-y-1 px-6 text-center text-[clamp(1.75rem,1rem+3.5vw,4rem)] leading-[1.08] tracking-[-0.04em] text-v2-on-image"
+        >
+          <span className="sr-only">{STATEMENT.join(' ')}</span>
+          {STATEMENT.map((half, index) => (
+            <span
+              key={index}
+              aria-hidden="true"
+              data-statement-half={index ? 'right' : 'left'}
+              className="inline-block"
+            >
+              {half.split(' ').map((word, at) => (
+                <span key={at} data-statement-word className="mr-[0.26em] inline-block last:mr-0">
+                  {word}
+                </span>
+              ))}
+            </span>
+          ))}
+        </p>
       </div>
     </section>
   )

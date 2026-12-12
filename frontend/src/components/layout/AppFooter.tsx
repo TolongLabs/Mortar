@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { MortarMark } from '@/components/brand/MortarMark'
 
 type FooterLink = { label: string; to: string; external?: boolean }
@@ -55,31 +55,43 @@ function FooterLinkItem({ link }: { link: FooterLink }) {
 /** Renders the footer's inner content: brand cell, then the link columns. */
 export function AppFooter() {
   const year = new Date().getFullYear()
+  const { pathname } = useLocation()
 
   return (
-    <div className="grid grid-cols-1 gap-x-4 gap-y-6 px-2 py-9 min-[360px]:grid-cols-3 sm:px-4 min-[720px]:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))] min-[720px]:gap-x-8 min-[720px]:py-11">
-      <div className="col-span-full flex flex-col items-start gap-2 text-[13px] leading-[18px] text-v2-text-secondary min-[720px]:col-span-1">
-        <Link
-          to="/"
-          aria-label="Mortar home"
-          className="inline-flex items-center gap-2 text-[17px] leading-[22px] font-bold tracking-[-0.01em] text-v2-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
-        >
-          <MortarMark size={28} />
-          Mortar
-        </Link>
-        <p>© {year} Mortar</p>
-        <p className="max-w-[40ch]">A booking is a promise. The signed SPA is the sale.</p>
+    <div className="px-2 pt-9 sm:px-4">
+      <div className="grid grid-cols-1 gap-x-4 gap-y-6 min-[360px]:grid-cols-3 min-[720px]:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))] min-[720px]:gap-x-8 min-[720px]:pb-11">
+        <div className="col-span-full flex flex-col items-start gap-2 text-[13px] leading-[18px] text-v2-text-secondary min-[720px]:col-span-1">
+          <Link
+            to="/"
+            aria-label="Mortar home"
+            className="inline-flex items-center gap-2 text-[17px] leading-[22px] font-bold tracking-[-0.01em] text-v2-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
+          >
+            <MortarMark size={28} />
+            Mortar
+          </Link>
+          <p>© {year} Mortar</p>
+          <p className="max-w-[40ch]">A booking is a promise. The signed SPA is the sale.</p>
+        </div>
+        {LINK_COLUMNS.map((column) => (
+          <nav key={column.heading} aria-label={column.heading} className="min-w-0">
+            <p className="mb-2 text-sm leading-5 font-medium tracking-[-0.005em]">{column.heading}</p>
+            <ul>
+              {column.links.map((link) => (
+                <FooterLinkItem key={link.label} link={link} />
+              ))}
+            </ul>
+          </nav>
+        ))}
       </div>
-      {LINK_COLUMNS.map((column) => (
-        <nav key={column.heading} aria-label={column.heading} className="min-w-0">
-          <p className="mb-2 text-sm leading-5 font-medium tracking-[-0.005em]">{column.heading}</p>
-          <ul>
-            {column.links.map((link) => (
-              <FooterLinkItem key={link.label} link={link} />
-            ))}
-          </ul>
-        </nav>
-      ))}
+      {pathname === '/' ? (
+        <p
+          data-poster-word
+          aria-hidden="true"
+          className="overflow-clip text-center text-[24vw] leading-[0.9] font-bold tracking-[-0.05em] text-v2-text select-none"
+        >
+          Mortar
+        </p>
+      ) : null}
     </div>
   )
 }
