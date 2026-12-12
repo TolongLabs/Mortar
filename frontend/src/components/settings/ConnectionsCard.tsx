@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogClose } from '@/components/ui/dialog'
 
@@ -374,20 +375,19 @@ function SlackConnection({
           {locked ? (
             <>
               <Label htmlFor="slack-profile">Answers As</Label>
-              <select
-                id="slack-profile"
-                className="w-full rounded-v2-lg bg-v2-hover p-3 disabled:cursor-not-allowed disabled:opacity-50"
-                disabled={locked || busy}
-                value={profile}
-                onChange={(event) => choose(event.target.value)}
-              >
-                {DEMO_PROFILES.map((person) => (
-                  <option key={person.id} value={person.id}>
-                    {person.name}
-                    {person.persona === 'manager' ? ' (Manager)' : ''}
-                  </option>
-                ))}
-              </select>
+              <Select value={profile} onValueChange={choose} disabled={locked || busy}>
+                <SelectTrigger id="slack-profile" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {DEMO_PROFILES.map((person) => (
+                    <SelectItem key={person.id} value={person.id}>
+                      {person.name}
+                      {person.persona === 'manager' ? ' (Manager)' : ''}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </>
           ) : (
             <>
@@ -445,25 +445,25 @@ function SlackConnection({
                 onChange={(event) => setBotToken(event.target.value)}
               />
               <Label htmlFor="slack-profile">Answers As</Label>
-              <select
-                id="slack-profile"
-                className="w-full rounded-v2-lg bg-v2-hover p-3 disabled:cursor-not-allowed disabled:opacity-50"
-                disabled={busy}
-                value={profile}
-                onChange={(event) => choose(event.target.value)}
-              >
-                {DEMO_PROFILES.map((person) => (
-                  <option key={person.id} value={person.id}>
-                    {person.name}
-                    {person.persona === 'manager' ? ' (Manager)' : ''}
-                  </option>
-                ))}
-              </select>
+              <Select value={profile} onValueChange={choose} disabled={busy}>
+                <SelectTrigger id="slack-profile" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {DEMO_PROFILES.map((person) => (
+                    <SelectItem key={person.id} value={person.id}>
+                      {person.name}
+                      {person.persona === 'manager' ? ' (Manager)' : ''}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </>
           )}
           <div className="flex flex-wrap gap-2">
             <Button
               ref={primary}
+              variant="secondary"
               disabled={locked || busy}
               aria-describedby={locked ? 'slack-reason' : undefined}
               onClick={() => void run('save')}
