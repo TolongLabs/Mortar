@@ -198,7 +198,7 @@ function Connection({
                 <SelectTrigger id="profile" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent position="popper">
                   {DEMO_PROFILES.map((person) => (
                     <SelectItem key={person.id} value={person.id}>
                       {person.name}
@@ -458,7 +458,7 @@ function SlackConnection({
                 <SelectTrigger id="slack-profile" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent position="popper">
                   {DEMO_PROFILES.map((person) => (
                     <SelectItem key={person.id} value={person.id}>
                       {person.name}
