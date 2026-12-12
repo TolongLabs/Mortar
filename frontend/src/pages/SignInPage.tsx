@@ -2,7 +2,7 @@ import { profileFor } from '@mortar/core'
 import { type FormEvent, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { MortarMark } from '@/components/brand/MortarMark'
-import { Tower } from '@/components/landing/tower/Tower'
+import { TowerPane } from '@/components/sign-in/tower3d/TowerPane'
 import { lightsCell, ProfileChooser } from '@/components/sign-in/ProfileChooser'
 import { Button } from '@/components/ui/button'
 import { PERSONAS, usePersona } from '@/lib/persona'
@@ -61,7 +61,7 @@ export function SignInPage() {
         aria-hidden="true"
         className="m-4 hidden flex-col items-center justify-center gap-8 rounded-v2-xl bg-v2-shell shadow-v2-shell min-[900px]:flex"
       >
-        <Tower size="pane" className="tower-roomy" lit={(cell) => lightsCell(active, cell)} />
+        <TowerPane lit={(cell) => lightsCell(active, cell)} />
         <ul className="flex flex-wrap justify-center gap-4 text-xs font-medium">
           {legend.map(([label, color]) => (
             <li key={label} className="flex items-center gap-1">
