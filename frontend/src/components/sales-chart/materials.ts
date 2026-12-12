@@ -10,24 +10,38 @@ import {
 } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { supportsDetail } from './WorldEnvironment'
+import { supportsDetail, tiledTexture } from './WorldEnvironment'
 import type { SiteMaterial } from './siteModel'
 
 type Plaster = { map: THREE.Texture; normalMap: THREE.Texture; roughnessMap: THREE.Texture }
-type Finishes = { plaster: Plaster; envMap: THREE.Texture }
+type Finishes = { plaster: Plaster; envMap: THREE.Texture; daylight: boolean }
 const FinishesContext = createContext<Finishes | null>(null)
 
-export function BuildingMaterials({ children }: { children: ReactNode }) {
+export function useBuildingProbe() {
+  return useContext(FinishesContext)?.envMap ?? null
+}
+
+export function BuildingMaterials({
+  children,
+  daylight = false,
+  detailed
+}: {
+  children: ReactNode
+  daylight?: boolean
+  detailed?: boolean
+}) {
   const renderer = useThree((state) => state.gl)
-  const enabled = useMemo(() => supportsDetail(renderer), [renderer])
+  const enabled = useMemo(() => detailed ?? supportsDetail(renderer), [detailed, renderer])
   const invalidate = useThree((state) => state.invalidate)
   const [plaster, setPlaster] = useState<Plaster | null>(null)
   const [envMap, setEnvMap] = useState<THREE.Texture | null>(null)
   useFrame(({ scene }) => {
-    if (enabled && scene.environment !== envMap) setEnvMap(scene.environment)
+    const next = enabled ? scene.environment : null
+    if (next !== envMap) setEnvMap(next)
+    if (!enabled && plaster) setPlaster(null)
   })
 
-  const needsMaps = envMap !== null || plaster !== null
+  const needsMaps = enabled && (envMap !== null || plaster !== null)
   useEffect(() => {
     if (!needsMaps) return
     const loader = new THREE.TextureLoader()
@@ -37,8 +51,7 @@ export function BuildingMaterials({ children }: { children: ReactNode }) {
       const texture = loader.load(`/sales-chart/plaster-${name}.webp`, () => {
         if (active && ++loaded === 3) setPlaster(maps)
       })
-      texture.wrapS = texture.wrapT = THREE.RepeatWrapping
-      return texture
+      return tiledTexture(texture)
     }
     const maps = { map: load('albedo'), normalMap: load('normal'), roughnessMap: load('roughness') }
     maps.map.colorSpace = THREE.SRGBColorSpace
@@ -48,7 +61,10 @@ export function BuildingMaterials({ children }: { children: ReactNode }) {
     }
   }, [needsMaps])
 
-  const value = useMemo(() => (plaster && envMap ? { plaster, envMap } : null), [plaster, envMap])
+  const value = useMemo(
+    () => (enabled && plaster && envMap ? { plaster, envMap, daylight } : null),
+    [enabled, plaster, envMap, daylight]
+  )
   useLayoutEffect(() => invalidate(), [value, invalidate])
   return createElement(FinishesContext, { value }, children)
 }
@@ -101,6 +117,17 @@ const mullions: THREE.MeshStandardMaterial['onBeforeCompile'] = (shader) => {
     )
 }
 
+const daylightUnits: THREE.MeshStandardMaterial['onBeforeCompile'] = (shader, renderer) => {
+  mullions(shader, renderer)
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <opaque_fragment>',
+    `
+    outgoingLight = mix(diffuseColor.rgb, min(outgoingLight, diffuseColor.rgb * 1.3), 0.22);
+    #include <opaque_fragment>
+    `
+  )
+}
+
 const glassEdges: THREE.MeshStandardMaterial['onBeforeCompile'] = (shader) => {
   shader.fragmentShader = shader.fragmentShader.replace(
     '#include <opaque_fragment>',
@@ -124,7 +151,7 @@ type MaterialProps = {
 export function BuildingMaterial({ surface, glassTint, ...props }: MaterialProps) {
   const finishes = useContext(FinishesContext)
   if (!finishes) return createElement('meshLambertMaterial', props)
-  const { plaster, envMap } = finishes
+  const { plaster, envMap, daylight } = finishes
   if (glassTint) {
     return createElement('meshStandardMaterial', {
       ...props,
@@ -136,13 +163,16 @@ export function BuildingMaterial({ surface, glassTint, ...props }: MaterialProps
     })
   }
   if (surface === 'unit' || surface === 'glass') {
+    const preserveState = daylight && surface === 'unit'
     return createElement('meshStandardMaterial', {
+      key: preserveState ? 'status' : 'glass',
+      toneMapped: !preserveState,
       ...props,
       envMap,
       envMapIntensity: 0.25,
       roughness: 0.24,
       metalness: 0.06,
-      onBeforeCompile: mullions
+      onBeforeCompile: preserveState ? daylightUnits : mullions
     })
   }
   const concrete = ['structure', 'podium', 'stone', 'paving', 'neighbour'].includes(surface)

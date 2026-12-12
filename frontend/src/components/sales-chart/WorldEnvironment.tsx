@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { detectTier } from './interior/tier'
@@ -9,10 +9,46 @@ import type { Box } from './towerModel'
 type WorldProps = { colors: SceneColors; site: SiteModel }
 const GROUND_SIZE = 12000
 const TILE_SIZE = 12
+const LOW_DETAIL_KEY = 'mortar.salesChart.lowDetail'
+let reducedInMemory = false
+
+function reducedForSession() {
+  try {
+    return reducedInMemory || sessionStorage.getItem(LOW_DETAIL_KEY) === '1'
+  } catch {
+    return reducedInMemory
+  }
+}
+
+export function DetailBudget({ onSlow }: { onSlow: () => void }) {
+  const frames = useRef<number[]>([])
+  const pending = useRef(0)
+  useEffect(() => () => cancelAnimationFrame(pending.current), [])
+  useFrame(() => {
+    if (pending.current || frames.current.length >= 40 || document.hidden) return
+    const start = performance.now()
+    pending.current = requestAnimationFrame(() => {
+      pending.current = 0
+      if (document.hidden) return
+      const samples = frames.current
+      samples.push(performance.now() - start)
+      if (samples.length !== 40) return
+      samples.sort((first, second) => first - second)
+      if ((samples[19]! + samples[20]!) / 2 <= 1000 / 30) return
+      try {
+        sessionStorage.setItem(LOW_DETAIL_KEY, '1')
+      } catch {
+        reducedInMemory = true
+      }
+      onSlow()
+    })
+  })
+  return null
+}
 
 /** Full detail off on the phone tier and on software renderers, where the HDRI and textures cost too much. */
 export function supportsDetail(renderer: THREE.WebGLRenderer) {
-  if (detectTier() === 'phone') return false
+  if (detectTier() === 'phone' || reducedForSession()) return false
   const context = renderer.getContext?.()
   if (!context) return false
   const info = context.getExtension('WEBGL_debug_renderer_info')
@@ -20,14 +56,51 @@ export function supportsDetail(renderer: THREE.WebGLRenderer) {
   return !/swiftshader|llvmpipe|softpipe|software rasterizer/i.test(name)
 }
 
-export function useWorldDetail() {
-  const renderer = useThree((state) => state.gl)
-  const [detailed] = useState(() => supportsDetail(renderer))
-  return detailed
+export function useRefreshShadows() {
+  const get = useThree((state) => state.get)
+  return useCallback(() => {
+    const { gl, invalidate } = get()
+    gl.shadowMap.needsUpdate = true
+    invalidate()
+  }, [get])
 }
 
-function skyPixel(color: string) {
-  const rgb = new THREE.Color(color).getHex()
+export function tiledTexture(texture: THREE.Texture) {
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping
+  texture.generateMipmaps = true
+  texture.minFilter = THREE.LinearMipmapLinearFilter
+  texture.anisotropy = 4
+  return texture
+}
+
+function MotionResolution() {
+  const previous = useRef<{ matrix: THREE.Matrix4; zoom: number } | null>(null)
+  const slow = useRef(false)
+  useFrame(({ camera, performance, viewport, setDpr }, delta) => {
+    camera.updateMatrixWorld()
+    const last = previous.current
+    const moving = last && (!last.matrix.equals(camera.matrixWorld) || last.zoom !== camera.zoom)
+    if (last) {
+      last.matrix.copy(camera.matrixWorld)
+      last.zoom = camera.zoom
+    } else {
+      previous.current = { matrix: camera.matrixWorld.clone(), zoom: camera.zoom }
+    }
+    const regressed = performance.current < performance.max
+    if (!regressed) slow.current = false
+    if (moving) {
+      if (regressed && delta > 0.08) slow.current = true
+      performance.regress()
+    }
+    const full = Math.min(1.5, Math.max(1, window.devicePixelRatio))
+    const ratio = moving || regressed ? full * (slow.current ? 0.6 : 0.8) : full
+    if (viewport.dpr !== ratio) setDpr(ratio)
+  })
+  return null
+}
+
+function skyPixel(color: THREE.Color) {
+  const rgb = color.getHex()
   return [rgb >> 16, (rgb >> 8) & 255, rgb & 255, 255]
 }
 
@@ -53,30 +126,47 @@ function radianceMap(image: HTMLImageElement) {
   return texture
 }
 
-function Reflections() {
-  const scene = useThree((state) => state.scene)
-  const invalidate = useThree((state) => state.invalidate)
+function Reflections({ daylight }: { daylight: boolean }) {
+  const get = useThree((state) => state.get)
+  useLayoutEffect(() => {
+    const { scene, invalidate } = get()
+    const previous = scene.environmentIntensity
+    scene.environmentIntensity = daylight ? 0.12 : 0.24
+    invalidate()
+    return () => {
+      scene.environmentIntensity = previous
+    }
+  }, [get, daylight])
   useEffect(() => {
+    const { scene, gl, invalidate } = get()
     let disposed = false
-    let texture: THREE.DataTexture | null = null
-    const intensity = scene.environmentIntensity
-    new THREE.ImageLoader().load('/sales-chart/kiara_1_dawn.webp', (image) => {
-      if (disposed) return
-      texture = radianceMap(image)
-      if (!texture) return
-      scene.environment = texture
-      scene.environmentIntensity = 0.24
-      invalidate()
-    })
+    let target: THREE.WebGLCubeRenderTarget | undefined
+    const previous = scene.environment
+    const image = new THREE.ImageLoader().load('/sales-chart/kiara_1_dawn.webp', rebuild)
+    function rebuild() {
+      if (disposed || !image.naturalWidth) return
+      const source = radianceMap(image)
+      if (!source) return
+      const generator = new THREE.PMREMGenerator(gl)
+      try {
+        const next = generator.fromEquirectangular(source)
+        scene.environment = next.texture
+        target?.dispose()
+        target = next
+        invalidate()
+      } finally {
+        source.dispose()
+        generator.dispose()
+      }
+    }
+    gl.domElement.addEventListener('webglcontextrestored', rebuild)
     return () => {
       disposed = true
-      if (texture && scene.environment === texture) {
-        scene.environment = null
-        scene.environmentIntensity = intensity
-      }
-      texture?.dispose()
+      gl.domElement.removeEventListener('webglcontextrestored', rebuild)
+      if (scene.environment === target?.texture) scene.environment = previous
+      target?.dispose()
     }
-  }, [scene, invalidate])
+  }, [get])
   return null
 }
 
@@ -93,9 +183,7 @@ function Paving({ colors, site }: WorldProps) {
         setMaps(textures)
         invalidate()
       })
-      texture.wrapS = texture.wrapT = THREE.RepeatWrapping
-      texture.repeat.setScalar(GROUND_SIZE / TILE_SIZE)
-      texture.anisotropy = 4
+      tiledTexture(texture).repeat.setScalar(GROUND_SIZE / TILE_SIZE)
       if (map === 'diff') texture.colorSpace = THREE.SRGBColorSpace
       return texture
     })
@@ -107,6 +195,7 @@ function Paving({ colors, site }: WorldProps) {
   if (!maps.length) return null
   return (
     <mesh
+      renderOrder={1}
       position={[0, site.bounds.min[1] - 0.01, 0]}
       rotation={[-Math.PI / 2, 0, 0]}
       receiveShadow
@@ -157,7 +246,7 @@ function Instances({
   lit?: boolean
 }) {
   const mesh = useRef<THREE.InstancedMesh>(null)
-  const invalidate = useThree((state) => state.invalidate)
+  const refreshShadows = useRefreshShadows()
   useLayoutEffect(() => {
     const batch = mesh.current
     if (!batch) return
@@ -167,8 +256,8 @@ function Instances({
     )
     batch.instanceMatrix.needsUpdate = true
     batch.computeBoundingSphere()
-    invalidate()
-  }, [parts, invalidate])
+    refreshShadows()
+  }, [parts, refreshShadows])
   return (
     <instancedMesh
       ref={mesh}
@@ -196,33 +285,44 @@ function Landscape({ colors, site }: WorldProps) {
   )
 }
 
-export function WorldEnvironment({ colors, site, detailed }: WorldProps & { detailed: boolean }) {
+export function WorldEnvironment({
+  colors,
+  site,
+  detailed,
+  daylight,
+  defer
+}: WorldProps & { detailed: boolean; daylight: boolean; defer: boolean }) {
   const get = useThree((state) => state.get)
   useLayoutEffect(() => {
     const { gl, invalidate } = get()
-    if (!detailed) gl.toneMapping = THREE.NoToneMapping
+    gl.toneMapping = !detailed ? THREE.NoToneMapping : daylight ? THREE.LinearToneMapping : THREE.ACESFilmicToneMapping
+    gl.toneMappingExposure = daylight ? 0.94 : 1.35
     invalidate()
-  }, [detailed, colors, get])
+  }, [detailed, daylight, get])
   const [drawn, setDrawn] = useState(false)
   const fog = useRef<THREE.Fog>(null)
   const viewBounds = useMemo(() => new THREE.Box3(), [])
   useFrame(({ camera }) => {
-    if (detailed && !drawn) setDrawn(true)
+    if (detailed && !drawn && !defer) setDrawn(true)
     if (!fog.current) return
     camera.updateMatrixWorld()
     viewBounds.min.set(...site.bounds.min)
     viewBounds.max.set(...site.bounds.max)
     viewBounds.applyMatrix4(camera.matrixWorldInverse)
-    fog.current.near = -viewBounds.min.z
-    fog.current.far = fog.current.near + 280
+    fog.current.near = -viewBounds.min.z + (daylight ? 60 : 0)
+    fog.current.far = fog.current.near + (daylight ? 480 : 280)
   })
-  const sky = useMemo(() => {
-    const horizon = skyPixel(colors.horizon)
-    return new Uint8Array([...horizon, ...horizon, ...skyPixel(colors.zenith)])
-  }, [colors])
+  const { sky, horizon } = useMemo(() => {
+    const brightness = daylight ? 0.78 : 1
+    const horizon = new THREE.Color(colors.horizon).multiplyScalar(brightness)
+    const zenith = new THREE.Color(colors.zenith).multiplyScalar(brightness)
+    const sky = new Uint8Array([...skyPixel(horizon), ...skyPixel(horizon), ...skyPixel(zenith)])
+    return { sky, horizon }
+  }, [colors, daylight])
   return (
     <>
-      <fog ref={fog} attach="fog" args={[colors.horizon, 500, 780]} />
+      {detailed && <MotionResolution />}
+      <fog ref={fog} attach="fog" args={[horizon, 500, 780]} />
       <dataTexture
         attach="background"
         args={[sky, 1, 3]}
@@ -231,9 +331,9 @@ export function WorldEnvironment({ colors, site, detailed }: WorldProps & { deta
         magFilter={THREE.LinearFilter}
         needsUpdate
       />
-      {drawn && site.roads.length >= 2 && (
+      {detailed && drawn && site.roads.length >= 2 && (
         <>
-          <Reflections />
+          <Reflections daylight={daylight} />
           <Landscape colors={colors} site={site} />
         </>
       )}

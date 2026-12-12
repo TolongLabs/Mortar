@@ -32,7 +32,13 @@ const r3fState = vi.hoisted(() => ({
       addEventListener: ReturnType<typeof vi.fn>
       removeEventListener: ReturnType<typeof vi.fn>
     }
-    gl: { domElement: HTMLCanvasElement; compileAsync: () => Promise<void> }
+    scene: THREE.Scene
+    gl: {
+      domElement: HTMLCanvasElement
+      render: ReturnType<typeof vi.fn>
+      autoClear: boolean
+      shadowMap: { needsUpdate: boolean }
+    }
     invalidate: ReturnType<typeof vi.fn>
     get: () => unknown
   }
@@ -49,6 +55,7 @@ vi.mock('@react-three/fiber', async () => {
   const React = await import('react')
   return {
     Canvas: ({ children }: { children?: React.ReactNode }) => <div data-testid="r3f-canvas">{children}</div>,
+    createPortal: (children: React.ReactNode) => children,
     useThree: (selector: (s: typeof r3fState.state) => unknown) => selector(r3fState.state),
     useFrame: useFrameMock
   }
@@ -81,6 +88,7 @@ vi.mock('@/lib/renovation', () => ({
 
 import { Framing, SalesChartBuilding, WheelZoom } from '../SalesChartBuilding'
 import { BuildingMaterial, BuildingMaterials } from '../materials'
+import { DetailBudget, supportsDetail } from '../WorldEnvironment'
 import UnitInterior, { InteriorChrome, Rig } from '../interior/InteriorScene'
 import { entryViewpoint, viewpoints } from '../interior/geometry'
 import type { TowerCam } from '../interior/types'
@@ -112,7 +120,8 @@ Object.assign(r3fState.state, {
   size: { width: 800, height: 600 },
   camera,
   controls,
-  gl: { domElement, getContext, compileAsync: async () => {} },
+  scene: new THREE.Scene(),
+  gl: { domElement, getContext, render: vi.fn(), autoClear: true, shadowMap: { needsUpdate: false } },
   invalidate,
   get: () => r3fState.state
 })
@@ -198,6 +207,11 @@ const PLAN: PlanJson = {
   warnings: []
 }
 
+function drawRoom() {
+  const pass = useFrameMock.mock.calls.findLast(([, priority]) => priority === 1)
+  act(() => pass![0](r3fState.state))
+}
+
 function makeFrame() {
   const s = 0.001
   return {
@@ -233,6 +247,37 @@ function stubMatchMedia(opts: { lg?: boolean; reduced?: boolean; coarse?: boolea
 }
 
 describe('Building materials', () => {
+  it('drops a slow hardware renderer for the session without counting demand idle time', () => {
+    const restore = stubMatchMedia({ coarse: false })
+    const renderer = r3fState.state.gl as unknown as THREE.WebGLRenderer
+    const onSlow = vi.fn()
+    const clock = vi.spyOn(performance, 'now')
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1)
+    try {
+      expect(supportsDetail(renderer)).toBe(true)
+      const sample = (ms: number) => {
+        clock.mockReturnValueOnce(10000).mockReturnValueOnce(10000 + ms)
+        useFrameMock.mock.lastCall![0]()
+        raf.mock.lastCall![0](10000 + ms)
+      }
+      const first = render(<DetailBudget onSlow={onSlow} />)
+      for (let index = 0; index < 40; index++) sample(index < 5 ? 200 : 16)
+      expect(onSlow).not.toHaveBeenCalled()
+      first.unmount()
+      render(<DetailBudget onSlow={onSlow} />)
+      for (let index = 0; index < 39; index++) sample(50)
+      expect(onSlow).not.toHaveBeenCalled()
+      sample(50)
+      expect(onSlow).toHaveBeenCalledOnce()
+      expect(supportsDetail(renderer)).toBe(false)
+    } finally {
+      sessionStorage.removeItem('mortar.salesChart.lowDetail')
+      clock.mockRestore()
+      raf.mockRestore()
+      restore()
+    }
+  })
+
   const sample = (
     <BuildingMaterials>
       <BuildingMaterial surface="unit" />
@@ -634,7 +679,17 @@ describe('SalesChartBuilding camera and HUD fixes', () => {
           towerCam={{ current: null }}
         />
       )
+      const { gl, scene } = r3fState.state
+      gl.render.mockClear()
       const { rerender } = render(unit)
+      expect(onReady).not.toHaveBeenCalled()
+      drawRoom()
+      expect(gl.render).toHaveBeenNthCalledWith(1, scene, camera)
+      expect(gl.render.mock.calls[1]![0]).not.toBe(scene)
+      expect(gl.autoClear).toBe(true)
+      expect(THREE.PMREMGenerator.prototype.fromScene).not.toHaveBeenCalled()
+      expect(onReady).not.toHaveBeenCalled()
+      drawRoom()
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 100))
       })
@@ -689,6 +744,7 @@ describe('SalesChartBuilding camera and HUD fixes', () => {
         />
       )
       const { rerender } = render(unit)
+      drawRoom()
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 200))
       })

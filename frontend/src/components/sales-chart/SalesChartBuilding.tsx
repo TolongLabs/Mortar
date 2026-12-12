@@ -30,7 +30,7 @@ import type { ChartUnit } from '@mortar/core'
 import { cn } from '@/lib/utils'
 import { modelKey, towerModel, type Box, type TowerModel, type Vec3 } from './towerModel'
 import { sceneColors, type SceneColors } from './sceneColors'
-import { useWorldDetail, WorldEnvironment } from './WorldEnvironment'
+import { DetailBudget, supportsDetail, useRefreshShadows, WorldEnvironment } from './WorldEnvironment'
 import { BuildingMaterial, BuildingMaterials } from './materials'
 import { siteModel, type SiteMaterial, type SiteModel } from './siteModel'
 import { Segmented, ViewControls } from './ViewControls'
@@ -107,10 +107,11 @@ function isWideViewport(): boolean {
 }
 
 /** The colours, re-read whenever the theme class on `<html>` changes. */
-function useSceneColors(): SceneColors {
+function useSceneColors() {
   const read = useCallback(() => {
-    const style = getComputedStyle(document.documentElement)
-    return sceneColors((name) => style.getPropertyValue(name))
+    const root = document.documentElement
+    const style = getComputedStyle(root)
+    return { colors: sceneColors((name) => style.getPropertyValue(name)), dark: root.classList.contains('dark') }
   }, [])
   const [colors, setColors] = useState(read)
   useEffect(() => {
@@ -787,26 +788,14 @@ function ZoomBridge({
   return null
 }
 
-/** Draws again once the browser hands back a lost GPU context; on demand, nothing else would. */
-function ContextRestore() {
-  const invalidate = useThree((s) => s.invalidate)
-  const element = useThree((s) => s.gl.domElement)
-  useEffect(() => {
-    const redraw = () => invalidate()
-    element.addEventListener('webglcontextrestored', redraw)
-    return () => element.removeEventListener('webglcontextrestored', redraw)
-  }, [element, invalidate])
-  return null
-}
-
 /** A hemisphere light and one sun from the upper left front, its shadow sized to the model. */
-function Lights({ bounds, colors, detailed }: { bounds: SiteModel['bounds']; colors: SceneColors; detailed: boolean }) {
+function Lights({ bounds, colors, night }: { bounds: SiteModel['bounds']; colors: SceneColors; night: boolean }) {
   const { min, max } = bounds
   // The sun aims at the origin and its shadow square turns with it, so it must
   // reach the furthest top corner of the model in any direction.
   const span =
     Math.max(...[min[0], max[0]].flatMap((x) => [min[2], max[2]].map((z) => Math.hypot(x, max[1], z)))) * 1.02
-  const shadowSize = detailed ? 2048 : 1024
+  const shadowSize = 1024
   const invalidate = useThree((state) => state.invalidate)
   const sun = useRef<THREE.DirectionalLight>(null)
   useLayoutEffect(() => {
@@ -824,11 +813,11 @@ function Lights({ bounds, colors, detailed }: { bounds: SiteModel['bounds']; col
   }, [span, invalidate])
   return (
     <>
-      <hemisphereLight args={[colors.sky, colors.skyGround, (detailed ? 0.92 : 0.72) * Math.PI]} />
+      <hemisphereLight args={[colors.sky, colors.skyGround, (night ? 0.92 : 0.72) * Math.PI]} />
       <directionalLight
         ref={sun}
         position={[-span * 1.2, span * 2, span]}
-        intensity={(detailed ? 0.27 : 0.3) * Math.PI}
+        intensity={(night ? 0.27 : 0.3) * Math.PI}
         castShadow
         shadow-mapSize={[shadowSize, shadowSize]}
         shadow-bias={-0.00015}
@@ -968,8 +957,10 @@ function Scene({
   resumeRef,
   pointerDown,
   pointerDownRef,
+  detailed,
   interior
 }: SalesChartBuildingProps & {
+  detailed: boolean
   interior: InteriorState | null
   model: TowerModel
   site: SiteModel
@@ -985,8 +976,8 @@ function Scene({
   onTooltip: (tooltip: HoveredTooltip | null) => void
   onFramed: () => void
 }) {
-  const colors = useSceneColors()
-  const detailed = useWorldDetail()
+  const { colors, dark } = useSceneColors()
+  const daylight = detailed && !dark
   const cube = useUnitCube()
   const unitSize = model.units.values().next().value?.size ?? ([1, 1, 1] as Vec3)
   const outline = useOutlineGeometry(unitSize, 1.04)
@@ -1004,6 +995,13 @@ function Scene({
   const filtering = lit !== null
   const hovered = useRef<number | null>(null)
   const get = useThree((s) => s.get)
+  const refreshShadows = useRefreshShadows()
+  useLayoutEffect(refreshShadows, [refreshShadows, site, lit, insideIndex, detailed])
+  useEffect(() => {
+    const canvas = get().gl.domElement
+    canvas.addEventListener('webglcontextrestored', refreshShadows)
+    return () => canvas.removeEventListener('webglcontextrestored', refreshShadows)
+  }, [get, refreshShadows])
   const boundsRef = useRef(site.bounds)
   const interiorRef = useRef(interior)
   const tweeningRef = useRef(false)
@@ -1063,9 +1061,15 @@ function Scene({
   }, [get, interior, hoverIndex])
 
   return (
-    <BuildingMaterials>
-      <Lights bounds={site.bounds} colors={colors} detailed={detailed} />
-      <WorldEnvironment colors={colors} site={site} detailed={detailed} />
+    <BuildingMaterials detailed={detailed} daylight={daylight}>
+      <Lights bounds={site.bounds} colors={colors} night={detailed && dark} />
+      <WorldEnvironment
+        colors={colors}
+        site={site}
+        detailed={detailed}
+        daylight={daylight}
+        defer={interior !== null || (selected !== null && focus === null)}
+      />
       <Site site={site} colors={colors} cube={cube} />
 
       <mesh position={model.podium.center} receiveShadow raycast={() => null}>
@@ -1136,6 +1140,7 @@ function Scene({
             finishId={interior.finishId}
             mode={interior.mode}
             tier={interior.tier}
+            roomLight={{ sky: colors.sky, ground: colors.skyGround }}
             onReady={interior.onDrawn}
             onEntered={interior.onEntered}
             onExit={interior.onExit}
@@ -1166,7 +1171,6 @@ function Scene({
       />
       <WheelZoom onCameraChange={clearHover} />
       <ZoomBridge zoomRef={zoomRef} onCameraChange={clearHover} />
-      <ContextRestore />
       <Framing
         model={model}
         site={site}
@@ -1243,6 +1247,7 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
   const [preset, setPreset] = useState({ id: '', n: 0 })
   const towerCam = useRef<TowerCam | null>(null)
   const tier = useMemo(() => detectTier(), [])
+  const [detailed, setDetailed] = useState<boolean | null>(null)
   const { selected, onInteriorChange, onCardReady, onClearSelection } = props
   const modelRef = useRef(model)
   const insideRef = useRef(inside)
@@ -1523,20 +1528,20 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
             ))}
           </div>
           <Canvas
-            gl={{
-              toneMapping: THREE.ACESFilmicToneMapping,
-              toneMappingExposure: 1.35,
-              outputColorSpace: THREE.SRGBColorSpace
-            }}
-            shadows="percentage"
+            gl={{ outputColorSpace: THREE.SRGBColorSpace }}
+            shadows={{ type: THREE.PCFShadowMap, autoUpdate: false }}
             frameloop="demand"
-            dpr={inside && tier === 'phone' ? [1, 1.5] : [1, 2]}
+            onCreated={({ gl }) => setDetailed(supportsDetail(gl))}
+            performance={{ debounce: 450 }}
+            dpr={detailed === false ? 1 : [1, 1.5]}
             resize={{ offsetSize: true }}
             camera={{ fov: FOV, near: 1, far: 5000, position: [-300, 220, 400] }}
             onContextMenu={(event) => event.preventDefault()}
           >
+            {detailed && <DetailBudget onSlow={() => setDetailed(false)} />}
             <Scene
               {...props}
+              detailed={detailed === true}
               model={model}
               site={site}
               focus={focus}
