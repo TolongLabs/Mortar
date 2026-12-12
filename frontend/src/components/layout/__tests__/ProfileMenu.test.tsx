@@ -88,6 +88,35 @@ describe('ProfileMenu', () => {
     expect(trigger.querySelector('.bg-v2-accent')).toBeNull()
   })
 
+  it('dots each profile row whose profile has unread notifications, with New notifications in its label', () => {
+    notificationStore.push('Success', 'Proposal confirmed.')
+    window.localStorage.setItem(
+      'mortar.notifications.loan-tan-mei-ling',
+      JSON.stringify([
+        {
+          id: 'loan-1',
+          title: 'Manager Follow-Up',
+          description: 'Robert Khoo: Call buyer (BK-9001)',
+          timestamp: '2026-09-18T09:00:00.000Z',
+          read: false
+        }
+      ])
+    )
+    renderMenu()
+    const menu = openMenu('Nurul Aina, Sales Admin. Open profile menu, New notifications')
+
+    const current = within(menu).getByRole('menuitem', { name: 'Nurul Aina, Sales Admin, New notifications' })
+    expect(current.querySelector('.bg-v2-accent')?.classList.contains('size-2')).toBe(true)
+
+    const loan = within(menu).getByRole('menuitem', { name: 'Tan Mei Ling, Loan Admin, New notifications' })
+    const loanDot = loan.querySelector('.bg-v2-accent')
+    expect(loanDot?.getAttribute('aria-hidden')).toBe('true')
+    expect(loanDot?.classList.contains('size-2')).toBe(true)
+
+    const legal = within(menu).getByRole('menuitem', { name: /Arvind Raj/ })
+    expect(legal.querySelector('.bg-v2-accent')).toBeNull()
+  })
+
   it("opens on the Signed In As card with the persona's two figures and a Sign Out", () => {
     renderMenu()
     const menu = openMenu()
