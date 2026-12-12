@@ -129,7 +129,8 @@ export function buildReveals(root: HTMLElement, splits: SplitCollector) {
       duration: 0.9,
       ease: 'expo.out',
       clearProps: 'transform,opacity',
-      scrollTrigger: { trigger: poster, start: 'top 90%', once: true }
+      // The wordmark ends the page, so trigger as soon as its top enters: a later start is never reached.
+      scrollTrigger: { trigger: poster, start: 'top bottom', once: true }
     })
 
   return () => cleanups.forEach((cleanup) => cleanup())
