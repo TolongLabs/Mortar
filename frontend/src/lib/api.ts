@@ -1,4 +1,7 @@
+import type { ChannelState, Connections, McpState } from './connections'
 import { activeProfileId, ensureSession, invalidateSession } from './session'
+
+export type { ChannelState, Connections, McpState } from './connections'
 /**
  * Typed fetchers for the `/api` routes on the Bun server. In dev, Vite proxies
  * `/api` to `localhost:8787`; in production the same origin serves both. Every
@@ -106,9 +109,20 @@ export interface Health {
   jevAnswers: number | null
   /** Whether a team channel is set up for Send Weekly Summary. */
   channelSummary?: boolean
+  mcp: boolean
 }
 
 export const fetchHealth = () => request<Health>('/api/health')
+
+export const fetchConnections = () => request<Connections>('/api/connections')
+export const saveChannel = (url: string) =>
+  request<ChannelState>('/api/connections/channel', { method: 'PUT', body: JSON.stringify({ url }) })
+export const turnOffChannel = () => request<ChannelState>('/api/connections/channel', { method: 'DELETE' })
+export const testChannel = () => post<{ ok: boolean; error?: string }>('/api/connections/channel/test')
+export const createMcpKey = (profileId?: string) =>
+  post<{ key: string; mcp: McpState }>('/api/connections/mcp', { profileId })
+export const turnOffMcp = () => request<McpState>('/api/connections/mcp', { method: 'DELETE' })
+export const testMcp = () => post<{ ok: boolean; tools?: number }>('/api/connections/mcp/test')
 
 /** Posts the weekly summary to the team channel (Manager only). */
 export const sendWeeklySummary = () => post<{ sent: true } | { sent: false; error: string }>('/api/admin/summary/send')
