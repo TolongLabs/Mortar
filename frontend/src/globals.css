@@ -294,16 +294,6 @@
   --scrollbar-thumb: #d8d8d8;
   --scrollbar-thumb-hover: #c9c9c9;
 
-  /* Landing panel: the one chromatic surface in the product, and the only
-     sanctioned gradient. Public pages only: the desks never reference these.
-     Held as space-separated channels so the landing can vary the alpha. */
-  --land-hue-a: 118 106 246;
-  --land-hue-b: 52 184 243;
-  --land-hue-c: 48 208 168;
-  --land-hue-d: 252 182 88;
-  --land-hue-veil: 236 232 255;
-  --land-panel-base: #e4e9f4;
-
   /* Status tones */
   --status-positive: #3e7d5a;
   --status-positive-fg: #1f4d35;
@@ -503,15 +493,6 @@
   /* Scrollbar */
   --scrollbar-thumb: #262626;
   --scrollbar-thumb-hover: #3a3a3a;
-
-  /* Landing panel, dimmed for the ink ground so it reads as a lit surface
-     rather than a glare. Public pages only. */
-  --land-hue-a: 96 86 200;
-  --land-hue-b: 42 148 196;
-  --land-hue-c: 38 166 134;
-  --land-hue-d: 200 146 70;
-  --land-hue-veil: 40 44 60;
-  --land-panel-base: #12161f;
 
   /* Status tones */
   --status-positive: #5fa57e;

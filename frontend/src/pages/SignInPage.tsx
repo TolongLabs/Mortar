@@ -1,99 +1,75 @@
-/**
- * Sign-in route.
- * A drawn page, not a gate: the fields are disabled and the only working control
- * signs in under the chosen demo profile, then lands on that profile's home.
- */
-import { useId, useState } from 'react'
+import { profileFor } from '@mortar/core'
+import { type FormEvent, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { MortarMark } from '@/components/brand/MortarMark'
+import { Tower } from '@/components/landing/tower/Tower'
+import { lightsCell, ProfileChooser } from '@/components/sign-in/ProfileChooser'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { DEMO_PROFILES, profileFor } from '@mortar/core'
 import { PERSONAS, usePersona } from '@/lib/persona'
+
+const legend = [
+  ['SPA Signed', 'bg-v2-signed-bg'],
+  ['With Bank', 'bg-v2-info-bg'],
+  ['Watch', 'bg-v2-warning-bg'],
+  ['At Risk', 'bg-v2-danger-bg'],
+  ['Booked', 'border border-v2-strong bg-v2-surface']
+]
 
 export function SignInPage() {
   const { profile, setProfile } = usePersona()
   const [chosen, setChosen] = useState(profile.id)
+  const [preview, setPreview] = useState<string | null>(null)
   const navigate = useNavigate()
-
-  const emailId = useId()
-  const passwordId = useId()
-  const keepSignedInId = useId()
-  const profileId = useId()
-  const scopeId = useId()
   const selected = profileFor(chosen) ?? profile
+  const active = preview ? (profileFor(preview) ?? selected) : selected
 
-  const signInAsGuest = () => {
+  function signIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
     setProfile(selected)
     navigate(PERSONAS.find((p) => p.id === selected.persona)?.home ?? '/')
   }
 
   return (
-    <main className="app-canvas grid min-h-dvh grid-cols-1 min-[900px]:grid-cols-[minmax(420px,1fr)_1fr]">
-      <section className="flex flex-col justify-center px-6 pt-12 pb-16 min-[900px]:px-16">
-        <div className="mx-auto flex w-full max-w-[520px] flex-col gap-6">
+    <main className="grid min-h-dvh bg-v2-canvas font-v2-sans text-v2-text min-[900px]:grid-cols-[minmax(440px,5fr)_7fr]">
+      <section className="mx-auto flex w-full max-w-[520px] items-center px-6 pt-12 pb-16 min-[900px]:max-w-none min-[900px]:p-16 min-[900px]:[@media(max-height:720px)]:py-3">
+        <form
+          onSubmit={signIn}
+          className="mx-auto grid w-full gap-4 min-[900px]:max-w-[440px] [@media(max-height:720px)]:gap-2 motion-safe:*:transition-transform motion-safe:*:duration-200 motion-safe:*:starting:translate-y-2 motion-safe:[&>:nth-child(2)]:delay-[40ms] motion-safe:[&>:nth-child(3)]:delay-[80ms] motion-safe:[&>:nth-child(4)]:delay-[120ms] motion-safe:[&>:nth-child(5)]:delay-[160ms] motion-safe:[&>:nth-child(6)]:delay-[200ms]"
+        >
           <Link
             to="/"
-            className="w-fit text-[11px] leading-[14px] font-semibold tracking-[0.08em] uppercase text-muted-foreground transition-colors duration-[120ms] hover:text-foreground"
+            aria-label="Mortar home"
+            className="flex w-fit items-center gap-2 text-sm font-medium text-v2-text-secondary hover:text-v2-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
           >
-            &larr; Mortar
+            <MortarMark size={20} />
+            Mortar
           </Link>
-          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-foreground">Sign In</h1>
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor={emailId} className="text-muted-foreground">
-                Email
-              </Label>
-              <Input id={emailId} type="email" placeholder="you@example.com" autoComplete="off" disabled />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor={passwordId} className="text-muted-foreground">
-                Password
-              </Label>
-              <Input id={passwordId} type="password" placeholder="Your password" autoComplete="off" disabled />
-            </div>
-            <div className="flex items-center gap-3">
-              <Checkbox id={keepSignedInId} />
-              <Label htmlFor={keepSignedInId} className="font-normal">
-                Keep Me Signed In
-              </Label>
-            </div>
-            <Button type="button" variant="secondary" disabled className="w-full">
-              Sign In
-            </Button>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor={profileId}>Sign In As</Label>
-              <Select value={chosen} onValueChange={setChosen}>
-                <SelectTrigger id={profileId} aria-describedby={scopeId} className="w-full min-w-0">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent position="popper">
-                  {DEMO_PROFILES.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {p.name} · {PERSONAS.find((role) => role.id === p.persona)?.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <p id={scopeId} className="text-xs text-muted-foreground">
-                {selected.persona === 'manager' ? 'Access to all cases.' : 'Access to your assigned cases only.'} Demo
-                profiles use sample data.
-              </p>
-            </div>
-            <Button type="button" className="w-full" onClick={signInAsGuest}>
-              Sign In As Guest
-            </Button>
-          </div>
-        </div>
+          <h1 id="desk-title" className="text-[34px] leading-10 tracking-[-0.04em]">
+            Choose A Desk
+          </h1>
+          <p className="v2-lead text-v2-text-secondary">Demo profiles with sample data. No password needed.</p>
+          <ProfileChooser value={chosen} onChange={setChosen} onPreview={setPreview} />
+          <p id="desk-scope" className="text-sm text-v2-text-secondary">
+            {selected.persona === 'manager' ? 'Access to all cases.' : 'Access to your assigned cases only.'}
+          </p>
+          <Button type="submit" size="lg" variant="primary" className="w-full">
+            Continue As {selected.name}
+          </Button>
+        </form>
       </section>
       <aside
-        className="relative hidden items-center justify-center overflow-hidden bg-selected min-[900px]:flex"
         aria-hidden="true"
+        className="m-4 hidden flex-col items-center justify-center gap-8 rounded-v2-xl bg-v2-shell shadow-v2-shell min-[900px]:flex"
       >
-        <MortarMark size={220} className="text-foreground" />
+        <Tower size="pane" lit={(cell) => lightsCell(active, cell)} />
+        <ul className="flex flex-wrap justify-center gap-4 text-xs font-medium">
+          {legend.map(([label, color]) => (
+            <li key={label} className="flex items-center gap-1">
+              <span className={`size-3 rounded-sm ${color}`} />
+              {label}
+            </li>
+          ))}
+        </ul>
       </aside>
     </main>
   )
