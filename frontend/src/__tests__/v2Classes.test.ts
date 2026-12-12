@@ -9,8 +9,6 @@ import { describe, expect, it } from 'vitest'
 
 const SRC = join(__dirname, '..')
 
-const PUBLIC: string[] = []
-
 /**
  * The Sales Chart's unit colours are one data palette shared with the 3D scene
  * (`sales-chart/sceneColors.ts` reads the same `--status-*` variables), so the
@@ -45,7 +43,7 @@ describe('v2 classes', () => {
   it('uses no v1 class in an app file', () => {
     const offenders = sources(SRC)
       .map((file) => relative(SRC, file))
-      .filter((file) => !PUBLIC.some((path) => file.startsWith(path)) && !PENDING.includes(file))
+      .filter((file) => !PENDING.includes(file))
       .flatMap((file) =>
         withoutComments(readFileSync(join(SRC, file), 'utf8'))
           .split('\n')
