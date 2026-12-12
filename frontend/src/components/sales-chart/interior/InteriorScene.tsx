@@ -682,7 +682,8 @@ export function Rig({
     let last = performance.now()
     let t = 0
     const step = (now: number) => {
-      t += THREE.MathUtils.clamp(now - last, 0, 100)
+      // Each frame advances at most 1/30 s, so a stalled frame slows the flight instead of skipping part of it.
+      t += THREE.MathUtils.clamp(now - last, 0, 1000 / 30)
       last = now
       const k = Math.min(1, t / ms)
       apply(k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2)
@@ -934,11 +935,8 @@ export default function UnitInterior(props: UnitInteriorProps) {
   const [loaded, setLoaded] = useState({ key: '', n: 0 })
   const models = useRef(new Map<string, THREE.Object3D>())
   const env = useBuildingProbe()
-  const [ready, setReady] = useState(false)
-  const drawn = () => {
-    setReady(true)
-    props.onReady?.()
-  }
+  const [roomDrawn, setRoomDrawn] = useState(false)
+  const drawn = useCallback(() => setRoomDrawn(true), [])
 
   const bare = mode === 'bare'
   const pack = manifest?.packs[bare ? 'bare' : props.packId] ?? manifest?.packs.bare
@@ -965,6 +963,24 @@ export default function UnitInterior(props: UnitInteriorProps) {
   )
   const setKey = `${mode}:${props.packId}`
   const settled = loaded.key === setKey && loaded.n >= placed.length
+  // The fly-in starts once the finish and furniture are in (or failed to their fallback), or after
+  // READY_CAP_MS at the latest, so nothing pops in mid-flight.
+  const [texDone, setTexDone] = useState(false)
+  const texShown = useCallback(() => setTexDone(true), [])
+  const assetsIn = (failed || (!!manifest && (texDone || !finish))) && (placed.length === 0 || settled)
+  const [capped, setCapped] = useState(false)
+  useEffect(() => {
+    const id = window.setTimeout(() => setCapped(true), READY_CAP_MS)
+    return () => window.clearTimeout(id)
+  }, [])
+  const ready = roomDrawn && (assetsIn || capped)
+  const onReady = useRef(props.onReady)
+  useEffect(() => {
+    onReady.current = props.onReady
+  })
+  useEffect(() => {
+    if (ready) onReady.current?.()
+  }, [ready])
   const refreshShadows = useRefreshShadows()
   useLayoutEffect(refreshShadows, [refreshShadows, placed, finish, loaded])
 
@@ -1008,11 +1024,20 @@ export default function UnitInterior(props: UnitInteriorProps) {
             />
           ) : null}
           <group scale={frame.s} position={[-frame.c.x * frame.s, SLAB_LIFT * frame.s, frame.c.y * frame.s]}>
-            {!ready || failed || !finish ? (
+            {failed || !finish ? (
               flatShell
             ) : (
-              <Guard key={`${props.finishId}:${mode}`} fallback={flatShell}>
+              <Guard
+                key={`${props.finishId}:${mode}`}
+                fallback={
+                  <>
+                    {flatShell}
+                    <Mounted onMount={texShown} />
+                  </>
+                }
+              >
                 <Suspense fallback={flatShell}>
+                  <Mounted onMount={texShown} />
                   <Textured
                     key={`${props.finishId}:${mode}`}
                     plan={plan}
@@ -1024,7 +1049,7 @@ export default function UnitInterior(props: UnitInteriorProps) {
                 </Suspense>
               </Guard>
             )}
-            {ready && pack
+            {pack
               ? placed.map((p, i) => {
                   const item = pack.items[p.slot]
                   if (!item) return null
@@ -1055,6 +1080,8 @@ export default function UnitInterior(props: UnitInteriorProps) {
     </>
   )
 }
+
+const READY_CAP_MS = 900
 
 const GLASS =
   'rounded-v2-sm border border-v2-hairline bg-v2-surface/85 text-v2-text shadow-[var(--shadow-overlay)] backdrop-blur-md'

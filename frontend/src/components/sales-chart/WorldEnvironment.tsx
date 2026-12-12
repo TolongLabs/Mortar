@@ -34,7 +34,8 @@ export function DetailBudget({ onSlow }: { onSlow: () => void }) {
       samples.push(performance.now() - start)
       if (samples.length !== 40) return
       samples.sort((first, second) => first - second)
-      if ((samples[19]! + samples[20]!) / 2 <= 1000 / 30) return
+      // 36 ms, not 33.3: a browser capped at 30 fps sits just over 33.3 ms and must keep full detail.
+      if ((samples[19]! + samples[20]!) / 2 <= 36) return
       try {
         sessionStorage.setItem(LOW_DETAIL_KEY, '1')
       } catch {
@@ -313,12 +314,11 @@ export function WorldEnvironment({
     fog.current.far = fog.current.near + (daylight ? 480 : 280)
   })
   const { sky, horizon } = useMemo(() => {
-    const brightness = daylight ? 0.78 : 1
-    const horizon = new THREE.Color(colors.horizon).multiplyScalar(brightness)
-    const zenith = new THREE.Color(colors.zenith).multiplyScalar(brightness)
+    const horizon = new THREE.Color(colors.horizon)
+    const zenith = new THREE.Color(colors.zenith)
     const sky = new Uint8Array([...skyPixel(horizon), ...skyPixel(horizon), ...skyPixel(zenith)])
     return { sky, horizon }
-  }, [colors, daylight])
+  }, [colors])
   return (
     <>
       {detailed && <MotionResolution />}

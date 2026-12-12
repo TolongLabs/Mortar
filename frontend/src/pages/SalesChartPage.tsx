@@ -646,7 +646,9 @@ export function SalesChartPage() {
                       'pointer-events-auto inline-grid max-w-full',
                       expanded
                         ? 'grid-cols-3 gap-x-4 rounded-v2-lg px-4 py-2 @[780px]:inline-flex @[780px]:rounded-full'
-                        : 'grid-cols-2 gap-x-1 rounded-v2-lg p-1 @[620px]:grid-cols-3'
+                        : view === 'building'
+                          ? 'flex flex-nowrap gap-1 overflow-x-auto rounded-full p-1'
+                          : 'grid-cols-2 gap-x-1 rounded-v2-lg p-1 @[620px]:grid-cols-3'
                     )}
                   >
                     {UNIT_STATES.map((state) => {
@@ -661,6 +663,7 @@ export function SalesChartPage() {
                             className={cn(
                               'flex w-full items-center justify-start gap-1.5 text-left',
                               expanded && '@[780px]:whitespace-nowrap',
+                              !expanded && view === 'building' && 'whitespace-nowrap',
                               expanded && state === 'available' && !active && 'opacity-40'
                             )}
                           >
