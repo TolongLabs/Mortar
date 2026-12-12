@@ -1,6 +1,7 @@
 import { profileForPersona } from '@mortar/core'
 import { Check } from 'lucide-react'
-import { AvatarPhoto, RoleBadge } from '@/components/people/StaffIdentity'
+import { AvatarPhoto } from '@/components/people/StaffIdentity'
+import { RoleTag } from '@/components/landing/RoleTag'
 import { StatusPill, SuggestionCard } from '@/components/v2/Card'
 import { FOCUS_UNIT } from './tower/towerCells'
 
@@ -43,7 +44,7 @@ export function StoryCaseCard() {
           <span className="flex flex-wrap items-center gap-2">
             <AvatarPhoto profile={profileForPersona('loan-admin')} size={24} />
             Tan Mei Ling
-            <RoleBadge desk="loan" />
+            <RoleTag desk="loan" />
           </span>
         }
       />

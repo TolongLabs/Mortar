@@ -25,7 +25,7 @@ export function Closing() {
           </span>
         </span>
       </h2>
-      <Button variant="accent" size="lg" asChild>
+      <Button variant="secondary" size="lg" asChild>
         <Link to="/sign-in">Open Mortar</Link>
       </Button>
     </section>

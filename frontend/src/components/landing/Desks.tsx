@@ -1,6 +1,7 @@
 import { profileForPersona } from '@mortar/core'
 import { DESK_OF_PERSONA } from '@/components/people/RoleLabel'
-import { AvatarPhoto, RoleBadge } from '@/components/people/StaffIdentity'
+import { AvatarPhoto } from '@/components/people/StaffIdentity'
+import { RoleTag } from '@/components/landing/RoleTag'
 
 const desks = [
   ['sales-admin', 'Chases buyers for documents.'],
@@ -29,7 +30,7 @@ export function Desks() {
             >
               <AvatarPhoto profile={profile} size={48} />
               <h3 className="text-[17px] leading-6 font-medium">{profile.name}</h3>
-              <RoleBadge desk={DESK_OF_PERSONA[persona]} />
+              <RoleTag desk={DESK_OF_PERSONA[persona]} />
               <p className="v2-body text-v2-text-secondary">{line}</p>
             </article>
           )

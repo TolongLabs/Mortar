@@ -3,7 +3,8 @@ import { Check } from 'lucide-react'
 import { RadioGroup } from 'radix-ui'
 import type { TowerCell } from '@/components/landing/tower/towerCells'
 import { DESK_OF_PERSONA } from '@/components/people/RoleLabel'
-import { AvatarPhoto, RoleBadge } from '@/components/people/StaffIdentity'
+import { AvatarPhoto } from '@/components/people/StaffIdentity'
+import { RoleTag } from '@/components/landing/RoleTag'
 
 const lines = {
   'sales-admin': 'Chases buyers for documents.',
@@ -58,7 +59,7 @@ export function ProfileChooser({ value, onChange, onPreview }: Props) {
               <span className="flex flex-wrap items-center gap-x-2 text-[15px] font-medium">
                 <span id={`${id}-name`}>{name}</span>
                 <span id={`${id}-role`} className="flex">
-                  <RoleBadge desk={DESK_OF_PERSONA[persona]} />
+                  <RoleTag desk={DESK_OF_PERSONA[persona]} />
                 </span>
               </span>
               <span id={`${id}-line`} className="block text-[13px] leading-5 text-v2-text-secondary">
