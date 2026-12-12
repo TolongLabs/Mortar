@@ -81,8 +81,11 @@ function question(text: string) {
 function scrub(answer: string) {
   return answer
     .replace(/\[([^\]]+)\]\(\/bookings\/[^)]*\)/g, '$1')
-    .replace(/\b\d{6}-\d{2}-\d{4}\b/g, '[IC hidden]')
-    .replace(/\+?60[\s-]?\d{1,2}[\s-]?\d{3,4}[\s-]?\d{4}/g, '[phone hidden]')
+    .replace(/\b\d{6}[\s-]?\d{2}[\s-]?\d{4}\b/g, '[IC hidden]')
+    .replace(/(?:\+?60|\b0)[\s-]?\d{1,2}[\s-]?\d{3,4}[\s-]?\d{4}\b/g, '[phone hidden]')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
 }
 
 export function createSlackRoute(
@@ -109,7 +112,7 @@ export function createSlackRoute(
       const result = await answerAs(profile, prompt, `slack:${team}`)
       if ('busy' in result) return 'Mortar is busy. Try again in a minute.'
       if ('unavailable' in result) return UNAVAILABLE
-      return `${scrub(result.answer)}\n_From Mortar demo data, answered as ${profile.name}. Nothing in Mortar was changed._`
+      return `${scrub(result.answer)}\n_From Mortar data, answered as ${profile.name}. Nothing in Mortar was changed._`
     }
     void answer()
       .then(send)

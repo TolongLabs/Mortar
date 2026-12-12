@@ -1696,6 +1696,7 @@ export function createApp(options: AppOptions): App {
         try {
           return await slack(req)
         } catch {
+          console.error('slack: request failed')
           return error(500, 'internal error')
         }
       }

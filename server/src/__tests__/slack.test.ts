@@ -14,7 +14,7 @@ const EVENTS = 'https://test/api/slack/events'
 const HOOK = 'https://hooks.slack.com/commands/test/response'
 const QUESTION = 'Which bookings are stalled?'
 const ANSWER = 'Test answer'
-const FOOTER = '_From Mortar demo data, answered as Nurul Aina. Nothing in Mortar was changed._'
+const FOOTER = '_From Mortar data, answered as Nurul Aina. Nothing in Mortar was changed._'
 const UNAVAILABLE = 'Mortar could not answer right now. Try again in a minute.'
 const CHALLENGE = JSON.stringify({ type: 'url_verification', challenge: 'test challenge' })
 const output: string[] = []
@@ -192,7 +192,10 @@ test('acknowledges before an answer, uses the configured profile and posts scrub
   expect((await event('Ev1', { thread_ts: '10.01' })).status).toBe(200)
   expect(answerAs.mock.calls).toEqual([[profile, QUESTION, 'slack:T1']])
   expect(slackFetch).not.toHaveBeenCalled()
-  finish({ answer: '000000-00-1234 +60 00-000 1234 [BK-0001](/bookings/BK-0001)' })
+  finish({
+    answer:
+      '000000-00-1234 +60 00-000 1234 [BK-0001](/bookings/BK-0001) 012-345 6789 0123456789 000000001234 000000 00 1234 <!channel>'
+  })
   await Bun.sleep(0)
   expect(slackFetch).toHaveBeenCalledTimes(1)
   const { url, init, body } = post()
@@ -201,7 +204,11 @@ test('acknowledges before an answer, uses the configured profile and posts scrub
   expect(init.signal).toBeInstanceOf(AbortSignal)
   expect(new Headers(init.headers).get('authorization')).toBe(`Bearer ${botToken}`)
   expect(new Headers(init.headers).get('content-type')).toBe('application/json')
-  expect(body).toEqual({ channel: 'C1', thread_ts: '10.01', text: `[IC hidden] [phone hidden] BK-0001\n${FOOTER}` })
+  expect(body).toEqual({
+    channel: 'C1',
+    thread_ts: '10.01',
+    text: `[IC hidden] [phone hidden] BK-0001 [phone hidden] [phone hidden] [IC hidden] [IC hidden] &lt;!channel&gt;\n${FOOTER}`
+  })
 })
 
 test('starts a new mention thread but never threads a DM, and caps the stripped question', async () => {
