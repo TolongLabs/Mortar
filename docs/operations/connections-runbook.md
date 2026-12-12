@@ -1,0 +1,286 @@
+# Connections runbook
+
+How a Manager connects Mortar to a Slack channel and to an AI agent from Settings, how each AI app uses the agent key, and what to do when a connection fails. Read the plain steps first. The client sections after them are for the person who sets up the AI app.
+
+Never paste the agent key or the Slack address into chat, an issue, a screenshot, a commit or a log. This page uses `<your-mortar-key>`, `<your-mortar-address>` and `<your-slack-address>` in their place.
+
+Contents:
+
+1.  [What each connection does](#what-each-connection-does)
+1.  [Set up the Slack channel](#set-up-the-slack-channel)
+1.  [Create the agent key](#create-the-agent-key)
+1.  [Connect an AI app](#connect-an-ai-app)
+    1.  [Claude Code](#claude-code)
+    1.  [Codex](#codex)
+    1.  [Hermes Agent](#hermes-agent)
+    1.  [Cursor](#cursor)
+    1.  [Claude Desktop and claude.ai](#claude-desktop-and-claudeai)
+    1.  [ChatGPT](#chatgpt)
+1.  [Test the connection](#test-the-connection)
+1.  [Troubleshooting](#troubleshooting)
+1.  [Mortar in Slack](#mortar-in-slack)
+    1.  [What works today](#what-works-today)
+    1.  [Claude Tag](#claude-tag)
+    1.  [Hermes Agent in Slack](#hermes-agent-in-slack)
+    1.  [What does not work](#what-does-not-work)
+
+## What each connection does
+
+Both connections sit on the Connections card in Settings. Only a Manager can change them. Every signed-in person can see their status.
+
+| Card                 | What it does                                                                                                  | What it never does                        |
+| -------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| Team Channel (Slack) | Posts the weekly summary to one Slack channel when a Manager chooses Send Weekly Summary on the Forecast page | Read Slack, or answer a question in Slack |
+| AI Agent (MCP)       | Lets an AI app read Mortar through five read-only tools, as one profile you choose                            | Change a booking, a task or a status      |
+
+If the server environment sets a connection, the card says "Set by the server". The buttons that change it are off, and the server answers 409 if a change reaches it. The variables are `MORTAR_CHANNEL_WEBHOOK_URL` for Slack and `MORTAR_MCP_TOKEN` for the agent key. Ask whoever runs the server to change them. The variables are listed in [environments.md](/docs/operations/environments.md).
+
+## Set up the Slack channel
+
+You need the Manager profile and a Slack account that can add an app to the channel.
+
+1.  Open Settings, then Connections. Find the Team Channel (Slack) card.
+1.  Choose Open Slack's Incoming Webhooks Page. It opens [Slack's webhook guide](https://api.slack.com/messaging/webhooks).
+1.  Follow the guide. Pick the channel for the summary. Slack gives you an address that starts with `https://hooks.slack.com/`.
+1.  Copy the address. Paste it into Slack Address on the card.
+1.  Choose Save. The card shows On and "Ends in" the last four characters of the address.
+1.  Choose Send Test Message. Slack shows "Mortar test: this channel will receive the weekly summary." The card says "Test message sent."
+1.  Open the Forecast page and choose Send Weekly Summary. That button shows only when a channel is set up. It posts once a minute at most.
+
+Mortar accepts only addresses on `hooks.slack.com`. Any other address gets "Paste the full address that starts with https://". The server never shows the saved address again, only its last four characters.
+
+To stop the posts, choose Turn Off and confirm. To use another channel, make a new address in Slack and save it over the old one.
+
+## Create the agent key
+
+1.  Open Settings, then Connections. Find the AI Agent (MCP) card.
+1.  Under Answers As, choose the profile the agent will act as. The agent sees exactly what that profile sees, and nothing more. The profile is fixed until you replace the key.
+1.  Choose Create Connection.
+1.  Mortar shows the Connection Key once. It starts with `mortar_`. Choose Copy now.
+1.  Put the key in a password manager before you close the card. After you leave, only the last four characters show ("Ends in").
+1.  Choose Test Connection. The card says "Working. The agent can use 5 read-only tools."
+
+Where to keep the key:
+
+- Keep it in a password manager, or in an environment variable on the machine that runs the AI app. Every client section below uses an environment variable where the client allows one.
+- Do not keep it in a repository, a chat, a ticket, a screenshot or a shared document.
+- Mortar stores only a hash and the last four characters. It cannot show the key again.
+
+Replace the key when someone leaves, when you lose it, or when it leaks. Choose Replace Key and confirm. The old key stops at once. Update every AI app with the new key. To close the door, choose Turn Off. The agent address then answers 404.
+
+## Connect an AI app
+
+Every client needs the same two values.
+
+| Value   | What to use                                                                                   |
+| ------- | --------------------------------------------------------------------------------------------- |
+| Address | `<your-mortar-address>/api/mcp`. The live demo is `https://mortar-d18f.onrender.com/api/mcp`. |
+| Header  | `Authorization: Bearer <your-mortar-key>`                                                     |
+
+The server speaks MCP over Streamable HTTP. The tools are `find_bookings`, `get_case`, `get_my_queue`, `get_forecast_summary` and `search_playbooks`. All are read-only. The commands and files below come from each client's own documentation. Check them again when a client changes.
+
+### Claude Code
+
+Source: [Claude Code MCP guide](https://code.claude.com/docs/en/mcp).
+
+Set the key as an environment variable first, then add the server. The single quotes keep `${MORTAR_KEY}` as text, so the key stays out of your saved settings.
+
+```bash
+export MORTAR_KEY='<your-mortar-key>'
+claude mcp add --transport http --scope user mortar <your-mortar-address>/api/mcp \
+  --header 'Authorization: Bearer ${MORTAR_KEY}'
+```
+
+`--scope user` makes the server available in every project and keeps it private to you. Leave the flag out for the default, which is this project only. `--scope project` writes `.mcp.json` for the whole team, so use it only with the `${MORTAR_KEY}` form. Run `claude mcp list` to see the status.
+
+### Codex
+
+Source: [Codex MCP guide](https://developers.openai.com/codex/mcp).
+
+Add this to `~/.codex/config.toml`. The CLI, the desktop app and the IDE extension share the file.
+
+```toml
+[mcp_servers.mortar]
+url = "<your-mortar-address>/api/mcp"
+bearer_token_env_var = "MORTAR_KEY"
+```
+
+Then set the variable in the shell that starts Codex:
+
+```bash
+export MORTAR_KEY='<your-mortar-key>'
+```
+
+`bearer_token_env_var` names the variable that holds the token. Codex sends it as `Authorization: Bearer ...`.
+
+### Hermes Agent
+
+Source: [Hermes Agent MCP guide](https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp).
+
+Add this to `~/.hermes/config.yaml`:
+
+```yaml
+mcp_servers:
+  mortar:
+    url: '<your-mortar-address>/api/mcp'
+    headers:
+      Authorization: 'Bearer ${MORTAR_KEY}'
+```
+
+Hermes fills in `${MORTAR_KEY}` from the environment, which includes `~/.hermes/.env`. Add this line to that file:
+
+```text
+MORTAR_KEY=<your-mortar-key>
+```
+
+Restart Hermes. In a running chat, `/reload mcp` reloads the servers from the config.
+
+### Cursor
+
+Source: [Cursor MCP guide](https://cursor.com/docs/mcp). The page now shows under the Grok Build name, and it still names `~/.cursor/mcp.json`.
+
+Cursor can send a fixed header to a remote server, so it needs no bridge. Add this to `~/.cursor/mcp.json`, or to `.cursor/mcp.json` in one project:
+
+```json
+{
+  "mcpServers": {
+    "mortar": {
+      "url": "<your-mortar-address>/api/mcp",
+      "headers": {
+        "Authorization": "Bearer ${env:MORTAR_KEY}"
+      }
+    }
+  }
+}
+```
+
+`${env:MORTAR_KEY}` reads the variable from the environment of the Cursor process. Start Cursor from a shell where you ran `export MORTAR_KEY='<your-mortar-key>'`, or set the variable for your user account. Restart Cursor after you save the file.
+
+### Claude Desktop and claude.ai
+
+Sources: [custom connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) and [local servers in Claude Desktop](https://modelcontextprotocol.io/docs/develop/connect-local-servers).
+
+Claude has two ways in. Pick one.
+
+Option A, the connector. It works in claude.ai, Claude Desktop and the phone apps, and needs no extra software.
+
+1.  Open Customize, then Connectors. Choose Add, then Add custom connector. On Team and Enterprise plans, an Owner adds it under Organization settings, then Connectors.
+1.  Enter `<your-mortar-address>/api/mcp`. Choose Continue.
+1.  Set Sign-in method to "API key". Set Send as to "Authorization: Bearer". Paste `<your-mortar-key>`.
+1.  Choose Add, then Connect.
+
+Anthropic's servers make the call, not your computer. The Mortar address must be public on port 443. The live demo is. A Mortar that runs on `localhost` is not. On Team and Enterprise plans, everyone who uses the connector shares the one key and the one profile. A Free plan allows one custom connector.
+
+Option B, the `mcp-remote` bridge. Use it for a Mortar that Anthropic cannot reach, such as one on your own computer or network. It needs [Node.js](https://nodejs.org). In Claude Desktop, open Settings, then Developer, then Edit Config. The file is `claude_desktop_config.json`:
+
+- macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
+- Windows: `%APPDATA%\Claude\claude_desktop_config.json`
+- Linux: `~/.config/Claude/claude_desktop_config.json`
+
+Add this entry, save, and restart Claude Desktop:
+
+```json
+{
+  "mcpServers": {
+    "mortar": {
+      "command": "npx",
+      "args": ["mcp-remote", "<your-mortar-address>/api/mcp", "--header", "Authorization:${AUTH_HEADER}", "--no-oauth"],
+      "env": {
+        "AUTH_HEADER": "Bearer <your-mortar-key>"
+      }
+    }
+  }
+}
+```
+
+Write `Authorization:${AUTH_HEADER}` with no space after the colon. Some clients mangle a space inside `args`, so the space goes in `AUTH_HEADER` instead. `--no-oauth` makes a wrong key fail with an error and stops the bridge from opening a browser sign-in. This file holds the key as text, so keep it private. For a file the bridge reads instead, `mcp-remote` also takes `--header-file`; see its [README](https://github.com/geelen/mcp-remote#custom-headers).
+
+### ChatGPT
+
+Source: [ChatGPT custom MCP servers](https://developers.openai.com/api/docs/guides/custom-mcp-server).
+
+ChatGPT cannot use the agent key. Its custom MCP servers take OAuth, no authentication, or a mix of both. It has no setting for a fixed bearer header. Mortar offers none of those, so ChatGPT cannot connect. Use one of the other clients.
+
+## Test the connection
+
+Ask the AI app: "Which bookings are stalled over 10 days?"
+
+What should happen:
+
+1.  The app asks to run a Mortar tool, `find_bookings`. Some apps put the server name in front, such as `mortar` or `mcp__mortar__find_bookings`. It is read-only, so allow it.
+1.  The app calls it with `stalled` on and `minDaysStalled` set to 10. "Over 10 days" means 11 days or more.
+1.  The answer starts with a count, such as "7 booking(s) match. Here are up to 6 of them, longest without an update first." One line follows for each booking, up to 6 by default and 12 at most. A line holds the booking id, unit and project, stage, price, booking age, days without an update, who the case waits on, the next step, and the stall reason.
+1.  If nothing matches, the answer is "No booking matches that. Widen the filter or try different words."
+
+The wording of the final answer changes by app. The tool and the booking lines do not. All data is synthetic on the live demo. Two more prompts to try: "Who is holding up BK-9001?" and "How many SPAs are expected to be signed this month?" They usually run `get_case` and `get_forecast_summary`.
+
+If the app shows no tools, choose Test Connection on the card first. It checks the server side only.
+
+## Troubleshooting
+
+| Sign                                                           | Cause                                                                            | Fix                                                                                                             |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| AI app says 401, or the body is `{"error":"unauthorized"}`     | The key is wrong, or someone replaced it. The header may also lack `Bearer `.    | Copy the key again from your password manager. If it is gone or old, replace the key and update every app.      |
+| AI app says 404, or `no route POST /api/mcp`                   | The connection is off, or the address is wrong.                                  | Open the AI Agent (MCP) card. If it says Off, choose Create Connection. Check the address ends in `/api/mcp`.   |
+| Settings answers 409 "set by the server environment"           | The server environment sets the connection, and it wins over Settings.           | Ask whoever runs the server to change `MORTAR_MCP_TOKEN` or `MORTAR_CHANNEL_WEBHOOK_URL`.                       |
+| 429 "Too Many Questions At Once. Wait A Moment And Try Again." | One address sent over 60 requests in a minute, or over 8 tool calls in a minute. | Wait one minute. Ask fewer questions at once.                                                                   |
+| 429 "Mortar AI has answered its daily allowance."              | The server reached 300 tool calls in a day.                                      | Try again tomorrow.                                                                                             |
+| Settings answers 429 "Too many changes"                        | One Manager made over 10 changes in 10 minutes.                                  | Wait a few minutes. The Slack test also waits 10 seconds between tests.                                         |
+| Settings answers 403 "manager profile required"                | The signed-in profile is not a Manager.                                          | Switch to the Manager profile in the header.                                                                    |
+| 403 "origin not allowed"                                       | A web page on another site sent the call.                                        | Use a desktop or command-line client, not a web page.                                                           |
+| Slack card says Needs Attention                                | The last test or weekly post failed.                                             | Choose Send Test Message. If it fails, make a new address in Slack and save it. A good post clears the warning. |
+| Slack says "Paste the full address that starts with https://"  | The address is not a `hooks.slack.com` address.                                  | Copy the address again from Slack's Incoming Webhooks page.                                                     |
+| Key lost                                                       | Mortar cannot show a key again.                                                  | Choose Replace Key. Save the new key. Update every app.                                                         |
+| Key replaced                                                   | The old key stopped at once.                                                     | Update every AI app with the new key. Until then each one gets 401.                                             |
+
+If a request fails in a way this table does not cover, check `/api/health`. Its `mcp` and `channelSummary` fields say whether each connection is on. The incident steps are in [incident-runbook.md](/docs/operations/incident-runbook.md).
+
+## Mortar in Slack
+
+### What works today
+
+Mortar talks to Slack in one direction. It posts the weekly summary to one channel through an incoming webhook. The summary holds the 30-day SPA rate, the booked value, the expected value, and the new stalls of the past week. A person must choose Send Weekly Summary on the Forecast page. Mortar does not read Slack, answer a question in Slack, or run on a schedule.
+
+A Mortar AI that answers in Slack is a different setup. Mortar offers the read-only door, and an AI app that lives in Slack calls it. Two such apps accept a fixed bearer header on a remote MCP server. Whoever asks in the channel sees the answer, so choose the profile with that in mind.
+
+### Claude Tag
+
+Source: [Claude Tag overview](https://claude.com/docs/claude-tag/overview) and [custom connections](https://claude.com/docs/claude-tag/admins/connections/custom).
+
+Claude Tag puts Claude in Slack channels. It needs a Team or Enterprise Claude plan, a paired Slack workspace, and a Claude Owner to set it up. Channel work bills by usage. The Mortar address must be public, because Claude reaches it from Anthropic's cloud.
+
+1.  Create the agent key as above. Copy it.
+1.  An Owner sets up Claude Tag at `claude.ai/admin-settings/claude-tag`.
+1.  Open Organization settings, then Claude Tag. Under Claude's access, choose the Claude's connectors tab, then Add.
+1.  Choose Custom connector and set Credential type to MCP Connector. Choose Add custom connector, enter `<your-mortar-address>/api/mcp`, and choose Verify connector.
+1.  Select Fixed headers. Enter `Authorization` as the header name, `Bearer` as the prefix, and `<your-mortar-key>` as the token. Choose Connect.
+1.  In a channel, write: `@Claude which bookings are stalled over 10 days?`
+
+Adding the connector from the connectors tab turns it on in every channel. Add it to a bundle, or connect it for one channel, to narrow that. When you replace the key in Mortar, replace the token here too.
+
+### Hermes Agent in Slack
+
+Source: [Hermes Agent Slack guide](https://hermes-agent.nousresearch.com/docs/user-guide/messaging/slack).
+
+Hermes Agent runs a messaging gateway that connects to Slack over Socket Mode. You host it, so it needs no public address. It reads the same `~/.hermes/config.yaml` as the [Hermes Agent section](#hermes-agent) above, so the Mortar tools are available in Slack too.
+
+1.  Add the Mortar server to `~/.hermes/config.yaml` and `MORTAR_KEY` to `~/.hermes/.env`, as in the Hermes section.
+1.  Make a Slack app. Hermes can write the manifest: `hermes slack manifest --agent-view --write`.
+1.  Turn on Socket Mode. Install the app in the workspace. Copy the bot token (`xoxb-...`) and the app token (`xapp-...`).
+1.  Add these to `~/.hermes/.env`, with the Slack Member IDs of the people who may use it:
+
+    ```text
+    SLACK_BOT_TOKEN=<your-slack-bot-token>
+    SLACK_APP_TOKEN=<your-slack-app-token>
+    SLACK_ALLOWED_USERS=<member-ids>
+    ```
+
+1.  Start the gateway with `hermes gateway`, or install it as a service with `hermes gateway install`.
+1.  In a channel, write `@Hermes Agent which bookings are stalled over 10 days?` In a direct message, no mention is needed.
+
+Follow the Hermes guide for the remaining Slack settings, such as the Messages tab and the event subscriptions.
+
+### What does not work
+
+- Slackbot, Slack's own assistant, can use a remote MCP server. It takes no authentication, Slack identity, or OAuth. It has no fixed bearer header, so it cannot call Mortar. Source: [Slackbot MCP client](https://docs.slack.dev/ai/slackbot-mcp-client/).
+- ChatGPT has the same limit. See [ChatGPT](#chatgpt).
