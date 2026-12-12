@@ -541,7 +541,10 @@ test('partial Slack environment settings keep saved credentials inactive and blo
     updatedBy: 'manager'
   })
   const cookie = await session(app)
-  expect(await (await request(app, 'GET', CONNECTIONS, cookie)).json()).toEqual(OFF)
+  expect(await (await request(app, 'GET', CONNECTIONS, cookie)).json()).toEqual({
+    ...OFF,
+    slack: { ...OFF.slack, source: 'env' }
+  })
   expect((await request(app, 'POST', `${SLACK}/test`, cookie)).status).toBe(404)
   for (const [method, path] of SLACK_CHANGES) {
     const response = await request(app, method, path, cookie)
