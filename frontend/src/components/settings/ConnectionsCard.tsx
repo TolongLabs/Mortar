@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { DEMO_PROFILES } from '@mortar/core'
 import * as connections from '@/lib/connections'
 import { isHttpsAddress, mcpAddress, mcpClientSetup, SLACK_WEBHOOK_HELP_URL, TRY_ASKING } from '@/lib/mcpSetup'
+import { SLACK_APPS_URL, SLACK_BOT_TOKEN_PATTERN, SLACK_SIGNING_SECRET_PATTERN, slackManifest } from '@/lib/slackSetup'
 import { CARD, StatusPill } from '@/components/v2/Card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -10,7 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogClose } from '@/components/ui/dialog'
 
-function Copy({ text }: { text: string }) {
+function Copy({ text, label = 'Copy' }: { text: string; label?: string }) {
   const [notice, announce] = useState('')
   async function copy() {
     try {
@@ -23,7 +24,7 @@ function Copy({ text }: { text: string }) {
   return (
     <div>
       <Button variant="secondary" onClick={copy}>
-        Copy
+        {label}
       </Button>{' '}
       <span aria-live="polite">{notice}</span>
     </div>
@@ -91,6 +92,7 @@ export function ConnectionsCard({ manager }: { manager: boolean }) {
           set={set}
         />
       ))}
+      <SlackConnection key={`slack-${manager}`} busy={busy} wait={wait} manager={manager} data={data} set={set} />
     </div>
   )
 }
@@ -105,7 +107,7 @@ function Connection({
 }: {
   busy: boolean
   wait: (value: boolean) => void
-  kind: keyof connections.Connections
+  kind: 'channel' | 'mcp'
   manager: boolean
   data: connections.Connections
   set: (next: connections.Connections) => void
@@ -279,6 +281,202 @@ function Connection({
               <Button onClick={() => run(confirm === 'Replace Key' ? 'save' : 'off')}>{confirm}</Button>
             </DialogContent>
           </Dialog>
+        </>
+      )}
+    </article>
+  )
+}
+
+function SlackConnection({
+  manager,
+  data,
+  set,
+  busy,
+  wait
+}: {
+  busy: boolean
+  wait: (value: boolean) => void
+  manager: boolean
+  data: connections.Connections
+  set: (next: connections.Connections) => void
+}) {
+  const slack = data.slack ?? {
+    status: 'off' as const,
+    source: null,
+    profileId: null,
+    tokenHint: null,
+    updatedAt: null,
+    requestUrl: `${window.location.origin}/api/slack/events`
+  }
+  const locked = slack.source === 'env'
+  const off = !locked && slack.status === 'off'
+  const manifest = slackManifest(slack.requestUrl)
+  const [signingSecret, setSigningSecret] = useState('')
+  const [botToken, setBotToken] = useState('')
+  const [profile, choose] = useState(slack.profileId ?? 'manager')
+  const [message, report] = useState('')
+  const [showManifest, setShowManifest] = useState(false)
+  const primary = useRef<HTMLButtonElement>(null)
+  async function run(task: 'save' | 'test' | 'off') {
+    wait(true)
+    report('Working...')
+    try {
+      if (task === 'test') {
+        const result = await connections.testSlack()
+        report(result.ok ? `Working. Connected to ${result.team} as ${result.bot}.` : result.message)
+      } else if (task === 'off') {
+        set({ ...data, slack: await connections.turnOffSlack() })
+        setSigningSecret('')
+        setBotToken('')
+        report('Connection turned off.')
+        requestAnimationFrame(() => primary.current?.focus())
+      } else if (!SLACK_BOT_TOKEN_PATTERN.test(botToken.trim())) {
+        report('Paste the bot token that starts with xoxb-')
+      } else if (!SLACK_SIGNING_SECRET_PATTERN.test(signingSecret.trim())) {
+        report('Paste the signing secret from Basic Information')
+      } else {
+        set({
+          ...data,
+          slack: await connections.saveSlack({
+            signingSecret: signingSecret.trim(),
+            botToken: botToken.trim(),
+            profileId: profile
+          })
+        })
+        setSigningSecret('')
+        setBotToken('')
+        report('Connection saved.')
+      }
+    } catch (error) {
+      report(error instanceof Error ? error.message : 'Something went wrong. Try again.')
+    } finally {
+      wait(false)
+    }
+  }
+  return (
+    <article className={`${CARD} min-w-0 space-y-4 p-6 text-v2-text`}>
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-xl">Slack Assistant</h3>
+        <StatusPill tone={off ? 'neutral' : 'positive'}>{off ? 'Off' : 'On'}</StatusPill>
+      </header>
+      <p>Ask Mortar questions in Slack. It answers from Mortar&rsquo;s data and never changes anything.</p>
+      <p>Everyone in your Slack workspace sees what the chosen profile sees.</p>
+      {manager && (
+        <>
+          {locked && <p id="slack-reason">Set by the server</p>}
+          {slack.tokenHint && <p>Bot token {slack.tokenHint}</p>}
+          {locked ? (
+            <>
+              <Label htmlFor="slack-profile">Answers As</Label>
+              <select
+                id="slack-profile"
+                className="w-full rounded-v2-lg bg-v2-hover p-3 disabled:cursor-not-allowed disabled:opacity-50"
+                disabled={locked || busy}
+                value={profile}
+                onChange={(event) => choose(event.target.value)}
+              >
+                {DEMO_PROFILES.map((person) => (
+                  <option key={person.id} value={person.id}>
+                    {person.name}
+                    {person.persona === 'manager' ? ' (Manager)' : ''}
+                  </option>
+                ))}
+              </select>
+            </>
+          ) : (
+            <>
+              <ol className="list-decimal pl-5">
+                <li>Choose Copy Manifest below.</li>
+                <li>
+                  Open{' '}
+                  <a className="text-v2-link underline" href={SLACK_APPS_URL} target="_blank" rel="noopener noreferrer">
+                    api.slack.com/apps
+                  </a>
+                  , choose Create New App, then From a manifest. Pick your workspace and paste.
+                </li>
+                <li>Choose Install to Workspace and allow it.</li>
+                <li>
+                  Copy the Signing Secret from Basic Information and the Bot User OAuth Token (starts with xoxb-) from
+                  OAuth and Permissions. Paste both below and choose Save.
+                </li>
+                <li>
+                  Back in Slack, open Event Subscriptions and choose Retry next to the Request URL until it shows
+                  Verified.
+                </li>
+                <li>Invite the app to a channel with /invite @Mortar, then mention @Mortar with a question.</li>
+              </ol>
+              <Copy text={manifest} label="Copy Manifest" />
+              <div>
+                <Button
+                  variant="secondary"
+                  aria-expanded={showManifest}
+                  onClick={() => setShowManifest((open) => !open)}
+                >
+                  {showManifest ? 'Hide Manifest' : 'Show Manifest'}
+                </Button>
+                {showManifest && (
+                  <pre className="mt-3 max-h-64 overflow-auto rounded-v2-lg bg-v2-hover p-3">
+                    <code>{manifest}</code>
+                  </pre>
+                )}
+              </div>
+              <Label htmlFor="slack-signing-secret">Signing Secret</Label>
+              <Input
+                id="slack-signing-secret"
+                type="password"
+                autoComplete="off"
+                disabled={busy}
+                value={signingSecret}
+                onChange={(event) => setSigningSecret(event.target.value)}
+              />
+              <Label htmlFor="slack-bot-token">Bot Token</Label>
+              <Input
+                id="slack-bot-token"
+                type="password"
+                autoComplete="off"
+                disabled={busy}
+                value={botToken}
+                onChange={(event) => setBotToken(event.target.value)}
+              />
+              <Label htmlFor="slack-profile">Answers As</Label>
+              <select
+                id="slack-profile"
+                className="w-full rounded-v2-lg bg-v2-hover p-3 disabled:cursor-not-allowed disabled:opacity-50"
+                disabled={busy}
+                value={profile}
+                onChange={(event) => choose(event.target.value)}
+              >
+                {DEMO_PROFILES.map((person) => (
+                  <option key={person.id} value={person.id}>
+                    {person.name}
+                    {person.persona === 'manager' ? ' (Manager)' : ''}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button
+              ref={primary}
+              disabled={locked || busy}
+              aria-describedby={locked ? 'slack-reason' : undefined}
+              onClick={() => void run('save')}
+            >
+              Save
+            </Button>
+            <Button variant="secondary" disabled={off || busy} onClick={() => void run('test')}>
+              Test Connection
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={off || locked || busy}
+              aria-describedby={locked ? 'slack-reason' : undefined}
+              onClick={() => void run('off')}
+            >
+              Turn Off
+            </Button>
+          </div>
+          <p role="status">{message}</p>
         </>
       )}
     </article>

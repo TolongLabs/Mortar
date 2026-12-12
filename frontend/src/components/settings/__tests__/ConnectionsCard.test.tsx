@@ -11,38 +11,66 @@ vi.mock('@/lib/api', () => ({
   testChannel: vi.fn(),
   testMcp: vi.fn(),
   turnOffChannel: vi.fn(),
-  turnOffMcp: vi.fn()
+  turnOffMcp: vi.fn(),
+  saveSlack: vi.fn(),
+  turnOffSlack: vi.fn(),
+  testSlack: vi.fn()
 }))
 const off = { status: 'off', source: null, updatedAt: null } as const
 const channel = { ...off, hint: null, lastTest: null }
 const mcp = { ...off, keyHint: null, profileId: null }
 const active = { ...mcp, status: 'on', source: 'settings', keyHint: 'wxyz', profileId: 'manager' } as const
+const slack = {
+  status: 'off',
+  source: null,
+  profileId: null,
+  tokenHint: null,
+  updatedAt: null,
+  requestUrl: 'https://mortar.example.com/api/slack/events'
+} as const
+const activeSlack = {
+  ...slack,
+  status: 'on',
+  source: 'settings',
+  profileId: 'manager',
+  tokenHint: '...ab12'
+} as const
+const validSecret = 'a'.repeat(32)
+const validToken = `xoxb-${'x'.repeat(14)}`
+
+function card(title: string) {
+  return within(screen.getByText(title).closest('article') as HTMLElement)
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.mocked(api.fetchConnections).mockResolvedValue({ channel, mcp })
+  vi.mocked(api.fetchConnections).mockResolvedValue({ channel, mcp, slack })
 })
 
-it('shows two off connections and three steps for each', async () => {
+it('shows three off connections and steps for each', async () => {
   render(<ConnectionsCard manager />)
   expect(await screen.findByText('Team Channel (Slack)')).toBeTruthy()
   expect(screen.getByText('AI Agent (MCP)')).toBeTruthy()
-  expect(screen.getAllByText('Off')).toHaveLength(2)
-  expect(Array.from(document.querySelectorAll('ol'), (list) => list.children.length)).toEqual([3, 3])
+  expect(screen.getByText('Slack Assistant')).toBeTruthy()
+  expect(screen.getAllByText('Off')).toHaveLength(3)
+  expect(Array.from(document.querySelectorAll('ol'), (list) => list.children.length)).toEqual([3, 3, 6])
 })
 it('checks the address locally and clears it after saving', async () => {
   vi.mocked(api.saveChannel).mockResolvedValue({ ...channel, status: 'on', source: 'settings', hint: 'ab12' })
   render(<ConnectionsCard manager />)
+  await screen.findByText('Team Channel (Slack)')
+  const channelCard = card('Team Channel (Slack)')
   const input = await screen.findByLabelText('Slack Address')
   fireEvent.change(input, { target: { value: 'http://example.com' } })
-  fireEvent.click(screen.getByText('Save'))
+  fireEvent.click(channelCard.getByText('Save'))
   expect(screen.getByText(/starts with https:\/\/hooks\.slack\.com\//)).toBeTruthy()
   expect(api.saveChannel).not.toHaveBeenCalled()
   fireEvent.change(input, { target: { value: 'https://example.com/hook' } })
-  fireEvent.click(screen.getByText('Save'))
+  fireEvent.click(channelCard.getByText('Save'))
   expect(api.saveChannel).not.toHaveBeenCalled()
   const address = 'https://hooks.slack.com/services/T000/B000/ab12'
   fireEvent.change(input, { target: { value: address } })
-  fireEvent.click(screen.getByText('Save'))
+  fireEvent.click(channelCard.getByText('Save'))
   expect(await screen.findByText('Ends in ab12')).toBeTruthy()
   expect(api.saveChannel).toHaveBeenCalledWith(address)
   expect(screen.queryByDisplayValue(address)).toBeNull()
@@ -60,9 +88,9 @@ it('uses the new key in Cursor only for this visit and confirms replacement', as
   expect(panel.textContent).toContain(key)
   expect(panel.textContent).toContain(mcpAddress())
   fireEvent.mouseDown(screen.getByText('ChatGPT'), { button: 0 })
-  expect(document.querySelector('code')).toBeNull()
+  expect(document.querySelectorAll('code')).toHaveLength(0)
   view.unmount()
-  vi.mocked(api.fetchConnections).mockResolvedValue({ channel, mcp: active })
+  vi.mocked(api.fetchConnections).mockResolvedValue({ channel, mcp: active, slack })
   render(<ConnectionsCard manager />)
   expect(await screen.findByText('Ends in wxyz')).toBeTruthy()
   expect(screen.queryByDisplayValue(key)).toBeNull()
@@ -74,19 +102,113 @@ it('uses the new key in Cursor only for this visit and confirms replacement', as
 it('allows only tests for server connections', async () => {
   vi.mocked(api.fetchConnections).mockResolvedValue({
     channel: { ...channel, source: 'env' },
-    mcp: { ...active, source: 'env' }
+    mcp: { ...active, source: 'env' },
+    slack: { ...activeSlack, source: 'env', tokenHint: null }
   })
   render(<ConnectionsCard manager />)
-  expect(await screen.findAllByText('Set by the server')).toHaveLength(2)
-  expect(screen.getAllByText('On')).toHaveLength(2)
+  expect(await screen.findAllByText('Set by the server')).toHaveLength(3)
+  expect(screen.getAllByText('On')).toHaveLength(3)
   for (const button of screen.getAllByRole('button', { name: /Save|Create Connection|Replace Key|Turn Off|Test/ }))
     expect(button.hasAttribute('disabled')).toBe(!button.textContent?.includes('Test'))
   expect(screen.queryByLabelText('Slack Address')).toBeNull()
-  expect(screen.getByLabelText('Answers As').hasAttribute('disabled')).toBe(true)
+  for (const select of screen.getAllByLabelText('Answers As')) expect(select.hasAttribute('disabled')).toBe(true)
+  const slackCard = card('Slack Assistant')
+  expect(slackCard.queryByLabelText('Signing Secret')).toBeNull()
+  expect(slackCard.queryByLabelText('Bot Token')).toBeNull()
+  expect(slackCard.queryByText('Choose Copy Manifest below.')).toBeNull()
+  expect(slackCard.queryByText('Copy Manifest')).toBeNull()
+  expect(slackCard.getByText('Everyone in your Slack workspace sees what the chosen profile sees.')).toBeTruthy()
 })
 it('shows only status and purpose to other staff', async () => {
   render(<ConnectionsCard manager={false} />)
-  expect(await screen.findAllByText('Off')).toHaveLength(2)
+  expect(await screen.findAllByText('Off')).toHaveLength(3)
   expect(screen.queryByRole('button')).toBeNull()
   expect(screen.queryByRole('textbox')).toBeNull()
+  const slackCard = card('Slack Assistant')
+  expect(slackCard.getByText('Everyone in your Slack workspace sees what the chosen profile sees.')).toBeTruthy()
+  expect(slackCard.queryByLabelText('Signing Secret')).toBeNull()
+  expect(slackCard.queryByLabelText('Bot Token')).toBeNull()
+})
+it('shows the Slack Assistant steps, fields and buttons to a Manager', async () => {
+  render(<ConnectionsCard manager />)
+  expect(await screen.findByText('Slack Assistant')).toBeTruthy()
+  const slackCard = card('Slack Assistant')
+  expect(
+    slackCard.getByText('Ask Mortar questions in Slack. It answers from Mortar’s data and never changes anything.')
+  ).toBeTruthy()
+  expect(slackCard.getByText('Everyone in your Slack workspace sees what the chosen profile sees.')).toBeTruthy()
+  expect(slackCard.getByText('Choose Copy Manifest below.')).toBeTruthy()
+  expect(slackCard.getByText(/Choose Install to Workspace and allow it\./)).toBeTruthy()
+  expect(slackCard.getByText(/choose Retry next to the Request URL/)).toBeTruthy()
+  expect(slackCard.getByText(/mention @Mortar with a question\./)).toBeTruthy()
+  const link = slackCard.getByRole('link', { name: 'api.slack.com/apps' })
+  expect(link.getAttribute('href')).toBe('https://api.slack.com/apps?new_app=1')
+  expect(link.getAttribute('target')).toBe('_blank')
+  expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+  const secret = slackCard.getByLabelText('Signing Secret')
+  const token = slackCard.getByLabelText('Bot Token')
+  expect(secret.getAttribute('type')).toBe('password')
+  expect(secret.getAttribute('autocomplete')).toBe('off')
+  expect(token.getAttribute('type')).toBe('password')
+  expect(token.getAttribute('autocomplete')).toBe('off')
+  expect(slackCard.getByLabelText('Answers As')).toBeTruthy()
+  expect(slackCard.getByText('Copy Manifest')).toBeTruthy()
+  expect(slackCard.getByText('Show Manifest')).toBeTruthy()
+  expect(slackCard.getByText('Save')).toBeTruthy()
+  expect(slackCard.getByText('Test Connection')).toBeTruthy()
+  expect(slackCard.getByText('Turn Off')).toBeTruthy()
+  fireEvent.click(slackCard.getByText('Show Manifest'))
+  expect(slackCard.getByText(/"request_url": "https:\/\/mortar\.example\.com\/api\/slack\/events"/)).toBeTruthy()
+})
+it('checks the Slack token and secret locally and clears both after saving', async () => {
+  vi.mocked(api.saveSlack).mockResolvedValue(activeSlack)
+  render(<ConnectionsCard manager />)
+  expect(await screen.findByText('Slack Assistant')).toBeTruthy()
+  const slackCard = card('Slack Assistant')
+  const secret = slackCard.getByLabelText('Signing Secret')
+  const token = slackCard.getByLabelText('Bot Token')
+  fireEvent.change(secret, { target: { value: validSecret } })
+  fireEvent.change(token, { target: { value: 'not-a-token' } })
+  fireEvent.click(slackCard.getByText('Save'))
+  expect(await slackCard.findByText('Paste the bot token that starts with xoxb-')).toBeTruthy()
+  expect(api.saveSlack).not.toHaveBeenCalled()
+  fireEvent.change(token, { target: { value: validToken } })
+  fireEvent.change(secret, { target: { value: 'nothex' } })
+  fireEvent.click(slackCard.getByText('Save'))
+  expect(await slackCard.findByText('Paste the signing secret from Basic Information')).toBeTruthy()
+  expect(api.saveSlack).not.toHaveBeenCalled()
+  fireEvent.change(secret, { target: { value: validSecret } })
+  fireEvent.click(slackCard.getByText('Save'))
+  expect(await slackCard.findByText('Bot token ...ab12')).toBeTruthy()
+  expect(api.saveSlack).toHaveBeenCalledWith({ signingSecret: validSecret, botToken: validToken, profileId: 'manager' })
+  expect((secret as HTMLInputElement).value).toBe('')
+  expect((token as HTMLInputElement).value).toBe('')
+})
+it('shows the Slack workspace and bot after a test', async () => {
+  vi.mocked(api.fetchConnections).mockResolvedValue({ channel, mcp, slack: activeSlack })
+  vi.mocked(api.testSlack).mockResolvedValue({ ok: true, team: 'Acme Workspace', bot: 'Mortar Bot' })
+  render(<ConnectionsCard manager />)
+  expect(await screen.findByText('Slack Assistant')).toBeTruthy()
+  const slackCard = card('Slack Assistant')
+  expect(slackCard.getByText('Bot token ...ab12')).toBeTruthy()
+  fireEvent.click(slackCard.getByText('Test Connection'))
+  expect(await slackCard.findByText('Working. Connected to Acme Workspace as Mortar Bot.')).toBeTruthy()
+  expect(api.testSlack).toHaveBeenCalledTimes(1)
+})
+it('shows the server message when the Slack test is refused', async () => {
+  vi.mocked(api.fetchConnections).mockResolvedValue({ channel, mcp, slack: activeSlack })
+  vi.mocked(api.testSlack).mockResolvedValue({ ok: false, message: 'Slack did not accept the bot token.' })
+  render(<ConnectionsCard manager />)
+  expect(await screen.findByText('Slack Assistant')).toBeTruthy()
+  fireEvent.click(card('Slack Assistant').getByText('Test Connection'))
+  expect(await screen.findByText('Slack did not accept the bot token.')).toBeTruthy()
+})
+it('turns the Slack Assistant off', async () => {
+  vi.mocked(api.fetchConnections).mockResolvedValue({ channel, mcp, slack: activeSlack })
+  vi.mocked(api.turnOffSlack).mockResolvedValue(slack)
+  render(<ConnectionsCard manager />)
+  expect(await screen.findByText('Slack Assistant')).toBeTruthy()
+  fireEvent.click(card('Slack Assistant').getByText('Turn Off'))
+  expect(await card('Slack Assistant').findByText('Off')).toBeTruthy()
+  expect(api.turnOffSlack).toHaveBeenCalledTimes(1)
 })

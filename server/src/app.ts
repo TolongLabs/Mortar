@@ -665,7 +665,6 @@ function createConnections(options: AppOptions, now: () => Date) {
       'POST',
       '/api/connections/slack/test',
       manager(async ({ req, url }) => {
-        if (slackFromEnv) return error(409, 'set by the server environment')
         const slack = await resolveSlack()
         if (!slack) return error(404, `no route ${req.method} ${url.pathname}`)
         return json(await testSlack(slack.botToken, options.slackFetch))

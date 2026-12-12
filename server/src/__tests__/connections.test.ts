@@ -27,11 +27,11 @@ const OFF_SLACK = {
   requestUrl: 'http://test/api/slack/events'
 }
 const OFF = { channel: OFF_CHANNEL, mcp: OFF_MCP, slack: OFF_SLACK }
-const SLACK_ROUTES = [
+const SLACK_CHANGES = [
   ['PUT', SLACK],
-  ['DELETE', SLACK],
-  ['POST', `${SLACK}/test`]
+  ['DELETE', SLACK]
 ] as const
+const SLACK_ROUTES = [...SLACK_CHANGES, ['POST', `${SLACK}/test`]] as const
 const CHANGES_AND_TESTS = [
   ['PUT', CHANNEL],
   ['DELETE', CHANNEL],
@@ -242,7 +242,8 @@ test('environment connections win over stored rows and reject changes while allo
     mcp: { token, profile: profileFor('legal-admin')! },
     slack: { ...SLACK_INPUT, profile: profileFor('manager')! },
     channelWebhookUrl: envWebhook,
-    channelFetch
+    channelFetch,
+    slackFetch: async () => Response.json({ ok: true, team: 'Test Team', user: 'mortar' })
   })
   const storedToken = 'test-settings-token-0123456789abcdefghij'
   await connections.put('mcp', {
@@ -264,7 +265,7 @@ test('environment connections win over stored rows and reject changes while allo
     ['DELETE', MCP],
     ['PUT', CHANNEL],
     ['DELETE', CHANNEL],
-    ...SLACK_ROUTES
+    ...SLACK_CHANGES
   ]) {
     const response = await call(method, path)
     expect(response.status).toBe(409)
@@ -275,6 +276,7 @@ test('environment connections win over stored rows and reject changes while allo
   expect(await (await call('POST', `${MCP}/test`)).json()).toEqual({ ok: true, tools: TOOL_DECLARATIONS.length })
   expect(await (await call('POST', `${CHANNEL}/test`)).json()).toEqual({ ok: true })
   expect(channelFetch.mock.calls[0]?.[0]).toBe(envWebhook)
+  expect(await (await call('POST', `${SLACK}/test`)).json()).toEqual({ ok: true, team: 'Test Team', bot: 'mortar' })
   expect(get).not.toHaveBeenCalled()
 })
 
@@ -526,7 +528,8 @@ test('partial Slack environment settings keep saved credentials inactive and blo
   })
   const cookie = await session(app)
   expect(await (await request(app, 'GET', CONNECTIONS, cookie)).json()).toEqual(OFF)
-  for (const [method, path] of SLACK_ROUTES) {
+  expect((await request(app, 'POST', `${SLACK}/test`, cookie)).status).toBe(404)
+  for (const [method, path] of SLACK_CHANGES) {
     const response = await request(app, method, path, cookie)
     expect(response.status).toBe(409)
     expect(await response.json()).toEqual({ error: 'set by the server environment' })

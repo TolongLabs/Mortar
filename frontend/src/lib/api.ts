@@ -1,7 +1,7 @@
-import type { ChannelState, Connections, McpState } from './connections'
+import type { ChannelState, Connections, McpState, SlackState } from './connections'
 import { activeProfileId, ensureSession, invalidateSession } from './session'
 
-export type { ChannelState, Connections, McpState } from './connections'
+export type { ChannelState, Connections, McpState, SlackState } from './connections'
 /**
  * Typed fetchers for the `/api` routes on the Bun server. In dev, Vite proxies
  * `/api` to `localhost:8787`; in production the same origin serves both. Every
@@ -110,6 +110,7 @@ export interface Health {
   /** Whether a team channel is set up for Send Weekly Summary. */
   channelSummary?: boolean
   mcp: boolean
+  slackAssistant?: boolean
 }
 
 export const fetchHealth = () => request<Health>('/api/health')
@@ -123,6 +124,11 @@ export const createMcpKey = (profileId?: string) =>
   post<{ key: string; mcp: McpState }>('/api/connections/mcp', { profileId })
 export const turnOffMcp = () => request<McpState>('/api/connections/mcp', { method: 'DELETE' })
 export const testMcp = () => post<{ ok: boolean; tools?: number }>('/api/connections/mcp/test')
+export const saveSlack = (input: { signingSecret: string; botToken: string; profileId: string }) =>
+  request<SlackState>('/api/connections/slack', { method: 'PUT', body: JSON.stringify(input) })
+export const turnOffSlack = () => request<SlackState>('/api/connections/slack', { method: 'DELETE' })
+export const testSlack = () =>
+  post<{ ok: true; team: string; bot: string } | { ok: false; message: string }>('/api/connections/slack/test')
 
 /** Posts the weekly summary to the team channel (Manager only). */
 export const sendWeeklySummary = () => post<{ sent: true } | { sent: false; error: string }>('/api/admin/summary/send')
