@@ -326,6 +326,8 @@ function SlackConnection({
   const [confirmOff, setConfirmOff] = useState(false)
   const [invalid, setInvalid] = useState<'secret' | 'token' | null>(null)
   const primary = useRef<HTMLButtonElement>(null)
+  const secretField = useRef<HTMLInputElement>(null)
+  const tokenField = useRef<HTMLInputElement>(null)
   async function run(task: 'save' | 'test' | 'off') {
     wait(true)
     setInvalid(null)
@@ -343,9 +345,11 @@ function SlackConnection({
       } else if (!SLACK_SIGNING_SECRET_PATTERN.test(signingSecret.trim())) {
         setInvalid('secret')
         report('Paste the signing secret from Basic Information')
+        requestAnimationFrame(() => secretField.current?.focus())
       } else if (!SLACK_BOT_TOKEN_PATTERN.test(botToken.trim())) {
         setInvalid('token')
         report('Paste the bot token that starts with xoxb-')
+        requestAnimationFrame(() => tokenField.current?.focus())
       } else {
         set({
           ...data,
@@ -433,6 +437,7 @@ function SlackConnection({
               </div>
               <Label htmlFor="slack-signing-secret">Signing Secret</Label>
               <Input
+                ref={secretField}
                 id="slack-signing-secret"
                 type="password"
                 autoComplete="off"
@@ -440,10 +445,14 @@ function SlackConnection({
                 aria-describedby={invalid === 'secret' ? 'slack-message' : undefined}
                 disabled={busy}
                 value={signingSecret}
-                onChange={(event) => setSigningSecret(event.target.value)}
+                onChange={(event) => {
+                  setSigningSecret(event.target.value)
+                  if (invalid === 'secret') setInvalid(null)
+                }}
               />
               <Label htmlFor="slack-bot-token">Bot Token</Label>
               <Input
+                ref={tokenField}
                 id="slack-bot-token"
                 type="password"
                 autoComplete="off"
@@ -451,7 +460,10 @@ function SlackConnection({
                 aria-describedby={invalid === 'token' ? 'slack-message' : undefined}
                 disabled={busy}
                 value={botToken}
-                onChange={(event) => setBotToken(event.target.value)}
+                onChange={(event) => {
+                  setBotToken(event.target.value)
+                  if (invalid === 'token') setInvalid(null)
+                }}
               />
               <Label htmlFor="slack-profile">Answers As</Label>
               <Select value={profile} onValueChange={choose} disabled={busy}>
