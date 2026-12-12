@@ -22,7 +22,7 @@ import {
   type RefObject
 } from 'react'
 import { createPortal } from 'react-dom'
-import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
+import { Canvas, events, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
@@ -115,7 +115,15 @@ function useSceneColors() {
   }, [])
   const [colors, setColors] = useState(read)
   useEffect(() => {
-    const observer = new MutationObserver(() => setColors(read()))
+    const observer = new MutationObserver(() => {
+      const next = read()
+      setColors((previous) =>
+        previous.dark === next.dark &&
+        (Object.keys(next.colors) as (keyof SceneColors)[]).every((key) => previous.colors[key] === next.colors[key])
+          ? previous
+          : next
+      )
+    })
     observer.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ['class', 'style']
@@ -384,8 +392,8 @@ function UnitMesh({
   model: TowerModel
   colors: SceneColors
   ghost: boolean
-  /** The unit's body, or its balcony, which wears the same colour. */
-  part: 'body' | 'balcony'
+  /** Only the transparent pass needs separate body and balcony sorting. */
+  part: 'body' | 'balcony' | 'both'
   /** A filter's lit units draw over the see-through building, so they show from any side. */
   onTop?: boolean
   cube: THREE.BoxGeometry
@@ -394,14 +402,12 @@ function UnitMesh({
 }) {
   const mesh = useRef<THREE.InstancedMesh<THREE.BoxGeometry, THREE.Material>>(null)
   const invalidate = useThree((s) => s.invalidate)
-  const boxes = useMemo(
-    () =>
-      indices.map((i) => {
-        const box = model.units.get(units[i]!.code)!
-        return part === 'body' ? box : box.balcony
-      }),
-    [indices, model, units, part]
-  )
+  const boxes = useMemo(() => {
+    const bodies = indices.map((index) => model.units.get(units[index]!.code)!)
+    if (part === 'body') return bodies
+    const balconies = bodies.map((body) => body.balcony)
+    return part === 'both' ? [...bodies, ...balconies] : balconies
+  }, [indices, model, units, part])
   useLayoutEffect(() => {
     if (!mesh.current) return
     writeBoxMatrices(mesh.current, boxes)
@@ -416,19 +422,20 @@ function UnitMesh({
     indices.forEach((unitIndex, i) => {
       const unit = units[unitIndex]!
       m.setColorAt(i, color.set(ghost ? colors.ghost : colors[unit.state]))
+      if (part === 'both') m.setColorAt(i + indices.length, color)
     })
     if (m.instanceColor) m.instanceColor.needsUpdate = true
     // The first instance colours change the shader the material needs.
     if (!hadColors) m.material.needsUpdate = true
     invalidate()
-  }, [indices, units, colors, ghost, invalidate])
+  }, [indices, units, colors, ghost, part, invalidate])
 
   if (indices.length === 0) return null
   return (
     <instancedMesh
       key={`${part}-${ghost}-${onTop}-${indices.length}`}
       ref={mesh}
-      args={[cube, undefined, indices.length]}
+      args={[cube, undefined, boxes.length]}
       castShadow={!ghost && !onTop}
       receiveShadow={!ghost && !onTop}
       renderOrder={onTop ? 2 : ghost ? 1 : 0}
@@ -442,7 +449,7 @@ function UnitMesh({
                 onHoverIndex(null)
                 return
               }
-              onHoverIndex(event.instanceId === undefined ? null : indices[event.instanceId]!)
+              onHoverIndex(event.instanceId === undefined ? null : indices[event.instanceId % indices.length]!)
             }
           : undefined
       }
@@ -452,7 +459,7 @@ function UnitMesh({
           ? (event: ThreeEvent<MouseEvent>) => {
               event.stopPropagation()
               if (event.delta > DRAG_PX || event.instanceId === undefined) return
-              onPick(indices[event.instanceId]!)
+              onPick(indices[event.instanceId % indices.length]!)
             }
           : undefined
       }
@@ -595,11 +602,32 @@ function labelAnchors(model: TowerModel, focus: string | null, side: Side, site:
 /** Moves each label to its anchor's place on screen whenever the scene draws; hides labels behind the camera. */
 function LabelProjector({ anchors, labels }: { anchors: Anchor[]; labels: RefObject<Map<string, HTMLSpanElement>> }) {
   const point = useMemo(() => new THREE.Vector3(), [])
+  const transform = useMemo(() => new THREE.Matrix4(), [])
+  const last = useRef<{ matrix: THREE.Matrix4; width: number; height: number } | null>(null)
+  const invalidate = useThree((state) => state.invalidate)
+  useLayoutEffect(() => {
+    last.current = null
+    invalidate()
+  }, [anchors, invalidate])
   useFrame(({ camera, size }) => {
+    transform.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    const previous = last.current
+    if (
+      previous &&
+      previous.width === size.width &&
+      previous.height === size.height &&
+      previous.matrix.equals(transform)
+    )
+      return
+    if (previous) {
+      previous.matrix.copy(transform)
+      previous.width = size.width
+      previous.height = size.height
+    } else last.current = { matrix: transform.clone(), width: size.width, height: size.height }
     for (const anchor of anchors) {
       const el = labels.current.get(anchor.key)
       if (!el) continue
-      point.set(...anchor.at).project(camera)
+      point.set(...anchor.at).applyMatrix4(transform)
       if (point.z > 1) {
         el.style.transform = 'translate(-9999px, -9999px)'
         continue
@@ -704,6 +732,18 @@ function TooltipProjector({
   return null
 }
 
+// WheelZoom and OrbitControls handle these gestures without picking every unit.
+const buildingEvents: typeof events = (store) => {
+  const manager = events(store)
+  const handlers = manager.handlers!
+  const move = handlers.onPointerMove
+  handlers.onWheel = () => undefined
+  handlers.onPointerMove = (event) => {
+    if (!(event as PointerEvent).buttons) move(event)
+  }
+  return manager
+}
+
 const MIN_ZOOM = 0.7
 const MAX_ZOOM = 8
 
@@ -730,6 +770,8 @@ export function WheelZoom({ onCameraChange }: { onCameraChange?: () => void }) {
       event.preventDefault()
       onCameraChangeRef.current?.()
       const { camera, invalidate } = get()
+      const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, camera.zoom * Math.exp(-event.deltaY * 0.002)))
+      if (zoom === camera.zoom) return
       const controls = get().controls as unknown as OrbitLike | null
       const rect = element.getBoundingClientRect()
       let hitBefore = false
@@ -738,7 +780,7 @@ export function WheelZoom({ onCameraChange }: { onCameraChange?: () => void }) {
         raycaster.setFromCamera(ndc, camera)
         hitBefore = raycaster.ray.intersectPlane(plane, before) !== null
       }
-      camera.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, camera.zoom * Math.exp(-event.deltaY * 0.002)))
+      camera.zoom = zoom
       camera.updateProjectionMatrix()
       if (controls && hitBefore) {
         raycaster.setFromCamera(ndc, camera)
@@ -790,33 +832,37 @@ function ZoomBridge({
 
 /** A hemisphere light and one sun from the upper left front, its shadow sized to the model. */
 function Lights({ bounds, colors, night }: { bounds: SiteModel['bounds']; colors: SceneColors; night: boolean }) {
-  const { min, max } = bounds
-  // The sun aims at the origin and its shadow square turns with it, so it must
-  // reach the furthest top corner of the model in any direction.
-  const span =
-    Math.max(...[min[0], max[0]].flatMap((x) => [min[2], max[2]].map((z) => Math.hypot(x, max[1], z)))) * 1.02
+  const position = useMemo<Vec3>(() => {
+    const { min, max } = bounds
+    const span = Math.max(10, Math.hypot(...min), Math.hypot(...max))
+    return [-span * 1.2, span * 2, span]
+  }, [bounds])
   const shadowSize = 1024
-  const invalidate = useThree((state) => state.invalidate)
   const sun = useRef<THREE.DirectionalLight>(null)
   useLayoutEffect(() => {
     const light = sun.current
     if (!light) return
     const camera = light.shadow.camera
-    camera.left = -span
-    camera.right = span
-    camera.top = span
-    camera.bottom = -span
-    camera.near = 1
-    camera.far = span * 6
+    camera.position.set(...position)
+    camera.lookAt(0, 0, 0)
+    camera.updateMatrixWorld()
+    // Include the trees just outside the plinth, then fit in light space.
+    const box = new THREE.Box3(new THREE.Vector3(...bounds.min), new THREE.Vector3(...bounds.max))
+    box.expandByVector(new THREE.Vector3(10, 1, 1)).applyMatrix4(camera.matrixWorldInverse)
+    camera.left = box.min.x
+    camera.right = box.max.x
+    camera.top = box.max.y
+    camera.bottom = box.min.y
+    camera.near = Math.max(0.1, -box.max.z)
+    camera.far = -box.min.z
     camera.updateProjectionMatrix()
-    invalidate()
-  }, [span, invalidate])
+  }, [bounds, position])
   return (
     <>
-      <hemisphereLight args={[colors.sky, colors.skyGround, (night ? 0.92 : 0.72) * Math.PI]} />
+      <hemisphereLight color={colors.sky} groundColor={colors.skyGround} intensity={(night ? 0.92 : 0.72) * Math.PI} />
       <directionalLight
         ref={sun}
-        position={[-span * 1.2, span * 2, span]}
+        position={position}
         intensity={(night ? 0.27 : 0.3) * Math.PI}
         castShadow
         shadow-mapSize={[shadowSize, shadowSize]}
@@ -850,12 +896,14 @@ function ShapeMesh({
   geometry,
   boxes,
   color,
-  surface
+  surface,
+  tints
 }: {
   geometry: THREE.BufferGeometry
   boxes: Box[]
-  color: string
+  color?: string
   surface?: SiteMaterial
+  tints?: string[]
 }) {
   const mesh = useRef<THREE.InstancedMesh>(null)
   const invalidate = useThree((st) => st.invalidate)
@@ -864,6 +912,14 @@ function ShapeMesh({
     writeBoxMatrices(mesh.current, boxes)
     invalidate()
   }, [boxes, invalidate])
+  useLayoutEffect(() => {
+    const batch = mesh.current
+    if (!batch || !tints) return
+    const tint = new THREE.Color()
+    tints.forEach((color, index) => batch.setColorAt(index, tint.set(color)))
+    if (batch.instanceColor) batch.instanceColor.needsUpdate = true
+    invalidate()
+  }, [tints, invalidate])
   if (boxes.length === 0) return null
   return (
     <instancedMesh
@@ -916,23 +972,41 @@ function Trees({ trees, colors }: { trees: SiteModel['trees']; colors: SceneColo
   )
 }
 
-/** The plinth, roads, arrival, podium details, deck and neighbours: one instanced mesh per material. */
+// Batch only finishes that differ solely by tint in BuildingMaterial.
+function siteFinish(surface: SiteMaterial): SiteMaterial {
+  switch (surface) {
+    case 'water':
+    case 'glass':
+      return surface
+    case 'structure':
+    case 'stone':
+    case 'paving':
+    case 'neighbour':
+      return 'structure'
+    default:
+      return 'ground'
+  }
+}
+
 function Site({ site, colors, cube }: { site: SiteModel; colors: SceneColors; cube: THREE.BoxGeometry }) {
   const groups = useMemo(() => {
-    const byMaterial = new Map<SiteMaterial, Box[]>()
-    for (const box of site.boxes) byMaterial.set(box.material, [...(byMaterial.get(box.material) ?? []), box])
-    return [...byMaterial.entries()]
+    const batches = new Map<SiteMaterial, SiteModel['boxes']>()
+    for (const box of site.boxes) {
+      const finish = siteFinish(box.material)
+      const batch = batches.get(finish)
+      if (batch) batch.push(box)
+      else batches.set(finish, [box])
+    }
+    return [...batches.entries()]
   }, [site])
+  const tints = useMemo(
+    () => groups.map(([, boxes]) => boxes.map((box) => colors[SITE_COLOR[box.material]])),
+    [groups, colors]
+  )
   return (
     <>
-      {groups.map(([material, boxes]) => (
-        <ShapeMesh
-          key={material}
-          geometry={cube}
-          boxes={boxes}
-          surface={material}
-          color={colors[SITE_COLOR[material]]}
-        />
+      {groups.map(([material, boxes], index) => (
+        <ShapeMesh key={material} geometry={cube} boxes={boxes} surface={material} tints={tints[index]} />
       ))}
       <Trees trees={site.trees} colors={colors} />
     </>
@@ -996,7 +1070,7 @@ function Scene({
   const hovered = useRef<number | null>(null)
   const get = useThree((s) => s.get)
   const refreshShadows = useRefreshShadows()
-  useLayoutEffect(refreshShadows, [refreshShadows, site, lit, insideIndex, detailed])
+  useLayoutEffect(refreshShadows, [refreshShadows, site, filtering, insideIndex, detailed])
   useEffect(() => {
     const canvas = get().gl.domElement
     canvas.addEventListener('webglcontextrestored', refreshShadows)
@@ -1078,7 +1152,7 @@ function Scene({
       </mesh>
 
       <Structure model={model} colors={colors} ghost={filtering} cube={cube} />
-      {(['body', 'balcony'] as const).map((part) => (
+      {(filtering ? (['body', 'balcony'] as const) : (['both'] as const)).map((part) => (
         <UnitMesh
           key={part}
           units={units}
@@ -1128,7 +1202,7 @@ function Scene({
         </>
       ) : null}
 
-      <LabelProjector anchors={anchors} labels={labels} />
+      {!interior && <LabelProjector anchors={anchors} labels={labels} />}
       <TooltipProjector unit={activeHoverUnit} box={activeHoverBox} onProject={onTooltip} />
       {interior && insideBox ? (
         <Suspense fallback={null}>
@@ -1549,6 +1623,7 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
             gl={{ outputColorSpace: THREE.SRGBColorSpace }}
             shadows={{ type: THREE.PCFShadowMap, autoUpdate: false }}
             frameloop="demand"
+            events={buildingEvents}
             onCreated={({ gl }) => setDetailed(supportsDetail(gl))}
             performance={{ debounce: 450 }}
             dpr={detailed === false ? 1 : [1, 1.5]}
