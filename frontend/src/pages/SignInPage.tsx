@@ -9,9 +9,9 @@ import { PERSONAS, usePersona } from '@/lib/persona'
 
 const legend = [
   ['SPA Signed', 'bg-v2-signed-bg'],
-  ['With Bank', 'bg-v2-info-bg'],
-  ['Watch', 'bg-v2-warning-bg'],
-  ['At Risk', 'bg-v2-danger-bg'],
+  ['With Bank', 'bg-v2-info-fg dark:bg-v2-data-lavender'],
+  ['Watch', 'bg-v2-warning-fg'],
+  ['At Risk', 'bg-v2-danger-fg'],
   ['Booked', 'border border-v2-strong bg-v2-surface']
 ]
 

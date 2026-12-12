@@ -1,13 +1,14 @@
 # Connections runbook
 
-How a Manager connects Mortar to a Slack channel and to an AI agent from Settings, how each AI app uses the agent key, and what to do when a connection fails. Read the plain steps first. The client sections after them are for the person who sets up the AI app.
+How a Manager connects Mortar to a Slack channel, the Slack assistant and an AI agent from Settings, how each AI app uses the agent key, and what to do when a connection fails. Read the plain steps first. The client sections after them are for the person who sets up the AI app.
 
-Never paste the agent key or the Slack address into chat, an issue, a screenshot, a commit or a log. This page uses `<your-mortar-key>`, `<your-mortar-address>` and `<your-slack-address>` in their place.
+Never paste the agent key, the Slack address, the Slack signing secret or the bot token into chat, an issue, a screenshot, a commit or a log. This page uses `<your-mortar-key>`, `<your-mortar-address>` and `<your-slack-address>` in their place.
 
 Contents:
 
 1.  [What each connection does](#what-each-connection-does)
 1.  [Set up the Slack channel](#set-up-the-slack-channel)
+1.  [Set up the Slack assistant](#set-up-the-slack-assistant)
 1.  [Create the agent key](#create-the-agent-key)
 1.  [Connect an AI app](#connect-an-ai-app)
     1.  [Claude Code](#claude-code)
@@ -19,21 +20,22 @@ Contents:
 1.  [Test the connection](#test-the-connection)
 1.  [Troubleshooting](#troubleshooting)
 1.  [Mortar in Slack](#mortar-in-slack)
-    1.  [What works today](#what-works-today)
+    1.  [What Mortar does in Slack](#what-mortar-does-in-slack)
     1.  [Claude Tag](#claude-tag)
     1.  [Hermes Agent in Slack](#hermes-agent-in-slack)
     1.  [What does not work](#what-does-not-work)
 
 ## What each connection does
 
-Both connections sit on the Connections card in Settings. Only a Manager can change them. Every signed-in person can see their status.
+The three connections sit on the Connections card in Settings. Only a Manager can change them. Every signed-in person can see their status.
 
-| Card                 | What it does                                                                                                  | What it never does                        |
-| -------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| Team Channel (Slack) | Posts the weekly summary to one Slack channel when a Manager chooses Send Weekly Summary on the Forecast page | Read Slack, or answer a question in Slack |
-| AI Agent (MCP)       | Lets an AI app read Mortar through five read-only tools, as one profile you choose                            | Change a booking, a task or a status      |
+| Card                 | What it does                                                                                                                                            | What it never does                                  |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Team Channel (Slack) | Posts the weekly summary to one Slack channel when a Manager chooses Send Weekly Summary on the Forecast page                                           | Read Slack, or answer a question in Slack           |
+| Slack Assistant      | Answers questions in Slack from Mortar's data, as one profile you choose, when someone mentions `@Mortar`, sends it a direct message or types `/mortar` | Change a booking, or answer as the person who asked |
+| AI Agent (MCP)       | Lets an AI app read Mortar through five read-only tools, as one profile you choose                                                                      | Change a booking, a task or a status                |
 
-If the server environment sets a connection, the card says "Set by the server". The buttons that change it are off, and the server answers 409 if a change reaches it. The variables are `MORTAR_CHANNEL_WEBHOOK_URL` for Slack and `MORTAR_MCP_TOKEN` for the agent key. Ask whoever runs the server to change them. The variables are listed in [environments.md](/docs/operations/environments.md).
+If the server environment sets a connection, the card says "Set by the server". The buttons that change it are off, and the server answers 409 if a change reaches it. The variables are `MORTAR_CHANNEL_WEBHOOK_URL` for the channel, `SLACK_SIGNING_SECRET` and `SLACK_BOT_TOKEN` for the assistant, and `MORTAR_MCP_TOKEN` for the agent key. Ask whoever runs the server to change them. The variables are listed in [environments.md](/docs/operations/environments.md).
 
 ## Set up the Slack channel
 
@@ -50,6 +52,61 @@ You need the Manager profile and a Slack account that can add an app to the chan
 Mortar accepts only addresses on `hooks.slack.com`. Any other address gets "Paste the full Slack address that starts with https://hooks.slack.com/". The server never shows the saved address again, only its last four characters.
 
 To stop the posts, choose Turn Off and confirm. To use another channel, make a new address in Slack and save it over the old one.
+
+## Set up the Slack assistant
+
+The Slack assistant answers questions in Slack from Mortar's data. People mention `@Mortar` in a channel, send it a direct message, or type `/mortar` and a question. It uses Ask Mortar AI's read-only tools, so it never changes a booking.
+
+Everyone in your Slack workspace sees what the chosen profile sees. There is one profile for the whole workspace, not one per person. Choose it with that in mind.
+
+You need the Manager profile in Mortar and a Slack account that can install apps in your workspace. The Mortar address must be public, because Slack sends each question to it. The live demo is public; a local run is not.
+
+1.  In Mortar, open Settings, then Connections. Find the Slack Assistant card.
+1.  Choose Copy Manifest. The manifest already holds your Mortar address.
+1.  Open [Slack's app page](https://api.slack.com/apps?new_app=1). Choose Create New App, then From a manifest. Pick your workspace, paste the manifest and create the app. Slack may say the Request URL is not verified yet. That is expected until step 5.
+1.  Choose Install to Workspace and allow it.
+1.  Copy two values from Slack:
+    - Basic Information, then App Credentials: the Signing Secret.
+    - OAuth and Permissions: the Bot User OAuth Token. It starts with `xoxb-`.
+1.  Paste both into the card. Under Answers As, choose the profile. Choose Save. The card shows On.
+1.  Choose Test Connection. The card names your workspace and the bot.
+1.  Back in Slack, open Event Subscriptions. Choose Retry next to the Request URL until it shows Verified, then save.
+1.  In a channel, type `/invite @Mortar`. Then write `@Mortar which bookings are stalled over 10 days?`
+
+Each answer goes in a thread and ends with "From Mortar data, answered as" the profile name. IC and phone numbers are hidden. Slack questions share Ask Mortar AI's daily allowance.
+
+To stop it, choose Turn Off on the card and confirm. Mortar then refuses Slack's requests. To change the profile, paste both values again with the new profile and choose Save. If the server environment sets `SLACK_SIGNING_SECRET` and `SLACK_BOT_TOKEN`, the card says "Set by the server".
+
+The manifest, for reference. Replace `<your-mortar-address>`:
+
+```json
+{
+  "display_information": { "name": "Mortar", "description": "Ask Mortar about bookings" },
+  "features": {
+    "app_home": { "messages_tab_enabled": true, "messages_tab_read_only_enabled": false },
+    "bot_user": { "display_name": "Mortar", "always_online": true },
+    "slash_commands": [
+      {
+        "command": "/mortar",
+        "url": "<your-mortar-address>/api/slack/events",
+        "description": "Ask Mortar a question",
+        "usage_hint": "Which bookings are stalled over 10 days?",
+        "should_escape": false
+      }
+    ]
+  },
+  "oauth_config": { "scopes": { "bot": ["app_mentions:read", "im:history", "chat:write", "commands"] } },
+  "settings": {
+    "event_subscriptions": {
+      "request_url": "<your-mortar-address>/api/slack/events",
+      "bot_events": ["app_mention", "message.im"]
+    },
+    "org_deploy_enabled": false,
+    "socket_mode_enabled": false,
+    "token_rotation_enabled": false
+  }
+}
+```
 
 ## Create the agent key
 
@@ -218,30 +275,35 @@ If the app shows no tools, choose Test Connection on the card first. It checks t
 
 ## Troubleshooting
 
-| Sign                                                                                | Cause                                                                            | Fix                                                                                                             |
-| ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| AI app says 401, or the body is `{"error":"unauthorized"}`                          | The key is wrong, or someone replaced it. The header may also lack `Bearer `.    | Copy the key again from your password manager. If it is gone or old, replace the key and update every app.      |
-| AI app says 404, or `no route POST /api/mcp`                                        | The connection is off, or the address is wrong.                                  | Open the AI Agent (MCP) card. If it says Off, choose Create Connection. Check the address ends in `/api/mcp`.   |
-| Settings answers 409 "set by the server environment"                                | The server environment sets the connection, and it wins over Settings.           | Ask whoever runs the server to change `MORTAR_MCP_TOKEN` or `MORTAR_CHANNEL_WEBHOOK_URL`.                       |
-| 429 "Too Many Questions At Once. Wait A Moment And Try Again."                      | One address sent over 60 requests in a minute, or over 8 tool calls in a minute. | Wait one minute. Ask fewer questions at once.                                                                   |
-| 429 "Mortar AI has answered its daily allowance."                                   | The server reached 300 tool calls in a day.                                      | Try again tomorrow.                                                                                             |
-| Settings answers 429 "Too many changes"                                             | One Manager made over 10 changes in 10 minutes from one address.                 | Wait a few minutes. The Slack test also waits 10 seconds between tests.                                         |
-| Settings answers 403 "manager profile required"                                     | The signed-in profile is not a Manager.                                          | Switch to the Manager profile in the header.                                                                    |
-| 403 "origin not allowed"                                                            | A web page on another site sent the call.                                        | Use a desktop or command-line client, not a web page.                                                           |
-| Slack card says Needs Attention                                                     | The last test or weekly post failed.                                             | Choose Send Test Message. If it fails, make a new address in Slack and save it. A good post clears the warning. |
-| Slack says "Paste the full Slack address that starts with https://hooks.slack.com/" | The address is not a `hooks.slack.com` address.                                  | Copy the address again from Slack's Incoming Webhooks page.                                                     |
-| Key lost                                                                            | Mortar cannot show a key again.                                                  | Choose Replace Key. Save the new key. Update every app.                                                         |
-| Key replaced                                                                        | The old key stopped at once.                                                     | Update every AI app with the new key. Until then each one gets 401.                                             |
+| Sign                                                                                | Cause                                                                                              | Fix                                                                                                                   |
+| ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| AI app says 401, or the body is `{"error":"unauthorized"}`                          | The key is wrong, or someone replaced it. The header may also lack `Bearer `.                      | Copy the key again from your password manager. If it is gone or old, replace the key and update every app.            |
+| AI app says 404, or `no route POST /api/mcp`                                        | The connection is off, or the address is wrong.                                                    | Open the AI Agent (MCP) card. If it says Off, choose Create Connection. Check the address ends in `/api/mcp`.         |
+| Settings answers 409 "set by the server environment"                                | The server environment sets the connection, and it wins over Settings.                             | Ask whoever runs the server to change `MORTAR_MCP_TOKEN` or `MORTAR_CHANNEL_WEBHOOK_URL`.                             |
+| 429 "Too Many Questions At Once. Wait A Moment And Try Again."                      | One address sent over 60 requests in a minute, or over 8 tool calls in a minute.                   | Wait one minute. Ask fewer questions at once.                                                                         |
+| 429 "Mortar AI has answered its daily allowance."                                   | The server reached 300 tool calls in a day.                                                        | Try again tomorrow.                                                                                                   |
+| Settings answers 429 "Too many changes"                                             | One Manager made over 10 changes in 10 minutes from one address.                                   | Wait a few minutes. The Slack test also waits 10 seconds between tests.                                               |
+| Settings answers 403 "manager profile required"                                     | The signed-in profile is not a Manager.                                                            | Switch to the Manager profile in the header.                                                                          |
+| 403 "origin not allowed"                                                            | A web page on another site sent the call.                                                          | Use a desktop or command-line client, not a web page.                                                                 |
+| Slack card says Needs Attention                                                     | The last test or weekly post failed.                                                               | Choose Send Test Message. If it fails, make a new address in Slack and save it. A good post clears the warning.       |
+| Slack says "Paste the full Slack address that starts with https://hooks.slack.com/" | The address is not a `hooks.slack.com` address.                                                    | Copy the address again from Slack's Incoming Webhooks page.                                                           |
+| Key lost                                                                            | Mortar cannot show a key again.                                                                    | Choose Replace Key. Save the new key. Update every app.                                                               |
+| Key replaced                                                                        | The old key stopped at once.                                                                       | Update every AI app with the new key. Until then each one gets 401.                                                   |
+| Slack says the Request URL did not respond or failed                                | The secret is not saved yet, the Slack Assistant card is off, or the Mortar address is not public. | Save both values on the card first, then choose Retry in Event Subscriptions. A local run cannot be reached by Slack. |
+| `@Mortar` gives no answer                                                           | The app is not in the channel, or Event Subscriptions is not verified.                             | Type `/invite @Mortar` in the channel. Check that Event Subscriptions shows Verified.                                 |
+| Slack Assistant test says "Slack did not accept the bot token."                     | The token is wrong, or the app was removed from the workspace.                                     | Copy the Bot User OAuth Token again from OAuth and Permissions and save it with the signing secret.                   |
+| Slack answers "Mortar is busy. Try again in a minute."                              | Over 8 questions in a minute from the workspace, or Ask Mortar AI's daily allowance is used up.    | Wait a minute, or try again tomorrow.                                                                                 |
+| Slack answers "Mortar could not answer right now."                                  | Ask Mortar AI is not set up on the server, or the answer failed.                                   | Check `/api/health`: `assistant` must be true. Ask again.                                                             |
 
-If a request fails in a way this table does not cover, check `/api/health`. Its `mcp` and `channelSummary` fields say whether each connection is on. The incident steps are in [incident-runbook.md](/docs/operations/incident-runbook.md).
+If a request fails in a way this table does not cover, check `/api/health`. Its `mcp`, `channelSummary` and `slackAssistant` fields say whether each connection is on. The incident steps are in [incident-runbook.md](/docs/operations/incident-runbook.md).
 
 ## Mortar in Slack
 
-### What works today
+### What Mortar does in Slack
 
-Mortar talks to Slack in one direction. It posts the weekly summary to one channel through an incoming webhook. The summary holds the 30-day SPA rate, the booked value, the expected value, and the new stalls of the past week. A person must choose Send Weekly Summary on the Forecast page. Mortar does not read Slack, answer a question in Slack, or run on a schedule.
+Mortar works with Slack in two ways. The Team Channel posts the weekly summary to one channel when a Manager chooses Send Weekly Summary on the Forecast page. The [Slack assistant](#set-up-the-slack-assistant) answers questions in Slack as one profile. Mortar never posts on a schedule.
 
-A Mortar AI that answers in Slack is a different setup. Mortar offers the read-only door, and an AI app that lives in Slack calls it. Two such apps accept a fixed bearer header on a remote MCP server. Whoever asks in the channel sees the answer, so choose the profile with that in mind.
+Another option is an AI app that lives in Slack and calls the agent key's read-only door. Two such apps accept a fixed bearer header on a remote MCP server. Their answers come from that app's own model. Whoever asks in the channel sees the answer, so choose the profile with that in mind.
 
 ### Claude Tag
 
