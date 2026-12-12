@@ -92,7 +92,7 @@ export function TeamPage() {
               </p>
             </div>
 
-            <div className={cn(CARD, 'p-4 sm:p-6')}>
+            <div className={cn(CARD, 'p-4 sm:p-6')} data-tour="team-person">
               <Table className="min-w-[820px]" aria-label="Bookings each person follows up">
                 <TableHeader>
                   <TableRow>
@@ -120,7 +120,6 @@ export function TeamPage() {
                             <ProfileAvatar desk={desk} size={36} />
                             <span className="flex min-w-0 flex-col items-start gap-1">
                               <Link
-                                data-tour={row === team.rows[0] ? 'team-person' : undefined}
                                 to={to}
                                 onClick={(e) => e.stopPropagation()}
                                 className="truncate rounded-v2-xs font-medium text-v2-text underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-v2-focus"
