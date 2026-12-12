@@ -32,12 +32,19 @@ const r3fState = vi.hoisted(() => ({
       addEventListener: ReturnType<typeof vi.fn>
       removeEventListener: ReturnType<typeof vi.fn>
     }
-    gl: { domElement: HTMLCanvasElement; compileAsync: () => Promise<void> }
+    scene: THREE.Scene
+    gl: {
+      domElement: HTMLCanvasElement
+      render: ReturnType<typeof vi.fn>
+      autoClear: boolean
+      shadowMap: { needsUpdate: boolean }
+    }
     invalidate: ReturnType<typeof vi.fn>
     get: () => unknown
   }
 }))
 
+const useFrameMock = vi.hoisted(() => vi.fn())
 const gltfFail = vi.hoisted(() => new Set<string>())
 
 const layoutMock = vi.hoisted(() => ({
@@ -48,8 +55,9 @@ vi.mock('@react-three/fiber', async () => {
   const React = await import('react')
   return {
     Canvas: ({ children }: { children?: React.ReactNode }) => <div data-testid="r3f-canvas">{children}</div>,
+    createPortal: (children: React.ReactNode) => children,
     useThree: (selector: (s: typeof r3fState.state) => unknown) => selector(r3fState.state),
-    useFrame: () => {}
+    useFrame: useFrameMock
   }
 })
 
@@ -79,6 +87,8 @@ vi.mock('@/lib/renovation', () => ({
 }))
 
 import { Framing, SalesChartBuilding, WheelZoom } from '../SalesChartBuilding'
+import { BuildingMaterial, BuildingMaterials } from '../materials'
+import { DetailBudget, supportsDetail } from '../WorldEnvironment'
 import UnitInterior, { InteriorChrome, Rig } from '../interior/InteriorScene'
 import { entryViewpoint, viewpoints } from '../interior/geometry'
 import type { TowerCam } from '../interior/types'
@@ -104,11 +114,14 @@ const controls = {
   removeEventListener: vi.fn()
 }
 const invalidate = vi.fn()
+const getParameter = vi.fn(() => 'GPU')
+const getContext = () => ({ getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 37446 }), getParameter })
 Object.assign(r3fState.state, {
   size: { width: 800, height: 600 },
   camera,
   controls,
-  gl: { domElement, compileAsync: async () => {} },
+  scene: new THREE.Scene(),
+  gl: { domElement, getContext, render: vi.fn(), autoClear: true, shadowMap: { needsUpdate: false } },
   invalidate,
   get: () => r3fState.state
 })
@@ -194,6 +207,11 @@ const PLAN: PlanJson = {
   warnings: []
 }
 
+function drawRoom() {
+  const pass = useFrameMock.mock.calls.findLast(([, priority]) => priority === 1)
+  act(() => pass![0](r3fState.state))
+}
+
 function makeFrame() {
   const s = 0.001
   return {
@@ -227,6 +245,93 @@ function stubMatchMedia(opts: { lg?: boolean; reduced?: boolean; coarse?: boolea
     else Reflect.deleteProperty(window, 'matchMedia')
   }
 }
+
+describe('Building materials', () => {
+  it('drops a slow hardware renderer for the session without counting demand idle time', () => {
+    const restore = stubMatchMedia({ coarse: false })
+    const renderer = r3fState.state.gl as unknown as THREE.WebGLRenderer
+    const onSlow = vi.fn()
+    const clock = vi.spyOn(performance, 'now')
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1)
+    try {
+      expect(supportsDetail(renderer)).toBe(true)
+      const sample = (ms: number) => {
+        clock.mockReturnValueOnce(10000).mockReturnValueOnce(10000 + ms)
+        useFrameMock.mock.lastCall![0]()
+        raf.mock.lastCall![0](10000 + ms)
+      }
+      const first = render(<DetailBudget onSlow={onSlow} />)
+      for (let index = 0; index < 40; index++) sample(index < 5 ? 200 : 16)
+      expect(onSlow).not.toHaveBeenCalled()
+      first.unmount()
+      render(<DetailBudget onSlow={onSlow} />)
+      for (let index = 0; index < 39; index++) sample(50)
+      expect(onSlow).not.toHaveBeenCalled()
+      sample(50)
+      expect(onSlow).toHaveBeenCalledOnce()
+      expect(supportsDetail(renderer)).toBe(false)
+    } finally {
+      sessionStorage.removeItem('mortar.salesChart.lowDetail')
+      clock.mockRestore()
+      raf.mockRestore()
+      restore()
+    }
+  })
+
+  const sample = (
+    <BuildingMaterials>
+      <BuildingMaterial surface="unit" />
+      <BuildingMaterial surface="structure" />
+    </BuildingMaterials>
+  )
+  const draw = (environment: THREE.Texture | null) =>
+    act(() => useFrameMock.mock.lastCall![0]({ scene: { environment } }))
+
+  it.each([
+    { coarse: true, renderer: 'GPU' },
+    { coarse: false, renderer: 'ANGLE (SwiftShader)' },
+    { coarse: false, renderer: 'llvmpipe (LLVM)' }
+  ])('keeps flat materials without loading maps on $renderer, coarse: $coarse', ({ coarse, renderer }) => {
+    const restore = stubMatchMedia({ coarse })
+    getParameter.mockReturnValueOnce(renderer)
+    const load = vi.spyOn(THREE.TextureLoader.prototype, 'load')
+    try {
+      const { container } = render(sample)
+      draw(new THREE.Texture())
+      expect(load).not.toHaveBeenCalled()
+      expect(container.querySelectorAll('meshLambertMaterial')).toHaveLength(2)
+      expect(container.querySelector('meshStandardMaterial')).toBeNull()
+    } finally {
+      getParameter.mockReset()
+      load.mockRestore()
+      restore()
+    }
+  })
+
+  it('swaps after the last map, redraws and falls back when the environment goes away', () => {
+    const restore = stubMatchMedia({ coarse: false })
+    const load = vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation(() => new THREE.Texture())
+    try {
+      const { container } = render(sample)
+      expect(load).not.toHaveBeenCalled()
+      draw(new THREE.Texture())
+      expect(load).toHaveBeenCalledTimes(3)
+      const finish = (index: number) => act(() => load.mock.calls[index]![1]!(new THREE.Texture()))
+      finish(0)
+      finish(1)
+      expect(container.querySelectorAll('meshLambertMaterial')).toHaveLength(2)
+      invalidate.mockClear()
+      finish(2)
+      expect(invalidate).toHaveBeenCalled()
+      expect(container.querySelectorAll('meshStandardMaterial')).toHaveLength(2)
+      draw(null)
+      expect(container.querySelectorAll('meshLambertMaterial')).toHaveLength(2)
+    } finally {
+      load.mockRestore()
+      restore()
+    }
+  })
+})
 
 describe('SalesChartBuilding camera and HUD fixes', () => {
   beforeEach(() => {
@@ -574,7 +679,17 @@ describe('SalesChartBuilding camera and HUD fixes', () => {
           towerCam={{ current: null }}
         />
       )
+      const { gl, scene } = r3fState.state
+      gl.render.mockClear()
       const { rerender } = render(unit)
+      expect(onReady).not.toHaveBeenCalled()
+      drawRoom()
+      expect(gl.render).toHaveBeenNthCalledWith(1, scene, camera)
+      expect(gl.render.mock.calls[1]![0]).not.toBe(scene)
+      expect(gl.autoClear).toBe(true)
+      expect(THREE.PMREMGenerator.prototype.fromScene).not.toHaveBeenCalled()
+      expect(onReady).not.toHaveBeenCalled()
+      drawRoom()
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 100))
       })
@@ -629,6 +744,7 @@ describe('SalesChartBuilding camera and HUD fixes', () => {
         />
       )
       const { rerender } = render(unit)
+      drawRoom()
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 200))
       })

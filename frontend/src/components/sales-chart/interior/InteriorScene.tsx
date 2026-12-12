@@ -6,9 +6,7 @@
 import {
   Component,
   Suspense,
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -19,8 +17,7 @@ import {
 } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { ContactShadows, useGLTF, useTexture } from '@react-three/drei'
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import { useFrame, useThree } from '@react-three/fiber'
+import { createPortal, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { placeFurniture, type PlanJson, type Wall } from '@mortar/core'
 import type { RenovationPackage } from '@mortar/core/cad'
@@ -29,6 +26,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Button } from '@/components/ui/button'
 import { BUILDING_OVERLAY_GLASS } from '@/components/sales-chart/ViewControls'
 import { cn } from '@/lib/utils'
+import { useRefreshShadows } from '../WorldEnvironment'
+import { useBuildingProbe } from '../materials'
 import type { Tier } from './tier'
 import type { TowerCam } from './types'
 import {
@@ -75,7 +74,7 @@ export interface UnitInteriorProps {
   finishId: string
   mode: 'bare' | 'renovated'
   tier: Tier
-  /** Called once the room's assets are in, its shaders are compiled and its first frame is drawn; the fly-in starts then. */
+  roomLight?: { sky: string; ground: string }
   onReady?: () => void
   /** Called when the fly-in has finished and the camera has landed inside the unit. */
   onEntered?: () => void
@@ -94,8 +93,6 @@ export interface UnitInteriorProps {
 const fovInside = (aspect: number) =>
   Math.min(80, Math.max(50, (2 * Math.atan(Math.tan((47 * Math.PI) / 180) / aspect) * 180) / Math.PI))
 const FADE = 0.06
-/** The longest the walk-in waits for the room's assets before it flies in anyway. */
-const READY_CAP_MS = 6000
 /** The tower's slab top sits at the floor line; the interior stands this far (mm) above it so the two never z-fight. */
 const SLAB_LIFT = 25
 const WET = new Set(['BATH', 'KITCHEN', 'YARD', 'BALCONY'])
@@ -117,7 +114,7 @@ function loadManifest(): Promise<Manifest> {
 
 /**
  * Fetches and decodes the interior's finishes while the page is idle, so a first walk-in does not wait on the
- * network or on image decoding. Furniture (about 4 MB) loads only when a room needs it, under the walk-in cover.
+ * network or on image decoding. Furniture (about 4 MB) loads only when a room needs it.
  * The phone tier warms only the bare finish.
  */
 export function prewarmInterior(tier: Tier) {
@@ -213,9 +210,6 @@ type Tex = {
   wetN?: THREE.Texture
 }
 
-const EnvCtx = createContext<THREE.Texture | null>(null)
-
-/** A standard material for a finish; maps left out when the texture is missing (flat fallback). */
 function finishMat(
   color: string,
   rough: number,
@@ -224,15 +218,10 @@ function finishMat(
   normalMap?: THREE.Texture,
   envIntensity = 0.55
 ) {
-  const m = new THREE.MeshStandardMaterial({
-    color: map ? '#ffffff' : color,
-    roughness: rough,
-    envMap: env,
-    envMapIntensity: envIntensity
-  })
-  if (map) m.map = map
-  if (normalMap) m.normalMap = normalMap
-  return m
+  const finish = { color: map ? '#ffffff' : color, map: map ?? null, normalMap: normalMap ?? null }
+  return env
+    ? new THREE.MeshStandardMaterial({ ...finish, roughness: rough, envMap: env, envMapIntensity: envIntensity })
+    : new THREE.MeshLambertMaterial(finish)
 }
 
 function Walls({
@@ -248,7 +237,7 @@ function Walls({
   tier: Tier
   sky: THREE.Texture
 }) {
-  const env = useContext(EnvCtx)
+  const env = useBuildingProbe()
   // One material per wall so each fades alone.
   const wallMat = useMemo(
     () => plan.walls.map(() => finishMat(FLAT.wall, 0.92, env, undefined, tex?.wallN, 0.4)),
@@ -274,7 +263,7 @@ function fadeWall(a: {
   n: { x: number; y: number }
   exterior: boolean
   bounds: PlanJson['bounds']
-  mat: THREE.MeshStandardMaterial
+  mat: THREE.Material
   glassMat: THREE.MeshStandardMaterial
   sky: THREE.Object3D | null
 }): boolean {
@@ -307,7 +296,7 @@ function WallMesh({
 }: {
   wall: Wall
   plan: PlanJson
-  mat: THREE.MeshStandardMaterial
+  mat: THREE.Material
   tile: number
   tier: Tier
   sky: THREE.Texture
@@ -422,7 +411,7 @@ function WallMesh({
 }
 
 function Floors({ plan, tex, tile, tier }: { plan: PlanJson; tex: Tex | null; tile: number; tier: Tier }) {
-  const env = useContext(EnvCtx)
+  const env = useBuildingProbe()
   const parts = useMemo(
     () =>
       plan.rooms.map((r) => ({
@@ -471,17 +460,14 @@ function Textured({
   finish,
   tier,
   prefix,
-  sky,
-  onShown
+  sky
 }: {
   plan: PlanJson
   finish: Finish
   tier: Tier
   prefix: string
   sky: THREE.Texture
-  onShown: () => void
 }) {
-  useEffect(() => onShown(), [onShown])
   const url = (f: string) => `/interior/${prefix}${f}`
   const urls = {
     floor: url(finish.floor),
@@ -539,7 +525,7 @@ function Furn({
   onLoaded: (url: string, root: THREE.Object3D) => void
 }) {
   const gltf = useGLTF(url)
-  const env = useContext(EnvCtx)
+  const env = useBuildingProbe()
   // Each instance owns its materials (clones), so freeing one never breaks a sibling that shares the model.
   const { scene, owned } = useMemo(() => {
     const s = gltf.scene.clone(true)
@@ -693,11 +679,10 @@ export function Rig({
       end()
       return
     }
-    // Each frame advances at most 1/30 s, so a stalled frame slows the flight instead of skipping part of it.
     let last = performance.now()
     let t = 0
     const step = (now: number) => {
-      t += Math.min(now - last, 1000 / 30)
+      t += THREE.MathUtils.clamp(now - last, 0, 100)
       last = now
       const k = Math.min(1, t / ms)
       apply(k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2)
@@ -869,7 +854,7 @@ function Lights({
   center: [number, number, number]
 }) {
   const target = useMemo(() => new THREE.Object3D(), [])
-  useEffect(() => {
+  useLayoutEffect(() => {
     target.position.set(...center)
     target.updateMatrixWorld()
   }, [target, center])
@@ -899,7 +884,7 @@ function Lights({
           intensity={0.6}
           color="#fff1d8"
           castShadow
-          shadow-mapSize={[2048, 2048]}
+          shadow-mapSize={[1024, 1024]}
           shadow-bias={-0.0004}
         >
           <orthographicCamera attach="shadow-camera" args={[-span, span, span, -span, 0.1, span * 5]} />
@@ -907,6 +892,32 @@ function Lights({
       ) : null}
     </>
   )
+}
+
+function RoomPass({ onDrawn, children }: { onDrawn: () => void; children: ReactNode }) {
+  const [room] = useState(() => new THREE.Scene())
+  const notified = useRef(false)
+  const pending = useRef(0)
+  useEffect(() => () => cancelAnimationFrame(pending.current), [])
+  useFrame(({ gl, scene, camera }) => {
+    const dirty = gl.shadowMap.needsUpdate
+    gl.render(scene, camera)
+    const clear = gl.autoClear
+    const worldDirty = gl.shadowMap.needsUpdate
+    try {
+      gl.autoClear = false
+      gl.shadowMap.needsUpdate = dirty
+      gl.render(room, camera)
+    } finally {
+      gl.autoClear = clear
+      gl.shadowMap.needsUpdate = worldDirty
+    }
+    if (!notified.current) {
+      notified.current = true
+      pending.current = requestAnimationFrame(onDrawn)
+    }
+  }, 1)
+  return createPortal(children, room)
 }
 
 export default function UnitInterior(props: UnitInteriorProps) {
@@ -919,21 +930,15 @@ export default function UnitInterior(props: UnitInteriorProps) {
   const frame = useFrameOf(plan, place)
   const vps = useMemo(() => viewpoints(plan), [plan])
   const sky = useSky()
-  const invalidate = useThree((s) => s.invalidate)
   // Furniture models loaded for the current pack, so the phone's baked shadow is redone once they are all in.
   const [loaded, setLoaded] = useState({ key: '', n: 0 })
   const models = useRef(new Map<string, THREE.Object3D>())
-  const gl = useThree((st) => st.gl)
-  // Image-based light for the interior's own materials only: a scene-wide environment would wash out the tower.
-  const env = useMemo(() => {
-    const pmrem = new THREE.PMREMGenerator(gl)
-    const room = new RoomEnvironment()
-    const texture = pmrem.fromScene(room, 0.04).texture
-    room.dispose()
-    pmrem.dispose()
-    return texture
-  }, [gl])
-  useUnmount(() => env.dispose())
+  const env = useBuildingProbe()
+  const [ready, setReady] = useState(false)
+  const drawn = () => {
+    setReady(true)
+    props.onReady?.()
+  }
 
   const bare = mode === 'bare'
   const pack = manifest?.packs[bare ? 'bare' : props.packId] ?? manifest?.packs.bare
@@ -960,45 +965,9 @@ export default function UnitInterior(props: UnitInteriorProps) {
   )
   const setKey = `${mode}:${props.packId}`
   const settled = loaded.key === setKey && loaded.n >= placed.length
-  useEffect(() => invalidate(), [invalidate, placed, finish, loaded])
+  const refreshShadows = useRefreshShadows()
+  useLayoutEffect(refreshShadows, [refreshShadows, placed, finish, loaded])
 
-  // Ready for the walk-in once the finish and the furniture are in (loaded or failed to their fallback), or after
-  // READY_CAP_MS at the latest. The shaders are compiled before the first frame so it holds the thread only once.
-  const [texDone, setTexDone] = useState(false)
-  const texShown = useCallback(() => setTexDone(true), [])
-  const assetsIn = (failed || (!!manifest && (texDone || !finish))) && (placed.length === 0 || settled)
-  const [capped, setCapped] = useState(false)
-  useEffect(() => {
-    const id = window.setTimeout(() => setCapped(true), READY_CAP_MS)
-    return () => window.clearTimeout(id)
-  }, [])
-  const [ready, setReady] = useState(false)
-  const scene = useThree((st) => st.scene)
-  const camera = useThree((st) => st.camera)
-  const onReady = useRef(props.onReady)
-  useEffect(() => {
-    onReady.current = props.onReady
-  })
-  const mounted = useRef(true)
-  useEffect(() => {
-    mounted.current = true
-    return () => {
-      mounted.current = false
-    }
-  }, [])
-  const compiling = useRef(false)
-  useEffect(() => {
-    if (ready || compiling.current || !(assetsIn || capped)) return
-    compiling.current = true
-    const done = () => {
-      if (!mounted.current) return
-      setReady(true)
-      invalidate()
-      // After the frame that draws the room, so the cover lifts onto a drawn room.
-      requestAnimationFrame(() => requestAnimationFrame(() => mounted.current && onReady.current?.()))
-    }
-    gl.compileAsync(scene, camera).then(done, done)
-  }, [ready, assetsIn, capped, gl, scene, camera, invalidate])
   // Once the viewer really leaves: free every model this visit loaded and forget it.
   useUnmount(() => {
     for (const [url, root] of models.current) {
@@ -1021,7 +990,10 @@ export default function UnitInterior(props: UnitInteriorProps) {
         onEntered={props.onEntered}
         onExit={props.onExit}
       />
-      <EnvCtx.Provider value={env}>
+      <RoomPass onDrawn={drawn}>
+        {props.roomLight && (
+          <hemisphereLight args={[props.roomLight.sky, props.roomLight.ground, (env ? 0.92 : 1.08) * Math.PI]} />
+        )}
         <Lights tier={tier} frame={frame} plan={plan} center={place.center} />
         <group position={place.center} rotation-y={place.back ? Math.PI : 0}>
           {tier === 'phone' ? (
@@ -1036,21 +1008,12 @@ export default function UnitInterior(props: UnitInteriorProps) {
             />
           ) : null}
           <group scale={frame.s} position={[-frame.c.x * frame.s, SLAB_LIFT * frame.s, frame.c.y * frame.s]}>
-            {failed || !finish ? (
+            {!ready || failed || !finish ? (
               flatShell
             ) : (
-              <Guard
-                key={`${props.finishId}:${mode}`}
-                fallback={
-                  <>
-                    {flatShell}
-                    <Mounted onMount={texShown} />
-                  </>
-                }
-              >
+              <Guard key={`${props.finishId}:${mode}`} fallback={flatShell}>
                 <Suspense fallback={flatShell}>
                   <Textured
-                    onShown={texShown}
                     key={`${props.finishId}:${mode}`}
                     plan={plan}
                     finish={finish}
@@ -1061,7 +1024,7 @@ export default function UnitInterior(props: UnitInteriorProps) {
                 </Suspense>
               </Guard>
             )}
-            {pack
+            {ready && pack
               ? placed.map((p, i) => {
                   const item = pack.items[p.slot]
                   if (!item) return null
@@ -1088,7 +1051,7 @@ export default function UnitInterior(props: UnitInteriorProps) {
               : null}
           </group>
         </group>
-      </EnvCtx.Provider>
+      </RoomPass>
     </>
   )
 }

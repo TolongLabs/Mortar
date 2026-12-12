@@ -30,6 +30,8 @@ import type { ChartUnit } from '@mortar/core'
 import { cn } from '@/lib/utils'
 import { modelKey, towerModel, type Box, type TowerModel, type Vec3 } from './towerModel'
 import { sceneColors, type SceneColors } from './sceneColors'
+import { DetailBudget, supportsDetail, useRefreshShadows, WorldEnvironment } from './WorldEnvironment'
+import { BuildingMaterial, BuildingMaterials } from './materials'
 import { siteModel, type SiteMaterial, type SiteModel } from './siteModel'
 import { Segmented, ViewControls } from './ViewControls'
 import { clampToBounds } from './panClamp'
@@ -105,10 +107,11 @@ function isWideViewport(): boolean {
 }
 
 /** The colours, re-read whenever the theme class on `<html>` changes. */
-function useSceneColors(): SceneColors {
+function useSceneColors() {
   const read = useCallback(() => {
-    const style = getComputedStyle(document.documentElement)
-    return sceneColors((name) => style.getPropertyValue(name))
+    const root = document.documentElement
+    const style = getComputedStyle(root)
+    return { colors: sceneColors((name) => style.getPropertyValue(name)), dark: root.classList.contains('dark') }
   }, [])
   const [colors, setColors] = useState(read)
   useEffect(() => {
@@ -389,8 +392,7 @@ function UnitMesh({
   onHoverIndex?: (index: number | null) => void
   onPick?: (index: number) => void
 }) {
-  const mesh = useRef<THREE.InstancedMesh>(null)
-  const material = useRef<THREE.MeshLambertMaterial>(null)
+  const mesh = useRef<THREE.InstancedMesh<THREE.BoxGeometry, THREE.Material>>(null)
   const invalidate = useThree((s) => s.invalidate)
   const boxes = useMemo(
     () =>
@@ -417,7 +419,7 @@ function UnitMesh({
     })
     if (m.instanceColor) m.instanceColor.needsUpdate = true
     // The first instance colours change the shader the material needs.
-    if (!hadColors && material.current) material.current.needsUpdate = true
+    if (!hadColors) m.material.needsUpdate = true
     invalidate()
   }, [indices, units, colors, ghost, invalidate])
 
@@ -455,8 +457,8 @@ function UnitMesh({
           : undefined
       }
     >
-      <meshLambertMaterial
-        ref={material}
+      <BuildingMaterial
+        surface="unit"
         // In the see-through pass with the ghosts, so its later render order draws it over them.
         transparent={ghost || onTop}
         opacity={ghost ? GHOST_OPACITY : 1}
@@ -495,9 +497,11 @@ function Structure({
       raycast={() => null}
     >
       {/* Keyed by mode: three bakes opacity into the shader and never recompiles it when only transparent changes. */}
-      <meshLambertMaterial
+      <BuildingMaterial
+        surface="structure"
         key={ghost ? 'glass' : 'solid'}
         color={colors.structure}
+        glassTint={ghost ? colors.available : undefined}
         transparent={ghost}
         opacity={ghost ? STRUCTURE_GHOST_OPACITY : 1}
         depthWrite={!ghost}
@@ -784,25 +788,15 @@ function ZoomBridge({
   return null
 }
 
-/** Draws again once the browser hands back a lost GPU context; on demand, nothing else would. */
-function ContextRestore() {
-  const invalidate = useThree((s) => s.invalidate)
-  const element = useThree((s) => s.gl.domElement)
-  useEffect(() => {
-    const redraw = () => invalidate()
-    element.addEventListener('webglcontextrestored', redraw)
-    return () => element.removeEventListener('webglcontextrestored', redraw)
-  }, [element, invalidate])
-  return null
-}
-
 /** A hemisphere light and one sun from the upper left front, its shadow sized to the model. */
-function Lights({ bounds, colors }: { bounds: { min: Vec3; max: Vec3 }; colors: SceneColors }) {
+function Lights({ bounds, colors, night }: { bounds: SiteModel['bounds']; colors: SceneColors; night: boolean }) {
   const { min, max } = bounds
   // The sun aims at the origin and its shadow square turns with it, so it must
   // reach the furthest top corner of the model in any direction.
   const span =
     Math.max(...[min[0], max[0]].flatMap((x) => [min[2], max[2]].map((z) => Math.hypot(x, max[1], z)))) * 1.02
+  const shadowSize = 1024
+  const invalidate = useThree((state) => state.invalidate)
   const sun = useRef<THREE.DirectionalLight>(null)
   useLayoutEffect(() => {
     const light = sun.current
@@ -815,20 +809,20 @@ function Lights({ bounds, colors }: { bounds: { min: Vec3; max: Vec3 }; colors: 
     camera.near = 1
     camera.far = span * 6
     camera.updateProjectionMatrix()
-  }, [span])
+    invalidate()
+  }, [span, invalidate])
   return (
     <>
-      {/* Intensities are in units of π, so a lit top face shows its token's own colour. */}
-      <hemisphereLight args={[colors.sky, colors.skyGround, 0.72 * Math.PI]} />
+      <hemisphereLight args={[colors.sky, colors.skyGround, (night ? 0.92 : 0.72) * Math.PI]} />
       <directionalLight
         ref={sun}
         position={[-span * 1.2, span * 2, span]}
-        intensity={0.3 * Math.PI}
+        intensity={(night ? 0.27 : 0.3) * Math.PI}
         castShadow
-        shadow-mapSize={[2048, 2048]}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.04}
-        shadow-radius={4}
+        shadow-mapSize={[shadowSize, shadowSize]}
+        shadow-bias={-0.00015}
+        shadow-normalBias={0.055}
+        shadow-radius={shadowSize / 640}
       />
     </>
   )
@@ -852,7 +846,17 @@ const SITE_COLOR: Record<SiteMaterial, keyof SceneColors> = {
 }
 
 /** One instanced mesh of `geometry` per group of boxes; it takes no clicks. */
-function ShapeMesh({ geometry, boxes, color }: { geometry: THREE.BufferGeometry; boxes: Box[]; color: string }) {
+function ShapeMesh({
+  geometry,
+  boxes,
+  color,
+  surface
+}: {
+  geometry: THREE.BufferGeometry
+  boxes: Box[]
+  color: string
+  surface?: SiteMaterial
+}) {
   const mesh = useRef<THREE.InstancedMesh>(null)
   const invalidate = useThree((st) => st.invalidate)
   useLayoutEffect(() => {
@@ -870,7 +874,7 @@ function ShapeMesh({ geometry, boxes, color }: { geometry: THREE.BufferGeometry;
       receiveShadow
       raycast={() => null}
     >
-      <meshLambertMaterial color={color} />
+      {surface ? <BuildingMaterial surface={surface} color={color} /> : <meshLambertMaterial color={color} />}
     </instancedMesh>
   )
 }
@@ -922,7 +926,13 @@ function Site({ site, colors, cube }: { site: SiteModel; colors: SceneColors; cu
   return (
     <>
       {groups.map(([material, boxes]) => (
-        <ShapeMesh key={material} geometry={cube} boxes={boxes} color={colors[SITE_COLOR[material]]} />
+        <ShapeMesh
+          key={material}
+          geometry={cube}
+          boxes={boxes}
+          surface={material}
+          color={colors[SITE_COLOR[material]]}
+        />
       ))}
       <Trees trees={site.trees} colors={colors} />
     </>
@@ -947,8 +957,10 @@ function Scene({
   resumeRef,
   pointerDown,
   pointerDownRef,
+  detailed,
   interior
 }: SalesChartBuildingProps & {
+  detailed: boolean
   interior: InteriorState | null
   model: TowerModel
   site: SiteModel
@@ -964,7 +976,8 @@ function Scene({
   onTooltip: (tooltip: HoveredTooltip | null) => void
   onFramed: () => void
 }) {
-  const colors = useSceneColors()
+  const { colors, dark } = useSceneColors()
+  const daylight = detailed && !dark
   const cube = useUnitCube()
   const unitSize = model.units.values().next().value?.size ?? ([1, 1, 1] as Vec3)
   const outline = useOutlineGeometry(unitSize, 1.04)
@@ -982,6 +995,13 @@ function Scene({
   const filtering = lit !== null
   const hovered = useRef<number | null>(null)
   const get = useThree((s) => s.get)
+  const refreshShadows = useRefreshShadows()
+  useLayoutEffect(refreshShadows, [refreshShadows, site, lit, insideIndex, detailed])
+  useEffect(() => {
+    const canvas = get().gl.domElement
+    canvas.addEventListener('webglcontextrestored', refreshShadows)
+    return () => canvas.removeEventListener('webglcontextrestored', refreshShadows)
+  }, [get, refreshShadows])
   const boundsRef = useRef(site.bounds)
   const interiorRef = useRef(interior)
   const tweeningRef = useRef(false)
@@ -1041,13 +1061,20 @@ function Scene({
   }, [get, interior, hoverIndex])
 
   return (
-    <>
-      <Lights bounds={site.bounds} colors={colors} />
+    <BuildingMaterials detailed={detailed} daylight={daylight}>
+      <Lights bounds={site.bounds} colors={colors} night={detailed && dark} />
+      <WorldEnvironment
+        colors={colors}
+        site={site}
+        detailed={detailed}
+        daylight={daylight}
+        defer={interior !== null || (selected !== null && focus === null)}
+      />
       <Site site={site} colors={colors} cube={cube} />
 
       <mesh position={model.podium.center} receiveShadow raycast={() => null}>
         <boxGeometry args={model.podium.size} />
-        <meshLambertMaterial color={colors.podium} />
+        <BuildingMaterial surface="podium" color={colors.podium} />
       </mesh>
 
       <Structure model={model} colors={colors} ghost={filtering} cube={cube} />
@@ -1113,6 +1140,7 @@ function Scene({
             finishId={interior.finishId}
             mode={interior.mode}
             tier={interior.tier}
+            roomLight={{ sky: colors.sky, ground: colors.skyGround }}
             onReady={interior.onDrawn}
             onEntered={interior.onEntered}
             onExit={interior.onExit}
@@ -1143,7 +1171,6 @@ function Scene({
       />
       <WheelZoom onCameraChange={clearHover} />
       <ZoomBridge zoomRef={zoomRef} onCameraChange={clearHover} />
-      <ContextRestore />
       <Framing
         model={model}
         site={site}
@@ -1156,7 +1183,7 @@ function Scene({
         onFramed={onFramed}
         onCameraChange={clearHover}
       />
-    </>
+    </BuildingMaterials>
   )
 }
 
@@ -1220,6 +1247,7 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
   const [preset, setPreset] = useState({ id: '', n: 0 })
   const towerCam = useRef<TowerCam | null>(null)
   const tier = useMemo(() => detectTier(), [])
+  const [detailed, setDetailed] = useState<boolean | null>(null)
   const { selected, onInteriorChange, onCardReady, onClearSelection } = props
   const modelRef = useRef(model)
   const insideRef = useRef(inside)
@@ -1500,16 +1528,20 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
             ))}
           </div>
           <Canvas
-            flat
-            shadows="percentage"
+            gl={{ outputColorSpace: THREE.SRGBColorSpace }}
+            shadows={{ type: THREE.PCFShadowMap, autoUpdate: false }}
             frameloop="demand"
-            dpr={inside && tier === 'phone' ? [1, 1.5] : [1, 2]}
+            onCreated={({ gl }) => setDetailed(supportsDetail(gl))}
+            performance={{ debounce: 450 }}
+            dpr={detailed === false ? 1 : [1, 1.5]}
             resize={{ offsetSize: true }}
             camera={{ fov: FOV, near: 1, far: 5000, position: [-300, 220, 400] }}
             onContextMenu={(event) => event.preventDefault()}
           >
+            {detailed && <DetailBudget onSlow={() => setDetailed(false)} />}
             <Scene
               {...props}
+              detailed={detailed === true}
               model={model}
               site={site}
               focus={focus}
