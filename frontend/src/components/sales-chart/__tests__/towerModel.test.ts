@@ -1,3 +1,4 @@
+import { towerDetails } from '../towerDetails'
 import { describe, expect, it } from 'vitest'
 import { chartUnits, DEFAULT_PROJECT_SETTINGS, type ChartUnit, type ProjectSettings } from '@mortar/core'
 import {
@@ -156,5 +157,37 @@ describe('towerModel', () => {
     const tanks = model.structure.filter((b) => b.size[0] === 3.5 && b.size[1] === 2.5)
     expect(tanks.length).toBeGreaterThan(0)
     for (const tank of tanks) expect(tank.center[1] - tank.size[1] / 2).toBeCloseTo(tower.roof + 6)
+  })
+})
+
+describe('tower details', () => {
+  const model = towerModel(project({ blocks: ['A'], minFloor: 3, maxFloor: 4, unitsPerFloor: 7 }))
+  const driveway = { min: [-5, 50], max: [6, 68] } satisfies { min: [number, number]; max: [number, number] }
+
+  it('seats a three-sided guard on each slab, including projecting bays and the rear row', () => {
+    const { rails } = towerDetails(model, driveway)
+    expect(rails).toHaveLength(model.units.size * 3)
+    for (const { balcony, side } of model.units.values()) {
+      const panels = rails.filter(
+        (rail) =>
+          Math.abs(rail.center[0] - balcony.center[0]) < balcony.size[0] / 2 &&
+          Math.abs(rail.center[1] - balcony.center[1]) < 1 &&
+          Math.abs(rail.center[2] - balcony.center[2]) < 0.5
+      )
+      expect(panels).toHaveLength(3)
+      for (const panel of panels)
+        expect(panel.center[1] - panel.size[1] / 2).toBeCloseTo(balcony.center[1] + balcony.size[1] / 2)
+      const outer = panels.find((panel) => panel.size[0] === balcony.size[0])!
+      expect(Math.sign(outer.center[2] - balcony.center[2])).toBe(side === 'front' ? 1 : -1)
+    }
+  })
+
+  it('removes the entered bay without altering the unit hit boxes', () => {
+    const entered = [...model.units.values()][0]!
+    const all = towerDetails(model, driveway)
+    const open = towerDetails(model, driveway, entered.code)
+    expect(open.rails).toEqual(all.rails.slice(3))
+    expect(open.frames).toEqual(all.frames.slice(3))
+    expect(model.units.get(entered.code)).toBe(entered)
   })
 })

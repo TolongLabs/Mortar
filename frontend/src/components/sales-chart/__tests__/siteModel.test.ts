@@ -1,3 +1,4 @@
+import { siteDetails, treeCrowns } from '../siteDetails'
 import { describe, expect, it } from 'vitest'
 import { chartUnits, DEFAULT_PROJECT_SETTINGS, type ProjectSettings } from '@mortar/core'
 import { siteModel, type SiteBox } from '@/components/sales-chart/siteModel'
@@ -144,4 +145,32 @@ describe('siteModel across project shapes', () => {
     expect(site.boxes).toEqual([])
     expect(site.labels).toEqual([])
   })
+})
+
+describe('detailed landscape', () => {
+  it.each([1, 4, 7, 12])(
+    'keeps plantings, lights and parking on the plinth for %i units per floor',
+    (unitsPerFloor) => {
+      const site = siteModel(towersFor({ blocks: ['A'], unitsPerFloor }), 'X')
+      const { boxes, posts, lamps } = siteDetails(site)
+      const { shade, tips } = treeCrowns(site.trees)
+      expect(posts.length).toBeGreaterThan(0)
+      expect(lamps).toHaveLength(posts.length)
+      expect(shade.length).toBeGreaterThan(site.trees.length)
+      for (const part of [...boxes, ...posts, ...lamps, ...shade, ...tips]) {
+        for (const axis of [0, 2] as const) {
+          const reach = 'material' in part ? part.size[axis] / 2 : Math.max(part.size[0], part.size[2])
+          expect(part.center[axis] - reach).toBeGreaterThanOrEqual(site.bounds.min[axis])
+          expect(part.center[axis] + reach).toBeLessThanOrEqual(site.bounds.max[axis])
+        }
+      }
+      const parking = boxes.find((box) => box.material === 'road')!
+      expect(rectOf(parking).min[0]).toBeGreaterThan(site.podium.max[0])
+      expect(rectOf(parking).max[0]).toBeCloseTo(site.roads[1]!.min[0])
+      for (const car of boxes.filter((box) => box.material === 'glass')) {
+        expect(inside(rectOf(car).min, rectOf(parking))).toBe(true)
+        expect(inside(rectOf(car).max, rectOf(parking))).toBe(true)
+      }
+    }
+  )
 })
