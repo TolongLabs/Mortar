@@ -36,7 +36,7 @@ import {
 import { DESK_LABELS, DESK_OF_PERSONA } from '@/components/people/RoleLabel'
 import { AvatarPhoto, RoleBadge } from '@/components/people/StaffIdentity'
 import { useTodayFigures } from '@/components/chase/today'
-import { useNotifications } from '@/lib/notificationStore'
+import { notificationStore, useNotifications } from '@/lib/notificationStore'
 import { PERSONAS, pagesForPersona, usePersona } from '@/lib/persona'
 import { signOut } from '@/lib/session'
 import { cn } from '@/lib/utils'
@@ -68,6 +68,8 @@ export function ProfileMenu({ compact = false }: { compact?: boolean }) {
   const figures = useTodayFigures()
   const [open, setOpen] = useState(false)
   const hasUnread = useNotifications().some((notification) => !notification.read)
+  const unreadFor = (candidate: StaffProfile) =>
+    candidate.id === profile.id ? hasUnread : notificationStore.hasUnreadFor(candidate.id)
   const desk = DESK_OF_PERSONA[profile.persona]
   const more = pagesForPersona(persona, 'account')
 
@@ -152,14 +154,24 @@ export function ProfileMenu({ compact = false }: { compact?: boolean }) {
             <DropdownMenuLabel className={GROUP_LABEL}>Switch Profile</DropdownMenuLabel>
             {DEMO_PROFILES.map((p) => {
               const current = p.id === profile.id
+              const unread = unreadFor(p)
               return (
                 <DropdownMenuItem
                   key={p.id}
+                  aria-label={unread ? `${who(p)}, New notifications` : undefined}
                   aria-current={current ? 'true' : undefined}
                   onSelect={() => switchTo(p)}
                   className={cn(ITEM, 'gap-2', current && 'bg-v2-hover')}
                 >
-                  <AvatarPhoto profile={p} size={24} />
+                  <span className="relative inline-flex shrink-0">
+                    <AvatarPhoto profile={p} size={24} />
+                    {unread && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute right-0 top-0 size-2 rounded-full bg-v2-accent ring-2 ring-v2-surface"
+                      />
+                    )}
+                  </span>
                   <span className="grow truncate">{p.name}</span>
                   <RoleBadge desk={DESK_OF_PERSONA[p.persona]} />
                 </DropdownMenuItem>

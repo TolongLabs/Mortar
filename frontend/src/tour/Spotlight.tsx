@@ -91,6 +91,8 @@ export function Spotlight({
     const bookmark = document.querySelector('[data-tour-bookmark]')
     if (!bar) return
     const measure = () => {
+      // Expanding the bar is a pure overlay: keep the clearance from the collapsed bar.
+      if (document.getElementById('tour-step-list')) return
       // The hidden nav has the same height, so opening it never moves the caption.
       const gap = parseFloat(getComputedStyle(bar).marginBottom) || 0
       const tabClearance = bookmark?.getBoundingClientRect().height || BOOKMARK_CLEARANCE
