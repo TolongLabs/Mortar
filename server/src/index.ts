@@ -122,8 +122,8 @@ try {
 const aiTarget = modelTarget(ai)
 console.log(aiTarget ? `ai: ${aiTarget.provider} (model ${aiTarget.model})` : `ai: ${ai.provider} not configured`)
 
-// The read-only agent door at /api/mcp. Off unless MORTAR_MCP_TOKEN is set; the
-// token reaches the route's comparison and nothing else, never the log.
+// Environment configuration for the read-only agent door at /api/mcp.
+// createApp resolves Settings when no environment options are configured.
 let mcp: ReturnType<typeof readMcpOptions>
 try {
   mcp = readMcpOptions(
@@ -135,7 +135,13 @@ try {
   console.error(e instanceof Error ? e.message : String(e))
   process.exit(1)
 }
-console.log(mcp ? `mcp: on, as profile ${mcp.profile.id}` : 'mcp: off')
+console.log(
+  mcp
+    ? `mcp: on, as profile ${mcp.profile.id}`
+    : process.env.MORTAR_MCP_TOKEN
+      ? 'mcp: off (MORTAR_MCP_PROFILE is unset)'
+      : 'mcp: from Settings'
+)
 
 let channelWebhookUrl: ReturnType<typeof readChannelWebhookUrl>
 try {
@@ -155,6 +161,7 @@ const app = createApp({
   jevLastError: () => jevLastError,
   resetEnabled,
   mcp,
+  mcpEnvSet: Boolean(process.env.MORTAR_MCP_TOKEN),
   channelWebhookUrl,
   // Render sets RENDER_GIT_COMMIT on every deploy, so a merge can be seen to be live.
   commit: process.env.RENDER_GIT_COMMIT || null,

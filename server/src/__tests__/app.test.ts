@@ -568,6 +568,7 @@ describe('createApp', () => {
       assistant: false,
       aiProvider: null,
       channelSummary: false,
+      mcp: false,
       jevAnswers: 87,
       jevLastError: null,
       commit: null
@@ -599,6 +600,7 @@ describe('createApp', () => {
       assistant: false,
       aiProvider: null,
       channelSummary: false,
+      mcp: false,
       jevAnswers: null,
       jevLastError: null,
       commit: null

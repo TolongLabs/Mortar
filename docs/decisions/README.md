@@ -79,3 +79,4 @@ Every record follows [`template.md`](template.md).
 | [0034](0034-manager-forecast-one-scenario.md)      | The Manager Forecast leads with one planning scenario and labels its lift an assumption                                                            | Forecast |
 | [0035](0035-body-text-in-inter.md)                 | Every line Mortar sets is Inter, lead lines included, and no serif is loaded                                                                       | Design   |
 | [0036](0036-public-pages-gsap-scroll-story.md)     | The public pages use v2 tokens and Inter, and the landing alone runs a lazily loaded GSAP scroll story with no smooth-scroll library               | Design   |
+| [0037](0037-connections-from-settings.md)          | Managers configure the team channel and MCP access in Settings when the environment leaves them unset                                              | Security |
