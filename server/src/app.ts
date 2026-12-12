@@ -82,6 +82,7 @@ import { createAssistant } from './assistant/index'
 import { TOOL_DECLARATIONS } from './assistant/tools'
 import { createMcpRoute, digestMcpToken, type McpOptions } from './mcp'
 import { modelTarget, type AiSettings } from './assistant/model'
+import { createSlackRoute, testSlack, type SlackFetch, type SlackOptions } from './slack'
 import { documentRoutes } from './documents/routes'
 import { createDocumentPipeline, canUndo as coreCanUndo } from './documents/pipeline'
 import {
@@ -148,6 +149,10 @@ export interface AppOptions {
    * off, and Settings cannot open it.
    */
   mcpEnvSet?: boolean
+  slack?: SlackOptions | null
+  slackEnvSet?: boolean
+  slackFetch?: SlackFetch
+  slackAnswerAs?: ReturnType<typeof createAssistant>['answerAs']
   channelWebhookUrl?: string | null
   channelTimeoutMs?: number
   channelFetch?: PostSummaryOptions['fetchImpl']
@@ -437,6 +442,8 @@ function createConnections(options: AppOptions, now: () => Date) {
   const envWebhook = options.channelWebhookUrl
   const envMcp = options.mcp && { tokenDigest: digestMcpToken(options.mcp.token), profile: options.mcp.profile }
   const mcpFromEnv = Boolean(envMcp) || Boolean(options.mcpEnvSet)
+  const slackFromEnv = Boolean(options.slack || options.slackEnvSet)
+  const fromEnv = { channel: Boolean(envWebhook), mcp: mcpFromEnv, slack: slackFromEnv }
   const cache = new Map<ConnectionKind, { at: number; row: Promise<ConnectionRow | null> }>()
   const changes = new Map<string, number[]>()
   let lastTestAttemptAt: number | null = null
@@ -470,6 +477,28 @@ function createConnections(options: AppOptions, now: () => Date) {
     return profile && row && /^[0-9a-f]{64}$/.test(row.secret)
       ? { tokenDigest: Buffer.from(row.secret, 'hex'), profile }
       : null
+  }
+
+  const resolveSlack = async (): Promise<SlackOptions | null> => {
+    if (slackFromEnv) return options.slack ?? null
+    const row = await stored('slack')
+    const profile = row?.profileId ? profileFor(row.profileId) : null
+    if (!row || !profile) return null
+    const { signingSecret, botToken } = JSON.parse(row.secret)
+    return { signingSecret, botToken, profile }
+  }
+
+  function slackStatus(row: ConnectionRow | null, req: Request) {
+    const url = new URL(req.url)
+    const scheme = req.headers.get('x-forwarded-proto') === 'https' ? 'https:' : url.protocol
+    return {
+      status: options.slack || row ? 'on' : 'off',
+      source: options.slack ? 'env' : row ? 'settings' : null,
+      profileId: options.slack?.profile.id ?? row?.profileId ?? null,
+      tokenHint: row ? `...${row.hint}` : null,
+      updatedAt: row?.updatedAt ?? null,
+      requestUrl: `${scheme}//${url.host}/api/slack/events`
+    }
   }
 
   function channelStatus(row: ConnectionRow | null) {
@@ -513,7 +542,7 @@ function createConnections(options: AppOptions, now: () => Date) {
     handler: (ctx: RouteContext, db: ConnectionStore) => Promise<Response>
   ): Handler {
     return manager(async (ctx) => {
-      if (kind === 'channel' ? envWebhook : mcpFromEnv) return error(409, 'set by the server environment')
+      if (fromEnv[kind]) return error(409, 'set by the server environment')
       if (!store) return error(503, 'connection settings are not available')
       // Per profile and address: on the demo every visitor signs in as the same Manager.
       const id = `${ctx.profile.id}:${clientIp(ctx.req)}`
@@ -530,9 +559,10 @@ function createConnections(options: AppOptions, now: () => Date) {
   }
 
   function clear(kind: ConnectionKind): Handler {
-    return change(kind, async ({ profile }, db) => {
+    return change(kind, async ({ profile, req }, db) => {
       await db.clear(kind, profile.id)
       changed(kind, 'turned_off', profile.id)
+      if (kind === 'slack') return json(slackStatus(null, req))
       return json(kind === 'channel' ? channelStatus(null) : mcpStatus(null))
     })
   }
@@ -541,12 +571,13 @@ function createConnections(options: AppOptions, now: () => Date) {
     [
       'GET',
       '/api/connections',
-      async () => {
-        const [channel, mcp] = await Promise.all([
+      async ({ req }) => {
+        const [channel, mcp, slack] = await Promise.all([
           envWebhook ? null : stored('channel'),
-          mcpFromEnv ? null : stored('mcp')
+          mcpFromEnv ? null : stored('mcp'),
+          slackFromEnv ? null : stored('slack')
         ])
-        return json({ channel: channelStatus(channel), mcp: mcpStatus(mcp) })
+        return json({ channel: channelStatus(channel), mcp: mcpStatus(mcp), slack: slackStatus(slack, req) })
       }
     ],
     [
@@ -613,6 +644,36 @@ function createConnections(options: AppOptions, now: () => Date) {
         if (!(await resolveMcp())) return error(404, `no route ${req.method} ${url.pathname}`)
         return json({ ok: true, tools: TOOL_DECLARATIONS.length })
       })
+    ],
+    [
+      'PUT',
+      '/api/connections/slack',
+      change('slack', async ({ req, profile }, db) => {
+        const { botToken, signingSecret, profileId } = (await body(req)) ?? {}
+        if (!isString(botToken) || !/^xoxb-[A-Za-z0-9-]{10,200}$/.test(botToken))
+          return error(400, 'Paste the bot token that starts with xoxb-')
+        if (!isString(signingSecret) || !/^[a-f0-9]{32}$/.test(signingSecret))
+          return error(400, 'Paste the signing secret from Basic Information')
+        if (!isString(profileId) || !profileFor(profileId)) return error(400, 'Pick a profile')
+        const { row, action } = await db.put('slack', {
+          secret: JSON.stringify({ signingSecret, botToken }),
+          hint: botToken.slice(-4),
+          profileId,
+          updatedBy: profile.id
+        })
+        changed('slack', action, profile.id)
+        return json(slackStatus(row, req))
+      })
+    ],
+    ['DELETE', '/api/connections/slack', clear('slack')],
+    [
+      'POST',
+      '/api/connections/slack/test',
+      manager(async ({ req, url }) => {
+        const slack = await resolveSlack()
+        if (!slack) return error(404, `no route ${req.method} ${url.pathname}`)
+        return json(await testSlack(slack.botToken, options.slackFetch))
+      })
     ]
   ]
   // Answers here describe credentials, and one carries the new key: never cache them.
@@ -625,7 +686,7 @@ function createConnections(options: AppOptions, now: () => Date) {
       return response
     }
   ])
-  return { routes: noStore, webhook, resolveMcp, postChannel }
+  return { routes: noStore, webhook, resolveMcp, resolveSlack, postChannel }
 }
 
 export function createApp(options: AppOptions): App {
@@ -652,6 +713,12 @@ export function createApp(options: AppOptions): App {
     ? createAssistant({ db, ...options.assistant })
     : createAssistant({ db, apiKey: null })
   const mcp = createMcpRoute(db, connections.resolveMcp)
+  const slack = createSlackRoute(
+    connections.resolveSlack,
+    options.slackAnswerAs ?? assistant.answerAs,
+    now,
+    options.slackFetch
+  )
   const aiTarget = modelTarget(options.assistant)
   const snapshotBodies = cacheBodies<Snapshot>()
   const cookieName = 'mortar_session'
@@ -784,7 +851,11 @@ export function createApp(options: AppOptions): App {
         } catch {
           dbOk = false
         }
-        const [channel, agent] = await Promise.allSettled([connections.webhook(), connections.resolveMcp()])
+        const [channel, agent, slackConfig] = await Promise.allSettled([
+          connections.webhook(),
+          connections.resolveMcp(),
+          connections.resolveSlack()
+        ])
         return json({
           ok: dbOk,
           db: dbOk,
@@ -795,6 +866,7 @@ export function createApp(options: AppOptions): App {
           aiProvider: aiTarget ? { name: aiTarget.provider, model: aiTarget.model } : null,
           channelSummary: channel.status === 'fulfilled' && Boolean(channel.value),
           mcp: agent.status === 'fulfilled' && Boolean(agent.value),
+          slackAssistant: slackConfig.status === 'fulfilled' && Boolean(slackConfig.value),
           jevAnswers,
           jevLastError: options.jevLastError?.() ?? null,
           commit: options.commit ?? null
@@ -1621,6 +1693,14 @@ export function createApp(options: AppOptions): App {
           return await mcp(req)
         } catch {
           console.error('mcp: request failed')
+          return error(500, 'internal error')
+        }
+      }
+      if (req.method === 'POST' && url.pathname === '/api/slack/events') {
+        try {
+          return await slack(req)
+        } catch {
+          console.error('slack: request failed')
           return error(500, 'internal error')
         }
       }

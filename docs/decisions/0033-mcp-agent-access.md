@@ -21,7 +21,7 @@ Staff increasingly work through AI agents, and an agent client cannot hold Morta
 - An agent sees what that one profile sees, and nothing it can call writes; a person still confirms every change in the app.
 - An environment token has at least 32 characters and rotation takes effect on restart. With demo actions on, its profile defaults to the Manager. With `MORTAR_DEMO_RESET=off`, enabling the environment credential requires `MORTAR_MCP_PROFILE`.
 - The token opens `/api/mcp` only; every other route still requires the session cookie.
-- The client must send a custom `Authorization` header. Claude Code is the tested client; connectors that take only OAuth or no sign-in (claude.ai and Claude Desktop custom connectors) cannot use it.
+- The client must send a custom `Authorization` header. Claude Code is the tested client. Connectors that take only OAuth or no sign-in, such as ChatGPT, cannot use it; claude.ai and Claude Desktop custom connectors can, through their API key option, when the address is public.
 - Per-person agent access would need OAuth, which this does not provide.
 
 ## Alternatives
