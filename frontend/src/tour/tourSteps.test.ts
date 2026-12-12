@@ -14,9 +14,10 @@ describe('tour steps', () => {
     }
   })
 
-  it('gives every persona a deeper tour of at least 15 steps', () => {
+  it('keeps every tour between 14 and 18 steps', () => {
     for (const { id } of PERSONAS) {
-      expect(TOUR_STEPS[id].length).toBeGreaterThanOrEqual(15)
+      expect(TOUR_STEPS[id].length).toBeGreaterThanOrEqual(14)
+      expect(TOUR_STEPS[id].length).toBeLessThanOrEqual(18)
     }
   })
 
@@ -28,11 +29,29 @@ describe('tour steps', () => {
     }
   })
 
-  it('keeps every caption free of an em dash', () => {
+  it('keeps every caption free of em dashes and emoji', () => {
     for (const { id } of PERSONAS) {
       for (const step of TOUR_STEPS[id]) {
         expect(step.caption).not.toContain(String.fromCharCode(8212))
+        expect(step.caption).not.toMatch(/\p{Extended_Pictographic}/u)
       }
+    }
+  })
+
+  it('starts each role with its first function and ends with Ask Mortar AI', () => {
+    const firstTarget = {
+      'sales-admin': 'today-card',
+      'loan-admin': 'today-card',
+      'legal-admin': 'legal-no-appointment',
+      manager: 'overview-suggested'
+    }
+    for (const { id } of PERSONAS) {
+      const steps = TOUR_STEPS[id]
+      expect(steps[0].target).toBe(`[data-tour="${firstTarget[id]}"]`)
+      expect(steps.at(-1)?.target).toBe('[data-tour="ask-mortar"]')
+      expect(steps.map((step) => step.target).join(' ')).not.toMatch(
+        /today-header|sales-chart-header|team-header|legal-header|import-header|settings-header|forecast-hero|notifications|profile-menu/
+      )
     }
   })
 

@@ -493,6 +493,7 @@ export function SalesChartPage() {
             {expanded && emptyFilterNotice}
             <section
               ref={chartRef}
+              data-tour="sales-chart-unit"
               tabIndex={-1}
               aria-label="Units"
               className={cn(

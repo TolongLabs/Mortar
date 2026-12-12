@@ -1,0 +1,128 @@
+[data-story-stage] {
+  display: none;
+}
+@media (min-width: 900px) and (prefers-reduced-motion: no-preference) {
+  [data-landing][data-motion='on'] [data-story] {
+    height: 400vh;
+    scroll-margin-top: 0;
+  }
+  [data-landing][data-motion='on'] [data-story-stage] {
+    display: grid;
+  }
+  [data-landing][data-motion='on'] [data-story-panels] {
+    display: none;
+  }
+}
+@media (min-width: 768px) {
+  [data-hero-media]::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      var(--v2-canvas) 0%,
+      color-mix(in oklab, var(--v2-canvas) 72%, transparent) 42%,
+      transparent 68%
+    );
+  }
+}
+@keyframes landing-settle {
+  from {
+    transform: scale(1.06);
+  }
+}
+@keyframes landing-rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--rise, 8px));
+  }
+}
+/* The insets reach past the line box so descenders (the g) stay inked. */
+@keyframes landing-ink {
+  from {
+    clip-path: inset(-0.2em 100% -0.3em -0.05em);
+  }
+}
+[data-hero-sweep-ink],
+[data-close-sweep] {
+  clip-path: inset(-0.2em -0.05em -0.3em -0.05em);
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-hero-media] img {
+    animation: landing-settle 1800ms var(--ease-cinematic) both;
+  }
+  [data-hero-claim] p,
+  [data-hero-claim] a,
+  [data-hero-chip] {
+    animation: landing-rise 500ms var(--ease-cinematic) 150ms both;
+  }
+  [data-hero-claim] a {
+    animation-delay: 250ms;
+  }
+  [data-hero-claim] a + a {
+    animation-delay: 300ms;
+  }
+  [data-hero-chip] {
+    --rise: 12px;
+    animation-duration: 400ms;
+    animation-delay: 900ms;
+  }
+  [data-hero-chip] + [data-hero-chip] {
+    animation-delay: 960ms;
+  }
+  [data-hero-sweep-ink],
+  [data-close-sweep][data-play] {
+    animation: landing-ink 900ms var(--ease-cinematic) both;
+  }
+  [data-hero-sweep-ink] {
+    animation-delay: 600ms;
+  }
+  [data-motion='on'] [data-close-sweep]:not([data-play]) {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+[data-story] [data-cell] {
+  transition: none;
+}
+[data-story] [data-cell-focus] {
+  position: relative;
+  background: color-mix(in oklab, var(--v2-signed-bg) calc(var(--signed, 1) * 100%), var(--cell-base));
+}
+[data-story] [data-cell-focus]::before,
+[data-story] [data-cell-focus]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: var(--ring, 0);
+  outline: 2px solid var(--v2-accent);
+}
+[data-story] [data-cell-focus]::after {
+  outline: none;
+  width: 6px;
+  background: var(--v2-surface);
+  opacity: var(--flash, 0);
+  transform: translateX(calc(var(--pass, 0) * 34px));
+}
+[data-story-rail] li {
+  transition: color var(--motion-fast) var(--ease-out);
+}
+[data-story-rail] li:not([data-active]) {
+  color: var(--v2-text-secondary);
+}
+[data-story-stage] {
+  overflow: clip;
+}
+/* Short or narrow stages shrink the tower's cells, never the whole stage, so its text keeps its size. */
+@media (max-width: 1180px), (max-height: 720px) {
+  [data-story-stage] .tower {
+    --cell-width: 30px;
+    --cell-height: 16px;
+    --cell-gap: 5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-hero] *,
+  [data-close-sweep] {
+    animation: none;
+  }
+}

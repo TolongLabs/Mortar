@@ -85,14 +85,15 @@ describe('SiteShell', () => {
     expect(within(footer).queryByText(/Internal Tool|Simulated Data/)).toBeNull()
   })
 
-  it('lays the fixed footer under the opaque page column', () => {
-    const { container } = renderAt('/')
-    const page = container.querySelector<HTMLElement>('.site-page')
-    const footer = container.querySelector<HTMLElement>('.site-foot')
+  it('closes the page with the footer after the page column', () => {
+    renderAt('/')
+    const page = screen.getByText('Landing page').parentElement
+    const footer = screen.getByRole('contentinfo')
 
     expect(page).toBeTruthy()
-    expect(footer?.tagName).toBe('FOOTER')
-    expect(page!.compareDocumentPosition(footer!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(footer.tagName).toBe('FOOTER')
+    expect(page?.nextElementSibling).toBe(footer)
+    expect(footer.className).not.toMatch(/\b(?:fixed|absolute|sticky)\b/)
   })
 
   it('renders the bar and footer on /faq', () => {

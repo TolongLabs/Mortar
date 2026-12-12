@@ -1,11 +1,5 @@
-/**
- * Landing page tests. The page's interactive chrome is the FAQ accordion, the
- * waitlist form and the back-to-top control, the theme switch lives in the
- * app shell only, so it renders under MemoryRouter alone. jsdom has no
- * matchMedia, so the pointer-bloom effect simply stands down.
- */
 import { describe, expect, it } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { LandingPage } from '@/pages/LandingPage'
 
@@ -16,94 +10,128 @@ const renderLanding = () =>
     </MemoryRouter>
   )
 
+import { towerCounts } from '@/components/landing/tower/towerCells'
+
 describe('landing page', () => {
   it('states the claim', () => {
     renderLanding()
-    expect(screen.getByRole('heading', { level: 1, name: /Booked Is Not Sold/ })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: /Booked Is Not Sold\.\s*Signed Is\./ })).toBeTruthy()
+    expect(screen.getByText('Mortar names the blocker on every stuck booking.')).toBeTruthy()
   })
-
-  it('carries no theme switcher: that lives in the app shell only', () => {
+  it('leads to sign-in as the only call to action', () => {
+    renderLanding()
+    const links = screen.getAllByRole('link', { name: 'Open Mortar' })
+    expect(links).toHaveLength(2)
+    expect(links[0].getAttribute('href')).toBe('/sign-in')
+    expect(links[1].getAttribute('href')).toBe('/sign-in')
+  })
+  it('links to the story', () => {
+    renderLanding()
+    expect(screen.getByRole('link', { name: 'See How It Works' }).getAttribute('href')).toBe('#story')
+    expect(document.getElementById('story')).toBeTruthy()
+  })
+  it('walks the three acts in order', () => {
+    renderLanding()
+    const headings = Array.from(document.querySelectorAll('#story [data-act] h3'), (node) => node.textContent)
+    expect(headings).toHaveLength(3)
+    expect(headings[0]).toBe('See Every Unit')
+    expect(headings[1]).toBe('Name The Blocker')
+    expect(headings[2]).toBe('Sign The SPA')
+  })
+  it('follows one unit to signed', () => {
+    renderLanding()
+    const panels = within(document.querySelector<HTMLElement>('[data-story-panels]')!)
+    expect(panels.getByText('A-12-03')).toBeTruthy()
+    expect(panels.getByText('Bank Has Not Decided After 10 Working Days')).toBeTruthy()
+    expect(panels.getByText('Mortar AI Suggests')).toBeTruthy()
+    expect(panels.getByText('Confirmed By Mei Ling')).toBeTruthy()
+    expect(document.querySelector('[data-case-line]')?.textContent).toBe('Call the banker for the decision date.')
+    expect(Array.from(document.querySelectorAll('[data-act] [data-stop]'), (node) => node.textContent)).toEqual([
+      'Booked',
+      'With Bank',
+      'Loan Approved',
+      'SPA Signed'
+    ])
+  })
+  it('labels the figures as illustrative', () => {
+    renderLanding()
+    expect(screen.getByText('Illustrative figures for an example tower.')).toBeTruthy()
+    expect(
+      screen.getAllByText(
+        'An example tower of 84 units, each booked, waiting on the bank or signed. These figures are illustrative.',
+        { selector: 'figcaption' }
+      )
+    ).toHaveLength(2)
+    expect(
+      screen.getAllByText('An example case. These figures are illustrative.', { selector: 'figcaption' })
+    ).toHaveLength(2)
+  })
+  it('counts signed units from the tower', () => {
+    renderLanding()
+    expect(screen.getByText(String(towerCounts().signed)).parentElement?.textContent).toContain('SPA Signed')
+  })
+  it('introduces each desk and role', () => {
+    renderLanding()
+    const cards = screen
+      .getAllByRole('article')
+      .filter((card) => card.hasAttribute('data-desk'))
+      .map((card) => within(card))
+    expect(cards).toHaveLength(4)
+    expect(cards[0].getByText('Nurul Aina')).toBeTruthy()
+    expect(cards[0].getByText('Sales Admin')).toBeTruthy()
+    expect(cards[1].getByText('Tan Mei Ling')).toBeTruthy()
+    expect(cards[1].getByText('Loan Admin')).toBeTruthy()
+    expect(cards[2].getByText('Arvind Raj')).toBeTruthy()
+    expect(cards[2].getByText('Legal Admin')).toBeTruthy()
+    expect(cards[3].getByText('Robert Khoo')).toBeTruthy()
+    expect(cards[3].getByText('Manager')).toBeTruthy()
+  })
+  it('uses plain sample copy', () => {
+    renderLanding()
+    expect(document.body.textContent).not.toMatch(/simulat|synthetic/i)
+  })
+  it('carries no theme switcher', () => {
     renderLanding()
     expect(screen.queryByRole('button', { name: /theme/i })).toBeNull()
     expect(screen.queryByRole('radio')).toBeNull()
   })
+})
 
-  it('centres the claim on the ledger plate', () => {
-    const { container } = renderLanding()
-    const plate = container.querySelector('.land-plate')
+import { afterEach, vi } from 'vitest'
+const start = vi.hoisted(() => vi.fn())
+vi.mock('@/components/landing/' + 'motion/landingMotion', () => ({ startLandingMotion: start }))
 
-    expect(plate).toBeTruthy()
-    expect(plate?.querySelector('figcaption')?.textContent).toMatch(/illustrative/i)
-    expect(screen.getByText('Bookings')).toBeTruthy()
+describe('landing motion', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    start.mockClear()
   })
-
-  it('walks the four moments: the stall, the message, the task, the forecast', () => {
+  it('keeps the completed panels without matchMedia', () => {
+    vi.stubGlobal('matchMedia', undefined)
     renderLanding()
-    expect(screen.getByRole('heading', { name: 'How It Works' })).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'The Stall Is Named' })).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'A Message Becomes A Proposal' })).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'The Task Has An Owner' })).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'A Number Finance Can Sign Off' })).toBeTruthy()
+    expect(document.querySelector('[data-landing]')?.hasAttribute('data-motion')).toBe(false)
+    expect(document.querySelector('[data-story-panels] [data-case-status-to]')?.textContent).toBe('SPA Signed')
+    expect(document.querySelector('[data-story-panels] [data-case-status-from]')?.hasAttribute('aria-hidden')).toBe(
+      false
+    )
+    expect(document.querySelector('[data-story-panels] [data-case-status-to]')?.getAttribute('aria-hidden')).toBe(
+      'true'
+    )
+    expect(start).not.toHaveBeenCalled()
   })
-
-  it('anchors each moment to a real screenshot, with a caption that makes no simulated-data claim', () => {
-    const { container } = renderLanding()
-    const shots = [...container.querySelectorAll<HTMLElement>('.land-shot')]
-
-    expect(shots).toHaveLength(4)
-    for (const shot of shots) {
-      // Every capture ships in both themes; CSS paints the active one.
-      expect(shot.querySelectorAll('img').length).toBeGreaterThanOrEqual(2)
-      expect(shot.querySelector('.land-cap')?.textContent).not.toMatch(/simulat/i)
-    }
-  })
-
-  it('keeps the hero to exactly one viewport and gives a deliberate cue past it', () => {
-    const { container } = renderLanding()
-
-    expect(container.querySelector('.land-hero')).toBeTruthy()
-    expect(container.querySelector('#land-how')).toBeTruthy()
-    const cue = screen.getByRole('link', { name: 'Scroll' })
-    expect(cue.getAttribute('href')).toBe('#land-how')
-  })
-
-  it('rides Why Use Mortar and Pricing up in a single drawer sheet', () => {
+  it('starts motion only with permission', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('requestIdleCallback', undefined)
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    const reduced = renderLanding()
+    await vi.advanceTimersByTimeAsync(300)
+    expect(start).not.toHaveBeenCalled()
+    reduced.unmount()
+    vi.stubGlobal('matchMedia', () => ({ matches: false }))
     renderLanding()
-    const whySheet = screen.getByRole('heading', { name: 'Why Use Mortar' }).closest('.land-sheet')
-    const pricingSheet = screen.getByRole('heading', { name: 'Pricing' }).closest('.land-sheet')
-
-    expect(whySheet).toBeTruthy()
-    expect(whySheet).toBe(pricingSheet)
-    expect(whySheet?.classList.contains('land-pin')).toBe(true)
-  })
-
-  it('sits the questions beside a hidden-from-AT joint sketch', () => {
-    const { container } = renderLanding()
-    const art = container.querySelector('.land-faq-art')
-
-    expect(art?.getAttribute('aria-hidden')).toBe('true')
-    expect(art?.querySelector('svg')).toBeTruthy()
-  })
-
-  it('leads to sign-in as the only call to action', () => {
-    renderLanding()
-    const ctas = screen.getAllByRole('link', { name: 'Open Mortar' })
-
-    expect(ctas).toHaveLength(2)
-    for (const cta of ctas) {
-      expect(cta.getAttribute('href')).toBe('/sign-in')
-    }
-    expect(screen.getByRole('link', { name: 'View All' }).getAttribute('href')).toBe('/faq')
-  })
-
-  it('expands a question on click and collapses it again', () => {
-    renderLanding()
-    const question = screen.getByRole('button', { name: 'What Does Mortar AI Do?' })
-
-    expect(question.getAttribute('aria-expanded')).toBe('false')
-    fireEvent.click(question)
-    expect(question.getAttribute('aria-expanded')).toBe('true')
-    fireEvent.click(question)
-    expect(question.getAttribute('aria-expanded')).toBe('false')
+    await vi.advanceTimersByTimeAsync(300)
+    await vi.dynamicImportSettled()
+    expect(start).toHaveBeenCalledTimes(1)
   })
 })

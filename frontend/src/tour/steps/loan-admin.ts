@@ -2,147 +2,123 @@ import type { TourStep } from './shared'
 
 export const loanAdminSteps: TourStep[] = [
   {
-    label: 'Overview',
-    route: '/chase',
-    target: '[data-tour="today-header"]',
-    caption:
-      'Overview shows the figures and queue for Loan Admin. Choose Open My Queue to see every booking waiting on you.'
-  },
-  {
-    label: 'Sidebar',
-    route: '/chase',
-    target: '[data-tour="sidebar-nav"]',
-    caption:
-      'The sidebar holds Overview, Bookings and Sales Chart for Loan Admin. Select a page name there to move to that page.'
-  },
-  {
     label: 'My Queue',
     route: '/chase',
     target: '[data-tour="today-card"]',
     caption:
-      'Each row names a Booking, its Blocker and its Status. Open a row to see why the loan waits and what happens next.'
+      'This is the first booking in My Queue, with what blocks it. Choose it to preview what is holding up the loan.'
   },
   {
     label: 'Row Actions',
     route: '/chase',
     target: '[data-tour="today-actions"]',
-    caption: 'Tick the row box to select that booking. Selected rows stay together for the next action you choose.'
+    caption: 'Tick one row, then choose Open Case to preview it. Use Clear Selection to reset the selection.'
   },
   {
-    label: 'Suggested',
+    label: 'Quick View',
     route: '/chase',
-    target: '[data-tour="overview-suggested"]',
-    caption:
-      'Suggested shows a Mortar AI Suggests card for you to check. Choose Review Reading or Confirm to act, or Dismiss to skip it.'
+    target: '[data-tour="today-quick-view"]',
+    caption: 'Choose a booking row to open Quick View. Choose Open Full Case to see the loan history and updates.'
   },
   {
-    label: 'Open Tasks',
-    route: '/chase',
-    target: '[data-tour="open-tasks"]',
-    caption:
-      'This is My Queue, the full list behind that first row. Scan every row here, then open the case you work on first.'
-  },
-  {
-    label: 'View All',
-    route: '/chase',
-    target: '[data-tour="overview-view-all"]',
-    caption:
-      'View All opens the full action list. Use it when My Queue shows more bookings than you can work through here.'
+    label: 'All Actions Filters',
+    route: '/chase?view=all',
+    target: '[data-tour="all-actions-filters"]',
+    caption: 'Choose a Risk level or Desk to narrow the queue. Choose All Risk or All Desks to widen it again.'
   },
   {
     label: 'All Actions List',
     route: '/chase?view=all',
     target: '[data-tour="all-actions-list"]',
     caption:
-      'Booking, Blocker and Next Step label each row in All Actions. Open a row, or select rows and choose Create Tasks.'
-  },
-  {
-    label: 'Bookings Holder',
-    route: '/bookings',
-    target: '[data-tour="booking-holder"]',
-    caption:
-      'Who Holds Each Booking opens on Bank for Loan Admin. Click a holder to filter the bookings below to that desk.'
-  },
-  {
-    label: 'Bookings Search',
-    route: '/bookings',
-    target: '[data-tour="bookings-search"]',
-    caption: 'Search filters this bookings list as you type. Clear the search to show every booking again.'
+      'Open a row to preview its booking, or select rows and choose Create Tasks to put the follow-ups on your task list.'
   },
   {
     label: 'Next Step',
     route: '/bookings/:id',
     target: '[data-tour="case-status"]',
-    caption: 'Next Step names Waiting On, the next move and who owns it. Choose Add Task to turn that move into a task.'
+    caption: 'Read Waiting On to see what is holding up the loan. Choose What To Do for guidance on the Next Step.'
   },
   {
     label: 'Add Update',
     route: '/bookings/:id',
     target: '[data-tour="case-message"]',
     caption:
-      'Add Update opens Paste A Message and Upload Document for this case. Paste a banker message, then check Mortar AI Suggests before anything is recorded.'
+      'Open Add Update and choose Paste A Message to attach a banker’s message to this booking for Mortar AI to read.'
+  },
+  {
+    label: 'Review Reading',
+    route: '/bookings/:id',
+    target: '[data-tour="case-review-reading"]',
+    needsReading: true,
+    caption:
+      'Open Review Reading and check the proposal against the banker’s message. Choose Confirm to record it, Dispute to flag it for review, or Dismiss to discard it.'
   },
   {
     label: 'Copy Message',
     route: '/bookings/:id',
     target: '[data-tour="case-copy-message"]',
     caption:
-      'Copy Message prepares a message in English or Bahasa Malaysia. Open it, choose a language, then choose Copy.'
-  },
-  {
-    label: 'Mortar AI Suggests',
-    route: '/bookings/:id',
-    target: '[data-tour="case-review-reading"]',
-    caption:
-      'Review Reading opens what Mortar AI read in a message, under Mortar AI Suggests. Confirm records it, or Dismiss throws it away.'
+      'Open Copy Message for a follow-up draft. Choose English or Bahasa Malaysia, then Copy to put it on your clipboard.'
   },
   {
     label: 'Booking Journey',
     route: '/bookings/:id',
     target: '[data-tour="case-journey"]',
     caption:
-      'Booking Journey shows Booked, Documents, Loan Submitted, Loan Approved and SPA Signed. Select a stop to see its dates.'
+      'In Booking Journey, choose Loan Submitted or Loan Approved to check which banks the booking went to and what they decided.'
   },
   {
     label: 'Timeline',
     route: '/bookings/:id',
     target: '[data-tour="case-timeline"]',
+    caption: 'Scan Timeline for recent messages, readings and updates. Choose View History to see the full record.'
+  },
+  {
+    label: 'Record A Second Bank',
+    route: '/bookings/:id',
+    target: '[data-tour="case-record-update"]',
     caption:
-      'Timeline lists messages, updates and suggestions recorded on this case. Choose View History for the full record.'
+      'After sending the loan to a second bank, open Record An Update and choose Submitted To A Bank. Enter Bank and Banker, then choose Record Update to log the new application.'
   },
   {
     label: 'Upload Document',
     route: '/documents/upload',
     target: '[data-tour="upload-drop"]',
-    caption:
-      'Drop A File Here, Or Pick One accepts PDF, JPG, PNG or Word files up to 15 MB. Press Choose A File to upload a bank letter.'
+    caption: 'Use Choose A File to upload a bank letter. Check the suggested booking before attaching the file.'
   },
   {
-    label: 'Add Menu',
-    route: '/chase',
-    target: '[data-tour="add-menu"]',
+    label: 'Bookings Search',
+    route: '/bookings',
+    target: '[data-tour="bookings-search"]',
     caption:
-      'Add holds Paste A Message and Upload Document for Loan Admin. Choose one to record a banker message or upload a document.'
+      'Enter a unit, buyer name or booking ID in Search. Use Stage, Risk or Waiting On to narrow the results further.'
+  },
+  {
+    label: 'Who Holds Each Booking',
+    route: '/bookings',
+    target: '[data-tour="booking-holder"]',
+    caption: 'Choose Bank under Who Holds Each Booking to see bookings waiting on a bank.'
+  },
+  {
+    label: 'Pick A Unit',
+    route: '/sales-chart',
+    target: '[data-tour="sales-chart-unit"]',
+    caption:
+      'Select a unit in Sales Chart to open its overview. Choose Open Case when available to preview the booking.'
+  },
+  {
+    label: 'Building Or Grid',
+    route: '/sales-chart',
+    target: '[data-tour="sales-chart-view"]',
+    caption:
+      'Choose Building to see units in 3D or Grid to scan by floor. Select a unit in either view to open its overview.'
   },
   {
     label: 'Ask Mortar AI',
     route: '/chase',
     target: '[data-tour="ask-mortar"]',
     caption:
-      'Ask AI opens Ask Mortar AI for questions about bookings you can open. Ask in plain words, then check the answer against the case.'
-  },
-  {
-    label: 'Notifications',
-    route: '/chase',
-    target: '[data-tour="notifications"]',
-    caption:
-      'Notifications shows alerts about your bookings. Open the bell, read each alert, then choose Clear All when done.'
-  },
-  {
-    label: 'Profile Menu',
-    route: '/chase',
-    target: '[data-tour="profile-menu"]',
-    caption:
-      'Your profile menu shows Signed In As, Switch Profile and Sign Out. Use Switch Profile to change the demo profile you view as.'
+      'Open Ask Mortar AI and ask “Which loans on this page are waiting for documents?” The answer uses the bookings you can open.'
   }
 ]

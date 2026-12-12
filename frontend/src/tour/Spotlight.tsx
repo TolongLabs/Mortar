@@ -7,7 +7,7 @@ import type { TourStep } from './tourSteps'
 
 const VIEWPORT_MARGIN = 16
 const CAPTION_GAP = 12
-const BOOKMARK_CLEARANCE = 44 // 32px button, 12px from the bottom
+const BOOKMARK_CLEARANCE = 44 // Conservative fallback before the bookmark can be measured.
 
 type Size = { width: number; height: number }
 type Rect = Size & { top: number; left: number }
@@ -36,6 +36,21 @@ function captionPosition(rect: Rect, caption: Size, viewport: Size, bottomCleara
   }
 
   return { top: clamp(below, maxTop), left: centeredLeft }
+}
+
+/** A soft, rounded hole in the veil: a window-sized SVG mask, white where the veil shows. */
+function veilMask(hole: { top: number; left: number; width: number; height: number }) {
+  const w = window.innerWidth
+  const h = window.innerHeight
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><filter id="f" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter><rect width="100%" height="100%" fill="white"/><rect x="${hole.left}" y="${hole.top}" width="${hole.width}" height="${hole.height}" rx="12" fill="black" filter="url(#f)"/></svg>`
+  const url = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
+  return {
+    maskImage: url,
+    WebkitMaskImage: url,
+    maskMode: 'luminance',
+    maskSize: '100% 100%',
+    WebkitMaskSize: '100% 100%'
+  } as const
 }
 
 export function Spotlight({
@@ -78,8 +93,7 @@ export function Spotlight({
     const measure = () => {
       // The hidden nav has the same height, so opening it never moves the caption.
       const gap = parseFloat(getComputedStyle(bar).marginBottom) || 0
-      const tab = bookmark?.getBoundingClientRect()
-      const tabClearance = tab?.height ? window.innerHeight - tab.top : BOOKMARK_CLEARANCE
+      const tabClearance = bookmark?.getBoundingClientRect().height || BOOKMARK_CLEARANCE
       setBottomClearance(tabClearance + bar.getBoundingClientRect().height + gap)
     }
     measure()
@@ -191,41 +205,17 @@ export function Spotlight({
   const hole = rect
     ? { top: rect.top - pad, left: rect.left - pad, width: rect.width + pad * 2, height: rect.height + pad * 2 }
     : null
-  const holeTop = hole ? Math.max(0, hole.top) : 0
-  const holeLeft = hole ? Math.max(0, hole.left) : 0
-  const holeBottom = hole ? Math.max(0, Math.min(viewport.height - bottomClearance, hole.top + hole.height)) : 0
-  const holeRight = hole ? Math.min(window.innerWidth, hole.left + hole.width) : 0
-  const veilPanels = hole
-    ? [
-        { top: 0, left: 0, width: window.innerWidth, height: holeTop },
-        {
-          top: holeBottom,
-          left: 0,
-          width: window.innerWidth,
-          height: Math.max(0, window.innerHeight - holeBottom)
-        },
-        { top: holeTop, left: 0, width: holeLeft, height: Math.max(0, holeBottom - holeTop) },
-        {
-          top: holeTop,
-          left: holeRight,
-          width: Math.max(0, window.innerWidth - holeRight),
-          height: Math.max(0, holeBottom - holeTop)
-        }
-      ]
-    : []
   return (
     <>
-      {veilPanels.map((panel, panelIndex) => (
-        <motion.div
-          key={panelIndex}
-          {...fade}
+      {hole ? (
+        <div
           data-tour-overlay
           data-tour-veil=""
           aria-hidden="true"
-          className="pointer-events-none fixed z-[80] bg-black/20 backdrop-blur-[3px] motion-safe:transition-[top,left,width,height] motion-safe:duration-[var(--motion-base)] dark:bg-black/40"
-          style={panel}
+          className="pointer-events-none fixed inset-0 z-[80] bg-v2-overlay-focus backdrop-blur-[3px] animate-in fade-in-0 [animation-duration:var(--motion-base)] [animation-timing-function:var(--ease-v2-out)] motion-reduce:[animation-duration:var(--motion-fast)]"
+          style={veilMask(hole)}
         />
-      ))}
+      ) : null}
       {hole ? (
         <div
           data-tour-overlay
@@ -243,7 +233,7 @@ export function Spotlight({
         aria-live="polite"
         className={cn(
           CARD,
-          'pointer-events-auto fixed z-[90] w-[min(22rem,calc(100vw-2rem))] p-4 font-v2-sans text-v2-text shadow-v2-overlay motion-safe:transition-[top,left] motion-safe:duration-[var(--motion-base)]',
+          'pointer-events-auto fixed z-[90] w-[min(22rem,calc(100vw-2rem))] p-4 font-v2-sans text-v2-text shadow-v2-overlay',
           !rect && 'left-1/2 -translate-x-1/2'
         )}
         style={captionStyle}

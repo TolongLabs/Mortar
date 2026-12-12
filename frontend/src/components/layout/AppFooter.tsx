@@ -1,12 +1,3 @@
-/**
- * Site footer content: the drawer the page column folds away to reveal.
- * SiteShell emits the fixed <footer> element; this renders the brand cell and
- * the Product, Company and Code link columns inside it, aligned to the public
- * container's edge. There is no divider and no bottom bar: the copyright line
- * sits directly under the brand lockup, and every destination is real: no
- * Changelog, no Status.
- */
-
 import { Link } from 'react-router-dom'
 import { MortarMark } from '@/components/brand/MortarMark'
 
@@ -43,14 +34,17 @@ const LINK_COLUMNS: { heading: string; links: FooterLink[] }[] = [
 
 /** Renders one column's link, as an anchor when it leaves the app. */
 function FooterLinkItem({ link }: { link: FooterLink }) {
+  const className =
+    'inline-flex min-h-6 items-center text-[13px] leading-[18px] text-v2-text-secondary hover:text-v2-text focus-visible:text-v2-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus motion-safe:transition-colors motion-safe:duration-[var(--motion-fast)] motion-safe:ease-v2-out'
+
   return (
     <li>
       {link.external ? (
-        <a href={link.to} target="_blank" rel="noopener noreferrer" className="foot-link">
+        <a href={link.to} target="_blank" rel="noopener noreferrer" className={className}>
           {link.label}
         </a>
       ) : (
-        <Link to={link.to} className="foot-link">
+        <Link to={link.to} className={className}>
           {link.label}
         </Link>
       )}
@@ -63,19 +57,23 @@ export function AppFooter() {
   const year = new Date().getFullYear()
 
   return (
-    <div className="foot-inner">
-      <div className="foot-brand">
-        <Link to="/" aria-label="Mortar home" className="foot-lockup">
+    <div className="grid grid-cols-1 gap-x-4 gap-y-6 px-2 py-9 min-[360px]:grid-cols-3 sm:px-4 min-[720px]:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))] min-[720px]:gap-x-8 min-[720px]:py-11">
+      <div className="col-span-full flex flex-col items-start gap-2 text-[13px] leading-[18px] text-v2-text-secondary min-[720px]:col-span-1">
+        <Link
+          to="/"
+          aria-label="Mortar home"
+          className="inline-flex items-center gap-2 text-[17px] leading-[22px] font-bold tracking-[-0.01em] text-v2-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
+        >
           <MortarMark size={28} />
-          <span>Mortar</span>
+          Mortar
         </Link>
-        <p className="foot-copy">© {year} Mortar</p>
-        <p className="foot-tag">A Booking Is A Promise. The Signed SPA Is The Sale.</p>
+        <p>© {year} Mortar</p>
+        <p className="max-w-[40ch]">A booking is a promise. The signed SPA is the sale.</p>
       </div>
       {LINK_COLUMNS.map((column) => (
-        <nav key={column.heading} aria-label={column.heading} className="foot-col">
-          <p className="foot-head">{column.heading}</p>
-          <ul className="foot-list">
+        <nav key={column.heading} aria-label={column.heading} className="min-w-0">
+          <p className="mb-2 text-sm leading-5 font-medium tracking-[-0.005em]">{column.heading}</p>
+          <ul>
             {column.links.map((link) => (
               <FooterLinkItem key={link.label} link={link} />
             ))}

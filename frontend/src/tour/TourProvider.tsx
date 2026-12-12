@@ -70,7 +70,14 @@ export function TourProvider({ children }: { children: ReactNode }) {
     const restore = profileFor(tourRestoreProfileId)
     if (restore) restoreRef.current = restore
   }, [tourRestoreProfileId])
-  const steps = TOUR_STEPS[persona]
+  // A profile whose cases hold no unconfirmed Mortar AI reading skips the step that reviews one.
+  const hasReading = (snapshot?.events ?? []).some(
+    (event) => event.messageId && (event.status === 'provisional' || event.status === 'disputed')
+  )
+  const steps = useMemo(
+    () => TOUR_STEPS[persona].filter((item) => hasReading || !item.needsReading),
+    [persona, hasReading]
+  )
   const step = steps[index]
   const route = step ? resolveRoute(step, snapshot) : home
 
