@@ -112,6 +112,12 @@ describe('landing motion', () => {
     renderLanding()
     expect(document.querySelector('[data-landing]')?.hasAttribute('data-motion')).toBe(false)
     expect(document.querySelector('[data-story-panels] [data-case-status-to]')?.textContent).toBe('SPA Signed')
+    expect(document.querySelector('[data-story-panels] [data-case-status-from]')?.hasAttribute('aria-hidden')).toBe(
+      false
+    )
+    expect(document.querySelector('[data-story-panels] [data-case-status-to]')?.getAttribute('aria-hidden')).toBe(
+      'true'
+    )
     expect(start).not.toHaveBeenCalled()
   })
   it('starts motion only with permission', async () => {

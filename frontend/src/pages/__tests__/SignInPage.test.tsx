@@ -55,6 +55,14 @@ describe('SignInPage', () => {
     expect(screen.getByTestId('location').textContent).toBe('/chase')
   })
 
+  it('signs in as the selected profile, not the one the pointer is resting on', () => {
+    renderSignIn()
+    fireEvent.click(screen.getByRole('radio', { name: /Arvind Raj/ }))
+    fireEvent.mouseEnter(screen.getByRole('radio', { name: /Robert Khoo/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Continue As Arvind Raj' }))
+    expect(window.localStorage.getItem('mortar.profile')).toBe('legal-admin')
+  })
+
   it('preserves the selected sales identity instead of using the first sales profile', () => {
     renderSignIn()
     fireEvent.click(screen.getByRole('radio', { name: /Farah Izzati/ }))
