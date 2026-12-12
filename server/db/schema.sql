@@ -245,6 +245,26 @@ begin
 end $$;
 create index if not exists jev_answers_key_idx on jev_answers (kind, subject_id, created_at desc);
 
+-- The webhook address is kept server side only. An MCP key is never stored,
+-- only its SHA-256 digest and the four characters used for its hint.
+create table if not exists connections (
+  kind text primary key check (kind in ('channel', 'mcp')),
+  secret text not null,
+  hint text not null,
+  profile_id text,
+  updated_at timestamptz not null default now(),
+  updated_by text not null
+);
+
+-- Connection changes record the actor and action only.
+create table if not exists connection_events (
+  id bigserial primary key,
+  kind text not null,
+  action text not null,
+  profile_id text not null,
+  at timestamptz not null default now()
+);
+
 -- Walk-in interiors (C2): one parsed floor plan per layout name, and which layout each unit uses.
 -- source 'settings' rows are block + unit-number ranges (block, from_unit, to_unit); 'site-plan' rows are one unit each (unit).
 create table if not exists layout_plans (

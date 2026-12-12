@@ -5,10 +5,9 @@
  * else, so an agent reads exactly what the assistant reads and can write
  * nothing.
  *
- * It exists only when the server was started with `MORTAR_MCP_TOKEN`. Every
- * request carries that token as a bearer token, and every call runs as the one
- * profile named by `MORTAR_MCP_PROFILE`, through `scopeSnapshot` like every
- * other read. The token never appears in a response, an error or a log.
+ * An environment token or a key created through `/api/connections/mcp`
+ * enables the route. Every request carries the credential as a bearer token,
+ * and every call runs as the configured profile through `scopeSnapshot`.
  */
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { createMcpHandler, fromJsonSchema, McpServer } from '@modelcontextprotocol/server'
@@ -35,17 +34,17 @@ export interface McpOptions {
   profile: StaffProfile
 }
 
-const digest = (value: string) => createHash('sha256').update(value).digest()
+export const digestMcpToken = (value: string) => createHash('sha256').update(value).digest()
 
 /**
- * Whether the request carries the token. Both sides are hashed first, so the
- * comparison takes the same time whatever the length or content of a guess.
+ * Compare fixed-length digests so a guess's length and content do not affect
+ * the comparison time.
  */
-export function hasToken(req: Request, token: string): boolean {
+export function hasToken(req: Request, tokenDigest: Buffer): boolean {
   const header = req.headers.get('authorization') ?? ''
   const match = /^Bearer\s+(.+)$/i.exec(header)
   if (!match) return false
-  return timingSafeEqual(digest(match[1]!.trim()), digest(token))
+  return timingSafeEqual(digestMcpToken(match[1]!.trim()), tokenDigest)
 }
 
 /** An `Origin` header's host, or `null` for the opaque `null` origin and anything unparseable. */
@@ -145,15 +144,15 @@ async function countToolCalls(req: Request): Promise<number> {
  * The route. The caller in `app.ts` sends `/api/mcp` here before any session
  * check, because an agent has a token and no cookie; nothing else reaches it.
  */
-export function createMcpRoute(db: Database, options: McpOptions): (req: Request) => Promise<Response> {
+export function createMcpRoute(
+  db: Database,
+  resolve: () => Promise<{ tokenDigest: Buffer; profile: StaffProfile } | null>
+): (req: Request) => Promise<Response> {
   const limiter = new RateLimiter()
   const requestHits = new Map<string, number[]>()
-  // The handler reads the body under this bound itself, chunked bodies included.
-  const handler = createMcpHandler(() => serverFor(options.profile, db), {
-    maxRequestBodySize: MAX_MCP_BODY_BYTES,
-    onerror: (e) => console.error('mcp:', e.message)
-  })
   return async (req) => {
+    const options = await resolve()
+    if (!options) return error(404, `no route ${req.method} ${new URL(req.url).pathname}`)
     const ip = clientIp(req)
     const now = performance.now()
     const cutoff = now - MINUTE_MS
@@ -171,7 +170,7 @@ export function createMcpRoute(db: Database, options: McpOptions): (req: Request
     requestHits.set(ip, recent)
     if (requestHits.size > MAX_MCP_TRACKED_IPS) requestHits.delete(requestHits.keys().next().value!)
 
-    if (!hasToken(req, options.token)) {
+    if (!hasToken(req, options.tokenDigest)) {
       return Response.json({ error: 'unauthorized' }, { status: 401, headers: { 'www-authenticate': 'Bearer' } })
     }
     // A browser page on another site may not drive this endpoint, even with a token.
@@ -182,6 +181,11 @@ export function createMcpRoute(db: Database, options: McpOptions): (req: Request
       const limited = limiter.check(ip)
       if (limited) return limited
     }
+    // The handler reads the body under this bound itself, chunked bodies included.
+    const handler = createMcpHandler(() => serverFor(options.profile, db), {
+      maxRequestBodySize: MAX_MCP_BODY_BYTES,
+      onerror: (e) => console.error('mcp:', e.message)
+    })
     return handler.fetch(req)
   }
 }

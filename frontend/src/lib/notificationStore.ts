@@ -18,13 +18,13 @@ let profileId = (() => {
     return 'sales-nurul-aina'
   }
 })()
-const storageKey = () => `mortar.notifications.${profileId}`
+const storageKey = (id = profileId) => `mortar.notifications.${id}`
 let seenTasks = new Set<string>()
 
 /** Hydrates notifications from localStorage; returns `[]` on any parse error. */
-function loadNotifications(): Notification[] {
+function loadNotifications(id = profileId): Notification[] {
   try {
-    const raw = localStorage.getItem(storageKey())
+    const raw = localStorage.getItem(storageKey(id))
     if (!raw) return []
     return JSON.parse(raw) as Notification[]
   } catch {
@@ -58,6 +58,8 @@ function emit() {
  * Subscribers receive the full list on every mutation.
  */
 export const notificationStore = {
+  /** Whether another profile's stored list holds an unread notification, for the profile switcher. */
+  hasUnreadFor: (id: string) => loadNotifications(id).some((notification) => !notification.read),
   setProfile: (id: string) => {
     if (id === profileId) return
     profileId = id

@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest'
 
 const SRC = join(__dirname, '..')
 const MOTION = 'components/landing/motion/'
-const ENTRY = `${MOTION}landingMotion`
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(join(SRC, dir), { withFileTypes: true }).flatMap((entry) => {
@@ -33,21 +32,34 @@ function references(file: string) {
 }
 
 describe('GSAP scope', () => {
-  const sources = sourceFiles('').map((file) => ({ file, refs: references(file) }))
+  // This file names the packages it guards, so it scans every file but itself.
+  const sources = sourceFiles('')
+    .filter((file) => file !== '__tests__/gsapScope.test.ts')
+    .map((file) => ({ file, refs: references(file) }))
 
-  it('restricts GSAP and its subpaths to the motion entry', () => {
-    const offenders = sources.filter(
-      ({ file, refs }) => file !== `${ENTRY}.ts` && refs.some(({ path }) => /^gsap(?:\/|$)/.test(path))
-    )
+  // The lazy modules: motion files other than the gate, which every page may load statically.
+  const GATE = `${MOTION}useLandingMotion.ts`
+  const lazy = (file: string) => file.startsWith(MOTION) && file !== GATE && !file.includes('__tests__/')
+  const importsAny = (refs: { path: string }[], pattern: RegExp) => refs.some(({ path }) => pattern.test(path))
+
+  it('restricts GSAP and its subpaths to the lazy motion modules', () => {
+    const offenders = sources.filter(({ file, refs }) => !lazy(file) && importsAny(refs, /^gsap(?:\/|$)/))
     expect(offenders.map(({ file }) => file)).toEqual([])
   })
 
-  it('requires a dynamic import of the motion entry from outside its directory', () => {
+  it('restricts Lenis to the lazy motion modules', () => {
+    const offenders = sources.filter(({ file, refs }) => !lazy(file) && importsAny(refs, /^lenis(?:\/|$)/))
+    expect(offenders.map(({ file }) => file)).toEqual([])
+  })
+
+  it('reaches the lazy motion modules only through a dynamic import', () => {
     const offenders = sources.filter(
       ({ file, refs }) =>
-        !file.startsWith(MOTION) &&
+        !lazy(file) &&
+        !file.includes('__tests__/') &&
         refs.some(
-          ({ path, dynamic }) => /(?:^|\/)landing\/motion\/landingMotion(?:\.[cm]?[jt]sx?)?$/.test(path) && !dynamic
+          ({ path, dynamic }) =>
+            /(?:^|\/)landing\/motion\/(?!useLandingMotion(?:\.[cm]?[jt]sx?)?$)/.test(path) && !dynamic
         )
     )
     expect(offenders.map(({ file }) => file)).toEqual([])
