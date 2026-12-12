@@ -992,7 +992,7 @@ function useGeometry<T extends THREE.BufferGeometry>(make: () => T): T {
 
 function DetailedLandscape({ colors, details }: { colors: SceneColors; details: ReturnType<typeof siteDetails> }) {
   const post = useGeometry(() => new THREE.CylinderGeometry(0.72, 1, 1, 8))
-  const sphere = useGeometry(() => new THREE.SphereGeometry(1, 10, 7))
+  const sphere = useGeometry(() => new THREE.SphereGeometry(1, 8, 5))
   const parts = useMemo(() => treeCrowns(details.trees), [details])
   return (
     <>

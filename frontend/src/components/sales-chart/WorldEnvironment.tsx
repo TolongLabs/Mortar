@@ -19,22 +19,29 @@ function reducedForSession() {
   }
 }
 
+/**
+ * Drops to the light tier once, for the session, when rendered frames run slow. Frames render on demand,
+ * so the rolling window covers the first still frames and every orbit, zoom and walk-in after them.
+ */
 export function DetailBudget({ onSlow }: { onSlow: () => void }) {
   const frames = useRef<number[]>([])
   const pending = useRef(0)
+  const dropped = useRef(false)
   useEffect(() => () => cancelAnimationFrame(pending.current), [])
   useFrame(() => {
-    if (pending.current || frames.current.length >= 40 || document.hidden) return
+    if (dropped.current || pending.current || document.hidden) return
     const start = performance.now()
     pending.current = requestAnimationFrame(() => {
       pending.current = 0
       if (document.hidden) return
       const samples = frames.current
       samples.push(performance.now() - start)
-      if (samples.length !== 40) return
-      samples.sort((first, second) => first - second)
+      if (samples.length > BUDGET_WINDOW) samples.shift()
+      if (samples.length < BUDGET_WINDOW) return
+      const sorted = [...samples].sort((first, second) => first - second)
       // 36 ms, not 33.3: a browser capped at 30 fps sits just over 33.3 ms and must keep full detail.
-      if ((samples[19]! + samples[20]!) / 2 <= 36) return
+      if ((sorted[BUDGET_WINDOW / 2 - 1]! + sorted[BUDGET_WINDOW / 2]!) / 2 <= 36) return
+      dropped.current = true
       try {
         sessionStorage.setItem(LOW_DETAIL_KEY, '1')
       } catch {
@@ -45,6 +52,8 @@ export function DetailBudget({ onSlow }: { onSlow: () => void }) {
   })
   return null
 }
+
+const BUDGET_WINDOW = 12
 
 /** Full detail off on the phone tier and on software renderers, where the HDRI and textures cost too much. */
 export function supportsDetail(renderer: THREE.WebGLRenderer) {

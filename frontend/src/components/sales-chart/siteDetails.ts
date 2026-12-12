@@ -7,8 +7,8 @@ export function treeCrowns(trees: Tree[]) {
   trees.forEach(({ at: [east, base, north], canopy, trunk, kind }, index) => {
     const top = base + trunk
     if (kind === 'palm') {
-      for (let leaf = 0; leaf < 11; leaf++) {
-        const yaw = (leaf * Math.PI * 2) / 11 + index
+      for (let leaf = 0; leaf < 7; leaf++) {
+        const yaw = (leaf * Math.PI * 2) / 7 + index
         const tilt = leaf % 2 ? 0.34 : -0.18
         const reach = canopy * 0.65
         const parts = leaf % 2 ? shade : tips
@@ -25,8 +25,8 @@ export function treeCrowns(trees: Tree[]) {
     const radius = canopy * (upright ? 0.76 : 1.32)
     const height = canopy * (upright ? 1.72 : 0.92)
     shade.push({ center: [east, top + height * 0.55, north], size: [radius * 0.8, height, radius * 0.8] })
-    for (let lobe = 0; lobe < 4; lobe++) {
-      const angle = index + (lobe * Math.PI) / 2
+    for (let lobe = 0; lobe < 3; lobe++) {
+      const angle = index + (lobe * Math.PI * 2) / 3
       const offset = radius * 0.48
       const parts = (index + lobe) % 3 ? tips : shade
       parts.push({

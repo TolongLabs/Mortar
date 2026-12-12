@@ -265,11 +265,38 @@ describe('Building materials', () => {
       expect(onSlow).not.toHaveBeenCalled()
       first.unmount()
       render(<DetailBudget onSlow={onSlow} />)
-      for (let index = 0; index < 39; index++) sample(50)
+      for (let index = 0; index < 11; index++) sample(50)
       expect(onSlow).not.toHaveBeenCalled()
       sample(50)
       expect(onSlow).toHaveBeenCalledOnce()
       expect(supportsDetail(renderer)).toBe(false)
+    } finally {
+      sessionStorage.removeItem('mortar.salesChart.lowDetail')
+      clock.mockRestore()
+      raf.mockRestore()
+      restore()
+    }
+  })
+
+  it('drops when orbit or zoom frames run slow after a fast still start, and only once', () => {
+    const restore = stubMatchMedia({ coarse: false })
+    const onSlow = vi.fn()
+    const clock = vi.spyOn(performance, 'now')
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1)
+    try {
+      const frame = (ms: number) => {
+        const asked = raf.mock.calls.length
+        clock.mockReturnValueOnce(10000).mockReturnValueOnce(10000 + ms)
+        useFrameMock.mock.lastCall![0]()
+        if (raf.mock.calls.length > asked) raf.mock.lastCall![0](10000 + ms)
+      }
+      render(<DetailBudget onSlow={onSlow} />)
+      for (let index = 0; index < 60; index++) frame(16)
+      expect(onSlow).not.toHaveBeenCalled()
+      for (let index = 0; index < 12; index++) frame(90)
+      expect(onSlow).toHaveBeenCalledOnce()
+      for (let index = 0; index < 12; index++) frame(90)
+      expect(onSlow).toHaveBeenCalledOnce()
     } finally {
       sessionStorage.removeItem('mortar.salesChart.lowDetail')
       clock.mockRestore()
