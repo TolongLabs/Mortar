@@ -1187,6 +1187,24 @@ function Scene({
   )
 }
 
+/** Below 530 px the presets wrap to a second toolbar row; shift the picture down so it clears the block labels. */
+function ToolbarClearance() {
+  const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera
+  const width = useThree((state) => state.size.width)
+  const height = useThree((state) => state.size.height)
+  const invalidate = useThree((state) => state.invalidate)
+  useLayoutEffect(() => {
+    if (width >= 530) return
+    camera.setViewOffset(width, height, 0, -44, width, height)
+    invalidate()
+    return () => {
+      camera.clearViewOffset()
+      invalidate()
+    }
+  }, [camera, width, height, invalidate])
+  return null
+}
+
 export function SalesChartBuilding(props: SalesChartBuildingProps) {
   const model = useMemo(() => towerModel(props.units), [props.units])
   const site = useMemo(() => siteModel(model, props.projectName ?? 'The Project'), [model, props.projectName])
@@ -1539,6 +1557,7 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
             onContextMenu={(event) => event.preventDefault()}
           >
             {detailed && <DetailBudget onSlow={() => setDetailed(false)} />}
+            {!props.expanded && !inside && <ToolbarClearance />}
             <Scene
               {...props}
               detailed={detailed === true}
