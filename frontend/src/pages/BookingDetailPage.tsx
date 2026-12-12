@@ -228,7 +228,7 @@ function CaseContent({
                 : undefined
           }
         />
-        <div className="flex justify-end px-2 pt-2 sm:px-6">
+        <div className="flex justify-end px-2 pb-4 pt-2 sm:px-6">
           <AddMenu bookingId={id} persona={persona} align="end">
             <Button ref={addUpdate} type="button" data-tour="case-message" variant="secondary" size="sm">
               <Plus aria-hidden="true" className="size-4" /> Add Update
