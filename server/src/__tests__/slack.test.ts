@@ -36,8 +36,8 @@ function callback(id = 'Ev1', fields: Record<string, unknown> = {}) {
   })
 }
 
-function command(response_url = HOOK, text = QUESTION) {
-  return new URLSearchParams({ team_id: 'T2', command: '/mortar', text, response_url }).toString()
+function command(response_url = HOOK, text = QUESTION, trigger_id = `${response_url}:${text}`) {
+  return new URLSearchParams({ team_id: 'T2', command: '/mortar', text, response_url, trigger_id }).toString()
 }
 
 function signed(body: string, timestamp = String(NOW), form = false) {
@@ -76,7 +76,8 @@ function fixture(options: Partial<AppOptions> = {}) {
     if (retry) req.headers.set('x-slack-retry-num', '1')
     return deliver(req)
   }
-  const slash = (url?: string, text?: string) => deliver(signed(command(url, text), String(time), true))
+  const slash = (url?: string, text?: string, trigger?: string) =>
+    deliver(signed(command(url, text, trigger), String(time), true))
   const post = (index = 0) => {
     const [url, init] = slackFetch.mock.calls[index]!
     return { url, init, body: JSON.parse(String(init.body)) }
@@ -331,4 +332,13 @@ test('answerAs validates questions, needs a model and shares the existing limite
   })
   expect((await assistant({ req, profile })).status).toBe(429)
   expect(model).toHaveBeenCalledTimes(9)
+})
+
+test('a replayed signed command is answered once', async () => {
+  const { slash, answerAs } = fixture()
+  expect(await (await slash(HOOK, QUESTION, 'trigger-1')).json()).toMatchObject({ text: 'Working on it.' })
+  expect(await (await slash(HOOK, QUESTION, 'trigger-1')).json()).toEqual({})
+  expect(await (await slash(HOOK, QUESTION, 'trigger-2')).json()).toMatchObject({ text: 'Working on it.' })
+  await Bun.sleep(0)
+  expect(answerAs).toHaveBeenCalledTimes(2)
 })

@@ -324,9 +324,11 @@ function SlackConnection({
   const [message, report] = useState('')
   const [showManifest, setShowManifest] = useState(false)
   const [confirmOff, setConfirmOff] = useState(false)
+  const [invalid, setInvalid] = useState<'secret' | 'token' | null>(null)
   const primary = useRef<HTMLButtonElement>(null)
   async function run(task: 'save' | 'test' | 'off') {
     wait(true)
+    setInvalid(null)
     report('Working...')
     try {
       if (task === 'test') {
@@ -338,10 +340,12 @@ function SlackConnection({
         setBotToken('')
         report('Connection turned off.')
         requestAnimationFrame(() => primary.current?.focus())
-      } else if (!SLACK_BOT_TOKEN_PATTERN.test(botToken.trim())) {
-        report('Paste the bot token that starts with xoxb-')
       } else if (!SLACK_SIGNING_SECRET_PATTERN.test(signingSecret.trim())) {
+        setInvalid('secret')
         report('Paste the signing secret from Basic Information')
+      } else if (!SLACK_BOT_TOKEN_PATTERN.test(botToken.trim())) {
+        setInvalid('token')
+        report('Paste the bot token that starts with xoxb-')
       } else {
         set({
           ...data,
@@ -380,7 +384,7 @@ function SlackConnection({
                 <SelectTrigger id="slack-profile" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent position="popper">
                   {DEMO_PROFILES.map((person) => (
                     <SelectItem key={person.id} value={person.id}>
                       {person.name}
@@ -432,6 +436,8 @@ function SlackConnection({
                 id="slack-signing-secret"
                 type="password"
                 autoComplete="off"
+                aria-invalid={invalid === 'secret' || undefined}
+                aria-describedby={invalid === 'secret' ? 'slack-message' : undefined}
                 disabled={busy}
                 value={signingSecret}
                 onChange={(event) => setSigningSecret(event.target.value)}
@@ -441,6 +447,8 @@ function SlackConnection({
                 id="slack-bot-token"
                 type="password"
                 autoComplete="off"
+                aria-invalid={invalid === 'token' || undefined}
+                aria-describedby={invalid === 'token' ? 'slack-message' : undefined}
                 disabled={busy}
                 value={botToken}
                 onChange={(event) => setBotToken(event.target.value)}
@@ -483,7 +491,9 @@ function SlackConnection({
               Turn Off
             </Button>
           </div>
-          <p role="status">{message}</p>
+          <p id="slack-message" role="status" className={invalid ? 'text-v2-danger-fg' : undefined}>
+            {message}
+          </p>
           <Dialog open={confirmOff} onOpenChange={setConfirmOff}>
             <DialogContent>
               <DialogTitle>Turn Off</DialogTitle>
@@ -492,6 +502,7 @@ function SlackConnection({
                 <Button variant="secondary">Cancel</Button>
               </DialogClose>
               <Button
+                variant="destructive"
                 onClick={() => {
                   setConfirmOff(false)
                   void run('off')
