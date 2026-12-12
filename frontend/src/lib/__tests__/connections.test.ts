@@ -6,10 +6,13 @@ import {
   createMcpKey,
   fetchConnections,
   saveChannel,
+  saveSlack,
   testChannel,
   testMcp,
+  testSlack,
   turnOffChannel,
   turnOffMcp,
+  turnOffSlack,
   useConnections,
   type Connections
 } from '@/lib/connections'
@@ -22,12 +25,28 @@ vi.mock('@/lib/session', () => ({
 
 const off: Connections = {
   channel: { status: 'off', source: null, hint: null, updatedAt: null, lastTest: null },
-  mcp: { status: 'off', source: null, profileId: null, keyHint: null, updatedAt: null }
+  mcp: { status: 'off', source: null, profileId: null, keyHint: null, updatedAt: null },
+  slack: {
+    status: 'off',
+    source: null,
+    profileId: null,
+    tokenHint: null,
+    updatedAt: null,
+    requestUrl: 'https://mortar.example.com/api/slack/events'
+  }
 }
 const time = '2026-12-12T10:00:00.000Z'
 const on: Connections = {
   channel: { status: 'on', source: 'settings', hint: '...ab12', updatedAt: time, lastTest: null },
-  mcp: { status: 'on', source: 'settings', profileId: 'manager', keyHint: '...wxyz', updatedAt: time }
+  mcp: { status: 'on', source: 'settings', profileId: 'manager', keyHint: '...wxyz', updatedAt: time },
+  slack: {
+    status: 'on',
+    source: 'settings',
+    profileId: 'manager',
+    tokenHint: '...ab12',
+    updatedAt: time,
+    requestUrl: 'https://mortar.example.com/api/slack/events'
+  }
 }
 const url = 'https://example.com/webhook'
 const created = { key: `mortar_${'a'.repeat(39)}wxyz`, mcp: on.mcp }
@@ -55,7 +74,16 @@ describe('Connections API', () => {
     ['POST', '/api/connections/mcp', () => createMcpKey('manager'), { profileId: 'manager' }, created],
     ['POST', '/api/connections/mcp', () => createMcpKey(), {}, created],
     ['DELETE', '/api/connections/mcp', turnOffMcp, undefined, off.mcp],
-    ['POST', '/api/connections/mcp/test', testMcp, undefined, mcpTestPassed]
+    ['POST', '/api/connections/mcp/test', testMcp, undefined, mcpTestPassed],
+    [
+      'PUT',
+      '/api/connections/slack',
+      () => saveSlack({ signingSecret: 'a'.repeat(32), botToken: `xoxb-${'x'.repeat(14)}`, profileId: 'manager' }),
+      { signingSecret: 'a'.repeat(32), botToken: `xoxb-${'x'.repeat(14)}`, profileId: 'manager' },
+      on.slack
+    ],
+    ['DELETE', '/api/connections/slack', turnOffSlack, undefined, off.slack],
+    ['POST', '/api/connections/slack/test', testSlack, undefined, { ok: true, team: 'Acme', bot: 'Mortar' }]
   ] as const)(
     '%s %s sends the expected request and returns the response',
     async (method, path, call, body, response) => {

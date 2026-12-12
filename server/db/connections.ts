@@ -1,6 +1,6 @@
 import type { SQL } from 'bun'
 
-export type ConnectionKind = 'channel' | 'mcp'
+export type ConnectionKind = 'channel' | 'mcp' | 'slack'
 type SaveAction = 'saved' | 'key_created' | 'key_replaced'
 
 interface ConnectionInput {
