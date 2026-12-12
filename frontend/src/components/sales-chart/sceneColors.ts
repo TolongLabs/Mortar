@@ -10,6 +10,11 @@ export type SceneColors = Record<
   | 'ghost'
   | 'podium'
   | 'structure'
+  | 'frame'
+  | 'rail'
+  | 'lobby'
+  | 'panel'
+  | 'base'
   | 'sky'
   | 'skyGround'
   | 'zenith'
@@ -19,10 +24,12 @@ export type SceneColors = Record<
   | 'paving'
   | 'stone'
   | 'road'
+  | 'asphalt'
   | 'lane'
   | 'lawn'
   | 'water'
   | 'foliage'
+  | 'leaves'
   | 'track'
   | 'neighbour'
   | 'band'
@@ -44,6 +51,11 @@ const TOKENS: Record<keyof SceneColors, string> = {
   ghost: '--muted',
   podium: '--model-podium',
   structure: '--model-structure',
+  frame: '--model-frame',
+  rail: '--model-rail',
+  lobby: '--model-lobby',
+  panel: '--model-panel',
+  base: '--model-base',
   sky: '--model-sky',
   skyGround: '--model-sky-ground',
   zenith: '--model-zenith',
@@ -53,10 +65,12 @@ const TOKENS: Record<keyof SceneColors, string> = {
   paving: '--model-paving',
   stone: '--model-stone',
   road: '--model-road',
+  asphalt: '--model-asphalt',
   lane: '--model-lane',
   lawn: '--model-lawn',
   water: '--model-water',
   foliage: '--model-foliage',
+  leaves: '--model-leaves',
   track: '--model-track',
   neighbour: '--model-neighbour',
   band: '--model-band',

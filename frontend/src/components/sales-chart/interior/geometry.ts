@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { Box } from '../towerModel'
 import type { Mm, Pt, PlanJson, Room, Wall } from '@mortar/core'
 
 /** A rectangle of wall along its centreline: from `s`, `len` long, `y` above the floor, `h` tall (all mm). */
@@ -140,3 +141,54 @@ export const entryViewpoint = (vps: Viewpoint[], plan: PlanJson): Viewpoint =>
         plan.rooms.findIndex((r) => r.type === 'LIVING')
       )
   ] ?? vps[0]!
+
+const FLOOR_REPEAT_MM: Record<string, number> = {
+  'textures/wood_floor_diff.webp': 9 * 175,
+  'textures/laminate_floor_02_diff.webp': 8 * 190,
+  'textures/interior_tiles_diff.webp': 3 * Math.SQRT2 * 300,
+  'textures/long_white_tiles_diff.webp': 10 * 200
+}
+
+export function floorRepeatMm(file: string, fallback: number) {
+  return FLOOR_REPEAT_MM[file] ?? fallback
+}
+
+export function wallTrim(wall: Wall) {
+  const { solid, gaps, glass } = wallPieces(wall)
+  const middle = wallLength(wall) / 2
+  const skirting: Box[] = []
+  const frames: Box[] = []
+  for (const piece of solid) {
+    if (piece.y !== 0) continue
+    const height = Math.min(95, piece.h)
+    skirting.push({
+      center: [piece.s + piece.len / 2 - middle, height / 2, 0],
+      size: [piece.len, height, wall.thickness + 28]
+    })
+  }
+  for (const gap of gaps) {
+    const window = glass.some((pane) => pane.s === gap.s)
+    const width = Math.min(window ? 48 : 65, gap.len / 4, gap.h / 4)
+    const depth = wall.thickness + 36
+    const center = gap.s + gap.len / 2 - middle
+    const foot = gap.y + (window ? width : 0)
+    const height = gap.y + gap.h - width - foot
+    for (const side of [-1, 1]) {
+      frames.push({
+        center: [center + (side * (gap.len - width)) / 2, foot + height / 2, 0],
+        size: [width, height, depth]
+      })
+    }
+    frames.push({ center: [center, gap.y + gap.h - width / 2, 0], size: [gap.len, width, depth] })
+    if (!window) continue
+    frames.push({ center: [center, gap.y + width / 2, 0], size: [gap.len, width, depth + 60] })
+    const panes = Math.ceil(gap.len / 1200)
+    for (let pane = 1; pane < panes; pane++) {
+      frames.push({
+        center: [gap.s + (gap.len * pane) / panes - middle, foot + height / 2, 0],
+        size: [32, height, wall.thickness * 0.5]
+      })
+    }
+  }
+  return { skirting, frames }
+}
