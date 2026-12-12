@@ -248,13 +248,23 @@ create index if not exists jev_answers_key_idx on jev_answers (kind, subject_id,
 -- The webhook address is kept server side only. An MCP key is never stored,
 -- only its SHA-256 digest and the four characters used for its hint.
 create table if not exists connections (
-  kind text primary key check (kind in ('channel', 'mcp')),
+  kind text primary key check (kind in ('channel', 'mcp', 'slack')),
   secret text not null,
   hint text not null,
   profile_id text,
   updated_at timestamptz not null default now(),
   updated_by text not null
 );
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'connections_kind_check'
+      and conrelid = 'connections'::regclass and pg_get_constraintdef(oid) like '%slack%') then
+    alter table connections drop constraint if exists connections_kind_check;
+    alter table connections add constraint connections_kind_check
+      check (kind in ('channel', 'mcp', 'slack'));
+  end if;
+end $$;
 
 -- Connection changes record the actor and action only.
 create table if not exists connection_events (

@@ -12,9 +12,13 @@ Contents:
 
 ## Authentication and access
 
-Every `/api/*` route except `/api/session`, `GET /api/health` and `/api/mcp` requires a valid `mortar_session` cookie signed with HMAC-SHA256 (`Max-Age=43200`, `HttpOnly`, `SameSite=Lax`, plus `Secure` when `x-forwarded-proto` or URL protocol is HTTPS). Missing or invalid cookies return `401`. If the browser sends an `X-Mortar-Profile` header that differs from the cookie's profile ID, the server returns `409` so another tab's role switch cannot widen or alter the request's scope.
+Every `/api/*` route except `/api/session`, `GET /api/health`, `/api/mcp` and `POST /api/slack/events` requires a valid `mortar_session` cookie signed with HMAC-SHA256 (`Max-Age=43200`, `HttpOnly`, `SameSite=Lax`, plus `Secure` when `x-forwarded-proto` or URL protocol is HTTPS). Missing or invalid cookies return `401`. If the browser sends an `X-Mortar-Profile` header that differs from the cookie's profile ID, the server returns `409` so another tab's role switch cannot widen or alter the request's scope.
 
-`/api/mcp` exists only with an environment token or a key from Settings (otherwise `404`). It requires `Authorization: Bearer <token>` (`401` when missing or wrong) and runs every call as the configured profile ([ADR 0033](/docs/decisions/0033-mcp-agent-access.md), [ADR 0037](/docs/decisions/0037-connections-from-settings.md)). No other route accepts the token. The tested client is Claude Code, connected with `claude mcp add --transport http mortar https://<host>/api/mcp --header "Authorization: Bearer <token>"`.
+`/api/mcp` exists only with an environment token or a key from Settings (otherwise `404`). It requires `Authorization: Bearer <token>` (`401` when missing or wrong) and runs every call as the configured profile ([ADR 0033](/docs/decisions/0033-mcp-agent-access.md), [ADR 0037](/docs/decisions/0037-connections-from-settings.md)). No other route accepts the token.
+
+`POST /api/slack/events` exists only when Slack is set up by `SLACK_SIGNING_SECRET` and `SLACK_BOT_TOKEN` or from Settings (otherwise `404`). It requires Slack's `X-Slack-Signature` over the timestamp and raw body (`401` when missing or wrong, or when `X-Slack-Request-Timestamp` is more than 5 minutes off), answers Slack at once, and posts the read-only assistant's answer as the one configured profile ([ADR 0038](/docs/decisions/0038-slack-assistant.md)).
+
+The tested client is Claude Code, connected with `claude mcp add --transport http mortar https://<host>/api/mcp --header "Authorization: Bearer <token>"`.
 
 Booking-scoped endpoints evaluate `canAccessBooking` (`packages/core/src/profiles.ts`) against the signed session profile and return `404` when a booking is hidden from that profile.
 
@@ -35,23 +39,27 @@ Booking-scoped endpoints evaluate `canAccessBooking` (`packages/core/src/profile
 
 ### Connections
 
-| Method   | Path                            | Who may call   | Request                       | Response                      |
-| -------- | ------------------------------- | -------------- | ----------------------------- | ----------------------------- |
-| `GET`    | `/api/connections`              | Signed-in user | None                          | `{ channel, mcp }`            |
-| `PUT`    | `/api/connections/channel`      | Manager        | `{ url }` (`hooks.slack.com`) | Channel object                |
-| `DELETE` | `/api/connections/channel`      | Manager        | None                          | Channel object (off)          |
-| `POST`   | `/api/connections/channel/test` | Manager        | None                          | `{ ok: boolean, error? }`     |
-| `POST`   | `/api/connections/mcp`          | Manager        | `{ profileId?: string }`      | `{ key, mcp }`                |
-| `DELETE` | `/api/connections/mcp`          | Manager        | None                          | MCP object (off)              |
-| `POST`   | `/api/connections/mcp/test`     | Manager        | None                          | `{ ok: true, tools: number }` |
+| Method   | Path                            | Who may call   | Request                                  | Response                        |
+| -------- | ------------------------------- | -------------- | ---------------------------------------- | ------------------------------- |
+| `GET`    | `/api/connections`              | Signed-in user | None                                     | `{ channel, mcp, slack }`       |
+| `PUT`    | `/api/connections/channel`      | Manager        | `{ url }` (`hooks.slack.com`)            | Channel object                  |
+| `DELETE` | `/api/connections/channel`      | Manager        | None                                     | Channel object (off)            |
+| `POST`   | `/api/connections/channel/test` | Manager        | None                                     | `{ ok: boolean, error? }`       |
+| `POST`   | `/api/connections/mcp`          | Manager        | `{ profileId?: string }`                 | `{ key, mcp }`                  |
+| `DELETE` | `/api/connections/mcp`          | Manager        | None                                     | MCP object (off)                |
+| `POST`   | `/api/connections/mcp/test`     | Manager        | None                                     | `{ ok: true, tools: number }`   |
+| `PUT`    | `/api/connections/slack`        | Manager        | `{ signingSecret, botToken, profileId }` | Slack object                    |
+| `DELETE` | `/api/connections/slack`        | Manager        | None                                     | Slack object (off)              |
+| `POST`   | `/api/connections/slack/test`   | Manager        | None                                     | `{ ok, team?, bot?, message? }` |
 
 ### Assistant
 
-| Method | Path                    | Who may call            | Request                                                        | Response                                                                                                                                                                                            |
-| ------ | ----------------------- | ----------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST` | `/api/assistant`        | Signed-in user          | `{ question, persona?, bookingId?, page?, history?, image? }`  | `{ answer, citations }`                                                                                                                                                                             |
-| `POST` | `/api/assistant/stream` | Signed-in user          | Same assistant request                                         | `text/event-stream` SSE progress/answers                                                                                                                                                            |
-| `POST` | `/api/mcp`              | Configured bearer token | MCP JSON-RPC over Streamable HTTP (`tools/list`, `tools/call`) | Five read-only tools as the configured profile. `403` for cross-host `Origin`, `413` over 64 KiB, `429` past 60 requests per IP per rolling minute before auth or the assistant's tool call limits. |
+| Method | Path                    | Who may call            | Request                                                        | Response                                                                                                                                                                                                                              |
+| ------ | ----------------------- | ----------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST` | `/api/assistant`        | Signed-in user          | `{ question, persona?, bookingId?, page?, history?, image? }`  | `{ answer, citations }`                                                                                                                                                                                                               |
+| `POST` | `/api/assistant/stream` | Signed-in user          | Same assistant request                                         | `text/event-stream` SSE progress/answers                                                                                                                                                                                              |
+| `POST` | `/api/mcp`              | Configured bearer token | MCP JSON-RPC over Streamable HTTP (`tools/list`, `tools/call`) | Five read-only tools as the configured profile. `403` for cross-host `Origin`, `413` over 64 KiB, `429` past 60 requests per IP per rolling minute before auth or the assistant's tool call limits.                                   |
+| `POST` | `/api/slack/events`     | Slack request signature | Slack Events API JSON, or a `/mortar` slash command form       | `200` at once (`{ challenge }` for URL verification, an ephemeral line for the slash command); the answer is posted to Slack afterwards. `401` on a bad signature or stale timestamp, `404` until Slack is set up, `413` over 64 KiB. |
 
 ### Cases, messages, events, applications, and tasks
 
@@ -112,8 +120,8 @@ Booking-scoped endpoints evaluate `canAccessBooking` (`packages/core/src/profile
 - **`POST /api/documents` and `/api/documents/:id/*`**: `POST /api/documents` sniffs magic bytes (JPG, PNG, PDF, DOCX), verifies the file extension matches, purges expired unlinked uploads, deduplicates against already-linked accessible documents by SHA-256 (unless undone), stores metadata and bytes, and runs `createDocumentPipeline` (`auto`, `proposal`, or `no_match`). `GET /api/documents/:id/file` serves inline for PDF/JPEG/PNG and attachment for DOCX with `content-security-policy: sandbox` and `cache-control: private, no-store`. `POST /api/documents/:id/undo` reverts an auto-applied event to `superseded` within 24 hours.
 - **`POST /api/tasks` and `PATCH /api/tasks/:id`**: `POST /api/tasks` deduplicates equivalent open tasks; `managerFlaggedBy` requires Manager and validates `currentCaseAssignee` and `ballInCourt.nextMove` (`409` on change). `PATCH /api/tasks/:id` restricts status changes to the named owner or Manager (`403` otherwise); close-out with `result` or `followUpOn` requires `status: 'done'` and succeeds only once (`409` on `TaskClosedError`).
 - **`POST /api/admin/demo/add` and `POST /api/admin/demo/delete`**: Both require Manager and return `403` when `MORTAR_DEMO_RESET` is `off`, `false`, `0`, or `no`. `add` inserts the canonical 140 generated bookings, 8 stories, playbooks, and precomputed Jev cache (`409` if an open visitor booking holds a story unit). `delete` removes seed rows, records attached to demo bookings regardless of their own provenance, associated reviews and Jev answers, and demo `meta` keys; visitor bookings and their records remain.
-- The channel object contains `status` (`off`, `on` or `needs_attention`), `source`, `hint`, `updatedAt` and `lastTest`. The MCP object contains `status` (`off` or `on`), `source`, `profileId`, `keyHint` and `updatedAt`. The source is `env` or `settings`. An off connection has null metadata, and environment connections have null hints and timestamps. Settings hints are `...` followed by the final four characters. Timestamps use ISO 8601.
-- All Connections responses set `Cache-Control: no-store`. Environment-managed connections return `409` on changes. The four change routes share a limit of ten changes per profile in ten minutes.
+- The channel object contains `status` (`off`, `on` or `needs_attention`), `source`, `hint`, `updatedAt` and `lastTest`. The MCP object contains `status` (`off` or `on`), `source`, `profileId`, `keyHint` and `updatedAt`. The Slack object contains `status` (`off` or `on`), `source`, `profileId`, `tokenHint`, `updatedAt` and `requestUrl`. The source is `env` or `settings`. An off connection has null metadata, and environment connections have null hints and timestamps. Settings hints are `...` followed by the final four characters. Timestamps use ISO 8601.
+- All Connections responses set `Cache-Control: no-store`. Environment-managed connections return `409` on changes. The change routes share a limit of ten changes per profile in ten minutes.
 - A channel address must use HTTPS, contain no username or password, and have at most 500 characters. The channel test posts one line and returns `429` with `Retry-After` within ten seconds of the previous test. `lastTest` holds `{ ok, at }` for the most recent channel test or weekly summary attempt in memory and starts at `null`. Failure sets `needs_attention` and success sets `on`.
 - The MCP profile defaults to `manager` and must be a listed profile. Creating a key replaces any existing key and returns the new key once. Both test routes return `404` when their connection is off. Clearing the MCP key turns off `/api/mcp`.
 - **`POST /api/admin/summary/send`** posts the plain-text weekly summary to the environment webhook, falling back to the address in Settings. It returns `404` when the webhook is unset and `200` with `sent: false` and a retry message when delivery fails. It allows one post attempt per minute and returns `429` inside that window.

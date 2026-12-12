@@ -1,5 +1,5 @@
 import { expect, mock, spyOn, test } from 'bun:test'
-import { createHash } from 'node:crypto'
+import { createHash, createHmac } from 'node:crypto'
 import { profileFor, type Snapshot } from '@mortar/core'
 import type { ConnectionKind, ConnectionRow, ConnectionStore } from '../../db/connections'
 import { createApp, type App, type AppOptions } from '../app'
@@ -8,18 +8,38 @@ import { TOOL_DECLARATIONS } from '../assistant/tools'
 const CONNECTIONS = '/api/connections'
 const CHANNEL = `${CONNECTIONS}/channel`
 const MCP = `${CONNECTIONS}/mcp`
+const SLACK = `${CONNECTIONS}/slack`
+const SLACK_INPUT = {
+  signingSecret: 'a'.repeat(32),
+  botToken: 'xoxb-test-bot-token-ab12',
+  profileId: 'legal-admin'
+}
 const SUMMARY = '/api/admin/summary/send'
 const WEBHOOK = 'https://hooks.slack.com/services/T000/B000/private-channel-ab12'
 const OFF_CHANNEL = { status: 'off', source: null, hint: null, updatedAt: null, lastTest: null }
 const OFF_MCP = { status: 'off', source: null, profileId: null, keyHint: null, updatedAt: null }
-const OFF = { channel: OFF_CHANNEL, mcp: OFF_MCP }
+const OFF_SLACK = {
+  status: 'off',
+  source: null,
+  profileId: null,
+  tokenHint: null,
+  updatedAt: null,
+  requestUrl: 'http://test/api/slack/events'
+}
+const OFF = { channel: OFF_CHANNEL, mcp: OFF_MCP, slack: OFF_SLACK }
+const SLACK_ROUTES = [
+  ['PUT', SLACK],
+  ['DELETE', SLACK],
+  ['POST', `${SLACK}/test`]
+] as const
 const CHANGES_AND_TESTS = [
   ['PUT', CHANNEL],
   ['DELETE', CHANNEL],
   ['POST', `${CHANNEL}/test`],
   ['POST', MCP],
   ['DELETE', MCP],
-  ['POST', `${MCP}/test`]
+  ['POST', `${MCP}/test`],
+  ...SLACK_ROUTES
 ] as const
 
 function fixture(options: Partial<Omit<AppOptions, 'db' | 'jev' | 'now'>> = {}) {
@@ -30,7 +50,7 @@ function fixture(options: Partial<Omit<AppOptions, 'db' | 'jev' | 'now'>> = {}) 
   const connections: ConnectionStore = {
     get,
     async put(kind, input) {
-      const action = kind === 'channel' ? 'saved' : rows.has(kind) ? 'key_replaced' : 'key_created'
+      const action = kind !== 'mcp' ? 'saved' : rows.has(kind) ? 'key_replaced' : 'key_created'
       const row = { ...input, updatedAt: now().toISOString() }
       rows.set(kind, row)
       return { row, action }
@@ -220,6 +240,7 @@ test('environment connections win over stored rows and reject changes while allo
   const channelFetch = mock<NonNullable<AppOptions['channelFetch']>>(async () => new Response(null, { status: 204 }))
   const { app, connections, get } = fixture({
     mcp: { token, profile: profileFor('legal-admin')! },
+    slack: { ...SLACK_INPUT, profile: profileFor('manager')! },
     channelWebhookUrl: envWebhook,
     channelFetch
   })
@@ -235,13 +256,15 @@ test('environment connections win over stored rows and reject changes while allo
   const call = (method: string, path: string) => request(app, method, path, cookie)
   expect(await (await call('GET', CONNECTIONS)).json()).toEqual({
     channel: { ...OFF_CHANNEL, status: 'on', source: 'env' },
-    mcp: { ...OFF_MCP, status: 'on', source: 'env', profileId: 'legal-admin' }
+    mcp: { ...OFF_MCP, status: 'on', source: 'env', profileId: 'legal-admin' },
+    slack: { ...OFF_SLACK, status: 'on', source: 'env', profileId: 'manager' }
   })
   for (const [method, path] of [
     ['POST', MCP],
     ['DELETE', MCP],
     ['PUT', CHANNEL],
-    ['DELETE', CHANNEL]
+    ['DELETE', CHANNEL],
+    ...SLACK_ROUTES
   ]) {
     const response = await call(method, path)
     expect(response.status).toBe(409)
@@ -374,11 +397,140 @@ test('ordinary reads share a five-second connection cache and writes refresh it 
   await connections.put('channel', { secret: WEBHOOK, hint: 'ab12', profileId: null, updatedBy: 'manager' })
   advance(4_999)
   expect(await read()).toEqual(OFF)
-  expect(get).toHaveBeenCalledTimes(2)
+  expect(get).toHaveBeenCalledTimes(3)
   advance(1)
   expect(await read()).toMatchObject({ channel: { status: 'on' } })
-  expect(get).toHaveBeenCalledTimes(4)
+  expect(get).toHaveBeenCalledTimes(6)
   expect((await request(app, 'DELETE', CHANNEL, cookie)).status).toBe(200)
   expect(await read()).toEqual(OFF)
-  expect(get).toHaveBeenCalledTimes(5)
+  expect(get).toHaveBeenCalledTimes(7)
+})
+
+test('Slack validates both credentials and the selected profile before saving', async () => {
+  const { app, rows } = fixture()
+  const cookie = await session(app)
+  for (const [field, values, message] of [
+    [
+      'botToken',
+      [`xoxp-${'x'.repeat(16)}`, 'xoxb-123456789', `xoxb-${'a'.repeat(201)}`, `xoxb-${'x'.repeat(8)}_${'x'.repeat(8)}`],
+      'Paste the bot token that starts with xoxb-'
+    ],
+    [
+      'signingSecret',
+      ['a'.repeat(31), 'a'.repeat(33), 'A'.repeat(32), 'g'.repeat(32)],
+      'Paste the signing secret from Basic Information'
+    ],
+    ['profileId', ['nobody', null], 'Pick a profile']
+  ] as const) {
+    for (const value of values) {
+      const response = await request(app, 'PUT', SLACK, cookie, { ...SLACK_INPUT, [field]: value })
+      expect(response.status).toBe(400)
+      expect(await response.json()).toEqual({ error: message })
+    }
+  }
+  expect(rows.has('slack')).toBe(false)
+})
+
+test('Manager can connect, test and disconnect Slack without disclosing either credential', async () => {
+  const { botToken, signingSecret, profileId } = SLACK_INPUT
+  const log = spyOn(console, 'log').mockImplementation(() => undefined)
+  const err = spyOn(console, 'error').mockImplementation(() => undefined)
+  try {
+    const slackFetch = mock<NonNullable<AppOptions['slackFetch']>>(async () =>
+      Response.json({ ok: true, team: 'Test team', user: 'test-bot', user_id: 'UBOT' })
+    )
+    const { app, rows, now } = fixture({ slackFetch })
+    const cookie = await session(app)
+    const sales = await session(app, 'sales-nurul-aina')
+    const testBot = async () => {
+      const response = await request(app, 'POST', `${SLACK}/test`, cookie)
+      expect(response.status).toBe(200)
+      return response.json()
+    }
+    const health = async () => (await request(app, 'GET', '/api/health')).json()
+    const offHealth = (await health()) as Record<string, unknown>
+    expect(offHealth).toMatchObject({ slackAssistant: false })
+    expect((await request(app, 'POST', `${SLACK}/test`, cookie)).status).toBe(404)
+    const saved = await request(app, 'PUT', SLACK, cookie, SLACK_INPUT)
+    expect(saved.status).toBe(200)
+    const status = {
+      ...OFF_SLACK,
+      status: 'on',
+      source: 'settings',
+      profileId,
+      tokenHint: '...ab12',
+      updatedAt: now().toISOString()
+    }
+    expect(await saved.json()).toEqual(status)
+    expect(rows.get('slack')).toEqual({
+      secret: JSON.stringify({ signingSecret, botToken }),
+      hint: 'ab12',
+      profileId,
+      updatedBy: 'manager',
+      updatedAt: status.updatedAt
+    })
+    const listed = await (await request(app, 'GET', CONNECTIONS, sales)).json()
+    expect(listed).toEqual({ ...OFF, slack: status })
+    expect(await health()).toEqual({ ...offHealth, slackAssistant: true })
+    const body = JSON.stringify({ type: 'url_verification', challenge: 'check' })
+    const timestamp = String(now().getTime() / 1000)
+    const signature = createHmac('sha256', signingSecret).update(`v0:${timestamp}:${body}`).digest('hex')
+    const verify = () =>
+      app.fetch(
+        new Request(status.requestUrl, {
+          method: 'POST',
+          body,
+          headers: {
+            'x-slack-request-timestamp': timestamp,
+            'x-slack-signature': `v0=${signature}`
+          }
+        })
+      )
+    expect(await (await verify())?.json()).toEqual({ challenge: 'check' })
+    expect(await testBot()).toEqual({ ok: true, team: 'Test team', bot: 'test-bot' })
+    const [url, init] = slackFetch.mock.calls[0]!
+    expect(url).toBe('https://slack.com/api/auth.test')
+    expect(init.method).toBe('POST')
+    expect(new Headers(init.headers).get('authorization')).toBe(`Bearer ${botToken}`)
+    for (const error of ['invalid_auth', 'not_authed', 'account_inactive', 'other']) {
+      slackFetch.mockResolvedValueOnce(Response.json({ ok: false, error }))
+      expect(await testBot()).toEqual({
+        ok: false,
+        message: error === 'other' ? 'Slack refused the test.' : 'Slack did not accept the bot token.'
+      })
+    }
+    slackFetch.mockRejectedValueOnce(new Error(`${botToken} ${signingSecret}`))
+    expect(await testBot()).toEqual({ ok: false, message: 'Could not reach Slack. Try again.' })
+    const cleared = await request(app, 'DELETE', SLACK, cookie)
+    expect(cleared.status).toBe(200)
+    expect(await cleared.json()).toEqual(OFF_SLACK)
+    expect(rows.has('slack')).toBe(false)
+    expect((await verify())?.status).toBe(404)
+    expect(await health()).toEqual(offHealth)
+    const output = Bun.inspect([listed, log.mock.calls, err.mock.calls], { depth: 10 })
+    expect(output).not.toContain(signingSecret)
+    expect(output).not.toContain(botToken)
+  } finally {
+    log.mockRestore()
+    err.mockRestore()
+  }
+})
+
+test('partial Slack environment settings keep saved credentials inactive and block all changes', async () => {
+  const { app, connections } = fixture({ slackEnvSet: true })
+  await connections.put('slack', {
+    secret: JSON.stringify(SLACK_INPUT),
+    hint: 'ab12',
+    profileId: 'manager',
+    updatedBy: 'manager'
+  })
+  const cookie = await session(app)
+  expect(await (await request(app, 'GET', CONNECTIONS, cookie)).json()).toEqual(OFF)
+  for (const [method, path] of SLACK_ROUTES) {
+    const response = await request(app, method, path, cookie)
+    expect(response.status).toBe(409)
+    expect(await response.json()).toEqual({ error: 'set by the server environment' })
+  }
+  expect((await request(app, 'POST', '/api/slack/events')).status).toBe(404)
+  expect(await (await request(app, 'GET', '/api/health')).json()).toMatchObject({ slackAssistant: false })
 })

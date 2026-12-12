@@ -143,6 +143,24 @@ console.log(
       : 'mcp: from Settings'
 )
 
+const signingSecret = process.env.SLACK_SIGNING_SECRET
+const botToken = process.env.SLACK_BOT_TOKEN
+const slackEnvSet = Boolean(signingSecret || botToken)
+let slack = null
+if (signingSecret && botToken) {
+  const profile = profileFor(process.env.SLACK_PROFILE || 'manager')
+  if (!profile) {
+    console.error('SLACK_PROFILE is not a known profile id')
+    process.exit(1)
+  }
+  slack = { signingSecret, botToken, profile }
+  console.log(`slack assistant: on, as profile ${profile.id}`)
+} else {
+  console.log(
+    slackEnvSet ? 'slack: off (set both SLACK_SIGNING_SECRET and SLACK_BOT_TOKEN)' : 'slack assistant: from Settings'
+  )
+}
+
 let channelWebhookUrl: ReturnType<typeof readChannelWebhookUrl>
 try {
   channelWebhookUrl = readChannelWebhookUrl(process.env.MORTAR_CHANNEL_WEBHOOK_URL || undefined)
@@ -162,6 +180,8 @@ const app = createApp({
   resetEnabled,
   mcp,
   mcpEnvSet: Boolean(process.env.MORTAR_MCP_TOKEN),
+  slack,
+  slackEnvSet,
   channelWebhookUrl,
   // Render sets RENDER_GIT_COMMIT on every deploy, so a merge can be seen to be live.
   commit: process.env.RENDER_GIT_COMMIT || null,
