@@ -116,8 +116,14 @@ export function LandingHero() {
           data-hero-statement
           className="absolute inset-0 flex flex-col items-center justify-center gap-y-1 px-6 text-center text-[clamp(1.75rem,1rem+3.5vw,4rem)] leading-[1.08] tracking-[-0.04em] text-v2-card-paper"
         >
+          <span className="sr-only">{STATEMENT.join(' ')}</span>
           {STATEMENT.map((half, index) => (
-            <span key={index} data-statement-half={index ? 'right' : 'left'} className="inline-block">
+            <span
+              key={index}
+              aria-hidden="true"
+              data-statement-half={index ? 'right' : 'left'}
+              className="inline-block"
+            >
               {half.split(' ').map((word, at) => (
                 <span key={at} data-statement-word className="mr-[0.26em] inline-block last:mr-0">
                   {word}
