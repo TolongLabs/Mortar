@@ -1,6 +1,5 @@
 /**
- * Mortar sets every line in Inter, with Geist Mono for codes and Geist on the
- * public pages (docs/decisions/0035-body-text-in-inter.md). Newsreader and
+ * Mortar sets every line in Inter, with Geist Mono for codes. Newsreader and
  * any serif were removed in #396; this fails if one comes back in the page
  * shell, the stylesheet, a component or a public asset.
  */
@@ -22,6 +21,14 @@ function files(dir: string): string[] {
 const SERIF = /Newsreader|v2-serif|font-serif|(?<![-\w])serif\b|Georgia/
 
 describe('typefaces', () => {
+  it('loads Inter and Geist Mono and no Geist sans', () => {
+    const html = readFileSync(join(FRONTEND, 'index.html'), 'utf8')
+    const fontUrl = html.match(/https:\/\/fonts\.googleapis\.com\/css2\?[^"]+/)?.[0]
+    expect(fontUrl).toContain('Inter')
+    expect(fontUrl).toContain('Geist+Mono')
+    expect(fontUrl).not.toMatch(/family=Geist(?!\+Mono)/)
+  })
+
   it('loads and uses no serif anywhere in the frontend', () => {
     const sources = [join(FRONTEND, 'index.html'), ...files(join(FRONTEND, 'src')), ...files(join(FRONTEND, 'public'))]
     const offenders = sources.flatMap((file) =>

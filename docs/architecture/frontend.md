@@ -35,7 +35,9 @@ Contents:
 | App shell (open)    | `AppShell`                  | `/bookings/:id` (`BookingDetailPage`, open to every persona)                                                                                         |
 | App shell (guarded) | `AppShell` + `PersonaRoute` | `/chase`, `/team` (`/manager` redirects to `/team`), `/sales-chart`, `/bookings`, `/documents/upload`, `/legal`, `/forecast`, `/import`, `/settings` |
 
-`SiteShell` (`frontend/src/components/layout/SiteShell.tsx`) renders the fixed glass top bar (via `IntersectionObserver` on `#site-sentinel`) and the fold-over `AppFooter` (measured with `ResizeObserver` into `--footer-h`, with a `focusin` scroll listener for keyboard focus).
+`SiteShell` (`frontend/src/components/layout/SiteShell.tsx`) renders the fixed 64 px bar, which gains the glass surface when `IntersectionObserver` reports that `#site-sentinel` leaves view. `AppFooter` sits directly after the page column in document flow.
+
+`LandingPage` alone calls `useLandingMotion`. It dynamically imports the GSAP and ScrollTrigger module after idle when motion is allowed. The story uses native scrolling with a CSS sticky desktop stage. Reduced motion keeps the final stacked story visible and skips the GSAP import. See [Public Page Motion](/docs/DESIGN.md#public-page-motion).
 
 `AppShell` (`frontend/src/components/layout/AppShell.tsx`) renders `AppLayout` (`frontend/src/components/layout/AppLayout.tsx`): on a plain `bg-v2-canvas` window that never scrolls, two shells sit 16 px apart, `AppSidebar` and the content shell (`main[data-content-shell]`), which is the only element that scrolls. `ScrollToTop` lands each route change at the top of it. The sidebar holds the brand row with `NotificationPopover`, the slash search (`FindBooking`, also opened by the `/` key), the `AddMenu` and Ask AI (`AskTrigger`) buttons, the page links, `ProfileMenu` and `ThemeToggle`; it collapses to a 72 px rail from the logo tile and remembers that in `mortar.sidebar.collapsed`. Below `lg` (`useIsDesktop`) the same body opens as a drawer from `AppNav`, a slim top bar with breadcrumbs, `AskTrigger` and `NotificationPopover`. `AppLayout` also mounts `TourProvider` and `TourButton`, and polls `refresh()` every 30 seconds while `document.visibilityState === 'visible'` and pushes manager-flagged open tasks for the active user into `notificationStore`.
 
@@ -69,6 +71,8 @@ Each page lists the personas that may open it and, in `sidebar`, its slot in eac
 
 `AddMenu` (`frontend/src/components/layout/AddMenu.tsx`) offers Paste A Message and Upload Document to everyone, and New Booking (`/import?tab=type`) and Import A Sheet (`/import`) to the personas that may open `/import`. With a `bookingId` (the sidebar passes the case the route is on), Paste A Message opens `/bookings/:id?add=message`, which `BookingDetailPage` turns into its message panel; without one, `FindBooking` first asks which booking. Upload Document opens `/documents/upload`, which matches the file to its booking.
 
+Choose A Desk (`frontend/src/pages/SignInPage.tsx`) presents the five named profiles as one labelled radio group, preselects the stored profile and opens Overview (`/chase`) for the selected persona on submit.
+
 `frontend/src/lib/session.ts` persists the selected profile ID from `DEMO_PROFILES` (`packages/core/src/profiles.ts`) in `localStorage` under `mortar.profile` (wrapped in `try/catch` for private-mode browsers) and migrates legacy `mortar.persona` values (mapping `'finance'` to `'legal-admin'`). `ensureSession()` serializes `POST /api/session` calls so concurrent profile switches never apply a stale cookie, and `signOut()` calls `DELETE /api/session`. `notificationStore` (`frontend/src/lib/notificationStore.ts`) stores notifications in separate `localStorage` namespaces per profile ID.
 
 ## Theme tokens
@@ -77,12 +81,10 @@ Each page lists the personas that may open it and, in `sidebar`, its slot in eac
 
 `frontend/src/globals.css` declares Tailwind CSS 4 `@theme` and `@theme inline` tokens mapped to `:root` and `.dark` CSS custom properties:
 
-- **Primitives and typography:** Neutral ink scale (`--color-ink-50`..`950`), paper scale (`--color-paper-0`..`500`), radii (`--radius-sm: 4px`, `--radius-md`/`lg`/`xl: 6px`, plus `--radius-2xl: 11.2px` and `--radius-3xl: 22.4px` for public landing cards), and `'Geist'` / `'Geist Mono'` fonts loaded in `frontend/index.html`.
-- **Semantic surfaces:** `--background`, `--foreground`, `--card`, `--popover`, `--sidebar`, `--footer`, `--muted`, `--accent`, `--selected`, `--skeleton`, `--border`, `--card-border`, `--input`, and `--ring`.
-- **Status and desk tones:** Six status tone groups (`--status-positive`, `--status-warning`, `--status-danger`, `--status-info`, `--status-neutral`, `--status-signed`, each with `-fg` and `-bg`), plus four muted desk identity colour pairs (`--desk-sales-*`, `--desk-loan-*`, `--desk-legal-*`, `--desk-manager-*`) used only for role badges and avatars.
-- **3D model and landing tokens:** `--model-*` tokens (`structure`, `glass`, `podium`, `sky`, `sky-ground`, `plinth`, `ground`, `road`, `lawn`, `water`, `foliage`, etc.) style the 3D scale model in both light and dark modes; `--land-hue-*` tokens style the public landing panel.
-- **v2 Soft Ledger tokens:** the app shell reads the `--v2-*` set (`docs/DESIGN.md`), exposed to Tailwind as `bg-v2-*`, `text-v2-*`, `rounded-v2-*`, `shadow-v2-*`, `font-v2-sans` (Inter) and `font-v2-mono` (Geist Mono), all loaded in `frontend/index.html`.
-- **Canvas dot grid and reduced motion:** `.app-canvas` draws a 20 px radial dot grid (`--canvas-dot`) on the public FAQ page only; the app shell's canvas is plain. Under `prefers-reduced-motion: reduce`, translations and sliding transitions are disabled and colour/opacity transitions collapse to `120ms`.
+- **Soft Ledger:** the app shell and public pages read the `--v2-*` set through `bg-v2-*`, `text-v2-*`, `rounded-v2-*` and `shadow-v2-*`. Both use a plain `bg-v2-canvas` and semantic tokens for status and role tones.
+- **Typefaces:** `frontend/index.html` loads Inter for text and Geist Mono for codes. Tailwind exposes them as `font-v2-sans` and `font-v2-mono`. The global body and heading families use Inter.
+- **3D model:** `--model-*` and `--status-*` style the Sales Chart's 3D scale model and unit states in both themes.
+- **Reduced motion:** the global media query disables translations and sliding transitions, caps colour and opacity transitions at 120 ms and makes scroll jumps instant. Public entry, scroll and highlight effects resolve to their final states.
 
 ## The tour
 

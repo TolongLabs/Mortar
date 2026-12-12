@@ -18,11 +18,10 @@ Contents:
 
 ## Signing in and switching profile
 
-1. Open `/sign-in`. `Email` and `Password` are disabled; the only working control is the demo profile picker.
-2. Under `Sign In As`, pick one of the five named profiles: `Nurul Aina` or `Farah Izzati` (Sales Admin), `Tan Mei Ling` (Loan Admin), `Arvind Raj` (Legal Admin), or `Robert Khoo` (Manager) (`packages/core/src/profiles.ts`).
-3. Select `Sign In As Guest`. The app lands on that persona's home: `/chase` for Sales Admin and Manager, `/bookings` for Loan Admin, `/legal` for Legal Admin (`frontend/src/lib/persona.tsx`).
-4. The note under the picker states the access rule: `Access to all cases` for the Manager, `Access to your assigned cases only` for everyone else.
-5. Switch profile later from the header. The choice persists in `localStorage` under `mortar.profile`, so a workstation reopens with the same named profile (`frontend/src/lib/persona.tsx`).
+1. Open `/sign-in` to **Choose A Desk**. Demo profiles use sample data and need no password.
+2. Pick **Nurul Aina** or **Farah Izzati** (Sales Admin), **Tan Mei Ling** (Loan Admin), **Arvind Raj** (Legal Admin), or **Robert Khoo** (Manager). The scope line says whether the profile can open assigned cases or all cases.
+3. Select **Continue As {Name}**. Every profile opens **Overview** (`/chase`). To work as Manager, pick **Robert Khoo** on **Choose A Desk** and select **Continue As Robert Khoo**.
+4. To change desks, open the profile menu in the sidebar and use **Switch Profile**. The chooser preselects the profile you last used on this browser.
 
 **Notes:** The sidebar lists only the pages the active persona can open, and the route guard enforces the same map (`PERSONA_PAGES` in `frontend/src/lib/persona.tsx`). The case page (`/bookings/:id`) is open to every persona.
 
@@ -90,7 +89,7 @@ Who can open it: every persona (`/sales-chart` in `frontend/src/App.tsx`).
 
 ## Legal
 
-Who can open it: Legal Admin, Manager (`/legal` in `frontend/src/App.tsx`). Legal Admin lands here after signing in.
+Who can open it: Legal Admin and Manager (`/legal` in `frontend/src/App.tsx`). Legal Admin reaches it from the sidebar.
 
 1. Read the figures: `Awaiting SPA` (approved loan, no signed SPA), `Past The Threshold` (bookings that tripped a legal stall rule), `Longest Wait` (days since approval on the oldest case) and `Value Held` (full prices, not a loss).
 2. Work the two queue tables (`No Appointment Yet`, sorted longest wait first, and `Appointment Set, Not Signed`, sorted missed appointments first then longest wait) to see how long each case has sat, which panel firm holds it and what it is holding up.

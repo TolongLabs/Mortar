@@ -78,3 +78,4 @@ Every record follows [`template.md`](template.md).
 | [0033](0033-mcp-agent-access.md)                   | An agent reads Mortar through a token-gated, read-only MCP endpoint as one profile                                                                 | Security |
 | [0034](0034-manager-forecast-one-scenario.md)      | The Manager Forecast leads with one planning scenario and labels its lift an assumption                                                            | Forecast |
 | [0035](0035-body-text-in-inter.md)                 | Every line Mortar sets is Inter, lead lines included, and no serif is loaded                                                                       | Design   |
+| [0036](0036-public-pages-gsap-scroll-story.md)     | The public pages use v2 tokens and Inter, and the landing alone runs a lazily loaded GSAP scroll story with no smooth-scroll library               | Design   |

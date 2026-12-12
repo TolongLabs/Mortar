@@ -72,8 +72,8 @@ This starts the Bun API server on `http://localhost:8787` and the Vite frontend 
 ## 4. Sign in and load demo data
 
 1. Open `http://localhost:5173/sign-in` in your browser.
-2. Under **Sign In As**, pick **Robert Khoo · Manager** and click **Sign In As Guest**.
-3. Open **Settings** (`/settings`) in the sidebar.
+2. Pick **Robert Khoo** on **Choose A Desk** and select **Continue As Robert Khoo**. Every profile opens **Overview** (`/chase`).
+3. Open **Settings** (`/settings`) under **More** in the profile menu.
 4. Click **Add Demo Data** in the **Demo Data** card.
 
 Only Manager can run Add Demo Data. It loads the canonical synthetic dataset (140 generated bookings, 8 story cases `BK-9001` through `BK-9008`, loan applications, messages, events, playbooks, and precomputed Jev answers). You can also load the same seed from the terminal with `bun run db:reset`.

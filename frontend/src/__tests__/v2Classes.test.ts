@@ -1,9 +1,7 @@
 /**
- * The app is on the v2 design system (docs/DESIGN.md). This fails if a v1
- * shadcn colour, radius, shadow or font class is used in an app file. The
- * public pages keep their own values by design, so they are out of scope.
- * PENDING lists the files still being moved; each move removes its lines,
- * and the list ends empty.
+ * The app and public pages use the v2 design system (docs/DESIGN.md).
+ * This fails if a v1 shadcn colour, radius, shadow or font class is used
+ * in a source file. PENDING tracks files that still need to move.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
@@ -11,14 +9,7 @@ import { describe, expect, it } from 'vitest'
 
 const SRC = join(__dirname, '..')
 
-/** The public pages (landing, FAQ, sign-in) and their shell keep their own type and colour. */
-const PUBLIC = [
-  'pages/LandingPage.tsx',
-  'pages/FaqPage.tsx',
-  'pages/SignInPage.tsx',
-  'components/layout/SiteShell.tsx',
-  'components/landing/'
-]
+const PUBLIC: string[] = []
 
 /**
  * The Sales Chart's unit colours are one data palette shared with the 3D scene
