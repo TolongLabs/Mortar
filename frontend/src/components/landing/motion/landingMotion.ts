@@ -51,6 +51,8 @@ export function startLandingMotion(root: HTMLElement) {
     }
   )
   return () => {
+    // Put back GSAP's default lag smoothing, which Lenis turned off for the landing.
+    gsap.ticker.lagSmoothing(500, 33)
     media.revert()
     delete root.dataset.motion
   }
