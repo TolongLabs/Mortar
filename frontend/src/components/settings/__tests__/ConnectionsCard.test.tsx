@@ -81,6 +81,8 @@ it('allows only tests for server connections', async () => {
   expect(screen.getAllByText('On')).toHaveLength(2)
   for (const button of screen.getAllByRole('button', { name: /Save|Create Connection|Replace Key|Turn Off|Test/ }))
     expect(button.hasAttribute('disabled')).toBe(!button.textContent?.includes('Test'))
+  expect(screen.queryByLabelText('Slack Address')).toBeNull()
+  expect(screen.getByLabelText('Answers As').hasAttribute('disabled')).toBe(true)
 })
 it('shows only status and purpose to other staff', async () => {
   render(<ConnectionsCard manager={false} />)

@@ -193,7 +193,7 @@ function Connection({
               <Label htmlFor="profile">Answers As</Label>
               <select
                 id="profile"
-                className="w-full rounded-v2-lg bg-v2-hover p-3"
+                className="w-full rounded-v2-lg bg-v2-hover p-3 disabled:cursor-not-allowed disabled:opacity-50"
                 disabled={locked || busy}
                 value={profile}
                 onChange={(event) => choose(event.target.value)}
@@ -206,7 +206,7 @@ function Connection({
                 ))}
               </select>
             </>
-          ) : (
+          ) : locked ? null : (
             <>
               <ol className="list-decimal pl-5">
                 <li>
