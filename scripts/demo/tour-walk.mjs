@@ -309,8 +309,7 @@ for (const [w, h] of [
       run.problems.push(`bookmark bar overlaps the button's place: ${JSON.stringify(overlap)}`)
     for (const name of ['Restart', 'Skip'])
       if (!(await page.getByRole('button', { name }).count())) run.problems.push(`bar has no ${name}`)
-    if (!(await page.getByRole('combobox', { name: 'Switch Role' }).count()))
-      run.problems.push('bar has no Switch Role')
+    if (!(await page.getByRole('button', { name: 'Switch Role' }).count())) run.problems.push('bar has no Switch Role')
     run.steps.push({ layer: 'bookmark bar', ...overlap })
   } catch (e) {
     run.problems.push(`aborted: ${e.message.split('\n')[0]}`)

@@ -172,7 +172,7 @@ describe('TourStepBar', () => {
     expect(nav.getByRole('list')).toBeTruthy()
 
     const controls = [...bar().querySelectorAll('button')]
-    const role = nav.getByRole('combobox', { name: 'Switch Role' })
+    const role = nav.getByRole('button', { name: 'Switch Role' })
     expect(controls.at(-1)).toBe(role)
     expect(controls.slice(-5, -1).map((control) => control.textContent)).toEqual(['Back', 'Next', 'Skip', 'Restart'])
     expect(nav.getByRole('button', { name: 'Back' }).hasAttribute('disabled')).toBe(true)
@@ -211,9 +211,9 @@ describe('TourStepBar', () => {
       />
     )
     act(() => bookmark().focus())
-    const trigger = screen.getByRole('combobox', { name: 'Switch Role' })
+    const trigger = screen.getByRole('button', { name: 'Switch Role' })
     fireEvent.keyDown(trigger, { key: 'Enter' })
-    fireEvent.click(await screen.findByRole('option', { name: 'Manager' }))
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: 'Manager' }))
     expect(onSwitchRole).toHaveBeenCalledWith('manager')
   })
 })
