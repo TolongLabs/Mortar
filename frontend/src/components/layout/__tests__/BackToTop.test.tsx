@@ -35,4 +35,31 @@ describe('BackToTop', () => {
     expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }))
     expect(document.activeElement?.tagName).toBe('MAIN')
   })
+
+  it('rises above the footer wordmark once it is on screen', () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('innerHeight', 800)
+    vi.stubGlobal('scrollY', 0)
+    render(
+      <main>
+        <BackToTop />
+        <div>
+          <p data-poster-word>Mortar</p>
+        </div>
+      </main>
+    )
+    const button = screen.getByLabelText('Back To Top')
+    const word = document.querySelector('[data-poster-word]')!.parentElement!
+    const scrollWith = (top: number) => {
+      word.getBoundingClientRect = () => ({ top }) as DOMRect
+      act(() => {
+        fireEvent.scroll(window)
+        vi.advanceTimersToNextFrame()
+      })
+    }
+    scrollWith(2000)
+    expect(button.style.bottom).toBe('')
+    scrollWith(700)
+    expect(button.style.bottom).toBe('112px')
+  })
 })
