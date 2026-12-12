@@ -9,6 +9,7 @@ Read each document when its row applies. Paths are from the repo root.
 | Learning what each persona sees and clicks, screen by screen                    | `docs/USER-GUIDE.md`                          |
 | Checking local, CI and live configuration                                       | `docs/operations/environments.md`             |
 | Watching health, logs and workflows, and naming the gaps                        | `docs/operations/monitoring.md`               |
+| Connecting Slack or an AI agent in Settings, or fixing a failed connection      | `docs/operations/connections-runbook.md`      |
 | Working with the schema, databases, resets and retention                        | `docs/operations/database.md`                 |
 | Inspecting technical architecture, data model, APIs and deployment              | `docs/TRD.md`                                 |
 | Deleting data, or deploying with real buyer data                                | `docs/TRD.md#data-retention`                  |
