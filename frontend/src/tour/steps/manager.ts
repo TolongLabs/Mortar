@@ -64,6 +64,7 @@ export const managerSteps: TourStep[] = [
     label: 'Review Reading',
     route: '/bookings/:id',
     target: '[data-tour="case-review-reading"]',
+    needsReading: true,
     caption:
       'Open Review Reading and compare the proposal with the original message. Choose Confirm to record it, Dispute to flag it for review, or Dismiss to discard it.'
   },
@@ -77,14 +78,13 @@ export const managerSteps: TourStep[] = [
     label: 'Add Bookings',
     route: '/import',
     target: '[data-tour="import-choose-file"]',
-    caption:
-      'Under Upload A Sheet, use Choose A File to load an XLSX or CSV. Mortar shows the rows for review before you add them.'
+    caption: 'Use Choose A File to load an XLSX or CSV. Mortar shows the rows for review before you add them.'
   },
   {
     label: 'Project Name',
     route: '/settings',
     target: '[data-tour="settings-project-name"]',
-    caption: 'Edit Project Name, then choose Save Settings to update the name used across the project.'
+    caption: 'Edit Project Name to change the name used across the project.'
   },
   {
     label: 'Ask Mortar AI',

@@ -39,6 +39,7 @@ export const legalAdminSteps: TourStep[] = [
     label: 'Review Reading',
     route: '/bookings/:id',
     target: '[data-tour="case-review-reading"]',
+    needsReading: true,
     caption:
       'Open Review Reading to check the proposal against the solicitor’s message and enter the Appointment Date if prompted. Choose Confirm to record the update.'
   },

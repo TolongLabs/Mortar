@@ -15,15 +15,15 @@ export function StoryCaseCard() {
     >
       <div>
         <p className="font-v2-mono text-[13px] leading-[18px]">{FOCUS_UNIT}</p>
-        <p className="text-[13px] text-v2-text-muted">BK-9001 · Lim Wei Keat</p>
+        <p className="text-[13px] text-v2-text-secondary">BK-9001 · Lim Wei Keat</p>
       </div>
       <p className="text-[17px] leading-6 font-medium">Bank Has Not Decided After 10 Working Days</p>
       <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
         <span className="relative">
-          <span data-case-status-from aria-hidden="true" className="absolute inset-0 opacity-0">
+          <span data-case-status-from>
             <StatusPill tone="info">With Bank</StatusPill>
           </span>
-          <span data-case-status-to>
+          <span data-case-status-to aria-hidden="true" className="absolute inset-0 opacity-0">
             <StatusPill tone="signed">SPA Signed</StatusPill>
           </span>
         </span>

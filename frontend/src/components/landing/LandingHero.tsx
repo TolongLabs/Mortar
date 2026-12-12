@@ -30,9 +30,9 @@ export function LandingHero() {
           className="size-full object-cover md:object-right"
         />
       </picture>
-      <div data-hero-claim className="relative space-y-6 md:absolute md:bottom-18 md:max-w-[64%]">
-        <h1 className="text-[clamp(2.125rem,0.9rem+5.6vw,6rem)] leading-[1.02] tracking-[-0.05em] text-balance">
-          Booked Is Not Sold.
+      <div data-hero-claim className="relative space-y-6 md:absolute md:bottom-18">
+        <h1 className="text-[clamp(2rem,0.6rem+5.2vw,6rem)] leading-[1.02] tracking-[-0.05em]">
+          <span className="sm:whitespace-nowrap">Booked Is Not Sold.</span>
           <br />
           <span className="relative inline-block whitespace-nowrap">
             <span data-hero-sweep className="block text-v2-text-muted">

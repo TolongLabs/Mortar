@@ -154,6 +154,16 @@ describe('TourProvider', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it('skips the Review Reading step when no case in scope holds an unconfirmed reading', async () => {
+    const snapshot = buildSnapshot()
+    mocks.snapshot = { ...snapshot, events: snapshot.events.filter((event) => !event.messageId) }
+    const total = TOUR_STEPS['sales-admin'].filter((step) => !step.needsReading).length
+    expect(total).toBe(TOUR_STEPS['sales-admin'].length - 1)
+    renderTour('/chase', 'sales-admin')
+    fireEvent.click(screen.getByRole('button', { name: 'Start tour' }))
+    expect(progress().textContent).toContain(`1 / ${total}`)
+  })
+
   it('starts for the active persona and progresses to a case resolved from the snapshot', async () => {
     const steps = TOUR_STEPS['loan-admin']
     renderTour('/bookings', 'loan-admin')
