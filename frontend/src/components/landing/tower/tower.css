@@ -1,0 +1,79 @@
+.tower {
+  --cell-width: 40px;
+  --cell-height: 24px;
+  --cell-gap: 6px;
+  display: grid;
+  grid-template-columns: max-content repeat(6, var(--cell-width));
+  gap: var(--cell-gap);
+  align-items: center;
+  width: max-content;
+}
+
+.tower[data-size='pane'] {
+  --cell-width: 32px;
+  --cell-height: 20px;
+}
+
+.tower[data-size='panel'] {
+  --cell-width: 28px;
+  --cell-height: 16px;
+}
+
+.tower-roof {
+  grid-column: 2 / -1;
+  height: 2px;
+  background: var(--v2-strong);
+}
+
+.tower-floor {
+  font: 400 12px / 16px var(--font-v2-mono);
+  text-align: right;
+}
+
+.tower [data-cell] {
+  --cell-base: var(--v2-surface);
+  height: var(--cell-height);
+  background: var(--cell-base);
+  transition:
+    opacity var(--motion-base) var(--ease-v2-out),
+    outline-color var(--motion-base) var(--ease-v2-out);
+}
+
+.tower [data-state='signed'] {
+  --signed: 1;
+  background: color-mix(in oklab, var(--v2-signed-bg) calc(var(--signed, 1) * 100%), var(--cell-base));
+}
+
+.tower [data-state='bank'] {
+  --cell-base: var(--v2-info-bg);
+}
+
+.tower [data-state='watch'] {
+  --cell-base: var(--v2-warning-bg);
+}
+
+.tower [data-state='risk'] {
+  --cell-base: var(--v2-danger-bg);
+}
+
+.tower [data-state='booked'] {
+  border: 1px solid var(--v2-strong);
+}
+
+.tower [data-lit] {
+  outline: 2px solid transparent;
+}
+
+.tower [data-lit='true'] {
+  outline-color: var(--v2-focus);
+}
+
+.tower [data-lit='false'] {
+  opacity: 0.35;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tower [data-cell] {
+    transition: none;
+  }
+}
