@@ -19,7 +19,7 @@ import { PERSONAS, type Persona } from '@/lib/persona'
 import { TOUR_STEPS } from './tourSteps'
 
 const BASE = buildTourSnapshot()
-/** The first case still awaiting an SPA appointment: the step the panel opens on. */
+/** The first stalled case has a pending reading, so it matches the provider’s preferred case. */
 const CASE_ID = (BASE.cases.find((entry) => entry.stallReasons.length > 0) ?? BASE.cases[0]).bookingId
 
 vi.mock('@/lib/api', async (importOriginal) => {
@@ -152,12 +152,8 @@ describe('tour anchors', () => {
         const crumb = BREADCRUMB[step.route]
         if (!crumb) throw new Error(`Missing breadcrumb for ${step.route}`)
         renderTour(persona, entryFor(step.route))
-        // Shell anchors live in the sidebar drawer, which the top bar opens.
-        if (
-          step.target === '[data-tour="sidebar-nav"]' ||
-          step.target === '[data-tour="add-menu"]' ||
-          step.target === '[data-tour="profile-menu"]'
-        ) {
+        // The Add control is in the sidebar drawer at the test viewport.
+        if (step.target === '[data-tour="add-menu"]' && !document.querySelector(step.target)) {
           fireEvent.click(screen.getByRole('button', { name: 'Open menu' }))
         }
         // Both halves wait: the breadcrumb for the route, the target for the
@@ -165,7 +161,9 @@ describe('tour anchors', () => {
         await waitFor(
           () => {
             expect(breadcrumbs().at(-1)).toMatch(crumb)
-            expect(document.querySelector(step.target), `${name} has no element for ${step.target}`).toBeTruthy()
+            const target = document.querySelector(step.target)
+            expect(target, `${name} has no element for ${step.target}`).toBeTruthy()
+            expect(target?.closest('[hidden], [inert]')).toBeNull()
           },
           { timeout: 3000 }
         )

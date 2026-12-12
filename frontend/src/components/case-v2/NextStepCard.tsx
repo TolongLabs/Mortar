@@ -71,7 +71,14 @@ export function NextStepCard({
             What To Do <ChevronDown aria-hidden="true" className="size-4" />
           </Button>
           {onRecord && (
-            <Button type="button" variant="ghost" size="sm" onClick={onRecord} aria-haspopup="dialog">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              data-tour="case-record-update"
+              onClick={onRecord}
+              aria-haspopup="dialog"
+            >
               Record An Update
             </Button>
           )}

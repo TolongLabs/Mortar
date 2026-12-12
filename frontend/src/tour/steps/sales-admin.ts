@@ -2,152 +2,118 @@ import type { TourStep } from './shared'
 
 export const salesAdminSteps: TourStep[] = [
   {
-    label: 'Overview',
-    route: '/chase',
-    target: '[data-tour="today-header"]',
-    caption: 'Overview shows your day at a glance. Open My Queue jumps to the bookings waiting on you.'
-  },
-  {
-    label: 'Sidebar',
-    route: '/chase',
-    target: '[data-tour="sidebar-nav"]',
-    caption: 'Sidebar links to Overview, Bookings and Sales Chart. Pick a page to move there.'
-  },
-  {
     label: 'My Queue',
     route: '/chase',
     target: '[data-tour="today-card"]',
-    caption: 'This row in My Queue is the first booking waiting on you. Open a row to view its case.'
+    caption: 'Scan My Queue for the unit, buyer and blocker. Choose a row to preview the booking.'
   },
   {
     label: 'Row Actions',
     route: '/chase',
     target: '[data-tour="today-actions"]',
-    caption: 'Tick the checkbox on a row to select it. Then use Open Case or Clear Selection below.'
+    caption: 'Tick one row, then choose Open Case to preview it. Use Clear Selection to reset the selection.'
   },
   {
-    label: 'Suggested',
+    label: 'Quick View',
     route: '/chase',
-    target: '[data-tour="overview-suggested"]',
-    caption:
-      'Suggested shows Mortar AI Suggests ideas for your bookings. Review Reading opens a reading, and Confirm or Dismiss decides it.'
-  },
-  {
-    label: 'Full Queue',
-    route: '/chase',
-    target: '[data-tour="open-tasks"]',
-    caption: 'My Queue holds the full list behind that first row. Work through every row here, then open a case.'
-  },
-  {
-    label: 'View All',
-    route: '/chase',
-    target: '[data-tour="overview-view-all"]',
-    caption: 'View All opens All Actions, the full list beyond My Queue. Use it when the queue is not enough.'
-  },
-  {
-    label: 'All Actions List',
-    route: '/chase?view=all',
-    target: '[data-tour="all-actions-list"]',
-    caption: 'Booking, Blocker and Next Step label each row in All Actions. Open a row for its details.'
+    target: '[data-tour="today-quick-view"]',
+    caption: 'Choose a booking row to open Quick View. Choose Open Full Case for its updates and history.'
   },
   {
     label: 'All Actions Filters',
     route: '/chase?view=all',
     target: '[data-tour="all-actions-filters"]',
-    caption: 'Filter by Risk or Desk to narrow All Actions. Clear Filters resets the view.'
+    caption: 'Choose a Risk level or Desk to narrow the queue. Choose All Risk or All Desks to widen it again.'
+  },
+  {
+    label: 'All Actions List',
+    route: '/chase?view=all',
+    target: '[data-tour="all-actions-list"]',
+    caption: 'Scan Booking, Blocker and Next Step to choose a case. Open its row to preview the details.'
   },
   {
     label: 'Next Step',
     route: '/bookings/:id',
     target: '[data-tour="case-status"]',
-    caption: 'Next Step names the next move and who makes it. Add Task creates that task for the owner.'
+    caption: 'Read Waiting On to see the blocker. Choose Add Task, when available, to assign the Next Step.'
   },
   {
     label: 'Add Update',
     route: '/bookings/:id',
     target: '[data-tour="case-message"]',
+    caption: 'Open Add Update and choose Paste A Message to attach a message to this booking for Mortar AI to read.'
+  },
+  {
+    label: 'Review Reading',
+    route: '/bookings/:id',
+    target: '[data-tour="case-review-reading"]',
     caption:
-      'Add Update opens Paste A Message, Upload Document, New Booking and Import A Sheet. Nothing records until you confirm it.'
+      'Open Review Reading and compare the proposal with the original message. Choose Confirm to record it, Dispute to flag it for review, or Dismiss to discard it.'
   },
   {
     label: 'Copy Message',
     route: '/bookings/:id',
     target: '[data-tour="case-copy-message"]',
-    caption: 'Copy Message drafts a follow-up to the buyer or banker. Pick English or Bahasa Malaysia, then Copy.'
-  },
-  {
-    label: 'Mortar AI Suggests',
-    route: '/bookings/:id',
-    target: '[data-tour="case-review-reading"]',
     caption:
-      'Review Reading opens what Mortar AI read in a message, under Mortar AI Suggests. Confirm records it, or Dismiss throws it away.'
+      'Open Copy Message for a follow-up draft. Choose English or Bahasa Malaysia, then Copy to put it on your clipboard.'
   },
   {
     label: 'Booking Journey',
     route: '/bookings/:id',
     target: '[data-tour="case-journey"]',
-    caption: 'Booking Journey tracks Booked through SPA Signed. Select a stop to see its date and who recorded it.'
+    caption:
+      'Check Booking Journey to see which stages are complete. Choose a stage to see the details recorded for it.'
   },
   {
     label: 'Timeline',
     route: '/bookings/:id',
     target: '[data-tour="case-timeline"]',
-    caption: 'Timeline lists every message, suggestion and Update on this case. Open View History for the full record.'
+    caption: 'Scan Timeline for recent messages, readings and updates. Choose View History to see the full record.'
   },
   {
-    label: 'Case Facts',
-    route: '/bookings/:id',
-    target: '[data-tour="case-facts"]',
-    caption:
-      'Case Facts holds Bank Applications, Documents, Financing Risk and Tasks. Expand a section to read its detail.'
+    label: 'Bookings Search',
+    route: '/bookings',
+    target: '[data-tour="bookings-search"]',
+    caption: 'Type a unit, buyer name or booking ID in Search to narrow the bookings list.'
+  },
+  {
+    label: 'Booking Filters',
+    route: '/bookings',
+    target: '[data-tour="booking-filters"]',
+    caption: 'Choose Stage, Risk or Waiting On to show only bookings that match your filters.'
   },
   {
     label: 'Who Holds Each Booking',
     route: '/bookings',
     target: '[data-tour="booking-holder"]',
-    caption: 'Who Holds Each Booking filters by Buyer, Bank, Solicitor, Signed or Us. Select a holder card to filter.'
+    caption:
+      'Choose a holder under Who Holds Each Booking, such as Bank or Solicitor, to filter the list to that holder.'
   },
   {
-    label: 'Search',
-    route: '/bookings',
-    target: '[data-tour="bookings-search"]',
-    caption: 'Search narrows the bookings list. Type a unit, buyer name or booking ID to filter rows.'
-  },
-  {
-    label: 'Sales Chart',
+    label: 'Pick A Unit',
     route: '/sales-chart',
-    target: '[data-tour="sales-chart-header"]',
-    caption: 'Sales Chart shows every unit and how far its booking has got. Select a unit to open its overview.'
+    target: '[data-tour="sales-chart-unit"]',
+    caption:
+      'Select a unit in Sales Chart to open its overview. Choose Open Case when available to preview the booking.'
   },
   {
     label: 'Building Or Grid',
     route: '/sales-chart',
     target: '[data-tour="sales-chart-view"]',
-    caption: 'Switch between Building and Grid to view units. Select a unit in either view to open its overview.'
+    caption:
+      'Choose Building to see units in 3D or Grid to scan by floor. Select a unit in either view to open its overview.'
   },
   {
     label: 'Add',
     route: '/chase',
     target: '[data-tour="add-menu"]',
-    caption: 'Add holds Paste A Message, Upload Document, New Booking and Import A Sheet. Pick one to start that job.'
+    caption: 'Open Add and choose New Booking for a single booking or Import A Sheet to review several at once.'
   },
   {
     label: 'Ask Mortar AI',
     route: '/chase',
     target: '[data-tour="ask-mortar"]',
-    caption: 'Ask AI opens Ask Mortar AI. Ask a question about the bookings you can open.'
-  },
-  {
-    label: 'Notifications',
-    route: '/chase',
-    target: '[data-tour="notifications"]',
-    caption: 'Notifications opens the bell list. Clear All removes every notification when the list is not empty.'
-  },
-  {
-    label: 'Profile Menu',
-    route: '/chase',
-    target: '[data-tour="profile-menu"]',
     caption:
-      'Profile menu holds Settings, Switch Profile and Sign Out. Light and Dark sit below the profile menu in the sidebar.'
+      'Open Ask Mortar AI and ask “Which bookings need attention on this page?” The answer uses the bookings you can open.'
   }
 ]

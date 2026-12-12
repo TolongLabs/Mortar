@@ -89,7 +89,9 @@ for (const [profile, persona] of Object.entries(PROFILES)) {
           const { document, innerHeight, innerWidth, location, getComputedStyle } = globalThis
           const t = document.querySelector(target)
           const ring = document.querySelector('[data-tour-focus]')
-          const veil = document.querySelectorAll('[data-tour-veil]').length
+          const veils = document.querySelectorAll('[data-tour-veil]')
+          const masked = [...veils].every((v) => getComputedStyle(v).maskImage.startsWith('url("data:image/svg+xml'))
+          const veil = masked ? veils.length : -veils.length
           const outlined = [...document.querySelectorAll('[data-tour-overlay]')].some(
             (el) => getComputedStyle(el).borderTopWidth !== '0px' && el.matches('[aria-hidden="true"]')
           )
@@ -156,7 +158,7 @@ for (const [profile, persona] of Object.entries(PROFILES)) {
           run.problems.push(
             `step ${i + 1} ${step.label}: target found=${s.found} onScreen=${s.onScreen} lit=${s.lit} at ${s.path}`
           )
-        if (s.found && (s.veil !== 4 || s.outlined))
+        if (s.found && (s.veil !== 1 || s.outlined))
           run.problems.push(`step ${i + 1} ${step.label}: veil panels=${s.veil} outlined=${s.outlined}`)
         if (!s.bookmark) run.problems.push(`step ${i + 1} ${step.label}: no bookmark tab`)
         if (s.captionOverTarget) run.problems.push(`step ${i + 1} ${step.label}: caption covers the target`)
@@ -273,7 +275,7 @@ for (const [w, h] of [
       await page.getByRole('button', { name: 'Start Tour' }).click()
       await page.waitForTimeout(1500)
       const left = await page.getByRole('dialog').count()
-      const next = page.getByRole('button', { name: 'Next' })
+      const next = page.getByRole('alert').getByRole('button', { name: 'Next' })
       const clicked = await next.click({ timeout: 2000 }).then(
         () => true,
         () => false
