@@ -29,10 +29,12 @@ import * as THREE from 'three'
 import type { ChartUnit } from '@mortar/core'
 import { cn } from '@/lib/utils'
 import { modelKey, towerModel, type Box, type TowerModel, type Vec3 } from './towerModel'
+import { siteDetails, treeCrowns } from './siteDetails'
+import { towerDetails } from './towerDetails'
 import { sceneColors, type SceneColors } from './sceneColors'
 import { DetailBudget, supportsDetail, useRefreshShadows, WorldEnvironment } from './WorldEnvironment'
 import { BuildingMaterial, BuildingMaterials } from './materials'
-import { siteModel, type SiteMaterial, type SiteModel } from './siteModel'
+import { siteModel, type SiteBox, type SiteMaterial, type SiteModel } from './siteModel'
 import { Segmented, ViewControls } from './ViewControls'
 import { clampToBounds } from './panClamp'
 import { UnitTooltip, type TooltipAnchor } from './UnitTooltip'
@@ -360,7 +362,7 @@ function writeBoxMatrices(m: THREE.InstancedMesh, boxes: Box[]) {
   const rotation = new THREE.Quaternion()
   const euler = new THREE.Euler()
   boxes.forEach((box, i) => {
-    rotation.setFromEuler(euler.set(box.tilt ?? 0, 0, 0))
+    rotation.setFromEuler(euler.set(box.tilt ?? 0, box.yaw ?? 0, 0, 'YXZ'))
     m.setMatrixAt(i, matrix.compose(position.set(...box.center), rotation, scale.set(...box.size)))
   })
   m.instanceMatrix.needsUpdate = true
@@ -897,13 +899,17 @@ function ShapeMesh({
   boxes,
   color,
   surface,
-  tints
+  tints,
+  glass = false,
+  lit = false
 }: {
   geometry: THREE.BufferGeometry
   boxes: Box[]
   color?: string
   surface?: SiteMaterial
   tints?: string[]
+  glass?: boolean
+  lit?: boolean
 }) {
   const mesh = useRef<THREE.InstancedMesh>(null)
   const invalidate = useThree((st) => st.invalidate)
@@ -926,12 +932,54 @@ function ShapeMesh({
       key={boxes.length}
       ref={mesh}
       args={[geometry, undefined, boxes.length]}
-      castShadow
-      receiveShadow
+      castShadow={!glass && !lit}
+      receiveShadow={!lit}
       raycast={() => null}
     >
-      {surface ? <BuildingMaterial surface={surface} color={color} /> : <meshLambertMaterial color={color} />}
+      {lit ? (
+        <meshBasicMaterial color={color} toneMapped={false} />
+      ) : glass ? (
+        <BuildingMaterial
+          surface="glass"
+          color={color}
+          glassTint={color}
+          transparent
+          opacity={0.27}
+          depthWrite={false}
+        />
+      ) : surface ? (
+        <BuildingMaterial surface={surface} color={color} />
+      ) : (
+        <meshLambertMaterial color={color} />
+      )}
     </instancedMesh>
+  )
+}
+
+function TowerDetails({
+  model,
+  site,
+  inside,
+  colors,
+  cube
+}: {
+  model: TowerModel
+  site: SiteModel
+  inside?: string
+  colors: SceneColors
+  cube: THREE.BoxGeometry
+}) {
+  const parts = useMemo(() => towerDetails(model, site.driveway, inside), [model, site, inside])
+  return (
+    <>
+      <ShapeMesh geometry={cube} boxes={parts.frames} color={colors.frame} />
+      <ShapeMesh geometry={cube} boxes={parts.panels} color={colors.panel} surface="structure" />
+      <ShapeMesh geometry={cube} boxes={parts.trim} color={colors.structure} surface="structure" />
+      <ShapeMesh geometry={cube} boxes={parts.canopies} color={colors.plinth} surface="structure" />
+      <ShapeMesh geometry={cube} boxes={parts.lobby} color={colors.lobby} surface="glass" />
+      <ShapeMesh geometry={cube} boxes={parts.guards} color={colors.rail} />
+      <ShapeMesh geometry={cube} boxes={parts.rails} color={colors.available} glass />
+    </>
   )
 }
 
@@ -942,8 +990,22 @@ function useGeometry<T extends THREE.BufferGeometry>(make: () => T): T {
   return geometry
 }
 
+function DetailedLandscape({ colors, details }: { colors: SceneColors; details: ReturnType<typeof siteDetails> }) {
+  const post = useGeometry(() => new THREE.CylinderGeometry(0.72, 1, 1, 8))
+  const sphere = useGeometry(() => new THREE.SphereGeometry(1, 8, 5))
+  const parts = useMemo(() => treeCrowns(details.trees), [details])
+  return (
+    <>
+      <ShapeMesh geometry={post} boxes={details.posts} color={colors.band} surface="band" />
+      <ShapeMesh geometry={sphere} boxes={details.lamps} color={colors.sky} lit />
+      <ShapeMesh geometry={sphere} boxes={parts.shade} color={colors.leaves} />
+      <ShapeMesh geometry={sphere} boxes={parts.tips} color={colors.foliage} />
+    </>
+  )
+}
+
 /** Trunks, round canopies for shade trees and flat crowns for palms, each one instanced mesh. */
-function Trees({ trees, colors }: { trees: SiteModel['trees']; colors: SceneColors }) {
+function Trees({ trees, colors, detailed }: { trees: SiteModel['trees']; colors: SceneColors; detailed: boolean }) {
   const trunkGeometry = useGeometry(() => new THREE.CylinderGeometry(0.18, 0.25, 1, 6))
   const canopyGeometry = useGeometry(() => new THREE.IcosahedronGeometry(1, 0))
   const frondGeometry = useGeometry(() => new THREE.ConeGeometry(1, 0.5, 7))
@@ -953,6 +1015,7 @@ function Trees({ trees, colors }: { trees: SiteModel['trees']; colors: SceneColo
     const frond: Box[] = []
     for (const t of trees) {
       trunk.push({ center: [t.at[0], t.at[1] + t.trunk / 2, t.at[2]], size: [1, t.trunk, 1] })
+      if (detailed) continue
       if (t.kind === 'palm')
         frond.push({ center: [t.at[0], t.at[1] + t.trunk, t.at[2]], size: [t.canopy, t.canopy * 0.6, t.canopy] })
       else
@@ -962,7 +1025,7 @@ function Trees({ trees, colors }: { trees: SiteModel['trees']; colors: SceneColo
         })
     }
     return { trunk, canopy, frond }
-  }, [trees])
+  }, [trees, detailed])
   return (
     <>
       <ShapeMesh geometry={trunkGeometry} boxes={parts.trunk} color={colors.trunk} />
@@ -988,27 +1051,42 @@ function siteFinish(surface: SiteMaterial): SiteMaterial {
   }
 }
 
-function Site({ site, colors, cube }: { site: SiteModel; colors: SceneColors; cube: THREE.BoxGeometry }) {
+/** The plinth, roads, arrival, podium details, deck and neighbours, batched by finish (tint varies per box). */
+function Site({
+  site,
+  colors,
+  cube,
+  detailed
+}: {
+  site: SiteModel
+  colors: SceneColors
+  cube: THREE.BoxGeometry
+  detailed: boolean
+}) {
+  const details = useMemo(() => (detailed ? siteDetails(site) : null), [site, detailed])
   const groups = useMemo(() => {
-    const batches = new Map<SiteMaterial, SiteModel['boxes']>()
-    for (const box of site.boxes) {
+    const batches = new Map<SiteMaterial, SiteBox[]>()
+    for (const box of details ? [...details.surfaces, ...details.boxes] : site.boxes) {
       const finish = siteFinish(box.material)
       const batch = batches.get(finish)
       if (batch) batch.push(box)
       else batches.set(finish, [box])
     }
     return [...batches.entries()]
-  }, [site])
-  const tints = useMemo(
-    () => groups.map(([, boxes]) => boxes.map((box) => colors[SITE_COLOR[box.material]])),
-    [groups, colors]
-  )
+  }, [site, details])
+  const tints = useMemo(() => {
+    const palette = details
+      ? ({ ...SITE_COLOR, road: 'asphalt', lane: 'frame', foliage: 'leaves', paving: 'lane' } as const)
+      : SITE_COLOR
+    return groups.map(([, boxes]) => boxes.map(({ material }) => colors[palette[material]]))
+  }, [groups, colors, details])
   return (
     <>
       {groups.map(([material, boxes], index) => (
         <ShapeMesh key={material} geometry={cube} boxes={boxes} surface={material} tints={tints[index]} />
       ))}
-      <Trees trees={site.trees} colors={colors} />
+      {details && <DetailedLandscape colors={colors} details={details} />}
+      <Trees trees={details?.trees ?? site.trees} colors={colors} detailed={detailed} />
     </>
   )
 }
@@ -1051,7 +1129,13 @@ function Scene({
   onFramed: () => void
 }) {
   const { colors, dark } = useSceneColors()
-  const daylight = detailed && !dark
+  const [drawn, setDrawn] = useState(false)
+  const defer = interior !== null || (selected !== null && focus === null)
+  useFrame(() => {
+    if (detailed && !drawn && !defer) setDrawn(true)
+  })
+  const showDetails = detailed && drawn
+  const daylight = showDetails && !dark
   const cube = useUnitCube()
   const unitSize = model.units.values().next().value?.size ?? ([1, 1, 1] as Vec3)
   const outline = useOutlineGeometry(unitSize, 1.04)
@@ -1070,7 +1154,7 @@ function Scene({
   const hovered = useRef<number | null>(null)
   const get = useThree((s) => s.get)
   const refreshShadows = useRefreshShadows()
-  useLayoutEffect(refreshShadows, [refreshShadows, site, filtering, insideIndex, detailed])
+  useLayoutEffect(refreshShadows, [refreshShadows, site, filtering, insideIndex, detailed, showDetails])
   useEffect(() => {
     const canvas = get().gl.domElement
     canvas.addEventListener('webglcontextrestored', refreshShadows)
@@ -1135,23 +1219,20 @@ function Scene({
   }, [get, interior, hoverIndex])
 
   return (
-    <BuildingMaterials detailed={detailed} daylight={daylight}>
-      <Lights bounds={site.bounds} colors={colors} night={detailed && dark} />
-      <WorldEnvironment
-        colors={colors}
-        site={site}
-        detailed={detailed}
-        daylight={daylight}
-        defer={interior !== null || (selected !== null && focus === null)}
-      />
-      <Site site={site} colors={colors} cube={cube} />
+    <BuildingMaterials detailed={showDetails} daylight={daylight}>
+      <Lights bounds={site.bounds} colors={colors} night={showDetails && dark} />
+      <WorldEnvironment colors={colors} site={site} detailed={showDetails} daylight={daylight} />
+      <Site site={site} colors={colors} cube={cube} detailed={showDetails} />
 
       <mesh position={model.podium.center} receiveShadow raycast={() => null}>
         <boxGeometry args={model.podium.size} />
-        <BuildingMaterial surface="podium" color={colors.podium} />
+        <BuildingMaterial surface="podium" color={showDetails ? colors.base : colors.podium} />
       </mesh>
 
       <Structure model={model} colors={colors} ghost={filtering} cube={cube} />
+      {showDetails && !filtering && model.towers.length > 0 && (
+        <TowerDetails model={model} site={site} colors={colors} cube={cube} inside={insideBox?.code} />
+      )}
       {(filtering ? (['body', 'balcony'] as const) : (['both'] as const)).map((part) => (
         <UnitMesh
           key={part}
@@ -1215,6 +1296,7 @@ function Scene({
             mode={interior.mode}
             tier={interior.tier}
             roomLight={{ sky: colors.sky, ground: colors.skyGround }}
+            detailColors={detailed ? colors : undefined}
             onReady={interior.onDrawn}
             onEntered={interior.onEntered}
             onExit={interior.onExit}

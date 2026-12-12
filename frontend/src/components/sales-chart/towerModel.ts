@@ -15,6 +15,7 @@ export interface Box {
   size: Vec3
   /** Radians about the x axis; positive tips the +z end down. */
   tilt?: number
+  yaw?: number
 }
 export interface UnitBox extends Box {
   code: string
@@ -30,6 +31,7 @@ export interface TowerFrame {
   size: Vec3
   /** The roof slab's top. */
   roof: number
+  crown: Box
   /** The plate's left edge, in world x. */
   left: number
   /** The front frame plane, in world z. */
@@ -231,6 +233,7 @@ export function towerModel(units: ChartUnit[]): TowerModel {
       center: [ox, top / 2, oz + (frontReach - backReach) / 2],
       size: [plateWidth, top, frontReach + backReach],
       roof,
+      crown: { center: [ox, crownBase + FLOOR_HEIGHT / 2, oz], size: [cw, FLOOR_HEIGHT, cd] },
       left: ox - plateWidth / 2,
       front: oz + inner + BAY_DEPTH + RECESS
     })

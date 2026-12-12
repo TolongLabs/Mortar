@@ -328,6 +328,11 @@
   /* Model: the Sales Chart's Building view, a sales-gallery scale model.
      Muted, so a unit's status colour is always the loudest thing in it. */
   --model-structure: #f4f2ee;
+  --model-frame: #fffefa;
+  --model-rail: #66737c;
+  --model-lobby: #7499ad;
+  --model-panel: #ad9c86;
+  --model-base: #736e65;
   --model-glass: #c3ccd4;
   --model-podium: #dedad3;
   /* The model's light: a white sky and a neutral grey bounce, never tinted. */
@@ -341,10 +346,12 @@
   --model-paving: #f2efe9;
   --model-stone: #faf8f4;
   --model-road: #a6a29a;
+  --model-asphalt: #787773;
   --model-lane: #f7f5f0;
   --model-lawn: #b8c7a0;
   --model-water: #9cc0cf;
   --model-foliage: #9dad8c;
+  --model-leaves: #5e805f;
   --model-track: #d2bfae;
   --model-neighbour: #e4e1db;
   --model-band: #8f8b84;
@@ -528,6 +535,11 @@
 
   /* Model: a night model: dark structure, so white SPA Signed units stand out. */
   --model-structure: #3b3a37;
+  --model-frame: #928c80;
+  --model-rail: #74716b;
+  --model-lobby: #ae9574;
+  --model-panel: #665949;
+  --model-base: #1c1b19;
   --model-glass: #2b3239;
   --model-podium: #262523;
   --model-zenith: #101a30;
@@ -537,10 +549,12 @@
   --model-paving: #2b2a27;
   --model-stone: #33322f;
   --model-road: #1a1a19;
+  --model-asphalt: #191b1d;
   --model-lane: #55534e;
   --model-lawn: #33402c;
   --model-water: #2f4a55;
   --model-foliage: #384833;
+  --model-leaves: #4d674b;
   --model-track: #463a31;
   --model-neighbour: #2a2927;
   --model-band: #171716;
