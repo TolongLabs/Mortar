@@ -3,6 +3,7 @@ import { useRef } from 'react'
 import { LandingHero } from '@/components/landing/LandingHero'
 import { Story } from '@/components/landing/Story'
 import { Desks } from '@/components/landing/Desks'
+import { ProofStrip } from '@/components/landing/ProofStrip'
 import { Closing } from '@/components/landing/Closing'
 import '@/components/landing/landing.css'
 
@@ -14,6 +15,7 @@ export function LandingPage() {
       <LandingHero />
       <Story />
       <Desks />
+      <ProofStrip />
       <Closing />
     </main>
   )

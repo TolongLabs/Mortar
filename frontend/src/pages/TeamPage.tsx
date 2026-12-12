@@ -15,9 +15,10 @@
 
 import { useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { teamSummary, type TeamRow } from '@mortar/core'
+import { profileFor, teamSummary, type TeamRow } from '@mortar/core'
 import { formatRmCompact } from '@/components/case'
 import { DESK_OF_PERSONA, ProfileAvatar, RoleLabel } from '@/components/people/RoleLabel'
+import { AvatarPhoto } from '@/components/people/StaffIdentity'
 import { RefreshErrorBanner } from '@/components/ui/RefreshErrorBanner'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -108,6 +109,7 @@ export function TeamPage() {
                   {team.rows.map((row) => {
                     const to = `/bookings?waitingOn=${encodeURIComponent(row.profileId)}`
                     const desk = DESK_OF_PERSONA[row.persona]
+                    const profile = profileFor(row.profileId)
                     return (
                       <TableRow
                         key={row.profileId}
@@ -115,10 +117,14 @@ export function TeamPage() {
                         onClick={() => navigate(to)}
                         className="cursor-pointer"
                       >
-                        <TableCell className="py-0">
+                        <TableCell>
                           <span className="flex min-w-0 items-center gap-3">
-                            <ProfileAvatar desk={desk} size={36} />
-                            <span className="flex min-w-0 flex-col items-start gap-1">
+                            {profile ? (
+                              <AvatarPhoto profile={profile} size={32} />
+                            ) : (
+                              <ProfileAvatar desk={desk} size={32} />
+                            )}
+                            <span className="flex min-w-0 items-center gap-2">
                               <Link
                                 to={to}
                                 onClick={(e) => e.stopPropagation()}

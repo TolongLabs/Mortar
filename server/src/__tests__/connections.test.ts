@@ -296,7 +296,9 @@ test('validates the webhook and shares delivery status between tests and the wee
     ]) {
       const response = await call('PUT', CHANNEL, { url })
       expect(response.status).toBe(400)
-      expect(await response.json()).toEqual({ error: 'Paste the full address that starts with https://' })
+      expect(await response.json()).toEqual({
+        error: 'Paste the full Slack address that starts with https://hooks.slack.com/'
+      })
     }
 
     const saved = await call('PUT', CHANNEL, { url: WEBHOOK })

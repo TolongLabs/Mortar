@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { ConnectionsCard } from '@/components/settings/ConnectionsCard'
 import { useSnapshot } from '@/lib/data'
 import { fetchHealth, type Health } from '@/lib/api'
 import { usePersona } from '@/lib/persona'
@@ -28,7 +29,11 @@ function SettingsSection({
   children: ReactNode
 }) {
   return (
-    <section aria-labelledby={id} className="flex min-w-0 flex-col gap-4 px-2 sm:px-6">
+    <section
+      data-tour={id === 'connections' ? 'settings-connections' : undefined}
+      aria-labelledby={id}
+      className="flex min-w-0 flex-col gap-4 px-2 sm:px-6"
+    >
       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <h2 id={id} className="text-[34px] leading-10 tracking-[-0.04em]">
@@ -130,6 +135,13 @@ export function SettingsPage() {
             <ProjectSettingsCard projectSettings={projectSettings} onSaved={refresh}>
               <LayoutsCard />
             </ProjectSettingsCard>
+          </SettingsSection>
+          <SettingsSection
+            id="connections"
+            title="Connections"
+            note={persona !== 'manager' ? 'Only a manager can set up connections.' : undefined}
+          >
+            <ConnectionsCard manager={persona === 'manager'} />
           </SettingsSection>
           <SettingsSection
             id="demo-data"

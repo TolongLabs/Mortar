@@ -471,3 +471,68 @@ After `bun run build`: exactly one `dist/assets/*.js` contains `ScrollTrigger`, 
 **Never cut:** reduced-motion final states, the lazy GSAP load and its scope test, the unchanged sign-in logic, the test floors, the illustrative labels, the ADR and the DESIGN.md rewrite.
 
 **Follow-up issue, not here:** lazy-load the app-shell routes in `App.tsx`.
+
+## Rebuild 2: Motion-Led Landing (#446) And 3D Sign-In (#447)
+
+The owner was not happy with the first landing (13 Dec). This section extends the spec above and wins where they differ. Reference studied: the Kora template's live preview, for principles only (pacing, easing, scroll rooms, text and mask reveals, type ratios). Nothing is taken from it: no code, copy, images, fonts, colours as a set, section order or branding. Notes: `kora-principles.md` (local, not committed).
+
+### What changes and why
+
+| First build | Rebuild 2 | Why |
+| --- | --- | --- |
+| Hero paints still; a CSS sweep | A cinematic intro: the tower photo opens from a small rounded card to the framed hero (clip-path, about 1.8 s total), the claim arrives word by word from a soft blur | The owner wants it to feel alive from the first second |
+| One pinned stage, 400vh, scrub 0.8 | Two scroll rooms at the top carry the drama (about half the scroll length); everything after reveals once and reads at normal speed | Heavy, smooth top; calm, readable bottom |
+| Native scroll only | Lenis smooth scroll, `duration 0.8`, expo-out easing, synced to ScrollTrigger; touch stays native; off under reduced motion | The heavy, smooth feel is most of the effect |
+| Fades and one sweep | GSAP SplitText word and line reveals (blur 5px, scale 0.92, y 8px), clip-path mask reveals on images, a 3D split exit for one headline, stacked sticky panels that bury each other, parallax on photos (under 20 percent drift) | "Much more GSAP" |
+| Light ends | The page closes like a poster: the Mortar wordmark set huge (about 24vw, weight 700, tracking -0.05em, ink) across the footer | A strong last frame |
+
+### Sections and pacing (desktop; mobile drops pins and stacking, keeps one-shot reveals)
+
+| # | Room | Height | Copy (low verbosity, Title Case headings) | What moves |
+| --- | --- | --- | --- | --- |
+| 1 | Hero room (sticky) | about 300vh | h1 `Booked Is Not Sold.` / `Signed Is.`; lead `Mortar names the blocker on every stuck booking.`; `Open Mortar`, `See How It Works`; two chips (Units Booked, SPA Signed) | Intro: card to framed hero (inset 20px, radius 40px), words blur in (stagger 0.03 s from 0.95 s), lead lines at 1.15 s, buttons and chips at 1.5 s. Scroll: hero photo pushes in (scale 1 to 1.35) under an ink overlay that fades to 55 percent with `backdrop-filter: blur(10px)`; the claim leaves; a statement rises over the overlay: `Most bookings stall between the bank and the SPA.` (words blur in); then the statement splits into two halves that fly apart in 3D (rotateY 60deg, perspective 1200) as room 2 arrives |
+| 2 | Story room (sticky stack) | about 400vh | h2 `From Booked To Signed`; the three acts as before (`See Every Unit`, `Name The Blocker`, `Sign The SPA`) | Three full-height rounded panels stack with CSS sticky; each covered panel scales to 0.86 and dims; act 1 panel: the 2D tower lights floor by floor (scrubbed); act 2: the case card rises and the suggestion reveals word by word, the leader line draws; act 3: the track fills and A-12-03 signs. Each panel carries a new fal photo on one side with a clip-path mask reveal |
+| 3 | Desks | about 100vh | h2 `One Record, Four Desks`; four people, one line each | Cards appear once from scale 0.9, y 16, stagger 0.1, `back.out(1.3)`; avatar photos parallax 8 percent |
+| 4 | Proof strip (ink surface) | about 80vh | Three figures from the tower data only, each a number and a short label (`84` Units Booked, signed count `SPA Signed`, stalled count `Named Blockers`); sr-only `Illustrative figures for an example tower.` | Digits roll per place once at 60 percent in view (reduced motion: static) |
+| 5 | Close | about 100vh | h2 `Booked Is Not Sold.` / `Signed Is.`; `Open Mortar` | Close photo mask-reveals from a small card (mirror of the intro); words blur in |
+| 6 | Footer poster | auto | The existing footer links, then the huge `Mortar` wordmark | Wordmark rises from y 40 percent and scales 0.94 to 1 once |
+
+Surface rhythm: photo, canvas, shell panels, lavender tint (desks), ink (proof), photo (close), canvas footer. Never two ink blocks together. Tokens only: `bg-v2-canvas`, `bg-v2-shell`, `bg-v2-tint-lavender`, `bg-v2-card-ink`, text tokens. Coral stays limited to the A-12-03 focus ring.
+
+### Motion engine
+
+- Dependencies: `gsap@3.15.1` (already pinned; `SplitText` ships inside it, free) and `lenis@1.3.30`, exact pin, MIT, published 1 Dec (past the three-day cooldown). Install with `cd frontend && bun add lenis@1.3.30 --exact`. Both load only in the lazy landing motion chunk.
+- Gate unchanged: no `matchMedia` (jsdom) or `prefers-reduced-motion: reduce` means no import, no Lenis, final states. `gsap.matchMedia()` with `isDesktop: (min-width: 900px)` builds rooms 1 and 2 as scrubbed pins; below 900px only one-shot reveals run.
+- Lenis: `new Lenis({ duration: 0.8, easing: t => Math.min(1, 1.001 - 2 ** (-10 * t)), autoRaf: false, anchors: true })`; `lenis.on('scroll', ScrollTrigger.update)`; drive it from `gsap.ticker` with `lagSmoothing(0)`; destroy it in cleanup. Anchor links keep working (`anchors: true`); keyboard paging and find-in-page keep native behaviour.
+- Scrub: `scrub: 0.4` everywhere (a light spring feel, not lag).
+- Eases: intro `expo.inOut` for the card-to-hero grow, `back.out(1.3)` for word and item reveals, `none` for scrubbed timelines. Durations 0.6 to 0.9 s for reveals; intro total about 2 s.
+- Properties: transform, opacity, `clip-path`, and `filter: blur()` only on text that is entering (removed after it lands). `will-change` only on the active pinned layer.
+- The h1 is the LCP element: it is in the DOM and visible to the browser at first paint (the intro animates from a state applied by JS after hydration, never by CSS that hides it before JS runs).
+- Reduced motion and no JS: every section is readable in its final state, stacked, with the images visible.
+
+### Images (all regenerated, fal, synthetic only)
+
+Generated by an AgentRun fal worker, picked by the orchestrator, then exported as AVIF plus WebP with `srcset` and explicit `width`/`height` (no layout shift). Below the fold: `loading="lazy"`, `decoding="async"`. Only the hero gets `fetchpriority="high"`.
+
+| Asset | Master | Exports (AVIF and WebP) | Budget (AVIF) |
+| --- | --- | --- | --- |
+| Hero, light and dark: one slender residential tower at dusk, plain field, warm coral glow, scattered lit windows, left two thirds empty | 3840x1920 | 2560, 1920, 1280 wide; tall 1080x1620 and 828x1240 | 2560: 140 KB; 1280: 50 KB; tall: 60 KB |
+| Act 1: the tower facade close up, a grid of balconies, a few windows lit | 2400x2400 | 1200, 800 square | 70 KB |
+| Act 2: a quiet desk with a closed folder, a pen and a phone face down, soft window light, no text or screens | 2400x2400 | 1200, 800 | 70 KB |
+| Act 3: a hand-free still of a new door key on a plain table in morning light | 2400x2400 | 1200, 800 | 70 KB |
+| Close: the tower at night, most windows lit warm | 3840x1920 | 2560, 1600 | 120 KB |
+
+Prompts follow the first build's rules: plain colour fields, shallow focus, matte, calm; negatives: text, letters, signage, logos, watermark, people's faces, skyline, purple or blue glow, 3D render look. Raw masters stay outside git (`.local-446/`).
+
+### 3D sign-in (#447)
+
+The right pane shows the same tower as an R3F scene: 84 instanced glass units on floor slabs, signed units glowing warm, the chosen profile's units brightening (the existing `lightsCell`), a damped tilt and a key light that follow the cursor, contact shadows, `dpr` capped at 1.75 with `PerformanceMonitor`, paused while the tab is hidden. The 2D tower is the poster and the fallback for reduced motion, no WebGL2, low-power devices and narrow screens. The chunk loads lazily after idle; a scope test keeps `three` out of the sign-in page's own module.
+
+### Acceptance for rebuild 2
+
+- `bun run verify` green; floor guard clean; every rewritten test file keeps at least its old `expect(` count.
+- Lighthouse (local production build, compressed, median of 3): landing performance at least 83 mobile and 99 desktop, accessibility 100; sign-in the same. CLS at most 0.02.
+- Reduced motion: no GSAP, Lenis or 3D chunk requested; final states on first paint; anchors jump.
+- No sideways scroll at 390, 1024, 1280, 1440 and 1920, light and dark.
+- Evidence on the PR: before and after at 1440 and 390, a frame strip of the scroll, Lighthouse table, reduced-motion check, the five-profile sign-in walk, and the tour starting from sign-in.
+- Cut order if 06:00 MYT is at risk: proof strip digit roll, the 3D split exit, act images, then fall back to the first build's story with the new intro and Lenis. Never ship a broken landing or sign-in: anything not green by 06:00 stays out of batch 12.

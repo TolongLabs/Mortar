@@ -1,11 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
-import { List } from 'lucide-react'
+import { ChevronDown, List } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CARD } from '@/components/v2/Card'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger
+} from '@/components/ui/DropdownMenu'
 import { PERSONAS, type Persona } from '@/lib/persona'
 import { cn } from '@/lib/utils'
 import type { TourStep } from './tourSteps'
+import { TOUR_TOP_Z_CLASS } from './tourLayer'
 
 export function TourStepBar({
   steps,
@@ -43,14 +50,19 @@ export function TourStepBar({
   const cancelClose = () => clearTimeout(closeTimer.current)
   const scheduleHoverClose = () => {
     cancelClose()
-    closeTimer.current = setTimeout(() => setHovered(false), 300)
+    closeTimer.current = setTimeout(() => {
+      setHovered(false)
+      // Moving off with the pointer must not leave keyboard focus parked in the bar.
+      const active = document.activeElement
+      if (!roleMenuOpen && active instanceof HTMLElement && container.current?.contains(active)) active.blur()
+    }, 300)
   }
 
   return (
     <div
       ref={container}
       data-tour-overlay
-      className="fixed bottom-0 left-1/2 z-[95] -translate-x-1/2"
+      className={`pointer-events-auto fixed bottom-0 left-1/2 ${TOUR_TOP_Z_CLASS} -translate-x-1/2`}
       onMouseEnter={() => {
         if (lastPointerType.current === 'touch') return
         cancelClose()
@@ -70,7 +82,7 @@ export function TourStepBar({
         data-tour-bookmark=""
         aria-expanded={open}
         aria-controls="tour-step-bar"
-        className="relative z-[95] rounded-t-v2-md rounded-b-none px-3 font-v2-sans text-xs whitespace-nowrap text-v2-text-secondary"
+        className={`relative ${TOUR_TOP_Z_CLASS} rounded-t-v2-md rounded-b-none px-3 font-v2-sans text-xs whitespace-nowrap text-v2-text-secondary`}
         onPointerDown={(event) => {
           lastPointerType.current = event.pointerType
           if (event.pointerType === 'touch') {
@@ -105,7 +117,8 @@ export function TourStepBar({
         aria-label="Walkthrough Progress"
         className={cn(
           CARD,
-          'absolute bottom-full left-1/2 mb-2 w-[min(42rem,calc(100vw-2rem))] -translate-x-1/2 px-3 py-1 font-v2-sans text-v2-text shadow-v2-overlay outline-none focus-visible:ring-2 focus-visible:ring-v2-focus transition-[transform,opacity] motion-reduce:duration-[var(--motion-fast)]',
+          TOUR_TOP_Z_CLASS,
+          "absolute bottom-full left-1/2 mb-2 w-[min(42rem,calc(100vw-2rem))] -translate-x-1/2 px-3 py-1 font-v2-sans text-v2-text shadow-v2-overlay outline-none focus-visible:ring-2 focus-visible:ring-v2-focus transition-[transform,opacity] before:absolute before:inset-x-0 before:-bottom-2 before:h-2 before:content-[''] motion-reduce:duration-[var(--motion-fast)]",
           open
             ? 'pointer-events-auto opacity-100 duration-[var(--motion-base)] ease-v2-out motion-safe:transform-[translateY(0)]'
             : 'pointer-events-none opacity-0 duration-[var(--motion-fast)] ease-v2-in motion-safe:transform-[translateY(0.75rem)]'
@@ -188,23 +201,29 @@ export function TourStepBar({
                 Restart
               </Button>
             </div>
-            <Select
-              value={persona}
-              open={roleMenuOpen}
-              onOpenChange={setRoleMenuOpen}
-              onValueChange={(value) => onSwitchRole(value as Persona)}
-            >
-              <SelectTrigger aria-label="Switch Role" size="sm" className="ml-auto shrink-0 gap-1 text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="z-[96]">
-                {PERSONAS.map((item) => (
-                  <SelectItem key={item.id} value={item.id}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <DropdownMenu modal={false} open={roleMenuOpen} onOpenChange={setRoleMenuOpen}>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  aria-label="Switch Role"
+                  className="ml-auto shrink-0 gap-1 text-xs"
+                >
+                  {PERSONAS.find((item) => item.id === persona)?.label}
+                  <ChevronDown aria-hidden="true" className="size-3.5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" side="top" className={TOUR_TOP_Z_CLASS}>
+                <DropdownMenuRadioGroup value={persona} onValueChange={(value) => onSwitchRole(value as Persona)}>
+                  {PERSONAS.map((item) => (
+                    <DropdownMenuRadioItem key={item.id} value={item.id}>
+                      {item.label}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
       </nav>

@@ -87,6 +87,7 @@ describe('SettingsPage', () => {
     expect(within(demo).getByText('18 Sep 2026')).toBeTruthy()
     expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
       'Project Layout',
+      'Connections',
       'Demo Data',
       'Renovation Packages',
       'System Status'
