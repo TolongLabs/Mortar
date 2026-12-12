@@ -96,3 +96,36 @@ describe('landing page', () => {
     expect(screen.queryByRole('radio')).toBeNull()
   })
 })
+
+import { afterEach, vi } from 'vitest'
+const start = vi.hoisted(() => vi.fn())
+vi.mock('@/components/landing/' + 'motion/landingMotion', () => ({ startLandingMotion: start }))
+
+describe('landing motion', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    start.mockClear()
+  })
+  it('keeps the completed panels without matchMedia', () => {
+    vi.stubGlobal('matchMedia', undefined)
+    renderLanding()
+    expect(document.querySelector('[data-landing]')?.hasAttribute('data-motion')).toBe(false)
+    expect(document.querySelector('[data-story-panels] [data-case-status-to]')?.textContent).toBe('SPA Signed')
+    expect(start).not.toHaveBeenCalled()
+  })
+  it('starts motion only with permission', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('requestIdleCallback', undefined)
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    const reduced = renderLanding()
+    await vi.advanceTimersByTimeAsync(300)
+    expect(start).not.toHaveBeenCalled()
+    reduced.unmount()
+    vi.stubGlobal('matchMedia', () => ({ matches: false }))
+    renderLanding()
+    await vi.advanceTimersByTimeAsync(300)
+    await vi.dynamicImportSettled()
+    expect(start).toHaveBeenCalledTimes(1)
+  })
+})

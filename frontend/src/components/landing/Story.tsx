@@ -93,7 +93,7 @@ export function Story() {
               className="pointer-events-none absolute inset-0 size-full stroke-v2-text"
               fill="none"
             >
-              <path d="M20 18 H35 L46 32 H60" strokeWidth="0.25" />
+              <path pathLength="1" d="M20 18 H35 L46 32 H60" strokeWidth="0.25" />
             </svg>
             <StoryCaseCard />
           </div>

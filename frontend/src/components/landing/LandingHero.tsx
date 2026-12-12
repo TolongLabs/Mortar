@@ -3,20 +3,41 @@ import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { towerCounts } from './tower/towerCells'
 
+import { useResolvedTheme } from '@/hooks/useTheme'
+
 export function LandingHero() {
+  const theme = useResolvedTheme()
   const { total, signed } = towerCounts()
   return (
     <section
       data-hero
       className="relative m-2 flex h-[calc(100dvh-32px)] max-h-[980px] min-h-[560px] flex-col justify-between overflow-clip rounded-v2-lg bg-v2-shell px-4 pt-24 pb-10 shadow-v2-shell sm:m-4 sm:rounded-v2-xl md:flex-row md:items-end md:px-16 md:pb-18"
     >
-      <div data-hero-media aria-hidden="true" className="absolute inset-0" />
-      <div data-hero-claim className="relative space-y-6 md:max-w-[64%]">
-        <h1 className="text-[clamp(2rem,0.9rem+5.6vw,6rem)] leading-[1.02] tracking-[-0.05em] text-balance">
+      <picture data-hero-media className="absolute inset-0">
+        <source
+          media="(min-width: 768px)"
+          width={1920}
+          height={960}
+          sizes="100vw"
+          srcSet={`/landing/hero-wide-${theme}-1280.webp 1280w, /landing/hero-wide-${theme}-1920.webp 1920w`}
+        />
+        <img
+          src={`/landing/hero-tall-${theme}-828.webp`}
+          width={828}
+          height={1240}
+          fetchPriority="high"
+          alt=""
+          className="size-full object-cover md:object-right"
+        />
+      </picture>
+      <div data-hero-claim className="relative space-y-6 md:absolute md:bottom-18 md:max-w-[64%]">
+        <h1 className="text-[clamp(2.125rem,0.9rem+5.6vw,6rem)] leading-[1.02] tracking-[-0.05em] text-balance">
           Booked Is Not Sold.
           <br />
-          <span className="relative">
-            <span data-hero-sweep>Signed Is.</span>
+          <span className="relative inline-block whitespace-nowrap">
+            <span data-hero-sweep className="block text-v2-text-muted">
+              Signed Is.
+            </span>
             <span data-hero-sweep-ink aria-hidden="true" className="absolute inset-0">
               Signed Is.
             </span>
@@ -35,7 +56,7 @@ export function LandingHero() {
           </Button>
         </div>
       </div>
-      <div className="relative flex flex-wrap gap-3 md:flex-col">
+      <div className="relative flex flex-wrap gap-3 sm:ml-auto sm:flex-col">
         {[
           ['Units Booked', total],
           ['SPA Signed', signed]
