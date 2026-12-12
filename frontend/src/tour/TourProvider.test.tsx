@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PersonaProvider, usePersona, type Persona } from '@/lib/persona'
@@ -50,16 +50,16 @@ function Harness({ missingTargets = false }: { missingTargets?: boolean }) {
             <main>
               {!missingTargets ? (
                 <>
-                  <div data-tour="today-header">Overview header</div>
                   <div data-tour="today-card">Queue row</div>
-                  <div data-tour="booking-holder">Booking holder</div>
-                  <div data-tour="add-menu">Add</div>
-                  <div data-tour="ask-mortar">Ask AI</div>
-                  <div data-tour="case-status">Case status</div>
-                  <div data-tour="case-message">Case message</div>
-                  <div data-tour="legal-header">Legal header</div>
-                  <div data-tour="legal-no-appointment">No appointment</div>
-                  <div data-tour="legal-panel-load">Panel load</div>
+                  <div data-tour="today-actions">Row actions</div>
+                  <div data-tour="today-quick-view">Quick View</div>
+                  <div data-tour="overview-suggested">Suggested</div>
+                  <div data-tour="all-actions-filters">All Actions filters</div>
+                  <div data-tour="all-actions-list">All Actions list</div>
+                  <div data-tour="case-status">Next Step</div>
+                  <div data-tour="case-message">Add Update</div>
+                  <div data-tour="legal-no-appointment">No Appointment Yet</div>
+                  <div data-tour="ask-mortar">Ask Mortar AI</div>
                 </>
               ) : null}
             </main>
@@ -101,7 +101,7 @@ function progress() {
 }
 
 function next() {
-  fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+  fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Next' }))
 }
 
 /** Index of the first step on a case page for this persona. */
@@ -148,9 +148,9 @@ describe('TourProvider', () => {
 
     next()
     expect(progress().textContent).toContain(`2 / ${TOUR_STEPS['sales-admin'].length}`)
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Back' }))
     expect(progress().textContent).toContain(`1 / ${TOUR_STEPS['sales-admin'].length}`)
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Next' }), { key: 'Escape' })
+    fireEvent.keyDown(within(screen.getByRole('alert')).getByRole('button', { name: 'Next' }), { key: 'Escape' })
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
@@ -180,8 +180,10 @@ describe('TourProvider', () => {
     await waitFor(() => expect(screen.getByTestId('location').textContent).toMatch(/^\/bookings\/BK-\d{4}$/))
 
     fireEvent.click(screen.getByRole('button', { name: 'Switch to Legal' }))
-    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/chase'))
-    expect(progress().textContent).toContain(`1 / ${TOUR_STEPS['legal-admin'].length}`)
+    const legal = TOUR_STEPS['legal-admin']
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe(legal[0].route))
+    expect(progress().textContent).toContain(`1 / ${legal.length}`)
+    expect(screen.getByText(legal[0].caption)).toBeTruthy()
   })
 
   it('ends when navigation leaves the route requested by the current step, with one toast', async () => {
@@ -232,16 +234,16 @@ describe('TourProvider', () => {
     renderTour()
     fireEvent.click(screen.getByRole('button', { name: 'Start tour' }))
     expect(screen.getByRole('button', { name: /Tour, Step 1 Of/ })).toBeTruthy()
-    expect(progress().className).toContain('invisible')
+    expect(progress().hasAttribute('inert')).toBe(true)
     expect(document.activeElement).not.toBe(progress())
 
-    const next = screen.getByRole('button', { name: 'Next' })
+    const next = within(screen.getByRole('alert')).getByRole('button', { name: 'Next' })
     next.focus()
     fireEvent.keyDown(next, { key: 'ArrowRight' })
     expect(progress().textContent).toContain(`2 / ${total}`)
     expect(document.activeElement).toBe(next)
 
-    const back = screen.getByRole('button', { name: 'Back' })
+    const back = within(screen.getByRole('alert')).getByRole('button', { name: 'Back' })
     back.focus()
     fireEvent.keyDown(back, { key: 'ArrowLeft' })
     expect(progress().textContent).toContain(`1 / ${total}`)
@@ -254,9 +256,10 @@ describe('TourProvider', () => {
   it('offers a focusable Skip button that ends the tour on the current page', () => {
     renderTour()
     fireEvent.click(screen.getByRole('button', { name: 'Start tour' }))
-    screen.getByRole('button', { name: /Tour, Step 1 Of/ }).focus()
+    const bookmark = screen.getByRole('button', { name: /Tour, Step 1 Of/ })
+    act(() => bookmark.focus())
     const skip = screen.getByRole('button', { name: 'Skip' })
-    skip.focus()
+    act(() => skip.focus())
     expect(document.activeElement).toBe(skip)
     fireEvent.click(skip, { detail: 0 })
     expect(screen.queryByRole('navigation', { name: 'Walkthrough Progress', hidden: true })).toBeNull()
@@ -355,7 +358,7 @@ describe('TourProvider', () => {
     await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/chase?view=all'))
     expect(progress().textContent).toContain(`${allIndex + 1} / ${steps.length}`)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Back' }))
     await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/chase'))
     expect(progress().textContent).toContain(`${allIndex} / ${steps.length}`)
   })

@@ -232,20 +232,26 @@ describe('Spotlight', () => {
     expect(focus.style.left).toBe('42px')
     expect(focus.style.width).toBe('216px')
     expect(focus.style.height).toBe('76px')
-    const panels = [...container.querySelectorAll('[data-tour-veil]')]
-    expect(panels).toHaveLength(4)
-    for (const panel of panels) {
-      expect(panel.className).toContain('backdrop-blur-[3px]')
-      expect(panel.className).toContain('bg-black/20')
-      expect(panel.className).toContain('dark:bg-black/40')
-      expect(panel.className).toContain('pointer-events-none')
-      expect(panel.className).not.toContain('border-2')
-      expect(panel.className).not.toContain('border-v2-focus')
-    }
-    expect((panels[0] as HTMLElement).style.height).toBe('92px')
-    expect((panels[1] as HTMLElement).style.top).toBe('168px')
-    expect((panels[2] as HTMLElement).style.width).toBe('42px')
-    expect((panels[3] as HTMLElement).style.left).toBe('258px')
+    const veils = container.querySelectorAll<HTMLElement>('[data-tour-veil]')
+    expect(veils).toHaveLength(1)
+    const veil = veils[0]
+    expect(veil.className).toContain('backdrop-blur-[3px]')
+    expect(veil.className).toContain('bg-v2-overlay-focus')
+    expect(veil.className).toContain('fixed inset-0')
+    expect(veil.className).toContain('pointer-events-none')
+    expect(veil.className).not.toContain('border-2')
+    expect(veil.className).not.toContain('border-v2-focus')
+    expect(focus.className).toContain('invisible')
+    const source = /^url\("data:image\/svg\+xml,(.*)"\)$/.exec(veil.style.maskImage)?.[1] ?? ''
+    expect(source).not.toBe('')
+    const mask = new DOMParser().parseFromString(decodeURIComponent(source), 'image/svg+xml')
+    const opening = mask.querySelector('rect[filter]')
+    expect(opening?.getAttribute('x')).toBe('42')
+    expect(opening?.getAttribute('y')).toBe('92')
+    expect(opening?.getAttribute('width')).toBe('216')
+    expect(opening?.getAttribute('height')).toBe('76')
+    expect(opening?.getAttribute('rx')).toBe('12')
+    expect(mask.querySelector('feGaussianBlur')?.getAttribute('stdDeviation')).toBe('6')
   })
 
   it('shows the caption with no veil hole when the target is missing', async () => {

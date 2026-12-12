@@ -122,6 +122,7 @@ export function DropZone({
             type="button"
             variant="accent"
             size="default"
+            data-tour="import-choose-file"
             aria-describedby={describedBy}
             onClick={() => inputRef.current?.click()}
             className="motion-reduce:transition-none"

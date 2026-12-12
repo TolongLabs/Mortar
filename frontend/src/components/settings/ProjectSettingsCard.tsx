@@ -111,6 +111,7 @@ export function ProjectSettingsCard({
               <Label htmlFor="setting-project">Project Name</Label>
               <Input
                 id="setting-project"
+                data-tour="settings-project-name"
                 value={draft.projectName}
                 onChange={(e) => change('projectName', e.target.value)}
                 className={FIELD}

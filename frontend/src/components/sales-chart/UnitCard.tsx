@@ -116,7 +116,6 @@ export function UnitCard({
 
   return (
     <section
-      data-tour="sales-chart-unit"
       aria-label={inDrawer ? undefined : 'Selected Unit'}
       className={cn('relative flex shrink-0 flex-col gap-3 text-[13px] text-v2-text', !inDrawer && cn(CARD, 'p-5'))}
     >

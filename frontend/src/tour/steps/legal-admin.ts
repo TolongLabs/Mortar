@@ -2,127 +2,94 @@ import type { TourStep } from './shared'
 
 export const legalAdminSteps: TourStep[] = [
   {
-    label: 'Overview',
-    route: '/chase',
-    target: '[data-tour="today-header"]',
-    caption: 'Overview opens on your day. Open My Queue shows the SPA signings that need your move.'
-  },
-  {
-    label: 'Sidebar',
-    route: '/chase',
-    target: '[data-tour="sidebar-nav"]',
-    caption:
-      'Sidebar holds Overview, Legal and Bookings for Legal Admin. Forecast and Sales Chart sit under More in the Profile Menu.'
-  },
-  {
-    label: 'Legal',
-    route: '/legal',
-    target: '[data-tour="legal-header"]',
-    caption:
-      'Legal lists bookings between an approved loan and a signed SPA. Book An SPA Signing jumps to the first case that needs a date.'
-  },
-  {
     label: 'No Appointment Yet',
     route: '/legal',
     target: '[data-tour="legal-no-appointment"]',
     caption:
-      'No Appointment Yet lists approved loans with no signing date. To set one, select its row and choose Record Appointment on the island.'
+      'To enter a signing date from No Appointment Yet, select its row and choose Record Appointment on the island.'
   },
   {
-    label: 'Appointment Set',
+    label: 'Appointment Set, Not Signed',
     route: '/legal',
     target: '[data-tour="legal-appointment-set"]',
     caption:
-      'Appointment Set, Not Signed lists bookings with a signing date. Select a row, then choose Record Signing or Reschedule on the island.'
+      'Select a booking in Appointment Set, Not Signed. Choose Record Signing to log the signing or Reschedule to enter a new appointment date.'
   },
   {
     label: 'Panel Load',
     route: '/legal',
     target: '[data-tour="legal-panel-load"]',
     caption:
-      'Panel Load groups waiting bookings by panel law firm. It shows load, not performance, so use it to spread work fairly.'
+      'Compare the counts in Panel Load to see how many bookings each firm is handling before assigning more work.'
   },
   {
     label: 'Next Step',
     route: '/bookings/:id',
     target: '[data-tour="case-status"]',
-    caption:
-      'Next Step names the move, who owns it, and who it waits on. Add Task turns that move into a task for the owner.'
+    caption: 'Read Waiting On to see what is holding up the booking. Choose What To Do for guidance on the Next Step.'
   },
   {
     label: 'Add Update',
     route: '/bookings/:id',
     target: '[data-tour="case-message"]',
     caption:
-      'Add Update opens Paste A Message and Upload Document for this case. Paste a message and confirm the reading before anything is recorded.'
+      'Open Add Update and choose Paste A Message to attach a solicitor’s message to this booking for Mortar AI to read.'
   },
   {
-    label: 'Mortar AI Suggests',
+    label: 'Review Reading',
     route: '/bookings/:id',
     target: '[data-tour="case-review-reading"]',
     caption:
-      'Review Reading opens what Mortar AI read in a message, under Mortar AI Suggests. Confirm records it, or Dismiss throws it away.'
+      'Open Review Reading to check the proposal against the solicitor’s message and enter the Appointment Date if prompted. Choose Confirm to record the update.'
+  },
+  {
+    label: 'Copy Message',
+    route: '/bookings/:id',
+    target: '[data-tour="case-copy-message"]',
+    caption:
+      'Open Copy Message for a follow-up draft. Choose English or Bahasa Malaysia, then Copy to put it on your clipboard.'
   },
   {
     label: 'Booking Journey',
     route: '/bookings/:id',
     target: '[data-tour="case-journey"]',
-    caption:
-      'Booking Journey shows Booked to SPA Signed, stage by stage. Select a stage to see its dates and who recorded them.'
+    caption: 'In Booking Journey, choose SPA Signed to check the signing details recorded so far.'
   },
   {
     label: 'Timeline',
     route: '/bookings/:id',
     target: '[data-tour="case-timeline"]',
-    caption:
-      'Timeline lists messages, updates and readings for this case in date order. View History opens the full record behind it.'
-  },
-  {
-    label: 'Bookings',
-    route: '/bookings',
-    target: '[data-tour="booking-holder"]',
-    caption:
-      'Who Holds Each Booking shows Buyer, Bank, Solicitor, Signed and Us. Select a holder to filter the bookings below.'
+    caption: 'Scan Timeline for recent messages, readings and updates. Choose View History to see the full record.'
   },
   {
     label: 'Upload Document',
     route: '/documents/upload',
     target: '[data-tour="upload-drop"]',
-    caption:
-      'Upload Document reads a PDF, JPG, PNG or Word file and matches it to a booking you can open. Use Choose A File, or drop the file in.'
+    caption: 'Use Choose A File to upload a signing document. Check the suggested booking before attaching the file.'
   },
   {
-    label: 'Add',
-    route: '/chase',
-    target: '[data-tour="add-menu"]',
-    caption:
-      'Add holds Paste A Message and Upload Document for Legal Admin. Use it to add a message or a document to a case.'
+    label: 'Bookings Search',
+    route: '/bookings',
+    target: '[data-tour="bookings-search"]',
+    caption: 'Type a unit, buyer name or booking ID in Search to narrow the bookings list.'
+  },
+  {
+    label: 'Booking Filters',
+    route: '/bookings',
+    target: '[data-tour="booking-filters"]',
+    caption: 'Open Stage and choose Loan Approved to see bookings at that stage.'
+  },
+  {
+    label: 'Who Holds Each Booking',
+    route: '/bookings',
+    target: '[data-tour="booking-holder"]',
+    caption: 'Choose Solicitor under Who Holds Each Booking to see bookings waiting on a solicitor.'
   },
   {
     label: 'Ask Mortar AI',
     route: '/chase',
     target: '[data-tour="ask-mortar"]',
     caption:
-      'Ask AI opens Ask Mortar AI, which answers from bookings your profile can open. It never changes a booking.'
-  },
-  {
-    label: 'Notifications',
-    route: '/chase',
-    target: '[data-tour="notifications"]',
-    caption: 'Notifications opens alerts for cases in your scope. Use Clear All to remove the list.'
-  },
-  {
-    label: 'Profile Menu',
-    route: '/chase',
-    target: '[data-tour="profile-menu"]',
-    caption:
-      'Profile Menu shows Signed In As, Switch Profile and Sign Out for this profile. Its More list holds Forecast, Sales Chart and Settings.'
-  },
-  {
-    label: 'Sales Chart',
-    route: '/sales-chart',
-    target: '[data-tour="sales-chart-header"]',
-    caption:
-      'Sales Chart shows every unit by booking stage. Select a unit and its overview opens, with Open Case when you can open that booking.'
+      'Open Ask Mortar AI and ask “Which bookings on this page are waiting for a signing date?” The answer uses the bookings you can open.'
   }
 ]
