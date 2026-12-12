@@ -28,6 +28,7 @@ type Lit = (cell: TowerCell) => boolean
 
 function readPalette() {
   const style = getComputedStyle(document.documentElement)
+  const dark = document.documentElement.classList.contains('dark')
   const token = (name: string) => new THREE.Color(style.getPropertyValue(`--v2-${name}`).trim())
   const glass = token('data-blue').lerp(token('strong'), 0.28)
   const tint = (status: string) =>
@@ -45,7 +46,17 @@ function readPalette() {
     concrete: token('surface').lerp(token('strong'), 0.24),
     frame: token('card-ink'),
     light: token('on-image'),
-    rim: token('data-lavender')
+    rim: token('data-lavender'),
+    // What a lit unit turns to: its full status colour, so a desk's units stand out instead of washing to white.
+    lit: {
+      signed: token('signed-bg').lerp(token('accent'), 0.35),
+      // Dark mode's info text is a pale lavender that reads as white glass on the tower; the data lavender keeps its hue.
+      bank: dark ? token('data-lavender') : token('info-fg'),
+      watch: token('warning-fg'),
+      risk: token('danger-fg'),
+      // Booked units have no status colour of their own; the accent marks them as this desk's, never as signed.
+      booked: token('accent')
+    }
   }
 }
 
@@ -135,7 +146,10 @@ function Units({ cells, palette, lit }: { cells: TowerCell[]; palette: Palette; 
         transform.scale.setScalar(1 + lift)
         transform.updateMatrix()
         mesh.current.setMatrixAt(index, transform.matrix)
-        mesh.current.setColorAt(index, color.copy(palette[cell.state]).multiplyScalar(0.32 + level * 1.65))
+        mesh.current.setColorAt(
+          index,
+          color.copy(palette[cell.state]).multiplyScalar(0.45).lerp(palette.lit[cell.state], level)
+        )
       })
       mesh.current.instanceMatrix.needsUpdate = true
       mesh.current.instanceColor!.needsUpdate = true

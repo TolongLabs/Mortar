@@ -12,6 +12,8 @@ export type SceneColors = Record<
   | 'structure'
   | 'sky'
   | 'skyGround'
+  | 'zenith'
+  | 'horizon'
   | 'plinth'
   | 'ground'
   | 'paving'
@@ -44,6 +46,8 @@ const TOKENS: Record<keyof SceneColors, string> = {
   structure: '--model-structure',
   sky: '--model-sky',
   skyGround: '--model-sky-ground',
+  zenith: '--model-zenith',
+  horizon: '--model-horizon',
   plinth: '--model-plinth',
   ground: '--model-ground',
   paving: '--model-paving',

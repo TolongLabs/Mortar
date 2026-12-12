@@ -25,5 +25,25 @@ export const blurIn = {
   filter: 'blur(5px)',
   scale: 0.92,
   y: 8,
-  clearProps: 'filter,scale,transform'
+  clearProps: 'filter,transform,opacity'
+}
+
+export const itemIn = {
+  opacity: 0,
+  scale: 0.9,
+  y: 16,
+  duration: 0.6,
+  ease: 'back.out(1.3)',
+  clearProps: 'transform,opacity'
+}
+
+export const towerCard = 'inset(16% 8% 16% 60% round 40px)'
+
+export function openMask(radius: number) {
+  return {
+    clipPath: `inset(0% 0% 0% 0% round ${radius}px)`,
+    duration: 1.2,
+    ease: 'expo.inOut',
+    clearProps: 'clipPath'
+  }
 }
