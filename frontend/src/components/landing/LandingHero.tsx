@@ -113,7 +113,7 @@ export function LandingHero() {
         </div>
         <p
           data-hero-statement
-          className="absolute inset-0 flex flex-col items-center justify-center gap-y-1 px-6 text-center text-[clamp(1.75rem,1rem+3.5vw,4rem)] leading-[1.08] tracking-[-0.04em] text-v2-card-paper"
+          className="absolute inset-0 flex flex-col items-center justify-center gap-y-1 px-6 text-center text-[clamp(1.75rem,1rem+3.5vw,4rem)] leading-[1.08] tracking-[-0.04em] text-v2-on-image"
         >
           <span className="sr-only">{STATEMENT.join(' ')}</span>
           {STATEMENT.map((half, index) => (

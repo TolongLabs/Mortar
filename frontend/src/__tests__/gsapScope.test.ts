@@ -37,27 +37,29 @@ describe('GSAP scope', () => {
     .filter((file) => file !== '__tests__/gsapScope.test.ts')
     .map((file) => ({ file, refs: references(file) }))
 
-  it('restricts GSAP and its subpaths to the motion directory', () => {
-    const offenders = sources.filter(
-      ({ file, refs }) => !file.startsWith(MOTION) && refs.some(({ path }) => /^gsap(?:\/|$)/.test(path))
-    )
+  // The lazy modules: motion files other than the gate, which every page may load statically.
+  const GATE = `${MOTION}useLandingMotion.ts`
+  const lazy = (file: string) => file.startsWith(MOTION) && file !== GATE && !file.includes('__tests__/')
+  const importsAny = (refs: { path: string }[], pattern: RegExp) => refs.some(({ path }) => pattern.test(path))
+
+  it('restricts GSAP and its subpaths to the lazy motion modules', () => {
+    const offenders = sources.filter(({ file, refs }) => !lazy(file) && importsAny(refs, /^gsap(?:\/|$)/))
     expect(offenders.map(({ file }) => file)).toEqual([])
   })
 
-  it('restricts Lenis to the motion directory', () => {
-    const offenders = sources.filter(
-      ({ file, refs }) =>
-        !file.startsWith(MOTION) && refs.some(({ path }) => path === 'lenis' || path.startsWith('lenis/'))
-    )
+  it('restricts Lenis to the lazy motion modules', () => {
+    const offenders = sources.filter(({ file, refs }) => !lazy(file) && importsAny(refs, /^lenis(?:\/|$)/))
     expect(offenders.map(({ file }) => file)).toEqual([])
   })
 
-  it('requires a dynamic import of the motion entry from outside its directory', () => {
+  it('reaches the lazy motion modules only through a dynamic import', () => {
     const offenders = sources.filter(
       ({ file, refs }) =>
-        !file.startsWith(MOTION) &&
+        !lazy(file) &&
+        !file.includes('__tests__/') &&
         refs.some(
-          ({ path, dynamic }) => /(?:^|\/)landing\/motion\/landingMotion(?:\.[cm]?[jt]sx?)?$/.test(path) && !dynamic
+          ({ path, dynamic }) =>
+            /(?:^|\/)landing\/motion\/(?!useLandingMotion(?:\.[cm]?[jt]sx?)?$)/.test(path) && !dynamic
         )
     )
     expect(offenders.map(({ file }) => file)).toEqual([])
