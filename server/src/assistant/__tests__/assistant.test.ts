@@ -25,7 +25,7 @@ import type {
 } from '@mortar/core'
 import { PLAYBOOKS } from '@mortar/core'
 import { createApp, type App } from '../../app'
-import { MAX_TOOL_ROUNDS } from '../index'
+import { createAssistant, MAX_TOOL_ROUNDS } from '../index'
 import { runTool } from '../tools'
 import { clientIp, RateLimiter } from '../guardrails'
 import type { JevAnswerRow, StoredMeta } from '../../../db/mappers'
@@ -754,6 +754,27 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
     expect(answer.citations).toEqual([])
     expect(answer.answer).not.toContain('BK-9002')
     expect(provider.toolResults(gemini.seen[1]!.body)).toBeDefined()
+  })
+
+  test('answerAs, the Slack path, scopes tools to the configured profile', async () => {
+    const db = new FakeDb()
+    db.bookings = db.bookings.map((booking) =>
+      booking.id === 'BK-9002' ? { ...booking, salesOwner: 'Farah Izzati' } : booking
+    )
+    const gemini = scriptedFetch([
+      { call: { name: 'get_case', args: { bookingId: 'BK-9002' } } },
+      { text: 'I cannot see that booking.' }
+    ])
+    const assistant = createAssistant({
+      db: db as unknown as Parameters<typeof createAssistant>[0]['db'],
+      ...provider.settings(KEY),
+      fetchImpl: gemini.impl
+    })
+    const nurul = { id: 'sales-nurul-aina', name: 'Nurul Aina', persona: 'sales-admin' as const }
+    expect(await assistant.answerAs(nurul, 'How is BK-9002 doing?', 'slack:T1')).toEqual({
+      answer: 'I cannot see that booking.'
+    })
+    expect(provider.toolResults(gemini.seen[1]!.body)).not.toContain('Crestline Bank')
   })
 
   test('gives up on the whole request at one deadline, not four', async () => {

@@ -14,8 +14,8 @@ export function buildHero(root: HTMLElement, splits: SplitCollector, isDesktop: 
   intro.fromTo(
     '[data-hero-media-wrap]',
     // Start as a small card around the tower: it stands in the right third on wide screens and low centre on tall ones.
-    { clipPath: window.matchMedia('(min-width: 768px)').matches ? towerCard : 'inset(34% 22% 6% 22% round 40px)' },
-    openMask(40),
+    { clipPath: window.matchMedia('(min-width: 768px)').matches ? towerCard : 'inset(34% 22% 6% 22% round 28px)' },
+    openMask(0),
     0
   )
   if (heading) intro.from(splits.words(heading), { ...blurIn, duration: 0.7, stagger: 0.03 }, 0.65)
@@ -27,15 +27,15 @@ export function buildHero(root: HTMLElement, splits: SplitCollector, isDesktop: 
   const words = halves.flatMap((half) => Array.from(half.querySelectorAll<HTMLElement>('[data-statement-word]')))
   const scrub = gsap.timeline({
     defaults: { ease: 'none' },
-    scrollTrigger: { trigger: '[data-hero-room]', start: 'top top', end: 'bottom bottom', scrub: 0.4 }
+    scrollTrigger: { trigger: '[data-hero-room]', start: 'top top', end: 'bottom 65%', scrub: 0.4 }
   })
   scrub
     .fromTo('[data-hero-media]', { scale: 1 }, { scale: 1.35, duration: 60 }, 0)
-    .to('[data-hero-overlay]', { opacity: 0.55, duration: 60 }, 0)
+    .to('[data-hero-overlay]', { opacity: 0.7, duration: 60 }, 0)
     .to('[data-hero-claim], [data-hero-chips]', { opacity: 0, duration: 35 }, 0)
     .fromTo('[data-hero-statement]', { opacity: 0 }, { opacity: 1, duration: 8 }, 32)
     .from(words, { ...blurIn, duration: 16, stagger: 1, ease: 'none' }, 38)
-    .to(halves[0], { xPercent: -80, rotateY: -35, opacity: 0, duration: 14, transformPerspective: 1200 }, 86)
-    .to(halves[1], { xPercent: 80, rotateY: 35, opacity: 0, duration: 14, transformPerspective: 1200 }, 86)
+    .to(halves[0], { xPercent: -80, rotateY: -35, opacity: 0, duration: 24, transformPerspective: 1200 }, 76)
+    .to(halves[1], { xPercent: 80, rotateY: 35, opacity: 0, duration: 24, transformPerspective: 1200 }, 76)
     .to('[data-hero-statement]', { opacity: 0, duration: 4 }, 96)
 }

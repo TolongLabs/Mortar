@@ -77,8 +77,15 @@ export function tiledTexture(texture: THREE.Texture) {
 function MotionResolution() {
   const previous = useRef<{ matrix: THREE.Matrix4; zoom: number } | null>(null)
   const slow = useRef(false)
-  useFrame(({ camera, performance, viewport, setDpr }, delta) => {
-    camera.updateMatrixWorld()
+  const get = useThree((state) => state.get)
+  useLayoutEffect(
+    () => () => {
+      const { gl, viewport } = get()
+      if (gl.getPixelRatio() !== viewport.dpr) gl.setPixelRatio(viewport.dpr)
+    },
+    [get]
+  )
+  useFrame(({ camera, performance, viewport, gl }, delta) => {
     const last = previous.current
     const moving = last && (!last.matrix.equals(camera.matrixWorld) || last.zoom !== camera.zoom)
     if (last) {
@@ -93,9 +100,10 @@ function MotionResolution() {
       if (regressed && delta > 0.08) slow.current = true
       performance.regress()
     }
-    const full = Math.min(1.5, Math.max(1, window.devicePixelRatio))
+    // Keep Canvas's configured DPR stable across React renders during motion.
+    const full = viewport.dpr
     const ratio = moving || regressed ? full * (slow.current ? 0.6 : 0.8) : full
-    if (viewport.dpr !== ratio) setDpr(ratio)
+    if (gl.getPixelRatio() !== ratio) gl.setPixelRatio(ratio)
   })
   return null
 }
@@ -302,34 +310,41 @@ export function WorldEnvironment({
   }, [detailed, daylight, get])
   const [drawn, setDrawn] = useState(false)
   const fog = useRef<THREE.Fog>(null)
-  const viewBounds = useMemo(() => new THREE.Box3(), [])
+  const [initialHorizon] = useState(colors.horizon)
   useFrame(({ camera }) => {
     if (detailed && !drawn && !defer) setDrawn(true)
-    if (!fog.current) return
     camera.updateMatrixWorld()
-    viewBounds.min.set(...site.bounds.min)
-    viewBounds.max.set(...site.bounds.max)
-    viewBounds.applyMatrix4(camera.matrixWorldInverse)
-    fog.current.near = -viewBounds.min.z + (daylight ? 60 : 0)
+    if (!fog.current) return
+    // Only the furthest corner's view-space depth sets the fog range.
+    const { min, max } = site.bounds
+    const view = camera.matrixWorldInverse.elements
+    const depth =
+      view[2] * (view[2] < 0 ? max[0] : min[0]) +
+      view[6] * (view[6] < 0 ? max[1] : min[1]) +
+      view[10] * (view[10] < 0 ? max[2] : min[2]) +
+      view[14]
+    fog.current.near = -depth + (daylight ? 60 : 0)
     fog.current.far = fog.current.near + (daylight ? 480 : 280)
-  })
-  const { sky, horizon } = useMemo(() => {
-    const horizon = new THREE.Color(colors.horizon)
-    const zenith = new THREE.Color(colors.zenith)
-    const sky = new Uint8Array([...skyPixel(horizon), ...skyPixel(horizon), ...skyPixel(zenith)])
-    return { sky, horizon }
-  }, [colors])
+  }, -0.5)
+  const sky = useMemo(() => new Uint8Array(12), [])
+  const texture = useRef<THREE.DataTexture>(null)
+  useLayoutEffect(() => {
+    const horizon = skyPixel(new THREE.Color(colors.horizon))
+    sky.set([...horizon, ...horizon, ...skyPixel(new THREE.Color(colors.zenith))])
+    if (texture.current) texture.current.needsUpdate = true
+    get().invalidate()
+  }, [colors.horizon, colors.zenith, sky, get])
   return (
     <>
       {detailed && <MotionResolution />}
-      <fog ref={fog} attach="fog" args={[horizon, 500, 780]} />
+      <fog ref={fog} attach="fog" args={[initialHorizon]} color={colors.horizon} />
       <dataTexture
+        ref={texture}
         attach="background"
         args={[sky, 1, 3]}
         colorSpace={THREE.SRGBColorSpace}
         minFilter={THREE.LinearFilter}
         magFilter={THREE.LinearFilter}
-        needsUpdate
       />
       {detailed && drawn && site.roads.length >= 2 && (
         <>
