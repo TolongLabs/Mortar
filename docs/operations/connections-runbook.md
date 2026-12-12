@@ -75,7 +75,7 @@ You need the Manager profile in Mortar and a Slack account that can install apps
 
 Each answer goes in a thread and ends with "From Mortar data, answered as" the profile name. IC and phone numbers are hidden. Slack questions share Ask Mortar AI's daily allowance.
 
-To stop it, choose Turn Off on the card. Mortar then refuses Slack's requests. To change the profile, paste both values again with the new profile and choose Save. If the server environment sets `SLACK_SIGNING_SECRET` and `SLACK_BOT_TOKEN`, the card says "Set by the server".
+To stop it, choose Turn Off on the card and confirm. Mortar then refuses Slack's requests. To change the profile, paste both values again with the new profile and choose Save. If the server environment sets `SLACK_SIGNING_SECRET` and `SLACK_BOT_TOKEN`, the card says "Set by the server".
 
 The manifest, for reference. Replace `<your-mortar-address>`:
 

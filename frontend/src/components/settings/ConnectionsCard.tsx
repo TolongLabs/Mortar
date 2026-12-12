@@ -316,6 +316,7 @@ function SlackConnection({
   const [profile, choose] = useState(slack.profileId ?? 'manager')
   const [message, report] = useState('')
   const [showManifest, setShowManifest] = useState(false)
+  const [confirmOff, setConfirmOff] = useState(false)
   const primary = useRef<HTMLButtonElement>(null)
   async function run(task: 'save' | 'test' | 'off') {
     wait(true)
@@ -364,7 +365,7 @@ function SlackConnection({
       {manager && (
         <>
           {locked && <p id="slack-reason">Set by the server</p>}
-          {slack.tokenHint && <p>Bot token {slack.tokenHint}</p>}
+          {slack.tokenHint && <p>Ends in {slack.tokenHint}</p>}
           {locked ? (
             <>
               <Label htmlFor="slack-profile">Answers As</Label>
@@ -471,12 +472,29 @@ function SlackConnection({
               variant="destructive"
               disabled={off || locked || busy}
               aria-describedby={locked ? 'slack-reason' : undefined}
-              onClick={() => void run('off')}
+              onClick={() => setConfirmOff(true)}
             >
               Turn Off
             </Button>
           </div>
           <p role="status">{message}</p>
+          <Dialog open={confirmOff} onOpenChange={setConfirmOff}>
+            <DialogContent>
+              <DialogTitle>Turn Off</DialogTitle>
+              <DialogDescription>The assistant will stop answering in Slack.</DialogDescription>
+              <DialogClose asChild>
+                <Button variant="secondary">Cancel</Button>
+              </DialogClose>
+              <Button
+                onClick={() => {
+                  setConfirmOff(false)
+                  void run('off')
+                }}
+              >
+                Turn Off
+              </Button>
+            </DialogContent>
+          </Dialog>
         </>
       )}
     </article>
