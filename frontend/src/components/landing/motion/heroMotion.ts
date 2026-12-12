@@ -4,10 +4,15 @@ import { blurIn, type SplitCollector } from './splits'
 export function buildHero(root: HTMLElement, splits: SplitCollector, isDesktop: boolean) {
   const heading = root.querySelector('[data-hero] h1')
   const lead = root.querySelector('[data-hero-lead]')
-  const intro = gsap.timeline({ defaults: { ease: 'back.out(1.3)' } })
+  const intro = gsap.timeline({ paused: true, defaults: { ease: 'back.out(1.3)' } })
+  // The card grows into the photo, so wait until the photo can paint (at most 500 ms).
+  const photo = root.querySelector<HTMLImageElement>('[data-hero-media-wrap] img')
+  const ready = photo && !photo.complete ? photo.decode().catch(() => undefined) : Promise.resolve()
+  void Promise.race([ready, new Promise((resolve) => setTimeout(resolve, 500))]).then(() => intro.play())
   intro.fromTo(
     '[data-hero-media-wrap]',
-    { clipPath: 'inset(22% 32% 22% 32% round 40px)' },
+    // Start as a small card around the tower: it stands in the right third on wide screens and low centre on tall ones.
+    { clipPath: isDesktop ? 'inset(16% 8% 16% 60% round 40px)' : 'inset(34% 22% 6% 22% round 40px)' },
     { clipPath: 'inset(0% 0% 0% 0% round 40px)', duration: 1.8, ease: 'expo.inOut', clearProps: 'clipPath' },
     0
   )
