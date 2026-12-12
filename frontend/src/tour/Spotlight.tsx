@@ -208,15 +208,13 @@ export function Spotlight({
   return (
     <>
       {hole ? (
-        <>
-          <div
-            data-tour-overlay
-            data-tour-veil=""
-            aria-hidden="true"
-            className="pointer-events-none fixed inset-0 z-[80] bg-v2-overlay-focus backdrop-blur-[3px] animate-in fade-in-0 [animation-duration:var(--motion-base)] [animation-timing-function:var(--ease-v2-out)] motion-reduce:[animation-duration:var(--motion-fast)]"
-            style={veilMask(hole)}
-          />
-        </>
+        <div
+          data-tour-overlay
+          data-tour-veil=""
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-[80] bg-v2-overlay-focus backdrop-blur-[3px] animate-in fade-in-0 [animation-duration:var(--motion-base)] [animation-timing-function:var(--ease-v2-out)] motion-reduce:[animation-duration:var(--motion-fast)]"
+          style={veilMask(hole)}
+        />
       ) : null}
       {hole ? (
         <div

@@ -47,6 +47,7 @@ export const salesAdminSteps: TourStep[] = [
     label: 'Review Reading',
     route: '/bookings/:id',
     target: '[data-tour="case-review-reading"]',
+    needsReading: true,
     caption:
       'Open Review Reading and compare the proposal with the original message. Choose Confirm to record it, Dispute to flag it for review, or Dismiss to discard it.'
   },

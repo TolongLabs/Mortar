@@ -5,7 +5,8 @@ export const loanAdminSteps: TourStep[] = [
     label: 'My Queue',
     route: '/chase',
     target: '[data-tour="today-card"]',
-    caption: 'Scan Booking, Blocker and Status in My Queue. Choose a row to preview what is holding up the loan.'
+    caption:
+      'This is the first booking in My Queue, with what blocks it. Choose it to preview what is holding up the loan.'
   },
   {
     label: 'Row Actions',
@@ -49,6 +50,7 @@ export const loanAdminSteps: TourStep[] = [
     label: 'Review Reading',
     route: '/bookings/:id',
     target: '[data-tour="case-review-reading"]',
+    needsReading: true,
     caption:
       'Open Review Reading and check the proposal against the banker’s message. Choose Confirm to record it, Dispute to flag it for review, or Dismiss to discard it.'
   },
