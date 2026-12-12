@@ -31,7 +31,7 @@ export function buildHero(root: HTMLElement, splits: SplitCollector, isDesktop: 
   })
   scrub
     .fromTo('[data-hero-media]', { scale: 1 }, { scale: 1.35, duration: 60 }, 0)
-    .to('[data-hero-overlay]', { opacity: 0.55, duration: 60 }, 0)
+    .to('[data-hero-overlay]', { opacity: 0.7, duration: 60 }, 0)
     .to('[data-hero-claim], [data-hero-chips]', { opacity: 0, duration: 35 }, 0)
     .fromTo('[data-hero-statement]', { opacity: 0 }, { opacity: 1, duration: 8 }, 32)
     .from(words, { ...blurIn, duration: 16, stagger: 1, ease: 'none' }, 38)
