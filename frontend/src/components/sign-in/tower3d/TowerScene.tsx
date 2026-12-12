@@ -45,7 +45,15 @@ function readPalette() {
     concrete: token('surface').lerp(token('strong'), 0.24),
     frame: token('card-ink'),
     light: token('on-image'),
-    rim: token('data-lavender')
+    rim: token('data-lavender'),
+    // What a lit unit turns to: its full status colour, so a desk's units stand out instead of washing to white.
+    lit: {
+      signed: token('signed-bg').lerp(token('accent'), 0.35),
+      bank: token('info-fg'),
+      watch: token('warning-fg'),
+      risk: token('danger-fg'),
+      booked: token('focus')
+    }
   }
 }
 
@@ -135,7 +143,10 @@ function Units({ cells, palette, lit }: { cells: TowerCell[]; palette: Palette; 
         transform.scale.setScalar(1 + lift)
         transform.updateMatrix()
         mesh.current.setMatrixAt(index, transform.matrix)
-        mesh.current.setColorAt(index, color.copy(palette[cell.state]).multiplyScalar(0.32 + level * 1.65))
+        mesh.current.setColorAt(
+          index,
+          color.copy(palette[cell.state]).multiplyScalar(0.45).lerp(palette.lit[cell.state], level)
+        )
       })
       mesh.current.instanceMatrix.needsUpdate = true
       mesh.current.instanceColor!.needsUpdate = true
