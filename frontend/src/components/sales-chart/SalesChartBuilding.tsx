@@ -30,6 +30,7 @@ import type { ChartUnit } from '@mortar/core'
 import { cn } from '@/lib/utils'
 import { modelKey, towerModel, type Box, type TowerModel, type Vec3 } from './towerModel'
 import { sceneColors, type SceneColors } from './sceneColors'
+import { useWorldDetail, WorldEnvironment } from './WorldEnvironment'
 import { siteModel, type SiteMaterial, type SiteModel } from './siteModel'
 import { Segmented, ViewControls } from './ViewControls'
 import { clampToBounds } from './panClamp'
@@ -797,12 +798,14 @@ function ContextRestore() {
 }
 
 /** A hemisphere light and one sun from the upper left front, its shadow sized to the model. */
-function Lights({ bounds, colors }: { bounds: { min: Vec3; max: Vec3 }; colors: SceneColors }) {
+function Lights({ bounds, colors, detailed }: { bounds: SiteModel['bounds']; colors: SceneColors; detailed: boolean }) {
   const { min, max } = bounds
   // The sun aims at the origin and its shadow square turns with it, so it must
   // reach the furthest top corner of the model in any direction.
   const span =
     Math.max(...[min[0], max[0]].flatMap((x) => [min[2], max[2]].map((z) => Math.hypot(x, max[1], z)))) * 1.02
+  const shadowSize = detailed ? 2048 : 1024
+  const invalidate = useThree((state) => state.invalidate)
   const sun = useRef<THREE.DirectionalLight>(null)
   useLayoutEffect(() => {
     const light = sun.current
@@ -815,20 +818,20 @@ function Lights({ bounds, colors }: { bounds: { min: Vec3; max: Vec3 }; colors: 
     camera.near = 1
     camera.far = span * 6
     camera.updateProjectionMatrix()
-  }, [span])
+    invalidate()
+  }, [span, invalidate])
   return (
     <>
-      {/* Intensities are in units of π, so a lit top face shows its token's own colour. */}
-      <hemisphereLight args={[colors.sky, colors.skyGround, 0.72 * Math.PI]} />
+      <hemisphereLight args={[colors.sky, colors.skyGround, (detailed ? 0.92 : 0.72) * Math.PI]} />
       <directionalLight
         ref={sun}
         position={[-span * 1.2, span * 2, span]}
-        intensity={0.3 * Math.PI}
+        intensity={(detailed ? 0.27 : 0.3) * Math.PI}
         castShadow
-        shadow-mapSize={[2048, 2048]}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.04}
-        shadow-radius={4}
+        shadow-mapSize={[shadowSize, shadowSize]}
+        shadow-bias={-0.00015}
+        shadow-normalBias={0.055}
+        shadow-radius={shadowSize / 640}
       />
     </>
   )
@@ -965,6 +968,7 @@ function Scene({
   onFramed: () => void
 }) {
   const colors = useSceneColors()
+  const detailed = useWorldDetail()
   const cube = useUnitCube()
   const unitSize = model.units.values().next().value?.size ?? ([1, 1, 1] as Vec3)
   const outline = useOutlineGeometry(unitSize, 1.04)
@@ -1042,7 +1046,8 @@ function Scene({
 
   return (
     <>
-      <Lights bounds={site.bounds} colors={colors} />
+      <Lights bounds={site.bounds} colors={colors} detailed={detailed} />
+      <WorldEnvironment colors={colors} site={site} detailed={detailed} />
       <Site site={site} colors={colors} cube={cube} />
 
       <mesh position={model.podium.center} receiveShadow raycast={() => null}>
@@ -1500,7 +1505,11 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
             ))}
           </div>
           <Canvas
-            flat
+            gl={{
+              toneMapping: THREE.ACESFilmicToneMapping,
+              toneMappingExposure: 1.35,
+              outputColorSpace: THREE.SRGBColorSpace
+            }}
             shadows="percentage"
             frameloop="demand"
             dpr={inside && tier === 'phone' ? [1, 1.5] : [1, 2]}
