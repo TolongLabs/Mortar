@@ -50,8 +50,7 @@ export function ProfileChooser({ value, onChange, onPreview }: Props) {
             aria-describedby={`${id}-line`}
             onMouseEnter={() => onPreview(id)}
             onMouseLeave={() => onPreview(null)}
-            onFocus={() => onPreview(id)}
-            onBlur={() => onPreview(null)}
+            onFocus={() => onChange(id)}
             className="flex min-h-18 items-center gap-2 rounded-v2-lg bg-v2-surface px-3 text-left shadow-v2-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus data-[state=checked]:shadow-v2-raised [@media(max-height:720px)]:min-h-14"
           >
             <AvatarPhoto profile={profile} size={48} className="[@media(max-height:720px)]:size-9!" />

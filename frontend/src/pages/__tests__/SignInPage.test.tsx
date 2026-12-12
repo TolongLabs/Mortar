@@ -83,6 +83,14 @@ describe('SignInPage', () => {
     expect(container.querySelector('aside[aria-hidden=true] [data-tower]')).toBeTruthy()
   })
 
+  it('selects the desk that takes keyboard focus, so arrow keys choose as they move', () => {
+    renderSignIn()
+    const arvind = screen.getByRole('radio', { name: 'Arvind Raj Legal Admin' })
+    fireEvent.focus(arvind)
+    expect(arvind.getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByRole('button', { name: 'Continue As Arvind Raj' })).toBeTruthy()
+  })
+
   it('links back home', () => {
     renderSignIn()
     expect(screen.getByRole('link', { name: 'Mortar home' }).getAttribute('href')).toBe('/')
