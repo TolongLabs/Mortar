@@ -6,6 +6,7 @@
  * `null` for non-API paths so the caller can fall through to static files.
  */
 import { SQL } from 'bun'
+import type { ConnectionKind, ConnectionRow, ConnectionStore } from '../db/connections'
 import {
   REFERENCE_DATE,
   checkBookingDraft,
@@ -77,11 +78,18 @@ import { isoDateTime, withMaskedContact } from '../db/mappers'
 import { DemoUnitConflictError } from '../db/reset'
 import { cacheBodies } from '../db/snapshot-cache'
 import { createAssistant } from './assistant/index'
-import { createMcpRoute, type McpOptions } from './mcp'
+import { TOOL_DECLARATIONS } from './assistant/tools'
+import { createMcpRoute, digestMcpToken, type McpOptions } from './mcp'
 import { modelTarget, type AiSettings } from './assistant/model'
 import { documentRoutes } from './documents/routes'
 import { createDocumentPipeline, canUndo as coreCanUndo } from './documents/pipeline'
-import { CHANNEL_SUMMARY_COOLDOWN_MS, postSummary, summaryText, type PostSummaryOptions } from './summary'
+import {
+  CHANNEL_SUMMARY_COOLDOWN_MS,
+  postSummary,
+  readChannelWebhookUrl,
+  summaryText,
+  type PostSummaryOptions
+} from './summary'
 import {
   body,
   detectLanguage,
@@ -130,9 +138,15 @@ export interface AppOptions {
   /**
    * `/api/mcp`, the read-only agent door: the token and the one profile
    * `server/src/index.ts` read from `MORTAR_MCP_TOKEN` and `MORTAR_MCP_PROFILE`.
-   * Without it the route answers 404.
+   * This takes precedence over the key and profile saved in Settings.
    */
   mcp?: McpOptions | null
+  /**
+   * `MORTAR_MCP_TOKEN` is set. The environment then owns the agent door even
+   * when `mcp` is null (no profile on a host with demo actions off): it stays
+   * off, and Settings cannot open it.
+   */
+  mcpEnvSet?: boolean
   channelWebhookUrl?: string | null
   channelTimeoutMs?: number
   channelFetch?: PostSummaryOptions['fetchImpl']
@@ -388,15 +402,230 @@ function cleanDraft(value: unknown): BookingDraft {
   }
 }
 
-type Handler = (ctx: {
+type RouteContext = {
   req: Request
   url: URL
   params: Record<string, string>
   profile: StaffProfile
-}) => Promise<Response>
+}
+type Handler = (ctx: RouteContext) => Promise<Response>
+
+const CONNECTION_CACHE_MS = 5_000
+const CONNECTION_CHANGE_WINDOW_MS = 600_000
+const MAX_CONNECTION_CHANGES = 10
+const CHANNEL_TEST_COOLDOWN_MS = 10_000
+
+/**
+ * An address saved from Settings must be a Slack incoming webhook. Anyone who
+ * can sign in as a Manager can save one, so the server never posts to any
+ * other host on a Settings address. The environment address may be any https.
+ */
+function settingsWebhook(value: unknown): string | null {
+  if (!isString(value) || value.length > 500) return null
+  try {
+    const url = new URL(readChannelWebhookUrl(value.trim())!)
+    return url.hostname === 'hooks.slack.com' && !url.port ? url.href : null
+  } catch {
+    return null
+  }
+}
+
+function createConnections(options: AppOptions, now: () => Date) {
+  const store = options.db.connections
+  const envWebhook = options.channelWebhookUrl
+  const envMcp = options.mcp && { tokenDigest: digestMcpToken(options.mcp.token), profile: options.mcp.profile }
+  const mcpFromEnv = Boolean(envMcp) || Boolean(options.mcpEnvSet)
+  const cache = new Map<ConnectionKind, { at: number; row: Promise<ConnectionRow | null> }>()
+  const changes = new Map<string, number[]>()
+  let lastTestAttemptAt: number | null = null
+  let deliveryId = 0
+  let lastDelivery: { id: number; result: { ok: boolean; at: string } } | null = null
+
+  function stored(kind: ConnectionKind): Promise<ConnectionRow | null> {
+    const at = now().getTime()
+    const cached = cache.get(kind)
+    if (cached && at - cached.at < CONNECTION_CACHE_MS) return cached.row
+    const row =
+      store?.get(kind).catch(() => {
+        throw new Error('could not read connection settings')
+      }) ?? Promise.resolve(null)
+    cache.set(kind, { at, row })
+    return row
+  }
+
+  function changed(kind: ConnectionKind, action: string, actor: string) {
+    cache.delete(kind)
+    // The write has committed. Readers share this refresh and retry after the cache window if it fails.
+    void stored(kind).catch(() => {})
+    console.log(`connections: ${kind} ${action} by ${actor}`)
+  }
+
+  const webhook = async () => envWebhook || (await stored('channel'))?.secret || null
+  const resolveMcp = async () => {
+    if (mcpFromEnv) return envMcp || null
+    const row = await stored('mcp')
+    const profile = row?.profileId ? profileFor(row.profileId) : null
+    return profile && row && /^[0-9a-f]{64}$/.test(row.secret)
+      ? { tokenDigest: Buffer.from(row.secret, 'hex'), profile }
+      : null
+  }
+
+  function channelStatus(row: ConnectionRow | null) {
+    const source = envWebhook ? 'env' : row ? 'settings' : null
+    const lastTest = source ? (lastDelivery?.result ?? null) : null
+    return {
+      status: source ? (lastTest?.ok === false ? 'needs_attention' : 'on') : 'off',
+      source,
+      hint: row ? `...${row.hint}` : null,
+      updatedAt: row?.updatedAt ?? null,
+      lastTest
+    }
+  }
+
+  function mcpStatus(row: ConnectionRow | null) {
+    return {
+      status: envMcp || row ? 'on' : 'off',
+      source: mcpFromEnv ? 'env' : row ? 'settings' : null,
+      profileId: envMcp?.profile.id ?? row?.profileId ?? null,
+      keyHint: row ? `...${row.hint}` : null,
+      updatedAt: row?.updatedAt ?? null
+    }
+  }
+
+  async function postChannel(address: string, text: string) {
+    const id = ++deliveryId
+    const ok = await postSummary(address, text, {
+      timeoutMs: options.channelTimeoutMs,
+      fetchImpl: options.channelFetch
+    })
+    if (!lastDelivery || id > lastDelivery.id) lastDelivery = { id, result: { ok, at: now().toISOString() } }
+    return ok
+  }
+
+  function manager(handler: Handler): Handler {
+    return async (ctx) => (ctx.profile.persona === 'manager' ? handler(ctx) : error(403, 'manager profile required'))
+  }
+
+  function change(
+    kind: ConnectionKind,
+    handler: (ctx: RouteContext, db: ConnectionStore) => Promise<Response>
+  ): Handler {
+    return manager(async (ctx) => {
+      if (kind === 'channel' ? envWebhook : mcpFromEnv) return error(409, 'set by the server environment')
+      if (!store) return error(503, 'connection settings are not available')
+      const { id } = ctx.profile
+      const at = now().getTime()
+      const recent = (changes.get(id) ?? []).filter((time) => time > at - CONNECTION_CHANGE_WINDOW_MS)
+      if (recent.length >= MAX_CONNECTION_CHANGES)
+        return error(429, 'Too many changes. Wait a few minutes and try again.')
+      recent.push(at)
+      changes.set(id, recent)
+      return handler(ctx, store)
+    })
+  }
+
+  function clear(kind: ConnectionKind): Handler {
+    return change(kind, async ({ profile }, db) => {
+      await db.clear(kind, profile.id)
+      changed(kind, 'turned_off', profile.id)
+      return json(kind === 'channel' ? channelStatus(null) : mcpStatus(null))
+    })
+  }
+
+  const routes: [string, string, Handler][] = [
+    [
+      'GET',
+      '/api/connections',
+      async () => {
+        const [channel, mcp] = await Promise.all([
+          envWebhook ? null : stored('channel'),
+          mcpFromEnv ? null : stored('mcp')
+        ])
+        return json({ channel: channelStatus(channel), mcp: mcpStatus(mcp) })
+      }
+    ],
+    [
+      'PUT',
+      '/api/connections/channel',
+      change('channel', async ({ req, profile }, db) => {
+        const url = settingsWebhook((await body(req))?.url)
+        if (!url) return error(400, 'Paste the full address that starts with https://')
+        const { row, action } = await db.put('channel', {
+          secret: url,
+          hint: url.slice(-4),
+          profileId: null,
+          updatedBy: profile.id
+        })
+        changed('channel', action, profile.id)
+        return json(channelStatus(row))
+      })
+    ],
+    ['DELETE', '/api/connections/channel', clear('channel')],
+    [
+      'POST',
+      '/api/connections/channel/test',
+      manager(async ({ req, url }) => {
+        const address = await webhook()
+        if (!address) return error(404, `no route ${req.method} ${url.pathname}`)
+        const at = now().getTime()
+        if (lastTestAttemptAt !== null) {
+          const remaining = Math.min(lastTestAttemptAt + CHANNEL_TEST_COOLDOWN_MS - at, CHANNEL_TEST_COOLDOWN_MS)
+          if (remaining > 0) {
+            const response = error(429, 'Wait a few seconds and try again.')
+            response.headers.set('retry-after', String(Math.ceil(remaining / 1000)))
+            return response
+          }
+        }
+        lastTestAttemptAt = at
+        const ok = await postChannel(address, 'Mortar test: this channel will receive the weekly summary.')
+        return json(ok ? { ok } : { ok, error: 'Slack did not accept the test. Check the address and try again.' })
+      })
+    ],
+    [
+      'POST',
+      '/api/connections/mcp',
+      change('mcp', async ({ req, profile }, db) => {
+        const b = req.body === null ? {} : await body(req)
+        const id = b && ('profileId' in b ? b.profileId : 'manager')
+        const selected = typeof id === 'string' ? profileFor(id) : null
+        if (!selected) return error(400, 'Choose one of the listed profiles')
+        const key = `mortar_${Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url')}`
+        const { row, action } = await db.put('mcp', {
+          secret: digestMcpToken(key).toString('hex'),
+          hint: key.slice(-4),
+          profileId: selected.id,
+          updatedBy: profile.id
+        })
+        changed('mcp', action, profile.id)
+        return json({ key, mcp: mcpStatus(row) })
+      })
+    ],
+    ['DELETE', '/api/connections/mcp', clear('mcp')],
+    [
+      'POST',
+      '/api/connections/mcp/test',
+      manager(async ({ req, url }) => {
+        if (!(await resolveMcp())) return error(404, `no route ${req.method} ${url.pathname}`)
+        return json({ ok: true, tools: TOOL_DECLARATIONS.length })
+      })
+    ]
+  ]
+  // Answers here describe credentials, and one carries the new key: never cache them.
+  const noStore = routes.map(([method, pattern, handler]): [string, string, Handler] => [
+    method,
+    pattern,
+    async (ctx) => {
+      const response = await handler(ctx)
+      response.headers.set('cache-control', 'no-store')
+      return response
+    }
+  ])
+  return { routes: noStore, webhook, resolveMcp, postChannel }
+}
 
 export function createApp(options: AppOptions): App {
-  const { db, jev, channelWebhookUrl, now = () => new Date() } = options
+  const { db, jev, now = () => new Date() } = options
+  const connections = createConnections(options, now)
   let lastSummaryAttemptAt: number | null = null
   const summaryCooldownResponse = (nowMs: number): Response | null => {
     if (lastSummaryAttemptAt === null) return null
@@ -417,7 +646,7 @@ export function createApp(options: AppOptions): App {
   const assistant = options.assistant
     ? createAssistant({ db, ...options.assistant })
     : createAssistant({ db, apiKey: null })
-  const mcp = options.mcp ? createMcpRoute(db, options.mcp) : null
+  const mcp = createMcpRoute(db, connections.resolveMcp)
   const aiTarget = modelTarget(options.assistant)
   const snapshotBodies = cacheBodies<Snapshot>()
   const cookieName = 'mortar_session'
@@ -514,6 +743,7 @@ export function createApp(options: AppOptions): App {
   }
 
   const routes: [string, string, Handler][] = [
+    ...connections.routes,
     ...documentRoutes({
       db,
       now,
@@ -549,6 +779,7 @@ export function createApp(options: AppOptions): App {
         } catch {
           dbOk = false
         }
+        const [channel, agent] = await Promise.allSettled([connections.webhook(), connections.resolveMcp()])
         return json({
           ok: dbOk,
           db: dbOk,
@@ -557,7 +788,8 @@ export function createApp(options: AppOptions): App {
           // and model it is. Never the key, and never the address.
           assistant: Boolean(aiTarget),
           aiProvider: aiTarget ? { name: aiTarget.provider, model: aiTarget.model } : null,
-          channelSummary: Boolean(channelWebhookUrl),
+          channelSummary: channel.status === 'fulfilled' && Boolean(channel.value),
+          mcp: agent.status === 'fulfilled' && Boolean(agent.value),
           jevAnswers,
           jevLastError: options.jevLastError?.() ?? null,
           commit: options.commit ?? null
@@ -1201,6 +1433,7 @@ export function createApp(options: AppOptions): App {
       'POST',
       '/api/admin/summary/send',
       async ({ req, url, profile }) => {
+        const channelWebhookUrl = await connections.webhook()
         if (!channelWebhookUrl) return error(404, `no route ${req.method} ${url.pathname}`)
         if (profile.persona !== 'manager') return error(403, 'manager profile required')
         const cooldown = summaryCooldownResponse(now().getTime())
@@ -1212,10 +1445,7 @@ export function createApp(options: AppOptions): App {
         const latestCooldown = summaryCooldownResponse(attemptAt)
         if (latestCooldown) return latestCooldown
         lastSummaryAttemptAt = attemptAt
-        const sent = await postSummary(channelWebhookUrl, text, {
-          timeoutMs: options.channelTimeoutMs,
-          fetchImpl: options.channelFetch
-        })
+        const sent = await connections.postChannel(channelWebhookUrl, text)
         if (sent) return json({ sent: true })
         return json({ sent: false, error: 'Could not post the weekly summary to the team channel. Try again.' })
       }
@@ -1382,8 +1612,12 @@ export function createApp(options: AppOptions): App {
       // The agent door has a token and no cookie, so it is answered before the
       // session check, and only here: no other route accepts the token.
       if (url.pathname === '/api/mcp') {
-        if (!mcp) return error(404, `no route ${req.method} ${url.pathname}`)
-        return mcp(req)
+        try {
+          return await mcp(req)
+        } catch {
+          console.error('mcp: request failed')
+          return error(500, 'internal error')
+        }
       }
       for (const [method, pattern, handler] of sessionRoutes) {
         if (method !== req.method || !match(url.pathname, pattern)) continue
@@ -1417,8 +1651,10 @@ export function createApp(options: AppOptions): App {
           }
           return await handler({ req, url, params, profile })
         } catch (e) {
-          // Never show raw Postgres wording to the browser, but always log it.
-          console.error(e)
+          // Connection writes may carry credentials in database error details.
+          if (pattern.startsWith('/api/connections'))
+            console.error('connections: request failed', e instanceof SQL.PostgresError ? e.code : '')
+          else console.error(e)
           if (e instanceof SQL.PostgresError) {
             // SQLSTATE class (the first two digits): 22 is data exception (bad
             // input Postgres itself rejected, e.g. a value out of range), 23 is

@@ -14,13 +14,12 @@ Staff increasingly work through AI agents, and an agent client cannot hold Morta
 
 ## Decision
 
-`/api/mcp` serves the Model Context Protocol over Streamable HTTP (`@modelcontextprotocol/server`), registering exactly the tools in `server/src/assistant/tools.ts`, each marked read-only. It exists only when `MORTAR_MCP_TOKEN` (at least 32 characters) is set, accepts that token as a bearer token compared in constant time, and runs every call as the one profile `MORTAR_MCP_PROFILE` names, through the same `scopeSnapshot` and masked snapshot as every other read.
+`/api/mcp` serves the Model Context Protocol over Streamable HTTP (`@modelcontextprotocol/server`), registering exactly the tools in `server/src/assistant/tools.ts`, each marked read-only. It accepts a bearer token compared in constant time and runs every call as the configured profile through the same `scopeSnapshot` and masked snapshot as every other read. The credential comes from the environment or Settings, as specified in [0037](0037-connections-from-settings.md).
 
 ## Consequences
 
 - An agent sees what that one profile sees, and nothing it can call writes; a person still confirms every change in the app.
-- The token is a server setting, never a screen field, never in a response, an error, a log or `/api/health`. Rotating it is a restart.
-- On a host with demo actions on, the profile defaults to the Manager; with `MORTAR_DEMO_RESET=off` it must be named, or the endpoint stays off.
+- An environment token has at least 32 characters and rotation takes effect on restart. With demo actions on, its profile defaults to the Manager. With `MORTAR_DEMO_RESET=off`, enabling the environment credential requires `MORTAR_MCP_PROFILE`.
 - The token opens `/api/mcp` only; every other route still requires the session cookie.
 - The client must send a custom `Authorization` header. Claude Code is the tested client; connectors that take only OAuth or no sign-in (claude.ai and Claude Desktop custom connectors) cannot use it.
 - Per-person agent access would need OAuth, which this does not provide.
