@@ -840,6 +840,25 @@ describe('SalesChartBuilding camera and HUD fixes', () => {
     }
   })
 
+  it('clears hover but skips camera work and redraw at the zoom limit', () => {
+    const restore = stubMatchMedia({ lg: true })
+    try {
+      const onCameraChange = vi.fn()
+      render(<WheelZoom onCameraChange={onCameraChange} />)
+      camera.zoom = 8
+      invalidate.mockClear()
+      fireEvent.wheel(domElement, { deltaY: -120, clientX: 400, clientY: 300 })
+      expect(onCameraChange).toHaveBeenCalledOnce()
+      expect(controls.update).not.toHaveBeenCalled()
+      expect(invalidate).not.toHaveBeenCalled()
+      fireEvent.wheel(domElement, { deltaY: 120, clientX: 400, clientY: 300 })
+      expect(camera.zoom).toBeLessThan(8)
+      expect(invalidate).toHaveBeenCalledOnce()
+    } finally {
+      restore()
+    }
+  })
+
   it('calls WheelZoom onCameraChange on wheel so Building hover clears on camera zoom', () => {
     const restore = stubMatchMedia({ lg: true })
     try {

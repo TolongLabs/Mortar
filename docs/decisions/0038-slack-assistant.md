@@ -22,7 +22,7 @@ Staff want to ask Mortar questions in Slack and get answers from Mortar's data. 
 - Nothing from Slack writes to Mortar. A person still confirms every change in the app.
 - The signing secret and the bot token must stay usable, so they are stored server side in plaintext, like the channel address in 0037. They never appear in a response, an error, a log or `/api/health`.
 - Outgoing text has IC and phone patterns replaced and booking links turned into plain booking IDs, because Slack is outside Mortar's masking boundary.
-- Duplicate deliveries are dropped by `event_id` in process memory for 10 minutes. A restart forgets them, so a retry that arrives across a restart can be answered twice.
+- Duplicate deliveries are dropped in process memory for 10 minutes: events by `event_id`, `/mortar` commands by `trigger_id`, so a captured signed request replayed inside the 5-minute window is answered once. A restart forgets them, so a retry or replay that arrives across a restart can be answered twice.
 - Slack questions share the assistant's daily allowance and are rate-limited per Slack workspace.
 - A deploy that restarts the server drops an answer still in progress.
 

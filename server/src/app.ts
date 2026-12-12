@@ -492,7 +492,7 @@ function createConnections(options: AppOptions, now: () => Date) {
     const scheme = req.headers.get('x-forwarded-proto') === 'https' ? 'https:' : url.protocol
     return {
       status: options.slack || row ? 'on' : 'off',
-      source: options.slack ? 'env' : row ? 'settings' : null,
+      source: slackFromEnv ? 'env' : row ? 'settings' : null,
       profileId: options.slack?.profile.id ?? row?.profileId ?? null,
       tokenHint: row ? `...${row.hint}` : null,
       updatedAt: row?.updatedAt ?? null,
