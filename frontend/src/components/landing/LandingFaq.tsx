@@ -36,8 +36,11 @@ const QUESTIONS: { q: string; a: string[] }[] = [
 
 export function LandingFaq() {
   return (
-    <section aria-labelledby="faq-title" className="mx-2 rounded-v2-xl bg-v2-shell px-4 py-16 sm:mx-4 sm:px-6 lg:py-24">
-      <div data-reveal className="mx-auto grid max-w-6xl grid-cols-1 items-start gap-6 min-[900px]:grid-cols-[1fr_2fr]">
+    <section
+      aria-labelledby="faq-title"
+      className="mx-auto w-[min(100%_-_2*clamp(20px,4vw,48px),1240px)] rounded-v2-xl bg-v2-shell px-6 py-16 sm:px-10 lg:py-24"
+    >
+      <div data-reveal className="grid grid-cols-1 items-start gap-6 min-[900px]:grid-cols-[1fr_2fr]">
         <div>
           <h2 id="faq-title">Frequently Asked Questions</h2>
           <Button asChild variant="link" className="mt-4">

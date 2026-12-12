@@ -105,8 +105,8 @@ function ActVisual({ index }: { index: number }) {
 
 export function Story() {
   return (
-    <section id="story" data-story className="mx-2 scroll-mt-16 py-16 sm:mx-4 lg:py-24">
-      <div data-story-room className="mx-auto max-w-6xl">
+    <section id="story" data-story className="scroll-mt-20 py-16 lg:py-24">
+      <div data-story-room className="mx-auto w-[min(100%_-_2*clamp(20px,4vw,48px),1240px)]">
         <div data-story-stage>
           <h2 className="mb-6">From Booked To Signed</h2>
           <div data-story-panels className="grid grid-cols-1 gap-4">

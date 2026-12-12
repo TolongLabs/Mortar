@@ -15,7 +15,7 @@ export function buildHero(root: HTMLElement, splits: SplitCollector, isDesktop: 
     '[data-hero-media-wrap]',
     // Start as a small card around the tower: it stands in the right third on wide screens and low centre on tall ones.
     { clipPath: window.matchMedia('(min-width: 768px)').matches ? towerCard : 'inset(34% 22% 6% 22% round 28px)' },
-    openMask(28),
+    openMask(0),
     0
   )
   if (heading) intro.from(splits.words(heading), { ...blurIn, duration: 0.7, stagger: 0.03 }, 0.65)

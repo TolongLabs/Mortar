@@ -6,7 +6,7 @@ export function Closing() {
   return (
     <section
       data-close
-      className="relative mx-2 mb-2 flex min-h-[70vh] items-center overflow-clip rounded-v2-xl bg-v2-card-ink px-6 py-16 text-v2-on-image sm:mx-4 sm:mb-4 md:px-16 lg:py-24"
+      className="relative mx-auto w-[min(100%_-_2*clamp(20px,4vw,48px),1240px)] mt-6 mb-6 flex min-h-[70vh] items-center overflow-clip rounded-v2-xl bg-v2-card-ink px-6 py-16 text-v2-on-image md:px-16 lg:py-24"
     >
       <div data-close-media className="pointer-events-none absolute inset-0 overflow-clip">
         <picture>

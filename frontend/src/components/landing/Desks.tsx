@@ -16,8 +16,11 @@ function lazyAvatar(card: HTMLElement | null) {
 
 export function Desks() {
   return (
-    <section data-desks className="mx-2 rounded-v2-xl bg-v2-tint-lavender px-4 py-16 sm:mx-4 sm:px-6 lg:py-24">
-      <div data-reveal className="mx-auto max-w-6xl">
+    <section
+      data-desks
+      className="mx-auto w-[min(100%_-_2*clamp(20px,4vw,48px),1240px)] rounded-v2-xl bg-v2-tint-lavender px-6 py-16 sm:px-10 lg:py-24"
+    >
+      <div data-reveal>
         <h2 className="mb-6">One Record, Four Desks</h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {desks.map(([persona, line]) => {

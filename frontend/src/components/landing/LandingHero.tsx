@@ -16,12 +16,9 @@ export function LandingHero() {
     <section data-hero-room className="relative">
       <div
         data-hero
-        className="relative flex h-[calc(100dvh-16px)] max-h-[980px] min-h-[560px] flex-col justify-between overflow-clip px-4 pt-24 pb-10 sm:px-6 md:px-16 md:pb-18"
+        className="relative flex h-screen min-h-[460px] flex-col justify-between overflow-clip px-[max(clamp(20px,4vw,48px),calc((100%_-_1240px)/2))] pt-28 pb-10 supports-[height:100svh]:h-svh md:pb-18"
       >
-        <div
-          data-hero-media-wrap
-          className="pointer-events-none absolute inset-2 overflow-clip rounded-v2-xl bg-v2-shell shadow-v2-shell sm:inset-4"
-        >
+        <div data-hero-media-wrap className="pointer-events-none absolute inset-0 overflow-clip bg-v2-shell">
           <picture data-hero-media className="absolute inset-0">
             <source
               media="(min-width: 768px)"
@@ -70,7 +67,10 @@ export function LandingHero() {
             className="pointer-events-none absolute inset-0 bg-v2-card-ink opacity-0 backdrop-blur-[10px]"
           />
         </div>
-        <div data-hero-claim className="relative space-y-6 dark:text-v2-on-image md:absolute md:bottom-18 md:left-16">
+        <div
+          data-hero-claim
+          className="relative space-y-6 dark:text-v2-on-image md:absolute md:bottom-18 md:left-[max(clamp(20px,4vw,48px),calc((100%_-_1240px)/2))]"
+        >
           <h1 data-split="words" className="text-[clamp(2rem,0.6rem+5.2vw,6rem)] leading-[1.02] tracking-[-0.05em]">
             <span className="sm:whitespace-nowrap">Booked Is Not Sold.</span>
             <br />

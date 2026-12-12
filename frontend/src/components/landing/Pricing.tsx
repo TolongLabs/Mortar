@@ -37,8 +37,8 @@ const plans = [
 
 export function Pricing() {
   return (
-    <section aria-labelledby="pricing-title" className="mx-2 px-4 py-16 sm:mx-4 sm:px-6 lg:py-24">
-      <div data-reveal className="mx-auto max-w-6xl">
+    <section aria-labelledby="pricing-title" className="py-16 lg:py-24">
+      <div data-reveal className="mx-auto w-[min(100%_-_2*clamp(20px,4vw,48px),1240px)]">
         <h2 id="pricing-title">Pricing</h2>
         <p className="v2-lead mt-2 text-v2-text-secondary">Mortar is a prototype. This is what that means.</p>
         <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">

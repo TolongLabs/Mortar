@@ -58,8 +58,8 @@ export function AppFooter() {
   const { pathname } = useLocation()
 
   return (
-    <div className="px-2 pt-9 sm:px-4">
-      <div className="grid grid-cols-1 gap-x-4 gap-y-6 min-[360px]:grid-cols-3 min-[720px]:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))] min-[720px]:gap-x-8 min-[720px]:pb-11">
+    <div className="pt-9">
+      <div className="mx-auto grid w-[min(100%_-_2*clamp(20px,4vw,48px),1240px)] grid-cols-1 gap-x-4 gap-y-6 min-[360px]:grid-cols-3 min-[720px]:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))] min-[720px]:gap-x-8 min-[720px]:pb-11">
         <div className="col-span-full flex flex-col items-start gap-2 text-[13px] leading-[18px] text-v2-text-secondary min-[720px]:col-span-1">
           <Link
             to="/"
@@ -84,13 +84,15 @@ export function AppFooter() {
         ))}
       </div>
       {pathname === '/' ? (
-        <p
-          data-poster-word
-          aria-hidden="true"
-          className="overflow-clip text-center text-[24vw] leading-[0.9] font-bold tracking-[-0.05em] text-v2-text select-none"
-        >
-          Mortar
-        </p>
+        // Only the top half of the wordmark shows: the clip box is half its line height, so the page ends mid-letter.
+        <div aria-hidden="true" className="h-[calc(24vw*0.45)] overflow-hidden">
+          <p
+            data-poster-word
+            className="text-center text-[24vw] leading-[0.9] font-bold tracking-[-0.05em] text-v2-text select-none"
+          >
+            Mortar
+          </p>
+        </div>
       ) : null}
     </div>
   )
