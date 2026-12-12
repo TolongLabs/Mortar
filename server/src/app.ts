@@ -549,7 +549,7 @@ function createConnections(options: AppOptions, now: () => Date) {
       '/api/connections/channel',
       change('channel', async ({ req, profile }, db) => {
         const url = settingsWebhook((await body(req))?.url)
-        if (!url) return error(400, 'Paste the full address that starts with https://')
+        if (!url) return error(400, 'Paste the full Slack address that starts with https://hooks.slack.com/')
         const { row, action } = await db.put('channel', {
           secret: url,
           hint: url.slice(-4),

@@ -157,7 +157,8 @@ function Connection({
         reveal(result.key)
         report('')
         requestAnimationFrame(() => field.current?.focus())
-      } else if (!isHttpsAddress(address.trim())) report('Paste a Slack address that starts with https://.')
+      } else if (!isHttpsAddress(address.trim()))
+        report('Paste a Slack address that starts with https://hooks.slack.com/.')
       else {
         set({ ...data, channel: await connections.saveChannel(address.trim()) })
         edit('')

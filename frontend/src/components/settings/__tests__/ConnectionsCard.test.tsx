@@ -35,7 +35,7 @@ it('checks the address locally and clears it after saving', async () => {
   const input = await screen.findByLabelText('Slack Address')
   fireEvent.change(input, { target: { value: 'http://example.com' } })
   fireEvent.click(screen.getByText('Save'))
-  expect(screen.getByText(/starts with https/)).toBeTruthy()
+  expect(screen.getByText(/starts with https:\/\/hooks\.slack\.com\//)).toBeTruthy()
   expect(api.saveChannel).not.toHaveBeenCalled()
   fireEvent.change(input, { target: { value: 'https://example.com/hook' } })
   fireEvent.click(screen.getByText('Save'))
