@@ -130,7 +130,11 @@ export function HeroCard({
           <span aria-hidden="true" className="text-[15px] font-light leading-5 tabular-nums">
             {numeral}
           </span>
-          {meta && <p className="min-w-0 truncate text-[13px] leading-[18px]">{meta}</p>}
+          {meta && (
+            <p className="min-w-0 truncate text-[13px] leading-[18px] text-v2-on-image [text-shadow:0_1px_3px_rgb(13_15_23/0.7)]">
+              {meta}
+            </p>
+          )}
         </div>
         <div className="absolute inset-x-7 bottom-7 flex items-end justify-between gap-6">
           <h1 className="min-w-0 truncate text-[clamp(36px,5.4cqw,64px)] leading-[1.125] tracking-[-0.05em]">

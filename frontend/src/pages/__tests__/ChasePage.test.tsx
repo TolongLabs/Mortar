@@ -239,6 +239,18 @@ describe('ChasePage', () => {
     expect(within(screen.getByRole('dialog')).getByText(/BK-MINE/)).toBeTruthy()
   })
 
+  it('does not repeat the no-update pill as the row blocker in My Queue', () => {
+    window.localStorage.setItem(PERSONA_STORAGE_KEY, 'sales-nurul-aina')
+    SNAP = snapshot({ bookings: [booking('BK-QUIET', { unit: 'A-01-05' })] })
+    CASES = [
+      stalledCase('BK-QUIET', { buyerConcern: true, daysSinceEvidence: 28, stallReasons: ['No Update For 28 Days'] })
+    ]
+    renderPage('/chase')
+    const row = screen.getByRole('button', { name: /^Quick View BK-QUIET/ })
+    expect(within(row).getByText('No Update 28 Days')).toBeTruthy()
+    expect(within(row).queryByText('No Update For 28 Days')).toBeNull()
+  })
+
   it('opens the full queue from the hero’s Open My Queue', () => {
     window.localStorage.setItem(PERSONA_STORAGE_KEY, 'sales-nurul-aina')
     SNAP = snapshot({
@@ -529,8 +541,8 @@ describe('ChasePage', () => {
     ])
 
     // Due Today is the norm, so it carries no pill; an overdue card does.
-    expect(screen.getByTestId('chase-card-BK-OD').textContent).toContain('Overdue 14 Days')
-    expect(screen.getByTestId('chase-card-BK-9001').textContent).not.toContain('Overdue')
+    expect(screen.getByTestId('chase-card-BK-OD').textContent).toContain('No Update 14 Days')
+    expect(screen.getByTestId('chase-card-BK-9001').textContent).not.toMatch(/No Update \d+ Days/)
   })
 
   it('lists every recommended action, with no Show More to unfold', () => {

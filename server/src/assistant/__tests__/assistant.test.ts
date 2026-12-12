@@ -957,7 +957,23 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
       const { response, seen } = await askOnPage({ page: { name } })
       expect(response.status).toBe(200)
       expect(await response.text()).toContain('Checked.')
-      expect(provider.system(seen[0].body)).toContain(`The user is on the ${name} page.`)
+      const prompt = provider.system(seen[0].body)
+      expect(prompt).toContain(
+        name === 'Case'
+          ? 'no booking is available on this page'
+          : `The user is on the ${name} page, and "here" means that page.`
+      )
+      expect(prompt).toContain(
+        name === 'Case'
+          ? 'If they ask about "this booking" or "here", ask which booking they mean.'
+          : 'without naming any booking'
+      )
+      expect(prompt).not.toContain('Interpret "this", "here" and "this booking" as references to that page.')
+    })
+
+    test('with no page, the model is still told to ask which booking rather than pick one', async () => {
+      const { seen } = await askOnPage({})
+      expect(provider.system(seen[0].body)).toContain('Never pick one yourself')
     })
 
     test.each([
@@ -994,8 +1010,19 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
       const { response, seen } = await askOnPage({ page: { name: 'Case', bookingId } }, `Check ${bookingId}.`)
       expect(response.status).toBe(200)
       expect(await response.text()).toContain(JSON.stringify({ answer: 'Check [unavailable booking].', citations: [] }))
-      expect(provider.system(seen[0].body)).toContain('The user is on the Case page.')
+      expect(provider.system(seen[0].body)).toContain('no booking is available on this page')
       expect(JSON.stringify(seen[0].body)).not.toContain(bookingId)
+    })
+
+    test('a hidden and a missing page booking give the model the same instructions', async () => {
+      const hidden = await askOnPage({ page: { name: 'Case', bookingId: 'BK-9002' } })
+      const missing = await askOnPage({ page: { name: 'Case', bookingId: 'BK-9999' } })
+      const absent = await askOnPage({ page: { name: 'Case' } })
+      expect(provider.system(hidden.seen[0].body)).toBe(provider.system(missing.seen[0].body))
+      expect(provider.system(absent.seen[0].body)).toBe(provider.system(missing.seen[0].body))
+      expect(provider.system(hidden.seen[0].body)).toContain(
+        'If they ask about "this booking" or "here", ask which booking they mean.'
+      )
     })
 
     test('answers without a page line when page is omitted', async () => {

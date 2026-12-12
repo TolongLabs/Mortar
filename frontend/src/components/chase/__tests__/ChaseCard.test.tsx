@@ -250,7 +250,7 @@ describe('ChaseCard', () => {
   it('shows no pill for a case inside its norm, and no risk chip below High', () => {
     renderCard(null)
 
-    expect(screen.queryByText(/Overdue/)).toBeNull()
+    expect(screen.queryByText(/No Update \d+ Days/)).toBeNull()
     expect(screen.queryByText('Low Risk')).toBeNull()
   })
 
@@ -270,7 +270,7 @@ describe('ChaseCard', () => {
       </MemoryRouter>
     )
 
-    const overduePill = screen.getByText('Overdue 14 Days')
+    const overduePill = screen.getByText('No Update 14 Days')
     expect(overduePill).toBeTruthy()
     expect(screen.getByText('High Risk')).toBeTruthy()
 

@@ -60,6 +60,13 @@ export function CaseQuickView({
             opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
             ;(e.currentTarget as HTMLElement).focus()
           }}
+          // One Escape closes the quick view, even while a tooltip inside it is showing (the risk
+          // chip's opens on focus). It listens in the bubble phase, so a control that handles Escape
+          // itself (the bank and firm suggestion box stops it) closes only its own list; keys from a
+          // portalled menu, a select or a date picker sit outside this element.
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && e.currentTarget.contains(e.target as Node)) onClose()
+          }}
           onCloseAutoFocus={(e) => {
             if (!opener.current?.isConnected) return
             e.preventDefault()
