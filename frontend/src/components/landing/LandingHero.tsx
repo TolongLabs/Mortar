@@ -60,7 +60,6 @@ export function LandingHero() {
               width={828}
               height={1240}
               fetchPriority="high"
-              decoding="async"
               alt=""
               className="size-full object-cover md:object-right"
             />

@@ -9,7 +9,7 @@ export type SplitCollector = {
 export function createSplits(): SplitCollector {
   const instances: SplitText[] = []
   function split(element: Element, type: 'words' | 'lines') {
-    const instance = new SplitText(element as HTMLElement, { type })
+    const instance = new SplitText(element as HTMLElement, { type, aria: 'none' })
     instances.push(instance)
     return (type === 'words' ? instance.words : instance.lines) as HTMLElement[]
   }
