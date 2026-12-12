@@ -28,6 +28,7 @@ type Lit = (cell: TowerCell) => boolean
 
 function readPalette() {
   const style = getComputedStyle(document.documentElement)
+  const dark = document.documentElement.classList.contains('dark')
   const token = (name: string) => new THREE.Color(style.getPropertyValue(`--v2-${name}`).trim())
   const glass = token('data-blue').lerp(token('strong'), 0.28)
   const tint = (status: string) =>
@@ -49,10 +50,12 @@ function readPalette() {
     // What a lit unit turns to: its full status colour, so a desk's units stand out instead of washing to white.
     lit: {
       signed: token('signed-bg').lerp(token('accent'), 0.35),
-      bank: token('info-fg'),
+      // Dark mode's info text is a pale lavender that reads as white glass on the tower; the data lavender keeps its hue.
+      bank: dark ? token('data-lavender') : token('info-fg'),
       watch: token('warning-fg'),
       risk: token('danger-fg'),
-      booked: token('focus')
+      // Booked units have no status colour of their own; the accent marks them as this desk's, never as signed.
+      booked: token('accent')
     }
   }
 }
