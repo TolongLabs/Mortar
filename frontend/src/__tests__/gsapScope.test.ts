@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest'
 
 const SRC = join(__dirname, '..')
 const MOTION = 'components/landing/motion/'
-const ENTRY = `${MOTION}landingMotion`
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(join(SRC, dir), { withFileTypes: true }).flatMap((entry) => {
@@ -33,11 +32,22 @@ function references(file: string) {
 }
 
 describe('GSAP scope', () => {
-  const sources = sourceFiles('').map((file) => ({ file, refs: references(file) }))
+  // This file names the packages it guards, so it scans every file but itself.
+  const sources = sourceFiles('')
+    .filter((file) => file !== '__tests__/gsapScope.test.ts')
+    .map((file) => ({ file, refs: references(file) }))
 
-  it('restricts GSAP and its subpaths to the motion entry', () => {
+  it('restricts GSAP and its subpaths to the motion directory', () => {
     const offenders = sources.filter(
-      ({ file, refs }) => file !== `${ENTRY}.ts` && refs.some(({ path }) => /^gsap(?:\/|$)/.test(path))
+      ({ file, refs }) => !file.startsWith(MOTION) && refs.some(({ path }) => /^gsap(?:\/|$)/.test(path))
+    )
+    expect(offenders.map(({ file }) => file)).toEqual([])
+  })
+
+  it('restricts Lenis to the motion directory', () => {
+    const offenders = sources.filter(
+      ({ file, refs }) =>
+        !file.startsWith(MOTION) && refs.some(({ path }) => path === 'lenis' || path.startsWith('lenis/'))
     )
     expect(offenders.map(({ file }) => file)).toEqual([])
   })

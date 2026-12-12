@@ -41,7 +41,7 @@ describe('landing page', () => {
   it('follows one unit to signed', () => {
     renderLanding()
     const panels = within(document.querySelector<HTMLElement>('[data-story-panels]')!)
-    expect(panels.getByText('A-12-03')).toBeTruthy()
+    expect(panels.getAllByText('A-12-03').length).toBeGreaterThan(0)
     expect(panels.getByText('Bank Has Not Decided After 10 Working Days')).toBeTruthy()
     expect(panels.getByText('Mortar AI Suggests')).toBeTruthy()
     expect(panels.getByText('Confirmed By Mei Ling')).toBeTruthy()
@@ -55,20 +55,40 @@ describe('landing page', () => {
   })
   it('labels the figures as illustrative', () => {
     renderLanding()
-    expect(screen.getByText('Illustrative figures for an example tower.')).toBeTruthy()
+    expect(screen.getAllByText('Illustrative figures for an example tower.')).toHaveLength(2)
     expect(
       screen.getAllByText(
         'An example tower of 84 units, each booked, waiting on the bank or signed. These figures are illustrative.',
         { selector: 'figcaption' }
       )
-    ).toHaveLength(2)
+    ).toHaveLength(1)
     expect(
       screen.getAllByText('An example case. These figures are illustrative.', { selector: 'figcaption' })
-    ).toHaveLength(2)
+    ).toHaveLength(1)
   })
   it('counts signed units from the tower', () => {
     renderLanding()
-    expect(screen.getByText(String(towerCounts().signed)).parentElement?.textContent).toContain('SPA Signed')
+    const hero = within(document.querySelector<HTMLElement>('[data-hero]')!)
+    expect(hero.getByText(String(towerCounts().signed)).parentElement?.textContent).toContain('SPA Signed')
+  })
+  it('proves the tower figures', () => {
+    renderLanding()
+    const counts = towerCounts()
+    const proof = document.querySelector('[data-proof]')
+    const figures = Array.from(proof?.querySelectorAll('[data-proof-figure]') ?? [], (node) =>
+      node.getAttribute('data-proof-figure')
+    )
+    expect(figures).toEqual([
+      String(counts.total),
+      String(counts.signed),
+      String(counts.bank + counts.watch + counts.risk)
+    ])
+    expect(proof?.textContent).toContain('Units Booked')
+    expect(proof?.textContent).toContain('Named Blockers')
+    expect(document.querySelectorAll('[data-act-photo]')).toHaveLength(3)
+    expect(document.querySelector('[data-hero-statement]')?.textContent).toContain(
+      'Most bookings stall between the bank'
+    )
   })
   it('introduces each desk and role', () => {
     renderLanding()
