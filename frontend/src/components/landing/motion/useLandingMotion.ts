@@ -10,8 +10,12 @@ export function useLandingMotion(ref: RefObject<HTMLElement | null>) {
     let dispose: (() => void) | undefined
     async function load() {
       if (cancelled || reduce.matches) return
-      const { startLandingMotion } = await import('@/components/landing/motion/landingMotion')
-      if (!cancelled && root) dispose = startLandingMotion(root)
+      // A failed chunk load (a stale deploy) leaves the page in its final, readable state.
+      const motion = await import('@/components/landing/motion/landingMotion').catch((error: unknown) => {
+        console.warn('Landing motion did not load', error)
+        return null
+      })
+      if (motion && !cancelled && root) dispose = motion.startLandingMotion(root)
     }
     const idle = typeof window.requestIdleCallback === 'function'
     const handle = idle ? window.requestIdleCallback(load) : window.setTimeout(load, 300)

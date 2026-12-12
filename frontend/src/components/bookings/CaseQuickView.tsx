@@ -102,7 +102,7 @@ export function CaseQuickView({
             />
           </section>
           <WaitingOnPanel
-            key={row.booking.id}
+            key={`waiting-${row.booking.id}`}
             booking={row.booking}
             summary={row.summary}
             referenceDate={referenceDate}
@@ -115,7 +115,7 @@ export function CaseQuickView({
           {/* A closed case takes no more updates. */}
           {!closed && (
             <RecordUpdateForm
-              key={row.booking.id}
+              key={`record-${row.booking.id}`}
               booking={row.booking}
               applications={row.summary.applications}
               summary={row.summary}
