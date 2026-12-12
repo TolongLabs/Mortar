@@ -5,7 +5,6 @@
  * then) and demo data callbacks so the admin routes stay testable. Returns
  * `null` for non-API paths so the caller can fall through to static files.
  */
-import { clientIp } from './assistant/guardrails'
 import { SQL } from 'bun'
 import type { ConnectionKind, ConnectionRow, ConnectionStore } from '../db/connections'
 import {
@@ -515,8 +514,10 @@ function createConnections(options: AppOptions, now: () => Date) {
     return manager(async (ctx) => {
       if (kind === 'channel' ? envWebhook : mcpFromEnv) return error(409, 'set by the server environment')
       if (!store) return error(503, 'connection settings are not available')
-      // Per profile and address: on the demo every visitor signs in as the same Manager.
-      const id = `${ctx.profile.id}:${clientIp(ctx.req)}`
+      // Per profile and edge address: on the demo every visitor signs in as the same Manager.
+      // Only Render's edge header counts; a client can forge X-Forwarded-For.
+      const edge = ctx.req.headers.get('cf-connecting-ip')?.trim()
+      const id = edge ? `${ctx.profile.id}:${edge}` : ctx.profile.id
       const at = now().getTime()
       const recent = (changes.get(id) ?? []).filter((time) => time > at - CONNECTION_CHANGE_WINDOW_MS)
       if (recent.length >= MAX_CONNECTION_CHANGES)

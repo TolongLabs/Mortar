@@ -365,10 +365,17 @@ test('caps changes across connection kinds at ten per profile and address in ten
   const elsewhere = await app.fetch(
     new Request(`http://test${CHANNEL}`, {
       method: 'DELETE',
-      headers: { cookie: await session(app), 'x-forwarded-for': '198.51.100.7' }
+      headers: { cookie: await session(app), 'cf-connecting-ip': '198.51.100.7' }
     })
   )
   expect(elsewhere?.status).toBe(200)
+  const forged = await app.fetch(
+    new Request(`http://test${CHANNEL}`, {
+      method: 'DELETE',
+      headers: { cookie: await session(app), 'x-forwarded-for': '198.51.100.8' }
+    })
+  )
+  expect(forged?.status).toBe(429)
   advance(1)
   expect((await request(app, 'PUT', CHANNEL, cookie, { url: WEBHOOK })).status).toBe(200)
 })
