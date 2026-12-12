@@ -363,6 +363,7 @@ const DAY_MS = 86_400_000
  * the minutes just gone once `simNow` has wrapped to 00:00, rather than as a
  * time later that day.
  */
+const MAX_TRACKED_CHANGERS = 5_000
 const MIDNIGHT_GRACE_MS = 10 * 60_000
 
 /**
@@ -521,7 +522,9 @@ function createConnections(options: AppOptions, now: () => Date) {
       if (recent.length >= MAX_CONNECTION_CHANGES)
         return error(429, 'Too many changes. Wait a few minutes and try again.')
       recent.push(at)
+      changes.delete(id)
       changes.set(id, recent)
+      if (changes.size > MAX_TRACKED_CHANGERS) changes.delete(changes.keys().next().value!)
       return handler(ctx, store)
     })
   }
