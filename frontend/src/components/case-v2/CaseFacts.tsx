@@ -1,5 +1,4 @@
 import { useId, useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
 import { ChevronDown } from 'lucide-react'
 import {
   JEV_REVIEW_THRESHOLD,
@@ -17,7 +16,6 @@ import { DOCUMENT_LABELS } from '@/components/bookings/labels'
 import { RISK_LABELS } from '@/components/case/RiskChip'
 import { formatPercent, formatRm } from '@/components/case/format'
 import { DocumentsList } from '@/components/documents/DocumentsList'
-import { Button } from '@/components/ui/button'
 import { StatusPill, WidgetCard } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
 
@@ -82,9 +80,6 @@ function DocumentSection({
             ))}
           </ul>
         )}
-        <Button asChild variant="secondary" size="sm">
-          <Link to="/documents/upload">Upload A Document</Link>
-        </Button>
         <DocumentsList bookingId={bookingId} refreshKey={refreshKey} onChanged={onChanged} />
       </div>
     </FactSection>

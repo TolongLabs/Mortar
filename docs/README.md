@@ -12,31 +12,32 @@ Contents:
 
 ## Building and changing the code
 
-| I want to know                                           | Open                                                                       |
-| -------------------------------------------------------- | -------------------------------------------------------------------------- |
-| How to set up and run Mortar with demo data              | [GETTING-STARTED.md](GETTING-STARTED.md)                                   |
-| How the system fits together                             | [architecture/](/docs/architecture/README.md)                              |
-| What a Mortar word means: booking, case, SPA, LO, Today  | [GLOSSARY.md](GLOSSARY.md)                                                 |
-| Why something is built as it is                          | [decisions/](/docs/decisions/README.md)                                    |
-| Which file in the React app does what                    | [architecture/frontend.md](/docs/architecture/frontend.md)                 |
-| What each API route takes, returns and refuses           | [architecture/api.md](/docs/architecture/api.md)                           |
-| What the database holds, and how an event becomes a fact | [architecture/data.md](/docs/architecture/data.md)                         |
-| How the demo bookings are generated                      | [architecture/simulation.md](/docs/architecture/simulation.md)             |
-| How the forecast and its accuracy check are computed     | [architecture/forecast.md](/docs/architecture/forecast.md)                 |
-| How a booking's financing risk is scored                 | [architecture/financing-risk.md](/docs/architecture/financing-risk.md)     |
-| What Mortar AI reads, proposes and may never do          | [architecture/mortar-ai.md](/docs/architecture/mortar-ai.md)               |
-| Where each access and buyer-data rule is enforced        | [architecture/security-privacy.md](/docs/architecture/security-privacy.md) |
-| How tests are laid out and run                           | [architecture/testing.md](/docs/architecture/testing.md)                   |
-| How `main` reaches the live demo                         | [architecture/deploy-ci.md](/docs/architecture/deploy-ci.md)               |
-| How to run, test or operate anything day to day          | [DEVELOPMENT.md](DEVELOPMENT.md)                                           |
-| How to deploy, reset the demo or roll back               | [operations/](/docs/operations/README.md)                                  |
-| How local, CI and live environments differ               | [operations/environments.md](/docs/operations/environments.md)             |
-| What to watch: health, logs, workflows, and gaps         | [operations/monitoring.md](/docs/operations/monitoring.md)                 |
-| Schema on boot, databases, reset, backups, retention     | [operations/database.md](/docs/operations/database.md)                     |
-| What to do when the live demo breaks                     | [operations/incident-runbook.md](/docs/operations/incident-runbook.md)     |
-| How a change goes from an issue to `main`                | [CONTRIBUTING.md](/.github/CONTRIBUTING.md)                                |
-| How to draw or update a diagram                          | [assets/diagrams/](/docs/assets/diagrams/README.md)                        |
-| How to write and lay out a doc                           | [agents/markdown-style.md](/docs/agents/markdown-style.md)                 |
+| I want to know                                           | Open                                                                         |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| How to set up and run Mortar with demo data              | [GETTING-STARTED.md](GETTING-STARTED.md)                                     |
+| How the system fits together                             | [architecture/](/docs/architecture/README.md)                                |
+| What a Mortar word means: booking, case, SPA, LO, Today  | [GLOSSARY.md](GLOSSARY.md)                                                   |
+| Why something is built as it is                          | [decisions/](/docs/decisions/README.md)                                      |
+| Which file in the React app does what                    | [architecture/frontend.md](/docs/architecture/frontend.md)                   |
+| What each API route takes, returns and refuses           | [architecture/api.md](/docs/architecture/api.md)                             |
+| What the database holds, and how an event becomes a fact | [architecture/data.md](/docs/architecture/data.md)                           |
+| How the demo bookings are generated                      | [architecture/simulation.md](/docs/architecture/simulation.md)               |
+| How the forecast and its accuracy check are computed     | [architecture/forecast.md](/docs/architecture/forecast.md)                   |
+| How a booking's financing risk is scored                 | [architecture/financing-risk.md](/docs/architecture/financing-risk.md)       |
+| What Mortar AI reads, proposes and may never do          | [architecture/mortar-ai.md](/docs/architecture/mortar-ai.md)                 |
+| Where each access and buyer-data rule is enforced        | [architecture/security-privacy.md](/docs/architecture/security-privacy.md)   |
+| How tests are laid out and run                           | [architecture/testing.md](/docs/architecture/testing.md)                     |
+| How `main` reaches the live demo                         | [architecture/deploy-ci.md](/docs/architecture/deploy-ci.md)                 |
+| How to run, test or operate anything day to day          | [DEVELOPMENT.md](DEVELOPMENT.md)                                             |
+| How to deploy, reset the demo or roll back               | [operations/](/docs/operations/README.md)                                    |
+| How local, CI and live environments differ               | [operations/environments.md](/docs/operations/environments.md)               |
+| What to watch: health, logs, workflows, and gaps         | [operations/monitoring.md](/docs/operations/monitoring.md)                   |
+| Schema on boot, databases, reset, backups, retention     | [operations/database.md](/docs/operations/database.md)                       |
+| What to do when the live demo breaks                     | [operations/incident-runbook.md](/docs/operations/incident-runbook.md)       |
+| How to connect Slack or an AI agent in Settings          | [operations/connections-runbook.md](/docs/operations/connections-runbook.md) |
+| How a change goes from an issue to `main`                | [CONTRIBUTING.md](/.github/CONTRIBUTING.md)                                  |
+| How to draw or update a diagram                          | [assets/diagrams/](/docs/assets/diagrams/README.md)                          |
+| How to write and lay out a doc                           | [agents/markdown-style.md](/docs/agents/markdown-style.md)                   |
 
 ## Product and design
 
