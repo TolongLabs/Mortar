@@ -7,33 +7,41 @@ import { AppFooter } from './AppFooter'
 /** Wraps the landing and FAQ with the fixed site bar and a footer in document flow. */
 export function SiteShell() {
   const bar = useRef<HTMLElement>(null)
-  const sentinel = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const header = bar.current
-    const marker = sentinel.current
-    if (!header || !marker) return
-    if (!('IntersectionObserver' in window)) {
-      header.setAttribute('data-glass', '')
-      return
+    if (!header) return
+
+    let frame: number | undefined
+    const update = () => {
+      frame = undefined
+      const progress = Math.min(1, Math.max(0, window.scrollY / (window.innerHeight * 0.6)))
+      header.style.setProperty('--bar-p', String(progress))
+      header.toggleAttribute('data-glass', progress > 0.5)
+    }
+    const schedule = () => {
+      frame ??= window.requestAnimationFrame(update)
     }
 
-    const observer = new IntersectionObserver(([entry]) => {
-      header.toggleAttribute('data-glass', !entry.isIntersecting)
-    })
-    observer.observe(marker)
-    return () => observer.disconnect()
+    update()
+    window.addEventListener('scroll', schedule, { passive: true })
+    window.addEventListener('resize', schedule)
+    return () => {
+      window.removeEventListener('scroll', schedule)
+      window.removeEventListener('resize', schedule)
+      if (frame !== undefined) window.cancelAnimationFrame(frame)
+    }
   }, [])
 
   return (
     <div className="bg-v2-canvas font-v2-sans text-v2-text">
       <header
         ref={bar}
-        className="group fixed inset-x-0 top-0 z-40 flex h-16 items-center justify-between px-2 sm:px-4"
+        className="fixed inset-x-2 top-0 z-40 flex h-16 items-center justify-between rounded-b-v2-xl px-4 sm:inset-x-4 sm:px-6"
       >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 -z-10 border-b border-v2-glass-edge bg-v2-canvas opacity-0 shadow-v2-glass backdrop-blur-[24px] group-data-[glass]:opacity-100 supports-[backdrop-filter:blur(1px)]:bg-v2-glass-float motion-safe:transition-opacity motion-safe:duration-[var(--motion-base)] motion-safe:ease-v2-out motion-reduce:transition-none!"
+          className="pointer-events-none absolute inset-0 -z-10 rounded-b-v2-xl border-b border-v2-hairline bg-v2-glass-float opacity-[var(--bar-p,0)] shadow-v2-glass backdrop-blur-[calc(24px*var(--bar-p,0))] motion-reduce:transition-none!"
         />
         <Link
           to="/"
@@ -44,18 +52,12 @@ export function SiteShell() {
           Mortar
         </Link>
         <nav aria-label="Site">
-          <Button asChild variant="secondary" size="sm">
+          <Button asChild variant="secondary" size="sm" className="motion-reduce:transition-none!">
             <Link to="/sign-in">Open Mortar</Link>
           </Button>
         </nav>
       </header>
       <div className="relative flow-root">
-        <div
-          id="site-sentinel"
-          ref={sentinel}
-          aria-hidden="true"
-          className="pointer-events-none absolute top-0 left-0 size-px"
-        />
         <Outlet />
       </div>
       <footer className="border-t border-v2-hairline bg-v2-canvas">

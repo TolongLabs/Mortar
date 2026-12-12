@@ -16,7 +16,6 @@ export function startLandingMotion(root: HTMLElement) {
     {
       isDesktop: '(min-width: 900px)',
       isMobile: '(max-width: 899px)',
-      stack: '(min-width: 1024px)',
       reduce: '(prefers-reduced-motion: reduce)'
     },
     (context) => {
@@ -34,8 +33,8 @@ export function startLandingMotion(root: HTMLElement) {
         gsap.ticker.lagSmoothing(0)
       }
       buildHero(root, splits, isDesktop)
-      buildStory(root, Boolean(context.conditions?.stack))
-      const cleanupReveals = buildReveals(root, splits, isDesktop)
+      if (isDesktop) buildStory(root)
+      buildReveals(root, isDesktop)
       let active = true
       const refresh = () => {
         if (active) ScrollTrigger.refresh()
@@ -47,7 +46,6 @@ export function startLandingMotion(root: HTMLElement) {
       return () => {
         active = false
         image?.removeEventListener('load', refresh)
-        cleanupReveals()
         splits.revert()
         if (tick) {
           gsap.ticker.remove(tick)

@@ -19,27 +19,12 @@ export function StoryCaseCard() {
       </div>
       <p className="text-[17px] leading-6 font-medium">Bank Has Not Decided After 10 Working Days</p>
       <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
-        <span className="relative">
-          <span data-case-status-from>
-            <StatusPill tone="info">With Bank</StatusPill>
-          </span>
-          <span data-case-status-to aria-hidden="true" className="absolute inset-0 opacity-0">
-            <StatusPill tone="signed">SPA Signed</StatusPill>
-          </span>
-        </span>
+        <StatusPill tone="info">With Bank</StatusPill>
         12 Days With Bank
       </div>
       <SuggestionCard
-        suggestion={
-          <span data-case-line>
-            {suggestion.split(' ').map((word, index) => (
-              <span data-word key={`${index}-${word}`}>
-                {index > 0 ? ' ' : ''}
-                {word}
-              </span>
-            ))}
-          </span>
-        }
+        className="rounded-v2-lg"
+        suggestion={<span data-case-line>{suggestion}</span>}
         reason={
           <span className="flex flex-wrap items-center gap-2">
             <AvatarPhoto profile={profileForPersona('loan-admin')} size={24} />

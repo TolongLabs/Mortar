@@ -20,7 +20,7 @@ export function LandingHero() {
       >
         <div
           data-hero-media-wrap
-          className="absolute inset-2 overflow-clip rounded-[40px] bg-v2-shell shadow-v2-shell sm:inset-5"
+          className="pointer-events-none absolute inset-2 overflow-clip rounded-v2-xl bg-v2-shell shadow-v2-shell sm:inset-4"
         >
           <picture data-hero-media className="absolute inset-0">
             <source
@@ -67,16 +67,20 @@ export function LandingHero() {
           <div
             data-hero-overlay
             aria-hidden="true"
-            className="absolute inset-0 bg-v2-card-ink opacity-0 backdrop-blur-[10px]"
+            className="pointer-events-none absolute inset-0 bg-v2-card-ink opacity-0 backdrop-blur-[10px]"
           />
         </div>
-        <div data-hero-claim className="relative space-y-6 md:absolute md:bottom-18 md:left-16">
+        <div data-hero-claim className="relative space-y-6 dark:text-v2-on-image md:absolute md:bottom-18 md:left-16">
           <h1 data-split="words" className="text-[clamp(2rem,0.6rem+5.2vw,6rem)] leading-[1.02] tracking-[-0.05em]">
             <span className="sm:whitespace-nowrap">Booked Is Not Sold.</span>
             <br />
             <span className="whitespace-nowrap">Signed Is.</span>
           </h1>
-          <p data-hero-lead data-split="lines" className="v2-lead max-w-xl text-v2-text-secondary">
+          <p
+            data-hero-lead
+            data-split="lines"
+            className="v2-lead max-w-xl text-v2-text-secondary dark:text-v2-on-image"
+          >
             Mortar names the blocker on every stuck booking.
           </p>
           <div data-hero-actions className="flex flex-wrap items-center gap-2">
@@ -103,7 +107,7 @@ export function LandingHero() {
             <div
               key={label}
               data-hero-chip
-              className="grid rounded-v2-lg bg-v2-glass-float p-4 text-xs font-medium shadow-v2-glass"
+              className="grid rounded-v2-lg bg-v2-glass-float p-4 text-xs font-medium shadow-v2-glass backdrop-blur-[24px]"
             >
               <span className="text-[30px] leading-[34px] tabular-nums">{count}</span>
               {label}
