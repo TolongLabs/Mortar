@@ -4,6 +4,7 @@ import { useTour } from './TourProvider'
 import { PERSONAS, usePersona } from '@/lib/persona'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { TOUR_TOP_Z_CLASS } from './tourLayer'
 import {
   Dialog,
   DialogContent,
@@ -32,7 +33,7 @@ export function TourButton() {
           onClick={() => setSelected(persona)}
           // Above every overlay, menu, panel and toast (react-hot-toast sits at 9999), pinned to the window's corner.
           // An open Radix modal sets pointer-events: none on <body>; this keeps the button clickable over it.
-          className="pointer-events-auto fixed right-4 bottom-4 z-[10000] rounded-v2-md lg:right-8 lg:bottom-8"
+          className={`pointer-events-auto fixed right-4 bottom-4 ${TOUR_TOP_Z_CLASS} rounded-v2-md lg:right-8 lg:bottom-8`}
         >
           <CircleHelp aria-hidden="true" className="size-4" />
         </Button>
