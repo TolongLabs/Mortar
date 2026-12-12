@@ -61,7 +61,7 @@ export function SignInPage() {
         aria-hidden="true"
         className="m-4 hidden flex-col items-center justify-center gap-8 rounded-v2-xl bg-v2-shell shadow-v2-shell min-[900px]:flex"
       >
-        <Tower size="pane" lit={(cell) => lightsCell(active, cell)} />
+        <Tower size="pane" className="tower-roomy" lit={(cell) => lightsCell(active, cell)} />
         <ul className="flex flex-wrap justify-center gap-4 text-xs font-medium">
           {legend.map(([label, color]) => (
             <li key={label} className="flex items-center gap-1">

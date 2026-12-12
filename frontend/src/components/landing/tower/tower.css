@@ -77,3 +77,12 @@
     transition: none;
   }
 }
+
+/* The sign-in pane grows the tower with the room it has. */
+@media (min-width: 1280px) and (min-height: 800px) {
+  .tower.tower-roomy {
+    --cell-width: 44px;
+    --cell-height: 28px;
+    --cell-gap: 7px;
+  }
+}
