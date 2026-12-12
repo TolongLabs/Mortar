@@ -148,6 +148,18 @@ describe('siteModel across project shapes', () => {
 })
 
 describe('detailed landscape', () => {
+  it('adds trees and a jointed walk clear of deck facilities without changing the light model', () => {
+    const site = siteModel(towersFor(), 'X')
+    const original = structuredClone(site)
+    const { trees, boxes, surfaces } = siteDetails(site)
+    expect(trees.length).toBeGreaterThan(site.trees.length)
+    const pavers = boxes.filter((box) => box.material === 'paving')
+    expect(pavers.length).toBeGreaterThan(1)
+    for (const paver of pavers) expect(site.deck.some(({ rect }) => overlap(rect, rectOf(paver)))).toBe(false)
+    expect(surfaces.some((box) => box.material === 'lane' && Math.min(box.size[0], box.size[2]) > 0.4)).toBe(true)
+    expect(site).toEqual(original)
+  })
+
   it.each([1, 4, 7, 12])(
     'keeps plantings, lights and parking on the plinth for %i units per floor',
     (unitsPerFloor) => {

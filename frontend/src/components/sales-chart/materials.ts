@@ -130,6 +130,20 @@ const daylightUnits: THREE.MeshStandardMaterial['onBeforeCompile'] = (shader, re
   )
 }
 
+const windowReveal: THREE.MeshStandardMaterial['onBeforeCompile'] = (shader) => {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <opaque_fragment>',
+    `
+    vec2 edge = min(vUv, 1.0 - vUv);
+    float reveal = smoothstep(0.0, 0.12, edge.x) * smoothstep(0.0, 0.24, edge.y);
+    float sky = 0.60 + 0.40 * vUv.y;
+    outgoingLight = mix(diffuseColor.rgb, min(outgoingLight, diffuseColor.rgb * 1.3), 0.25)
+                  * sky * mix(0.34, 1.0, reveal);
+    #include <opaque_fragment>
+    `
+  )
+}
+
 const waterRipples: THREE.MeshStandardMaterial['onBeforeCompile'] = (shader) => {
   const varying = 'varying vec2 vPool;\n'
   shader.vertexShader =
@@ -192,15 +206,17 @@ export function BuildingMaterial({ surface, glassTint, ...props }: MaterialProps
   }
   if (surface === 'unit' || surface === 'glass') {
     const preserveState = daylight && surface === 'unit'
+    const glazed = surface === 'unit' && !props.transparent
     return createElement('meshStandardMaterial', {
-      key: preserveState ? 'status' : 'glass',
+      key: glazed ? 'window' : preserveState ? 'status' : 'glass',
+      ...(glazed && { defines: { STANDARD: '', USE_UV: '' } }),
       toneMapped: !preserveState,
       ...props,
       envMap,
       envMapIntensity: 0.25,
       roughness: 0.24,
       metalness: 0.06,
-      onBeforeCompile: preserveState ? daylightUnits : mullions
+      onBeforeCompile: glazed ? windowReveal : preserveState ? daylightUnits : mullions
     })
   }
   const concrete = ['structure', 'podium', 'stone', 'paving', 'neighbour'].includes(surface)

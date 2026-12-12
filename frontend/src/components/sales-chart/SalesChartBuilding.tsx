@@ -972,9 +972,12 @@ function TowerDetails({
   const parts = useMemo(() => towerDetails(model, site.driveway, inside), [model, site, inside])
   return (
     <>
-      <ShapeMesh geometry={cube} boxes={parts.frames} color={colors.band} surface="band" />
+      <ShapeMesh geometry={cube} boxes={parts.frames} color={colors.frame} />
+      <ShapeMesh geometry={cube} boxes={parts.panels} color={colors.panel} surface="structure" />
       <ShapeMesh geometry={cube} boxes={parts.trim} color={colors.structure} surface="structure" />
-      <ShapeMesh geometry={cube} boxes={parts.lobby} color={colors.available} surface="glass" />
+      <ShapeMesh geometry={cube} boxes={parts.canopies} color={colors.plinth} surface="structure" />
+      <ShapeMesh geometry={cube} boxes={parts.lobby} color={colors.lobby} surface="glass" />
+      <ShapeMesh geometry={cube} boxes={parts.guards} color={colors.rail} />
       <ShapeMesh geometry={cube} boxes={parts.rails} color={colors.available} glass />
     </>
   )
@@ -987,28 +990,16 @@ function useGeometry<T extends THREE.BufferGeometry>(make: () => T): T {
   return geometry
 }
 
-function DetailedLandscape({
-  trees,
-  colors,
-  details
-}: {
-  trees: SiteModel['trees']
-  colors: SceneColors
-  details: ReturnType<typeof siteDetails>
-}) {
+function DetailedLandscape({ colors, details }: { colors: SceneColors; details: ReturnType<typeof siteDetails> }) {
   const post = useGeometry(() => new THREE.CylinderGeometry(0.72, 1, 1, 8))
   const sphere = useGeometry(() => new THREE.SphereGeometry(1, 10, 7))
-  const parts = useMemo(() => treeCrowns(trees), [trees])
-  const highlights = useMemo(
-    () => new THREE.Color(colors.foliage).lerp(new THREE.Color(colors.lawn), 0.38).getStyle(),
-    [colors]
-  )
+  const parts = useMemo(() => treeCrowns(details.trees), [details])
   return (
     <>
       <ShapeMesh geometry={post} boxes={details.posts} color={colors.band} surface="band" />
       <ShapeMesh geometry={sphere} boxes={details.lamps} color={colors.sky} lit />
-      <ShapeMesh geometry={sphere} boxes={parts.shade} color={colors.foliage} />
-      <ShapeMesh geometry={sphere} boxes={parts.tips} color={highlights} />
+      <ShapeMesh geometry={sphere} boxes={parts.shade} color={colors.leaves} />
+      <ShapeMesh geometry={sphere} boxes={parts.tips} color={colors.foliage} />
     </>
   )
 }
@@ -1075,7 +1066,7 @@ function Site({
   const details = useMemo(() => (detailed ? siteDetails(site) : null), [site, detailed])
   const groups = useMemo(() => {
     const batches = new Map<SiteMaterial, SiteBox[]>()
-    for (const box of details ? [...site.boxes, ...details.boxes] : site.boxes) {
+    for (const box of details ? [...details.surfaces, ...details.boxes] : site.boxes) {
       const finish = siteFinish(box.material)
       const batch = batches.get(finish)
       if (batch) batch.push(box)
@@ -1083,17 +1074,19 @@ function Site({
     }
     return [...batches.entries()]
   }, [site, details])
-  const tints = useMemo(
-    () => groups.map(([, boxes]) => boxes.map((box) => colors[SITE_COLOR[box.material]])),
-    [groups, colors]
-  )
+  const tints = useMemo(() => {
+    const palette = details
+      ? ({ ...SITE_COLOR, road: 'asphalt', lane: 'frame', foliage: 'leaves', paving: 'lane' } as const)
+      : SITE_COLOR
+    return groups.map(([, boxes]) => boxes.map(({ material }) => colors[palette[material]]))
+  }, [groups, colors, details])
   return (
     <>
       {groups.map(([material, boxes], index) => (
         <ShapeMesh key={material} geometry={cube} boxes={boxes} surface={material} tints={tints[index]} />
       ))}
-      {details && <DetailedLandscape trees={site.trees} colors={colors} details={details} />}
-      <Trees trees={site.trees} colors={colors} detailed={detailed} />
+      {details && <DetailedLandscape colors={colors} details={details} />}
+      <Trees trees={details?.trees ?? site.trees} colors={colors} detailed={detailed} />
     </>
   )
 }
@@ -1233,7 +1226,7 @@ function Scene({
 
       <mesh position={model.podium.center} receiveShadow raycast={() => null}>
         <boxGeometry args={model.podium.size} />
-        <BuildingMaterial surface="podium" color={colors.podium} />
+        <BuildingMaterial surface="podium" color={showDetails ? colors.base : colors.podium} />
       </mesh>
 
       <Structure model={model} colors={colors} ghost={filtering} cube={cube} />

@@ -5,6 +5,7 @@ import {
   BAY_WIDTH,
   CORRIDOR,
   MIDDLE_SETBACK,
+  PODIUM_HEIGHT,
   PROJECTION,
   modelKey,
   towerModel,
@@ -179,6 +180,41 @@ describe('tower details', () => {
         expect(panel.center[1] - panel.size[1] / 2).toBeCloseTo(balcony.center[1] + balcony.size[1] / 2)
       const outer = panels.find((panel) => panel.size[0] === balcony.size[0])!
       expect(Math.sign(outer.center[2] - balcony.center[2])).toBe(side === 'front' ? 1 : -1)
+    }
+  })
+
+  it('projects the top rail beyond the window and carries it across the full balcony', () => {
+    const { guards } = towerDetails(model, driveway)
+    for (const unit of model.units.values()) {
+      const direction = unit.side === 'front' ? 1 : -1
+      const rail = guards.find(
+        ({ center, size }) =>
+          center[0] === unit.center[0] &&
+          Math.abs(center[1] - unit.center[1]) < 1 &&
+          size[0] >= unit.balcony.size[0] &&
+          (center[2] - unit.center[2]) * direction > unit.size[2] / 2 + 0.6
+      )
+      expect(rail).toBeDefined()
+      expect(rail!.center[1] - unit.balcony.center[1]).toBeGreaterThan(1)
+    }
+  })
+
+  it('shelters one glazed deck entrance per tower without covering a unit', () => {
+    const projectModel = towerModel(project())
+    const { canopies, lobby } = towerDetails(projectModel, driveway)
+    expect(canopies).toHaveLength(projectModel.towers.length)
+    for (const tower of projectModel.towers) {
+      const canopy = canopies.find(({ center, size }) => Math.abs(center[0] + size[0] / 2 - tower.left) < 0.1)!
+      expect(
+        lobby.some(
+          ({ center, size }) =>
+            Math.abs(center[0] - canopy.center[0]) < canopy.size[0] / 2 &&
+            center[1] > PODIUM_HEIGHT &&
+            center[1] < canopy.center[1] &&
+            size[1] > 3
+        )
+      ).toBe(true)
+      expect([...projectModel.units.values()].some((unit) => overlaps(canopy, unit))).toBe(false)
     }
   })
 
