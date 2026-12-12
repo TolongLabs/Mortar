@@ -53,6 +53,7 @@ import {
   type StoredMeta
 } from './mappers'
 import { documentMethods, type DocumentStore } from './documents'
+import { createConnectionStore, type ConnectionStore } from './connections'
 import { FORECAST_MODEL_KEY, FORECAST_MODEL_TTL_MS, forecastModelExpired, isForecastModel } from './forecast-model'
 
 export interface LayoutRuleRow {
@@ -82,6 +83,7 @@ export interface RenovationStore {
 }
 
 export interface Database extends DocumentStore {
+  connections?: ConnectionStore
   renovation?: RenovationStore
   /** Interior floor plans and unit mapping; absent in a bare test double. */
   layouts?: LayoutStore
@@ -591,6 +593,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
 
   const database: Database = {
     ...documentMethods(sql, { eventRow, rowToEvent, caseData }),
+    connections: createConnectionStore(sql),
     async ping() {
       await sql`select 1`
     },
