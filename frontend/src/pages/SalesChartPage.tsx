@@ -636,7 +636,7 @@ export function SalesChartPage() {
                     'pointer-events-none z-[4]',
                     expanded
                       ? cn('@container absolute bottom-6 left-6 right-[calc(var(--sales-drawer)+5rem)]')
-                      : cn('px-4 pb-4', view === 'building' && 'absolute bottom-0 left-0 right-14')
+                      : cn('px-4 pb-4', view === 'building' && '@container absolute bottom-0 left-0 right-14')
                   )}
                 >
                   <ul
@@ -645,9 +645,9 @@ export function SalesChartPage() {
                       BUILDING_OVERLAY_GLASS,
                       'pointer-events-auto inline-grid max-w-full',
                       expanded
-                        ? 'grid-cols-3 gap-x-4 rounded-v2-lg px-4 py-2 @[780px]:inline-flex @[780px]:rounded-full'
+                        ? 'grid-cols-3 gap-x-4 rounded-v2-lg px-4 py-2 @[1000px]:inline-flex @[1000px]:rounded-full'
                         : view === 'building'
-                          ? 'flex flex-nowrap gap-1 overflow-x-auto rounded-full p-1'
+                          ? 'grid-cols-2 gap-0.5 rounded-v2-lg p-1 @[440px]:flex @[440px]:flex-wrap'
                           : 'grid-cols-2 gap-x-1 rounded-v2-lg p-1 @[620px]:grid-cols-3'
                     )}
                   >
@@ -662,8 +662,8 @@ export function SalesChartPage() {
                             onClick={() => setState(active ? null : state)}
                             className={cn(
                               'flex w-full items-center justify-start gap-1.5 text-left',
-                              expanded && '@[780px]:whitespace-nowrap',
-                              !expanded && view === 'building' && 'whitespace-nowrap',
+                              expanded && '@[1000px]:whitespace-nowrap',
+                              !expanded && view === 'building' && 'h-7 whitespace-nowrap px-2 text-[12px]',
                               expanded && state === 'available' && !active && 'opacity-40'
                             )}
                           >
