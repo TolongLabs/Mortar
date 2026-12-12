@@ -7,7 +7,7 @@ const QUESTIONS: { q: string; a: string[] }[] = [
   {
     q: 'What Is Mortar?',
     a: [
-      'Mortar is an internal operations tool for a property developer’s sales, loan and finance staff. It tracks every unit booking from the booking fee to the Sale & Purchase Agreement: the point where a unit is actually sold.',
+      'Mortar is an internal operations tool for a property developer’s sales, loan and legal staff. It tracks every unit booking from the booking fee to the Sale & Purchase Agreement: the point where a unit is actually sold.',
       'Bookings stall quietly, a rejected loan, a missing payslip, a buyer gone quiet, while the unit sits off the market. Mortar keeps one shared case record and surfaces every stall for a person to chase.'
     ]
   },
