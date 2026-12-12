@@ -376,7 +376,7 @@ test('validates the webhook and shares delivery status between tests and the wee
   }
 })
 
-test('caps changes across connection kinds at ten per profile in ten minutes', async () => {
+test('caps changes across connection kinds at ten per profile and address in ten minutes', async () => {
   const { app, advance } = fixture()
   const cookie = await session(app)
   for (let i = 0; i < 5; i += 1) {
@@ -387,6 +387,13 @@ test('caps changes across connection kinds at ten per profile in ten minutes', a
   const response = await request(app, 'PUT', CHANNEL, cookie, { url: WEBHOOK })
   expect(response.status).toBe(429)
   expect(await response.json()).toEqual({ error: 'Too many changes. Wait a few minutes and try again.' })
+  const elsewhere = await app.fetch(
+    new Request(`http://test${CHANNEL}`, {
+      method: 'DELETE',
+      headers: { cookie: await session(app), 'x-forwarded-for': '198.51.100.7' }
+    })
+  )
+  expect(elsewhere?.status).toBe(200)
   advance(1)
   expect((await request(app, 'PUT', CHANNEL, cookie, { url: WEBHOOK })).status).toBe(200)
 })

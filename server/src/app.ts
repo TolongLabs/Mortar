@@ -5,6 +5,7 @@
  * then) and demo data callbacks so the admin routes stay testable. Returns
  * `null` for non-API paths so the caller can fall through to static files.
  */
+import { clientIp } from './assistant/guardrails'
 import { SQL } from 'bun'
 import type { ConnectionKind, ConnectionRow, ConnectionStore } from '../db/connections'
 import {
@@ -367,6 +368,7 @@ const DAY_MS = 86_400_000
  * the minutes just gone once `simNow` has wrapped to 00:00, rather than as a
  * time later that day.
  */
+const MAX_TRACKED_CHANGERS = 5_000
 const MIDNIGHT_GRACE_MS = 10 * 60_000
 
 /**
@@ -542,13 +544,16 @@ function createConnections(options: AppOptions, now: () => Date) {
     return manager(async (ctx) => {
       if (fromEnv[kind]) return error(409, 'set by the server environment')
       if (!store) return error(503, 'connection settings are not available')
-      const { id } = ctx.profile
+      // Per profile and address: on the demo every visitor signs in as the same Manager.
+      const id = `${ctx.profile.id}:${clientIp(ctx.req)}`
       const at = now().getTime()
       const recent = (changes.get(id) ?? []).filter((time) => time > at - CONNECTION_CHANGE_WINDOW_MS)
       if (recent.length >= MAX_CONNECTION_CHANGES)
         return error(429, 'Too many changes. Wait a few minutes and try again.')
       recent.push(at)
+      changes.delete(id)
       changes.set(id, recent)
+      if (changes.size > MAX_TRACKED_CHANGERS) changes.delete(changes.keys().next().value!)
       return handler(ctx, store)
     })
   }

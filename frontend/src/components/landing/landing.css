@@ -27,27 +27,51 @@
   [data-landing][data-motion='on'] [data-hero-statement] {
     display: flex;
   }
+}
+@media (min-width: 1024px) {
   [data-landing][data-motion='on'] [data-story-panel] {
     position: sticky;
     top: 16px;
+    --dim: 0;
   }
+  [data-landing][data-motion='on'] [data-story-panel]::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--v2-card-ink);
+    opacity: var(--dim);
+    pointer-events: none;
+  }
+}
+[data-landing]:not([data-motion]) [data-act='3'] [data-case-status-from] {
+  opacity: 0;
+}
+[data-landing]:not([data-motion]) [data-act='3'] [data-case-status-to] {
+  opacity: 1;
+}
+[data-landing][data-motion='on'] [data-case-line] [data-word] {
+  display: inline-block;
+  white-space: pre;
 }
 [data-story] [data-cell] {
   transition: none;
 }
-[data-story] [data-cell-focus] {
+[data-story] [data-size='panel'] [data-cell-focus] {
   position: relative;
+  --pass: 0;
+  --flash: 0;
   background: color-mix(in oklab, var(--v2-signed-bg) calc(var(--signed, 1) * 100%), var(--cell-base));
 }
-[data-story] [data-cell-focus]::before,
-[data-story] [data-cell-focus]::after {
+[data-story] [data-size='panel'] [data-cell-focus]::before,
+[data-story] [data-size='panel'] [data-cell-focus]::after {
   content: '';
   position: absolute;
   inset: 0;
   opacity: var(--ring, 0);
   outline: 2px solid var(--v2-accent);
 }
-[data-story] [data-cell-focus]::after {
+[data-story] [data-size='panel'] [data-cell-focus]::after {
   outline: none;
   width: 6px;
   background: var(--v2-surface);
@@ -60,6 +84,23 @@
     --cell-height: 16px;
     --cell-gap: 5px;
   }
+}
+[data-proof-figure]:has([data-roll]) {
+  overflow: clip;
+}
+[data-roll] {
+  position: relative;
+  display: inline-block;
+}
+[data-roll]::before {
+  content: attr(data-roll) / '';
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  white-space: pre;
+}
+footer:has([data-poster-word]) {
+  overflow: clip;
 }
 @media (prefers-reduced-motion: reduce) {
   [data-hero-statement] {

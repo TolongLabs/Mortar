@@ -112,6 +112,8 @@ it('allows only tests for server connections', async () => {
     expect(button.hasAttribute('disabled')).toBe(!button.textContent?.includes('Test'))
   expect(screen.queryByLabelText('Slack Address')).toBeNull()
   for (const select of screen.getAllByLabelText('Answers As')) expect(select.hasAttribute('disabled')).toBe(true)
+  // Styled listboxes, not native selects (DESIGN.md bans native controls).
+  for (const select of screen.getAllByRole('combobox', { name: 'Answers As' })) expect(select.tagName).toBe('BUTTON')
   const slackCard = card('Slack Assistant')
   expect(slackCard.queryByLabelText('Signing Secret')).toBeNull()
   expect(slackCard.queryByLabelText('Bot Token')).toBeNull()
