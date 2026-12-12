@@ -114,12 +114,16 @@ export function createSlackRoute(
       if ('unavailable' in result) return UNAVAILABLE
       return `${scrub(result.answer)}\n_From Mortar data, answered as ${profile.name}. Nothing in Mortar was changed._`
     }
+    const fallback = (log: string) => {
+      console.error(log)
+      return send(UNAVAILABLE)
+    }
     void answer()
-      .then(send)
-      .catch(() => {
-        console.error('slack: answer failed request')
-        return send(UNAVAILABLE).catch(() => console.error('slack: answer failed delivery'))
-      })
+      .then(
+        (text) => send(text).catch(() => fallback('slack: delivery failed')),
+        () => fallback('slack: answer failed')
+      )
+      .catch(() => console.error('slack: delivery failed'))
   }
 
   return async (req: Request): Promise<Response> => {

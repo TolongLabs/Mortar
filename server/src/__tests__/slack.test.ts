@@ -286,7 +286,7 @@ test('busy, unavailable and thrown answers still reach the original destination 
   expect(post(1).body.text).toBe(UNAVAILABLE)
   expect(post(2).url).toBe(HOOK)
   expect(post(2).body.text).toBe(UNAVAILABLE)
-  expect(output.slice(before)).toEqual([Bun.inspect(['slack: answer failed request'])])
+  expect(output.slice(before)).toEqual([Bun.inspect(['slack: answer failed'])])
 })
 
 test('a failed chat delivery retries with the failure line in the same thread', async () => {
