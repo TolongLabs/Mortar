@@ -136,6 +136,8 @@ export function createSlackRoute(
     if (req.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded')) {
       const form = new URLSearchParams(raw)
       if (form.get('command') !== '/mortar') return json({})
+      // A captured signed request can be replayed for five minutes; answer each trigger once.
+      if (duplicate(`command:${form.get('trigger_id') ?? raw}`, at)) return json({})
       const prompt = question(form.get('text') ?? '')
       const url = form.get('response_url')
       if (prompt && url?.startsWith('https://hooks.slack.com/')) {
