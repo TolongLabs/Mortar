@@ -1,11 +1,3 @@
-/**
- * FAQ route.
- * Plain answers for staff and reviewers: what Mortar is, who uses it, how the
- * labels, Jev and the forecast behave, and what is still theatre. Sits inside
- * SiteShell, which carries the bar and the fold-over footer, so the page is
- * only the title block and the question list.
- */
-
 const FAQS: { question: string; answer: string[] }[] = [
   {
     question: 'What Is Mortar?',
@@ -68,7 +60,7 @@ const FAQS: { question: string; answer: string[] }[] = [
   {
     question: 'Why Is There No Real Sign-In?',
     answer: [
-      'Because this is a prototype. The sign-in page is theatre: the email and password fields are disabled, you pick a named demo profile with a signed server session, and Sign In As Guest drops you on that role’s home page. Real accounts and single sign-on are on the production roadmap.'
+      "Because this is a prototype. The sign-in page lists named demo profiles with sample data: choose a desk and Mortar opens that role's home with a signed server session. Real accounts and single sign-on are on the production roadmap."
     ]
   }
 ]
@@ -76,23 +68,18 @@ const FAQS: { question: string; answer: string[] }[] = [
 /** Renders the FAQ page: title block and the question list. */
 export function FaqPage() {
   return (
-    <main className="app-canvas min-h-dvh">
-      <div className="mx-auto flex w-full max-w-[720px] flex-col px-6 pt-[calc(var(--site-bar-h)+56px)] pb-16 min-[900px]:pt-[calc(var(--site-bar-h)+80px)]">
+    <main className="min-h-dvh bg-v2-canvas px-6 pt-[calc(64px+56px)] pb-16 font-v2-sans text-v2-text">
+      <div className="mx-auto max-w-[760px]">
         <div className="flex flex-col gap-4 text-center">
-          <p className="text-[11px] leading-[14px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-            FAQ
-          </p>
-          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-foreground">Frequently Asked Questions</h1>
-          <p className="text-muted-foreground">
-            What Mortar Is, Who It Is For, And How To Read It. Every Answer Describes The Prototype.
-          </p>
+          <h1 className="text-[34px] leading-10 tracking-[-0.04em]">Frequently Asked Questions</h1>
+          <p className="v2-lead text-v2-text-secondary">What Mortar is, who uses it and how to read it.</p>
         </div>
-        <div className="mt-10 flex flex-col divide-y divide-border border-y border-border">
+        <div className="mt-10 divide-y divide-v2-hairline rounded-v2-lg bg-v2-surface shadow-v2-card">
           {FAQS.map((item) => (
-            <section key={item.question} className="flex flex-col gap-2 py-6">
-              <h2 className="text-base font-semibold tracking-[-0.01em] text-foreground">{item.question}</h2>
+            <section key={item.question} className="flex flex-col gap-2 p-6">
+              <h2 className="text-[17px] leading-6 font-medium tracking-[-0.01em]">{item.question}</h2>
               {item.answer.map((paragraph) => (
-                <p key={paragraph} className="text-sm leading-6 text-muted-foreground">
+                <p key={paragraph} className="v2-body text-v2-text-secondary">
                   {paragraph}
                 </p>
               ))}

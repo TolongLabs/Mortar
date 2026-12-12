@@ -1,8 +1,8 @@
 # Design: Mortar
 
-The visual specification for Mortar, an internal operations tool for a Malaysian property developer. It is the approved v2 design for the app shell, called Soft Ledger: exact tokens for typeface, colour, layout and motion, and every component and page. The build follows it through the revamp issues #253, #254, #255, #256 and #257, and the public pages keep their own values (see [Public Pages](#public-pages)). Where this document and a research page disagree, this one wins. Conventions for code live in [AGENTS.md](/AGENTS.md) and [docs/agents/notes.md](/docs/agents/notes.md).
+Soft Ledger is Mortar's v2 design system for the app and public pages. This specification defines their typography, colour, layout, motion and components. Engineering conventions live in [AGENTS.md](/AGENTS.md) and [the agent notes](/docs/agents/notes.md).
 
-The [Mortar Design System](https://www.figma.com/design/CTy3FDK15W2QLQmB3h5f1I/Mortar-Design-System?node-id=139-5) in Figma (public, view only) and this document use the same token and component names, so a design and its build compare line by line. The Design System page holds the tokens and components (sections `v2 · 01` to `v2 · 09`). The Website v2 page holds the approved app screens for every role and state. The Website page holds the current build and the Ask Mortar AI modal. Decisions are recorded in [ADR 0031](/docs/decisions/0031-v2-soft-ledger-design-system.md).
+The [Mortar Design System](https://www.figma.com/design/CTy3FDK15W2QLQmB3h5f1I/Mortar-Design-System?node-id=139-5) in Figma (public, view only) and this document use the same token and component names, so a design and its build compare line by line. The Design System page holds the tokens and components (sections `v2 · 01` to `v2 · 09`). The Website v2 page holds the approved app screens for every role and state. The Website page holds the current build and the Ask Mortar AI modal. The app shell decision is in [ADR 0031](/docs/decisions/0031-v2-soft-ledger-design-system.md). The public pages and landing motion decision is in [ADR 0036](/docs/decisions/0036-public-pages-gsap-scroll-story.md).
 
 Contents:
 
@@ -22,12 +22,14 @@ Contents:
     1.  [Materials](#materials)
 1.  [Imagery](#imagery)
     1.  [Hero Images](#hero-images)
+    1.  [Landing Images](#landing-images)
     1.  [Avatars And Mascot](#avatars-and-mascot)
 1.  [Icons](#icons)
 1.  [Motion](#motion)
     1.  [Durations And Easing](#durations-and-easing)
     1.  [Component Patterns](#component-patterns)
     1.  [Sidebar Motion](#sidebar-motion)
+    1.  [Public Page Motion](#public-page-motion)
     1.  [Motion Rules](#motion-rules)
 1.  [Status Language](#status-language)
 1.  [Plain Language](#plain-language)
@@ -62,14 +64,10 @@ Contents:
     1.  [Other Pages](#other-pages)
     1.  [Page States](#page-states)
 1.  [Public Pages](#public-pages)
-    1.  [Public Page Tokens](#public-page-tokens)
-        1.  [Public Page Type](#public-page-type)
-        1.  [Public Page Colour](#public-page-colour)
-        1.  [Landing Panel Tokens](#landing-panel-tokens)
-        1.  [Public Page Radius And Shadow](#public-page-radius-and-shadow)
     1.  [Landing](#landing)
     1.  [Footer](#footer)
     1.  [Sign-In](#sign-in)
+    1.  [FAQ](#faq)
 1.  [Acceptance](#acceptance)
 1.  [Do And Do Not](#do-and-do-not)
     1.  [Do](#do)
@@ -81,23 +79,23 @@ Contents:
 | Question        | Decision                                                                                                                                                                                                                                            |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Look            | Soft Ledger: calm neutral greys, near-borderless white cards with whisper shadows, big tight light-weight titles and figures, and colour that comes mainly from each page's hero image.                                                             |
-| Accent          | Coral `#FD754D` is the single accent (the Accent button, the active nav icon, selected bars). Lavender marks Mortar AI and selection. An ink pill is Primary. Red stays for danger.                                                                 |
+| Accent          | Coral `#FD754D` marks the Accent button, active nav icon, selected bars and the landing story's focus-unit ring. Lavender marks Mortar AI and selection. Ink carries Primary. Red stays for danger.                                                 |
 | Type            | Inter for the interface, for what Mortar AI says and for one-line lead sentences, Geist Mono for unit codes and booking IDs. No serif and no third family in the app.                                                                               |
 | Materials       | A plain canvas. Two opaque porcelain shells (sidebar and content) with `radius/xl`. Opaque white cards with `v2/Shadow/Card` and no outline. Glass only for things that float over content. Menus, dialogs and the Ask Mortar AI modal stay opaque. |
-| Window          | The window never scrolls at any size or ratio. Only the inside of the content shell scrolls.                                                                                                                                                        |
-| Pages           | Every page opens with a Hero Card holding a generated image, a page numeral, the title and up to three stats. Overview is every role's home and a bento that never scrolls.                                                                         |
+| Window          | Only the content shell scrolls in the app. The landing and FAQ scroll in document flow.                                                                                                                                                             |
+| Pages           | Desk pages open with a Hero Card. Overview is every role's home and fits its bento to the window.                                                                                                                                                   |
 | Overlays        | Modals dim 35% and blur 6 px. The Add menu and profile menu dim 8% and blur 10 px, like an iOS long-press menu. Other popovers have no scrim.                                                                                                       |
 | Native controls | None. Select, date picker, menu, tooltip, file drop, checkbox and scrollbar are Mortar components (Radix/shadcn restyled). No alert, confirm or prompt.                                                                                             |
 | Modes           | Light and dark from one token set (the `v2 Color` collection has Light and Dark modes).                                                                                                                                                             |
 | Icons           | Lucide (`lucide-react`), 20 px frame, stroke 2 at 24, coloured like adjacent text.                                                                                                                                                                  |
-| Motion          | Short, functional and interruptible. Animate position, size, opacity and colour only. Reduced motion turns every move into a fade.                                                                                                                  |
-| Public pages    | The landing, FAQ and sign-in are not part of v2 and keep their own section and values.                                                                                                                                                              |
+| Motion          | Short and interruptible across the app. The landing adds a CSS intro and a native-scroll story. Reduced motion shows the public pages' final states immediately.                                                                                    |
+| Public Pages    | Landing, FAQ and sign-in use Soft Ledger tokens and Inter. GSAP and ScrollTrigger load on the landing only.                                                                                                                                         |
 
-The app shell has no gradient except the hero image scrim. Tokens kept in Figma but unused by screens: `bg/canvas-start` and `bg/canvas-end` (equal to `bg/canvas`), `glass/panel`, `glass/sidebar`, `v2/Glass/Panel`, `v2/Grain/Canvas` and `v2/Canvas/Light`. Components not used by screens: `v2/Scrim (DEPRECATED)`, `v2/Page Header (DEPRECATED)`, `v2/Ask Mortar AI Panel (DEPRECATED)`, `v2/Nav Item` (replaced by `v2/Nav Link`), `v2/Nav Group Label`, `v2/Project Switcher` and `v2/Demo Clock Card`. Build none of them.
+Hero image scrims provide the app and public pages' gradients. Tokens kept in Figma but unused by screens: `bg/canvas-start` and `bg/canvas-end` (equal to `bg/canvas`), `glass/panel`, `glass/sidebar`, `v2/Glass/Panel`, `v2/Grain/Canvas` and `v2/Canvas/Light`. Components not used by screens: `v2/Scrim (DEPRECATED)`, `v2/Page Header (DEPRECATED)`, `v2/Ask Mortar AI Panel (DEPRECATED)`, `v2/Nav Item` (replaced by `v2/Nav Link`), `v2/Nav Group Label`, `v2/Project Switcher` and `v2/Demo Clock Card`. Build none of them.
 
 ## Typeface
 
-Two families, loaded as webfonts with `font-display: swap`: Inter for the interface, for what Mortar AI says, and for one-line lead sentences and the Mortar AI greeting, and Geist Mono for unit codes, booking IDs and tabular data. Mortar loads no serif.
+Two families, loaded as webfonts with `font-display: swap`: Inter for the interface, for what Mortar AI says, and for one-line lead sentences and the Mortar AI greeting, and Geist Mono for unit codes, booking IDs and tabular data. `--font-body` and `--font-heading` point to Inter throughout the app and public pages.
 
 | Style            | Family And Weight  | Size / Line | Tracking | Use                                        |
 | ---------------- | ------------------ | ----------- | -------- | ------------------------------------------ |
@@ -121,15 +119,15 @@ Two families, loaded as webfonts with `font-display: swap`: Inter for the interf
 Rules that are not obvious from the table:
 
 - **Tabular figures:** Figures, money amounts and booking age counters use tabular numerals (`font-variant-numeric: tabular-nums`).
-- **No third family:** Never load or declare one in the app. The public pages keep Geist, as [Public Page Type](#public-page-type) sets out.
+- **Landing display:** the hero claim uses Inter Regular at `clamp(2.125rem, 0.9rem + 5.6vw, 6rem)`, with a `2rem` floor where needed for the first line to fit on phones. Its line-height is `1.02`, tracking is `-0.05em`, and an explicit break separates the two sentences. The closing claim uses `clamp(2rem, 1rem + 4vw, 4rem)`. Use the shared v2 scale for the rest of the public pages.
 - **A lead line is larger, not another family:** `v2/Lead` (the `v2-lead` class) sets a one-line lead sentence and the Mortar AI greeting in Inter at 19 / 27. Suggestions, answers and notes at 15 px are `v2/Body/M`. No serif is loaded or declared; `frontend/src/__tests__/typefaces.test.ts` fails if one returns.
 - **Bold by meaning:** In a suggestion or note, Inter Medium may mark the one phrase that carries the meaning (the status or the action, such as "Buyer Withdrawing" or "ask for the missing document"). Never bold a lone figure or ID, and leave the line plain when no phrase is key.
 
 ### Text Case
 
-Headings, subheadings, lead lines under titles, empty-state text, card titles, button labels, form labels, menu items and footer text are Title Case, capitalising every word including short ones (A, And, To, The); acronyms (SPA, RM, FAQ) stay in capitals; data values, placeholders, aria-labels and full-sentence toasts or tooltips keep their own case.
+Headings, subheadings, lead lines under titles, empty-state text, card titles, button labels, form labels, menu items and footer labels are Title Case, capitalising every word including short ones (A, And, To, The); acronyms (SPA, RM, FAQ) stay in capitals; data values, placeholders, aria-labels and full-sentence toasts or tooltips keep their own case.
 
-One carve-out applies to lead lines. A lead line written as a complete sentence is set in sentence case and ends with a full stop; Title Case still applies to a lead line that is a phrase. The landing's lead line is the example: "The AI operations layer that names the blocker on every stuck booking." The same reading governs card body copy, which is prose rather than a label: the card title above it stays Title Case. Mortar AI's replies and the one-line explanations in `v2/Lead` are sentences, so they take sentence case and a full stop.
+One carve-out applies to lead lines. A lead line written as a complete sentence is set in sentence case and ends with a full stop; Title Case still applies to a lead line that is a phrase. The landing's lead line is the example: "Mortar names the blocker on every stuck booking." The same reading governs card body copy, which is prose rather than a label: the card title above it stays Title Case. Mortar AI's replies and the one-line explanations in `v2/Lead` are sentences, so they take sentence case and a full stop.
 
 ## Colour
 
@@ -188,7 +186,7 @@ Rules that are not obvious from the table:
 - **Red is strictly for danger:** `status/danger` is for risk conditions and irreversible actions (for example, cancelling a booking).
 - **Signed is the only solid pill:** its background is the ink (light) or near-white (dark) and its text is `status/signed/fg`.
 - **Colour never travels alone:** every tone appears with its word. Never tint a whole table row or card with a status tone.
-- **Coral is one accent:** it marks the Accent button, the active nav icon and selected bars. Coral as text uses `text/accent`, not `bg/accent`.
+- **Coral is one accent:** it marks the Accent button, the active nav icon and selected bars. The landing also uses it for the 2 px ring on `A-12-03`. Coral text uses `text/accent`.
 
 ### Role Colours
 
@@ -220,7 +218,7 @@ Four pairs name a role: who a booking is waiting on, who owns a task, who is sig
 | `overlay/modal`     | `#00000059` | `#0000008C` | Modal Scrim dim (35% light, 55% dark)           |
 | `overlay/focus`     | `#00000014` | `#0000003D` | Focus Scrim dim (8% light, 24% dark)            |
 
-Alpha lives in these tokens because a Figma paint bound to a variable ignores the paint's own opacity. In code the scrim opacity is animated, as [Motion](#motion) sets out.
+Alpha lives in these tokens because a Figma paint bound to a variable ignores the paint's own opacity. In code the scrim opacity is animated, as [Motion](#motion) sets out. From 768 px the landing's hero uses a single legibility scrim, `linear-gradient(90deg, var(--v2-canvas) 0%, transparent 58%)`, behind the left-aligned claim.
 
 ## Spacing
 
@@ -279,14 +277,14 @@ Paint styles: `v2/Scrim/Hero` (the hero image gradient) and `v2/Tint/Warm Card`.
 
 ### Materials
 
-| Material        | Rule                                                                                                                                                                                                        |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Canvas          | `bg/canvas`, plain. No dots, no grain, no gradient.                                                                                                                                                         |
-| Porcelain shell | Sidebar and content shell: opaque, `bg/sidebar` and `bg/shell`, `radius/xl`, `v2/Shadow/Shell`.                                                                                                             |
-| Card            | Opaque `bg/surface`, `radius/lg`, `v2/Shadow/Card`, no outline. Never a coloured edge strip.                                                                                                                |
-| Glass           | `glass/float` with `v2/Glass/Float`, only for things that float over content: Sales Chart viewport controls, the Selection Island, frosted chips on hero images, the sticky hero bar and the viewport tips. |
-| Opaque overlays | Menus, dialogs, drawers, toasts and the Ask Mortar AI modal stay opaque, with `v2/Shadow/Overlay`.                                                                                                          |
-| Print           | Feature Cards (Signal, Paper, Ink) with line art, for empty states and explanations.                                                                                                                        |
+| Material        | Rule                                                                                                                                                                                                                                 |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Canvas          | `bg/canvas`, plain. No dots, no grain, no gradient.                                                                                                                                                                                  |
+| Porcelain shell | Sidebar and content shell: opaque, `bg/sidebar` and `bg/shell`, `radius/xl`, `v2/Shadow/Shell`.                                                                                                                                      |
+| Card            | Opaque `bg/surface`, `radius/lg`, `v2/Shadow/Card`, no outline. Never a coloured edge strip.                                                                                                                                         |
+| Glass           | `glass/float` with `v2/Glass/Float`, only for things that float over content: Sales Chart viewport controls, the Selection Island, frosted chips on hero images, the sticky hero bar, the viewport tips and the scrolled public bar. |
+| Opaque overlays | Menus, dialogs, drawers, toasts and the Ask Mortar AI modal stay opaque, with `v2/Shadow/Overlay`.                                                                                                                                   |
+| Print           | Feature Cards (Signal, Paper, Ink) with line art, for empty states and explanations.                                                                                                                                                 |
 
 A source test (`frontend/src/__tests__/surfaces.test.ts`) fails on a translucent fill without a blur.
 
@@ -296,7 +294,7 @@ The focus ring is 2 px solid `border/focus` with a 2 px offset, shown on keyboar
 
 ### Hero Images
 
-Every page's Hero Card carries a generated soft-focus image of one simple object on a plain colour field, with a small localised halftone dot patch. Nine images exist in a Light set and a Dark set, on the Design System page's Imagery section.
+Each desk's Hero Card carries a generated soft-focus image of one simple object on a plain colour field, with a small localised halftone dot patch. Nine images exist in a Light set and a Dark set, on the Design System page's Imagery section.
 
 | Page                 | Light                                     | Dark                                           |
 | -------------------- | ----------------------------------------- | ---------------------------------------------- |
@@ -313,6 +311,21 @@ Every page's Hero Card carries a generated soft-focus image of one simple object
 Each file is 1536 by 1024 WebP; the Hero Card crops it to fill. The page follows the theme: the dark file in Dark mode.
 
 Text on the image uses `text/on-image` over the `v2/Scrim/Hero` gradient. The Meta line sits on the weakest part of the image, so on a pale image the scrim is strengthened at the top right until the line reads.
+
+### Landing Images
+
+The landing uses responsive WebP stills of an illustrative residential tower. The hero loads the crop for the resolved theme only, and the ink close lazy-loads the tall dark crop in both themes. The decorative photographs use empty alt text.
+
+| File                                                | Size       | Use                                                 |
+| --------------------------------------------------- | ---------- | --------------------------------------------------- |
+| `frontend/public/landing/hero-wide-light-1920.webp` | 1920 x 960 | Wide light hero                                     |
+| `frontend/public/landing/hero-wide-light-1280.webp` | 1280 x 640 | Wide light hero, smaller source                     |
+| `frontend/public/landing/hero-wide-dark-1920.webp`  | 1920 x 960 | Wide dark hero                                      |
+| `frontend/public/landing/hero-wide-dark-1280.webp`  | 1280 x 640 | Wide dark hero, smaller source                      |
+| `frontend/public/landing/hero-tall-light-828.webp`  | 828 x 1240 | Light hero below 768 px                             |
+| `frontend/public/landing/hero-tall-dark-828.webp`   | 828 x 1240 | Dark hero below 768 px and the close in both themes |
+
+The wide sources target 70 KB at 1920 px and 40 KB at 1280 px. Each tall source targets 40 KB.
 
 ### Avatars And Mascot
 
@@ -374,13 +387,21 @@ Collapse and expand take 240 ms with ease-in-out:
 1.  The theme segments crossfade into the round button (120 to 240 ms).
 1.  Hover on the logo crossfades the collapse toggle in over 120 ms.
 
+### Public Page Motion
+
+- **Hero:** CSS paints the headline and image immediately. The image settles from a slight zoom over 1800 ms, the lead and actions rise and fade in, a clipped overlay sweeps “Signed Is.”, and the figure chips arrive last. The intro uses `--ease-cinematic` (`cubic-bezier(0.16, 1, 0.3, 1)`). ScrollTrigger handles the hero exit with 0.8 s scrub smoothing. The image drifts while the claim fades.
+- **Story:** the desktop stage sticks at 900 px and above inside a 400 vh wrapper after the motion timelines load. Native scroll reversibly scrubs the three acts with 0.8 s smoothing. Cells fill floor by floor, then `A-12-03` receives its focus ring and the suggestion appears word by word. The confirm chip appears, the four-stop track fills, and the unit and its status pill turn signed. The smaller layout plays each stacked panel as a one-shot on entry.
+- **Desks and close:** the desk cards enter once with a 40 ms stagger. The closing band settles its image and sweeps the claim once.
+- **Scope:** `useLandingMotion` waits for idle and uses a dynamic import for the motion module. It skips the import when reduced motion is requested or media queries are unavailable. Motion refreshes its measurements after fonts and hero media load and reverts on cleanup.
+- **Sign-in and FAQ:** sign-in uses CSS for its entry stagger and the tower highlight. FAQ shares the site bar fade. Under reduced motion the hero, stacked story, sign-in and bar display their final states immediately, and anchor jumps are instant.
+
 ### Motion Rules
 
-- **Properties:** animate only position, size, opacity and colour. No bounce, spin, blur-in or parallax.
+- **Properties:** animate position, size, opacity and colour. The landing also clips the claim sweep, draws the case leader and updates cell colour through `--signed`. The landing hero image drift is the sole parallax exception.
 - **One thing moves per region.** Leaving is faster than arriving. Nothing blocks a click, and a second click interrupts.
 - **Scrims in code:** keep `backdrop-filter` at its final blur and animate only the scrim's opacity, because animating the blur radius is costly.
-- **Libraries:** framer-motion v12 (already a dependency) for layout, presence and modals. Tailwind transitions for hover and colour. No other animation dependency.
-- **Reduced motion:** under `prefers-reduced-motion: reduce`, every move becomes a fade of 120 ms or less, and loops stop.
+- **Libraries:** framer-motion v12 handles app layout, presence and modals. Tailwind transitions handle hover and colour. GSAP 3 with ScrollTrigger loads on `/` only by dynamic import. Scrolling stays native, with no smooth-scroll library.
+- **Reduced motion:** under `prefers-reduced-motion: reduce`, app movement resolves with a fade of 120 ms or less, and loops stop. Public pages display their final states immediately.
 - **In Figma:** motion is prototyped with Smart Animate between variants (matching layer names) and specified on the Motion board on the Design System page. The sidebar has its own spec board.
 
 ## Status Language
@@ -453,7 +474,7 @@ Data formats enforce precision across Malaysian property operations:
 - **Dates:** Day number, three-letter month abbreviation, four-digit year: `19 Sep 2026` (never `09/19/2026` or `19/09/26`).
 - **Durations:** Short format in tables (`21 d`); conversational format in queue rows and sentences (`21 days`, `4 days ago`).
 - **Unit codes:** Geist Mono Medium, uppercase, exactly as entered by the developer: `B-12-03`.
-- **Empty values:** Em dash (`—`), never `0`, `N/A`, `None`, or an empty space.
+- **Empty values:** Use the shared empty-value marker. Reserve `0` for a measured zero.
 - **Percentages:** Whole numbers with percent sign: `73%`.
 
 ## Native Controls
@@ -591,7 +612,7 @@ Below the hero come sections. A section opens with a header row: the big title l
 
 ### Overview
 
-Overview (renamed from Today; the `/chase` route renames with it) is every role's home and the first sidebar item. It is a bento of widgets that never scrolls: a KPI strip, then rows of `v2/Widget Card` that share the shell height (CSS grid with `fr` rows and `minmax`). One Warm card per page at most.
+Overview (`/chase`) is every role's home and the first sidebar item. It is a bento of widgets that never scrolls: a KPI strip, then rows of `v2/Widget Card` that share the shell height (CSS grid with `fr` rows and `minmax`). One Warm card per page at most.
 
 Below a set height the lowest-priority widget hides first, then lists show fewer rows with a View All link.
 
@@ -635,8 +656,6 @@ The sidebar is the only navigation. Every role's first item is Overview. A page 
 1.  The Add and Ask AI buttons.
 1.  The page links. A `v2/Nav Link` is a 22 px thumbnail of the page's hero image, the label and a count. Active is a white pill (`bg/nav-active`) with a coral icon.
 1.  At the bottom, the profile trigger (Avatar Photo, name, role) and the Light and Dark segmented theme toggle.
-
-There is no Simulated Data footer.
 
 **Collapsed:** a 72 px rail with only the logo (it expands on hover in the logo tile), the page icon tabs, the profile avatar, and the theme switch as one round button. The bell, search, Add and Ask AI are hidden.
 
@@ -716,7 +735,7 @@ A drop zone (`v2/Drop Zone`, Default, Drag Over, Reading) with Choose A File as 
 | Result state          | What it shows                                                               |
 | --------------------- | --------------------------------------------------------------------------- |
 | Reading               | Three steps.                                                                |
-| Updated Automatically | The booking update that was applied.                                        |
+| Updated Automatically | The applied booking update.                                                 |
 | Needs Your Check      | The proposal in a Suggestion Card. Nothing changes until a person confirms. |
 | Could Not Match       | A picker for the booking.                                                   |
 
@@ -761,153 +780,47 @@ Every main page has designed states, on the Website v2 page:
 
 ## Public Pages
 
-The public pages (Landing, Footer, Sign-In) copy an earlier project, Perch: its structure, DOM organization, timings, and breakpoints (720px and 900px), re-skinned entirely with Mortar tokens. They are not part of the v2 revamp and keep the values in [Public Page Tokens](#public-page-tokens). The footer's inheritance is now typographic and dimensional only: its reveal mechanics were dropped for a static block, as [Footer](#footer) sets out.
-
-- **Mortar geometry:** 6px radius for controls and cards instead of Perch's 999px pills; 1px hairlines instead of Perch's 3px outlines.
-- **Geist typography:** Perch's italic serif specimen lines become 14px Geist Regular in `--muted-foreground`. No serif or italic is loaded on a public page.
-- **Gradients:** One, and only here. The landing's chromatic panel is the single sanctioned gradient on a public page. `/faq` and `/sign-in` do not use one. The app shell's only gradient is the hero image scrim.
-- **Routes:**
-  - `/`: Public landing page.
-  - `/faq`: Public FAQ page inside the public shell, with the site footer.
-  - `/sign-in`: Bare sign-in page (no footer, no sidebar, no top bar).
-  - `/app`: Redirects to the active persona's home desk.
-  - App routes (`/chase`, `/bookings`, `/forecast`): Mount the sidebar inside the shell.
-- **Public footer:** A static footer closes `/` and `/faq`, on ground `--footer` with a 1px `--border` top hairline. It is mounted nowhere else, not on the desks, not on `/app`, not on the 404, not on `/sign-in`, and no layout reserves height for it.
-- **Authentication theatre:** There is no real backend authentication. Sign-in presents disabled email and password inputs, a permanently dead "Sign In" button, a "Signing In As" persona selector (Sales Admin, Loan Admin, Legal Admin), and a live "Sign In As Guest" button. Clicking the live button stores the persona in `localStorage` key `mortar.persona` and navigates to that role's home. A "Sign out" item in the app's profile menu navigates back to `/sign-in` and clears nothing from storage.
-
-### Public Page Tokens
-
-The public pages read the token set that predates v2, defined in `:root` and `.dark` in `globals.css`. Components in the app shell never read these tokens.
-
-#### Public Page Type
-
-Geist for prose and controls, Geist Mono for codes and IDs, loaded with `font-display: swap`. No third family.
-
-| Style           | Family And Weight | Size / Line | Tracking | Use                                        |
-| --------------- | ----------------- | ----------- | -------- | ------------------------------------------ |
-| Display/Page    | Geist SemiBold    | 24 / 32     | -2%      | Page titles                                |
-| Display/Figure  | Geist SemiBold    | 30 / 36     | -3%      | Figures                                    |
-| Heading/Section | Geist SemiBold    | 16 / 24     | -1%      | Card and section titles                    |
-| Body/Default    | Geist Regular     | 14 / 20     | 0        | Default text                               |
-| Body/Small      | Geist Regular     | 13 / 18     | 0        | Secondary text, captions                   |
-| Label/Default   | Geist Medium      | 14 / 20     | 0        | Buttons, tabs                              |
-| Label/Small     | Geist Medium      | 12 / 16     | 0        | Status pills, field labels                 |
-| Eyebrow         | Geist SemiBold    | 11 / 14     | +8%      | UPPER case column headers                  |
-| Mono/Data       | Geist Mono Medium | 13 / 18     | 0        | Unit codes, booking IDs, reference numbers |
-
-Three steps on the landing sit outside the scale, and nowhere else may use them. The hero display line ("Booked Is Not Sold. Signed Is.") is Geist SemiBold `clamp(2.25rem, 5.4vw, 3.75rem)`, line-height `1.04`, tracking `-0.035em`. It takes no width cap because the break is set by hand: an explicit `<br />` after "Booked Is Not Sold." holds the two sentences on two lines at every width. The lead line under it is 17 / 27 in `--muted-foreground`, capped at 52ch. The header wordmark is 15px Geist SemiBold at `-0.01em`.
-
-#### Public Page Colour
-
-| Token                   | Light     | Dark      |
-| ----------------------- | --------- | --------- |
-| `--background`          | `#FFFFFF` | `#0A0A0A` |
-| `--card`                | `#FFFFFF` | `#141414` |
-| `--foreground`          | `#0A0A0A` | `#FAFAFA` |
-| `--muted-foreground`    | `#6B6B6B` | `#A1A1A1` |
-| `--primary`             | `#0A0A0A` | `#FAFAFA` |
-| `--primary-foreground`  | `#FFFFFF` | `#0A0A0A` |
-| `--border`              | `#D8D8D8` | `#262626` |
-| `--input`               | `#C9C9C9` | `#3A3A3A` |
-| `--ring`                | `#0A0A0A` | `#FAFAFA` |
-| `--selected`            | `#F5F5F5` | `#1F1F1F` |
-| `--disabled`            | `#F5F5F5` | `#1C1C1C` |
-| `--disabled-foreground` | `#8A8A8A` | `#A3A3A3` |
-| `--footer`              | `#FFFFFF` | `#141414` |
-
-The sample ledger's status pills read the six `--status-*` tones of the same set: `positive` fg `#1F4D35` / `#A7D8BC`, bg `#EEF4F0` / `#12251B`; `warning` fg `#6B4E16` / `#E8CE8A`, bg `#F8F4E9` / `#2A2113`; `danger` fg `#7A2230` / `#E9A8B0`, bg `#FAEEF0` / `#2B141A`; `info` fg `#1E3A5F` / `#AEC8E8`, bg `#EEF2F8` / `#141E2B`; `neutral` fg `#525252` / `#D4D4D4`, bg `#F5F5F5` / `#1C1C1C`; `signed` fg `#FFFFFF` / `#0A0A0A`, bg `#0A0A0A` / `#FAFAFA` (Light / Dark).
-
-#### Landing Panel Tokens
-
-Six tokens exist solely to paint `.land-panel`, the chromatic gradient panel on the public landing. They are defined in `:root` and `.dark` and are read by `LandingPage.css` only:
-
-| Token               | Light         | Dark         | Role                                  |
-| ------------------- | ------------- | ------------ | ------------------------------------- |
-| `--land-hue-a`      | `118 106 246` | `96 86 200`  | Top-left wash, drawn at 0.62 alpha    |
-| `--land-hue-b`      | `52 184 243`  | `42 148 196` | Top-right wash, drawn at 0.55 alpha   |
-| `--land-hue-c`      | `48 208 168`  | `38 166 134` | Bottom-right wash, drawn at 0.5 alpha |
-| `--land-hue-d`      | `252 182 88`  | `200 146 70` | Bottom-left wash, drawn at 0.42 alpha |
-| `--land-hue-veil`   | `236 232 255` | `40 44 60`   | Centre veil, drawn at 0.45 alpha      |
-| `--land-panel-base` | `#E4E9F4`     | `#12161F`    | Flat base the five washes sit on      |
-
-The five hue tokens hold space-separated RGB channels rather than a hex value, so the panel can vary the alpha per wash with `rgb(var(--land-hue-a) / 0.62)`. `--land-panel-base` is a flat hex because nothing varies its alpha. The dark values are pulled down so the panel reads as a lit surface on the ink ground rather than as glare.
-
-#### Public Page Radius And Shadow
-
-- **Radius:** `--radius-md` 6px for controls and cards, `--radius-sm` 4px for pills and checkboxes, `--radius-2xl` 11.2px for the landing's sample ledger card and its three feature cards, and `--radius-3xl` 22.4px for the landing's chromatic panel.
-- **Card shadow:** `--shadow-card` is `0 1px 2px color-mix(in oklab, var(--color-ink-950) 5%, transparent), 0 6px 16px -4px color-mix(in oklab, var(--color-ink-950) 8%, transparent)`, over a 1px `--card-border` (`color-mix(in oklab, var(--color-ink-950) 6%, transparent)`). The landing's three feature cards use the same two-layer shadow, declared in `LandingPage.css`.
-- **Focus ring:** 2px solid `--ring` with a 2px offset in `--background`, on keyboard navigation only.
+Landing (`/`), FAQ (`/faq`) and sign-in (`/sign-in`) use the Soft Ledger tokens and typefaces. `SiteShell` wraps the landing and FAQ, which scroll in document flow. Sign-in is standalone. `/app` redirects to Overview (`/chase`).
 
 ### Landing
 
-The landing runs full width in four stacked blocks, header row, centred claim, chromatic panel, three feature cards, on the `--background` ground, sharing one gutter: 24px below 720px, 48px at 720px and above. There is no centred fixed column, no background layer behind the page, and no video anywhere.
+The landing follows one example booking from deposit to signature. Its tower appears as a soft-focus photograph in the hero and close and as a 14-floor, six-unit-per-floor grid in the story. Keep the photograph and cell tower in separate views.
 
-**Header Row:** 64px tall, a 1px `--border` bottom hairline, holding the 26px Mortar joinery mark, the "Mortar" wordmark (15px Geist SemiBold, `-0.01em`), and the theme switch pushed to the right edge by `margin-left: auto`. The theme switch is a `Secondary` icon button and the only control in the row. The header carries no call to action, which is what leaves the hero button as the page's single Primary.
-
-**Claim:** Centred, 72px of top padding below 720px and 96px above. The `h1` display line, then the lead line 20px under it, then the Primary button 28px under that. The button is the page's one Primary and its only link, and it goes to `/sign-in`. There is no eyebrow above the `h1`. Type steps for all three are in [Public Page Type](#public-page-type).
-
-**Chromatic Panel:** `.land-panel`, inset in the page gutter 56px under the claim (64px above 720px), with 28px of padding (68px above 720px) and a `--radius-3xl` 22.4px corner. Its ground is four radial hue washes plus a centre veil over `--land-panel-base`, drawn from the tokens in [Landing Panel Tokens](#landing-panel-tokens). This is the only gradient and the only chromatic surface on a public page, and its padding is what makes the card inside read as inset rather than stacked.
-
-**Sample Ledger:** A `<figure>` on the panel, `--card` ground, `--radius-2xl` 11.2px, clipped with `overflow: hidden`, edged with a 1px border in `color-mix(in oklab, var(--color-ink-950) 6%, transparent)` because a `--border` hairline would be lost against the colour under it. A caption row carries "Bookings" in 13px SemiBold with the counts beside it in `--muted-foreground`; the table beneath uses the standard ledger metrics: `Eyebrow` column headers, 44px rows, `Body/Default` cells, `Mono/Data` for booking and unit codes, and StatusPills for stage, evidence and risk. A stalled row's age is set in `--status-danger-fg` at weight 500, because on that row the age is the warning. Below 900px the ledger scrolls horizontally rather than crushing its columns (table `min-width: 860px`); the panel keeps its padding throughout.
-
-**The Ledger Is Illustrative:** Its five rows are fixed copy in the component, never fetched, and they are not a reading of the real book. A `sr-only` `<figcaption>` says so: "An example of the Bookings desk. These figures are illustrative.", so assistive technology hears the disclaimer that the sighted reader infers from the marketing context. Do not wire this table to live data, and do not drop the figcaption.
-
-**Feature Cards:** `.land-desk`, appended directly under the panel with no rule between them, sharing the panel's gutter and the panel's rhythm: a 16px gap and 16px of separation below 720px, 24px above. One column below 720px, three above. Each card is a white `--card` surface with a `--radius-2xl` corner, a 1px border in `color-mix(in oklab, var(--color-ink-950) 5%, transparent)`, and the two-layer shadow in [Public Page Radius And Shadow](#public-page-radius-and-shadow). They carry a `Heading/Section` title and body copy in `--muted-foreground`, and no colour at all; the panel above them is where the colour is spent.
-
-**Scroll:** The landing leads with a full viewport and continues below it. It is no longer a single screen; the claim fills the first viewport, and the panel and the cards are scrolled to. The page column ends with 72px of bottom padding (76px above 720px), after which the footer's top hairline closes the document.
-
-Landing content copy binds to the following specification:
-
-| Slot              | Copy                                                                                                                        |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Header wordmark   | Mortar (beside the 26px joinery mark; the header carries no call to action)                                                 |
-| Display line      | Booked Is Not Sold. `<br />` Signed Is. (the break is explicit, not a width cap)                                            |
-| Lead line         | The AI operations layer that names the blocker on every stuck booking. (a full sentence, so sentence case with a full stop) |
-| Call to action    | Open Mortar (the page's one Primary button and its only link, to `/sign-in`)                                                |
-| Ledger caption    | Bookings: 148 live · 19 stalled · 5 signed this month                                                                       |
-| Ledger figcaption | An example of the Bookings desk. These figures are illustrative. (`sr-only`)                                                |
-| Desk: Today       | Every stuck booking, the blocker in plain words, and who to chase today.                                                    |
-| Desk: Bookings    | Each unit from booking to SPA, with the days it has sat in every stage.                                                     |
-| Desk: Forecast    | The SPAs you can bank on, not the bookings you hope will convert.                                                           |
-
-Footer copy is specified in [Footer](#footer) rather than here, so the two cannot drift.
-
-The three desk blurbs are body copy written as complete sentences, so they take sentence case under the carve-out in [Text Case](#text-case); their card titles stay Title Case.
+- **Bar:** a fixed 64 px header. The 24 px Mortar mark and `v2/Brand` wordmark link home on the left. A Small Secondary Open Mortar links to `/sign-in` on the right. The surface is transparent at the top and fades to `glass/float` with `v2/Glass/Float` over `motion/base` once the document-top sentinel leaves view.
+- **Hero:** an inset `bg/shell` frame with `radius/xl` and `v2/Shadow/Shell`. Insets are 16 px, or 8 px with `radius/lg` below 640 px. The frame is `calc(100dvh - 32px)`, between 560 and 980 px tall. The wide tower crop fills the right side from 768 px, with a tall crop on smaller screens. The bottom-left claim moves to the top on narrow screens. “Booked Is Not Sold.” and “Signed Is.” are on separate lines, followed by “Mortar names the blocker on every stuck booking.” Large Primary Open Mortar leads to `/sign-in`, and Ghost See How It Works moves to `#story` with a 64 px scroll offset. Two `glass/float` chips show Units Booked (84) and SPA Signed (counted from the tower map). The screen-reader caption identifies the figures as illustrative.
+- **Story:** From Booked To Signed follows See Every Unit, Name The Blocker and Sign The SPA. The desktop `bg/shell` stage places the act rail to the left of the tower, case and track. Mobile, reduced motion and the first paint use three stacked panels with their visuals in final states. The tower's written legend reads SPA Signed, With Bank, Watch, At Risk and Booked. Booked cells have an outline and signed cells take the solid signed tone.
+- **Case:** unit `A-12-03` follows example booking `BK-9001` (Lim Wei Keat) from With Bank to SPA Signed. The case card reads “Bank Has Not Decided After 10 Working Days” and “12 Days With Bank.” Mortar AI suggests calling the banker for the decision date, and the confirm chip reads Confirmed By Mei Ling. The ink track follows Booked, With Bank, Loan Approved and SPA Signed. The tower and case figures identify themselves as illustrative to screen readers.
+- **Desks:** One Record, Four Desks shows Nurul Aina (Sales Admin), Tan Mei Ling (Loan Admin), Arvind Raj (Legal Admin) and Robert Khoo (Manager). Each plain surface card carries a 48 px avatar, name, role and one sentence about the job. The grid moves from one column to two at 640 px and four at 1024 px. On the public pages a role is named in secondary text beside a dot in its role colour, never a tinted Role Badge, whose 12 px text sits under 4.5:1.
+- **Close:** an inset `card/ink` band, at least 70 vh high, with the dark tower photo and the two-line claim repeated. The photo sits on the right on wide screens and centres above the claim on mobile. A Secondary Open Mortar links to `/sign-in`, because white on coral would fall under 4.5:1.
 
 ### Footer
 
-The footer closes the two public pages, `/` and `/faq`, and nothing else. It is a plain block at the end of the document: no fixed positioning, no layering, no reserved height, and no scroll or focus handling. The app desks, `/app`, the 404 and `/sign-in` render without it. `PublicShell` is the layout route that mounts it, and the footer emits its own `<footer>` element, so it is the page's `contentinfo` landmark.
+`SiteShell` renders the `contentinfo` footer directly after the page column on `/` and `/faq`. It sits in document flow on `bg/canvas` with a 1 px `border/hairline` top edge. The horizontal gutter matches the landing hero frame.
 
-- **Ground and seam:** `--footer` is `paper/0` `#FFFFFF` in light, the same white as the page, and `ink/900` `#141414` in dark, a step up from the `#0A0A0A` page so the closing block still reads as its own surface. In light the seam is carried entirely by a 1px `--border` top hairline on the footer element (`border-t border-border`); in dark the hairline and the lift carry it together.
-- **Gutter:** Full width on the landing's gutter, 24px of horizontal padding below 720px, 48px at 720px and above, so the footer's brand lockup sits on the same vertical line as the wordmark in the header above it. No centred column, and nothing is pinned to the viewport edge.
-- **Layout:** One column below 720px, stacked in source order on a 40px gap, with 48px of block padding. At 720px and above, four columns, the brand column at `1.5fr`, the three link columns at `1fr` each, on a 32px gap with 64px of block padding.
-- **Brand column:** A link to `/` with `aria-label="Mortar home"` holding the 28px Mortar joinery mark and the "Mortar" wordmark in 16px Geist SemiBold, then the line "A Booking Is A Promise. The Signed SPA Is The Sale." in `Body/Default` `--muted-foreground`, capped at 40ch.
-- **Link columns:** Three groups, each a `<nav>` labelled by its title. The title is 14px Geist SemiBold in `--foreground`, Title Case: not an `Eyebrow`, because uppercase is reserved for that one style, and not a heading element, because an `<h2>` here would inject "Product", "Company" and "Code" into the FAQ's question outline. Links are `Body/Default` `--muted-foreground` on a 24px row, which is also the WCAG 2.5.8 target height, going `--foreground` on hover across `--motion-fast`; keyboard focus is carried by the standard ring. Every destination is real: there is no Changelog and no Status.
-  - Product: "Today" (`/chase`), "Bookings" (`/bookings`), "Forecast" (`/forecast`).
-  - Company: "FAQ" (`/faq`), "Dashboard" (`/app`), "Design" (Figma, new tab).
-  - Code: "GitHub" (GitHub, new tab).
-- **Bottom bar:** 48px below the columns, a second 1px `--border` hairline, then a 24px-padded row in `Body/Small` `--muted-foreground`: "© <year> Mortar" on the left and "Internal Tool · Simulated Data" on the right, the year taken from the system clock. The two stack to the left below 720px.
+- **Layout:** the brand spans the row above the three link columns on phones, with one column below 360 px. From 720 px, the brand and links share a four-column row.
+- **Brand:** the 28 px mark and `v2/Brand` wordmark link home, immediately followed by the current-year copyright and the tagline in `v2/Body/S` with `text/secondary`.
+- **Links:** `v2/Label/M` titles label the groups. Links use `v2/Body/S` with `text/secondary` and `text/primary` on hover or focus. Each row has a 24 px target.
+  - **Product** holds Chase List (`/chase`), Bookings (`/bookings`), Legal (`/legal`) and Forecast (`/forecast`).
+  - **Company** holds FAQ (`/faq`), Dashboard (`/app`) and Design (Figma, new tab).
+  - **Code** holds GitHub (new tab).
 
 ### Sign-In
 
-`/sign-in` is mounted completely bare without the public shell, top bar, sidebar, or footer.
+`/sign-in` opens directly on Choose A Desk. From 900 px, a two-pane canvas places the chooser in a column up to 440 px wide beside an inset `bg/shell` pane with `radius/xl` and `v2/Shadow/Shell`. Below 900 px the chooser is a single column up to 520 px wide, and the tower pane is hidden. At heights of 720 px or less, profile rows compact from 72 to 56 px.
 
-- **Responsive grid:** Below 900px, a single centered column (`max-width: 520px`). At 900px and above, a two-pane grid (`minmax(420px, 1fr) 1fr`): left form pane and right hero illustration pane.
-- **Left pane (form):**
-  - Back link: `← Mortar` linking to `/` in Label/Small `--muted-foreground`.
-  - Heading: "Sign In" in `Display/Page` (Geist SemiBold 24/32).
-  - Email field: Disabled text input (`type="email"`, placeholder `you@example.com`, background `--disabled`, cursor `not-allowed`).
-  - Password field: Disabled password input (placeholder `Your password`, background `--disabled`, cursor `not-allowed`).
-  - "Keep Me Signed In" checkbox: Checkbox component with 4px corner radius. Ticks visually on click, but persists no state.
-  - Dead button: "Sign In" (permanently disabled, 1px `--input` border, background transparent, text `--disabled-foreground`, cursor `not-allowed`).
-  - Profile picker: a "Sign In As" select listing the five demo profiles as name and role (Nurul Aina · Sales Admin, Farah Izzati · Sales Admin, Tan Mei Ling · Loan Admin, Arvind Raj · Legal Admin, Robert Khoo · Manager). A muted line under it names the access: "Access to your assigned cases only." or, for the Manager, "Access to all cases."
-  - Live button: "Sign In As Guest" (full width, 36px high, corner radius 6px, background `--primary`, text `--primary-foreground`). On click, stores the selected profile under `localStorage` key `mortar.profile` (its persona still under `mortar.persona`) and navigates immediately to that persona's home route.
-- **Right pane (hero plate):** Hidden below 900px. Displays a decorative SVG plate featuring Mortar's joinery mark in `--foreground` and `--muted-foreground` on a `--selected` ground.
-- **Sign out flow:** Sign Out in the profile menu navigates to `/sign-in` and clears nothing from `localStorage`. The profile persists so signing back in returns to the previous working desk.
+- **Header:** a 20 px Mortar mark and home link sit above Choose A Desk and “Demo profiles with sample data. No password needed.”
+- **Profiles:** a labelled Radix radio group lists Nurul Aina, Farah Izzati, Tan Mei Ling, Arvind Raj and Robert Khoo. Each surface card holds an avatar, name, role and a desk description. The stored profile is preselected. The selected card has `v2/Shadow/Raised` and an ink check. The scope line reads “Access to your assigned cases only.” or “Access to all cases.” for the Manager.
+- **Keyboard:** Tab reaches the home link, the radio group and Continue in order. Arrow keys move and select within the group. Enter submits. Each radio is named by its profile and role and described by its desk line.
+- **Continue:** the full-width Primary button reads Continue As {Name}. It saves the selected profile and opens Overview (`/chase`) for every role, where workspace requests use the signed demo session. The profile persists under `mortar.profile`, with the persona under `mortar.persona`.
+- **Tower:** the decorative pane is hidden from assistive technology. The hovered or selected profile highlights illustrative cells; a radio that takes focus is selected. Sales Admin lights owned units, Loan Admin bank cases, Legal Admin booked units and Manager Watch and At Risk units. The rest dim over `motion/base`.
+
+### FAQ
+
+`/faq` opens with Frequently Asked Questions in `v2/Display/Page` and “What Mortar is, who uses it and how to read it.” in `v2/Lead`. The centred column is up to 760 px wide, with 56 px of space above the title after the 64 px bar. The questions are `h2` elements in `v2/Title/Card`. Answers use `v2/Body/M` and `text/secondary`. One `bg/surface` card with `radius/lg`, `v2/Shadow/Card` and `border/hairline` dividers holds the full list.
 
 ## Acceptance
 
-A screen or component ships when all fifteen criteria hold across both light and dark modes:
+A screen or component ships when these criteria hold across both light and dark modes:
 
 1.  **No raw hex values:** No hex color value exists outside `globals.css`; components read semantic CSS tokens exclusively.
 2.  **Zero native controls:** No native `<select>`, `<input type="date">`, `<input type="file">`, `title` tooltips, browser dialogs, or default OS scrollbars appear anywhere.
@@ -915,15 +828,17 @@ A screen or component ships when all fifteen criteria hold across both light and
 4.  **Accessible contrast and focus:** All text meets or exceeds WCAG AA 4.5:1 contrast in both light and dark modes, including the Meta line over a hero image, except the white label on the Accent action (`#FFFFFF` on `#FD754D`, 2.68:1). Every interactive control displays the 2px focus ring with 2px offset on keyboard navigation.
 5.  **Tabular numerals:** All monetary figures and elapsed day counters are right-aligned in tables and rendered with tabular numerals.
 6.  **Single primary action:** A view offers one Primary action, not one Primary button. Where a list repeats that same action per row or card, every item renders it Primary; what never appears is a second, different Primary action on the same view, or a list that fills the first item and leaves the rest secondary.
-7.  **Fixed window:** Verified at 1440 x 900 and 1280 x 720: the window never scrolls, only the inside of the content shell does, and nothing scrolls sideways. Cleanly usable down to 1024px.
+7.  **Fixed App Window:** At 1440 x 900 and 1280 x 720, only the app's content shell scrolls. The app remains usable at 1024 px with no horizontal scroll.
 8.  **Dual-mode verification:** Every view is inspected and verified in both light mode and dark mode before completion.
-9.  **Landing leads with a viewport:** The landing's claim fills the first viewport, and the page continues below it: the chromatic panel, the three feature cards, then the footer at the document floor. The page is expected to scroll.
+9.  **Landing:** The claim, actions and chips fit the first viewport at 1440 x 900, 1280 x 720, 1024 x 600 and 390 x 844. At 390 px the first sentence fits one line. The desktop story scrubs in either direction and the mobile story stacks without horizontal overflow. The headline meets 7:1 contrast and the lead and chips meet 4.5:1 over both themed images.
 10. **Footer scope:** The footer appears on `/` and `/faq` only, as a static block at the end of the document. No desk, redirect, 404 or sign-in route renders it, and no layout reserves height for it.
-11. **Bare sign-in:** The sign-in route renders bare within the viewport, displaying no footer, no sidebar, and no top bar chrome.
+11. **Sign-In:** The five profiles are usable with Tab and arrow keys. Enter opens Overview for the selected profile. At 1024 x 600 the chooser fits in one viewport.
 12. **Title Case:** Headings, subheadings, lead lines under titles, empty-state text, card titles, button labels, form labels, menu items and footer text are Title Case, capitalising every word including short ones (A, And, To, The); acronyms (SPA, RM, FAQ) stay in capitals; data values, placeholders, aria-labels and full-sentence toasts or tooltips keep their own case. A lead line written as a complete sentence is the carve-out: it takes sentence case and a full stop, as [Text Case](#text-case) sets out.
 13. **Materials hold:** Cards are opaque `bg/surface` with `v2/Shadow/Card` and no outline or coloured edge strip. Only floating things are glass. Menus, dialogs and the Ask Mortar AI modal are opaque.
 14. **Plain language:** Every visible string, tooltip, toast and `aria-label` reads in the words a sales, loan or legal officer uses. No cache state, snapshot, seed, score, interval, model name or component name appears anywhere on screen, per [Plain Language](#plain-language).
-15. **Reduced motion:** Under `prefers-reduced-motion: reduce`, every move is a fade of 120 ms or less and no loop runs.
+15. **Reduced Motion:** The landing shows the final hero and stacked story on first paint and makes no GSAP request. Public anchor jumps are instant, the bar and chooser show final states, and app transitions follow the reduced-motion limits in [Motion Rules](#motion-rules).
+16. **FAQ:** All question headings remain in order within one card. The card and the footer fit both themes without horizontal scrolling.
+17. **Landing Bundle:** ScrollTrigger lives in one lazy build chunk and stays out of the entry chunk and HTML preloads. Only the landing with motion allowed requests it.
 
 ## Do And Do Not
 
@@ -936,36 +851,33 @@ A screen or component ships when all fifteen criteria hold across both light and
 - **Do** verify contrast against the 4.5:1 WCAG AA floor in both light and dark modes before committing.
 - **Do** route all user confirmation flows through restyled Dialog components.
 - **Do** put every Mortar AI suggestion in a Suggestion Card, and leave the change to a person.
-- **Do** keep the landing's sample ledger fixed, illustrative copy with its `sr-only` figcaption saying so; it is never wired to live data.
+- **Do** derive the landing's figures from the example tower map and keep the screen-reader captions that identify the tower and case as illustrative.
 
 ### Do Not
 
-- **Do not** use glass anywhere except the floating things listed in [Materials](#materials), and never on a menu, dialog or the Ask Mortar AI modal. No gradient in the app shell except the hero image scrim. The landing's chromatic panel is the one gradient on a public page and no desk may reference its tokens.
+- **Do not** use glass anywhere except the floating things listed in [Materials](#materials), and never on a menu, dialog or the Ask Mortar AI modal. Limit gradients to the documented hero image scrims.
 - **Do not** run a coloured strip, bar, rule or accent edge along any border of a card, stat card or panel. Urgency, risk and status are carried by the pill and its word.
-- **Do not** use coral for anything but the Accent button, the active nav icon and selected bars, or red for anything but danger and irreversible actions. Role colours stay on the Role Badge and the avatar tint.
+- **Do not** use coral for anything but the Accent button, the active nav icon, selected bars and the landing focus-unit ring, or red for anything but danger and irreversible actions. Role colours stay on the Role Badge, the avatar tint and the public pages' role dot.
 - **Do not** put software, statistics or data-pipeline vocabulary in a visible string, tooltip, toast or `aria-label`: cache states, snapshots, seeds, probabilities, scores, intervals, model names or component names. Industry terms (SPA, LO, RM, panel bank) stay, and so does Mortar AI, which is a named assistant the staff refer to; what goes is the machine state bolted to it.
 - **Do not** apply colored background washes or zebra striping to table rows.
-- **Do not** let the window scroll, or let the Overview bento scroll.
-- **Do not** animate anything but position, size, opacity and colour, count a figure up, or animate a scrim's blur radius in code.
+- **Do not** let the app window or Overview bento scroll.
+- **Do not** count a figure up or animate a scrim's blur radius. Keep animation within the properties in [Motion Rules](#motion-rules).
 - **Do not** add a per-row action button to a table. Actions live on the Selection Island.
 - **Do not** use emoji as icons, or import a secondary icon set beyond Lucide.
-- **Do not** load a fourth typeface family in the app, or style text outside the approved styles.
+- **Do not** load a third typeface family or style text outside the approved scale and landing display steps.
 - **Do not** invoke native `window.alert()`, `window.confirm()`, or `window.prompt()`.
 - **Do not** render native `<select>`, `<input type="date">`, or `<input type="file">` elements as visible controls. The Drop Zone's hidden input is the documented exception; see [Native Controls](#native-controls).
 - **Do not** place two different Primary actions on one view.
-- **Do not** add a call to action to the landing header, or any second link to the landing page. The hero's "Open Mortar" is the page's only Primary and its only link.
+- **Do not** intercept native landing scroll or make the story depend on animation for its content.
 - **Do not** reintroduce video, autoplay or a looping background to any surface in the product. The Building view renders on demand and moves only on input.
 - **Do not** mount the footer outside `/` and `/faq`, or make any layout reserve height for it.
 
 ## See Also
 
 - [Mortar Design System In Figma](https://www.figma.com/design/CTy3FDK15W2QLQmB3h5f1I/Mortar-Design-System?node-id=139-5): the public Figma file. Source of truth for token names, component variants, and layout specifications. Website v2 holds the approved app screens.
-- [ADR 0031](/docs/decisions/0031-v2-soft-ledger-design-system.md): why the app shell moved to Soft Ledger.
+- [ADR 0031](/docs/decisions/0031-v2-soft-ledger-design-system.md) covers the Soft Ledger app shell.
+- [ADR 0036](/docs/decisions/0036-public-pages-gsap-scroll-story.md) covers the public pages and landing motion.
 - [Design Research Index](/docs/research/design/README.md): index of design sources and foundational studies.
-- [Perch Landing Research](/docs/research/perch/landing.md): study of Perch's landing surface and its responsive breakpoints. Mortar's landing no longer copies Perch's background layer.
-- [Perch Footer And Chrome Research](/docs/research/perch/footer.md): historical record only. It documents the fixed reveal footer and its keyboard focus handling, both of which Mortar has since dropped for a static footer.
-- [Perch Sign-In Research](/docs/research/perch/auth.md): two-pane layout, guest sign-in flow, and simulated authentication.
-- [Landing Video Pipeline](/docs/research/design/video/video-pipeline.md): historical record only. The landing no longer ships a hero film; this page keeps the Gemini generation, watermark removal and encoding procedure for the superseded clip.
 - [House Markdown Style Guide](/docs/agents/markdown-style.md): rules for ATX headings, line limits, and table formatting.
 - [Mortar Project Guidelines](/AGENTS.md): engineering conventions and Bun workspace scripts.
 - [Mortar Agent Notes](/docs/agents/notes.md): developer architecture and agent implementation notes.

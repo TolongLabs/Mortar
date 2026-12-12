@@ -1,91 +1,64 @@
-/**
- * Public site shell: the chrome around `/` and `/faq`: a fixed top bar whose
- * glass surface fades in on scroll, over the opaque page column that folds up
- * off the fixed footer. The fold-over is recovered from the pre-palette
- * SiteShell (Perch's chrome/Shell.tsx); the app routes, `/sign-in` and the 404
- * never mount it.
- *
- * Three behaviours live here because the fixed layers need them:
- *
- * - The bar starts transparent: background and hairline at opacity 0. A 1px
- *   sentinel at the document top reports to an IntersectionObserver, and the
- *   `site-bar--solid` class fades both in together; CSS owns the transition so
- *   reduced motion collapses it to an instant swap. Without observer support
- *   the bar is born solid rather than invisible.
- * - The drawer is auto-height: a ResizeObserver measures the footer and writes
- *   `--footer-h` on the shell, and the page column reserves exactly that as
- *   bottom margin. The CSS declares fallback heights so the layout is near-
- *   right before the first measurement and when ResizeObserver is absent.
- * - The fixed footer is always "in view" to the browser, so a keyboard-focused
- *   footer link would paint its ring under the page column; the focusin
- *   listener jumps to the document floor instead (WCAG 2.4.11).
- */
-
 import { useEffect, useRef } from 'react'
 import { Link, Outlet } from 'react-router-dom'
 import { MortarMark } from '@/components/brand/MortarMark'
 import { Button } from '@/components/ui/button'
 import { AppFooter } from './AppFooter'
-import './SiteShell.css'
 
-/** Renders the public bar, the matched route's page column and the reveal footer. */
+/** Wraps the landing and FAQ with the fixed site bar and a footer in document flow. */
 export function SiteShell() {
-  const root = useRef<HTMLDivElement>(null)
   const bar = useRef<HTMLElement>(null)
-  const foot = useRef<HTMLElement>(null)
+  const sentinel = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    const el = bar.current
-    const sentinel = document.getElementById('site-sentinel')
-    if (!el || !sentinel || !('IntersectionObserver' in window)) {
-      el?.classList.add('site-bar--solid')
+    const header = bar.current
+    const marker = sentinel.current
+    if (!header || !marker) return
+    if (!('IntersectionObserver' in window)) {
+      header.setAttribute('data-glass', '')
       return
     }
+
     const observer = new IntersectionObserver(([entry]) => {
-      el.classList.toggle('site-bar--solid', !entry.isIntersecting)
+      header.toggleAttribute('data-glass', !entry.isIntersecting)
     })
-    observer.observe(sentinel)
+    observer.observe(marker)
     return () => observer.disconnect()
-  }, [])
-
-  useEffect(() => {
-    const el = foot.current
-    const host = root.current
-    if (!el || !host || !('ResizeObserver' in window)) return
-    const measure = () => host.style.setProperty('--footer-h', `${el.offsetHeight}px`)
-    const observer = new ResizeObserver(measure)
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [])
-
-  useEffect(() => {
-    const el = foot.current
-    if (!el) return
-    const reveal = () => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })
-    el.addEventListener('focusin', reveal)
-    return () => el.removeEventListener('focusin', reveal)
   }, [])
 
   return (
-    <div className="site" ref={root}>
-      <header ref={bar} className="site-bar">
-        <div className="site-bar-in">
-          <Link to="/" aria-label="Mortar home" className="site-brand">
-            <MortarMark size={24} className="text-foreground" />
-            <span className="site-wordmark">Mortar</span>
-          </Link>
-          <nav className="site-nav" aria-label="Site">
-            <Button asChild variant="secondary" size="sm">
-              <Link to="/sign-in">Open Mortar</Link>
-            </Button>
-          </nav>
-        </div>
+    <div className="bg-v2-canvas font-v2-sans text-v2-text">
+      <header
+        ref={bar}
+        className="group fixed inset-x-0 top-0 z-40 flex h-16 items-center justify-between px-2 sm:px-4"
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 -z-10 border-b border-v2-glass-edge bg-v2-canvas opacity-0 shadow-v2-glass backdrop-blur-[24px] group-data-[glass]:opacity-100 supports-[backdrop-filter:blur(1px)]:bg-v2-glass-float motion-safe:transition-opacity motion-safe:duration-[var(--motion-base)] motion-safe:ease-v2-out motion-reduce:transition-none!"
+        />
+        <Link
+          to="/"
+          aria-label="Mortar home"
+          className="inline-flex items-center gap-2 text-[17px] leading-[22px] font-bold tracking-[-0.01em] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
+        >
+          <MortarMark size={24} />
+          Mortar
+        </Link>
+        <nav aria-label="Site">
+          <Button asChild variant="secondary" size="sm">
+            <Link to="/sign-in">Open Mortar</Link>
+          </Button>
+        </nav>
       </header>
-      <div className="site-page">
-        <div id="site-sentinel" aria-hidden="true" className="site-sentinel" />
+      <div className="relative flow-root">
+        <div
+          id="site-sentinel"
+          ref={sentinel}
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0 left-0 size-px"
+        />
         <Outlet />
       </div>
-      <footer ref={foot} className="site-foot">
+      <footer className="border-t border-v2-hairline bg-v2-canvas">
         <AppFooter />
       </footer>
     </div>

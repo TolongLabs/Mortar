@@ -47,8 +47,8 @@ Any server holding real data must set `MORTAR_DEMO_RESET=off` (or `false`, `0`, 
 
 ## Resetting the live demo before a presentation
 
-1. Open `/sign-in` on the live demo, pick **Robert Khoo · Manager**, and click **Sign In As Guest**.
-2. Open **Settings** (`/settings`).
+1. Open `/sign-in` on the live demo, pick **Robert Khoo** on **Choose A Desk** and select **Continue As Robert Khoo**. Every profile opens **Overview** (`/chase`).
+2. Open **Settings** (`/settings`) under **More** in the profile menu.
 3. In the **Demo Data** card, click **Delete Demo Data** and confirm in the dialog. Wait for **Demo Data Deleted.** and the record counts to clear.
 4. Click **Add Demo Data** and wait for **Demo Data Added.** and the counts to repopulate (148 bookings, plus applications, events, messages, playbooks, and Mortar AI answers).
 

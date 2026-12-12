@@ -65,7 +65,7 @@ export function SignInPage() {
         <ul className="flex flex-wrap justify-center gap-4 text-xs font-medium">
           {legend.map(([label, color]) => (
             <li key={label} className="flex items-center gap-1">
-              <span className={`size-3 rounded-sm ${color}`} />
+              <span className={`size-3 rounded-v2-xs ${color}`} />
               {label}
             </li>
           ))}
