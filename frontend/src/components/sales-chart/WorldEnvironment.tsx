@@ -10,16 +10,19 @@ type WorldProps = { colors: SceneColors; site: SiteModel }
 const GROUND_SIZE = 12000
 const TILE_SIZE = 12
 
+/** Full detail off on the phone tier and on software renderers, where the HDRI and textures cost too much. */
+export function supportsDetail(renderer: THREE.WebGLRenderer) {
+  if (detectTier() === 'phone') return false
+  const context = renderer.getContext?.()
+  if (!context) return false
+  const info = context.getExtension('WEBGL_debug_renderer_info')
+  const name = context.getParameter(info?.UNMASKED_RENDERER_WEBGL ?? context.RENDERER)
+  return !/swiftshader|llvmpipe|softpipe|software rasterizer/i.test(name)
+}
+
 export function useWorldDetail() {
   const renderer = useThree((state) => state.gl)
-  const [detailed] = useState(() => {
-    if (detectTier() === 'phone') return false
-    const context = renderer.getContext?.()
-    if (!context) return false
-    const info = context.getExtension('WEBGL_debug_renderer_info')
-    const name = context.getParameter(info?.UNMASKED_RENDERER_WEBGL ?? context.RENDERER)
-    return !/swiftshader|llvmpipe|softpipe|software rasterizer/i.test(name)
-  })
+  const [detailed] = useState(() => supportsDetail(renderer))
   return detailed
 }
 

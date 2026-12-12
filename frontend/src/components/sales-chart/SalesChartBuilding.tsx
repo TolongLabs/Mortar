@@ -31,6 +31,7 @@ import { cn } from '@/lib/utils'
 import { modelKey, towerModel, type Box, type TowerModel, type Vec3 } from './towerModel'
 import { sceneColors, type SceneColors } from './sceneColors'
 import { useWorldDetail, WorldEnvironment } from './WorldEnvironment'
+import { BuildingMaterial, BuildingMaterials } from './materials'
 import { siteModel, type SiteMaterial, type SiteModel } from './siteModel'
 import { Segmented, ViewControls } from './ViewControls'
 import { clampToBounds } from './panClamp'
@@ -390,8 +391,7 @@ function UnitMesh({
   onHoverIndex?: (index: number | null) => void
   onPick?: (index: number) => void
 }) {
-  const mesh = useRef<THREE.InstancedMesh>(null)
-  const material = useRef<THREE.MeshLambertMaterial>(null)
+  const mesh = useRef<THREE.InstancedMesh<THREE.BoxGeometry, THREE.Material>>(null)
   const invalidate = useThree((s) => s.invalidate)
   const boxes = useMemo(
     () =>
@@ -418,7 +418,7 @@ function UnitMesh({
     })
     if (m.instanceColor) m.instanceColor.needsUpdate = true
     // The first instance colours change the shader the material needs.
-    if (!hadColors && material.current) material.current.needsUpdate = true
+    if (!hadColors) m.material.needsUpdate = true
     invalidate()
   }, [indices, units, colors, ghost, invalidate])
 
@@ -456,8 +456,8 @@ function UnitMesh({
           : undefined
       }
     >
-      <meshLambertMaterial
-        ref={material}
+      <BuildingMaterial
+        surface="unit"
         // In the see-through pass with the ghosts, so its later render order draws it over them.
         transparent={ghost || onTop}
         opacity={ghost ? GHOST_OPACITY : 1}
@@ -496,9 +496,11 @@ function Structure({
       raycast={() => null}
     >
       {/* Keyed by mode: three bakes opacity into the shader and never recompiles it when only transparent changes. */}
-      <meshLambertMaterial
+      <BuildingMaterial
+        surface="structure"
         key={ghost ? 'glass' : 'solid'}
         color={colors.structure}
+        glassTint={ghost ? colors.available : undefined}
         transparent={ghost}
         opacity={ghost ? STRUCTURE_GHOST_OPACITY : 1}
         depthWrite={!ghost}
@@ -855,7 +857,17 @@ const SITE_COLOR: Record<SiteMaterial, keyof SceneColors> = {
 }
 
 /** One instanced mesh of `geometry` per group of boxes; it takes no clicks. */
-function ShapeMesh({ geometry, boxes, color }: { geometry: THREE.BufferGeometry; boxes: Box[]; color: string }) {
+function ShapeMesh({
+  geometry,
+  boxes,
+  color,
+  surface
+}: {
+  geometry: THREE.BufferGeometry
+  boxes: Box[]
+  color: string
+  surface?: SiteMaterial
+}) {
   const mesh = useRef<THREE.InstancedMesh>(null)
   const invalidate = useThree((st) => st.invalidate)
   useLayoutEffect(() => {
@@ -873,7 +885,7 @@ function ShapeMesh({ geometry, boxes, color }: { geometry: THREE.BufferGeometry;
       receiveShadow
       raycast={() => null}
     >
-      <meshLambertMaterial color={color} />
+      {surface ? <BuildingMaterial surface={surface} color={color} /> : <meshLambertMaterial color={color} />}
     </instancedMesh>
   )
 }
@@ -925,7 +937,13 @@ function Site({ site, colors, cube }: { site: SiteModel; colors: SceneColors; cu
   return (
     <>
       {groups.map(([material, boxes]) => (
-        <ShapeMesh key={material} geometry={cube} boxes={boxes} color={colors[SITE_COLOR[material]]} />
+        <ShapeMesh
+          key={material}
+          geometry={cube}
+          boxes={boxes}
+          surface={material}
+          color={colors[SITE_COLOR[material]]}
+        />
       ))}
       <Trees trees={site.trees} colors={colors} />
     </>
@@ -1045,14 +1063,14 @@ function Scene({
   }, [get, interior, hoverIndex])
 
   return (
-    <>
+    <BuildingMaterials>
       <Lights bounds={site.bounds} colors={colors} detailed={detailed} />
       <WorldEnvironment colors={colors} site={site} detailed={detailed} />
       <Site site={site} colors={colors} cube={cube} />
 
       <mesh position={model.podium.center} receiveShadow raycast={() => null}>
         <boxGeometry args={model.podium.size} />
-        <meshLambertMaterial color={colors.podium} />
+        <BuildingMaterial surface="podium" color={colors.podium} />
       </mesh>
 
       <Structure model={model} colors={colors} ghost={filtering} cube={cube} />
@@ -1161,7 +1179,7 @@ function Scene({
         onFramed={onFramed}
         onCameraChange={clearHover}
       />
-    </>
+    </BuildingMaterials>
   )
 }
 
