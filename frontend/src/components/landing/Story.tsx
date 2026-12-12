@@ -21,7 +21,7 @@ const legend = [
 function ActPhoto({ index }: { index: number }) {
   const image = actImages[index]
   return (
-    <div data-act-photo className="overflow-clip rounded-v2-lg">
+    <div data-act-photo className="relative overflow-clip rounded-v2-lg min-[900px]:self-stretch">
       <picture>
         <source
           type="image/avif"
@@ -44,7 +44,7 @@ function ActPhoto({ index }: { index: number }) {
           loading="lazy"
           decoding="async"
           alt=""
-          className="aspect-square w-full object-cover"
+          className="aspect-square w-full object-cover min-[900px]:absolute min-[900px]:inset-0 min-[900px]:size-full"
         />
       </picture>
     </div>
@@ -73,9 +73,16 @@ function TowerFigure() {
 function ActHeading({ index }: { index: number }) {
   const [title, line] = acts[index]
   return (
-    <div className="max-w-sm space-y-2">
-      <span className="text-[15px] leading-5 font-light">0{index + 1}</span>
-      <h3 className="text-[17px] leading-6 font-medium">{title}</h3>
+    <div className="w-full max-w-sm space-y-2">
+      <div className="flex items-center gap-3">
+        <h3 className="text-[17px] leading-6 font-medium tracking-[-0.01em]">{title}</h3>
+        <span className="ml-auto flex items-center gap-1 text-xs tabular-nums" aria-hidden="true">
+          0{index + 1}
+          {acts.map(([step], position) => (
+            <span key={step} className={`h-0.5 w-4 ${position === index ? 'bg-v2-primary' : 'bg-v2-strong'}`} />
+          ))}
+        </span>
+      </div>
       <p className="v2-body text-v2-text-secondary">{line}</p>
     </div>
   )
@@ -83,34 +90,12 @@ function ActHeading({ index }: { index: number }) {
 
 function ActVisual({ index }: { index: number }) {
   if (index === 0) return <TowerFigure />
-  if (index === 1)
-    return (
-      <div className="grid justify-items-center gap-4">
-        <svg
-          data-leader
-          aria-hidden="true"
-          viewBox="0 0 100 12"
-          preserveAspectRatio="none"
-          className="h-12 w-full max-w-sm stroke-v2-text"
-          fill="none"
-        >
-          <path pathLength="1" d="M4 10 H50 V2 H96" strokeWidth="0.6" />
-        </svg>
-        <StoryCaseCard />
-      </div>
-    )
+  if (index === 1) return <StoryCaseCard />
   return (
-    <div className="grid justify-items-center gap-8">
+    <div className="grid justify-items-center gap-4">
       <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-medium">
         <span className="font-v2-mono text-[13px] leading-[18px]">A-12-03</span>
-        <span className="relative">
-          <span data-case-status-from>
-            <StatusPill tone="info">With Bank</StatusPill>
-          </span>
-          <span data-case-status-to aria-hidden="true" className="absolute inset-0 opacity-0">
-            <StatusPill tone="signed">SPA Signed</StatusPill>
-          </span>
-        </span>
+        <StatusPill tone="signed">SPA Signed</StatusPill>
       </div>
       <Tower size="panel" />
       <StageTrack />
@@ -120,25 +105,27 @@ function ActVisual({ index }: { index: number }) {
 
 export function Story() {
   return (
-    <section id="story" data-story className="mx-4 scroll-mt-16 pt-16">
-      <h2 data-split="lines" className="mx-auto mb-8 max-w-3xl text-[34px] leading-10 tracking-tight">
-        From Booked To Signed
-      </h2>
-      <div data-story-panels className="mx-auto max-w-6xl space-y-4">
-        {acts.map(([title], index) => (
-          <article
-            key={title}
-            data-act={index + 1}
-            data-story-panel
-            className="grid min-h-[calc(100dvh-2rem)] grid-cols-1 items-center gap-8 rounded-v2-xl bg-v2-shell px-4 py-10 shadow-v2-shell lg:grid-cols-2 lg:px-10"
-          >
-            <div className="grid justify-items-center gap-8">
-              <ActHeading index={index} />
-              <ActVisual index={index} />
-            </div>
-            <ActPhoto index={index} />
-          </article>
-        ))}
+    <section id="story" data-story className="scroll-mt-20 py-16 lg:py-24">
+      <div data-story-room className="mx-auto w-[min(100%_-_2*clamp(20px,4vw,48px),1240px)]">
+        <div data-story-stage>
+          <h2 className="mb-6">From Booked To Signed</h2>
+          <div data-story-panels className="grid grid-cols-1 gap-4">
+            {acts.map(([title], index) => (
+              <article
+                key={title}
+                data-act={index + 1}
+                data-story-panel
+                className="grid grid-cols-1 items-center gap-6 rounded-v2-lg bg-v2-shell p-4 shadow-v2-card sm:p-6 min-[900px]:grid-cols-2"
+              >
+                <div className="grid grid-cols-1 justify-items-center gap-4">
+                  <ActHeading index={index} />
+                  <ActVisual index={index} />
+                </div>
+                <ActPhoto index={index} />
+              </article>
+            ))}
+          </div>
+        </div>
       </div>
     </section>
   )

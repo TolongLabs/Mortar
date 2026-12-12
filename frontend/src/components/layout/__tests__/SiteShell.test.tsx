@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { SiteShell } from '../SiteShell'
 
 const FIGMA_URL =
@@ -35,6 +35,42 @@ describe('SiteShell', () => {
     expect(within(bar).getByRole('link', { name: 'Open Mortar' }).getAttribute('href')).toBe('/sign-in')
     // The FAQ stays reachable from the footer and the questions section.
     expect(within(bar).queryByRole('link', { name: 'FAQ' })).toBeNull()
+  })
+
+  it.each(['/', '/faq'])('frosts the bar once the page scrolls past 24 px on %s', (route) => {
+    vi.useFakeTimers()
+    try {
+      vi.stubGlobal('innerHeight', 1000)
+      vi.stubGlobal('scrollY', 0)
+      renderAt(route)
+      const bar = screen.getByRole('banner')
+      const glass = () => bar.hasAttribute('data-glass')
+      const scroll = (offset: number) => {
+        vi.stubGlobal('scrollY', offset)
+        window.dispatchEvent(new Event('scroll'))
+        vi.advanceTimersToNextFrame()
+      }
+
+      expect(glass()).toBe(false)
+      scroll(10)
+      expect(glass()).toBe(false)
+      scroll(24)
+      expect(glass()).toBe(false)
+      scroll(25)
+      expect(glass()).toBe(true)
+      scroll(600)
+      expect(glass()).toBe(true)
+      scroll(3000)
+      expect(glass()).toBe(true)
+      scroll(24)
+      expect(glass()).toBe(false)
+      scroll(-20)
+      expect(glass()).toBe(false)
+      expect(bar.style.getPropertyValue('--bar-p')).toBe('')
+    } finally {
+      vi.useRealTimers()
+      vi.unstubAllGlobals()
+    }
   })
 
   it('keeps the footer to labelled columns of real destinations', () => {

@@ -37,7 +37,7 @@ export const itemIn = {
   clearProps: 'transform,opacity'
 }
 
-export const towerCard = 'inset(16% 8% 16% 60% round 40px)'
+export const towerCard = 'inset(16% 8% 16% 60% round 28px)'
 
 export function openMask(radius: number) {
   return {
