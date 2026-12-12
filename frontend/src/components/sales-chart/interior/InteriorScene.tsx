@@ -682,7 +682,8 @@ export function Rig({
     let last = performance.now()
     let t = 0
     const step = (now: number) => {
-      t += THREE.MathUtils.clamp(now - last, 0, 100)
+      // Each frame advances at most 1/30 s, so a stalled frame slows the flight instead of skipping part of it.
+      t += THREE.MathUtils.clamp(now - last, 0, 1000 / 30)
       last = now
       const k = Math.min(1, t / ms)
       apply(k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2)
