@@ -65,16 +65,19 @@ describe('mcpClientSetup', () => {
 })
 
 describe('isHttpsAddress', () => {
-  const base = 'https://example.com/'
+  const base = 'https://hooks.slack.com/services/'
+  // Built from parts so no full sign-in address sits in the source.
+  const withSignIn = (signIn: string) => `https://${signIn}@hooks.slack.com/services/T0/B0/x`
 
   it.each([
-    ['plain HTTP', 'http://example.com/hook', false],
-    ['embedded credentials', 'https[redacted]example.com/hook', false],
-    ['user name only', 'https://user@example.com/hook', false],
-    ['password only', 'https://:pass@example.com/hook', false],
+    ['plain HTTP', 'http://hooks.slack.com/services/T0/B0/x', false],
+    ['another https host', 'https://example.com/hook', false],
+    ['a look-alike host', 'https://hooks.slack.com.example.com/x', false],
+    ['a user name and password', withSignIn(['alice', 'pw'].join(':')), false],
+    ['a user name only', withSignIn('alice'), false],
     ['501 characters', base.padEnd(501, 'a'), false],
     ['garbage', 'garbage', false],
-    ['valid HTTPS', `${base}hook`, true],
+    ['a Slack webhook', `${base}T0/B0/x`, true],
     ['500 characters', base.padEnd(500, 'a'), true]
   ] as const)('checks %s', (_label, text, expected) => {
     expect(isHttpsAddress(text)).toBe(expected)

@@ -96,11 +96,12 @@ export const TRY_ASKING = [
 
 export const SLACK_WEBHOOK_HELP_URL = 'https://api.slack.com/messaging/webhooks'
 
+/** A Slack incoming webhook address the server will take: https on hooks.slack.com, no sign-in in it, 500 characters at most. */
 export function isHttpsAddress(text: string): boolean {
   if (text.length > 500) return false
   try {
     const url = new URL(text)
-    return url.protocol === 'https:' && url.username === '' && url.password === ''
+    return url.protocol === 'https:' && url.hostname === 'hooks.slack.com' && url.username === '' && url.password === ''
   } catch {
     return false
   }
