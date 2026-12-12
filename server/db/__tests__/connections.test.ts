@@ -26,6 +26,21 @@ describe.skipIf(!TEST_DATABASE_URL)('connection store integration', () => {
     }
   })
 
+  test('widens the old kind constraint once and leaves it in place on subsequent boots', async () => {
+    await sql`alter table connections drop constraint connections_kind_check`
+    await sql`alter table connections add constraint connections_kind_check check (kind in ('channel', 'mcp'))`
+    const constraint = async () =>
+      (
+        await sql`select oid, pg_get_constraintdef(oid) as definition from pg_constraint
+      where conname = 'connections_kind_check' and conrelid = 'connections'::regclass`
+      )[0]
+    await applySchema(sql)
+    const upgraded = await constraint()
+    expect(upgraded.definition).toContain('slack')
+    await applySchema(sql)
+    expect((await constraint()).oid).toBe(upgraded.oid)
+  })
+
   test('upserts and clears connections with audit events, and keeps them across demo deletion', async () => {
     const store = createDatabase(sql).connections!
     expect(await store.get('channel')).toBeNull()
@@ -54,12 +69,24 @@ describe.skipIf(!TEST_DATABASE_URL)('connection store integration', () => {
     expect(replaced.row).toMatchObject(replacement)
     expect(await store.get('mcp')).toEqual(replaced.row)
 
+    const slack = {
+      secret: JSON.stringify({ signingSecret: 'a'.repeat(32), botToken: 'xoxb-test-token-ab12' }),
+      hint: 'ab12',
+      profileId: 'legal-admin',
+      updatedBy: 'manager'
+    }
+    const connected = await store.put('slack', slack)
+    expect(connected.action).toBe('saved')
+    expect(connected.row).toMatchObject(slack)
     await deleteDemoData(sql)
+    expect(await store.get('slack')).toEqual(connected.row)
     expect(await store.get('channel')).toEqual(saved.row)
     expect(await store.get('mcp')).toEqual(replaced.row)
 
     await store.clear('channel', 'manager')
     await store.clear('mcp', 'manager')
+    await store.clear('slack', 'manager')
+    expect(await store.get('slack')).toBeNull()
     expect(await store.get('channel')).toBeNull()
     expect(await store.get('mcp')).toBeNull()
     const events = await sql`select * from connection_events order by id`
@@ -73,8 +100,10 @@ describe.skipIf(!TEST_DATABASE_URL)('connection store integration', () => {
       { kind: 'channel', action: 'saved', profile_id: 'manager' },
       { kind: 'mcp', action: 'key_created', profile_id: 'manager' },
       { kind: 'mcp', action: 'key_replaced', profile_id: 'manager' },
+      { kind: 'slack', action: 'saved', profile_id: 'manager' },
       { kind: 'channel', action: 'turned_off', profile_id: 'manager' },
-      { kind: 'mcp', action: 'turned_off', profile_id: 'manager' }
+      { kind: 'mcp', action: 'turned_off', profile_id: 'manager' },
+      { kind: 'slack', action: 'turned_off', profile_id: 'manager' }
     ])
   })
 })

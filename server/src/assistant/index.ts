@@ -236,7 +236,18 @@ export function createAssistant(options: AssistantOptions) {
     })
     return new Response(stream, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' } })
   }
-  return handleAssistant
+  async function answerAs(
+    profile: StaffProfile,
+    question: string,
+    key: string
+  ): Promise<{ answer: string } | { busy: true } | { unavailable: true }> {
+    const parsed = readAssistantRequest({ question, persona: profile.persona })
+    if (parsed instanceof Response || !target) return { unavailable: true }
+    if (limiter.check(key)) return { busy: true }
+    const { answer } = await ask(parsed, target, undefined, undefined, profile)
+    return { answer }
+  }
+  return Object.assign(handleAssistant, { answerAs })
 }
 
 function toolLabel(name: string): string | null {

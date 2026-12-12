@@ -1,7 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { fetchConnections } from './api'
 
-export { createMcpKey, fetchConnections, saveChannel, testChannel, testMcp, turnOffChannel, turnOffMcp } from './api'
+export {
+  createMcpKey,
+  fetchConnections,
+  saveChannel,
+  saveSlack,
+  testChannel,
+  testMcp,
+  testSlack,
+  turnOffChannel,
+  turnOffMcp,
+  turnOffSlack
+} from './api'
 
 export interface ChannelState {
   status: 'off' | 'on' | 'needs_attention'
@@ -19,9 +30,19 @@ export interface McpState {
   updatedAt: string | null
 }
 
+export interface SlackState {
+  status: 'off' | 'on'
+  source: 'env' | 'settings' | null
+  profileId: string | null
+  tokenHint: string | null
+  updatedAt: string | null
+  requestUrl: string
+}
+
 export interface Connections {
   channel: ChannelState
   mcp: McpState
+  slack: SlackState
 }
 
 export function useConnections() {
@@ -37,7 +58,18 @@ export function useConnections() {
     const version = ++tracker.version
     setState((current) => ({ ...current, loading: true, error: null }))
     try {
-      const data = await fetchConnections()
+      const fetched = await fetchConnections()
+      const data: Connections = {
+        ...fetched,
+        slack: fetched.slack ?? {
+          status: 'off',
+          source: null,
+          profileId: null,
+          tokenHint: null,
+          updatedAt: null,
+          requestUrl: `${window.location.origin}/api/slack/events`
+        }
+      }
       if (version === tracker.version) setState({ data, loading: false, error: null })
     } catch (error) {
       if (version === tracker.version) {
