@@ -103,6 +103,7 @@
           .tapzones { position: fixed; inset: 0; display: flex; z-index: 2147482000; pointer-events: none; }
           .tapzone { flex: 1; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
           @media (hover: hover) and (pointer: fine) { .tapzones { display: none; } }
+          :host([data-notes]) .tapzones { display: none; }
           .overlay { position: fixed; left: 50%; bottom: 22px; transform: translate(-50%, 6px); display: flex; align-items: center; gap: 4px; padding: 4px; background: #1B1A1F; color: #fff; border-radius: 999px; font: 500 12px/1 Inter, ui-sans-serif, system-ui, sans-serif; font-feature-settings: "tnum" 1; letter-spacing: 0.02em; opacity: 0; pointer-events: none; transition: opacity 220ms ease, transform 220ms ease; z-index: 2147483000; user-select: none; box-shadow: 0 0 0 1px #2E2D33; }
           .overlay[data-visible] { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
           .btn { appearance: none; background: transparent; border: 0; margin: 0; padding: 0; color: rgba(255,255,255,0.72); font: inherit; cursor: default; display: inline-flex; align-items: center; justify-content: center; height: 28px; min-width: 28px; border-radius: 999px; }
