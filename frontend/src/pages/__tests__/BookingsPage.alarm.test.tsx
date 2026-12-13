@@ -28,8 +28,8 @@ vi.mock('@mortar/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@mortar/core')>()
   return {
     ...actual,
-    summarizeCases: vi.fn((...args: Parameters<typeof actual.summarizeCases>) =>
-      coreMocks.overrideCases ?? actual.summarizeCases(...args)
+    summarizeCases: vi.fn(
+      (...args: Parameters<typeof actual.summarizeCases>) => coreMocks.overrideCases ?? actual.summarizeCases(...args)
     )
   }
 })
