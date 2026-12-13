@@ -5,6 +5,8 @@
  */
 import {
   Component,
+  createContext,
+  useContext,
   Suspense,
   useCallback,
   useEffect,
@@ -28,10 +30,13 @@ import { BUILDING_OVERLAY_GLASS } from '@/components/sales-chart/ViewControls'
 import { cn } from '@/lib/utils'
 import { useRefreshShadows } from '../WorldEnvironment'
 import { useBuildingProbe } from '../materials'
+import type { SceneColors } from '../sceneColors'
+import { CeilingLights, WallTrim } from './Fittings'
 import type { Tier } from './tier'
 import type { TowerCam } from './types'
 import {
   entryViewpoint,
+  floorRepeatMm,
   planCentre,
   roomShape,
   tiledBox,
@@ -75,6 +80,7 @@ export interface UnitInteriorProps {
   mode: 'bare' | 'renovated'
   tier: Tier
   roomLight?: { sky: string; ground: string }
+  detailColors?: SceneColors
   onReady?: () => void
   /** Called when the fly-in has finished and the camera has landed inside the unit. */
   onEntered?: () => void
@@ -92,6 +98,7 @@ export interface UnitInteriorProps {
 /** Vertical field of view that keeps about 94 degrees across, wider on a tall phone screen, capped at 80. */
 const fovInside = (aspect: number) =>
   Math.min(80, Math.max(50, (2 * Math.atan(Math.tan((47 * Math.PI) / 180) / aspect) * 180) / Math.PI))
+const DetailColors = createContext<SceneColors | undefined>(undefined)
 const FADE = 0.06
 /** The tower's slab top sits at the floor line; the interior stands this far (mm) above it so the two never z-fight. */
 const SLAB_LIFT = 25
@@ -301,6 +308,7 @@ function WallMesh({
   tier: Tier
   sky: THREE.Texture
 }) {
+  const colors = useContext(DetailColors)
   const len = wallLength(wall)
   const t = wall.thickness
   const geo = useMemo(() => {
@@ -376,6 +384,7 @@ function WallMesh({
   const shadows = tier === 'desktop'
   return (
     <group ref={group} position={[mid.x, 0, -mid.y]} rotation-y={Math.atan2(dy, dx)}>
+      {colors && <WallTrim wall={wall} material={mat} colors={colors} />}
       {geo.solid.map(({ p, g }, i) => (
         <mesh
           key={i}
@@ -410,17 +419,29 @@ function WallMesh({
   )
 }
 
-function Floors({ plan, tex, tile, tier }: { plan: PlanJson; tex: Tex | null; tile: number; tier: Tier }) {
+function Floors({
+  plan,
+  tex,
+  tile,
+  wetTile = tile,
+  tier
+}: {
+  plan: PlanJson
+  tex: Tex | null
+  tile: number
+  wetTile?: number
+  tier: Tier
+}) {
   const env = useBuildingProbe()
   const parts = useMemo(
     () =>
       plan.rooms.map((r) => ({
-        g: roomShape(r, tile),
+        g: roomShape(r, WET.has(r.type) ? wetTile : tile),
         m: WET.has(r.type)
           ? finishMat(FLAT.wet, 0.7, env, tex?.wet, tex?.wetN, 0.3)
           : finishMat(FLAT.floor, 0.9, env, tex?.floor, tex?.floorN, 0.3)
       })),
-    [plan, tex, tile, env]
+    [plan, tex, tile, wetTile, env]
   )
   // Seen from below only (back faces), so the dollhouse view from above stays open.
   const ceiling = useMemo(
@@ -468,6 +489,7 @@ function Textured({
   prefix: string
   sky: THREE.Texture
 }) {
+  const detailed = useContext(DetailColors)
   const url = (f: string) => `/interior/${prefix}${f}`
   const urls = {
     floor: url(finish.floor),
@@ -501,7 +523,13 @@ function Textured({
   })
   return (
     <>
-      <Floors plan={plan} tex={tex} tile={finish.tileMm} tier={tier} />
+      <Floors
+        plan={plan}
+        tex={tex}
+        tile={detailed ? floorRepeatMm(finish.floor, finish.tileMm) : finish.tileMm}
+        wetTile={detailed ? floorRepeatMm(finish.wet, finish.tileMm) : finish.tileMm}
+        tier={tier}
+      />
       <Walls plan={plan} tex={tex} tile={finish.tileMm} tier={tier} sky={sky} />
     </>
   )
@@ -846,12 +874,12 @@ export function Rig({
 function Lights({
   tier,
   frame,
-  plan,
+  lamps,
   center
 }: {
   tier: Tier
   frame: ReturnType<typeof useFrameOf>
-  plan: PlanJson
+  lamps: { x: number; y: number; h: number }[]
   center: [number, number, number]
 }) {
   const target = useMemo(() => new THREE.Object3D(), [])
@@ -860,23 +888,11 @@ function Lights({
     target.updateMatrixWorld()
   }, [target, center])
   const span = frame.diag * frame.s * 0.7
-  // One soft lamp near the ceiling of each lived-in room; short reach so the tower outside stays as it was.
-  const lamps = plan.rooms
-    .filter((r) => !WET.has(r.type) || r.type === 'KITCHEN')
-    .map((r) => {
-      const xs = r.outline.map((p) => p.x)
-      const ys = r.outline.map((p) => p.y)
-      return frame.toWorld({
-        x: (Math.min(...xs) + Math.max(...xs)) / 2,
-        y: (Math.min(...ys) + Math.max(...ys)) / 2,
-        h: 2400
-      })
-    })
   return (
     <>
       <primitive object={target} />
       {lamps.map((at, i) => (
-        <pointLight key={i} position={at.toArray()} intensity={0.9} distance={6} color="#fff0d8" />
+        <pointLight key={i} position={frame.toWorld(at).toArray()} intensity={0.9} distance={6} color="#fff0d8" />
       ))}
       {tier === 'desktop' ? (
         <directionalLight
@@ -938,6 +954,21 @@ export default function UnitInterior(props: UnitInteriorProps) {
   const [roomDrawn, setRoomDrawn] = useState(false)
   const drawn = useCallback(() => setRoomDrawn(true), [])
 
+  const lamps = useMemo(
+    () =>
+      plan.rooms
+        .filter((room) => !WET.has(room.type) || room.type === 'KITCHEN')
+        .map((room) => {
+          const east = room.outline.map((point) => point.x)
+          const north = room.outline.map((point) => point.y)
+          return {
+            x: (Math.min(...east) + Math.max(...east)) / 2,
+            y: (Math.min(...north) + Math.max(...north)) / 2,
+            h: 2400
+          }
+        }),
+    [plan]
+  )
   const bare = mode === 'bare'
   const pack = manifest?.packs[bare ? 'bare' : props.packId] ?? manifest?.packs.bare
   const finish = manifest?.finishes[bare ? 'bare' : props.finishId] ?? manifest?.finishes.bare
@@ -947,6 +978,14 @@ export default function UnitInterior(props: UnitInteriorProps) {
         ? placeFurniture(plan, { items: pack.items as unknown as Parameters<typeof placeFurniture>[1]['items'] })
         : [],
     [plan, pack]
+  )
+  const fixtures = useMemo(
+    () =>
+      lamps.filter(
+        (center) =>
+          !placed.some((item) => item.slot === 'LAMP' && Math.hypot(center.x - item.at.x, center.y - item.at.y) < 500)
+      ),
+    [lamps, placed]
   )
   const prefix = tier === 'phone' ? (manifest?.phonePrefix ?? 'phone/') : ''
   // A model that fails counts as in too: its Guard shows nothing, and the walk-in must not wait on it.
@@ -1010,7 +1049,7 @@ export default function UnitInterior(props: UnitInteriorProps) {
         {props.roomLight && (
           <hemisphereLight args={[props.roomLight.sky, props.roomLight.ground, (env ? 0.92 : 1.08) * Math.PI]} />
         )}
-        <Lights tier={tier} frame={frame} plan={plan} center={place.center} />
+        <Lights tier={tier} frame={frame} lamps={lamps} center={place.center} />
         <group position={place.center} rotation-y={place.back ? Math.PI : 0}>
           {tier === 'phone' ? (
             <ContactShadows
@@ -1024,31 +1063,34 @@ export default function UnitInterior(props: UnitInteriorProps) {
             />
           ) : null}
           <group scale={frame.s} position={[-frame.c.x * frame.s, SLAB_LIFT * frame.s, frame.c.y * frame.s]}>
-            {failed || !finish ? (
-              flatShell
-            ) : (
-              <Guard
-                key={`${props.finishId}:${mode}`}
-                fallback={
-                  <>
-                    {flatShell}
+            {props.detailColors && <CeilingLights centers={fixtures} colors={props.detailColors} />}
+            <DetailColors value={props.detailColors}>
+              {failed || !finish ? (
+                flatShell
+              ) : (
+                <Guard
+                  key={`${props.finishId}:${mode}`}
+                  fallback={
+                    <>
+                      {flatShell}
+                      <Mounted onMount={texShown} />
+                    </>
+                  }
+                >
+                  <Suspense fallback={flatShell}>
                     <Mounted onMount={texShown} />
-                  </>
-                }
-              >
-                <Suspense fallback={flatShell}>
-                  <Mounted onMount={texShown} />
-                  <Textured
-                    key={`${props.finishId}:${mode}`}
-                    plan={plan}
-                    finish={finish}
-                    tier={tier}
-                    prefix={prefix}
-                    sky={sky}
-                  />
-                </Suspense>
-              </Guard>
-            )}
+                    <Textured
+                      key={`${props.finishId}:${mode}`}
+                      plan={plan}
+                      finish={finish}
+                      tier={tier}
+                      prefix={prefix}
+                      sky={sky}
+                    />
+                  </Suspense>
+                </Guard>
+              )}
+            </DetailColors>
             {pack
               ? placed.map((p, i) => {
                   const item = pack.items[p.slot]
