@@ -166,7 +166,7 @@ describe('BookingsPage alarm and high-risk tint (T3)', () => {
     expect(within(row).queryByText('Slow')).toBeNull()
   })
 
-  it('shows Slow in warning tone at 7+ waiting days when not stuck, and nothing below 7 days (AC5)', async () => {
+  it('shows Slow in warning tone at 4+ waiting days when not stuck, and nothing below 4 days (AC5)', async () => {
     const bSlow = makeBooking('BK-9002', { priceRm: 500000 })
     const bBoundary = makeBooking('BK-9003', { priceRm: 450000 })
     const snap = makeSnapshot(
@@ -180,14 +180,14 @@ describe('BookingsPage alarm and high-risk tint (T3)', () => {
     vi.mocked(fetchSnapshot).mockResolvedValue(snap)
     coreMocks.overrideCases = [
       stalledCase('BK-9002', {
-        daysSinceEvidence: 7,
+        daysSinceEvidence: 4,
         applications: [
           { applicationId: 'APP-BK-9002', bank: 'Crestline Bank', status: 'pending', pendingSince: '2026-09-11' }
         ],
         stallReasons: []
       }),
       stalledCase('BK-9003', {
-        daysSinceEvidence: 6,
+        daysSinceEvidence: 3,
         applications: [
           { applicationId: 'APP-BK-9003', bank: 'Crestline Bank', status: 'pending', pendingSince: '2026-09-12' }
         ],
