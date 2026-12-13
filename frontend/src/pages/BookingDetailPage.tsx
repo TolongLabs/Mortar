@@ -124,6 +124,8 @@ function CaseContent({
   const hasReading = readingsToReview(messages, extractions, events) > 0
   const model = bookingJourney({ booking, summary, events, applications, referenceDate })
   const canRecord = summary.stage !== 'cancelled' && summary.stage !== 'lapsed'
+  // A disbursed sale is finished: its unit is sold, so there is no case left to close.
+  const canClose = canRecord && summary.stage !== 'disbursed'
   const neighbors = caseNeighbors(cases, summary, persona)
 
   const onChanged = useCallback(async () => {
@@ -231,7 +233,7 @@ function CaseContent({
           }
         />
         <div className="flex flex-wrap justify-end gap-2 px-2 pb-4 pt-2 sm:px-6">
-          {canRecord && (
+          {canClose && (
             <Button
               type="button"
               variant="destructive"
@@ -293,7 +295,7 @@ function CaseContent({
           />
         </div>
       </div>
-      {canRecord && (
+      {canClose && (
         <CloseCaseDialog
           open={closing}
           onOpenChange={setClosing}

@@ -74,6 +74,13 @@ export function CloseCaseDialog({
   const label = REASONS.find((r) => r.id === reason)?.label ?? ''
   const missing = reason === 'other' && !other.trim()
 
+  const reset = () => {
+    setReason('withdrew')
+    setOther('')
+    setNote('')
+    setRelease(true)
+  }
+
   const confirm = async () => {
     if (missing || busy) return
     const written = [reason === 'other' ? `${label}: ${other.trim()}` : label, note.trim()].filter(Boolean)
@@ -88,6 +95,7 @@ export function CloseCaseDialog({
         reportedBy
       })
       notify.success(releasing ? `Closed ${booking.unit}. The unit can be booked again.` : 'Recorded: Buyer Withdrew.')
+      reset()
       onOpenChange(false)
       await onClosed()
     } catch (e) {
@@ -101,7 +109,9 @@ export function CloseCaseDialog({
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (!busy) onOpenChange(next)
+        if (busy) return
+        if (!next) reset()
+        onOpenChange(next)
       }}
     >
       <DialogContent>
@@ -153,7 +163,7 @@ export function CloseCaseDialog({
               disabled={!mayHold}
               onCheckedChange={(next) => setRelease(next === true)}
             />
-            <Label htmlFor="close-case-release">Release unit {booking.unit} back to sale</Label>
+            <Label htmlFor="close-case-release">Release Unit {booking.unit} Back To Sale</Label>
           </div>
           {!mayHold && (
             <p className="text-[13px] text-v2-text-muted">
