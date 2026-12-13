@@ -7,6 +7,7 @@ import { lightsCell, ProfileChooser } from '@/components/sign-in/ProfileChooser'
 import { Button } from '@/components/ui/button'
 import { PERSONAS, usePersona } from '@/lib/persona'
 import { ensureSession } from '@/lib/session'
+import { useFitToBox } from '@/hooks/useFitToBox'
 
 export function safeNext(next: string | null) {
   if (!next?.startsWith('/') || next.startsWith('//') || next.includes('\\') || /\p{Cc}/u.test(next)) return null
@@ -34,6 +35,8 @@ export function SignInPage() {
   const [params] = useSearchParams()
   const [pending, setPending] = useState(false)
   const [failed, setFailed] = useState(false)
+  const { box: formBoxRef, content: formRef } = useFitToBox<HTMLElement, HTMLFormElement>()
+  const { box: paneBoxRef, content: paneRef } = useFitToBox<HTMLElement, HTMLDivElement>()
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const next = safeNext(params.get('next'))
@@ -53,10 +56,15 @@ export function SignInPage() {
     navigate(PERSONAS.find((p) => p.id === selected.persona)?.home ?? '/')
   }
 
+  // One screen, never scrolled: a window too small for the chooser shrinks it to fit.
   return (
-    <main className="grid min-h-dvh bg-v2-canvas font-v2-sans text-v2-text min-[900px]:grid-cols-[minmax(440px,5fr)_7fr]">
-      <section className="mx-auto flex w-full max-w-[520px] items-center px-6 pt-12 pb-16 min-[900px]:max-w-none min-[900px]:p-16 min-[900px]:[@media(max-height:720px)]:py-3">
+    <main className="fixed inset-0 grid grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-clip bg-v2-canvas font-v2-sans text-v2-text min-[900px]:grid-cols-[minmax(440px,5fr)_7fr]">
+      <section
+        ref={formBoxRef}
+        className="mx-auto flex min-h-0 w-full max-w-[520px] items-center overflow-clip px-6 pt-12 pb-16 min-[900px]:max-w-none min-[900px]:p-16 [@media(max-height:720px)]:py-3"
+      >
         <form
+          ref={formRef}
           onSubmit={signIn}
           className="mx-auto grid w-full gap-4 min-[900px]:max-w-[440px] [@media(max-height:720px)]:gap-2 motion-safe:*:transition-transform motion-safe:*:duration-200 motion-safe:*:starting:translate-y-2 motion-safe:[&>:nth-child(2)]:delay-[40ms] motion-safe:[&>:nth-child(3)]:delay-[80ms] motion-safe:[&>:nth-child(4)]:delay-[120ms] motion-safe:[&>:nth-child(5)]:delay-[160ms] motion-safe:[&>:nth-child(6)]:delay-[200ms]"
         >
@@ -83,18 +91,21 @@ export function SignInPage() {
         </form>
       </section>
       <aside
+        ref={paneBoxRef}
         aria-hidden="true"
-        className="m-4 hidden flex-col items-center justify-center gap-8 rounded-v2-xl bg-v2-shell shadow-v2-shell min-[900px]:flex"
+        className="m-4 hidden min-h-0 flex-col items-center justify-center overflow-clip rounded-v2-xl bg-v2-shell shadow-v2-shell min-[900px]:flex"
       >
-        <TowerPane lit={(cell) => lightsCell(active, cell)} />
-        <ul className="flex flex-wrap justify-center gap-4 text-xs font-medium">
-          {legend.map(([label, color]) => (
-            <li key={label} className="flex items-center gap-1">
-              <span className={`size-3 rounded-v2-xs ${color}`} />
-              {label}
-            </li>
-          ))}
-        </ul>
+        <div ref={paneRef} className="flex w-full shrink-0 flex-col items-center gap-8 pt-12 pb-4">
+          <TowerPane lit={(cell) => lightsCell(active, cell)} />
+          <ul className="flex flex-wrap justify-center gap-4 text-xs font-medium">
+            {legend.map(([label, color]) => (
+              <li key={label} className="flex items-center gap-1">
+                <span className={`size-3 rounded-v2-xs ${color}`} />
+                {label}
+              </li>
+            ))}
+          </ul>
+        </div>
       </aside>
     </main>
   )
