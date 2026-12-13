@@ -49,7 +49,7 @@ describe.skipIf(!TEST_DATABASE_URL)('POST /api/documents/text (DB)', () => {
     return res
   }
 
-  test('stores text/plain in documents, serves it back, and auto-updates an open visible booking', async () => {
+  test('stores text/plain in documents, serves it back, and proposes an update for a person to confirm', async () => {
     await seedBooking(env, { n: 1 })
     const message = textFor('signed_spa', 1).join('\n')
     const res = await postText(P.nurul, message)
@@ -60,7 +60,7 @@ describe.skipIf(!TEST_DATABASE_URL)('POST /api/documents/text (DB)', () => {
       result: { outcome: string; bookingId: string | null }
     }
     expect(body.document.mime).toBe('text/plain')
-    expect(body.result.outcome).toBe('auto')
+    expect(body.result.outcome).toBe('proposal')
     expect(body.result.bookingId).toBe(idOf(1))
 
     const rows = await env.sql`select mime, method from documents where id = ${body.document.id}`

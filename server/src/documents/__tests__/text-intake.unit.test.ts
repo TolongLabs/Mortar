@@ -296,7 +296,8 @@ describe('POST /api/documents/text (non-DB unit)', () => {
 
     expect(body.document.mime).toBe('text/plain')
     expect(body.document.size).toBe(new TextEncoder().encode(whatsapp).length)
-    expect(body.result.outcome).toBe('auto')
+    expect(body.result.outcome).toBe('proposal')
+    expect(body.result.reasons).toContain('Pasted messages always need a person to confirm.')
     expect(body.result.bookingId).toBe('BK-T1')
     expect(typeof body.result.message).toBe('string')
     expect(Array.isArray(body.result.reasons)).toBe(true)
