@@ -52,7 +52,13 @@ export function CaseHistory({
       {shown.length === 0 ? (
         <p className="text-sm text-v2-text-muted">{track === 'all' ? 'No Updates Yet.' : `No ${label} Updates Yet.`}</p>
       ) : (
-        <div className="min-h-0 overflow-y-auto">
+        <div
+          key={track}
+          role="region"
+          aria-label="History"
+          tabIndex={0}
+          className="min-h-0 overflow-y-auto rounded-v2-xs outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
+        >
           <EvidenceLog events={shown} applications={applications} embedded />
         </div>
       )}

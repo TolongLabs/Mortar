@@ -288,7 +288,7 @@ function CaseContent({
         }}
       >
         <DialogContent
-          className="flex max-w-[960px] flex-col gap-4 overflow-hidden rounded-v2-lg border-v2-hairline bg-v2-surface motion-reduce:animate-none"
+          className="max-w-[960px] grid-cols-1 gap-4 [@media(min-height:481px)]:flex [@media(min-height:481px)]:flex-col [@media(min-height:481px)]:overflow-hidden rounded-v2-lg border-v2-hairline bg-v2-surface motion-reduce:animate-none"
           onCloseAutoFocus={(event) => {
             if (!historyOpener.current?.isConnected) return
             event.preventDefault()
