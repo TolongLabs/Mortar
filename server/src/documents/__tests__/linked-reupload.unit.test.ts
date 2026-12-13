@@ -1,7 +1,7 @@
 /**
  * Unit tests (non-DB) for #211: POST /api/documents duplicate check when a file
  * is already linked to a booking (by hand or via a confirmed proposal).
- * Synthetic data only (IC 000000-00-XXXX, phone +60 00-000 XXXX).
+ * All data is synthetic: IC 000000-00-XXXX, phone +60 00-000 XXXX.
  */
 import { beforeEach, describe, expect, test } from 'bun:test'
 import type { Booking, CaseData, CaseEvent, JevService } from '@mortar/core'
