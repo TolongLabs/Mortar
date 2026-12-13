@@ -127,6 +127,7 @@ Who can open it: every persona (`/settings`). Only a Manager profile can save or
 2. In `Project Settings`, set the project name, blocks, unit range, numbering (`plain` or `skip-four`, where floors or units containing `4` become `3A`, `13A`, `23A` or `03A`), layouts and the default law firm, then save (`Project Settings Saved`). Only a Manager save persists (`PUT /api/settings` in `server/src/app.ts`).
 3. In `Layouts`, upload or replace a DXF floor plan per layout (`Upload DXF` or `Replace`); in the renovation card, name each package, set its price in RM and furniture set, or remove it.
 4. In `System Status`, read whether each engine is `Configured` or `Missing`: `Mortar AI Readings` (Jev) and `Ask Mortar AI` (the chat model, with its provider and model named under it) (`frontend/src/components/settings/HealthCard.tsx`).
+5. In `Connections`, a Manager can [set up the Slack Assistant](/docs/operations/connections-runbook.md#set-up-the-slack-assistant). Paste the Signing Secret and Bot Token, then choose `Save`. Anyone in the workspace can mention `@Mortar`, send a direct message or use `/mortar`. Mortar reads every booking, hides IC and phone numbers and changes nothing.
 
 **Notes:** Visitor-created bookings and their records survive Delete Demo Data; any visitor work attached directly to a demo booking is deleted with it so the next Add restores the canonical fixtures (`server/db/reset.ts`). Any server holding real data must set `MORTAR_DEMO_RESET=off` (or `false`, `0`, `no`), which turns both demo endpoints to `403` (`server/src/util.ts`).
 
