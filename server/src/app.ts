@@ -1047,7 +1047,9 @@ export function createApp(options: AppOptions): App {
         if (refused) return error(409, refused)
         if (b.kind === 'passed_to') {
           if (summary.stage === 'disbursed') return error(409, 'This booking is disbursed, so it cannot be passed on.')
-          if (PERSONA_DESK[profile.persona] === b.targetDesk) return error(400, 'This case is already on that desk.')
+          const holder = currentCaseAssignee(booking, summary)
+          if (holder && PERSONA_DESK[holder.persona] === b.targetDesk)
+            return error(400, 'This case is already on that desk.')
         }
         if (b.kind === 'loan_agreement_signed' || b.kind === 'disbursed') {
           const noSpa = signedSpaProblem(b.kind, booking.id, (await db.caseData()).events)

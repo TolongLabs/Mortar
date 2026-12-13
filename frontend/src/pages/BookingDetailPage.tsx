@@ -54,9 +54,9 @@ export function BookingDetailPage() {
   const shownId = booking && summary ? booking.id : null
 
   useEffect(() => {
-    if (!justPassed.current || !snapshot || shownId) return
+    if (!justPassed.current || !snapshot) return
     justPassed.current = false
-    navigate('/bookings')
+    if (!shownId) navigate('/bookings')
   }, [snapshot, shownId, navigate])
 
   // The case remounts per booking, so a keyboard user who pressed Next or Previous Case loses focus to the page body.
