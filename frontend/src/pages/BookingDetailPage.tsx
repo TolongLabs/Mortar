@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Plus, Send, XCircle } from 'lucide-react'
 import { PERSONA_STAFF, type BuyerSignals, type CaseSummary, type LoanApplication, type Snapshot } from '@mortar/core'
 import { useCases, useSnapshot } from '@/lib/data'
@@ -41,6 +41,9 @@ export function BookingDetailPage() {
   const { snapshot, loading, error, refresh } = useSnapshot()
   const cases = useCases()
   const page = useRef<HTMLDivElement>(null)
+  const navigate = useNavigate()
+  // Set when this desk has just passed the case on: if the refreshed snapshot no longer shows it, go to the list.
+  const justPassed = useRef(false)
 
   useEffect(() => {
     page.current?.closest('[data-content-shell]')?.scrollTo?.({ top: 0 })
@@ -49,6 +52,12 @@ export function BookingDetailPage() {
   const booking = snapshot?.bookings.find((entry) => entry.id === id)
   const summary = cases.find((entry) => entry.bookingId === id)
   const shownId = booking && summary ? booking.id : null
+
+  useEffect(() => {
+    if (!justPassed.current || !snapshot || shownId) return
+    justPassed.current = false
+    navigate('/bookings')
+  }, [snapshot, shownId, navigate])
 
   // The case remounts per booking, so a keyboard user who pressed Next or Previous Case loses focus to the page body.
   // Give it to the new case's heading instead, without scrolling.
@@ -71,6 +80,9 @@ export function BookingDetailPage() {
           snapshot={snapshot}
           cases={cases}
           onRefresh={refresh}
+          onPassed={() => {
+            justPassed.current = true
+          }}
           error={error}
         />
       ) : (
@@ -91,6 +103,7 @@ function CaseContent({
   snapshot,
   cases,
   onRefresh,
+  onPassed,
   error
 }: {
   booking: Snapshot['bookings'][number]
@@ -98,6 +111,8 @@ function CaseContent({
   snapshot: Snapshot
   cases: CaseSummary[]
   onRefresh: () => Promise<void>
+  /** Runs when this desk has passed the case on, before the snapshot is re-read. */
+  onPassed: () => void
   error: string | null
 }) {
   const id = booking.id
@@ -320,7 +335,10 @@ function CaseContent({
           booking={booking}
           referenceDate={referenceDate}
           reportedBy={reviewer}
-          onPassed={onChanged}
+          onPassed={async () => {
+            onPassed()
+            await onChanged()
+          }}
         />
       )}
       <CasePager id={id} {...neighbors} />
