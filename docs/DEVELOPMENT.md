@@ -34,7 +34,6 @@ Run these from the repository root (`package.json`).
 | `bun run test:scripts`   | Runs Vitest on root script tests (`scripts/*.test.ts`)                                                                                                        |
 | `bun run check`          | Runs `bun run lint` and `bun run format:check`                                                                                                                |
 | `bun run house-style`    | Runs `scripts/house-style.ts` to reject em dashes and emojis                                                                                                  |
-| `bun run deck:notes`     | Copies `docs/demo/final/pitch-script.md` into the final deck as its speaker notes                                                                             |
 | `bun run floor-guard`    | Runs `scripts/floor-guard.ts --diff` against `origin/main`                                                                                                    |
 | `bun run verify`         | Runs `check`, `typecheck`, `test`, and `floor-guard` in sequence                                                                                              |
 | `bun run format`         | Rewrites repository files with Prettier                                                                                                                       |
