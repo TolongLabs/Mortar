@@ -39,12 +39,12 @@ const DOCUMENT_ROWS = [
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'Something Went Wrong. Try Again.')
 
 /** The refusal for a file the browser can already tell the server will refuse, or null. */
-function fileProblem(file: File): string | null {
-  if (!ALLOWED.test(file.name)) return REFUSAL
+function fileProblem(file: File): { pill: string; error: string } | null {
+  if (!ALLOWED.test(file.name)) return { pill: 'Wrong File Type', error: REFUSAL }
   if (file.size > MAX_BYTES) {
     // Rounded up to one decimal, so 15.02 MB never reads as "15 MB. Limit Is 15 MB."
     const mb = Math.ceil((file.size / (1024 * 1024)) * 10) / 10
-    return `Too Big: ${mb} MB. Limit Is 15 MB.`
+    return { pill: 'Too Big', error: `Too Big: ${mb} MB. Limit Is 15 MB.` }
   }
   return null
 }
@@ -96,7 +96,10 @@ export function UploadDocumentPage() {
         const problem = fileProblem(file)
         if (problem) {
           const id = `in-${++counter.current}`
-          setItems((all) => [...all, { id, name: file.name, state: 'failed', error: problem }])
+          setItems((all) => [
+            ...all,
+            { id, name: file.name, state: 'failed', error: problem.error, pill: problem.pill }
+          ])
         } else run(file.name, () => uploadDocument(file))
       }
     },

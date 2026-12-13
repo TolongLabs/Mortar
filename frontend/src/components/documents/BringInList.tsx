@@ -4,6 +4,7 @@
  * and its actions (Undo, review, attach); an item that failed before matching shows its reason.
  */
 import type { Booking, CaseSummary, LoanApplication } from '@mortar/core'
+import { Button } from '@/components/ui/button'
 import { UploadResultCard } from '@/components/documents/UploadResult'
 import { CARD, StatusPill } from '@/components/v2/Card'
 import type { UploadedDocument, UploadResult } from '@/lib/api'
@@ -15,6 +16,8 @@ export type BringInItem = {
   document?: UploadedDocument
   result?: UploadResult
   error?: string
+  /** The short danger label on a failed row, such as Wrong File Type. */
+  pill?: string
 }
 
 type Group = 'updated' | 'check' | 'none'
@@ -82,11 +85,17 @@ export function BringInList({ items, bookings, applications, cases, today, revie
                   onChanged={onChanged}
                 />
               ) : (
-                <div key={i.id} className={`${CARD} flex flex-col gap-1 px-4 py-3`}>
-                  <p className="text-[13px] font-medium wrap-anywhere">{i.name}</p>
-                  <p role="alert" className="text-[13px] text-v2-danger-fg wrap-anywhere">
+                <div key={i.id} className={`${CARD} flex flex-col gap-2 px-4 py-3`}>
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="min-w-0 text-[13px] font-medium wrap-anywhere">{i.name}</p>
+                    <StatusPill tone="danger">{i.pill ?? 'Could Not Read'}</StatusPill>
+                  </div>
+                  <p role="alert" className="text-[13px] text-v2-text-secondary wrap-anywhere">
                     {i.error}
                   </p>
+                  <Button type="button" variant="ghost" size="sm" className="self-start" onClick={() => onRemove(i.id)}>
+                    Remove
+                  </Button>
                 </div>
               )
             )}
