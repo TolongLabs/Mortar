@@ -324,13 +324,22 @@ function SlackConnection({
   const [message, report] = useState('')
   const [showManifest, setShowManifest] = useState(false)
   const [confirmOff, setConfirmOff] = useState(false)
-  const [invalid, setInvalid] = useState<'secret' | 'token' | null>(null)
+  const [secretError, setSecretError] = useState(false)
+  const [tokenError, setTokenError] = useState(false)
   const primary = useRef<HTMLButtonElement>(null)
   const secretField = useRef<HTMLInputElement>(null)
   const tokenField = useRef<HTMLInputElement>(null)
   async function run(task: 'save' | 'test' | 'off') {
+    const badSecret = task === 'save' && !SLACK_SIGNING_SECRET_PATTERN.test(signingSecret.trim())
+    const badToken = task === 'save' && !SLACK_BOT_TOKEN_PATTERN.test(botToken.trim())
+    setSecretError(badSecret)
+    setTokenError(badToken)
+    if (badSecret || badToken) {
+      report('')
+      requestAnimationFrame(() => (badSecret ? secretField : tokenField).current?.focus())
+      return
+    }
     wait(true)
-    setInvalid(null)
     report('Working...')
     try {
       if (task === 'test') {
@@ -342,14 +351,6 @@ function SlackConnection({
         setBotToken('')
         report('Connection turned off.')
         requestAnimationFrame(() => primary.current?.focus())
-      } else if (!SLACK_SIGNING_SECRET_PATTERN.test(signingSecret.trim())) {
-        setInvalid('secret')
-        report('Paste the signing secret from Basic Information')
-        requestAnimationFrame(() => secretField.current?.focus())
-      } else if (!SLACK_BOT_TOKEN_PATTERN.test(botToken.trim())) {
-        setInvalid('token')
-        report('Paste the bot token that starts with xoxb-')
-        requestAnimationFrame(() => tokenField.current?.focus())
       } else {
         set({
           ...data,
@@ -365,6 +366,8 @@ function SlackConnection({
       }
     } catch (error) {
       report(error instanceof Error ? error.message : 'Something went wrong. Try again.')
+      // Every control was disabled while busy, so focus fell to the page.
+      requestAnimationFrame(() => primary.current?.focus())
     } finally {
       wait(false)
     }
@@ -441,30 +444,40 @@ function SlackConnection({
                 id="slack-signing-secret"
                 type="password"
                 autoComplete="off"
-                aria-invalid={invalid === 'secret' || undefined}
-                aria-describedby={invalid === 'secret' ? 'slack-message' : undefined}
+                aria-invalid={secretError || undefined}
+                aria-describedby={secretError ? 'slack-secret-error' : undefined}
                 disabled={busy}
                 value={signingSecret}
                 onChange={(event) => {
                   setSigningSecret(event.target.value)
-                  if (invalid === 'secret') setInvalid(null)
+                  setSecretError(false)
                 }}
               />
+              {secretError && (
+                <p id="slack-secret-error" className="text-v2-danger-fg">
+                  Paste the signing secret from Basic Information
+                </p>
+              )}
               <Label htmlFor="slack-bot-token">Bot Token</Label>
               <Input
                 ref={tokenField}
                 id="slack-bot-token"
                 type="password"
                 autoComplete="off"
-                aria-invalid={invalid === 'token' || undefined}
-                aria-describedby={invalid === 'token' ? 'slack-message' : undefined}
+                aria-invalid={tokenError || undefined}
+                aria-describedby={tokenError ? 'slack-token-error' : undefined}
                 disabled={busy}
                 value={botToken}
                 onChange={(event) => {
                   setBotToken(event.target.value)
-                  if (invalid === 'token') setInvalid(null)
+                  setTokenError(false)
                 }}
               />
+              {tokenError && (
+                <p id="slack-token-error" className="text-v2-danger-fg">
+                  Paste the bot token that starts with xoxb-
+                </p>
+              )}
               <Label htmlFor="slack-profile">Answers As</Label>
               <Select value={profile} onValueChange={choose} disabled={busy}>
                 <SelectTrigger id="slack-profile" className="w-full">
@@ -503,7 +516,7 @@ function SlackConnection({
               Turn Off
             </Button>
           </div>
-          <p id="slack-message" role="status" className={invalid ? 'text-v2-danger-fg' : undefined}>
+          <p id="slack-message" role="status">
             {message}
           </p>
           <Dialog open={confirmOff} onOpenChange={setConfirmOff}>
