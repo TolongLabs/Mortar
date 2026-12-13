@@ -130,7 +130,7 @@ describe('Booking counts reconciliation across Sidebar, Overview, Bookings, and 
     state.snapshot = snap
     const cases = summarizeCases(snap, REFERENCE_DATE)
     const managerProfile = profileForPersona('manager')
-    const team = teamSummary(snap)
+    const team = teamSummary(snap, cases)
 
     // 1. Overview (Manager -> Open Bookings = 2 open)
     const overviewView = render(
