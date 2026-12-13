@@ -1,3 +1,4 @@
+import type { PassDesk } from '../passTo'
 import type {
   ApplicationStatus,
   Assumption,
@@ -51,6 +52,7 @@ const KIND_RANK: Record<EventKind, number | null> = {
   buyer_contacted: null,
   buyer_hesitant: null,
   buyer_withdrew: null,
+  passed_to: null,
   cancelled: EXIT_RANK,
   lapsed: EXIT_RANK,
   loan_submitted: 1,
@@ -153,6 +155,8 @@ export interface CaseFacts {
    * means the buyer is back in.
    */
   buyerWithdrew: boolean
+  /** The desk a confirmed `passed_to` handed the case to, while no stage-changing event followed it. */
+  passedTo: PassDesk | null
   /**
    * The buyer's last word is a concern: a confirmed `buyer_hesitant` with no
    * later call outcome (`buyer_contacted`) or withdrawal.
@@ -385,9 +389,13 @@ export function deriveCase(
   let spaAppointmentSetOn: IsoDate | null = null
   let spaAppointmentOn: IsoDate | null = null
   let lastEvidenceOn: IsoDate | null = null
+  let passedTo: PassDesk | null = null
   for (const e of confirmed) {
     const day = dateOf(e.occurredAt)
     const r = KIND_RANK[e.kind]
+    // A pass stands until the case moves on: a rank or a withdrawal after it ends it.
+    if (e.kind === 'passed_to') passedTo = e.targetDesk ?? null
+    else if (r !== null || e.kind === 'buyer_withdrew') passedTo = null
     if (r !== null && (r <= SIGNED_RANK || r === EXIT_RANK || signedOn !== null)) {
       if (r < EXIT_RANK) {
         // A lower-rank event can sort after a higher one taken on the same day
@@ -448,6 +456,7 @@ export function deriveCase(
     exists,
     live,
     buyerWithdrew,
+    passedTo: terminal === null ? passedTo : null,
     buyerConcern,
     valuationShortfall,
     withdrewOn,
@@ -571,6 +580,7 @@ export function summarizeCases(data: CaseDataInput, asOf: IsoDate, assumptions: 
       })),
       outstandingDocuments: facts.outstandingDocuments.map((d) => d.document),
       buyerWithdrew: facts.buyerWithdrew,
+      passedTo: facts.passedTo,
       buyerConcern: facts.buyerConcern,
       valuationShortfall: facts.valuationShortfall,
       risk,

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { Plus, XCircle } from 'lucide-react'
+import { Plus, Send, XCircle } from 'lucide-react'
 import { PERSONA_STAFF, type BuyerSignals, type CaseSummary, type LoanApplication, type Snapshot } from '@mortar/core'
 import { useCases, useSnapshot } from '@/lib/data'
 import { usePersona } from '@/lib/persona'
@@ -18,6 +18,7 @@ import { BALL_HOLDER_LABELS } from '@/components/case/ball'
 import { formatDate, formatRm } from '@/components/case/format'
 import { AssignedTeam } from '@/components/case-v2/AssignedTeam'
 import { CloseCaseDialog } from '@/components/case-v2/CloseCaseDialog'
+import { PassToDialog } from '@/components/case-v2/PassToDialog'
 import { CaseFacts } from '@/components/case-v2/CaseFacts'
 import { CasePager, caseNeighbors } from '@/components/case-v2/CasePager'
 import { CaseTimeline } from '@/components/case-v2/CaseTimeline'
@@ -108,6 +109,7 @@ function CaseContent({
   const [fetchedSignals, setFetchedSignals] = useState<BuyerSignals | null>(null)
   const [signalsLoading, setSignalsLoading] = useState(true)
   const [closing, setClosing] = useState(false)
+  const [passing, setPassing] = useState(false)
   const [panel, setPanel] = useState<CaseAction | null>(null)
   const [reviewRequest, setReviewRequest] = useState(() => Number(params.get('view') === 'messages'))
   const opener = useRef<HTMLElement | null>(null)
@@ -234,6 +236,11 @@ function CaseContent({
         />
         <div className="flex flex-wrap justify-end gap-2 px-2 pb-4 pt-2 sm:px-6">
           {canClose && (
+            <Button type="button" variant="secondary" size="sm" onClick={() => setPassing(true)} aria-haspopup="dialog">
+              <Send aria-hidden="true" className="size-4" /> Pass To
+            </Button>
+          )}
+          {canClose && (
             <Button
               type="button"
               variant="destructive"
@@ -304,6 +311,16 @@ function CaseContent({
           referenceDate={referenceDate}
           reportedBy={reviewer}
           onClosed={onChanged}
+        />
+      )}
+      {canClose && (
+        <PassToDialog
+          open={passing}
+          onOpenChange={setPassing}
+          booking={booking}
+          referenceDate={referenceDate}
+          reportedBy={reviewer}
+          onPassed={onChanged}
         />
       )}
       <CasePager id={id} {...neighbors} />

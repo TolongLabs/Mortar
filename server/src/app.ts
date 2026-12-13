@@ -8,7 +8,12 @@
 import { SQL } from 'bun'
 import type { ConnectionKind, ConnectionRow, ConnectionStore } from '../db/connections'
 import {
+  PASS_DESKS,
+  PASS_NOTE_MAX,
+  PERSONA_DESK,
+  type PassDesk,
   REFERENCE_DATE,
+  passNote,
   checkBookingDraft,
   proposalFromExtraction,
   searchPlaybooks,
@@ -207,7 +212,8 @@ const EVENT_KINDS: readonly EventKind[] = [
   'loan_agreement_signed',
   'disbursed',
   'spa_appointment_set',
-  'spa_signed'
+  'spa_signed',
+  'passed_to'
 ]
 const DOCUMENT_KINDS: readonly DocumentKind[] = [
   'payslip',
@@ -1001,6 +1007,16 @@ export function createApp(options: AppOptions): App {
           const noteTooLong = tooLong('note', b.note, MAX_NAME)
           if (noteTooLong) return noteTooLong
         }
+        // A pass names the desk it goes to and says why; the server writes the note's wording.
+        let passNoteText: string | null = null
+        if (b.kind === 'passed_to') {
+          if (!isOneOf(b.targetDesk, PASS_DESKS))
+            return error(400, `targetDesk must be one of: ${PASS_DESKS.join(', ')}`)
+          const reason = typeof b.note === 'string' ? b.note.trim() : ''
+          if (!reason) return error(400, 'Say why you are passing this case on.')
+          if (reason.length > PASS_NOTE_MAX) return error(400, `The note must be ${PASS_NOTE_MAX} characters or fewer.`)
+          passNoteText = passNote(profile.persona, b.targetDesk, reason)
+        }
         if (b.applicationId != null && !isString(b.applicationId))
           return error(400, 'applicationId must be a non-empty string')
         if (b.applicationId == null && NEEDS_APPLICATION.has(b.kind))
@@ -1028,6 +1044,10 @@ export function createApp(options: AppOptions): App {
         if (!summary) return error(500, `no case summary for ${booking.id}`)
         const refused = caseRuleProblem(summary, b.kind, applicationId)
         if (refused) return error(409, refused)
+        if (b.kind === 'passed_to') {
+          if (summary.stage === 'disbursed') return error(409, 'This booking is disbursed, so it cannot be passed on.')
+          if (PERSONA_DESK[profile.persona] === b.targetDesk) return error(400, 'This case is already on that desk.')
+        }
         if (b.kind === 'loan_agreement_signed' || b.kind === 'disbursed') {
           const noSpa = signedSpaProblem(b.kind, booking.id, (await db.caseData()).events)
           if (noSpa) return error(400, noSpa)
@@ -1048,7 +1068,8 @@ export function createApp(options: AppOptions): App {
           source: 'staff',
           messageId: null,
           document: (b.document as DocumentKind | undefined) ?? null,
-          note: (b.note as string | undefined) ?? null
+          note: passNoteText ?? (b.note as string | undefined) ?? null,
+          ...(passNoteText ? { targetDesk: b.targetDesk as PassDesk } : {})
         }
         await db.insertEvent(event)
         return json(event)

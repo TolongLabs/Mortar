@@ -311,7 +311,8 @@ function eventRow(event: CaseEvent) {
     source: event.source,
     message_id: event.messageId,
     document: event.document,
-    note: event.note
+    note: event.note,
+    target_desk: event.targetDesk ?? null
   }
 }
 
