@@ -24,20 +24,18 @@ The format to follow is the team's finals pack for the Kotak project. The gaps a
 
 ## The Finals Path
 
-One path, used by the smoke test, the script and the rehearsals. Two profile switches at most.
+One path, used by the rehearsals and the script. It runs on dev1 over RDP; the Sender sends one email on cue.
 
-| Beat | Profile            | Route                         | What happens                                                                                                | What it proves                                    |
-| ---- | ------------------ | ----------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| 1    | `sales-nurul-aina` | `/chase`                      | Her own list opens. She opens the top row.                                                                  | A sales admin knows who to chase, and why         |
-| 2    | `sales-nurul-aina` | `/bookings/BK-9001`           | She pastes a banker's message through Add Update. Mortar AI proposes. She confirms. She copies a follow-up. | AI reads a message; a person confirms             |
-| 3    | `legal-admin`      | `/legal`, then BK-9006        | The no-appointment queue. A solicitor's message names a date. He confirms it. The case moves to scheduled.  | Three desks share one record                      |
-| 4    | `manager`          | `/sales-chart`                | The building. One walk into the unit BK-9006 holds, about 20 seconds.                                       | A held unit is real stock                         |
-| 5    | `manager`          | `/forecast`                   | The one number, booked against expected, the one scenario, Copy Weekly Summary.                             | The number, and the change with a number attached |
-| 6    | `manager`          | An MCP client, if #264 merged | One question about stalled bookings, answered from Mortar.                                                  | Agents read Mortar with the same limits           |
+| Beat | Profile            | Where         | What happens                                                               | What it proves                      |
+| ---- | ------------------ | ------------- | -------------------------------------------------------------------------- | ----------------------------------- |
+| 1    | `sales-nurul-aina` | BK-9001       | A banker's email arrives by itself. Mortar AI proposes. A judge says when. | A message reaches the case unaided  |
+| 2    | `sales-nurul-aina` | BK-9001       | The buyer's WhatsApp reply is pasted and confirmed.                        | What is pasted is said to be pasted |
+| 3    | `sales-nurul-aina` | Ask Mortar AI | A task for Mei Ling: a card, Approve, the task appears.                    | The AI asks before it acts          |
+| 4    | Nurul's Slack      | `#bk-desk`    | The bot answers as Mortar; a task is closed by button.                     | No dashboard has to be open         |
+| 5    | Token              | Claude Code   | One question about stalled bookings.                                       | Agents read and cannot write        |
+| 6    | `manager`          | `/forecast`   | One line: how many will sign.                                              | The number                          |
 
-Beat 3 must not record BK-9006 as signed: the demo clock is 18 September and the appointment is later. Beat 6 is dropped whole if #264 has not merged or the client fails in rehearsal.
-
-A document upload is not on the path unless #267 proves its fixture lands on the right booking. If it does, it replaces the follow-up copy in beat 2.
+BK-9001's seed must hold no banker message before the run (#508).
 
 ## C2, Fixtures (#267)
 
