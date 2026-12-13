@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { PersonaProvider } from '@/lib/persona'
 import { ThemeProvider } from '@/hooks/useTheme'
@@ -13,13 +13,17 @@ vi.mock('@/lib/data', () => ({
   useCases: () => []
 }))
 
-// `screen.desktop` flips the `lg` query; reduced motion is on so the rail's width settles at once.
-const screenSize = vi.hoisted(() => ({ desktop: false }))
+// `screen.desktop` flips the `lg` query; reduced motion is on by default so transitions settle at once.
+const screenSize = vi.hoisted(() => ({ desktop: false, reduceMotion: true }))
 
 vi.hoisted(() => {
   window.matchMedia = (query: string) =>
     ({
-      matches: query.includes('min-width') ? screenSize.desktop : query.includes('reduce'),
+      matches: query.includes('min-width')
+        ? screenSize.desktop
+        : query.includes('reduce')
+          ? screenSize.reduceMotion
+          : false,
       media: query,
       onchange: null,
       addListener: () => {},
@@ -60,13 +64,23 @@ function renderSidebar(mobileOpen: boolean, onMobileClose = () => {}, desktop = 
 }
 
 describe('AppSidebar keyboard and drawer accessibility', () => {
+  beforeEach(() => {
+    screenSize.reduceMotion = true
+  })
+
   it('shows every label without hover, and collapses to the rail from the logo tile by keyboard', async () => {
     window.localStorage.clear()
     const { container } = renderSidebar(false, () => {}, true)
     const aside = desktopAside(container)
     expect(aside.getAttribute('data-state')).toBe('expanded')
     expect(aside.style.width).toBe('232px')
-    // Labels read without any hover or focus.
+    // Ensure Work group is open so Overview is visible without hover.
+    const workHeader = within(screen.getByRole('navigation', { name: 'Pages' })).getByRole('button', {
+      name: /^Work\b/i
+    })
+    if (workHeader.getAttribute('aria-expanded') !== 'true') {
+      fireEvent.click(workHeader)
+    }
     expect(screen.getByRole('link', { name: /Overview/ }).textContent).toContain('Overview')
 
     const toggle = screen.getByRole('button', { name: 'Collapse sidebar' })
@@ -82,6 +96,45 @@ describe('AppSidebar keyboard and drawer accessibility', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }))
     expect(aside.getAttribute('data-state')).toBe('expanded')
     window.localStorage.clear()
+  })
+
+  it('toggles a group panel via aria-expanded and aria-controls when its header button is activated', () => {
+    window.localStorage.clear()
+    renderSidebar(false, () => {}, true)
+    const nav = within(screen.getByRole('navigation', { name: 'Pages' }))
+    const accountHeader = nav.getByRole('button', { name: /^Account\b/i })
+    const controlsId = accountHeader.getAttribute('aria-controls')
+    expect(controlsId).toBeTruthy()
+
+    const panel = document.getElementById(controlsId!)
+    expect(panel).not.toBeNull()
+
+    const wasExpanded = accountHeader.getAttribute('aria-expanded') === 'true'
+    act(() => accountHeader.focus())
+    fireEvent.click(accountHeader)
+    expect(accountHeader.getAttribute('aria-expanded')).toBe(String(!wasExpanded))
+
+    fireEvent.click(accountHeader)
+    expect(accountHeader.getAttribute('aria-expanded')).toBe(String(wasExpanded))
+  })
+
+  it('honours prefers-reduced-motion when opening and closing a group', async () => {
+    window.localStorage.clear()
+    screenSize.reduceMotion = true
+    renderSidebar(false, () => {}, true)
+    const nav = within(screen.getByRole('navigation', { name: 'Pages' }))
+    const accountHeader = nav.getByRole('button', { name: /^Account\b/i })
+    if (accountHeader.getAttribute('aria-expanded') === 'true') {
+      fireEvent.click(accountHeader)
+    }
+
+    fireEvent.click(accountHeader)
+    expect(accountHeader.getAttribute('aria-expanded')).toBe('true')
+    const panel = document.getElementById(accountHeader.getAttribute('aria-controls')!)!
+    await vi.waitFor(() => {
+      expect(panel.getAttribute('aria-hidden')).not.toBe('true')
+      expect(within(panel).getByRole('link', { name: /Settings/ })).toBeTruthy()
+    })
   })
 
   it('hides search, Add and Ask AI from the tab order in the collapsed rail', () => {
