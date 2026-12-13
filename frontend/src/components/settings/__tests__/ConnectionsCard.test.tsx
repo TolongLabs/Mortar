@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import * as api from '@/lib/api'
 import { mcpAddress } from '@/lib/mcpSetup'
@@ -183,6 +183,10 @@ it('checks the Slack token and secret locally and clears both after saving', asy
   expect(await slackCard.findByText('Paste the signing secret from Basic Information')).toBeTruthy()
   expect(secret.getAttribute('aria-invalid')).toBe('true')
   expect(token.getAttribute('aria-invalid')).toBeNull()
+  await waitFor(() => expect(document.activeElement).toBe(secret))
+  fireEvent.change(secret, { target: { value: 'nothe' } })
+  expect(secret.getAttribute('aria-invalid')).toBeNull()
+  fireEvent.change(secret, { target: { value: 'nothex' } })
   fireEvent.change(token, { target: { value: validToken } })
   expect(api.saveSlack).not.toHaveBeenCalled()
   fireEvent.change(secret, { target: { value: validSecret } })
