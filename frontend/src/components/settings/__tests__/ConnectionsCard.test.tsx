@@ -176,6 +176,10 @@ it('checks the Slack token and secret locally and clears both after saving', asy
   expect(token.getAttribute('aria-invalid')).toBe('true')
   expect(token.getAttribute('aria-describedby')).toBe('slack-message')
   expect(secret.getAttribute('aria-invalid')).toBeNull()
+  await waitFor(() => expect(document.activeElement).toBe(token))
+  // Typing in the other field keeps this field's error.
+  fireEvent.change(secret, { target: { value: `${validSecret} ` } })
+  expect(token.getAttribute('aria-invalid')).toBe('true')
   expect(api.saveSlack).not.toHaveBeenCalled()
   fireEvent.change(secret, { target: { value: 'nothex' } })
   fireEvent.click(slackCard.getByText('Save'))
