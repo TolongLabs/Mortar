@@ -124,6 +124,11 @@ export const createMcpKey = (profileId?: string) =>
   post<{ key: string; mcp: McpState }>('/api/connections/mcp', { profileId })
 export const turnOffMcp = () => request<McpState>('/api/connections/mcp', { method: 'DELETE' })
 export const testMcp = () => post<{ ok: boolean; tools?: number }>('/api/connections/mcp/test')
+export const linkSlack = (memberId: string, profileId: string | null) =>
+  request<Record<string, string>>('/api/connections/slack/links', {
+    method: 'PUT',
+    body: JSON.stringify({ memberId, profileId })
+  })
 export const saveSlack = (input: { signingSecret: string; botToken: string }) =>
   request<SlackState>('/api/connections/slack', { method: 'PUT', body: JSON.stringify(input) })
 export const turnOffSlack = () => request<SlackState>('/api/connections/slack', { method: 'DELETE' })

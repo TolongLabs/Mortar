@@ -12,11 +12,13 @@ Contents:
 
 ## Authentication and access
 
-Every `/api/*` route except `/api/session`, `GET /api/health`, `/api/mcp` and `POST /api/slack/events` requires a valid `mortar_session` cookie signed with HMAC-SHA256 (`Max-Age=43200`, `HttpOnly`, `SameSite=Lax`, plus `Secure` when `x-forwarded-proto` or URL protocol is HTTPS). Missing or invalid cookies return `401`. If the browser sends an `X-Mortar-Profile` header that differs from the cookie's profile ID, the server returns `409` so another tab's role switch cannot widen or alter the request's scope.
+Every `/api/*` route except `/api/session`, `GET /api/health`, `/api/mcp`, `POST /api/slack/events` and `POST /api/slack/interactions` requires a valid `mortar_session` cookie signed with HMAC-SHA256 (`Max-Age=43200`, `HttpOnly`, `SameSite=Lax`, plus `Secure` when `x-forwarded-proto` or URL protocol is HTTPS). Missing or invalid cookies return `401`. If the browser sends an `X-Mortar-Profile` header that differs from the cookie's profile ID, the server returns `409` so another tab's role switch cannot widen or alter the request's scope.
 
 `/api/mcp` exists only with an environment token or a key from Settings (otherwise `404`). It requires `Authorization: Bearer <token>` (`401` when missing or wrong) and runs every call as the configured profile ([ADR 0033](/docs/decisions/0033-mcp-agent-access.md), [ADR 0037](/docs/decisions/0037-connections-from-settings.md)). No other route accepts the token.
 
 `POST /api/slack/events` exists only when Slack is set up by `SLACK_SIGNING_SECRET` and `SLACK_BOT_TOKEN` or from Settings (otherwise `404`). It requires Slack's `X-Slack-Signature` over the timestamp and raw body (`401` when missing or wrong, or when `X-Slack-Request-Timestamp` is more than 5 minutes off), answers Slack at once, and posts the read-only assistant's answer as the one configured profile ([ADR 0038](/docs/decisions/0038-slack-assistant.md)).
+
+`POST /api/slack/interactions` exists only when Slack is set up in the same way (otherwise `404`). It requires the same Slack signature and timestamp checks (`401` when missing, wrong or stale, `413` over 64 KiB), answers Slack at once, and posts the result to the payload's `response_url` afterwards. Only the linked requester who asked for an action can approve or cancel it; any other click is answered ephemerally and leaves the shared card unchanged.
 
 The tested client is Claude Code, connected with `claude mcp add --transport http mortar https://<host>/api/mcp --header "Authorization: Bearer <token>"`.
 
@@ -39,27 +41,29 @@ Booking-scoped endpoints evaluate `canAccessBooking` (`packages/core/src/profile
 
 ### Connections
 
-| Method   | Path                            | Who may call   | Request                                  | Response                        |
-| -------- | ------------------------------- | -------------- | ---------------------------------------- | ------------------------------- |
-| `GET`    | `/api/connections`              | Signed-in user | None                                     | `{ channel, mcp, slack }`       |
-| `PUT`    | `/api/connections/channel`      | Manager        | `{ url }` (`hooks.slack.com`)            | Channel object                  |
-| `DELETE` | `/api/connections/channel`      | Manager        | None                                     | Channel object (off)            |
-| `POST`   | `/api/connections/channel/test` | Manager        | None                                     | `{ ok: boolean, error? }`       |
-| `POST`   | `/api/connections/mcp`          | Manager        | `{ profileId?: string }`                 | `{ key, mcp }`                  |
-| `DELETE` | `/api/connections/mcp`          | Manager        | None                                     | MCP object (off)                |
-| `POST`   | `/api/connections/mcp/test`     | Manager        | None                                     | `{ ok: true, tools: number }`   |
-| `PUT`    | `/api/connections/slack`        | Manager        | `{ signingSecret, botToken, profileId }` | Slack object                    |
-| `DELETE` | `/api/connections/slack`        | Manager        | None                                     | Slack object (off)              |
-| `POST`   | `/api/connections/slack/test`   | Manager        | None                                     | `{ ok, team?, bot?, message? }` |
+| Method   | Path                            | Who may call   | Request                                               | Response                        |
+| -------- | ------------------------------- | -------------- | ----------------------------------------------------- | ------------------------------- |
+| `GET`    | `/api/connections`              | Signed-in user | None                                                  | `{ channel, mcp, slack }`       |
+| `PUT`    | `/api/connections/channel`      | Manager        | `{ url }` (`hooks.slack.com`)                         | Channel object                  |
+| `DELETE` | `/api/connections/channel`      | Manager        | None                                                  | Channel object (off)            |
+| `POST`   | `/api/connections/channel/test` | Manager        | None                                                  | `{ ok: boolean, error? }`       |
+| `POST`   | `/api/connections/mcp`          | Manager        | `{ profileId?: string }`                              | `{ key, mcp }`                  |
+| `DELETE` | `/api/connections/mcp`          | Manager        | None                                                  | MCP object (off)                |
+| `POST`   | `/api/connections/mcp/test`     | Manager        | None                                                  | `{ ok: true, tools: number }`   |
+| `PUT`    | `/api/connections/slack`        | Manager        | `{ signingSecret, botToken, profileId }`              | Slack object                    |
+| `DELETE` | `/api/connections/slack`        | Manager        | None                                                  | Slack object (off)              |
+| `POST`   | `/api/connections/slack/test`   | Manager        | None                                                  | `{ ok, team?, bot?, message? }` |
+| `PUT`    | `/api/connections/slack/links`  | Manager        | `{ memberId, profileId }` (`profileId: null` unlinks) | Slack member links map          |
 
 ### Assistant
 
-| Method | Path                    | Who may call            | Request                                                        | Response                                                                                                                                                                                                                              |
-| ------ | ----------------------- | ----------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST` | `/api/assistant`        | Signed-in user          | `{ question, persona?, bookingId?, page?, history?, image? }`  | `{ answer, citations }`                                                                                                                                                                                                               |
-| `POST` | `/api/assistant/stream` | Signed-in user          | Same assistant request                                         | `text/event-stream` SSE progress/answers                                                                                                                                                                                              |
-| `POST` | `/api/mcp`              | Configured bearer token | MCP JSON-RPC over Streamable HTTP (`tools/list`, `tools/call`) | Five read-only tools as the configured profile. `403` for cross-host `Origin`, `413` over 64 KiB, `429` past 60 requests per IP per rolling minute before auth or the assistant's tool call limits.                                   |
-| `POST` | `/api/slack/events`     | Slack request signature | Slack Events API JSON, or a `/mortar` slash command form       | `200` at once (`{ challenge }` for URL verification, an ephemeral line for the slash command); the answer is posted to Slack afterwards. `401` on a bad signature or stale timestamp, `404` until Slack is set up, `413` over 64 KiB. |
+| Method | Path                      | Who may call            | Request                                                        | Response                                                                                                                                                                                                                              |
+| ------ | ------------------------- | ----------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST` | `/api/assistant`          | Signed-in user          | `{ question, persona?, bookingId?, page?, history?, image? }`  | `{ answer, citations }`                                                                                                                                                                                                               |
+| `POST` | `/api/assistant/stream`   | Signed-in user          | Same assistant request                                         | `text/event-stream` SSE progress/answers                                                                                                                                                                                              |
+| `POST` | `/api/mcp`                | Configured bearer token | MCP JSON-RPC over Streamable HTTP (`tools/list`, `tools/call`) | Five read-only tools as the configured profile. `403` for cross-host `Origin`, `413` over 64 KiB, `429` past 60 requests per IP per rolling minute before auth or the assistant's tool call limits.                                   |
+| `POST` | `/api/slack/events`       | Slack request signature | Slack Events API JSON, or a `/mortar` slash command form       | `200` at once (`{ challenge }` for URL verification, an ephemeral line for the slash command); the answer is posted to Slack afterwards. `401` on a bad signature or stale timestamp, `404` until Slack is set up, `413` over 64 KiB. |
+| `POST` | `/api/slack/interactions` | Slack request signature | Slack Block Kit `block_actions` form payload                   | `200` at once; the approve or cancel result is posted to `response_url` afterwards, only for the linked requester. `401` on a bad signature or stale timestamp, `404` until Slack is set up, `413` over 64 KiB.                       |
 
 ### Cases, messages, events, applications, and tasks
 

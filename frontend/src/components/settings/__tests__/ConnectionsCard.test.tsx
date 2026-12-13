@@ -122,7 +122,9 @@ it('allows only tests for server connections', async () => {
   expect(slackCard.queryByLabelText('Answers As')).toBeNull()
   expect(slackCard.queryByText('Copy Manifest')).toBeNull()
   expect(
-    slackCard.getByText('Mortar answers from every booking. It reads only; IC and phone numbers are hidden.')
+    slackCard.getByText(
+      'Mortar answers from every booking. It hides IC and phone numbers. Only the linked person who asked can approve a change.'
+    )
   ).toBeTruthy()
 })
 it('shows only status and purpose to other staff', async () => {
@@ -133,7 +135,9 @@ it('shows only status and purpose to other staff', async () => {
   expect(screen.queryByRole('textbox')).toBeNull()
   const slackCard = card('Slack Assistant')
   expect(
-    slackCard.getByText('Mortar answers from every booking. It reads only; IC and phone numbers are hidden.')
+    slackCard.getByText(
+      'Mortar answers from every booking. It hides IC and phone numbers. Only the linked person who asked can approve a change.'
+    )
   ).toBeTruthy()
   expect(slackCard.queryByLabelText('Signing Secret')).toBeNull()
   expect(slackCard.queryByLabelText('Bot Token')).toBeNull()
@@ -143,7 +147,9 @@ it('shows the Slack Assistant steps, fields and buttons to a Manager', async () 
   expect(await screen.findByText('Slack Assistant')).toBeTruthy()
   const slackCard = card('Slack Assistant')
   expect(
-    slackCard.getByText('Mortar answers from every booking. It reads only; IC and phone numbers are hidden.')
+    slackCard.getByText(
+      'Mortar answers from every booking. It hides IC and phone numbers. Only the linked person who asked can approve a change.'
+    )
   ).toBeTruthy()
   expect(slackCard.getByText('Choose Copy Manifest below.')).toBeTruthy()
   expect(slackCard.getByText(/Choose Install to Workspace and allow it\./)).toBeTruthy()
