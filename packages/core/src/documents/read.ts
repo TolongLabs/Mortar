@@ -42,6 +42,10 @@ function typesIn(raw: string): DocType[] {
 }
 
 const BANKS = [
+  'Perdana Commercial Bank',
+  'Malayan Trust Bank',
+  'Crestline Bank',
+  'Nusantara Bank',
   'Apex Bank',
   'Maybank',
   'CIMB',
