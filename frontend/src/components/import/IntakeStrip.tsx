@@ -10,6 +10,7 @@ import type { Stage } from '@mortar/core'
 import { useCases, useSnapshot } from '@/lib/data'
 import { cn } from '@/lib/utils'
 import { formatRm } from '@/components/case'
+import { missingLoanBookings } from '@/components/import/missingLoanInfo'
 import { CARD, StatusPill, type V2Tone } from '@/components/v2/Card'
 
 const CLOSED_STAGES = new Set<Stage>(['disbursed', 'cancelled', 'lapsed'])
@@ -51,17 +52,14 @@ export function IntakeStrip() {
       }
     }
 
-    let missingCount = 0
-    let missingRm = 0
+    const missing = missingLoanBookings(bookings, snapshot?.applications ?? [], cases)
+    const missingCount = missing.length
+    const missingRm = missing.reduce((sum, b) => sum + b.priceRm, 0)
     let heldCount = 0
     let heldRm = 0
     for (const c of cases) {
       if (CLOSED_STAGES.has(c.stage) || closedByEvent.has(c.bookingId)) continue
       const priceRm = bookingById.get(c.bookingId)?.priceRm ?? 0
-      if (c.applications.length === 0) {
-        missingCount += 1
-        missingRm += priceRm
-      }
       if (!c.spaSigned && c.bookingAgeDays >= HELD_THRESHOLD_DAYS) {
         heldCount += 1
         heldRm += priceRm
@@ -84,7 +82,7 @@ export function IntakeStrip() {
         pill: 'Watch',
         count: missingCount,
         amountRm: missingRm,
-        foot: 'No Loan Application',
+        foot: 'No Loan Application Or Financing Answer',
         to: '/bookings'
       },
       {
