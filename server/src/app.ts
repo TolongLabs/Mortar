@@ -1037,7 +1037,8 @@ export function createApp(options: AppOptions): App {
           if (!application || application.bookingId !== booking.id)
             return error(400, `applicationId ${applicationId} is not a loan application on ${booking.id}`)
         }
-        const occurredOn = (b.occurredOn as IsoDate | undefined) ?? null
+        // A pass is stamped by the server: a back-dated one would sort before a later stage event and be void.
+        const occurredOn = b.kind === 'passed_to' ? null : ((b.occurredOn as IsoDate | undefined) ?? null)
         const problem = occurredOn === null ? null : occurredOnProblem(occurredOn, booking)
         if (problem) return error(400, problem)
         const summary = await summaryFor(booking.id)
