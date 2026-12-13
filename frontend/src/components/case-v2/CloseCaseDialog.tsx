@@ -112,7 +112,10 @@ export function CloseCaseDialog({
         <RadioGroup
           aria-label="Close reason"
           value={reason}
-          onValueChange={(value) => setReason(value as Reason)}
+          onValueChange={(value) => {
+            setReason(value as Reason)
+            setRelease(true)
+          }}
           className="gap-2"
         >
           {REASONS.map((r) => (
