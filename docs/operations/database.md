@@ -16,7 +16,7 @@ Contents:
 
 The schema mirrors `packages/core/src/types.ts` (tables use `snake_case`, contract entities use `camelCase`); row mappers in `server/db/mappers.ts` translate between the two so route handlers never see `snake_case` (`docs/architecture/data.md`). Every domain table linked to bookings cascades on delete from `bookings(id)`, while `imports` and `booking_removals` traces survive booking deletion.
 
-Tables in `server/db/schema.sql` include `meta` (simulation parameters, `project_settings`, the generated `session_secret`, `forecast_model_v1`), `bookings`, `loan_applications`, `messages`, `events` (with the `events_seq` ordering sequence), `playbooks`, `tasks`, `jev_answers`, `documents` and `document_files`, `imports`, `booking_removals` and `event_reviews`. A `demo_seed` boolean column on the domain tables separates seed-owned fixtures from visitor records (`docs/architecture/data.md`).
+Tables in `server/db/schema.sql` include `meta` (simulation parameters, `project_settings`, the generated `session_secret`, `forecast_model_v1`), `bookings`, `loan_applications`, `messages`, `events` (with the `events_seq` ordering sequence), `playbooks`, `tasks`, `jev_answers`, `documents` and `document_files`, `imports`, `booking_removals`, `event_reviews`, and the MCP sign-in tables `oauth_clients`, `oauth_requests`, `oauth_grants`, `oauth_codes` and `oauth_tokens`. A `demo_seed` boolean column on the domain tables separates seed-owned fixtures from visitor records (`docs/architecture/data.md`).
 
 Mutations run inside SQL transactions with per-booking or advisory locks (`server/db/index.ts`, `server/db/reset.ts`), and `createDatabase` caches the snapshot across reads (`SNAPSHOT_READS`), dropping it on any write (`docs/architecture/data.md`).
 
@@ -33,7 +33,7 @@ Database integration tests (`server/db/__tests__/integration.test.ts` and `serve
 
 ## Reset
 
-Fresh databases boot without demo rows. `bun run db:reset` runs `server/db/cli.ts`, which applies the schema, then `deleteDemoData` and `addDemoData` (`resetDemoData`), so work a visitor added to a demo booking goes too; it refuses to run when `MORTAR_DEMO_RESET` is `off`. It adds: 140 generated bookings (`BK-0001` through `BK-0140`) plus 8 story bookings (`BK-9001` through `BK-9008`), their loan applications, messages, confirmed events, provisional Jev events, playbooks and precomputed Jev answers, all marked `demo_seed = true` (`docs/operations/demo-data.md`).
+Fresh databases boot without demo rows. `bun run db:reset` runs `server/db/cli.ts`, which applies the schema, then `deleteDemoData` and `addDemoData` (`resetDemoData`), so work a visitor added to a demo booking goes too, and it also clears every MCP sign-in row and turns sign-in off; it refuses to run when `MORTAR_DEMO_RESET` is `off`. It adds: 140 generated bookings (`BK-0001` through `BK-0140`) plus 8 story bookings (`BK-9001` through `BK-9008`), their loan applications, messages, confirmed events, provisional Jev events, playbooks and precomputed Jev answers, all marked `demo_seed = true` (`docs/operations/demo-data.md`).
 
 The same seed loads from the app: sign in as `Robert Khoo` (Manager) and select `Add Demo Data` in the `Demo Data` card on `/settings`. `addDemoData` exits early without duplicating rows when `demo_seed` rows already exist, and refuses with `409` when an open visitor booking holds a story booking's unit.
 

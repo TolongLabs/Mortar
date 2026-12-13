@@ -361,3 +361,26 @@ create table if not exists slack_links (
   member_id text primary key,
   profile_id text not null
 );
+
+create table if not exists oauth_clients (
+  id text primary key, name text not null, redirects jsonb not null,
+  refresh boolean not null, created_at timestamptz not null default now()
+);
+create table if not exists oauth_requests (
+  id text primary key, client_id text not null references oauth_clients on delete cascade,
+  params jsonb not null, expires_at timestamptz not null, decided_at timestamptz
+);
+create table if not exists oauth_grants (
+  id text primary key, client_id text not null references oauth_clients,
+  profile_id text not null, resource text not null, scope text not null,
+  connected_at timestamptz not null default now(), last_used_at timestamptz, revoked_at timestamptz
+);
+create index if not exists oauth_grants_client on oauth_grants(client_id);
+create table if not exists oauth_codes (
+  hash text primary key, grant_id text not null references oauth_grants,
+  redirect_uri text not null, challenge text not null, expires_at timestamptz not null, used_at timestamptz
+);
+create table if not exists oauth_tokens (
+  hash text primary key, grant_id text not null references oauth_grants,
+  kind text not null check (kind in ('access','refresh')), expires_at timestamptz not null, used_at timestamptz
+);
