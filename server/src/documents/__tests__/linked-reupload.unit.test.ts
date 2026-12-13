@@ -323,7 +323,13 @@ describe('POST /api/documents linked re-upload (non-DB unit)', () => {
   })
 
   test('re-upload with live auto event keeps outcome auto', async () => {
-    const bytes = makeDocx(['MEMORANDUM OF TRANSFER', 'Testbuyer Linked Syn', 'NRIC No.: 000000-00-4801'])
+    const bytes = makeDocx([
+      'SALE AND PURCHASE AGREEMENT',
+      'Signed by the Purchaser and the Vendor',
+      'Name: Testbuyer Linked Syn',
+      'NRIC No.: 000000-00-4801',
+      'Unit: L-01-01, Mortar Test Residences'
+    ])
     const first = await h.uploadFile('spa.docx', bytes)
     expect(first.status).toBe(201)
     const firstBody = (await first.json()) as { result: { outcome: string } }
@@ -337,7 +343,13 @@ describe('POST /api/documents linked re-upload (non-DB unit)', () => {
   })
 
   test('re-upload with open provisional proposal keeps outcome proposal', async () => {
-    const bytes = makeDocx(['MEMORANDUM OF TRANSFER', 'Wrong Buyer Name', 'NRIC No.: 000000-00-4801'])
+    const bytes = makeDocx([
+      'SALE AND PURCHASE AGREEMENT',
+      'Signed by the Purchaser and the Vendor',
+      'Name: Wrong Buyer Name',
+      'NRIC No.: 000000-00-4801',
+      'Unit: L-01-01, Mortar Test Residences'
+    ])
     const first = await h.uploadFile('spa-prop.docx', bytes)
     expect(first.status).toBe(201)
     const firstBody = (await first.json()) as { result: { outcome: string } }

@@ -71,7 +71,12 @@ describe.skipIf(!TEST_DATABASE_URL)('POST /api/documents linked re-upload (DB)',
 
   test('file linked via a confirmed proposal -> re-upload answers outcome linked with bookingId', async () => {
     await seedBooking(env, { n: 1 })
-    const bytes = makeDocx(['MEMORANDUM OF TRANSFER', 'Wrong Buyer Name', `NRIC No.: ${icOf(1)}`])
+    const bytes = makeDocx([
+      'SALE AND PURCHASE AGREEMENT',
+      'Signed by the Purchaser and the Vendor',
+      'Name: Wrong Buyer Name',
+      `NRIC No.: ${icOf(1)}`
+    ])
     const first = await env.upload(P.nurul, 'spa.docx', bytes, MIME.docx)
     expect(first.status).toBe(201)
     const firstBody = (await first.json()) as {
@@ -121,7 +126,12 @@ describe.skipIf(!TEST_DATABASE_URL)('POST /api/documents linked re-upload (DB)',
 
   test('re-upload with open provisional proposal keeps outcome proposal', async () => {
     await seedBooking(env, { n: 1 })
-    const bytes = makeDocx(['MEMORANDUM OF TRANSFER', 'Wrong Buyer Name', `NRIC No.: ${icOf(1)}`])
+    const bytes = makeDocx([
+      'SALE AND PURCHASE AGREEMENT',
+      'Signed by the Purchaser and the Vendor',
+      'Name: Wrong Buyer Name',
+      `NRIC No.: ${icOf(1)}`
+    ])
     const first = await env.upload(P.nurul, 'spa-open.docx', bytes, MIME.docx)
     expect(((await first.json()) as { result: { outcome: string } }).result.outcome).toBe('proposal')
 
