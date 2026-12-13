@@ -6,8 +6,9 @@
  * sheet dropped again, so the sheet stays the team's record.
  */
 
+import { useState } from 'react'
 import { Info } from 'lucide-react'
-import { SHEET_FIELD_LABELS, type SheetReading, type SheetRow } from '@mortar/core'
+import { SHEET_FIELD_LABELS, type BookingDraft, type SheetReading, type SheetRow } from '@mortar/core'
 import { formatDate, formatRm } from '@/components/case/format'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -69,17 +70,25 @@ function RowStatus({
 export function SheetReview({
   sheet,
   importing,
-  onImport,
-  confirmed,
-  onConfirm
+  onImport
 }: {
   sheet: SheetReading
   importing: boolean
-  onImport: () => void
-  /** Sheet lines of flagged rows a person has ticked. */
-  confirmed: ReadonlySet<number>
-  onConfirm: (line: number, checked: boolean) => void
+  /** Gets the rows to import: ready rows, and flagged rows a person ticked. */
+  onImport: (drafts: BookingDraft[]) => void
 }) {
+  // Ticks belong to one reading of the sheet; a new reading starts with none.
+  const [ticks, setTicks] = useState<{ sheet: SheetReading; lines: ReadonlySet<number> }>({
+    sheet,
+    lines: new Set()
+  })
+  const confirmed = ticks.sheet === sheet ? ticks.lines : new Set<number>()
+  const onConfirm = (line: number, checked: boolean) => {
+    const lines = new Set(confirmed)
+    if (checked) lines.add(line)
+    else lines.delete(line)
+    setTicks({ sheet, lines })
+  }
   const { pageRows, pagination } = usePagination(sheet.rows)
 
   if (sheet.headerLine === null) {
@@ -122,6 +131,7 @@ export function SheetReview({
   const toFix = sheet.rows.length - readable
   const unconfirmed = sheet.rows.filter((r) => r.draft && r.needsConfirm && !confirmed.has(r.line)).length
   const ready = readable - unconfirmed
+  const drafts = sheet.rows.flatMap((r) => (r.draft && (!r.needsConfirm || confirmed.has(r.line)) ? [r.draft] : []))
 
   return (
     <Card>
@@ -132,8 +142,8 @@ export function SheetReview({
             <StatusPill tone="positive">{ready.toLocaleString()} Ready</StatusPill>
             {toFix > 0 ? <StatusPill tone="warning">{toFix.toLocaleString()} To Fix</StatusPill> : null}
           </div>
-          <Button type="button" onClick={onImport} disabled={ready === 0 || importing}>
-            {importing ? 'Importing…' : `Import ${plural(ready, 'Booking', 'Bookings')}`}
+          <Button type="button" onClick={() => onImport(drafts)} disabled={ready === 0 || importing}>
+            {importing ? 'Importing…' : `Import ${plural(ready || readable, 'Booking', 'Bookings')}`}
           </Button>
         </div>
         {toFix > 0 ? (
