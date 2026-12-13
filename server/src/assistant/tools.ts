@@ -335,7 +335,7 @@ function haystackFor(bookingId: string, snapshot: Snapshot): string {
   if (!booking) return ''
   const banks = snapshot.applications
     .filter((a) => a.bookingId === bookingId)
-    .map((a) => a.bank)
+    .map((a) => `${a.bank} ${a.banker ?? ''}`)
     .join(' ')
   return [
     booking.id,
