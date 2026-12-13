@@ -26,7 +26,7 @@ import { body, error, isIsoDate, isOneOf, isString, json, newId, tooLong } from 
 
 /** What the pipeline tells the person who uploaded (contract B, `result`). */
 export interface UploadResult {
-  outcome: 'auto' | 'proposal' | 'no_match'
+  outcome: 'auto' | 'proposal' | 'linked' | 'no_match'
   bookingId: string | null
   eventId: string | null
   undoUntil: string | null
@@ -256,8 +256,21 @@ export function documentRoutes(deps: DocumentRouteDeps): [string, string, Handle
       // An undone update is read afresh: the person wants it applied again.
       if (earlier.undoneAt || !(await mayOpen(earlier, profile))) continue
       const live = earlier.autoEventId !== null
+      let openProposal = false
+      if (!live && earlier.proposalEventId && earlier.bookingId) {
+        const bookingEvents = await db.eventsForBooking(earlier.bookingId)
+        const prop = bookingEvents.find((e) => e.id === earlier.proposalEventId)
+        openProposal = prop?.status === 'provisional' || prop?.status === 'disputed'
+      }
+      const outcome: UploadResult['outcome'] = live
+        ? 'auto'
+        : openProposal
+          ? 'proposal'
+          : earlier.bookingId
+            ? 'linked'
+            : 'no_match'
       const result: UploadResult = {
-        outcome: live ? 'auto' : earlier.proposalEventId ? 'proposal' : 'no_match',
+        outcome,
         bookingId: earlier.bookingId,
         eventId: earlier.autoEventId ?? earlier.proposalEventId ?? earlier.linkEventId,
         undoUntil: live ? undoUntil(earlier) : null,

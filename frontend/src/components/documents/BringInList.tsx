@@ -20,18 +20,21 @@ export type BringInItem = {
   pill?: string
 }
 
-type Group = 'updated' | 'check' | 'none'
+type Group = 'updated' | 'check' | 'linked' | 'none'
 
 export const groupOf = (item: BringInItem): Group =>
   item.state === 'done' && item.result?.outcome === 'auto'
     ? 'updated'
     : item.state === 'done' && item.result?.outcome === 'proposal'
       ? 'check'
-      : 'none'
+      : item.state === 'done' && item.result?.outcome === 'linked'
+        ? 'linked'
+        : 'none'
 
-const GROUPS: { key: Group; title: string; tone: 'positive' | 'warning' | 'danger' }[] = [
+const GROUPS: { key: Group; title: string; tone: 'positive' | 'warning' | 'neutral' | 'danger' }[] = [
   { key: 'updated', title: 'Updated', tone: 'positive' },
   { key: 'check', title: 'Needs Your Check', tone: 'warning' },
+  { key: 'linked', title: 'Already Linked', tone: 'neutral' },
   { key: 'none', title: 'Could Not Match', tone: 'danger' }
 ]
 
@@ -53,7 +56,8 @@ export function BringInList({ items, bookings, applications, cases, today, revie
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <p role="status" className="text-[13px] leading-[18px] text-v2-text-secondary">
-        {items.length} In: {count('updated')} Updated, {count('check')} Need Your Check, {count('none')} Could Not Match
+        {items.length} In: {count('updated')} Updated, {count('check')} Need Your Check, {count('linked')} Already
+        Linked, {count('none')} Could Not Match
         {pending.length > 0 ? ` (${pending.length} still reading)` : ''}
       </p>
       {pending.map((i) => (
