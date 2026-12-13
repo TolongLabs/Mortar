@@ -23,7 +23,8 @@ export interface Exchange {
   resource: string
   code?: { redirect: string; challenge: string }
   access: string
-  refresh: string
+  /** Absent for a client registered without the refresh grant. */
+  refresh?: string
 }
 export interface OAuthStore {
   enabled(): Promise<boolean>
@@ -67,6 +68,19 @@ export function createOAuthStore(sql: SQL): OAuthStore {
       return sql.begin(async (tx) => {
         await tx`select pg_advisory_xact_lock(20261214)`
         await tx`delete from oauth_requests where expires_at<=now()`
+        await tx`delete from oauth_codes where expires_at<=now()`
+        await tx`delete from oauth_tokens where expires_at<=now()`
+        const full = (await tx`select count(*)::int as n from oauth_clients`)[0].n >= 1000
+        if (full) {
+          // A dead grant (revoked, or nothing left to use) stops holding its client's place.
+          const dead = tx`select id from oauth_grants g where revoked_at is not null
+            or (not exists(select from oauth_tokens where grant_id=g.id)
+              and not exists(select from oauth_codes where grant_id=g.id))`
+          await tx`delete from oauth_codes where grant_id in (${dead})`
+          await tx`delete from oauth_tokens where grant_id in (select id from oauth_grants where revoked_at is not null)`
+          await tx`delete from oauth_grants g where not exists(select from oauth_tokens where grant_id=g.id)
+            and not exists(select from oauth_codes where grant_id=g.id)`
+        }
         await tx`delete from oauth_clients c where created_at<=now()-interval '24 hours'
           and not exists(select from oauth_grants where client_id=c.id)`
         const rows = await tx`insert into oauth_clients(id,name,redirects,refresh)
@@ -81,6 +95,7 @@ export function createOAuthStore(sql: SQL): OAuthStore {
       return rows.length ? { ...rows[0], redirects: jsonb<string[]>(rows[0].redirects) } : null
     },
     async save(p) {
+      await sql`delete from oauth_requests where expires_at<=now()`
       await sql`insert into oauth_requests(id,client_id,params,expires_at)
         values(${p.id},${p.clientId},${JSON.stringify(p)}::jsonb,${p.expiresAt})`
     },
@@ -122,9 +137,11 @@ export function createOAuthStore(sql: SQL): OAuthStore {
             (select grant_id from ${tx(code ? 'oauth_codes' : 'oauth_tokens')} where hash=${hash} and used_at is not null)`
           return false
         }
-        await tx`insert into oauth_tokens(hash,grant_id,kind,expires_at) values
-          (${access},${grant},'access',now()+interval '1 hour'),
-          (${refresh},${grant},'refresh',now()+interval '30 days')`
+        await tx`insert into oauth_tokens(hash,grant_id,kind,expires_at)
+          values (${access},${grant},'access',now()+interval '1 hour')`
+        if (refresh)
+          await tx`insert into oauth_tokens(hash,grant_id,kind,expires_at)
+            values (${refresh},${grant},'refresh',now()+interval '30 days')`
         return true
       })
     },

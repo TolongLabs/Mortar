@@ -122,8 +122,11 @@ export function callback(
 }
 const redirectTo = (location: string) =>
   new Response(null, { status: 302, headers: { location, 'referrer-policy': 'no-referrer' } })
-const duplicate = (p: URLSearchParams) => new Set(p.keys()).size !== Array.from(p).length
+// Repeated parameters are refused, and so is NUL, which Postgres cannot store.
+const malformed = (p: URLSearchParams) =>
+  new Set(p.keys()).size !== Array.from(p).length || Array.from(p.values()).some((value) => value.includes('\0'))
 async function authorize(store: OAuthStore, p: URLSearchParams, issuer: string, now: Date) {
+  if ((p.get('client_id') ?? '').includes('\0')) return new Response('Invalid client or redirect URI', { status: 400 })
   const client = await store.client(p.get('client_id') ?? '')
   const redirect = p.get('redirect_uri') ?? ''
   if (
@@ -136,7 +139,7 @@ async function authorize(store: OAuthStore, p: URLSearchParams, issuer: string, 
     return new Response('Invalid client or redirect URI', { status: 400, headers: { 'content-type': 'text/plain' } })
   const state = p.get('state')
   const reject = (error: string) => redirectTo(callback(redirect, state, issuer, { error }))
-  if (duplicate(p)) return reject('invalid_request')
+  if (malformed(p)) return reject('invalid_request')
   if (p.get('response_type') !== 'code') return reject('unsupported_response_type')
   const challenge = p.get('code_challenge') ?? ''
   if (p.get('code_challenge_method') !== 'S256' || !/^[-\w]{43}$/.test(challenge)) return reject('invalid_request')
@@ -157,7 +160,7 @@ async function authorize(store: OAuthStore, p: URLSearchParams, issuer: string, 
   return redirectTo('/connect?request=' + id)
 }
 async function token(store: OAuthStore, p: URLSearchParams, resource: string) {
-  if (duplicate(p) || !p.get('grant_type')) return fail('invalid_request')
+  if (malformed(p) || !p.get('grant_type')) return fail('invalid_request')
   const type = p.get('grant_type')
   if (type !== 'authorization_code' && type !== 'refresh_token') return fail('unsupported_grant_type')
   const client = await store.client(p.get('client_id') ?? '')
@@ -178,7 +181,7 @@ async function token(store: OAuthStore, p: URLSearchParams, resource: string) {
     resource,
     code: isCode ? { redirect, challenge: createHash('sha256').update(verifier).digest('base64url') } : undefined,
     access: hash(access),
-    refresh: hash(refresh)
+    refresh: client.refresh ? hash(refresh) : undefined
   })
   if (!ok) return fail('invalid_grant')
   return Response.json({
@@ -206,6 +209,7 @@ function limit(max: number, period: number) {
 export function publicRoutes(store: OAuthStore | undefined, issuer: string | null, now: () => Date) {
   const registration = limit(10, 3600000),
     ipLimit = limit(60, 60000),
+    authorizeLimit = limit(60, 60000),
     clientLimit = limit(60, 60000)
   return async (req: Request, url: URL) => {
     if (!issuer || !store || !(await store.enabled())) return missing()
@@ -240,12 +244,15 @@ export function publicRoutes(store: OAuthStore | undefined, issuer: string | nul
         )
       return res ?? missing()
     }
-    if (path === '/oauth/authorize' && req.method === 'GET') return authorize(store, url.searchParams, issuer, now())
-    if (req.method !== 'POST' || !['/oauth/register', '/oauth/token', '/oauth/revoke'].includes(path)) return missing()
     const ip = req.headers.get('cf-connecting-ip')?.trim() || 'local'
+    if (path === '/oauth/authorize' && req.method === 'GET') {
+      // Each valid call stores a row, so it is limited like the token endpoint.
+      if (authorizeLimit(ip)) return fail('temporarily_unavailable', 429)
+      return authorize(store, url.searchParams, issuer, now())
+    }
+    if (req.method !== 'POST' || !['/oauth/register', '/oauth/token', '/oauth/revoke'].includes(path)) return missing()
     const registering = path === '/oauth/register'
-    if (registering ? registration(ip) : path === '/oauth/token' && ipLimit(ip))
-      return fail('temporarily_unavailable', 429)
+    if (registering ? registration(ip) : ipLimit(ip)) return fail('temporarily_unavailable', 429)
     const text = await capped(req)
     if (path === '/oauth/revoke') {
       const value = new URLSearchParams(text ?? '').get('token')

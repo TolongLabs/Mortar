@@ -57,7 +57,7 @@ function memory() {
         return false
       used.add(x.hash)
       access = x.access
-      refresh = x.refresh
+      refresh = x.refresh ?? ''
       return true
     },
     verify: async (digest) =>
@@ -210,13 +210,15 @@ test('origin, discovery, Manager switch and challenge', async () => {
   expect((await api.send('/api/mcp')).headers.get('www-authenticate')).toBe(
     `Bearer resource_metadata="${issuer}${well}/api/mcp", scope="mortar:read"`
   )
-  expect((await api.post(toggle, {}, { cookie: await api.login(sales) })).status).toBe(403)
-  expect(await (await api.send(toggle, 'DELETE', undefined, { cookie })).json()).toMatchObject({
+  expect((await api.post(toggle, {}, { cookie: await api.login(sales), origin: issuer })).status).toBe(403)
+  expect(await (await api.send(toggle, 'DELETE', undefined, { cookie, origin: issuer })).json()).toMatchObject({
     signIn: { available: true, url: resource, status: 'off' }
   })
   expect((await api.send(well)).status).toBe(404)
   expect((await api.send('/api/mcp')).status).toBe(404)
-  await api.post(toggle, {}, { cookie })
+  for (const origin of ['https://other.example', ''])
+    expect((await api.post(toggle, {}, { cookie, origin })).status).toBe(403)
+  await api.post(toggle, {}, { cookie, origin: issuer })
   expect(await (await api.send('/api/health')).json()).toMatchObject({ mcpSignIn: true })
 })
 test('registration constraints, bounded bodies and edge limits', async () => {
@@ -359,9 +361,9 @@ test('expired and replayed code, grant ownership, switch and revocation', async 
       })
     expect(await (await api.send(apps, 'GET', undefined, { cookie: other })).json()).toEqual({ apps: [] })
     expect((await api.send(apps + '/g', 'DELETE', undefined, { cookie: other })).status).toBe(404)
-    await api.send(toggle, 'DELETE', undefined, { cookie: manager })
+    await api.send(toggle, 'DELETE', undefined, { cookie: manager, origin: issuer })
     expect((await api.mcp(pair.access_token)).status).toBe(401)
-    await api.post(toggle, {}, { cookie: manager })
+    await api.post(toggle, {}, { cookie: manager, origin: issuer })
     const restored = await api.mcp(pair.access_token)
     expect(restored.status).toBe(200)
     expect(await restored.text()).toContain('find_bookings')
@@ -394,4 +396,20 @@ test('resource is mandatory for authorization and code exchange, with a per-clie
     const response = await api.form(body, '/oauth/token', { 'cf-connecting-ip': '192.0.2.' + i })
     expect(response.status).toBe(i === 60 ? 429 : 400)
   }
+})
+
+test('the authorize endpoint is limited per edge address', async () => {
+  const api = await flow()
+  const statuses: number[] = []
+  for (let i = 0; i < 61; i += 1) statuses.push((await api.authorize()).status)
+  // `flow()` already made one of the 60 calls this minute allows.
+  expect(statuses.filter((status) => status === 302)).toHaveLength(59)
+  expect(statuses[statuses.length - 1]).toBe(429)
+})
+
+test('a NUL byte is a bad request, never a database error', async () => {
+  const api = await flow()
+  expect((await api.authorize({ client_id: '\0' })).status).toBe(400)
+  const res = await api.authorize({ state: 'a\0b' })
+  expect(res.headers.get('location')).toContain('error=invalid_request')
 })

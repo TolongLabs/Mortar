@@ -560,6 +560,8 @@ function createConnections(options: AppOptions, now: () => Date) {
 
   const switchSignIn = manager(async ({ req, profile }) => {
     const on = req.method === 'POST'
+    // A form on another origin can send the cookie, never this header.
+    if (issuer && req.headers.get('origin') !== issuer) return error(403, 'origin not allowed')
     if (on && !issuer) return error(409, 'MORTAR_PUBLIC_URL is not set')
     if (!options.db.oauth) return error(503, 'connection settings are not available')
     await options.db.oauth.switch(on, profile.id)
@@ -1726,7 +1728,10 @@ export function createApp(options: AppOptions): App {
     async fetch(req) {
       const url = new URL(req.url)
       if (url.pathname.startsWith('/oauth/') || url.pathname.startsWith('/.well-known/')) {
-        const response = await oauth(req, url).catch(() => error(500, 'internal error'))
+        const response = await oauth(req, url).catch((e) => {
+          console.error('oauth: request failed', e instanceof SQL.PostgresError ? e.code : '')
+          return error(500, 'internal error')
+        })
         response.headers.set('cache-control', 'no-store')
         return response
       }
