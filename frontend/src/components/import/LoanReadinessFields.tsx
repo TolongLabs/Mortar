@@ -26,7 +26,7 @@ function Choice<T extends string>({
             aria-pressed={value === key}
             onClick={() => onChange(value === key ? '' : key)}
             className={cn(
-              'h-9 rounded-md border px-3 text-sm transition-colors motion-reduce:transition-none',
+              'h-9 rounded-v2-xs border px-3 text-sm transition-colors motion-reduce:transition-none',
               value === key ? 'border-v2-text bg-v2-text/10 font-medium' : 'border-v2-hairline text-v2-text-muted'
             )}
           >
@@ -49,7 +49,7 @@ export function LoanReadinessFields({
   onChange: (next: LoanReadiness) => void
 }) {
   return (
-    <div className="mt-3 flex flex-col gap-3 rounded-md border border-v2-hairline p-3">
+    <div className="mt-3 flex flex-col gap-3 rounded-v2-xs border border-v2-hairline p-3">
       <div>
         <h4 className="text-sm font-semibold">Loan Readiness At Booking</h4>
         <p className="text-xs text-v2-text-muted">Optional: never blocks the booking.</p>

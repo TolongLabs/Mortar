@@ -6,7 +6,7 @@
  * browser, and only the rows a person chose to import reach the server.
  */
 import type { ProjectSettings } from './projectSettings'
-import type { Booking, Buyer, Financing, IsoDate, LoanApplication, Persona, PreApproval } from './types'
+import type { Booking, Buyer, Financing, IsoDate, Persona, PreApproval } from './types'
 import { isLayoutUnit, layoutUnit } from './units'
 import { diffDays } from './sim/dates'
 
@@ -104,15 +104,6 @@ function readChoice<T extends string>(value: string, labels: Record<T, string>):
 }
 export const readFinancing = (value: string): Financing | null => readChoice(value, FINANCING_LABELS)
 export const readPreApproval = (value: string): PreApproval | null => readChoice(value, PRE_APPROVAL_LABELS)
-
-/** Open bookings with no loan application and no financing answer: the Missing Loan Info count. */
-export function countMissingLoanInfo(
-  bookings: readonly Pick<Booking, 'id' | 'financing'>[],
-  applications: readonly Pick<LoanApplication, 'bookingId'>[]
-): number {
-  const applied = new Set(applications.map((a) => a.bookingId))
-  return bookings.filter((b) => !applied.has(b.id) && !b.financing).length
-}
 
 /** What a booking takes from the desk when the sheet leaves it out. */
 export interface SheetDefaults {

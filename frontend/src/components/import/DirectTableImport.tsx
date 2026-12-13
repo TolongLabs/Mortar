@@ -1,6 +1,14 @@
 import { useState } from 'react'
 import { Plus, Trash2, Upload } from 'lucide-react'
-import { DEMO_PROFILES, PERSONA_STAFF, unitKey, type Booking, type BookingDraft, type Persona } from '@mortar/core'
+import {
+  DEMO_PROFILES,
+  MAX_BANK_APPLIED,
+  PERSONA_STAFF,
+  unitKey,
+  type Booking,
+  type BookingDraft,
+  type Persona
+} from '@mortar/core'
 import { importBookings } from '@/lib/api'
 import { usePersona } from '@/lib/persona'
 import { useProjectSettings, isUnitInRange, getAvailableInventoryUnits, PANEL_LAW_FIRMS } from '@/lib/projectSettings'
@@ -99,6 +107,7 @@ export function DirectTableImport({
     const range = isUnitInRange(unit, settings)
     if (!range.inRange) return { ok: false, label: range.reason ?? 'Choose A Unit In Range' }
     if (!name) return { ok: false, label: 'Enter Buyer Name' }
+    if (entry.bankApplied.length > MAX_BANK_APPLIED) return { ok: false, label: 'Bank Applied Is Over 80 Characters' }
     const heldKey = unitKey(settings.projectName, unit)
     if (held.has(heldKey)) return { ok: false, label: 'Already Booked' }
     if (entries.some((other) => other.id !== entry.id && other.unit.trim().toUpperCase() === unit)) {

@@ -1,5 +1,5 @@
 import { FINANCING_LABELS, PRE_APPROVAL_LABELS, type Booking } from '@mortar/core'
-import { WidgetCard } from '@/components/v2/Card'
+import { CARD } from '@/components/v2/Card'
 
 /** The optional answers given at booking; a blank one reads Not Recorded, never an error. */
 export function LoanReadinessCard({ booking }: { booking: Booking }) {
@@ -9,7 +9,8 @@ export function LoanReadinessCard({ booking }: { booking: Booking }) {
     ['Pre-Approval', booking.preApproval ? PRE_APPROVAL_LABELS[booking.preApproval] : null]
   ] as const
   return (
-    <WidgetCard title="Loan Readiness At Booking" index={2}>
+    <section aria-label="Loan Readiness At Booking" className={`${CARD} p-6`}>
+      <p className="mb-3 text-[17px] font-medium">Loan Readiness At Booking</p>
       <dl className="space-y-2 text-sm">
         {rows.map(([label, value]) => (
           <div key={label} className="flex justify-between gap-3">
@@ -18,6 +19,6 @@ export function LoanReadinessCard({ booking }: { booking: Booking }) {
           </div>
         ))}
       </dl>
-    </WidgetCard>
+    </section>
   )
 }
