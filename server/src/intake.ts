@@ -115,15 +115,16 @@ export function createIntake(
   roles: readonly SenderRole[],
   maxName: number,
   maxBody: number,
-  record: (booking: Booking, input: MessageInput, deliveryId: string) => Promise<Response>
+  record: (booking: Booking, input: MessageInput, deliveryId: string) => Promise<Response>,
+  emailIntakeKey?: string
 ) {
   const store = db.intake
   if (store) {
     const purge = () => void store.purge().catch(() => console.error('email intake: cleanup failed'))
     purge()
-    setInterval(purge, 3_600_000).unref()
+    setInterval(purge, 60_000).unref()
   }
-  const env = process.env.EMAIL_INTAKE_KEY?.trim()
+  const env = emailIntakeKey?.trim()
   const envHash = env && digest(env).toString('hex')
   const key = async () => envHash || (await store?.key())
   let windowKey = ''

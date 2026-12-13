@@ -1,5 +1,3 @@
-import { sessionJson } from '@/lib/data'
-vi.mock('@/lib/data', () => ({ sessionJson: vi.fn() }))
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import * as api from '@/lib/api'
@@ -7,6 +5,7 @@ import { mcpAddress } from '@/lib/mcpSetup'
 import { ConnectionsCard } from '../ConnectionsCard'
 
 vi.mock('@/lib/api', () => ({
+  fetchEmailIntake: vi.fn(),
   fetchConnections: vi.fn(),
   saveChannel: vi.fn(),
   createMcpKey: vi.fn(),
@@ -267,12 +266,12 @@ it('separates the one-time header, records a held sender and discards metadata',
     receivedAt: '2026-09-18T12:00:00Z',
     held: true,
     fromName: 'Demo Banker',
-    reason: 'unknown_sender'
+    reason: 'unknown_sender' as const
   }
   const settings = { enabled: false, locked: false, senders: [], rejects: [row] }
   const webhook = 'https://example.com/api/intake/email'
   const authorization = 'Basic ' + btoa('intake:' + crypto.randomUUID())
-  vi.mocked(sessionJson)
+  vi.mocked(api.fetchEmailIntake)
     .mockResolvedValueOnce(settings)
     .mockResolvedValueOnce({ ...settings, enabled: true, webhook, authorization })
     .mockResolvedValueOnce({ ...settings, rejects: [{ ...row, id: 'second', held: false }] })
@@ -289,7 +288,7 @@ it('separates the one-time header, records a held sender and discards metadata',
   expect(screen.getByDisplayValue(row.fromName)).toBeTruthy()
   fireEvent.click(screen.getByText('Add Sender And Record'))
   await waitFor(() =>
-    expect(sessionJson).toHaveBeenCalledWith('/api/connections/email/rejects/first/record', {
+    expect(api.fetchEmailIntake).toHaveBeenCalledWith('/rejects/first/record', {
       method: 'POST',
       body: JSON.stringify({ name: row.fromName, role: 'banker' })
     })
@@ -297,7 +296,7 @@ it('separates the one-time header, records a held sender and discards metadata',
   expect(screen.queryByText('Add Sender And Record')).toBeNull()
   fireEvent.click(screen.getByText('Discard'))
   expect(await screen.findByText('No Held Or Skipped Emails')).toBeTruthy()
-  expect(sessionJson).toHaveBeenLastCalledWith('/api/connections/email/rejects/second', {
+  expect(api.fetchEmailIntake).toHaveBeenLastCalledWith('/rejects/second', {
     method: 'DELETE',
     body: undefined
   })
@@ -305,7 +304,7 @@ it('separates the one-time header, records a held sender and discards metadata',
 
 it('saves email, name and role from the same sender form', async () => {
   const settings = { enabled: true, locked: true, senders: [], rejects: [] }
-  vi.mocked(sessionJson).mockResolvedValue(settings)
+  vi.mocked(api.fetchEmailIntake).mockResolvedValue(settings)
   render(<ConnectionsCard manager />)
   fireEvent.click(await screen.findByText('Manage Email Intake'))
   const email = await screen.findByLabelText('Email Address')
@@ -316,9 +315,35 @@ it('saves email, name and role from the same sender form', async () => {
   fireEvent.change(name, { target: { value: 'Demo Buyer' } })
   fireEvent.click(screen.getByText('Save Sender'))
   await waitFor(() =>
-    expect(sessionJson).toHaveBeenLastCalledWith('/api/connections/email/senders', {
+    expect(api.fetchEmailIntake).toHaveBeenLastCalledWith('/senders', {
       method: 'PUT',
       body: JSON.stringify({ address: 'buyer@example.com', name: 'Demo Buyer', role: 'buyer' })
     })
   )
+})
+
+it.each([
+  ['Turn Off', 'DELETE'],
+  ['Replace Key', 'POST']
+])('confirms %s and shows the refusal', async (action, method) => {
+  vi.mocked(api.fetchEmailIntake)
+    .mockReset()
+    .mockResolvedValueOnce({
+      enabled: true,
+      locked: false,
+      rejects: [],
+      senders: [{ name: 'Demo', address: 'demo@example.com', role: 'sales_agent' }]
+    })
+    .mockRejectedValueOnce(new Error('Settings changed. Refresh the list.'))
+  render(<ConnectionsCard manager />)
+  fireEvent.click(await screen.findByText('Manage Email Intake'))
+  expect(await screen.findByText(/Demo · demo@example.com · Sales Agent/)).toBeTruthy()
+  const button = card('Email Intake').getByText(action)
+  fireEvent.click(button)
+  fireEvent.click(within(screen.getByRole('dialog')).getByText('Cancel'))
+  expect(api.fetchEmailIntake).toHaveBeenCalledTimes(1)
+  fireEvent.click(button)
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: action }))
+  expect(await screen.findByText('Settings changed. Refresh the list.')).toBeTruthy()
+  expect(api.fetchEmailIntake).toHaveBeenLastCalledWith('', expect.objectContaining({ method }))
 })

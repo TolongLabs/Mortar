@@ -503,8 +503,14 @@ const fakeJev = (overrides: Partial<JevService> = {}): JevService => ({
   ...overrides
 })
 
-const makeApp = (db = new FakeDb(), jev = fakeJev(), addDemoData?: () => Promise<SimulationMeta>): App =>
+const makeApp = (
+  db = new FakeDb(),
+  jev = fakeJev(),
+  addDemoData?: () => Promise<SimulationMeta>,
+  emailIntakeKey?: string
+): App =>
   createApp({
+    emailIntakeKey,
     db,
     jev,
     addDemoData:
@@ -2528,7 +2534,7 @@ describe('provider email intake', () => {
     StrippedTextReply: '  reply  ',
     Date: '2099-01-01'
   }
-  function setup(jev = fakeJev()) {
+  function setup(jev = fakeJev(), emailIntakeKey?: string) {
     const senders = new Map<string, IntakeSender>()
     const holds = new Map<string, IntakeHold & { address: string }>()
     const rejects = new Map<string, { address: string; subject: string; reason: IntakeReason }>()
@@ -2583,7 +2589,7 @@ describe('provider email intake', () => {
       return insert(message)
     }
     db.messages = []
-    const app = makeApp(db, jev)
+    const app = makeApp(db, jev, undefined, emailIntakeKey)
     const manage = (init?: RequestInit, suffix = '') => call(app, path + suffix, init, 'manager')
     const enable = async () => {
       const response = await manage(post())
@@ -2619,20 +2625,40 @@ describe('provider email intake', () => {
   })
 
   test('the environment key locks rotation and limits authenticated requests per minute', async () => {
-    const previous = process.env.EMAIL_INTAKE_KEY
     const secret = crypto.randomUUID()
-    process.env.EMAIL_INTAKE_KEY = secret
+    const { manage, send } = setup(fakeJev(), secret)
+    expect((await manage(post()))?.status).toBe(409)
+    expect((await send('Basic ' + btoa('wrong:' + secret)))?.status).toBe(401)
+    const auth = 'Basic ' + btoa('intake:' + secret)
+    for (let i = 0; i < 60; i++) expect((await send(auth))?.status).toBe(200)
+    expect((await send(auth))?.status).toBe(429)
+  })
+
+  test('schedules held body cleanup every minute', () => {
+    const timer = spyOn(globalThis, 'setInterval')
     try {
-      const { manage, send } = setup()
-      expect((await manage(post()))?.status).toBe(409)
-      expect((await send('Basic ' + btoa('wrong:' + secret)))?.status).toBe(401)
-      const auth = 'Basic ' + btoa('intake:' + secret)
-      for (let i = 0; i < 60; i++) expect((await send(auth))?.status).toBe(200)
-      expect((await send(auth))?.status).toBe(429)
+      const { db } = setup()
+      expect(timer).toHaveBeenCalledWith(expect.any(Function), 60_000)
+      timer.mock.calls.find(([, delay]) => delay === 60_000)?.[0]()
+      expect(db.intake.purge).toHaveBeenCalledTimes(2)
     } finally {
-      if (previous === undefined) delete process.env.EMAIL_INTAKE_KEY
-      else process.env.EMAIL_INTAKE_KEY = previous
+      timer.mockRestore()
     }
+  })
+
+  test('a lost hold claim fails but a duplicate delivery succeeds', async () => {
+    const { db, manage, send, enable, holds } = setup()
+    const auth = await enable()
+    await send(auth)
+    const [id] = holds.keys()
+    db.insertMessage = async () => false
+    const response = await manage(post(known), '/rejects/' + id + '/record')
+    expect(response?.status).toBe(409)
+    expect(await errorOf(response)).toContain('no longer held')
+    expect(await db.intake.sender(known.address)).toBeNull()
+    await db.intake.save(known)
+    expect((await send(auth, { ...email, MessageID: 'another' }))?.status).toBe(200)
+    expect(db.messages).toHaveLength(0)
   })
 
   test('mailbox wins, one distinct subject ID is the fallback, retries propose only once on the demo clock', async () => {
@@ -2641,6 +2667,7 @@ describe('provider email intake', () => {
     const { db, enable, send, manage } = setup(jev)
     const auth = await enable()
     await manage({ ...post(known), method: 'PUT' }, '/senders')
+    const replace = spyOn(db, 'replaceProposal')
     const input = { ...email, MailboxHash: 'BK-9001', Subject: 'BK-9999' }
     expect((await send(auth, input))?.status).toBe(200)
     expect(extract).not.toHaveBeenCalled()
@@ -2657,6 +2684,7 @@ describe('provider email intake', () => {
     await Bun.sleep(10)
     expect(db.messages).toHaveLength(1)
     expect(extract).toHaveBeenCalledTimes(1)
+    expect(replace).toHaveBeenCalledWith(db.messages[0].id, expect.anything(), 'if-empty')
     expect(db.events).toHaveLength(1)
     expect(db.events[0]).toMatchObject({ messageId: db.messages[0].id, status: 'provisional', recordedAt: NOON })
     await send(auth, {

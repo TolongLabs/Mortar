@@ -4,7 +4,7 @@ vi.mock('@/lib/session', () => ({
   activeProfileId: () => 'sales-nurul-aina',
   invalidateSession: () => {}
 }))
-import { ApiError, extractMessage, postTask, updateTask } from '@/lib/api'
+import { ApiError, extractMessage, fetchEmailIntake, postTask, updateTask } from '@/lib/api'
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
@@ -104,4 +104,15 @@ describe('api request()', () => {
     expect(err).toBeInstanceOf(ApiError)
     expect((err as ApiError).message).toBe('Took Too Long, Try Again.')
   })
+})
+
+it('passes a stale hold refusal through the email intake request', async () => {
+  const message = 'This email is no longer held.'
+  const fetch = vi.fn(async () => jsonResponse(409, { error: message }))
+  vi.stubGlobal('fetch', fetch)
+  await expect(fetchEmailIntake('/rejects/first/record', { method: 'POST' })).rejects.toThrow(message)
+  expect(fetch).toHaveBeenCalledWith(
+    '/api/connections/email/rejects/first/record',
+    expect.objectContaining({ method: 'POST' })
+  )
 })

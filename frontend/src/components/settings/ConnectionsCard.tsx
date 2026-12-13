@@ -1,4 +1,5 @@
-import { sessionJson } from '@/lib/data'
+import { fetchEmailIntake, type EmailSettings } from '@/lib/api'
+import { SENDER_ROLE_LABELS } from '@/components/bookings/labels'
 import { useRef, useState } from 'react'
 import { DEMO_PROFILES } from '@mortar/core'
 import * as connections from '@/lib/connections'
@@ -511,23 +512,6 @@ function SlackConnection({
   )
 }
 
-type EmailSettings = {
-  enabled: boolean
-  locked: boolean
-  webhook?: string
-  authorization?: string
-  senders: { address: string; name: string; role: string }[]
-  rejects: {
-    id: string
-    address: string
-    receivedAt: string
-    held: boolean
-    bookingId?: string
-    fromName?: string
-    subject: string
-    reason: 'too_large' | 'unknown_sender' | 'no_booking'
-  }[]
-}
 const reasons = { too_large: 'Over 1 MB', unknown_sender: 'Unknown Sender', no_booking: 'No Matching Booking' }
 
 function SenderForm({
@@ -566,9 +550,9 @@ function SenderForm({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {['buyer', 'banker', 'solicitor', 'sales_agent'].map((role) => (
+            {Object.entries(SENDER_ROLE_LABELS).map(([role, label]) => (
               <SelectItem key={role} value={role}>
-                {role.replace('_', ' ')}
+                {label}
               </SelectItem>
             ))}
           </SelectContent>
@@ -582,19 +566,20 @@ function SenderForm({
 function EmailIntake() {
   const [data, setData] = useState<EmailSettings>()
   const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [failure, setFailure] = useState('')
+  const [confirm, ask] = useState<'Replace Key' | 'Turn Off' | null>(null)
   async function run(method = 'GET', suffix = '', body?: FormData) {
     setBusy(true)
-    setFailed(false)
+    setFailure('')
     try {
-      const result = await sessionJson<EmailSettings>('/api/connections/email' + suffix, {
+      const result = await fetchEmailIntake(suffix, {
         method,
         body: body && JSON.stringify(Object.fromEntries(body))
       })
       setData(result)
       return true
-    } catch {
-      setFailed(true)
+    } catch (error) {
+      setFailure(error instanceof Error ? error.message : 'Could not update email intake.')
       return false
     } finally {
       setBusy(false)
@@ -607,7 +592,7 @@ function EmailIntake() {
         {data && <StatusPill tone={data.enabled ? 'positive' : 'neutral'}>{data.enabled ? 'On' : 'Off'}</StatusPill>}
       </header>
       <p>Record emails from known senders when they copy your intake address and include a booking ID.</p>
-      {failed && <p role="alert">Could not update email intake. Check the details and try again.</p>}
+      {failure && <p role="alert">{failure}</p>}
       <Button variant="secondary" disabled={busy} onClick={() => run()}>
         {data ? 'Refresh List' : 'Manage Email Intake'}
       </Button>
@@ -617,24 +602,41 @@ function EmailIntake() {
             <p>Set by the server</p>
           ) : (
             <div className="flex flex-wrap gap-2">
-              <Button
-                onClick={() => {
-                  if (!data.enabled || window.confirm('Replace the key? The current header will stop working.'))
-                    void run('POST')
-                }}
-              >
+              <Button onClick={() => (data.enabled ? ask('Replace Key') : void run('POST'))}>
                 {data.enabled ? 'Replace Key' : 'Create Key'}
               </Button>
               {data.enabled && (
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    if (window.confirm('Turn off email intake?')) void run('DELETE')
-                  }}
-                >
+                <Button variant="secondary" onClick={() => ask('Turn Off')}>
                   Turn Off
                 </Button>
               )}
+              <Dialog
+                open={!!confirm}
+                onOpenChange={(open) => {
+                  if (!open) ask(null)
+                }}
+              >
+                <DialogContent>
+                  <DialogTitle>{confirm}</DialogTitle>
+                  <DialogDescription>
+                    {confirm === 'Replace Key'
+                      ? 'The current email header will stop working.'
+                      : 'Incoming emails will no longer be recorded.'}
+                  </DialogDescription>
+                  <DialogClose asChild>
+                    <Button variant="secondary">Cancel</Button>
+                  </DialogClose>
+                  <Button
+                    variant={confirm === 'Turn Off' ? 'destructive' : 'primary'}
+                    onClick={() => {
+                      ask(null)
+                      void run(confirm === 'Replace Key' ? 'POST' : 'DELETE')
+                    }}
+                  >
+                    {confirm}
+                  </Button>
+                </DialogContent>
+              </Dialog>
             </div>
           )}
           {data.webhook && data.authorization && (
@@ -657,7 +659,7 @@ function EmailIntake() {
           {data.senders.map((sender) => (
             <div className="flex flex-wrap items-center justify-between gap-2" key={sender.address}>
               <span className="break-all">
-                {sender.name} · {sender.address} · {sender.role.replace('_', ' ')}
+                {sender.name} · {sender.address} · {SENDER_ROLE_LABELS[sender.role]}
               </span>
               <Button
                 variant="secondary"

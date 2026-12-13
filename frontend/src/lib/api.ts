@@ -138,6 +138,28 @@ export const saveProjectSettings = (settings: ProjectSettings) =>
   request<{ settings: ProjectSettings }>('/api/settings', { method: 'PUT', body: JSON.stringify({ settings }) })
 export const fetchInventory = () => request<{ held: { project: string; unit: string }[] }>('/api/inventory')
 
+export type EmailSettings = {
+  enabled: boolean
+  locked: boolean
+  webhook?: string
+  authorization?: string
+  senders: { address: string; name: string; role: SenderRole }[]
+  rejects: {
+    id: string
+    address: string
+    receivedAt: string
+    held: boolean
+    bookingId?: string | null
+    fromName?: string | null
+    subject: string
+    reason: 'too_large' | 'unknown_sender' | 'no_booking'
+  }[]
+}
+
+export const fetchEmailIntake = (suffix: string, init: RequestInit) =>
+  request<EmailSettings>('/api/connections/email' + suffix, { ...init, cache: 'no-store' })
+
+export const fetchSnapshotVersion = () => request<{ version: string }>('/api/snapshot/version', { cache: 'no-store' })
 export const fetchSnapshot = () => request<Snapshot>('/api/snapshot')
 
 /**

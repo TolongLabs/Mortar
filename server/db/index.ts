@@ -153,7 +153,9 @@ function intakeStore(sql: SQL) {
       await purge()
       const rejects = await sql`select id, received_at as "receivedAt", address, subject, reason,
         booking_id as "bookingId", from_name as "fromName", held_body is not null as held
-        from intake_rejects order by received_at desc limit 20`
+        from intake_rejects where held_body is not null or id in (
+          select id from intake_rejects where held_body is null order by received_at desc, id limit 20
+        ) order by received_at desc, id`
       const senders = await sql`select address, name, role from intake_senders order by address`
       return { senders, rejects }
     }
@@ -240,12 +242,13 @@ export interface Database extends DocumentStore {
     unlinkedAt?: IsoDateTime
   ): Promise<CaseEvent | null>
   /**
-   * Swaps a message's pending proposals (`provisional` or `disputed`) for
+   * Background intake uses 'if-empty' to leave any earlier decision untouched.
+   * A manual re-read swaps a message's pending proposals (`provisional` or `disputed`) for
    * `proposal`, in one transaction serialised per message, so two re-reads at
    * once leave one proposal standing. Nothing is inserted once an event on the
    * message is confirmed, or when `proposal` is `null`; returns what was.
    */
-  replaceProposal(messageId: string, proposal: CaseEvent | null): Promise<CaseEvent | null>
+  replaceProposal(messageId: string, proposal: CaseEvent | null, mode?: 'if-empty'): Promise<CaseEvent | null>
   insertTask(task: Task): Promise<Task>
   flagManagerTask(task: Task): Promise<Task>
   /**
@@ -981,15 +984,20 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
       })
     },
 
-    async replaceProposal(messageId, proposal) {
+    async replaceProposal(messageId, proposal, mode) {
       return sql.begin(async (tx) => {
         await tx`select pg_advisory_xact_lock(${MESSAGE_LOCK}::int, hashtext(${messageId}))`
-        await tx`update events set status = 'superseded'
-          where message_id = ${messageId} and status in ('provisional', 'disputed')`
+        if (mode === 'if-empty') {
+          const existing = await tx`select 1 from events where message_id = ${messageId} limit 1`
+          if (existing.length) return null
+        } else {
+          await tx`update events set status = 'superseded'
+            where message_id = ${messageId} and status in ('provisional', 'disputed')`
+          const confirmed = await tx`select 1 from events
+            where message_id = ${messageId} and status = 'confirmed' limit 1`
+          if (confirmed.length) return null
+        }
         if (!proposal) return null
-        const confirmed = await tx`select 1 from events
-          where message_id = ${messageId} and status = 'confirmed' limit 1`
-        if (confirmed.length > 0) return null
         await tx`insert into events ${tx(eventRow(proposal))}`
         return proposal
       })

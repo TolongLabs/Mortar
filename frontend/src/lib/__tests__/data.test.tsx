@@ -6,7 +6,7 @@ import { fetchSnapshot } from '../api'
 import { SnapshotProvider, useSnapshot } from '../data'
 
 vi.mock('../session', () => ({ activeProfileId: () => 'manager', ensureSession: async () => undefined }))
-vi.mock('../api', () => ({ fetchSnapshot: vi.fn() }))
+vi.mock('../api', async (original) => ({ ...(await original<typeof import('../api')>()), fetchSnapshot: vi.fn() }))
 
 const wrapper = ({ children }: { children: ReactNode }) => (
   <StrictMode>
@@ -95,4 +95,21 @@ describe('snapshot refresh', () => {
       vi.unstubAllGlobals()
     }
   })
+})
+
+it('downloads external changes on the sixth quiet poll even with the same version', async () => {
+  const first = { ...initialSnapshot, version: 'same' }
+  const next = { ...first, meta: { ...first.meta, seed: 2 } }
+  mockFetchSnapshot.mockReset().mockResolvedValueOnce(first).mockResolvedValueOnce(next)
+  vi.stubGlobal('fetch', async () => Response.json({ version: 'same' }))
+  try {
+    const { result } = renderHook(() => useSnapshot(), { wrapper })
+    await waitFor(() => expect(result.current.snapshot).toBe(first))
+    for (let i = 0; i < 5; i++) await act(() => result.current.refreshQuietly())
+    expect(mockFetchSnapshot).toHaveBeenCalledTimes(1)
+    await act(() => result.current.refreshQuietly())
+    expect(result.current.snapshot).toBe(next)
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

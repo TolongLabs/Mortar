@@ -106,6 +106,7 @@ import {
 } from './util'
 
 export interface AppOptions {
+  emailIntakeKey?: string
   db: Database
   jev: JevService
   addDemoData?: () => Promise<SimulationMeta>
@@ -827,12 +828,16 @@ export function createApp(options: AppOptions): App {
       channel: deliveryId ? 'email' : 'manual',
       origin: 'live'
     }
-    if ((await db.insertMessage(message, deliveryId)) === false) return json({ ok: true })
+    if ((await db.insertMessage(message, deliveryId)) === false) {
+      return deliveryId?.startsWith('held:')
+        ? error(409, 'This email is no longer held. Refresh the list.')
+        : json({ ok: true })
+    }
     const propose = async () => {
       const extraction = await jev.extract({ message, summary })
       const event = proposalEvent(extraction, message, summary)
       if (event) {
-        if (deliveryId) await db.replaceProposal(message.id, event)
+        if (deliveryId) await db.replaceProposal(message.id, event, 'if-empty')
         else await db.insertEvent(event)
       }
       return { message, extraction, event }
@@ -844,7 +849,7 @@ export function createApp(options: AppOptions): App {
     return json({ ok: true })
   }
 
-  const intake = createIntake(db, now, SENDER_ROLES, MAX_NAME, MAX_MESSAGE_BODY, recordMessage)
+  const intake = createIntake(db, now, SENDER_ROLES, MAX_NAME, MAX_MESSAGE_BODY, recordMessage, options.emailIntakeKey)
   const routes: [string, string, Handler][] = [
     ...connections.routes,
     ...intake.routes,
