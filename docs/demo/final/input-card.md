@@ -67,7 +67,7 @@ Click Add Message, then Review Reading. Mortar AI proposes Documents Received, P
 
 ## Beat 3, Ask Mortar AI
 
-Type in Ask Mortar AI, on BK-9001: `Add a task for Tan Mei Ling to call Kelvin Teo about the Apex decision, due Monday.` The card names the task, BK-9001 and 21 September 2026. Click Approve.
+Type in Ask Mortar AI, on BK-9001: `Add a task for Tan Mei Ling to call Kelvin Teo about the Apex decision on BK-9001, due Monday.` The card names the task, BK-9001 and 21 September 2026. Click Approve.
 
 ## Beat 4, Slack
 
