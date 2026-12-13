@@ -121,14 +121,15 @@ async function callProxy(
     clearTimeout(timer)
   }
 
-  if (!response.ok) {
-    const body = await response.text().catch(() => '')
-    throw new Error(
-      `jev proxy request failed: ${response.status} ${response.statusText}${body ? `, ${body.slice(0, 500)}` : ''}`
-    )
-  }
+  // Error messages reach the public `/api/health`, so they never carry the
+  // upstream body, which can echo the buyer's message back.
+  if (!response.ok) throw new Error(`jev proxy request failed: ${response.status}`)
 
-  return (await response.json()) as AnthropicMessageResponse
+  try {
+    return (await response.json()) as AnthropicMessageResponse
+  } catch {
+    throw new Error('jev proxy response was not valid JSON')
+  }
 }
 
 function toUsage(usage: AnthropicMessageResponse['usage']): Usage {
@@ -257,8 +258,8 @@ function parseJson(text: string): unknown {
   const jsonText = start !== -1 && end !== -1 && end > start ? candidate.slice(start, end + 1) : candidate.trim()
   try {
     return JSON.parse(jsonText)
-  } catch (error) {
-    throw new Error(`jev proxy response was not valid JSON: ${(error as Error).message}`)
+  } catch {
+    throw new Error('jev proxy response was not valid JSON')
   }
 }
 
