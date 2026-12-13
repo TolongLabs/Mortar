@@ -6,6 +6,7 @@ const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').ma
 /** A small frosted button, bottom right, that takes the page back to the top once the first screen is behind it. */
 export function BackToTop() {
   const [shown, setShown] = useState(false)
+  const [lift, setLift] = useState(0)
   const ring = useRef<SVGCircleElement>(null)
 
   useEffect(() => {
@@ -14,6 +15,10 @@ export function BackToTop() {
       frame = undefined
       const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
       setShown(window.scrollY > window.innerHeight * 0.8)
+      // Rise above the footer wordmark once it is on screen, so the button never sits on its letters.
+      const word = document.querySelector('[data-poster-word]')?.parentElement
+      const top = word?.getBoundingClientRect().top ?? Infinity
+      setLift(top < window.innerHeight ? Math.round(window.innerHeight - top) + 12 : 0)
       ring.current?.style.setProperty('--progress', (window.scrollY / max).toFixed(4))
     }
     const schedule = () => {
@@ -36,6 +41,7 @@ export function BackToTop() {
       aria-hidden={shown ? undefined : true}
       tabIndex={shown ? 0 : -1}
       data-shown={shown || undefined}
+      style={lift ? { bottom: lift } : undefined}
       onClick={() => {
         window.scrollTo({ top: 0, behavior: reduced() ? 'auto' : 'smooth' })
         // The button hides at the top, so focus moves to the page itself instead of an invisible control.
