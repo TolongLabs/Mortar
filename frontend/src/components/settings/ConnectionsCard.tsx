@@ -677,7 +677,9 @@ function EmailIntake() {
             <div key={item.id} className="space-y-2 break-words">
               <p>
                 {item.held ? 'Held' : reasons[item.reason]} · {item.bookingId && item.bookingId + ' · '}{' '}
-                {new Date(item.receivedAt).toLocaleString()}
+                {new Date(item.receivedAt)
+                  .toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+                  .replace('Sept', 'Sep')}
               </p>
               <p className="break-all">
                 {item.address} {item.subject}

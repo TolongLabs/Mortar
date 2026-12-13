@@ -284,7 +284,11 @@ it('separates the one-time header, records a held sender and discards metadata',
   fireEvent.click(screen.getByText('Hide Details'))
   expect(screen.queryByText(authorization)).toBeNull()
   expect(screen.getByText(/demo@example.com Loan update/)).toBeTruthy()
-  expect(card('Email Intake').getByText(/BK-9001/).textContent).toContain(new Date(row.receivedAt).toLocaleString())
+  expect(card('Email Intake').getByText(/BK-9001/).textContent).toContain(
+    new Date(row.receivedAt)
+      .toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+      .replace('Sept', 'Sep')
+  )
   expect(screen.getByDisplayValue(row.fromName)).toBeTruthy()
   fireEvent.click(screen.getByText('Add Sender And Record'))
   await waitFor(() =>
