@@ -1,3 +1,4 @@
+import { MAX_TOOL_ROUNDS } from '../assistant'
 /**
  * Route tests against an in-memory `Database` and a fake `JevService`. The
  * lane-W1/W3 core functions are still stubs that throw "not built", so this
@@ -2422,7 +2423,7 @@ describe('Ask Mortar AI approvals', () => {
       action: 'call_buyer'
     }
   }
-  function setup() {
+  function setup(script: unknown[][] = []) {
     const db = new FakeDb()
     let time = Date.now()
     let parts: unknown[] = []
@@ -2435,7 +2436,7 @@ describe('Ask Mortar AI approvals', () => {
         apiKey: 'test',
         fetchImpl: (async (_url, init) => {
           rounds.push(String(init?.body))
-          const reply = parts.length ? parts.splice(0) : [{ text: 'Waiting for approval.' }]
+          const reply = script.shift() ?? (parts.length ? parts.splice(0) : [{ text: 'Waiting for approval.' }])
           return Response.json({ candidates: [{ content: { parts: reply } }] })
         }) as typeof fetch
       }
@@ -2483,6 +2484,22 @@ describe('Ask Mortar AI approvals', () => {
     expect(db.tasks[0].status).toBe('open')
     expect((await decide(complete))?.status).toBe(200)
     expect(db.tasks[0].status).toBe('done')
+  })
+  test('the model is told the demo day and weekday for relative dates', async () => {
+    const { ask, rounds } = setup()
+    await ask(add)
+    expect(rounds[0]).toContain('Friday 2026-09-18')
+  })
+  test('a change that names no booking asks which one instead of saying the data lacks it', async () => {
+    const search = { name: 'find_bookings', args: {} }
+    const { app, rounds } = setup(Array.from({ length: MAX_TOOL_ROUNDS }, () => [{ functionCall: search }]))
+    const response = await call(
+      app,
+      '/api/assistant/stream',
+      post({ question: 'Add a task to call the banker', conversation: 'chat' })
+    )
+    expect(await response?.text()).toContain('Which booking?')
+    expect(rounds).toHaveLength(MAX_TOOL_ROUNDS)
   })
   test.each(['confirm', 'dismiss'])('only approval can %s an update', async (decision) => {
     const { db, ask, decide } = setup()
