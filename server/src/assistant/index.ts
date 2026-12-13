@@ -1,5 +1,5 @@
 /**
- * The assistant itself: the system prompt, the model, the read-only tools, and
+ * The assistant itself: the system prompt, the model, the tools, and
  * the loop that runs until the model stops asking for facts.
  *
  * Grounding is by tool, not by retrieval. The model holds no facts of its own;
@@ -23,7 +23,8 @@ import {
   type ModelTarget
 } from './model'
 import { systemPrompt } from './prompt'
-import { runTool, TOOL_DECLARATIONS, type ToolInput } from './tools'
+import type { createActions, ActionTurn, AssistantAction } from './actions'
+import { WRITE_DECLARATIONS, runTool, TOOL_DECLARATIONS, type ToolInput } from './tools'
 import { body, json } from '../util'
 
 /**
@@ -37,6 +38,7 @@ const BOOKING_ID = /\bBK-\d{3,6}\b/g
 
 export interface AssistantOptions extends AiSettings {
   db: Database
+  actions?: ReturnType<typeof createActions>
   /**
    * How long the whole request may take, tool loop included. A fixed
    * `ASSISTANT_TIMEOUT_MS` in production; shortened in the test that proves the
@@ -47,11 +49,13 @@ export interface AssistantOptions extends AiSettings {
 
 export interface AssistantAnswer {
   answer: string
+  actions?: AssistantAction[]
   /** The booking ids the answer names, for the panel to link. */
   citations: string[]
 }
 
 export type AssistantStreamEvent =
+  | { type: 'action'; action: AssistantAction }
   | { type: 'tool_call'; label: string }
   | { type: 'tool_result'; label: string }
   | { type: 'answer'; answer: AssistantAnswer }
@@ -89,7 +93,15 @@ export function createAssistant(options: AssistantOptions) {
     const known = new Set<string>()
     const usedTools = new Set<string>()
 
+    const context =
+      input.conversation && profile
+        ? { actor: profile, channel: 'web' as const, conversation: input.conversation }
+        : undefined
+    let turn: ActionTurn | undefined
+    const withActions = (answer: AssistantAnswer) =>
+      turn?.actions.length ? { ...answer, actions: turn.actions } : answer
     try {
+      if (context?.actor) turn = await options.actions?.begin(context)
       allowedBookingIds = new Set(
         scopeSnapshot(await options.db.snapshot(), profile!).bookings.map((booking) => booking.id)
       )
@@ -110,9 +122,9 @@ export function createAssistant(options: AssistantOptions) {
 
       for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
         const response = await callModel(model, {
-          systemInstruction: systemPrompt(input.persona, page),
+          systemInstruction: systemPrompt(input.persona, page, Boolean(turn)),
           contents,
-          tools: TOOL_DECLARATIONS as unknown as unknown[],
+          tools: turn ? [...TOOL_DECLARATIONS, ...WRITE_DECLARATIONS] : [...TOOL_DECLARATIONS],
           signal: controller.signal,
           fetchImpl: options.fetchImpl
         })
@@ -120,7 +132,9 @@ export function createAssistant(options: AssistantOptions) {
         if (!candidate) {
           // Blocked, or nothing came back. The reason is never the caller's to
           // fix, so it is not sent on.
-          return { answer: NO_ANSWER, citations: [] }
+          const answer = { answer: NO_ANSWER, citations: [] }
+          emit?.({ type: 'answer', answer })
+          return withActions(answer)
         }
         const parts = candidate.content?.parts ?? []
         const calls = parts.flatMap((part) => (part.functionCall ? [part.functionCall] : []))
@@ -137,17 +151,32 @@ export function createAssistant(options: AssistantOptions) {
           // built from its citations rather than from the tools alone: a chip
           // that named a booking the answer never mentioned would be a guess.
           emit?.({ type: 'follow_ups', questions: followUps(usedTools, answer.citations) })
-          return answer
+          return withActions(answer)
         }
         const results: { name: string; text: string }[] = []
         for (const call of calls) {
           const name = call.name ?? ''
+          if (turn && name.startsWith('propose_')) {
+            const action = await turn.propose(name, call.args ?? {})
+            if (typeof action !== 'string') {
+              if (allowedBookingIds.has(action.bookingId)) known.add(action.bookingId)
+              emit?.({ type: 'action', action })
+            }
+            results.push({
+              name,
+              text:
+                typeof action === 'string'
+                  ? action
+                  : 'Pending approval. The change has not happened. Never describe it as done.'
+            })
+            continue
+          }
           const label = toolLabel(name)
           if (label) {
             usedTools.add(name)
             emit?.({ type: 'tool_call', label })
           }
-          const text = await runTool(name, (call.args ?? {}) as ToolInput, profile!, options.db)
+          const text = await runTool(name, (call.args ?? {}) as ToolInput, profile!, options.db, Boolean(turn))
           for (const id of text.match(BOOKING_ID) ?? []) if (allowedBookingIds.has(id)) known.add(id)
           results.push({ name, text })
           if (label) emit?.({ type: 'tool_result', label })
@@ -165,8 +194,9 @@ export function createAssistant(options: AssistantOptions) {
       const answer = { answer: NO_ANSWER, citations: [] }
       emit?.({ type: 'answer', answer })
       emit?.({ type: 'follow_ups', questions: followUps(usedTools, []) })
-      return answer
+      return withActions(answer)
     } finally {
+      turn?.close()
       clearTimeout(timer)
     }
   }

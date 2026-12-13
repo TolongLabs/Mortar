@@ -326,13 +326,25 @@ export type AssistantPage =
         | 'Settings'
     }
 
+export interface AssistantAction {
+  id: string
+  bookingId: string
+  summary: string
+  expiresAt: string
+}
+
+export const decideAssistantAction = (id: string, decision: 'approve' | 'cancel') =>
+  post<unknown>(`/api/assistant/actions/${encodeURIComponent(id)}/${decision}`)
+
 export interface AssistantAnswer {
+  actions?: AssistantAction[]
   answer: string
   /** The booking ids the answer named, which the panel renders as links. */
   citations: string[]
 }
 
 export type AssistantStreamEvent =
+  | { type: 'action'; action: AssistantAction }
   | { type: 'tool_call' | 'tool_result'; label: string }
   | { type: 'answer'; answer: AssistantAnswer }
   | { type: 'follow_ups'; questions: string[] }
@@ -345,6 +357,7 @@ export type AssistantStreamEvent =
  * model runs up to four rounds of tools, and the server allows it 30 seconds.
  */
 export const askAssistant = (input: {
+  conversation?: string
   question: string
   persona: Persona
   bookingId?: string

@@ -453,6 +453,15 @@ describe('get_my_queue', () => {
   const manager = { id: 'manager', name: 'Robert Khoo', persona: 'manager' as const }
   const sales = { id: 'sales-nurul-aina', name: 'Nurul Aina', persona: 'sales-admin' as const }
 
+  test('get_case supplies pending event IDs only to turns that can propose reviews', async () => {
+    const db = dbWithProposals()
+    const pending = db.events.find((e) => e.status === 'provisional')!
+    pending.source = 'jev'
+    const args = { bookingId: pending.bookingId }
+    expect(await runTool('get_case', args, manager, db as never, true)).toContain('Pending update ' + pending.id)
+    expect(await runTool('get_case', args, manager, db as never)).not.toContain('Pending update ' + pending.id)
+  })
+
   test('lists proposals across desks for the Manager, newest first, with a count before limiting rows', async () => {
     const db = dbWithProposals()
     const result = await runTool('get_my_queue', { desk: 'manager' }, manager, db as never)

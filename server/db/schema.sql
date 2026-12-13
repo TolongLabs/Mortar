@@ -314,3 +314,20 @@ begin
     insert into schema_migrations (name) values ('renovation_demo_packages_v1');
   end if;
 end $$;
+
+create table if not exists assistant_actions (
+  id text primary key,
+  kind text not null check (kind in ('propose_add_task', 'propose_complete_task', 'propose_review_update')),
+  args jsonb not null,
+  booking_id text not null references bookings (id) on delete cascade,
+  requested_by text not null,
+  channel text not null check (channel in ('web', 'slack')),
+  conversation text not null,
+  status text not null default 'pending' check (status in ('pending', 'approved', 'cancelled', 'expired', 'failed')),
+  created_at timestamptz not null,
+  decided_at timestamptz,
+  decided_by text,
+  result text
+);
+create index if not exists assistant_actions_pending_idx
+  on assistant_actions (channel, conversation, requested_by) where status = 'pending';

@@ -3,7 +3,7 @@
  * without a token, closed to a wrong one, the assistant's tools and only
  * those, one profile's scope, and no contact detail in what it returns.
  */
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, mock, test } from 'bun:test'
 import type { Booking, CaseEvent, LoanApplication, Snapshot } from '@mortar/core'
 import { PLAYBOOKS, profileFor } from '@mortar/core'
 import { createApp, type App } from '../app'
@@ -54,6 +54,10 @@ const EVENTS: CaseEvent[] = BOOKINGS.map((b) => ({
 
 /** The snapshot unmasked on purpose: what is proven is that no tool prints a contact detail at all. */
 const fakeDb = {
+  actions: {
+    expire: async () => undefined,
+    insert: mock(async () => undefined)
+  },
   async snapshot(): Promise<Snapshot> {
     return {
       meta: { seed: 20260918, referenceDate: '2026-09-18', resetAt: null } as Snapshot['meta'],
@@ -172,6 +176,31 @@ describe('/api/mcp', () => {
     expect(status).toBe(200)
     const tools = body.result.tools as { name: string; annotations?: { readOnlyHint?: boolean } }[]
     expect(tools.map((t) => t.name)).toEqual(TOOL_DECLARATIONS.map((d) => d.name))
+    expect(tools.map((t) => t.name)).toEqual([
+      'find_bookings',
+      'get_case',
+      'get_my_queue',
+      'get_forecast_summary',
+      'search_playbooks'
+    ])
+    const app = makeApp(asProfile('manager'))
+    const calls = {
+      propose_add_task: {
+        bookingId: BOOKINGS[0].id,
+        title: 'Call buyer',
+        ownerName: BOOKINGS[0].salesOwner,
+        ownerRole: 'sales_admin',
+        dueOn: '2026-09-21',
+        action: 'call_buyer'
+      },
+      propose_complete_task: { taskId: 'TASK-9001' },
+      propose_review_update: { eventId: 'EV-9001', decision: 'confirm' }
+    }
+    for (const [name, args] of Object.entries(calls)) {
+      const { body } = await rpc(app, 'tools/call', { name, arguments: args })
+      expect(body.error).toEqual({ code: -32602, message: `Tool ${name} not found` })
+      expect(fakeDb.actions.insert).not.toHaveBeenCalled()
+    }
     expect(tools.every((t) => t.annotations?.readOnlyHint === true)).toBe(true)
   })
 
