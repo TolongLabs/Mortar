@@ -236,7 +236,7 @@ function NavLink({
           'min-w-0 flex-1 truncate',
           active
             ? 'text-[14px] font-medium leading-5 tracking-[-0.005em] text-v2-text'
-            : 'text-[15px] leading-[22px] tracking-[-0.005em] text-v2-text-secondary'
+            : 'text-[14px] leading-5 tracking-[-0.005em] text-v2-text-secondary'
         )}
       >
         {page.label}
@@ -470,7 +470,7 @@ function SidebarBody({
               >
                 <Upload aria-hidden="true" className="size-4" />
               </span>
-              <span className="min-w-0 flex-1 truncate text-[12px] font-semibold leading-4 text-v2-text">
+              <span className="min-w-0 flex-1 line-clamp-2 text-[12px] font-semibold leading-4 text-v2-text">
                 Drop A File Or Paste A Message
               </span>
             </button>

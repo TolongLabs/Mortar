@@ -103,7 +103,7 @@ export function SidebarGroup({
               </span>
             )}
           </span>
-          <span className="truncate text-[11px] leading-[15px] text-v2-text-muted">{meta.description}</span>
+          <span className="line-clamp-2 text-[11px] leading-[15px] text-v2-text-muted">{meta.description}</span>
         </span>
         <ChevronRight
           aria-hidden="true"
