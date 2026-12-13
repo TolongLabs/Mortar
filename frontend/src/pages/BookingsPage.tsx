@@ -621,28 +621,30 @@ export function BookingsPage() {
               </div>
             )}
 
-            <section
-              aria-label="Booking Alarm Summary"
-              className={cn(
-                CARD,
-                'flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-3 text-[14px] font-medium tabular-nums'
-              )}
-            >
-              <div className="flex flex-wrap items-center gap-3">
-                <StatusPill tone="danger">{alarmSummary.stuck} Stuck</StatusPill>
-                <StatusPill tone="warning">{alarmSummary.slow} Slow</StatusPill>
-              </div>
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-[13px] text-v2-text-secondary">
-                <span>
-                  <span className="text-v2-text-muted">Units Held</span>{' '}
-                  <span className="font-medium text-v2-text">{alarmSummary.unitsHeld}</span>
-                </span>
-                <span>
-                  <span className="text-v2-text-muted">RM Waiting</span>{' '}
-                  <span className="font-medium text-v2-text">{formatRm(alarmSummary.rmWaiting)}</span>
-                </span>
-              </div>
-            </section>
+            {view === 'active' && (
+              <section
+                aria-label="Booking Alarm Summary"
+                className={cn(
+                  CARD,
+                  'flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-3 text-[14px] font-medium tabular-nums'
+                )}
+              >
+                <div className="flex flex-wrap items-center gap-3">
+                  <StatusPill tone="danger">{alarmSummary.stuck} Stuck</StatusPill>
+                  <StatusPill tone="warning">{alarmSummary.slow} Slow</StatusPill>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-[13px] text-v2-text-secondary">
+                  <span>
+                    <span className="text-v2-text-muted">Units Held</span>{' '}
+                    <span className="font-medium text-v2-text">{alarmSummary.unitsHeld}</span>
+                  </span>
+                  <span>
+                    <span className="text-v2-text-muted">RM Waiting</span>{' '}
+                    <span className="font-medium text-v2-text">{formatRm(alarmSummary.rmWaiting)}</span>
+                  </span>
+                </div>
+              </section>
+            )}
 
             <div className={cn(CARD, 'min-w-0 p-4')}>
               {visible.length === 0 ? (
