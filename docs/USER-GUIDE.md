@@ -121,6 +121,12 @@ Who can open it: Manager only (`/team` in `frontend/src/App.tsx`; `/manager` red
 
 ## Settings
 
+A Manager can [set up email intake](/docs/operations/connections-runbook.md#set-up-email-intake) under Connections. Ask known senders to copy the inbound address and put one booking ID in the subject. On a visible case, look for **Email** in the timeline within about ten seconds. Review the suggested update before confirming it. If the reading fails, use the message's Ask Mortar AI button to retry.
+
+Under Manage Email Intake, choose **Refresh List** to see held and skipped emails. A Manager has 30 minutes to verify an unknown sender on a matched booking. Check the suggested name and role (banker by default). Choose **Add Sender And Record** to save the sender and send the message to the case and Jev. Choose **Discard** to remove the entry and body immediately.
+
+After 30 minutes, only metadata remains. Emails over 1 MB or without a booking match also keep only metadata. Paste the message into the correct case if needed. Metadata expires after seven days. Delete Demo Data leaves known senders in place. A database reset clears senders and intake history.
+
 Who can open it: every persona (`/settings`). Only a Manager profile can save or run demo data actions; the buttons are disabled for other personas (`frontend/src/components/settings/DemoDataCard.tsx`).
 
 1. In the `Demo Data` card, `Add Demo Data` loads the canonical synthetic dataset (148 bookings plus applications, events, messages, playbooks and precomputed answers) and `Delete Demo Data` removes it after the `Delete Demo Data?` confirmation. The card states `Only A Manager Can Add Or Delete Shared Demo Data`.

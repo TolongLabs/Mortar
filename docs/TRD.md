@@ -6,6 +6,7 @@ Contents:
 
 1.  [Architecture files](#architecture-files)
 1.  [Assistant approvals](#assistant-approvals)
+1.  [Email intake API](#email-intake-api)
 1.  [See also](#see-also)
 1.  [Sources](#sources)
 
@@ -34,6 +35,15 @@ The architecture specification lives in [`/docs/architecture/README.md`](/docs/a
 The assistant reads the asking profile's scoped snapshot. Only an explicit actor can propose adding or completing a task or reviewing an update. The web panel uses the session profile and a conversation ID. MCP exposes only the five reads.
 
 Each turn expires previous pending actions in that conversation and streams up to three `action` events. PostgreSQL records arguments, booking, requester, channel, conversation, times, decision, approver and result in `assistant_actions`. Only the requester can POST to `/api/assistant/actions/:id/approve` or `/cancel` (403 otherwise). A conditional update claims a pending row once and rejects expired actions after ten minutes (410). Approval invokes the existing task or event handler as the approver. A refusal records `failed` and the route message. See [ADR 0019](decisions/0019-ask-mortar-ai-read-only-tools.md).
+
+## Email intake API
+
+- `POST /api/intake/email` requires `Authorization: Basic <base64(intake:<key>)>`, up to 60 requests per minute per key. It returns 404 when off and 401 for invalid credentials. It acknowledges oversize deliveries with 200 after reading at most 1 MB. A known sender and a unique booking match produce one email message of up to 5,000 characters. Jev runs after acknowledgment.
+- Manager sessions use `GET /api/connections/email` for status, senders and the last 20 held and skipped entries without bodies. POST creates or rotates the key and returns the URL and one-time header value separately and DELETE turns it off. Under that path, `PUT /senders` saves a sender, `DELETE /senders/:address` removes one and `DELETE /rejects/:id` discards the entry and any held body. `POST /rejects/:id/record` takes a name and role. It consumes an unexpired hold, saves the sender and records one message atomically.
+- In CloudMailin JSON (Normalised), the parser reads `envelope.from` or `headers.from`, `headers.subject`, `headers.message_id`, the plus suffix of `envelope.to` and `reply_plain` or `plain`. The suffix takes priority over one distinct booking ID in the subject.
+- Unknown senders with a booking match have a 30-minute hold before body expiry. Only Manager approval releases the message to the case and Jev. Oversized and unmatched emails retain metadata only. Intake and review clear expired bodies and delete metadata after seven days.
+- `GET /api/health` exposes only the boolean `emailIntake` for this connection.
+- Signed-in visible tabs poll `GET /api/snapshot/version` every five seconds. The server changes its local version on snapshot invalidation. A changed version triggers a scoped snapshot refresh.
 
 ## See also
 

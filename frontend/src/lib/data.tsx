@@ -9,6 +9,22 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { summarizeCases, type CaseSummary, type Snapshot } from '@mortar/core'
 import { fetchSnapshot } from './api'
+import { activeProfileId, ensureSession, invalidateSession } from './session'
+
+export async function sessionJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const profile = activeProfileId()
+  await ensureSession()
+  if (profile !== activeProfileId()) throw new Error('Profile changed.')
+  const response = await fetch(path, {
+    ...init,
+    cache: 'no-store',
+    signal: AbortSignal.timeout(10000),
+    headers: { 'X-Mortar-Profile': profile, 'content-type': 'application/json' }
+  })
+  if (response.status === 401 || response.status === 409) invalidateSession()
+  if (!response.ok || profile !== activeProfileId()) throw new Error('Request failed.')
+  return response.json()
+}
 
 type SnapshotContextValue = {
   snapshot: Snapshot | null
@@ -29,9 +45,11 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
     error: null
   })
   const requested = useRef(false)
+  const version = useRef<string | undefined>(undefined)
   const lastSerialized = useRef<string | undefined>(undefined)
 
   const hasSnapshotChanged = useCallback((snapshot: Snapshot) => {
+    version.current = (snapshot as Snapshot & { version?: string }).version
     const serialized = JSON.stringify(snapshot)
     if (serialized === lastSerialized.current) return false
     lastSerialized.current = serialized
@@ -54,6 +72,10 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
   }, [hasSnapshotChanged])
 
   const refreshQuietly = useCallback(async () => {
+    if (version.current) {
+      const latest = await sessionJson<{ version: string }>('/api/snapshot/version').catch(() => null)
+      if (!latest || latest.version === version.current) return
+    }
     const snapshot = await fetchSnapshot().catch(() => undefined)
     if (snapshot === undefined) return
     const changed = hasSnapshotChanged(snapshot)

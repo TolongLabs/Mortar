@@ -331,3 +331,28 @@ create table if not exists assistant_actions (
 );
 create index if not exists assistant_actions_pending_idx
   on assistant_actions (channel, conversation, requested_by) where status = 'pending';
+
+alter table messages add column if not exists channel text not null default 'manual'
+  check (channel in ('manual', 'email'));
+
+create table if not exists intake_senders (
+  address text primary key,
+  name text not null,
+  role text not null check (role in ('buyer', 'banker', 'solicitor', 'sales_agent'))
+);
+
+-- Keep only a digest for deduplication, even after a rejection is discarded.
+create table if not exists intake_deliveries (message_id text primary key);
+
+create table if not exists intake_rejects (
+  id text primary key references intake_deliveries(message_id),
+  received_at timestamptz not null default now(),
+  address text not null,
+  subject varchar(200) not null,
+  reason text not null check (reason in ('unknown_sender', 'no_booking', 'too_large'))
+);
+
+alter table intake_rejects
+  add column if not exists booking_id text,
+  add column if not exists from_name text,
+  add column if not exists held_body text;

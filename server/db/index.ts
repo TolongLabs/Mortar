@@ -96,7 +96,73 @@ export interface ActionRecord extends ActionScope {
   createdAt: Date
 }
 
+export type IntakeSender = { address: string; name: string; role: Message['senderRole'] }
+export type IntakeReason = 'no_booking' | 'unknown_sender' | 'too_large'
+
+export type IntakeHold = { bookingId: string; fromName: string; body: string }
+
+function intakeStore(sql: SQL) {
+  async function purge() {
+    await sql`delete from intake_rejects where received_at <= now() - interval '7 days'`
+    await sql`update intake_rejects set held_body = null
+      where held_body is not null and received_at <= now() - interval '30 minutes'`
+  }
+  return {
+    async key(): Promise<string | null> {
+      const rows = await sql`select value #>> '{}' as digest from meta where key = 'intake_key'`
+      return rows[0]?.digest ?? null
+    },
+    async setKey(digest: string | null) {
+      if (!digest) await sql`delete from meta where key = 'intake_key'`
+      else
+        await sql`insert into meta (key, value) values ('intake_key', to_jsonb(${digest}::text))
+        on conflict (key) do update set value = excluded.value`
+    },
+    async delivered(id: string): Promise<boolean> {
+      const rows = await sql`select 1 from intake_deliveries where message_id = ${id}`
+      return rows.length > 0
+    },
+    async sender(address: string): Promise<IntakeSender | null> {
+      const rows = await sql`select address, name, role from intake_senders where address = ${address}`
+      return rows[0] ?? null
+    },
+    async save({ address, name, role }: IntakeSender) {
+      await sql`insert into intake_senders (address, name, role) values (${address}, ${name}, ${role})
+        on conflict (address) do update set name = excluded.name, role = excluded.role`
+    },
+    async remove(address: string) {
+      await sql`delete from intake_senders where address = ${address}`
+    },
+    async reject(id: string, address: string, subject: string, reason: IntakeReason, hold?: IntakeHold) {
+      await sql`with delivery as (
+        insert into intake_deliveries values (${id}) on conflict do nothing returning message_id
+      ) insert into intake_rejects (id, address, subject, reason, booking_id, from_name, held_body)
+        select message_id, ${address}, ${subject}, ${reason}, ${hold?.bookingId ?? null}, ${hold?.fromName ?? null}, ${hold?.body ?? null} from delivery`
+    },
+    async held(id: string) {
+      await purge()
+      const rows = await sql`select address, booking_id as "bookingId", held_body as body from intake_rejects
+        where id = ${id} and held_body is not null and received_at > now() - interval '30 minutes'`
+      return rows[0] as { address: string; bookingId: string; body: string } | undefined
+    },
+    async discard(id: string) {
+      await sql`delete from intake_rejects where id = ${id}`
+    },
+    purge,
+    async list() {
+      await purge()
+      const rejects = await sql`select id, received_at as "receivedAt", address, subject, reason,
+        booking_id as "bookingId", from_name as "fromName", held_body is not null as held
+        from intake_rejects order by received_at desc limit 20`
+      const senders = await sql`select address, name, role from intake_senders order by address`
+      return { senders, rejects }
+    }
+  }
+}
+
 export interface Database extends DocumentStore {
+  intake?: ReturnType<typeof intakeStore>
+  snapshotVersion?: () => string
   actions: {
     expire(scope: ActionScope, now: Date): Promise<void>
     insert(action: ActionRecord): Promise<void>
@@ -146,7 +212,7 @@ export interface Database extends DocumentStore {
   /** A booking's events in case order: by `occurredAt`, equal times in the order they were stored. */
   eventsForBooking(bookingId: string): Promise<CaseEvent[]>
   listPlaybooks(): Promise<Playbook[]>
-  insertMessage(message: Message): Promise<void>
+  insertMessage(message: Message, deliveryId?: string): Promise<void | boolean>
   insertEvent(event: CaseEvent): Promise<void>
   /**
    * Stores a new bank application and the confirmed `loan_submitted` event that
@@ -372,6 +438,7 @@ const SNAPSHOT_READS: ReadonlySet<keyof Database> = new Set<keyof Database>([
   'hasBookings',
   'jevAnswerCount',
   'snapshot',
+  'snapshotVersion',
   'getBooking',
   'getApplication',
   'getMessage',
@@ -558,6 +625,11 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
     }
   }
   const snapshots = cacheSnapshot(assembleSnapshot, SNAPSHOT_TTL_MS)
+  let version = crypto.randomUUID()
+  function forgetSnapshot() {
+    snapshots.forget()
+    version = crypto.randomUUID()
+  }
 
   /**
    * Writes one open task inside `tx`, serialised per booking, action and owner,
@@ -766,7 +838,9 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
     },
 
     snapshot: () => snapshots.get(),
-    forgetSnapshot: () => snapshots.forget(),
+    forgetSnapshot,
+    snapshotVersion: () => version,
+    intake: intakeStore(sql),
 
     async getBooking(id) {
       const rows = await sql`select * from bookings where id = ${id}`
@@ -808,8 +882,9 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
       return rows.map(rowToPlaybook)
     },
 
-    async insertMessage(message) {
-      await sql`insert into messages ${sql({
+    async insertMessage(message, deliveryId) {
+      const row = {
+        channel: message.channel ?? 'manual',
         id: message.id,
         booking_id: message.bookingId,
         sender_role: message.senderRole,
@@ -818,7 +893,31 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
         sent_at: message.sentAt,
         body: message.body,
         origin: message.origin
-      })}`
+      }
+      if (!deliveryId) {
+        await sql`insert into messages ${sql(row)}`
+        return
+      }
+      return sql.begin(async (tx) => {
+        // Provider IDs are hex digests. A Manager consumes the original hold
+        // instead of trying to claim the same delivery a second time.
+        if (deliveryId.startsWith('held:')) {
+          const [held] = await tx`delete from intake_rejects
+            where id = ${deliveryId.slice(5)} and booking_id = ${message.bookingId}
+            and held_body = ${message.body} and received_at > clock_timestamp() - interval '30 minutes'
+            returning address`
+          if (!held) return false
+          await tx`insert into intake_senders (address, name, role)
+            values (${held.address}, ${message.senderName}, ${message.senderRole})
+            on conflict (address) do update set name = excluded.name, role = excluded.role`
+        } else {
+          const claimed =
+            await tx`insert into intake_deliveries values (${deliveryId}) on conflict do nothing returning message_id`
+          if (!claimed.length) return false
+        }
+        await tx`insert into messages ${tx(row)}`
+        return true
+      })
     },
 
     async insertEvent(event) {
@@ -1109,5 +1208,5 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
       })}`
     }
   }
-  return forgetOnWrite(database, SNAPSHOT_READS, snapshots.forget)
+  return forgetOnWrite(database, SNAPSHOT_READS, forgetSnapshot)
 }

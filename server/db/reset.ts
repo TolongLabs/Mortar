@@ -254,6 +254,7 @@ export async function deleteDemoData(sql: SQL): Promise<void> {
  */
 export async function resetDemoData(sql: SQL): Promise<SimulationMeta> {
   await applySchema(sql)
+  await sql`truncate intake_rejects, intake_deliveries, intake_senders`
   await deleteDemoData(sql)
   return addDemoData(sql)
 }

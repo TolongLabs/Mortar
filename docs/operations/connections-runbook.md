@@ -1,12 +1,13 @@
 # Connections runbook
 
-How a Manager connects Mortar to a Slack channel, the Slack assistant and an AI agent from Settings, how each AI app uses the agent key, and what to do when a connection fails. Read the plain steps first. The client sections after them are for the person who sets up the AI app.
+How a Manager connects Mortar to an inbound email provider, a Slack channel, the Slack assistant and an AI agent from Settings, how each AI app uses the agent key, and what to do when a connection fails. Read the plain steps first. The client sections after them are for the person who sets up the AI app.
 
-Never paste the agent key, the Slack address, the Slack signing secret or the bot token into chat, an issue, a screenshot, a commit or a log. This page uses `<your-mortar-key>`, `<your-mortar-address>` and `<your-slack-address>` in their place.
+Never paste the email webhook URL, the agent key, the Slack address, the Slack signing secret or the bot token into chat, an issue, a screenshot, a commit or a log. This page uses `<your-mortar-key>`, `<your-mortar-address>` and `<your-slack-address>` in their place.
 
 Contents:
 
 1.  [What each connection does](#what-each-connection-does)
+1.  [Set up email intake](#set-up-email-intake)
 1.  [Set up the Slack channel](#set-up-the-slack-channel)
 1.  [Set up the Slack assistant](#set-up-the-slack-assistant)
 1.  [Create the agent key](#create-the-agent-key)
@@ -27,7 +28,7 @@ Contents:
 
 ## What each connection does
 
-The three connections sit on the Connections card in Settings. Only a Manager can change them. Every signed-in person can see their status.
+Find Connections in Settings. Only a Manager can change connections or see the Email Intake card.
 
 | Card                 | What it does                                                                                                                | What it never does                                  |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
@@ -35,7 +36,26 @@ The three connections sit on the Connections card in Settings. Only a Manager ca
 | Slack Assistant      | Answers questions in Slack from every booking when someone mentions `@Mortar`, sends it a direct message or types `/mortar` | Change a booking, or answer as the person who asked |
 | AI Agent (MCP)       | Lets an AI app read Mortar through five read-only tools, as one profile you choose                                          | Change a booking, a task or a status                |
 
+| Card                 | What it does                                                                                                                                            | What it never does                                  |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Email Intake         | Records plain text from known senders on a matching booking                                                                                             | Confirm a proposal or store attachments             |
+| Team Channel (Slack) | Posts the weekly summary to one Slack channel when a Manager chooses Send Weekly Summary on the Forecast page                                           | Read Slack, or answer a question in Slack           |
+| Slack Assistant      | Answers questions in Slack from Mortar's data, as one profile you choose, when someone mentions `@Mortar`, sends it a direct message or types `/mortar` | Change a booking, or answer as the person who asked |
+| AI Agent (MCP)       | Lets an AI app read Mortar through five read-only tools, as one profile you choose                                                                      | Change a booking, a task or a status                |
+
 If the server environment sets a connection, the card says "Set by the server". The buttons that change it are off, and the server answers 409 if a change reaches it. The variables are `MORTAR_CHANNEL_WEBHOOK_URL` for the channel, `SLACK_SIGNING_SECRET` and `SLACK_BOT_TOKEN` for the assistant, and `MORTAR_MCP_TOKEN` for the agent key. Ask whoever runs the server to change them. The variables are listed in [environments.md](/docs/operations/environments.md).
+
+## Set up email intake
+
+1. Create an inbound address with your provider. For example, in CloudMailin choose **JSON (Normalised)** and copy the address, shown here as `<hash>@cloudmailin.net`.
+2. As Manager, open Settings, Connections, Email Intake, then Manage Email Intake. Choose **Create Key**.
+3. Set the provider destination to the HTTPS webhook URL. Copy the one-time header value into the separate `Authorization` field. If the server sets `EMAIL_INTAKE_KEY`, use `https://<host>/api/intake/email` and `Basic <base64(intake:<key>)>`. Keep credentials out of the URL.
+4. Enter the sender's email, name and role in one row. Choose **Save Sender**. Use synthetic data only in the demo.
+5. Send plain text from that address. Copy the inbound address and put `BK-9001` in the subject, or copy `<hash>+BK-9001@cloudmailin.net`. The suffix wins. Check the case for **Email** and review the proposal.
+
+Choose **Refresh List** to see the last 20 held and skipped emails. Verify an unknown sender independently within 30 minutes. Check the name and role (initially banker), then choose **Add Sender And Record** to save the sender and send the message to the case and Jev. **Discard** removes the entry and body immediately.
+
+Mortar clears expired bodies on intake and review and removes metadata after seven days. For an expired email, missing booking match or email over 1 MB, paste the message into the right case. Repeat deliveries are ignored. **Replace Key** requires updating the provider header. **Turn Off** removes the Settings key.
 
 ## Set up the Slack channel
 

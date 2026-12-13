@@ -1,3 +1,4 @@
+import { sessionJson } from '@/lib/data'
 import { useRef, useState } from 'react'
 import { DEMO_PROFILES } from '@mortar/core'
 import * as connections from '@/lib/connections'
@@ -93,6 +94,7 @@ export function ConnectionsCard({ manager }: { manager: boolean }) {
           set={set}
         />
       ))}
+      {manager && <EmailIntake />}
       <SlackConnection key={`slack-${manager}`} busy={busy} wait={wait} manager={manager} data={data} set={set} />
     </div>
   )
@@ -504,6 +506,187 @@ function SlackConnection({
             </DialogContent>
           </Dialog>
         </>
+      )}
+    </article>
+  )
+}
+
+type EmailSettings = {
+  enabled: boolean
+  locked: boolean
+  webhook?: string
+  authorization?: string
+  senders: { address: string; name: string; role: string }[]
+  rejects: {
+    id: string
+    address: string
+    receivedAt: string
+    held: boolean
+    bookingId?: string
+    fromName?: string
+    subject: string
+    reason: 'too_large' | 'unknown_sender' | 'no_booking'
+  }[]
+}
+const reasons = { too_large: 'Over 1 MB', unknown_sender: 'Unknown Sender', no_booking: 'No Matching Booking' }
+
+function SenderForm({
+  item,
+  run
+}: {
+  item?: EmailSettings['rejects'][number]
+  run: (method: string, suffix: string, body: FormData) => Promise<boolean>
+}) {
+  const id = item?.id ?? 'sender'
+  return (
+    <form
+      className="flex flex-wrap items-end gap-2 sm:flex-nowrap"
+      onSubmit={async (e) => {
+        e.preventDefault()
+        const form = e.currentTarget
+        const body = new FormData(form)
+        if (item) await run('POST', '/rejects/' + id + '/record', body)
+        else if (await run('PUT', '/senders', body)) form.reset()
+      }}
+    >
+      {!item && (
+        <div className="min-w-0 flex-1 basis-40 space-y-2">
+          <Label htmlFor="sender-email">Email Address</Label>
+          <Input required id="sender-email" type="email" name="address" maxLength={254} />
+        </div>
+      )}
+      <div className="min-w-0 flex-1 basis-32 space-y-2">
+        <Label htmlFor={id + '-name'}>Display Name</Label>
+        <Input required id={id + '-name'} name="name" maxLength={300} defaultValue={item?.fromName ?? ''} />
+      </div>
+      <div className="min-w-0 flex-1 basis-32 space-y-2">
+        <Label htmlFor={id + '-role'}>Sender Role</Label>
+        <Select name="role" defaultValue={item ? 'banker' : 'buyer'}>
+          <SelectTrigger id={id + '-role'} className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {['buyer', 'banker', 'solicitor', 'sales_agent'].map((role) => (
+              <SelectItem key={role} value={role}>
+                {role.replace('_', ' ')}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <Button type="submit">{item ? 'Add Sender And Record' : 'Save Sender'}</Button>
+    </form>
+  )
+}
+
+function EmailIntake() {
+  const [data, setData] = useState<EmailSettings>()
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  async function run(method = 'GET', suffix = '', body?: FormData) {
+    setBusy(true)
+    setFailed(false)
+    try {
+      const result = await sessionJson<EmailSettings>('/api/connections/email' + suffix, {
+        method,
+        body: body && JSON.stringify(Object.fromEntries(body))
+      })
+      setData(result)
+      return true
+    } catch {
+      setFailed(true)
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <article className={`${CARD} min-w-0 space-y-4 p-6 text-v2-text`}>
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-xl">Email Intake</h3>
+        {data && <StatusPill tone={data.enabled ? 'positive' : 'neutral'}>{data.enabled ? 'On' : 'Off'}</StatusPill>}
+      </header>
+      <p>Record emails from known senders when they copy your intake address and include a booking ID.</p>
+      {failed && <p role="alert">Could not update email intake. Check the details and try again.</p>}
+      <Button variant="secondary" disabled={busy} onClick={() => run()}>
+        {data ? 'Refresh List' : 'Manage Email Intake'}
+      </Button>
+      {data && (
+        <fieldset className="min-w-0 space-y-4" disabled={busy}>
+          {data.locked ? (
+            <p>Set by the server</p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                onClick={() => {
+                  if (!data.enabled || window.confirm('Replace the key? The current header will stop working.'))
+                    void run('POST')
+                }}
+              >
+                {data.enabled ? 'Replace Key' : 'Create Key'}
+              </Button>
+              {data.enabled && (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    if (window.confirm('Turn off email intake?')) void run('DELETE')
+                  }}
+                >
+                  Turn Off
+                </Button>
+              )}
+            </div>
+          )}
+          {data.webhook && data.authorization && (
+            <div className="space-y-2">
+              <p>Copy the webhook URL and Authorization header value separately. The header appears only once.</p>
+              <code className="block break-all">{data.webhook}</code>
+              <Copy text={data.webhook} label="Copy Webhook URL" />
+              <p>Authorization</p>
+              <code className="block break-all">{data.authorization}</code>
+              <Copy text={data.authorization} label="Copy Header Value" />
+              <Button
+                variant="secondary"
+                onClick={() => setData({ ...data, webhook: undefined, authorization: undefined })}
+              >
+                Hide Details
+              </Button>
+            </div>
+          )}
+          <h4>Known Senders</h4>
+          {data.senders.map((sender) => (
+            <div className="flex flex-wrap items-center justify-between gap-2" key={sender.address}>
+              <span className="break-all">
+                {sender.name} · {sender.address} · {sender.role.replace('_', ' ')}
+              </span>
+              <Button
+                variant="secondary"
+                onClick={() => run('DELETE', '/senders/' + encodeURIComponent(sender.address))}
+              >
+                Remove
+              </Button>
+            </div>
+          ))}
+          <SenderForm run={run} />
+          <h4>Held And Skipped Emails</h4>
+          <p>Review unknown senders within 30 minutes. After that, paste the message into the case.</p>
+          {!data.rejects.length && <p>No Held Or Skipped Emails</p>}
+          {data.rejects.map((item) => (
+            <div key={item.id} className="space-y-2 break-words">
+              <p>
+                {item.held ? 'Held' : reasons[item.reason]} · {item.bookingId && item.bookingId + ' · '}{' '}
+                {new Date(item.receivedAt).toLocaleString()}
+              </p>
+              <p className="break-all">
+                {item.address} {item.subject}
+              </p>
+              {item.held && <SenderForm item={item} run={run} />}
+              <Button variant="secondary" onClick={() => run('DELETE', '/rejects/' + item.id)}>
+                Discard
+              </Button>
+            </div>
+          ))}
+        </fieldset>
       )}
     </article>
   )

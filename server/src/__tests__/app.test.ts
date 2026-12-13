@@ -4,7 +4,7 @@
  * file mocks `@mortar/core` with fakes for the same signatures; when the real
  * implementations land the routes exercise them unchanged.
  */
-import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from 'bun:test'
+import { spyOn, afterAll, afterEach, beforeEach, describe, expect, mock, test } from 'bun:test'
 import { SQL } from 'bun'
 import * as realCore from '../../../packages/core/src/index'
 
@@ -89,6 +89,9 @@ import {
   UnitHeldError,
   type ActionRecord,
   type Database,
+  type IntakeSender,
+  type IntakeReason,
+  type IntakeHold,
   type ImportBatch
 } from '../../db/index'
 import type { JevAnswerRow, StoredMeta } from '../../db/mappers'
@@ -282,7 +285,12 @@ class FakeDb implements Database {
   async listPlaybooks() {
     return this.playbooks
   }
-  async insertMessage(message: Message) {
+  deliveries = new Set<string>()
+  async insertMessage(message: Message, deliveryId?: string) {
+    if (deliveryId) {
+      if (this.deliveries.has(deliveryId)) return false
+      this.deliveries.add(deliveryId)
+    }
     this.messages.push(message)
   }
   async insertEvent(event: CaseEvent) {
@@ -599,6 +607,7 @@ describe('createApp', () => {
       channelSummary: false,
       mcp: false,
       slackAssistant: false,
+      emailIntake: false,
       jevAnswers: 87,
       jevLastError: null,
       commit: null
@@ -632,6 +641,7 @@ describe('createApp', () => {
       channelSummary: false,
       mcp: false,
       slackAssistant: false,
+      emailIntake: false,
       jevAnswers: null,
       jevLastError: null,
       commit: null
@@ -2504,5 +2514,262 @@ describe('Ask Mortar AI approvals', () => {
     expect(db.records.get(id)).toMatchObject({ status: 'failed', result: 'booking BK-9001 not found' })
     expect(await ask(add)).toEqual([])
     expect(db.tasks).toHaveLength(0)
+  })
+})
+
+describe('provider email intake', () => {
+  const path = '/api/connections/email'
+  const known = { address: 'buyer@example.com', name: 'Demo Buyer', role: 'buyer' } as const
+  const email = {
+    MessageID: 'delivery-1',
+    FromFull: { Email: 'BUYER@example.com', Name: 'Unused' },
+    Subject: 'BK-9001',
+    TextBody: 'private body',
+    StrippedTextReply: '  reply  ',
+    Date: '2099-01-01'
+  }
+  function setup(jev = fakeJev()) {
+    const senders = new Map<string, IntakeSender>()
+    const holds = new Map<string, IntakeHold & { address: string }>()
+    const rejects = new Map<string, { address: string; subject: string; reason: IntakeReason }>()
+    let hash: string | null = null
+    const db = Object.assign(new FakeDb(), {
+      intake: {
+        async key() {
+          return hash
+        },
+        async setKey(value: string | null) {
+          hash = value
+        },
+        async delivered(id: string) {
+          return db.deliveries.has(id)
+        },
+        async sender(address: string) {
+          return senders.get(address) ?? null
+        },
+        async save(sender: IntakeSender) {
+          senders.set(sender.address, sender)
+        },
+        async remove(address: string) {
+          senders.delete(address)
+        },
+        async discard(id: string) {
+          holds.delete(id)
+          rejects.delete(id)
+        },
+        async held(id: string) {
+          return holds.get(id)
+        },
+        async reject(id: string, address: string, subject: string, reason: IntakeReason, hold?: IntakeHold) {
+          if (hold && !db.deliveries.has(id)) holds.set(id, { address, ...hold })
+          if (db.deliveries.has(id)) return
+          db.deliveries.add(id)
+          rejects.set(id, { address, subject, reason })
+        },
+        purge: mock(async () => {}),
+        async list() {
+          return { senders: [...senders.values()], rejects: [...rejects.values()] }
+        }
+      }
+    })
+    const insert = db.insertMessage.bind(db)
+    db.insertMessage = async (message, id) => {
+      if (!id?.startsWith('held:')) return insert(message, id)
+      const key = id.slice(5)
+      const hold = holds.get(key)
+      if (!hold) return false
+      await db.intake.discard(key)
+      await db.intake.save({ address: hold.address, name: message.senderName, role: message.senderRole })
+      return insert(message)
+    }
+    db.messages = []
+    const app = makeApp(db, jev)
+    const manage = (init?: RequestInit, suffix = '') => call(app, path + suffix, init, 'manager')
+    const enable = async () => {
+      const response = await manage(post())
+      const { webhook, authorization } = (await response!.json()) as { webhook: string; authorization: string }
+      const url = new URL(webhook)
+      expect(url.username + url.password).toBe('')
+      expect(url.pathname).toBe('/api/intake/email')
+      expect(atob(authorization.slice(6))).toMatch(/^intake:[a-f0-9]{64}$/)
+      return authorization
+    }
+    const send = (authorization: string, input: object = email) =>
+      app.fetch(new Request('https://example.com/api/intake/email', { ...post(input), headers: { authorization } }))
+    return { app, db, manage, enable, send, rejects, holds }
+  }
+
+  test('off by default, Manager only, once-only header, rotation and turn off', async () => {
+    const { app, db, manage, enable, send } = setup()
+    expect(db.intake.purge).toHaveBeenCalledTimes(1)
+    expect((await send(''))?.status).toBe(404)
+    expect((await call(makeApp(db), path, post()))?.status).toBe(403)
+    expect((await app.fetch(new Request('http://test' + path)))?.status).toBe(401)
+    const auth = await enable()
+    expect(await db.intake.key()).toMatch(/^[a-f0-9]{64}$/)
+    expect(await (await manage())?.text()).not.toContain('webhook')
+    expect(await (await manage())?.text()).not.toContain('authorization')
+    expect(await (await call(app, '/api/health'))?.json()).toMatchObject({ emailIntake: true })
+    expect((await send(''))?.status).toBe(401)
+    expect((await send(auth))?.status).toBe(200)
+    await enable()
+    expect((await send(auth))?.status).toBe(401)
+    await manage({ method: 'DELETE' })
+    expect((await send(auth))?.status).toBe(404)
+  })
+
+  test('the environment key locks rotation and limits authenticated requests per minute', async () => {
+    const previous = process.env.EMAIL_INTAKE_KEY
+    const secret = crypto.randomUUID()
+    process.env.EMAIL_INTAKE_KEY = secret
+    try {
+      const { manage, send } = setup()
+      expect((await manage(post()))?.status).toBe(409)
+      expect((await send('Basic ' + btoa('wrong:' + secret)))?.status).toBe(401)
+      const auth = 'Basic ' + btoa('intake:' + secret)
+      for (let i = 0; i < 60; i++) expect((await send(auth))?.status).toBe(200)
+      expect((await send(auth))?.status).toBe(429)
+    } finally {
+      if (previous === undefined) delete process.env.EMAIL_INTAKE_KEY
+      else process.env.EMAIL_INTAKE_KEY = previous
+    }
+  })
+
+  test('mailbox wins, one distinct subject ID is the fallback, retries propose only once on the demo clock', async () => {
+    const jev = fakeJev()
+    const extract = spyOn(jev, 'extract')
+    const { db, enable, send, manage } = setup(jev)
+    const auth = await enable()
+    await manage({ ...post(known), method: 'PUT' }, '/senders')
+    const input = { ...email, MailboxHash: 'BK-9001', Subject: 'BK-9999' }
+    expect((await send(auth, input))?.status).toBe(200)
+    expect(extract).not.toHaveBeenCalled()
+    expect(db.messages[0]).toMatchObject({
+      bookingId: 'BK-9001',
+      senderName: known.name,
+      senderRole: 'buyer',
+      body: 'reply',
+      sentAt: NOON,
+      origin: 'live',
+      channel: 'email'
+    })
+    await send(auth, input)
+    await Bun.sleep(10)
+    expect(db.messages).toHaveLength(1)
+    expect(extract).toHaveBeenCalledTimes(1)
+    expect(db.events).toHaveLength(1)
+    expect(db.events[0]).toMatchObject({ messageId: db.messages[0].id, status: 'provisional', recordedAt: NOON })
+    await send(auth, {
+      ...email,
+      MessageID: 'second',
+      MailboxHash: 'bad',
+      Subject: 'BK-9001 BK-9001',
+      StrippedTextReply: ' ',
+      TextBody: 'x'.repeat(5010)
+    })
+    expect(db.messages[1].body).toHaveLength(5000)
+    await Bun.sleep(10)
+  })
+
+  test('CloudMailin holds a matched reply until a Manager records it once', async () => {
+    const jev = fakeJev()
+    const extract = spyOn(jev, 'extract')
+    const { db, manage, send, enable, holds, rejects } = setup(jev)
+    const auth = await enable()
+    const headers = { from: '"Demo Buyer" <other@example.com>', message_id: 'first', subject: 'BK-9999' }
+    const input = {
+      headers,
+      envelope: { from: 'BUYER@example.com', to: 'inbox+BK-9001@example.com' },
+      reply_plain: ' reply ',
+      plain: 'history'
+    }
+    await send(auth, input)
+    await send(auth, input)
+    expect(db.intake.purge).toHaveBeenCalledTimes(3)
+    expect(holds.size).toBe(1)
+    const [id, held] = [...holds][0]
+    expect(held).toEqual({ address: known.address, bookingId: 'BK-9001', fromName: known.name, body: 'reply' })
+    expect(await (await manage())?.text()).not.toContain('reply')
+    const suffix = '/rejects/' + id + '/record'
+    expect((await call(makeApp(db), path + suffix, post(known)))?.status).toBe(403)
+    expect((await manage(post({ ...known, role: 'invalid' }), suffix))?.status).toBe(400)
+    await Bun.sleep(10)
+    expect(extract).not.toHaveBeenCalled()
+    expect(db.messages).toHaveLength(0)
+    const approve = () => manage(post({ name: 'Verified', role: 'banker' }), suffix)
+    await Promise.all([approve(), approve()])
+    expect(await db.intake.sender(known.address)).toEqual({ ...known, name: 'Verified', role: 'banker' })
+    expect(holds.size).toBe(0)
+    expect(rejects.size).toBe(0)
+    await send(auth, input)
+    await Bun.sleep(10)
+    expect(db.messages).toHaveLength(1)
+    expect(db.messages[0]).toMatchObject({
+      senderName: 'Verified',
+      senderRole: 'banker',
+      channel: 'email',
+      sentAt: NOON,
+      body: 'reply'
+    })
+    expect(extract).toHaveBeenCalledTimes(1)
+    expect(db.events).toHaveLength(1)
+    await send(auth, {
+      headers: { from: 'Demo <buyer@example.com>', subject: 'BK-9001', message_id: 'second' },
+      reply_plain: ' ',
+      plain: 'x'.repeat(5100)
+    })
+    expect(db.messages[1].body).toHaveLength(5000)
+    await send(auth, { ...input, headers: { ...headers, message_id: 'third' }, envelope: { from: known.address } })
+    expect([...rejects.values()]).toEqual([{ address: known.address, subject: 'BK-9999', reason: 'no_booking' }])
+    await Bun.sleep(10)
+  })
+
+  test('unknown sender metadata is separate, ambiguous and oversized deliveries keep metadata only and discard does not allow replay', async () => {
+    const { db, enable, send, manage, rejects, holds } = setup()
+    const auth = await enable()
+    const unknown = await send(auth, { ...email, Subject: 'BK-9001 ' + 'a'.repeat(250) })
+    expect(await unknown?.json()).toEqual({ ok: true })
+    const ambiguous = await send(auth, { ...email, MessageID: 'ambiguous', Subject: 'BK-9001 BK-9002' })
+    expect(await ambiguous?.json()).toEqual({ ok: true })
+    const large = await send(auth, { ...email, MessageID: 'large', TextBody: 'x'.repeat(1024 * 1024) })
+    expect(large?.status).toBe(200)
+    expect(await large?.json()).toEqual({ skipped: 'too_large' })
+    expect([...rejects.values()]).toEqual([
+      { address: known.address, subject: 'BK-9001 ' + 'a'.repeat(192), reason: 'unknown_sender' },
+      { address: known.address, subject: 'BK-9001 BK-9002', reason: 'no_booking' },
+      { address: known.address, subject: 'BK-9001', reason: 'too_large' }
+    ])
+    expect(holds.size).toBe(1)
+    await manage({ method: 'DELETE' }, '/rejects/' + [...rejects.keys()][0])
+    await db.intake.save(known)
+    await send(auth)
+    expect(holds.size).toBe(0)
+    expect(rejects.size).toBe(2)
+    expect(db.messages).toHaveLength(0)
+    expect(db.events).toHaveLength(0)
+  })
+
+  test('Jev failure leaves the message and logs one content-free line', async () => {
+    const { db, enable, send } = setup(
+      fakeJev({
+        extract: async () => {
+          throw new Error(email.TextBody)
+        }
+      })
+    )
+    await db.intake.save(known)
+    const auth = await enable()
+    const log = spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      expect((await send(auth))?.status).toBe(200)
+      await Bun.sleep(10)
+      expect(db.messages).toHaveLength(1)
+      expect(db.events).toHaveLength(0)
+      expect(log).toHaveBeenCalledTimes(1)
+      expect(JSON.stringify(log.mock.calls)).not.toContain(email.TextBody)
+      expect(JSON.stringify(log.mock.calls)).not.toContain('reply')
+    } finally {
+      log.mockRestore()
+    }
   })
 })
