@@ -148,8 +148,8 @@ describe('refusals before anything is sent', () => {
   it('a file over 15 MB says how big it is and what the limit is, and is not uploaded', async () => {
     renderPage()
     pick(pdf('big.pdf', 22 * 1024 * 1024))
-    expect(await screen.findByText(/22 MB/)).toBeTruthy()
-    expect(screen.getByText(/15 MB/)).toBeTruthy()
+    // The size and the limit sit in one message; the page hint also names 15 MB.
+    expect(await screen.findByText(/22 MB.*15 MB/)).toBeTruthy()
     expect(api.uploadDocument).not.toHaveBeenCalled()
   })
 
