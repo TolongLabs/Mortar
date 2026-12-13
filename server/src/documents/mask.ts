@@ -63,10 +63,14 @@ const VOCAB = new Set(
   gross net tax balance deposit withdrawal credit debit account akaun branch page of signed signature witness dated the dan bagi untuk yang
   di ke surat tawaran perjanjian jual beli cukai pendapatan penyata gaji slip pinjaman rumah hartanah pembeli penjual pemaju bulan kumpulan
   wang simpanan pekerja approved approval status reference confirmation notice receipt invoice schedule clause part annexure appendix
-  tank recycle bin officer customer in encik puan cik mr mrs ms miss dr datuk datin sri tuan haji hajjah financing housing mortgage legal fees stamp duty insurance valuation title strata completion delivery vacant possession`.split(
+  encik puan cik mr mrs ms miss dr datuk datin sri tuan haji hajjah financing housing mortgage legal fees stamp duty insurance valuation title strata completion delivery vacant possession`.split(
     /\s+/
   )
 )
+// Common words that are also name words. They are document vocabulary only when the run holds no other name candidate
+// (so "Dear Customer" stays, "Zhang Bin" is still masked), and the known-name lone-word loop never masks them.
+const COMMON = new Set(['tank', 'recycle', 'bin', 'officer', 'customer', 'in'])
+const stripWord = (w: string) => w.toLowerCase().replace(/^[^a-z]+|[^a-z]+$/g, '')
 const vocabWord = (w: string) => VOCAB.has(w.toLowerCase().replace(/^[^a-z]+|[^a-z]+$/g, ''))
 
 const OCR_DIGIT: Record<string, string> = { O: '0', o: '0', I: '1', l: '1' }
@@ -123,13 +127,22 @@ export function maskForAi(text: string, knownValues: KnownValue[] = []): Masked 
           out = out.replace(re(ws), () => put('NAME', nameKey(v), v))
         }
         if (words.length > 1 || !VOCAB.has(words[0]!.toLowerCase())) swap(words)
-        // A lone word of a longer name (a surname in a scanned letter): only Title Case or ALL CAPS, so common
+        // A lone word of a longer name (a surname in a scanned letter): only as stored, Title Case or ALL CAPS, so common
         // words like "hope" or "long" stay readable in lowercase. Vocabulary, connectors and initials are skipped.
         for (const w of words.length > 1 ? words : []) {
-          if (w.length < 2 || VOCAB.has(w.toLowerCase()) || new RegExp(`^${CONN}$`, 'i').test(w)) continue
+          if (
+            w.length < 2 ||
+            VOCAB.has(w.toLowerCase()) ||
+            COMMON.has(w.toLowerCase()) ||
+            new RegExp(`^${CONN}$`, 'i').test(w)
+          )
+            continue
           const title = w[0]!.toUpperCase() + w.slice(1).toLowerCase()
           out = out.replace(
-            new RegExp(`(?<![\\p{L}\\p{N}])(?:${esc(title)}|${esc(w.toUpperCase())})(?![\\p{L}\\p{N}])`, 'gu'),
+            new RegExp(
+              `(?<![\\p{L}\\p{N}])(?:${[...new Set([title, w.toUpperCase(), w])].map(esc).join('|')})(?![\\p{L}\\p{N}])`,
+              'gu'
+            ),
             () => put('NAME', nameKey(v), v)
           )
         }
@@ -239,6 +252,7 @@ export function maskForAi(text: string, knownValues: KnownValue[] = []): Masked 
     const hit = words.map((w) => !isConn(w) && !vocabWord(w))
     const m = words.map((w, i) => hit[i] || (isConn(w) && (hit[i - 1] || hit[i + 1])))
     if (!m.some(Boolean)) return run
+    if (words.every((w, i) => !hit[i] || COMMON.has(stripWord(w)))) return run
     const parts: string[] = []
     for (let i = 0; i < words.length;) {
       if (!m[i]) {
