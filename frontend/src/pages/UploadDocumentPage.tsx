@@ -198,8 +198,7 @@ export function UploadDocumentPage() {
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 rows={4}
-                maxLength={MAX_TEXT}
-                aria-label="Message to read"
+                aria-label="Message To Read"
                 placeholder="Paste a WhatsApp message from a buyer, bank or lawyer"
                 className="w-full resize-y rounded-v2-md border border-v2-strong bg-v2-surface p-3 text-[14px] leading-5 text-v2-text focus-visible:outline-2 focus-visible:outline-v2-focus"
               />
