@@ -134,20 +134,21 @@ export function createAssistant(options: AssistantOptions) {
         if (!candidate) {
           // Blocked, or nothing came back. The reason is never the caller's to
           // fix, so it is not sent on.
-          const answer = { answer: NO_ANSWER, citations: [] }
+          const answer = { answer: noAnswer(input, Boolean(turn)), citations: [] }
           emit?.({ type: 'answer', answer })
           return withActions(answer)
         }
         const parts = candidate.content?.parts ?? []
         const calls = parts.flatMap((part) => (part.functionCall ? [part.functionCall] : []))
         if (calls.length === 0) {
-          const answer = shape(
+          const shaped = shape(
             parts
               .map((p) => p.text ?? '')
               .join(' ')
               .trim(),
             known
           )
+          const answer = shaped.answer === NO_ANSWER ? { ...shaped, answer: noAnswer(input, Boolean(turn)) } : shaped
           emit?.({ type: 'answer', answer })
           // The answer decides what a person can follow up on, so the chips are
           // built from its citations rather than from the tools alone: a chip
@@ -193,7 +194,7 @@ export function createAssistant(options: AssistantOptions) {
       }
       // The model was still asking for facts when the cap closed the loop. Its
       // answers so far are not in hand, so say so rather than answer blind.
-      const answer = { answer: NO_ANSWER, citations: [] }
+      const answer = { answer: noAnswer(input, Boolean(turn)), citations: [] }
       emit?.({ type: 'answer', answer })
       emit?.({ type: 'follow_ups', questions: followUps(usedTools, []) })
       return withActions(answer)
@@ -349,6 +350,15 @@ function toolFollowUps(tools: ReadonlySet<string>): string[] {
 }
 
 /** What the panel shows when the model gave no answer to ground. */
+const WHICH_BOOKING = 'Which booking? Name it by its id, in the form BK-0042, and ask again.'
+
+/** A change asked for with no booking to put it on: say what is missing, not that the data lacks it. */
+function noAnswer(input: AssistantRequest, canPropose: boolean): string {
+  const asksChange = /\b(add|create|mark|complete|close|confirm|dismiss)\b/i.test(input.question)
+  const named = input.bookingId || input.page?.bookingId || /\bBK-\d+/i.test(input.question)
+  return canPropose && asksChange && !named ? WHICH_BOOKING : NO_ANSWER
+}
+
 const NO_ANSWER = "Mortar's data does not hold the answer to that. Try asking which bookings it is waiting on."
 
 /** The question itself, and the photo with it when one came. */
