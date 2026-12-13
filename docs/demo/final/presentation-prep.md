@@ -32,7 +32,7 @@ One path, used by the rehearsals and the script. It runs on dev1 over RDP; the S
 | 2    | `sales-nurul-aina` | BK-9001       | The buyer's WhatsApp reply is pasted and confirmed.                        | What is pasted is said to be pasted |
 | 3    | `sales-nurul-aina` | Ask Mortar AI | A task for Mei Ling: a card, Approve, the task appears.                    | The AI asks before it acts          |
 | 4    | Nurul's Slack      | `#bk-desk`    | The bot answers as Mortar; a task is closed by button.                     | No dashboard has to be open         |
-| 5    | Token              | Claude Code   | One question about stalled bookings.                                       | Agents read and cannot write        |
+| 5    | Sign-in            | Claude Code   | One question about stalled bookings.                                       | Agents read and cannot write        |
 | 6    | `manager`          | `/forecast`   | One line: how many will sign.                                              | The number                          |
 
 BK-9001's seed must hold no banker message before the run (#508).

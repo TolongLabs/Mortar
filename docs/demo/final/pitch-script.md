@@ -73,32 +73,26 @@ The team slide shows each member's name and GitHub handle. Write who takes which
 The 10 minutes before the slot, in order. The full day-before and hour-before steps are in the rehearsal runbook (#269). The demo runs on dev1, reached over RDP from the team laptop.
 
 1.  RDP into dev1. Open, in this tab order: Proton (Nurul Aina's inbox), Mortar on BK-9001 signed in as `sales-nurul-aina`, Slack on `#bk-desk`, and a terminal with Claude Code. Open the deck full screen on slide 1.
-1.  Five minutes before, warm the live site, then check that `/api/health` shows `emailIntake`, `slackAssistant` and `mcp` as `true`.
+1.  Five minutes before, warm the live site, then check that `/api/health` shows `emailIntake`, `slackAssistant`, `mcp` and `mcpSignIn` as `true`.
 1.  As Manager, Settings: Delete Demo Data, then Add Demo Data. Check that BK-9001 holds no message from the banker.
 1.  Delete the Slackbot tips in `#bk-desk`.
 1.  The Sender follows [Sender, Before The Slot](input-card.md#sender-before-the-slot): the draft is saved, unsent, with the addresses from the printed stage sheet.
 1.  Give the Driver the [Input Card](input-card.md)'s four pastes and questions.
 1.  Proton does not always show new mail by itself: refresh it once before the slot.
 1.  Close every notification. Put the PDF of the deck on the desktop as the backup.
-1.  Set up the agent client in an empty folder. The token is already in dev1's environment as `MORTAR_MCP_TOKEN`; never print it or show it on screen. Save `mortar-mcp.json` with the `${...}` left literal:
+1.  Connect the agent client while the browser is still signed in as Manager, so it reads every booking. In an empty folder:
 
-    ```json
-    {
-      "mcpServers": {
-        "mortar": {
-          "type": "http",
-          "url": "https://mortar-d18f.onrender.com/api/mcp",
-          "headers": { "Authorization": "Bearer ${MORTAR_MCP_TOKEN}" }
-        }
-      }
-    }
+    ```sh
+    claude mcp add --transport http mortar https://mortar-d18f.onrender.com/api/mcp
     ```
 
     Then start the client limited to Mortar's tools:
 
     ```sh
-    claude --setting-sources project --mcp-config mortar-mcp.json --strict-mcp-config --allowedTools mcp__mortar --disallowedTools "Bash Read Grep Glob WebFetch WebSearch Write Edit" --model haiku
+    claude --setting-sources project --allowedTools mcp__mortar --disallowedTools "Bash Read Grep Glob WebFetch WebSearch Write Edit" --model haiku
     ```
+
+    Run `/mcp`, choose `mortar`, Authenticate, then Allow on Mortar's Connect An AI App page. `/mcp` shows it connected. Then switch the browser back to `sales-nurul-aina`; the app keeps the Manager's view.
 
     The flags keep the client to Mortar's tools; without them it can read the machine's own notes into the answer. The demo data is as of 18 September 2026, so the client may remark that day counts do not match today's date.
 
@@ -220,13 +214,13 @@ Pause two seconds while the hands drop.
 
 **Check before rehearsal:** Nurul's Slack member is linked, and do not read the "no update" day count in the first answer aloud.
 
-### Beat 5. An Agent Reads Mortar: 09:45 – 10:30, 26 Words
+### Beat 5. An Agent Reads Mortar: 09:45 – 10:30, 32 Words
 
 **Driver:** switch to the terminal. Ask: "Which bookings are stalled over 10 days?" The answer lists 8 bookings, BK-0024 (57 days) and BK-0113 (54 days) first, from one Mortar tool call.
 
-**Presenter:** "One more door, for staff who already work with AI agents. Claude Code reads Mortar through a plugin. It can read. It cannot change a record."
+**Presenter:** "One more door, for staff who already work with AI agents. Copy one line, sign in, click Allow, and Claude Code reads Mortar with your limits. It cannot change a record."
 
-**Why it works:** agents get a door that only reads.
+**Why it works:** agents get a door that only reads, as the person who opened it.
 
 **Check before rehearsal:** the answer comes from one Mortar tool call in about 10 seconds.
 
@@ -362,10 +356,27 @@ The presenter keeps talking; the driver acts; the timer watches the clock.
 | An approval fails                                       | Make the change by hand on the case                                    | "A person can always make the change directly."                                               |
 | Ask Mortar AI answers "Counted From Your Bookings"      | Leave it on screen and skip to beat 4                                  | "The AI is busy, so Mortar answered from counts of the same bookings. It never makes one up." |
 | RDP drops                                               | Run beats 1 to 4 in a browser on the laptop                            | "Same live site, from the laptop."                                                            |
+| Agent sign-in fails before the slot                     | Use the connection key, below                                          | Nothing about sign-in.                                                                        |
 | The agent client fails                                  | Close it and go to beat 6                                              | Nothing about beat 5.                                                                         |
 | A beat has already been done (shared data changed)      | Skip that beat's clicks                                                | Say the beat's lines over the backup screenshot.                                              |
 
 Do not debug in front of the room.
+
+If sign-in fails, connect with the key instead. It is already in dev1's environment as `MORTAR_MCP_TOKEN`; never print it or show it on screen. Save `mortar-mcp.json` with the `${...}` left literal:
+
+```json
+{
+  "mcpServers": {
+    "mortar": {
+      "type": "http",
+      "url": "https://mortar-d18f.onrender.com/api/mcp",
+      "headers": { "Authorization": "Bearer ${MORTAR_MCP_TOKEN}" }
+    }
+  }
+}
+```
+
+Then start the client with the same flags, plus `--mcp-config mortar-mcp.json --strict-mcp-config`.
 
 ## Word Budget
 
@@ -373,10 +384,10 @@ Do not debug in front of the room.
 | ------------------------------ | ------------------ | ------ | ------- |
 | Who we are                     | 1, 2               | 195    | 178     |
 | Who it is for and how it works | 3, 4               | 130    | 126     |
-| Live                           | 5, beats 1 to 6, 6 | 1,000  | 496     |
+| Live                           | 5, beats 1 to 6, 6 | 1,000  | 502     |
 | Under the hood and Mortar AI   | 7, 8, 9            | 400    | 393     |
 | Pilot and ask                  | 10, 11, 12         | 385    | 353     |
-| **Total**                      |                    | 2,110  | 1,546   |
+| **Total**                      |                    | 2,110  | 1,552   |
 
 Spare time goes to questions. The word counts above are ceilings, not targets: the test is a timed read with the clicks at 18 minutes or less.
 
@@ -437,7 +448,7 @@ Sources: [CHGP Annual Report 2025](https://cms.chinhinproperty.com/uploads/WEBSI
 - That we increased conversion, saved inventory days or brought cash forward. The pilot produces those numbers.
 - That IFCA is Chin Hin's system. One survey respondent suggested it; Kingdee is the announced ERP programme.
 - That Mortar reads WhatsApp automatically, or sends any message. Staff paste WhatsApp messages in; Mortar never sends anything to a client.
-- That ChatGPT connects to Mortar. It cannot send the header the agent door needs.
+- That ChatGPT, Claude Desktop, Codex or Cursor connect to Mortar by sign-in. Only Claude Code is tested.
 - That Mortar AI changes records by itself. A person approves every change, one by one.
 - That the forecast is AI. It is arithmetic on stage rates, with a range.
 - That a signed SPA means cash received, revenue earned or commission payable. Say "SPA execution is the conversion milestone we measure".
