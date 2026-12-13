@@ -154,11 +154,13 @@ describe.skipIf(!URL)('Loan Readiness in Postgres', () => {
       verifiedBy: 'Nurul Aina',
       status: 'confirmed',
       source: 'staff',
-      messageId: null
+      messageId: null,
+      document: null,
+      note: null
     })
 
     const saved = await db.importBookings(
-      { id: importId, source: 'loan-readiness.test', importedBy: 'Nurul Aina', createdAt: '2026-09-18T12:00:00+08:00' },
+      { id: importId, source: 'loan-readiness.test', reportedBy: 'Nurul Aina', createdAt: '2026-09-18T12:00:00+08:00' },
       drafts,
       bookedEvent
     )

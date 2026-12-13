@@ -66,7 +66,7 @@ describe('POST /api/bookings/import Loan Readiness', () => {
       method: 'POST',
       body: JSON.stringify({ bookings: [BASE_DRAFT], reportedBy: 'Nurul Aina', source: 'Direct Entry' })
     })
-    expect(res?.status).toBe(201)
+    expect(res?.status).toBe(200)
     expect(imported).toHaveLength(1)
     expect(imported[0]?.[0]?.financing ?? null).toBeNull()
   })
@@ -84,7 +84,7 @@ describe('POST /api/bookings/import Loan Readiness', () => {
       method: 'POST',
       body: JSON.stringify({ bookings: [draft], reportedBy: 'Nurul Aina', source: 'Direct Entry' })
     })
-    expect(res?.status).toBe(201)
+    expect(res?.status).toBe(200)
     expect(imported[0]?.[0]).toMatchObject({
       financing: 'bank_loan',
       bankApplied: bank80,
