@@ -53,7 +53,7 @@
         }
 
         function classify(text) {
-          if (/^###\s/.test(text)) return { kind: 'beat', label: '', body: text.replace(/^###\s+/, '') }
+          if (/^###\s/.test(text)) return { kind: 'beat', label: '', body: text.replace(/^###\s+/, '').replace(/:\s+\d{2}:\d{2}\s.*$/, '') }
           const m = /^\*\*([^*]+?):\*\*\s*(.*)$/.exec(text)
           if (!m) return { kind: text.startsWith('"') ? 'say' : 'cue', label: '', body: text }
           const label = m[1]
@@ -100,7 +100,7 @@
           const warnings = []
           const counts = { say: 0, do: 0, why: 0, check: 0 }
           for (const line of text.split('\n')) {
-            if (/^#{1,2}\s/.test(line) || SLIDE_HEAD.test(line) || /^#\s/.test(line)) errors.push('a heading line ("' + line.slice(0, 24) + '") would cut these notes short')
+            if (/^#{1,2}\s/.test(line) || SLIDE_HEAD.test(line)) errors.push('a heading line ("' + line.slice(0, 24) + '") would cut these notes short')
           }
           if (/<!-{2}|<\/script/i.test(text)) errors.push('an HTML comment or script tag cannot be saved')
           for (const para of text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean)) {
@@ -373,7 +373,9 @@
                 if (response.ok) {
                   md = await response.text()
                 }
-              } catch (e) {}
+              } catch (e) {
+                md = '' // the script could not be fetched: the copy in this file is used
+              }
             }
             if (!md) {
               const tag = document.getElementById('pitch-script')
@@ -479,13 +481,17 @@
           async _saveEdit(text) {
             const msg = this._notesEl.querySelector('.np-edit .msg')
             const say = (t) => msg && (msg.textContent = t)
-            const lines = this._md.split('\n')
-            const range = sectionRange(lines, this._keyFor(this._index))
-            if (!range) return
-            const md = [...lines.slice(0, range.start), '', text.replace(/^\n+|\n+$/g, ''), '', ...lines.slice(range.end)].join('\n')
-            if (/<!-{2}|<\/script/i.test(md)) return say('Notes cannot contain an HTML comment or script tag.')
+            const key = this._keyFor(this._index)
+            // The edit replaces only this slide's section, in whatever the script on disk holds now.
+            const splice = (base) => {
+              const lines = base.split('\n')
+              const range = sectionRange(lines, key)
+              if (!range) throw new Error('pitch-script.md has no section for this slide.')
+              return [...lines.slice(0, range.start), '', text.replace(/^\n+|\n+$/g, ''), '', ...lines.slice(range.end)].join('\n')
+            }
+            if (/<!-{2}|<\/script/i.test(text)) return say('Notes cannot contain an HTML comment or script tag.')
             try {
-              const saved = await this._writeFiles(md)
+              const { saved, md } = await this._writeFiles(splice)
               this._md = md
               this._script = parseScript(md)
               const tag = document.getElementById('pitch-script')
@@ -499,13 +505,14 @@
 
           // Writes pitch-script.md and the copy inside this deck, in the docs/demo/final folder picked once.
           // Without folder access (not Chrome or Edge), it downloads the new pitch-script.md instead.
-          async _writeFiles(md) {
+          async _writeFiles(splice) {
             if (!window.showDirectoryPicker) {
+              const md = splice(this._md)
               const link = document.createElement('a')
               link.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown' }))
               link.download = 'pitch-script.md'
               link.click()
-              return false
+              return { saved: false, md }
             }
             let folder = this._folder || (await idb('get'))
             if (folder && (await folder.queryPermission({ mode: 'readwrite' })) !== 'granted') {
@@ -520,6 +527,7 @@
             } catch (e) {
               throw new Error('pick the docs/demo/final folder, which holds pitch-script.md and ' + deckFile + '.')
             }
+            const md = splice(await (await scriptHandle.getFile()).text())
             const html = await (await deckHandle.getFile()).text()
             const start = html.indexOf(OPEN)
             const end = start === -1 ? -1 : html.indexOf('<' + '/script>', start + OPEN.length)
@@ -531,7 +539,7 @@
             }
             this._folder = folder
             await idb('set', folder)
-            return true
+            return { saved: true, md }
           }
 
           _flashSaved(saved) {
@@ -555,7 +563,9 @@
             try {
               const n = parseInt(localStorage.getItem(this._storageKey), 10)
               if (Number.isFinite(n) && n >= 0 && n < this._slides.length) this._index = n
-            } catch (e) {}
+            } catch (e) {
+              // storage or messaging is blocked here; the deck works without it
+            }
           }
 
           _applyIndex({ showOverlay = true, reason = 'init' } = {}) {
@@ -570,10 +580,14 @@
             if (this._countWrap) this._countWrap.toggleAttribute('data-backup', Boolean(backup))
             try {
               localStorage.setItem(this._storageKey, String(this._index))
-            } catch (e) {}
+            } catch (e) {
+              // storage or messaging is blocked here; the deck works without it
+            }
             try {
               window.postMessage({ slideIndexChanged: this._index }, '*')
-            } catch (e) {}
+            } catch (e) {
+              // storage or messaging is blocked here; the deck works without it
+            }
             this.dispatchEvent(
               new CustomEvent('slidechange', {
                 detail: { index: this._index, previousIndex: prev, total: this._slides.length, reason },
@@ -1599,7 +1613,7 @@
                 <b>Documents Requested · Payslip · Apex Bank</b>
                 <span class="sure"><span class="pill pos">Sure</span>Below 0.60: a person reviews</span>
               </div>
-              <div class="fixed"><span class="listlab">The Fixed List</span>
+              <div class="fixed"><span class="listlab">From A Fixed List</span>
               <div class="chips"><span class="chip">Loan Approved</span><span class="chip">Loan Rejected</span><span class="chip pick">Documents Requested</span><span class="chip">Documents Received</span><span class="chip">SPA Appointment</span><span class="chip">SPA Signed</span></div></div>
             </div>
             <div class="arr"><svg class="ic" aria-hidden="true"><use href="#i-arrow" /></svg></div>
@@ -1943,18 +1957,18 @@ Contents:
 
 Each point of the [problem statement](/docs/research/source/problem-statement.md), and where the pitch answers it.
 
-| The brief asks                                                                                                       | Where the pitch answers it                                                                                                                                                      |
-| -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| What causes booking leakage, in order of size, and how you know                                                      | Slide 2: the five causes ranked by eight practitioners, REHDA's 38%, and the pilot's weeks 1 to 2 rebuilding Chin Hin's own order                                               |
-| Where bookings get stuck or lost                                                                                     | Slide 2: five of eight say credit assessment; beats 1 and 3 show a booking waiting on a bank and an approved loan with no SPA date                                              |
-| One practical change with a measurable number                                                                        | Beat 5 and slide 10: a fast second bank after a rejection, four more SPAs per 20 eligible bookings at a 20-point lift                                                           |
-| How the expected impact was derived                                                                                  | Beat 5 and slide 10: 20 eligible × 20 points = 4, marked as an assumption the pilot measures                                                                                    |
-| Sales, Loan and Legal brought together for a clear view of expected conversion                                       | Slides 3 and 6, beats 2, 3 and 5: one record across three desks, and a forecast from confirmed updates                                                                          |
-| Where AI genuinely helps, across systems, WhatsApp, scanned documents and staff knowledge, and where it is premature | Slides 8 and 9: Jev reads those four sources with set questions and Gemini answers staff, on a cloud or in-house model; slide 8's script: the forecast is where AI is premature |
-| A working build a Sales Administration Executive uses day to day                                                     | Slide 5 and beats 1 and 2: Nurul's own queue on the live site                                                                                                                   |
-| The tension between Sales and Finance                                                                                | Slide 10's bar for Finance, slide 11's "nothing gates a booking" for Sales                                                                                                      |
-| 12 weeks, no new CRM, consultant or vendor                                                                           | Slide 11: one project, one admin, on the website as built, any AI provider IT approves                                                                                          |
-| One number, read within one quarter                                                                                  | Slide 10: the 30-day verified SPA rate                                                                                                                                          |
+| The brief asks                                                                                                       | Where the pitch answers it                                                                                                                                                                                                                           |
+| -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What causes booking leakage, in order of size, and how you know                                                      | Slide 2: the five causes ranked by eight practitioners, REHDA's 38%, and the pilot's weeks 1 to 2 rebuilding Chin Hin's own order                                                                                                                    |
+| Where bookings get stuck or lost                                                                                     | Slide 2: five of eight say credit assessment; beats 1 and 3 show a booking waiting on a bank and an approved loan with no SPA date                                                                                                                   |
+| One practical change with a measurable number                                                                        | Beat 5 and slide 10: a fast second bank after a rejection, four more SPAs per 20 eligible bookings at a 20-point lift                                                                                                                                |
+| How the expected impact was derived                                                                                  | Beat 5 and slide 10: 20 eligible × 20 points = 4, marked as an assumption the pilot measures                                                                                                                                                         |
+| Sales, Loan and Legal brought together for a clear view of expected conversion                                       | Slides 3 and 6, beats 2, 3 and 5: one record across three desks, and a forecast from confirmed updates                                                                                                                                               |
+| Where AI genuinely helps, across systems, WhatsApp, scanned documents and staff knowledge, and where it is premature | Slides 8 and 9: Jev reads messages against the case file with set questions, documents are read on the server with Gemini as backup, and Gemini answers staff, on a cloud or in-house model; slide 8's script: the forecast is where AI is premature |
+| A working build a Sales Administration Executive uses day to day                                                     | Slide 5 and beats 1 and 2: Nurul's own queue on the live site                                                                                                                                                                                        |
+| The tension between Sales and Finance                                                                                | Slide 10's "For Finance" card, slide 11's "nothing gates a booking" for Sales                                                                                                                                                                        |
+| 12 weeks, no new CRM, consultant or vendor                                                                           | Slide 11: one project, one admin, on the website as built, any AI provider IT approves                                                                                                                                                               |
+| One number, read within one quarter                                                                                  | Slide 10: the 30-day verified SPA rate                                                                                                                                                                                                               |
 
 ## Roles
 

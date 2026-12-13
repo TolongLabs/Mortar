@@ -33,7 +33,7 @@ This harness was carried across from `~/CS/Layak/scripts/demo`, which was itself
 The video follows the spine: pitch-deck slides frame the argument, then an eight-step live walkthrough, then closing slides. `DEMO_SLIDES` orders them with `@capture` marking where the product capture sits:
 
 ```bash
-export DEMO_SLIDES="s01:20 s02:25 s04:34 s05:26 @capture s10:25 s17:19 s18:13 s20:10"
+export DEMO_SLIDES="s01:20 s02:25 s03:34 s04:26 @capture s07:25 s10:19 s11:13 s12:10"
 ```
 
 Slide names pin deck slide numbers in `docs/demo/final/mortar-pitch-deck.html` (`s01` = slide 1). The seconds are first-draft holds; the mux trims each to its last narrated line plus `DEMO_FIT_TAIL_MS`, so the values only need to be long enough to cover the voice.
@@ -145,7 +145,7 @@ Outputs `$DEMO_DIR/capture.webm` and `$DEMO_DIR/beats.json`. The runner exits no
 ### 2. Slides + Picture Timeline
 
 ```bash
-export DEMO_SLIDES="s01:20 s02:25 s04:34 s05:26 @capture s10:25 s17:19 s18:13 s20:10"
+export DEMO_SLIDES="s01:20 s02:25 s03:34 s04:26 @capture s07:25 s10:19 s11:13 s12:10"
 node scripts/demo/slides/render.mjs
 bash scripts/demo/assemble.sh
 ```
