@@ -111,7 +111,7 @@ describe('AskPanel', () => {
     })
   })
 
-  function proposals() {
+  function proposals(failure?: 'dropped' | 'unanswered') {
     mocks.decideAssistantAction.mockReset().mockResolvedValue({})
     mocks.askAssistantStream.mockImplementationOnce(async (_input, onEvent) => {
       for (const id of ['first', 'second'])
@@ -124,12 +124,23 @@ describe('AskPanel', () => {
             expiresAt: new Date(Date.now() + 600000).toISOString()
           }
         })
+      if (failure === 'dropped') throw new Error('Stream dropped')
+      if (failure === 'unanswered') return
       onEvent({ type: 'answer', answer: { answer: 'Please review.', citations: [] } })
     })
     renderPanel()
-    ask('Add two tasks')
+    ask(failure === 'dropped' ? 'Which Documents Are We Still Chasing?' : 'Add two tasks')
     submit()
   }
+
+  it.each(['dropped', 'unanswered'] as const)('keeps both cards after a %s stream', async (failure) => {
+    proposals(failure)
+    const fallback = failure === 'dropped' ? /are waiting on a document/ : /do not hold the answer to that/
+    expect(await screen.findByText(fallback)).toBeTruthy()
+    expect(screen.getAllByText('Approve')).toHaveLength(2)
+    fireEvent.click(screen.getAllByText('Cancel')[1])
+    await waitFor(() => expect(mocks.decideAssistantAction).toHaveBeenCalledWith('second', 'cancel'))
+  })
 
   it('decides each card separately and links to the booking after approval', async () => {
     proposals()

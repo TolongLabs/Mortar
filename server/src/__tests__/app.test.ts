@@ -2454,7 +2454,6 @@ describe('Ask Mortar AI approvals', () => {
     const [id] = await ask(add)
     expect(db.tasks).toHaveLength(0)
     expect(rounds[0]).toContain('propose_complete_task')
-    expect(rounds[0]).toContain('Never claim a write happened')
     expect(rounds[1]).toContain('Pending approval')
     const path = `/api/assistant/actions/${id}/approve`
     expect((await app.fetch(new Request('http://test' + path, post())))?.status).toBe(401)

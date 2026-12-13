@@ -23,7 +23,7 @@ import {
   type ModelTarget
 } from './model'
 import { systemPrompt } from './prompt'
-import type { createActions, ActionTurn, AssistantAction, WriteContext } from './actions'
+import type { createActions, ActionTurn, AssistantAction } from './actions'
 import { WRITE_DECLARATIONS, runTool, TOOL_DECLARATIONS, type ToolInput } from './tools'
 import { body, json } from '../util'
 
@@ -79,8 +79,7 @@ export function createAssistant(options: AssistantOptions) {
     model: ModelTarget,
     caller?: AbortSignal,
     emit?: (event: AssistantStreamEvent) => void,
-    profile?: StaffProfile,
-    write?: WriteContext
+    profile?: StaffProfile
   ): Promise<AssistantAnswer> {
     // One deadline for the whole request, the tool loop included. A fresh timer
     // per turn would let four rounds outlive the browser's own patience, and a
@@ -95,10 +94,9 @@ export function createAssistant(options: AssistantOptions) {
     const usedTools = new Set<string>()
 
     const context =
-      write ??
-      (input.conversation && profile
+      input.conversation && profile
         ? { actor: profile, channel: 'web' as const, conversation: input.conversation }
-        : undefined)
+        : undefined
     let turn: ActionTurn | undefined
     const withActions = (answer: AssistantAnswer) =>
       turn?.actions.length ? { ...answer, actions: turn.actions } : answer
@@ -271,14 +269,13 @@ export function createAssistant(options: AssistantOptions) {
   async function answerAs(
     profile: StaffProfile,
     question: string,
-    key: string,
-    write?: WriteContext
-  ): Promise<{ answer: string; actions?: AssistantAction[] } | { busy: true } | { unavailable: true }> {
+    key: string
+  ): Promise<{ answer: string } | { busy: true } | { unavailable: true }> {
     const parsed = readAssistantRequest({ question, persona: profile.persona })
     if (parsed instanceof Response || !target) return { unavailable: true }
     if (limiter.check(key)) return { busy: true }
-    const { answer, actions } = await ask(parsed, target, undefined, undefined, profile, write)
-    return actions ? { answer, actions } : { answer }
+    const { answer } = await ask(parsed, target, undefined, undefined, profile)
+    return { answer }
   }
   return Object.assign(handleAssistant, { answerAs })
 }

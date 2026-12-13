@@ -404,6 +404,7 @@ export function AskPanel({
           answer: null,
           reply,
           source: 'scripted',
+          actions,
           tools: [],
           followUps: chips.map((chip) => chip.question)
         }
@@ -507,7 +508,8 @@ export function AskPanel({
             <DialogTitle>Ask Mortar AI</DialogTitle>
             <p className="truncate font-v2-mono text-[12px] leading-4 text-v2-text-secondary">{contextLine}</p>
             <DialogDescription className="sr-only">
-              Answers from Mortar&apos;s own bookings, on the desk you are working. It does not change anything.
+              Answers from Mortar&apos;s own bookings, on the desk you are working. It changes nothing until you
+              approve.
             </DialogDescription>
           </div>
           <Button
@@ -610,15 +612,23 @@ export function AskPanel({
                           </div>
                         )}
                         <p className="v2-body break-words text-v2-text">{text}</p>
-                        {turn.actions?.map((action) => (
-                          <ActionCard
-                            key={action.id}
-                            action={action}
-                            stale={thinking || turn.id !== turns.length - 1}
-                            refresh={refresh}
-                            onNavigate={onNavigate}
-                          />
-                        ))}
+                      </>
+                    ) : (
+                      <p className="v2-body text-v2-text-secondary">
+                        Mortar&apos;s bookings do not hold the answer to that. Here is what it can answer.
+                      </p>
+                    )}
+                    {turn.actions?.map((action) => (
+                      <ActionCard
+                        key={action.id}
+                        action={action}
+                        stale={thinking || turn.id !== turns.length - 1}
+                        refresh={refresh}
+                        onNavigate={onNavigate}
+                      />
+                    ))}
+                    {text && (
+                      <>
                         <Citations ids={citations} onNavigate={onNavigate} />
                         {turn.reply?.action && !acted.has(turn.id) && (
                           <div className="flex flex-wrap items-center gap-3">
@@ -667,10 +677,6 @@ export function AskPanel({
                             : "From Mortar's Data. Check Before Acting."}
                         </p>
                       </>
-                    ) : (
-                      <p className="v2-body text-v2-text-secondary">
-                        Mortar&apos;s bookings do not hold the answer to that. Here is what it can answer.
-                      </p>
                     )}
                   </div>
                 </motion.div>
