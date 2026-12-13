@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { DEMO_PROFILES } from '@mortar/core'
 import * as connections from '@/lib/connections'
 import { SLACK_APPS_URL, SLACK_BOT_TOKEN_PATTERN, SLACK_SIGNING_SECRET_PATTERN, slackManifest } from '@/lib/slackSetup'
@@ -44,6 +44,13 @@ export function SlackCard({
   const primary = useRef<HTMLButtonElement>(null)
   const secretField = useRef<HTMLInputElement>(null)
   const tokenField = useRef<HTMLInputElement>(null)
+  // Focus returns to Save only after a render has enabled it again.
+  const refocus = useRef(false)
+  useEffect(() => {
+    if (!refocus.current || busy) return
+    refocus.current = false
+    primary.current?.focus()
+  })
   async function run(task: 'save' | 'test' | 'off' | 'link' | 'unlink', id = member.trim()) {
     const badSecret = task === 'save' && !SLACK_SIGNING_SECRET_PATTERN.test(signingSecret.trim())
     const badToken = task === 'save' && !SLACK_BOT_TOKEN_PATTERN.test(botToken.trim())
@@ -70,7 +77,7 @@ export function SlackCard({
         setSigningSecret('')
         setBotToken('')
         report('Connection turned off.')
-        requestAnimationFrame(() => primary.current?.focus())
+        refocus.current = true
       } else {
         set({
           ...data,
@@ -86,7 +93,7 @@ export function SlackCard({
     } catch (error) {
       report(error instanceof Error ? error.message : 'Something went wrong. Try again.')
       // Every control was disabled while busy, so focus fell to the page.
-      requestAnimationFrame(() => primary.current?.focus())
+      refocus.current = true
     } finally {
       wait(false)
     }
