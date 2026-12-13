@@ -52,12 +52,14 @@ function proposal(
       'managerFlaggedBy' in input
     )
       return null
-    const due = new Date(dueOn).toLocaleDateString('en-GB', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      timeZone: 'UTC'
-    })
+    const due = new Date(dueOn)
+      .toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'UTC'
+      })
+      .replace('Sept', 'Sep')
     return {
       kind: name,
       bookingId,
