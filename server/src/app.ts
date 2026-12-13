@@ -574,13 +574,19 @@ function createConnections(options: AppOptions, now: () => Date) {
     [
       'GET',
       '/api/connections',
-      async ({ req }) => {
+      async ({ req, profile }) => {
         const [channel, mcp, slack] = await Promise.all([
           envWebhook ? null : stored('channel'),
           mcpFromEnv ? null : stored('mcp'),
           slackFromEnv ? null : stored('slack')
         ])
-        return json({ channel: channelStatus(channel), mcp: await mcpStatus(mcp), slack: slackStatus(slack, req) })
+        const links = profile.persona === 'manager' ? await options.db.slackLinks?.list() : undefined
+        return json({
+          links,
+          channel: channelStatus(channel),
+          mcp: await mcpStatus(mcp),
+          slack: slackStatus(slack, req)
+        })
       }
     ],
     [
@@ -646,6 +652,21 @@ function createConnections(options: AppOptions, now: () => Date) {
       manager(async ({ req, url }) => {
         if (!(await resolveMcp())) return error(404, `no route ${req.method} ${url.pathname}`)
         return json({ ok: true, tools: TOOL_DECLARATIONS.length })
+      })
+    ],
+    [
+      'PUT',
+      '/api/connections/slack/links',
+      manager(async ({ req }) => {
+        const links = options.db.slackLinks
+        if (!links) return error(503, 'Slack links are unavailable.')
+        const { memberId, profileId } = (await body(req)) ?? {}
+        if (!isString(memberId) || !/^U[A-Z0-9]{1,31}$/.test(memberId))
+          return error(400, 'Enter a Slack member ID starting with U.')
+        if (profileId !== null && (!isString(profileId) || !profileFor(profileId)))
+          return error(400, 'Select a profile.')
+        await links.set(memberId, profileId)
+        return json(await links.list())
       })
     ],
     [
@@ -727,7 +748,9 @@ export function createApp(options: AppOptions): App {
     connections.resolveSlack,
     options.slackAnswerAs ?? assistant.answerAs,
     now,
-    options.slackFetch
+    options.slackFetch,
+    db.slackLinks,
+    actions
   )
   const aiTarget = modelTarget(options.assistant)
   const snapshotBodies = cacheBodies<Snapshot>()
@@ -1747,7 +1770,10 @@ export function createApp(options: AppOptions): App {
           return error(500, 'internal error')
         }
       }
-      if (req.method === 'POST' && url.pathname === '/api/slack/events') {
+      if (
+        req.method === 'POST' &&
+        (url.pathname === '/api/slack/events' || url.pathname === '/api/slack/interactions')
+      ) {
         try {
           return await slack(req)
         } catch {

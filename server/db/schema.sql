@@ -357,6 +357,11 @@ alter table intake_rejects
   add column if not exists from_name text,
   add column if not exists held_body text;
 
+create table if not exists slack_links (
+  member_id text primary key,
+  profile_id text not null
+);
+
 create table if not exists oauth_clients (
   id text primary key, name text not null, redirects jsonb not null,
   refresh boolean not null, created_at timestamptz not null default now()

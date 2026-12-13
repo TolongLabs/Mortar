@@ -6,6 +6,7 @@ export {
   fetchConnections,
   saveChannel,
   saveSlack,
+  linkSlack,
   testChannel,
   testMcp,
   testSlack,
@@ -40,6 +41,7 @@ export interface SlackState {
 }
 
 export interface Connections {
+  links?: Record<string, string>
   channel: ChannelState
   mcp: McpState
   slack: SlackState

@@ -96,6 +96,46 @@ describe.skipIf(!TEST_DATABASE_URL)('database integration', () => {
     }
   })
 
+  test('a Slack action refuses a web approve and an unlinked approve, then claims once under concurrent approves', async () => {
+    const id = crypto.randomUUID()
+    const now = new Date()
+    const member = 'UW2TEST'
+    const bookingId = (await db.snapshot()).bookings[0].id
+    const conversation = `T1:${member}`
+    const cutoff = new Date(now.getTime() - 600000)
+    try {
+      await db.slackLinks!.set(member, 'manager')
+      await db.actions.insert({
+        requestedBy: 'manager',
+        channel: 'slack',
+        conversation,
+        id,
+        kind: 'propose_add_task',
+        bookingId,
+        args: { title: 'Call buyer' },
+        createdAt: now
+      })
+      const [row] = await sql`select channel,conversation,requested_by,status from assistant_actions where id=${id}`
+      expect(row).toMatchObject({ channel: 'slack', conversation, requested_by: 'manager', status: 'pending' })
+      // A web approve carries no Slack conversation, so the Slack row is forbidden there.
+      expect((await db.actions.decide(id, 'manager', 'approved', now, cutoff)).status).toBe('forbidden')
+      expect((await sql`select status from assistant_actions where id=${id}`)[0]?.status).toBe('pending')
+      // Without the member link, even the Slack approve is refused and claims nothing.
+      await db.slackLinks!.set(member, null)
+      expect((await db.actions.decide(id, 'manager', 'approved', now, cutoff, conversation)).status).toBe('forbidden')
+      expect((await sql`select status from assistant_actions where id=${id}`)[0]?.status).toBe('pending')
+      // Linked again, two concurrent Slack approves run once.
+      await db.slackLinks!.set(member, 'manager')
+      const claim = () => db.actions.decide(id, 'manager', 'approved', now, cutoff, conversation)
+      const decisions = await Promise.all([claim(), claim()])
+      expect(decisions.map((action) => action.status).sort()).toEqual(['approved', 'used'])
+      expect(decisions.find((action) => action.status === 'approved')).toMatchObject({ args: { title: 'Call buyer' } })
+    } finally {
+      await db.slackLinks!.set(member, null)
+      await sql`delete from assistant_actions where id=${id}`
+    }
+  })
+
   afterAll(async () => {
     await sql`delete from event_reviews where event_id like 'W2TEST-%'`
     await sql`delete from events where booking_id = 'W2TEST-BK'`

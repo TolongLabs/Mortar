@@ -45,10 +45,14 @@ const CHANGES_AND_TESTS = [
   ['POST', MCP],
   ['DELETE', MCP],
   ['POST', `${MCP}/test`],
+  ['PUT', `${SLACK}/links`],
   ...SLACK_ROUTES
 ] as const
 
-function fixture(options: Partial<Omit<AppOptions, 'db' | 'jev' | 'now'>> = {}) {
+function fixture(
+  options: Partial<Omit<AppOptions, 'db' | 'jev' | 'now'>> = {},
+  slackLinks?: AppOptions['db']['slackLinks']
+) {
   const rows = new Map<ConnectionKind, ConnectionRow>()
   let time = Date.parse('2026-12-12T00:00:00Z')
   const now = () => new Date(time)
@@ -66,6 +70,7 @@ function fixture(options: Partial<Omit<AppOptions, 'db' | 'jev' | 'now'>> = {}) 
     }
   }
   const db = {
+    slackLinks,
     connections,
     async snapshot(): Promise<Snapshot> {
       return {
@@ -592,4 +597,30 @@ test('partial Slack environment settings keep saved credentials inactive and blo
   }
   expect((await request(app, 'POST', '/api/slack/events')).status).toBe(404)
   expect(await (await request(app, 'GET', '/api/health')).json()).toMatchObject({ slackAssistant: false })
+})
+
+test('Managers can link and unlink Slack members even with server credentials, and only Managers see links', async () => {
+  const links: Record<string, string> = {}
+  const { app } = fixture(
+    { slack: SLACK_INPUT },
+    {
+      list: async () => links,
+      requester: async () => undefined,
+      async set(member, profile) {
+        if (profile === null) delete links[member]
+        else links[member] = profile
+      }
+    }
+  )
+  const manager = await session(app)
+  const staff = await session(app, 'sales-nurul-aina')
+  const link = (profileId: string | null) =>
+    request(app, 'PUT', SLACK + '/links', manager, { memberId: 'U1', profileId })
+  expect((await link('unknown')).status).toBe(400)
+  expect(await (await link('sales-nurul-aina')).json()).toEqual({ U1: 'sales-nurul-aina' })
+  expect(await (await request(app, 'GET', CONNECTIONS, manager)).json()).toMatchObject({
+    links: { U1: 'sales-nurul-aina' }
+  })
+  expect(await (await request(app, 'GET', CONNECTIONS, staff)).json()).not.toHaveProperty('links')
+  expect(await (await link(null)).json()).toEqual({})
 })
