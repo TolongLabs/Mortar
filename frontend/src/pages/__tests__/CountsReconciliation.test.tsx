@@ -111,9 +111,9 @@ function buildSnapshot(): Snapshot {
     ev('EV-6', 'BK-9004', 'spa_signed', '2026-09-08T09:00:00+08:00'),
     ev('EV-7', 'BK-9004', 'disbursed', '2026-09-12T09:00:00+08:00'),
     ev('EV-8', 'BK-9005', 'booked', '2026-09-02T09:00:00+08:00'),
-    ev('EV-9', 'BK-9005', 'booking_cancelled', '2026-09-13T09:00:00+08:00'),
+    ev('EV-9', 'BK-9005', 'cancelled', '2026-09-13T09:00:00+08:00'),
     ev('EV-10', 'BK-9006', 'booked', '2026-09-02T09:00:00+08:00'),
-    ev('EV-11', 'BK-9006', 'booking_lapsed', '2026-09-14T09:00:00+08:00')
+    ev('EV-11', 'BK-9006', 'lapsed', '2026-09-14T09:00:00+08:00')
   ]
   return snapshot({ bookings, events })
 }

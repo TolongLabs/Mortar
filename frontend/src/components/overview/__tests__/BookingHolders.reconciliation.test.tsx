@@ -104,9 +104,9 @@ function buildReconciliationSnapshot(): Snapshot {
     ev('EV-9', 'BK-9005', 'spa_signed', '2026-09-08T10:00:00+08:00'),
     ev('EV-10', 'BK-9005', 'disbursed', '2026-09-12T10:00:00+08:00'),
     ev('EV-11', 'BK-9006', 'booked', '2026-09-02T09:00:00+08:00'),
-    ev('EV-12', 'BK-9006', 'booking_cancelled', '2026-09-13T10:00:00+08:00'),
+    ev('EV-12', 'BK-9006', 'cancelled', '2026-09-13T10:00:00+08:00'),
     ev('EV-13', 'BK-9007', 'booked', '2026-09-02T09:00:00+08:00'),
-    ev('EV-14', 'BK-9007', 'booking_lapsed', '2026-09-14T10:00:00+08:00')
+    ev('EV-14', 'BK-9007', 'lapsed', '2026-09-14T10:00:00+08:00')
   ]
   return snapshot({ bookings, applications, events })
 }
@@ -115,9 +115,9 @@ function buildClosedOnlySnapshot(): Snapshot {
   const bookings = [booking('BK-9011', { unit: 'B-01-01' }), booking('BK-9012', { unit: 'B-01-02' })]
   const events: CaseEvent[] = [
     ev('EV-11', 'BK-9011', 'booked', '2026-09-02T09:00:00+08:00'),
-    ev('EV-12', 'BK-9011', 'booking_cancelled', '2026-09-10T09:00:00+08:00'),
+    ev('EV-12', 'BK-9011', 'cancelled', '2026-09-10T09:00:00+08:00'),
     ev('EV-13', 'BK-9012', 'booked', '2026-09-02T09:00:00+08:00'),
-    ev('EV-14', 'BK-9012', 'booking_lapsed', '2026-09-11T09:00:00+08:00')
+    ev('EV-14', 'BK-9012', 'lapsed', '2026-09-11T09:00:00+08:00')
   ]
   return snapshot({ bookings, events })
 }

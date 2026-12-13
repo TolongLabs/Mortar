@@ -66,13 +66,13 @@ function buildMixedSnapshot(): Snapshot {
     ev('EV-3', 'BK-9003', 'booked', '2026-09-02T09:00:00+08:00'),
     ev('EV-4', 'BK-9003', 'spa_signed', '2026-09-10T09:00:00+08:00'),
     ev('EV-5', 'BK-9004', 'booked', '2026-09-02T09:00:00+08:00'),
-    ev('EV-6', 'BK-9004', 'booking_cancelled', '2026-09-11T09:00:00+08:00'),
+    ev('EV-6', 'BK-9004', 'cancelled', '2026-09-11T09:00:00+08:00'),
     ev('EV-7', 'BK-9005', 'booked', '2026-09-02T09:00:00+08:00'),
-    ev('EV-8', 'BK-9005', 'booking_cancelled', '2026-09-11T09:00:00+08:00'),
+    ev('EV-8', 'BK-9005', 'cancelled', '2026-09-11T09:00:00+08:00'),
     ev('EV-9', 'BK-9006', 'booked', '2026-09-02T09:00:00+08:00'),
-    ev('EV-10', 'BK-9006', 'booking_lapsed', '2026-09-12T09:00:00+08:00'),
+    ev('EV-10', 'BK-9006', 'lapsed', '2026-09-12T09:00:00+08:00'),
     ev('EV-11', 'BK-9007', 'booked', '2026-09-02T09:00:00+08:00'),
-    ev('EV-12', 'BK-9007', 'booking_lapsed', '2026-09-12T09:00:00+08:00')
+    ev('EV-12', 'BK-9007', 'lapsed', '2026-09-12T09:00:00+08:00')
   ]
   return snapshot({ bookings, events })
 }
@@ -85,11 +85,11 @@ function buildClosedOnlySnapshot(): Snapshot {
   ]
   const events: CaseEvent[] = [
     ev('EV-11', 'BK-9011', 'booked', '2026-09-02T09:00:00+08:00'),
-    ev('EV-12', 'BK-9011', 'booking_cancelled', '2026-09-10T09:00:00+08:00'),
+    ev('EV-12', 'BK-9011', 'cancelled', '2026-09-10T09:00:00+08:00'),
     ev('EV-13', 'BK-9012', 'booked', '2026-09-02T09:00:00+08:00'),
-    ev('EV-14', 'BK-9012', 'booking_cancelled', '2026-09-10T09:00:00+08:00'),
+    ev('EV-14', 'BK-9012', 'cancelled', '2026-09-10T09:00:00+08:00'),
     ev('EV-15', 'BK-9013', 'booked', '2026-09-02T09:00:00+08:00'),
-    ev('EV-16', 'BK-9013', 'booking_lapsed', '2026-09-11T09:00:00+08:00')
+    ev('EV-16', 'BK-9013', 'lapsed', '2026-09-11T09:00:00+08:00')
   ]
   return snapshot({ bookings, events })
 }
