@@ -74,7 +74,7 @@ function SignInSetup({ url }: { url: string }) {
         </TabsList>
         {tabs.map(([label, text, step]) => (
           <TabsContent key={label} value={label.split(' ').join('-')} className="min-w-0 space-y-3">
-            <pre className="overflow-x-auto rounded-v2-lg bg-v2-hover p-3">
+            <pre className="whitespace-pre-wrap wrap-anywhere rounded-v2-lg bg-v2-hover p-3">
               <code>{text}</code>
             </pre>
             <Copy text={text} />
