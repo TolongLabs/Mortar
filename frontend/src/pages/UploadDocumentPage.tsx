@@ -8,11 +8,13 @@ import { CARD, WidgetCard } from '@/components/v2/Card'
 import { HeroCard } from '@/components/v2/HeroCard'
 import { uploadDocument, uploadText } from '@/lib/api'
 import { useCases, useSnapshot } from '@/lib/data'
+import { heicToJpeg, isHeicFile } from '@/lib/heicToJpeg'
 import { usePersona } from '@/lib/persona'
 import { cn } from '@/lib/utils'
 
 const MAX_BYTES = 15 * 1024 * 1024
 const ALLOWED = /\.(pdf|jpe?g|png|docx)$/i
+const HAS_EXTENSION = /\.[^./\\]+$/
 const MAX_TEXT = 20_000
 const REFUSAL = 'Upload a JPG, PNG, PDF or Word file.'
 
@@ -40,7 +42,8 @@ const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'Something W
 
 /** The refusal for a file the browser can already tell the server will refuse, or null. */
 function fileProblem(file: File): { pill: string; error: string } | null {
-  if (!ALLOWED.test(file.name)) return { pill: 'Wrong File Type', error: REFUSAL }
+  if (HAS_EXTENSION.test(file.name) && !ALLOWED.test(file.name) && !isHeicFile(file))
+    return { pill: 'Wrong File Type', error: REFUSAL }
   if (file.size > MAX_BYTES) {
     // Rounded up to one decimal, so 15.02 MB never reads as "15 MB. Limit Is 15 MB."
     const mb = Math.ceil((file.size / (1024 * 1024)) * 10) / 10
@@ -100,7 +103,9 @@ export function UploadDocumentPage() {
             ...all,
             { id, name: file.name, state: 'failed', error: problem.error, pill: problem.pill }
           ])
-        } else run(file.name, () => uploadDocument(file))
+        } else {
+          run(file.name, async () => uploadDocument(isHeicFile(file) ? await heicToJpeg(file) : file))
+        }
       }
     },
     [run]
@@ -256,7 +261,7 @@ export function UploadDocumentPage() {
           ref={pickRef}
           type="file"
           multiple
-          accept=".pdf,.jpg,.jpeg,.png,.docx"
+          accept=".pdf,.jpg,.jpeg,.png,.docx,.heic,.heif"
           className="sr-only"
           tabIndex={-1}
           aria-hidden="true"
