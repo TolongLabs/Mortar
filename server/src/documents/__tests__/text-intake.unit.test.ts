@@ -2,7 +2,7 @@
  * Unit tests (non-DB) for POST /api/documents/text (AC4).
  * Uses an in-memory Database double and runs the real document pipeline
  * (`extractText` -> `readDocument` -> optional masked AI backup -> `decide`).
- * Synthetic data only (IC 000000-00-XXXX, phone +60 00-000 XXXX).
+ * All data is synthetic: IC 000000-00-XXXX, phone +60 00-000 XXXX.
  */
 import { beforeEach, describe, expect, test } from 'bun:test'
 import type { Booking, CaseData, CaseEvent, JevService } from '@mortar/core'
