@@ -579,7 +579,10 @@ export function checkBookingDraft(value: unknown, referenceDate: IsoDate): strin
   ) {
     problems.push('financing must be cash, bank_loan or not_sure')
   }
-  if (d.bankApplied != null && !(typeof d.bankApplied === 'string' && d.bankApplied.length <= MAX_BANK_APPLIED)) {
+  if (
+    d.bankApplied != null &&
+    !(typeof d.bankApplied === 'string' && d.bankApplied.trim().length <= MAX_BANK_APPLIED)
+  ) {
     problems.push(`bankApplied must be text of at most ${MAX_BANK_APPLIED} characters`)
   }
   if (
