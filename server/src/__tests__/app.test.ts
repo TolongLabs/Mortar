@@ -87,6 +87,7 @@ import {
   OpenApplicationError,
   TaskClosedError,
   UnitHeldError,
+  type ActionRecord,
   type Database,
   type ImportBatch
 } from '../../db/index'
@@ -169,6 +170,34 @@ const noDocuments = async (): Promise<never> => {
 }
 
 class FakeDb implements Database {
+  records = new Map<string, ActionRecord & { status: string; result?: string }>()
+  actions: Database['actions'] = {
+    insert: async (record) => {
+      this.records.set(record.id, { ...record, status: 'pending' })
+    },
+    expire: async (scope) => {
+      for (const row of this.records.values())
+        if (
+          row.status === 'pending' &&
+          row.channel === scope.channel &&
+          row.conversation === scope.conversation &&
+          row.requestedBy === scope.requestedBy
+        )
+          row.status = 'expired'
+    },
+    decide: async (id, actor, decision, _now, cutoff) => {
+      const row = this.records.get(id)
+      if (!row) return { status: 'missing' }
+      if (row.requestedBy !== actor) return { status: 'forbidden' }
+      if (row.status === 'expired' || row.createdAt <= cutoff) return { status: 'expired' }
+      if (row.status !== 'pending') return { status: 'used' }
+      row.status = decision
+      return { status: decision, kind: row.kind, args: row.args }
+    },
+    finish: async (id, ok, result) => {
+      Object.assign(this.records.get(id)!, { status: ok ? 'approved' : 'failed', result })
+    }
+  }
   insertDocument = noDocuments
   getDocument = noDocuments
   getDocumentBytes = noDocuments
@@ -2360,5 +2389,121 @@ describe('createApp', () => {
       expect(res?.status).toBe(200)
       expect(deleted).toBe(true)
     })
+  })
+})
+
+describe('Ask Mortar AI approvals', () => {
+  const add = {
+    name: 'propose_add_task',
+    args: {
+      bookingId: BOOKING.id,
+      title: 'Call buyer',
+      ownerName: BOOKING.salesOwner,
+      ownerRole: 'sales_admin',
+      dueOn: '2026-09-21',
+      action: 'call_buyer'
+    }
+  }
+  function setup() {
+    const db = new FakeDb()
+    let time = Date.now()
+    let parts: unknown[] = []
+    const rounds: string[] = []
+    const app = createApp({
+      db,
+      jev: fakeJev(),
+      now: () => new Date(time),
+      assistant: {
+        apiKey: 'test',
+        fetchImpl: (async (_url, init) => {
+          rounds.push(String(init?.body))
+          const reply = parts.length ? parts.splice(0) : [{ text: 'Waiting for approval.' }]
+          return Response.json({ candidates: [{ content: { parts: reply } }] })
+        }) as typeof fetch
+      }
+    })
+    async function ask(...calls: { name: string; args: object }[]) {
+      parts = calls.map((functionCall) => ({ functionCall }))
+      const response = await call(
+        app,
+        '/api/assistant/stream',
+        post({ question: 'Make these changes', conversation: 'chat' })
+      )
+      expect(response?.status).toBe(200)
+      return (await response!.text())
+        .split('\n\n')
+        .filter(Boolean)
+        .map((line) => JSON.parse(line.slice(6)))
+        .filter((e) => e.type === 'action')
+        .map((e) => e.action.id as string)
+    }
+    const decide = (id: string, decision = 'approve') => call(app, `/api/assistant/actions/${id}/${decision}`, post())
+    return {
+      db,
+      app,
+      ask,
+      decide,
+      rounds,
+      advance: () => {
+        time += 600000
+      }
+    }
+  }
+  test('only the requester can approve once through the task routes', async () => {
+    const { db, ask, decide, rounds, app } = setup()
+    const [id] = await ask(add)
+    expect(db.tasks).toHaveLength(0)
+    expect(rounds[0]).toContain('propose_complete_task')
+    expect(rounds[0]).toContain('Never claim a write happened')
+    expect(rounds[1]).toContain('Pending approval')
+    const path = `/api/assistant/actions/${id}/approve`
+    expect((await app.fetch(new Request('http://test' + path, post())))?.status).toBe(401)
+    expect((await call(makeApp(db), path, post(), 'manager'))?.status).toBe(403)
+    expect((await Promise.all([decide(id), decide(id)])).map((r) => r?.status).sort()).toEqual([200, 409])
+    expect(db.tasks).toHaveLength(1)
+    expect(db.records.get(id)).toMatchObject({ status: 'approved', result: db.tasks[0].id })
+    const [complete] = await ask({ name: 'propose_complete_task', args: { taskId: db.tasks[0].id } })
+    expect(db.tasks[0].status).toBe('open')
+    expect((await decide(complete))?.status).toBe(200)
+    expect(db.tasks[0].status).toBe('done')
+  })
+  test.each(['confirm', 'dismiss'])('only approval can %s an update', async (decision) => {
+    const { db, ask, decide } = setup()
+    db.events = [PROVISIONAL]
+    const review = { name: 'propose_review_update', args: { eventId: PROVISIONAL.id, decision } }
+    const [id] = await ask(review)
+    expect(db.reviews).toHaveLength(0)
+    expect((await decide(id))?.status).toBe(200)
+    expect(db.events[0].status).toBe(decision === 'confirm' ? 'confirmed' : 'superseded')
+    expect(db.reviews[0].reviewer).toBe(BOOKING.salesOwner)
+    expect(await ask(review)).toEqual([])
+  })
+  test('three per turn, cancel, ten minutes and a new question all block later execution', async () => {
+    const { db, ask, decide, advance } = setup()
+    const ids = await ask(...[1, 2, 3, 4].map((n) => ({ ...add, args: { ...add.args, title: 'Call ' + n } })))
+    expect(ids).toHaveLength(3)
+    expect((await decide(ids[0], 'cancel'))?.status).toBe(200)
+    expect((await decide(ids[0]))?.status).toBe(409)
+    await ask()
+    expect((await decide(ids[1]))?.status).toBe(410)
+    const [id] = await ask(add)
+    advance()
+    expect((await decide(id))?.status).toBe(410)
+    expect(db.tasks).toHaveLength(0)
+  })
+  test('validates scope and arguments, then stores the route refusal if access changes', async () => {
+    const { db, ask, decide } = setup()
+    expect(
+      await ask(
+        { ...add, args: { ...add.args, managerFlaggedBy: 'manager' } },
+        { ...add, args: { ...add.args, dueOn: 'bad' } }
+      )
+    ).toEqual([])
+    const [id] = await ask(add)
+    db.bookings = [{ ...BOOKING, salesOwner: 'Other staff' }]
+    expect(await (await decide(id))?.json()).toEqual({ error: 'booking BK-9001 not found' })
+    expect(db.records.get(id)).toMatchObject({ status: 'failed', result: 'booking BK-9001 not found' })
+    expect(await ask(add)).toEqual([])
+    expect(db.tasks).toHaveLength(0)
   })
 })

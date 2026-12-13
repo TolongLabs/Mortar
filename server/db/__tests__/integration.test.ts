@@ -46,6 +46,34 @@ describe.skipIf(!TEST_DATABASE_URL)('database integration', () => {
     await addDemoData(sql)
   })
 
+  test('one concurrent decision claims the pending action and keeps the audit result', async () => {
+    const id = crypto.randomUUID()
+    const now = new Date()
+    const bookingId = (await db.snapshot()).bookings[0].id
+    const scope = { requestedBy: 'manager', channel: 'web' as const, conversation: id }
+    const cutoff = new Date(now.getTime() - 600000)
+    try {
+      await db.actions.insert({
+        ...scope,
+        id,
+        kind: 'propose_add_task',
+        bookingId,
+        args: { title: 'Call buyer' },
+        createdAt: now
+      })
+      const claim = () => db.actions.decide(id, 'manager', 'approved', now, cutoff)
+      expect((await db.actions.decide(id, 'other', 'cancelled', now, cutoff)).status).toBe('forbidden')
+      const decisions = await Promise.all([claim(), claim()])
+      expect(decisions.map((row) => row.status).sort()).toEqual(['approved', 'used'])
+      expect(decisions.find((row) => row.status === 'approved')).toMatchObject({ args: { title: 'Call buyer' } })
+      await db.actions.finish(id, false, 'Task closed')
+      const [record] = await sql`select status,result,decided_by from assistant_actions where id=${id}`
+      expect(record).toMatchObject({ status: 'failed', result: 'Task closed', decided_by: 'manager' })
+    } finally {
+      await sql`delete from assistant_actions where id=${id}`
+    }
+  })
+
   afterAll(async () => {
     await sql`delete from event_reviews where event_id like 'W2TEST-%'`
     await sql`delete from events where booking_id = 'W2TEST-BK'`

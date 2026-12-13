@@ -26,6 +26,8 @@ import type {
 import { PLAYBOOKS } from '@mortar/core'
 import { createApp, type App } from '../../app'
 import { createAssistant, MAX_TOOL_ROUNDS } from '../index'
+import { createActions } from '../actions'
+import type { ActionRecord, Database } from '../../../db/index'
 import { runTool } from '../tools'
 import { clientIp, RateLimiter } from '../guardrails'
 import type { JevAnswerRow, StoredMeta } from '../../../db/mappers'
@@ -453,6 +455,15 @@ describe('get_my_queue', () => {
   const manager = { id: 'manager', name: 'Robert Khoo', persona: 'manager' as const }
   const sales = { id: 'sales-nurul-aina', name: 'Nurul Aina', persona: 'sales-admin' as const }
 
+  test('get_case supplies pending event IDs only to turns that can propose reviews', async () => {
+    const db = dbWithProposals()
+    const pending = db.events.find((e) => e.status === 'provisional')!
+    pending.source = 'jev'
+    const args = { bookingId: pending.bookingId }
+    expect(await runTool('get_case', args, manager, db as never, true)).toContain('Pending update ' + pending.id)
+    expect(await runTool('get_case', args, manager, db as never)).not.toContain('Pending update ' + pending.id)
+  })
+
   test('lists proposals across desks for the Manager, newest first, with a count before limiting rows', async () => {
     const db = dbWithProposals()
     const result = await runTool('get_my_queue', { desk: 'manager' }, manager, db as never)
@@ -775,6 +786,63 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
       answer: 'I cannot see that booking.'
     })
     expect(provider.toolResults(gemini.seen[1]!.body)).not.toContain('Crestline Bank')
+  })
+
+  test('answerAs reads as the asker but proposes only inside the actor scope', async () => {
+    const stored: ActionRecord[] = []
+    const fake = new FakeDb()
+    fake.bookings = fake.bookings.map((b) => ({ ...b, salesOwner: b.id === BOOKING.id ? 'Nurul Aina' : 'Other staff' }))
+    const db = Object.assign(fake, {
+      actions: {
+        expire: async () => undefined,
+        insert: async (record: ActionRecord) => {
+          stored.push(record)
+        }
+      }
+    }) as unknown as Database
+    const actions = createActions(
+      db,
+      () => new Date(),
+      async () => {
+        throw new Error('No approval')
+      }
+    )
+    const add = (bookingId: string) => ({
+      call: {
+        name: 'propose_add_task',
+        args: {
+          bookingId,
+          title: 'Call buyer',
+          action: 'call_buyer',
+          ownerName: 'Nurul Aina',
+          ownerRole: 'sales_admin',
+          dueOn: TODAY
+        }
+      }
+    })
+    const model = scriptedFetch([
+      { call: { name: 'get_case', args: { bookingId: 'BK-9002' } } },
+      add('BK-9002'),
+      add(BOOKING.id),
+      { text: 'Pending approval.' }
+    ])
+    const assistant = createAssistant({ db, actions, ...provider.settings(KEY), fetchImpl: model.impl })
+    const actor = { id: 'sales-nurul-aina', name: 'Nurul Aina', persona: 'sales-admin' as const }
+    const result = await assistant.answerAs(
+      { id: 'manager', name: 'Manager', persona: 'manager' },
+      'Add tasks',
+      'slack:T2',
+      { actor, channel: 'slack', conversation: 'thread' }
+    )
+    expect(provider.toolResults(model.seen[1].body)).toContain('BK-9002')
+    expect(stored).toHaveLength(1)
+    expect(stored[0]).toMatchObject({
+      requestedBy: actor.id,
+      channel: 'slack',
+      conversation: 'thread',
+      bookingId: BOOKING.id
+    })
+    expect(result).toMatchObject({ actions: [{ id: stored[0].id, bookingId: BOOKING.id }] })
   })
 
   test('gives up on the whole request at one deadline, not four', async () => {

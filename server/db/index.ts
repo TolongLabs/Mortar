@@ -82,7 +82,36 @@ export interface RenovationStore {
   setBookingPackage(bookingId: string, packageId: string | null): Promise<boolean>
 }
 
+export interface ActionScope {
+  requestedBy: string
+  channel: 'web' | 'slack'
+  conversation: string
+}
+
+export interface ActionRecord extends ActionScope {
+  id: string
+  bookingId: string
+  kind: 'propose_add_task' | 'propose_complete_task' | 'propose_review_update'
+  args: Record<string, string>
+  createdAt: Date
+}
+
 export interface Database extends DocumentStore {
+  actions: {
+    expire(scope: ActionScope, now: Date): Promise<void>
+    insert(action: ActionRecord): Promise<void>
+    decide(
+      id: string,
+      actor: string,
+      decision: 'approved' | 'cancelled',
+      now: Date,
+      cutoff: Date
+    ): Promise<
+      | { status: 'approved' | 'cancelled' | 'expired'; kind: ActionRecord['kind']; args: ActionRecord['args'] }
+      | { status: 'missing' | 'forbidden' | 'used' | 'expired' }
+    >
+    finish(id: string, ok: boolean, result: string): Promise<void>
+  }
   connections?: ConnectionStore
   renovation?: RenovationStore
   /** Interior floor plans and unit mapping; absent in a bare test double. */
@@ -592,6 +621,30 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
   }
 
   const database: Database = {
+    actions: {
+      async expire({ requestedBy, channel, conversation }, now) {
+        await sql`update assistant_actions set status='expired', decided_at=${now}
+          where requested_by=${requestedBy} and channel=${channel} and conversation=${conversation} and status='pending'`
+      },
+      async insert({ id, kind, args, bookingId, requestedBy, channel, conversation, createdAt }) {
+        await sql`insert into assistant_actions (id,kind,args,booking_id,requested_by,channel,conversation,created_at)
+          values (${id},${kind},${JSON.stringify(args)}::text::jsonb,${bookingId},${requestedBy},${channel},${conversation},${createdAt})`
+      },
+      async decide(id, actor, decision, now, cutoff) {
+        const [row] = await sql`update assistant_actions set
+          status=case when created_at <= ${cutoff} then 'expired' else ${decision} end,
+          decided_at=${now}, decided_by=case when created_at <= ${cutoff} then null else ${actor} end
+          where id=${id} and requested_by=${actor} and status='pending' returning status,kind,args`
+        if (row) return { status: row.status, kind: row.kind, args: jsonb<Record<string, string>>(row.args) }
+        const [existing] = await sql`select status,requested_by from assistant_actions where id=${id}`
+        if (!existing) return { status: 'missing' }
+        if (existing.requested_by !== actor) return { status: 'forbidden' }
+        return { status: existing.status === 'expired' ? 'expired' : 'used' }
+      },
+      async finish(id, ok, result) {
+        await sql`update assistant_actions set status=${ok ? 'approved' : 'failed'}, result=${result} where id=${id} and status='approved'`
+      }
+    },
     ...documentMethods(sql, { eventRow, rowToEvent, caseData }),
     connections: createConnectionStore(sql),
     async ping() {

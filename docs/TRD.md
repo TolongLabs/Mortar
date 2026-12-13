@@ -5,6 +5,7 @@ Technical specification and implementation guide for the Mortar engineering team
 Contents:
 
 1.  [Architecture files](#architecture-files)
+1.  [Assistant approvals](#assistant-approvals)
 1.  [See also](#see-also)
 1.  [Sources](#sources)
 
@@ -27,6 +28,12 @@ The architecture specification lives in [`/docs/architecture/README.md`](/docs/a
 | Deploy And CI                   | [`/docs/architecture/deploy-ci.md`](/docs/architecture/deploy-ci.md)               | Docker image, Render deployment, and GitHub Actions workflows.                           |
 | Testing Strategy                | [`/docs/architecture/testing.md`](/docs/architecture/testing.md)                   | Unit, integration, UI test suites, `TEST_DATABASE_URL`, and the floor guard.             |
 | Technical Risks And Build Flags | [`/docs/architecture/deploy-ci.md`](/docs/architecture/deploy-ci.md)               | Operational risks and architectural mitigations.                                         |
+
+## Assistant approvals
+
+The assistant reads the asking profile's scoped snapshot. Only an explicit actor can propose adding or completing a task or reviewing an update. The web panel uses the session profile and a conversation ID. MCP exposes only the five reads.
+
+Each turn expires previous pending actions in that conversation and streams up to three `action` events. PostgreSQL records arguments, booking, requester, channel, conversation, times, decision, approver and result in `assistant_actions`. Only the requester can POST to `/api/assistant/actions/:id/approve` or `/cancel` (403 otherwise). A conditional update claims a pending row once and rejects expired actions after ten minutes (410). Approval invokes the existing task or event handler as the approver. A refusal records `failed` and the route message. See [ADR 0019](decisions/0019-ask-mortar-ai-read-only-tools.md).
 
 ## See also
 

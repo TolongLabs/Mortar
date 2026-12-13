@@ -1,0 +1,184 @@
+import type { StaffProfile, Snapshot } from '@mortar/core'
+import { scopeSnapshot, canManageTaskStatus } from '@mortar/core'
+import type { Database, ActionRecord, ActionScope } from '../../db/index'
+import { error, json, isString, isIsoDate, isOneOf } from '../util'
+import { isPendingProposal, NEXT_ACTIONS, OWNER_ROLES } from './tools'
+
+export interface WriteContext {
+  actor: StaffProfile
+  channel: ActionScope['channel']
+  conversation: string
+}
+
+export interface AssistantAction {
+  id: string
+  bookingId: string
+  summary: string
+  expiresAt: string
+}
+
+export interface ActionTurn {
+  actions: AssistantAction[]
+  propose(name: string, input: Record<string, unknown>): Promise<AssistantAction | string>
+  close(): void
+}
+
+type Dispatch = (
+  method: 'POST' | 'PATCH',
+  pattern: '/api/tasks' | '/api/tasks/:id' | '/api/events/:id/review',
+  id: string,
+  data: Record<string, string>,
+  profile: StaffProfile
+) => Promise<Response>
+const TTL = 10 * 60 * 1000
+
+function proposal(
+  name: string,
+  input: Record<string, unknown>,
+  snapshot: Snapshot,
+  actor: StaffProfile
+): (Pick<ActionRecord, 'kind' | 'args' | 'bookingId'> & { summary: string }) | null {
+  if (name === 'propose_add_task') {
+    const { bookingId, title, action, ownerRole, ownerName, dueOn } = input
+    if (
+      !isString(bookingId) ||
+      !isString(title) ||
+      title.length > 300 ||
+      !isString(ownerName) ||
+      ownerName.length > 300 ||
+      !isIsoDate(dueOn) ||
+      !isOneOf(action, NEXT_ACTIONS) ||
+      !isOneOf(ownerRole, OWNER_ROLES) ||
+      'managerFlaggedBy' in input
+    )
+      return null
+    const due = new Date(dueOn).toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'UTC'
+    })
+    return {
+      kind: name,
+      bookingId,
+      args: { bookingId, title, action, ownerRole, ownerName, dueOn },
+      summary: `Add task "${title}" for ${ownerName} on ${bookingId}, due ${due}`
+    }
+  }
+  if (name === 'propose_complete_task') {
+    const task = snapshot.tasks.find((t) => t.id === input.taskId)
+    if (!task || task.status !== 'open' || !canManageTaskStatus(task, actor)) return null
+    return {
+      kind: name,
+      bookingId: task.bookingId,
+      args: { taskId: task.id },
+      summary: `Complete task "${task.title}" on ${task.bookingId}`
+    }
+  }
+  if (name === 'propose_review_update') {
+    const { decision, appointmentOn } = input
+    const event = snapshot.events.find((e) => e.id === input.eventId)
+    if (!event || !isPendingProposal(event) || !isOneOf(decision, ['confirm', 'dismiss'])) return null
+    const args: Record<string, string> = { eventId: event.id, decision }
+    if (event.kind === 'spa_appointment_set' && decision === 'confirm') {
+      const booking = snapshot.bookings.find((b) => b.id === event.bookingId)
+      if (!booking || !isIsoDate(appointmentOn) || appointmentOn < booking.bookingDate) return null
+      args.appointmentOn = appointmentOn
+    } else if (appointmentOn !== undefined) return null
+    return {
+      kind: name,
+      bookingId: event.bookingId,
+      args,
+      summary: `${decision === 'confirm' ? 'Confirm' : 'Dismiss'} ${event.kind.replace(/_/g, ' ')} (${event.id}) on ${event.bookingId}${args.appointmentOn ? ' for ' + args.appointmentOn : ''}`
+    }
+  }
+  return null
+}
+
+export function createActions(db: Database, now: () => Date, dispatch: Dispatch) {
+  // A slow model response must not revive an earlier turn after the next question.
+  const active = new Map<string, Promise<void>>()
+  async function begin({ actor, channel, conversation }: WriteContext): Promise<ActionTurn> {
+    const scope = { requestedBy: actor.id, channel, conversation }
+    const key = JSON.stringify(scope)
+    const previous = active.get(key)
+    let current = Promise.resolve(previous).then(() => db.actions.expire(scope, now()))
+    active.set(key, current)
+    const close = () => {
+      if (active.get(key) === current) active.delete(key)
+    }
+    try {
+      await current
+    } catch (e) {
+      close()
+      throw e
+    }
+    const actions: AssistantAction[] = []
+    async function propose(name: string, input: Record<string, unknown>) {
+      if (actions.length >= 3) return 'Limit of three proposals reached. No change made.'
+      const snapshot = scopeSnapshot(await db.snapshot(), actor)
+      const info = proposal(name, input, snapshot, actor)
+      if (!info || !snapshot.bookings.some((b) => b.id === info.bookingId))
+        return 'Invalid or unavailable action. No change made.'
+      if (active.get(key) !== current) return 'Turn expired. No change made.'
+      const createdAt = now()
+      const id = crypto.randomUUID()
+      const { summary, ...record } = info
+      current = db.actions.insert({ ...scope, ...record, id, createdAt })
+      active.set(key, current)
+      await current
+      const action = {
+        id,
+        bookingId: info.bookingId,
+        summary,
+        expiresAt: new Date(createdAt.getTime() + TTL).toISOString()
+      }
+      actions.push(action)
+      return action
+    }
+    return { actions, propose, close }
+  }
+
+  async function decide(id: string, actor: StaffProfile, decision: 'approved' | 'cancelled') {
+    const time = now()
+    const row = await db.actions.decide(id, actor.id, decision, time, new Date(time.getTime() - TTL))
+    if (row.status === 'missing') return error(404, 'Action not found.')
+    if (row.status === 'forbidden') return error(403, 'Only the requester can decide this action.')
+    if (row.status === 'expired') return error(410, 'This action expired. Ask again.')
+    if (!('kind' in row)) return error(409, 'This action was already decided.')
+    if (row.status === 'cancelled') return json({ status: 'cancelled' })
+    const { kind, args } = row
+    let response: Response
+    let result: string
+    try {
+      if (kind === 'propose_add_task')
+        response = await dispatch('POST', '/api/tasks', '', { ...args, origin: 'staff' }, actor)
+      else if (kind === 'propose_complete_task')
+        response = await dispatch('PATCH', '/api/tasks/:id', args.taskId, { status: 'done' }, actor)
+      else
+        response = await dispatch(
+          'POST',
+          '/api/events/:id/review',
+          args.eventId,
+          {
+            decision: args.decision,
+            reviewer: actor.name,
+            ...(args.appointmentOn ? { appointmentOn: args.appointmentOn } : {})
+          },
+          actor
+        )
+      const body = (await response.clone().json()) as { id?: string; error?: string }
+      result = response.ok ? (body.id ?? 'Done') : (body.error ?? 'Action failed.')
+    } catch {
+      result = 'Could not run this action.'
+      response = error(500, result)
+    }
+    await db.actions.finish(id, response.ok, result)
+    return response
+  }
+  return {
+    begin,
+    approve: (id: string, actor: StaffProfile) => decide(id, actor, 'approved'),
+    cancel: (id: string, actor: StaffProfile) => decide(id, actor, 'cancelled')
+  }
+}

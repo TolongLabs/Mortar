@@ -172,6 +172,18 @@ describe('/api/mcp', () => {
     expect(status).toBe(200)
     const tools = body.result.tools as { name: string; annotations?: { readOnlyHint?: boolean } }[]
     expect(tools.map((t) => t.name)).toEqual(TOOL_DECLARATIONS.map((d) => d.name))
+    expect(tools.map((t) => t.name)).toEqual([
+      'find_bookings',
+      'get_case',
+      'get_my_queue',
+      'get_forecast_summary',
+      'search_playbooks'
+    ])
+    const app = makeApp(asProfile('manager'))
+    for (const name of ['propose_add_task', 'propose_complete_task', 'propose_review_update']) {
+      const result = await rpc(app, 'tools/call', { name, arguments: {} })
+      expect(result.body.error ?? result.body.result?.isError).toBeTruthy()
+    }
     expect(tools.every((t) => t.annotations?.readOnlyHint === true)).toBe(true)
   })
 

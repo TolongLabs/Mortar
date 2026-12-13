@@ -17,7 +17,17 @@ import {
   summarizeCases
 } from '@mortar/core'
 import { scopeSnapshot } from '@mortar/core'
-import type { CaseEvent, CaseSummary, DocumentKind, Message, Persona, StaffProfile, Snapshot } from '@mortar/core'
+import type {
+  NextAction,
+  OwnerRole,
+  CaseEvent,
+  CaseSummary,
+  DocumentKind,
+  Message,
+  Persona,
+  StaffProfile,
+  Snapshot
+} from '@mortar/core'
 import type { Database } from '../../db/index'
 
 /**
@@ -232,7 +242,7 @@ function bookingLine(bookingId: string, summary: CaseSummary, snapshot: Snapshot
 }
 
 /** One booking in full: everything `get_case` promises, and nothing that was not asked for. */
-function caseDetail(bookingId: string, summary: CaseSummary, snapshot: Snapshot): string {
+function caseDetail(bookingId: string, summary: CaseSummary, snapshot: Snapshot, canPropose: boolean): string {
   const booking = snapshot.bookings.find((b) => b.id === bookingId)
   if (!booking) return `${bookingId}: no such booking.`
   const events = snapshot.events
@@ -259,8 +269,18 @@ function caseDetail(bookingId: string, summary: CaseSummary, snapshot: Snapshot)
     `recent updates: ${events.length > 0 ? '' : 'none'}`,
     ...events.map(eventLine),
     `open tasks: ${tasks.length > 0 ? '' : 'none'}`,
-    ...tasks.map((t) => `  ${t.dueOn} ${t.action.replace(/_/g, ' ')}: ${t.title} (${t.ownerRole})`)
+    ...tasks.map(
+      (t) => `  ${canPropose ? t.id + ' ' : ''}${t.dueOn} ${t.action.replace(/_/g, ' ')}: ${t.title} (${t.ownerRole})`
+    )
   ]
+  if (canPropose) {
+    const pending = snapshot.events.filter((e) => e.bookingId === bookingId && isPendingProposal(e))
+    for (const event of pending.slice(0, EVENT_LIMIT)) {
+      lines.push(
+        `Pending update ${event.id}: ${event.kind.replace(/_/g, ' ')} on ${day(event.occurredAt.slice(0, 10))}`
+      )
+    }
+  }
   lines.push(...messageBlock(bookingId, messages))
   return lines.join('\n')
 }
@@ -348,7 +368,13 @@ export interface ToolInput {
  * plain sentence when the arguments name nothing. A tool that throws would end
  * the request; a tool that finds nothing answers nothing instead.
  */
-export async function runTool(name: string, args: ToolInput, profile: StaffProfile, db: Database): Promise<string> {
+export async function runTool(
+  name: string,
+  args: ToolInput,
+  profile: StaffProfile,
+  db: Database,
+  canPropose = false
+): Promise<string> {
   const snapshot = scopeSnapshot(await db.snapshot(), profile)
   const cases = casesFor(snapshot)
   const byId = new Map(cases.map((c) => [c.bookingId, c]))
@@ -399,7 +425,7 @@ export async function runTool(name: string, args: ToolInput, profile: StaffProfi
       const bookingId = typeof args.bookingId === 'string' ? args.bookingId.trim().toUpperCase() : ''
       const summary = byId.get(bookingId)
       if (!summary) return `${bookingId || 'That booking'} is not in Mortar.`
-      return fenced(bookingId, caseDetail(bookingId, summary, snapshot))
+      return fenced(bookingId, caseDetail(bookingId, summary, snapshot, canPropose))
     }
 
     case 'get_my_queue': {
@@ -522,3 +548,63 @@ export async function runTool(name: string, args: ToolInput, profile: StaffProfi
       return `There is no tool called ${name}. Use one of: ${TOOL_NAMES.join(', ')}.`
   }
 }
+
+/** A Jev proposal still waiting for staff: the only kind of event a review may change. */
+export function isPendingProposal(event: CaseEvent): boolean {
+  return (
+    (event.source === 'jev' || event.source === 'document') &&
+    (event.status === 'provisional' || event.status === 'disputed')
+  )
+}
+
+export const OWNER_ROLES: readonly OwnerRole[] = ['sales', 'sales_admin', 'loan_admin', 'legal']
+export const NEXT_ACTIONS: readonly NextAction[] = [
+  'request_document',
+  'chase_banker',
+  'submit_another_bank',
+  'review_financing',
+  'call_buyer',
+  'schedule_spa',
+  'escalate_legal',
+  'review_release',
+  'wait'
+]
+
+const stringField = { type: 'string' }
+export const WRITE_DECLARATIONS = [
+  {
+    name: 'propose_add_task',
+    description: 'Propose a task for approval. Use YYYY-MM-DD for dueOn.',
+    parameters: {
+      type: 'object',
+      properties: {
+        bookingId: stringField,
+        title: stringField,
+        action: { type: 'string', enum: NEXT_ACTIONS },
+        ownerRole: { type: 'string', enum: OWNER_ROLES },
+        ownerName: stringField,
+        dueOn: stringField
+      },
+      required: ['bookingId', 'title', 'action', 'ownerRole', 'ownerName', 'dueOn']
+    }
+  },
+  {
+    name: 'propose_complete_task',
+    description: 'Propose completing an open task by its ID from get_case.',
+    parameters: { type: 'object', properties: { taskId: stringField }, required: ['taskId'] }
+  },
+  {
+    name: 'propose_review_update',
+    description:
+      'Propose reviewing a pending update by its event ID from get_case. Include appointmentOn (YYYY-MM-DD) to confirm an SPA appointment.',
+    parameters: {
+      type: 'object',
+      properties: {
+        eventId: stringField,
+        decision: { type: 'string', enum: ['confirm', 'dismiss'] },
+        appointmentOn: stringField
+      },
+      required: ['eventId', 'decision']
+    }
+  }
+] as const

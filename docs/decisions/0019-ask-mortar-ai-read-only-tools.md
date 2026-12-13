@@ -1,4 +1,4 @@
-# 0019. Ask Mortar AI reads the snapshot through five read-only tools and falls back to scripted answers
+# 0019. Ask Mortar AI requires separate approval for each proposed change
 
 Contents:
 
@@ -14,25 +14,28 @@ Staff asking operational questions in Ask Mortar AI expect accurate counts, RM t
 
 ## Decision
 
-`server/src/assistant/index.ts` runs `POST /api/assistant` with Google Gemini (`DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite'`), scoping `db.snapshot()` to the session profile, capping tool loops at `MAX_TOOL_ROUNDS = 4` inside a shared 30-second budget, fencing message text as untrusted data, and exposing only five read-only tools in `server/src/assistant/tools.ts` (`find_bookings`, `get_case`, `get_my_queue`, `get_forecast_summary`, `search_playbooks`). The JSON assistant returns `503` with `fallback: true` when the key is missing, and `503` with an error message when a model call fails, so `AskPanel` falls back to the scripted `askBrain` engine in `packages/core/src/brain/index.ts`.
+Ask Mortar AI grounds answers in five scoped read tools, treats messages as untrusted data and falls back to scripted answers when the model is unavailable. With an actor, it may propose up to three changes per turn after checking the actor's access. Only the requester can approve each change once, through the same task or event route that staff use directly.
 
 ## Consequences
 
 - Every booking citation, RM amount and count in an answer comes from the same `@mortar/core` derivations the UI renders.
 - Citation links are filtered against `allowedBookingIds` returned by the profile's scoped snapshot, preventing cross-profile leaks.
 - Ask Mortar AI stays functional offline or without `GEMINI_API_KEY` via deterministic scripted questions.
-- Staff cannot ask Gemini questions outside the five read-only tool shapes or trigger mutations from chat.
+- Pending actions expire after ten minutes or at the next question in the same conversation. Staff must ask again after expiry.
+- The audit table records each decision and the route result. MCP remains read-only.
 
 ## Alternatives
 
 | Option                                    | Why not                                                                                          |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Keep chat entirely read-only              | Staff would have to re-enter each suggested change on another screen.                            |
 | Give the model direct SQL or write tools  | Unbounded queries risk bypassing profile boundaries, and write tools violate human confirmation. |
 | Stuff the entire snapshot into the prompt | Large case logs bloat tokens, leak cross-profile data and invite prompt injection from messages. |
 | Fail hard when Gemini is unavailable      | Returning an error instead of falling back to `askBrain` breaks Ask Mortar AI in offline demos.  |
 
 ## References
 
+- [#504](https://github.com/TolongLabs/Mortar/issues/504) and [approval handling](/server/src/assistant/actions.ts).
 - #60: Ask Mortar AI intake.
 - [`docs/TRD.md`](/docs/TRD.md): Grounded Operational Assistant and Assistant Service And Tools.
 - [`docs/agents/notes.md`](/docs/agents/notes.md): Ask Mortar AI tools and fallback rules.

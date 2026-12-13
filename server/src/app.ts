@@ -55,8 +55,6 @@ import type {
   JevService,
   LoanApplication,
   Message,
-  NextAction,
-  OwnerRole,
   SenderRole,
   SimulationMeta,
   Snapshot,
@@ -78,7 +76,8 @@ import { isoDateTime, withMaskedContact } from '../db/mappers'
 import { DemoUnitConflictError } from '../db/reset'
 import { cacheBodies } from '../db/snapshot-cache'
 import { createAssistant } from './assistant/index'
-import { TOOL_DECLARATIONS } from './assistant/tools'
+import { createActions } from './assistant/actions'
+import { isPendingProposal, NEXT_ACTIONS, OWNER_ROLES, TOOL_DECLARATIONS } from './assistant/tools'
 import { createMcpRoute, digestMcpToken, type McpOptions } from './mcp'
 import { modelTarget, type AiSettings } from './assistant/model'
 import { createSlackRoute, testSlack, type SlackFetch, type SlackOptions } from './slack'
@@ -217,18 +216,6 @@ const DOCUMENT_KINDS: readonly DocumentKind[] = [
   'employment_letter',
   'tax_form'
 ]
-const OWNER_ROLES: readonly OwnerRole[] = ['sales', 'sales_admin', 'loan_admin', 'legal']
-const NEXT_ACTIONS: readonly NextAction[] = [
-  'request_document',
-  'chase_banker',
-  'submit_another_bank',
-  'review_financing',
-  'call_buyer',
-  'schedule_spa',
-  'escalate_legal',
-  'review_release',
-  'wait'
-]
 const TASK_STATUSES: readonly Task['status'][] = ['open', 'done', 'cancelled']
 const REVIEW_DECISIONS = { confirm: 'confirmed', dispute: 'disputed', dismiss: 'superseded' } as const
 
@@ -315,14 +302,6 @@ function cookieValue(req: Request, name: string): string {
   } catch {
     return ''
   }
-}
-
-/** A Jev proposal still waiting for staff: the only kind of event a review may change. */
-function isPendingProposal(event: CaseEvent): boolean {
-  return (
-    (event.source === 'jev' || event.source === 'document') &&
-    (event.status === 'provisional' || event.status === 'disputed')
-  )
 }
 
 /** Why confirming the pending proposal `event` would break the case rules, or `null` when it may be confirmed. */
@@ -708,8 +687,15 @@ export function createApp(options: AppOptions): App {
     response.headers.set('retry-after', String(seconds))
     return response
   }
+  const actions = createActions(db, now, async (method, pattern, id, data, profile) => {
+    const route = routes.find(([verb, path]) => verb === method && path === pattern)
+    if (!route) return error(404, 'Unknown action')
+    const url = new URL(pattern.replace(':id', encodeURIComponent(id)), 'http://localhost')
+    const req = new Request(url.href, { method, body: JSON.stringify(data) })
+    return route[2]({ req, url, params: { id }, profile })
+  })
   const assistant = options.assistant
-    ? createAssistant({ db, ...options.assistant })
+    ? createAssistant({ db, actions, ...options.assistant })
     : createAssistant({ db, apiKey: null })
   const mcp = createMcpRoute(db, connections.resolveMcp)
   const slack = createSlackRoute(
@@ -832,6 +818,8 @@ export function createApp(options: AppOptions): App {
         occurredAtFor
       }
     }),
+    ['POST', '/api/assistant/actions/:id/approve', ({ params, profile }) => actions.approve(params.id, profile)],
+    ['POST', '/api/assistant/actions/:id/cancel', ({ params, profile }) => actions.cancel(params.id, profile)],
     ['POST', '/api/assistant', (ctx) => assistant(ctx)],
     [
       'POST',
