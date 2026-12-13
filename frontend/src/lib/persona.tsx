@@ -37,6 +37,9 @@ export const DEFAULT_PERSONA: Persona = 'sales-admin'
  */
 export type NavGroup = 'primary' | 'add' | 'account'
 
+/** Which collapsible section in the sidebar a page belongs to. */
+export type SidebarGroupId = 'work' | 'bringIn' | 'plan' | 'account'
+
 /**
  * The persona-scoped pages.
  *
@@ -50,6 +53,8 @@ export type PersonaPage = {
   label: string
   /** Where the page sits for a persona with no sidebar slot. */
   group: Exclude<NavGroup, 'primary'>
+  /** Which collapsible sidebar group holds the page. */
+  navGroup: SidebarGroupId
   /** The personas that may open this page. */
   personas: readonly Persona[]
   /** The page's position in each persona's sidebar, from 0. */
@@ -63,15 +68,24 @@ export const PERSONA_PAGES: readonly PersonaPage[] = [
     to: '/chase',
     label: 'Overview',
     group: 'account',
+    navGroup: 'work',
     personas: EVERYONE,
     sidebar: { 'sales-admin': 0, 'loan-admin': 0, 'legal-admin': 0, manager: 0 }
   },
-  { to: '/team', label: 'Team', group: 'account', personas: ['manager'], sidebar: { manager: 1 } },
-  { to: '/forecast', label: 'Forecast', group: 'account', personas: EVERYONE, sidebar: { manager: 2 } },
+  { to: '/team', label: 'Team', group: 'account', navGroup: 'plan', personas: ['manager'], sidebar: { manager: 1 } },
+  {
+    to: '/forecast',
+    label: 'Forecast',
+    group: 'account',
+    navGroup: 'plan',
+    personas: EVERYONE,
+    sidebar: { manager: 2 }
+  },
   {
     to: '/legal',
     label: 'Legal',
     group: 'account',
+    navGroup: 'work',
     personas: ['legal-admin', 'manager'],
     sidebar: { 'legal-admin': 1, manager: 5 }
   },
@@ -79,6 +93,7 @@ export const PERSONA_PAGES: readonly PersonaPage[] = [
     to: '/sales-chart',
     label: 'Sales Chart',
     group: 'account',
+    navGroup: 'work',
     personas: EVERYONE,
     sidebar: { 'sales-admin': 2, 'loan-admin': 2, manager: 3 }
   },
@@ -86,12 +101,13 @@ export const PERSONA_PAGES: readonly PersonaPage[] = [
     to: '/bookings',
     label: 'Bookings',
     group: 'account',
+    navGroup: 'work',
     personas: EVERYONE,
     sidebar: { 'sales-admin': 1, 'loan-admin': 1, 'legal-admin': 2, manager: 4 }
   },
-  { to: '/documents/upload', label: 'Upload Document', group: 'add', personas: EVERYONE },
-  { to: '/import', label: 'Add Bookings', group: 'add', personas: ['sales-admin', 'manager'] },
-  { to: '/settings', label: 'Settings', group: 'account', personas: EVERYONE }
+  { to: '/documents/upload', label: 'Upload Document', group: 'add', navGroup: 'bringIn', personas: EVERYONE },
+  { to: '/import', label: 'Add Bookings', group: 'add', navGroup: 'bringIn', personas: ['sales-admin', 'manager'] },
+  { to: '/settings', label: 'Settings', group: 'account', navGroup: 'account', personas: EVERYONE }
 ] as const
 
 /** Where `persona` reaches `page`. */
