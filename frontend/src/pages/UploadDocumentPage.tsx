@@ -1,17 +1,19 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { BriefcaseBusiness, CalendarDays, Camera, FileText, Landmark, Lock, Pen, Upload } from 'lucide-react'
 import { DOCUMENT_LABELS } from '@/components/bookings/labels'
-import { UploadResultCard } from '@/components/documents/UploadResult'
+import { BringInList, type BringInItem } from '@/components/documents/BringInList'
 import { Button } from '@/components/ui/button'
 import { CARD, WidgetCard } from '@/components/v2/Card'
 import { HeroCard } from '@/components/v2/HeroCard'
-import { uploadDocument, type UploadedDocument, type UploadResult } from '@/lib/api'
+import { uploadDocument, uploadText } from '@/lib/api'
 import { useCases, useSnapshot } from '@/lib/data'
 import { usePersona } from '@/lib/persona'
 import { cn } from '@/lib/utils'
 
 const MAX_BYTES = 15 * 1024 * 1024
 const ALLOWED = /\.(pdf|jpe?g|png|docx)$/i
+const MAX_TEXT = 20_000
 const REFUSAL = 'Upload a JPG, PNG, PDF or Word file.'
 
 // The reader groups these file types by the booking update they record (packages/core/src/documents/decide.ts).
@@ -34,74 +36,99 @@ const DOCUMENT_ROWS = [
   }
 ]
 
-type Phase =
-  | { kind: 'idle'; error?: string }
-  | { kind: 'reading'; name: string }
-  | { kind: 'result'; document: UploadedDocument; result: UploadResult }
+const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'Something Went Wrong. Try Again.')
+
+/** The refusal for a file the browser can already tell the server will refuse, or null. */
+function fileProblem(file: File): string | null {
+  if (!ALLOWED.test(file.name)) return REFUSAL
+  if (file.size > MAX_BYTES) {
+    // Rounded up to one decimal, so 15.02 MB never reads as "15 MB. Limit Is 15 MB."
+    const mb = Math.ceil((file.size / (1024 * 1024)) * 10) / 10
+    return `Too Big: ${mb} MB. Limit Is 15 MB.`
+  }
+  return null
+}
 
 export function UploadDocumentPage() {
   const { snapshot, refresh } = useSnapshot()
   const cases = useCases()
   const { profile } = usePersona()
-  const [phase, setPhase] = useState<Phase>({ kind: 'idle' })
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [items, setItems] = useState<BringInItem[]>([])
+  const [message, setMessage] = useState<string | null>(null)
+  const [text, setText] = useState('')
   const [dragging, setDragging] = useState(false)
   const pickRef = useRef<HTMLInputElement>(null)
   const photoRef = useRef<HTMLInputElement>(null)
   const touch = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
 
-  // A ref, so a second drop in the same tick as the first is also ignored.
-  const reading = useRef(false)
+  // A ref, so a second drop in the same tick as the first is queued behind it instead of racing it.
+  const queue = useRef<Promise<void>>(Promise.resolve())
+  const counter = useRef(0)
+  const handedKey = useRef('')
 
-  async function take(file: File | undefined) {
-    if (!file || reading.current) return
-    if (!ALLOWED.test(file.name)) return setPhase({ kind: 'idle', error: REFUSAL })
-    if (file.size > MAX_BYTES) {
-      // Rounded up to one decimal, so 15.02 MB never reads as "15 MB. Limit Is 15 MB."
-      const mb = Math.ceil((file.size / (1024 * 1024)) * 10) / 10
-      return setPhase({ kind: 'idle', error: `Too Big: ${mb} MB. Limit Is 15 MB.` })
-    }
-    reading.current = true
-    setPhase({ kind: 'reading', name: file.name })
-    try {
-      const { document, result } = await uploadDocument(file)
-      setPhase({ kind: 'result', document, result })
-      if (result.outcome !== 'no_match') void refresh()
-    } catch (e) {
-      setPhase({ kind: 'idle', error: e instanceof Error ? e.message : 'Something Went Wrong. Try Again.' })
-    } finally {
-      reading.current = false
+  const patch = (id: string, change: Partial<BringInItem>) =>
+    setItems((all) => all.map((i) => (i.id === id ? { ...i, ...change } : i)))
+
+  /** One at a time: each item waits for the one before it. */
+  const run = (name: string, send: () => ReturnType<typeof uploadDocument>) => {
+    const id = `in-${++counter.current}`
+    setItems((all) => [...all, { id, name, state: 'waiting' }])
+    queue.current = queue.current.then(async () => {
+      patch(id, { state: 'reading' })
+      try {
+        const { document, result } = await send()
+        patch(id, { state: 'done', document, result })
+        if (result.outcome !== 'no_match') void refresh()
+      } catch (e) {
+        patch(id, { state: 'failed', error: messageOf(e) })
+      }
+    })
+  }
+
+  const take = (files: File[]) => {
+    setMessage(null)
+    for (const file of files) {
+      const problem = fileProblem(file)
+      if (problem) {
+        const id = `in-${++counter.current}`
+        setItems((all) => [...all, { id, name: file.name, state: 'failed', error: problem }])
+      } else run(file.name, () => uploadDocument(file))
     }
   }
 
-  const reset = () => setPhase({ kind: 'idle' })
-  const error = phase.kind === 'idle' ? phase.error : undefined
+  // The sidebar slot hands files over in router state; take them once, then clear the state.
+  const handed = (location.state as { bringIn?: { files?: File[] } } | null)?.bringIn?.files
+  useEffect(() => {
+    if (!handed?.length || handedKey.current === location.key) return
+    handedKey.current = location.key
+    queueMicrotask(() => take(handed))
+    navigate(location.pathname, { replace: true, state: null })
+  }, [location.key]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  function sendText() {
+    const value = text.trim()
+    if (!value) return setMessage('Paste a message first.')
+    if (value.length > MAX_TEXT) return setMessage('That message is too long. Paste 20,000 characters or fewer.')
+    setMessage(null)
+    setText('')
+    run('Pasted Message', () => uploadText(value))
+  }
 
   return (
     <div className="flex min-w-0 flex-col gap-8 p-2 font-v2-sans text-v2-text">
       <HeroCard
         image="intake"
         numeral="00"
-        title="Upload Document"
-        meta="Mortar reads it and, when the match is clear, updates the booking for you."
+        title="Bring In"
+        meta="Drop files or paste a message. Mortar reads each one and, when the match is clear, updates the booking for you."
         className="max-sm:[&_h1]:whitespace-normal max-sm:[&_p]:self-start max-sm:[&_p]:text-right max-sm:[&_p]:whitespace-normal"
       />
 
       <div className="@container px-2 pb-10 lg:px-6">
         <div className="grid grid-cols-1 items-start gap-4 @min-[55rem]:grid-cols-[minmax(0,2.07fr)_minmax(22rem,1fr)] @min-[65rem]:grid-cols-[minmax(0,2.07fr)_minmax(min-content,1fr)]">
-          {phase.kind === 'result' ? (
-            <UploadResultCard
-              key={phase.document.id}
-              document={phase.document}
-              result={phase.result}
-              bookings={snapshot?.bookings ?? []}
-              applications={snapshot?.applications ?? []}
-              cases={cases}
-              today={snapshot?.meta.referenceDate ?? new Date().toLocaleDateString('en-CA')}
-              reviewer={profile.name}
-              onAnother={reset}
-              onChanged={refresh}
-            />
-          ) : (
+          <div className="flex min-w-0 flex-col gap-4 self-stretch">
             <section
               data-tour="upload-drop"
               aria-labelledby="upload-drop-title"
@@ -113,11 +140,11 @@ export function UploadDocumentPage() {
               onDrop={(e) => {
                 e.preventDefault()
                 setDragging(false)
-                void take(e.dataTransfer.files[0])
+                take([...e.dataTransfer.files])
               }}
               className={cn(
                 CARD,
-                'flex min-h-70 min-w-0 flex-col items-center justify-center self-stretch border-dashed px-4 py-8 text-center transition-colors duration-[var(--motion-fast)] motion-reduce:transition-none',
+                'flex min-h-56 min-w-0 flex-col items-center justify-center border-dashed px-4 py-8 text-center transition-colors duration-[var(--motion-fast)] motion-reduce:transition-none',
                 dragging ? 'border-v2-focus bg-v2-hover' : 'border-v2-strong'
               )}
             >
@@ -125,39 +152,24 @@ export function UploadDocumentPage() {
                 <Upload aria-hidden="true" className="size-5" />
               </span>
               <h2 id="upload-drop-title" className="text-[17px] font-medium leading-6 tracking-[-0.01em]">
-                Drop A File Here, Or Pick One
+                Drop Files Here, Or Pick Them
               </h2>
-              {phase.kind === 'reading' ? (
-                <p
-                  role="status"
-                  className="mt-1 max-w-full wrap-anywhere text-[13px] leading-[18px] text-v2-text-muted"
-                >
-                  Reading {phase.name}…
-                </p>
-              ) : error ? (
-                <p role="alert" className="mt-1 max-w-full wrap-anywhere text-[13px] leading-[18px] text-v2-danger-fg">
-                  {error}
-                </p>
-              ) : (
-                <p className="mt-1 text-[13px] leading-[18px] text-v2-text-muted">
-                  PDF, JPG, PNG Or Word (.docx). Up to 15 MB.
-                </p>
-              )}
+              <p className="mt-1 text-[13px] leading-[18px] text-v2-text-muted">
+                PDF, JPG, PNG Or Word (.docx). Up to 15 MB each. Pick as many as you like.
+              </p>
               <Button
                 type="button"
                 variant="ghost"
                 className="mt-5 rounded-full bg-v2-accent text-v2-on-accent hover:bg-v2-accent-hover focus-visible:ring-2 focus-visible:ring-v2-focus focus-visible:ring-offset-2 focus-visible:ring-offset-v2-surface disabled:bg-v2-surface-muted disabled:text-v2-text-muted motion-reduce:transition-none"
-                disabled={phase.kind === 'reading'}
                 onClick={() => pickRef.current?.click()}
               >
-                Choose A File
+                Choose Files
               </Button>
               {touch ? (
                 <Button
                   type="button"
                   variant="ghost"
                   className="mt-2 rounded-full text-v2-text"
-                  disabled={phase.kind === 'reading'}
                   onClick={() => photoRef.current?.click()}
                 >
                   <Camera aria-hidden="true" />
@@ -169,7 +181,49 @@ export function UploadDocumentPage() {
                 Matching only searches bookings you can open.
               </p>
             </section>
-          )}
+
+            <section aria-labelledby="paste-title" className={cn(CARD, 'flex min-w-0 flex-col gap-3 p-5')}>
+              <h2 id="paste-title" className="text-[15px] font-medium leading-5">
+                Or Paste A Message
+              </h2>
+              <textarea
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                rows={4}
+                maxLength={MAX_TEXT}
+                aria-label="Message to read"
+                placeholder="Paste a WhatsApp message from a buyer, bank or lawyer"
+                className="w-full resize-y rounded-v2-md border border-v2-strong bg-v2-surface p-3 text-[14px] leading-5 text-v2-text focus-visible:outline-2 focus-visible:outline-v2-focus"
+              />
+              {message ? (
+                <p role="alert" className="text-[13px] leading-[18px] text-v2-danger-fg">
+                  {message}
+                </p>
+              ) : null}
+              <Button
+                type="button"
+                variant="ghost"
+                className="self-start rounded-full bg-v2-accent text-v2-on-accent hover:bg-v2-accent-hover disabled:bg-v2-surface-muted disabled:text-v2-text-muted"
+                disabled={!text.trim()}
+                onClick={sendText}
+              >
+                Read This Message
+              </Button>
+            </section>
+
+            {items.length > 0 ? (
+              <BringInList
+                items={items}
+                bookings={snapshot?.bookings ?? []}
+                applications={snapshot?.applications ?? []}
+                cases={cases}
+                today={snapshot?.meta.referenceDate ?? new Date().toLocaleDateString('en-CA')}
+                reviewer={profile.name}
+                onRemove={(id) => setItems((all) => all.filter((i) => i.id !== id))}
+                onChanged={refresh}
+              />
+            ) : null}
+          </div>
 
           <WidgetCard title="What Mortar Reads" className="gap-3 p-5">
             <dl className="flex flex-col gap-2">
@@ -194,12 +248,13 @@ export function UploadDocumentPage() {
         <input
           ref={pickRef}
           type="file"
+          multiple
           accept=".pdf,.jpg,.jpeg,.png,.docx"
           className="sr-only"
           tabIndex={-1}
           aria-hidden="true"
           onChange={(e) => {
-            void take(e.target.files?.[0])
+            take([...(e.target.files ?? [])])
             e.target.value = ''
           }}
         />
@@ -213,7 +268,7 @@ export function UploadDocumentPage() {
             tabIndex={-1}
             aria-hidden="true"
             onChange={(e) => {
-              void take(e.target.files?.[0])
+              take([...(e.target.files ?? [])])
               e.target.value = ''
             }}
           />

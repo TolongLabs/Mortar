@@ -235,6 +235,9 @@ export const uploadDocument = (file: File) => {
     JEV_TIMEOUT_MS
   )
 }
+/** A pasted message (WhatsApp text): read by the same pipeline as a file. */
+export const uploadText = (text: string) =>
+  post<{ document: UploadedDocument; result: UploadResult }>('/api/documents/text', { text }, JEV_TIMEOUT_MS)
 export const undoDocument = (id: string) => post<{ event: CaseEvent }>(`/api/documents/${id}/undo`)
 export const linkDocument = (
   id: string,
