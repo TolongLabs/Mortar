@@ -160,7 +160,7 @@ describe('Booking counts reconciliation across Sidebar, Overview, Bookings, and 
         </PersonaProvider>
       </MemoryRouter>
     )
-    const openLabel = screen.getByText('Open Bookings')
+    const openLabel = screen.getByText('Open Bookings', { selector: 'dt' })
     expect(openLabel.closest('div')?.textContent).toContain('2')
     overviewView.unmount()
 
@@ -176,7 +176,7 @@ describe('Booking counts reconciliation across Sidebar, Overview, Bookings, and 
         </PersonaProvider>
       </MemoryRouter>
     )
-    const activeTab = await screen.findByRole('tab', { name: /Active/i })
+    const activeTab = await screen.findByRole('checkbox', { name: /^Active \(/ })
     expect(activeTab.textContent).toContain('3')
     bookingsView.unmount()
 
