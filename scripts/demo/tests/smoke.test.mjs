@@ -23,15 +23,6 @@ function seed() {
     applications: [{ id: 'APP-9001-1', bookingId: 'BK-9001' }],
     events: [
       {
-        id: 'EV-request',
-        bookingId: 'BK-9001',
-        applicationId: 'APP-9001-1',
-        kind: 'documents_requested',
-        status: 'provisional',
-        document: 'payslip',
-        messageId: 'MSG-9001-4'
-      },
-      {
         id: 'EV-appointment',
         bookingId: 'BK-9006',
         kind: 'spa_appointment_set',
@@ -90,19 +81,21 @@ function fakeServer({ snapshot = seed(), noProposal = false, refuseDelete = fals
     }
     if (method === 'POST' && path === '/api/messages') {
       assert.equal(profile, sales)
-      assert.equal(snapshot.events[0].status, 'confirmed')
-      const message = { ...body, id: 'MSG-receipt' }
-      const event = noProposal
-        ? null
-        : {
-            id: 'EV-receipt',
-            bookingId: message.bookingId,
-            kind: 'documents_received',
-            status: 'provisional',
-            document: 'payslip',
-            applicationId: 'APP-9001-1',
-            messageId: message.id
-          }
+      const banker = body.senderRole === 'banker'
+      if (!banker) assert.equal(snapshot.events.find(({ id }) => id === 'EV-request')?.status, 'confirmed')
+      const message = { ...body, id: banker ? 'MSG-request' : 'MSG-receipt' }
+      const event =
+        !banker && noProposal
+          ? null
+          : {
+              id: banker ? 'EV-request' : 'EV-receipt',
+              bookingId: message.bookingId,
+              kind: banker ? 'documents_requested' : 'documents_received',
+              status: 'provisional',
+              document: 'payslip',
+              applicationId: 'APP-9001-1',
+              messageId: message.id
+            }
       snapshot.messages.push(message)
       if (event) snapshot.events.push(event)
       return Response.json({ message, extraction: {}, event })
@@ -349,7 +342,15 @@ test('--check never clicks write controls or Copy Weekly Summary', async () => {
 
 test('--check names beat 2 when the payslip request is already confirmed', async () => {
   const snapshot = seed()
-  snapshot.events[0].status = 'confirmed'
+  snapshot.events.push({
+    id: 'EV-request',
+    bookingId: 'BK-9001',
+    applicationId: 'APP-9001-1',
+    kind: 'documents_requested',
+    status: 'confirmed',
+    document: 'payslip',
+    messageId: 'MSG-request'
+  })
   const server = fakeServer({ snapshot })
   const logs = []
   const result = await runSmoke({
@@ -360,7 +361,7 @@ test('--check names beat 2 when the payslip request is already confirmed', async
   })
   assert.equal(result.ok, false)
   assert.match(result.failedBeat, /Beat 2.*Payslip/)
-  assert.match(result.reason, /expected one provisional BK-9001 payslip request.*found 0/)
+  assert.match(result.reason, /BK-9001 already has a payslip request/)
   assert.deepEqual(server.writes(), [])
   assert.deepEqual(logs, ['browser checks skipped: Playwright not installed'])
 })
@@ -384,6 +385,16 @@ test('--full resets, confirms the three proposals, and restores the seed', async
     [
       [deleteDemo, 'manager', undefined],
       [addDemo, 'manager', undefined],
+      [
+        '/api/messages',
+        sales,
+        {
+          bookingId: 'BK-9001',
+          senderRole: 'banker',
+          senderName: 'Kelvin Teo',
+          body: 'Hi Mei Ling, Apex credit team checking Raymond Tan application. Still need latest 3 months slip gaji ah, current one only got June. Can get from buyer asap?'
+        }
+      ],
       [requestReview, sales, { decision: 'confirm', reviewer: 'Nurul Aina' }],
       [
         '/api/messages',
@@ -415,7 +426,7 @@ test('--full checks the confirmed payslip rows after its writes and resets after
   })
   assert.deepEqual(
     server.writes().map(({ path }) => path),
-    [deleteDemo, addDemo, requestReview, '/api/messages', receiptReview, deleteDemo, addDemo]
+    [deleteDemo, addDemo, '/api/messages', requestReview, '/api/messages', receiptReview, deleteDemo, addDemo]
   )
   assert.deepEqual(server.snapshot(), seed())
 })
@@ -428,7 +439,7 @@ test('--full resets after the buyer reply gives no proposal', async () => {
   assert.equal(result.reason, 'Mortar AI gave no proposal for the buyer reply (is the AI key set?)')
   assert.deepEqual(
     server.writes().map(({ path }) => path),
-    [deleteDemo, addDemo, requestReview, '/api/messages', deleteDemo, addDemo]
+    [deleteDemo, addDemo, '/api/messages', requestReview, '/api/messages', deleteDemo, addDemo]
   )
   assert.deepEqual(server.snapshot(), seed())
 })
