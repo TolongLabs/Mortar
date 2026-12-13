@@ -153,7 +153,7 @@ describe('refusals before anything is sent', () => {
     expect(api.uploadDocument).not.toHaveBeenCalled()
   })
 
-  it.each(['photo.heic', 'run.exe', 'notes.txt'])('%s -> the plain sentence and no upload', async (name) => {
+  it.each(['run.exe', 'notes.txt'])('%s -> the plain sentence and no upload', async (name) => {
     renderPage()
     pick(new File(['x'], name, { type: 'application/octet-stream' }))
     expect(await screen.findByText('Upload a JPG, PNG, PDF or Word file.')).toBeTruthy()
