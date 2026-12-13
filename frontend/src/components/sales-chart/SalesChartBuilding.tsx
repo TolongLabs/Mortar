@@ -1296,7 +1296,7 @@ function Scene({
             mode={interior.mode}
             tier={interior.tier}
             roomLight={{ sky: colors.sky, ground: colors.skyGround }}
-            detailColors={detailed ? colors : undefined}
+            detailColors={showDetails ? colors : undefined}
             onReady={interior.onDrawn}
             onEntered={interior.onEntered}
             onExit={interior.onExit}
