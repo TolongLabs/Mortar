@@ -534,16 +534,17 @@ function SenderForm({
       }}
     >
       {!item && (
-        <div className="min-w-0 flex-1 basis-40 space-y-2">
+        <div className="flex min-w-0 flex-1 basis-40 flex-col gap-2">
           <Label htmlFor="sender-email">Email Address</Label>
           <Input required id="sender-email" type="email" name="address" maxLength={254} />
         </div>
       )}
-      <div className="min-w-0 flex-1 basis-32 space-y-2">
+      <div className="flex min-w-0 flex-1 basis-32 flex-col gap-2">
         <Label htmlFor={id + '-name'}>Display Name</Label>
         <Input required id={id + '-name'} name="name" maxLength={300} defaultValue={item?.fromName ?? ''} />
       </div>
-      <div className="min-w-0 flex-1 basis-32 space-y-2">
+      {/* A gap, not a margin: Radix adds a hidden select after the trigger inside a form. */}
+      <div className="flex min-w-0 flex-1 basis-32 flex-col gap-2">
         <Label htmlFor={id + '-role'}>Sender Role</Label>
         <Select name="role" defaultValue={item ? 'banker' : 'buyer'}>
           <SelectTrigger id={id + '-role'} className="w-full">
@@ -558,7 +559,9 @@ function SenderForm({
           </SelectContent>
         </Select>
       </div>
-      <Button type="submit">{item ? 'Add Sender And Record' : 'Save Sender'}</Button>
+      <Button type="submit" className="h-10">
+        {item ? 'Add Sender And Record' : 'Save Sender'}
+      </Button>
     </form>
   )
 }
