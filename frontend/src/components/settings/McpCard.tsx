@@ -1,11 +1,13 @@
-import { Connection, Copy } from './Connection'
+import { Connection } from './Connection'
+import { CardShell, Code, ConfirmDialog, Copy, Fold, NOTE, ROW, ROWS, Section } from './parts'
 import { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogClose } from '@/components/ui/dialog'
 import { fetchConnectedApps, revokeApp, setMcpSignIn, type ConnectedApp } from '@/lib/api'
-import { CARD, StatusPill } from '@/components/v2/Card'
+import { StatusPill } from '@/components/v2/Card'
 import { mcpAddress, mcpClientSetup, TRY_ASKING } from '@/lib/mcpSetup'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+
+const TABS = 'max-w-full flex-wrap justify-start gap-x-4 gap-y-0'
 
 const clients = ['claude-code', 'claude-desktop', 'cursor', 'chatgpt', 'other'] as const
 function Setup({ accessKey }: { accessKey: string | null }) {
@@ -13,34 +15,32 @@ function Setup({ accessKey }: { accessKey: string | null }) {
   return (
     <>
       <Tabs defaultValue="claude-code">
-        <TabsList className="max-w-full flex-wrap gap-2">
+        <TabsList className={TABS}>
           {setups.map(({ client, label }) => (
-            <TabsTrigger key={client} value={client}>
+            <TabsTrigger key={client} value={client} className="flex-none">
               {label}
             </TabsTrigger>
           ))}
         </TabsList>
         {setups.map(({ client, steps, snippet, snippetLabel }) => (
-          <TabsContent key={client} value={client} className="min-w-0 space-y-3">
-            <ol className="list-decimal pl-5">
+          <TabsContent key={client} value={client} className="flex min-w-0 flex-col gap-3">
+            <ol className={`${NOTE} list-decimal space-y-1 pl-5`}>
               {steps.map((step) => (
                 <li key={step}>{step}</li>
               ))}
             </ol>
             {snippet && (
               <>
-                <h4>{snippetLabel}</h4>
-                <pre className="overflow-x-auto rounded-v2-lg bg-v2-hover p-3">
-                  <code>{snippet}</code>
-                </pre>
+                <h5 className="text-[12px] font-medium leading-4">{snippetLabel}</h5>
+                <Code>{snippet}</Code>
                 <Copy key={accessKey ? 'ready' : 'empty'} text={snippet} />
               </>
             )}
           </TabsContent>
         ))}
       </Tabs>
-      <h4>Try Asking</h4>
-      <ul className="list-disc pl-5">
+      <h5 className="text-[12px] font-medium leading-4">Try Asking</h5>
+      <ul className={`${NOTE} list-disc space-y-1 pl-5`}>
         {TRY_ASKING.map((question) => (
           <li key={question}>{question}</li>
         ))}
@@ -65,20 +65,18 @@ function SignInSetup({ url }: { url: string }) {
   return (
     <>
       <Tabs defaultValue="Claude-Code">
-        <TabsList className="max-w-full flex-wrap gap-2">
+        <TabsList className={TABS}>
           {tabs.map(([label]) => (
-            <TabsTrigger key={label} value={label.split(' ').join('-')}>
+            <TabsTrigger key={label} value={label.split(' ').join('-')} className="flex-none">
               {label}
             </TabsTrigger>
           ))}
         </TabsList>
         {tabs.map(([label, text, step]) => (
-          <TabsContent key={label} value={label.split(' ').join('-')} className="min-w-0 space-y-3">
-            <pre className="whitespace-pre-wrap wrap-anywhere rounded-v2-lg bg-v2-hover p-3">
-              <code>{text}</code>
-            </pre>
+          <TabsContent key={label} value={label.split(' ').join('-')} className="flex min-w-0 flex-col gap-3">
+            <Code>{text}</Code>
             <Copy text={text} />
-            {step && <p>{step}</p>}
+            {step && <p className={NOTE}>{step}</p>}
           </TabsContent>
         ))}
       </Tabs>
@@ -131,13 +129,13 @@ export function McpCard(props: Omit<React.ComponentProps<typeof Connection>, 'ki
   const keyForm = <Connection {...props} kind="mcp" Setup={Setup} />
   const action = confirm === 'off' ? 'Turn Off' : 'Revoke'
   return (
-    <article className={`${CARD} min-w-0 space-y-4 p-6 text-v2-text`}>
-      <h3 className="text-xl">AI Agent (MCP)</h3>
+    <CardShell title="AI Agent (MCP)" about="Your AI app reads Mortar for you. It cannot change anything.">
       {signIn?.available && signIn.url && (
         <>
           <header className="flex flex-wrap items-center gap-2">
-            <h4>Sign In From Your AI App</h4>
+            <h4 className="text-[14px] font-medium leading-5">Sign In From Your AI App</h4>
             <StatusPill tone={on ? 'positive' : 'neutral'}>{on ? 'On' : 'Off'}</StatusPill>
+            <span className="flex-1" />
             {manager && (
               <Button
                 variant={on ? 'destructive' : 'secondary'}
@@ -148,71 +146,74 @@ export function McpCard(props: Omit<React.ComponentProps<typeof Connection>, 'ki
               </Button>
             )}
           </header>
-          {manager && <p>Turning off stops every token at once. Turning on again restores unexpired tokens.</p>}
           {on && <SignInSetup url={signIn.url} />}
         </>
       )}
-      {signIn && (
-        <>
-          <h4>Connected Apps</h4>
-          {error && <p role="alert">{error}</p>}
-          {loadFailed && <p role="alert">Could not load connected apps.</p>}
-          {!apps && !loadFailed && <p role="status">Loading apps...</p>}
-          {apps?.length === 0 && <p>No connected apps.</p>}
-          {apps?.map((app) => (
-            <div key={app.id} className="flex flex-wrap items-center justify-between gap-2">
-              <div className="min-w-0 wrap-anywhere">
-                <strong>
-                  <bdi>{app.clientName}</bdi>
-                </strong>{' '}
-                ({app.profileName})<p>Connected {date.format(new Date(app.connectedAt))}</p>
-                <p>Last used {app.lastUsedAt ? date.format(new Date(app.lastUsedAt)) : 'Never'}</p>
-              </div>
-              <Button
-                variant="destructive"
-                aria-label={`Revoke ${app.clientName}`}
-                disabled={busy}
-                onClick={() => ask(app)}
-              >
-                Revoke
-              </Button>
-            </div>
-          ))}
-        </>
+      {error && (
+        <p role="alert" className="text-[13px] leading-[18px] text-v2-danger-fg">
+          {error}
+        </p>
       )}
-      <Dialog
-        open={!!confirm}
-        onOpenChange={(open) => {
-          if (!open) ask(null)
+      {signIn && (
+        <Section title="Connected Apps">
+          {loadFailed && (
+            <p role="alert" className="text-[13px] leading-[18px] text-v2-danger-fg">
+              Could not load connected apps.
+            </p>
+          )}
+          {!apps && !loadFailed && (
+            <p role="status" className={NOTE}>
+              Loading apps...
+            </p>
+          )}
+          {apps?.length === 0 && <p className={NOTE}>No Connected Apps</p>}
+          {!!apps?.length && (
+            <ul className={ROWS}>
+              {apps.map((app) => (
+                <li key={app.id} className={ROW}>
+                  <div className="wrap-anywhere min-w-0 flex-1">
+                    <p className="text-[13px] font-medium leading-[18px]">
+                      <bdi>{app.clientName}</bdi>
+                    </p>
+                    <p className={NOTE}>
+                      {app.profileName} · Connected {date.format(new Date(app.connectedAt))} · Last used{' '}
+                      {app.lastUsedAt ? date.format(new Date(app.lastUsedAt)) : 'Never'}
+                    </p>
+                  </div>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    aria-label={`Revoke ${app.clientName}`}
+                    disabled={busy}
+                    onClick={() => ask(app)}
+                  >
+                    Revoke
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+      )}
+      <ConfirmDialog
+        action={confirm ? action : null}
+        onClose={() => ask(null)}
+        onConfirm={() => {
+          ask(null)
+          void update(confirm === 'off' ? undefined : (confirm ?? undefined))
         }}
       >
-        <DialogContent>
-          <DialogTitle>{action}</DialogTitle>
-          <DialogDescription>
-            {confirm === 'off' ? 'Every connected app stops at once.' : 'The app will lose access.'}
-          </DialogDescription>
-          <DialogClose asChild>
-            <Button variant="secondary">Cancel</Button>
-          </DialogClose>
-          <Button
-            variant="destructive"
-            onClick={() => {
-              ask(null)
-              void update(confirm === 'off' ? undefined : (confirm ?? undefined))
-            }}
-          >
-            {action}
-          </Button>
-        </DialogContent>
-      </Dialog>
+        {confirm === 'off'
+          ? 'Every connected app stops at once. Turning on again restores unexpired tokens.'
+          : 'The app will lose access.'}
+      </ConfirmDialog>
       {signIn?.available ? (
-        <details className="space-y-4">
-          <summary className="cursor-pointer">Use A Connection Key Instead</summary>
-          {keyForm}
-        </details>
+        <div className="border-t border-v2-hairline pt-4">
+          <Fold title="Use A Connection Key Instead">{keyForm}</Fold>
+        </div>
       ) : (
         keyForm
       )}
-    </article>
+    </CardShell>
   )
 }

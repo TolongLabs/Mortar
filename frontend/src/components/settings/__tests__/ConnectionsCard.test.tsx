@@ -357,3 +357,15 @@ it.each([
   expect(await screen.findByText('Settings changed. Refresh the list.')).toBeTruthy()
   expect(api.fetchEmailIntake).toHaveBeenLastCalledWith('', expect.objectContaining({ method }))
 })
+
+it('keeps the setup steps open after Save, since some come after it', async () => {
+  vi.mocked(api.saveSlack).mockResolvedValue({ ...slack, status: 'on', source: 'settings', tokenHint: '...ab12' })
+  render(<ConnectionsCard manager />)
+  expect(await screen.findByText('Slack Assistant')).toBeTruthy()
+  const slackCard = card('Slack Assistant')
+  fireEvent.change(slackCard.getByLabelText('Signing Secret'), { target: { value: '0'.repeat(32) } })
+  fireEvent.change(slackCard.getByLabelText('Bot Token'), { target: { value: 'xoxb-0000000000-demo' } })
+  fireEvent.click(slackCard.getByText('Save'))
+  expect(await slackCard.findByText('Ends in ...ab12')).toBeTruthy()
+  expect(slackCard.getByText(/choose Retry next to the Request URL/).closest('details')).toBeNull()
+})
