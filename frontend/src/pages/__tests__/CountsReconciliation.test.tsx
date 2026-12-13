@@ -176,8 +176,10 @@ describe('Booking counts reconciliation across Sidebar, Overview, Bookings, and 
         </PersonaProvider>
       </MemoryRouter>
     )
-    const activeTab = await screen.findByRole('checkbox', { name: /^Active \(/ })
-    expect(activeTab.textContent).toContain('3')
+    const stageTrigger = await screen.findByRole('button', { name: /^Stage(?::|$)/ })
+    if (stageTrigger.getAttribute('aria-expanded') !== 'true') fireEvent.click(stageTrigger)
+    // The count lives in the checkbox's accessible name; a missing match throws.
+    await screen.findByRole('checkbox', { name: 'Active (3)' })
     bookingsView.unmount()
 
     // 3. Sales Chart (Manager -> Units Booked = 4 standing: 2 open + 1 spa_signed + 1 disbursed)
