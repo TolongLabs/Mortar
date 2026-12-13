@@ -489,7 +489,7 @@ function SidebarBody({
         )}
       >
         {expanded
-          ? SIDEBAR_GROUP_ORDER.map((groupId) => (
+          ? SIDEBAR_GROUP_ORDER.filter((groupId) => groupedPages[groupId].length > 0).map((groupId) => (
               <SidebarGroup
                 key={groupId}
                 id={groupId}
