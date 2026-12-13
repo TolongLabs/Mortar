@@ -17,6 +17,7 @@ import { useWaitingOnTask } from '@/components/bookings/WaitingOn'
 import { BALL_HOLDER_LABELS } from '@/components/case/ball'
 import { formatDate, formatRm } from '@/components/case/format'
 import { AssignedTeam } from '@/components/case-v2/AssignedTeam'
+import { LoanReadinessCard } from '@/components/case-v2/LoanReadinessCard'
 import { CaseFacts } from '@/components/case-v2/CaseFacts'
 import { CasePager, caseNeighbors } from '@/components/case-v2/CasePager'
 import { CaseTimeline } from '@/components/case-v2/CaseTimeline'
@@ -249,7 +250,10 @@ function CaseContent({
             onRecord={record}
             onGuidance={() => openPanel('guidance')}
           />
-          <AssignedTeam booking={booking} />
+          <div className="flex flex-col gap-4">
+            <AssignedTeam booking={booking} />
+            <LoanReadinessCard booking={booking} />
+          </div>
         </div>
         <StageTracker model={model} onLoanHistory={() => openHistory('loan')} />
         <div className={ROW}>

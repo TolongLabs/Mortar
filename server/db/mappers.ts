@@ -60,7 +60,10 @@ export function rowToBooking(row: Row): Booking {
     salesOwner: String(row.sales_owner),
     loanOwner: String(row.loan_owner),
     legalFirm: String(row.legal_firm),
-    ...(row.renovation_package_id == null ? {} : { renovationPackageId: String(row.renovation_package_id) })
+    ...(row.renovation_package_id == null ? {} : { renovationPackageId: String(row.renovation_package_id) }),
+    ...(row.financing == null ? {} : { financing: String(row.financing) as Booking['financing'] }),
+    ...(row.bank_applied == null ? {} : { bankApplied: String(row.bank_applied) }),
+    ...(row.pre_approval == null ? {} : { preApproval: String(row.pre_approval) as Booking['preApproval'] })
   }
 }
 

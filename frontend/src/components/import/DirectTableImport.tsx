@@ -4,6 +4,7 @@ import { DEMO_PROFILES, PERSONA_STAFF, unitKey, type Booking, type BookingDraft,
 import { importBookings } from '@/lib/api'
 import { usePersona } from '@/lib/persona'
 import { useProjectSettings, isUnitInRange, getAvailableInventoryUnits, PANEL_LAW_FIRMS } from '@/lib/projectSettings'
+import { LoanReadinessFields, type LoanReadiness } from '@/components/import/LoanReadinessFields'
 import { UnitAutocompleteInput } from '@/components/import/UnitAutocompleteInput'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -12,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { StatusPill } from '@/components/ui/status-pill'
 import { notify } from '@/components/ui/toastConfig'
 
-type Entry = {
+type Entry = LoanReadiness & {
   id: string
   unit: string
   buyerName: string
@@ -34,7 +35,10 @@ const newEntry = (
   modelId: settings.defaultModelId,
   priceRm: settings.defaultPriceRm,
   lawFirm: settings.defaultLawFirm,
-  salesOwner
+  salesOwner,
+  financing: '',
+  bankApplied: '',
+  preApproval: ''
 })
 
 function fakeBuyer(index: number) {
@@ -118,7 +122,10 @@ export function DirectTableImport({
         salesOwner: entry.salesOwner,
         loanOwner: PERSONA_STAFF['loan-admin'].name,
         legalFirm: entry.lawFirm,
-        buyer: { ...fakeBuyer(index), name: entry.buyerName.trim() }
+        buyer: { ...fakeBuyer(index), name: entry.buyerName.trim() },
+        ...(entry.financing ? { financing: entry.financing } : {}),
+        ...(entry.bankApplied.trim() ? { bankApplied: entry.bankApplied.trim() } : {}),
+        ...(entry.preApproval ? { preApproval: entry.preApproval } : {})
       }))
       const result = await importBookings({ bookings, reportedBy: profile.name, source: 'Direct Entry' })
       notify.success(`${result.bookings.length} ${result.bookings.length === 1 ? 'Booking' : 'Bookings'} Added.`)
@@ -322,6 +329,13 @@ export function DirectTableImport({
                     </div>
                   </div>
                 </div>
+                <LoanReadinessFields
+                  index={index}
+                  value={entry}
+                  onChange={(next) =>
+                    updateEntries((current) => current.map((e) => (e.id === entry.id ? { ...e, ...next } : e)))
+                  }
+                />
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
                   {managerCanChooseSales ? (
                     <div className="flex items-center gap-2">

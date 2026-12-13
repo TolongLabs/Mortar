@@ -23,6 +23,10 @@ create table if not exists bookings (
 alter table bookings add column if not exists demo_seed boolean not null default false;
 -- Do not mark legacy bookings as newly created when applying the migration.
 alter table bookings add column if not exists created_at timestamptz;
+-- Optional Loan Readiness answers given at booking.
+alter table bookings add column if not exists financing text;
+alter table bookings add column if not exists bank_applied text;
+alter table bookings add column if not exists pre_approval text;
 
 create table if not exists loan_applications (
   id text primary key,

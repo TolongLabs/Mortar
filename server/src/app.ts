@@ -404,7 +404,10 @@ function cleanDraft(value: unknown): BookingDraft {
     },
     salesOwner: d.salesOwner.trim(),
     loanOwner: d.loanOwner.trim(),
-    legalFirm: d.legalFirm.trim()
+    legalFirm: d.legalFirm.trim(),
+    ...(d.financing ? { financing: d.financing } : {}),
+    ...(d.bankApplied?.trim() ? { bankApplied: d.bankApplied.trim() } : {}),
+    ...(d.preApproval ? { preApproval: d.preApproval } : {})
   }
 }
 
