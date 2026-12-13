@@ -288,17 +288,19 @@ function CaseContent({
         }}
       >
         <DialogContent
-          className="max-w-[960px] rounded-v2-lg border-v2-hairline bg-v2-surface motion-reduce:animate-none"
+          className="max-w-[960px] grid-cols-1 gap-4 [@media(min-height:481px)]:flex [@media(min-height:481px)]:flex-col [@media(min-height:481px)]:overflow-hidden rounded-v2-lg border-v2-hairline bg-v2-surface motion-reduce:animate-none"
           onCloseAutoFocus={(event) => {
             if (!historyOpener.current?.isConnected) return
             event.preventDefault()
             historyOpener.current.focus()
           }}
         >
-          <DialogTitle>Case History</DialogTitle>
-          <DialogDescription>
-            {booking.buyer.name} · {id}
-          </DialogDescription>
+          <div className="flex shrink-0 flex-col gap-1 pr-10">
+            <DialogTitle>Case History</DialogTitle>
+            <DialogDescription>
+              {booking.buyer.name} · {id}
+            </DialogDescription>
+          </div>
           <CaseHistory
             events={events}
             applications={summary.applications}
