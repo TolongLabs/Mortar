@@ -53,7 +53,7 @@ describe.skipIf(!TEST_DATABASE_URL)('POST /api/documents linked re-upload (DB)',
       kind: 'documents_received',
       document: 'payslip'
     })
-    expect(linked.status).toBe(200)
+    expect(linked.status).toBe(201)
 
     const again = await env.upload(P.nurul, 'payslip-copy.docx', bytes, MIME.docx)
     expect(again.status).toBe(201)

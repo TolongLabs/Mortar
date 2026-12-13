@@ -130,7 +130,8 @@ describe('UploadResultCard Already Linked state (AC2)', () => {
     Object.defineProperty(file, 'size', { value: 1024 })
     fireEvent.change(input, { target: { files: [file] } })
 
-    expect(await screen.findByText('Already Linked')).toBeTruthy()
+    // The Bring In list labels the group and the card carries the same pill.
+    expect((await screen.findAllByText('Already Linked')).length).toBeGreaterThan(0)
     expect(screen.getByRole('link', { name: 'Open Booking' }).getAttribute('href')).toBe('/bookings/BK-L1')
     expect(screen.getByRole('button', { name: 'Choose Another File' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Attach To A Booking/ })).toBeNull()
