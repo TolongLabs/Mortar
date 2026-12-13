@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { BriefcaseBusiness, CalendarDays, Camera, FileText, Landmark, Lock, Pen, Upload } from 'lucide-react'
 import { DOCUMENT_LABELS } from '@/components/bookings/labels'
@@ -68,35 +68,40 @@ export function UploadDocumentPage() {
   const counter = useRef(0)
   const handedKey = useRef('')
 
-  const patch = (id: string, change: Partial<BringInItem>) =>
-    setItems((all) => all.map((i) => (i.id === id ? { ...i, ...change } : i)))
-
   /** One at a time: each item waits for the one before it. */
-  const run = (name: string, send: () => ReturnType<typeof uploadDocument>) => {
-    const id = `in-${++counter.current}`
-    setItems((all) => [...all, { id, name, state: 'waiting' }])
-    queue.current = queue.current.then(async () => {
-      patch(id, { state: 'reading' })
-      try {
-        const { document, result } = await send()
-        patch(id, { state: 'done', document, result })
-        if (result.outcome !== 'no_match') void refresh()
-      } catch (e) {
-        patch(id, { state: 'failed', error: messageOf(e) })
-      }
-    })
-  }
+  const run = useCallback(
+    (name: string, send: () => ReturnType<typeof uploadDocument>) => {
+      const id = `in-${++counter.current}`
+      const patch = (change: Partial<BringInItem>) =>
+        setItems((all) => all.map((i) => (i.id === id ? { ...i, ...change } : i)))
+      setItems((all) => [...all, { id, name, state: 'waiting' }])
+      queue.current = queue.current.then(async () => {
+        patch({ state: 'reading' })
+        try {
+          const { document, result } = await send()
+          patch({ state: 'done', document, result })
+          if (result.outcome !== 'no_match') void refresh()
+        } catch (e) {
+          patch({ state: 'failed', error: messageOf(e) })
+        }
+      })
+    },
+    [refresh]
+  )
 
-  const take = (files: File[]) => {
-    setMessage(null)
-    for (const file of files) {
-      const problem = fileProblem(file)
-      if (problem) {
-        const id = `in-${++counter.current}`
-        setItems((all) => [...all, { id, name: file.name, state: 'failed', error: problem }])
-      } else run(file.name, () => uploadDocument(file))
-    }
-  }
+  const take = useCallback(
+    (files: File[]) => {
+      setMessage(null)
+      for (const file of files) {
+        const problem = fileProblem(file)
+        if (problem) {
+          const id = `in-${++counter.current}`
+          setItems((all) => [...all, { id, name: file.name, state: 'failed', error: problem }])
+        } else run(file.name, () => uploadDocument(file))
+      }
+    },
+    [run]
+  )
 
   // The sidebar slot hands files over in router state; take them once, then clear the state.
   const handed = (location.state as { bringIn?: { files?: File[] } } | null)?.bringIn?.files
@@ -105,7 +110,7 @@ export function UploadDocumentPage() {
     handedKey.current = location.key
     queueMicrotask(() => take(handed))
     navigate(location.pathname, { replace: true, state: null })
-  }, [location.key]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [handed, location.key, location.pathname, navigate, take])
 
   function sendText() {
     const value = text.trim()

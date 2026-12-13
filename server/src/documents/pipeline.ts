@@ -130,7 +130,9 @@ export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
       }
     }
 
-    const decision = decide(reading, visible, { persona: profile.persona, ai: usedAi })
+    // A pasted message is never recorded automatically: it is capped at a proposal like an AI reading.
+    const pasted = mime === 'text/plain'
+    const decision = decide(reading, visible, { persona: profile.persona, ai: usedAi || pasted })
     await db.setDocumentRead(doc.id, usedAi ? `${method}+ai` : method, reading.docType?.value ?? null)
     if (decision.kind === 'no_match') {
       return noMatch('Mortar could not match this document to a booking. Pick the booking yourself.', decision.reasons)
@@ -163,7 +165,7 @@ export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
     const last = { decision: decision as Decision }
     // A proposal is re-judged too (a duplicate or a closed booking may have landed during OCR or the AI call),
     // but with `ai: true` so the fresh case can never upgrade it to an automatic update.
-    const capped = usedAi || decision.kind === 'proposal'
+    const capped = usedAi || pasted || decision.kind === 'proposal'
     const recheck = (fresh: CaseData) => {
       const now = visibleFor(fresh, profile)
       last.decision = decide(reading, now, { persona: profile.persona, ai: capped })
