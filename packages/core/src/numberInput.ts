@@ -20,14 +20,14 @@ export type NumberReading =
 export function readNumberText(raw: string, options: { decimals: boolean }): NumberReading {
   const flat = raw.replace(/^\s*rm\s*/i, '').replace(/[,\s]/g, '')
   if (!flat) return { ok: false, message: 'Required, Cannot Be Blank' }
-  if (flat.includes('-')) return { ok: false, message: 'No Minus Sign, Use A Number Above 0' }
+  if (flat.includes('-')) return { ok: false, message: 'No Minus Sign, Use 0 Or Higher' }
   if (/[^\d.]/.test(flat)) return { ok: false, message: 'Numbers Only, No Letters Or Symbols' }
   if (!/^\d*\.?\d*$/.test(flat) || !/\d/.test(flat))
     return { ok: false, message: 'Not A Number, Check The Decimal Point' }
   const value = Number(flat)
   if (!Number.isFinite(value)) return { ok: false, message: 'Number Is Too Large' }
+  if (!options.decimals && flat.includes('.')) return { ok: false, message: 'Whole Number Only, No Decimals' }
   if (Number.isInteger(value)) return { ok: true, value, rounded: null }
-  if (!options.decimals) return { ok: false, message: 'Whole Number Only, No Decimals' }
   return { ok: true, value: Math.round(value), rounded: { from: value, to: Math.round(value) } }
 }
 
