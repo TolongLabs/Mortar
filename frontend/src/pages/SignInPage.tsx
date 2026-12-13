@@ -1,11 +1,19 @@
 import { profileFor } from '@mortar/core'
 import { type FormEvent, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { MortarMark } from '@/components/brand/MortarMark'
 import { TowerPane } from '@/components/sign-in/tower3d/TowerPane'
 import { lightsCell, ProfileChooser } from '@/components/sign-in/ProfileChooser'
 import { Button } from '@/components/ui/button'
 import { PERSONAS, usePersona } from '@/lib/persona'
+import { ensureSession } from '@/lib/session'
+
+export function safeNext(next: string | null) {
+  if (!next?.startsWith('/') || next.startsWith('//') || next.includes('\\') || /\p{Cc}/u.test(next)) return null
+  const origin = window.location.origin
+  const url = new URL(next, origin)
+  return url.origin === origin && !url.pathname.startsWith('//') ? next : null
+}
 
 const legend = [
   ['SPA Signed', 'bg-v2-signed-bg'],
@@ -23,9 +31,25 @@ export function SignInPage() {
   const selected = profileFor(chosen) ?? profile
   const active = preview ? (profileFor(preview) ?? selected) : selected
 
-  function signIn(event: FormEvent<HTMLFormElement>) {
+  const [params] = useSearchParams()
+  const [pending, setPending] = useState(false)
+  const [failed, setFailed] = useState(false)
+  async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const next = safeNext(params.get('next'))
     setProfile(selected)
+    if (next) {
+      setPending(true)
+      setFailed(false)
+      try {
+        await ensureSession()
+        navigate(next, { replace: true })
+      } catch {
+        setPending(false)
+        setFailed(true)
+      }
+      return
+    }
     navigate(PERSONAS.find((p) => p.id === selected.persona)?.home ?? '/')
   }
 
@@ -52,7 +76,8 @@ export function SignInPage() {
           <p id="desk-scope" className="text-sm text-v2-text-secondary">
             {selected.persona === 'manager' ? 'Access to all cases.' : 'Access to your assigned cases only.'}
           </p>
-          <Button type="submit" size="lg" variant="primary" className="w-full">
+          {failed && <p role="alert">Could not sign in. Try again.</p>}
+          <Button disabled={pending} type="submit" size="lg" variant="primary" className="w-full">
             Continue As {selected.name}
           </Button>
         </form>

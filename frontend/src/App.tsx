@@ -24,6 +24,7 @@ import { LegalPage } from './pages/LegalPage'
 import { LandingPage } from './pages/LandingPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { ConnectPage } from './pages/ConnectPage'
 import { SignInPage } from './pages/SignInPage'
 import { TeamPage } from './pages/TeamPage'
 import { SalesChartPage } from '@/pages/SalesChartPage'
@@ -72,6 +73,7 @@ export function App() {
         />
       </Route>
       <Route path="*" element={<NotFoundPage />} />
+      <Route path="/connect" element={<ConnectPage />} />
       <Route path="/sign-in" element={<SignInPage />} />
     </Routes>
   )

@@ -55,6 +55,16 @@ export class ApiError extends Error {
 async function request<T>(path: string, init?: RequestInit, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<T> {
   const profileId = activeProfileId()
   await ensureSession()
+  return requestWithSession<T>(profileId, path, init, timeoutMs)
+}
+
+// Consent must check the existing cookie without opening the default profile.
+async function requestWithSession<T>(
+  profileId: string,
+  path: string,
+  init?: RequestInit,
+  timeoutMs = DEFAULT_TIMEOUT_MS
+): Promise<T> {
   if (profileId !== activeProfileId()) throw new ApiError('Profile changed. Please try again.', 409)
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
@@ -98,6 +108,7 @@ const post = <T>(path: string, body?: unknown, timeoutMs?: number) =>
   request<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) }, timeoutMs)
 
 export interface Health {
+  mcpSignIn: boolean
   ok: boolean
   db: boolean
   jev: boolean
@@ -505,3 +516,32 @@ export const setBookingRenovation = (bookingId: string, packageId: string | null
     `/api/bookings/${encodeURIComponent(bookingId)}/renovation`,
     { method: 'PUT', body: JSON.stringify({ packageId }) }
   )
+
+export interface ConnectedApp {
+  id: string
+  clientName: string
+  profileId: string
+  profileName: string
+  connectedAt: string
+  lastUsedAt: string | null
+}
+
+export interface ConsentRequest {
+  clientName: string
+  redirectHost: string
+  profile: { id: string; name: string; persona: Persona }
+  expiresAt: string
+}
+
+export const setMcpSignIn = (on: boolean) =>
+  request<McpState>('/api/connections/mcp/sign-in', { method: on ? 'POST' : 'DELETE' })
+export const fetchConnectedApps = () => request<{ apps: ConnectedApp[] }>('/api/oauth/apps')
+export const revokeApp = (id: string) =>
+  request<{ ok: true }>(`/api/oauth/apps/${encodeURIComponent(id)}`, { method: 'DELETE' })
+const consentPath = (id: string) => `/api/oauth/requests/${encodeURIComponent(id)}`
+export const fetchConsent = (id: string) => requestWithSession<ConsentRequest>(activeProfileId(), consentPath(id))
+export const decideConsent = (id: string, decision: 'allow' | 'deny') =>
+  requestWithSession<{ redirectTo: string }>(activeProfileId(), consentPath(id) + '/decision', {
+    method: 'POST',
+    body: JSON.stringify({ decision })
+  })
