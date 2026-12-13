@@ -1,5 +1,6 @@
 import type { CaseSummary, Stage } from '@mortar/core'
 import { StatusPill } from '@/components/v2/Card'
+import { cn } from '@/lib/utils'
 
 const CLOSED_STAGES = new Set<Stage>(['disbursed', 'cancelled', 'lapsed'])
 
@@ -12,18 +13,37 @@ export function alarmLevel(summary: CaseSummary): 'stuck' | 'slow' | null {
 }
 
 /** Row alarm badge: Stuck (red) with first stall reason, Slow (amber) at 4+ days, or nothing. */
-export function StuckAlarm({ summary }: { summary: CaseSummary }) {
+export function StuckAlarm({
+  summary,
+  compact = false,
+  className
+}: {
+  summary: CaseSummary
+  compact?: boolean
+  className?: string
+}) {
   const level = alarmLevel(summary)
   if (!level) return null
 
   if (level === 'stuck') {
+    if (compact) {
+      return (
+        <StatusPill tone="danger" className={className}>
+          Stuck
+        </StatusPill>
+      )
+    }
     return (
-      <div className="flex flex-col items-start gap-1">
+      <div className={cn('flex flex-col items-start gap-1', className)}>
         <StatusPill tone="danger">Stuck</StatusPill>
         <span className="text-[12px] leading-4 text-v2-text-secondary">{summary.stallReasons[0]}</span>
       </div>
     )
   }
 
-  return <StatusPill tone="warning">Slow</StatusPill>
+  return (
+    <StatusPill tone="warning" className={className}>
+      Slow
+    </StatusPill>
+  )
 }
