@@ -1,8 +1,6 @@
 <br />
 <div align="center">
-  <img src="docs/assets/hero.jpg" alt="Mortar" width="100%">
-
-  <h3>Mortar</h3>
+  <img src="docs/assets/hero.jpg" alt="Mortar. From booking to signed SPA. Aster Heights unit A-12-03 has loan approval and awaits signing." width="100%">
 
   <p>
     <b>Know which bookings will really become sales.</b><br />
