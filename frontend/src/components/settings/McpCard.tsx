@@ -1,6 +1,7 @@
 import { Connection, Copy } from './Connection'
 import { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogClose } from '@/components/ui/dialog'
 import { fetchConnectedApps, revokeApp, setMcpSignIn, type ConnectedApp } from '@/lib/api'
 import { CARD, StatusPill } from '@/components/v2/Card'
 import { mcpAddress, mcpClientSetup, TRY_ASKING } from '@/lib/mcpSetup'
@@ -54,7 +55,7 @@ function SignInSetup({ url }: { url: string }) {
     [
       'Claude Desktop And claude.ai',
       url,
-      'Open Settings, then Connectors, then Add custom connector. Paste the address.'
+      'Open Customize, then Connectors, then Add custom connector. Paste the address.'
     ],
     ['Codex', `codex mcp add mortar --url ${url}`, 'Then run codex mcp login mortar.'],
     ['Cursor', url, ''],
@@ -96,6 +97,8 @@ export function McpCard(props: Omit<React.ComponentProps<typeof Connection>, 'ki
   const [apps, list] = useState<ConnectedApp[] | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const [error, report] = useState('')
+  // A destructive action waits here for the person to confirm it: 'off' or the app to revoke.
+  const [confirm, ask] = useState<ConnectedApp | 'off' | null>(null)
   useEffect(() => {
     if (!hasSignIn) return
     let current = true
@@ -126,6 +129,7 @@ export function McpCard(props: Omit<React.ComponentProps<typeof Connection>, 'ki
     }
   }
   const keyForm = <Connection {...props} kind="mcp" Setup={Setup} />
+  const action = confirm === 'off' ? 'Turn Off' : 'Revoke'
   return (
     <article className={`${CARD} min-w-0 space-y-4 p-6 text-v2-text`}>
       <h3 className="text-xl">AI Agent (MCP)</h3>
@@ -135,13 +139,17 @@ export function McpCard(props: Omit<React.ComponentProps<typeof Connection>, 'ki
             <h4>Sign In From Your AI App</h4>
             <StatusPill tone={on ? 'positive' : 'neutral'}>{on ? 'On' : 'Off'}</StatusPill>
             {manager && (
-              <Button variant={on ? 'destructive' : 'secondary'} disabled={busy} onClick={() => update()}>
+              <Button
+                variant={on ? 'destructive' : 'secondary'}
+                disabled={busy}
+                onClick={() => (on ? ask('off') : update())}
+              >
                 {on ? 'Turn Off' : 'Turn On'}
               </Button>
             )}
           </header>
           {manager && <p>Turning off stops every token at once. Turning on again restores unexpired tokens.</p>}
-          <SignInSetup url={signIn.url} />
+          {on && <SignInSetup url={signIn.url} />}
         </>
       )}
       {signIn && (
@@ -160,14 +168,44 @@ export function McpCard(props: Omit<React.ComponentProps<typeof Connection>, 'ki
                 ({app.profileName})<p>Connected {date.format(new Date(app.connectedAt))}</p>
                 <p>Last used {app.lastUsedAt ? date.format(new Date(app.lastUsedAt)) : 'Never'}</p>
               </div>
-              <Button variant="destructive" disabled={busy} onClick={() => update(app)}>
+              <Button
+                variant="destructive"
+                aria-label={`Revoke ${app.clientName}`}
+                disabled={busy}
+                onClick={() => ask(app)}
+              >
                 Revoke
               </Button>
             </div>
           ))}
         </>
       )}
-      {signIn ? (
+      <Dialog
+        open={!!confirm}
+        onOpenChange={(open) => {
+          if (!open) ask(null)
+        }}
+      >
+        <DialogContent>
+          <DialogTitle>{action}</DialogTitle>
+          <DialogDescription>
+            {confirm === 'off' ? 'Every connected app stops at once.' : 'The app will lose access.'}
+          </DialogDescription>
+          <DialogClose asChild>
+            <Button variant="secondary">Cancel</Button>
+          </DialogClose>
+          <Button
+            variant="destructive"
+            onClick={() => {
+              ask(null)
+              void update(confirm === 'off' ? undefined : (confirm ?? undefined))
+            }}
+          >
+            {action}
+          </Button>
+        </DialogContent>
+      </Dialog>
+      {signIn?.available ? (
         <details className="space-y-4">
           <summary className="cursor-pointer">Use A Connection Key Instead</summary>
           {keyForm}

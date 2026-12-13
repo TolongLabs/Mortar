@@ -13,8 +13,8 @@ const mcp = {
   updatedAt: null,
   signIn: { available: true, url, status: 'off' }
 } as const
-function Card({ manager = true, available = true }) {
-  const [data, set] = useState({ mcp: { ...mcp, signIn: { ...mcp.signIn, available } } } as Connections)
+function Card({ manager = true, available = true, status = 'off' as 'on' | 'off' }) {
+  const [data, set] = useState({ mcp: { ...mcp, signIn: { ...mcp.signIn, available, status } } } as Connections)
   const [busy, wait] = useState(false)
   return <McpCard {...{ manager, data, set, busy, wait }} />
 }
@@ -47,8 +47,11 @@ it('lets a Manager switch sign-in independently of the locked key', async () => 
   await screen.findByText('My App')
   const controls = within(screen.getByText('Sign In From Your AI App').closest('header')!)
   expect(controls.getByText('Off')).toBeTruthy()
+  expect(screen.queryByText('Copy Setup Prompt')).toBeNull()
   fireEvent.click(controls.getByRole('button', { name: 'Turn On' }))
   fireEvent.click(await controls.findByRole('button', { name: 'Turn Off' }))
+  expect(fetch).not.toHaveBeenCalledWith('/api/connections/mcp/sign-in', expect.objectContaining({ method: 'DELETE' }))
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Turn Off' }))
   await controls.findByRole('button', { name: 'Turn On' })
   expect(fetch).toHaveBeenLastCalledWith('/api/connections/mcp/sign-in', expect.objectContaining({ method: 'DELETE' }))
   const summary = screen.getByText('Use A Connection Key Instead')
@@ -61,7 +64,7 @@ it('shows staff the five setups and lets them revoke', async () => {
   const fetch = setup()
   const writeText = vi.fn()
   vi.stubGlobal('navigator', { clipboard: { writeText } })
-  render(<Card manager={false} />)
+  render(<Card manager={false} status="on" />)
   await screen.findByText('My App')
   expect(screen.queryByRole('button', { name: /Turn/ })).toBeNull()
   expect(screen.getByText(/Last used Never/)).toBeTruthy()
@@ -78,7 +81,8 @@ it('shows staff the five setups and lets them revoke', async () => {
   }
   fireEvent.click(screen.getByText('Copy Setup Prompt'))
   expect(writeText).toHaveBeenLastCalledWith(expect.stringContaining(url))
-  fireEvent.click(screen.getByText('Revoke'))
+  fireEvent.click(screen.getByRole('button', { name: 'Revoke My App' }))
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Revoke' }))
   await waitFor(() => expect(screen.queryByText('My App')).toBeNull())
   expect(fetch).toHaveBeenLastCalledWith('/api/oauth/apps/one', expect.objectContaining({ method: 'DELETE' }))
 })
@@ -87,4 +91,5 @@ it('hides unavailable sign-in', async () => {
   render(<Card available={false} />)
   await screen.findByText('My App')
   expect(screen.queryByText('Sign In From Your AI App')).toBeNull()
+  expect(screen.queryByText('Use A Connection Key Instead')).toBeNull()
 })

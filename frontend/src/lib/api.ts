@@ -108,7 +108,6 @@ const post = <T>(path: string, body?: unknown, timeoutMs?: number) =>
   request<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) }, timeoutMs)
 
 export interface Health {
-  mcpSignIn: boolean
   ok: boolean
   db: boolean
   jev: boolean
