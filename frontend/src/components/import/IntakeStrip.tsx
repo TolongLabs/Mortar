@@ -100,29 +100,33 @@ export function IntakeStrip() {
   }, [snapshot, cases])
 
   return (
-    <section aria-label="Intake Summary" className="grid grid-cols-1 gap-4 md:grid-cols-3">
+    <section aria-label="Intake Summary" className="grid grid-cols-3 gap-2 sm:grid-cols-1 sm:gap-4 md:grid-cols-3">
       {metrics.map((item) => (
         <Link
           key={item.label}
           to={item.to}
           className={cn(
             CARD,
-            'group flex min-w-0 flex-col justify-between gap-3 p-5 transition-colors hover:bg-v2-hover/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-v2-focus motion-reduce:transition-none'
+            'group flex min-w-0 flex-col justify-between gap-1 px-3 py-2.5 transition-colors hover:bg-v2-hover/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-v2-focus motion-reduce:transition-none sm:gap-3 sm:p-5'
           )}
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[13px] font-medium leading-[18px] text-v2-text-secondary">{item.label}</span>
-            <StatusPill tone={item.tone}>{item.pill}</StatusPill>
+          <div className="order-2 flex items-center justify-between gap-2 sm:order-1">
+            <span className="text-[12px] font-medium leading-4 text-v2-text-secondary sm:text-[13px] sm:leading-[18px]">
+              {item.label}
+            </span>
+            <span className="hidden shrink-0 sm:inline-flex">
+              <StatusPill tone={item.tone}>{item.pill}</StatusPill>
+            </span>
           </div>
-          <div className="flex items-baseline gap-2.5">
-            <span className="text-[30px] font-normal leading-[34px] tracking-[-0.04em] text-v2-text tabular-nums">
+          <div className="order-1 flex items-baseline gap-2.5 sm:order-2">
+            <span className="text-[24px] font-normal leading-7 tracking-[-0.04em] text-v2-text tabular-nums sm:text-[30px] sm:leading-[34px]">
               {item.count.toLocaleString()}
             </span>
-            <span className="text-[13px] leading-[18px] text-v2-text-muted tabular-nums">
+            <span className="hidden text-[13px] leading-[18px] text-v2-text-muted tabular-nums sm:inline">
               {formatRm(item.amountRm)}
             </span>
           </div>
-          <div className="flex items-center justify-between gap-2 text-[12px] leading-4 text-v2-text-muted">
+          <div className="order-3 hidden items-center justify-between gap-2 text-[12px] leading-4 text-v2-text-muted sm:flex">
             <span>{item.foot}</span>
             <span className="inline-flex items-center gap-0.5 font-medium text-v2-link group-hover:underline">
               View

@@ -57,14 +57,9 @@ export function mainProject(bookings: Booking[]): string {
   return best
 }
 
-const OPTIONAL_COLUMNS = [
-  ...(Object.keys(SHEET_FIELD_LABELS) as SheetField[])
-    .filter((field) => !REQUIRED_FIELDS.includes(field))
-    .map((field) => SHEET_FIELD_LABELS[field]),
-  'Financing',
-  'Bank Applied',
-  'Pre-Approval'
-]
+const OPTIONAL_COLUMNS = (Object.keys(SHEET_FIELD_LABELS) as SheetField[])
+  .filter((field) => !REQUIRED_FIELDS.includes(field))
+  .map((field) => SHEET_FIELD_LABELS[field])
 
 const IMPORT_CARD = cn(CARD, 'min-w-0 [&>*]:border-0 [&>*]:bg-transparent [&>*]:shadow-none')
 
