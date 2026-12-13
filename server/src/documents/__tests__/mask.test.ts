@@ -172,6 +172,66 @@ describe('maskForAi (AC-B7)', () => {
   })
 })
 
+describe('maskForAi single name words (#212)', () => {
+  test('masks a one-word mention of a known buyer name in Title Case and ALL CAPS', () => {
+    const known = [{ kind: 'name' as const, value: 'Sample Aminah binti Rahman' }]
+    const { masked } = maskForAi('Dear Rahman, please confirm. ATTN: RAHMAN.', known)
+    expect(masked).not.toMatch(/\brahman\b/i)
+    expect(masked).toMatch(/\[NAME_\d+\]/)
+    expect(masked).toContain('Dear ')
+    expect(masked).toContain('please confirm.')
+  })
+
+  test('masks two-letter name words in Title Case and ALL CAPS, and leaves single-letter initials', () => {
+    const known = [{ kind: 'name' as const, value: 'Sample K Li' }]
+    const { masked } = maskForAi('Dear Li, please see K and LI regarding the unit.', known)
+    expect(masked).not.toMatch(/\bLi\b/)
+    expect(masked).not.toMatch(/\bLI\b/)
+    expect(masked).toContain('please see K and')
+  })
+
+  test('masks whole words only and does not cut into longer words', () => {
+    const known = [{ kind: 'name' as const, value: 'Sample Tan Li' }]
+    const text = 'List of Standard Tank items and LISTING.'
+    expect(maskForAi(text, known).masked).toBe(text)
+  })
+
+  test('masks a name word that is also a common English word when capitalised, keeping lowercase', () => {
+    const known = [{ kind: 'name' as const, value: 'Sample Hope Long' }]
+    const { masked } = maskForAi('Dear Hope, we hope for a long reply. ATTN: LONG.', known)
+    expect(masked).not.toMatch(/\bHope\b/)
+    expect(masked).not.toMatch(/\bLONG\b/)
+    expect(masked).toContain('we hope for a long reply.')
+  })
+
+  test('never masks name connectors alone in any case', () => {
+    const known = [
+      { kind: 'name' as const, value: 'Sample bin Rahman' },
+      { kind: 'name' as const, value: 'Sample binti Aziz' },
+      { kind: 'name' as const, value: 'Sample a/l Muthu' },
+      { kind: 'name' as const, value: 'Sample a/p Devi' },
+      { kind: 'name' as const, value: 'Sample bte Karim' },
+      { kind: 'name' as const, value: 'Sample bt Karim' },
+      { kind: 'name' as const, value: 'Sample s/o Kumar' },
+      { kind: 'name' as const, value: 'Sample d/o Kumar' }
+    ]
+    const text = 'Recycle Bin, BINTI, A/L, a/l, A/P, a/p, Bte, BT, S/O, D/O.'
+    expect(maskForAi(text, known).masked).toBe(text)
+  })
+
+  test('never masks document vocabulary words alone in any case', () => {
+    const known = [{ kind: 'name' as const, value: 'Sample May Bank' }]
+    const text = 'Date: 15 May 2026. DATED IN MAY. Bank Officer at BANK.'
+    expect(maskForAi(text, known).masked).toBe(text)
+  })
+
+  test('leaves text unchanged when no known name appears', () => {
+    const known = [{ kind: 'name' as const, value: 'Sample Zulkifli' }]
+    const text = 'PAYSLIP\nMonth August\nDear Customer, please sign.'
+    expect(maskForAi(text, known).masked).toBe(text)
+  })
+})
+
 describe.skipIf(!TEST_DATABASE_URL)('the request that really leaves the server', () => {
   let env: Env
   beforeAll(async () => {
@@ -269,6 +329,20 @@ describe.skipIf(!TEST_DATABASE_URL)('the request that really leaves the server',
     expect(res!.status).toBe(201)
     expect(env.aiCalls).toHaveLength(0)
   })
+
+  test('a lone surname from a visible booking is masked before leaving the server', async () => {
+    await seedBooking(env, { n: 1, name: 'Sample Aminah binti Rahman' })
+    const res = await env.upload(
+      P.nurul,
+      'letter.docx',
+      makeDocx(['Kindly find attached', 'ATTN: RAHMAN', `NRIC ${icOf(1)}`]),
+      MIME.docx
+    )
+    expect(res.status).toBe(201)
+    expect(env.aiCalls).toHaveLength(1)
+    expect(env.aiCalls[0]!.body).not.toMatch(/rahman/i)
+    expect(env.aiCalls[0]!.body).toMatch(/\[NAME_\d+\]/)
+  })
 })
 
 const idOf = (n: number) => `B4TEST-${n}`
@@ -336,5 +410,22 @@ describe('askDocumentAi (AC-B7)', () => {
     for (const f of [r.docType, r.name, r.unit, r.bank, ...r.ics, ...r.dates, r.appointmentDate]) {
       if (f) expect(f.confidence).toBe('low')
     }
+  })
+
+  test('askDocumentAi receives masked text with single-word buyer name masked, not the original', async () => {
+    calls.length = 0
+    await askDocumentAi({
+      text: 'Kindly see attached letter for RAHMAN. IC 000000-00-4701',
+      known: [
+        { kind: 'name', value: 'Sample Aminah binti Rahman' },
+        { kind: 'ic', value: '000000-00-4701' }
+      ],
+      assistant: { apiKey: 'k', fetchImpl: answering(200, '{"docType":"letter_of_offer"}') }
+    })
+    expect(calls).toHaveLength(1)
+    expect(calls[0]!.body).not.toMatch(/rahman/i)
+    expect(calls[0]!.body).not.toContain('000000-00-4701')
+    expect(calls[0]!.body).toMatch(/\[NAME_\d+\]/)
+    expect(calls[0]!.body).toMatch(/\[IC_\d+\]/)
   })
 })
