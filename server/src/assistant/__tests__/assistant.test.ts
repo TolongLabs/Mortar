@@ -388,6 +388,10 @@ async function chipsFor(turns: Turn[], ip = '10.0.0.7') {
 }
 
 describe('find_bookings', () => {
+  test('matches the banker named on an application', async () => {
+    const result = await runTool('find_bookings', { text: 'Kelvin' }, manager, new FakeDb() as never)
+    expect(result).toContain('BK-9001')
+  })
   const manager = { id: 'manager', name: 'Robert Khoo', persona: 'manager' as const }
 
   test('filters stalled bookings strictly over 10 days and sorts by oldest update, then highest price', async () => {
