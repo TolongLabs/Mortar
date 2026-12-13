@@ -7,27 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogClose } from '@/components/ui/dialog'
-
-export function Copy({ text, label = 'Copy' }: { text: string; label?: string }) {
-  const [notice, announce] = useState('')
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(text)
-      announce('Copied')
-    } catch {
-      announce('Select the text and copy it by hand.')
-    }
-  }
-  return (
-    <div>
-      <Button variant="secondary" onClick={copy}>
-        {label}
-      </Button>{' '}
-      <span aria-live="polite">{notice}</span>
-    </div>
-  )
-}
+import { ACTIONS, CardShell, ConfirmDialog, Copy, Field, NOTE, Steps } from './parts'
 
 export function Connection({
   kind,
@@ -106,123 +86,123 @@ export function Connection({
       wait(false)
     }
   }
-  return (
+  const tone = off ? 'neutral' : warning ? 'warning' : 'positive'
+  const word = off ? 'Off' : warning ? 'Needs Attention' : 'On'
+  const body = manager && (
     <>
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-xl">{agent ? 'Connection Key' : 'Team Channel (Slack)'}</h3>
-        <StatusPill tone={off ? 'neutral' : warning ? 'warning' : 'positive'}>
-          {off ? 'Off' : warning ? 'Needs Attention' : 'On'}
-        </StatusPill>
-      </header>
-      <p>
-        {agent
-          ? 'Read only. It answers as the profile you chose and never changes anything.'
-          : 'Send a weekly summary to your team in Slack.'}
-      </p>
-      {manager && (
+      {locked && (
+        <p id={`${kind}-reason`} className={NOTE}>
+          Set by the server
+        </p>
+      )}
+      {hint && !secret && <p className={NOTE}>Ends in {hint}</p>}
+      {agent ? (
+        <Field>
+          <Label htmlFor="profile">Answers As</Label>
+          <Select value={profile} onValueChange={choose} disabled={locked || busy}>
+            <SelectTrigger id="profile" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent position="popper">
+              {DEMO_PROFILES.map((person) => (
+                <SelectItem key={person.id} value={person.id}>
+                  {person.name}
+                  {person.persona === 'manager' ? ' (Manager)' : ''}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+      ) : locked ? null : (
         <>
-          {locked && <p id={`${kind}-reason`}>Set by the server</p>}
-          {hint && !secret && <p>Ends in {hint}</p>}
-          {agent ? (
-            <>
-              <p>Connect an artificial intelligence app using Model Context Protocol (MCP).</p>
-              <Label htmlFor="profile">Answers As</Label>
-              <Select value={profile} onValueChange={choose} disabled={locked || busy}>
-                <SelectTrigger id="profile" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent position="popper">
-                  {DEMO_PROFILES.map((person) => (
-                    <SelectItem key={person.id} value={person.id}>
-                      {person.name}
-                      {person.persona === 'manager' ? ' (Manager)' : ''}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </>
-          ) : locked ? null : (
-            <>
-              <ol className="list-decimal pl-5">
-                <li>
-                  <a className="text-v2-link underline" href={SLACK_WEBHOOK_HELP_URL} target="_blank" rel="noreferrer">
-                    Open Slack’s Incoming Webhooks Page
-                  </a>{' '}
-                  to get a delivery address.
-                </li>
-                <li>Pick a channel for the summary.</li>
-                <li>Paste the address below and choose Save.</li>
-              </ol>
-              <Label htmlFor="slack">Slack Address</Label>
-              <Input
-                id="slack"
-                disabled={locked || busy}
-                value={address}
-                onChange={(event) => edit(event.target.value)}
-              />
-            </>
-          )}
-          <div className="flex flex-wrap gap-2">
-            {/* Settings keeps one Primary action per view (DESIGN.md Acceptance 6): card actions are Secondary. */}
-            <Button
-              ref={primary}
-              variant="secondary"
+          <Steps folded={!off}>
+            <li>
+              <a className="text-v2-link underline" href={SLACK_WEBHOOK_HELP_URL} target="_blank" rel="noreferrer">
+                Open Slack’s Incoming Webhooks Page
+              </a>{' '}
+              to get a delivery address.
+            </li>
+            <li>Pick a channel for the summary.</li>
+            <li>Paste the address below and choose Save.</li>
+          </Steps>
+          <Field>
+            <Label htmlFor="slack">Slack Address</Label>
+            <Input
+              id="slack"
               disabled={locked || busy}
-              aria-describedby={locked ? `${kind}-reason` : undefined}
-              onClick={() => (agent && !off ? ask('Replace Key') : void run('save'))}
-            >
-              {action}
-            </Button>
-            <Button variant="secondary" disabled={off || busy} onClick={() => run('test')}>
-              {agent ? 'Test Connection' : 'Send Test Message'}
-            </Button>
-            <Button
-              variant="destructive"
-              disabled={off || locked || busy}
-              aria-describedby={locked ? `${kind}-reason` : undefined}
-              onClick={() => ask('Turn Off')}
-            >
-              Turn Off
-            </Button>
-          </div>
-          <p role="status">{message}</p>
-          {secret && (
-            <>
-              <Label htmlFor="key">Connection Key</Label>
-              <p>Copy it now. It will not show again.</p>
-              <Input ref={field} id="key" readOnly value={secret} />
-              <Copy text={secret} />
-            </>
-          )}
-          {Setup && <Setup accessKey={secret} />}
-          <Dialog
-            open={!!confirm}
-            onOpenChange={(open) => {
-              if (!open) ask(null)
-            }}
-          >
-            <DialogContent>
-              <DialogTitle>{confirm}</DialogTitle>
-              <DialogDescription>
-                {confirm === 'Replace Key'
-                  ? 'The old key stops working at once.'
-                  : agent
-                    ? 'The agent will lose access.'
-                    : 'Weekly summaries will stop.'}
-              </DialogDescription>
-              <DialogClose asChild>
-                <Button variant="secondary">Cancel</Button>
-              </DialogClose>
-              <Button
-                variant={confirm === 'Turn Off' ? 'destructive' : 'primary'}
-                onClick={() => run(confirm === 'Replace Key' ? 'save' : 'off')}
-              >
-                {confirm}
-              </Button>
-            </DialogContent>
-          </Dialog>
+              value={address}
+              onChange={(event) => edit(event.target.value)}
+            />
+          </Field>
         </>
       )}
+      <div className={ACTIONS}>
+        {/* Settings keeps one Primary action per view (DESIGN.md Acceptance 6): card actions are Secondary. */}
+        <Button
+          ref={primary}
+          variant="secondary"
+          disabled={locked || busy}
+          aria-describedby={locked ? `${kind}-reason` : undefined}
+          onClick={() => (agent && !off ? ask('Replace Key') : void run('save'))}
+        >
+          {action}
+        </Button>
+        <Button variant="secondary" disabled={off || busy} onClick={() => run('test')}>
+          {agent ? 'Test Connection' : 'Send Test Message'}
+        </Button>
+        <Button
+          variant="destructive"
+          disabled={off || locked || busy}
+          aria-describedby={locked ? `${kind}-reason` : undefined}
+          onClick={() => ask('Turn Off')}
+        >
+          Turn Off
+        </Button>
+      </div>
+      <p role="status" className={`${NOTE} empty:-mt-4`}>
+        {message}
+      </p>
+      {secret && (
+        <Field>
+          <Label htmlFor="key">Connection Key</Label>
+          <p className={NOTE}>Copy it now. It will not show again.</p>
+          <Input ref={field} id="key" readOnly value={secret} className="font-v2-mono" />
+          <Copy text={secret} />
+        </Field>
+      )}
+      {Setup && <Setup accessKey={secret} />}
+      <ConfirmDialog
+        action={confirm}
+        destructive={confirm === 'Turn Off'}
+        onClose={() => ask(null)}
+        onConfirm={() => run(confirm === 'Replace Key' ? 'save' : 'off')}
+      >
+        {confirm === 'Replace Key'
+          ? 'The old key stops working at once.'
+          : agent
+            ? 'The agent will lose access.'
+            : 'Weekly summaries will stop.'}
+      </ConfirmDialog>
     </>
+  )
+  if (!agent)
+    return (
+      <CardShell
+        title="Team Channel (Slack)"
+        status={{ tone, word }}
+        about="Send a weekly summary to your team in Slack."
+      >
+        {body}
+      </CardShell>
+    )
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h4 className="text-[14px] font-medium leading-5">Connection Key</h4>
+        <StatusPill tone={tone}>{word}</StatusPill>
+      </div>
+      <p className={NOTE}>Read only. It answers as the profile you chose and never changes anything.</p>
+      {body}
+    </div>
   )
 }
