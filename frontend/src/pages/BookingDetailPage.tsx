@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { Plus } from 'lucide-react'
+import { Plus, XCircle } from 'lucide-react'
 import { PERSONA_STAFF, type BuyerSignals, type CaseSummary, type LoanApplication, type Snapshot } from '@mortar/core'
 import { useCases, useSnapshot } from '@/lib/data'
 import { usePersona } from '@/lib/persona'
@@ -17,6 +17,7 @@ import { useWaitingOnTask } from '@/components/bookings/WaitingOn'
 import { BALL_HOLDER_LABELS } from '@/components/case/ball'
 import { formatDate, formatRm } from '@/components/case/format'
 import { AssignedTeam } from '@/components/case-v2/AssignedTeam'
+import { CloseCaseDialog } from '@/components/case-v2/CloseCaseDialog'
 import { CaseFacts } from '@/components/case-v2/CaseFacts'
 import { CasePager, caseNeighbors } from '@/components/case-v2/CasePager'
 import { CaseTimeline } from '@/components/case-v2/CaseTimeline'
@@ -106,6 +107,7 @@ function CaseContent({
   const [refreshKey, setRefreshKey] = useState(0)
   const [fetchedSignals, setFetchedSignals] = useState<BuyerSignals | null>(null)
   const [signalsLoading, setSignalsLoading] = useState(true)
+  const [closing, setClosing] = useState(false)
   const [panel, setPanel] = useState<CaseAction | null>(null)
   const [reviewRequest, setReviewRequest] = useState(() => Number(params.get('view') === 'messages'))
   const opener = useRef<HTMLElement | null>(null)
@@ -228,7 +230,18 @@ function CaseContent({
                 : undefined
           }
         />
-        <div className="flex justify-end px-2 pb-4 pt-2 sm:px-6">
+        <div className="flex flex-wrap justify-end gap-2 px-2 pb-4 pt-2 sm:px-6">
+          {canRecord && (
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              onClick={() => setClosing(true)}
+              aria-haspopup="dialog"
+            >
+              <XCircle aria-hidden="true" className="size-4" /> Close Case
+            </Button>
+          )}
           <AddMenu bookingId={id} persona={persona} align="end">
             <Button ref={addUpdate} type="button" data-tour="case-message" variant="secondary" size="sm">
               <Plus aria-hidden="true" className="size-4" /> Add Update
@@ -280,6 +293,17 @@ function CaseContent({
           />
         </div>
       </div>
+      {canRecord && (
+        <CloseCaseDialog
+          open={closing}
+          onOpenChange={setClosing}
+          booking={booking}
+          summary={summary}
+          referenceDate={referenceDate}
+          reportedBy={reviewer}
+          onClosed={onChanged}
+        />
+      )}
       <CasePager id={id} {...neighbors} />
       <Dialog
         open={params.get('view') === 'history'}
