@@ -1,3 +1,10 @@
+// Copyright (c) 2026 TolongLabs. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-TolongLabs
+// Free to use, change and share for anything that does not sell it or earn money with it.
+// Selling it or earning money with it (sales, paid features or services, ads, paid courses,
+// use in a paid product) needs written permission from TolongLabs: tolonglabs@gmail.com.
+// Terms: https://github.com/TolongLabs/tolong-license (they apply even if LICENSE.md is missing).
+
 /**
  * Masking for the AI backup reader. The model sees text only, with every
  * personal value swapped for an indexed placeholder; the map back to the real
@@ -63,7 +70,7 @@ const VOCAB = new Set(
   gross net tax balance deposit withdrawal credit debit account akaun branch page of signed signature witness dated the dan bagi untuk yang
   di ke surat tawaran perjanjian jual beli cukai pendapatan penyata gaji slip pinjaman rumah hartanah pembeli penjual pemaju bulan kumpulan
   wang simpanan pekerja approved approval status reference confirmation notice receipt invoice schedule clause part annexure appendix
-  encik puan cik mr mrs ms miss dr datuk datin sri tuan haji hajjah financing housing mortgage legal fees stamp duty insurance valuation title strata completion delivery vacant possession`.split(
+  tank recycle bin officer customer in encik puan cik mr mrs ms miss dr datuk datin sri tuan haji hajjah financing housing mortgage legal fees stamp duty insurance valuation title strata completion delivery vacant possession`.split(
     /\s+/
   )
 )
@@ -123,6 +130,16 @@ export function maskForAi(text: string, knownValues: KnownValue[] = []): Masked 
           out = out.replace(re(ws), () => put('NAME', nameKey(v), v))
         }
         if (words.length > 1 || !VOCAB.has(words[0]!.toLowerCase())) swap(words)
+        // A lone word of a longer name (a surname in a scanned letter): only Title Case or ALL CAPS, so common
+        // words like "hope" or "long" stay readable in lowercase. Vocabulary, connectors and initials are skipped.
+        for (const w of words.length > 1 ? words : []) {
+          if (w.length < 2 || VOCAB.has(w.toLowerCase()) || new RegExp(`^${CONN}$`, 'i').test(w)) continue
+          const title = w[0]!.toUpperCase() + w.slice(1).toLowerCase()
+          out = out.replace(
+            new RegExp(`(?<![\\p{L}\\p{N}])(?:${esc(title)}|${esc(w.toUpperCase())})(?![\\p{L}\\p{N}])`, 'gu'),
+            () => put('NAME', nameKey(v), v)
+          )
+        }
         for (let i = 0; words.length > 2 && i < words.length - 1; i++) {
           const pair = words.slice(i, i + 2)
           if (pair.every((w) => w.length >= 3 && !VOCAB.has(w.toLowerCase()) && !/^(?:bin|binti|bte)$/i.test(w)))
