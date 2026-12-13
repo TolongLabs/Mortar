@@ -9,6 +9,12 @@ import {
 } from './index'
 import type { CaseEvent, Snapshot } from './types'
 
+const DESK_FOR_LABEL: Record<string, 'sales_admin' | 'loan_admin' | 'legal'> = {
+  'Sales Admin': 'sales_admin',
+  'Loan Admin': 'loan_admin',
+  'Legal Admin': 'legal'
+}
+
 function passedToEvent(
   id: string,
   bookingId: string,
@@ -32,6 +38,8 @@ function passedToEvent(
     source: 'staff',
     messageId: null,
     document: null,
+    // The desk travels in its own field; the note is display text only.
+    targetDesk: DESK_FOR_LABEL[toLabel],
     note: `${fromLabel} passed this to ${toLabel}: ${note}`
   }
 }
