@@ -726,6 +726,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
         const [existing] = await sql`select status,requested_by from assistant_actions where id=${id}`
         if (!existing) return { status: 'missing' }
         if (existing.requested_by !== actor) return { status: 'forbidden' }
+        if (existing.status === 'pending') return { status: 'forbidden' }
         return { status: existing.status === 'expired' ? 'expired' : 'used' }
       },
       async finish(id, ok, result) {

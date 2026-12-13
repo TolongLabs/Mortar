@@ -17,11 +17,22 @@ export function post(fetchImpl: SlackFetch, url: string, body: object, token?: s
 export function scrub(answer: string) {
   return answer
     .replace(/\[([^\]]+)\]\(\/bookings\/[^)]*\)/g, '$1')
-    .replace(/\b\d{6}[\s-]?\d{2}[\s-]?\d{4}\b/g, '[IC hidden]')
-    .replace(/(?:\+?60|\b0)[\s-]?\d{1,2}[\s-]?\d{3,4}[\s-]?\d{4}\b/g, '[phone hidden]')
+    .replace(/(?<![0-9])\d{6}[\s-]?\d{2}[\s-]?\d{4}(?![0-9])/g, '[IC hidden]')
+    .replace(/(?<![0-9])\(?(?:\+?60|0)[\s().-]*\(?\d{1,2}\)?[\s().-]*\d{3,4}[\s().-]*\d{4}(?![0-9])/g, '[phone hidden]')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
+}
+
+const cardTails = new Map<string, Promise<void>>()
+const cardBlocks = new Map<string, unknown[]>()
+
+function ephemeral(text: string) {
+  return { response_type: 'ephemeral', replace_original: false, text: scrub(text) }
+}
+
+function cloneBlocks(blocks: unknown[]) {
+  return JSON.parse(JSON.stringify(blocks)) as unknown[]
 }
 
 function section(text: string) {
@@ -81,45 +92,73 @@ export function interact(
     !url.startsWith('https://hooks.slack.com/')
   )
     return error(400, 'Invalid Slack action.')
-  async function decide() {
-    const owner = await links?.requester(click.value)
-    if (!owner || !actions || !links) return { text: 'Action not found.', replace_original: true }
+  const channelId = typeof payload?.channel?.id === 'string' ? payload.channel.id : ''
+  const messageTs = typeof payload?.message?.ts === 'string' ? payload.message.ts : ''
+  const cardKey = `${team}:${channelId}:${messageTs || url}`
+  async function decide(): Promise<Record<string, unknown>> {
+    let owner: Awaited<ReturnType<NonNullable<Database['slackLinks']>['requester']>>
+    try {
+      owner = await links?.requester(click.value)
+    } catch {
+      return ephemeral('Could not run this action.')
+    }
+    if (!owner || !actions || !links) return ephemeral('Action not found.')
     const actor = profileFor(owner.requestedBy)
     const conversation = `${team}:${member}`
-    if (!actor || owner.conversation !== conversation || (await links.list())[member] !== actor.id)
-      return {
-        response_type: 'ephemeral',
-        replace_original: false,
-        text: scrub(`Only ${actor?.name ?? 'the requester'} can approve this.`)
-      }
+    let linked: string | undefined
+    try {
+      linked = (await links.list())[member]
+    } catch {
+      return ephemeral('Could not run this action.')
+    }
+    if (!actor || owner.conversation !== conversation || linked !== actor.id)
+      return ephemeral(`Only ${actor?.name ?? 'the requester'} can approve this.`)
     const approve = click.action_id === 'approve'
     const response = await (approve ? actions.approve : actions.cancel)(click.value, actor, conversation)
     const failure = response.ok ? null : ((await response.json()) as { error: string; code?: string })
     const result = failure?.error ?? (approve ? `Done, approved by ${actor.name}` : 'Cancelled.')
     const text = scrub(result)
-    if (failure?.code === 'already_decided') return { response_type: 'ephemeral', replace_original: false, text }
-    if (Array.isArray(blocks) && blocks.filter((b) => b.type === 'actions').length > 1) {
-      const index = blocks.findIndex(
-        (b) => b.type === 'actions' && b.elements?.some((el: { value: string }) => el.value === click.value)
+    if (failure?.code === 'already_decided') return ephemeral(result)
+    const stored = cardBlocks.get(cardKey)
+    const source = stored ?? (Array.isArray(blocks) ? blocks : [])
+    const multi = source.filter((b: { type?: string }) => b.type === 'actions').length > 1 || stored !== undefined
+    if (source.length && multi) {
+      const rendered = cloneBlocks(source) as Array<{
+        type?: string
+        elements?: Array<{ value: string }>
+        text?: { type?: string; text?: string }
+      }>
+      const index = rendered.findIndex(
+        (b) => b.type === 'actions' && b.elements?.some((el) => el.value === click.value)
       )
       if (index > 0) {
-        blocks.splice(index - 1, 2, section(result))
-        for (const block of blocks) {
-          if (block.type === 'section' && block.text?.type === 'mrkdwn') {
+        rendered.splice(index - 1, 2, section(result))
+        for (const block of rendered) {
+          if (block.type === 'section' && block.text?.type === 'mrkdwn' && typeof block.text.text === 'string') {
             block.text.text = scrub(block.text.text.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'))
           }
         }
-        return { replace_original: true, text, blocks }
+        return { replace_original: true, text, blocks: rendered }
       }
     }
     return { replace_original: true, text }
   }
-  void decide()
-    .catch(() => ({ replace_original: true, text: 'Could not run this action.' }))
-    .then(async (message) => {
-      const result = await post(fetchImpl, url, message)
-      if (!result.ok) throw new Error('delivery')
-    })
+  const prior = cardTails.get(cardKey) ?? Promise.resolve()
+  const run = prior.then(async () => {
+    const message: Record<string, unknown> = await decide().catch(() => ephemeral('Could not run this action.'))
+    const result = await post(fetchImpl, url, message)
+    if (!result.ok) throw new Error('delivery')
+    if (Array.isArray(message.blocks)) {
+      if (message.blocks.some((b: { type?: string }) => b.type === 'actions'))
+        cardBlocks.set(cardKey, cloneBlocks(message.blocks))
+      else cardBlocks.delete(cardKey)
+    }
+  })
+  const tail: Promise<void> = run
     .catch(() => console.error('slack: interaction delivery failed'))
+    .then(() => {
+      if (cardTails.get(cardKey) === tail) cardTails.delete(cardKey)
+    })
+  cardTails.set(cardKey, tail)
   return json({})
 }

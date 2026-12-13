@@ -5,6 +5,7 @@ import { createApp, type AppOptions } from '../app'
 import type { ActionRecord } from '../../db'
 import { createAssistant } from '../assistant'
 import { MAX_QUESTION_CHARS } from '../assistant/guardrails'
+import { actionMessage, scrub } from '../slack-interactions'
 
 const signingSecret = 'a'.repeat(32)
 const botToken = 'xoxb-test-bot-token-ab12'
@@ -198,11 +199,25 @@ test('acknowledges before an answer, answers as Mortar across all bookings and p
   expect(slackFetch).not.toHaveBeenCalled()
   finish({
     answer:
-      '000000-00-1234 +60 00-000 1234 [BK-0001](/bookings/BK-0001) 012-345 6789 0123456789 000000001234 000000 00 1234 <!channel>'
+      '000000-00-1234 +60 00-000 1234 [BK-0001](/bookings/BK-0001) 012-345 6789 0123456789 000000001234 000000 00 1234 IC_000000-00-9001 +60 (00) 000 9001 00.000.0000 <!channel>'
   })
   await Bun.sleep(0)
   expect(slackFetch).toHaveBeenCalledTimes(1)
   const { url, init, body } = post()
+  const payload = JSON.stringify(body)
+  for (const contact of [
+    '000000-00-1234',
+    '+60 00-000 1234',
+    '012-345 6789',
+    '0123456789',
+    '000000001234',
+    '000000 00 1234',
+    'IC_000000-00-9001',
+    '000000-00-9001',
+    '+60 (00) 000 9001',
+    '00.000.0000'
+  ])
+    expect(payload).not.toContain(contact)
   expect(url).toBe('https://slack.com/api/chat.postMessage')
   expect(init.method).toBe('POST')
   expect(init.signal).toBeInstanceOf(AbortSignal)
@@ -211,8 +226,36 @@ test('acknowledges before an answer, answers as Mortar across all bookings and p
   expect(body).toEqual({
     channel: 'C1',
     thread_ts: '10.01',
-    text: `[IC hidden] [phone hidden] BK-0001 [phone hidden] [phone hidden] [IC hidden] [IC hidden] &lt;!channel&gt;\n${FOOTER}`
+    text: `[IC hidden] [phone hidden] BK-0001 [phone hidden] [phone hidden] [IC hidden] [IC hidden] IC_[IC hidden] [phone hidden] [phone hidden] &lt;!channel&gt;\n${FOOTER}`
   })
+})
+
+test('scrub hides ICs after letters or underscores and phones with brackets or dots in the whole outgoing payload', () => {
+  const contacts = [
+    '000000-00-9001',
+    'IC_000000-00-9001',
+    'buyer000000-00-9001',
+    '+60 (00) 000 9001',
+    '+60(00)000.9001',
+    '00.000.0000',
+    '(00) 000.9001',
+    '012.345.6789'
+  ]
+  expect(scrub(contacts.join(' '))).toBe(
+    '[IC hidden] IC_[IC hidden] buyer[IC hidden] [phone hidden] [phone hidden] [phone hidden] [phone hidden] [phone hidden]'
+  )
+  const payload = actionMessage(`Call ${contacts.join(' ')}`, [
+    {
+      id: 'a',
+      bookingId: 'BK-0001',
+      summary: `Ring ${contacts.join(' ')}`,
+      expiresAt: new Date().toISOString()
+    }
+  ])
+  const serialized = JSON.stringify(payload)
+  for (const contact of contacts) expect(serialized).not.toContain(contact)
+  expect(serialized).toContain('[IC hidden]')
+  expect(serialized).toContain('[phone hidden]')
 })
 
 test('starts a new mention thread but never threads a DM, and caps the stripped question', async () => {
@@ -346,13 +389,22 @@ test('a replayed signed command is answered once', async () => {
   expect(answerAs).toHaveBeenCalledTimes(2)
 })
 
-function interaction(member: string, value: string, action_id = 'approve', timestamp = NOW) {
+function interaction(
+  member: string,
+  value: string,
+  action_id = 'approve',
+  timestamp = NOW,
+  blocks?: unknown[],
+  messageTs = '1700000000.000001'
+) {
   const payload = JSON.stringify({
     type: 'block_actions',
     user: { id: member },
     team: { id: 'T1' },
+    channel: { id: 'C1' },
     response_url: HOOK,
-    actions: [{ action_id, value }]
+    actions: [{ action_id, value }],
+    ...(blocks ? { message: { ts: messageTs, blocks } } : {})
   })
   const req = signed(new URLSearchParams({ payload }).toString(), String(timestamp), true)
   return new Request(EVENTS.replace('events', 'interactions'), req)
@@ -384,7 +436,7 @@ test('linked Slack proposals use the requester scope and only their still-linked
   }
   const args = {
     bookingId: booking.id,
-    title: 'Call 012-345-6789 <!channel>',
+    title: 'Call +60 00-000 9001 <!channel>',
     ownerName: profile.name,
     ownerRole: 'sales_admin',
     dueOn: '2026-09-21',
@@ -421,7 +473,7 @@ test('linked Slack proposals use the requester scope and only their still-linked
   }))
   const model = mock(async () =>
     Response.json({
-      candidates: [{ content: { parts: calls.length ? calls.splice(0) : [{ text: 'Approve 990101-01-1234?' }] } }]
+      candidates: [{ content: { parts: calls.length ? calls.splice(0) : [{ text: 'Approve 000000-00-9001?' }] } }]
     })
   )
   const { event, deliver, post, slackFetch } = fixture({
@@ -435,6 +487,8 @@ test('linked Slack proposals use the requester scope and only their still-linked
   expect(blocks).toHaveLength(4)
   expect(blocks[0].text.text).toContain('[IC hidden]')
   expect(blocks[1].text.text).toContain('[phone hidden] &lt;!channel&gt;')
+  expect(JSON.stringify(post().body)).not.toContain('000000-00-9001')
+  expect(JSON.stringify(post().body)).not.toContain('+60 00-000 9001')
   const [id] = rows.keys()
   expect(rows.get(id!)).toMatchObject({
     requestedBy: profile.id,
@@ -495,4 +549,138 @@ test('slash proposals stay ephemeral and Cancel closes the action without dispat
   expect(decide).toHaveBeenCalledWith('a', profile.id, 'cancelled', expect.any(Date), expect.any(Date), 'T1:U1')
   expect(finish).not.toHaveBeenCalled()
   expect(post(1).body).toEqual({ replace_original: true, text: 'Cancelled.' })
+})
+
+test('concurrent clicks on two buttons of one card keep both results and restore no buttons', async () => {
+  const booking = { ...STORIES[0]!.booking, salesOwner: profile.name }
+  const snapshot = {
+    meta: { referenceDate: '2026-09-18' },
+    bookings: [booking],
+    applications: [],
+    events: [],
+    tasks: [],
+    messages: [],
+    playbooks: [],
+    extractions: [],
+    signals: [],
+    nextActions: []
+  }
+  const args = {
+    bookingId: booking.id,
+    title: 'Call buyer',
+    ownerName: profile.name,
+    ownerRole: 'sales_admin',
+    dueOn: '2026-09-21',
+    action: 'call_buyer'
+  }
+  const rows = new Map(
+    ['a', 'b'].map((id) => [
+      id,
+      {
+        id,
+        kind: 'propose_add_task',
+        args,
+        bookingId: booking.id,
+        requestedBy: profile.id,
+        channel: 'slack',
+        conversation: 'T1:U1',
+        createdAt: new Date()
+      }
+    ])
+  )
+  const used = new Set<string>()
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => (release = resolve))
+  const decide = mock(
+    async (id: string, actor: string, decision: string, _now: Date, _cutoff: Date, conversation: string) => {
+      if (id === 'a') await gate
+      const row = rows.get(id)!
+      if (row.requestedBy !== actor || row.conversation !== conversation) return { status: 'forbidden' }
+      if (used.has(id)) return { status: 'used' }
+      used.add(id)
+      return { ...row, status: decision }
+    }
+  )
+  const insertTask = mock(async (task: object) => task)
+  const db = {
+    snapshot: async () => snapshot,
+    caseData: async () => snapshot,
+    getBooking: async () => booking,
+    insertTask,
+    slackLinks: {
+      list: async () => ({ U1: profile.id }),
+      requester: async (id: string) => rows.get(id)
+    },
+    actions: { expire: async () => undefined, insert: async () => undefined, decide, finish: async () => undefined }
+  } as unknown as AppOptions['db']
+  const { deliver, post, slackFetch } = fixture({ db })
+  const sectionBlock = (text: string) => ({ type: 'section', text: { type: 'mrkdwn', text } })
+  const buttons = (value: string) => ({
+    type: 'actions',
+    elements: [
+      { type: 'button', action_id: 'approve', value, text: { type: 'plain_text', text: 'Approve' } },
+      { type: 'button', action_id: 'cancel', value, text: { type: 'plain_text', text: 'Cancel' } }
+    ]
+  })
+  const card = [
+    sectionBlock('Answer'),
+    sectionBlock('Mortar wants to: First'),
+    buttons('a'),
+    sectionBlock('Mortar wants to: Second'),
+    buttons('b'),
+    sectionBlock('Footer')
+  ]
+  const responses = await Promise.all([
+    deliver(interaction('U1', 'a', 'approve', NOW, card, '1700000000.000010')),
+    deliver(interaction('U1', 'b', 'cancel', NOW, card, '1700000000.000010'))
+  ])
+  expect(responses.map((r) => r.status)).toEqual([200, 200])
+  await Bun.sleep(0)
+  expect(slackFetch).not.toHaveBeenCalled()
+  expect(decide).toHaveBeenCalledTimes(1)
+  release()
+  for (let attempt = 0; attempt < 20 && slackFetch.mock.calls.length < 2; attempt++) await Bun.sleep(0)
+  expect(slackFetch).toHaveBeenCalledTimes(2)
+  expect(insertTask).toHaveBeenCalledTimes(1)
+  const first = post(0).body
+  const second = post(1).body
+  expect(JSON.stringify(first.blocks)).toContain('Done, approved by ' + profile.name)
+  expect(JSON.stringify(first.blocks)).toContain('"value":"b"')
+  expect(JSON.stringify(first.blocks)).not.toContain('"value":"a"')
+  const finalText = JSON.stringify(second.blocks)
+  expect(finalText).toContain('Done, approved by ' + profile.name)
+  expect(finalText).toContain('Cancelled.')
+  expect(second.blocks.filter((b: { type: string }) => b.type === 'actions')).toEqual([])
+  expect(second.text).toBe('Cancelled.')
+})
+
+test('a failed requester lookup answers ephemerally and never replaces the shared card', async () => {
+  const decide = mock(async () => ({ status: 'approved', kind: 'propose_add_task', args: {} }))
+  const db = {
+    slackLinks: {
+      list: async () => ({ U1: profile.id }),
+      requester: mock(async () => {
+        throw new Error('lookup failed SECRET')
+      })
+    },
+    actions: { expire: async () => undefined, insert: async () => undefined, decide, finish: async () => undefined }
+  } as unknown as AppOptions['db']
+  const { deliver, post } = fixture({ db })
+  const sectionBlock = (text: string) => ({ type: 'section', text: { type: 'mrkdwn', text } })
+  const buttons = (value: string) => ({
+    type: 'actions',
+    elements: [{ type: 'button', action_id: 'approve', value, text: { type: 'plain_text', text: 'Approve' } }]
+  })
+  const card = [sectionBlock('Answer'), sectionBlock('Mortar wants to: First'), buttons('a'), buttons('b')]
+  await deliver(interaction('U1', 'a', 'approve', NOW, card, '1700000000.000011'))
+  await Bun.sleep(0)
+  await Bun.sleep(0)
+  expect(post(0).body).toEqual({
+    response_type: 'ephemeral',
+    replace_original: false,
+    text: 'Could not run this action.'
+  })
+  expect(decide).not.toHaveBeenCalled()
+  expect(JSON.stringify(post(0).body)).not.toContain('SECRET')
+  expect(JSON.stringify(post(0).body)).not.toContain('blocks')
 })
