@@ -173,12 +173,18 @@ export interface Database extends DocumentStore {
       actor: string,
       decision: 'approved' | 'cancelled',
       now: Date,
-      cutoff: Date
+      cutoff: Date,
+      slackConversation?: string
     ): Promise<
       | { status: 'approved' | 'cancelled' | 'expired'; kind: ActionRecord['kind']; args: ActionRecord['args'] }
       | { status: 'missing' | 'forbidden' | 'used' | 'expired' }
     >
     finish(id: string, ok: boolean, result: string): Promise<void>
+  }
+  slackLinks?: {
+    list(): Promise<Record<string, string>>
+    set(member: string, profile: string | null): Promise<void>
+    requester(id: string): Promise<{ conversation: string; requestedBy: string } | undefined>
   }
   connections?: ConnectionStore
   renovation?: RenovationStore
@@ -705,11 +711,17 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
         await sql`insert into assistant_actions (id,kind,args,booking_id,requested_by,channel,conversation,created_at)
           values (${id},${kind},${JSON.stringify(args)}::text::jsonb,${bookingId},${requestedBy},${channel},${conversation},${createdAt})`
       },
-      async decide(id, actor, decision, now, cutoff) {
+      async decide(id, actor, decision, now, cutoff, slackConversation) {
         const [row] = await sql`update assistant_actions set
           status=case when created_at <= ${cutoff} then 'expired' else ${decision} end,
           decided_at=${now}, decided_by=case when created_at <= ${cutoff} then null else ${actor} end
-          where id=${id} and requested_by=${actor} and status='pending' returning status,kind,args`
+          where id=${id} and requested_by=${actor} and status='pending'
+            and ${
+              slackConversation
+                ? sql`channel='slack' and conversation=${slackConversation}
+              and exists(select 1 from slack_links where member_id=split_part(conversation,':',2) and profile_id=${actor})`
+                : sql`channel='web'`
+            } returning status,kind,args`
         if (row) return { status: row.status, kind: row.kind, args: jsonb<Record<string, string>>(row.args) }
         const [existing] = await sql`select status,requested_by from assistant_actions where id=${id}`
         if (!existing) return { status: 'missing' }
@@ -721,6 +733,25 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
       }
     },
     ...documentMethods(sql, { eventRow, rowToEvent, caseData }),
+    slackLinks: {
+      async list() {
+        const rows = await sql`select member_id,profile_id from slack_links order by member_id`
+        return Object.fromEntries(
+          rows.map((row: { member_id: string; profile_id: string }) => [row.member_id, row.profile_id])
+        )
+      },
+      async set(member, profile) {
+        if (profile === null) await sql`delete from slack_links where member_id=${member}`
+        else
+          await sql`insert into slack_links(member_id,profile_id) values (${member},${profile})
+          on conflict(member_id) do update set profile_id=excluded.profile_id`
+      },
+      async requester(id) {
+        const [row] =
+          await sql`select conversation,requested_by from assistant_actions where channel='slack' and id=${id}`
+        return row && { conversation: row.conversation, requestedBy: row.requested_by }
+      }
+    },
     connections: createConnectionStore(sql),
     async ping() {
       await sql`select 1`

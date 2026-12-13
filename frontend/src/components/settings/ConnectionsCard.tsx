@@ -320,6 +320,8 @@ function SlackConnection({
   }
   const locked = slack.source === 'env'
   const off = !locked && slack.status === 'off'
+  const [member, setMember] = useState('')
+  const [person, selectPerson] = useState('')
   const manifest = slackManifest(slack.requestUrl)
   const [signingSecret, setSigningSecret] = useState('')
   const [botToken, setBotToken] = useState('')
@@ -331,7 +333,7 @@ function SlackConnection({
   const primary = useRef<HTMLButtonElement>(null)
   const secretField = useRef<HTMLInputElement>(null)
   const tokenField = useRef<HTMLInputElement>(null)
-  async function run(task: 'save' | 'test' | 'off') {
+  async function run(task: 'save' | 'test' | 'off' | 'link' | 'unlink', id = member.trim()) {
     const badSecret = task === 'save' && !SLACK_SIGNING_SECRET_PATTERN.test(signingSecret.trim())
     const badToken = task === 'save' && !SLACK_BOT_TOKEN_PATTERN.test(botToken.trim())
     setSecretError(badSecret)
@@ -344,7 +346,12 @@ function SlackConnection({
     wait(true)
     report('Working...')
     try {
-      if (task === 'test') {
+      if (task === 'link' || task === 'unlink') {
+        set({ ...data, links: await connections.linkSlack(id, task === 'link' ? person : null) })
+        setMember('')
+        selectPerson('')
+        report(task === 'link' ? 'Member linked.' : 'Member unlinked.')
+      } else if (task === 'test') {
         const result = await connections.testSlack()
         report(result.ok ? `Working. Connected to ${result.team} as ${result.bot}.` : result.message)
       } else if (task === 'off') {
@@ -379,10 +386,52 @@ function SlackConnection({
         <h3 className="text-xl">Slack Assistant</h3>
         <StatusPill tone={off ? 'neutral' : 'positive'}>{off ? 'Off' : 'On'}</StatusPill>
       </header>
-      <p>Mortar answers from every booking. It reads only; IC and phone numbers are hidden.</p>
+      <p>
+        Mortar answers from every booking. It hides IC and phone numbers. Only the linked person who asked can approve a
+        change.
+      </p>
       {manager && (
         <>
           {locked && <p id="slack-reason">Set by the server</p>}
+          {!off && (
+            <div className="space-y-2">
+              <Label htmlFor="slack-member">Slack Member ID</Label>
+              <Input
+                id="slack-member"
+                value={member}
+                onChange={(event) => setMember(event.target.value)}
+                placeholder="U..."
+                disabled={busy}
+              />
+              <Label htmlFor="slack-person">Mortar Profile</Label>
+              <Select value={person} onValueChange={selectPerson} disabled={busy}>
+                <SelectTrigger id="slack-person" className="w-full">
+                  <SelectValue placeholder="Choose a profile" />
+                </SelectTrigger>
+                <SelectContent position="popper">
+                  {DEMO_PROFILES.map((profile) => (
+                    <SelectItem key={profile.id} value={profile.id}>
+                      {profile.name}
+                      {profile.persona === 'manager' ? ' (Manager)' : ''}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button disabled={busy || !person || !member.trim()} onClick={() => void run('link')}>
+                Link Member
+              </Button>
+              {Object.entries(data.links ?? {}).map(([id, linked]) => (
+                <div className="flex flex-wrap items-center justify-between gap-2" key={id}>
+                  <span>
+                    {id} · {DEMO_PROFILES.find((profile) => profile.id === linked)?.name}
+                  </span>
+                  <Button variant="outline" disabled={busy} onClick={() => void run('unlink', id)}>
+                    Unlink
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
           {slack.tokenHint && <p>Ends in {slack.tokenHint}</p>}
           {!locked && (
             <>
