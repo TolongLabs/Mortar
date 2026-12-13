@@ -11,8 +11,7 @@ const MCP = `${CONNECTIONS}/mcp`
 const SLACK = `${CONNECTIONS}/slack`
 const SLACK_INPUT = {
   signingSecret: 'a'.repeat(32),
-  botToken: 'xoxb-test-bot-token-ab12',
-  profileId: 'legal-admin'
+  botToken: 'xoxb-test-bot-token-ab12'
 }
 const SUMMARY = '/api/admin/summary/send'
 const WEBHOOK = 'https://hooks.slack.com/services/T000/B000/private-channel-ab12'
@@ -240,7 +239,7 @@ test('environment connections win over stored rows and reject changes while allo
   const channelFetch = mock<NonNullable<AppOptions['channelFetch']>>(async () => new Response(null, { status: 204 }))
   const { app, connections, get } = fixture({
     mcp: { token, profile: profileFor('legal-admin')! },
-    slack: { ...SLACK_INPUT, profile: profileFor('manager')! },
+    slack: SLACK_INPUT,
     channelWebhookUrl: envWebhook,
     channelFetch,
     slackFetch: async () => Response.json({ ok: true, team: 'Test Team', user: 'mortar' })
@@ -258,7 +257,7 @@ test('environment connections win over stored rows and reject changes while allo
   expect(await (await call('GET', CONNECTIONS)).json()).toEqual({
     channel: { ...OFF_CHANNEL, status: 'on', source: 'env' },
     mcp: { ...OFF_MCP, status: 'on', source: 'env', profileId: 'legal-admin' },
-    slack: { ...OFF_SLACK, status: 'on', source: 'env', profileId: 'manager' }
+    slack: { ...OFF_SLACK, status: 'on', source: 'env' }
   })
   for (const [method, path] of [
     ['POST', MCP],
@@ -422,7 +421,7 @@ test('ordinary reads share a five-second connection cache and writes refresh it 
   expect(get).toHaveBeenCalledTimes(7)
 })
 
-test('Slack validates both credentials and the selected profile before saving', async () => {
+test('Slack validates both credentials before saving', async () => {
   const { app, rows } = fixture()
   const cookie = await session(app)
   for (const [field, values, message] of [
@@ -435,8 +434,7 @@ test('Slack validates both credentials and the selected profile before saving', 
       'signingSecret',
       ['a'.repeat(31), 'a'.repeat(33), 'A'.repeat(32), 'g'.repeat(32)],
       'Paste the signing secret from Basic Information'
-    ],
-    ['profileId', ['nobody', null], 'Pick a profile']
+    ]
   ] as const) {
     for (const value of values) {
       const response = await request(app, 'PUT', SLACK, cookie, { ...SLACK_INPUT, [field]: value })
@@ -447,8 +445,42 @@ test('Slack validates both credentials and the selected profile before saving', 
   expect(rows.has('slack')).toBe(false)
 })
 
+test('Slack ignores legacy profile IDs for status and signed mentions', async () => {
+  for (const profileId of ['legal-admin', 'nobody', null]) {
+    const slackAnswerAs = mock<NonNullable<AppOptions['slackAnswerAs']>>(async () => ({ answer: 'Test answer' }))
+    const { app, connections, now } = fixture({ slackAnswerAs, slackFetch: async () => Response.json({ ok: true }) })
+    await connections.put('slack', {
+      secret: JSON.stringify(SLACK_INPUT),
+      hint: 'ab12',
+      profileId,
+      updatedBy: 'manager'
+    })
+    const status = await request(app, 'GET', CONNECTIONS, await session(app))
+    expect(await status.json()).toMatchObject({ slack: { status: 'on', profileId: null } })
+    const body = JSON.stringify({
+      type: 'event_callback',
+      team_id: 'T1',
+      event_id: 'Ev1',
+      event: { type: 'app_mention', user: 'U1', text: 'Which bookings?', channel: 'C1', ts: '12.34' }
+    })
+    const timestamp = String(now().getTime() / 1000)
+    const signature = createHmac('sha256', SLACK_INPUT.signingSecret).update(`v0:${timestamp}:${body}`).digest('hex')
+    const response = await app.fetch(
+      new Request(OFF_SLACK.requestUrl, {
+        method: 'POST',
+        body,
+        headers: { 'x-slack-request-timestamp': timestamp, 'x-slack-signature': `v0=${signature}` }
+      })
+    )
+    expect(response?.status).toBe(200)
+    expect(slackAnswerAs.mock.calls).toEqual([
+      [{ ...profileFor('manager')!, name: 'Mortar' }, 'Which bookings?', 'slack:T1']
+    ])
+  }
+})
+
 test('Manager can connect, test and disconnect Slack without disclosing either credential', async () => {
-  const { botToken, signingSecret, profileId } = SLACK_INPUT
+  const { botToken, signingSecret } = SLACK_INPUT
   const log = spyOn(console, 'log').mockImplementation(() => undefined)
   const err = spyOn(console, 'error').mockImplementation(() => undefined)
   try {
@@ -473,7 +505,6 @@ test('Manager can connect, test and disconnect Slack without disclosing either c
       ...OFF_SLACK,
       status: 'on',
       source: 'settings',
-      profileId,
       tokenHint: '...ab12',
       updatedAt: now().toISOString()
     }
@@ -481,7 +512,7 @@ test('Manager can connect, test and disconnect Slack without disclosing either c
     expect(rows.get('slack')).toEqual({
       secret: JSON.stringify({ signingSecret, botToken }),
       hint: 'ab12',
-      profileId,
+      profileId: null,
       updatedBy: 'manager',
       updatedAt: status.updatedAt
     })

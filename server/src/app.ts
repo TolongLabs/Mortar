@@ -481,10 +481,9 @@ function createConnections(options: AppOptions, now: () => Date) {
   const resolveSlack = async (): Promise<SlackOptions | null> => {
     if (slackFromEnv) return options.slack ?? null
     const row = await stored('slack')
-    const profile = row?.profileId ? profileFor(row.profileId) : null
-    if (!row || !profile) return null
+    if (!row) return null
     const { signingSecret, botToken } = JSON.parse(row.secret)
-    return { signingSecret, botToken, profile }
+    return { signingSecret, botToken }
   }
 
   function slackStatus(row: ConnectionRow | null, req: Request) {
@@ -493,7 +492,7 @@ function createConnections(options: AppOptions, now: () => Date) {
     return {
       status: options.slack || row ? 'on' : 'off',
       source: slackFromEnv ? 'env' : row ? 'settings' : null,
-      profileId: options.slack?.profile.id ?? row?.profileId ?? null,
+      profileId: null,
       tokenHint: row ? `...${row.hint}` : null,
       updatedAt: row?.updatedAt ?? null,
       requestUrl: `${scheme}//${url.host}/api/slack/events`
@@ -650,16 +649,15 @@ function createConnections(options: AppOptions, now: () => Date) {
       'PUT',
       '/api/connections/slack',
       change('slack', async ({ req, profile }, db) => {
-        const { botToken, signingSecret, profileId } = (await body(req)) ?? {}
+        const { botToken, signingSecret } = (await body(req)) ?? {}
         if (!isString(botToken) || !/^xoxb-[A-Za-z0-9-]{10,200}$/.test(botToken))
           return error(400, 'Paste the bot token that starts with xoxb-')
         if (!isString(signingSecret) || !/^[a-f0-9]{32}$/.test(signingSecret))
           return error(400, 'Paste the signing secret from Basic Information')
-        if (!isString(profileId) || !profileFor(profileId)) return error(400, 'Pick a profile')
         const { row, action } = await db.put('slack', {
           secret: JSON.stringify({ signingSecret, botToken }),
           hint: botToken.slice(-4),
-          profileId,
+          profileId: null,
           updatedBy: profile.id
         })
         changed('slack', action, profile.id)

@@ -9,12 +9,13 @@ const signingSecret = 'a'.repeat(32)
 const botToken = 'xoxb-test-bot-token-ab12'
 const profile = profileFor('sales-nurul-aina')!
 const slack = { signingSecret, botToken, profile }
+const mortar = { ...profileFor('manager')!, name: 'Mortar' }
 const NOW = 1_800_000_000
 const EVENTS = 'https://test/api/slack/events'
 const HOOK = 'https://hooks.slack.com/commands/test/response'
 const QUESTION = 'Which bookings are stalled?'
 const ANSWER = 'Test answer'
-const FOOTER = '_From Mortar data, answered as Nurul Aina. Nothing in Mortar was changed._'
+const FOOTER = '_From Mortar data. Nothing in Mortar was changed._'
 const UNAVAILABLE = 'Mortar could not answer right now. Try again in a minute.'
 const CHALLENGE = JSON.stringify({ type: 'url_verification', challenge: 'test challenge' })
 const output: string[] = []
@@ -181,7 +182,7 @@ test('ignores bot messages, subtypes, the app user and unrelated events', async 
   expect(slackFetch).not.toHaveBeenCalled()
 })
 
-test('acknowledges before an answer, uses the configured profile and posts scrubbed text in the mention thread', async () => {
+test('acknowledges before an answer, answers as Mortar across all bookings and posts scrubbed text in the mention thread', async () => {
   const { event, answerAs, slackFetch, post } = fixture()
   let finish!: (value: { answer: string }) => void
   answerAs.mockImplementationOnce(
@@ -191,7 +192,7 @@ test('acknowledges before an answer, uses the configured profile and posts scrub
       })
   )
   expect((await event('Ev1', { thread_ts: '10.01' })).status).toBe(200)
-  expect(answerAs.mock.calls).toEqual([[profile, QUESTION, 'slack:T1']])
+  expect(answerAs.mock.calls).toEqual([[mortar, QUESTION, 'slack:T1']])
   expect(slackFetch).not.toHaveBeenCalled()
   finish({
     answer:
@@ -225,7 +226,7 @@ test('starts a new mention thread but never threads a DM, and caps the stripped 
   })
   expect(response.status).toBe(200)
   await Bun.sleep(0)
-  expect(answerAs.mock.calls[1]).toEqual([profile, text, 'slack:T1'])
+  expect(answerAs.mock.calls[1]).toEqual([mortar, text, 'slack:T1'])
   expect(post().body).toEqual({ channel: 'C1', thread_ts: '12.34', text: `${ANSWER}\n${FOOTER}` })
   expect(post(1).body).toEqual({ channel: 'D1', text: `${ANSWER}\n${FOOTER}` })
 })
@@ -260,7 +261,7 @@ test('signed form commands acknowledge immediately and respond only to Slack, wi
   const response = await slash()
   expect(response.status).toBe(200)
   expect(await response.json()).toEqual(ack)
-  expect(answerAs.mock.calls).toEqual([[profile, QUESTION, 'slack:T2']])
+  expect(answerAs.mock.calls).toEqual([[mortar, QUESTION, 'slack:T2']])
   expect(slackFetch).not.toHaveBeenCalled()
   finish({ answer: ANSWER })
   await Bun.sleep(0)

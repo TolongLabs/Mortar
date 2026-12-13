@@ -29,11 +29,11 @@ Contents:
 
 The three connections sit on the Connections card in Settings. Only a Manager can change them. Every signed-in person can see their status.
 
-| Card                 | What it does                                                                                                                                            | What it never does                                  |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| Team Channel (Slack) | Posts the weekly summary to one Slack channel when a Manager chooses Send Weekly Summary on the Forecast page                                           | Read Slack, or answer a question in Slack           |
-| Slack Assistant      | Answers questions in Slack from Mortar's data, as one profile you choose, when someone mentions `@Mortar`, sends it a direct message or types `/mortar` | Change a booking, or answer as the person who asked |
-| AI Agent (MCP)       | Lets an AI app read Mortar through five read-only tools, as one profile you choose                                                                      | Change a booking, a task or a status                |
+| Card                 | What it does                                                                                                                | What it never does                                  |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Team Channel (Slack) | Posts the weekly summary to one Slack channel when a Manager chooses Send Weekly Summary on the Forecast page               | Read Slack, or answer a question in Slack           |
+| Slack Assistant      | Answers questions in Slack from every booking when someone mentions `@Mortar`, sends it a direct message or types `/mortar` | Change a booking, or answer as the person who asked |
+| AI Agent (MCP)       | Lets an AI app read Mortar through five read-only tools, as one profile you choose                                          | Change a booking, a task or a status                |
 
 If the server environment sets a connection, the card says "Set by the server". The buttons that change it are off, and the server answers 409 if a change reaches it. The variables are `MORTAR_CHANNEL_WEBHOOK_URL` for the channel, `SLACK_SIGNING_SECRET` and `SLACK_BOT_TOKEN` for the assistant, and `MORTAR_MCP_TOKEN` for the agent key. Ask whoever runs the server to change them. The variables are listed in [environments.md](/docs/operations/environments.md).
 
@@ -57,7 +57,7 @@ To stop the posts, choose Turn Off and confirm. To use another channel, make a n
 
 The Slack assistant answers questions in Slack from Mortar's data. People mention `@Mortar` in a channel, send it a direct message, or type `/mortar` and a question. It uses Ask Mortar AI's read-only tools, so it never changes a booking.
 
-Everyone in your Slack workspace sees what the chosen profile sees. There is one profile for the whole workspace, not one per person. Choose it with that in mind.
+Everyone in your Slack workspace can ask Mortar about every booking. Mortar hides IC and phone numbers. The same scope applies when the server sets the connection.
 
 You need the Manager profile in Mortar and a Slack account that can install apps in your workspace. The Mortar address must be public, because Slack sends each question to it. The live demo is public; a local run is not.
 
@@ -68,14 +68,14 @@ You need the Manager profile in Mortar and a Slack account that can install apps
 1.  Copy two values from Slack:
     - Basic Information, then App Credentials: the Signing Secret.
     - OAuth and Permissions: the Bot User OAuth Token. It starts with `xoxb-`.
-1.  Paste both into the card. Under Answers As, choose the profile. Choose Save. The card shows On.
+1.  Paste both into the card. Choose Save. The card shows On.
 1.  Choose Test Connection. The card names your workspace and the bot.
 1.  Back in Slack, open Event Subscriptions. Choose Retry next to the Request URL until it shows Verified, then save.
 1.  In a channel, type `/invite @Mortar`. Then write `@Mortar which bookings are stalled over 10 days?`
 
-Each answer goes in a thread and ends with "From Mortar data, answered as" the profile name. IC and phone numbers are hidden. Slack questions share Ask Mortar AI's daily allowance.
+Mortar replies to mentions in a thread. Answers end with "From Mortar data. Nothing in Mortar was changed." Slack questions share Ask Mortar AI's daily allowance.
 
-To stop it, choose Turn Off on the card and confirm. Mortar then refuses Slack's requests. To change the profile, paste both values again with the new profile and choose Save. If the server environment sets `SLACK_SIGNING_SECRET` and `SLACK_BOT_TOKEN`, the card says "Set by the server".
+To stop it, choose Turn Off on the card and confirm. Mortar then refuses Slack's requests. If the server environment sets `SLACK_SIGNING_SECRET` and `SLACK_BOT_TOKEN`, the card says "Set by the server".
 
 The manifest, for reference. Replace `<your-mortar-address>`:
 
@@ -301,7 +301,7 @@ If a request fails in a way this table does not cover, check `/api/health`. Its 
 
 ### What Mortar does in Slack
 
-Mortar works with Slack in two ways. The Team Channel posts the weekly summary to one channel when a Manager chooses Send Weekly Summary on the Forecast page. The [Slack assistant](#set-up-the-slack-assistant) answers questions in Slack as one profile. Mortar never posts on a schedule.
+Mortar works with Slack in two ways. The Team Channel posts the weekly summary to one channel when a Manager chooses Send Weekly Summary on the Forecast page. The [Slack assistant](#set-up-the-slack-assistant) answers questions from every booking and hides IC and phone numbers. Mortar never posts on a schedule.
 
 Another option is an AI app that lives in Slack and calls the agent key's read-only door. Two such apps accept a fixed bearer header on a remote MCP server. Their answers come from that app's own model. Whoever asks in the channel sees the answer, so choose the profile with that in mind.
 

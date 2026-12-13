@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import type { StaffProfile } from '@mortar/core'
+import { profileFor } from '@mortar/core'
 import type { createAssistant } from './assistant'
 import { MAX_QUESTION_CHARS } from './assistant/guardrails'
 import { error, json } from './util'
@@ -7,11 +7,11 @@ import { error, json } from './util'
 export interface SlackOptions {
   signingSecret: string
   botToken: string
-  profile: StaffProfile
 }
 
 export type SlackFetch = (url: string, init: RequestInit) => Promise<Response>
 type AnswerAs = ReturnType<typeof createAssistant>['answerAs']
+const MORTAR = { ...profileFor('manager')!, name: 'Mortar' }
 const MAX_BODY_BYTES = 64 * 1024
 const EVENT_TTL_MS = 10 * 60_000
 const MAX_EVENTS = 5_000
@@ -106,13 +106,13 @@ export function createSlackRoute(
     return false
   }
 
-  function respond(profile: StaffProfile, team: string, prompt: string, send: (text: string) => Promise<void>) {
+  function respond(team: string, prompt: string, send: (text: string) => Promise<void>) {
     async function answer() {
       if (!prompt) return HELP
-      const result = await answerAs(profile, prompt, `slack:${team}`)
+      const result = await answerAs(MORTAR, prompt, `slack:${team}`)
       if ('busy' in result) return 'Mortar is busy. Try again in a minute.'
       if ('unavailable' in result) return UNAVAILABLE
-      return `${scrub(result.answer)}\n_From Mortar data, answered as ${profile.name}. Nothing in Mortar was changed._`
+      return `${scrub(result.answer)}\n_From Mortar data. Nothing in Mortar was changed._`
     }
     const fallback = (log: string) => {
       console.error(log)
@@ -129,7 +129,7 @@ export function createSlackRoute(
   return async (req: Request): Promise<Response> => {
     const options = await resolve()
     if (!options) return error(404, 'no route POST /api/slack/events')
-    const { signingSecret, botToken, profile } = options
+    const { signingSecret, botToken } = options
     const at = now().getTime()
     const raw = await signedBody(req, signingSecret, at)
     if (raw instanceof Response) return raw
@@ -141,7 +141,7 @@ export function createSlackRoute(
       const prompt = question(form.get('text') ?? '')
       const url = form.get('response_url')
       if (prompt && url?.startsWith('https://hooks.slack.com/')) {
-        respond(profile, form.get('team_id') ?? '', prompt, async (text) => {
+        respond(form.get('team_id') ?? '', prompt, async (text) => {
           const response = await post(fetchImpl, url, { response_type: 'ephemeral', text })
           if (!response.ok) throw new Error('delivery')
         })
@@ -167,7 +167,7 @@ export function createSlackRoute(
     const thread_ts = mention ? event.thread_ts || event.ts : undefined
     const channel = event.channel
     const prompt = question(event.text ?? '')
-    respond(profile, payload.team_id, prompt, async (text) => {
+    respond(payload.team_id, prompt, async (text) => {
       const response = await post(
         fetchImpl,
         'https://slack.com/api/chat.postMessage',

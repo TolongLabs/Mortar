@@ -320,7 +320,6 @@ function SlackConnection({
   const manifest = slackManifest(slack.requestUrl)
   const [signingSecret, setSigningSecret] = useState('')
   const [botToken, setBotToken] = useState('')
-  const [profile, choose] = useState(slack.profileId ?? 'manager')
   const [message, report] = useState('')
   const [showManifest, setShowManifest] = useState(false)
   const [confirmOff, setConfirmOff] = useState(false)
@@ -356,8 +355,7 @@ function SlackConnection({
           ...data,
           slack: await connections.saveSlack({
             signingSecret: signingSecret.trim(),
-            botToken: botToken.trim(),
-            profileId: profile
+            botToken: botToken.trim()
           })
         })
         setSigningSecret('')
@@ -378,30 +376,12 @@ function SlackConnection({
         <h3 className="text-xl">Slack Assistant</h3>
         <StatusPill tone={off ? 'neutral' : 'positive'}>{off ? 'Off' : 'On'}</StatusPill>
       </header>
-      <p>Ask Mortar questions in Slack. It answers from Mortar&rsquo;s data and never changes anything.</p>
-      <p>Everyone in your Slack workspace sees what the chosen profile sees.</p>
+      <p>Mortar answers from every booking. It reads only; IC and phone numbers are hidden.</p>
       {manager && (
         <>
           {locked && <p id="slack-reason">Set by the server</p>}
           {slack.tokenHint && <p>Ends in {slack.tokenHint}</p>}
-          {locked ? (
-            <>
-              <Label htmlFor="slack-profile">Answers As</Label>
-              <Select value={profile} onValueChange={choose} disabled={locked || busy}>
-                <SelectTrigger id="slack-profile" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent position="popper">
-                  {DEMO_PROFILES.map((person) => (
-                    <SelectItem key={person.id} value={person.id}>
-                      {person.name}
-                      {person.persona === 'manager' ? ' (Manager)' : ''}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </>
-          ) : (
+          {!locked && (
             <>
               <ol className="list-decimal pl-5">
                 <li>Choose Copy Manifest below.</li>
@@ -478,20 +458,6 @@ function SlackConnection({
                   Paste the bot token that starts with xoxb-
                 </p>
               )}
-              <Label htmlFor="slack-profile">Answers As</Label>
-              <Select value={profile} onValueChange={choose} disabled={busy}>
-                <SelectTrigger id="slack-profile" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent position="popper">
-                  {DEMO_PROFILES.map((person) => (
-                    <SelectItem key={person.id} value={person.id}>
-                      {person.name}
-                      {person.persona === 'manager' ? ' (Manager)' : ''}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
             </>
           )}
           <div className="flex flex-wrap gap-2">

@@ -148,13 +148,8 @@ const botToken = process.env.SLACK_BOT_TOKEN
 const slackEnvSet = Boolean(signingSecret || botToken)
 let slack = null
 if (signingSecret && botToken) {
-  const profile = profileFor(process.env.SLACK_PROFILE || 'manager')
-  if (!profile) {
-    console.error('SLACK_PROFILE is not a known profile id')
-    process.exit(1)
-  }
-  slack = { signingSecret, botToken, profile }
-  console.log(`slack assistant: on, as profile ${profile.id}`)
+  slack = { signingSecret, botToken }
+  console.log('slack assistant: on')
 } else {
   console.log(
     slackEnvSet ? 'slack: off (set both SLACK_SIGNING_SECRET and SLACK_BOT_TOKEN)' : 'slack assistant: from Settings'
