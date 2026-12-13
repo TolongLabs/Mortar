@@ -12,6 +12,7 @@ import { STAGE_LABELS } from '@/components/case/StagePill'
 import { BALL_HOLDER_LABELS } from '@/components/case/ball'
 import { formatDays, formatDaysLong, formatRm } from '@/components/case/format'
 import { StatusPill, type V2Tone } from '@/components/v2/Card'
+import { StuckAlarm } from '@/components/bookings/StuckAlarm'
 import { type SortState } from '@/components/ui/SortHeader'
 import { Table } from '@/components/ui/table'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -79,6 +80,7 @@ export function BookingsTable({
         <col style={{ width: 56 }} />
         <col style={{ width: 140 }} />
         <col style={{ width: 132 }} />
+        <col style={{ width: 196 }} />
         <col style={{ width: 120 }} />
         <col style={{ width: 116 }} />
       </colgroup>
@@ -99,6 +101,7 @@ export function BookingsTable({
           </th>
           <th scope="col">Stage</th>
           <th scope="col">Waiting On</th>
+          <th scope="col">Alarm</th>
           <th scope="col" aria-sort={sortDirection('risk')}>
             Risk
           </th>
@@ -118,6 +121,7 @@ export function BookingsTable({
               aria-label={`Open Booking ${booking.id}`}
               className={cn(
                 'cursor-pointer border-b border-v2-hairline last:border-b-0',
+                summary.risk.level === 'high' && 'bg-v2-high-risk-row',
                 selected ? 'bg-v2-tint-lavender shadow-[inset_2px_0_var(--v2-data-lavender)]' : 'hover:bg-v2-hover'
               )}
               onClick={() => onInspect(booking.id)}
@@ -155,6 +159,9 @@ export function BookingsTable({
                 >
                   {label ? `${label} · ${formatDays(summary.daysSinceEvidence)}` : 'None'}
                 </button>
+              </td>
+              <td>
+                <StuckAlarm summary={summary} />
               </td>
               <td>
                 <StatusPill tone={RISK_TONES[summary.risk.level]}>{RISK_LABELS[summary.risk.level]}</StatusPill>
