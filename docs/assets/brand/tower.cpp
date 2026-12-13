@@ -1,7 +1,7 @@
 // From docs/assets/brand, render the background with GCC and ImageMagick.
 // g++ -O3 -ffast-math -fopenmp -std=c++17 tower.cpp -o /tmp/tower
 // /tmp/tower | magick ppm:- -sampling-factor 4:4:4 -quality 94 banner-shot.jpg
-// Capture banner.html at 1600 by 640 after Inter loads. Export to ../hero.jpg at quality 89.
+// Capture banner.html at 1600 by 640 after Inter and Geist Mono load. Export to ../hero.jpg at quality 89.
 
 #include <algorithm>
 #include <cmath>

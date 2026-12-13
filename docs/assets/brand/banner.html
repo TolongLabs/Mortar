@@ -3,9 +3,18 @@
   <head>
     <meta charset="utf-8" />
     <title>Mortar</title>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=block" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@500&amp;family=Inter:wght@400;700&display=block"
+    />
     <style>
+      html {
+        background: white;
+      }
+
       body {
+        position: relative;
+        isolation: isolate;
         margin: 0;
         width: 1600px;
         height: 640px;
@@ -26,7 +35,7 @@
         letter-spacing: -0.055em;
       }
 
-      svg {
+      h1 svg {
         width: 112px;
       }
 
@@ -34,6 +43,50 @@
         margin: 28px 0 0 92px;
         font-size: 45px;
         letter-spacing: -0.045em;
+      }
+      body::before {
+        content: '';
+        position: absolute;
+        inset: 0 auto 0 686px;
+        width: 220px;
+        z-index: -1;
+        background: radial-gradient(#26232a66 1.35px, transparent 1.5px) 0 0 / 17px 17px;
+        mask-image: linear-gradient(90deg, transparent, black);
+        clip-path: polygon(0 0, 100% 0, 100% 28%, 38% 40%, 38% 72%, 100% 85%, 100% 100%, 0 100%);
+      }
+
+      aside,
+      footer {
+        position: absolute;
+        font:
+          500 20px/1.4 'Geist Mono',
+          monospace;
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
+      }
+
+      aside {
+        top: 58px;
+        left: 561px;
+      }
+
+      aside svg {
+        display: block;
+        margin-top: 9px;
+      }
+
+      footer {
+        left: 92px;
+        bottom: 59px;
+        display: flex;
+        align-items: center;
+        gap: 22px;
+      }
+
+      footer span {
+        width: 85px;
+        height: 1px;
+        background: currentColor;
       }
     </style>
   </head>
@@ -47,5 +100,14 @@
       Mortar
     </h1>
     <p>From booking to signed SPA.</p>
+    <aside>
+      A-12-03<br />
+      Loan approved
+      <svg width="310" height="148" aria-hidden="true">
+        <polyline points="0,2 180,2 300,136" fill="none" stroke="currentColor" stroke-width="1.5" />
+        <circle cx="300" cy="136" r="7.5" fill="currentColor" stroke="white" stroke-width="3" />
+      </svg>
+    </aside>
+    <footer>Aster Heights <span></span> 12F &nbsp; / &nbsp; SPA pending</footer>
   </body>
 </html>
