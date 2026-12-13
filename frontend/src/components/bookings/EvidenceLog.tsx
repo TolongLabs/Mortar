@@ -9,7 +9,6 @@
  */
 
 import { useState } from 'react'
-import { cn } from '@/lib/utils'
 import { byOccurred, type CaseEvent, type CaseSummary } from '@mortar/core'
 import { EvidencePill } from '@/components/case/EvidencePill'
 import { DOCUMENT_LABELS, EVENT_KIND_LABELS, formatDateTime } from './labels'
@@ -51,7 +50,7 @@ export function EvidenceLog({
   const [open, setOpen] = useState(false)
   // The case rules' order, reversed: equal times list the later entry first.
   const sorted = [...events].sort((a, b) => byOccurred(b, a))
-  if (embedded) return <EvidenceTable events={sorted} applications={applications} wrapNotes />
+  if (embedded) return <HistoryEntries events={sorted} applications={applications} />
   return (
     <Card>
       <CardContent className="flex flex-col gap-3 p-4">
@@ -86,15 +85,7 @@ export function EvidenceLog({
  * show because a month-end cut-off needs both: an SPA signed on the 30th but
  * recorded on the 3rd changes the earlier month after the fact.
  */
-function EvidenceTable({
-  events,
-  applications,
-  wrapNotes = false
-}: {
-  events: CaseEvent[]
-  applications: CaseSummary['applications']
-  wrapNotes?: boolean
-}) {
+function EvidenceTable({ events, applications }: { events: CaseEvent[]; applications: CaseSummary['applications'] }) {
   const bankById = new Map(applications.map((a) => [a.id, a.bank]))
   return (
     <Table id="case-history-table">
@@ -130,12 +121,7 @@ function EvidenceTable({
                 <span className="text-[13px] text-v2-text-muted"> · {DOCUMENT_LABELS[event.document]}</span>
               )}
             </TableCell>
-            <TableCell
-              className={cn(
-                'text-[13px] text-v2-text-secondary',
-                wrapNotes ? 'min-w-56 whitespace-normal' : 'max-w-72 truncate'
-              )}
-            >
+            <TableCell className="max-w-72 truncate text-[13px] text-v2-text-secondary">
               {event.note ? displayNote(event.note) : '—'}
             </TableCell>
             <TableCell className="text-[13px]">{reporterName(event.reportedBy)}</TableCell>
@@ -150,5 +136,69 @@ function EvidenceTable({
         ))}
       </TableBody>
     </Table>
+  )
+}
+
+const META = 'text-[12px] leading-4 text-v2-text-muted'
+const LINE = 'text-[13px] leading-[18px]'
+/** Under `sm` a row stacks; the roles keep it a table for a screen reader. */
+const ROW =
+  'grid gap-x-4 gap-y-2 border-b border-v2-hairline py-3 last:border-0 sm:grid-cols-[12rem_minmax(0,1fr)_10rem_6.5rem]'
+
+/**
+ * The History view, newest first. Every entry has one shape: when it happened
+ * and when Mortar learned of it, what changed, who reported and confirmed it,
+ * and where it stands. Notes are shown whole.
+ */
+function HistoryEntries({ events, applications }: { events: CaseEvent[]; applications: CaseSummary['applications'] }) {
+  const bankById = new Map(applications.map((a) => [a.id, a.bank]))
+  return (
+    <table role="table" className="block w-full text-left">
+      <thead role="rowgroup" className="sticky top-0 z-10 block bg-v2-surface max-sm:sr-only">
+        <tr role="row" className={ROW + ' py-2'}>
+          {['When', 'Update', 'Who', 'Status'].map((label) => (
+            <th
+              key={label}
+              role="columnheader"
+              scope="col"
+              className="text-[12px] font-medium leading-4 text-v2-text-muted"
+            >
+              {label}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody role="rowgroup" className="block">
+        {events.map((event) => {
+          const bank = event.applicationId ? bankById.get(event.applicationId) : undefined
+          return (
+            <tr role="row" key={event.id} className={ROW}>
+              <td role="cell" className="min-w-0 tabular-nums">
+                <p className={LINE + ' text-v2-text'}>{formatDateTime(event.occurredAt)}</p>
+                <p className={META}>Recorded {formatDateTime(event.recordedAt)}</p>
+              </td>
+              <td role="cell" className="wrap-anywhere min-w-0">
+                <p className="text-[14px] font-medium leading-5 text-v2-text">
+                  {[bank, EVENT_KIND_LABELS[event.kind], event.document && DOCUMENT_LABELS[event.document]]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+                {event.note && <p className={LINE + ' text-v2-text-secondary'}>{displayNote(event.note)}</p>}
+                <p className={META}>
+                  {TRACK_LABELS[event.track]} · {SOURCE_LABELS[event.source]}
+                </p>
+              </td>
+              <td role="cell" className="wrap-anywhere min-w-0">
+                <p className={LINE + ' text-v2-text'}>{reporterName(event.reportedBy)}</p>
+                <p className={META}>{event.verifiedBy ? `Verified By ${event.verifiedBy}` : 'Not Verified'}</p>
+              </td>
+              <td role="cell">
+                <EvidencePill status={event.status} />
+              </td>
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
   )
 }
