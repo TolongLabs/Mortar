@@ -76,9 +76,7 @@ describe('demo banks in readDocument (AC11)', () => {
         (app) =>
           app.bank === bank &&
           !s.events.some(
-            (e) =>
-              e.applicationId === app.id &&
-              (e.kind === 'loan_approved' || e.kind === 'loan_rejected')
+            (e) => e.applicationId === app.id && (e.kind === 'loan_approved' || e.kind === 'loan_rejected')
           )
       )
     )
@@ -89,9 +87,7 @@ describe('demo banks in readDocument (AC11)', () => {
       (a) =>
         a.bank === bank &&
         !match.events.some(
-          (e) =>
-            e.applicationId === a.id &&
-            (e.kind === 'loan_approved' || e.kind === 'loan_rejected')
+          (e) => e.applicationId === a.id && (e.kind === 'loan_approved' || e.kind === 'loan_rejected')
         )
     )
     expect(app).toBeDefined()
