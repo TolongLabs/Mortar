@@ -92,6 +92,32 @@
           })
         }
 
+        const LABELS = /^(Presenter\b.*|Driver|Why it works|Check before rehearsal)$/
+
+        // How an edited section will read, and what would break it.
+        function lintSection(text) {
+          const errors = []
+          const warnings = []
+          const counts = { say: 0, do: 0, why: 0, check: 0 }
+          for (const line of text.split('\n')) {
+            if (/^#{1,2}\s/.test(line) || SLIDE_HEAD.test(line) || /^#\s/.test(line)) errors.push('a heading line ("' + line.slice(0, 24) + '") would cut these notes short')
+          }
+          if (/<!-{2}|<\/script/i.test(text)) errors.push('an HTML comment or script tag cannot be saved')
+          for (const para of text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean)) {
+            if (/^###\s/.test(para)) continue
+            const m = /^\*\*([^*]+?):\*\*/.exec(para)
+            if (para.startsWith('**') && !m) warnings.push('"' + para.slice(0, 20) + '…" needs a label like **Presenter:** or it shows as a plain cue')
+            else if (m && !LABELS.test(m[1])) warnings.push('"' + m[1] + '" is not a known label, so it shows as a plain cue')
+            if ((para.match(/\*\*/g) || []).length % 2) warnings.push('a ** bold mark is not closed')
+            if ((para.match(/`/g) || []).length % 2) warnings.push('a ` code mark is not closed')
+            const kind = classify(para).kind
+            if (kind in counts) counts[kind]++
+          }
+          if (!counts.say && !counts.do) warnings.push('no **Presenter:** or **Driver:** line')
+          const summary = counts.say + ' spoken · ' + counts.do + ' driver · ' + (counts.why ? 'Why' : 'no Why') + ' · ' + (counts.check ? 'Check' : 'no Check')
+          return { errors, warnings, summary }
+        }
+
         const CSS = `
           :host { position: fixed; inset: 0; display: block; background: #0C0C0E; overflow: hidden; }
           .stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
@@ -147,6 +173,10 @@
           .np-edit .save { background: #FD754D; color: #fff; }
           .np-edit .cancel { background: #2A2A2F; color: #F4F4F5; }
           .np-edit .msg { margin-left: 10px; color: #C4C4CA; font: 400 21px/1.35 Inter, sans-serif; }
+          .np-edit .msg[data-level='ok'] { color: #5FD3A4; }
+          .np-edit .msg[data-level='warn'] { color: #F2C46A; }
+          .np-edit .msg[data-level='error'] { color: #F49A86; }
+          .np-edit .save:disabled { opacity: 0.4; cursor: not-allowed; }
           @media (prefers-reduced-motion: reduce) {
             :host([data-ready]) .canvas, :host([data-ready]) .np { transition: opacity 120ms linear; }
           }
@@ -424,12 +454,22 @@
               e.stopPropagation()
               if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
                 e.preventDefault()
-                this._saveEdit(area.value)
+                if (!box.querySelector('.save').disabled) this._saveEdit(area.value)
               } else if (e.key === 'Escape') {
                 e.preventDefault()
                 this._renderNote()
               }
             })
+            const msg = box.querySelector('.msg')
+            const save = box.querySelector('.save')
+            const check = () => {
+              const { errors, warnings, summary } = lintSection(area.value)
+              save.disabled = errors.length > 0
+              msg.dataset.level = errors.length ? 'error' : warnings.length ? 'warn' : 'ok'
+              msg.textContent = errors.length ? 'Cannot save: ' + errors[0] : warnings.length ? 'Check: ' + warnings[0] : 'Reads as ' + summary + ' · Ctrl+S saves'
+            }
+            area.addEventListener('input', check)
+            check()
             box.querySelector('.save').addEventListener('click', () => this._saveEdit(area.value))
             box.querySelector('.cancel').addEventListener('click', () => this._renderNote())
             this._notesEl.append(box)
