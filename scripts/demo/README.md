@@ -36,7 +36,7 @@ The video follows the spine: pitch-deck slides frame the argument, then an eight
 export DEMO_SLIDES="s01:20 s02:25 s03:34 s04:26 @capture s07:25 s10:19 s11:13 s12:10"
 ```
 
-Slide names pin deck slide numbers in `docs/demo/final/mortar-pitch-deck.html` (`s01` = slide 1). The seconds are first-draft holds; the mux trims each to its last narrated line plus `DEMO_FIT_TAIL_MS`, so the values only need to be long enough to cover the voice.
+Slide names pin deck slide numbers in the finals deck, `final/mortar-pitch-deck.html` in the private [mortar-presentation](https://github.com/TolongLabs/mortar-presentation) repo (`s01` = slide 1). The seconds are first-draft holds; the mux trims each to its last narrated line plus `DEMO_FIT_TAIL_MS`, so the values only need to be long enough to cover the voice.
 
 The capture's beat sequence (see `contract.mjs`):
 
@@ -150,7 +150,7 @@ node scripts/demo/slides/render.mjs
 bash scripts/demo/assemble.sh
 ```
 
-`render.mjs` loads the deck from `docs/demo/final/mortar-pitch-deck.html` (`DEMO_DECK` overrides), navigates each named slide, and screenshots at 1920x1080. Every slide is rendered broadcast-safe: the canvas is scaled so its bottom edge ends at the subtitle plate top (852px) and the band below stays deck-black for captions.
+`render.mjs` loads the deck from a sibling checkout of the private presentation repo, `../mortar-presentation/final/mortar-pitch-deck.html` (`DEMO_DECK` overrides), navigates each named slide, and screenshots at 1920x1080. Every slide is rendered broadcast-safe: the canvas is scaled so its bottom edge ends at the subtitle plate top (852px) and the band below stays deck-black for captions.
 
 `assemble.sh` (picture phase, no `lines.json` yet) normalizes the capture to 1920x1080, loops each slide PNG for its seconds, concatenates them in `DEMO_SLIDES` order with `@capture` marking the capture's position, and rewrites `beats.json` so slide names are narratable beats (`s01`, `s02`, ...). If `DEMO_SLIDES` is empty it just normalizes the capture.
 
@@ -231,37 +231,37 @@ For each demo profile at 1440x900 and 1280x720, it clears saved settings, reache
 
 ## Environment Configuration
 
-| Variable             | Default                                         | Description                                                      |
-| -------------------- | ----------------------------------------------- | ---------------------------------------------------------------- |
-| `DEMO_DIR`           | `$TMPDIR/mortar-demo`                           | Scratch directory for captures, segments, slides and the MP4     |
-| `DEMO_WEB`           | required                                        | Disposable deployment to film                                    |
-| `DEMO_WARMUP`        | `1`                                             | Set `0` to skip the clean-seed check and off-camera warm-up      |
-| `DEMO_CHANNEL`       | unset (bundled Chromium)                        | Browser channel for Playwright, e.g. `chrome`                    |
-| `DEMO_SLIDES`        | `""`                                            | `name:seconds` tokens; `@capture` marks where the capture sits   |
-| `DEMO_DECK`          | `docs/demo/final/mortar-pitch-deck.html`        | Pitch-deck HTML for `slides/render.mjs`                          |
-| `DEMO_SCRIPT`        | `scripts/demo/narration.txt`                    | Narration source: `beat \| offset_ms \| text` per line           |
-| `DEMO_SEGMENTS`      | `synthesize`                                    | `external` to use supplied `seg/N.wav` instead of synthesis      |
-| `DEMO_TTS`           | `kokoro` when installed, else `chatterbox`      | TTS engine for the placeholder voice                             |
-| `DEMO_SPEAK`         | `scripts/demo/speak.py`                         | Speaker entry point used by `narrate.sh`                         |
-| `DEMO_PYTHON`        | `$KOKORO_HOME/.venv/bin/python`, else `python3` | Interpreter for `speak.py`                                       |
-| `DEMO_VOICE`         | `jf_nezumi`                                     | Kokoro voice ID                                                  |
-| `DEMO_SPEED`         | `1.15` Kokoro / `1.0` Chatterbox                | Narration playback speed factor                                  |
-| `KOKORO_HOME`        | `~/.local/share/mortar-demo`                    | Kokoro model and voices directory                                |
-| `CHATTERBOX_HOME`    | `~/.local/share/mortar-demo/chatterbox`         | Chatterbox virtualenv and model cache                            |
-| `CHATTERBOX_REF`     | `$CHATTERBOX_HOME/reference.wav`                | Reference audio for voice cloning                                |
-| `CHATTERBOX_VARIANT` | `nano`                                          | Chatterbox model (`nano`, `turbo`, or `base`)                    |
-| `CHATTERBOX_CACHE`   | `$CHATTERBOX_HOME/cache`                        | Content-addressed cache of synthesized lines                     |
-| `DEMO_PAD`           | `#ffffff`                                       | Pillarbox pad color for the 16:10→16:9 capture canvas            |
-| `DEMO_BGM`           | `""`                                            | Music file; looped, faded, ducked under the voice when set       |
-| `DEMO_BGM_GAIN_DB`   | `-20`                                           | Music gain before speech-triggered ducking                       |
-| `DEMO_FIT_TAIL_MS`   | `250`                                           | Picture kept after a segment's last narrated line                |
-| `DEMO_MUTE_SEG_MS`   | `900`                                           | Max picture kept for a beat with no narration                    |
-| `DEMO_MAX_GAP_MS`    | `1000`                                          | Max allowed gap between consecutive spoken lines (dead-air rule) |
-| `DEMO_MIN_DURATION`  | `240`                                           | Reject a deliverable shorter than this many seconds              |
-| `DEMO_MAX_DURATION`  | `300`                                           | Reject a deliverable longer than this many seconds               |
-| `DEMO_OUT`           | `$DEMO_DIR/demo.mp4`                            | Target path of the muxed deliverable                             |
-| `DEMO_FFMPEG`        | `ffmpeg` on `PATH`                              | ffmpeg executable                                                |
-| `DEMO_FFPROBE`       | `ffprobe` on `PATH`                             | ffprobe executable                                               |
+| Variable             | Default                                               | Description                                                      |
+| -------------------- | ----------------------------------------------------- | ---------------------------------------------------------------- |
+| `DEMO_DIR`           | `$TMPDIR/mortar-demo`                                 | Scratch directory for captures, segments, slides and the MP4     |
+| `DEMO_WEB`           | required                                              | Disposable deployment to film                                    |
+| `DEMO_WARMUP`        | `1`                                                   | Set `0` to skip the clean-seed check and off-camera warm-up      |
+| `DEMO_CHANNEL`       | unset (bundled Chromium)                              | Browser channel for Playwright, e.g. `chrome`                    |
+| `DEMO_SLIDES`        | `""`                                                  | `name:seconds` tokens; `@capture` marks where the capture sits   |
+| `DEMO_DECK`          | `../mortar-presentation/final/mortar-pitch-deck.html` | Pitch-deck HTML for `slides/render.mjs`                          |
+| `DEMO_SCRIPT`        | `scripts/demo/narration.txt`                          | Narration source: `beat \| offset_ms \| text` per line           |
+| `DEMO_SEGMENTS`      | `synthesize`                                          | `external` to use supplied `seg/N.wav` instead of synthesis      |
+| `DEMO_TTS`           | `kokoro` when installed, else `chatterbox`            | TTS engine for the placeholder voice                             |
+| `DEMO_SPEAK`         | `scripts/demo/speak.py`                               | Speaker entry point used by `narrate.sh`                         |
+| `DEMO_PYTHON`        | `$KOKORO_HOME/.venv/bin/python`, else `python3`       | Interpreter for `speak.py`                                       |
+| `DEMO_VOICE`         | `jf_nezumi`                                           | Kokoro voice ID                                                  |
+| `DEMO_SPEED`         | `1.15` Kokoro / `1.0` Chatterbox                      | Narration playback speed factor                                  |
+| `KOKORO_HOME`        | `~/.local/share/mortar-demo`                          | Kokoro model and voices directory                                |
+| `CHATTERBOX_HOME`    | `~/.local/share/mortar-demo/chatterbox`               | Chatterbox virtualenv and model cache                            |
+| `CHATTERBOX_REF`     | `$CHATTERBOX_HOME/reference.wav`                      | Reference audio for voice cloning                                |
+| `CHATTERBOX_VARIANT` | `nano`                                                | Chatterbox model (`nano`, `turbo`, or `base`)                    |
+| `CHATTERBOX_CACHE`   | `$CHATTERBOX_HOME/cache`                              | Content-addressed cache of synthesized lines                     |
+| `DEMO_PAD`           | `#ffffff`                                             | Pillarbox pad color for the 16:10→16:9 capture canvas            |
+| `DEMO_BGM`           | `""`                                                  | Music file; looped, faded, ducked under the voice when set       |
+| `DEMO_BGM_GAIN_DB`   | `-20`                                                 | Music gain before speech-triggered ducking                       |
+| `DEMO_FIT_TAIL_MS`   | `250`                                                 | Picture kept after a segment's last narrated line                |
+| `DEMO_MUTE_SEG_MS`   | `900`                                                 | Max picture kept for a beat with no narration                    |
+| `DEMO_MAX_GAP_MS`    | `1000`                                                | Max allowed gap between consecutive spoken lines (dead-air rule) |
+| `DEMO_MIN_DURATION`  | `240`                                                 | Reject a deliverable shorter than this many seconds              |
+| `DEMO_MAX_DURATION`  | `300`                                                 | Reject a deliverable longer than this many seconds               |
+| `DEMO_OUT`           | `$DEMO_DIR/demo.mp4`                                  | Target path of the muxed deliverable                             |
+| `DEMO_FFMPEG`        | `ffmpeg` on `PATH`                                    | ffmpeg executable                                                |
+| `DEMO_FFPROBE`       | `ffprobe` on `PATH`                                   | ffprobe executable                                               |
 
 ---
 
