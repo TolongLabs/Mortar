@@ -16,7 +16,14 @@ const SLACK_INPUT = {
 const SUMMARY = '/api/admin/summary/send'
 const WEBHOOK = 'https://hooks.slack.com/services/T000/B000/private-channel-ab12'
 const OFF_CHANNEL = { status: 'off', source: null, hint: null, updatedAt: null, lastTest: null }
-const OFF_MCP = { status: 'off', source: null, profileId: null, keyHint: null, updatedAt: null }
+const OFF_MCP = {
+  signIn: { status: 'off', available: false, url: null },
+  status: 'off',
+  source: null,
+  profileId: null,
+  keyHint: null,
+  updatedAt: null
+}
 const OFF_SLACK = {
   status: 'off',
   source: null,
@@ -163,6 +170,7 @@ test('MCP keys work, rotate and turn off, with one-time disclosure and redacted 
     const first = (await created.json()) as { key: string; mcp: unknown }
     expect(first.key).toMatch(/^mortar_[A-Za-z0-9_-]{43}$/)
     expect(first.mcp).toEqual({
+      signIn: OFF_MCP.signIn,
       status: 'on',
       source: 'settings',
       profileId: 'manager',
