@@ -4,7 +4,7 @@
  * `/documents/upload`, using `uploadDocument`, `undoDocument`, `reviewEvent`, `linkDocument` from `@/lib/api`
  * and the snapshot's bookings (already limited to what the profile may see) for the booking picker.
  */
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PersonaProvider } from '@/lib/persona'
@@ -78,12 +78,12 @@ beforeEach(() => {
 describe('the page', () => {
   it('has the title, the lead line and says matching only searches bookings the user may see', () => {
     renderPage()
-    expect(screen.getByRole('heading', { name: 'Upload Document' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Bring In' })).toBeTruthy()
     expect(screen.getByText(/updates the booking for you/i)).toBeTruthy()
     expect(screen.getByText(/bookings you can (open|see)/i)).toBeTruthy()
-    expect(screen.getByText(/Drop A File Here, Or Pick One/i)).toBeTruthy()
+    expect(screen.getByText(/Drop Files Here, Or Pick Them/i)).toBeTruthy()
     expect(screen.getByText(/15 MB/)).toBeTruthy()
-    expect(screen.getByRole('button', { name: /Choose A File/i })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Choose Files/i })).toBeTruthy()
     expect(screen.queryByRole('combobox')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Paste A Message Instead' })).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Recent Uploads' })).toBeNull()
@@ -109,11 +109,11 @@ describe('the page', () => {
     ).toBeTruthy()
   })
 
-  it('opens the hidden file picker from Choose A File', () => {
+  it('opens the hidden file picker from Choose Files', () => {
     renderPage()
     const input = document.querySelector('input[type="file"]') as HTMLInputElement
     const openPicker = vi.spyOn(input, 'click')
-    fireEvent.click(screen.getByRole('button', { name: 'Choose A File' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Choose Files' }))
     expect(openPicker).toHaveBeenCalledTimes(1)
     expect(input.tabIndex).toBe(-1)
     expect(input.getAttribute('aria-hidden')).toBe('true')
@@ -173,19 +173,71 @@ describe('refusals before anything is sent', () => {
 })
 
 describe('while it reads', () => {
-  it('shows a text line with the file name, not a bare spinner', async () => {
+  it('shows a text line with the file name in the Bring In list, not a bare spinner', async () => {
     api.uploadDocument.mockReturnValue(new Promise(() => {}))
     renderPage()
     pick(pdf('Payslip-Mar.pdf'))
-    expect(await screen.findByText(/Reading.*Payslip-Mar\.pdf/)).toBeTruthy()
-    expect(screen.getByRole('status').textContent).toContain('Payslip-Mar.pdf')
-    expect(screen.getByRole('button', { name: 'Choose A File' }).hasAttribute('disabled')).toBe(true)
+    expect(await screen.findByText(/Reading Payslip-Mar\.pdf/)).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toMatch(/1\s+in.*still reading/i)
+    expect(screen.getByRole('button', { name: 'Choose Files' }).hasAttribute('disabled')).toBe(false)
+  })
+
+  it('a second file picked while the first uploads is queued and uploaded after it', async () => {
+    let resolveFirst!: (v: unknown) => void
+    let resolveSecond!: (v: unknown) => void
+    api.uploadDocument
+      .mockImplementationOnce(() => new Promise((r) => (resolveFirst = r)))
+      .mockImplementationOnce(() => new Promise((r) => (resolveSecond = r)))
+
+    renderPage()
+    pick(pdf('first.pdf'))
+    await waitFor(() => expect(api.uploadDocument).toHaveBeenCalledTimes(1))
+    expect((api.uploadDocument.mock.calls[0]![0] as File).name).toBe('first.pdf')
+
+    pick(pdf('second.pdf'))
+    expect(await screen.findByText(/Waiting For second\.pdf/)).toBeTruthy()
+    expect(api.uploadDocument).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      resolveFirst({
+        document: { ...DOC, fileName: 'first.pdf' },
+        result: {
+          outcome: 'auto',
+          bookingId: 'BK-9001',
+          eventId: 'EV-1',
+          undoUntil: inAnHour(),
+          message: 'Updated automatically from first.pdf',
+          reasons: []
+        }
+      })
+    })
+
+    await waitFor(() => expect(api.uploadDocument).toHaveBeenCalledTimes(2))
+    expect((api.uploadDocument.mock.calls[1]![0] as File).name).toBe('second.pdf')
+
+    await act(async () => {
+      resolveSecond({
+        document: { ...DOC, id: 'D2', fileName: 'second.pdf' },
+        result: {
+          outcome: 'auto',
+          bookingId: 'BK-9001',
+          eventId: 'EV-2',
+          undoUntil: inAnHour(),
+          message: 'Updated automatically from second.pdf',
+          reasons: []
+        }
+      })
+    })
+
+    expect(await screen.findByText(/Updated automatically from second\.pdf/)).toBeTruthy()
   })
 
   it('drag and drop works like picking', async () => {
     api.uploadDocument.mockReturnValue(new Promise(() => {}))
     renderPage()
-    fireEvent.drop(screen.getByText(/Drop A File Here/i), { dataTransfer: { files: [pdf('dropped.pdf')] } })
+    fireEvent.drop(screen.getByText(/Drop Files Here, Or Pick Them/i), {
+      dataTransfer: { files: [pdf('dropped.pdf')] }
+    })
     await waitFor(() => expect(api.uploadDocument).toHaveBeenCalledTimes(1))
     expect((api.uploadDocument.mock.calls[0]![0] as File).name).toBe('dropped.pdf')
   })

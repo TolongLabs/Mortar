@@ -64,7 +64,7 @@ function RouterHarness({ extraFiles }: { extraFiles?: File[] }) {
   const navigate = useNavigate()
   return (
     <>
-      <output data-testid="router-state">{JSON.stringify(location.state ?? null)}</output>
+      <div data-testid="router-state">{JSON.stringify(location.state ?? null)}</div>
       {extraFiles ? (
         <button
           type="button"

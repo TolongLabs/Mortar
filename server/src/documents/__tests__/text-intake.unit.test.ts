@@ -112,6 +112,7 @@ function makeFakeDb() {
 
   const db = {
     caseData,
+    sessionSecret: async () => 'test-session-secret-0123456789abcdef',
     getBooking: async (id: string) => BOOKINGS.find((b) => b.id === id) ?? null,
     purgeUnlinkedDocuments: async () => {},
     linkedDocumentsBySha: async (sha256: string) =>
