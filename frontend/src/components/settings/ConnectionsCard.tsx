@@ -20,8 +20,8 @@ export function ConnectionsCard({ manager }: { manager: boolean }) {
   return (
     <div className="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-2">
       <div className={COLUMN}>
-        <Connection key={String(manager)} {...props} kind="channel" />
-        <McpCard key={String(manager)} {...props} />
+        <Connection key={`channel-${manager}`} {...props} kind="channel" />
+        <McpCard key={`mcp-${manager}`} {...props} />
       </div>
       <div className={COLUMN}>
         <SlackCard key={`slack-${manager}`} {...props} />

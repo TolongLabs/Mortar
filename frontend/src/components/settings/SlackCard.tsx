@@ -206,7 +206,7 @@ export function SlackCard({
               Turn Off
             </Button>
           </div>
-          <p id="slack-message" role="status" className={`${NOTE} empty:-mt-4`}>
+          <p id="slack-message" role="status" className="text-[13px] leading-[18px] text-v2-text empty:-mt-4">
             {message}
           </p>
           {!off && (

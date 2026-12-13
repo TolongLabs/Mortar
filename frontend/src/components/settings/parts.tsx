@@ -46,10 +46,11 @@ export function Field({ children }: { children: ReactNode }) {
   return <div className="flex min-w-0 flex-col gap-2">{children}</div>
 }
 
-/** Numbered setup steps. Once the connection is on they fold away. */
+/** Numbered setup steps. A card that opens already connected folds them; saving never folds them mid-setup. */
 export function Steps({ folded, children }: { folded: boolean; children: ReactNode }) {
+  const [fold] = useState(folded)
   const list = <ol className={`${NOTE} list-decimal space-y-1 pl-5`}>{children}</ol>
-  return folded ? <Fold title="Setup Steps">{list}</Fold> : list
+  return fold ? <Fold title="Setup Steps">{list}</Fold> : list
 }
 
 export function Fold({ title, children }: { title: string; children: ReactNode }) {
@@ -105,7 +106,7 @@ export function Copy({ text, label = 'Copy' }: { text: string; label?: string })
       <Button variant="secondary" onClick={copy}>
         {label}
       </Button>
-      <span aria-live="polite" className={NOTE}>
+      <span aria-live="polite" className={`${NOTE} empty:-ml-2`}>
         {notice}
       </span>
     </div>

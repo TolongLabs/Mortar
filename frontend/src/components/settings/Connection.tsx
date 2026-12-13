@@ -159,7 +159,7 @@ export function Connection({
           Turn Off
         </Button>
       </div>
-      <p role="status" className={`${NOTE} empty:-mt-4`}>
+      <p role="status" className="text-[13px] leading-[18px] text-v2-text empty:-mt-4">
         {message}
       </p>
       {secret && (
@@ -201,7 +201,6 @@ export function Connection({
         <h4 className="text-[14px] font-medium leading-5">Connection Key</h4>
         <StatusPill tone={tone}>{word}</StatusPill>
       </div>
-      <p className={NOTE}>Read only. It answers as the profile you chose and never changes anything.</p>
       {body}
     </div>
   )
