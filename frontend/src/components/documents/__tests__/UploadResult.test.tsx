@@ -291,12 +291,12 @@ describe('finding 11 and 13: the upload page', () => {
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1))
   })
 
-  it('ignores a drop while a file is being read', async () => {
+  it('queues a drop while a file is being read instead of uploading two at once', async () => {
     api.uploadDocument.mockReturnValue(new Promise(() => {}))
     page()
     fireEvent.change(input(), { target: { files: [pdf()] } })
-    await screen.findByRole('status')
-    const zone = screen.getByText(/Drop A File Here/).closest('div')!
+    await waitFor(() => expect(api.uploadDocument).toHaveBeenCalledTimes(1))
+    const zone = screen.getByText(/Drop Files Here/).closest('div')!
     fireEvent.drop(zone, { dataTransfer: { files: [pdf()] } })
     expect(api.uploadDocument).toHaveBeenCalledTimes(1)
   })
