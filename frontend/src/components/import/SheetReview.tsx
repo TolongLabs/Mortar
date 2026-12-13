@@ -11,6 +11,7 @@ import { SHEET_FIELD_LABELS, type SheetReading, type SheetRow } from '@mortar/co
 import { formatDate, formatRm } from '@/components/case/format'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Pagination, usePagination } from '@/components/ui/Pagination'
 import { StatusPill } from '@/components/ui/status-pill'
@@ -18,7 +19,15 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`
 
-function RowStatus({ row }: { row: SheetRow }) {
+function RowStatus({
+  row,
+  confirmed,
+  onConfirm
+}: {
+  row: SheetRow
+  confirmed: boolean
+  onConfirm: (checked: boolean) => void
+}) {
   if (row.draft) {
     return (
       <div className="flex flex-col items-start gap-1">
@@ -32,6 +41,16 @@ function RowStatus({ row }: { row: SheetRow }) {
             {warning}
           </span>
         ))}
+        {row.needsConfirm ? (
+          <label className="flex items-start gap-2 text-[13px] font-medium text-v2-warning-fg">
+            <Checkbox
+              checked={confirmed}
+              onCheckedChange={(checked) => onConfirm(checked === true)}
+              aria-label={`Confirm Row ${row.line} Figures Are Right`}
+            />
+            <span>These Figures Are Right, Import This Row</span>
+          </label>
+        ) : null}
       </div>
     )
   }
@@ -50,11 +69,16 @@ function RowStatus({ row }: { row: SheetRow }) {
 export function SheetReview({
   sheet,
   importing,
-  onImport
+  onImport,
+  confirmed,
+  onConfirm
 }: {
   sheet: SheetReading
   importing: boolean
   onImport: () => void
+  /** Sheet lines of flagged rows a person has ticked. */
+  confirmed: ReadonlySet<number>
+  onConfirm: (line: number, checked: boolean) => void
 }) {
   const { pageRows, pagination } = usePagination(sheet.rows)
 
@@ -94,8 +118,10 @@ export function SheetReview({
     )
   }
 
-  const ready = sheet.rows.filter((r) => r.draft).length
-  const toFix = sheet.rows.length - ready
+  const readable = sheet.rows.filter((r) => r.draft).length
+  const toFix = sheet.rows.length - readable
+  const unconfirmed = sheet.rows.filter((r) => r.draft && r.needsConfirm && !confirmed.has(r.line)).length
+  const ready = readable - unconfirmed
 
   return (
     <Card>
@@ -114,6 +140,11 @@ export function SheetReview({
           <p className="text-[13px] text-v2-text-secondary">
             Rows To Fix Stay Out Of The Import. Correct Them In The Sheet And Drop It Again; Units Already Imported Are
             Caught As Held.
+          </p>
+        ) : null}
+        {unconfirmed > 0 ? (
+          <p className="text-[13px] text-v2-warning-fg">
+            {plural(unconfirmed, 'Row Needs', 'Rows Need')} Confirming Below. Unticked Rows Are Left Out Of The Import.
           </p>
         ) : null}
         {sheet.notes.length > 0 ? (
@@ -149,7 +180,11 @@ export function SheetReview({
                   <TableCell className="tabular-nums">{formatDate(row.draft?.bookingDate)}</TableCell>
                   <TableCell className="text-right tabular-nums">{formatRm(row.draft?.priceRm)}</TableCell>
                   <TableCell className="whitespace-normal">
-                    <RowStatus row={row} />
+                    <RowStatus
+                      row={row}
+                      confirmed={confirmed.has(row.line)}
+                      onConfirm={(c) => onConfirm(row.line, c)}
+                    />
                   </TableCell>
                 </TableRow>
               ))}

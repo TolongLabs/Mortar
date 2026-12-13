@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { NumberField } from '@/components/ui/NumberField'
 import { CARD } from '@/components/v2/Card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { notify } from '@/components/ui/toastConfig'
@@ -75,6 +76,7 @@ export function RenovationPackagesCard() {
   const save = async () => {
     if (!canEdit || busy || locked || !dirty) return
     if (rows.some((r) => !r.name.trim())) return notify.error('Every Package Needs A Name.')
+    if (rows.some((r) => !Number.isFinite(r.priceRm))) return notify.error('Fix The Highlighted Prices Before Saving.')
     setBusy(true)
     try {
       set(await saveRenovationPackages(rows))
@@ -120,10 +122,11 @@ export function RenovationPackagesCard() {
               </label>
               <label className="flex min-w-0 flex-col gap-1">
                 <span className={LABEL}>Price (RM)</span>
-                <Input
-                  value={r.priceRm || ''}
-                  inputMode="numeric"
-                  onChange={(e) => edit(i, { priceRm: Number(e.target.value.replace(/\D/g, '')) || 0 })}
+                <NumberField
+                  value={r.priceRm}
+                  decimals
+                  noun="Price"
+                  onValue={(v) => edit(i, { priceRm: v })}
                   aria-label={`Price in RM, package ${i + 1}`}
                   className={`${FIELD} font-v2-mono tabular-nums`}
                 />

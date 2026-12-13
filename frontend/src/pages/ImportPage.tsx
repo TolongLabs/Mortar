@@ -182,8 +182,21 @@ export function ImportPage() {
     [cells, snapshot, defaults, held, inventory, settings, settingsLoading, settingsError, persona, profile.name]
   )
 
-  const ready = useMemo(() => (sheet ? sheet.rows.flatMap((r) => (r.draft ? [r.draft] : [])) : []), [sheet])
-  const toFix = sheet ? sheet.rows.length - ready.length : 0
+  // Ticks belong to one reading of the sheet; a new reading starts with none.
+  const [ticks, setTicks] = useState<{ sheet: unknown; lines: ReadonlySet<number> }>({ sheet: null, lines: new Set() })
+  const confirmed = ticks.sheet === sheet ? ticks.lines : new Set<number>()
+  const confirm = (line: number, checked: boolean) => {
+    const lines = new Set(confirmed)
+    if (checked) lines.add(line)
+    else lines.delete(line)
+    setTicks({ sheet, lines })
+  }
+  const ready = useMemo(
+    () =>
+      sheet ? sheet.rows.flatMap((r) => (r.draft && (!r.needsConfirm || confirmed.has(r.line)) ? [r.draft] : [])) : [],
+    [sheet, confirmed]
+  )
+  const toFix = sheet ? sheet.rows.filter((r) => !r.draft).length : 0
 
   const runImport = async () => {
     if (ready.length === 0) return
@@ -374,7 +387,13 @@ export function ImportPage() {
 
         {tab === 'upload' && sheet && (
           <div className={IMPORT_CARD}>
-            <SheetReview sheet={sheet} importing={importing} onImport={() => void runImport()} />
+            <SheetReview
+              sheet={sheet}
+              importing={importing}
+              onImport={() => void runImport()}
+              confirmed={confirmed}
+              onConfirm={confirm}
+            />
           </div>
         )}
         {imported && (

@@ -4,6 +4,7 @@ import {
   DEMO_PROFILES,
   MAX_BANK_APPLIED,
   PERSONA_STAFF,
+  priceConfirmNotice,
   unitKey,
   type Booking,
   type BookingDraft,
@@ -16,6 +17,8 @@ import { LoanReadinessFields, type LoanReadiness } from '@/components/import/Loa
 import { UnitAutocompleteInput } from '@/components/import/UnitAutocompleteInput'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
+import { NumberField } from '@/components/ui/NumberField'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { StatusPill } from '@/components/ui/status-pill'
@@ -29,6 +32,8 @@ type Entry = LoanReadiness & {
   priceRm: number
   lawFirm: string
   salesOwner: string
+  /** A person ticked that an unusually high price is right. */
+  priceConfirmed: boolean
 }
 const rowId = () => `entry-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
 const salesProfiles = DEMO_PROFILES.filter((profile) => profile.persona === 'sales-admin')
@@ -44,6 +49,7 @@ const newEntry = (
   priceRm: settings.defaultPriceRm,
   lawFirm: settings.defaultLawFirm,
   salesOwner,
+  priceConfirmed: false,
   financing: '',
   bankApplied: '',
   preApproval: ''
@@ -103,6 +109,9 @@ export function DirectTableImport({
     if (!unit) return { ok: false, label: 'Choose A Unit' }
     if (!Number.isInteger(entry.priceRm) || entry.priceRm < 10_000 || entry.priceRm > 2_000_000_000) {
       return { ok: false, label: 'Enter SPA Price From RM 10,000' }
+    }
+    if (priceConfirmNotice(entry.priceRm, settings.defaultPriceRm) && !entry.priceConfirmed) {
+      return { ok: false, label: 'Confirm The SPA Price' }
     }
     const range = isUnitInRange(unit, settings)
     if (!range.inRange) return { ok: false, label: range.reason ?? 'Choose A Unit In Range' }
@@ -328,14 +337,33 @@ export function DirectTableImport({
                     </label>
                     <div className="relative">
                       <span className="absolute left-3 top-2.5 text-xs text-v2-text-muted">RM</span>
-                      <Input
+                      <NumberField
                         id={`price-${entry.id}`}
-                        inputMode="numeric"
-                        value={entry.priceRm || ''}
-                        onChange={(event) => change(entry.id, 'priceRm', Number(event.target.value.replace(/\D/g, '')))}
+                        decimals
+                        noun="Price"
+                        value={entry.priceRm}
+                        onValue={(v) =>
+                          updateEntries((current) =>
+                            current.map((e) => (e.id === entry.id ? { ...e, priceRm: v, priceConfirmed: false } : e))
+                          )
+                        }
                         className="h-9 pl-10 text-right font-v2-mono tabular-nums"
                       />
                     </div>
+                    {priceConfirmNotice(entry.priceRm, settings.defaultPriceRm) ? (
+                      <label className="flex items-start gap-2 text-[13px] text-v2-warning-fg">
+                        <Checkbox
+                          checked={entry.priceConfirmed}
+                          onCheckedChange={(checked) =>
+                            updateEntries((current) =>
+                              current.map((e) => (e.id === entry.id ? { ...e, priceConfirmed: checked === true } : e))
+                            )
+                          }
+                          aria-label={`Confirm SPA Price For Booking ${index + 1}`}
+                        />
+                        <span>{priceConfirmNotice(entry.priceRm, settings.defaultPriceRm)}</span>
+                      </label>
+                    ) : null}
                   </div>
                 </div>
                 <LoanReadinessFields
