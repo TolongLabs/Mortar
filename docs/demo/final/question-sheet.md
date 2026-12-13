@@ -2,7 +2,7 @@
 
 One sentence per answer, then where to show it in the app. The questions come after the 20-minute pitch and run for 10 minutes. Answer in the first person plural, and name the basis when asked: evidence, our assumption, or what the prototype does. When the honest answer is "not yet", say "not yet" first, then what would make it true.
 
-Every booking, buyer and figure in the app is synthetic. The demo clock is 18 September 2026 (`REFERENCE_DATE`). Show a figure only from the Manager profile, after the [Figures Bridge](/docs/demo/pitch-script.md#figures-bridge) has been rehearsed once.
+Every booking, buyer and figure in the app is synthetic. The demo clock is 18 September 2026 (`REFERENCE_DATE`). Show a figure only from the Manager profile, after the [Figures Bridge](/docs/demo/final/pitch-script.md#figures-bridge) has been rehearsed once.
 
 Contents:
 

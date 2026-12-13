@@ -1,6 +1,6 @@
 # Finals Day Runbook
 
-How the team prepares, protects and, if needed, rolls back the live demo for the finals pitch on 15 December 2026. The pitch runs from the live site, `https://mortar-d18f.onrender.com`, so the build presented is the build last rehearsed. The words, beats and fallbacks on stage are in the [pitch script](/docs/demo/pitch-script.md).
+How the team prepares, protects and, if needed, rolls back the live demo for the finals pitch on 15 December 2026. The pitch runs from the live site, `https://mortar-d18f.onrender.com`, so the build presented is the build last rehearsed. The words, beats and fallbacks on stage are in the [pitch script](/docs/demo/final/pitch-script.md).
 
 Contents:
 
@@ -19,7 +19,7 @@ Contents:
 | Role      | Owns                                                                                             |
 | --------- | ------------------------------------------------------------------------------------------------ |
 | Presenter | Every spoken line; faces the room                                                                |
-| Driver    | The laptop, in silence; the [Input Card](/docs/demo/input-card.md)                               |
+| Driver    | The laptop, in silence; the [Input Card](/docs/demo/final/input-card.md)                         |
 | Timer     | The clock and the fallbacks; signals 6:00, 13:00 and 17:00; holds this page open during the slot |
 
 ## The Day Before

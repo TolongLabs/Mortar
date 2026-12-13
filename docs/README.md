@@ -53,9 +53,9 @@ Contents:
 | The competition brief and what the sponsor asked for  | [research/source/brief.md](/docs/research/source/brief.md)                                                                                        |
 | What practitioners told us                            | [research/source/interview.md](/docs/research/source/interview.md), [research/practitioner-survey/](/docs/research/practitioner-survey/README.md) |
 | The research behind a screen or a feature             | [research/](/docs/research/)                                                                                                                      |
-| How the pitch runs, slide by slide                    | [demo/pitch-script.md](/docs/demo/pitch-script.md)                                                                                                |
-| What the demo driver types and uploads, word for word | [demo/input-card.md](/docs/demo/input-card.md)                                                                                                    |
-| How the pitch and demo preparation is run             | [demo/presentation-prep.md](/docs/demo/presentation-prep.md)                                                                                      |
+| How the pitch runs, slide by slide                    | [demo/final/pitch-script.md](/docs/demo/final/pitch-script.md), and every deck in [demo/](/docs/demo/README.md)                                   |
+| What the demo driver types and uploads, word for word | [demo/final/input-card.md](/docs/demo/final/input-card.md)                                                                                        |
+| How the pitch and demo preparation is run             | [demo/final/presentation-prep.md](/docs/demo/final/presentation-prep.md)                                                                          |
 | How to draw a floor plan the 3D unit view can read    | [cad/README.md](/docs/cad/README.md)                                                                                                              |
 
 ## Layout
@@ -74,7 +74,7 @@ docs/
   decisions/          why: one record per decision
   operations/         deploying, demo data, incidents
   research/           studies, design references and the sponsor's source material
-  demo/               the pitch deck and script
+  demo/               the finals and preliminary pitch decks and scripts
   cad/                floor plan samples for the 3D unit view
   assets/             images, brand marks, diagrams and past verification screenshots
   agents/             the rules coding agents load

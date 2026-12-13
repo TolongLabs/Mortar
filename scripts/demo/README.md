@@ -36,7 +36,7 @@ The video follows the spine: pitch-deck slides frame the argument, then an eight
 export DEMO_SLIDES="s01:20 s02:25 s04:34 s05:26 @capture s10:25 s17:19 s18:13 s20:10"
 ```
 
-Slide names pin deck slide numbers in `docs/demo/mortar-pitch-deck.html` (`s01` = slide 1). The seconds are first-draft holds; the mux trims each to its last narrated line plus `DEMO_FIT_TAIL_MS`, so the values only need to be long enough to cover the voice.
+Slide names pin deck slide numbers in `docs/demo/final/mortar-pitch-deck.html` (`s01` = slide 1). The seconds are first-draft holds; the mux trims each to its last narrated line plus `DEMO_FIT_TAIL_MS`, so the values only need to be long enough to cover the voice.
 
 The capture's beat sequence (see `contract.mjs`):
 
@@ -150,7 +150,7 @@ node scripts/demo/slides/render.mjs
 bash scripts/demo/assemble.sh
 ```
 
-`render.mjs` loads the deck from `docs/demo/mortar-pitch-deck.html` (`DEMO_DECK` overrides), navigates each named slide, and screenshots at 1920x1080. Every slide is rendered broadcast-safe: the canvas is scaled so its bottom edge ends at the subtitle plate top (852px) and the band below stays deck-black for captions.
+`render.mjs` loads the deck from `docs/demo/final/mortar-pitch-deck.html` (`DEMO_DECK` overrides), navigates each named slide, and screenshots at 1920x1080. Every slide is rendered broadcast-safe: the canvas is scaled so its bottom edge ends at the subtitle plate top (852px) and the band below stays deck-black for captions.
 
 `assemble.sh` (picture phase, no `lines.json` yet) normalizes the capture to 1920x1080, loops each slide PNG for its seconds, concatenates them in `DEMO_SLIDES` order with `@capture` marking the capture's position, and rewrites `beats.json` so slide names are narratable beats (`s01`, `s02`, ...). If `DEMO_SLIDES` is empty it just normalizes the capture.
 
@@ -238,7 +238,7 @@ For each demo profile at 1440x900 and 1280x720, it clears saved settings, reache
 | `DEMO_WARMUP`        | `1`                                             | Set `0` to skip the clean-seed check and off-camera warm-up      |
 | `DEMO_CHANNEL`       | unset (bundled Chromium)                        | Browser channel for Playwright, e.g. `chrome`                    |
 | `DEMO_SLIDES`        | `""`                                            | `name:seconds` tokens; `@capture` marks where the capture sits   |
-| `DEMO_DECK`          | `docs/demo/mortar-pitch-deck.html`              | Pitch-deck HTML for `slides/render.mjs`                          |
+| `DEMO_DECK`          | `docs/demo/final/mortar-pitch-deck.html`        | Pitch-deck HTML for `slides/render.mjs`                          |
 | `DEMO_SCRIPT`        | `scripts/demo/narration.txt`                    | Narration source: `beat \| offset_ms \| text` per line           |
 | `DEMO_SEGMENTS`      | `synthesize`                                    | `external` to use supplied `seg/N.wav` instead of synthesis      |
 | `DEMO_TTS`           | `kokoro` when installed, else `chatterbox`      | TTS engine for the placeholder voice                             |

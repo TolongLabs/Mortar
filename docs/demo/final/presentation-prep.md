@@ -84,7 +84,7 @@ A document upload is not on the path unless #267 proves its fixture lands on the
 
 **Estimate:** one day. **Builder:** the orchestrator, with the pitcher. Design work: no worker.
 
-**Start at:** `docs/demo/mortar-pitch-deck.html`, `docs/demo/pitch-script.md`, the gap list on #268, and the Kotak finals pack the owner points to.
+**Start at:** `docs/demo/final/mortar-pitch-deck.html`, `docs/demo/final/pitch-script.md`, the gap list on #268, and the Kotak finals pack the owner points to.
 
 **Run of show:**
 

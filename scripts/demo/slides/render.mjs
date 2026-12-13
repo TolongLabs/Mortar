@@ -21,7 +21,7 @@ const SUBTITLE_TOP = 852
 const failures = []
 
 // The deck lives in the repo, not in this suite. DEMO_DECK overrides the path.
-const DECK = process.env.DEMO_DECK || join(HERE, '..', '..', '..', 'docs', 'demo', 'mortar-pitch-deck.html')
+const DECK = process.env.DEMO_DECK || join(HERE, '..', '..', '..', 'docs', 'demo', 'final', 'mortar-pitch-deck.html')
 
 // Slide assembly is optional. Exit cleanly if no slides are requested.
 const rawSlides = (process.env.DEMO_SLIDES || '').trim()
