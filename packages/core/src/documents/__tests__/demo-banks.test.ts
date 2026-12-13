@@ -103,7 +103,7 @@ describe('demo banks in readDocument (AC11)', () => {
       'Facility amount: RM 450,000.00'
     ].join('\n')
 
-    const decision = decide(readDocument(text), visible, { persona: 'loan_admin', ai: false })
+    const decision = decide(readDocument(text), visible, { persona: 'loan-admin', ai: false })
     expect(decision).toEqual({
       kind: 'auto',
       bookingId: match.booking.id,
