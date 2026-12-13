@@ -78,7 +78,9 @@ In `#bk-desk`, as Nurul's linked member:
 
 ## Beat 5, Agent
 
-In Claude Code: `Which bookings are stalled over 10 days?`
+Switch Mortar to Robert Khoo (Manager). In a terminal in the sign-in test folder: `claude`, `/mcp`, choose `mortar`, Authenticate, then Allow. Ask: `Which bookings are stalled over 10 days?`
+
+If the browser does not open or 20 seconds pass, quit and run the key fallback launcher, then ask the same question.
 
 ## Optional Upload, BK-9002
 
