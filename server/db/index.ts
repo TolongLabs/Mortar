@@ -53,6 +53,7 @@ import {
   type StoredMeta
 } from './mappers'
 import { documentMethods, type DocumentStore } from './documents'
+import { createOAuthStore, type OAuthStore } from './oauth'
 import { createConnectionStore, type ConnectionStore } from './connections'
 import { FORECAST_MODEL_KEY, FORECAST_MODEL_TTL_MS, forecastModelExpired, isForecastModel } from './forecast-model'
 
@@ -187,6 +188,7 @@ export interface Database extends DocumentStore {
     requester(id: string): Promise<{ conversation: string; requestedBy: string } | undefined>
   }
   connections?: ConnectionStore
+  oauth?: OAuthStore
   renovation?: RenovationStore
   /** Interior floor plans and unit mapping; absent in a bare test double. */
   layouts?: LayoutStore
@@ -754,6 +756,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
       }
     },
     connections: createConnectionStore(sql),
+    oauth: createOAuthStore(sql),
     async ping() {
       await sql`select 1`
     },

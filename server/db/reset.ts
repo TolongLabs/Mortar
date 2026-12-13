@@ -256,6 +256,8 @@ export async function deleteDemoData(sql: SQL): Promise<void> {
 export async function resetDemoData(sql: SQL): Promise<SimulationMeta> {
   await applySchema(sql)
   await sql`truncate intake_rejects, intake_deliveries, intake_senders`
+  await sql`truncate oauth_clients, oauth_requests, oauth_grants, oauth_codes, oauth_tokens`
+  await sql`delete from meta where key = 'mcp_sign_in'`
   await deleteDemoData(sql)
   return addDemoData(sql)
 }

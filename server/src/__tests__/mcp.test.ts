@@ -377,3 +377,49 @@ describe('readMcpOptions', () => {
     )
   })
 })
+
+test('OAuth access uses the current profile, audience, expiry and read scope alongside a static key', async () => {
+  let row = {
+    id: 'grant',
+    profileId: 'sales-nurul-aina',
+    clientId: 'client',
+    resource: 'https://test/api/mcp',
+    scope: 'mortar:read',
+    expiresAt: Date.now() / 1000 + 60
+  }
+  const oauth = {
+    enabled: async () => true,
+    verify: async (digest: string) =>
+      digest === new Bun.CryptoHasher('sha256').update('synthetic').digest('hex') ? row : null,
+    touch: async () => {}
+  }
+  const app = createApp({
+    issuer: 'https://test',
+    db: { ...fakeDb, oauth } as unknown as Parameters<typeof createApp>[0]['db'],
+    jev: {} as Parameters<typeof createApp>[0]['jev'],
+    mcp: asProfile('manager')
+  })
+  const list = () => rpc(app, 'tools/list', {}, 'synthetic')
+  expect((await list()).body.result.tools.map((t: { name: string }) => t.name).sort()).toEqual([
+    'find_bookings',
+    'get_case',
+    'get_forecast_summary',
+    'get_my_queue',
+    'search_playbooks'
+  ])
+  const read = async (token: string) =>
+    (await rpc(app, 'tools/call', { name: 'find_bookings', arguments: {} }, token)).text
+  expect(await read('synthetic')).toContain('BK-9001')
+  expect(await read('synthetic')).not.toContain('BK-9002')
+  expect(await read(TOKEN)).toContain('BK-9002')
+  const valid = row
+  for (const change of [
+    { profileId: 'gone' },
+    { scope: 'other' },
+    { expiresAt: 1 },
+    { resource: 'https://other/api/mcp' }
+  ]) {
+    row = { ...valid, ...change }
+    expect((await list()).status).toBe(401)
+  }
+})

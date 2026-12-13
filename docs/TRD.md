@@ -7,6 +7,7 @@ Contents:
 1.  [Architecture files](#architecture-files)
 1.  [Assistant approvals](#assistant-approvals)
 1.  [Email intake API](#email-intake-api)
+1.  [MCP sign-in API](#mcp-sign-in-api)
 1.  [See also](#see-also)
 1.  [Sources](#sources)
 
@@ -44,6 +45,20 @@ Each turn expires previous pending actions in that conversation and streams up t
 - Unknown senders with a booking match have a 30-minute hold before body expiry. Only Manager approval releases the message to the case and Jev. Oversized and unmatched emails retain metadata only. Intake and review clear expired bodies and delete metadata after seven days.
 - `GET /api/health` exposes only the boolean `emailIntake` for this connection.
 - Signed-in visible tabs poll `GET /api/snapshot/version` every five seconds. The server changes its local version on snapshot invalidation. A changed version triggers a scoped snapshot refresh.
+
+## MCP sign-in API
+
+Sign-in is on when `MORTAR_PUBLIC_URL` is set and a Manager has turned it on. Routes are in the [API reference](/docs/architecture/api.md#mcp-sign-in), tables in the [data model](/docs/architecture/data.md#oauth-tables), and the choice in [ADR 0040](decisions/0040-mcp-sign-in.md).
+
+- The issuer is the origin of `MORTAR_PUBLIC_URL`, never a request header. The only resource is `<issuer>/api/mcp` and the only scope is `mortar:read`.
+- A `401` from `/api/mcp` names the protected resource metadata (RFC 9728), which points to the authorization server metadata (RFC 8414).
+- `POST /oauth/register` (RFC 7591) takes public clients only, with 1 to 5 redirect URIs, each `https` or `http` on `localhost`, `127.0.0.1` or `[::1]`, and no fragment. The client name is cut to 80 plain characters.
+- `GET /oauth/authorize` checks the client and redirect URI first and answers `400` on Mortar without redirecting if either fails. A loopback redirect may use any port. It then requires `response_type=code`, PKCE `S256` and the exact `resource`, stores a request for 10 minutes and redirects to `/connect?request=<id>`.
+- A signed-in person reads the request at `/api/oauth/requests/:id` and allows or denies it. The decision needs the issuer's `Origin` and a JSON body. Allow binds a grant to the session's profile and returns a redirect carrying a 60-second, single-use code.
+- `POST /oauth/token` issues a 1-hour access token and a 30-day refresh token (the latter only to clients registered for `refresh_token`). Refresh tokens rotate on every use. A reused code or refresh token revokes the grant. `POST /oauth/revoke` (RFC 7009) revokes a token's grant and answers `200` even for an unknown token.
+- Every `/api/mcp` call with a sign-in token checks expiry, revocation, resource, scope and the switch, resolves the profile again, and runs the five read tools through `scopeSnapshot`.
+- Codes and tokens are random 256-bit values stored as SHA-256 hashes.
+- Limits are kept in process memory: registration 10 per IP per hour and 1,000 stored clients, and the token endpoint 60 per minute per IP and per client. Clients never allowed are ignored after 24 hours. `/oauth/authorize` and `/oauth/revoke` have no rate limit.
 
 ## See also
 

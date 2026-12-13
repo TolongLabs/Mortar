@@ -79,6 +79,8 @@ import { cacheBodies } from '../db/snapshot-cache'
 import { createAssistant } from './assistant/index'
 import { createActions } from './assistant/actions'
 import { isPendingProposal, NEXT_ACTIONS, OWNER_ROLES, TOOL_DECLARATIONS } from './assistant/tools'
+import { publicRoutes } from './oauth/public'
+import { sessionRoutes as oauthSessions } from './oauth/session'
 import { createMcpRoute, digestMcpToken, type McpOptions } from './mcp'
 import { modelTarget, type AiSettings } from './assistant/model'
 import { createSlackRoute, testSlack, type SlackFetch, type SlackOptions } from './slack'
@@ -143,6 +145,7 @@ export interface AppOptions {
    * This takes precedence over the key and profile saved in Settings.
    */
   mcp?: McpOptions | null
+  issuer?: string | null
   /**
    * `MORTAR_MCP_TOKEN` is set. The environment then owns the agent door even
    * when `mcp` is null (no profile on a host with demo actions off): it stays
@@ -492,8 +495,15 @@ function createConnections(options: AppOptions, now: () => Date) {
     }
   }
 
-  function mcpStatus(row: ConnectionRow | null) {
+  const issuer = options.issuer || null
+  const enabled = async () => Boolean(issuer && (await options.db.oauth?.enabled()))
+  async function mcpStatus(row: ConnectionRow | null) {
     return {
+      signIn: {
+        status: (await enabled()) ? 'on' : 'off',
+        available: Boolean(issuer),
+        url: issuer ? issuer + '/api/mcp' : null
+      },
       status: envMcp || row ? 'on' : 'off',
       source: mcpFromEnv ? 'env' : row ? 'settings' : null,
       profileId: envMcp?.profile.id ?? row?.profileId ?? null,
@@ -544,11 +554,23 @@ function createConnections(options: AppOptions, now: () => Date) {
       await db.clear(kind, profile.id)
       changed(kind, 'turned_off', profile.id)
       if (kind === 'slack') return json(slackStatus(null, req))
-      return json(kind === 'channel' ? channelStatus(null) : mcpStatus(null))
+      return json(kind === 'channel' ? channelStatus(null) : await mcpStatus(null))
     })
   }
 
+  const switchSignIn = manager(async ({ req, profile }) => {
+    const on = req.method === 'POST'
+    // A form on another origin can send the cookie, never this header.
+    if (issuer && req.headers.get('origin') !== issuer) return error(403, 'origin not allowed')
+    if (on && !issuer) return error(409, 'MORTAR_PUBLIC_URL is not set')
+    if (!options.db.oauth) return error(503, 'connection settings are not available')
+    await options.db.oauth.switch(on, profile.id)
+    return json(await mcpStatus(mcpFromEnv ? null : await stored('mcp')))
+  })
   const routes: [string, string, Handler][] = [
+    ...oauthSessions(options.db.oauth, issuer),
+    ['POST', '/api/connections/mcp/sign-in', switchSignIn],
+    ['DELETE', '/api/connections/mcp/sign-in', switchSignIn],
     [
       'GET',
       '/api/connections',
@@ -559,7 +581,12 @@ function createConnections(options: AppOptions, now: () => Date) {
           slackFromEnv ? null : stored('slack')
         ])
         const links = profile.persona === 'manager' ? await options.db.slackLinks?.list() : undefined
-        return json({ links, channel: channelStatus(channel), mcp: mcpStatus(mcp), slack: slackStatus(slack, req) })
+        return json({
+          links,
+          channel: channelStatus(channel),
+          mcp: await mcpStatus(mcp),
+          slack: slackStatus(slack, req)
+        })
       }
     ],
     [
@@ -615,7 +642,7 @@ function createConnections(options: AppOptions, now: () => Date) {
           updatedBy: profile.id
         })
         changed('mcp', action, profile.id)
-        return json({ key, mcp: mcpStatus(row) })
+        return json({ key, mcp: await mcpStatus(row) })
       })
     ],
     ['DELETE', '/api/connections/mcp', clear('mcp')],
@@ -682,7 +709,7 @@ function createConnections(options: AppOptions, now: () => Date) {
       return response
     }
   ])
-  return { routes: noStore, webhook, resolveMcp, resolveSlack, postChannel }
+  return { enabled, routes: noStore, webhook, resolveMcp, resolveSlack, postChannel }
 }
 
 export function createApp(options: AppOptions): App {
@@ -715,7 +742,8 @@ export function createApp(options: AppOptions): App {
   const assistant = options.assistant
     ? createAssistant({ db, actions, ...options.assistant })
     : createAssistant({ db, apiKey: null })
-  const mcp = createMcpRoute(db, connections.resolveMcp)
+  const oauth = publicRoutes(db.oauth, options.issuer || null, now)
+  const mcp = createMcpRoute(db, connections.resolveMcp, options.issuer)
   const slack = createSlackRoute(
     connections.resolveSlack,
     options.slackAnswerAs ?? assistant.answerAs,
@@ -909,11 +937,12 @@ export function createApp(options: AppOptions): App {
         } catch {
           dbOk = false
         }
-        const [channel, agent, slackConfig, email] = await Promise.allSettled([
+        const [channel, agent, slackConfig, email, signIn] = await Promise.allSettled([
           connections.webhook(),
           connections.resolveMcp(),
           connections.resolveSlack(),
-          intake.enabled()
+          intake.enabled(),
+          connections.enabled()
         ])
         return json({
           ok: dbOk,
@@ -924,6 +953,7 @@ export function createApp(options: AppOptions): App {
           assistant: Boolean(aiTarget),
           aiProvider: aiTarget ? { name: aiTarget.provider, model: aiTarget.model } : null,
           channelSummary: channel.status === 'fulfilled' && Boolean(channel.value),
+          mcpSignIn: signIn.status === 'fulfilled' && signIn.value,
           mcp: agent.status === 'fulfilled' && Boolean(agent.value),
           emailIntake: email.status === 'fulfilled' && email.value,
           slackAssistant: slackConfig.status === 'fulfilled' && Boolean(slackConfig.value),
@@ -1720,6 +1750,14 @@ export function createApp(options: AppOptions): App {
   return {
     async fetch(req) {
       const url = new URL(req.url)
+      if (url.pathname.startsWith('/oauth/') || url.pathname.startsWith('/.well-known/')) {
+        const response = await oauth(req, url).catch((e) => {
+          console.error('oauth: request failed', e instanceof SQL.PostgresError ? e.code : '')
+          return error(500, 'internal error')
+        })
+        response.headers.set('cache-control', 'no-store')
+        return response
+      }
       if (!url.pathname.startsWith('/api/')) return null
       // The agent door has a token and no cookie, so it is answered before the
       // session check, and only here: no other route accepts the token.
@@ -1752,10 +1790,16 @@ export function createApp(options: AppOptions): App {
         if (health) return health[2]({ req, url, params: {}, profile: profileFor('manager')! })
       }
       const profile = await sessionProfile(req)
-      if (!profile) return error(401, 'select a demo profile to continue')
+      const sessionError = (status: number, message: string) => {
+        const response = error(status, message)
+        if (url.pathname.startsWith('/api/oauth/') || url.pathname.startsWith('/api/connections'))
+          response.headers.set('cache-control', 'no-store')
+        return response
+      }
+      if (!profile) return sessionError(401, 'select a demo profile to continue')
       const selectedProfile = req.headers.get('x-mortar-profile')
       if (selectedProfile && selectedProfile !== profile.id)
-        return error(409, 'profile changed in another tab; select your profile again')
+        return sessionError(409, 'profile changed in another tab; select your profile again')
       for (const [method, pattern, handler] of routes) {
         if (method !== req.method) continue
         const params = match(url.pathname, pattern)
@@ -1777,7 +1821,7 @@ export function createApp(options: AppOptions): App {
           return await handler({ req, url, params, profile })
         } catch (e) {
           // Connection writes may carry credentials in database error details.
-          if (pattern.startsWith('/api/connections'))
+          if (pattern.startsWith('/api/connections') || pattern.startsWith('/api/oauth'))
             console.error('connections: request failed', e instanceof SQL.PostgresError ? e.code : '')
           else console.error(e)
           if (e instanceof SQL.PostgresError) {
