@@ -47,7 +47,7 @@ On the Presenter's cue, open the draft and click Send. Do nothing else.
 
 | What you see                        | Do this                                                                           |
 | ----------------------------------- | --------------------------------------------------------------------------------- |
-| Nothing on BK-9001 after 20 seconds | As Manager: Settings, Manage Email Intake, Add Sender And Record.  |
+| Nothing on BK-9001 after 20 seconds | As Manager: Settings, Manage Email Intake, Add Sender And Record.                 |
 | The email shows as "no booking"     | The CC address lost `+BK-9001`. Paste the body with Paste A Message, role Banker. |
 | Nothing anywhere                    | Paste the body with Paste A Message, role Banker, and say it is the one sent.     |
 

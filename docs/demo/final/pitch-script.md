@@ -394,7 +394,7 @@ Spare time goes to questions. The word counts above are ceilings, not targets: t
 | 20.8 expected SPAs by booking day 30, 17–25    | Prototype  | Simulated; 50 bookings' chances added up; moves as the demo runs          |
 | Aster Heights: 936 units, 148 bookings         | Prototype  | Simulated layout; real inventory comes from the developer's unit register |
 | 11 of 25 signed by day 30 (44%), 23 Jul–19 Aug | Prototype  | Simulated; Forecast's 30-Day SPA Rate, exits kept in the count            |
-| 2,668 automated tests pass, 204 more in CI     | Prototype  | `bun run test` on 8d160db; the database suites run in CI                  |
+| 2,707 automated tests pass, 211 more in CI     | Prototype  | `bun run test` on 1cda14b; the database suites run in CI                  |
 | Reading on TypeSafe Jev, answers on Gemini     | Prototype  | `/api/health` on the live site: `jev` true, `gemini-3.5-flash-lite`       |
 | MCP: stalled list in about 8 s, 3 turns        | Measured   | 13 Dec dry run on dev1, Haiku, Mortar tools only, about USD 0.003         |
 | Jev proposal 1.6 s after Add Message           | Measured   | 13 Dec dry run on dev1                                                    |
