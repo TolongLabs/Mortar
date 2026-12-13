@@ -230,6 +230,37 @@ describe('maskForAi single name words (#212)', () => {
     const text = 'PAYSLIP\nMonth August\nDear Customer, please sign.'
     expect(maskForAi(text, known).masked).toBe(text)
   })
+
+  test('masks whole capitalised name runs containing common words when no known names are given', () => {
+    const cases: Array<[string, string[]]> = [
+      ['Letter to Zhang Bin', ['Zhang', 'Bin']],
+      ['Raj Tank', ['Raj', 'Tank']],
+      ['Lee In Soo', ['Lee', 'In', 'Soo']],
+      ['Customer Service Officer Ali Hassan', ['Ali', 'Hassan']]
+    ]
+    for (const [text, parts] of cases) {
+      const { masked } = maskForAi(text)
+      for (const part of parts) expect(masked).not.toContain(part)
+      expect(masked).toMatch(/\[NAME_\d+\]/)
+    }
+    expect(maskForAi('Lee In Soo').masked).toMatch(/^\[NAME_\d+\]$/)
+  })
+
+  test('leaves plain phrases with no name readable', () => {
+    for (const text of ['Standard Tank', 'Recycle Bin', 'Bank Officer', 'Dear Customer', 'DATED IN MAY']) {
+      expect(maskForAi(text).masked).toBe(text)
+    }
+  })
+
+  test('masks known-name lone words in mixed case', () => {
+    const obrien = maskForAi("Mr O'Brien called. O'Brien said hi", [{ kind: 'name', value: "Pat O'Brien" }])
+    expect(obrien.masked).not.toContain("O'Brien")
+    expect(obrien.masked).toMatch(/\[NAME_\d+\]/)
+
+    const mcdonald = maskForAi('McDonald waved', [{ kind: 'name', value: 'Ann McDonald' }])
+    expect(mcdonald.masked).not.toContain('McDonald')
+    expect(mcdonald.masked).toMatch(/\[NAME_\d+\]/)
+  })
 })
 
 describe.skipIf(!TEST_DATABASE_URL)('the request that really leaves the server', () => {
