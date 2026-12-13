@@ -52,7 +52,8 @@ describe.skipIf(!TEST_DATABASE_URL)('jsonb columns (#213)', () => {
     await sql`delete from meta where key = 'session_secret'`
     const secret = await db.sessionSecret()
 
-    const [row] = await sql`select jsonb_typeof(value) as t, value #>> '{}' as raw from meta where key = 'session_secret'`
+    const [row] =
+      await sql`select jsonb_typeof(value) as t, value #>> '{}' as raw from meta where key = 'session_secret'`
     expect(row?.t).toBe('string')
     expect(row?.raw).toBe(secret)
     expect(String(row?.raw).startsWith('"')).toBe(false)
@@ -154,7 +155,8 @@ describe.skipIf(!TEST_DATABASE_URL)('jsonb columns (#213)', () => {
 
     await db.snapshot()
     // Accepted without falling back to a rebuild (which would overwrite the row).
-    const [row] = await sql`select jsonb_typeof(value) as t, value #>> '{}' as raw from meta where key = ${FORECAST_MODEL_KEY}`
+    const [row] =
+      await sql`select jsonb_typeof(value) as t, value #>> '{}' as raw from meta where key = ${FORECAST_MODEL_KEY}`
     expect(row?.t).toBe('string')
     expect(JSON.parse(String(row?.raw))).toEqual(oldModel)
   })
