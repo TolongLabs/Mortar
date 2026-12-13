@@ -9,7 +9,7 @@
     One live view of every booking across Sales, Loan Admin and Legal, until the SPA is signed.
   </p>
 
-[![TypeScript][TypeScript-badge]][TypeScript-url] [![React][React-badge]][React-url] [![Bun][Bun-badge]][Bun-url] [![Tailwind][Tailwind-badge]][Tailwind-url] [![MIT][MIT-badge]](LICENSE)
+[![TypeScript][TypeScript-badge]][TypeScript-url] [![React][React-badge]][React-url] [![Bun][Bun-badge]][Bun-url] [![Tailwind][Tailwind-badge]][Tailwind-url] [![Licence][Licence-badge]](LICENSE)
 
 <a href="https://mortar-d18f.onrender.com"><strong>Live Demo »</strong></a> &middot; <a href="docs/README.md">Docs</a> &middot; <a href="https://github.com/TolongLabs/Mortar/issues/new/choose">Report A Bug</a>
 
@@ -160,7 +160,7 @@ Start at the [docs map](docs/README.md). To contribute, read [Contributing](.git
 
 ## License
 
-[MIT](LICENSE). Thanks to Kabel and Chin Hin Group for the challenge, and to everyone who answered the practitioner survey.
+Source-available under the [TolongLabs Proprietary Source-Available Licence 1.0](LICENSE). Thanks to Kabel and Chin Hin Group for the challenge, and to everyone who answered the practitioner survey.
 
 [TypeScript-badge]: https://img.shields.io/badge/TypeScript_Strict-3178C6?style=for-the-badge&logo=typescript&logoColor=white
 [TypeScript-url]: https://www.typescriptlang.org/
@@ -170,4 +170,4 @@ Start at the [docs map](docs/README.md). To contribute, read [Contributing](.git
 [Bun-url]: https://bun.sh/
 [Tailwind-badge]: https://img.shields.io/badge/Tailwind_CSS_4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white
 [Tailwind-url]: https://tailwindcss.com/
-[MIT-badge]: https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge
+[Licence-badge]: https://img.shields.io/badge/Licence-Source_Available-555555?style=for-the-badge
