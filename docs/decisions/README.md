@@ -81,3 +81,4 @@ Every record follows [`template.md`](template.md).
 | [0036](0036-public-pages-gsap-scroll-story.md)     | The public pages use v2 tokens and Inter, and the landing alone runs a lazily loaded GSAP scroll story with no smooth-scroll library               | Design   |
 | [0037](0037-connections-from-settings.md)          | Managers configure the team channel and MCP access in Settings when the environment leaves them unset                                              | Security |
 | [0038](0038-slack-assistant.md)                    | Slack's signed request and one Manager-chosen profile decide what the Slack assistant may read                                                     | Security |
+| [0039](0039-email-intake.md)                       | Email providers deliver messages through one write-only intake route                                                                               | Security |

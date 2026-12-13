@@ -5,6 +5,7 @@
  * then) and demo data callbacks so the admin routes stay testable. Returns
  * `null` for non-API paths so the caller can fall through to static files.
  */
+import { createIntake, type MessageInput } from './intake'
 import { SQL } from 'bun'
 import type { ConnectionKind, ConnectionRow, ConnectionStore } from '../db/connections'
 import {
@@ -105,6 +106,7 @@ import {
 } from './util'
 
 export interface AppOptions {
+  emailIntakeKey?: string
   db: Database
   jev: JevService
   addDemoData?: () => Promise<SimulationMeta>
@@ -799,8 +801,59 @@ export function createApp(options: AppOptions): App {
     return proposal && { ...proposal, id: newId('EV'), recordedAt: simNow(REFERENCE_DATE) }
   }
 
+  async function recordMessage(booking: Booking, b: MessageInput, deliveryId?: string) {
+    // When the message was sent, not when it was pasted in: Jev reads reply
+    // speed from the gaps between messages. Stored in +08:00 like the rest.
+    const now = simNow(REFERENCE_DATE)
+    let sentAt = now
+    if (b.sentAt != null) {
+      const sent = Date.parse(b.sentAt)
+      const ahead = msAheadOf(sent, now)
+      if (ahead > CLOCK_SKEW_MS) return error(400, `sentAt cannot be in the future (now is ${now})`)
+      if (sent < Date.parse(`${booking.bookingDate}T00:00:00+08:00`)) {
+        return error(400, `sentAt cannot be before the booking date (${booking.bookingDate})`)
+      }
+      sentAt = ahead > 0 ? now : isoDateTime(new Date(sent))
+    }
+    const summary = await summaryFor(booking.id)
+    if (!summary) return error(500, `no case summary for ${booking.id}`)
+    const message: Message = {
+      id: newId('MSG'),
+      bookingId: booking.id,
+      senderRole: b.senderRole,
+      senderName: b.senderName.trim(),
+      language: detectLanguage(b.body),
+      sentAt,
+      body: b.body.trim(),
+      channel: deliveryId ? 'email' : 'manual',
+      origin: 'live'
+    }
+    if ((await db.insertMessage(message, deliveryId)) === false) {
+      return deliveryId?.startsWith('held:')
+        ? error(409, 'This email is no longer held. Refresh the list.')
+        : json({ ok: true })
+    }
+    const propose = async () => {
+      const extraction = await jev.extract({ message, summary })
+      const event = proposalEvent(extraction, message, summary)
+      if (event) {
+        if (deliveryId) await db.replaceProposal(message.id, event, 'if-empty')
+        else await db.insertEvent(event)
+      }
+      return { message, extraction, event }
+    }
+    if (!deliveryId) return json(await propose())
+    setTimeout(() => {
+      void propose().catch(() => console.error('email intake: proposal failed'))
+    }, 0)
+    return json({ ok: true })
+  }
+
+  const intake = createIntake(db, now, SENDER_ROLES, MAX_NAME, MAX_MESSAGE_BODY, recordMessage, options.emailIntakeKey)
   const routes: [string, string, Handler][] = [
     ...connections.routes,
+    ...intake.routes,
+    ['GET', '/api/snapshot/version', async () => json({ version: db.snapshotVersion?.() })],
     ...documentRoutes({
       db,
       now,
@@ -838,10 +891,11 @@ export function createApp(options: AppOptions): App {
         } catch {
           dbOk = false
         }
-        const [channel, agent, slackConfig] = await Promise.allSettled([
+        const [channel, agent, slackConfig, email] = await Promise.allSettled([
           connections.webhook(),
           connections.resolveMcp(),
-          connections.resolveSlack()
+          connections.resolveSlack(),
+          intake.enabled()
         ])
         return json({
           ok: dbOk,
@@ -853,6 +907,7 @@ export function createApp(options: AppOptions): App {
           aiProvider: aiTarget ? { name: aiTarget.provider, model: aiTarget.model } : null,
           channelSummary: channel.status === 'fulfilled' && Boolean(channel.value),
           mcp: agent.status === 'fulfilled' && Boolean(agent.value),
+          emailIntake: email.status === 'fulfilled' && email.value,
           slackAssistant: slackConfig.status === 'fulfilled' && Boolean(slackConfig.value),
           jevAnswers,
           jevLastError: options.jevLastError?.() ?? null,
@@ -918,37 +973,12 @@ export function createApp(options: AppOptions): App {
         const booking = await db.getBooking(b.bookingId)
         if (!booking) return error(404, `booking ${b.bookingId} not found`)
         if (!(await canAccess(booking, profile))) return error(404, `booking ${b.bookingId} not found`)
-        // When the message was sent, not when it was pasted in: Jev reads reply
-        // speed from the gaps between messages. Stored in +08:00 like the rest.
-        const now = simNow(REFERENCE_DATE)
-        let sentAt = now
-        if (b.sentAt != null) {
-          const sent = Date.parse(b.sentAt as string)
-          const ahead = msAheadOf(sent, now)
-          if (ahead > CLOCK_SKEW_MS) return error(400, `sentAt cannot be in the future (now is ${now})`)
-          if (sent < Date.parse(`${booking.bookingDate}T00:00:00+08:00`)) {
-            return error(400, `sentAt cannot be before the booking date (${booking.bookingDate})`)
-          }
-          sentAt = ahead > 0 ? now : isoDateTime(new Date(sent))
-        }
-        const summary = await summaryFor(booking.id)
-        if (!summary) return error(500, `no case summary for ${booking.id}`)
-        const message: Message = {
-          id: newId('MSG'),
-          bookingId: booking.id,
+        return recordMessage(booking, {
           senderRole: b.senderRole,
-          senderName: b.senderName.trim(),
-          language: detectLanguage(b.body),
-          sentAt,
-          body: b.body.trim(),
-          origin: 'live'
-        }
-        await db.insertMessage(message)
-        const extraction = await jev.extract({ message, summary })
-        // A message on a closed booking is still kept; it just proposes nothing.
-        const event = proposalEvent(extraction, message, summary)
-        if (event) await db.insertEvent(event)
-        return json({ message, extraction, event })
+          senderName: b.senderName,
+          body: b.body,
+          sentAt: b.sentAt as string | undefined
+        })
       }
     ],
     [
@@ -1675,6 +1705,7 @@ export function createApp(options: AppOptions): App {
       if (!url.pathname.startsWith('/api/')) return null
       // The agent door has a token and no cookie, so it is answered before the
       // session check, and only here: no other route accepts the token.
+      if (req.method === 'POST' && url.pathname === '/api/intake/email') return intake.receive(req)
       if (url.pathname === '/api/mcp') {
         try {
           return await mcp(req)
@@ -1711,8 +1742,9 @@ export function createApp(options: AppOptions): App {
         try {
           if (pattern === '/api/snapshot') {
             // A burst of page loads for one profile scopes and serializes one snapshot once.
+            const version = db.snapshotVersion?.()
             const body = await snapshotBodies(db.snapshot(), profile.id, (snapshot) =>
-              JSON.stringify(scopeSnapshot(snapshot, profile))
+              JSON.stringify({ ...scopeSnapshot(snapshot, profile), version })
             )
             return new Response(body, { headers: { 'content-type': 'application/json;charset=utf-8' } })
           }

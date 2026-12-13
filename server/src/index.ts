@@ -166,6 +166,7 @@ try {
 console.log(channelWebhookUrl ? 'channel summary: on' : 'channel summary: off')
 
 const app = createApp({
+  emailIntakeKey: process.env.EMAIL_INTAKE_KEY,
   db,
   jev,
   addDemoData: () => addDemoData(sql),

@@ -239,6 +239,7 @@ export async function deleteDemoData(sql: SQL): Promise<void> {
     await tx`delete from messages where demo_seed`
     await tx`delete from tasks where booking_id in (select id from bookings where demo_seed)`
     await tx`delete from loan_applications where booking_id in (select id from bookings where demo_seed)`
+    await tx`delete from intake_rejects where booking_id in (select id from bookings where demo_seed)`
     await tx`delete from bookings where demo_seed`
     await tx`delete from playbooks where demo_seed`
     // Only the four keys Add Demo Data writes; any other key is the app's.
@@ -254,6 +255,7 @@ export async function deleteDemoData(sql: SQL): Promise<void> {
  */
 export async function resetDemoData(sql: SQL): Promise<SimulationMeta> {
   await applySchema(sql)
+  await sql`truncate intake_rejects, intake_deliveries, intake_senders`
   await deleteDemoData(sql)
   return addDemoData(sql)
 }

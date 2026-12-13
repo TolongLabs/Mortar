@@ -46,6 +46,28 @@ describe.skipIf(!TEST_DATABASE_URL)('database integration', () => {
     await addDemoData(sql)
   })
 
+  test('lists all holds and only the newest 20 skipped emails', async () => {
+    const intake = db.intake!
+    const prefix = crypto.randomUUID()
+    try {
+      for (let i = 0; i < 21; i++) {
+        await intake.reject(prefix + 'h' + i, 'demo@example.com', '', 'unknown_sender', {
+          bookingId: 'BK-9001',
+          fromName: 'Demo',
+          body: 'Reply'
+        })
+        await intake.reject(prefix + 's' + i, 'demo@example.com', '', 'no_booking')
+      }
+      const { rejects } = await intake.list()
+      expect(rejects.filter((r: { id: string }) => r.id.startsWith(prefix + 'h'))).toHaveLength(21)
+      expect(rejects.filter((r: { held: boolean }) => !r.held)).toHaveLength(20)
+      expect(rejects).not.toContainEqual(expect.objectContaining({ id: prefix + 's0' }))
+    } finally {
+      await sql`delete from intake_rejects where id like ${prefix + '%'}`
+      await sql`delete from intake_deliveries where message_id like ${prefix + '%'}`
+    }
+  })
+
   test('one concurrent decision claims the pending action and keeps the audit result', async () => {
     const id = crypto.randomUUID()
     const now = new Date()
@@ -302,7 +324,19 @@ describe.skipIf(!TEST_DATABASE_URL)('database integration', () => {
       await sql`insert into meta (key, value) values ('sessionSecret', to_jsonb('W2TEST-secret'::text))
         on conflict (key) do update set value = excluded.value`
 
+      const address = 'w2test-intake@example.com'
+      await db.intake!.save({ address, name: 'Demo', role: 'buyer' })
+      for (const bookingId of ['BK-9001', 'W2TEST-VISITOR-BK']) {
+        await db.intake!.reject('W2TEST-' + bookingId, address, '', 'unknown_sender', {
+          bookingId,
+          fromName: 'Demo',
+          body: 'Reply'
+        })
+      }
       await deleteDemoData(sql)
+      expect(await db.intake!.held('W2TEST-BK-9001')).toBeUndefined()
+      expect(await db.intake!.held('W2TEST-W2TEST-VISITOR-BK')).toBeTruthy()
+      expect(await db.intake!.sender(address)).toBeTruthy()
 
       // The visitor's own booking and everything attached to it survive.
       expect(await sql`select id from bookings where id = 'W2TEST-VISITOR-BK' and not demo_seed`).toHaveLength(1)
@@ -335,6 +369,9 @@ describe.skipIf(!TEST_DATABASE_URL)('database integration', () => {
       expect(metaKeys).toContain('sessionSecret')
       for (const key of ['seed', 'referenceDate', 'resetAt', 'resetAtWall']) expect(metaKeys).not.toContain(key)
     } finally {
+      await sql`delete from intake_rejects where id in ('W2TEST-BK-9001','W2TEST-W2TEST-VISITOR-BK')`
+      await sql`delete from intake_deliveries where message_id in ('W2TEST-BK-9001','W2TEST-W2TEST-VISITOR-BK')`
+      await db.intake!.remove('w2test-intake@example.com')
       await sql`delete from event_reviews where reviewer = 'W2TEST Visitor'`
       await sql`delete from jev_answers where input_hash = 'w2test'`
       await sql`delete from meta where key = 'sessionSecret'`
@@ -1109,6 +1146,20 @@ describe.skipIf(!TEST_DATABASE_URL)('database integration', () => {
       expect(await sql`select 1 from event_reviews where event_id = 'WRTEST-EV-2'`).toHaveLength(0)
       expect(await db.reviewEvent('WRTEST-EV-NONE', 'confirmed', 'x', '2026-09-18T09:00:00+08:00')).toBeNull()
       await sql`delete from events where id = 'WRTEST-EV-2'`
+    })
+
+    test('background intake only proposes once, even after dismissal or confirmation', async () => {
+      await sql`delete from events where message_id = ${messageId}`
+      const propose = (id: string) => db.replaceProposal(messageId, event(id), 'if-empty')
+      const results = await Promise.all([propose('WRTEST-A'), propose('WRTEST-B')])
+      expect(results.filter(Boolean)).toHaveLength(1)
+      for (const status of ['provisional', 'superseded', 'confirmed']) {
+        await sql`update events set status = ${status} where message_id = ${messageId}`
+        expect(await propose('WRTEST-C')).toBeNull()
+        const rows = await sql`select status from events where message_id = ${messageId}`
+        expect(rows).toHaveLength(1)
+        expect(rows[0].status).toBe(status)
+      }
     })
 
     test('re-reads at once leave one proposal standing', async () => {

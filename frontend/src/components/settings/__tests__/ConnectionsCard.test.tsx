@@ -5,6 +5,7 @@ import { mcpAddress } from '@/lib/mcpSetup'
 import { ConnectionsCard } from '../ConnectionsCard'
 
 vi.mock('@/lib/api', () => ({
+  fetchEmailIntake: vi.fn(),
   fetchConnections: vi.fn(),
   saveChannel: vi.fn(),
   createMcpKey: vi.fn(),
@@ -126,6 +127,7 @@ it('allows only tests for server connections', async () => {
 })
 it('shows only status and purpose to other staff', async () => {
   render(<ConnectionsCard manager={false} />)
+  expect(screen.queryByText('Email Intake')).toBeNull()
   expect(await screen.findAllByText('Off')).toHaveLength(3)
   expect(screen.queryByRole('button')).toBeNull()
   expect(screen.queryByRole('textbox')).toBeNull()
@@ -253,4 +255,99 @@ it('turns the Slack Assistant off', async () => {
   fireEvent.click(within(dialog).getByRole('button', { name: 'Turn Off' }))
   expect(await card('Slack Assistant').findByText('Off')).toBeTruthy()
   expect(api.turnOffSlack).toHaveBeenCalledTimes(1)
+})
+
+it('separates the one-time header, records a held sender and discards metadata', async () => {
+  const row = {
+    id: 'first',
+    address: 'demo@example.com',
+    subject: 'Loan update',
+    bookingId: 'BK-9001',
+    receivedAt: '2026-09-18T12:00:00Z',
+    held: true,
+    fromName: 'Demo Banker',
+    reason: 'unknown_sender' as const
+  }
+  const settings = { enabled: false, locked: false, senders: [], rejects: [row] }
+  const webhook = 'https://example.com/api/intake/email'
+  const authorization = 'Basic ' + btoa('intake:' + crypto.randomUUID())
+  vi.mocked(api.fetchEmailIntake)
+    .mockResolvedValueOnce(settings)
+    .mockResolvedValueOnce({ ...settings, enabled: true, webhook, authorization })
+    .mockResolvedValueOnce({ ...settings, rejects: [{ ...row, id: 'second', held: false }] })
+    .mockResolvedValueOnce({ ...settings, rejects: [] })
+  render(<ConnectionsCard manager />)
+  fireEvent.click(await screen.findByText('Manage Email Intake'))
+  fireEvent.click(await screen.findByText('Create Key'))
+  expect(await screen.findByText(webhook)).toBeTruthy()
+  expect(screen.getByText(authorization)).toBeTruthy()
+  fireEvent.click(screen.getByText('Hide Details'))
+  expect(screen.queryByText(authorization)).toBeNull()
+  expect(screen.getByText(/demo@example.com Loan update/)).toBeTruthy()
+  expect(card('Email Intake').getByText(/BK-9001/).textContent).toContain(
+    new Date(row.receivedAt)
+      .toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+      .replace('Sept', 'Sep')
+  )
+  expect(screen.getByDisplayValue(row.fromName)).toBeTruthy()
+  fireEvent.click(screen.getByText('Add Sender And Record'))
+  await waitFor(() =>
+    expect(api.fetchEmailIntake).toHaveBeenCalledWith('/rejects/first/record', {
+      method: 'POST',
+      body: JSON.stringify({ name: row.fromName, role: 'banker' })
+    })
+  )
+  expect(screen.queryByText('Add Sender And Record')).toBeNull()
+  fireEvent.click(screen.getByText('Discard'))
+  expect(await screen.findByText('No Held Or Skipped Emails')).toBeTruthy()
+  expect(api.fetchEmailIntake).toHaveBeenLastCalledWith('/rejects/second', {
+    method: 'DELETE',
+    body: undefined
+  })
+})
+
+it('saves email, name and role from the same sender form', async () => {
+  const settings = { enabled: true, locked: true, senders: [], rejects: [] }
+  vi.mocked(api.fetchEmailIntake).mockResolvedValue(settings)
+  render(<ConnectionsCard manager />)
+  fireEvent.click(await screen.findByText('Manage Email Intake'))
+  const email = await screen.findByLabelText('Email Address')
+  const name = screen.getByLabelText('Display Name')
+  expect(email.closest('form')).toBe(name.closest('form'))
+  expect(email.closest('form')).toBe(screen.getByLabelText('Sender Role').closest('form'))
+  fireEvent.change(email, { target: { value: 'buyer@example.com' } })
+  fireEvent.change(name, { target: { value: 'Demo Buyer' } })
+  fireEvent.click(screen.getByText('Save Sender'))
+  await waitFor(() =>
+    expect(api.fetchEmailIntake).toHaveBeenLastCalledWith('/senders', {
+      method: 'PUT',
+      body: JSON.stringify({ address: 'buyer@example.com', name: 'Demo Buyer', role: 'buyer' })
+    })
+  )
+})
+
+it.each([
+  ['Turn Off', 'DELETE'],
+  ['Replace Key', 'POST']
+])('confirms %s and shows the refusal', async (action, method) => {
+  vi.mocked(api.fetchEmailIntake)
+    .mockReset()
+    .mockResolvedValueOnce({
+      enabled: true,
+      locked: false,
+      rejects: [],
+      senders: [{ name: 'Demo', address: 'demo@example.com', role: 'sales_agent' }]
+    })
+    .mockRejectedValueOnce(new Error('Settings changed. Refresh the list.'))
+  render(<ConnectionsCard manager />)
+  fireEvent.click(await screen.findByText('Manage Email Intake'))
+  expect(await screen.findByText(/Demo · demo@example.com · Sales Agent/)).toBeTruthy()
+  const button = card('Email Intake').getByText(action)
+  fireEvent.click(button)
+  fireEvent.click(within(screen.getByRole('dialog')).getByText('Cancel'))
+  expect(api.fetchEmailIntake).toHaveBeenCalledTimes(1)
+  fireEvent.click(button)
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: action }))
+  expect(await screen.findByText('Settings changed. Refresh the list.')).toBeTruthy()
+  expect(api.fetchEmailIntake).toHaveBeenLastCalledWith('', expect.objectContaining({ method }))
 })
