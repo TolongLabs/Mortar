@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "description": "Internal sales administration for unit bookings through SPA signing",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "packageManager": "bun@1.4.2",
   "overrides": {
     "cross-spawn": "^7.1.2",
