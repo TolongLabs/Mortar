@@ -56,7 +56,7 @@ export function towerDetails(model: TowerModel, driveway: Rect, inside?: string)
 
     const tower = towers.get(unit.block)!
     const bay = Math.floor((east - tower.left) / BAY_WIDTH)
-    const rightEnd = east + BAY_WIDTH / 2 === tower.left + tower.size[0]
+    const rightEnd = bay === Math.round(tower.size[0] / BAY_WIDTH) - 1
     const storey = level + (FLOOR_HEIGHT - SLAB) / 2
     for (const side of [-1, 1]) {
       const corner = side < 0 ? bay === 0 : rightEnd

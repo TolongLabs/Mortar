@@ -261,10 +261,12 @@ describe('Building materials', () => {
         raf.mock.lastCall![0](10000 + ms)
       }
       const first = render(<DetailBudget onSlow={onSlow} />)
+      for (let index = 0; index < 12; index++) sample(400)
       for (let index = 0; index < 40; index++) sample(index < 5 ? 200 : 16)
       expect(onSlow).not.toHaveBeenCalled()
       first.unmount()
       render(<DetailBudget onSlow={onSlow} />)
+      for (let index = 0; index < 12; index++) sample(16)
       for (let index = 0; index < 11; index++) sample(50)
       expect(onSlow).not.toHaveBeenCalled()
       sample(50)
@@ -291,6 +293,7 @@ describe('Building materials', () => {
         if (raf.mock.calls.length > asked) raf.mock.lastCall![0](10000 + ms)
       }
       render(<DetailBudget onSlow={onSlow} />)
+      for (let index = 0; index < 12; index++) frame(400)
       for (let index = 0; index < 60; index++) frame(16)
       expect(onSlow).not.toHaveBeenCalled()
       for (let index = 0; index < 12; index++) frame(90)

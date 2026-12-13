@@ -27,6 +27,8 @@ export function DetailBudget({ onSlow }: { onSlow: () => void }) {
   const frames = useRef<number[]>([])
   const pending = useRef(0)
   const dropped = useRef(false)
+  // The first frames after detail turns on compile shaders and upload textures; they say nothing about the GPU.
+  const warmup = useRef(BUDGET_WINDOW)
   useEffect(() => () => cancelAnimationFrame(pending.current), [])
   useFrame(() => {
     if (dropped.current || pending.current || document.hidden) return
@@ -34,8 +36,13 @@ export function DetailBudget({ onSlow }: { onSlow: () => void }) {
     pending.current = requestAnimationFrame(() => {
       pending.current = 0
       if (document.hidden) return
+      const took = performance.now() - start
+      if (warmup.current > 0) {
+        warmup.current -= 1
+        return
+      }
       const samples = frames.current
-      samples.push(performance.now() - start)
+      samples.push(took)
       if (samples.length > BUDGET_WINDOW) samples.shift()
       if (samples.length < BUDGET_WINDOW) return
       const sorted = [...samples].sort((first, second) => first - second)
