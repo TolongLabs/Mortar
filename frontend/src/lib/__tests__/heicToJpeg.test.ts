@@ -1,6 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { heicToJpeg, isHeicFile } from '../heicToJpeg'
 
+// jsdom's File has no arrayBuffer(); FileReader reads the same bytes.
+const readBytes = (blob: Blob) =>
+  new Promise<Uint8Array>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer))
+    reader.onerror = () => reject(reader.error)
+    reader.readAsArrayBuffer(blob)
+  })
+
 function stubCanvas(blobBytes: Uint8Array | null = new Uint8Array([0xff, 0xd8, 0xff, 0xd9])) {
   const drawImage = vi.fn()
   const canvas = {
@@ -49,7 +58,7 @@ describe('heicToJpeg', () => {
 
     expect(out.name).toBe('IMG_0001.jpg')
     expect(out.type).toBe('image/jpeg')
-    expect(new Uint8Array(await out.arrayBuffer())).toEqual(jpegBytes)
+    expect(await readBytes(out)).toEqual(jpegBytes)
     expect(canvas.width).toBe(1600)
     expect(canvas.height).toBe(1200)
     expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 1600, 1200)

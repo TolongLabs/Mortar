@@ -21,6 +21,15 @@ Element.prototype.releasePointerCapture = () => {}
 
 import { UploadDocumentPage } from '../UploadDocumentPage'
 
+// jsdom's File has no arrayBuffer(); FileReader reads the same bytes.
+const readBytes = (blob: Blob) =>
+  new Promise<Uint8Array>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer))
+    reader.onerror = () => reject(reader.error)
+    reader.readAsArrayBuffer(blob)
+  })
+
 const api = vi.hoisted(() => ({
   uploadDocument: vi.fn(),
   uploadText: vi.fn(),
@@ -121,10 +130,10 @@ describe('UploadDocumentPage phone camera files (#210)', () => {
     const second = api.uploadDocument.mock.calls[1]![0] as File
     expect(first.type).toBe('image/jpeg')
     expect(first.name).toMatch(/\.jpg$/i)
-    expect(new Uint8Array(await first.arrayBuffer())).toEqual(jpegBytes)
+    expect(await readBytes(first)).toEqual(jpegBytes)
     expect(second.type).toBe('image/jpeg')
     expect(second.name).toMatch(/\.jpg$/i)
-    expect(new Uint8Array(await second.arrayBuffer())).toEqual(jpegBytes)
+    expect(await readBytes(second)).toEqual(jpegBytes)
   })
 
   it('refuses HEIC with a plain share-or-export-as-JPG message and uploads nothing for it when decode fails', async () => {
