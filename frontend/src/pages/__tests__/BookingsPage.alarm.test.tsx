@@ -278,7 +278,18 @@ describe('BookingsPage alarm and high-risk tint (T3)', () => {
         propertiesOwned: 0
       }
     })
-    const bLow = makeBooking('BK-9002', { priceRm: 950000 })
+    const bLow = makeBooking('BK-9002', {
+      priceRm: 950000,
+      buyer: {
+        name: 'Buyer Low',
+        ic: '000000-00-0002',
+        phone: '+60 00-000 0002',
+        age: 32,
+        grossMonthlyIncomeRm: 30000,
+        monthlyCommitmentsRm: 0,
+        propertiesOwned: 0
+      }
+    })
     const snap = makeSnapshot(
       [bHigh, bLow],
       [
