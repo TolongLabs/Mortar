@@ -15,7 +15,7 @@ slides/render.mjs ──► slide-sXX.png ─────────┘
 - **Beat-keyed timing**: Narration anchors to UI beats measured during the browser recording, not static timestamps. If production is slow, narration follows the picture.
 - **Picture fits voice**: `assemble.sh` trims each beat segment to its last narrated line instead of padding audio. No stretch of video goes unremarked for more than `DEMO_MUTE_SEG_MS`.
 - **No dead air**: The mux rejects any gap between spoken lines over `DEMO_MAX_GAP_MS` (1s).
-- **Disposable target**: The walk creates a task, confirms two Jev proposals and posts a message. `record.mjs` requires an explicit disposable deployment; demo deletion preserves those visitor edits, so the target is used once.
+- **Disposable target**: The walk creates a task, confirms two Jev proposals and posts two messages. `record.mjs` requires an explicit disposable deployment; demo deletion preserves those visitor edits, so the target is used once.
 - **Profile sessions**: Setup and clean-seed checks open a Manager demo session so their snapshot covers all departments. The recorded browser independently starts as the named Sales Admin profile and follows normal UI access rules.
 - **Swappable voice**: The pipeline runs end to end on the placeholder Kokoro voice. Another lane can replace the audio by dropping wavs into `$DEMO_DIR/seg/` and re-running with `DEMO_SEGMENTS=external`.
 - **Target runtime**: 4:00–4:45, hard ceiling 5:00 (`DEMO_MIN_DURATION`/`DEMO_MAX_DURATION`).
@@ -67,7 +67,7 @@ The capture's beat sequence (see `contract.mjs`):
 | `record.mjs`        | Browser runner; prepares an empty target and records video           | Demo-data workflow                  |
 | `contract.mjs`      | Exact required beat sequence and capture-completeness audit          | When the walkthrough changes        |
 | `warmup.mjs`        | Clean-seed check + off-camera warm-up of `/chase`, case, `/forecast` | When the seed or routes change      |
-| `proof.mjs`         | `/api/snapshot` clean-seed verification (27 messages, 0 tasks, ...)  | When the fixture changes            |
+| `proof.mjs`         | `/api/snapshot` clean-seed verification (26 messages, 0 tasks, ...)  | When the fixture changes            |
 | `motion.mjs`        | Constant-rate camera scrolling with CSS easing suspended             | Rarely                              |
 | `manifest.py`       | Resolves narrated beats; fails on missing visual moments             | Never (timing contract)             |
 | `speak.py`          | Batch synthesis (Kokoro or reference-cloned Chatterbox)              | Rarely (TTS settings)               |
@@ -138,7 +138,7 @@ export DEMO_WEB="https://your-disposable-mortar.example"
 node scripts/demo/record.mjs
 ```
 
-`record.mjs` adds demo data if the disposable target is empty, then refuses to film unless the seed is clean (exactly 27 messages, 0 tasks, the four `MSG-9001-*` fixtures on BK-9001, one provisional payslip proposal, no `documents_received`, no confirmed Jev events). It then warms `/chase`, `/bookings/BK-9001` and `/forecast` off-camera (retrying once), and records the walk at 1440x900. Discard the disposable deployment after capture; Delete Demo Data intentionally keeps the edits made during filming.
+`record.mjs` adds demo data if the disposable target is empty, then refuses to film unless the seed is clean (exactly 26 messages, 0 tasks, the three `MSG-9001-*` fixtures on BK-9001, no provisional payslip proposal, no `documents_received`, no confirmed Jev events). It then warms `/chase`, `/bookings/BK-9001` and `/forecast` off-camera (retrying once), and records the walk at 1440x900. Discard the disposable deployment after capture; Delete Demo Data intentionally keeps the edits made during filming.
 
 Outputs `$DEMO_DIR/capture.webm` and `$DEMO_DIR/beats.json`. The runner exits non-zero unless every required beat was marked in order.
 
@@ -204,12 +204,12 @@ node scripts/demo/smoke.mjs http://localhost:8787 --check
 node scripts/demo/smoke.mjs https://mortar-d18f.onrender.com --check
 ```
 
-Replace `--check` with `--full` on a deployment where you can reset the demo data. Full mode deletes and adds the demo seed, confirms the payslip request, posts the synthetic buyer reply, confirms the AI's payslip receipt proposal, and confirms the SPA appointment. It deletes and adds the seed again even if a beat fails. Both resets remove edits attached to demo bookings. If the initial reset is refused, use `--check`.
+Replace `--check` with `--full` on a deployment where you can reset the demo data. Full mode deletes and adds the demo seed, posts and confirms the synthetic banker request, posts the synthetic buyer reply, confirms the AI's payslip receipt proposal, and confirms the SPA appointment. It deletes and adds the seed again even if a beat fails. Both resets remove edits attached to demo bookings. If the initial reset is refused, use `--check`.
 
 Browser checks use Playwright from the scratch directory described above, with a repo-local fallback if available. The API checks also run without Playwright. Each screen must load with a visible main landmark and no alerts. In `--full`, the screen checks follow the beat's API writes.
 
 1. Chase checks the Overview and My Queue headings, opens the sidebar search with `/`, searches for A-12-03 and follows the result to `/bookings/BK-9001`.
-2. Payslip request and receipt opens Add Update, checks for Paste A Message, then closes the menu with Escape. In `--check`, the banker reading must show Updates Apex Bank and the Confirm, Dispute and Dismiss buttons. In `--full`, both confirmed Apex Bank payslip updates must have no Confirm button.
+2. Payslip request and receipt opens Add Update, checks for Paste A Message, then closes the menu with Escape. In `--check`, the case must have no payslip request. In `--full`, the banker reading must show Updates Apex Bank and the Confirm, Dispute and Dismiss buttons. In `--full`, both confirmed Apex Bank payslip updates must have no Confirm button.
 3. SPA appointment checks the BK-9006 Legal queue row in `--check` and the solicitor's message on the case in both modes. `--check` looks for Confirm on the solicitor's reading. `--full` checks for the appointment date of 25 Sep 2026 and the confirmed update.
 4. Sales Chart checks the Building and Grid toggles, switches to Grid and finds unit A-23A-02.
 5. Forecast checks for Copy Weekly Summary and leaves it untouched.
@@ -276,5 +276,5 @@ For each demo profile at 1440x900 and 1280x720, it clears saved settings, reache
 - **16:10 to 16:9 canvas**: The capture viewport is 1440x900. It is scaled to 1728x1080 and padded to 1920x1080 with `DEMO_PAD` (`#ffffff`, matching Mortar's paper background).
 - **Subtitle layout**: Geist at `FontSize=10.5`, `MarginV=10`, translucent `BorderStyle=3` scrim, `Outline=0.75`; cards wrap at 36 characters over at most two rows.
 - **Slide subtitle clearance**: `slides/render.mjs` scales the deck canvas so no slide content can reach below `SUBTITLE_TOP` (852px): the deck's own foot-lines would otherwise sit under the burned captions.
-- **Recording writes**: The walk creates a task, confirms two proposals and posts a message. Use a fresh disposable deployment for each capture, and never narrate beats that the audit marked `NOT FILMED`.
-- **Synthetic data only**: The buyer reply, banker message and all on-screen records are seeded fixtures. No real people or brands appear in the narration or the capture.
+- **Recording writes**: The walk creates a task, confirms two proposals and posts two messages. Use a fresh disposable deployment for each capture, and never narrate beats that the audit marked `NOT FILMED`.
+- **Synthetic data only**: The buyer reply, banker message and all on-screen records are synthetic. No real people or brands appear in the narration or the capture.
