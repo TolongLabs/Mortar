@@ -29,6 +29,7 @@
     "test:scripts": "vitest run",
     "check": "bun run lint && bun run format:check && bun run house-style",
     "house-style": "bun scripts/house-style.ts",
+    "deck:notes": "bun scripts/deck-notes.ts",
     "floor-guard": "bun scripts/floor-guard.ts --diff",
     "verify": "bun run check && bun run typecheck && bun run test && bun run floor-guard",
     "format": "prettier --write .",
