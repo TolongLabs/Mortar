@@ -28,11 +28,11 @@ Contents:
 | Time          | Part                                                 | Slides and beats                                             | Words |
 | ------------- | ---------------------------------------------------- | ------------------------------------------------------------ | ----- |
 | 00:00 – 01:30 | Who we are, and a question for the room              | 1 Team, 2 Problem Statement                                  | 178   |
-| 01:30 – 02:30 | Who it is for, and how it works                      | 3 Target Users, 4 How It Works                               | 118   |
-| 02:30 – 12:10 | Live: the finals path, then what changed             | 5 Live Demo, beats 1 to 5, 6 Innovation                      | 790   |
-| 12:10 – 15:10 | Under the hood, Mortar AI, and where AI is premature | 7 Technical Architecture, 8 Mortar AI, 9 How Mortar AI Works | 369   |
+| 01:30 – 02:30 | Who it is for, and how it works                      | 3 Target Users, 4 How It Works                               | 126   |
+| 02:30 – 12:10 | Live: an email in, approvals, two doors              | 5 Live Demo, beats 1 to 6, 6 Innovation                      | 496   |
+| 12:10 – 15:10 | Under the hood, Mortar AI, and where AI is premature | 7 Technical Architecture, 8 Mortar AI, 9 How Mortar AI Works | 393   |
 | 15:10 – 18:00 | The number, the 12-week pilot and the ask            | 10 Impact, 11 The Pilot, 12 Try Mortar                       | 353   |
-| 18:00 – 20:00 | Spare                                                | Questions first; beat 6 only if time is left                 | 0     |
+| 18:00 – 20:00 | Spare                                                | Questions first                                              | 0     |
 
 ## What The Brief Asks
 
@@ -41,23 +41,26 @@ Each point of the [problem statement](/docs/research/source/problem-statement.md
 | The brief asks                                                                                                       | Where the pitch answers it                                                                                                                                                                                                                           |
 | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | What causes booking leakage, in order of size, and how you know                                                      | Slide 2: the five causes ranked by eight practitioners, REHDA's 38%, and the pilot's weeks 1 to 2 rebuilding Chin Hin's own order                                                                                                                    |
-| Where bookings get stuck or lost                                                                                     | Slide 2: five of eight say credit assessment; beats 1 and 3 show a booking waiting on a bank and an approved loan with no SPA date                                                                                                                   |
-| One practical change with a measurable number                                                                        | Beat 5 and slide 10: a fast second bank after a rejection, four more SPAs per 20 eligible bookings at a 20-point lift                                                                                                                                |
-| How the expected impact was derived                                                                                  | Beat 5 and slide 10: 20 eligible × 20 points = 4, marked as an assumption the pilot measures                                                                                                                                                         |
-| Sales, Loan and Legal brought together for a clear view of expected conversion                                       | Slides 3 and 6, beats 2, 3 and 5: one record across three desks, and a forecast from confirmed updates                                                                                                                                               |
+| Where bookings get stuck or lost                                                                                     | Slide 2: five of eight say credit assessment; beat 1 shows a booking waiting on a bank and the message that changes who moves next                                                                                                                   |
+| One practical change with a measurable number                                                                        | Beat 6 and slide 10: a fast second bank after a rejection, four more SPAs per 20 eligible bookings at a 20-point lift                                                                                                                                |
+| How the expected impact was derived                                                                                  | Beat 6 and slide 10: 20 eligible × 20 points = 4, marked as an assumption the pilot measures                                                                                                                                                         |
+| Sales, Loan and Legal brought together for a clear view of expected conversion                                       | Slides 3 and 6, beats 1 to 4 and 6: one record that every desk, Slack and agents read, and a forecast from confirmed updates                                                                                                                         |
 | Where AI genuinely helps, across systems, WhatsApp, scanned documents and staff knowledge, and where it is premature | Slides 8 and 9: Jev reads messages against the case file with set questions, documents are read on the server with Gemini as backup, and Gemini answers staff, on a cloud or in-house model; slide 8's script: the forecast is where AI is premature |
-| A working build a Sales Administration Executive uses day to day                                                     | Slide 5 and beats 1 and 2: Nurul's own queue on the live site                                                                                                                                                                                        |
+| A working build a Sales Administration Executive uses day to day                                                     | Slide 5 and beats 1 to 3: Nurul's case and queue on the live site                                                                                                                                                                                    |
 | The tension between Sales and Finance                                                                                | Slide 10's "For Finance" card, slide 11's "nothing gates a booking" for Sales                                                                                                                                                                        |
+| No authority over the sales director, bankers or solicitors                                                          | Beat 1: a banker only copies Mortar's address on an email; everyone else's messages are pasted by staff; nothing asks them to sign in                                                                                                                |
+| Not a dashboard someone has to open                                                                                  | Beats 1 and 4: the email reaches the case with no click, and Slack answers and takes approvals where the team already talks                                                                                                                          |
 | 12 weeks, no new CRM, consultant or vendor                                                                           | Slide 11: one project, one admin, on the website as built, any AI provider IT approves                                                                                                                                                               |
 | One number, read within one quarter                                                                                  | Slide 10: the 30-day verified SPA rate                                                                                                                                                                                                               |
 
 ## Roles
 
-| Role      | Does                                                                                     | Name |
-| --------- | ---------------------------------------------------------------------------------------- | ---- |
-| Presenter | Speaks every line, faces the room, never touches the laptop                              |      |
-| Driver    | Works the laptop in silence, follows the clicks in order, never narrates                 |      |
-| Timer     | Holds the clock and the fallbacks; shows the presenter the time at 6:00, 13:00 and 17:00 |      |
+| Role      | Does                                                                                              | Name |
+| --------- | ------------------------------------------------------------------------------------------------- | ---- |
+| Presenter | Speaks every line, faces the room, never touches the laptop                                       |      |
+| Driver    | Works the laptop in silence, follows the clicks in order, never narrates                          |      |
+| Sender    | Sends the banker's email on the Presenter's cue ([steps](input-card.md#beat-1-the-bankers-email)) |      |
+| Timer     | Holds the clock and the fallbacks; shows the presenter the time at 6:00, 13:00 and 17:00          |      |
 
 Nobody narrates a click. When the presenter says "Watch the case", the driver has already clicked.
 
@@ -67,16 +70,17 @@ The team slide shows each member's name and GitHub handle. Write who takes which
 
 ## Before The Slot
 
-The 10 minutes before the slot, in order. The full day-before and hour-before steps are in the rehearsal runbook (#269).
+The 10 minutes before the slot, in order. The full day-before and hour-before steps are in the rehearsal runbook (#269). The demo runs on dev1, reached over RDP from the team laptop.
 
-1.  The driver opens the deck full screen on slide 1, and the live app in a second window at 1440 x 900.
-1.  In the app, sign in as each of `sales-nurul-aina`, `legal-admin` and `manager` once, so each loads warm.
-1.  As Manager, open `/sales-chart` and walk into unit A-23A-02 once; the first walk-in pauses for about two seconds, so it must not be the one on stage.
-1.  Check the preconditions: BK-9001's payslip request from Apex Bank is still waiting for review, and BK-9006 has no SPA appointment. If either has moved, reset: as Manager, Settings, Delete Demo Data, then Add Demo Data.
-1.  Open the [Input Card](input-card.md) on the driver's phone or on paper. Copy the buyer's reply to the clipboard.
-1.  Beat 1 opens BK-9001 by searching `A-12-03`: it is not the top row of Nurul's queue, because its next move is Loan Admin's.
+1.  RDP into dev1. Open, in this tab order: Proton (Nurul Aina's inbox), Mortar on BK-9001 signed in as `sales-nurul-aina`, Slack on `#bk-desk`, and a terminal with Claude Code. Open the deck full screen on slide 1.
+1.  Five minutes before, warm the live site, then check that `/api/health` shows `emailIntake`, `slackAssistant` and `mcp` as `true`.
+1.  As Manager, Settings: Delete Demo Data, then Add Demo Data. Check that BK-9001 holds no message from the banker.
+1.  Delete the Slackbot tips in `#bk-desk`.
+1.  The Sender follows [Sender, Before The Slot](input-card.md#sender-before-the-slot): the draft is saved, unsent, with the addresses from the printed stage sheet.
+1.  Give the Driver the [Input Card](input-card.md)'s four pastes and questions.
+1.  Proton does not always show new mail by itself: refresh it once before the slot.
 1.  Close every notification. Put the PDF of the deck on the desktop as the backup.
-1.  If beat 6 runs, set up the agent client in an empty folder. The token is `MORTAR_MCP_TOKEN` in the owner's secrets file; never paste it anywhere. Save `mortar-mcp.json` with the `${...}` left literal:
+1.  Set up the agent client in an empty folder. The token is already in dev1's environment as `MORTAR_MCP_TOKEN`; never print it or show it on screen. Save `mortar-mcp.json` with the `${...}` left literal:
 
     ```json
     {
@@ -90,14 +94,13 @@ The 10 minutes before the slot, in order. The full day-before and hour-before st
     }
     ```
 
-    Then load the secrets into the shell and start the client limited to Mortar's tools:
+    Then start the client limited to Mortar's tools:
 
     ```sh
-    set -a; . ~/.config/tolong/secrets.env; set +a
     claude --setting-sources project --mcp-config mortar-mcp.json --strict-mcp-config --allowedTools mcp__mortar --disallowedTools "Bash Read Grep Glob WebFetch WebSearch Write Edit" --model haiku
     ```
 
-    The flags keep the client to Mortar's tools; without them it can read the laptop's own notes into the answer. The demo data is as of 18 September 2026, so the client may remark that day counts do not match today's date.
+    The flags keep the client to Mortar's tools; without them it can read the machine's own notes into the answer. The demo data is as of 18 September 2026, so the client may remark that day counts do not match today's date.
 
 ## Talk Track
 
@@ -131,113 +134,111 @@ Pause two seconds while the hands drop.
 
 **Why it works:** four people the judges have met, not a feature list; the same four the demo opens.
 
-### 4. How It Works: 01:55 – 02:30, 65 Words
+### 4. How It Works: 01:55 – 02:30, 73 Words
 
-**Presenter:** "Here is how it works, in three steps. One: a banker, a buyer or a lawyer sends a message, and staff paste it into the case. Two: Mortar AI reads it and proposes what changed, picked from a fixed list. Nothing moves yet. Three: a person confirms, the case names who acts next, and the forecast counts only confirmed updates. AI proposes. A person confirms."
+**Presenter:** "Here is how it works, in three steps. One: a banker, a buyer or a lawyer sends a message, and and it reaches the case: an email by itself, a WhatsApp pasted by staff. Two: Mortar AI reads it and proposes what changed, picked from a fixed list. Nothing moves yet. Three: a person confirms, the case names who acts next, and the forecast counts only confirmed updates. AI proposes. A person confirms."
 
 **Why it works:** the rule the demo proves, said once before the demo.
 
-### 5. Live Demo: 02:30 – 02:45, 28 Words
+### 5. Live Demo: 02:30 – 02:45, 31 Words
 
-**Driver:** switch to the app window, already on `/chase` as `sales-nurul-aina`.
+**Driver:** switch to the dev1 window, on BK-9001 as `sales-nurul-aina`.
 
-**Presenter:** "Watch for five things: one list each, an AI that only proposes, one record across three desks, a held unit, and one number. Everything you see is simulated."
+**Presenter:** "Watch for five things: an email that records itself, a pasted WhatsApp, an AI that asks before it acts, a team bot, and a read-only door for agents. Everything is simulated."
 
 **Why it works:** the judges get a checklist to tick off while we demo.
 
 **Check before rehearsal:** the QR code opens the live site.
 
-### Beat 1. Her Morning: 02:45 – 04:00, 88 Words
+### Beat 1. An Email Records Itself: 02:45 – 05:15, 121 Words
 
-**Driver:** on `/chase` as `sales-nurul-aina`, the Overview with My Queue. Pause two seconds on the queue. Click Search in the sidebar (or press `/`), type `A-12-03`, choose BK-9001.
+**Driver:** on BK-9001. Do not touch Mortar until the judge speaks.
 
-**Presenter:** "This is Nurul's morning. Not the whole project. Her queue. Each row is a booking that needs a move from her today, with the reason. Nurul does not hunt through spreadsheets and chat groups to find out who to chase. She also coordinates every booking she sold, so she can open any of them."
+**Presenter:** "This is Raymond Tan, unit A-12-03, booked sixteen days ago and waiting on Apex Bank. Now the banker emails Nurul, the way he always does, and copies Mortar's address. Nobody in this room will paste it."
 
-**Presenter, as the case opens:** "Raymond Tan, unit A-12-03. Booked sixteen days ago. He applied to Apex Bank, and Apex has not decided after ten working days. The case says what it is waiting on, and who moves next."
+**Sender:** send the email from the Input Card.
 
-**Why it works:** the first screen answers "who do I chase, and why".
+**Presenter, while the message arrives:** "Mortar accepts email from known senders only. A stranger's email is held for thirty minutes for a manager, then its text is deleted."
 
-### Beat 2. A Message Becomes An Update: 04:00 – 07:00, 214 Words
+**Driver:** when the message shows with its Email label, click Review Reading and stop.
 
-**Driver:** on BK-9001. Click Review Reading. Stop, and look at the presenter.
-
-**Presenter:** "Yesterday the banker sent this. Read it with me: 'Still need latest three months slip gaji ah, current one only got June.' That is how bankers write. Mortar AI read it and proposes an update: documents requested, a payslip, for Apex Bank. Note the bank. If a buyer has applied to two banks, the proposal names which one, and a person checks it. Nothing has changed yet. Mortar AI cannot change a case. A person has to confirm."
+**Presenter:** "There it is, marked as email. He wrote: 'Still need latest three months slip gaji ah, current one only got June.' Mortar AI proposes an update: documents requested, a payslip, for Apex Bank. Nothing has changed yet. A person has to confirm."
 
 **Presenter, to a judge:** "Would you tell us when to confirm it?"
 
 **Driver:** when the judge says so, click Confirm.
 
-**Presenter:** "Confirmed. Now the case waits on the buyer's payslip, not on the bank. That changes who chases. Then the buyer replies on WhatsApp, in Malay."
+**Presenter:** "Confirmed. Now the case waits on the buyer's payslip, not on the bank. That changes who chases."
+
+**Why it works:** the message arrives by itself, and the judge's "now" proves a person is in charge.
+
+**Check before rehearsal:** the email reaches the case within 20 seconds, and the proposal names Apex Bank.
+
+### Beat 2. A WhatsApp Reply: 05:15 – 06:45, 65 Words
 
 **Driver:** Add Update, then Paste A Message. Sender Role Buyer, the reply from the Input Card, leave the date and time as filled in. Add Message. Wait for the proposal, then Review Reading.
 
-**Presenter:** "'Slip gaji tiga bulan dah saya hantar.' The payslips are sent. Mortar AI proposes: documents received, payslip, Apex Bank. One more check by a person."
+**Presenter:** "Then the buyer replies on WhatsApp, in Malay. Mortar does not read WhatsApp by itself, so Nurul pastes it, and we say so. 'Slip gaji tiga bulan dah saya hantar.' The payslips are sent. Mortar AI proposes documents received, payslip, Apex Bank. One more check by a person."
 
 **Driver:** Confirm.
 
-**Presenter:** "The payslip request clears for Apex Bank, and the bank's decision clock starts again. Two messages, two proposals, two confirmations by a person. No retyping into a status sheet. The history keeps when it happened, when it was recorded, and who confirmed it. And the bank still decides the loan. We do not claim otherwise."
+**Presenter:** "The payslip request clears. The history keeps who confirmed it, and the bank still decides the loan."
 
-**Driver:** on the next-step card, Copy Message. Choose Bahasa Malaysia, then Copy.
+**Why it works:** honest about what is automatic and what is pasted.
 
-**Presenter:** "Mortar also drafts the next message, in English or Malay. Nurul copies it into her own chat. Mortar never sends a message itself."
+**Check before rehearsal:** the reply proposes Documents Received for Apex Bank. If it does not, see Fallbacks.
 
-**Why it works:** the judge's "now" proves a person is in charge, not the AI.
+### Beat 3. Mortar AI Asks Before It Acts: 06:45 – 08:15, 72 Words
 
-**Check before rehearsal:** the reply proposes Documents Received for Apex Bank. If it does not, the Fallbacks section says what to do.
+**Driver:** open Ask Mortar AI and type the task request from the Input Card. When the card appears, stop.
 
-### Beat 3. Three Desks, One Record: 07:00 – 08:45, 147 Words
+**Presenter:** "Staff can also ask Mortar AI to do something. Nurul asks for a task for Tan Mei Ling to call the banker on Monday. Mortar AI does not do it. It shows what it wants to do, on which booking, and waits."
 
-**Driver:** switch profile to `legal-admin`. Open `/legal`. Pause on the list of approved loans with no SPA appointment. Open BK-9006.
+**Driver:** pause two seconds, then click Approve. Point at the task on the case.
 
-**Presenter:** "Now the legal desk. Same project, same record, a different list: loans that are approved but have no SPA appointment yet. Each one is a sale that is nearly done and can still slip. This is Chen Jia Hao, unit A-23A-02. His loan from Malayan Trust Bank is approved."
+**Presenter:** "One card, one approval, every time. It expires if nobody answers, and only the person who asked can approve it. Now Mei Ling has a task with a due date."
 
-**Driver:** click Review Reading.
+**Why it works:** the write is visible before it happens.
 
-**Presenter:** "The solicitor wrote to Nurul, on the sales desk, last night: the SPA signing is set for Friday the twenty-fifth at two-thirty. In most companies that message stays in one person's phone. Here it is on the case, and Mortar AI read the date."
+**Check before rehearsal:** the card names BK-9001 and 21 September 2026.
 
-**Driver:** Confirm. The date reads 25 September 2026.
+### Beat 4. The Team Bot In Slack: 08:15 – 09:45, 53 Words
 
-**Presenter:** "Legal confirms. The case now shows the appointment, and it leaves the no-appointment list. It is not signed: an appointment is not a signing. If Friday passes unsigned, the case comes back to the top of Legal's list the next working day. Sales, Loan and Legal never had to send each other a spreadsheet."
+**Driver:** switch to Slack, `#bk-desk`. Send the first mention from the Input Card. Wait for the thread answer.
 
-**Why it works:** the same record crosses three desks with no handover.
+**Presenter:** "The team already talks in Slack, so Mortar is there as one of them. It answers as Mortar, from every booking, with IC and phone numbers hidden."
 
-### Beat 4. A Held Unit Is Real Stock: 08:45 – 09:45, 64 Words
+**Driver:** send the second mention. Stop on the card.
 
-**Driver:** switch profile to `manager`. Open `/sales-chart`. Click unit A-23A-02 and walk in. Hold for 20 seconds.
+**Presenter:** "Now Nurul asks it to mark that call done. It asks first, with two buttons. Only Nurul's click counts."
 
-**Presenter:** "Now the manager's view. This is the project as stock. Every unit, coloured by how far its booking has got. Here is Chen Jia Hao's unit, A-23A-02. It is held by a booking, and until the SPA is signed, it is stock that is off the market. When a booking stalls, this is what it costs: a real unit that nobody else can buy."
+**Driver:** click Approve. Wait for "Done, approved by Nurul Aina".
 
-**Driver:** step back out to the building.
+**Presenter:** "Done, and it says who approved it."
 
-**Why it works:** stalled bookings become a unit you can see, not a row.
+**Why it works:** nobody has to open a dashboard.
 
-**Check before rehearsal:** walk into A-23A-02 once before the slot.
+**Check before rehearsal:** Nurul's Slack member is linked, and do not read the "no update" day count in the first answer aloud.
 
-### Beat 5. The Number: 09:45 – 11:15, 151 Words
+### Beat 5. An Agent Reads Mortar: 09:45 – 10:30, 26 Words
 
-**Driver:** open `/forecast`. Stop on the first number, then scroll to What To Change.
+**Driver:** switch to the terminal. Ask: "Which bookings are stalled over 10 days?" The answer lists 8 bookings, BK-0024 (57 days) and BK-0113 (54 days) first, from one Mortar tool call.
 
-**Presenter:** "And the question we asked you at the start. How many will sign? This is the manager's answer. Of the bookings made from 23 July to 19 August, eleven of twenty-five signed by day thirty: forty-four percent, with exits kept in the count. Beside it, booked value against the value expected to sign: about twenty-one SPAs, likely seventeen to twenty-five. It is arithmetic, not AI: for each live booking, the share of similar past bookings that signed within thirty days, added up. Below it, one change to test: after a bank rejects, get the buyer to a second bank. Here are the bookings eligible now, and who owns each. If that rate lifts twenty points, that is four more SPAs for every twenty eligible bookings. The lift is a planning assumption the pilot measures. We do not call it cash."
+**Presenter:** "One more door, for staff who already work with AI agents. Claude Code reads Mortar through a plugin. It can read. It cannot change a record."
 
-**Driver:** Copy Weekly Summary.
+**Why it works:** agents get a door that only reads.
 
-**Presenter:** "Each week the manager copies this summary into the team's channel."
+**Check before rehearsal:** the answer comes from one Mortar tool call in about 10 seconds.
 
-**Why it works:** it closes the loop on the opening question with a number and its derivation.
+### Beat 6. The Number: 10:30 – 11:15, 30 Words
+
+**Driver:** switch profile to `manager`, open `/forecast` and stop on the first number.
+
+**Presenter:** "And the question we asked at the start. How many will sign? From confirmed updates only, about twenty-one by day thirty, likely seventeen to twenty-five. It is arithmetic, not AI."
+
+**Why it works:** it closes the loop on the opening question.
 
 **Check before rehearsal:** read the figures on screen against the [Figures Bridge](#figures-bridge).
-
-### Beat 6. An Agent Reads Mortar: Spare Time Only
-
-Run this beat only when the agent endpoint (#264) is on the live site and passed the last full rehearsal. Otherwise drop it whole and say nothing about it.
-
-**Driver:** switch to the agent client (set up in [Before The Slot](#before-the-slot)). Ask: "Which bookings are stalled over 10 days?" The answer lists 8 bookings, BK-0024 (57 days) and BK-0113 (54 days) first, from one Mortar tool call.
-
-**Presenter:** "One more door. An agent can read Mortar too, with the same limits as the person it acts for. The demo's clock stands at 18 September 2026, so we ask as of that date. It can read. It cannot change a record."
-
-**Why it works:** agents get the same access rules as people.
-
-**Check before rehearsal:** the answer comes from one Mortar tool call in about 10 seconds. The endpoint allows 8 tool calls a minute, so one rehearsal and the live run fit in the same minute.
 
 ### 6. Innovation: 11:15 – 12:10, 98 Words
 
@@ -247,9 +248,9 @@ Run this beat only when the agent endpoint (#264) is on the live site and passed
 
 **Why it works:** it names the tools the judges' staff use today, and scores none it cannot see: the ERP's booking screens are not public.
 
-### 7. Technical Architecture: 12:10 – 13:15, 130 Words
+### 7. Technical Architecture: 12:10 – 13:15, 150 Words
 
-**Presenter:** "So how is it built? Picture three parts. On the left, what goes in: your staff, your booking sheet and your scanned letters. In the middle, Mortar itself: a React website, one Bun server on Render that checks who is signed in and what each person may see, and a Neon Postgres database that keeps every confirmed update and who confirmed it. On the right, Mortar AI, which only ever runs on our server.
+**Presenter:** "So how is it built? Picture three parts. On the left, what goes in: your staff, your booking sheet and your scanned letters. In the middle, Mortar itself: a React website, one Bun server on Render that checks who is signed in and what each person may see, and a Neon Postgres database that keeps every confirmed update and who confirmed it. On the right, Mortar AI, which only ever runs on our server, and three doors: email comes in from known senders, Slack reads and asks before it changes, and agents only read.
 
 "If the AI goes down, the desks keep working: Mortar shows its last saved answer, and staff can always type the update in by hand. Not built yet: more than one project at once, a manager's audit log and a Malay interface; the pilot needs none of them.
 
@@ -259,25 +260,25 @@ Run this beat only when the agent endpoint (#264) is on the live site and passed
 
 **Check before rehearsal:** the provider claim is true on `main`.
 
-### 8. Mortar AI: 13:15 – 14:15, 148 Words
+### 8. Mortar AI: 13:15 – 14:15, 152 Words
 
 **Presenter:** "Mortar AI is two kinds of AI, because staff need two different things.
 
 "First, every message has to become an update. For that we use Jev, from TypeSafe. Jev does not write; it chooses. It picks the answer from a short list, like documents received, and says how sure it is. Because it can only pick from our list, it cannot make up a status, and the software can check and count every answer.
 
-"Second, staff ask questions, like what is this booking waiting on? For that we use Google's Gemini. It writes the answer in plain words, from that person's own bookings, and it cannot change a record.
+"Second, staff ask questions, like what is this booking waiting on? For that we use Google's Gemini. It writes the answer in plain words from that person's own bookings, and a change happens only when that person approves it.
 
 "One place we do not use AI yet is the forecast: there is no real history to test it on, so it stays simple arithmetic. And both models can run in the cloud, or on Chin Hin's own servers."
 
 **Why it works:** "chooses" and "writes" are words anyone can picture, and they explain why a second, narrower AI does the reading.
 
-**Check before rehearsal:** the live build still reads messages on TypeSafe Jev and answers on Gemini (Settings, System Status). In Slack, Mortar answers as the one profile the Manager chose. The percentages on the slide illustrate a reading; they are not measured scores.
+**Check before rehearsal:** the live build still reads messages on TypeSafe Jev and answers on Gemini (Settings, System Status). In Slack, Mortar answers as Mortar and a change needs the asker's approval. The percentages on the slide illustrate a reading; they are not measured scores.
 
 ### 9. How Mortar AI Works: 14:15 – 15:10, 91 Words
 
 **Presenter:** "Now let us watch Jev at work, with the banker's message from the demo.
 
-"One: the banker writes, still need three months of slip gaji. Two: Jev reads it the way a person would, Manglish and all, together with the case file, and ticks the boxes we wrote: documents requested, payslip, Loan Admin next. Three: a person looks at the ticks and confirms. If Jev is not sure, the update is flagged for a closer look. Four: Mei Ling sees chase the payslips on her list, and the forecast counts it."
+"One: the banker emails, still need three months of slip gaji. Two: Jev reads it the way a person would, Manglish and all, together with the case file, and ticks the boxes we wrote: documents requested, payslip, Loan Admin next. Three: a person looks at the ticks and confirms. If Jev is not sure, the update is flagged for a closer look. Four: Mei Ling sees chase the payslips on her list, and the forecast counts it."
 
 **Why it works:** it replays a message the room already saw in the demo, in four plain steps, so people picture Jev correctly: it reads like a person, but can only tick boxes the team wrote.
 
@@ -339,7 +340,7 @@ Shown only when a question needs one: press `End`, then the left arrow. Each ans
 
 ### B4. AI Providers
 
-**Presenter:** "Reading runs on a cloud API or a model the company hosts itself, by one setting, with saved answers when it is down. Ask Mortar AI and document reading run on Gemini or any OpenAI-compatible endpoint. Agents and Slack read through read-only doors, as one profile. Staff can always record an update by hand."
+**Presenter:** "Reading runs on a cloud API or a model the company hosts itself, by one setting, with saved answers when it is down. Ask Mortar AI and document reading run on Gemini or any OpenAI-compatible endpoint. Agents read through a read-only door, Slack changes only on the asker's approval, and email comes in from known senders only. Staff can always record an update by hand."
 
 ### B5. Demo Screens
 
@@ -351,15 +352,18 @@ Shown only when a question needs one: press `End`, then the left arrow. Each ans
 
 The presenter keeps talking; the driver acts; the timer watches the clock.
 
-| When                                                      | Driver                                                                                  | Presenter says                                                                                |
-| --------------------------------------------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| The site is slow to load                                  | Wait 10 seconds, then reload once; if still slow, switch to backup slide B5 (press End) | "The demo server sleeps when idle; while it wakes, here is the same screen."                  |
-| The pasted reply gets no proposal (Mortar AI unavailable) | Record An Update: Documents Received, Payslip, Apex Bank                                | "When the AI is down, staff record the update by hand. That path is always open."             |
-| The proposal is wrong                                     | Dismiss it, then Record An Update with the right values                                 | "A person decides. When the AI is wrong, we dismiss it and record what happened."             |
-| The 3D walk-in is blank or stalls                         | Click Grid                                                                              | "Same units, same states, as a grid."                                                         |
-| Ask Mortar AI answers "Counted From Your Bookings"        | Leave it on screen                                                                      | "The AI is busy, so Mortar answered from counts of the same bookings. It never makes one up." |
-| The agent client fails                                    | Close it and return to the deck                                                         | Nothing about beat 6. Go to slide 6.                                                          |
-| A beat has already been done (shared data changed)        | Skip that beat's clicks                                                                 | Say the beat's lines over the backup screenshot.                                              |
+| When                                                    | Driver                                                                 | Presenter says                                                                                |
+| ------------------------------------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| The site is slow to load                                | Wait 10 seconds, then reload once; if still slow, show backup slide B5 | "The demo server sleeps when idle; while it wakes, here is the same screen."                  |
+| The email is not on the case in 20 seconds              | Follow the Input Card's If It Goes Wrong                               | "Email is slow today; staff can always paste it, and here it is."                             |
+| A pasted reply gets no proposal (Mortar AI unavailable) | Record An Update: Documents Received, Payslip, Apex Bank               | "When the AI is down, staff record the update by hand. That path is always open."             |
+| The proposal is wrong                                   | Dismiss it, then Record An Update with the right values                | "A person decides. When the AI is wrong, we dismiss it and record what happened."             |
+| Slack is slow or down                                   | Make the same request in Ask Mortar AI and approve it there            | "The same question in Mortar itself, with the same approval."                                 |
+| An approval fails                                       | Make the change by hand on the case                                    | "A person can always make the change directly."                                               |
+| Ask Mortar AI answers "Counted From Your Bookings"      | Leave it on screen and skip to beat 4                                  | "The AI is busy, so Mortar answered from counts of the same bookings. It never makes one up." |
+| RDP drops                                               | Run beats 1 to 4 in a browser on the laptop                            | "Same live site, from the laptop."                                                            |
+| The agent client fails                                  | Close it and go to beat 6                                              | Nothing about beat 5.                                                                         |
+| A beat has already been done (shared data changed)      | Skip that beat's clicks                                                | Say the beat's lines over the backup screenshot.                                              |
 
 Do not debug in front of the room.
 
@@ -368,13 +372,13 @@ Do not debug in front of the room.
 | Part                           | Slides and beats   | Budget | Written |
 | ------------------------------ | ------------------ | ------ | ------- |
 | Who we are                     | 1, 2               | 195    | 178     |
-| Who it is for and how it works | 3, 4               | 130    | 118     |
-| Live                           | 5, beats 1 to 5, 6 | 1,000  | 790     |
-| Under the hood and Mortar AI   | 7, 8, 9            | 400    | 369     |
+| Who it is for and how it works | 3, 4               | 130    | 126     |
+| Live                           | 5, beats 1 to 6, 6 | 1,000  | 496     |
+| Under the hood and Mortar AI   | 7, 8, 9            | 400    | 393     |
 | Pilot and ask                  | 10, 11, 12         | 385    | 353     |
-| **Total**                      |                    | 2,110  | 1,808   |
+| **Total**                      |                    | 2,110  | 1,546   |
 
-Beat 6 is outside the budget. Spare time goes to questions first, and to beat 6 only if time is left. The word counts above are ceilings, not targets: the test is a timed read with the clicks at 18 minutes or less.
+Spare time goes to questions. The word counts above are ceilings, not targets: the test is a timed read with the clicks at 18 minutes or less.
 
 ## Evidence And Assumptions
 
@@ -390,8 +394,12 @@ Beat 6 is outside the budget. Spare time goes to questions first, and to beat 6 
 | 20.8 expected SPAs by booking day 30, 17–25    | Prototype  | Simulated; 50 bookings' chances added up; moves as the demo runs          |
 | Aster Heights: 936 units, 148 bookings         | Prototype  | Simulated layout; real inventory comes from the developer's unit register |
 | 11 of 25 signed by day 30 (44%), 23 Jul–19 Aug | Prototype  | Simulated; Forecast's 30-Day SPA Rate, exits kept in the count            |
-| 2,668 automated tests pass, 204 more in CI     | Prototype  | `bun run test` on 8d160db; the database suites run in CI                  |
+| 2,707 automated tests pass, 211 more in CI     | Prototype  | `bun run test` on 1cda14b; the database suites run in CI                  |
 | Reading on TypeSafe Jev, answers on Gemini     | Prototype  | `/api/health` on the live site: `jev` true, `gemini-3.5-flash-lite`       |
+| MCP: stalled list in about 8 s, 3 turns        | Measured   | 13 Dec dry run on dev1, Haiku, Mortar tools only, about USD 0.003         |
+| Jev proposal 1.6 s after Add Message           | Measured   | 13 Dec dry run on dev1                                                    |
+| Slack @Mortar answer in under 12 s             | Measured   | 13 Dec dry run on dev1, before the bot identity change                    |
+| Email to case time                             | Prototype  | The dry run on dev1 (#508) measures it; quote none before it              |
 | Follow-up lifts stalled bookings 20% to 40%    | Assumption | Planning input the pilot replaces                                         |
 | Chin Hin's leaks follow the survey's order     | Assumption | Rebuilt from closed files in pilot weeks 1–2                              |
 
@@ -428,7 +436,9 @@ Sources: [CHGP Annual Report 2025](https://cms.chinhinproperty.com/uploads/WEBSI
 - That completing a task verifies a milestone. A milestone needs its own confirmed event.
 - That we increased conversion, saved inventory days or brought cash forward. The pilot produces those numbers.
 - That IFCA is Chin Hin's system. One survey respondent suggested it; Kingdee is the announced ERP programme.
-- That Mortar sends WhatsApp messages. Staff paste messages in; Mortar never sends anything.
+- That Mortar reads WhatsApp automatically, or sends any message. Staff paste WhatsApp messages in; Mortar never sends anything to a client.
+- That ChatGPT connects to Mortar. It cannot send the header the agent door needs.
+- That Mortar AI changes records by itself. A person approves every change, one by one.
 - That the forecast is AI. It is arithmetic on stage rates, with a range.
 - That a signed SPA means cash received, revenue earned or commission payable. Say "SPA execution is the conversion milestone we measure".
 - That Available means unsold in Chin Hin's own system. It comes from the prototype's layout; a pilot imports the unit register.
@@ -437,10 +447,11 @@ Sources: [CHGP Annual Report 2025](https://cms.chinhinproperty.com/uploads/WEBSI
 - That the named follow-up owner caused the delay. They own the chase.
 - That the seven Loan Approved, No SPA Appointment bookings only need a signing date. They have recorded approval and no appointment; Legal checks what still blocks signing.
 - That Mortar makes sure every booking has a named person until it signs. It shows who should act next and lets staff assign dated work; the pilot tests whether that produces more timely SPAs.
-- That nobody retypes anything, or that one click confirms an update. Staff paste the message and check Mortar AI's proposal, bank included, before confirming.
+- That nobody retypes anything. A known sender's email records itself; everything else is pasted or uploaded, and every proposal is checked, bank included, before confirming.
 - That Mortar sees a booking before the sheet's required fields exist, or that it gates a booking on financing risk.
 - That the Booking Owner picker ranks agencies or salespeople by conversion.
 - That the evidence has a name on it as proof of execution. It is a staff-confirmed record; Legal's execution audit is separate.
 - That every unsigned day costs a set amount in late-delivery damages.
-- That a Slack message becomes an update. In Slack, Mortar answers questions as one profile and receives the weekly summary; it changes nothing.
+- That a Slack message becomes an update. In Slack, Mortar answers questions as Mortar, takes approvals and receives the weekly summary.
+- That email from anyone reaches a case. A known sender's email that names one booking does; a stranger's waits for a manager to add the sender, and its text is deleted after 30 minutes.
 - That Mortar AI and Ask Mortar AI are two separate AIs. Mortar AI reads and answers; Ask Mortar AI is the panel where staff ask.
