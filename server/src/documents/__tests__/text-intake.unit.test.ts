@@ -22,7 +22,15 @@ const BOOKINGS: Booking[] = [
     unit: 'T-01-01',
     priceRm: 550000,
     bookingDate: '2026-11-01',
-    buyer: { name: 'Testbuyer One Syn', ic: '000000-00-4701', phone: '+60 00-000 4701' },
+    buyer: {
+      name: 'Testbuyer One Syn',
+      ic: '000000-00-4701',
+      phone: '+60 00-000 4701',
+      age: 35,
+      grossMonthlyIncomeRm: 9000,
+      monthlyCommitmentsRm: 1500,
+      propertiesOwned: 0
+    },
     salesOwner: 'Nurul Aina',
     loanOwner: 'Tan Mei Ling',
     legalFirm: 'Messrs Khor & Associates'
@@ -33,7 +41,15 @@ const BOOKINGS: Booking[] = [
     unit: 'T-02-02',
     priceRm: 620000,
     bookingDate: '2026-11-02',
-    buyer: { name: 'Testbuyer Two Syn', ic: '000000-00-4702', phone: '+60 00-000 4702' },
+    buyer: {
+      name: 'Testbuyer Two Syn',
+      ic: '000000-00-4702',
+      phone: '+60 00-000 4702',
+      age: 35,
+      grossMonthlyIncomeRm: 9000,
+      monthlyCommitmentsRm: 1500,
+      propertiesOwned: 0
+    },
     salesOwner: 'Farah Izzati',
     loanOwner: 'Tan Mei Ling',
     legalFirm: 'Messrs Khor & Associates'
@@ -103,11 +119,8 @@ function makeFakeDb() {
   const caseData = async (): Promise<CaseData> => ({
     bookings: BOOKINGS,
     applications: [],
-    messages: [],
     events: [...events],
-    tasks: [],
-    playbooks: [],
-    meta: { seed: 1, referenceDate: '2026-12-08', resetAt: '2026-12-08T00:00:00Z' }
+    tasks: []
   })
 
   const db = {
@@ -140,6 +153,9 @@ function makeFakeDb() {
         proposalEventId: null,
         linkEventId: null,
         undoneAt: null,
+        undoneBy: null,
+        dismissedAt: null,
+        unlinkedAt: null,
         removedAt: null
       })
       bytesMap.set(doc.id, bytes)
