@@ -356,3 +356,8 @@ alter table intake_rejects
   add column if not exists booking_id text,
   add column if not exists from_name text,
   add column if not exists held_body text;
+
+create table if not exists slack_links (
+  member_id text primary key,
+  profile_id text not null
+);

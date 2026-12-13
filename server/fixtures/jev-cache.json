@@ -169,62 +169,6 @@
   },
   {
     "kind": "extract",
-    "subjectId": "MSG-9001-4",
-    "inputHash": "34b45caea5994537e083491303e100cdff9de69632a9422d3ac09a5b24e6ca8d",
-    "answer": {
-      "messageId": "MSG-9001-4",
-      "event": {
-        "value": "documents_requested",
-        "probabilities": {
-          "loan_approved": 0,
-          "loan_rejected": 0,
-          "documents_requested": 1,
-          "documents_received": 0,
-          "valuation_shortfall": 0,
-          "buyer_hesitant": 0,
-          "buyer_withdrawing": 0,
-          "spa_appointment": 0,
-          "spa_signed": 0,
-          "no_update": 0
-        },
-        "confidence": 1
-      },
-      "document": {
-        "value": "payslip",
-        "probabilities": {
-          "payslip": 1,
-          "epf_statement": 0,
-          "bank_statement": 0,
-          "ic_copy": 0,
-          "employment_letter": 0,
-          "tax_form": 0,
-          "none": 0
-        },
-        "confidence": 1
-      },
-      "owner": {
-        "value": "sales",
-        "probabilities": {
-          "sales": 0.7,
-          "sales_admin": 0.09,
-          "loan_admin": 0.2,
-          "legal": 0,
-          "none": 0.01
-        },
-        "confidence": 0.62
-      },
-      "withdrawalRisk": 0.06,
-      "needsAction": 0.92,
-      "meta": {
-        "source": "live",
-        "stale": false,
-        "latencyMs": 213
-      }
-    },
-    "latencyMs": 213
-  },
-  {
-    "kind": "extract",
     "subjectId": "MSG-9002-1",
     "inputHash": "6e45160b8f72dc89ed96581f23135a78cbbdb49c77557da7e01dd02e6d5b78c2",
     "answer": {
@@ -1536,44 +1480,44 @@
   {
     "kind": "next_action",
     "subjectId": "BK-9001",
-    "inputHash": "abad51174d120bdb038480ed67968bf8474f51f28b7339f850bf029115fba100",
+    "inputHash": "aa3c11ee738c4962ef4bbe97b19747453531ec1d819d84c4afc6b8cecac46c4a",
     "answer": {
       "bookingId": "BK-9001",
       "action": {
-        "value": "request_document",
+        "value": "chase_banker",
         "probabilities": {
-          "request_document": 0.7,
-          "chase_banker": 0.28,
+          "request_document": 0,
+          "chase_banker": 1,
           "submit_another_bank": 0,
-          "call_buyer": 0.01,
+          "call_buyer": 0,
           "schedule_spa": 0,
           "escalate_legal": 0,
           "review_release": 0,
-          "wait": 0.01
+          "wait": 0
         },
-        "confidence": 0.66
+        "confidence": 1
       },
       "owner": {
-        "value": "sales",
+        "value": "loan_admin",
         "probabilities": {
-          "sales": 0.62,
-          "sales_admin": 0.13,
-          "loan_admin": 0.25,
+          "sales": 0.2,
+          "sales_admin": 0.01,
+          "loan_admin": 0.79,
           "legal": 0
         },
-        "confidence": 0.49
+        "confidence": 0.72
       },
       "urgency": {
-        "score": 1.8,
-        "confidence": 0.7
+        "score": 1.54,
+        "confidence": 0.31
       },
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 322
+        "latencyMs": 244
       }
     },
-    "latencyMs": 322
+    "latencyMs": 244
   },
   {
     "kind": "playbooks",
