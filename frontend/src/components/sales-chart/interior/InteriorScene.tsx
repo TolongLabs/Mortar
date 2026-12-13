@@ -244,11 +244,10 @@ function Walls({
   tier: Tier
   sky: THREE.Texture
 }) {
-  const env = useBuildingProbe()
-  // One material per wall so each fades alone.
+  // One material per wall so each fades alone. Matte paint with no sky probe: the dawn sky tinted the cream walls pink.
   const wallMat = useMemo(
-    () => plan.walls.map(() => finishMat(FLAT.wall, 0.92, env, undefined, tex?.wallN, 0.4)),
-    [plan, tex, env]
+    () => plan.walls.map(() => finishMat(FLAT.wall, 0.92, null, undefined, tex?.wallN)),
+    [plan, tex]
   )
   useEffect(() => () => wallMat.forEach((m) => m.dispose()), [wallMat])
   return (
