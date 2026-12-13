@@ -151,9 +151,7 @@ describe('ImportPage', () => {
       'Gross Monthly Income'
     ])
     expect(
-      screen.getByText(
-        /Optional: Monthly Commitments, Properties Owned, Age, Project, Sales Agent, Solicitor, Financing, Bank Applied And Pre-Approval/
-      )
+      screen.getByText(/Optional: Monthly Commitments, Properties Owned, Age, Project, Sales Agent And Solicitor/)
     ).toBeTruthy()
     expect(screen.getByText('You review every row before anything is added.')).toBeTruthy()
     for (const [name, href] of [
