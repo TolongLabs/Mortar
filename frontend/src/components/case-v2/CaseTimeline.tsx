@@ -76,7 +76,7 @@ function MessageRow({ entry, review }: { entry: MessageEntry; review: ReviewProp
   return (
     <TimelineEntry
       at={entry.at}
-      who={`${message.senderName} · ${SENDER_ROLE_LABELS[message.senderRole]}`}
+      who={`${message.senderName} · ${SENDER_ROLE_LABELS[message.senderRole]}${message.channel === 'email' ? ' · Email' : ''}`}
       kind="Message"
     >
       <p className="wrap-anywhere whitespace-pre-wrap">{message.body}</p>

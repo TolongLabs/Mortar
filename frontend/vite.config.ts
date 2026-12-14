@@ -16,7 +16,10 @@ export default defineConfig(({ mode }) => {
     server: {
       port: parseInt(env.FRONTEND_PORT) || 5173,
       proxy: {
-        '/api': `http://localhost:${env.PORT || 8787}`
+        '/api': `http://localhost:${env.PORT || 8787}`,
+        // MCP sign-in lives outside /api; set MORTAR_PUBLIC_URL to the Vite address to use it in dev.
+        '/oauth': `http://localhost:${env.PORT || 8787}`,
+        '/.well-known': `http://localhost:${env.PORT || 8787}`
       }
     },
     test: {

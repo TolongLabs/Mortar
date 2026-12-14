@@ -6,6 +6,8 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PersonaProvider } from '@/lib/persona'
+import { activeProfileId, selectProfile } from '@/lib/session'
+import { DEMO_PROFILES } from '@mortar/core'
 import { buildSnapshot } from '@/components/bookings/__tests__/snapshotFixture'
 
 vi.mock('@/components/ui/popover', () => import('@/components/bookings/__tests__/inlinePopover'))
@@ -145,6 +147,41 @@ describe('Bring In multi-file intake (AC3)', () => {
     })
 
     expect(await screen.findByText(/second\.docx/)).toBeTruthy()
+  })
+
+  it('does not send a queued file after the profile changes while the first is reading', async () => {
+    let resolveFirst!: (v: unknown) => void
+    api.uploadDocument
+      .mockImplementationOnce(() => new Promise((r) => (resolveFirst = r)))
+      .mockImplementationOnce(() => new Promise(() => {}))
+
+    const original = DEMO_PROFILES.find((p) => p.id === activeProfileId())!
+    const other = DEMO_PROFILES.find((p) => p.id !== activeProfileId())!
+    renderBringIn()
+    pickFiles([makeFile('first.pdf'), makeFile('second.pdf')])
+    await waitFor(() => expect(api.uploadDocument).toHaveBeenCalledTimes(1))
+
+    act(() => selectProfile(other))
+    await act(async () => {
+      resolveFirst({
+        document: doc('D1', 'first.pdf'),
+        result: {
+          outcome: 'auto',
+          bookingId: 'BK-9001',
+          eventId: 'EV-1',
+          undoUntil: futureIso(),
+          message: 'Updated from first.pdf',
+          reasons: []
+        }
+      })
+    })
+
+    try {
+      expect(await screen.findByText('Profile changed. Bring it in again.')).toBeTruthy()
+      expect(api.uploadDocument).toHaveBeenCalledTimes(1)
+    } finally {
+      act(() => selectProfile(original))
+    }
   })
 
   it('refuses bad or oversized files in a batch locally while still uploading valid ones', async () => {

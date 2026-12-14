@@ -6,6 +6,7 @@ export {
   fetchConnections,
   saveChannel,
   saveSlack,
+  linkSlack,
   testChannel,
   testMcp,
   testSlack,
@@ -23,6 +24,7 @@ export interface ChannelState {
 }
 
 export interface McpState {
+  signIn: { status: 'on' | 'off'; available: boolean; url: string | null }
   status: 'off' | 'on'
   source: 'env' | 'settings' | null
   profileId: string | null
@@ -40,6 +42,7 @@ export interface SlackState {
 }
 
 export interface Connections {
+  links?: Record<string, string>
   channel: ChannelState
   mcp: McpState
   slack: SlackState

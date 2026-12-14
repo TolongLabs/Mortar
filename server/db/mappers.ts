@@ -7,6 +7,7 @@
 import type {
   Booking,
   CaseEvent,
+  PassDesk,
   IsoDate,
   IsoDateTime,
   JevKind,
@@ -60,7 +61,10 @@ export function rowToBooking(row: Row): Booking {
     salesOwner: String(row.sales_owner),
     loanOwner: String(row.loan_owner),
     legalFirm: String(row.legal_firm),
-    ...(row.renovation_package_id == null ? {} : { renovationPackageId: String(row.renovation_package_id) })
+    ...(row.renovation_package_id == null ? {} : { renovationPackageId: String(row.renovation_package_id) }),
+    ...(row.financing == null ? {} : { financing: String(row.financing) as Booking['financing'] }),
+    ...(row.bank_applied == null ? {} : { bankApplied: String(row.bank_applied) }),
+    ...(row.pre_approval == null ? {} : { preApproval: String(row.pre_approval) as Booking['preApproval'] })
   }
 }
 
@@ -96,6 +100,7 @@ export function rowToMessage(row: Row): Message {
   return {
     id: String(row.id),
     bookingId: String(row.booking_id),
+    channel: row.channel === 'email' ? 'email' : 'manual',
     senderRole: row.sender_role as Message['senderRole'],
     senderName: String(row.sender_name),
     language: row.language as Message['language'],
@@ -121,6 +126,7 @@ export function rowToEvent(row: Row): CaseEvent {
     messageId: row.message_id == null ? null : String(row.message_id),
     document: row.document as CaseEvent['document'],
     note: row.note == null ? null : String(row.note),
+    ...(row.target_desk == null ? {} : { targetDesk: row.target_desk as PassDesk }),
     // bigint may come back as text; the sequence stays far below 2^53.
     ...(row.seq == null ? {} : { seq: Number(row.seq) })
   }

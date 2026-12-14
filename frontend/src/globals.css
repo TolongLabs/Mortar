@@ -921,3 +921,16 @@ h3 {
     animation-duration: var(--motion-base) !important;
   }
 }
+
+/* High Risk booking row tint (light and dark, WCAG AA contrast with --v2-text) */
+:root {
+  --v2-high-risk-row: #fdf0ee;
+}
+
+.dark {
+  --v2-high-risk-row: #331c1d;
+}
+
+@theme inline {
+  --color-v2-high-risk-row: var(--v2-high-risk-row);
+}

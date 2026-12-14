@@ -61,6 +61,7 @@ export interface AssistantPage {
 }
 
 export interface AssistantRequest {
+  conversation?: string
   question: string
   persona: Persona
   bookingId: string | null
@@ -76,6 +77,14 @@ export interface AssistantRequest {
  */
 export function readAssistantRequest(body: Record<string, unknown> | null): AssistantRequest | Response {
   if (!body) return error(400, 'expected a JSON object body')
+  if (
+    body.conversation !== undefined &&
+    (typeof body.conversation !== 'string' ||
+      !body.conversation.trim() ||
+      body.conversation.length > 200 ||
+      body.conversation.includes('\0'))
+  )
+    return error(400, 'Invalid conversation')
   if (typeof body.question !== 'string' || body.question.trim().length === 0) {
     return error(400, 'question is required')
   }
@@ -156,6 +165,7 @@ export function readAssistantRequest(body: Record<string, unknown> | null): Assi
   }
 
   return {
+    conversation: body.conversation,
     question: body.question.trim(),
     persona: body.persona as Persona,
     bookingId,

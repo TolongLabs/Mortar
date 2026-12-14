@@ -6,7 +6,7 @@
  * browser, and only the rows a person chose to import reach the server.
  */
 import type { ProjectSettings } from './projectSettings'
-import type { Booking, Buyer, IsoDate, Persona } from './types'
+import type { Booking, Buyer, Financing, IsoDate, Persona, PreApproval } from './types'
 import { isLayoutUnit, layoutUnit } from './units'
 import { diffDays } from './sim/dates'
 
@@ -30,6 +30,9 @@ export type SheetField =
   | 'project'
   | 'salesOwner'
   | 'legalFirm'
+  | 'financing'
+  | 'bankApplied'
+  | 'preApproval'
 
 /** Columns a sheet must carry: what the booking form captures, plus the income the risk check needs. */
 export const REQUIRED_FIELDS: readonly SheetField[] = [
@@ -55,7 +58,10 @@ export const SHEET_FIELD_LABELS: Record<SheetField, string> = {
   age: 'Age',
   project: 'Project',
   salesOwner: 'Sales Agent',
-  legalFirm: 'Solicitor'
+  legalFirm: 'Solicitor',
+  financing: 'Financing',
+  bankApplied: 'Bank Applied',
+  preApproval: 'Pre-Approval'
 }
 
 /**
@@ -76,8 +82,28 @@ const HEADER_NAMES: Record<SheetField, string[]> = {
   age: ['age', 'buyerage'],
   project: ['project', 'projectname', 'development'],
   salesOwner: ['salesagent', 'agent', 'salesperson', 'negotiator', 'salesowner', 'salesexecutive'],
-  legalFirm: ['solicitor', 'lawfirm', 'legalfirm', 'lawyer', 'panelsolicitor']
+  legalFirm: ['solicitor', 'lawfirm', 'legalfirm', 'lawyer', 'panelsolicitor'],
+  financing: ['financing', 'financingplan'],
+  bankApplied: ['bankapplied', 'bank', 'loanbank'],
+  preApproval: ['preapproval', 'preapproved', 'loanpreapproval']
 }
+
+/** Optional Loan Readiness answers a booking may carry; never required, never blocking. */
+export const FINANCING_LABELS: Record<Financing, string> = {
+  cash: 'Cash',
+  bank_loan: 'Bank Loan',
+  not_sure: 'Not Sure'
+}
+export const PRE_APPROVAL_LABELS: Record<PreApproval, string> = { yes: 'Yes', no: 'No', not_yet: 'Not Yet' }
+export const MAX_BANK_APPLIED = 80
+
+const answerKey = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, '')
+function readChoice<T extends string>(value: string, labels: Record<T, string>): T | null {
+  const key = answerKey(value)
+  return (Object.keys(labels) as T[]).find((k) => answerKey(k) === key || answerKey(labels[k]) === key) ?? null
+}
+export const readFinancing = (value: string): Financing | null => readChoice(value, FINANCING_LABELS)
+export const readPreApproval = (value: string): PreApproval | null => readChoice(value, PRE_APPROVAL_LABELS)
 
 /** What a booking takes from the desk when the sheet leaves it out. */
 export interface SheetDefaults {
@@ -391,6 +417,23 @@ export function readBookingSheet(cells: SheetCell[][], options: ReadSheetOptions
       errors.push(has('age') ? 'Age Missing, And The IC Is Not A MyKad Number' : 'Age Not Readable From The IC')
     } else if (age !== null && (age < 18 || age > 100)) errors.push(`Buyer Age ${age} Is Outside 18 To 100`)
 
+    const loanReadiness: Pick<BookingDraft, 'financing' | 'bankApplied' | 'preApproval'> = {}
+    const financingText = text(cell('financing'))
+    if (financingText) {
+      const v = readFinancing(financingText)
+      if (v) loanReadiness.financing = v
+      else errors.push(`Financing "${financingText}" Not Recognised, Use Cash, Bank Loan Or Not Sure`)
+    }
+    const bankText = text(cell('bankApplied'))
+    if (bankText.length > MAX_BANK_APPLIED) errors.push(`Bank Applied Is Over ${MAX_BANK_APPLIED} Characters`)
+    else if (bankText) loanReadiness.bankApplied = bankText
+    const preText = text(cell('preApproval'))
+    if (preText) {
+      const v = readPreApproval(preText)
+      if (v) loanReadiness.preApproval = v
+      else errors.push(`Pre-Approval "${preText}" Not Recognised, Use Yes, No Or Not Yet`)
+    }
+
     let salesOwner = text(cell('salesOwner')) || defaults.salesOwner
     const { viewer, salesProfiles } = options
     if (viewer?.persona === 'sales-admin') {
@@ -434,7 +477,8 @@ export function readBookingSheet(cells: SheetCell[][], options: ReadSheetOptions
       buyer,
       salesOwner,
       loanOwner: defaults.loanOwner,
-      legalFirm: text(cell('legalFirm')) || defaults.legalFirm
+      legalFirm: text(cell('legalFirm')) || defaults.legalFirm,
+      ...loanReadiness
     }
     // The server runs this same check on the batch and refuses all of it on one
     // failure, so a row it would refuse is never shown as Ready (issue #4).
@@ -528,6 +572,24 @@ export function checkBookingDraft(value: unknown, referenceDate: IsoDate): strin
   if (!isCount(b.monthlyCommitmentsRm, 0)) problems.push('buyer.monthlyCommitmentsRm must be a whole number')
   if (!isCount(b.propertiesOwned, 0, MAX_PROPERTIES)) {
     problems.push(`buyer.propertiesOwned must be a whole number from 0 to ${MAX_PROPERTIES}`)
+  }
+  if (
+    d.financing != null &&
+    !(typeof d.financing === 'string' && Object.prototype.hasOwnProperty.call(FINANCING_LABELS, d.financing))
+  ) {
+    problems.push('financing must be cash, bank_loan or not_sure')
+  }
+  if (
+    d.bankApplied != null &&
+    !(typeof d.bankApplied === 'string' && d.bankApplied.trim().length <= MAX_BANK_APPLIED)
+  ) {
+    problems.push(`bankApplied must be text of at most ${MAX_BANK_APPLIED} characters`)
+  }
+  if (
+    d.preApproval != null &&
+    !(typeof d.preApproval === 'string' && Object.prototype.hasOwnProperty.call(PRE_APPROVAL_LABELS, d.preApproval))
+  ) {
+    problems.push('preApproval must be yes, no or not_yet')
   }
   return problems
 }

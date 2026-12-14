@@ -53,6 +53,7 @@ import {
   type StoredMeta
 } from './mappers'
 import { documentMethods, type DocumentStore } from './documents'
+import { createOAuthStore, type OAuthStore } from './oauth'
 import { createConnectionStore, type ConnectionStore } from './connections'
 import { FORECAST_MODEL_KEY, FORECAST_MODEL_TTL_MS, forecastModelExpired, isForecastModel } from './forecast-model'
 
@@ -82,8 +83,112 @@ export interface RenovationStore {
   setBookingPackage(bookingId: string, packageId: string | null): Promise<boolean>
 }
 
+export interface ActionScope {
+  requestedBy: string
+  channel: 'web' | 'slack'
+  conversation: string
+}
+
+export interface ActionRecord extends ActionScope {
+  id: string
+  bookingId: string
+  kind: 'propose_add_task' | 'propose_complete_task' | 'propose_review_update'
+  args: Record<string, string>
+  createdAt: Date
+}
+
+export type IntakeSender = { address: string; name: string; role: Message['senderRole'] }
+export type IntakeReason = 'no_booking' | 'unknown_sender' | 'too_large'
+
+export type IntakeHold = { bookingId: string; fromName: string; body: string }
+
+function intakeStore(sql: SQL) {
+  async function purge() {
+    await sql`delete from intake_rejects where received_at <= now() - interval '7 days'`
+    await sql`update intake_rejects set held_body = null
+      where held_body is not null and received_at <= now() - interval '30 minutes'`
+  }
+  return {
+    async key(): Promise<string | null> {
+      const rows = await sql`select value #>> '{}' as digest from meta where key = 'intake_key'`
+      return rows[0]?.digest ?? null
+    },
+    async setKey(digest: string | null) {
+      if (!digest) await sql`delete from meta where key = 'intake_key'`
+      else
+        await sql`insert into meta (key, value) values ('intake_key', to_jsonb(${digest}::text))
+        on conflict (key) do update set value = excluded.value`
+    },
+    async delivered(id: string): Promise<boolean> {
+      const rows = await sql`select 1 from intake_deliveries where message_id = ${id}`
+      return rows.length > 0
+    },
+    async sender(address: string): Promise<IntakeSender | null> {
+      const rows = await sql`select address, name, role from intake_senders where address = ${address}`
+      return rows[0] ?? null
+    },
+    async save({ address, name, role }: IntakeSender) {
+      await sql`insert into intake_senders (address, name, role) values (${address}, ${name}, ${role})
+        on conflict (address) do update set name = excluded.name, role = excluded.role`
+    },
+    async remove(address: string) {
+      await sql`delete from intake_senders where address = ${address}`
+    },
+    async reject(id: string, address: string, subject: string, reason: IntakeReason, hold?: IntakeHold) {
+      await sql`with delivery as (
+        insert into intake_deliveries values (${id}) on conflict do nothing returning message_id
+      ) insert into intake_rejects (id, address, subject, reason, booking_id, from_name, held_body)
+        select message_id, ${address}, ${subject}, ${reason}, ${hold?.bookingId ?? null}, ${hold?.fromName ?? null}, ${hold?.body ?? null} from delivery`
+    },
+    async held(id: string) {
+      await purge()
+      const rows = await sql`select address, booking_id as "bookingId", held_body as body from intake_rejects
+        where id = ${id} and held_body is not null and received_at > now() - interval '30 minutes'`
+      return rows[0] as { address: string; bookingId: string; body: string } | undefined
+    },
+    async discard(id: string) {
+      await sql`delete from intake_rejects where id = ${id}`
+    },
+    purge,
+    async list() {
+      await purge()
+      const rejects = await sql`select id, received_at as "receivedAt", address, subject, reason,
+        booking_id as "bookingId", from_name as "fromName", held_body is not null as held
+        from intake_rejects where held_body is not null or id in (
+          select id from intake_rejects where held_body is null order by received_at desc, id limit 20
+        ) order by received_at desc, id`
+      const senders = await sql`select address, name, role from intake_senders order by address`
+      return { senders, rejects }
+    }
+  }
+}
+
 export interface Database extends DocumentStore {
+  intake?: ReturnType<typeof intakeStore>
+  snapshotVersion?: () => string
+  actions: {
+    expire(scope: ActionScope, now: Date): Promise<void>
+    insert(action: ActionRecord): Promise<void>
+    decide(
+      id: string,
+      actor: string,
+      decision: 'approved' | 'cancelled',
+      now: Date,
+      cutoff: Date,
+      slackConversation?: string
+    ): Promise<
+      | { status: 'approved' | 'cancelled' | 'expired'; kind: ActionRecord['kind']; args: ActionRecord['args'] }
+      | { status: 'missing' | 'forbidden' | 'used' | 'expired' }
+    >
+    finish(id: string, ok: boolean, result: string): Promise<void>
+  }
+  slackLinks?: {
+    list(): Promise<Record<string, string>>
+    set(member: string, profile: string | null): Promise<void>
+    requester(id: string): Promise<{ conversation: string; requestedBy: string } | undefined>
+  }
   connections?: ConnectionStore
+  oauth?: OAuthStore
   renovation?: RenovationStore
   /** Interior floor plans and unit mapping; absent in a bare test double. */
   layouts?: LayoutStore
@@ -117,7 +222,7 @@ export interface Database extends DocumentStore {
   /** A booking's events in case order: by `occurredAt`, equal times in the order they were stored. */
   eventsForBooking(bookingId: string): Promise<CaseEvent[]>
   listPlaybooks(): Promise<Playbook[]>
-  insertMessage(message: Message): Promise<void>
+  insertMessage(message: Message, deliveryId?: string): Promise<void | boolean>
   insertEvent(event: CaseEvent): Promise<void>
   /**
    * Stores a new bank application and the confirmed `loan_submitted` event that
@@ -145,12 +250,13 @@ export interface Database extends DocumentStore {
     unlinkedAt?: IsoDateTime
   ): Promise<CaseEvent | null>
   /**
-   * Swaps a message's pending proposals (`provisional` or `disputed`) for
+   * Background intake uses 'if-empty' to leave any earlier decision untouched.
+   * A manual re-read swaps a message's pending proposals (`provisional` or `disputed`) for
    * `proposal`, in one transaction serialised per message, so two re-reads at
    * once leave one proposal standing. Nothing is inserted once an event on the
    * message is confirmed, or when `proposal` is `null`; returns what was.
    */
-  replaceProposal(messageId: string, proposal: CaseEvent | null): Promise<CaseEvent | null>
+  replaceProposal(messageId: string, proposal: CaseEvent | null, mode?: 'if-empty'): Promise<CaseEvent | null>
   insertTask(task: Task): Promise<Task>
   flagManagerTask(task: Task): Promise<Task>
   /**
@@ -311,7 +417,8 @@ function eventRow(event: CaseEvent) {
     source: event.source,
     message_id: event.messageId,
     document: event.document,
-    note: event.note
+    note: event.note,
+    target_desk: event.targetDesk ?? null
   }
 }
 
@@ -343,6 +450,7 @@ const SNAPSHOT_READS: ReadonlySet<keyof Database> = new Set<keyof Database>([
   'hasBookings',
   'jevAnswerCount',
   'snapshot',
+  'snapshotVersion',
   'getBooking',
   'getApplication',
   'getMessage',
@@ -452,7 +560,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
           refreshedAt.toISOString(),
           next.toISOString()
         )
-        await tx`insert into meta (key, value) values (${FORECAST_MODEL_KEY}, ${JSON.stringify(aggregate)}::jsonb)
+        await tx`insert into meta (key, value) values (${FORECAST_MODEL_KEY}, ${JSON.stringify(aggregate)}::text::jsonb)
           on conflict (key) do update set value = excluded.value`
         return aggregate
       })
@@ -529,6 +637,11 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
     }
   }
   const snapshots = cacheSnapshot(assembleSnapshot, SNAPSHOT_TTL_MS)
+  let version = crypto.randomUUID()
+  function forgetSnapshot() {
+    snapshots.forget()
+    version = crypto.randomUUID()
+  }
 
   /**
    * Writes one open task inside `tx`, serialised per booking, action and owner,
@@ -592,8 +705,59 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
   }
 
   const database: Database = {
+    actions: {
+      async expire({ requestedBy, channel, conversation }, now) {
+        await sql`update assistant_actions set status='expired', decided_at=${now}
+          where requested_by=${requestedBy} and channel=${channel} and conversation=${conversation} and status='pending'`
+      },
+      async insert({ id, kind, args, bookingId, requestedBy, channel, conversation, createdAt }) {
+        await sql`insert into assistant_actions (id,kind,args,booking_id,requested_by,channel,conversation,created_at)
+          values (${id},${kind},${JSON.stringify(args)}::text::jsonb,${bookingId},${requestedBy},${channel},${conversation},${createdAt})`
+      },
+      async decide(id, actor, decision, now, cutoff, slackConversation) {
+        const [row] = await sql`update assistant_actions set
+          status=case when created_at <= ${cutoff} then 'expired' else ${decision} end,
+          decided_at=${now}, decided_by=case when created_at <= ${cutoff} then null else ${actor} end
+          where id=${id} and requested_by=${actor} and status='pending'
+            and ${
+              slackConversation
+                ? sql`channel='slack' and conversation=${slackConversation}
+              and exists(select 1 from slack_links where member_id=split_part(conversation,':',2) and profile_id=${actor})`
+                : sql`channel='web'`
+            } returning status,kind,args`
+        if (row) return { status: row.status, kind: row.kind, args: jsonb<Record<string, string>>(row.args) }
+        const [existing] = await sql`select status,requested_by from assistant_actions where id=${id}`
+        if (!existing) return { status: 'missing' }
+        if (existing.requested_by !== actor) return { status: 'forbidden' }
+        if (existing.status === 'pending') return { status: 'forbidden' }
+        return { status: existing.status === 'expired' ? 'expired' : 'used' }
+      },
+      async finish(id, ok, result) {
+        await sql`update assistant_actions set status=${ok ? 'approved' : 'failed'}, result=${result} where id=${id} and status='approved'`
+      }
+    },
     ...documentMethods(sql, { eventRow, rowToEvent, caseData }),
+    slackLinks: {
+      async list() {
+        const rows = await sql`select member_id,profile_id from slack_links order by member_id`
+        return Object.fromEntries(
+          rows.map((row: { member_id: string; profile_id: string }) => [row.member_id, row.profile_id])
+        )
+      },
+      async set(member, profile) {
+        if (profile === null) await sql`delete from slack_links where member_id=${member}`
+        else
+          await sql`insert into slack_links(member_id,profile_id) values (${member},${profile})
+          on conflict(member_id) do update set profile_id=excluded.profile_id`
+      },
+      async requester(id) {
+        const [row] =
+          await sql`select conversation,requested_by from assistant_actions where channel='slack' and id=${id}`
+        return row && { conversation: row.conversation, requestedBy: row.requested_by }
+      }
+    },
     connections: createConnectionStore(sql),
+    oauth: createOAuthStore(sql),
     async ping() {
       await sql`select 1`
     },
@@ -695,11 +859,11 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
       return rows.length ? jsonb<ProjectSettings>(rows[0]!.value) : null
     },
     async setProjectSettings(settings) {
-      await sql`insert into meta (key, value) values ('project_settings', ${JSON.stringify(settings)}::jsonb)
+      await sql`insert into meta (key, value) values ('project_settings', ${JSON.stringify(settings)}::text::jsonb)
         on conflict (key) do update set value = excluded.value`
     },
     async sessionSecret() {
-      await sql`insert into meta (key, value) values ('session_secret', ${JSON.stringify(crypto.randomUUID() + crypto.randomUUID())}::jsonb)
+      await sql`insert into meta (key, value) values ('session_secret', to_jsonb(${crypto.randomUUID() + crypto.randomUUID()}::text))
         on conflict (key) do nothing`
       const rows = await sql`select value from meta where key = 'session_secret'`
       return jsonb<string>(rows[0]?.value)
@@ -713,7 +877,9 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
     },
 
     snapshot: () => snapshots.get(),
-    forgetSnapshot: () => snapshots.forget(),
+    forgetSnapshot,
+    snapshotVersion: () => version,
+    intake: intakeStore(sql),
 
     async getBooking(id) {
       const rows = await sql`select * from bookings where id = ${id}`
@@ -755,8 +921,9 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
       return rows.map(rowToPlaybook)
     },
 
-    async insertMessage(message) {
-      await sql`insert into messages ${sql({
+    async insertMessage(message, deliveryId) {
+      const row = {
+        channel: message.channel ?? 'manual',
         id: message.id,
         booking_id: message.bookingId,
         sender_role: message.senderRole,
@@ -765,7 +932,31 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
         sent_at: message.sentAt,
         body: message.body,
         origin: message.origin
-      })}`
+      }
+      if (!deliveryId) {
+        await sql`insert into messages ${sql(row)}`
+        return
+      }
+      return sql.begin(async (tx) => {
+        // Provider IDs are hex digests. A Manager consumes the original hold
+        // instead of trying to claim the same delivery a second time.
+        if (deliveryId.startsWith('held:')) {
+          const [held] = await tx`delete from intake_rejects
+            where id = ${deliveryId.slice(5)} and booking_id = ${message.bookingId}
+            and held_body = ${message.body} and received_at > clock_timestamp() - interval '30 minutes'
+            returning address`
+          if (!held) return false
+          await tx`insert into intake_senders (address, name, role)
+            values (${held.address}, ${message.senderName}, ${message.senderRole})
+            on conflict (address) do update set name = excluded.name, role = excluded.role`
+        } else {
+          const claimed =
+            await tx`insert into intake_deliveries values (${deliveryId}) on conflict do nothing returning message_id`
+          if (!claimed.length) return false
+        }
+        await tx`insert into messages ${tx(row)}`
+        return true
+      })
     },
 
     async insertEvent(event) {
@@ -829,15 +1020,20 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
       })
     },
 
-    async replaceProposal(messageId, proposal) {
+    async replaceProposal(messageId, proposal, mode) {
       return sql.begin(async (tx) => {
         await tx`select pg_advisory_xact_lock(${MESSAGE_LOCK}::int, hashtext(${messageId}))`
-        await tx`update events set status = 'superseded'
-          where message_id = ${messageId} and status in ('provisional', 'disputed')`
+        if (mode === 'if-empty') {
+          const existing = await tx`select 1 from events where message_id = ${messageId} limit 1`
+          if (existing.length) return null
+        } else {
+          await tx`update events set status = 'superseded'
+            where message_id = ${messageId} and status in ('provisional', 'disputed')`
+          const confirmed = await tx`select 1 from events
+            where message_id = ${messageId} and status = 'confirmed' limit 1`
+          if (confirmed.length) return null
+        }
         if (!proposal) return null
-        const confirmed = await tx`select 1 from events
-          where message_id = ${messageId} and status = 'confirmed' limit 1`
-        if (confirmed.length > 0) return null
         await tx`insert into events ${tx(eventRow(proposal))}`
         return proposal
       })
@@ -895,7 +1091,10 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
             buyer: b.buyer,
             sales_owner: b.salesOwner,
             loan_owner: b.loanOwner,
-            legal_firm: b.legalFirm
+            legal_firm: b.legalFirm,
+            financing: b.financing ?? null,
+            bank_applied: b.bankApplied ?? null,
+            pre_approval: b.preApproval ?? null
           }))
         )}`
         await tx`insert into events ${tx(
@@ -983,7 +1182,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
         await tx`delete from jev_answers where subject_id in ${tx(ids)}`
         await tx`delete from bookings where id in ${tx(ids)}`
         await tx`update imports set undone_at = ${undoneAt}, undone_by = ${undoneBy},
-          removed = ${JSON.stringify(removed)}::jsonb where id = ${id}`
+          removed = ${JSON.stringify(removed)}::text::jsonb where id = ${id}`
         return { removed: ids }
       })
     },
@@ -1056,5 +1255,5 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
       })}`
     }
   }
-  return forgetOnWrite(database, SNAPSHOT_READS, snapshots.forget)
+  return forgetOnWrite(database, SNAPSHOT_READS, forgetSnapshot)
 }

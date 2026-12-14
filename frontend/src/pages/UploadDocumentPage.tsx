@@ -10,6 +10,7 @@ import { uploadDocument, uploadText } from '@/lib/api'
 import { useCases, useSnapshot } from '@/lib/data'
 import { heicToJpeg, isHeicFile } from '@/lib/heicToJpeg'
 import { usePersona } from '@/lib/persona'
+import { activeProfileId } from '@/lib/session'
 import { cn } from '@/lib/utils'
 
 const MAX_BYTES = 15 * 1024 * 1024
@@ -68,6 +69,13 @@ export function UploadDocumentPage() {
 
   // A ref, so a second drop in the same tick as the first is queued behind it instead of racing it.
   const queue = useRef<Promise<void>>(Promise.resolve())
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
   const counter = useRef(0)
   const handedKey = useRef('')
 
@@ -75,10 +83,15 @@ export function UploadDocumentPage() {
   const run = useCallback(
     (name: string, send: () => ReturnType<typeof uploadDocument>) => {
       const id = `in-${++counter.current}`
+      const queuedProfileId = activeProfileId()
       const patch = (change: Partial<BringInItem>) =>
         setItems((all) => all.map((i) => (i.id === id ? { ...i, ...change } : i)))
       setItems((all) => [...all, { id, name, state: 'waiting' }])
       queue.current = queue.current.then(async () => {
+        if (!mounted.current || activeProfileId() !== queuedProfileId) {
+          patch({ state: 'failed', error: 'Profile changed. Bring it in again.' })
+          return
+        }
         patch({ state: 'reading' })
         try {
           const { document, result } = await send()
