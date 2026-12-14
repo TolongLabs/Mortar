@@ -83,7 +83,7 @@ export function BookingPipelineFlow({ counts, selection, onSelect, onClear, clas
       className={cn('rounded-v2-sm border border-v2-hairline bg-v2-surface p-3 transition-colors', className)}
       data-testid="booking-pipeline-flow"
     >
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <Button
           type="button"
           variant="ghost"
@@ -95,10 +95,10 @@ export function BookingPipelineFlow({ counts, selection, onSelect, onClear, clas
           <ChevronDown aria-hidden="true" className={cn('size-4 transition-transform', expanded && 'rotate-180')} />
           <h2 className="text-sm font-semibold text-v2-text">Who Holds Each Booking</h2>
         </Button>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <InfoTooltip text="Click A Holder To Filter The Bookings Below." />
           {!expanded && (
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {STEPS.map((step) => {
                 const Icon = step.icon
                 const count = step.id === 'spa' ? counts.spa.total : counts[step.id].total
