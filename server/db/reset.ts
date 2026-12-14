@@ -11,6 +11,7 @@ import {
   PLAYBOOKS,
   REFERENCE_DATE,
   STORIES,
+  seededLoanReadiness,
   generate,
   proposalFromExtraction,
   simNow,
@@ -54,11 +55,14 @@ export class DemoUnitConflictError extends Error {
  * Fixture messages whose cached extraction proposes an event (and no event
  * already carries the message id) get a provisional `jev` event.
  */
+/** The story bookings with their demo Loan Readiness answers. */
+const storyBookings = () => STORIES.map((s) => ({ ...s.booking, ...seededLoanReadiness(s.booking.id, s.applications) }))
+
 export async function addDemoData(sql: SQL): Promise<SimulationMeta> {
   const dataset = generate({ seed: DEFAULT_SEED, referenceDate: REFERENCE_DATE, bookings: 140 })
   const resetAt = simNow(REFERENCE_DATE)
 
-  const bookings = [...dataset.bookings, ...STORIES.map((s) => s.booking)]
+  const bookings = [...dataset.bookings, ...storyBookings()]
   const applications = [...dataset.applications, ...STORIES.flatMap((s) => s.applications)]
   const messages = STORIES.flatMap((s) => s.messages)
   const events = [...dataset.events, ...STORIES.flatMap((s) => s.events)]
@@ -95,7 +99,7 @@ export async function addDemoData(sql: SQL): Promise<SimulationMeta> {
     const held = new Set(
       heldRows.map((r: { project: unknown; unit: unknown }) => unitKey(String(r.project), String(r.unit)))
     )
-    const story = STORIES.map((s) => s.booking)
+    const story = storyBookings()
     const clash = story.find((b) => held.has(unitKey(b.project, b.unit)))
     if (clash) throw new DemoUnitConflictError(clash.unit)
     const reserved = dataset.bookings.filter((b) => held.has(unitKey(b.project, b.unit))).map((b) => b.unit)
@@ -122,6 +126,9 @@ export async function addDemoData(sql: SQL): Promise<SimulationMeta> {
         sales_owner: b.salesOwner,
         loan_owner: b.loanOwner,
         legal_firm: b.legalFirm,
+        financing: b.financing ?? null,
+        bank_applied: b.bankApplied ?? null,
+        pre_approval: b.preApproval ?? null,
         demo_seed: true
       }))
     )) {
