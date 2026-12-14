@@ -218,7 +218,7 @@ describe('Booking counts reconciliation across Sidebar, Overview, Bookings, and 
     const bookingsLink = await nav.findByRole('link', { name: /Bookings/ })
     const badgeNum = Number((bookingsLink.textContent ?? '').replace('Bookings', '').trim())
     expect(badgeNum).not.toBe(snap.bookings.length)
-    expect(badgeNum).toBeGreaterThanOrEqual(2)
+    expect(badgeNum).toBe(3)
     expect(badgeNum).toBeLessThanOrEqual(3)
     sidebarView.unmount()
   })

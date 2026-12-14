@@ -221,11 +221,11 @@ describe('Who Holds Each Booking reconciliation across Overview and Bookings (is
       const bookingsHolders = await readBookingsHolders()
       bookingsRender.unmount()
 
-      // If both panels share the title "Who Holds Each Booking", their holder
+      // Both panels share the title "Who Holds Each Booking", so their holder
       // counts must match identically across all five buckets.
-      if (overviewHolders && bookingsHolders) {
-        expect(overviewHolders).toEqual(bookingsHolders)
-      }
+      expect(overviewHolders).not.toBeNull()
+      expect(bookingsHolders).not.toBeNull()
+      expect(overviewHolders).toEqual(bookingsHolders)
     }
   )
 
