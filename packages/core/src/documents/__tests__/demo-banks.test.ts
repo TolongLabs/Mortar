@@ -116,4 +116,26 @@ describe('demo banks in readDocument (AC11)', () => {
       }
     })
   })
+
+  test('names Apex Bank and Crestline Bank without a label: low confidence and no auto approval', () => {
+    const match = STORIES.find((s) => s.booking.id === 'BK-9001')
+    expect(match).toBeDefined()
+    if (!match) return
+
+    const text = [
+      'APEX BANK BERHAD',
+      'LETTER OF OFFER',
+      'Date: 15 September 2026',
+      `Name: ${match.booking.buyer.name}`,
+      `NRIC No.: ${match.booking.buyer.ic}`,
+      `Unit: ${match.booking.unit}`,
+      'We are pleased to offer you a housing loan facility. This replaces your existing Crestline Bank loan.'
+    ].join('\n')
+
+    const reading = readDocument(text)
+    expect(reading.bank?.confidence).toBe('low')
+
+    const decision = decide(reading, buildVisibleStories(), { persona: 'loan-admin', ai: false })
+    expect(decision.kind).not.toBe('auto')
+  })
 })
