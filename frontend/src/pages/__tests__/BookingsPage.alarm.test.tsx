@@ -206,6 +206,33 @@ describe('BookingsPage alarm and high-risk tint (T3)', () => {
     expect(within(healthyRow).queryByText('Slow')).toBeNull()
   })
 
+  it('shows no alarm for an SPA-signed booking still on an active stage', async () => {
+    const bSigned = makeBooking('BK-9005', { priceRm: 600000 })
+    const snap = makeSnapshot(
+      [bSigned],
+      [makeEvent('BK-9005', 'booked', '2026-09-01T09:00:00+08:00')],
+      [makePendingApp('BK-9005', '2026-09-01')]
+    )
+    vi.mocked(fetchSnapshot).mockResolvedValue(snap)
+    coreMocks.overrideCases = [
+      stalledCase('BK-9005', {
+        stage: 'loan_agreement',
+        spaSigned: true,
+        daysSinceEvidence: 12,
+        applications: [
+          { applicationId: 'APP-BK-9005', bank: 'Crestline Bank', status: 'pending', pendingSince: '2026-09-01' }
+        ],
+        stallReasons: ['Application Undecided For 10 Working Days']
+      })
+    ]
+
+    renderBookings()
+    const signedRow = await screen.findByRole('row', { name: /Open Booking BK-9005/ })
+    expect(within(signedRow).queryByText('Stuck')).toBeNull()
+    expect(within(signedRow).queryByText('Slow')).toBeNull()
+    expect(within(signedRow).queryByText('Application Undecided For 10 Working Days')).toBeNull()
+  })
+
   it('shows stuck count, slow count, units held, and RM waiting = stuck + slow values in the summary strip (AC5)', async () => {
     const bStuck = makeBooking('BK-9001', { priceRm: 700000 })
     const bSlow = makeBooking('BK-9002', { priceRm: 500000 })
@@ -370,9 +397,22 @@ describe('BookingsPage alarm and high-risk tint (T3)', () => {
     expect(medRow.className).not.toContain('bg-v2-high-risk-row')
     expect(lowRow.className).not.toContain('bg-v2-high-risk-row')
 
+    fireEvent.click(within(highRow).getByRole('checkbox', { name: 'Select BK-9001' }))
+    expect(highRow.className).toContain('bg-v2-high-risk-row')
+    expect(highRow.className).not.toContain('bg-v2-tint-lavender')
+    expect(highRow.className).toContain('shadow-[inset_2px_0_var(--v2-data-lavender)]')
+
+    fireEvent.click(within(lowRow).getByRole('checkbox', { name: 'Select BK-9003' }))
+    expect(lowRow.className).toContain('bg-v2-tint-lavender')
+    expect(lowRow.className).toContain('shadow-[inset_2px_0_var(--v2-data-lavender)]')
+
     const css = readFileSync(resolve(process.cwd(), 'src/globals.css'), 'utf8')
-    const tokenMatches = [...css.matchAll(/--v2-high-risk-row:\s*[^;]+;/g)]
-    expect(tokenMatches.length).toBeGreaterThanOrEqual(2)
+    const blocksFor = (selector: string) =>
+      [...css.matchAll(new RegExp(`${selector}\\s*\\{([\\s\\S]*?)\\n\\}`, 'g'))].map((match) => match[1])
+    const hasHighRiskToken = (selector: string) =>
+      blocksFor(selector).some((block) => /--v2-high-risk-row:\s*[^;]+;/.test(block))
+    expect(hasHighRiskToken(':root')).toBe(true)
+    expect(hasHighRiskToken('\\.dark')).toBe(true)
     expect(css).toContain('--color-v2-high-risk-row: var(--v2-high-risk-row);')
   })
 })

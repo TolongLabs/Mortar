@@ -6,6 +6,7 @@ const CLOSED_STAGES = new Set<Stage>(['disbursed', 'cancelled', 'lapsed'])
 
 /** Alarm level for an open booking: Stuck when stallReasons is non-empty, Slow at 4+ waiting days. */
 export function alarmLevel(summary: CaseSummary): 'stuck' | 'slow' | null {
+  if (summary.spaSigned) return null
   if (CLOSED_STAGES.has(summary.stage)) return null
   if (summary.stallReasons.length > 0) return 'stuck'
   if (summary.daysSinceEvidence >= 4) return 'slow'

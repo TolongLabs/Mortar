@@ -129,7 +129,11 @@ export function BookingsTable({
               className={cn(
                 'cursor-pointer border-b border-v2-hairline last:border-b-0',
                 summary.risk.level === 'high' && 'bg-v2-high-risk-row',
-                selected ? 'bg-v2-tint-lavender shadow-[inset_2px_0_var(--v2-data-lavender)]' : 'hover:bg-v2-hover'
+                selected
+                  ? summary.risk.level === 'high'
+                    ? 'shadow-[inset_2px_0_var(--v2-data-lavender)]'
+                    : 'bg-v2-tint-lavender shadow-[inset_2px_0_var(--v2-data-lavender)]'
+                  : 'hover:bg-v2-hover'
               )}
               onClick={() => onInspect(booking.id)}
             >
