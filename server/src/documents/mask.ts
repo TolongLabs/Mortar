@@ -71,7 +71,7 @@ const VOCAB = new Set(
 // (so "Dear Customer" stays, "Zhang Bin" is still masked), and the known-name lone-word loop never masks them.
 const COMMON = new Set(['tank', 'recycle', 'bin', 'officer', 'customer', 'in'])
 const stripWord = (w: string) => w.toLowerCase().replace(/^[^a-z]+|[^a-z]+$/g, '')
-const vocabWord = (w: string) => VOCAB.has(w.toLowerCase().replace(/^[^a-z]+|[^a-z]+$/g, ''))
+const vocabWord = (w: string) => VOCAB.has(stripWord(w))
 
 const OCR_DIGIT: Record<string, string> = { O: '0', o: '0', I: '1', l: '1' }
 const ocrDigits = (s: string) => s.replace(/[OoIl]/g, (c) => OCR_DIGIT[c] ?? c)
@@ -127,6 +127,11 @@ export function maskForAi(text: string, knownValues: KnownValue[] = []): Masked 
           out = out.replace(re(ws), () => put('NAME', nameKey(v), v))
         }
         if (words.length > 1 || !VOCAB.has(words[0]!.toLowerCase())) swap(words)
+        for (let i = 0; words.length > 2 && i < words.length - 1; i++) {
+          const pair = words.slice(i, i + 2)
+          if (pair.every((w) => w.length >= 3 && !VOCAB.has(w.toLowerCase()) && !/^(?:bin|binti|bte)$/i.test(w)))
+            swap(pair)
+        }
         // A lone word of a longer name (a surname in a scanned letter): only as stored, Title Case or ALL CAPS, so common
         // words like "hope" or "long" stay readable in lowercase. Vocabulary, connectors and initials are skipped.
         for (const w of words.length > 1 ? words : []) {
@@ -145,11 +150,6 @@ export function maskForAi(text: string, knownValues: KnownValue[] = []): Masked 
             ),
             () => put('NAME', nameKey(v), v)
           )
-        }
-        for (let i = 0; words.length > 2 && i < words.length - 1; i++) {
-          const pair = words.slice(i, i + 2)
-          if (pair.every((w) => w.length >= 3 && !VOCAB.has(w.toLowerCase()) && !/^(?:bin|binti|bte)$/i.test(w)))
-            swap(pair)
         }
       } else if (k.kind === 'ic') {
         const d = digitsOnly(v)
@@ -177,10 +177,10 @@ export function maskForAi(text: string, knownValues: KnownValue[] = []): Masked 
       }
     }
   }
-  scrubKnown()
-
   // 1. email
   sub(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, (m) => put('EMAIL', m.toLowerCase(), m))
+  scrubKnown()
+
   // 2. IC, with spaces, dashes and O/0, I/l/1 confusions inside the digit groups
   sub(/(?<![0-9A-Za-z])[0-9OoIl]{6}[\s-]{0,3}[0-9OoIl]{2}[\s-]{0,3}[0-9OoIl]{4}(?![0-9A-Za-z])/g, (m) =>
     (m.match(/\d/g) ?? []).length >= 8 ? put('IC', canonicalIc(m), canonicalIc(m)) : m
@@ -246,13 +246,23 @@ export function maskForAi(text: string, knownValues: KnownValue[] = []): Masked 
   )
   // 8a. fail-safe for names with no label: in any run of 2+ capitalised words, mask every word that is not
   // document vocabulary (over-masking is fine, leaking is not)
+  const knownNameWords = new Set(
+    knownValues.flatMap((k) =>
+      k.kind === 'name'
+        ? k.value
+            .split(/[\s,]+/)
+            .filter((w) => w && !new RegExp(`^${CONN}$`, 'i').test(w))
+            .map((w) => stripWord(w))
+        : []
+    )
+  )
   sub(new RegExp(`\\b${WORD_NOD}(?:[ \\t]+(?:${WORD_NOD}|${CONN}|@))+`, 'g'), (run) => {
     const words = run.split(/[ \t]+/)
     const isConn = (w: string) => new RegExp(`^${CONN}$|^@$`).test(w)
     const hit = words.map((w) => !isConn(w) && !vocabWord(w))
     const m = words.map((w, i) => hit[i] || (isConn(w) && (hit[i - 1] || hit[i + 1])))
     if (!m.some(Boolean)) return run
-    if (words.every((w, i) => !hit[i] || COMMON.has(stripWord(w)))) return run
+    if (words.every((w, i) => !hit[i] || (COMMON.has(stripWord(w)) && !knownNameWords.has(stripWord(w))))) return run
     const parts: string[] = []
     for (let i = 0; i < words.length;) {
       if (!m[i]) {

@@ -261,6 +261,28 @@ describe('maskForAi single name words (#212)', () => {
     expect(mcdonald.masked).not.toContain('McDonald')
     expect(mcdonald.masked).toMatch(/\[NAME_\d+\]/)
   })
+
+  test('masks a case-insensitive pair of a known name as one token', () => {
+    const known = [{ kind: 'name' as const, value: 'Sample Ali Hassan' }]
+    const { masked } = maskForAi('Ali hassan', known)
+    expect(masked).not.toMatch(/hassan/i)
+    expect(masked).toMatch(/^\[NAME_\d+\]$/)
+  })
+
+  test('masks an email containing a known name word as one EMAIL token', () => {
+    const known = [{ kind: 'name' as const, value: 'Sample Rahman' }]
+    const { masked } = maskForAi('alias.Rahman@example.test', known)
+    expect(masked).toBe('[EMAIL_1]')
+    expect(masked).not.toMatch(/rahman/i)
+  })
+
+  test('masks a COMMON word that is a known name word in a salutation, and leaves other COMMON words', () => {
+    const known = [{ kind: 'name' as const, value: 'Sample Raj Tank' }]
+    const { masked } = maskForAi('Dear Tank, please confirm.', known)
+    expect(masked).not.toContain('Tank')
+    expect(masked).toMatch(/\[NAME_\d+\]/)
+    expect(maskForAi('Dear Customer, please confirm.', known).masked).toBe('Dear Customer, please confirm.')
+  })
 })
 
 describe.skipIf(!TEST_DATABASE_URL)('the request that really leaves the server', () => {
