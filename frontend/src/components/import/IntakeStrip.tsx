@@ -6,23 +6,21 @@
 import { useMemo } from 'react'
 import { ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import type { Stage } from '@mortar/core'
+import { isOpen } from '@mortar/core'
 import { useCases, useSnapshot } from '@/lib/data'
 import { cn } from '@/lib/utils'
 import { formatRm } from '@/components/case'
 import { missingLoanBookings } from '@/components/import/missingLoanInfo'
 import { CARD, StatusPill, type V2Tone } from '@/components/v2/Card'
 
-const CLOSED_STAGES = new Set<Stage>(['disbursed', 'cancelled', 'lapsed'])
-const CLOSED_EVENT_KINDS = new Set(['disbursed', 'cancelled', 'lapsed'])
 const HELD_THRESHOLD_DAYS = 42
 
 interface StripMetric {
   label: string
   tone: V2Tone
-  pill: string
-  count: number
-  amountRm: number
+  pill?: string
+  count: number | null
+  amountRm: number | null
   foot: string
   to: string
 }
@@ -33,13 +31,9 @@ export function IntakeStrip() {
 
   const metrics = useMemo<StripMetric[]>(() => {
     const bookings = snapshot?.bookings ?? []
+    const available = snapshot !== null
     const referenceMonth = snapshot?.meta.referenceDate.slice(0, 7) ?? ''
     const bookingById = new Map(bookings.map((b) => [b.id, b]))
-    const closedByEvent = new Set(
-      (snapshot?.events ?? [])
-        .filter((e) => e.status === 'confirmed' && CLOSED_EVENT_KINDS.has(e.kind))
-        .map((e) => e.bookingId)
-    )
 
     let monthCount = 0
     let monthRm = 0
@@ -58,7 +52,7 @@ export function IntakeStrip() {
     let heldCount = 0
     let heldRm = 0
     for (const c of cases) {
-      if (CLOSED_STAGES.has(c.stage) || closedByEvent.has(c.bookingId)) continue
+      if (!isOpen(c)) continue
       const priceRm = bookingById.get(c.bookingId)?.priceRm ?? 0
       if (!c.spaSigned && c.bookingAgeDays >= HELD_THRESHOLD_DAYS) {
         heldCount += 1
@@ -70,9 +64,8 @@ export function IntakeStrip() {
       {
         label: 'Booked This Month',
         tone: 'positive',
-        pill: 'On Track',
-        count: monthCount,
-        amountRm: monthRm,
+        count: available ? monthCount : null,
+        amountRm: available ? monthRm : null,
         foot: 'All Intake Sources',
         to: '/bookings'
       },
@@ -80,8 +73,8 @@ export function IntakeStrip() {
         label: 'Missing Loan Info',
         tone: 'warning',
         pill: 'Watch',
-        count: missingCount,
-        amountRm: missingRm,
+        count: available ? missingCount : null,
+        amountRm: available ? missingRm : null,
         foot: 'No Loan Application Or Financing Answer',
         to: '/bookings'
       },
@@ -89,8 +82,8 @@ export function IntakeStrip() {
         label: 'Held Over 6 Weeks',
         tone: 'danger',
         pill: 'At Risk',
-        count: heldCount,
-        amountRm: heldRm,
+        count: available ? heldCount : null,
+        amountRm: available ? heldRm : null,
         foot: 'Open Without Signed SPA',
         to: '/bookings'
       }
@@ -98,7 +91,7 @@ export function IntakeStrip() {
   }, [snapshot, cases])
 
   return (
-    <section aria-label="Intake Summary" className="grid grid-cols-3 gap-2 sm:grid-cols-1 sm:gap-4 md:grid-cols-3">
+    <section aria-label="Intake Summary" className="grid grid-cols-1 gap-2 sm:gap-4 md:grid-cols-3">
       {metrics.map((item) => (
         <Link
           key={item.label}
@@ -112,16 +105,18 @@ export function IntakeStrip() {
             <span className="text-[12px] font-medium leading-4 text-v2-text-secondary sm:text-[13px] sm:leading-[18px]">
               {item.label}
             </span>
-            <span className="hidden shrink-0 sm:inline-flex">
-              <StatusPill tone={item.tone}>{item.pill}</StatusPill>
-            </span>
+            {item.pill ? (
+              <span className="hidden shrink-0 sm:inline-flex">
+                <StatusPill tone={item.tone}>{item.pill}</StatusPill>
+              </span>
+            ) : null}
           </div>
           <div className="order-1 flex items-baseline gap-2.5 sm:order-2">
             <span className="text-[24px] font-normal leading-7 tracking-[-0.04em] text-v2-text tabular-nums sm:text-[30px] sm:leading-[34px]">
-              {item.count.toLocaleString()}
+              {item.count === null ? '-' : item.count.toLocaleString()}
             </span>
             <span className="hidden text-[13px] leading-[18px] text-v2-text-muted tabular-nums sm:inline">
-              {formatRm(item.amountRm)}
+              {item.amountRm === null ? '-' : formatRm(item.amountRm)}
             </span>
           </div>
           <div className="order-3 hidden items-center justify-between gap-2 text-[12px] leading-4 text-v2-text-muted sm:flex">

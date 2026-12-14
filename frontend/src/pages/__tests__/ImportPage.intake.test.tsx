@@ -100,6 +100,7 @@ function buildIntakeSnapshot(): Snapshot {
     events: [
       makeEvent('EV-5', 'BK-0005', 'spa_signed', '2026-08-20T10:00:00+08:00'),
       makeEvent('EV-6', 'BK-0006', 'cancelled', '2026-08-01T10:00:00+08:00'),
+      makeEvent('EV-7S', 'BK-0007', 'spa_signed', '2026-08-20T10:00:00+08:00'),
       makeEvent('EV-7', 'BK-0007', 'disbursed', '2026-08-25T10:00:00+08:00')
     ]
   })
@@ -157,6 +158,7 @@ describe('ImportPage intake redesign (#497)', () => {
     const heldLink = screen.getByRole('link', { name: /Held Over 6 Weeks/i })
     expect(heldLink.getAttribute('href')).toMatch(/^\/bookings(\?.*)?$/)
     expect(within(heldLink).getByText('1')).toBeTruthy()
+    expect(screen.queryByText('On Track')).toBeNull()
   })
 
   it('AC2 edge case: renders 0 and RM 0 cleanly when no bookings match', async () => {
@@ -189,6 +191,39 @@ describe('ImportPage intake redesign (#497)', () => {
     await waitFor(() => {
       expect(screen.queryByText(/NaN|undefined/)).toBeNull()
     })
+  })
+
+  it('AC2 edge case: shows unavailable figures instead of 0 when the snapshot has not loaded', async () => {
+    vi.mocked(fetchSnapshot).mockRejectedValueOnce(new Error('Network error'))
+    renderImport()
+
+    const bookedLink = await screen.findByRole('link', { name: /Booked This Month/i })
+    expect(within(bookedLink).getAllByText('-').length).toBeGreaterThan(0)
+    expect(within(bookedLink).queryByText('0')).toBeNull()
+    expect(within(bookedLink).queryByText(/RM\s*0\b/)).toBeNull()
+
+    const missingLoanLink = screen.getByRole('link', { name: /Missing Loan Info/i })
+    expect(within(missingLoanLink).getAllByText('-').length).toBeGreaterThan(0)
+    expect(within(missingLoanLink).queryByText('0')).toBeNull()
+
+    const heldLink = screen.getByRole('link', { name: /Held Over 6 Weeks/i })
+    expect(within(heldLink).getAllByText('-').length).toBeGreaterThan(0)
+    expect(within(heldLink).queryByText('0')).toBeNull()
+  })
+
+  it('AC2 edge case: counts a unit as held at the reference date when its cancellation falls after that date', async () => {
+    vi.mocked(fetchSnapshot).mockResolvedValueOnce(
+      baseSnapshot({
+        meta: { seed: 20260918, referenceDate: '2026-09-18', resetAt: '2026-09-18T04:11:00+08:00' },
+        bookings: [makeBooking('BK-0010', 'A-01-10', '2026-08-07', 400000, 'SAMPLE BUYER H')],
+        applications: [],
+        events: [makeEvent('EV-10', 'BK-0010', 'cancelled', '2026-09-20T10:00:00+08:00')]
+      })
+    )
+    renderImport()
+
+    const heldLink = await screen.findByRole('link', { name: /Held Over 6 Weeks/i })
+    expect(within(heldLink).getByText('1')).toBeTruthy()
   })
 
   it('AC3: renders the three choice cards, switches between DropZone and DirectTableImport, and preserves side cards', async () => {
