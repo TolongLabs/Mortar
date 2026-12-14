@@ -16,6 +16,7 @@ import { drawBuyer, pickBank, pickBanker, pickLawFirm, pickSalesAgent, pickSolic
 import { computeFinancingRisk } from './risk'
 import { DEFAULT_PROJECT_SETTINGS } from '../projectSettings'
 import { STORIES } from '../fixtures/stories'
+import { seededLoanReadiness } from './loanReadiness'
 import { projectBlocks, uniqueUnits, unitCode } from '../units'
 import { createRng, weighted, type Rng } from './random'
 
@@ -325,5 +326,9 @@ export function generateDataset(options: GeneratorOptions): Dataset {
   // Random draws collide; give each booking its own unit without touching the
   // random stream, and keep the story fixtures' units free for them.
   const reserved = STORIES.map((story) => story.booking.unit)
-  return { bookings: uniqueUnits(bookings, DEFAULT_PROJECT_SETTINGS, reserved), applications, events }
+  const placed = uniqueUnits(bookings, DEFAULT_PROJECT_SETTINGS, reserved).map((booking) => ({
+    ...booking,
+    ...seededLoanReadiness(booking.id, applications)
+  }))
+  return { bookings: placed, applications, events }
 }
