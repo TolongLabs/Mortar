@@ -98,6 +98,19 @@ describe('Loan Readiness in import.ts', () => {
     expect(reading.rows[0]?.draft?.preApproval ?? null).toBeNull()
   })
 
+  it('ignores a Payment Method column instead of reading it as Financing', () => {
+    const reading = readBookingSheet(
+      [
+        [...BASE_HEADER, 'Payment Method'],
+        [...BASE_ROW, 'Bank Transfer']
+      ],
+      OPTIONS
+    )
+    expect(reading.columns.financing).toBeUndefined()
+    expect(reading.rows[0]?.errors).toEqual([])
+    expect(reading.rows[0]?.draft?.financing ?? null).toBeNull()
+  })
+
   it('normalizes mixed casing and spacing for Financing and Pre-Approval, and trims Bank Applied', () => {
     const reading = readBookingSheet(
       [
