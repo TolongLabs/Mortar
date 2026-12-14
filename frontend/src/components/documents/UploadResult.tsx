@@ -128,6 +128,8 @@ export function UploadResultCard({
         <StatusPill tone="positive">Updated Automatically</StatusPill>
       ) : outcome === 'proposal' ? (
         <StatusPill tone="warning">Needs Your Check</StatusPill>
+      ) : outcome === 'linked' ? (
+        <StatusPill tone="neutral">Already Linked</StatusPill>
       ) : (
         <StatusPill tone="neutral">Could Not Match</StatusPill>
       )}
@@ -310,6 +312,22 @@ export function UploadResultCard({
             }
           >
             Dismiss
+          </Button>
+        </div>
+      </>
+    )
+  } else if (outcome === 'linked') {
+    body = (
+      <>
+        <div className="flex flex-col gap-1">
+          <p className="wrap-anywhere text-[17px] font-medium leading-6">{doc.fileName}</p>
+          <p className="text-[13px] text-v2-text-muted">{result.message}</p>
+          {reasons}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {bookingLink}
+          <Button type="button" variant="primary" size="sm" className={REDUCED_MOTION} onClick={onAnother}>
+            Choose Another File
           </Button>
         </div>
       </>
