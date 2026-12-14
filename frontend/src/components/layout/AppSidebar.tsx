@@ -2,8 +2,9 @@
  * The v2 sidebar, the app's only navigation (docs/DESIGN.md, Sidebar).
  *
  * Expanded (232 px), top to bottom: the brand row with the bell, slash search,
- * Add and Ask AI, the page links with their hero thumbnails, labels and counts,
- * then the profile trigger and the Light and Dark switch. Collapsed, it is a
+ * Add and Ask AI, the page links with their hero thumbnails, labels and counts
+ * under the quiet group labels Work, Bring In and Plan, then the profile trigger
+ * and the Light and Dark switch. Collapsed, it is a
  * 72 px rail of the logo, the page tiles, the avatar and a round theme button;
  * hovering the logo shows the toggle in the same tile. Below `lg` the same body
  * opens as a drawer from the top bar's menu button.
@@ -15,7 +16,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useMatch, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { PanelLeft, Plus, Search, Sparkles, Upload, X } from 'lucide-react'
+import { PanelLeft, Plus, Search, Sparkles, X } from 'lucide-react'
 import { MortarMark } from '@/components/brand/MortarMark'
 import { AskTrigger } from '@/components/brain/AskTrigger'
 import { NotificationPopover } from '@/components/ui/NotificationPopover'
@@ -25,28 +26,18 @@ import { isActiveBooking } from '@/components/bookings/bookingHolders'
 import { myQueueItems } from '@/components/overview/queue'
 import { useTheme } from '@/hooks/useTheme'
 import { useCases, useSnapshot } from '@/lib/data'
-import { PERSONA_PAGES, canPersonaOpen, usePersona, type PersonaPage, type SidebarGroupId } from '@/lib/persona'
+import { sidebarGroupsFor, usePersona, type PersonaPage } from '@/lib/persona'
 import { cn } from '@/lib/utils'
 import { AddMenu } from './AddMenu'
 import { FindBooking } from './FindBooking'
 import { ProfileMenu } from './ProfileMenu'
-import { SIDEBAR_GROUP_ORDER, SidebarGroup } from './SidebarGroup'
+import { SidebarGroup } from './SidebarGroup'
 import { ThemeToggle } from './ThemeToggle'
 
 export const SIDEBAR_EXPANDED = 232
 export const SIDEBAR_COLLAPSED = 72
 const COLLAPSED_KEY = 'mortar.sidebar.collapsed'
-const GROUPS_STORAGE_KEY = 'mortar.sidebar.groups'
 const EASE_IN_OUT = [0.4, 0, 0.2, 1] as const
-
-type GroupOpenState = Record<SidebarGroupId, boolean>
-
-const DEFAULT_GROUP_OPEN: GroupOpenState = {
-  work: true,
-  bringIn: false,
-  plan: false,
-  account: false
-}
 
 /** The hero image each page's link shows as its thumbnail. */
 const THUMBNAILS: Record<string, string> = {
@@ -59,30 +50,6 @@ const THUMBNAILS: Record<string, string> = {
   '/documents/upload': 'intake',
   '/import': 'intake',
   '/settings': 'settings'
-}
-
-function readGroups(): GroupOpenState {
-  try {
-    const raw = window.localStorage.getItem(GROUPS_STORAGE_KEY)
-    if (!raw) return DEFAULT_GROUP_OPEN
-    const parsed = JSON.parse(raw) as Partial<Record<SidebarGroupId, unknown>>
-    return {
-      work: typeof parsed.work === 'boolean' ? parsed.work : DEFAULT_GROUP_OPEN.work,
-      bringIn: typeof parsed.bringIn === 'boolean' ? parsed.bringIn : DEFAULT_GROUP_OPEN.bringIn,
-      plan: typeof parsed.plan === 'boolean' ? parsed.plan : DEFAULT_GROUP_OPEN.plan,
-      account: typeof parsed.account === 'boolean' ? parsed.account : DEFAULT_GROUP_OPEN.account
-    }
-  } catch {
-    return DEFAULT_GROUP_OPEN
-  }
-}
-
-function writeGroups(groups: GroupOpenState) {
-  try {
-    window.localStorage.setItem(GROUPS_STORAGE_KEY, JSON.stringify(groups))
-  } catch {
-    // Storage is optional: group toggles still work for this visit.
-  }
 }
 
 function readCollapsed(): boolean {
@@ -294,38 +261,13 @@ function SidebarBody({
   const caseMatch = useMatch('/bookings/:id')
   const counts = useNavCounts()
   const [finding, setFinding] = useState(false)
-  const [dragOver, setDragOver] = useState(false)
-  const [openGroups, setOpenGroups] = useState<GroupOpenState>(readGroups)
   const searchButton = useRef<HTMLButtonElement>(null)
-  const canUpload = canPersonaOpen(persona, '/documents/upload')
-
-  const allowedPages = useMemo(() => PERSONA_PAGES.filter((page) => page.personas.includes(persona)), [persona])
-
-  const groupedPages = useMemo(() => {
-    const groups: Record<SidebarGroupId, PersonaPage[]> = {
-      work: [],
-      bringIn: [],
-      plan: [],
-      account: []
-    }
-    for (const page of allowedPages) {
-      groups[page.navGroup].push(page)
-    }
-    for (const id of SIDEBAR_GROUP_ORDER) {
-      groups[id].sort(
-        (a, b) => (a.sidebar?.[persona] ?? Number.MAX_SAFE_INTEGER) - (b.sidebar?.[persona] ?? Number.MAX_SAFE_INTEGER)
-      )
-    }
-    return groups
-  }, [allowedPages, persona])
-
-  const toggleGroup = useCallback((id: SidebarGroupId) => {
-    setOpenGroups((prev) => {
-      const next = { ...prev, [id]: !prev[id] }
-      writeGroups(next)
-      return next
-    })
-  }, [])
+  const groups = useMemo(() => sidebarGroupsFor(persona), [persona])
+  const isActive = (page: PersonaPage) =>
+    pathname === page.to ||
+    pathname.startsWith(`${page.to}/`) ||
+    // A case keeps Bookings highlighted.
+    (page.to === '/bookings' && !!caseMatch)
 
   // `/` opens search from anywhere but a text field.
   useEffect(() => {
@@ -438,52 +380,6 @@ function SidebarBody({
         </div>
       </Collapsible>
 
-      {canUpload && (
-        <Collapsible show={expanded}>
-          <div className="pt-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                navigate('/documents/upload')
-                onNavigate?.()
-              }}
-              onDragOver={(e) => {
-                e.preventDefault()
-                setDragOver(true)
-              }}
-              onDragLeave={() => setDragOver(false)}
-              onDrop={(e) => {
-                e.preventDefault()
-                setDragOver(false)
-                const files = [...(e.dataTransfer?.files ?? [])]
-                navigate('/documents/upload', { state: { bringIn: { files } } })
-                onNavigate?.()
-              }}
-              className={cn(
-                'group/slot flex w-full items-center gap-2.5 rounded-v2-md border-[1.5px] border-dashed px-2.5 py-2 text-left outline-none transition-colors duration-[var(--motion-fast)] focus-visible:ring-2 focus-visible:ring-v2-focus active:scale-[0.98]',
-                dragOver
-                  ? 'border-v2-accent bg-v2-tint-warm'
-                  : 'border-v2-strong bg-v2-surface hover:border-v2-accent hover:bg-v2-tint-warm'
-              )}
-            >
-              <span
-                className={cn(
-                  'flex size-7 shrink-0 items-center justify-center rounded-v2-xs transition-colors duration-[var(--motion-fast)]',
-                  dragOver
-                    ? 'bg-v2-accent text-v2-on-accent'
-                    : 'bg-v2-tint-lavender text-v2-info-fg group-hover/slot:bg-v2-accent group-hover/slot:text-v2-on-accent'
-                )}
-              >
-                <Upload aria-hidden="true" className="size-4" />
-              </span>
-              <span className="min-w-0 flex-1 line-clamp-2 text-[12px] font-semibold leading-4 text-v2-text">
-                Drop A File Or Paste A Message
-              </span>
-            </button>
-          </div>
-        </Collapsible>
-      )}
-
       <div aria-hidden="true" className="h-2 shrink-0" />
 
       <nav
@@ -491,52 +387,24 @@ function SidebarBody({
         data-tour="sidebar-nav"
         className={cn(
           'flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden',
-          expanded ? 'gap-2 pr-0.5' : 'gap-0.5'
+          expanded ? 'pr-0.5' : 'items-center'
         )}
       >
-        {expanded
-          ? SIDEBAR_GROUP_ORDER.filter((groupId) => groupedPages[groupId].length > 0).map((groupId) => (
-              <SidebarGroup
-                key={groupId}
-                id={groupId}
-                open={openGroups[groupId]}
-                onToggle={() => toggleGroup(groupId)}
-                summaryCount={groupId === 'work' ? counts['/chase'] : undefined}
-              >
-                {groupedPages[groupId].map((page, i) => (
-                  <NavLink
-                    key={page.to}
-                    page={page}
-                    index={i}
-                    expanded
-                    count={counts[page.to]}
-                    onNavigate={onNavigate}
-                    active={
-                      pathname === page.to ||
-                      pathname.startsWith(`${page.to}/`) ||
-                      // A case keeps Bookings highlighted.
-                      (page.to === '/bookings' && !!caseMatch)
-                    }
-                  />
-                ))}
-              </SidebarGroup>
-            ))
-          : allowedPages.map((page, i) => (
+        {groups.map((group, g) => (
+          <SidebarGroup key={group.id} id={group.id} expanded={expanded} first={g === 0}>
+            {group.pages.map((page, i) => (
               <NavLink
                 key={page.to}
                 page={page}
                 index={i}
-                expanded={false}
+                expanded={expanded}
                 count={counts[page.to]}
                 onNavigate={onNavigate}
-                active={
-                  pathname === page.to ||
-                  pathname.startsWith(`${page.to}/`) ||
-                  // A case keeps Bookings highlighted.
-                  (page.to === '/bookings' && !!caseMatch)
-                }
+                active={isActive(page)}
               />
             ))}
+          </SidebarGroup>
+        ))}
       </nav>
 
       <ProfileMenu compact={!expanded} />

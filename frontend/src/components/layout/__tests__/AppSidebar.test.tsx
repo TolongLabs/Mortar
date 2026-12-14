@@ -2,11 +2,12 @@ import { useEffect } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
-import { PERSONA_PAGES, PERSONA_STORAGE_KEY, PersonaProvider, type Persona } from '@/lib/persona'
+import { PERSONA_PAGES, PERSONA_STORAGE_KEY, PersonaProvider, sidebarGroupsFor, type Persona } from '@/lib/persona'
 import { ThemeProvider } from '@/hooks/useTheme'
 import type { CaseSummary } from '@mortar/core'
 import { snapshot, stalledCase } from '@/pages/__tests__/mockSnapshot'
 import { AppSidebar } from '../AppSidebar'
+import { SIDEBAR_GROUP_TITLES } from '../SidebarGroup'
 
 const data = vi.hoisted(() => ({ cases: [] as CaseSummary[] }))
 vi.mock('@/lib/data', () => ({
@@ -54,30 +55,18 @@ function renderSidebar(path = '/chase', mobileOpen?: boolean, onState?: (state: 
   )
 }
 
-const GROUP_NAMES = ['Work', 'Bring In', 'Plan', 'Account'] as const
 const ALL_PERSONAS: Persona[] = ['sales-admin', 'loan-admin', 'legal-admin', 'manager']
 
 const pagesNav = () => within(screen.getByRole('navigation', { name: 'Pages' }))
 
-function groupHeader(name: (typeof GROUP_NAMES)[number]) {
-  return pagesNav().getByRole('button', { name: new RegExp(`^${name}\\b`, 'i') })
-}
+const hrefsIn = (group: HTMLElement) =>
+  within(group)
+    .getAllByRole('link')
+    .map((a) => a.getAttribute('href'))
 
-function groupPanel(header: HTMLElement) {
-  const controlsId = header.getAttribute('aria-controls')
-  if (!controlsId) throw new Error(`Missing aria-controls on group header: ${header.textContent}`)
-  const panel = document.getElementById(controlsId)
-  if (!panel) throw new Error(`Missing controlled panel #${controlsId}`)
-  return panel
-}
-
-function expandAllGroups() {
-  for (const name of GROUP_NAMES) {
-    const header = groupHeader(name)
-    if (header.getAttribute('aria-expanded') !== 'true') {
-      fireEvent.click(header)
-    }
-  }
+function signInAs(persona: Persona) {
+  window.localStorage.setItem(PERSONA_STORAGE_KEY, persona)
+  window.localStorage.setItem('mortar.profile', persona)
 }
 
 afterEach(() => {
@@ -105,60 +94,47 @@ describe('AppSidebar', () => {
   })
 
   it.each(ALL_PERSONAS)(
-    'shows Work, Bring In, Plan and Account groups with icon, name and description for %s',
+    'shows Work, Bring In and Plan as quiet labels with no tile, description or fold for %s',
     (persona) => {
-      window.localStorage.setItem(PERSONA_STORAGE_KEY, persona)
-      window.localStorage.setItem('mortar.profile', persona)
+      signInAs(persona)
       renderSidebar()
 
-      for (const name of GROUP_NAMES) {
-        const header = groupHeader(name)
-        expect(header.getAttribute('aria-expanded')).toMatch(/^(true|false)$/)
-        expect(header.getAttribute('aria-controls')).toBeTruthy()
-        expect(header.querySelector('span.size-7 > svg')).not.toBeNull()
-        const stripped = (header.textContent ?? '').replace(name, '').trim()
-        expect(stripped.length).toBeGreaterThan(0)
+      const groups = pagesNav().getAllByRole('group')
+      expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual(
+        sidebarGroupsFor(persona).map((g) => SIDEBAR_GROUP_TITLES[g.id])
+      )
+      for (const group of groups) {
+        expect(within(group).queryByRole('button')).toBeNull()
+        expect(group.querySelector('svg')).toBeNull()
+        expect(group.querySelector('[aria-hidden="true"]')?.textContent).toBe(group.getAttribute('aria-label'))
       }
+      expect(pagesNav().queryByRole('group', { name: 'Account' })).toBeNull()
+      expect(
+        screen.queryByText(/Bookings to chase today|Letters and WhatsApps in|What will sign this quarter|Your profile/)
+      ).toBeNull()
     }
   )
 
   it.each(ALL_PERSONAS)(
-    'places every allowed page for %s in exactly one group, with Settings in Account and Upload Document in Bring In',
+    'places every page %s may open, except Settings, in exactly one group, with Upload Document in Bring In',
     (persona) => {
-      window.localStorage.setItem(PERSONA_STORAGE_KEY, persona)
-      window.localStorage.setItem('mortar.profile', persona)
+      signInAs(persona)
       renderSidebar()
-      expandAllGroups()
 
-      const allowed = PERSONA_PAGES.filter((p) => p.personas.includes(persona)).map((p) => p.to)
+      const allowed = PERSONA_PAGES.filter((p) => p.personas.includes(persona) && p.to !== '/settings').map((p) => p.to)
       const disallowed = PERSONA_PAGES.filter((p) => !p.personas.includes(persona)).map((p) => p.to)
+      const seen = pagesNav()
+        .getAllByRole('group')
+        .flatMap((group) => hrefsIn(group))
 
-      const seenHrefs: string[] = []
-      for (const name of GROUP_NAMES) {
-        const panel = groupPanel(groupHeader(name))
-        const links = within(panel).getAllByRole('link')
-        expect(links.length).toBeGreaterThan(0)
-        for (const link of links) {
-          seenHrefs.push(link.getAttribute('href')!)
-        }
-      }
-
-      expect(new Set(seenHrefs).size).toBe(seenHrefs.length)
-      expect([...seenHrefs].sort()).toEqual([...allowed].sort())
+      expect(new Set(seen).size).toBe(seen.length)
+      expect([...seen].sort()).toEqual([...allowed].sort())
       for (const forbidden of disallowed) {
-        expect(seenHrefs).not.toContain(forbidden)
+        expect(seen).not.toContain(forbidden)
       }
-
-      const accountLinks = within(groupPanel(groupHeader('Account')))
-        .getAllByRole('link')
-        .map((a) => a.getAttribute('href'))
-      expect(accountLinks).toContain('/settings')
-
-      const bringInLinks = within(groupPanel(groupHeader('Bring In')))
-        .getAllByRole('link')
-        .map((a) => a.getAttribute('href'))
-      expect(bringInLinks).toContain('/documents/upload')
-
+      expect(seen).not.toContain('/settings')
+      expect(hrefsIn(pagesNav().getByRole('group', { name: 'Bring In' }))).toContain('/documents/upload')
+      expect(hrefsIn(pagesNav().getByRole('group', { name: 'Plan' }))).toContain('/forecast')
       expect(
         pagesNav()
           .getByRole('link', { name: /Overview/ })
@@ -167,94 +143,62 @@ describe('AppSidebar', () => {
     }
   )
 
-  it('shows My Queue count on closed Work group and no chip on closed Bring In when snapshot has no pending documents', () => {
-    data.cases = [stalledCase('BK-9001'), stalledCase('BK-0040')]
+  it("orders the Manager's Work links Overview, Sales Chart, Bookings, Legal, and Plan links Team, Forecast", () => {
+    signInAs('manager')
     renderSidebar()
-
-    const work = groupHeader('Work')
-    if (work.getAttribute('aria-expanded') === 'true') {
-      fireEvent.click(work)
-    }
-    expect(work.getAttribute('aria-expanded')).toBe('false')
-    expect(work.textContent).toContain('2')
-
-    const bringIn = groupHeader('Bring In')
-    if (bringIn.getAttribute('aria-expanded') === 'true') {
-      fireEvent.click(bringIn)
-    }
-    expect(bringIn.getAttribute('aria-expanded')).toBe('false')
-    expect(bringIn.textContent).not.toMatch(/\d+/)
+    expect(hrefsIn(pagesNav().getByRole('group', { name: 'Work' }))).toEqual([
+      '/chase',
+      '/sales-chart',
+      '/bookings',
+      '/legal'
+    ])
+    expect(hrefsIn(pagesNav().getByRole('group', { name: 'Plan' }))).toEqual(['/team', '/forecast'])
   })
 
-  it('persists each group open state in localStorage across remounts', () => {
-    const first = renderSidebar()
-    const account = groupHeader('Account')
-    const initialExpanded = account.getAttribute('aria-expanded') === 'true'
-    fireEvent.click(account)
-    expect(account.getAttribute('aria-expanded')).toBe(String(!initialExpanded))
-    expect(window.localStorage.length).toBeGreaterThan(0)
-    first.unmount()
-
-    const second = renderSidebar()
-    expect(groupHeader('Account').getAttribute('aria-expanded')).toBe(String(!initialExpanded))
-    second.unmount()
-
-    window.localStorage.clear()
+  it('keeps every link open on first load, so Team and Forecast need no click', () => {
+    signInAs('manager')
     renderSidebar()
-    expect(groupHeader('Account').getAttribute('aria-expanded')).toBe(String(initialExpanded))
+    for (const name of [/Team/, /Forecast/]) {
+      const link = pagesNav().getByRole('link', { name })
+      expect(link.closest('[inert]')).toBeNull()
+      expect(link.closest('[aria-hidden="true"]')).toBeNull()
+    }
+    expect(window.localStorage.getItem('mortar.sidebar.groups')).toBeNull()
+  })
+
+  it('shows the My Queue count beside Overview', () => {
+    data.cases = [stalledCase('BK-9001'), stalledCase('BK-0040')]
+    renderSidebar()
+    const overview = pagesNav().getByRole('link', { name: /Overview/ })
+    expect(overview.textContent).toContain('2')
+    expect(within(pagesNav().getByRole('group', { name: 'Work' })).getByRole('link', { name: /Overview/ })).toBe(
+      overview
+    )
   })
 
   it('keeps Bookings highlighted on a case', () => {
     renderSidebar('/bookings/BK-9001')
-    const work = groupHeader('Work')
-    if (work.getAttribute('aria-expanded') !== 'true') {
-      fireEvent.click(work)
-    }
     expect(
       pagesNav()
-        .getByRole('link', { name: /Bookings/ })
+        .getByRole('link', { name: /^Bookings/ })
         .getAttribute('aria-current')
     ).toBe('page')
   })
 
-  it('renders the Drop A File Or Paste A Message slot above the groups and navigates to /documents/upload on click', () => {
+  it.each(ALL_PERSONAS)('has no Drop A File Or Paste A Message slot for %s', (persona) => {
+    signInAs(persona)
     renderSidebar()
-    const slot = screen.getByRole('button', { name: /Drop A File Or Paste A Message/i })
-    const nav = screen.getByRole('navigation', { name: 'Pages' })
-    expect(slot.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-
-    fireEvent.click(slot)
-    expect(screen.getByTestId('location').textContent).toBe('/documents/upload')
+    expect(screen.queryByRole('button', { name: /Drop A File Or Paste A Message/i })).toBeNull()
+    expect(screen.queryByText(/Drop A File Or Paste A Message/)).toBeNull()
   })
 
-  it('navigates to /documents/upload with React Router state { bringIn: { files } } when files are dropped on the slot', () => {
-    let navState: unknown = null
-    renderSidebar('/chase', undefined, (s) => {
-      navState = s
-    })
-    const slot = screen.getByRole('button', { name: /Drop A File Or Paste A Message/i })
-    const fileA = new File(['offer'], 'offer.pdf', { type: 'application/pdf' })
-    const fileB = new File(['ic'], 'ic.png', { type: 'image/png' })
-
-    fireEvent.dragOver(slot, { dataTransfer: { files: [fileA, fileB] } })
-    fireEvent.drop(slot, { dataTransfer: { files: [fileA, fileB] } })
-
-    expect(screen.getByTestId('location').textContent).toBe('/documents/upload')
-    expect(navState).toEqual({ bringIn: { files: [fileA, fileB] } })
-  })
-
-  it('hides the Drop A File Or Paste A Message slot when the active persona cannot open /documents/upload', () => {
-    const uploadPage = PERSONA_PAGES.find((p) => p.to === '/documents/upload')!
-    const originalPersonas = [...uploadPage.personas]
-    ;(uploadPage as { personas: Persona[] }).personas = ['manager']
-    try {
-      window.localStorage.setItem(PERSONA_STORAGE_KEY, 'sales-admin')
-      window.localStorage.setItem('mortar.profile', 'sales-admin')
-      renderSidebar()
-      expect(screen.queryByRole('button', { name: /Drop A File Or Paste A Message/i })).toBeNull()
-    } finally {
-      ;(uploadPage as { personas: readonly Persona[] }).personas = originalPersonas
-    }
+  it('swaps the group labels for hairlines in the collapsed rail and keeps the group names', async () => {
+    renderSidebar()
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+    await waitFor(() => expect(pagesNav().queryByText('Bring In')).toBeNull())
+    expect(pagesNav().getAllByRole('group')).toHaveLength(3)
+    expect(document.querySelectorAll('[data-group] .h-px')).toHaveLength(2)
+    expect(pagesNav().getByRole('group', { name: 'Plan' })).toBeTruthy()
   })
 
   it('shows the Add and Ask AI buttons and the slash search, with no Simulated Data footer', () => {

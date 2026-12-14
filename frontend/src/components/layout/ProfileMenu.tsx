@@ -37,7 +37,7 @@ import { DESK_LABELS, DESK_OF_PERSONA } from '@/components/people/RoleLabel'
 import { AvatarPhoto, RoleBadge } from '@/components/people/StaffIdentity'
 import { useTodayFigures } from '@/components/chase/today'
 import { notificationStore, useNotifications } from '@/lib/notificationStore'
-import { PERSONAS, pagesForPersona, usePersona } from '@/lib/persona'
+import { PERSONAS, profileMenuPagesFor, usePersona } from '@/lib/persona'
 import { signOut } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import { FocusScrim } from './FocusScrim'
@@ -71,7 +71,7 @@ export function ProfileMenu({ compact = false }: { compact?: boolean }) {
   const unreadFor = (candidate: StaffProfile) =>
     candidate.id === profile.id ? hasUnread : notificationStore.hasUnreadFor(candidate.id)
   const desk = DESK_OF_PERSONA[profile.persona]
-  const more = pagesForPersona(persona, 'account')
+  const more = profileMenuPagesFor(persona)
 
   const switchTo = (next: StaffProfile) => {
     if (next.id === profile.id) return

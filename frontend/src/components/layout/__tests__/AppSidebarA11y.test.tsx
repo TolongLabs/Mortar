@@ -74,13 +74,7 @@ describe('AppSidebar keyboard and drawer accessibility', () => {
     const aside = desktopAside(container)
     expect(aside.getAttribute('data-state')).toBe('expanded')
     expect(aside.style.width).toBe('232px')
-    // Ensure Work group is open so Overview is visible without hover.
-    const workHeader = within(screen.getByRole('navigation', { name: 'Pages' })).getByRole('button', {
-      name: /^Work\b/i
-    })
-    if (workHeader.getAttribute('aria-expanded') !== 'true') {
-      fireEvent.click(workHeader)
-    }
+    // Labels read without any hover or focus.
     expect(screen.getByRole('link', { name: /Overview/ }).textContent).toContain('Overview')
 
     const toggle = screen.getByRole('button', { name: 'Collapse sidebar' })
@@ -98,61 +92,50 @@ describe('AppSidebar keyboard and drawer accessibility', () => {
     window.localStorage.clear()
   })
 
-  it('toggles a group panel via aria-expanded and aria-controls when its header button is activated', () => {
+  it('names each link group for assistive technology, with no fold buttons', () => {
     window.localStorage.clear()
     renderSidebar(false, () => {}, true)
-    const nav = within(screen.getByRole('navigation', { name: 'Pages' }))
-    const accountHeader = nav.getByRole('button', { name: /^Account\b/i })
-    const controlsId = accountHeader.getAttribute('aria-controls')
-    expect(controlsId).toBeTruthy()
-
-    const panel = document.getElementById(controlsId!)
-    expect(panel).not.toBeNull()
-
-    const wasExpanded = accountHeader.getAttribute('aria-expanded') === 'true'
-    act(() => accountHeader.focus())
-    fireEvent.click(accountHeader)
-    expect(accountHeader.getAttribute('aria-expanded')).toBe(String(!wasExpanded))
-
-    fireEvent.click(accountHeader)
-    expect(accountHeader.getAttribute('aria-expanded')).toBe(String(wasExpanded))
+    const nav = screen.getByRole('navigation', { name: 'Pages' })
+    const groups = within(nav).getAllByRole('group')
+    expect(groups.map((group) => group.getAttribute('aria-label'))).toEqual(['Work', 'Bring In', 'Plan'])
+    expect(within(nav).queryAllByRole('button')).toHaveLength(0)
+    expect(nav.querySelector('[aria-expanded]')).toBeNull()
+    expect(nav.querySelector('[aria-controls]')).toBeNull()
   })
 
-  it('honours prefers-reduced-motion when opening and closing a group', async () => {
+  it('hides the visible group labels from the accessibility tree, so a name is read once', () => {
     window.localStorage.clear()
-    screenSize.reduceMotion = true
     renderSidebar(false, () => {}, true)
-    const nav = within(screen.getByRole('navigation', { name: 'Pages' }))
-    const accountHeader = nav.getByRole('button', { name: /^Account\b/i })
-    const panel = document.getElementById(accountHeader.getAttribute('aria-controls')!)!
-    // A zero duration lands on the first frame; the full 0.22s transition
-    // would still be near its starting opacity after this wait.
-    const afterOneFrame = async () => {
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 10))
-      })
-    }
+    const nav = screen.getByRole('navigation', { name: 'Pages' })
+    expect(within(nav).getByText('Work').getAttribute('aria-hidden')).toBe('true')
+    expect(within(nav).getByText('Bring In').getAttribute('aria-hidden')).toBe('true')
+    expect(within(nav).getByText('Plan').getAttribute('aria-hidden')).toBe('true')
+  })
 
-    if (accountHeader.getAttribute('aria-expanded') === 'true') {
-      fireEvent.click(accountHeader)
-      await afterOneFrame()
-      expect(panel.style.opacity).toBe('0')
-    }
+  it('tabs through every link in order across the groups', () => {
+    window.localStorage.clear()
+    renderSidebar(false, () => {}, true)
+    const links = within(screen.getByRole('navigation', { name: 'Pages' })).getAllByRole('link')
+    expect(links.map((link) => link.textContent?.replace(/\d/g, '').trim())).toEqual([
+      'Overview',
+      'Bookings',
+      'Sales Chart',
+      'Upload Document',
+      'Add Bookings',
+      'Forecast'
+    ])
+    expect(links.every((link) => link.tabIndex !== -1 && !link.closest('[inert]'))).toBe(true)
+  })
 
-    fireEvent.click(accountHeader)
-    expect(accountHeader.getAttribute('aria-expanded')).toBe('true')
-    await afterOneFrame()
-    expect(panel.style.opacity).toBe('1')
-    await vi.waitFor(() => {
-      expect(panel.getAttribute('aria-hidden')).not.toBe('true')
-      expect(within(panel).getByRole('link', { name: /Settings/ })).toBeTruthy()
-    })
-
-    fireEvent.click(accountHeader)
-    expect(accountHeader.getAttribute('aria-expanded')).toBe('false')
-    await afterOneFrame()
-    expect(panel.style.opacity).toBe('0')
-    expect(panel.getAttribute('aria-hidden')).toBe('true')
+  it('keeps each group named in the collapsed rail, where hairlines replace the labels', async () => {
+    window.localStorage.setItem('mortar.sidebar.collapsed', '1')
+    renderSidebar(false, () => {}, true)
+    const nav = screen.getByRole('navigation', { name: 'Pages' })
+    await vi.waitFor(() => expect(within(nav).queryByText('Plan')).toBeNull())
+    expect(within(nav).getAllByRole('group')).toHaveLength(3)
+    expect(nav.querySelectorAll('[data-group] .h-px')).toHaveLength(2)
+    expect(within(nav).getByRole('group', { name: 'Bring In' })).toBeTruthy()
+    window.localStorage.clear()
   })
 
   it('hides search, Add and Ask AI from the tab order in the collapsed rail', () => {
