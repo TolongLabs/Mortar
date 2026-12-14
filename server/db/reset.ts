@@ -101,7 +101,7 @@ export async function addDemoData(sql: SQL): Promise<SimulationMeta> {
     const reserved = dataset.bookings.filter((b) => held.has(unitKey(b.project, b.unit))).map((b) => b.unit)
     const placed = uniqueUnits(dataset.bookings, DEFAULT_PROJECT_SETTINGS, [...reserved, ...story.map((b) => b.unit)])
     // The demo bookings sit in the demo layout, so seeding restores it.
-    await tx`insert into meta (key, value) values ('project_settings', ${JSON.stringify(DEFAULT_PROJECT_SETTINGS)}::jsonb)
+    await tx`insert into meta (key, value) values ('project_settings', ${JSON.stringify(DEFAULT_PROJECT_SETTINGS)}::text::jsonb)
       on conflict (key) do update set value = excluded.value`
     // Multi-row inserts: one round trip per chunk instead of one per row.
     const chunks = <T>(rows: T[]) => {
@@ -239,6 +239,7 @@ export async function deleteDemoData(sql: SQL): Promise<void> {
     await tx`delete from messages where demo_seed`
     await tx`delete from tasks where booking_id in (select id from bookings where demo_seed)`
     await tx`delete from loan_applications where booking_id in (select id from bookings where demo_seed)`
+    await tx`delete from intake_rejects where booking_id in (select id from bookings where demo_seed)`
     await tx`delete from bookings where demo_seed`
     await tx`delete from playbooks where demo_seed`
     // Only the four keys Add Demo Data writes; any other key is the app's.
@@ -254,6 +255,9 @@ export async function deleteDemoData(sql: SQL): Promise<void> {
  */
 export async function resetDemoData(sql: SQL): Promise<SimulationMeta> {
   await applySchema(sql)
+  await sql`truncate intake_rejects, intake_deliveries, intake_senders`
+  await sql`truncate oauth_clients, oauth_requests, oauth_grants, oauth_codes, oauth_tokens`
+  await sql`delete from meta where key = 'mcp_sign_in'`
   await deleteDemoData(sql)
   return addDemoData(sql)
 }

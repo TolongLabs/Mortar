@@ -106,4 +106,72 @@ describe.skipIf(!TEST_DATABASE_URL)('connection store integration', () => {
       { kind: 'slack', action: 'turned_off', profile_id: 'manager' }
     ])
   })
+
+  test('intake drops expired bodies on read and cleanup without losing recent metadata', async () => {
+    const intake = createDatabase(sql).intake!
+    const hold = { bookingId: 'BK-9001', fromName: 'Demo', body: 'private reply' }
+    await intake.reject('held', 'buyer@example.com', 'Test', 'unknown_sender', hold)
+    expect((await intake.held('held'))?.body).toBe(hold.body)
+    expect(JSON.stringify(await intake.list())).not.toContain(hold.body)
+    await sql`update intake_rejects set received_at = now() - interval '30 minutes' where id='held'`
+    expect((await intake.list()).rejects[0]).toMatchObject({ held: false, bookingId: hold.bookingId, subject: 'Test' })
+    expect(await intake.held('held')).toBeUndefined()
+    expect((await sql`select held_body from intake_rejects where id='held'`)[0].held_body).toBeNull()
+    await sql`update intake_rejects set held_body='reply', received_at=now()-interval '31 minutes' where id='held'`
+    await intake.purge()
+    expect((await sql`select held_body from intake_rejects where id='held'`)[0].held_body).toBeNull()
+    await intake.discard('held')
+  })
+
+  test('only one approval consumes a hold and saves its sender with the message', async () => {
+    const db = createDatabase(sql)
+    const intake = db.intake!
+    await sql`insert into bookings (id,project,unit,price_rm,booking_date,buyer,sales_owner,loan_owner,legal_firm)
+      values ('BK-9001','Demo','A-01',100000,'2026-09-01','{}','Sales','Loan','Legal')`
+    const address = 'banker@example.com'
+    const hold = { bookingId: 'BK-9001', fromName: 'Demo', body: 'Test reply' }
+    await intake.reject('review', address, 'Test', 'unknown_sender', hold)
+    const approve = (id: string) =>
+      db.insertMessage(
+        {
+          id,
+          bookingId: hold.bookingId,
+          senderName: 'Verified',
+          senderRole: 'banker',
+          language: 'en',
+          sentAt: '2026-09-18T12:00:00+08:00',
+          body: hold.body,
+          origin: 'live',
+          channel: 'email'
+        },
+        'held:review'
+      )
+    const results = await Promise.all([approve('MSG-1'), approve('MSG-2')])
+    expect(results.filter(Boolean)).toHaveLength(1)
+    expect(await sql`select id from messages where booking_id='BK-9001'`).toHaveLength(1)
+    expect(await intake.sender(address)).toEqual({ address, name: 'Verified', role: 'banker' })
+    expect(await intake.held('review')).toBeUndefined()
+    expect(await intake.delivered('review')).toBe(true)
+  })
+
+  test('intake rejects expire, discard survives retries and senders survive demo deletion', async () => {
+    const db = createDatabase(sql)
+    const intake = db.intake!
+    const sender = { address: 'buyer@example.com', name: 'Demo Buyer', role: 'buyer' } as const
+    await intake.save(sender)
+    await deleteDemoData(sql)
+    expect(await intake.sender(sender.address)).toEqual(sender)
+    await intake.reject('expired', sender.address, 'First', 'no_booking')
+    await sql`update intake_rejects set received_at = now() - interval '8 days'`
+    await intake.reject('recent', sender.address, 'Second', 'too_large')
+    expect((await intake.list()).rejects).toHaveLength(1)
+    expect(await sql`select id from intake_rejects where id='expired'`).toHaveLength(0)
+    await intake.discard('recent')
+    await intake.reject('recent', sender.address, 'Second', 'too_large')
+    expect((await intake.list()).rejects).toHaveLength(0)
+    const version = db.snapshotVersion!()
+    expect(db.snapshotVersion!()).toBe(version)
+    db.forgetSnapshot()
+    expect(db.snapshotVersion!()).not.toBe(version)
+  })
 })

@@ -39,8 +39,8 @@ import { nextStepFor } from '@/components/case/nextStep'
 import { canPersonaOpen, usePersona, type Persona } from '@/lib/persona'
 import { DESK_OF_PERSONA, RoleLabel } from '@/components/people/RoleLabel'
 import { STAGE_LABELS } from '@/components/case/StagePill'
-import { formatDate } from '@/components/case/format'
-import { CARD } from '@/components/v2/Card'
+import { formatDate, formatRm } from '@/components/case/format'
+import { CARD, StatusPill } from '@/components/v2/Card'
 import { HeroCard } from '@/components/v2/HeroCard'
 import { cn } from '@/lib/utils'
 import { BookingFilters, type BookingFilter } from '@/components/bookings/BookingFilters'
@@ -50,6 +50,7 @@ import {
   type PipelineStageId
 } from '@/components/bookings/BookingPipelineFlow'
 import { BookingsTable, type BookingRow, type Sort } from '@/components/bookings/BookingsTable'
+import { alarmLevel } from '@/components/bookings/StuckAlarm'
 import { CaseQuickView } from '@/components/bookings/CaseQuickView'
 import { readingsByBooking } from '@/components/bookings/MessagesPanel'
 import { buildClosedExportRows, downloadClosedExport, exportSelectedBookings } from '@/components/bookings/closedExport'
@@ -341,6 +342,23 @@ export function BookingsPage() {
     [rows]
   )
 
+  const alarmSummary = useMemo(() => {
+    let stuck = 0
+    let slow = 0
+    let rmWaiting = 0
+    for (const r of activeRows) {
+      const level = alarmLevel(r.summary)
+      if (level === 'stuck') {
+        stuck++
+        rmWaiting += r.booking.priceRm
+      } else if (level === 'slow') {
+        slow++
+        rmWaiting += r.booking.priceRm
+      }
+    }
+    return { stuck, slow, unitsHeld: activeRows.length, rmWaiting }
+  }, [activeRows])
+
   const { pageRows, pagination } = usePagination(sorted)
 
   /** A re-sort returns to page one, for the same reason a filter change does. */
@@ -601,6 +619,31 @@ export function BookingsPage() {
                   Clear
                 </Button>
               </div>
+            )}
+
+            {view === 'active' && (
+              <section
+                aria-label="Booking Alarm Summary"
+                className={cn(
+                  CARD,
+                  'flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-3 text-[14px] font-medium tabular-nums'
+                )}
+              >
+                <div className="flex flex-wrap items-center gap-3">
+                  <StatusPill tone="danger">{alarmSummary.stuck} Stuck</StatusPill>
+                  <StatusPill tone="warning">{alarmSummary.slow} Slow</StatusPill>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-[13px] text-v2-text-secondary">
+                  <span>
+                    <span className="text-v2-text-muted">Units Held</span>{' '}
+                    <span className="font-medium text-v2-text">{alarmSummary.unitsHeld}</span>
+                  </span>
+                  <span>
+                    <span className="text-v2-text-muted">RM Waiting</span>{' '}
+                    <span className="font-medium text-v2-text">{formatRm(alarmSummary.rmWaiting)}</span>
+                  </span>
+                </div>
+              </section>
             )}
 
             <div className={cn(CARD, 'min-w-0 p-4')}>

@@ -297,7 +297,6 @@ describe('POST /api/documents/text (non-DB unit)', () => {
     expect(body.document.mime).toBe('text/plain')
     expect(body.document.size).toBe(new TextEncoder().encode(whatsapp).length)
     expect(body.result.outcome).toBe('proposal')
-    expect(body.result.reasons).toContain('Pasted messages always need a person to confirm.')
     expect(body.result.bookingId).toBe('BK-T1')
     expect(typeof body.result.message).toBe('string')
     expect(Array.isArray(body.result.reasons)).toBe(true)
@@ -305,6 +304,10 @@ describe('POST /api/documents/text (non-DB unit)', () => {
     const stored = h.store.docs.get(body.document.id)
     expect(stored?.method).toBe('text')
     expect(stored?.mime).toBe('text/plain')
+
+    const ev = h.store.events.find((e) => e.id === body.result.eventId)
+    expect(ev?.status).toBe('provisional')
+    expect(ev?.bookingId).toBe('BK-T1')
   })
 
   test('only searches bookings the session may open (hidden booking returns no_match)', async () => {

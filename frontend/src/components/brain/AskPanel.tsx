@@ -1,7 +1,7 @@
 /**
  * Ask MortarAI: the panel that answers a question about today's bookings, from
  * any app screen. The server runs a model grounded in Mortar's own data: it
- * asks for facts through read-only tools, never writes, and cites every booking
+ * asks for facts through read-only tools, proposes changes for approval, and cites every booking
  * it names. When no model is configured, or a call fails, the panel falls back
  * to the scripted `askBrain` answers, which count the same snapshot.
  *
@@ -38,7 +38,14 @@ import type { AskAction, AskReply, Booking, DocumentKind } from '@mortar/core'
 import { askBrain, buildAskContext, suggestedQuestions } from '@mortar/core'
 import { useSnapshot } from '@/lib/data'
 import { usePersona } from '@/lib/persona'
-import { askAssistantStream, postTask, type AssistantImage, type AssistantStreamEvent } from '@/lib/api'
+import {
+  decideAssistantAction,
+  type AssistantAction,
+  askAssistantStream,
+  postTask,
+  type AssistantImage,
+  type AssistantStreamEvent
+} from '@/lib/api'
 import { addDays, ownerName, taskTitle } from '@/components/chase/chase'
 import { formatDate } from '@/components/case/format'
 import { StatusPill as V2StatusPill } from '@/components/v2/Card'
@@ -61,6 +68,7 @@ type Turn = {
   reply: AskReply | null
   /** Which of the two answered, so the panel says where the words came from. */
   source: 'assistant' | 'scripted'
+  actions?: AssistantAction[]
   tools: string[]
   followUps: string[]
 }
@@ -181,6 +189,71 @@ function SuggestionChips({
   )
 }
 
+function ActionCard({
+  action,
+  stale,
+  onNavigate,
+  refresh
+}: {
+  action: AssistantAction
+  stale: boolean
+  onNavigate: () => void
+  refresh: () => void
+}) {
+  const [state, setState] = useState<'pending' | 'saving' | 'done' | 'cancelled' | 'failed'>('pending')
+  const [failure, setFailure] = useState('')
+  const [expired, setExpired] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setExpired(true), Math.max(0, Date.parse(action.expiresAt) - Date.now()))
+    return () => clearTimeout(timer)
+  }, [action.expiresAt])
+  async function decide(decision: 'approve' | 'cancel') {
+    setState('saving')
+    try {
+      await decideAssistantAction(action.id, decision)
+    } catch (e) {
+      setFailure(e instanceof Error ? e.message : 'Could not save your decision.')
+      setState('failed')
+      return
+    }
+    setState(decision === 'approve' ? 'done' : 'cancelled')
+    if (decision === 'approve') refresh()
+  }
+  return (
+    <div
+      aria-live="polite"
+      className="flex flex-col gap-2 rounded-v2-md bg-v2-surface p-3 text-[14px] leading-5 text-v2-text"
+    >
+      <p className="break-words">Mortar AI wants to: {action.summary}</p>
+      {state === 'done' ? (
+        <p>
+          Done ·{' '}
+          <Link className="text-v2-link underline" to={`/bookings/${action.bookingId}`} onClick={onNavigate}>
+            {action.bookingId}
+          </Link>
+        </p>
+      ) : state === 'failed' ? (
+        <p className="text-v2-danger-fg">{failure}</p>
+      ) : state === 'cancelled' ? (
+        'Cancelled'
+      ) : state === 'saving' ? (
+        'Saving…'
+      ) : stale || expired ? (
+        'Expired'
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" size="sm" onClick={() => void decide('approve')}>
+            Approve
+          </Button>
+          <Button type="button" size="sm" variant="outline" onClick={() => void decide('cancel')}>
+            Cancel
+          </Button>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function AskPanel({
   onNavigate,
   bookingId,
@@ -193,6 +266,7 @@ export function AskPanel({
 }) {
   const { snapshot, loading, refresh } = useSnapshot()
   const { persona, profile } = usePersona()
+  const [conversation, setConversation] = useState(() => crypto.randomUUID())
   const requestController = useRef<AbortController | null>(null)
   useEffect(() => () => requestController.current?.abort(), [])
   const [draft, setDraft] = useState('')
@@ -254,6 +328,7 @@ export function AskPanel({
     requestController.current?.abort()
     setThinking(false)
     setActiveTools([])
+    setConversation(crypto.randomUUID())
     setTurns([])
     setActed(new Set())
     setExpandedTools(new Set())
@@ -280,9 +355,11 @@ export function AskPanel({
       let turn: Turn
       const streamed: { answer: { answer: string; citations: string[] } | null } = { answer: null }
       let streamedFollowUps: string[] = []
+      const actions: AssistantAction[] = []
       const streamedTools: string[] = []
       try {
         const handleEvent = (event: AssistantStreamEvent) => {
+          if (event.type === 'action') actions.push(event.action)
           if (event.type === 'tool_call') {
             streamedTools.push(event.label)
             setActiveTools((prev) => [...prev, event.label])
@@ -292,6 +369,7 @@ export function AskPanel({
         }
         await askAssistantStream(
           {
+            conversation,
             question: trimmed,
             persona,
             ...(bookingId ? { bookingId } : {}),
@@ -310,6 +388,7 @@ export function AskPanel({
           answer: { text: result.answer, citations: result.citations },
           reply: null,
           source: 'assistant',
+          actions,
           tools: streamedTools,
           followUps: streamedFollowUps.slice(0, CHIP_LIMIT)
         }
@@ -325,6 +404,7 @@ export function AskPanel({
           answer: null,
           reply,
           source: 'scripted',
+          actions,
           tools: [],
           followUps: chips.map((chip) => chip.question)
         }
@@ -335,7 +415,7 @@ export function AskPanel({
       setActiveTools([])
       if (image) dropImage()
     },
-    [context, thinking, turns, persona, bookingId, page, image, dropImage, chips]
+    [conversation, context, thinking, turns, persona, bookingId, page, image, dropImage, chips]
   )
 
   // A page's question is sent once, as soon as there is a context to answer from.
@@ -428,7 +508,8 @@ export function AskPanel({
             <DialogTitle>Ask Mortar AI</DialogTitle>
             <p className="truncate font-v2-mono text-[12px] leading-4 text-v2-text-secondary">{contextLine}</p>
             <DialogDescription className="sr-only">
-              Answers from Mortar&apos;s own bookings, on the desk you are working. It does not change anything.
+              Answers from Mortar&apos;s own bookings, on the desk you are working. It changes nothing until you
+              approve.
             </DialogDescription>
           </div>
           <Button
@@ -531,6 +612,23 @@ export function AskPanel({
                           </div>
                         )}
                         <p className="v2-body break-words text-v2-text">{text}</p>
+                      </>
+                    ) : (
+                      <p className="v2-body text-v2-text-secondary">
+                        Mortar&apos;s bookings do not hold the answer to that. Here is what it can answer.
+                      </p>
+                    )}
+                    {turn.actions?.map((action) => (
+                      <ActionCard
+                        key={action.id}
+                        action={action}
+                        stale={thinking || turn.id !== turns.length - 1}
+                        refresh={refresh}
+                        onNavigate={onNavigate}
+                      />
+                    ))}
+                    {text && (
+                      <>
                         <Citations ids={citations} onNavigate={onNavigate} />
                         {turn.reply?.action && !acted.has(turn.id) && (
                           <div className="flex flex-wrap items-center gap-3">
@@ -579,10 +677,6 @@ export function AskPanel({
                             : "From Mortar's Data. Check Before Acting."}
                         </p>
                       </>
-                    ) : (
-                      <p className="v2-body text-v2-text-secondary">
-                        Mortar&apos;s bookings do not hold the answer to that. Here is what it can answer.
-                      </p>
                     )}
                   </div>
                 </motion.div>
@@ -654,7 +748,7 @@ export function AskPanel({
                   <MascotTile tile={48} image={36} />
                   <p className="v2-lead max-w-[440px] text-v2-text">{greeting}</p>
                   <p className="text-[13px] leading-[18px] text-v2-text-muted">
-                    Answers come from Mortar&apos;s own data. It never changes a booking.
+                    Answers come from Mortar&apos;s own data. You approve each proposed change.
                   </p>
                 </div>
                 <SuggestionChips questions={chips} onAsk={(q) => void ask(q)} />
