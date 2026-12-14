@@ -18,6 +18,7 @@ import {
   readBookingSheet,
   unitKey,
   type Booking,
+  type BookingDraft,
   type SheetCell,
   type SheetDefaults,
   type SheetField
@@ -185,7 +186,7 @@ export function ImportPage() {
   const ready = useMemo(() => (sheet ? sheet.rows.flatMap((r) => (r.draft ? [r.draft] : [])) : []), [sheet])
   const toFix = sheet ? sheet.rows.length - ready.length : 0
 
-  const runImport = async () => {
+  const runImport = async (ready: BookingDraft[]) => {
     if (ready.length === 0) return
     setImporting(true)
     try {
@@ -374,7 +375,7 @@ export function ImportPage() {
 
         {tab === 'upload' && sheet && (
           <div className={IMPORT_CARD}>
-            <SheetReview sheet={sheet} importing={importing} onImport={() => void runImport()} />
+            <SheetReview sheet={sheet} importing={importing} onImport={(drafts) => void runImport(drafts)} />
           </div>
         )}
         {imported && (

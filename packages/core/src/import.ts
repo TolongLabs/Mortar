@@ -5,7 +5,8 @@
  * Nothing here reads a file or talks to the network: parsing stays in the
  * browser, and only the rows a person chose to import reach the server.
  */
-import type { ProjectSettings } from './projectSettings'
+import { DEFAULT_PROJECT_SETTINGS, type ProjectSettings } from './projectSettings'
+import { incomeConfirmNotice, priceConfirmNotice, roundedNotice } from './numberInput'
 import type { Booking, Buyer, Financing, IsoDate, Persona, PreApproval } from './types'
 import { isLayoutUnit, layoutUnit } from './units'
 import { diffDays } from './sim/dates'
@@ -124,6 +125,8 @@ export interface SheetRow {
   errors: string[]
   /** Accepted, but something was assumed. */
   warnings: string[]
+  /** An outlier price or income: a person must tick to confirm before the row is imported. */
+  needsConfirm: boolean
 }
 
 export interface SheetReading {
@@ -350,6 +353,7 @@ export function readBookingSheet(cells: SheetCell[][], options: ReadSheetOptions
     const line = r + 1
     const errors: string[] = []
     const warnings: string[] = []
+    let needsConfirm = false
 
     let unit = text(cell('unit')).toUpperCase()
     if (!unit) errors.push('Unit Missing')
@@ -375,6 +379,19 @@ export function readBookingSheet(cells: SheetCell[][], options: ReadSheetOptions
     else if (price < MIN_PRICE_RM) errors.push('Price Below RM 10,000, Check The Figure')
     else if (price > MAX_PRICE_RM) errors.push('Price Above RM 2,000,000,000, Check The Figure')
 
+    if (price !== null && price >= MIN_PRICE_RM && price <= MAX_PRICE_RM) {
+      const rounded = roundedNotice('Price', price, Math.round(price))
+      if (rounded) warnings.push(rounded)
+      const outlier = priceConfirmNotice(
+        Math.round(price),
+        options.settings?.defaultPriceRm ?? DEFAULT_PROJECT_SETTINGS.defaultPriceRm
+      )
+      if (outlier) {
+        warnings.push(outlier)
+        needsConfirm = true
+      }
+    }
+
     const bookingDate = parseSheetDate(cell('bookingDate'), dates.order)
     if (bookingDate === null) {
       errors.push(text(cell('bookingDate')) ? 'Booking Date Not Recognised' : 'Booking Date Missing')
@@ -386,6 +403,15 @@ export function readBookingSheet(cells: SheetCell[][], options: ReadSheetOptions
     if (income === null) {
       errors.push(text(cell('grossMonthlyIncomeRm')) ? 'Income Is Not An Amount' : 'Gross Monthly Income Missing')
     } else if (Math.round(income) < 1) errors.push('Gross Monthly Income Must Be Above RM 0')
+    else {
+      const rounded = roundedNotice('Income', income, Math.round(income))
+      if (rounded) warnings.push(rounded)
+      const outlier = incomeConfirmNotice(Math.round(income))
+      if (outlier) {
+        warnings.push(outlier)
+        needsConfirm = true
+      }
+    }
 
     // A number cell can hold a negative that a text cell's pattern would refuse,
     // so the limits are checked on the value, the same limits the server applies.
@@ -457,7 +483,7 @@ export function readBookingSheet(cells: SheetCell[][], options: ReadSheetOptions
     }
 
     if (errors.length > 0 || price === null || bookingDate === null || income === null || age === null) {
-      rows.push({ line, unit, buyerName: name, draft: null, errors, warnings })
+      rows.push({ line, unit, buyerName: name, draft: null, errors, warnings, needsConfirm: false })
       continue
     }
     const buyer: Buyer = {
@@ -490,11 +516,12 @@ export function readBookingSheet(cells: SheetCell[][], options: ReadSheetOptions
         buyerName: name,
         draft: null,
         errors: refused.map((p) => `Mortar Would Refuse: ${p}`),
-        warnings
+        warnings,
+        needsConfirm: false
       })
       continue
     }
-    rows.push({ line, unit, buyerName: name, draft, errors, warnings })
+    rows.push({ line, unit, buyerName: name, draft, errors, warnings, needsConfirm })
   }
   return { headerLine: header.line, columns, missing, notes, rows }
 }

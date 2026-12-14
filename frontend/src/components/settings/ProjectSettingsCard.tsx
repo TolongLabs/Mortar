@@ -13,6 +13,7 @@ import { usePersona } from '@/lib/persona'
 import { Button } from '@/components/ui/button'
 import { CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { NumberField } from '@/components/ui/NumberField'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { CARD } from '@/components/v2/Card'
@@ -67,6 +68,17 @@ export function ProjectSettingsCard({
     if (!canEdit || loading || saving || !dirty) return
     if (inventoryTooLarge) {
       notify.error(`Project Inventory Cannot Exceed ${MAX_PROJECT_UNITS.toLocaleString()} Units.`)
+      return
+    }
+    const refused = [
+      draft.minFloor,
+      draft.maxFloor,
+      draft.unitsPerFloor,
+      draft.defaultPriceRm,
+      ...draft.models.map((model) => model.priceRm)
+    ].some((n) => !Number.isFinite(n))
+    if (refused) {
+      notify.error('Fix The Highlighted Numbers Before Saving.')
       return
     }
     setSaving(true)
@@ -158,31 +170,28 @@ export function ProjectSettingsCard({
             </div>
             <div className="flex min-w-0 flex-col gap-1.5">
               <Label htmlFor="setting-min-floor">First Floor</Label>
-              <Input
+              <NumberField
                 id="setting-min-floor"
-                inputMode="numeric"
                 value={draft.minFloor}
-                onChange={(e) => change('minFloor', Number(e.target.value.replace(/\D/g, '')) || 0)}
+                onValue={(v) => change('minFloor', v)}
                 className={FIELD}
               />
             </div>
             <div className="flex min-w-0 flex-col gap-1.5">
               <Label htmlFor="setting-max-floor">Last Floor</Label>
-              <Input
+              <NumberField
                 id="setting-max-floor"
-                inputMode="numeric"
                 value={draft.maxFloor}
-                onChange={(e) => change('maxFloor', Number(e.target.value.replace(/\D/g, '')) || 0)}
+                onValue={(v) => change('maxFloor', v)}
                 className={FIELD}
               />
             </div>
             <div className="flex min-w-0 flex-col gap-1.5">
               <Label htmlFor="setting-units">Units Per Floor</Label>
-              <Input
+              <NumberField
                 id="setting-units"
-                inputMode="numeric"
                 value={draft.unitsPerFloor}
-                onChange={(e) => change('unitsPerFloor', Number(e.target.value.replace(/\D/g, '')) || 0)}
+                onValue={(v) => change('unitsPerFloor', v)}
                 className={FIELD}
               />
             </div>
@@ -225,11 +234,12 @@ export function ProjectSettingsCard({
               <Label htmlFor="setting-price">Default SPA Price</Label>
               <div className="relative">
                 <span className="absolute left-3 top-2.5 text-xs text-v2-text-muted">RM</span>
-                <Input
+                <NumberField
                   id="setting-price"
-                  inputMode="numeric"
-                  value={draft.defaultPriceRm || ''}
-                  onChange={(e) => change('defaultPriceRm', Number(e.target.value.replace(/\D/g, '')) || 0)}
+                  decimals
+                  noun="Price"
+                  value={draft.defaultPriceRm}
+                  onValue={(v) => change('defaultPriceRm', v)}
                   className={`${FIELD} pl-10 font-v2-mono tabular-nums`}
                 />
               </div>
@@ -261,11 +271,12 @@ export function ProjectSettingsCard({
                 <div className="flex items-end gap-2">
                   <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                     <Label htmlFor={`model-price-${model.id}`}>Price (RM)</Label>
-                    <Input
+                    <NumberField
                       id={`model-price-${model.id}`}
-                      inputMode="numeric"
-                      value={model.priceRm || ''}
-                      onChange={(e) => changeModel(model.id, 'priceRm', Number(e.target.value.replace(/\D/g, '')) || 0)}
+                      decimals
+                      noun="Price"
+                      value={model.priceRm}
+                      onValue={(v) => changeModel(model.id, 'priceRm', v)}
                       className={`${FIELD} font-v2-mono`}
                     />
                   </div>
