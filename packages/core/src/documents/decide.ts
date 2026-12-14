@@ -55,7 +55,11 @@ const sameDay = (iso: string, day: string | null) => day === null || iso.slice(0
  * `ctx.persona` is kept for the contract: who may record an update is booking visibility,
  * which the caller applies when it builds `visible`.
  */
-export function decide(reading: Reading, visible: VisibleBooking[], ctx: { persona: Persona; ai: boolean }): Decision {
+export function decide(
+  reading: Reading,
+  visible: VisibleBooking[],
+  ctx: { persona: Persona; ai: boolean; pasted?: boolean }
+): Decision {
   const ics = new Set(reading.ics.map((f) => f.value))
   if (ics.size === 0) return noMatch('Mortar could not find an ID number in this file.')
   const candidates = visible.filter((v) => ics.has(v.booking.buyer.ic))
@@ -90,6 +94,7 @@ export function decide(reading: Reading, visible: VisibleBooking[], ctx: { perso
   const reasons: string[] = []
   if (reading.ics.some((f) => f.value === v.booking.buyer.ic && f.confidence !== 'high'))
     reasons.push('IC number read from an unclear scan')
+  if (ctx.pasted) reasons.push('Pasted messages always need a person to confirm.')
   if (ctx.ai) reasons.push('Mortar needed AI help to read this file, so a person must check it.')
   if (!isOpen(v, draft.track))
     reasons.push('The SPA is already signed on this booking, so a person must check this update.')
