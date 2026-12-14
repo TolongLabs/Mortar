@@ -16,6 +16,7 @@ import type {
   BookingDraft,
   BuyerSignals,
   CaseEvent,
+  PassDesk,
   Extraction,
   LoanApplication,
   Message,
@@ -210,6 +211,8 @@ export const postEvent = (input: {
   document?: CaseEvent['document']
   occurredOn?: string
   note?: string
+  /** The desk a `passed_to` hands the case to. */
+  targetDesk?: PassDesk
   reportedBy: string
 }) => post<CaseEvent>('/api/events', input)
 

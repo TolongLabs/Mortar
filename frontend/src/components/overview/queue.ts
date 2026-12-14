@@ -76,7 +76,8 @@ export function personalQueue({
       id: booking.id,
       booking,
       // The generic "No Update For N Days" would repeat the status pill, so the row names who holds it instead.
-      blocker: specificBlocker(summary.stallReasons) ?? ballInCourt(summary).waitingFor,
+      blocker:
+        specificBlocker(summary.stallReasons) ?? (summary.passedTo ? 'Passed To You' : ballInCourt(summary).waitingFor),
       // Ten days with no update, not a missed due date: "Overdue" is kept for tasks past their due
       // date and the Manager's decisions, which is what Overview's due or overdue figure counts.
       status: overdue
@@ -141,7 +142,8 @@ const CLOSED_STAGES = ['spa_signed', 'disbursed', 'cancelled', 'lapsed']
  * each case has sat still, then by booking price, then by age. Jev's urgency
  * score is not in it: asking Jev must never move a card, or the queue
  * reshuffles under the person reading it. Live cases with a reading to review
- * but no stall rule follow the stalled ones, never counted as stalled.
+ * but no stall rule follow the stalled ones, never counted as stalled. A case
+ * with a standing pass follows those, so the receiving desk sees it at once.
  */
 export function queueRows({
   snapshot,
@@ -167,9 +169,11 @@ export function queueRows({
   const awaitingReview = new Set(
     (snapshot?.events ?? []).filter((e) => e.status === 'provisional').map((e) => e.bookingId)
   )
-  // The owner filter's match for a case is the desk that makes its next step.
+  // The owner filter's match for a case is the desk that makes its next step;
+  // a case with a standing pass belongs to the desk it was passed to instead.
   const ownerMatches = (c: CaseSummary) =>
-    ownerFilter === 'all' || steps.get(c.bookingId)?.defaultStep.ownerRole === ownerFilter
+    ownerFilter === 'all' ||
+    (c.passedTo ? c.passedTo === ownerFilter : steps.get(c.bookingId)?.defaultStep.ownerRole === ownerFilter)
   const riskMatches = (c: CaseSummary) => riskFilter === 'all' || c.risk.level === riskFilter
   const stalled = cases
     .filter((c) => c.stallReasons.length > 0 && riskMatches(c) && ownerMatches(c))
@@ -192,6 +196,19 @@ export function queueRows({
         ownerMatches(c)
     )
     .sort((a, b) => a.bookingId.localeCompare(b.bookingId))
+  // A fresh, healthy case with a standing pass has no stall and no reading, so
+  // neither list above holds it; the receiving desk still needs to see it.
+  const passed = cases
+    .filter(
+      (c) =>
+        c.passedTo &&
+        c.stallReasons.length === 0 &&
+        !readings.has(c.bookingId) &&
+        !CLOSED_STAGES.includes(c.stage) &&
+        riskMatches(c) &&
+        ownerMatches(c)
+    )
+    .sort((a, b) => a.bookingId.localeCompare(b.bookingId))
   const openTasks = (snapshot?.tasks ?? []).filter((t) => t.status === 'open')
   const openTasksByBooking = new Map<string, Task[]>()
   for (const task of openTasks)
@@ -202,7 +219,7 @@ export function queueRows({
     const booking = bookings.get(c.bookingId)
     return proposed && booking && !openTasks.some((task) => matchesSuggestedTask(task, booking, proposed))
   })
-  const actionRows = [...recommended, ...reviewOnly]
+  const actionRows = [...recommended, ...reviewOnly, ...passed]
   const coverMap = new Map<string, ReturnType<typeof coverOfStep>>()
   for (const summary of actionRows) {
     const booking = bookings.get(summary.bookingId)
@@ -223,6 +240,7 @@ export function queueRows({
     openTasksByBooking,
     recommended,
     reviewOnly,
+    passed,
     actionRows,
     coverMap
   }

@@ -23,7 +23,8 @@ export const EVENT_KIND_LABELS: Record<EventKind, string> = {
   loan_agreement_signed: 'Loan Agreement Signed',
   disbursed: 'Disbursed',
   spa_appointment_set: 'SPA Appointment Set',
-  spa_signed: 'SPA Signed'
+  spa_signed: 'SPA Signed',
+  passed_to: 'Passed To'
 }
 
 export const EXTRACTED_EVENT_LABELS: Record<ExtractedEvent, string> = {
