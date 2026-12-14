@@ -221,4 +221,60 @@ describe('CloseCaseDialog', () => {
     await waitFor(() => expect(vi.mocked(notify.error)).toHaveBeenCalledWith('Server refused update'))
     expect(onClosed).not.toHaveBeenCalled()
   })
+
+  it('blocks closing when the hold option becomes invalid after Release Unit was unticked', async () => {
+    const b = booking('BK-9001')
+    const onOpenChange = vi.fn()
+    const onClosed = vi.fn(async () => {})
+    const props = (summary: ReturnType<typeof stalledCase>) => (
+      <CloseCaseDialog
+        open={true}
+        onOpenChange={onOpenChange}
+        booking={b}
+        summary={summary}
+        referenceDate={REFERENCE_DATE}
+        reportedBy="Nurul Aina"
+        onClosed={onClosed}
+      />
+    )
+    const { rerender } = render(props(stalledCase(b.id)))
+
+    const release = screen.getByRole('checkbox', { name: new RegExp(`Release unit ${b.unit} back to sale`, 'i') })
+    fireEvent.click(release)
+    expect(release.getAttribute('aria-checked')).toBe('false')
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Record Withdrawal' }).disabled).toBe(false)
+
+    rerender(props(stalledCase(b.id, { buyerWithdrew: true })))
+
+    const releaseAfter = screen.getByRole('checkbox', { name: new RegExp(`Release unit ${b.unit} back to sale`, 'i') })
+    expect(releaseAfter.getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByText(/review the close reason again/i)).toBeTruthy()
+    const confirm = screen.getByRole<HTMLButtonElement>('button', { name: 'Close Case' })
+    expect(confirm.disabled).toBe(true)
+    expect(vi.mocked(postEvent)).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Loan Rejected By All Banks' }))
+    expect(confirm.disabled).toBe(false)
+
+    fireEvent.click(confirm)
+    await waitFor(() =>
+      expect(vi.mocked(postEvent)).toHaveBeenCalledWith(
+        expect.objectContaining({
+          bookingId: 'BK-9001',
+          kind: 'cancelled'
+        })
+      )
+    )
+  })
+
+  it('hides the stays-open sentence when the SPA is signed', () => {
+    const b = booking('BK-9001')
+    renderDialog({ booking: b, summary: stalledCase(b.id, { spaSigned: true }) })
+
+    const release = screen.getByRole('checkbox', { name: new RegExp(`Release unit ${b.unit} back to sale`, 'i') })
+    fireEvent.click(release)
+    expect(release.getAttribute('aria-checked')).toBe('false')
+    expect(screen.queryByText(/stays open/i)).toBeNull()
+    expect(screen.queryByText(/decision to release/i)).toBeNull()
+  })
 })

@@ -8,7 +8,12 @@ import { PersonaProvider } from '@/lib/persona'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { AskPanel } from '../AskPanel'
 
-const mocks = vi.hoisted(() => ({ refresh: vi.fn(), postTask: vi.fn(), askAssistantStream: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  decideAssistantAction: vi.fn(),
+  refresh: vi.fn(),
+  postTask: vi.fn(),
+  askAssistantStream: vi.fn()
+}))
 
 // The canonical dataset, so the answers under test are the real ones rather
 // than a fixture that could disagree with what ships.
@@ -32,7 +37,11 @@ vi.mock('@/lib/data', () => ({
   useCases: () => []
 }))
 
-vi.mock('@/lib/api', () => ({ askAssistantStream: mocks.askAssistantStream, postTask: mocks.postTask }))
+vi.mock('@/lib/api', () => ({
+  decideAssistantAction: mocks.decideAssistantAction,
+  askAssistantStream: mocks.askAssistantStream,
+  postTask: mocks.postTask
+}))
 
 vi.mock('@/components/ui/toastConfig', () => ({
   notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }
@@ -100,6 +109,65 @@ describe('AskPanel', () => {
         questions: ['Who owns the next step?', 'What is blocked?', 'Which booking is oldest?', 'What needs follow up?']
       })
     })
+  })
+
+  function proposals(failure?: 'dropped' | 'unanswered') {
+    mocks.decideAssistantAction.mockReset().mockResolvedValue({})
+    mocks.askAssistantStream.mockImplementationOnce(async (_input, onEvent) => {
+      for (const id of ['first', 'second'])
+        onEvent({
+          type: 'action',
+          action: {
+            id,
+            bookingId: 'BK-9001',
+            summary: 'Call ' + id,
+            expiresAt: new Date(Date.now() + 600000).toISOString()
+          }
+        })
+      if (failure === 'dropped') throw new Error('Stream dropped')
+      if (failure === 'unanswered') return
+      onEvent({ type: 'answer', answer: { answer: 'Please review.', citations: [] } })
+    })
+    renderPanel()
+    ask(failure === 'dropped' ? 'Which Documents Are We Still Chasing?' : 'Add two tasks')
+    submit()
+  }
+
+  it.each(['dropped', 'unanswered'] as const)('keeps both cards after a %s stream', async (failure) => {
+    proposals(failure)
+    const fallback = failure === 'dropped' ? /are waiting on a document/ : /do not hold the answer to that/
+    expect(await screen.findByText(fallback)).toBeTruthy()
+    expect(screen.getAllByText('Approve')).toHaveLength(2)
+    fireEvent.click(screen.getAllByText('Cancel')[1])
+    await waitFor(() => expect(mocks.decideAssistantAction).toHaveBeenCalledWith('second', 'cancel'))
+  })
+
+  it('decides each card separately and links to the booking after approval', async () => {
+    proposals()
+    const buttons = await screen.findAllByText('Approve')
+    expect(buttons).toHaveLength(2)
+    fireEvent.click(buttons[0])
+    expect(await screen.findByText(/Done/)).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'BK-9001' }).getAttribute('href')).toBe('/bookings/BK-9001')
+    expect(mocks.decideAssistantAction).toHaveBeenCalledWith('first', 'approve')
+    fireEvent.click(screen.getByText('Cancel'))
+    expect(await screen.findByText('Cancelled')).toBeTruthy()
+    expect(mocks.decideAssistantAction).toHaveBeenCalledWith('second', 'cancel')
+    expect(mocks.refresh).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps a route refusal visible and expires the other card on the next question', async () => {
+    proposals()
+    mocks.decideAssistantAction.mockRejectedValueOnce(new Error('Task already closed.'))
+    fireEvent.click((await screen.findAllByText('Approve'))[0])
+    expect(await screen.findByText('Task already closed.')).toBeTruthy()
+    ask('What is next?')
+    submit()
+    expect(await screen.findByText('Expired')).toBeTruthy()
+    expect(screen.queryByText('Approve')).toBeNull()
+    const calls = mocks.askAssistantStream.mock.calls
+    expect(calls[0][0].conversation).toBeTruthy()
+    expect(calls[1][0].conversation).toBe(calls[0][0].conversation)
   })
 
   it('sends the forecast document question once and shows a scripted answer under StrictMode', async () => {

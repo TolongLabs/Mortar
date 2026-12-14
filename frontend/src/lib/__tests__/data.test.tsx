@@ -5,7 +5,8 @@ import type { Snapshot } from '@mortar/core'
 import { fetchSnapshot } from '../api'
 import { SnapshotProvider, useSnapshot } from '../data'
 
-vi.mock('../api', () => ({ fetchSnapshot: vi.fn() }))
+vi.mock('../session', () => ({ activeProfileId: () => 'manager', ensureSession: async () => undefined }))
+vi.mock('../api', async (original) => ({ ...(await original<typeof import('../api')>()), fetchSnapshot: vi.fn() }))
 
 const wrapper = ({ children }: { children: ReactNode }) => (
   <StrictMode>
@@ -71,4 +72,44 @@ describe('snapshot refresh', () => {
 
     expect(result.current.snapshot).toBe(initialSnapshot)
   })
+
+  it('checks the version and downloads a snapshot only when it changes', async () => {
+    const first = { ...initialSnapshot, version: 'one' }
+    const next = { ...initialSnapshot, version: 'two' }
+    mockFetchSnapshot.mockReset().mockResolvedValueOnce(first).mockResolvedValueOnce(next)
+    const fetchVersion = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ version: 'one' }))
+      .mockResolvedValueOnce(Response.json({ version: 'two' }))
+    vi.stubGlobal('fetch', fetchVersion)
+    try {
+      const { result } = renderHook(() => useSnapshot(), { wrapper })
+      await waitFor(() => expect(result.current.snapshot).toBe(first))
+      await act(() => result.current.refreshQuietly())
+      expect(fetchVersion).toHaveBeenCalledWith('/api/snapshot/version', expect.anything())
+      expect(mockFetchSnapshot).toHaveBeenCalledTimes(1)
+      await act(() => result.current.refreshQuietly())
+      expect(result.current.snapshot).toBe(next)
+      expect(mockFetchSnapshot).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})
+
+it('downloads external changes on the sixth quiet poll even with the same version', async () => {
+  const first = { ...initialSnapshot, version: 'same' }
+  const next = { ...first, meta: { ...first.meta, seed: 2 } }
+  mockFetchSnapshot.mockReset().mockResolvedValueOnce(first).mockResolvedValueOnce(next)
+  vi.stubGlobal('fetch', async () => Response.json({ version: 'same' }))
+  try {
+    const { result } = renderHook(() => useSnapshot(), { wrapper })
+    await waitFor(() => expect(result.current.snapshot).toBe(first))
+    for (let i = 0; i < 5; i++) await act(() => result.current.refreshQuietly())
+    expect(mockFetchSnapshot).toHaveBeenCalledTimes(1)
+    await act(() => result.current.refreshQuietly())
+    expect(result.current.snapshot).toBe(next)
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

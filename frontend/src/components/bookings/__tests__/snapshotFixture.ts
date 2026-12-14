@@ -14,13 +14,25 @@ import {
   type BuyerSignals,
   type CaseEvent,
   type Extraction,
+  type Message,
   type PlaybookRanking,
   type Snapshot,
   type Task
 } from '@mortar/core'
 
+const bankerMessage: Message = {
+  id: 'MSG-test-banker',
+  bookingId: 'BK-9001',
+  senderRole: 'banker',
+  senderName: 'Kelvin Teo',
+  language: 'mixed',
+  sentAt: '2026-09-16T15:30:00+08:00',
+  body: 'Hi Mei Ling, Apex credit team checking Raymond Tan application. Still need latest 3 months slip gaji ah, current one only got June. Can get from buyer asap?',
+  origin: 'fixture'
+}
+
 export const EXTRACTION_9001: Extraction = {
-  messageId: 'MSG-9001-4',
+  messageId: bankerMessage.id,
   event: {
     value: 'documents_requested',
     probabilities: { documents_requested: 0.94 },
@@ -75,7 +87,7 @@ export const PROPOSAL_9001: CaseEvent = {
   verifiedBy: null,
   status: 'provisional',
   source: 'jev',
-  messageId: 'MSG-9001-4',
+  messageId: bankerMessage.id,
   document: 'payslip',
   note: '94% Probability'
 }
@@ -117,7 +129,7 @@ export function buildSnapshot(): Snapshot {
     bookings: [...generated.bookings, ...STORIES.map((s) => s.booking)],
     applications: [...generated.applications, ...STORIES.flatMap((s) => s.applications)],
     events: [...generated.events, ...STORIES.flatMap((s) => s.events), PROPOSAL_9001],
-    messages: STORIES.flatMap((s) => s.messages),
+    messages: [...STORIES.flatMap((s) => s.messages), bankerMessage],
     playbooks: PLAYBOOKS,
     tasks: [TASK_9001],
     extractions: [EXTRACTION_9001, EXTRACTION_9001_3, EXTRACTION_9002],

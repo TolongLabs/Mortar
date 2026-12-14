@@ -57,7 +57,9 @@ describe('EvidenceLog', () => {
     const { container } = render(<EvidenceLog events={EVENTS} />)
     fireEvent.click(screen.getByRole('button', { name: 'Show Full History (3)' }))
 
-    const rows = [...container.querySelectorAll('tbody tr')].map((row) => row.children[3]?.textContent)
+    const rows = [...container.querySelectorAll('tbody tr')].map(
+      (row) => row.querySelector('[data-slot=title]')?.textContent
+    )
     expect(rows).toEqual(['Documents Received · Payslip', 'Documents Requested · Payslip', 'Buyer Contacted · Payslip'])
   })
 
@@ -73,7 +75,9 @@ describe('EvidenceLog', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: 'Show Full History (3)' }))
 
-    const sources = [...container.querySelectorAll('tbody tr')].map((row) => row.children[7]?.textContent)
+    const sources = [...container.querySelectorAll('tbody tr')].map(
+      (row) => row.querySelector('[data-slot=source]')?.textContent
+    )
     expect(sources).toEqual(['Mortar AI', 'Demo', 'Demo'])
   })
 
@@ -89,7 +93,7 @@ describe('EvidenceLog', () => {
     const { container } = render(<EvidenceLog events={[event({ id: 'EV-1', note })]} />)
     fireEvent.click(screen.getByRole('button', { name: 'Show Full History (1)' }))
 
-    expect(container.querySelector('tbody tr')!.children[4]?.textContent).toBe(certainty)
+    expect(container.querySelector('tbody [data-slot=note]')?.textContent).toBe(certainty)
     expect(container.textContent).not.toContain('Probability')
   })
 
@@ -99,7 +103,7 @@ describe('EvidenceLog', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: 'Show Full History (1)' }))
 
-    expect(container.querySelector('tbody tr')!.children[4]?.textContent).toBe(
+    expect(container.querySelector('tbody [data-slot=note]')?.textContent).toBe(
       'Firm Confirmed 29 Jul, Awaiting Signature'
     )
   })

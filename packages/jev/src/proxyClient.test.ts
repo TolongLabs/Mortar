@@ -227,6 +227,23 @@ describe('createProxySystemOne', () => {
     ).rejects.toThrow(/500/)
   })
 
+  it('never puts the upstream body in the error, which /api/health shows', async () => {
+    for (const response of [
+      { status: 500, text: 'echo buyer@example.com' },
+      { status: 200, body: { content: [{ type: 'text', text: 'echo buyer@example.com' }] } }
+    ]) {
+      const { fetchFn } = fakeFetch(() => response)
+      const failed = await client(fetchFn)
+        .systemOne({ model: 'jev-latest', state: 'x', questions: colorQuestions })
+        .then(
+          () => '',
+          (e) => (e as Error).message
+        )
+      expect(failed).toContain('jev proxy')
+      expect(failed).not.toContain('echo')
+    }
+  })
+
   it('throws when the request times out', async () => {
     const hangingFetch = (async (_url: string, init?: RequestInit) =>
       new Promise<Response>((_resolve, reject) => {

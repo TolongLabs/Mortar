@@ -5,13 +5,19 @@
  * else, so an agent reads exactly what the assistant reads and can write
  * nothing.
  *
- * An environment token or a key created through `/api/connections/mcp`
- * enables the route. Every request carries the credential as a bearer token,
- * and every call runs as the configured profile through `scopeSnapshot`.
+ * Static keys and OAuth access tokens both resolve a profile on each request.
  */
 import { createHash, timingSafeEqual } from 'node:crypto'
-import { createMcpHandler, fromJsonSchema, McpServer } from '@modelcontextprotocol/server'
-import type { StaffProfile } from '@mortar/core'
+import { hash, scope } from './oauth/public'
+import {
+  requireBearerAuth,
+  OAuthError,
+  OAuthErrorCode,
+  createMcpHandler,
+  fromJsonSchema,
+  McpServer
+} from '@modelcontextprotocol/server'
+import { profileFor, type StaffProfile } from '@mortar/core'
 import type { Database } from '../db/index'
 import { clientIp, RateLimiter } from './assistant/guardrails'
 import { runTool, TOOL_DECLARATIONS, type ToolInput } from './assistant/tools'
@@ -146,13 +152,42 @@ async function countToolCalls(req: Request): Promise<number> {
  */
 export function createMcpRoute(
   db: Database,
-  resolve: () => Promise<{ tokenDigest: Buffer; profile: StaffProfile } | null>
+  resolve: () => Promise<{ tokenDigest: Buffer; profile: StaffProfile } | null>,
+  issuer?: string | null
 ): (req: Request) => Promise<Response> {
+  const store = db.oauth
+  const resourceMetadataUrl = issuer + '/.well-known/oauth-protected-resource/api/mcp'
+  const gate =
+    issuer &&
+    store &&
+    requireBearerAuth({
+      resourceMetadataUrl,
+      expectedResource: new URL(issuer + '/api/mcp'),
+      requiredScopes: [scope],
+      verifier: {
+        async verifyAccessToken(token) {
+          const row = await store.verify(hash(token))
+          if (!row) throw new OAuthError(OAuthErrorCode.InvalidToken, 'Invalid token')
+          return {
+            token,
+            clientId: row.clientId,
+            resource: new URL(row.resource),
+            scopes: [row.scope],
+            expiresAt: row.expiresAt,
+            extra: { profileId: row.profileId, grant: row.id }
+          }
+        }
+      }
+    })
   const limiter = new RateLimiter()
   const requestHits = new Map<string, number[]>()
   return async (req) => {
     const options = await resolve()
-    if (!options) return error(404, `no route ${req.method} ${new URL(req.url).pathname}`)
+    const signIn = gate && (await store?.enabled())
+    if (!options && !signIn) {
+      if (gate && /^Bearer mat_/i.test(req.headers.get('authorization') ?? '')) return error(401, 'unauthorized')
+      return error(404, `no route ${req.method} ${new URL(req.url).pathname}`)
+    }
     const ip = clientIp(req)
     const now = performance.now()
     const cutoff = now - MINUTE_MS
@@ -170,7 +205,25 @@ export function createMcpRoute(
     requestHits.set(ip, recent)
     if (requestHits.size > MAX_MCP_TRACKED_IPS) requestHits.delete(requestHits.keys().next().value!)
 
-    if (!hasToken(req, options.tokenDigest)) {
+    let profile = options && hasToken(req, options.tokenDigest) ? profileFor(options.profile.id) : null
+    if (!profile && gate && signIn) {
+      const auth = await gate(req)
+      if (!(auth instanceof Response)) {
+        profile = profileFor(String(auth.extra?.profileId))
+        if (profile) await store?.touch(String(auth.extra?.grant))
+      }
+      if (!profile)
+        return Response.json(
+          { error: 'unauthorized' },
+          {
+            status: 401,
+            headers: {
+              'www-authenticate': `Bearer resource_metadata="${resourceMetadataUrl}", scope="${scope}"`
+            }
+          }
+        )
+    }
+    if (!profile) {
       return Response.json({ error: 'unauthorized' }, { status: 401, headers: { 'www-authenticate': 'Bearer' } })
     }
     // A browser page on another site may not drive this endpoint, even with a token.
@@ -182,7 +235,7 @@ export function createMcpRoute(
       if (limited) return limited
     }
     // The handler reads the body under this bound itself, chunked bodies included.
-    const handler = createMcpHandler(() => serverFor(options.profile, db), {
+    const handler = createMcpHandler(() => serverFor(profile, db), {
       maxRequestBodySize: MAX_MCP_BODY_BYTES,
       onerror: (e) => console.error('mcp:', e.message)
     })

@@ -56,6 +56,16 @@ export class ApiError extends Error {
 async function request<T>(path: string, init?: RequestInit, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<T> {
   const profileId = activeProfileId()
   await ensureSession()
+  return requestWithSession<T>(profileId, path, init, timeoutMs)
+}
+
+// Consent must check the existing cookie without opening the default profile.
+async function requestWithSession<T>(
+  profileId: string,
+  path: string,
+  init?: RequestInit,
+  timeoutMs = DEFAULT_TIMEOUT_MS
+): Promise<T> {
   if (profileId !== activeProfileId()) throw new ApiError('Profile changed. Please try again.', 409)
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
@@ -125,7 +135,12 @@ export const createMcpKey = (profileId?: string) =>
   post<{ key: string; mcp: McpState }>('/api/connections/mcp', { profileId })
 export const turnOffMcp = () => request<McpState>('/api/connections/mcp', { method: 'DELETE' })
 export const testMcp = () => post<{ ok: boolean; tools?: number }>('/api/connections/mcp/test')
-export const saveSlack = (input: { signingSecret: string; botToken: string; profileId: string }) =>
+export const linkSlack = (memberId: string, profileId: string | null) =>
+  request<Record<string, string>>('/api/connections/slack/links', {
+    method: 'PUT',
+    body: JSON.stringify({ memberId, profileId })
+  })
+export const saveSlack = (input: { signingSecret: string; botToken: string }) =>
   request<SlackState>('/api/connections/slack', { method: 'PUT', body: JSON.stringify(input) })
 export const turnOffSlack = () => request<SlackState>('/api/connections/slack', { method: 'DELETE' })
 export const testSlack = () =>
@@ -139,6 +154,28 @@ export const saveProjectSettings = (settings: ProjectSettings) =>
   request<{ settings: ProjectSettings }>('/api/settings', { method: 'PUT', body: JSON.stringify({ settings }) })
 export const fetchInventory = () => request<{ held: { project: string; unit: string }[] }>('/api/inventory')
 
+export type EmailSettings = {
+  enabled: boolean
+  locked: boolean
+  webhook?: string
+  authorization?: string
+  senders: { address: string; name: string; role: SenderRole }[]
+  rejects: {
+    id: string
+    address: string
+    receivedAt: string
+    held: boolean
+    bookingId?: string | null
+    fromName?: string | null
+    subject: string
+    reason: 'too_large' | 'unknown_sender' | 'no_booking'
+  }[]
+}
+
+export const fetchEmailIntake = (suffix: string, init: RequestInit) =>
+  request<EmailSettings>('/api/connections/email' + suffix, { ...init, cache: 'no-store' })
+
+export const fetchSnapshotVersion = () => request<{ version: string }>('/api/snapshot/version', { cache: 'no-store' })
 export const fetchSnapshot = () => request<Snapshot>('/api/snapshot')
 
 /**
@@ -238,6 +275,9 @@ export const uploadDocument = (file: File) => {
     JEV_TIMEOUT_MS
   )
 }
+/** A pasted message (WhatsApp text): read by the same pipeline as a file. */
+export const uploadText = (text: string) =>
+  post<{ document: UploadedDocument; result: UploadResult }>('/api/documents/text', { text }, JEV_TIMEOUT_MS)
 export const undoDocument = (id: string) => post<{ event: CaseEvent }>(`/api/documents/${id}/undo`)
 export const linkDocument = (
   id: string,
@@ -329,13 +369,25 @@ export type AssistantPage =
         | 'Settings'
     }
 
+export interface AssistantAction {
+  id: string
+  bookingId: string
+  summary: string
+  expiresAt: string
+}
+
+export const decideAssistantAction = (id: string, decision: 'approve' | 'cancel') =>
+  post<unknown>(`/api/assistant/actions/${encodeURIComponent(id)}/${decision}`)
+
 export interface AssistantAnswer {
+  actions?: AssistantAction[]
   answer: string
   /** The booking ids the answer named, which the panel renders as links. */
   citations: string[]
 }
 
 export type AssistantStreamEvent =
+  | { type: 'action'; action: AssistantAction }
   | { type: 'tool_call' | 'tool_result'; label: string }
   | { type: 'answer'; answer: AssistantAnswer }
   | { type: 'follow_ups'; questions: string[] }
@@ -348,6 +400,7 @@ export type AssistantStreamEvent =
  * model runs up to four rounds of tools, and the server allows it 30 seconds.
  */
 export const askAssistant = (input: {
+  conversation?: string
   question: string
   persona: Persona
   bookingId?: string
@@ -473,3 +526,32 @@ export const setBookingRenovation = (bookingId: string, packageId: string | null
     `/api/bookings/${encodeURIComponent(bookingId)}/renovation`,
     { method: 'PUT', body: JSON.stringify({ packageId }) }
   )
+
+export interface ConnectedApp {
+  id: string
+  clientName: string
+  profileId: string
+  profileName: string
+  connectedAt: string
+  lastUsedAt: string | null
+}
+
+export interface ConsentRequest {
+  clientName: string
+  redirectHost: string
+  profile: { id: string; name: string; persona: Persona }
+  expiresAt: string
+}
+
+export const setMcpSignIn = (on: boolean) =>
+  request<McpState>('/api/connections/mcp/sign-in', { method: on ? 'POST' : 'DELETE' })
+export const fetchConnectedApps = () => request<{ apps: ConnectedApp[] }>('/api/oauth/apps')
+export const revokeApp = (id: string) =>
+  request<{ ok: true }>(`/api/oauth/apps/${encodeURIComponent(id)}`, { method: 'DELETE' })
+const consentPath = (id: string) => `/api/oauth/requests/${encodeURIComponent(id)}`
+export const fetchConsent = (id: string) => requestWithSession<ConsentRequest>(activeProfileId(), consentPath(id))
+export const decideConsent = (id: string, decision: 'allow' | 'deny') =>
+  requestWithSession<{ redirectTo: string }>(activeProfileId(), consentPath(id) + '/decision', {
+    method: 'POST',
+    body: JSON.stringify({ decision })
+  })

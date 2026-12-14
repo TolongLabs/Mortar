@@ -68,7 +68,7 @@ export function mcpClientSetup(client: McpClient, address: string, key: string |
       return {
         label: 'ChatGPT',
         steps: [
-          'ChatGPT can only connect to servers that use a sign-in, not an access key, so it cannot connect to Mortar yet.',
+          'ChatGPT cannot use an access key. Sign-in with ChatGPT is untested.',
           'Use Claude Code, Claude Desktop or Cursor instead.'
         ],
         snippet: null,

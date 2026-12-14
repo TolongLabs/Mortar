@@ -8,7 +8,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { summarizeCases, type CaseSummary, type Snapshot } from '@mortar/core'
-import { fetchSnapshot } from './api'
+import { fetchSnapshot, fetchSnapshotVersion } from './api'
 
 type SnapshotContextValue = {
   snapshot: Snapshot | null
@@ -29,9 +29,12 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
     error: null
   })
   const requested = useRef(false)
+  const polls = useRef(0)
+  const version = useRef<string | undefined>(undefined)
   const lastSerialized = useRef<string | undefined>(undefined)
 
   const hasSnapshotChanged = useCallback((snapshot: Snapshot) => {
+    version.current = (snapshot as Snapshot & { version?: string }).version
     const serialized = JSON.stringify(snapshot)
     if (serialized === lastSerialized.current) return false
     lastSerialized.current = serialized
@@ -54,6 +57,10 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
   }, [hasSnapshotChanged])
 
   const refreshQuietly = useCallback(async () => {
+    if (version.current && ++polls.current % 6 !== 0) {
+      const latest = await fetchSnapshotVersion().catch(() => null)
+      if (!latest || latest.version === version.current) return
+    }
     const snapshot = await fetchSnapshot().catch(() => undefined)
     if (snapshot === undefined) return
     const changed = hasSnapshotChanged(snapshot)
