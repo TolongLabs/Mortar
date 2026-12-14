@@ -66,7 +66,7 @@ describe('readBookingSheet plausibility and rounding checks', () => {
 
   it('emits a rounding notice when fractional SPA price or income is rounded to whole RM', () => {
     const reading = readBookingSheet(
-      makeSheet('A-03-03A,Sample Buyer,000000-00-0004,+60 00-000 0004,34,480000.50,1/9/2026,1.5'),
+      makeSheet('A-03-03A,Sample Buyer,000000-00-0004,+60 00-000 0004,34,480000.50,1/9/2026,7200.5'),
       OPTIONS
     )
     const [row] = reading.rows
@@ -74,14 +74,13 @@ describe('readBookingSheet plausibility and rounding checks', () => {
     expect(row!.errors).toEqual([])
     expect(row!.draft).not.toBeNull()
     expect(row!.draft!.priceRm).toBe(480_001)
-    expect(row!.draft!.buyer.grossMonthlyIncomeRm).toBe(2)
+    expect(row!.draft!.buyer.grossMonthlyIncomeRm).toBe(7_201)
     expect(Number.isInteger(row!.draft!.priceRm)).toBe(true)
     expect(Number.isInteger(row!.draft!.buyer.grossMonthlyIncomeRm)).toBe(true)
 
-    const joined = row!.warnings.join(' ')
-    expect(joined).toMatch(/round/i)
-    expect(joined).toMatch(/480,?001/)
-    expect(joined).toMatch(/2/)
+    expect(row!.warnings).toContain('Price 480,000.5 Rounded To RM 480,001')
+    expect(row!.warnings).toContain('Income 7,200.5 Rounded To RM 7,201')
+    expect(row!.warnings.some((warning) => warning.includes('Confirm It Is Right'))).toBe(false)
   })
 
   it('keeps stored values as whole RM and preserves deterministic Manager Forecast maths', () => {

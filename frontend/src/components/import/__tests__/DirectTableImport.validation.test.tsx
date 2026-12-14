@@ -32,6 +32,11 @@ async function renderReadyImport() {
   return screen.getByLabelText('SPA Price') as HTMLInputElement
 }
 
+function priceFieldError(priceInput: HTMLInputElement) {
+  const describedBy = priceInput.getAttribute('aria-describedby')
+  return describedBy ? document.getElementById(describedBy) : null
+}
+
 function confirmOutlierPrompt() {
   const checkbox = screen.queryByRole('checkbox')
   if (checkbox) {
@@ -71,13 +76,17 @@ describe('DirectTableImport numeric validation and outlier confirmation', () => 
     fireEvent.change(priceInput, { target: { value: '-5000' } })
     expect(priceInput.value).not.toBe('5000')
     expect((screen.getByRole('button', { name: /Add 1 Booking/i }) as HTMLButtonElement).disabled).toBe(true)
-    expect(document.body.textContent ?? '').toMatch(/number|minus|negative|valid|price|decimal|digit/i)
+    const minusError = priceFieldError(priceInput)
+    expect(minusError?.getAttribute('role')).toBe('alert')
+    expect(minusError?.textContent ?? '').toMatch(/No Minus Sign, Use 0 Or Higher/)
     expect(importBookings).not.toHaveBeenCalled()
 
     fireEvent.change(priceInput, { target: { value: 'abc' } })
     expect(priceInput.value).not.toBe('0')
     expect((screen.getByRole('button', { name: /Add 1 Booking/i }) as HTMLButtonElement).disabled).toBe(true)
-    expect(document.body.textContent ?? '').toMatch(/number|numeric|valid|price|digit/i)
+    const lettersError = priceFieldError(priceInput)
+    expect(lettersError?.getAttribute('role')).toBe('alert')
+    expect(lettersError?.textContent ?? '').toMatch(/Numbers Only, No Letters Or Symbols/)
     expect(importBookings).not.toHaveBeenCalled()
   })
 

@@ -40,24 +40,27 @@ describe('SheetReview plausibility and rounding notices', () => {
     expect(text).toMatch(/480,?001/)
   })
 
-  it('requires human confirmation before importing a sheet with an outlier price, then allows import', () => {
+  it('imports only the plausible row before ticking, then both rows after ticking', () => {
     const sheet = buildReading(
-      'A-03-01,Sample Buyer,000000-00-0002,+60 00-000 0002,34,"1,500,000,000",1/9/2026,"7,200"'
+      [
+        'A-03-03,Plausible Buyer,000000-00-0002,+60 00-000 0002,34,"548,000",1/9/2026,"7,200"',
+        'A-03-01,Outlier Buyer,000000-00-0010,+60 00-000 0010,34,"1,500,000,000",1/9/2026,"7,200"'
+      ].join('\n')
     )
     const onImport = vi.fn()
     render(<SheetReview sheet={sheet} importing={false} onImport={onImport} />)
+    const [plausibleRow, unlikelyRow] = sheet.rows
+    expect(plausibleRow!.draft).not.toBeNull()
+    expect(unlikelyRow!.needsConfirm).toBe(true)
 
-    const importButton = screen.getByRole('button', { name: /Import 1 Booking/i }) as HTMLButtonElement
-    if (!importButton.disabled) {
-      fireEvent.click(importButton)
-    }
-    expect(onImport).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: /Import 1 Booking/i }))
+    expect(onImport).toHaveBeenCalledOnce()
+    expect(onImport.mock.calls[0]![0]).toEqual([plausibleRow!.draft])
 
     confirmOutlierPrompt()
-    if (!onImport.mock.calls.length) {
-      fireEvent.click(screen.getByRole('button', { name: /Import 1 Booking|Confirm/i }))
-    }
-    expect(onImport).toHaveBeenCalledOnce()
+    fireEvent.click(screen.getByRole('button', { name: /Import 2 Bookings/i }))
+    expect(onImport).toHaveBeenCalledTimes(2)
+    expect(onImport.mock.calls[1]![0]).toEqual([plausibleRow!.draft, unlikelyRow!.draft])
   })
 
   it('requires human confirmation before importing a sheet with an extreme income, then allows import', () => {
