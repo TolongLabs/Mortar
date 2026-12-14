@@ -1,5 +1,13 @@
-import { DEMO_PROFILES, HORIZON_DAYS, type CohortResult, type ForecastInsights, type TeamSummary } from '@mortar/core'
+import {
+  DEMO_PROFILES,
+  HORIZON_DAYS,
+  type CaseSummary,
+  type CohortResult,
+  type ForecastInsights,
+  type TeamSummary
+} from '@mortar/core'
 import { Link } from 'react-router-dom'
+import { countBookingHolders } from '@/components/bookings/bookingHolders'
 import { formatDate, formatRm, formatRmCompact, STAGE_LABELS } from '@/components/case'
 import { addDays } from '@/components/forecast/forecast'
 import type { FirmLoad } from '@/components/legal/legal'
@@ -84,15 +92,14 @@ export function SigningWeeks({
   )
 }
 
-export function BookingHolders({ insights, signed }: { insights: ForecastInsights; signed: number }) {
-  const count = (holder: ForecastInsights['waiting']['groups'][number]['holder']) =>
-    insights.waiting.groups.find((group) => group.holder === holder)?.count ?? 0
+export function BookingHolders({ cases }: { cases: readonly CaseSummary[] }) {
+  const counts = countBookingHolders(cases)
   const holders = [
-    { label: 'Buyer', count: count('buyer'), colour: 'bg-v2-data-lavender' },
-    { label: 'Bank', count: count('bank'), colour: 'bg-v2-data-purple' },
-    { label: 'Solicitor', count: count('solicitor'), colour: 'bg-v2-data-blue' },
-    { label: 'Signed', count: signed, colour: 'bg-v2-data-lavender-soft' },
-    { label: 'Us', count: count('developer'), colour: 'bg-v2-data-coral' }
+    { label: 'Buyer', count: counts.buyer.total, colour: 'bg-v2-data-lavender' },
+    { label: 'Bank', count: counts.bank.total, colour: 'bg-v2-data-purple' },
+    { label: 'Solicitor', count: counts.solicitor.total, colour: 'bg-v2-data-blue' },
+    { label: 'Signed', count: counts.spa.total, colour: 'bg-v2-data-lavender-soft' },
+    { label: 'Us', count: counts.developer.total, colour: 'bg-v2-data-coral' }
   ]
   const total = holders.reduce((sum, holder) => sum + holder.count, 0)
   return (

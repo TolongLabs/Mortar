@@ -44,11 +44,8 @@ import { CARD, StatusPill } from '@/components/v2/Card'
 import { HeroCard } from '@/components/v2/HeroCard'
 import { cn } from '@/lib/utils'
 import { BookingFilters, type BookingFilter } from '@/components/bookings/BookingFilters'
-import {
-  BookingPipelineFlow,
-  type PipelineCounts,
-  type PipelineStageId
-} from '@/components/bookings/BookingPipelineFlow'
+import { BookingPipelineFlow, type PipelineStageId } from '@/components/bookings/BookingPipelineFlow'
+import { CLOSED_STAGES, countBookingHolders } from '@/components/bookings/bookingHolders'
 import { BookingsTable, type BookingRow, type Sort } from '@/components/bookings/BookingsTable'
 import { alarmLevel } from '@/components/bookings/StuckAlarm'
 import { CaseQuickView } from '@/components/bookings/CaseQuickView'
@@ -93,9 +90,6 @@ const SORT_OPTIONS = [
 // Scope the shared strip's colours to this page's surfaces and states.
 const HOLDER_STRIP =
   'rounded-v2-lg border-v2-hairline bg-v2-surface [--accent:var(--v2-hover)] [--background:var(--v2-surface)] [--border:var(--v2-hairline)] [--card:var(--v2-surface)] [--foreground:var(--v2-text)] [--muted:var(--v2-surface-muted)] [--muted-foreground:var(--v2-text-muted)] [--primary:var(--v2-primary)] [--primary-foreground:var(--v2-on-primary)] [--status-danger:var(--v2-danger-fg)] [--status-danger-bg:var(--v2-danger-bg)] [--status-danger-fg:var(--v2-danger-fg)] [&_button[aria-pressed]]:rounded-v2-sm [&_button[aria-pressed=true]]:bg-v2-tint-lavender motion-reduce:[&_svg]:transition-none'
-
-/** Closed means the booking will never move again; `spa_signed` still has a legal file to close, so it stays Active. */
-const CLOSED_STAGES = new Set<Stage>(['disbursed', 'cancelled', 'lapsed'])
 
 /** Resolved for the "live" count: every closed stage plus `spa_signed`, which
  * stays on the Active tab but no longer counts as live. Derived from
@@ -247,38 +241,7 @@ export function BookingsPage() {
   }, [rows])
   const viewRows = view === 'active' ? activeRows : closedRows
 
-  const pipelineCounts = useMemo<PipelineCounts>(() => {
-    const counts: PipelineCounts = {
-      buyer: { total: 0, stalled: 0 },
-      bank: { total: 0, stalled: 0 },
-      solicitor: { total: 0, stalled: 0 },
-      spa: { total: 0 },
-      developer: { total: 0, stalled: 0 }
-    }
-
-    for (const r of activeRows) {
-      if (r.summary.spaSigned || r.summary.stage === 'spa_signed') {
-        counts.spa.total++
-        continue
-      }
-      const bic = ballInCourt(r.summary)
-      if (bic.holder === 'buyer') {
-        counts.buyer.total++
-        if (r.stalled) counts.buyer.stalled++
-      } else if (bic.holder === 'bank') {
-        counts.bank.total++
-        if (r.stalled) counts.bank.stalled++
-      } else if (bic.holder === 'solicitor') {
-        counts.solicitor.total++
-        if (r.stalled) counts.solicitor.stalled++
-      } else if (bic.holder === 'developer') {
-        counts.developer.total++
-        if (r.stalled) counts.developer.stalled++
-      }
-    }
-
-    return counts
-  }, [activeRows])
+  const pipelineCounts = useMemo(() => countBookingHolders(activeRows.map((r) => r.summary)), [activeRows])
 
   const [sort, setSort] = useState<Sort>(null)
 
