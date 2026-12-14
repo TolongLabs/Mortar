@@ -1,19 +1,18 @@
 import { useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Sparkles } from 'lucide-react'
 import { FORECAST_DOCUMENT_QUESTIONS, forecastInsights, type Persona } from '@mortar/core'
 import { askMortarAI } from '@/components/brain/askBus'
 import { datasetFor, forecastReport } from '@/components/forecast/forecast'
 import { ForecastReports, type HistoryReach } from '@/components/forecast/ForecastReports'
 import { ManagerForecast } from '@/components/forecast/lead/ManagerForecast'
-import { PageContainer } from '@/components/layout/PageContainer'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { RefreshErrorBanner } from '@/components/ui/RefreshErrorBanner'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { HeroCard } from '@/components/v2/HeroCard'
 import { formatDate } from '@/components/case/format'
 import { useSnapshot } from '@/lib/data'
-import { usePersonaSafe } from '@/lib/persona'
+import { usePageNumeral, usePersonaSafe } from '@/lib/persona'
 
 /** The Manager sees every booking and a Sales Admin keeps their own; Loan and Legal hold a booking only while it is theirs to move. */
 const REACH: Record<Persona, HistoryReach> = {
@@ -32,6 +31,7 @@ const REACH_LABEL: Record<HistoryReach, string> = {
 export function ForecastPage() {
   const { snapshot, loading, error, refresh } = useSnapshot()
   const { persona } = usePersonaSafe()
+  const numeral = usePageNumeral('/forecast')
   const [params] = useSearchParams()
   const report = forecastReport(params.get('report'))
   const reach = REACH[persona]
@@ -68,30 +68,46 @@ export function ForecastPage() {
     return <ManagerForecast data={data}>{loadState}</ManagerForecast>
   }
 
+  const forecast = data?.insights.forecast
+  const supported = forecast?.support === 'supported'
   return (
-    <PageContainer className="flex flex-col lg:h-[calc(100dvh-3.5rem)] lg:min-h-0 lg:overflow-hidden lg:py-6">
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <h1 className="text-[32px] font-semibold leading-[1.16] tracking-[-0.02em] text-v2-text">Forecast</h1>
-          {snapshot ? (
-            <span className="rounded-full bg-v2-surface-muted px-2.5 py-1 text-xs text-v2-text-muted">
-              Records To {formatDate(snapshot.meta.referenceDate)}
-            </span>
-          ) : null}
-          <span className="rounded-full bg-v2-surface-muted px-2.5 py-1 text-xs text-v2-text-muted">
-            {REACH_LABEL[reach]}
-          </span>
-        </div>
-        {data ? (
-          <Button type="button" variant="outline" onClick={() => askMortarAI(FORECAST_DOCUMENT_QUESTIONS[report])}>
-            <Sparkles aria-hidden="true" />
-            Ask Mortar AI
-          </Button>
-        ) : null}
-      </header>
+    <div className="flex min-w-0 flex-col gap-8 p-2 font-v2-sans text-v2-text">
+      <div data-tour="forecast-hero">
+        <HeroCard
+          image="forecast"
+          numeral={numeral}
+          title="Forecast"
+          meta={
+            <>
+              {snapshot && <span className="mr-3">Records To {formatDate(snapshot.meta.referenceDate)}</span>}
+              <span>{REACH_LABEL[reach]}</span>
+            </>
+          }
+          stats={
+            forecast
+              ? [
+                  {
+                    value: supported ? Math.round(forecast.expectedSignings) : 'No Data',
+                    label: 'SPAs by day 30'
+                  },
+                  ...(supported
+                    ? [{ value: `${forecast.rangeLow} to ${forecast.rangeHigh}`, label: 'likely range' }]
+                    : [])
+                ]
+              : []
+          }
+          action={
+            data
+              ? { label: 'Ask Mortar AI', onClick: () => askMortarAI(FORECAST_DOCUMENT_QUESTIONS[report]) }
+              : undefined
+          }
+        />
+      </div>
 
-      {loadState}
-      {data ? <ForecastReports insights={data.insights} dataset={data.dataset} reach={reach} /> : null}
-    </PageContainer>
+      <div className="flex min-w-0 flex-col px-2 pb-10 lg:px-6">
+        {loadState}
+        {data ? <ForecastReports insights={data.insights} dataset={data.dataset} reach={reach} /> : null}
+      </div>
+    </div>
   )
 }

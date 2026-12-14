@@ -738,7 +738,7 @@ A drop zone (`v2/Drop Zone`, Default, Drag Over, Reading) with Choose A File as 
 
 ### Add Bookings
 
-A sibling of Upload Document with the switch Upload A Sheet and Type Bookings In. The drop zone carries the template links. Beside it, What The Sheet Needs lists required and optional columns and Booking Settings. Below it, Recent Imports.
+A sibling of Upload Document. Its Hero Card's stats are booked this month, missing loan info and held over 6 weeks. Three choice cards, Import A Sheet, Type One Booking and Paste From WhatsApp (Coming Soon), switch the view; the chosen card takes the lavender selection tint. The drop zone carries the template links. Beside it, What The Sheet Needs lists required and optional columns and Booking Settings. Below it, Recent Imports.
 
 | State            | What it shows                                         |
 | ---------------- | ----------------------------------------------------- |
@@ -748,7 +748,7 @@ A sibling of Upload Document with the switch Upload A Sheet and Type Bookings In
 
 ### Case
 
-A Compact hero with the buyer's name, then the next-step card, the assigned team, the [Stage Tracker](#stage-tracker), the timeline, collapsed fact sections and a floating `v2/Case Pager`. The next-step card carries one primary button, then a secondary row.
+A Compact hero with the buyer's name, then the next-step card beside the assigned team, the [Stage Tracker](#stage-tracker), the timeline beside the facts column (Loan Readiness At Booking above the collapsed Case Facts sections) and a floating `v2/Case Pager`. The next-step card carries one primary button, then a secondary row.
 
 ### Forecast
 

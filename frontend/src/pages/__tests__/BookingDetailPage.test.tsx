@@ -175,10 +175,10 @@ describe('BookingDetailPage', () => {
     expect(await screen.findByText('A-12-03')).toBeTruthy()
     expect(screen.getAllByText('Raymond Tan Wei Hong').length).toBeGreaterThan(0)
     expect(screen.getByText(/RM 550,000/)).toBeTruthy()
-    for (const title of ['Assigned Team', 'Booking Journey', 'Timeline', 'Case Facts']) {
+    for (const title of ['Assigned Team', 'Booking Journey', 'Timeline', 'Loan Readiness At Booking', 'Case Facts']) {
       expect(screen.getByRole('heading', { name: title })).toBeTruthy()
     }
-    expect(screen.getAllByRole('heading').length).toBeLessThanOrEqual(6)
+    expect(screen.getAllByRole('heading').length).toBeLessThanOrEqual(7)
     expect(screen.getByRole('navigation', { name: 'Case Pager' }).textContent).toContain('BK-9001')
     await openFact('Bank Applications')
     expect(within(screen.getByRole('region', { name: /^Bank Applications/ })).getByText('Apex Bank')).toBeTruthy()

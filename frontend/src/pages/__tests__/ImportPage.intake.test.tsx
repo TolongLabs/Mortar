@@ -118,6 +118,16 @@ function renderImport(path = '/import') {
   )
 }
 
+/** The value of the Hero Card stat labelled `label`, or `null` when there is none. */
+const heroCard = () => document.querySelector<HTMLElement>('[data-tour="import-header"]')!
+
+function heroStat(label: string): string | null {
+  const term = within(heroCard())
+    .queryAllByRole('term')
+    .find((el) => el.textContent === label)
+  return term?.nextElementSibling?.textContent ?? null
+}
+
 describe('ImportPage intake redesign (#497)', () => {
   beforeAll(() => {
     configure({ asyncUtilTimeout: 5000 })
@@ -129,39 +139,38 @@ describe('ImportPage intake redesign (#497)', () => {
     vi.mocked(fetchSnapshot).mockResolvedValue(buildIntakeSnapshot())
   })
 
-  it('AC1: renders a slim Add Bookings title row with a short hint and no HeroCard', async () => {
+  it('AC1: opens with the intake Hero Card, its numeral from the sidebar order and a short meta line', async () => {
     renderImport()
     const heading = await screen.findByRole('heading', { name: 'Add Bookings' })
     expect(heading).toBeTruthy()
 
-    const header = document.querySelector('[data-tour="import-header"]')
-    expect(header).toBeTruthy()
-    expect(header?.textContent?.replace('Add Bookings', '').trim().length).toBeGreaterThan(0)
-
-    expect(document.querySelector('img[src*="/heroes/intake"]')).toBeNull()
-    expect(screen.queryByText('00')).toBeNull()
+    const hero = document.querySelector('[data-tour="import-header"]')
+    expect(hero).toBeTruthy()
+    expect(hero?.textContent).toContain('Bring existing bookings in from a sheet, or type them in.')
+    expect(document.querySelector('img[src*="/heroes/intake"]')).not.toBeNull()
+    expect(within(hero as HTMLElement).getByText('06')).toBeTruthy()
   })
 
-  it('AC2: computes the three intake strip figures from snapshot.meta.referenceDate and links to /bookings', async () => {
+  it('AC2: shows the three intake figures from snapshot.meta.referenceDate as hero stats, with no strip of cards', async () => {
     renderImport()
     await screen.findByRole('heading', { name: 'Add Bookings' })
 
-    const bookedLink = await screen.findByRole('link', { name: /Booked This Month/i })
-    expect(bookedLink.getAttribute('href')).toMatch(/^\/bookings(\?.*)?$/)
-    expect(within(bookedLink).getByText('2')).toBeTruthy()
-    expect(within(bookedLink).getByText(/RM\s*850,000/)).toBeTruthy()
-
-    const missingLoanLink = screen.getByRole('link', { name: /Missing Loan Info/i })
-    expect(missingLoanLink.getAttribute('href')).toMatch(/^\/bookings(\?.*)?$/)
-    expect(within(missingLoanLink).getByText('1')).toBeTruthy()
-
-    const heldLink = screen.getByRole('link', { name: /Held Over 6 Weeks/i })
-    expect(heldLink.getAttribute('href')).toMatch(/^\/bookings(\?.*)?$/)
-    expect(within(heldLink).getByText('1')).toBeTruthy()
+    await waitFor(() => expect(heroStat('booked this month')).toBe('2'))
+    expect(heroStat('missing loan info')).toBe('1')
+    expect(heroStat('held over 6 weeks')).toBe('1')
+    expect(
+      within(heroCard())
+        .getAllByRole('term')
+        .map((term) => term.textContent)
+    ).toEqual(['booked this month', 'missing loan info', 'held over 6 weeks'])
+    expect(within(heroCard()).getAllByRole('definition')).toHaveLength(3)
+    expect(screen.queryByLabelText('Intake Summary')).toBeNull()
+    expect(screen.queryByRole('link', { name: /Booked This Month/i })).toBeNull()
     expect(screen.queryByText('On Track')).toBeNull()
+    expect(screen.queryByText(/NaN|undefined/)).toBeNull()
   })
 
-  it('AC2 edge case: renders 0 and RM 0 cleanly when no bookings match', async () => {
+  it('AC2 edge case: shows 0 cleanly when no bookings match', async () => {
     vi.mocked(fetchSnapshot).mockResolvedValueOnce(
       baseSnapshot({
         meta: { seed: 20260918, referenceDate: '2026-09-18', resetAt: '2026-09-18T04:11:00+08:00' },
@@ -172,15 +181,10 @@ describe('ImportPage intake redesign (#497)', () => {
     )
     renderImport()
 
-    const bookedLink = await screen.findByRole('link', { name: /Booked This Month/i })
-    expect(within(bookedLink).getByText('0')).toBeTruthy()
-    expect(within(bookedLink).getByText(/RM\s*0\b/)).toBeTruthy()
-
-    const missingLoanLink = screen.getByRole('link', { name: /Missing Loan Info/i })
-    expect(within(missingLoanLink).getByText('0')).toBeTruthy()
-
-    const heldLink = screen.getByRole('link', { name: /Held Over 6 Weeks/i })
-    expect(within(heldLink).getByText('0')).toBeTruthy()
+    await waitFor(() => expect(heroStat('booked this month')).toBe('0'))
+    expect(heroStat('missing loan info')).toBe('0')
+    expect(heroStat('held over 6 weeks')).toBe('0')
+    expect(screen.queryByText(/NaN|undefined/)).toBeNull()
   })
 
   it('AC2 edge case: does not throw when snapshot fails to load', async () => {
@@ -197,18 +201,18 @@ describe('ImportPage intake redesign (#497)', () => {
     vi.mocked(fetchSnapshot).mockRejectedValueOnce(new Error('Network error'))
     renderImport()
 
-    const bookedLink = await screen.findByRole('link', { name: /Booked This Month/i })
-    expect(within(bookedLink).getAllByText('-').length).toBeGreaterThan(0)
-    expect(within(bookedLink).queryByText('0')).toBeNull()
-    expect(within(bookedLink).queryByText(/RM\s*0\b/)).toBeNull()
-
-    const missingLoanLink = screen.getByRole('link', { name: /Missing Loan Info/i })
-    expect(within(missingLoanLink).getAllByText('-').length).toBeGreaterThan(0)
-    expect(within(missingLoanLink).queryByText('0')).toBeNull()
-
-    const heldLink = screen.getByRole('link', { name: /Held Over 6 Weeks/i })
-    expect(within(heldLink).getAllByText('-').length).toBeGreaterThan(0)
-    expect(within(heldLink).queryByText('0')).toBeNull()
+    expect(await screen.findByRole('heading', { name: 'Add Bookings' })).toBeTruthy()
+    expect(heroStat('booked this month')).toBe('-')
+    expect(heroStat('missing loan info')).toBe('-')
+    expect(heroStat('held over 6 weeks')).toBe('-')
+    expect(
+      within(heroCard())
+        .getAllByRole('definition')
+        .map((value) => value.textContent)
+    ).not.toContain('0')
+    expect(document.querySelector('img[src*="/heroes/intake"]')).not.toBeNull()
+    expect(screen.getByRole('button', { name: /Import A Sheet/i })).toBeTruthy()
+    expect(screen.queryByText(/NaN|undefined/)).toBeNull()
   })
 
   it('AC2 edge case: counts a unit as held at the reference date when its cancellation falls after that date', async () => {
@@ -222,8 +226,7 @@ describe('ImportPage intake redesign (#497)', () => {
     )
     renderImport()
 
-    const heldLink = await screen.findByRole('link', { name: /Held Over 6 Weeks/i })
-    expect(within(heldLink).getByText('1')).toBeTruthy()
+    await waitFor(() => expect(heroStat('held over 6 weeks')).toBe('1'))
   })
 
   it('AC3: renders the three choice cards, switches between DropZone and DirectTableImport, and preserves side cards', async () => {

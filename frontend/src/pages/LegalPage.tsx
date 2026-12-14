@@ -12,7 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps 
 import { CalendarClock } from 'lucide-react'
 import { DEFAULT_PROJECT_SETTINGS, PERSONA_STAFF } from '@mortar/core'
 import { useCases, useSnapshot } from '@/lib/data'
-import { usePersona } from '@/lib/persona'
+import { usePageNumeral, usePersona } from '@/lib/persona'
 import { cn } from '@/lib/utils'
 import { PageContainer } from '@/components/layout/PageContainer'
 import { Button } from '@/components/ui/button'
@@ -89,6 +89,7 @@ function LegalError({ initial, onRetry }: { initial: boolean; onRetry: () => voi
 }
 
 export function LegalPage() {
+  const numeral = usePageNumeral('/legal')
   const { persona, profile } = usePersona()
   const { snapshot, loading, error, refresh } = useSnapshot()
   const cases = useCases()
@@ -229,7 +230,7 @@ export function LegalPage() {
       <div data-tour="legal-header">
         <HeroCard
           image="legal"
-          numeral="02"
+          numeral={numeral}
           title="Legal"
           meta="What Is Sitting Between An Approved Loan And A Signed SPA, With Whom, And For How Long."
           stickyMeta={

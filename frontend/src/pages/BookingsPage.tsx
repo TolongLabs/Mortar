@@ -36,7 +36,7 @@ import { useCases, useSnapshot } from '@/lib/data'
 import { coverOfStep } from '@/components/chase/today'
 import { NEXT_ACTION_LABELS } from '@/components/chase/chase'
 import { nextStepFor } from '@/components/case/nextStep'
-import { canPersonaOpen, usePersona, type Persona } from '@/lib/persona'
+import { canPersonaOpen, usePageNumeral, usePersona, type Persona } from '@/lib/persona'
 import { DESK_OF_PERSONA, RoleLabel } from '@/components/people/RoleLabel'
 import { STAGE_LABELS } from '@/components/case/StagePill'
 import { formatDate, formatRm } from '@/components/case/format'
@@ -120,6 +120,7 @@ function defaultHolderForPersona(persona: Persona): PipelineStageId | null {
 }
 
 export function BookingsPage() {
+  const numeral = usePageNumeral('/bookings')
   const { snapshot, loading, error, refresh } = useSnapshot()
   const cases = useCases()
   const { persona, profile } = usePersona()
@@ -437,7 +438,7 @@ export function BookingsPage() {
     <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-8 px-2 pt-2 pb-12 font-v2-sans text-v2-text">
       <HeroCard
         image="bookings"
-        numeral="02"
+        numeral={numeral}
         title="Bookings"
         meta={meta}
         stickyMeta={<span className="max-sm:hidden">{meta}</span>}
@@ -584,32 +585,28 @@ export function BookingsPage() {
               </div>
             )}
 
-            {view === 'active' && (
-              <section
-                aria-label="Booking Alarm Summary"
-                className={cn(
-                  CARD,
-                  'flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-3 text-[14px] font-medium tabular-nums'
-                )}
-              >
-                <div className="flex flex-wrap items-center gap-3">
-                  <StatusPill tone="danger">{alarmSummary.stuck} Stuck</StatusPill>
-                  <StatusPill tone="warning">{alarmSummary.slow} Slow</StatusPill>
-                </div>
-                <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-[13px] text-v2-text-secondary">
-                  <span>
-                    <span className="text-v2-text-muted">Units Held</span>{' '}
-                    <span className="font-medium text-v2-text">{alarmSummary.unitsHeld}</span>
-                  </span>
-                  <span>
-                    <span className="text-v2-text-muted">RM Waiting</span>{' '}
-                    <span className="font-medium text-v2-text">{formatRm(alarmSummary.rmWaiting)}</span>
-                  </span>
-                </div>
-              </section>
-            )}
-
             <div className={cn(CARD, 'min-w-0 p-4')}>
+              {view === 'active' && (
+                <section
+                  aria-label="Booking Alarm Summary"
+                  className="mb-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-v2-hairline px-1 pb-3 text-[14px] font-medium tabular-nums"
+                >
+                  <div className="flex flex-wrap items-center gap-3">
+                    <StatusPill tone="danger">{alarmSummary.stuck} Stuck</StatusPill>
+                    <StatusPill tone="warning">{alarmSummary.slow} Slow</StatusPill>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-[13px] text-v2-text-secondary">
+                    <span>
+                      <span className="text-v2-text-muted">Units Held</span>{' '}
+                      <span className="font-medium text-v2-text">{alarmSummary.unitsHeld}</span>
+                    </span>
+                    <span>
+                      <span className="text-v2-text-muted">RM Waiting</span>{' '}
+                      <span className="font-medium text-v2-text">{formatRm(alarmSummary.rmWaiting)}</span>
+                    </span>
+                  </div>
+                </section>
+              )}
               {visible.length === 0 ? (
                 <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">
                   <ClipboardList

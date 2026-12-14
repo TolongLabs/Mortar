@@ -27,6 +27,7 @@ import { CARD, StatusPill, WidgetCard } from '@/components/v2/Card'
 import { HeroCard } from '@/components/v2/HeroCard'
 import { useCases, useSnapshot } from '@/lib/data'
 import { cn } from '@/lib/utils'
+import { usePageNumeral } from '@/lib/persona'
 
 function longestWait(row: TeamRow): string {
   if (!row.longestWait) return '\u2014'
@@ -35,6 +36,7 @@ function longestWait(row: TeamRow): string {
 }
 
 export function TeamPage() {
+  const numeral = usePageNumeral('/team')
   const { snapshot, loading, error, refresh } = useSnapshot()
   const cases = useCases()
   const navigate = useNavigate()
@@ -46,7 +48,7 @@ export function TeamPage() {
       <div data-tour="team-header" className="shrink-0">
         <HeroCard
           image="team"
-          numeral="02"
+          numeral={numeral}
           title="Team"
           meta="Who Owns Each Follow-Up, Desk By Desk"
           stats={

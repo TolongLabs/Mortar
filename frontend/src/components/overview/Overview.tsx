@@ -12,6 +12,7 @@ import { HeroCard, type HeroStat } from '@/components/v2/HeroCard'
 import { CARD, KpiStrip, StatusPill, WidgetCard, type KpiCell } from '@/components/v2/Card'
 import type { QueueItem } from './queue'
 import { useFitRows } from './useFitRows'
+import { usePageNumeral } from '@/lib/persona'
 
 export const ALL_ACTIONS = '/chase?view=all'
 
@@ -54,6 +55,7 @@ export function Overview({
   empty: boolean
   onRetry: () => void
 }) {
+  const numeral = usePageNumeral('/chase')
   const titles =
     persona === 'manager'
       ? ['30-Day SPA Rate', 'Team Load', 'Legal Panel Load']
@@ -70,7 +72,7 @@ export function Overview({
       <div data-tour="today-header" className="shrink-0">
         <HeroCard
           image="overview"
-          numeral="01"
+          numeral={numeral}
           title="Overview"
           meta={loading ? 'Getting your queue ready.' : meta}
           stats={loading || failed ? [] : stats}

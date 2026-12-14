@@ -78,8 +78,8 @@ beforeEach(() => {
 describe('the page', () => {
   it('has the title, the lead line and says matching only searches bookings the user may see', () => {
     renderPage()
-    expect(screen.getByRole('heading', { name: 'Bring In' })).toBeTruthy()
-    expect(screen.getByText(/updates the booking for you/i)).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Upload Document' })).toBeTruthy()
+    expect(screen.getByText(/matched to their booking/i)).toBeTruthy()
     expect(screen.getByText(/bookings you can (open|see)/i)).toBeTruthy()
     expect(screen.getByText(/Drop Files Here, Or Pick Them/i)).toBeTruthy()
     expect(screen.getByText(/15 MB/)).toBeTruthy()

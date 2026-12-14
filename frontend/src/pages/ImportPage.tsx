@@ -24,7 +24,7 @@ import {
   type SheetField
 } from '@mortar/core'
 import { useSnapshot } from '@/lib/data'
-import { usePersona } from '@/lib/persona'
+import { usePageNumeral, usePersona } from '@/lib/persona'
 import { ApiError, fetchInventory, importBookings } from '@/lib/api'
 import { useProjectSettings } from '@/lib/projectSettings'
 import { cn } from '@/lib/utils'
@@ -32,13 +32,14 @@ import { DirectTableImport } from '@/components/import/DirectTableImport'
 import { DropZone } from '@/components/import/DropZone'
 import { ImportedCard } from '@/components/import/ImportedCard'
 import { IntakeChoices, type IntakeMode } from '@/components/import/IntakeChoices'
-import { IntakeStrip } from '@/components/import/IntakeStrip'
+import { useIntakeFigures } from '@/components/import/intakeFigures'
 import { SheetReview } from '@/components/import/SheetReview'
 import { SheetReadError, readSheetFile } from '@/components/import/readSheetFile'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { notify } from '@/components/ui/toastConfig'
 import { CARD, StatusPill, WidgetCard } from '@/components/v2/Card'
+import { HeroCard } from '@/components/v2/HeroCard'
 
 /** The profiles a Manager may assign a booking to, the same ones the server accepts. */
 const SALES_PROFILES = DEMO_PROFILES.filter((p) => p.persona === 'sales-admin').map((p) => p.name)
@@ -87,9 +88,14 @@ function ImportAlert({ message, onRetry }: { message: string; onRetry?: () => vo
   )
 }
 
+/** A hero figure, or a dash while the snapshot has not loaded. */
+const figure = (value: number | null) => (value === null ? '-' : value.toLocaleString('en-MY'))
+
 export function ImportPage() {
   const { snapshot, error: loadError, refresh } = useSnapshot()
   const { persona, profile } = usePersona()
+  const numeral = usePageNumeral('/import')
+  const intake = useIntakeFigures()
   // The Add menu's New Booking opens on Type One Booking.
   const [searchParams, setSearchParams] = useSearchParams()
   const tab: IntakeMode = searchParams.get('tab') === 'type' ? 'type' : 'upload'
@@ -238,21 +244,21 @@ export function ImportPage() {
     ) : null
 
   return (
-    <div className="flex min-w-0 flex-col gap-6 p-2 font-v2-sans text-v2-text">
-      <header
-        data-tour="import-header"
-        className="flex flex-wrap items-baseline justify-between gap-2 px-2 pt-2 lg:px-6"
-      >
-        <div className="min-w-0">
-          <h1 className="text-[34px] font-normal leading-10 tracking-[-0.04em] text-v2-text">Add Bookings</h1>
-          <p className="mt-1 text-[13px] leading-[18px] text-v2-text-muted">
-            Bring existing bookings in from a sheet, or type them in.
-          </p>
-        </div>
-      </header>
+    <div className="flex min-w-0 flex-col gap-8 p-2 font-v2-sans text-v2-text">
+      <HeroCard
+        image="intake"
+        numeral={numeral}
+        title="Add Bookings"
+        meta="Bring existing bookings in from a sheet, or type them in."
+        tour="import-header"
+        stats={[
+          { value: figure(intake.bookedThisMonth), label: 'booked this month' },
+          { value: figure(intake.missingLoanInfo), label: 'missing loan info' },
+          { value: figure(intake.heldOverSixWeeks), label: 'held over 6 weeks' }
+        ]}
+      />
 
       <div className="flex flex-col gap-4 px-2 pb-10 lg:px-6">
-        <IntakeStrip />
         <IntakeChoices mode={tab} onSelect={selectTab} />
 
         {inventoryError && (

@@ -17,10 +17,10 @@ import { useWaitingOnTask } from '@/components/bookings/WaitingOn'
 import { BALL_HOLDER_LABELS } from '@/components/case/ball'
 import { formatDate, formatRm } from '@/components/case/format'
 import { AssignedTeam } from '@/components/case-v2/AssignedTeam'
-import { LoanReadinessCard } from '@/components/case-v2/LoanReadinessCard'
 import { CloseCaseDialog } from '@/components/case-v2/CloseCaseDialog'
 import { PassToDialog } from '@/components/case-v2/PassToDialog'
 import { CaseFacts } from '@/components/case-v2/CaseFacts'
+import { LoanReadinessCard } from '@/components/case-v2/LoanReadinessCard'
 import { CasePager, caseNeighbors } from '@/components/case-v2/CasePager'
 import { CaseTimeline } from '@/components/case-v2/CaseTimeline'
 import { NextStepCard, type CaseHolder } from '@/components/case-v2/NextStepCard'
@@ -33,7 +33,8 @@ import { StatusPill, WidgetCard } from '@/components/v2/Card'
 import { HeroCard } from '@/components/v2/HeroCard'
 
 const ROW = 'grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,2.07fr)_minmax(0,1fr)]'
-const BODY = 'space-y-4 px-2 pb-3 sm:px-6'
+// Cards sit 32 px in from the content shell, as on every other page (the hero sits 8 px in).
+const BODY = 'space-y-4 px-4 pb-10 sm:px-8'
 const HERO =
   'max-lg:[&_h1]:text-[42px] max-lg:[&_h1]:leading-[1.05] max-sm:[&>div:last-child]:flex-col max-sm:[&>div:last-child]:items-start max-sm:[&>div:last-child]:gap-3 max-sm:[&_h1]:w-full max-sm:[&_h1]:whitespace-normal max-sm:[&_h1]:text-[32px] max-sm:[&>div]:inset-x-4 max-sm:[&>div:last-child>div]:flex-wrap max-sm:[&>div:last-child>div]:gap-2 max-sm:[&_dl]:gap-3'
 
@@ -250,7 +251,7 @@ function CaseContent({
                 : undefined
           }
         />
-        <div className="flex flex-wrap justify-end gap-2 px-2 pb-4 pt-2 sm:px-6">
+        <div className="flex flex-wrap justify-end gap-2 px-4 pb-4 pt-2 sm:px-8">
           {canClose && (
             <Button type="button" variant="secondary" size="sm" onClick={() => setPassing(true)} aria-haspopup="dialog">
               <Send aria-hidden="true" className="size-4" /> Pass To
@@ -287,10 +288,7 @@ function CaseContent({
             onRecord={record}
             onGuidance={() => openPanel('guidance')}
           />
-          <div className="flex flex-col gap-4">
-            <AssignedTeam booking={booking} />
-            <LoanReadinessCard booking={booking} />
-          </div>
+          <AssignedTeam booking={booking} />
         </div>
         <StageTracker model={model} onLoanHistory={() => openHistory('loan')} />
         <div className={ROW}>
@@ -306,19 +304,23 @@ function CaseContent({
             unavailable={Boolean(error)}
             onRetry={() => void onRefresh()}
           />
-          <CaseFacts
-            booking={booking}
-            summary={summary}
-            applications={applications}
-            signals={signals}
-            hasBuyerMessages={hasBuyerMessages}
-            signalsLoading={signalsLoading}
-            tasks={tasks}
-            referenceDate={referenceDate}
-            documentRefreshKey={`${refreshKey}-${events.length}`}
-            showTasks={params.get('view') === 'tasks'}
-            onChanged={onChanged}
-          />
+          {/* The facts column: Loan Readiness above Case Facts, both beside the taller timeline. */}
+          <div className="grid min-w-0 content-start gap-4 self-start">
+            <LoanReadinessCard booking={booking} />
+            <CaseFacts
+              booking={booking}
+              summary={summary}
+              applications={applications}
+              signals={signals}
+              hasBuyerMessages={hasBuyerMessages}
+              signalsLoading={signalsLoading}
+              tasks={tasks}
+              referenceDate={referenceDate}
+              documentRefreshKey={`${refreshKey}-${events.length}`}
+              showTasks={params.get('view') === 'tasks'}
+              onChanged={onChanged}
+            />
+          </div>
         </div>
       </div>
       {canClose && (

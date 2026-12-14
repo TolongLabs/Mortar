@@ -51,7 +51,7 @@ vi.mock('@/lib/data', () => ({
   useSnapshot: () => ({ snapshot: SNAP, loading: false, error: null, refresh: vi.fn() }),
   useCases: () => CASES
 }))
-vi.mock('@/lib/persona', () => ({ usePersona: () => ({ persona: 'legal-admin' }) }))
+vi.mock('@/lib/persona', () => ({ usePersona: () => ({ persona: 'legal-admin' }), usePageNumeral: () => '02' }))
 vi.mock('@/lib/api', () => ({
   postEvent: vi.fn(async () => ({})),
   postApplication: vi.fn(async () => ({}))
