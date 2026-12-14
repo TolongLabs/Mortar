@@ -65,11 +65,14 @@ export function CloseCaseDialog({
   const [other, setOther] = useState('')
   const [note, setNote] = useState('')
   const [release, setRelease] = useState(true)
+  const [releaseChoiceMayHold, setReleaseChoiceMayHold] = useState<boolean | null>(null)
   const [busy, setBusy] = useState(false)
 
   // A buyer who already withdrew would get a second, identical event if the unit were held again.
   const mayHold = MAY_HOLD.has(reason) && !summary.buyerWithdrew
   const releasing = mayHold ? release : true
+  // The snapshot can change while the dialog is open. An unticked release must not silently become a close.
+  const releaseChoiceStale = !release && releaseChoiceMayHold !== null && releaseChoiceMayHold !== mayHold
   const kind = releasing ? (reason === 'lapsed' ? 'lapsed' : 'cancelled') : 'buyer_withdrew'
   const label = REASONS.find((r) => r.id === reason)?.label ?? ''
   const missing = reason === 'other' && !other.trim()
@@ -79,6 +82,7 @@ export function CloseCaseDialog({
     setOther('')
     setNote('')
     setRelease(true)
+    setReleaseChoiceMayHold(null)
   }
 
   const confirm = async () => {
@@ -161,7 +165,10 @@ export function CloseCaseDialog({
               id="close-case-release"
               checked={releasing}
               disabled={!mayHold}
-              onCheckedChange={(next) => setRelease(next === true)}
+              onCheckedChange={(next) => {
+                setRelease(next === true)
+                if (next !== true) setReleaseChoiceMayHold(mayHold)
+              }}
             />
             <Label htmlFor="close-case-release">Release Unit {booking.unit} Back To Sale</Label>
           </div>
@@ -172,7 +179,12 @@ export function CloseCaseDialog({
                 : 'This reason closes the booking for good, so the unit is released.'}
             </p>
           )}
-          {mayHold && !release && (
+          {releaseChoiceStale && (
+            <p className="text-[13px] text-v2-text-muted">
+              The Release Unit choice changed, so review the close reason again.
+            </p>
+          )}
+          {mayHold && !release && !summary.spaSigned && (
             <p className="text-[13px] text-v2-text-muted">
               The case stays open and Waiting On moves to a decision to release the unit.
             </p>
@@ -190,7 +202,12 @@ export function CloseCaseDialog({
               Keep Booking
             </Button>
           </DialogClose>
-          <Button type="button" variant="destructive" disabled={missing || busy} onClick={() => void confirm()}>
+          <Button
+            type="button"
+            variant="destructive"
+            disabled={missing || busy || releaseChoiceStale}
+            onClick={() => void confirm()}
+          >
             {busy ? 'Recording…' : releasing ? 'Close Case' : 'Record Withdrawal'}
           </Button>
         </DialogFooter>
