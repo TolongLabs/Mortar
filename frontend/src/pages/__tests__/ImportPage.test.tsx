@@ -62,8 +62,7 @@ function drop(content: string, name = 'september.csv') {
 }
 
 function openUploadTab() {
-  fireEvent.mouseDown(screen.getByRole('tab', { name: 'Upload A Sheet' }), { button: 0 })
-  fireEvent.click(screen.getByRole('tab', { name: 'Upload A Sheet' }))
+  fireEvent.click(screen.getByRole('button', { name: /Import A Sheet/ }))
 }
 
 describe('ImportPage', () => {
@@ -86,7 +85,7 @@ describe('ImportPage', () => {
     openUploadTab()
     expect(document.querySelector('[data-tour="import-header"]')).toBeTruthy()
     expect(screen.queryByText('Upload A Spreadsheet, Or Demo Entry One By One.')).toBeNull()
-    const hero = within(screen.getByRole('region', { name: 'Add Bookings' }))
+    const hero = within(document.querySelector('[data-tour="import-header"]') as HTMLElement)
     expect(hero.getByText('Bring existing bookings in from a sheet, or type them in.')).toBeTruthy()
     expect(hero.queryByRole('button')).toBeNull()
     const zone = screen.getByRole('region', { name: 'Drop The Booking Sheet' })
@@ -176,28 +175,27 @@ describe('ImportPage', () => {
   it('opens on the sheet upload with a Demo Entry tab', async () => {
     renderImport()
     await screen.findByRole('heading', { name: 'Add Bookings' })
-    expect(screen.getByRole('tab', { name: 'Upload A Sheet' }).getAttribute('aria-selected')).toBe('true')
-    expect(screen.getByRole('tab', { name: 'Demo Entry' }).getAttribute('aria-selected')).toBe('false')
-    expect(screen.queryByRole('tab', { name: 'Type Them In' })).toBeNull()
+    expect(screen.getByRole('button', { name: /Import A Sheet/ }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('button', { name: /Type One Booking/ }).getAttribute('aria-pressed')).toBe('false')
+    expect(screen.queryByRole('button', { name: /Type Them In/ })).toBeNull()
     expect(await screen.findByRole('heading', { name: 'What The Sheet Needs' })).toBeTruthy()
   })
 
   it('shows the type form and booking settings after the inventory loads', async () => {
     renderImport()
     await screen.findByRole('heading', { name: 'Add Bookings' })
-    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Demo Entry' }), { button: 0 })
-    fireEvent.click(screen.getByRole('tab', { name: 'Demo Entry' }))
+    fireEvent.click(screen.getByRole('button', { name: /Type One Booking/ }))
     expect(await screen.findByText(/Enter Buyer Names And Choose Available Units/)).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Booking Settings' })).toBeTruthy()
   }, 10_000)
 
   it('opens New Booking on the typing tab and can switch back to upload', async () => {
     renderImport('/import?tab=type')
-    expect(screen.getByRole('tab', { name: 'Demo Entry' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByRole('button', { name: /Type One Booking/ }).getAttribute('aria-pressed')).toBe('true')
     expect(screen.queryByRole('button', { name: 'Choose A File' })).toBeNull()
     expect(await screen.findByText(/Enter Buyer Names And Choose Available Units/)).toBeTruthy()
     openUploadTab()
-    expect(screen.getByRole('tab', { name: 'Upload A Sheet' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByRole('button', { name: /Import A Sheet/ }).getAttribute('aria-pressed')).toBe('true')
     expect(screen.getByRole('button', { name: 'Choose A File' })).toBeTruthy()
   })
 

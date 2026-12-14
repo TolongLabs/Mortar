@@ -31,14 +31,14 @@ import { cn } from '@/lib/utils'
 import { DirectTableImport } from '@/components/import/DirectTableImport'
 import { DropZone } from '@/components/import/DropZone'
 import { ImportedCard } from '@/components/import/ImportedCard'
+import { IntakeChoices, type IntakeMode } from '@/components/import/IntakeChoices'
+import { IntakeStrip } from '@/components/import/IntakeStrip'
 import { SheetReview } from '@/components/import/SheetReview'
 import { SheetReadError, readSheetFile } from '@/components/import/readSheetFile'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { notify } from '@/components/ui/toastConfig'
 import { CARD, StatusPill, WidgetCard } from '@/components/v2/Card'
-import { HeroCard } from '@/components/v2/HeroCard'
 
 /** The profiles a Manager may assign a booking to, the same ones the server accepts. */
 const SALES_PROFILES = DEMO_PROFILES.filter((p) => p.persona === 'sales-admin').map((p) => p.name)
@@ -61,9 +61,6 @@ export function mainProject(bookings: Booking[]): string {
 const OPTIONAL_COLUMNS = (Object.keys(SHEET_FIELD_LABELS) as SheetField[])
   .filter((field) => !REQUIRED_FIELDS.includes(field))
   .map((field) => SHEET_FIELD_LABELS[field])
-
-const TAB =
-  'h-8 rounded-full! px-4 py-0 text-[13px] text-v2-text-secondary after:hidden hover:text-v2-text focus-visible:ring-2 focus-visible:ring-v2-focus data-[state=active]:bg-v2-surface data-[state=active]:text-v2-text data-[state=active]:shadow-v2-card motion-reduce:transition-none'
 
 const IMPORT_CARD = cn(CARD, 'min-w-0 [&>*]:border-0 [&>*]:bg-transparent [&>*]:shadow-none')
 
@@ -93,9 +90,15 @@ function ImportAlert({ message, onRetry }: { message: string; onRetry?: () => vo
 export function ImportPage() {
   const { snapshot, error: loadError, refresh } = useSnapshot()
   const { persona, profile } = usePersona()
-  // The Add menu's New Booking opens on Demo Entry.
+  // The Add menu's New Booking opens on Type One Booking.
   const [searchParams, setSearchParams] = useSearchParams()
-  const tab = searchParams.get('tab') === 'type' ? 'type' : 'upload'
+  const tab: IntakeMode = searchParams.get('tab') === 'type' ? 'type' : 'upload'
+  const selectTab = (value: IntakeMode) => {
+    const next = new URLSearchParams(searchParams)
+    if (value === 'type') next.set('tab', 'type')
+    else next.delete('tab')
+    setSearchParams(next, { replace: true })
+  }
 
   const { settings, loading: settingsLoading, error: settingsError, refreshSettings } = useProjectSettings()
   const [inventory, setInventory] = useState<{ project: string; unit: string }[] | null>(null)
@@ -235,26 +238,23 @@ export function ImportPage() {
     ) : null
 
   return (
-    <div className="flex min-w-0 flex-col gap-8 p-2 font-v2-sans text-v2-text">
-      <div data-tour="import-header">
-        <HeroCard
-          image="intake"
-          numeral="00"
-          title="Add Bookings"
-          meta="Bring existing bookings in from a sheet, or type them in."
-        />
-      </div>
-
-      <Tabs
-        value={tab}
-        onValueChange={(value) => {
-          const next = new URLSearchParams(searchParams)
-          if (value === 'type') next.set('tab', 'type')
-          else next.delete('tab')
-          setSearchParams(next, { replace: true })
-        }}
-        className="gap-4 px-2 pb-10 lg:px-6"
+    <div className="flex min-w-0 flex-col gap-6 p-2 font-v2-sans text-v2-text">
+      <header
+        data-tour="import-header"
+        className="flex flex-wrap items-baseline justify-between gap-2 px-2 pt-2 lg:px-6"
       >
+        <div className="min-w-0">
+          <h1 className="text-[34px] font-normal leading-10 tracking-[-0.04em] text-v2-text">Add Bookings</h1>
+          <p className="mt-1 text-[13px] leading-[18px] text-v2-text-muted">
+            Bring existing bookings in from a sheet, or type them in.
+          </p>
+        </div>
+      </header>
+
+      <div className="flex flex-col gap-4 px-2 pb-10 lg:px-6">
+        <IntakeStrip />
+        <IntakeChoices mode={tab} onSelect={selectTab} />
+
         {inventoryError && (
           <ImportAlert
             message={inventoryError}
@@ -267,67 +267,53 @@ export function ImportPage() {
 
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,2.08fr)_minmax(0,1fr)] [&>*]:min-w-0">
           <div className="flex min-w-0 flex-col gap-4">
-            <TabsList
-              aria-label="Add Bookings"
-              className="max-w-full rounded-full border border-v2-hairline bg-v2-surface-muted p-0.5"
-            >
-              <TabsTrigger value="upload" className={TAB}>
-                Upload A Sheet
-              </TabsTrigger>
-              <TabsTrigger value="type" className={TAB}>
-                Demo Entry
-              </TabsTrigger>
-            </TabsList>
-
-            <TabsContent value="upload" forceMount hidden={tab !== 'upload'} className="space-y-3">
-              <DropZone key={zoneKey} onFile={(next) => void onFile(next)} detail={detail} badge={badge}>
-                <Button asChild variant="ghost" size="sm" className="motion-reduce:transition-none">
-                  <a href="/booking-sheet-template.xlsx" download>
-                    <Download aria-hidden="true" className="size-4" />
-                    Download The Excel Template
-                  </a>
-                </Button>
-                <Button asChild variant="ghost" size="sm" className="motion-reduce:transition-none">
-                  <a href="/booking-sheet-template.csv" download>
-                    Or The CSV Version
-                  </a>
-                </Button>
-              </DropZone>
-              {readError && (
-                <p role="alert" className={cn(CARD, 'p-3 text-[13px] text-v2-danger-fg')}>
-                  {readError}
-                </p>
-              )}
-              {cells && !snapshot && loadError && (
-                <ImportAlert
-                  message="The sheet can be checked once the current bookings load."
-                  onRetry={() => void refresh()}
-                />
-              )}
-            </TabsContent>
-
-            <TabsContent value="type">
-              {inventory === null ? (
-                !inventoryError && (
-                  <div role="status" className={cn(CARD, 'p-6')}>
-                    <span className="sr-only">Checking Available Units…</span>
-                    <Skeleton className="h-24 bg-v2-hover motion-reduce:animate-none" />
-                  </div>
-                )
-              ) : (
-                <div className={IMPORT_CARD}>
-                  <DirectTableImport
-                    persona={persona}
-                    referenceDate={snapshot?.meta.referenceDate ?? ''}
-                    held={held}
-                    onImported={(res) => {
-                      setImported(res)
-                      void refresh()
-                    }}
+            {tab === 'upload' ? (
+              <div className="space-y-3">
+                <DropZone key={zoneKey} onFile={(next) => void onFile(next)} detail={detail} badge={badge}>
+                  <Button asChild variant="ghost" size="sm" className="motion-reduce:transition-none">
+                    <a href="/booking-sheet-template.xlsx" download>
+                      <Download aria-hidden="true" className="size-4" />
+                      Download The Excel Template
+                    </a>
+                  </Button>
+                  <Button asChild variant="ghost" size="sm" className="motion-reduce:transition-none">
+                    <a href="/booking-sheet-template.csv" download>
+                      Or The CSV Version
+                    </a>
+                  </Button>
+                </DropZone>
+                {readError && (
+                  <p role="alert" className={cn(CARD, 'p-3 text-[13px] text-v2-danger-fg')}>
+                    {readError}
+                  </p>
+                )}
+                {cells && !snapshot && loadError && (
+                  <ImportAlert
+                    message="The sheet can be checked once the current bookings load."
+                    onRetry={() => void refresh()}
                   />
+                )}
+              </div>
+            ) : inventory === null ? (
+              !inventoryError && (
+                <div role="status" className={cn(CARD, 'p-6')}>
+                  <span className="sr-only">Checking Available Units…</span>
+                  <Skeleton className="h-24 bg-v2-hover motion-reduce:animate-none" />
                 </div>
-              )}
-            </TabsContent>
+              )
+            ) : (
+              <div className={IMPORT_CARD}>
+                <DirectTableImport
+                  persona={persona}
+                  referenceDate={snapshot?.meta.referenceDate ?? ''}
+                  held={held}
+                  onImported={(res) => {
+                    setImported(res)
+                    void refresh()
+                  }}
+                />
+              </div>
+            )}
           </div>
 
           <WidgetCard title="What The Sheet Needs" className="gap-3 p-5">
@@ -388,7 +374,7 @@ export function ImportPage() {
             }}
           />
         )}
-      </Tabs>
+      </div>
     </div>
   )
 }

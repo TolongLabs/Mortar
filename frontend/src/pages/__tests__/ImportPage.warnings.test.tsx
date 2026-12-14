@@ -52,8 +52,7 @@ function renderImport() {
   )
 }
 function drop(content: string) {
-  fireEvent.mouseDown(screen.getByRole('tab', { name: 'Upload A Sheet' }), { button: 0 })
-  fireEvent.click(screen.getByRole('tab', { name: 'Upload A Sheet' }))
+  fireEvent.click(screen.getByRole('button', { name: /Import A Sheet/ }))
   const input = document.querySelector('input[type="file"]') as HTMLInputElement
   fireEvent.change(input, { target: { files: [new File([content], 'september.csv', { type: 'text/csv' })] } })
 }
