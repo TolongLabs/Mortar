@@ -40,14 +40,16 @@ const location = () => screen.getByTestId('location').textContent
 afterEach(() => window.localStorage.clear())
 
 describe('AddMenu', () => {
-  it('offers a Sales Admin all four ways in', () => {
+  it('offers a Sales Admin Paste A Message, New Booking and Import A Sheet, without Upload Document', () => {
     const menu = renderMenu('sales-admin')
-    expect(labels(menu)).toEqual(['Paste A Message', 'Upload Document', 'New Booking', 'Import A Sheet'])
+    expect(labels(menu)).toEqual(['Paste A Message', 'New Booking', 'Import A Sheet'])
+    expect(within(menu).queryByRole('menuitem', { name: 'Upload Document' })).toBeNull()
   })
 
   it('leaves out the entries a Loan Admin may not use, rather than disabling them', () => {
     const menu = renderMenu('loan-admin')
-    expect(labels(menu)).toEqual(['Paste A Message', 'Upload Document'])
+    expect(labels(menu)).toEqual(['Paste A Message'])
+    expect(within(menu).queryByRole('menuitem', { name: 'Upload Document' })).toBeNull()
     expect(within(menu).queryByRole('menuitem', { name: 'Import A Sheet' })).toBeNull()
   })
 
@@ -59,11 +61,6 @@ describe('AddMenu', () => {
   it('opens the sheet upload for Import A Sheet', () => {
     fireEvent.click(within(renderMenu('manager')).getByRole('menuitem', { name: 'Import A Sheet' }))
     expect(location()).toBe('/import')
-  })
-
-  it('opens the Upload Document page', () => {
-    fireEvent.click(within(renderMenu('sales-admin')).getByRole('menuitem', { name: 'Upload Document' }))
-    expect(location()).toBe('/documents/upload')
   })
 
   it("with a booking in context, opens that booking's message form", () => {

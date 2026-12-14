@@ -5,10 +5,16 @@
  * then) and demo data callbacks so the admin routes stay testable. Returns
  * `null` for non-API paths so the caller can fall through to static files.
  */
+import { createIntake, type MessageInput } from './intake'
 import { SQL } from 'bun'
 import type { ConnectionKind, ConnectionRow, ConnectionStore } from '../db/connections'
 import {
+  PASS_DESKS,
+  PASS_NOTE_MAX,
+  PERSONA_DESK,
+  type PassDesk,
   REFERENCE_DATE,
+  passNote,
   checkBookingDraft,
   proposalFromExtraction,
   searchPlaybooks,
@@ -55,8 +61,6 @@ import type {
   JevService,
   LoanApplication,
   Message,
-  NextAction,
-  OwnerRole,
   SenderRole,
   SimulationMeta,
   Snapshot,
@@ -78,7 +82,10 @@ import { isoDateTime, withMaskedContact } from '../db/mappers'
 import { DemoUnitConflictError } from '../db/reset'
 import { cacheBodies } from '../db/snapshot-cache'
 import { createAssistant } from './assistant/index'
-import { TOOL_DECLARATIONS } from './assistant/tools'
+import { createActions } from './assistant/actions'
+import { isPendingProposal, NEXT_ACTIONS, OWNER_ROLES, TOOL_DECLARATIONS } from './assistant/tools'
+import { publicRoutes } from './oauth/public'
+import { sessionRoutes as oauthSessions } from './oauth/session'
 import { createMcpRoute, digestMcpToken, type McpOptions } from './mcp'
 import { modelTarget, type AiSettings } from './assistant/model'
 import { createSlackRoute, testSlack, type SlackFetch, type SlackOptions } from './slack'
@@ -106,6 +113,7 @@ import {
 } from './util'
 
 export interface AppOptions {
+  emailIntakeKey?: string
   db: Database
   jev: JevService
   addDemoData?: () => Promise<SimulationMeta>
@@ -142,6 +150,7 @@ export interface AppOptions {
    * This takes precedence over the key and profile saved in Settings.
    */
   mcp?: McpOptions | null
+  issuer?: string | null
   /**
    * `MORTAR_MCP_TOKEN` is set. The environment then owns the agent door even
    * when `mcp` is null (no profile on a host with demo actions off): it stays
@@ -207,7 +216,8 @@ const EVENT_KINDS: readonly EventKind[] = [
   'loan_agreement_signed',
   'disbursed',
   'spa_appointment_set',
-  'spa_signed'
+  'spa_signed',
+  'passed_to'
 ]
 const DOCUMENT_KINDS: readonly DocumentKind[] = [
   'payslip',
@@ -216,18 +226,6 @@ const DOCUMENT_KINDS: readonly DocumentKind[] = [
   'ic_copy',
   'employment_letter',
   'tax_form'
-]
-const OWNER_ROLES: readonly OwnerRole[] = ['sales', 'sales_admin', 'loan_admin', 'legal']
-const NEXT_ACTIONS: readonly NextAction[] = [
-  'request_document',
-  'chase_banker',
-  'submit_another_bank',
-  'review_financing',
-  'call_buyer',
-  'schedule_spa',
-  'escalate_legal',
-  'review_release',
-  'wait'
 ]
 const TASK_STATUSES: readonly Task['status'][] = ['open', 'done', 'cancelled']
 const REVIEW_DECISIONS = { confirm: 'confirmed', dispute: 'disputed', dismiss: 'superseded' } as const
@@ -315,14 +313,6 @@ function cookieValue(req: Request, name: string): string {
   } catch {
     return ''
   }
-}
-
-/** A Jev proposal still waiting for staff: the only kind of event a review may change. */
-function isPendingProposal(event: CaseEvent): boolean {
-  return (
-    (event.source === 'jev' || event.source === 'document') &&
-    (event.status === 'provisional' || event.status === 'disputed')
-  )
 }
 
 /** Why confirming the pending proposal `event` would break the case rules, or `null` when it may be confirmed. */
@@ -484,10 +474,9 @@ function createConnections(options: AppOptions, now: () => Date) {
   const resolveSlack = async (): Promise<SlackOptions | null> => {
     if (slackFromEnv) return options.slack ?? null
     const row = await stored('slack')
-    const profile = row?.profileId ? profileFor(row.profileId) : null
-    if (!row || !profile) return null
+    if (!row) return null
     const { signingSecret, botToken } = JSON.parse(row.secret)
-    return { signingSecret, botToken, profile }
+    return { signingSecret, botToken }
   }
 
   function slackStatus(row: ConnectionRow | null, req: Request) {
@@ -496,7 +485,7 @@ function createConnections(options: AppOptions, now: () => Date) {
     return {
       status: options.slack || row ? 'on' : 'off',
       source: slackFromEnv ? 'env' : row ? 'settings' : null,
-      profileId: options.slack?.profile.id ?? row?.profileId ?? null,
+      profileId: null,
       tokenHint: row ? `...${row.hint}` : null,
       updatedAt: row?.updatedAt ?? null,
       requestUrl: `${scheme}//${url.host}/api/slack/events`
@@ -515,8 +504,15 @@ function createConnections(options: AppOptions, now: () => Date) {
     }
   }
 
-  function mcpStatus(row: ConnectionRow | null) {
+  const issuer = options.issuer || null
+  const enabled = async () => Boolean(issuer && (await options.db.oauth?.enabled()))
+  async function mcpStatus(row: ConnectionRow | null) {
     return {
+      signIn: {
+        status: (await enabled()) ? 'on' : 'off',
+        available: Boolean(issuer),
+        url: issuer ? issuer + '/api/mcp' : null
+      },
       status: envMcp || row ? 'on' : 'off',
       source: mcpFromEnv ? 'env' : row ? 'settings' : null,
       profileId: envMcp?.profile.id ?? row?.profileId ?? null,
@@ -567,21 +563,39 @@ function createConnections(options: AppOptions, now: () => Date) {
       await db.clear(kind, profile.id)
       changed(kind, 'turned_off', profile.id)
       if (kind === 'slack') return json(slackStatus(null, req))
-      return json(kind === 'channel' ? channelStatus(null) : mcpStatus(null))
+      return json(kind === 'channel' ? channelStatus(null) : await mcpStatus(null))
     })
   }
 
+  const switchSignIn = manager(async ({ req, profile }) => {
+    const on = req.method === 'POST'
+    // A form on another origin can send the cookie, never this header.
+    if (issuer && req.headers.get('origin') !== issuer) return error(403, 'origin not allowed')
+    if (on && !issuer) return error(409, 'MORTAR_PUBLIC_URL is not set')
+    if (!options.db.oauth) return error(503, 'connection settings are not available')
+    await options.db.oauth.switch(on, profile.id)
+    return json(await mcpStatus(mcpFromEnv ? null : await stored('mcp')))
+  })
   const routes: [string, string, Handler][] = [
+    ...oauthSessions(options.db.oauth, issuer),
+    ['POST', '/api/connections/mcp/sign-in', switchSignIn],
+    ['DELETE', '/api/connections/mcp/sign-in', switchSignIn],
     [
       'GET',
       '/api/connections',
-      async ({ req }) => {
+      async ({ req, profile }) => {
         const [channel, mcp, slack] = await Promise.all([
           envWebhook ? null : stored('channel'),
           mcpFromEnv ? null : stored('mcp'),
           slackFromEnv ? null : stored('slack')
         ])
-        return json({ channel: channelStatus(channel), mcp: mcpStatus(mcp), slack: slackStatus(slack, req) })
+        const links = profile.persona === 'manager' ? await options.db.slackLinks?.list() : undefined
+        return json({
+          links,
+          channel: channelStatus(channel),
+          mcp: await mcpStatus(mcp),
+          slack: slackStatus(slack, req)
+        })
       }
     ],
     [
@@ -637,7 +651,7 @@ function createConnections(options: AppOptions, now: () => Date) {
           updatedBy: profile.id
         })
         changed('mcp', action, profile.id)
-        return json({ key, mcp: mcpStatus(row) })
+        return json({ key, mcp: await mcpStatus(row) })
       })
     ],
     ['DELETE', '/api/connections/mcp', clear('mcp')],
@@ -651,18 +665,32 @@ function createConnections(options: AppOptions, now: () => Date) {
     ],
     [
       'PUT',
+      '/api/connections/slack/links',
+      manager(async ({ req }) => {
+        const links = options.db.slackLinks
+        if (!links) return error(503, 'Slack links are unavailable.')
+        const { memberId, profileId } = (await body(req)) ?? {}
+        if (!isString(memberId) || !/^U[A-Z0-9]{1,31}$/.test(memberId))
+          return error(400, 'Enter a Slack member ID starting with U.')
+        if (profileId !== null && (!isString(profileId) || !profileFor(profileId)))
+          return error(400, 'Select a profile.')
+        await links.set(memberId, profileId)
+        return json(await links.list())
+      })
+    ],
+    [
+      'PUT',
       '/api/connections/slack',
       change('slack', async ({ req, profile }, db) => {
-        const { botToken, signingSecret, profileId } = (await body(req)) ?? {}
+        const { botToken, signingSecret } = (await body(req)) ?? {}
         if (!isString(botToken) || !/^xoxb-[A-Za-z0-9-]{10,200}$/.test(botToken))
           return error(400, 'Paste the bot token that starts with xoxb-')
         if (!isString(signingSecret) || !/^[a-f0-9]{32}$/.test(signingSecret))
           return error(400, 'Paste the signing secret from Basic Information')
-        if (!isString(profileId) || !profileFor(profileId)) return error(400, 'Pick a profile')
         const { row, action } = await db.put('slack', {
           secret: JSON.stringify({ signingSecret, botToken }),
           hint: botToken.slice(-4),
-          profileId,
+          profileId: null,
           updatedBy: profile.id
         })
         changed('slack', action, profile.id)
@@ -690,7 +718,7 @@ function createConnections(options: AppOptions, now: () => Date) {
       return response
     }
   ])
-  return { routes: noStore, webhook, resolveMcp, resolveSlack, postChannel }
+  return { enabled, routes: noStore, webhook, resolveMcp, resolveSlack, postChannel }
 }
 
 export function createApp(options: AppOptions): App {
@@ -713,15 +741,25 @@ export function createApp(options: AppOptions): App {
     response.headers.set('retry-after', String(seconds))
     return response
   }
+  const actions = createActions(db, now, async (method, pattern, id, data, profile) => {
+    const route = routes.find(([verb, path]) => verb === method && path === pattern)
+    if (!route) return error(404, 'Unknown action')
+    const url = new URL(pattern.replace(':id', encodeURIComponent(id)), 'http://localhost')
+    const req = new Request(url.href, { method, body: JSON.stringify(data) })
+    return route[2]({ req, url, params: { id }, profile })
+  })
   const assistant = options.assistant
-    ? createAssistant({ db, ...options.assistant })
+    ? createAssistant({ db, actions, ...options.assistant })
     : createAssistant({ db, apiKey: null })
-  const mcp = createMcpRoute(db, connections.resolveMcp)
+  const oauth = publicRoutes(db.oauth, options.issuer || null, now)
+  const mcp = createMcpRoute(db, connections.resolveMcp, options.issuer)
   const slack = createSlackRoute(
     connections.resolveSlack,
     options.slackAnswerAs ?? assistant.answerAs,
     now,
-    options.slackFetch
+    options.slackFetch,
+    db.slackLinks,
+    actions
   )
   const aiTarget = modelTarget(options.assistant)
   const snapshotBodies = cacheBodies<Snapshot>()
@@ -818,8 +856,59 @@ export function createApp(options: AppOptions): App {
     return proposal && { ...proposal, id: newId('EV'), recordedAt: simNow(REFERENCE_DATE) }
   }
 
+  async function recordMessage(booking: Booking, b: MessageInput, deliveryId?: string) {
+    // When the message was sent, not when it was pasted in: Jev reads reply
+    // speed from the gaps between messages. Stored in +08:00 like the rest.
+    const now = simNow(REFERENCE_DATE)
+    let sentAt = now
+    if (b.sentAt != null) {
+      const sent = Date.parse(b.sentAt)
+      const ahead = msAheadOf(sent, now)
+      if (ahead > CLOCK_SKEW_MS) return error(400, `sentAt cannot be in the future (now is ${now})`)
+      if (sent < Date.parse(`${booking.bookingDate}T00:00:00+08:00`)) {
+        return error(400, `sentAt cannot be before the booking date (${booking.bookingDate})`)
+      }
+      sentAt = ahead > 0 ? now : isoDateTime(new Date(sent))
+    }
+    const summary = await summaryFor(booking.id)
+    if (!summary) return error(500, `no case summary for ${booking.id}`)
+    const message: Message = {
+      id: newId('MSG'),
+      bookingId: booking.id,
+      senderRole: b.senderRole,
+      senderName: b.senderName.trim(),
+      language: detectLanguage(b.body),
+      sentAt,
+      body: b.body.trim(),
+      channel: deliveryId ? 'email' : 'manual',
+      origin: 'live'
+    }
+    if ((await db.insertMessage(message, deliveryId)) === false) {
+      return deliveryId?.startsWith('held:')
+        ? error(409, 'This email is no longer held. Refresh the list.')
+        : json({ ok: true })
+    }
+    const propose = async () => {
+      const extraction = await jev.extract({ message, summary })
+      const event = proposalEvent(extraction, message, summary)
+      if (event) {
+        if (deliveryId) await db.replaceProposal(message.id, event, 'if-empty')
+        else await db.insertEvent(event)
+      }
+      return { message, extraction, event }
+    }
+    if (!deliveryId) return json(await propose())
+    setTimeout(() => {
+      void propose().catch(() => console.error('email intake: proposal failed'))
+    }, 0)
+    return json({ ok: true })
+  }
+
+  const intake = createIntake(db, now, SENDER_ROLES, MAX_NAME, MAX_MESSAGE_BODY, recordMessage, options.emailIntakeKey)
   const routes: [string, string, Handler][] = [
     ...connections.routes,
+    ...intake.routes,
+    ['GET', '/api/snapshot/version', async () => json({ version: db.snapshotVersion?.() })],
     ...documentRoutes({
       db,
       now,
@@ -828,7 +917,8 @@ export function createApp(options: AppOptions): App {
       pipeline: createDocumentPipeline({ db, assistant: options.assistant, occurredAtFor }),
       canUndo: coreCanUndo,
       rules: {
-        eventKinds: EVENT_KINDS,
+        // A pass is recorded only through POST /api/events, which names its desk; a document link has no desk to give.
+        eventKinds: EVENT_KINDS.filter((kind) => kind !== 'passed_to'),
         documentKinds: DOCUMENT_KINDS,
         needsApplication: NEEDS_APPLICATION,
         maxName: MAX_NAME,
@@ -837,6 +927,8 @@ export function createApp(options: AppOptions): App {
         occurredAtFor
       }
     }),
+    ['POST', '/api/assistant/actions/:id/approve', ({ params, profile }) => actions.approve(params.id, profile)],
+    ['POST', '/api/assistant/actions/:id/cancel', ({ params, profile }) => actions.cancel(params.id, profile)],
     ['POST', '/api/assistant', (ctx) => assistant(ctx)],
     [
       'POST',
@@ -855,10 +947,12 @@ export function createApp(options: AppOptions): App {
         } catch {
           dbOk = false
         }
-        const [channel, agent, slackConfig] = await Promise.allSettled([
+        const [channel, agent, slackConfig, email, signIn] = await Promise.allSettled([
           connections.webhook(),
           connections.resolveMcp(),
-          connections.resolveSlack()
+          connections.resolveSlack(),
+          intake.enabled(),
+          connections.enabled()
         ])
         return json({
           ok: dbOk,
@@ -869,7 +963,9 @@ export function createApp(options: AppOptions): App {
           assistant: Boolean(aiTarget),
           aiProvider: aiTarget ? { name: aiTarget.provider, model: aiTarget.model } : null,
           channelSummary: channel.status === 'fulfilled' && Boolean(channel.value),
+          mcpSignIn: signIn.status === 'fulfilled' && signIn.value,
           mcp: agent.status === 'fulfilled' && Boolean(agent.value),
+          emailIntake: email.status === 'fulfilled' && email.value,
           slackAssistant: slackConfig.status === 'fulfilled' && Boolean(slackConfig.value),
           jevAnswers,
           jevLastError: options.jevLastError?.() ?? null,
@@ -935,37 +1031,12 @@ export function createApp(options: AppOptions): App {
         const booking = await db.getBooking(b.bookingId)
         if (!booking) return error(404, `booking ${b.bookingId} not found`)
         if (!(await canAccess(booking, profile))) return error(404, `booking ${b.bookingId} not found`)
-        // When the message was sent, not when it was pasted in: Jev reads reply
-        // speed from the gaps between messages. Stored in +08:00 like the rest.
-        const now = simNow(REFERENCE_DATE)
-        let sentAt = now
-        if (b.sentAt != null) {
-          const sent = Date.parse(b.sentAt as string)
-          const ahead = msAheadOf(sent, now)
-          if (ahead > CLOCK_SKEW_MS) return error(400, `sentAt cannot be in the future (now is ${now})`)
-          if (sent < Date.parse(`${booking.bookingDate}T00:00:00+08:00`)) {
-            return error(400, `sentAt cannot be before the booking date (${booking.bookingDate})`)
-          }
-          sentAt = ahead > 0 ? now : isoDateTime(new Date(sent))
-        }
-        const summary = await summaryFor(booking.id)
-        if (!summary) return error(500, `no case summary for ${booking.id}`)
-        const message: Message = {
-          id: newId('MSG'),
-          bookingId: booking.id,
+        return recordMessage(booking, {
           senderRole: b.senderRole,
-          senderName: b.senderName.trim(),
-          language: detectLanguage(b.body),
-          sentAt,
-          body: b.body.trim(),
-          origin: 'live'
-        }
-        await db.insertMessage(message)
-        const extraction = await jev.extract({ message, summary })
-        // A message on a closed booking is still kept; it just proposes nothing.
-        const event = proposalEvent(extraction, message, summary)
-        if (event) await db.insertEvent(event)
-        return json({ message, extraction, event })
+          senderName: b.senderName,
+          body: b.body,
+          sentAt: b.sentAt as string | undefined
+        })
       }
     ],
     [
@@ -1004,6 +1075,16 @@ export function createApp(options: AppOptions): App {
           const noteTooLong = tooLong('note', b.note, MAX_NAME)
           if (noteTooLong) return noteTooLong
         }
+        // A pass names the desk it goes to and says why; the server writes the note's wording.
+        let passNoteText: string | null = null
+        if (b.kind === 'passed_to') {
+          if (!isOneOf(b.targetDesk, PASS_DESKS))
+            return error(400, `targetDesk must be one of: ${PASS_DESKS.join(', ')}`)
+          const reason = typeof b.note === 'string' ? b.note.trim() : ''
+          if (!reason) return error(400, 'Say why you are passing this case on.')
+          if (reason.length > PASS_NOTE_MAX) return error(400, `The note must be ${PASS_NOTE_MAX} characters or fewer.`)
+          passNoteText = passNote(profile.persona, b.targetDesk, reason)
+        }
         if (b.applicationId != null && !isString(b.applicationId))
           return error(400, 'applicationId must be a non-empty string')
         if (b.applicationId == null && NEEDS_APPLICATION.has(b.kind))
@@ -1024,13 +1105,23 @@ export function createApp(options: AppOptions): App {
           if (!application || application.bookingId !== booking.id)
             return error(400, `applicationId ${applicationId} is not a loan application on ${booking.id}`)
         }
-        const occurredOn = (b.occurredOn as IsoDate | undefined) ?? null
+        // A pass is stamped by the server: a back-dated one would sort before a later stage event and be void.
+        const occurredOn = b.kind === 'passed_to' ? null : ((b.occurredOn as IsoDate | undefined) ?? null)
         const problem = occurredOn === null ? null : occurredOnProblem(occurredOn, booking)
         if (problem) return error(400, problem)
         const summary = await summaryFor(booking.id)
         if (!summary) return error(500, `no case summary for ${booking.id}`)
         const refused = caseRuleProblem(summary, b.kind, applicationId)
         if (refused) return error(409, refused)
+        if (b.kind === 'passed_to') {
+          if (summary.stage === 'disbursed') return error(409, 'This booking is disbursed, so it cannot be passed on.')
+          if (summary.spaSigned) return error(409, 'This booking is SPA signed, so it cannot be passed on.')
+          const holder = currentCaseAssignee(booking, summary)
+          if (holder && PERSONA_DESK[holder.persona] === b.targetDesk)
+            return error(400, 'This case is already on that desk.')
+          const receiver = currentCaseAssignee(booking, { ...summary, passedTo: b.targetDesk as PassDesk })
+          if (!receiver) return error(409, 'No one on that desk covers this booking, so it cannot be passed there.')
+        }
         if (b.kind === 'loan_agreement_signed' || b.kind === 'disbursed') {
           const noSpa = signedSpaProblem(b.kind, booking.id, (await db.caseData()).events)
           if (noSpa) return error(400, noSpa)
@@ -1051,7 +1142,8 @@ export function createApp(options: AppOptions): App {
           source: 'staff',
           messageId: null,
           document: (b.document as DocumentKind | undefined) ?? null,
-          note: (b.note as string | undefined) ?? null
+          note: passNoteText ?? (b.note as string | undefined) ?? null,
+          ...(passNoteText ? { targetDesk: b.targetDesk as PassDesk } : {})
         }
         await db.insertEvent(event)
         return json(event)
@@ -1689,9 +1781,18 @@ export function createApp(options: AppOptions): App {
   return {
     async fetch(req) {
       const url = new URL(req.url)
+      if (url.pathname.startsWith('/oauth/') || url.pathname.startsWith('/.well-known/')) {
+        const response = await oauth(req, url).catch((e) => {
+          console.error('oauth: request failed', e instanceof SQL.PostgresError ? e.code : '')
+          return error(500, 'internal error')
+        })
+        response.headers.set('cache-control', 'no-store')
+        return response
+      }
       if (!url.pathname.startsWith('/api/')) return null
       // The agent door has a token and no cookie, so it is answered before the
       // session check, and only here: no other route accepts the token.
+      if (req.method === 'POST' && url.pathname === '/api/intake/email') return intake.receive(req)
       if (url.pathname === '/api/mcp') {
         try {
           return await mcp(req)
@@ -1700,7 +1801,10 @@ export function createApp(options: AppOptions): App {
           return error(500, 'internal error')
         }
       }
-      if (req.method === 'POST' && url.pathname === '/api/slack/events') {
+      if (
+        req.method === 'POST' &&
+        (url.pathname === '/api/slack/events' || url.pathname === '/api/slack/interactions')
+      ) {
         try {
           return await slack(req)
         } catch {
@@ -1717,10 +1821,16 @@ export function createApp(options: AppOptions): App {
         if (health) return health[2]({ req, url, params: {}, profile: profileFor('manager')! })
       }
       const profile = await sessionProfile(req)
-      if (!profile) return error(401, 'select a demo profile to continue')
+      const sessionError = (status: number, message: string) => {
+        const response = error(status, message)
+        if (url.pathname.startsWith('/api/oauth/') || url.pathname.startsWith('/api/connections'))
+          response.headers.set('cache-control', 'no-store')
+        return response
+      }
+      if (!profile) return sessionError(401, 'select a demo profile to continue')
       const selectedProfile = req.headers.get('x-mortar-profile')
       if (selectedProfile && selectedProfile !== profile.id)
-        return error(409, 'profile changed in another tab; select your profile again')
+        return sessionError(409, 'profile changed in another tab; select your profile again')
       for (const [method, pattern, handler] of routes) {
         if (method !== req.method) continue
         const params = match(url.pathname, pattern)
@@ -1728,8 +1838,9 @@ export function createApp(options: AppOptions): App {
         try {
           if (pattern === '/api/snapshot') {
             // A burst of page loads for one profile scopes and serializes one snapshot once.
+            const version = db.snapshotVersion?.()
             const body = await snapshotBodies(db.snapshot(), profile.id, (snapshot) =>
-              JSON.stringify(scopeSnapshot(snapshot, profile))
+              JSON.stringify({ ...scopeSnapshot(snapshot, profile), version })
             )
             return new Response(body, { headers: { 'content-type': 'application/json;charset=utf-8' } })
           }
@@ -1741,7 +1852,7 @@ export function createApp(options: AppOptions): App {
           return await handler({ req, url, params, profile })
         } catch (e) {
           // Connection writes may carry credentials in database error details.
-          if (pattern.startsWith('/api/connections'))
+          if (pattern.startsWith('/api/connections') || pattern.startsWith('/api/oauth'))
             console.error('connections: request failed', e instanceof SQL.PostgresError ? e.code : '')
           else console.error(e)
           if (e instanceof SQL.PostgresError) {

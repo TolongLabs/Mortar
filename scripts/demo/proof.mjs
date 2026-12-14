@@ -2,9 +2,9 @@
 // verifyCleanSeed guards the recording: the walk mutates BK-9001, so capture
 // must start from the canonical reset or the footage shows a dirtied case.
 
-const SEEDED_MESSAGES = 27
+const SEEDED_MESSAGES = 26
 const BK = 'BK-9001'
-const BK_MESSAGES = ['MSG-9001-1', 'MSG-9001-2', 'MSG-9001-3', 'MSG-9001-4']
+const BK_MESSAGES = ['MSG-9001-1', 'MSG-9001-2', 'MSG-9001-3']
 import { openDemoSession } from './session.mjs'
 
 /** Reads /api/snapshot and reports whether it is the untouched seed. */
@@ -43,8 +43,8 @@ export async function verifyCleanSeed(web, { fetchImpl = fetch } = {}) {
   const proposals = bkEvents.filter(
     (e) => e.kind === 'documents_requested' && e.document === 'payslip' && e.status === 'provisional'
   )
-  if (proposals.length !== 1) {
-    problems.push(`expected one provisional payslip proposal on ${BK}, found ${proposals.length}`)
+  if (proposals.length !== 0) {
+    problems.push(`expected no provisional payslip proposal on ${BK}, found ${proposals.length}`)
   }
   if (bkEvents.some((e) => e.kind === 'documents_received')) {
     problems.push(`${BK} already has a documents_received event`)

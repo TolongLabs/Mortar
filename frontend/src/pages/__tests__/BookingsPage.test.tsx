@@ -324,6 +324,7 @@ describe('BookingsPage', () => {
       'Age',
       'Stage',
       'Waiting On',
+      'Alarm',
       'Risk',
       'Value'
     ])

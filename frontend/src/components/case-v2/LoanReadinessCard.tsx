@@ -15,7 +15,7 @@ export function LoanReadinessCard({ booking }: { booking: Booking }) {
         {rows.map(([label, value]) => (
           <div key={label} className="flex justify-between gap-3">
             <dt className="text-v2-text-muted">{label}</dt>
-            <dd>{value ?? 'Not Recorded'}</dd>
+            <dd className="min-w-0 break-words text-right">{value ?? 'Not Recorded'}</dd>
           </div>
         ))}
       </dl>

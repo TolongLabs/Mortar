@@ -121,12 +121,22 @@ Who can open it: Manager only (`/team` in `frontend/src/App.tsx`; `/manager` red
 
 ## Settings
 
+A Manager can [set up email intake](/docs/operations/connections-runbook.md#set-up-email-intake) under Connections. Ask known senders to copy the inbound address and put one booking ID in the subject. On a visible case, look for **Email** in the timeline within about ten seconds. Review the suggested update before confirming it. If the reading fails, use the message's Ask Mortar AI button to retry.
+
+Under Manage Email Intake, choose **Refresh List** to see held and skipped emails. A Manager has 30 minutes to verify an unknown sender on a matched booking. Check the suggested name and role (banker by default). Choose **Add Sender And Record** to save the sender and send the message to the case and Jev. Choose **Discard** to remove the entry and body immediately.
+
+After 30 minutes, only metadata remains. Emails over 1 MB or without a booking match also keep only metadata. Paste the message into the correct case if needed. Metadata expires after seven days. Delete Demo Data leaves known senders in place. A database reset clears senders and intake history.
+
 Who can open it: every persona (`/settings`). Only a Manager profile can save or run demo data actions; the buttons are disabled for other personas (`frontend/src/components/settings/DemoDataCard.tsx`).
 
 1. In the `Demo Data` card, `Add Demo Data` loads the canonical synthetic dataset (148 bookings plus applications, events, messages, playbooks and precomputed answers) and `Delete Demo Data` removes it after the `Delete Demo Data?` confirmation. The card states `Only A Manager Can Add Or Delete Shared Demo Data`.
 2. In `Project Settings`, set the project name, blocks, unit range, numbering (`plain` or `skip-four`, where floors or units containing `4` become `3A`, `13A`, `23A` or `03A`), layouts and the default law firm, then save (`Project Settings Saved`). Only a Manager save persists (`PUT /api/settings` in `server/src/app.ts`).
 3. In `Layouts`, upload or replace a DXF floor plan per layout (`Upload DXF` or `Replace`); in the renovation card, name each package, set its price in RM and furniture set, or remove it.
 4. In `System Status`, read whether each engine is `Configured` or `Missing`: `Mortar AI Readings` (Jev) and `Ask Mortar AI` (the chat model, with its provider and model named under it) (`frontend/src/components/settings/HealthCard.tsx`).
+5. In `Connections`, a Manager can [set up the Slack Assistant](/docs/operations/connections-runbook.md#set-up-the-slack-assistant). Paste the Signing Secret and Bot Token, then choose `Save`. Anyone in the workspace can mention `@Mortar`, send a direct message or use `/mortar`. Mortar reads every booking, hides IC and phone numbers and changes nothing.
+6. In `AI Agent (MCP)`, a Manager chooses `Turn On` beside `Sign In From Your AI App` (`Turn Off` asks to confirm and stops every app). Any staff profile then copies the line for its app, or `Copy Setup Prompt`, and [connects it](/docs/operations/connections-runbook.md#connect-an-ai-app). The app reads Mortar with that profile's access and changes nothing.
+7. The app opens `Connect An AI App` in the browser (after sign-in, if needed). Check the app name (marked unverified), your profile and the return address, then choose `Allow` or `Deny`.
+8. Under `Connected Apps`, choose `Revoke` and confirm to stop an app. Staff see their own apps and the Manager sees all. `Use A Connection Key Instead` holds the shared key for apps that cannot sign in.
 
 **Notes:** Visitor-created bookings and their records survive Delete Demo Data; any visitor work attached directly to a demo booking is deleted with it so the next Add restores the canonical fixtures (`server/db/reset.ts`). Any server holding real data must set `MORTAR_DEMO_RESET=off` (or `false`, `0`, `no`), which turns both demo endpoints to `403` (`server/src/util.ts`).
 
@@ -136,6 +146,8 @@ Who can open it: every signed-in persona, from the top bar on any page.
 
 1. Select `Ask Mortar AI` in the top bar (or press its shortcut). The panel opens with the current case as context when opened from a case page.
 2. Type into `Ask about your bookings` and send. Suggested questions offer starting points; the conversation is grounded in the signed-in profile's scoped snapshot, so it answers only from bookings that profile can open.
-3. When no chat model is configured, the endpoint answers `503` `{ fallback: true }`; when the engine fails, `POST /api/assistant` returns `503` `{ error }` and `POST /api/assistant/stream` emits an SSE `error` event. In all of those cases, the panel falls back to scripted `askBrain` answers over the same snapshot (`frontend/src/components/brain/AskPanel.tsx`).
+3. Ask to add or complete a task, or to confirm or dismiss a pending update. Review up to three cards per question. Select `Approve` on each change you want or `Cancel` to discard it.
+4. Only you can approve your cards. They expire after 10 minutes or when you ask another question in the same chat. After approval, follow the booking link beside `Done`. If the case changed, read the refusal and check the booking before asking again.
+5. When no chat model is configured, the endpoint answers `503` `{ fallback: true }`; when the engine fails, `POST /api/assistant` returns `503` `{ error }` and `POST /api/assistant/stream` emits an SSE `error` event. In all of those cases, the panel falls back to scripted `askBrain` answers over the same snapshot (`frontend/src/components/brain/AskPanel.tsx`).
 
-**Notes:** Ask Mortar AI reads through five read-only tools and cannot change case state; every status change still needs a person to confirm it (`server/src/assistant/`). On Gemini's free tier, use it with simulated demo data only; real buyer data needs a paid tier or Vertex AI under a data processing agreement (`.env.example`).
+**Notes:** On Gemini's free tier, use it with simulated demo data only; real buyer data needs a paid tier or Vertex AI under a data processing agreement (`.env.example`).

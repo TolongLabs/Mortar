@@ -84,7 +84,7 @@ const HEADER_NAMES: Record<SheetField, string[]> = {
   project: ['project', 'projectname', 'development'],
   salesOwner: ['salesagent', 'agent', 'salesperson', 'negotiator', 'salesowner', 'salesexecutive'],
   legalFirm: ['solicitor', 'lawfirm', 'legalfirm', 'lawyer', 'panelsolicitor'],
-  financing: ['financing', 'financingplan', 'paymentmethod'],
+  financing: ['financing', 'financingplan'],
   bankApplied: ['bankapplied', 'bank', 'loanbank'],
   preApproval: ['preapproval', 'preapproved', 'loanpreapproval']
 }

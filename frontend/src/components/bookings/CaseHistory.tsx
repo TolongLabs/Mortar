@@ -7,7 +7,6 @@
 import type { CaseEvent, CaseSummary, Track } from '@mortar/core'
 import { EvidenceLog } from './EvidenceLog'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 
 export type HistoryTrack = 'all' | Track
 
@@ -34,31 +33,35 @@ export function CaseHistory({
   const shown = track === 'all' ? events : events.filter((e) => e.track === track)
   const label = TRACKS.find((t) => t.value === track)?.label ?? 'All Tracks'
   return (
-    <Card>
-      <CardContent className="flex flex-col gap-4 p-4 md:p-6">
-        <div role="group" aria-label="Track" className="flex flex-wrap gap-1">
-          {TRACKS.map((t) => (
-            <Button
-              key={t.value}
-              type="button"
-              size="sm"
-              variant={track === t.value ? 'secondary' : 'ghost'}
-              aria-pressed={track === t.value}
-              onClick={() => onTrackChange(t.value)}
-            >
-              {t.label}
-              <span className="tabular-nums text-v2-text-muted">{count(t.value)}</span>
-            </Button>
-          ))}
-        </div>
-        {shown.length === 0 ? (
-          <p className="text-sm text-v2-text-muted">
-            {track === 'all' ? 'No Updates Yet.' : `No ${label} Updates Yet.`}
-          </p>
-        ) : (
+    <div className="flex min-h-0 min-w-0 flex-col gap-3">
+      <div role="group" aria-label="Track" className="flex shrink-0 flex-wrap gap-2">
+        {TRACKS.map((t) => (
+          <Button
+            key={t.value}
+            type="button"
+            size="sm"
+            variant="chip"
+            aria-pressed={track === t.value}
+            onClick={() => onTrackChange(t.value)}
+          >
+            {t.label}
+            <span className="tabular-nums">{count(t.value)}</span>
+          </Button>
+        ))}
+      </div>
+      {shown.length === 0 ? (
+        <p className="text-sm text-v2-text-muted">{track === 'all' ? 'No Updates Yet.' : `No ${label} Updates Yet.`}</p>
+      ) : (
+        <div
+          key={track}
+          role="region"
+          aria-label="History"
+          tabIndex={0}
+          className="min-h-0 overflow-y-auto rounded-v2-xs outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
+        >
           <EvidenceLog events={shown} applications={applications} embedded />
-        )}
-      </CardContent>
-    </Card>
+        </div>
+      )}
+    </div>
   )
 }
