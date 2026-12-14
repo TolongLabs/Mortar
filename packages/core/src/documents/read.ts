@@ -42,6 +42,10 @@ function typesIn(raw: string): DocType[] {
 }
 
 const BANKS = [
+  'Perdana Commercial Bank',
+  'Malayan Trust Bank',
+  'Crestline Bank',
+  'Nusantara Bank',
   'Apex Bank',
   'Maybank',
   'CIMB',
@@ -138,11 +142,12 @@ export function readDocument(text: string): Reading {
   const unit = unitMatch ? { value: unitMatch[1].toUpperCase(), confidence: 'high' as const } : null
 
   const labelled = /(?:^|\n)[ \t]*bank[ \t]*[:\-][ \t]*([^\n,;]+)/i.exec(text)
-  const known = BANKS.find((b) => new RegExp(`\\b${b}\\b`, 'i').test(text))
+  const knownBanks = BANKS.filter((b) => new RegExp(`\\b${b}\\b`, 'i').test(text))
+  const known = knownBanks[0]
   const bank = labelled
     ? { value: labelled[1].trim(), confidence: 'high' as const }
     : known
-      ? { value: known, confidence: 'high' as const }
+      ? { value: known, confidence: knownBanks.length === 1 ? ('high' as const) : ('low' as const) }
       : null
 
   const dates = readDates(text)
