@@ -19,6 +19,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { auditCapture, REQUIRED_BEATS } from './contract.mjs'
+import { postBankerRequest } from './banker.mjs'
 import { openDemoSession } from './session.mjs'
 
 const DIR = process.env.DEMO_DIR || join(tmpdir(), 'mortar-demo')
@@ -105,6 +106,15 @@ const filmed = Object.fromEntries(REQUIRED_BEATS.map((name) => [name, 0]))
 let walkError = null
 
 try {
+  await postBankerRequest(async (path, body) => {
+    const response = await setupFetch(WEB + path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body)
+    })
+    if (!response.ok) throw new Error(`banker message failed: HTTP ${response.status}`)
+    return response.json()
+  })
   await walk({ page, mark, beat: (ms) => beat(page, ms), filmed, WEB })
 } catch (e) {
   walkError = e

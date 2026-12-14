@@ -20,6 +20,8 @@ services:
     envVars:
       - key: DATABASE_URL
         sync: false
+      - key: MORTAR_PUBLIC_URL
+        value: https://mortar-d18f.onrender.com
       - key: TYPESAFE_API_KEY
         sync: false
       - key: GEMINI_API_KEY

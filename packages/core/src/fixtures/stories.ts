@@ -60,16 +60,6 @@ export const STORIES: StoryFixture[] = [
         sentAt: '2026-09-12T10:58:00+08:00',
         body: 'Yes all good! Very keen to sign once the loan is approved. Let me know if the bank needs anything else.',
         origin: 'fixture'
-      },
-      {
-        id: 'MSG-9001-4',
-        bookingId: 'BK-9001',
-        senderRole: 'banker',
-        senderName: 'Kelvin Teo',
-        language: 'mixed',
-        sentAt: '2026-09-16T15:30:00+08:00',
-        body: 'Hi Mei Ling, Apex credit team checking Raymond Tan application. Still need latest 3 months slip gaji ah, current one only got June. Can get from buyer asap?',
-        origin: 'fixture'
       }
     ],
     events: [

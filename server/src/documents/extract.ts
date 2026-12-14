@@ -2,7 +2,7 @@ import { extractText as pdfText, getDocumentProxy, renderPageAsImage } from 'unp
 import { createWorker } from 'tesseract.js'
 import mammoth from 'mammoth'
 
-export type ExtractMethod = 'pdf-text' | 'ocr' | 'docx'
+export type ExtractMethod = 'pdf-text' | 'ocr' | 'docx' | 'text'
 
 export const MAX_OCR_PAGES = 10
 export const EXTRACT_TIMEOUT_MS = 60_000
@@ -162,5 +162,6 @@ export async function extractText(bytes: Uint8Array, mime: string): Promise<{ te
     const { value } = await withDeadline(mammoth.extractRawText({ buffer: Buffer.from(bytes) }), deadline)
     return { text: value, method: 'docx' }
   }
+  if (mime === 'text/plain') return { text: new TextDecoder().decode(bytes), method: 'text' }
   throw new Error('This file type cannot be read.')
 }

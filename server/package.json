@@ -1,7 +1,7 @@
 {
   "name": "server",
   "private": true,
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "scripts": {
     "dev": "bun --env-file=../.env --hot src/index.ts",

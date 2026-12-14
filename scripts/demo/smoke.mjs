@@ -2,6 +2,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { postBankerRequest } from './banker.mjs'
 import { openDemoSession } from './session.mjs'
 
 const USAGE = 'Usage: node scripts/demo/smoke.mjs <base> (--check | --full)'
@@ -64,16 +65,14 @@ export const BEATS = [
     profile: SALES,
     async check({ eventsFor }) {
       const events = await eventsFor(SALES_BOOKING)
-      const proposals = events.filter(
-        (event) => isPayslip(event, 'documents_requested', 'provisional') && event.messageId === 'MSG-9001-4'
-      )
       requireThat(
-        proposals.length === 1,
-        `expected one provisional BK-9001 payslip request for APP-9001-1 from MSG-9001-4, found ${proposals.length}`
+        !events.some((event) => event.kind === 'documents_requested' && event.document === 'payslip'),
+        'BK-9001 already has a payslip request'
       )
-      return proposals[0].id
     },
-    async run({ confirm, request, proposalId }) {
+    async run({ confirm, request, checkReading }) {
+      const proposalId = await postBankerRequest(request)
+      await checkReading()
       await confirm(proposalId, { reviewer: 'Nurul Aina' })
       const { event } = await request('/api/messages', {
         bookingId: SALES_BOOKING,
@@ -179,6 +178,10 @@ async function checkPayslipScreen(page, { mode }) {
   const entries = timeline(page)
   await visible(entries)
   if (mode === 'check') {
+    requireThat((await button(entries, 'Review Reading').count()) === 0, 'unexpected reading on BK-9001')
+    return
+  }
+  if (mode === 'reading') {
     await button(entries, 'Review Reading').click()
     for (const action of ['Confirm', 'Dispute', 'Dismiss']) {
       await visible(button(entries, action))
@@ -381,6 +384,7 @@ export async function runSmoke({ base, mode, fetchImpl = fetch, page, log = cons
       const ctx = {
         request,
         snapshot,
+        checkReading: () => page && checkRoutes(page, base, ROUTES[i], session.cookie, 'reading'),
         eventsFor: async (bookingId) => (await snapshot()).events.filter((event) => event.bookingId === bookingId),
         confirm: (id, details) =>
           request(`/api/events/${encodeURIComponent(id)}/review`, { decision: 'confirm', ...details })

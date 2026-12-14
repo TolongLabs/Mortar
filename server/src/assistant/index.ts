@@ -1,5 +1,5 @@
 /**
- * The assistant itself: the system prompt, the model, the read-only tools, and
+ * The assistant itself: the system prompt, the model, the tools, and
  * the loop that runs until the model stops asking for facts.
  *
  * Grounding is by tool, not by retrieval. The model holds no facts of its own;
@@ -23,7 +23,8 @@ import {
   type ModelTarget
 } from './model'
 import { systemPrompt } from './prompt'
-import { runTool, TOOL_DECLARATIONS, type ToolInput } from './tools'
+import type { createActions, WriteContext, ActionTurn, AssistantAction } from './actions'
+import { WRITE_DECLARATIONS, runTool, TOOL_DECLARATIONS, type ToolInput } from './tools'
 import { body, json } from '../util'
 
 /**
@@ -37,6 +38,7 @@ const BOOKING_ID = /\bBK-\d{3,6}\b/g
 
 export interface AssistantOptions extends AiSettings {
   db: Database
+  actions?: ReturnType<typeof createActions>
   /**
    * How long the whole request may take, tool loop included. A fixed
    * `ASSISTANT_TIMEOUT_MS` in production; shortened in the test that proves the
@@ -47,11 +49,13 @@ export interface AssistantOptions extends AiSettings {
 
 export interface AssistantAnswer {
   answer: string
+  actions?: AssistantAction[]
   /** The booking ids the answer names, for the panel to link. */
   citations: string[]
 }
 
 export type AssistantStreamEvent =
+  | { type: 'action'; action: AssistantAction }
   | { type: 'tool_call'; label: string }
   | { type: 'tool_result'; label: string }
   | { type: 'answer'; answer: AssistantAnswer }
@@ -75,7 +79,8 @@ export function createAssistant(options: AssistantOptions) {
     model: ModelTarget,
     caller?: AbortSignal,
     emit?: (event: AssistantStreamEvent) => void,
-    profile?: StaffProfile
+    profile?: StaffProfile,
+    write?: WriteContext
   ): Promise<AssistantAnswer> {
     // One deadline for the whole request, the tool loop included. A fresh timer
     // per turn would let four rounds outlive the browser's own patience, and a
@@ -89,7 +94,16 @@ export function createAssistant(options: AssistantOptions) {
     const known = new Set<string>()
     const usedTools = new Set<string>()
 
+    const context =
+      write ??
+      (input.conversation && profile
+        ? { actor: profile, channel: 'web' as const, conversation: input.conversation }
+        : undefined)
+    let turn: ActionTurn | undefined
+    const withActions = (answer: AssistantAnswer) =>
+      turn?.actions.length ? { ...answer, actions: turn.actions } : answer
     try {
+      if (context?.actor) turn = await options.actions?.begin(context)
       allowedBookingIds = new Set(
         scopeSnapshot(await options.db.snapshot(), profile!).bookings.map((booking) => booking.id)
       )
@@ -110,9 +124,9 @@ export function createAssistant(options: AssistantOptions) {
 
       for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
         const response = await callModel(model, {
-          systemInstruction: systemPrompt(input.persona, page),
+          systemInstruction: systemPrompt(input.persona, page, Boolean(turn)),
           contents,
-          tools: TOOL_DECLARATIONS as unknown as unknown[],
+          tools: turn ? [...TOOL_DECLARATIONS, ...WRITE_DECLARATIONS] : [...TOOL_DECLARATIONS],
           signal: controller.signal,
           fetchImpl: options.fetchImpl
         })
@@ -120,34 +134,52 @@ export function createAssistant(options: AssistantOptions) {
         if (!candidate) {
           // Blocked, or nothing came back. The reason is never the caller's to
           // fix, so it is not sent on.
-          return { answer: NO_ANSWER, citations: [] }
+          const answer = { answer: noAnswer(input, Boolean(turn)), citations: [] }
+          emit?.({ type: 'answer', answer })
+          return withActions(answer)
         }
         const parts = candidate.content?.parts ?? []
         const calls = parts.flatMap((part) => (part.functionCall ? [part.functionCall] : []))
         if (calls.length === 0) {
-          const answer = shape(
+          const shaped = shape(
             parts
               .map((p) => p.text ?? '')
               .join(' ')
               .trim(),
             known
           )
+          const answer = shaped.answer === NO_ANSWER ? { ...shaped, answer: noAnswer(input, Boolean(turn)) } : shaped
           emit?.({ type: 'answer', answer })
           // The answer decides what a person can follow up on, so the chips are
           // built from its citations rather than from the tools alone: a chip
           // that named a booking the answer never mentioned would be a guess.
           emit?.({ type: 'follow_ups', questions: followUps(usedTools, answer.citations) })
-          return answer
+          return withActions(answer)
         }
         const results: { name: string; text: string }[] = []
         for (const call of calls) {
           const name = call.name ?? ''
+          if (turn && name.startsWith('propose_')) {
+            const action = await turn.propose(name, call.args ?? {})
+            if (typeof action !== 'string') {
+              if (allowedBookingIds.has(action.bookingId)) known.add(action.bookingId)
+              emit?.({ type: 'action', action })
+            }
+            results.push({
+              name,
+              text:
+                typeof action === 'string'
+                  ? action
+                  : 'Pending approval. The change has not happened. Never describe it as done.'
+            })
+            continue
+          }
           const label = toolLabel(name)
           if (label) {
             usedTools.add(name)
             emit?.({ type: 'tool_call', label })
           }
-          const text = await runTool(name, (call.args ?? {}) as ToolInput, profile!, options.db)
+          const text = await runTool(name, (call.args ?? {}) as ToolInput, profile!, options.db, Boolean(turn))
           for (const id of text.match(BOOKING_ID) ?? []) if (allowedBookingIds.has(id)) known.add(id)
           results.push({ name, text })
           if (label) emit?.({ type: 'tool_result', label })
@@ -162,11 +194,12 @@ export function createAssistant(options: AssistantOptions) {
       }
       // The model was still asking for facts when the cap closed the loop. Its
       // answers so far are not in hand, so say so rather than answer blind.
-      const answer = { answer: NO_ANSWER, citations: [] }
+      const answer = { answer: noAnswer(input, Boolean(turn)), citations: [] }
       emit?.({ type: 'answer', answer })
       emit?.({ type: 'follow_ups', questions: followUps(usedTools, []) })
-      return answer
+      return withActions(answer)
     } finally {
+      turn?.close()
       clearTimeout(timer)
     }
   }
@@ -239,13 +272,14 @@ export function createAssistant(options: AssistantOptions) {
   async function answerAs(
     profile: StaffProfile,
     question: string,
-    key: string
-  ): Promise<{ answer: string } | { busy: true } | { unavailable: true }> {
+    key: string,
+    write?: WriteContext
+  ): Promise<{ answer: string; actions?: AssistantAction[] } | { busy: true } | { unavailable: true }> {
     const parsed = readAssistantRequest({ question, persona: profile.persona })
     if (parsed instanceof Response || !target) return { unavailable: true }
     if (limiter.check(key)) return { busy: true }
-    const { answer } = await ask(parsed, target, undefined, undefined, profile)
-    return { answer }
+    const { answer, actions } = await ask(parsed, target, undefined, undefined, profile, write)
+    return actions ? { answer, actions } : { answer }
   }
   return Object.assign(handleAssistant, { answerAs })
 }
@@ -316,6 +350,15 @@ function toolFollowUps(tools: ReadonlySet<string>): string[] {
 }
 
 /** What the panel shows when the model gave no answer to ground. */
+const WHICH_BOOKING = 'Which booking? Name it by its id, in the form BK-0042, and ask again.'
+
+/** A change asked for with no booking to put it on: say what is missing, not that the data lacks it. */
+function noAnswer(input: AssistantRequest, canPropose: boolean): string {
+  const asksChange = /\b(add|create|mark|complete|close|confirm|dismiss)\b/i.test(input.question)
+  const named = input.bookingId || input.page?.bookingId || /\bBK-\d+/i.test(input.question)
+  return canPropose && asksChange && !named ? WHICH_BOOKING : NO_ANSWER
+}
+
 const NO_ANSWER = "Mortar's data does not hold the answer to that. Try asking which bookings it is waiting on."
 
 /** The question itself, and the photo with it when one came. */

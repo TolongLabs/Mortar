@@ -115,7 +115,7 @@ describe('AppSidebar', () => {
         const header = groupHeader(name)
         expect(header.getAttribute('aria-expanded')).toMatch(/^(true|false)$/)
         expect(header.getAttribute('aria-controls')).toBeTruthy()
-        expect(header.querySelector('svg')).not.toBeNull()
+        expect(header.querySelector('span.size-7 > svg')).not.toBeNull()
         const stripped = (header.textContent ?? '').replace(name, '').trim()
         expect(stripped.length).toBeGreaterThan(0)
       }

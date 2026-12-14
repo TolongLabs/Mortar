@@ -1,3 +1,4 @@
+import type { PassDesk } from './passTo'
 /**
  * The Mortar domain contract. The browser, the server and the Jev module all
  * build against these types. Change them only through a reviewed pull request.
@@ -37,6 +38,7 @@ export type EventKind =
   | 'disbursed'
   | 'spa_appointment_set'
   | 'spa_signed'
+  | 'passed_to'
 
 export type EvidenceStatus = 'confirmed' | 'provisional' | 'disputed' | 'superseded'
 export type EventSource = 'generator' | 'story' | 'staff' | 'jev' | 'document'
@@ -56,6 +58,9 @@ export interface Buyer {
   propertiesOwned: number
 }
 
+export type Financing = 'cash' | 'bank_loan' | 'not_sure'
+export type PreApproval = 'yes' | 'no' | 'not_yet'
+
 export interface Booking {
   /** `BK-0001` onward from the generator; `BK-9001` onward from story fixtures. */
   id: string
@@ -71,6 +76,10 @@ export interface Booking {
   legalFirm: string
   /** The renovation package the buyer picked (walk-in interiors); absent when none. */
   renovationPackageId?: string
+  /** Optional Loan Readiness answers given at booking; never required. */
+  financing?: Financing | null
+  bankApplied?: string | null
+  preApproval?: PreApproval | null
 }
 
 /** An application's status is derived from the event log, never stored. */
@@ -98,6 +107,8 @@ export interface CaseEvent {
   messageId: string | null
   document: DocumentKind | null
   note: string | null
+  /** The desk a `passed_to` hands the case to; absent on every other event. */
+  targetDesk?: PassDesk | null
   /**
    * The order the database stored the row in; breaks ties between events at
    * the same `occurredAt`. Absent on generated and fixture events.
@@ -109,6 +120,8 @@ export type SenderRole = 'buyer' | 'banker' | 'solicitor' | 'sales_agent'
 export type Language = 'en' | 'ms' | 'zh' | 'mixed'
 
 export interface Message {
+  /** Legacy fixtures omit the default manual channel. */
+  channel?: 'manual' | 'email'
   id: string
   bookingId: string
   senderRole: SenderRole
@@ -213,6 +226,11 @@ export interface CaseSummary {
    * the banks decided, with no bank submitted on a later day.
    */
   buyerWithdrew: boolean
+  /**
+   * The desk the latest confirmed `passed_to` handed the case to, until a later
+   * stage-changing event or a close; `null` when no pass stands.
+   */
+  passedTo?: PassDesk | null
   /**
    * A confirmed `buyer_hesitant` with no later call outcome (`buyer_contacted`),
    * withdrawal or SPA appointment: the buyer raised a concern nobody has

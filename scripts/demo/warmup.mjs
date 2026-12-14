@@ -12,7 +12,7 @@ export async function warmProduction({ browser, web, log = console.log, attempts
     for (const problem of seed.problems) log(`  ! ${problem}`)
     return false
   }
-  log('snapshot verified: clean seed (27 messages, no tasks, one provisional proposal on BK-9001)')
+  log('snapshot verified: clean seed (26 messages, no tasks, no provisional payslip proposal on BK-9001)')
 
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     let context

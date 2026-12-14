@@ -12,9 +12,11 @@ import { STAGE_LABELS } from '@/components/case/StagePill'
 import { BALL_HOLDER_LABELS } from '@/components/case/ball'
 import { formatDays, formatDaysLong, formatRm } from '@/components/case/format'
 import { StatusPill, type V2Tone } from '@/components/v2/Card'
+import { StuckAlarm } from '@/components/bookings/StuckAlarm'
 import { type SortState } from '@/components/ui/SortHeader'
 import { Table } from '@/components/ui/table'
 import { Checkbox } from '@/components/ui/checkbox'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { cn } from '@/lib/utils'
 
 export interface BookingRow {
@@ -62,6 +64,7 @@ export function BookingsTable({
   onToggleSelected: (bookingId: string) => void
   onToggleAll: (checked: boolean) => void
 }) {
+  const isPhone = useMediaQuery('(max-width: 639px)')
   const selectedCount = rows.filter(({ booking }) => selectedIds.includes(booking.id)).length
   const sortDirection = (key: SortKey) =>
     sort?.key === key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined
@@ -69,16 +72,20 @@ export function BookingsTable({
   return (
     <Table
       aria-label="Bookings"
-      className="w-full min-w-[860px] table-fixed text-[15px] text-v2-text [&_td]:px-2 [&_td]:py-3 [&_th]:px-2 [&_:is(td,th):first-child]:pl-4 [&_:is(td,th):last-child]:pr-4"
+      className={cn(
+        'w-full table-fixed text-[15px] text-v2-text [&_td]:px-2 [&_td]:py-3 [&_th]:px-2 [&_:is(td,th):first-child]:pl-4 [&_:is(td,th):last-child]:pr-4',
+        isPhone ? 'min-w-[860px]' : 'min-w-[1056px]'
+      )}
     >
       <colgroup>
-        {/* Fixed widths fit the 860 px the card has at 1280 wide; Buyer takes whatever is left. */}
+        {/* Fixed widths sum to 916 px (720 px on phones without Alarm); Buyer takes at least 140 px. */}
         <col style={{ width: 44 }} />
         <col style={{ width: 112 }} />
-        <col />
+        <col style={{ minWidth: 140 }} />
         <col style={{ width: 56 }} />
         <col style={{ width: 140 }} />
         <col style={{ width: 132 }} />
+        {!isPhone && <col style={{ width: 196 }} />}
         <col style={{ width: 120 }} />
         <col style={{ width: 116 }} />
       </colgroup>
@@ -93,12 +100,15 @@ export function BookingsTable({
             />
           </th>
           <th scope="col">Unit</th>
-          <th scope="col">Buyer</th>
+          <th scope="col" className="min-w-[140px]">
+            Buyer
+          </th>
           <th scope="col" aria-sort={sortDirection('age')}>
             Age
           </th>
           <th scope="col">Stage</th>
           <th scope="col">Waiting On</th>
+          {!isPhone && <th scope="col">Alarm</th>}
           <th scope="col" aria-sort={sortDirection('risk')}>
             Risk
           </th>
@@ -118,7 +128,12 @@ export function BookingsTable({
               aria-label={`Open Booking ${booking.id}`}
               className={cn(
                 'cursor-pointer border-b border-v2-hairline last:border-b-0',
-                selected ? 'bg-v2-tint-lavender shadow-[inset_2px_0_var(--v2-data-lavender)]' : 'hover:bg-v2-hover'
+                summary.risk.level === 'high' && 'bg-v2-high-risk-row',
+                selected
+                  ? summary.risk.level === 'high'
+                    ? 'shadow-[inset_2px_0_var(--v2-data-lavender)]'
+                    : 'bg-v2-tint-lavender shadow-[inset_2px_0_var(--v2-data-lavender)]'
+                  : 'hover:bg-v2-hover'
               )}
               onClick={() => onInspect(booking.id)}
             >
@@ -133,8 +148,9 @@ export function BookingsTable({
               <td className="font-v2-mono">
                 <span className="block text-[13px] font-medium leading-[18px]">{booking.unit}</span>
                 <span className="block text-[12px] leading-4 text-v2-text-muted">{booking.id}</span>
+                {isPhone && <StuckAlarm summary={summary} compact className="mt-1 font-v2-sans" />}
               </td>
-              <td className="truncate">{booking.buyer.name}</td>
+              <td className="min-w-[140px] truncate">{booking.buyer.name}</td>
               <td className="text-v2-text-secondary tabular-nums">{formatDays(summary.bookingAgeDays)}</td>
               <td>
                 <StatusPill tone={STAGE_TONES[summary.stage]}>{STAGE_LABELS[summary.stage]}</StatusPill>
@@ -156,6 +172,11 @@ export function BookingsTable({
                   {label ? `${label} · ${formatDays(summary.daysSinceEvidence)}` : 'None'}
                 </button>
               </td>
+              {!isPhone && (
+                <td>
+                  <StuckAlarm summary={summary} />
+                </td>
+              )}
               <td>
                 <StatusPill tone={RISK_TONES[summary.risk.level]}>{RISK_LABELS[summary.risk.level]}</StatusPill>
               </td>
