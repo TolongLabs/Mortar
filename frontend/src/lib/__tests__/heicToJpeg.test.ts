@@ -62,6 +62,7 @@ describe('heicToJpeg', () => {
     expect(canvas.width).toBe(1600)
     expect(canvas.height).toBe(1200)
     expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 1600, 1200)
+    expect(canvas.toBlob).toHaveBeenCalledWith(expect.anything(), 'image/jpeg', expect.anything())
     expect(close).toHaveBeenCalledTimes(1)
   })
 
