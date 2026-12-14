@@ -31,6 +31,7 @@ Contents:
 | `jev`          | Whether a live Jev service (`TYPESAFE_API_KEY` or `JEV_PROXY_URL`) is configured, not whether the last call succeeded |
 | `assistant`    | Whether Ask Mortar AI has a model configured (`AI_PROVIDER`, `AI_*` or `GEMINI_*`); `aiProvider` names it             |
 | `jevAnswers`   | Cached Jev answer count, or `null` when the database ping failed                                                      |
+| `mcpSignIn`    | Whether MCP sign-in is on (`MORTAR_PUBLIC_URL` set and switched on by a Manager)                                      |
 | `jevLastError` | The last live Jev error when using `JEV_PROXY_URL` (`null` in TypeSafe API-key mode) (`server/src/index.ts`)          |
 | `commit`       | `RENDER_GIT_COMMIT` (or `null` locally), so a merge can be seen to be live                                            |
 

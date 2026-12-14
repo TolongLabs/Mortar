@@ -16,6 +16,7 @@ import { profileFor, type JevService } from '@mortar/core'
 import { createJevService, createProxySystemOne } from '@mortar/jev'
 import { createDatabase } from '../db/index'
 import { addDemoData, applySchema, deleteDemoData } from '../db/reset'
+import { publicOrigin } from './oauth/public'
 import { createApp, serveWith, withSecurityHeaders } from './app'
 import { modelTarget, readAiBaseUrl, readAiProvider, type AiSettings } from './assistant/model'
 import { DbJevCache } from './jev'
@@ -24,6 +25,7 @@ import { staticHandler } from './static'
 import { readChannelWebhookUrl } from './summary'
 import { error, isResetEnabled } from './util'
 
+const issuer = publicOrigin(process.env.MORTAR_PUBLIC_URL || undefined)
 const databaseUrl = process.env.DATABASE_URL
 if (!databaseUrl) {
   console.error('DATABASE_URL is not set')
@@ -148,13 +150,8 @@ const botToken = process.env.SLACK_BOT_TOKEN
 const slackEnvSet = Boolean(signingSecret || botToken)
 let slack = null
 if (signingSecret && botToken) {
-  const profile = profileFor(process.env.SLACK_PROFILE || 'manager')
-  if (!profile) {
-    console.error('SLACK_PROFILE is not a known profile id')
-    process.exit(1)
-  }
-  slack = { signingSecret, botToken, profile }
-  console.log(`slack assistant: on, as profile ${profile.id}`)
+  slack = { signingSecret, botToken }
+  console.log('slack assistant: on')
 } else {
   console.log(
     slackEnvSet ? 'slack: off (set both SLACK_SIGNING_SECRET and SLACK_BOT_TOKEN)' : 'slack assistant: from Settings'
@@ -171,6 +168,8 @@ try {
 console.log(channelWebhookUrl ? 'channel summary: on' : 'channel summary: off')
 
 const app = createApp({
+  issuer,
+  emailIntakeKey: process.env.EMAIL_INTAKE_KEY,
   db,
   jev,
   addDemoData: () => addDemoData(sql),

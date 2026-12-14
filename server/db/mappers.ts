@@ -7,6 +7,7 @@
 import type {
   Booking,
   CaseEvent,
+  PassDesk,
   IsoDate,
   IsoDateTime,
   JevKind,
@@ -99,6 +100,7 @@ export function rowToMessage(row: Row): Message {
   return {
     id: String(row.id),
     bookingId: String(row.booking_id),
+    channel: row.channel === 'email' ? 'email' : 'manual',
     senderRole: row.sender_role as Message['senderRole'],
     senderName: String(row.sender_name),
     language: row.language as Message['language'],
@@ -124,6 +126,7 @@ export function rowToEvent(row: Row): CaseEvent {
     messageId: row.message_id == null ? null : String(row.message_id),
     document: row.document as CaseEvent['document'],
     note: row.note == null ? null : String(row.note),
+    ...(row.target_desk == null ? {} : { targetDesk: row.target_desk as PassDesk }),
     // bigint may come back as text; the sequence stays far below 2^53.
     ...(row.seq == null ? {} : { seq: Number(row.seq) })
   }

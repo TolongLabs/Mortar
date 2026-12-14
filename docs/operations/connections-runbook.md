@@ -1,22 +1,33 @@
 # Connections runbook
 
-How a Manager connects Mortar to a Slack channel, the Slack assistant and an AI agent from Settings, how each AI app uses the agent key, and what to do when a connection fails. Read the plain steps first. The client sections after them are for the person who sets up the AI app.
+How a Manager connects Mortar to an inbound email provider, a Slack channel, the Slack assistant and an AI agent from Settings, how each AI app uses the agent key, and what to do when a connection fails. Read the plain steps first. The client sections after them are for the person who sets up the AI app.
 
-Never paste the agent key, the Slack address, the Slack signing secret or the bot token into chat, an issue, a screenshot, a commit or a log. This page uses `<your-mortar-key>`, `<your-mortar-address>` and `<your-slack-address>` in their place.
+Never paste the email webhook URL, the agent key, the Slack address, the Slack signing secret or the bot token into chat, an issue, a screenshot, a commit or a log. This page uses `<your-mortar-key>`, `<your-mortar-address>` and `<your-slack-address>` in their place.
 
 Contents:
 
 1.  [What each connection does](#what-each-connection-does)
+1.  [Set up email intake](#set-up-email-intake)
 1.  [Set up the Slack channel](#set-up-the-slack-channel)
 1.  [Set up the Slack assistant](#set-up-the-slack-assistant)
-1.  [Create the agent key](#create-the-agent-key)
 1.  [Connect an AI app](#connect-an-ai-app)
+    1.  [Turn on sign-in](#turn-on-sign-in)
+    1.  [Connect and allow](#connect-and-allow)
     1.  [Claude Code](#claude-code)
-    1.  [Codex](#codex)
-    1.  [Hermes Agent](#hermes-agent)
-    1.  [Cursor](#cursor)
     1.  [Claude Desktop and claude.ai](#claude-desktop-and-claudeai)
+    1.  [Codex](#codex)
+    1.  [Cursor](#cursor)
+    1.  [Other app](#other-app)
     1.  [ChatGPT](#chatgpt)
+    1.  [Connected apps and revoke](#connected-apps-and-revoke)
+    1.  [Sign-in problems](#sign-in-problems)
+1.  [Advanced: use a connection key](#advanced-use-a-connection-key)
+    1.  [Create the agent key](#create-the-agent-key)
+    1.  [Claude Code with a key](#claude-code-with-a-key)
+    1.  [Codex with a key](#codex-with-a-key)
+    1.  [Hermes Agent](#hermes-agent)
+    1.  [Cursor with a key](#cursor-with-a-key)
+    1.  [Claude Desktop and claude.ai with a key](#claude-desktop-and-claudeai-with-a-key)
 1.  [Test the connection](#test-the-connection)
 1.  [Troubleshooting](#troubleshooting)
 1.  [Mortar in Slack](#mortar-in-slack)
@@ -27,15 +38,28 @@ Contents:
 
 ## What each connection does
 
-The three connections sit on the Connections card in Settings. Only a Manager can change them. Every signed-in person can see their status.
+Find Connections in Settings. Only a Manager can change connections or see the Email Intake card.
 
-| Card                 | What it does                                                                                                                                            | What it never does                                  |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| Team Channel (Slack) | Posts the weekly summary to one Slack channel when a Manager chooses Send Weekly Summary on the Forecast page                                           | Read Slack, or answer a question in Slack           |
-| Slack Assistant      | Answers questions in Slack from Mortar's data, as one profile you choose, when someone mentions `@Mortar`, sends it a direct message or types `/mortar` | Change a booking, or answer as the person who asked |
-| AI Agent (MCP)       | Lets an AI app read Mortar through five read-only tools, as one profile you choose                                                                      | Change a booking, a task or a status                |
+| Card                 | What it does                                                                                                   | What it never does                              |
+| -------------------- | -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Email Intake         | Records plain text from known senders on a matching booking                                                    | Confirm a proposal or store attachments         |
+| Team Channel (Slack) | Posts the weekly summary to one Slack channel when a Manager chooses Send Weekly Summary on the Forecast page  | Read Slack, or answer a question in Slack       |
+| Slack Assistant      | Answers from every booking and proposes changes for linked members                                             | Run a change without the requester approving it |
+| AI Agent (MCP)       | Lets an AI app read Mortar through five read-only tools, as the person who allowed it, or as the key's profile | Change a booking, a task or a status            |
 
 If the server environment sets a connection, the card says "Set by the server". The buttons that change it are off, and the server answers 409 if a change reaches it. The variables are `MORTAR_CHANNEL_WEBHOOK_URL` for the channel, `SLACK_SIGNING_SECRET` and `SLACK_BOT_TOKEN` for the assistant, and `MORTAR_MCP_TOKEN` for the agent key. Ask whoever runs the server to change them. The variables are listed in [environments.md](/docs/operations/environments.md).
+
+## Set up email intake
+
+1. Create an inbound address with your provider. For example, in CloudMailin choose **JSON (Normalised)** and copy the address, shown here as `<hash>@cloudmailin.net`.
+2. As Manager, open Settings, Connections, Email Intake, then Manage Email Intake. Choose **Create Key**.
+3. Set the provider destination to the HTTPS webhook URL. Copy the one-time header value into the separate `Authorization` field. If the server sets `EMAIL_INTAKE_KEY`, use `https://<host>/api/intake/email` and `Basic <base64(intake:<key>)>`. Keep credentials out of the URL.
+4. Enter the sender's email, name and role in one row. Choose **Save Sender**. Use synthetic data only in the demo.
+5. Send plain text from that address. Copy the inbound address and put `BK-9001` in the subject, or copy `<hash>+BK-9001@cloudmailin.net`. The suffix wins. Check the case for **Email** and review the proposal.
+
+Choose **Refresh List** to see the last 20 held and skipped emails. Verify an unknown sender independently within 30 minutes. Check the name and role (initially banker), then choose **Add Sender And Record** to save the sender and send the message to the case and Jev. **Discard** removes the entry and body immediately.
+
+Mortar clears expired bodies on intake and review and removes metadata after seven days. For an expired email, missing booking match or email over 1 MB, paste the message into the right case. Repeat deliveries are ignored. **Replace Key** requires updating the provider header. **Turn Off** removes the Settings key.
 
 ## Set up the Slack channel
 
@@ -55,9 +79,9 @@ To stop the posts, choose Turn Off and confirm. To use another channel, make a n
 
 ## Set up the Slack assistant
 
-The Slack assistant answers questions in Slack from Mortar's data. People mention `@Mortar` in a channel, send it a direct message, or type `/mortar` and a question. It uses Ask Mortar AI's read-only tools, so it never changes a booking.
+The Slack assistant answers questions in Slack from Mortar's data. People mention `@Mortar` in a channel, send it a direct message, or type `/mortar` and a question. Only a linked member can request a change and approve it. Mortar runs the change as that member’s linked profile.
 
-Everyone in your Slack workspace sees what the chosen profile sees. There is one profile for the whole workspace, not one per person. Choose it with that in mind.
+Everyone in your Slack workspace can ask Mortar about every booking. Mortar hides IC and phone numbers. The same scope applies when the server sets the connection.
 
 You need the Manager profile in Mortar and a Slack account that can install apps in your workspace. The Mortar address must be public, because Slack sends each question to it. The live demo is public; a local run is not.
 
@@ -68,14 +92,18 @@ You need the Manager profile in Mortar and a Slack account that can install apps
 1.  Copy two values from Slack:
     - Basic Information, then App Credentials: the Signing Secret.
     - OAuth and Permissions: the Bot User OAuth Token. It starts with `xoxb-`.
-1.  Paste both into the card. Under Answers As, choose the profile. Choose Save. The card shows On.
+1.  Paste both into the card. Choose Save. The card shows On.
 1.  Choose Test Connection. The card names your workspace and the bot.
 1.  Back in Slack, open Event Subscriptions. Choose Retry next to the Request URL until it shows Verified, then save.
 1.  In a channel, type `/invite @Mortar`. Then write `@Mortar which bookings are stalled over 10 days?`
 
-Each answer goes in a thread and ends with "From Mortar data, answered as" the profile name. IC and phone numbers are hidden. Slack questions share Ask Mortar AI's daily allowance.
+For an existing app, enable Interactivity in Interactivity & Shortcuts. Set the Request URL to `<your-mortar-address>/api/slack/interactions` and save. No new bot scope is needed.
 
-To stop it, choose Turn Off on the card and confirm. Mortar then refuses Slack's requests. To change the profile, paste both values again with the new profile and choose Save. If the server environment sets `SLACK_SIGNING_SECRET` and `SLACK_BOT_TOKEN`, the card says "Set by the server".
+To link a member, open their Slack profile and choose Copy member ID. As a Manager, paste the ID starting with U into Slack Member ID on the Slack Assistant card. Select the matching Mortar Profile and choose Link Member. This works with server credentials too. Choose Unlink to revoke access.
+
+Mortar replies to mentions in a thread. Answers to `/mortar` stay private. Only the person who asked can choose Approve or Cancel. Each proposal expires after 10 minutes or on the next question from that member. Slack questions share Ask Mortar AI's daily allowance.
+
+To stop it, choose Turn Off on the card and confirm. Mortar then refuses Slack's requests. If the server environment sets `SLACK_SIGNING_SECRET` and `SLACK_BOT_TOKEN`, the card says "Set by the server".
 
 The manifest, for reference. Replace `<your-mortar-address>`:
 
@@ -97,6 +125,7 @@ The manifest, for reference. Replace `<your-mortar-address>`:
   },
   "oauth_config": { "scopes": { "bot": ["app_mentions:read", "im:history", "chat:write", "commands"] } },
   "settings": {
+    "interactivity": { "is_enabled": true, "request_url": "<your-mortar-address>/api/slack/interactions" },
     "event_subscriptions": {
       "request_url": "<your-mortar-address>/api/slack/events",
       "bot_events": ["app_mention", "message.im"]
@@ -108,9 +137,109 @@ The manifest, for reference. Replace `<your-mortar-address>`:
 }
 ```
 
-## Create the agent key
+## Connect an AI app
 
-1.  Open Settings, then Connections. Find the AI Agent (MCP) card.
+Sign in from the AI app. You copy one line or the address, the browser opens Mortar, and you choose Allow. The app then reads Mortar as you, with your profile's access, and changes nothing. No key is copied. For an app that cannot sign in, use [a connection key](#advanced-use-a-connection-key).
+
+| Value   | What to use                                                                                   |
+| ------- | --------------------------------------------------------------------------------------------- |
+| Address | `<your-mortar-address>/api/mcp`. The live demo is `https://mortar-d18f.onrender.com/api/mcp`. |
+
+The server speaks MCP over Streamable HTTP. The tools are `find_bookings`, `get_case`, `get_my_queue`, `get_forecast_summary` and `search_playbooks`. All are read-only. The commands and settings below come from each app's own documentation. Check them again when an app changes.
+
+### Turn on sign-in
+
+1.  As Manager, open Settings, then Connections. Find the AI Agent (MCP) card.
+1.  Next to Sign In From Your AI App, choose Turn On. The status shows On. Every staff profile can now connect its own app.
+
+The card shows Sign In From Your AI App only when the server sets `MORTAR_PUBLIC_URL`. Ask whoever runs the server. Choosing Turn Off and confirming stops every token at once. Turning it on again restores tokens that have not expired.
+
+### Connect and allow
+
+1.  In Mortar, switch to the profile the app should act as.
+1.  On the AI Agent (MCP) card, choose the tab for your app and Copy. Copy Setup Prompt copies a short prompt that you can paste into an agent instead.
+1.  Follow the steps for your app below. The browser opens Mortar's Connect An AI App page. If you are not signed in, sign in first. Mortar brings you back.
+1.  Check the app name, the profile and the address after "Return to". The app chooses its own name, so Mortar marks it "(unverified)". Deny a request that you did not start.
+1.  Choose Allow. The request expires after 10 minutes.
+
+### Claude Code
+
+Source: [Claude Code MCP guide](https://code.claude.com/docs/en/mcp#authenticate-with-remote-mcp-servers).
+
+```bash
+claude mcp add --transport http mortar <your-mortar-address>/api/mcp
+```
+
+Start Claude Code, run `/mcp`, choose `mortar`, then Authenticate. From a shell, `claude mcp login mortar` does the same. The server is added to the current project only. Add `--scope user` to use it in every project. If `mortar` already exists with an `Authorization` header, run `claude mcp remove mortar` first, because Claude Code does not sign in while the header is set.
+
+### Claude Desktop and claude.ai
+
+Source: [custom connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp).
+
+1.  Open Customize, then Connectors. Choose Add, then Add custom connector. On Team and Enterprise plans, an Owner adds it under Organization settings, then Connectors, and each member then chooses Connect.
+1.  Enter `<your-mortar-address>/api/mcp`. Choose Continue.
+1.  Set Sign-in method to "OAuth". Choose "Automatic registration (DCR)". Choose Add, then Connect.
+
+Anthropic's servers make the call, so the Mortar address must be public on port 443. A Mortar that runs on `localhost` cannot be reached this way.
+
+### Codex
+
+Source: [Codex MCP guide](https://developers.openai.com/codex/mcp).
+
+```bash
+codex mcp add mortar --url <your-mortar-address>/api/mcp
+codex mcp login mortar
+```
+
+If the first command already opens the browser, finish the sign-in there. In the Codex TUI, `/mcp` lists the active servers.
+
+### Cursor
+
+Source: [Cursor MCP guide](https://cursor.com/docs/mcp).
+
+Add this to `~/.cursor/mcp.json`, then follow Cursor's sign-in prompt:
+
+```json
+{
+  "mcpServers": {
+    "mortar": {
+      "url": "<your-mortar-address>/api/mcp"
+    }
+  }
+}
+```
+
+Cursor's desktop app returns to `http://localhost:8787/callback`. A local Mortar server also uses port 8787 by default, so run it on another `PORT`, with `MORTAR_PUBLIC_URL` to match.
+
+### Other app
+
+Add `<your-mortar-address>/api/mcp` as a remote MCP server that uses HTTP and choose its sign-in (OAuth) option. The app must register itself with the server (Dynamic Client Registration) and use a `localhost`, `127.0.0.1`, `[::1]` or `https` return address.
+
+### ChatGPT
+
+Sign-in with ChatGPT is untested, so do not rely on it. ChatGPT on the web cannot use a connection key: its [custom MCP servers](https://developers.openai.com/api/docs/guides/custom-mcp-server) have no setting for a fixed bearer header.
+
+### Connected apps and revoke
+
+Connected Apps on the AI Agent (MCP) card lists each app with its profile, when it connected and when it was last used. Staff see their own apps. The Manager sees all of them. Choose Revoke and confirm to stop one app. It takes effect at once.
+
+### Sign-in problems
+
+| Sign                                                     | Cause                                                                                                                                | Fix                                                                                                                                                        |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The browser did not open                                 | The machine has no browser, or the app could not start it.                                                                           | Copy the address the app prints into a browser. Use `claude mcp login mortar --no-browser` or `codex mcp login mortar --no-browser`.                       |
+| The browser shows "Invalid client or redirect URI"       | Redirect mismatch, or Mortar no longer knows the app. It forgets an app not allowed within 24 hours, and all apps on database reset. | Start again with a fresh registration: in Claude Code, choose Clear authentication in `/mcp`; in Codex, run `codex mcp logout mortar`. Then sign in again. |
+| Sign-in is off: the app gets 401 or 404                  | A Manager turned it off, or the server does not set `MORTAR_PUBLIC_URL`.                                                             | Ask the Manager to choose Turn On. If the card has no Sign In From Your AI App, ask whoever runs the server.                                               |
+| A connected app gets 401 after someone revoked it        | Revoke ends that app's tokens.                                                                                                       | Sign in again from the app and choose Allow.                                                                                                               |
+| "This request is missing or expired" on the Connect page | The request is over 10 minutes old, or was already answered.                                                                         | Start the sign-in again in the app.                                                                                                                        |
+
+## Advanced: use a connection key
+
+A connection key is one shared secret for an app that cannot sign in. It answers as one chosen profile, whoever uses it. It works with sign-in on or off. On the card, choose Use A Connection Key Instead. A server without `MORTAR_PUBLIC_URL` shows the key controls directly.
+
+### Create the agent key
+
+1.  Open Settings, then Connections. On the AI Agent (MCP) card, choose Use A Connection Key Instead.
 1.  Under Answers As, choose the profile the agent will act as. The agent sees exactly what that profile sees, and nothing more. The profile is fixed until you replace the key.
 1.  Choose Create Connection.
 1.  Mortar shows the Connection Key once. It starts with `mortar_`. Choose Copy now.
@@ -123,20 +252,11 @@ Where to keep the key:
 - Do not keep it in a repository, a chat, a ticket, a screenshot or a shared document.
 - Mortar stores only a hash and the last four characters. It cannot show the key again.
 
-Replace the key when someone leaves, when you lose it, or when it leaks. Choose Replace Key and confirm. The old key stops at once. Update every AI app with the new key. To close the door, choose Turn Off. The agent address then answers 404.
+Replace the key when someone leaves, when you lose it, or when it leaks. Choose Replace Key and confirm. The old key stops at once. Update every AI app with the new key. To stop the key, choose Turn Off. The agent address then answers 404, unless sign-in is on.
 
-## Connect an AI app
+Every app sends the key to `<your-mortar-address>/api/mcp` in this header: `Authorization: Bearer <your-mortar-key>`.
 
-Every client needs the same two values.
-
-| Value   | What to use                                                                                   |
-| ------- | --------------------------------------------------------------------------------------------- |
-| Address | `<your-mortar-address>/api/mcp`. The live demo is `https://mortar-d18f.onrender.com/api/mcp`. |
-| Header  | `Authorization: Bearer <your-mortar-key>`                                                     |
-
-The server speaks MCP over Streamable HTTP. The tools are `find_bookings`, `get_case`, `get_my_queue`, `get_forecast_summary` and `search_playbooks`. All are read-only. The commands and files below come from each client's own documentation. Check them again when a client changes.
-
-### Claude Code
+### Claude Code with a key
 
 Source: [Claude Code MCP guide](https://code.claude.com/docs/en/mcp).
 
@@ -150,7 +270,7 @@ claude mcp add --transport http --scope user mortar <your-mortar-address>/api/mc
 
 `--scope user` makes the server available in every project and keeps it private to you. Leave the flag out for the default, which is this project only. `--scope project` writes `.mcp.json` for the whole team, so use it only with the `${MORTAR_KEY}` form. Run `claude mcp list` to see the status.
 
-### Codex
+### Codex with a key
 
 Source: [Codex MCP guide](https://developers.openai.com/codex/mcp).
 
@@ -192,7 +312,7 @@ MORTAR_KEY=<your-mortar-key>
 
 Restart Hermes. In a running chat, `/reload mcp` reloads the servers from the config.
 
-### Cursor
+### Cursor with a key
 
 Source: [Cursor MCP guide](https://cursor.com/docs/mcp). The page now shows under the Grok Build name, and it still names `~/.cursor/mcp.json`.
 
@@ -213,7 +333,7 @@ Cursor can send a fixed header to a remote server, so it needs no bridge. Add th
 
 `${env:MORTAR_KEY}` reads the variable from the environment of the Cursor process. Start Cursor from a shell where you ran `export MORTAR_KEY='<your-mortar-key>'`, or set the variable for your user account. Restart Cursor after you save the file.
 
-### Claude Desktop and claude.ai
+### Claude Desktop and claude.ai with a key
 
 Sources: [custom connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) and [local servers in Claude Desktop](https://modelcontextprotocol.io/docs/develop/connect-local-servers).
 
@@ -252,12 +372,6 @@ Add this entry, save, and restart Claude Desktop:
 
 Write `Authorization:${AUTH_HEADER}` with no space after the colon. Some clients mangle a space inside `args`, so the space goes in `AUTH_HEADER` instead. `--no-oauth` makes a wrong key fail with an error and stops the bridge from opening a browser sign-in. This file holds the key as text, so keep it private. For a file the bridge reads instead, `mcp-remote` also takes `--header-file`; see its [README](https://github.com/geelen/mcp-remote#custom-headers).
 
-### ChatGPT
-
-Source: [ChatGPT custom MCP servers](https://developers.openai.com/api/docs/guides/custom-mcp-server).
-
-ChatGPT cannot use the agent key. Its custom MCP servers take OAuth, no authentication, or a mix of both. It has no setting for a fixed bearer header. Mortar offers none of those, so ChatGPT cannot connect. Use one of the other clients.
-
 ## Test the connection
 
 Ask the AI app: "Which bookings are stalled over 10 days?"
@@ -271,7 +385,7 @@ What should happen:
 
 The wording of the final answer changes by app. The tool and the booking lines do not. All data is synthetic on the live demo. Two more prompts to try: "Who is holding up BK-9001?" and "How many SPAs are expected to be signed this month?" They usually run `get_case` and `get_forecast_summary`.
 
-If the app shows no tools, choose Test Connection on the card first. It checks the server side only.
+If the app shows no tools after sign-in, check that it appears under Connected Apps on the card. With a connection key, choose Test Connection first. It checks the server side only.
 
 ## Troubleshooting
 
@@ -289,6 +403,9 @@ If the app shows no tools, choose Test Connection on the card first. It checks t
 | Slack says "Paste the full Slack address that starts with https://hooks.slack.com/" | The address is not a `hooks.slack.com` address.                                                    | Copy the address again from Slack's Incoming Webhooks page.                                                           |
 | Key lost                                                                            | Mortar cannot show a key again.                                                                    | Choose Replace Key. Save the new key. Update every app.                                                               |
 | Key replaced                                                                        | The old key stopped at once.                                                                       | Update every AI app with the new key. Until then each one gets 401.                                                   |
+| A change request gets a linking reminder                                            | The Slack member ID has no profile                                                                 | Ask a Manager to check the member ID and link it on the card.                                                         |
+| Buttons fail to respond                                                             | Interactivity is off or points at the events route                                                 | Enable Interactivity and use `/api/slack/interactions`.                                                               |
+| Only the requester can approve, or the proposal expired                             | The member or link changed, or the approval window closed                                          | Check the link and ask again from the linked Slack account.                                                           |
 | Slack says the Request URL did not respond or failed                                | The secret is not saved yet, the Slack Assistant card is off, or the Mortar address is not public. | Save both values on the card first, then choose Retry in Event Subscriptions. A local run cannot be reached by Slack. |
 | `@Mortar` gives no answer                                                           | The app is not in the channel, or Event Subscriptions is not verified.                             | Type `/invite @Mortar` in the channel. Check that Event Subscriptions shows Verified.                                 |
 | Slack Assistant test says "Slack did not accept the bot token."                     | The token is wrong, or the app was removed from the workspace.                                     | Copy the Bot User OAuth Token again from OAuth and Permissions and save it with the signing secret.                   |
@@ -301,7 +418,7 @@ If a request fails in a way this table does not cover, check `/api/health`. Its 
 
 ### What Mortar does in Slack
 
-Mortar works with Slack in two ways. The Team Channel posts the weekly summary to one channel when a Manager chooses Send Weekly Summary on the Forecast page. The [Slack assistant](#set-up-the-slack-assistant) answers questions in Slack as one profile. Mortar never posts on a schedule.
+Mortar works with Slack in two ways. The Team Channel posts the weekly summary to one channel when a Manager chooses Send Weekly Summary on the Forecast page. The [Slack assistant](#set-up-the-slack-assistant) answers questions from every booking and hides IC and phone numbers. Mortar never posts on a schedule.
 
 Another option is an AI app that lives in Slack and calls the agent key's read-only door. Two such apps accept a fixed bearer header on a remote MCP server. Their answers come from that app's own model. Whoever asks in the channel sees the answer, so choose the profile with that in mind.
 
@@ -344,5 +461,5 @@ Follow the Hermes guide for the remaining Slack settings, such as the Messages t
 
 ### What does not work
 
-- Slackbot, Slack's own assistant, can use a remote MCP server. It takes no authentication, Slack identity, or OAuth. It has no fixed bearer header, so it cannot call Mortar. Source: [Slackbot MCP client](https://docs.slack.dev/ai/slackbot-mcp-client/).
+- Slackbot, Slack's own assistant, can use a remote MCP server. It takes no authentication, Slack identity, or OAuth. It has no fixed bearer header, so it cannot use a connection key. Sign-in with Slackbot is untested. Source: [Slackbot MCP client](https://docs.slack.dev/ai/slackbot-mcp-client/).
 - ChatGPT has the same limit. See [ChatGPT](#chatgpt).

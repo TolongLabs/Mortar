@@ -46,6 +46,10 @@ describe('jsonb', () => {
     expect(jsonb<unknown>({ a: 1 })).toEqual({ a: 1 })
     expect(jsonb<number>(20260918)).toBe(20260918)
   })
+  test('string values accept both old JSON-quoted text and new unquoted text', () => {
+    expect(jsonb<string>('"old-session-secret"')).toBe('old-session-secret')
+    expect(jsonb<string>('new-session-secret')).toBe('new-session-secret')
+  })
 })
 
 test('rowToBooking parses the buyer jsonb and the date', () => {

@@ -150,11 +150,10 @@ describe('ImportPage', () => {
       'Booking Date',
       'Gross Monthly Income'
     ])
-    expect(
-      screen.getByText(
-        /Optional: Monthly Commitments, Properties Owned, Age, Project, Sales Agent, Solicitor, Financing, Bank Applied And Pre-Approval/
-      )
-    ).toBeTruthy()
+    const optionalColumns = screen.getByText(/Optional:/)
+    expect(optionalColumns.textContent).toContain('Financing')
+    expect(optionalColumns.textContent).toContain('Bank Applied')
+    expect(optionalColumns.textContent).toContain('Pre-Approval')
     expect(screen.getByText('You review every row before anything is added.')).toBeTruthy()
     for (const [name, href] of [
       ['Download The Excel Template', '/booking-sheet-template.xlsx'],

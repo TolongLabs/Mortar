@@ -22,6 +22,7 @@ export function slackManifest(requestUrl: string): string {
       },
       oauth_config: { scopes: { bot: ['app_mentions:read', 'im:history', 'chat:write', 'commands'] } },
       settings: {
+        interactivity: { is_enabled: true, request_url: requestUrl.replace(/events$/, 'interactions') },
         event_subscriptions: { request_url: requestUrl, bot_events: ['app_mention', 'message.im'] },
         org_deploy_enabled: false,
         socket_mode_enabled: false,

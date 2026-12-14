@@ -30,7 +30,7 @@ The sponsor's problem statement is `docs/research/source/problem-statement.md`. 
 1.  **No number is attached to a change.** The problem statement asks for one practical change with a measurable number and its derivation. The app computes the inputs and shows none of it.
 1.  **The AI layer is fixed to one provider and has one door.** It must move between a cloud provider and a self-hosted model, and agents must be able to read Mortar through MCP.
 
-The parent issue is #270. Every item below names its ticket. The pitch and demo preparation is not part of this pass: it runs apart, from `docs/demo/presentation-prep.md` (#405).
+The parent issue is #270. Every item below names its ticket. The pitch and demo preparation is not part of this pass: it runs apart, from `docs/demo/final/presentation-prep.md` (#405).
 
 ## Decisions Already Made
 

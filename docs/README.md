@@ -41,22 +41,20 @@ Contents:
 
 ## Product and design
 
-| I want to know                                        | Open                                                                                                                                              |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| What problem Mortar solves, and for whom              | [PRODUCT.md](PRODUCT.md)                                                                                                                          |
-| What Mortar must do, screen by screen                 | [PRD.md](PRD.md)                                                                                                                                  |
-| What each persona sees and clicks, screen by screen   | [USER-GUIDE.md](USER-GUIDE.md)                                                                                                                    |
-| Which technical document holds what                   | [TRD.md](TRD.md)                                                                                                                                  |
-| How every screen looks                                | [DESIGN.md](DESIGN.md)                                                                                                                            |
-| Design references: icons, motion, the video pipeline  | [research/design/](/docs/research/design/README.md)                                                                                               |
-| The three posts the v2 design was drawn from          | [research/source/design-references/](/docs/research/source/design-references/README.md)                                                           |
-| The competition brief and what the sponsor asked for  | [research/source/brief.md](/docs/research/source/brief.md)                                                                                        |
-| What practitioners told us                            | [research/source/interview.md](/docs/research/source/interview.md), [research/practitioner-survey/](/docs/research/practitioner-survey/README.md) |
-| The research behind a screen or a feature             | [research/](/docs/research/)                                                                                                                      |
-| How the pitch runs, slide by slide                    | [demo/pitch-script.md](/docs/demo/pitch-script.md)                                                                                                |
-| What the demo driver types and uploads, word for word | [demo/input-card.md](/docs/demo/input-card.md)                                                                                                    |
-| How the pitch and demo preparation is run             | [demo/presentation-prep.md](/docs/demo/presentation-prep.md)                                                                                      |
-| How to draw a floor plan the 3D unit view can read    | [cad/README.md](/docs/cad/README.md)                                                                                                              |
+| I want to know                                          | Open                                                                                                                                              |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What problem Mortar solves, and for whom                | [PRODUCT.md](PRODUCT.md)                                                                                                                          |
+| What Mortar must do, screen by screen                   | [PRD.md](PRD.md)                                                                                                                                  |
+| What each persona sees and clicks, screen by screen     | [USER-GUIDE.md](USER-GUIDE.md)                                                                                                                    |
+| Which technical document holds what                     | [TRD.md](TRD.md)                                                                                                                                  |
+| How every screen looks                                  | [DESIGN.md](DESIGN.md)                                                                                                                            |
+| Design references: icons, motion, the video pipeline    | [research/design/](/docs/research/design/README.md)                                                                                               |
+| The three posts the v2 design was drawn from            | [research/source/design-references/](/docs/research/source/design-references/README.md)                                                           |
+| The competition brief and what the sponsor asked for    | [research/source/brief.md](/docs/research/source/brief.md)                                                                                        |
+| What practitioners told us                              | [research/source/interview.md](/docs/research/source/interview.md), [research/practitioner-survey/](/docs/research/practitioner-survey/README.md) |
+| The research behind a screen or a feature               | [research/](/docs/research/)                                                                                                                      |
+| The finals pitch, script and demo run sheet (team only) | Private repo [TolongLabs/mortar-presentation](https://github.com/TolongLabs/mortar-presentation)                                                  |
+| How to draw a floor plan the 3D unit view can read      | [cad/README.md](/docs/cad/README.md)                                                                                                              |
 
 ## Layout
 
@@ -74,7 +72,6 @@ docs/
   decisions/          why: one record per decision
   operations/         deploying, demo data, incidents
   research/           studies, design references and the sponsor's source material
-  demo/               the pitch deck and script
   cad/                floor plan samples for the 3D unit view
   assets/             images, brand marks, diagrams and past verification screenshots
   agents/             the rules coding agents load
