@@ -124,17 +124,35 @@ describe('AppSidebar keyboard and drawer accessibility', () => {
     renderSidebar(false, () => {}, true)
     const nav = within(screen.getByRole('navigation', { name: 'Pages' }))
     const accountHeader = nav.getByRole('button', { name: /^Account\b/i })
+    const panel = document.getElementById(accountHeader.getAttribute('aria-controls')!)!
+    // A zero duration lands on the first frame; the full 0.22s transition
+    // would still be near its starting opacity after this wait.
+    const afterOneFrame = async () => {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 10))
+      })
+    }
+
     if (accountHeader.getAttribute('aria-expanded') === 'true') {
       fireEvent.click(accountHeader)
+      await afterOneFrame()
+      expect(panel.style.opacity).toBe('0')
     }
 
     fireEvent.click(accountHeader)
     expect(accountHeader.getAttribute('aria-expanded')).toBe('true')
-    const panel = document.getElementById(accountHeader.getAttribute('aria-controls')!)!
+    await afterOneFrame()
+    expect(panel.style.opacity).toBe('1')
     await vi.waitFor(() => {
       expect(panel.getAttribute('aria-hidden')).not.toBe('true')
       expect(within(panel).getByRole('link', { name: /Settings/ })).toBeTruthy()
     })
+
+    fireEvent.click(accountHeader)
+    expect(accountHeader.getAttribute('aria-expanded')).toBe('false')
+    await afterOneFrame()
+    expect(panel.style.opacity).toBe('0')
+    expect(panel.getAttribute('aria-hidden')).toBe('true')
   })
 
   it('hides search, Add and Ask AI from the tab order in the collapsed rail', () => {
