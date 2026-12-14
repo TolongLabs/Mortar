@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { PersonaProvider } from '@/lib/persona'
@@ -227,5 +227,63 @@ describe('ImportPage', () => {
     drop('x', 'bookings.pdf')
 
     expect(await screen.findByText(/Only XLSX Or CSV Files Can Be Read/)).toBeTruthy()
+  })
+
+  describe('Use Sample', () => {
+    const SAMPLE_CSV = [
+      'Unit No,Purchaser Name,IC Number,Phone,SPA Price (RM),Booking Date,Gross Monthly Income (RM)',
+      'B-07-02,Sample Buyer One,000000-00-0901,+60 00-000 0901,"520,000",16/9/2026,"8,000"',
+      'B-08-03,Sample Buyer Two,000000-00-0902,+60 00-000 0902,"610,000",17/9/2026,"6,000"'
+    ].join('\n')
+
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
+    it('loads the bundled sheet into the review without importing, and previews the real file', async () => {
+      const fetchMock = vi.fn(async () => ({ ok: true, blob: async () => new Blob([SAMPLE_CSV]) }))
+      vi.stubGlobal('fetch', fetchMock)
+      renderImport()
+      await screen.findByRole('heading', { name: 'Add Bookings' })
+      openUploadTab()
+      fireEvent.click(screen.getByRole('button', { name: 'Use Sample' }))
+
+      expect(await screen.findByText('2 Rows Read')).toBeTruthy()
+      expect(fetchMock).toHaveBeenCalledWith('/samples/sample-booking-sheet.csv')
+      expect(screen.getByText('sample-booking-sheet.csv')).toBeTruthy()
+      expect(screen.getByText('B-07-02')).toBeTruthy()
+      expect(screen.getByText('B-08-03')).toBeTruthy()
+      expect(importBookings).not.toHaveBeenCalled()
+      const preview = screen.getByRole('link', { name: 'Preview sample-booking-sheet.csv' })
+      expect(preview.getAttribute('href')).toBe('/samples/sample-booking-sheet.csv')
+      expect(preview.getAttribute('target')).toBe('_blank')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Remove sample-booking-sheet.csv' }))
+      expect(await screen.findByRole('button', { name: 'Use Sample' })).toBeTruthy()
+    })
+
+    it('shows no preview for a file the person picked, even one named like the sample', async () => {
+      renderImport()
+      await screen.findByRole('heading', { name: 'Add Bookings' })
+      openUploadTab()
+      drop(SHEET, 'sample-booking-sheet.csv')
+
+      expect(await screen.findByText('3 Rows Read')).toBeTruthy()
+      expect(screen.queryByRole('link', { name: /Preview/ })).toBeNull()
+    })
+
+    it('shows the error when the sample cannot be loaded', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => ({ ok: false }))
+      )
+      renderImport()
+      await screen.findByRole('heading', { name: 'Add Bookings' })
+      openUploadTab()
+      fireEvent.click(screen.getByRole('button', { name: 'Use Sample' }))
+
+      expect((await screen.findByRole('alert')).textContent).toBe('The sample could not be loaded. Try again.')
+      expect(importBookings).not.toHaveBeenCalled()
+    })
   })
 })

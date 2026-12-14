@@ -3,6 +3,7 @@ import { FileSpreadsheet, Lock, Upload, X } from 'lucide-react'
 import { CARD } from '@/components/v2/Card'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { loadSample, PreviewSampleLink, UseSampleButton, type SampleFile } from '@/components/samples/samples'
 import { sheetKind } from './readSheetFile'
 
 const ACCEPT = '.xlsx,.csv'
@@ -18,6 +19,7 @@ export function DropZone({
   onFile,
   detail,
   badge,
+  sample,
   children,
   className
 }: {
@@ -26,17 +28,21 @@ export function DropZone({
   detail?: ReactNode
   /** A status pill beside the file, e.g. `3 To Review`. */
   badge?: ReactNode
+  /** A bundled demo file; adds a Use Sample button that feeds it through the same path as a picked file. */
+  sample?: SampleFile
   children?: ReactNode
   className?: string
 }) {
   const [dragging, setDragging] = useState(false)
   const [file, setFile] = useState<File | null>(null)
+  const [fromSample, setFromSample] = useState(false)
+  const [loadingSample, setLoadingSample] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const headingId = useId()
   const describedBy = useId()
 
-  function accept(next: File | null) {
+  function accept(next: File | null, sampled = false) {
     if (next && !sheetKind(next.name)) {
       setError('Only XLSX Or CSV Files Can Be Read. Save The Sheet In One Of Those Formats.')
       return
@@ -47,7 +53,20 @@ export function DropZone({
     }
     setError(null)
     setFile(next)
+    setFromSample(sampled && next !== null)
     onFile?.(next)
+  }
+
+  async function loadAndAccept() {
+    if (!sample) return
+    setLoadingSample(true)
+    try {
+      accept(await loadSample(sample), true)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'The sample could not be loaded. Try again.')
+    } finally {
+      setLoadingSample(false)
+    }
   }
 
   function clear() {
@@ -66,6 +85,7 @@ export function DropZone({
           </p>
         </div>
         {badge}
+        {fromSample && sample && <PreviewSampleLink sample={sample} />}
         <Button
           type="button"
           variant="ghost"
@@ -130,6 +150,7 @@ export function DropZone({
             Choose A File
           </Button>
           {children}
+          {sample && <UseSampleButton onClick={() => void loadAndAccept()} disabled={loadingSample} />}
         </div>
         <p className="flex items-center justify-center gap-2 text-[12px] leading-4 text-v2-text-muted">
           <Lock aria-hidden="true" className="size-3.5 shrink-0" />

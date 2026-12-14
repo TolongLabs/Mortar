@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { BriefcaseBusiness, CalendarDays, Camera, FileText, Landmark, Lock, Pen, Upload } from 'lucide-react'
 import { DOCUMENT_LABELS } from '@/components/bookings/labels'
 import { BringInList, type BringInItem } from '@/components/documents/BringInList'
+import { loadSample, SAMPLE_DOCUMENTS, UseSampleButton, type SampleFile } from '@/components/samples/samples'
 import { Button } from '@/components/ui/button'
 import { CARD, WidgetCard } from '@/components/v2/Card'
 import { HeroCard } from '@/components/v2/HeroCard'
@@ -64,6 +65,7 @@ export function UploadDocumentPage() {
   const [message, setMessage] = useState<string | null>(null)
   const [text, setText] = useState('')
   const [dragging, setDragging] = useState(false)
+  const [loadingSample, setLoadingSample] = useState(false)
   const pickRef = useRef<HTMLInputElement>(null)
   const photoRef = useRef<HTMLInputElement>(null)
   const touch = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
@@ -82,12 +84,12 @@ export function UploadDocumentPage() {
 
   /** One at a time: each item waits for the one before it. */
   const run = useCallback(
-    (name: string, send: () => ReturnType<typeof uploadDocument>) => {
+    (name: string, send: () => ReturnType<typeof uploadDocument>, sample?: SampleFile) => {
       const id = `in-${++counter.current}`
       const queuedProfileId = activeProfileId()
       const patch = (change: Partial<BringInItem>) =>
         setItems((all) => all.map((i) => (i.id === id ? { ...i, ...change } : i)))
-      setItems((all) => [...all, { id, name, state: 'waiting' }])
+      setItems((all) => [...all, { id, name, state: 'waiting', sample }])
       queue.current = queue.current.then(async () => {
         if (!mounted.current || activeProfileId() !== queuedProfileId) {
           patch({ state: 'failed', error: 'Profile changed. Bring it in again.' })
@@ -107,7 +109,7 @@ export function UploadDocumentPage() {
   )
 
   const take = useCallback(
-    (files: File[]) => {
+    (files: File[], samples?: Map<File, SampleFile>) => {
       setMessage(null)
       for (const file of files) {
         const problem = fileProblem(file)
@@ -118,7 +120,11 @@ export function UploadDocumentPage() {
             { id, name: file.name, state: 'failed', error: problem.error, pill: problem.pill }
           ])
         } else {
-          run(file.name, async () => uploadDocument(isHeicFile(file) ? await heicToJpeg(file) : file))
+          run(
+            file.name,
+            async () => uploadDocument(isHeicFile(file) ? await heicToJpeg(file) : file),
+            samples?.get(file)
+          )
         }
       }
     },
@@ -133,6 +139,19 @@ export function UploadDocumentPage() {
     queueMicrotask(() => take(handed))
     navigate(location.pathname, { replace: true, state: null })
   }, [handed, location.key, location.pathname, navigate, take])
+
+  async function loadSamples() {
+    setLoadingSample(true)
+    try {
+      const files = await Promise.all(SAMPLE_DOCUMENTS.map(loadSample))
+      if (mounted.current) take(files, new Map(files.map((file, i) => [file, SAMPLE_DOCUMENTS[i]])))
+    } catch (e) {
+      const id = `in-${++counter.current}`
+      setItems((all) => [...all, { id, name: 'Sample Files', state: 'failed', error: messageOf(e) }])
+    } finally {
+      if (mounted.current) setLoadingSample(false)
+    }
+  }
 
   function sendText() {
     const value = text.trim()
@@ -184,14 +203,20 @@ export function UploadDocumentPage() {
               <p className="mt-1 text-[13px] leading-[18px] text-v2-text-muted">
                 PDF, JPG, PNG Or Word (.docx). Up to 15 MB each. Pick as many as you like.
               </p>
-              <Button
-                type="button"
-                variant="ghost"
-                className="mt-5 rounded-full bg-v2-accent text-v2-on-accent hover:bg-v2-accent-hover focus-visible:ring-2 focus-visible:ring-v2-focus focus-visible:ring-offset-2 focus-visible:ring-offset-v2-surface disabled:bg-v2-surface-muted disabled:text-v2-text-muted motion-reduce:transition-none"
-                onClick={() => pickRef.current?.click()}
-              >
-                Choose Files
-              </Button>
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="rounded-full bg-v2-accent text-v2-on-accent hover:bg-v2-accent-hover focus-visible:ring-2 focus-visible:ring-v2-focus focus-visible:ring-offset-2 focus-visible:ring-offset-v2-surface disabled:bg-v2-surface-muted disabled:text-v2-text-muted motion-reduce:transition-none"
+                  onClick={() => pickRef.current?.click()}
+                >
+                  Choose Files
+                </Button>
+                <UseSampleButton
+                  onClick={() => void loadSamples()}
+                  disabled={loadingSample || items.some((i) => i.state === 'waiting' || i.state === 'reading')}
+                />
+              </div>
               {touch ? (
                 <Button
                   type="button"

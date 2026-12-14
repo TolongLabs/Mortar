@@ -5,6 +5,7 @@
  */
 import type { Booking, CaseSummary, LoanApplication } from '@mortar/core'
 import { Button } from '@/components/ui/button'
+import { PreviewSampleLink, type SampleFile } from '@/components/samples/samples'
 import { UploadResultCard } from '@/components/documents/UploadResult'
 import { CARD, StatusPill } from '@/components/v2/Card'
 import type { UploadedDocument, UploadResult } from '@/lib/api'
@@ -18,6 +19,8 @@ export type BringInItem = {
   error?: string
   /** The short danger label on a failed row, such as Wrong File Type. */
   pill?: string
+  /** Set only when the file came from Use Sample; it adds the preview link. */
+  sample?: SampleFile
 }
 
 type Group = 'updated' | 'check' | 'linked' | 'none'
@@ -85,13 +88,17 @@ export function BringInList({ items, bookings, applications, cases, today, revie
                   cases={cases}
                   today={today}
                   reviewer={reviewer}
+                  filePreview={i.sample ? <PreviewSampleLink sample={i.sample} /> : undefined}
                   onAnother={() => onRemove(i.id)}
                   onChanged={onChanged}
                 />
               ) : (
                 <div key={i.id} className={`${CARD} flex flex-col gap-2 px-4 py-3`}>
                   <div className="flex items-center justify-between gap-3">
-                    <p className="min-w-0 text-[13px] font-medium wrap-anywhere">{i.name}</p>
+                    <div className="flex min-w-0 items-center gap-1">
+                      <p className="min-w-0 text-[13px] font-medium wrap-anywhere">{i.name}</p>
+                      {i.sample ? <PreviewSampleLink sample={i.sample} /> : null}
+                    </div>
                     <StatusPill tone="danger">{i.pill ?? 'Could Not Read'}</StatusPill>
                   </div>
                   <p role="alert" className="text-[13px] text-v2-text-secondary wrap-anywhere">

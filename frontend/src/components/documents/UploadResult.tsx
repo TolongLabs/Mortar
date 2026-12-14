@@ -4,7 +4,7 @@
  * File / Attach To A Booking). The server's `undoUntil` is the only deadline; the browser never
  * computes the 24 hours.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { Booking, CaseSummary, DocumentKind, LoanApplication } from '@mortar/core'
 import { DOCUMENT_LABELS } from '@/components/bookings/labels'
@@ -43,6 +43,8 @@ type Props = {
   /** The desks' today (the snapshot's reference date), where the date picker opens. */
   today: string
   reviewer: string
+  /** Sits beside the file name, such as the link that opens a demo sample. */
+  filePreview?: ReactNode
   onAnother: () => void
   onChanged: () => void | Promise<void>
 }
@@ -68,9 +70,16 @@ export function UploadResultCard({
   cases = [],
   today,
   reviewer,
+  filePreview,
   onAnother,
   onChanged
 }: Props) {
+  const fileTitle = (
+    <div className="flex items-center gap-1">
+      <p className="wrap-anywhere text-[17px] font-medium leading-6">{doc.fileName}</p>
+      {filePreview}
+    </div>
+  )
   /** `done` replaces the controls once the user has acted on the result. */
   const [done, setDone] = useState<{ text: string; bookingId?: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -198,7 +207,7 @@ export function UploadResultCard({
     body = (
       <>
         <div className="flex flex-col gap-1">
-          <p className="wrap-anywhere text-[17px] font-medium leading-6">{doc.fileName}</p>
+          {fileTitle}
           <p className="text-[13px] text-v2-text-muted">{result.message}</p>
           {reasons}
           <p className="text-[13px] text-v2-text-muted">
@@ -266,7 +275,7 @@ export function UploadResultCard({
     body = (
       <>
         <div className="flex flex-col gap-1">
-          <p className="wrap-anywhere text-[17px] font-medium leading-6">{doc.fileName}</p>
+          {fileTitle}
           <p className="text-[13px] text-v2-text-muted">{result.message}. Nothing on the booking has changed yet.</p>
           {reasons}
         </div>
@@ -320,7 +329,7 @@ export function UploadResultCard({
     body = (
       <>
         <div className="flex flex-col gap-1">
-          <p className="wrap-anywhere text-[17px] font-medium leading-6">{doc.fileName}</p>
+          {fileTitle}
           <p className="text-[13px] text-v2-text-muted">{result.message}</p>
           {reasons}
         </div>
@@ -336,7 +345,7 @@ export function UploadResultCard({
     body = (
       <>
         <div className="flex flex-col gap-1">
-          <p className="wrap-anywhere text-[17px] font-medium leading-6">{doc.fileName}</p>
+          {fileTitle}
           <p className="text-[13px] text-v2-text-muted">Nothing on any booking was changed.</p>
           {reasons}
           <p className="text-[13px] text-v2-text-muted">
