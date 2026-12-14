@@ -56,6 +56,9 @@ export interface Buyer {
   propertiesOwned: number
 }
 
+export type Financing = 'cash' | 'bank_loan' | 'not_sure'
+export type PreApproval = 'yes' | 'no' | 'not_yet'
+
 export interface Booking {
   /** `BK-0001` onward from the generator; `BK-9001` onward from story fixtures. */
   id: string
@@ -71,6 +74,10 @@ export interface Booking {
   legalFirm: string
   /** The renovation package the buyer picked (walk-in interiors); absent when none. */
   renovationPackageId?: string
+  /** Optional Loan Readiness answers given at booking; never required. */
+  financing?: Financing | null
+  bankApplied?: string | null
+  preApproval?: PreApproval | null
 }
 
 /** An application's status is derived from the event log, never stored. */
