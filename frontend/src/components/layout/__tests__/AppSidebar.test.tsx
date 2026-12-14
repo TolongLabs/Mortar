@@ -1,7 +1,8 @@
+import { useEffect } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
-import { PERSONA_STORAGE_KEY, PersonaProvider } from '@/lib/persona'
+import { PERSONA_PAGES, PERSONA_STORAGE_KEY, PersonaProvider, type Persona } from '@/lib/persona'
 import { ThemeProvider } from '@/hooks/useTheme'
 import type { CaseSummary } from '@mortar/core'
 import { snapshot, stalledCase } from '@/pages/__tests__/mockSnapshot'
@@ -29,12 +30,15 @@ vi.hoisted(() => {
     }) as unknown as MediaQueryList
 })
 
-function LocationProbe() {
+function LocationProbe({ onState }: { onState?: (state: unknown) => void }) {
   const location = useLocation()
+  useEffect(() => {
+    onState?.(location.state)
+  }, [location.state, onState])
   return <p data-testid="location">{location.pathname + location.search}</p>
 }
 
-function renderSidebar(path = '/chase', mobileOpen?: boolean) {
+function renderSidebar(path = '/chase', mobileOpen?: boolean, onState?: (state: unknown) => void) {
   screenSize.desktop = mobileOpen === undefined
   return render(
     <MemoryRouter initialEntries={[path]}>
@@ -42,7 +46,7 @@ function renderSidebar(path = '/chase', mobileOpen?: boolean) {
         <ThemeProvider>
           <AppSidebar mobileOpen={mobileOpen} onMobileClose={() => {}} />
           <Routes>
-            <Route path="*" element={<LocationProbe />} />
+            <Route path="*" element={<LocationProbe onState={onState} />} />
           </Routes>
         </ThemeProvider>
       </PersonaProvider>
@@ -50,11 +54,31 @@ function renderSidebar(path = '/chase', mobileOpen?: boolean) {
   )
 }
 
-const pages = () => within(screen.getByRole('navigation', { name: 'Pages' }))
-const hrefs = () =>
-  pages()
-    .getAllByRole('link')
-    .map((a) => a.getAttribute('href'))
+const GROUP_NAMES = ['Work', 'Bring In', 'Plan', 'Account'] as const
+const ALL_PERSONAS: Persona[] = ['sales-admin', 'loan-admin', 'legal-admin', 'manager']
+
+const pagesNav = () => within(screen.getByRole('navigation', { name: 'Pages' }))
+
+function groupHeader(name: (typeof GROUP_NAMES)[number]) {
+  return pagesNav().getByRole('button', { name: new RegExp(`^${name}\\b`, 'i') })
+}
+
+function groupPanel(header: HTMLElement) {
+  const controlsId = header.getAttribute('aria-controls')
+  if (!controlsId) throw new Error(`Missing aria-controls on group header: ${header.textContent}`)
+  const panel = document.getElementById(controlsId)
+  if (!panel) throw new Error(`Missing controlled panel #${controlsId}`)
+  return panel
+}
+
+function expandAllGroups() {
+  for (const name of GROUP_NAMES) {
+    const header = groupHeader(name)
+    if (header.getAttribute('aria-expanded') !== 'true') {
+      fireEvent.click(header)
+    }
+  }
+}
 
 afterEach(() => {
   window.localStorage.clear()
@@ -80,43 +104,157 @@ describe('AppSidebar', () => {
     expect(scrim.parentElement!.className).not.toContain('pointer-events-none')
   })
 
-  it('gives a Sales Admin three labelled pages, Overview first', () => {
-    renderSidebar()
-    expect(hrefs()).toEqual(['/chase', '/bookings', '/sales-chart'])
-    expect(
-      pages()
-        .getByRole('link', { name: /Overview/ })
-        .getAttribute('aria-current')
-    ).toBe('page')
-    expect(hrefs()).not.toContain('/documents/upload')
-  })
+  it.each(ALL_PERSONAS)(
+    'shows Work, Bring In, Plan and Account groups with icon, name and description for %s',
+    (persona) => {
+      window.localStorage.setItem(PERSONA_STORAGE_KEY, persona)
+      window.localStorage.setItem('mortar.profile', persona)
+      renderSidebar()
 
-  it('counts My Queue beside Overview, not only the tasks due today', () => {
-    // Two stalled cases are the Sales Admin's next move; no task is due.
+      for (const name of GROUP_NAMES) {
+        const header = groupHeader(name)
+        expect(header.getAttribute('aria-expanded')).toMatch(/^(true|false)$/)
+        expect(header.getAttribute('aria-controls')).toBeTruthy()
+        expect(header.querySelector('span.size-7 > svg')).not.toBeNull()
+        const stripped = (header.textContent ?? '').replace(name, '').trim()
+        expect(stripped.length).toBeGreaterThan(0)
+      }
+    }
+  )
+
+  it.each(ALL_PERSONAS)(
+    'places every allowed page for %s in exactly one group, with Settings in Account and Upload Document in Bring In',
+    (persona) => {
+      window.localStorage.setItem(PERSONA_STORAGE_KEY, persona)
+      window.localStorage.setItem('mortar.profile', persona)
+      renderSidebar()
+      expandAllGroups()
+
+      const allowed = PERSONA_PAGES.filter((p) => p.personas.includes(persona)).map((p) => p.to)
+      const disallowed = PERSONA_PAGES.filter((p) => !p.personas.includes(persona)).map((p) => p.to)
+
+      const seenHrefs: string[] = []
+      for (const name of GROUP_NAMES) {
+        const panel = groupPanel(groupHeader(name))
+        const links = within(panel).getAllByRole('link')
+        expect(links.length).toBeGreaterThan(0)
+        for (const link of links) {
+          seenHrefs.push(link.getAttribute('href')!)
+        }
+      }
+
+      expect(new Set(seenHrefs).size).toBe(seenHrefs.length)
+      expect([...seenHrefs].sort()).toEqual([...allowed].sort())
+      for (const forbidden of disallowed) {
+        expect(seenHrefs).not.toContain(forbidden)
+      }
+
+      const accountLinks = within(groupPanel(groupHeader('Account')))
+        .getAllByRole('link')
+        .map((a) => a.getAttribute('href'))
+      expect(accountLinks).toContain('/settings')
+
+      const bringInLinks = within(groupPanel(groupHeader('Bring In')))
+        .getAllByRole('link')
+        .map((a) => a.getAttribute('href'))
+      expect(bringInLinks).toContain('/documents/upload')
+
+      expect(
+        pagesNav()
+          .getByRole('link', { name: /Overview/ })
+          .getAttribute('aria-current')
+      ).toBe('page')
+    }
+  )
+
+  it('shows My Queue count on closed Work group and no chip on closed Bring In when snapshot has no pending documents', () => {
     data.cases = [stalledCase('BK-9001'), stalledCase('BK-0040')]
     renderSidebar()
-    expect(pages().getByRole('link', { name: /Overview/ }).textContent).toContain('2')
+
+    const work = groupHeader('Work')
+    if (work.getAttribute('aria-expanded') === 'true') {
+      fireEvent.click(work)
+    }
+    expect(work.getAttribute('aria-expanded')).toBe('false')
+    expect(work.textContent).toContain('2')
+
+    const bringIn = groupHeader('Bring In')
+    if (bringIn.getAttribute('aria-expanded') === 'true') {
+      fireEvent.click(bringIn)
+    }
+    expect(bringIn.getAttribute('aria-expanded')).toBe('false')
+    expect(bringIn.textContent).not.toMatch(/\d+/)
   })
 
-  it('gives a Legal Admin Overview, Legal and Bookings', () => {
-    window.localStorage.setItem(PERSONA_STORAGE_KEY, 'legal-admin')
-    renderSidebar()
-    expect(hrefs()).toEqual(['/chase', '/legal', '/bookings'])
-  })
+  it('persists each group open state in localStorage across remounts', () => {
+    const first = renderSidebar()
+    const account = groupHeader('Account')
+    const initialExpanded = account.getAttribute('aria-expanded') === 'true'
+    fireEvent.click(account)
+    expect(account.getAttribute('aria-expanded')).toBe(String(!initialExpanded))
+    expect(window.localStorage.length).toBeGreaterThan(0)
+    first.unmount()
 
-  it('gives the Manager six pages, Legal last', () => {
-    window.localStorage.setItem('mortar.profile', 'manager')
+    const second = renderSidebar()
+    expect(groupHeader('Account').getAttribute('aria-expanded')).toBe(String(!initialExpanded))
+    second.unmount()
+
+    window.localStorage.clear()
     renderSidebar()
-    expect(hrefs()).toEqual(['/chase', '/team', '/forecast', '/sales-chart', '/bookings', '/legal'])
+    expect(groupHeader('Account').getAttribute('aria-expanded')).toBe(String(initialExpanded))
   })
 
   it('keeps Bookings highlighted on a case', () => {
     renderSidebar('/bookings/BK-9001')
+    const work = groupHeader('Work')
+    if (work.getAttribute('aria-expanded') !== 'true') {
+      fireEvent.click(work)
+    }
     expect(
-      pages()
+      pagesNav()
         .getByRole('link', { name: /Bookings/ })
         .getAttribute('aria-current')
     ).toBe('page')
+  })
+
+  it('renders the Drop A File Or Paste A Message slot above the groups and navigates to /documents/upload on click', () => {
+    renderSidebar()
+    const slot = screen.getByRole('button', { name: /Drop A File Or Paste A Message/i })
+    const nav = screen.getByRole('navigation', { name: 'Pages' })
+    expect(slot.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    fireEvent.click(slot)
+    expect(screen.getByTestId('location').textContent).toBe('/documents/upload')
+  })
+
+  it('navigates to /documents/upload with React Router state { bringIn: { files } } when files are dropped on the slot', () => {
+    let navState: unknown = null
+    renderSidebar('/chase', undefined, (s) => {
+      navState = s
+    })
+    const slot = screen.getByRole('button', { name: /Drop A File Or Paste A Message/i })
+    const fileA = new File(['offer'], 'offer.pdf', { type: 'application/pdf' })
+    const fileB = new File(['ic'], 'ic.png', { type: 'image/png' })
+
+    fireEvent.dragOver(slot, { dataTransfer: { files: [fileA, fileB] } })
+    fireEvent.drop(slot, { dataTransfer: { files: [fileA, fileB] } })
+
+    expect(screen.getByTestId('location').textContent).toBe('/documents/upload')
+    expect(navState).toEqual({ bringIn: { files: [fileA, fileB] } })
+  })
+
+  it('hides the Drop A File Or Paste A Message slot when the active persona cannot open /documents/upload', () => {
+    const uploadPage = PERSONA_PAGES.find((p) => p.to === '/documents/upload')!
+    const originalPersonas = [...uploadPage.personas]
+    ;(uploadPage as { personas: Persona[] }).personas = ['manager']
+    try {
+      window.localStorage.setItem(PERSONA_STORAGE_KEY, 'sales-admin')
+      window.localStorage.setItem('mortar.profile', 'sales-admin')
+      renderSidebar()
+      expect(screen.queryByRole('button', { name: /Drop A File Or Paste A Message/i })).toBeNull()
+    } finally {
+      ;(uploadPage as { personas: readonly Persona[] }).personas = originalPersonas
+    }
   })
 
   it('shows the Add and Ask AI buttons and the slash search, with no Simulated Data footer', () => {
