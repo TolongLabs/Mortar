@@ -33,6 +33,7 @@ import { DropZone } from '@/components/import/DropZone'
 import { ImportedCard } from '@/components/import/ImportedCard'
 import { IntakeChoices, type IntakeMode } from '@/components/import/IntakeChoices'
 import { useIntakeFigures } from '@/components/import/intakeFigures'
+import { SAMPLE_SHEET } from '@/components/samples/samples'
 import { SheetReview } from '@/components/import/SheetReview'
 import { SheetReadError, readSheetFile } from '@/components/import/readSheetFile'
 import { Button } from '@/components/ui/button'
@@ -275,7 +276,13 @@ export function ImportPage() {
           <div className="flex min-w-0 flex-col gap-4">
             {tab === 'upload' ? (
               <div className="space-y-3">
-                <DropZone key={zoneKey} onFile={(next) => void onFile(next)} detail={detail} badge={badge}>
+                <DropZone
+                  key={zoneKey}
+                  onFile={(next) => void onFile(next)}
+                  detail={detail}
+                  badge={badge}
+                  sample={SAMPLE_SHEET}
+                >
                   <Button asChild variant="ghost" size="sm" className="motion-reduce:transition-none">
                     <a href="/booking-sheet-template.xlsx" download>
                       <Download aria-hidden="true" className="size-4" />

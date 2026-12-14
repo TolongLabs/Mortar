@@ -34,6 +34,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { UseSampleButton } from '@/components/samples/samples'
 
 const ROLES: SenderRole[] = ['buyer', 'banker', 'solicitor', 'sales_agent']
 
@@ -45,6 +46,11 @@ function defaultName(role: SenderRole, booking: Booking, banker?: string): strin
   if (role === 'banker') return banker ?? ''
   if (role === 'solicitor') return booking.legalFirm
   return booking.salesOwner
+}
+
+/** A synthetic banker message for this booking, for a live demo: it asks for the missing payslips. */
+function sampleBankerMessage(booking: Booking): string {
+  return `Hi, for ${booking.buyer.name} unit ${booking.unit}, still need latest 3 months slip gaji. Current one only got June. Can get from buyer asap?`
 }
 
 /** The current Malaysia time as `HH:MM`, on the desks' today. */
@@ -148,6 +154,13 @@ export function AddMessageForm({
     }
   }
 
+  /** Fills the form with the sample and sends nothing: the person still clicks Add Message. */
+  const useSample = () => {
+    setRole('banker')
+    setName(defaultName('banker', booking, banker) || 'Bank Officer')
+    setBody(sampleBankerMessage(booking))
+  }
+
   const form = (
     <>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-[180px_1fr]">
@@ -224,7 +237,10 @@ export function AddMessageForm({
         </p>
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="add-message-body">Message</Label>
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor="add-message-body">Message</Label>
+          <UseSampleButton onClick={useSample} disabled={pending} />
+        </div>
         <textarea
           id="add-message-body"
           value={body}
