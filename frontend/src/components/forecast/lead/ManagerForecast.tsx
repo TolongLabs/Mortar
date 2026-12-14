@@ -21,10 +21,12 @@ import { cn } from '@/lib/utils'
 import { ForecastReports } from '../ForecastReports'
 import { ForecastRate } from './ForecastRate'
 import { SecondBankCard } from './SecondBankCard'
+import { usePageNumeral } from '@/lib/persona'
 
 type ForecastData = { dataset: Dataset; insights: ForecastInsights }
 
 export function ManagerForecast({ data, children }: { data: ForecastData | null; children: ReactNode }) {
+  const numeral = usePageNumeral('/forecast')
   const asOf = data?.insights.asOf
   const value = data && bookedAgainstExpected(data.insights)
   const intake = data && defaultCohortWindow(data.insights.asOf)
@@ -76,7 +78,7 @@ export function ManagerForecast({ data, children }: { data: ForecastData | null;
       <div data-tour="forecast-hero">
         <HeroCard
           image="forecast"
-          numeral="03"
+          numeral={numeral}
           title="Forecast"
           meta={asOf && `Records To ${formatDate(asOf)}`}
           stats={
@@ -187,7 +189,7 @@ function DetailedReports({ insights, dataset }: ForecastData) {
             transition={{ duration: reduce ? 0.12 : 0.2 }}
           >
             <p className="mt-4 text-[13px] text-v2-text-secondary">All Bookings</p>
-            <div className="lg:flex lg:h-[max(38rem,calc(100dvh-12rem))] lg:flex-col">
+            <div className="mt-4 lg:flex lg:h-[max(38rem,calc(100dvh-12rem))] lg:flex-col">
               <ForecastReports insights={insights} dataset={dataset} />
             </div>
           </motion.div>

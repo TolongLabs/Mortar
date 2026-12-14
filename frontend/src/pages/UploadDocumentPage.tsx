@@ -9,7 +9,7 @@ import { HeroCard } from '@/components/v2/HeroCard'
 import { uploadDocument, uploadText } from '@/lib/api'
 import { useCases, useSnapshot } from '@/lib/data'
 import { heicToJpeg, isHeicFile } from '@/lib/heicToJpeg'
-import { usePersona } from '@/lib/persona'
+import { usePageNumeral, usePersona } from '@/lib/persona'
 import { activeProfileId } from '@/lib/session'
 import { cn } from '@/lib/utils'
 
@@ -54,6 +54,7 @@ function fileProblem(file: File): { pill: string; error: string } | null {
 }
 
 export function UploadDocumentPage() {
+  const numeral = usePageNumeral('/documents/upload')
   const { snapshot, refresh } = useSnapshot()
   const cases = useCases()
   const { profile } = usePersona()
@@ -146,9 +147,9 @@ export function UploadDocumentPage() {
     <div className="flex min-w-0 flex-col gap-8 p-2 font-v2-sans text-v2-text">
       <HeroCard
         image="intake"
-        numeral="00"
-        title="Bring In"
-        meta="Drop files or paste a message. Mortar reads each one and, when the match is clear, updates the booking for you."
+        numeral={numeral}
+        title="Upload Document"
+        meta="Files and pasted messages, matched to their booking."
         className="max-sm:[&_h1]:whitespace-normal max-sm:[&_p]:self-start max-sm:[&_p]:text-right max-sm:[&_p]:whitespace-normal"
       />
 
@@ -218,7 +219,7 @@ export function UploadDocumentPage() {
                 rows={4}
                 aria-label="Message To Read"
                 placeholder="Paste a WhatsApp message from a buyer, bank or lawyer"
-                className="w-full resize-y rounded-v2-md border border-v2-strong bg-v2-surface p-3 text-[14px] leading-5 text-v2-text focus-visible:outline-2 focus-visible:outline-v2-focus"
+                className="w-full resize-none rounded-v2-md border border-v2-strong bg-v2-surface p-3 text-[14px] leading-5 text-v2-text focus-visible:outline-2 focus-visible:outline-v2-focus"
               />
               {message ? (
                 <p role="alert" className="text-[13px] leading-[18px] text-v2-danger-fg">

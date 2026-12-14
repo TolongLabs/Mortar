@@ -134,6 +134,13 @@ export function sidebarGroupsFor(persona: Persona): { id: SidebarGroupId; pages:
     .filter((group) => group.pages.length > 0)
 }
 
+/** A page's Hero Card numeral: its place in the persona's sidebar, from `01`, or `00` for a page the sidebar does not show. */
+export function pageNumeral(persona: Persona, path: string): string {
+  const order = sidebarGroupsFor(persona).flatMap((group) => group.pages.map((page) => page.to))
+  const at = order.indexOf(path)
+  return String(at + 1).padStart(2, '0')
+}
+
 /** The pages in the profile menu's More list: the ones a persona can open that the sidebar does not show. */
 export function profileMenuPagesFor(persona: Persona): PersonaPage[] {
   return PERSONA_PAGES.filter((page) => page.personas.includes(persona) && !page.navGroup)
@@ -236,6 +243,11 @@ export function usePersona() {
     throw new Error('usePersona must be used within a PersonaProvider')
   }
   return context
+}
+
+/** The Hero Card numeral for the page at `path`, in the active persona's sidebar order. */
+export function usePageNumeral(path: string): string {
+  return pageNumeral(usePersonaSafe().persona, path)
 }
 
 /** Safe hook that returns active persona context or fallback when outside PersonaProvider. */

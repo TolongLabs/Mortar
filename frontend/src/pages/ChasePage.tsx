@@ -68,7 +68,7 @@ import { managerQueue } from '@/components/manager/managerQueue'
 import { NEXT_ACTION_LABELS, ownerName as resolveOwnerName } from '@/components/chase/chase'
 import { formatRm, formatRmCompact } from '@/components/case'
 import { nextStepFor, stepToTask, type NextStep } from '@/components/case/nextStep'
-import { PERSONA_DESK_ROLE, usePersona } from '@/lib/persona'
+import { PERSONA_DESK_ROLE, usePageNumeral, usePersona } from '@/lib/persona'
 import { HeroCard } from '@/components/v2/HeroCard'
 import { RoleOverview } from '@/components/overview/RoleOverview'
 import { ManagerSuggested, OverviewSuggested } from '@/components/overview/Suggested'
@@ -1098,12 +1098,13 @@ function TodayLayout({
   overview: ReactNode
   children: ReactNode
 }) {
+  const numeral = usePageNumeral('/chase')
   return (
     <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-8 px-2 pt-2 pb-12 font-v2-sans text-v2-text">
       <div data-tour="today-header">
         <HeroCard
           image="overview"
-          numeral="01"
+          numeral={numeral}
           title="All Actions"
           meta={lead}
           action={{ label: 'Back To Overview', to: '/chase' }}

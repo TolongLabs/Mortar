@@ -14,7 +14,7 @@ import { ChevronRight, Info, Search, X } from 'lucide-react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { DEFAULT_PROJECT_SETTINGS, forecast, type ChartUnit, type UnitState } from '@mortar/core'
 import { useCases, useSnapshot } from '@/lib/data'
-import { usePersona } from '@/lib/persona'
+import { usePageNumeral, usePersona } from '@/lib/persona'
 import { cn } from '@/lib/utils'
 import { CARD, StatusPill, WidgetCard } from '@/components/v2/Card'
 import { HeroCard } from '@/components/v2/HeroCard'
@@ -80,6 +80,7 @@ function initialView(webgl: boolean): ChartView {
 }
 
 export function SalesChartPage() {
+  const numeral = usePageNumeral('/sales-chart')
   const { snapshot, loading, error, refresh } = useSnapshot()
   const cases = useCases()
   const [params, setParams] = useSearchParams()
@@ -418,7 +419,7 @@ export function SalesChartPage() {
         <div data-tour="sales-chart-header" className="shrink-0">
           <HeroCard
             image="sales-chart"
-            numeral="03"
+            numeral={numeral}
             title="Sales Chart"
             meta={meta}
             stickyMeta={meta}

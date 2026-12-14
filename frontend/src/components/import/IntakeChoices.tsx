@@ -23,8 +23,8 @@ export function IntakeChoices({ mode, onSelect }: IntakeChoicesProps) {
         onClick={() => onSelect('upload')}
         className={cn(
           CARD,
-          'flex min-w-0 flex-col justify-between gap-3 border p-5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-v2-focus motion-reduce:transition-none',
-          mode === 'upload' ? 'border-v2-primary ring-1 ring-v2-primary' : 'border-v2-hairline hover:bg-v2-hover/40'
+          'flex min-w-0 flex-col gap-3 p-5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-v2-focus motion-reduce:transition-none',
+          mode === 'upload' ? 'bg-v2-tint-lavender' : 'hover:bg-v2-hover/40'
         )}
       >
         <div className="flex items-center gap-2.5">
@@ -34,10 +34,6 @@ export function IntakeChoices({ mode, onSelect }: IntakeChoicesProps) {
           <span className="text-[15px] font-medium leading-[22px] text-v2-text">Import A Sheet</span>
         </div>
         <p className="text-[13px] leading-[18px] text-v2-text-secondary">Upload CSV or Excel booking sheets.</p>
-        <div className="flex items-center justify-between gap-2 text-[12px] leading-4 text-v2-text-muted">
-          <span>Batch Upload</span>
-          <StatusPill tone="neutral">Many Bookings</StatusPill>
-        </div>
       </button>
 
       <button
@@ -46,8 +42,8 @@ export function IntakeChoices({ mode, onSelect }: IntakeChoicesProps) {
         onClick={() => onSelect('type')}
         className={cn(
           CARD,
-          'flex min-w-0 flex-col justify-between gap-3 border p-5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-v2-focus motion-reduce:transition-none',
-          mode === 'type' ? 'border-v2-primary ring-1 ring-v2-primary' : 'border-v2-hairline hover:bg-v2-hover/40'
+          'flex min-w-0 flex-col gap-3 p-5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-v2-focus motion-reduce:transition-none',
+          mode === 'type' ? 'bg-v2-tint-lavender' : 'hover:bg-v2-hover/40'
         )}
       >
         <div className="flex items-center gap-2.5">
@@ -57,10 +53,6 @@ export function IntakeChoices({ mode, onSelect }: IntakeChoicesProps) {
           <span className="text-[15px] font-medium leading-[22px] text-v2-text">Type One Booking</span>
         </div>
         <p className="text-[13px] leading-[18px] text-v2-text-secondary">Enter one buyer and unit now.</p>
-        <div className="flex items-center justify-between gap-2 text-[12px] leading-4 text-v2-text-muted">
-          <span>Manual Entry</span>
-          <StatusPill tone="neutral">Single Unit</StatusPill>
-        </div>
       </button>
 
       <button
@@ -69,7 +61,7 @@ export function IntakeChoices({ mode, onSelect }: IntakeChoicesProps) {
         onClick={() => {}}
         className={cn(
           CARD,
-          'flex min-w-0 cursor-not-allowed flex-col justify-between gap-3 border border-v2-hairline p-5 text-left opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-v2-focus'
+          'flex min-w-0 cursor-not-allowed flex-col gap-3 p-5 text-left opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-v2-focus'
         )}
       >
         <div className="flex items-center justify-between gap-2">
@@ -82,10 +74,6 @@ export function IntakeChoices({ mode, onSelect }: IntakeChoicesProps) {
           <StatusPill tone="neutral">Coming Soon</StatusPill>
         </div>
         <p className="text-[13px] leading-[18px] text-v2-text-muted">Read a sales agent&apos;s booking message.</p>
-        <div className="flex items-center justify-between gap-2 text-[12px] leading-4 text-v2-text-muted">
-          <span>Message Intake</span>
-          <span>Fast Intake</span>
-        </div>
       </button>
     </section>
   )

@@ -64,7 +64,8 @@ vi.mock('@/lib/data', () => ({
 
 // The Legal page records under the signed-in persona's own name.
 vi.mock('@/lib/persona', () => ({
-  usePersona: () => ({ persona: 'legal-admin' })
+  usePersona: () => ({ persona: 'legal-admin' }),
+  usePageNumeral: () => '02'
 }))
 
 vi.mock('@/lib/api', async (importOriginal) => ({
