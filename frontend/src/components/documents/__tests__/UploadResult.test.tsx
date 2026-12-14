@@ -1,7 +1,7 @@
 /**
  * #192: the hardened upload screens (final review B2, findings 4, 5, 10, 11, 12, 13), with synthetic data.
  */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Booking, CaseSummary, LoanApplication } from '@mortar/core'
@@ -291,14 +291,21 @@ describe('finding 11 and 13: the upload page', () => {
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1))
   })
 
-  it('queues a drop while a file is being read instead of uploading two at once', async () => {
-    api.uploadDocument.mockReturnValue(new Promise(() => {}))
+  it('queues a drop while a file is being read instead of uploading two at once, then uploads it after the first', async () => {
+    let resolveFirst!: (v: unknown) => void
+    api.uploadDocument
+      .mockImplementationOnce(() => new Promise((r) => (resolveFirst = r)))
+      .mockResolvedValue({ document: DOC, result: proposal })
     page()
     fireEvent.change(input(), { target: { files: [pdf()] } })
     await waitFor(() => expect(api.uploadDocument).toHaveBeenCalledTimes(1))
-    const zone = screen.getByText(/Drop Files Here/).closest('div')!
+    const zone = screen.getByText(/Drop Files Here/).closest('section')!
     fireEvent.drop(zone, { dataTransfer: { files: [pdf()] } })
     expect(api.uploadDocument).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      resolveFirst({ document: DOC, result: proposal })
+    })
+    await waitFor(() => expect(api.uploadDocument).toHaveBeenCalledTimes(2))
   })
 
   it('a file just over the limit does not read as "15 MB. Limit Is 15 MB."', async () => {
