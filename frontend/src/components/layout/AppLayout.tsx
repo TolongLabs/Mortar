@@ -45,7 +45,7 @@ export function AppLayout({ children, minimalNav }: AppLayoutProps) {
   useEffect(() => {
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') void refreshQuietly()
-    }, 30000)
+    }, 5000)
     return () => clearInterval(timer)
   }, [refreshQuietly])
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)

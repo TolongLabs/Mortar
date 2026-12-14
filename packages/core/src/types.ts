@@ -116,6 +116,8 @@ export type SenderRole = 'buyer' | 'banker' | 'solicitor' | 'sales_agent'
 export type Language = 'en' | 'ms' | 'zh' | 'mixed'
 
 export interface Message {
+  /** Legacy fixtures omit the default manual channel. */
+  channel?: 'manual' | 'email'
   id: string
   bookingId: string
   senderRole: SenderRole

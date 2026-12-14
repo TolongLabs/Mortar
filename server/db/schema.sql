@@ -318,3 +318,73 @@ begin
     insert into schema_migrations (name) values ('renovation_demo_packages_v1');
   end if;
 end $$;
+
+create table if not exists assistant_actions (
+  id text primary key,
+  kind text not null check (kind in ('propose_add_task', 'propose_complete_task', 'propose_review_update')),
+  args jsonb not null,
+  booking_id text not null references bookings (id) on delete cascade,
+  requested_by text not null,
+  channel text not null check (channel in ('web', 'slack')),
+  conversation text not null,
+  status text not null default 'pending' check (status in ('pending', 'approved', 'cancelled', 'expired', 'failed')),
+  created_at timestamptz not null,
+  decided_at timestamptz,
+  decided_by text,
+  result text
+);
+create index if not exists assistant_actions_pending_idx
+  on assistant_actions (channel, conversation, requested_by) where status = 'pending';
+
+alter table messages add column if not exists channel text not null default 'manual'
+  check (channel in ('manual', 'email'));
+
+create table if not exists intake_senders (
+  address text primary key,
+  name text not null,
+  role text not null check (role in ('buyer', 'banker', 'solicitor', 'sales_agent'))
+);
+
+-- Keep only a digest for deduplication, even after a rejection is discarded.
+create table if not exists intake_deliveries (message_id text primary key);
+
+create table if not exists intake_rejects (
+  id text primary key references intake_deliveries(message_id),
+  received_at timestamptz not null default now(),
+  address text not null,
+  subject varchar(200) not null,
+  reason text not null check (reason in ('unknown_sender', 'no_booking', 'too_large'))
+);
+
+alter table intake_rejects
+  add column if not exists booking_id text,
+  add column if not exists from_name text,
+  add column if not exists held_body text;
+
+create table if not exists slack_links (
+  member_id text primary key,
+  profile_id text not null
+);
+
+create table if not exists oauth_clients (
+  id text primary key, name text not null, redirects jsonb not null,
+  refresh boolean not null, created_at timestamptz not null default now()
+);
+create table if not exists oauth_requests (
+  id text primary key, client_id text not null references oauth_clients on delete cascade,
+  params jsonb not null, expires_at timestamptz not null, decided_at timestamptz
+);
+create table if not exists oauth_grants (
+  id text primary key, client_id text not null references oauth_clients,
+  profile_id text not null, resource text not null, scope text not null,
+  connected_at timestamptz not null default now(), last_used_at timestamptz, revoked_at timestamptz
+);
+create index if not exists oauth_grants_client on oauth_grants(client_id);
+create table if not exists oauth_codes (
+  hash text primary key, grant_id text not null references oauth_grants,
+  redirect_uri text not null, challenge text not null, expires_at timestamptz not null, used_at timestamptz
+);
+create table if not exists oauth_tokens (
+  hash text primary key, grant_id text not null references oauth_grants,
+  kind text not null check (kind in ('access','refresh')), expires_at timestamptz not null, used_at timestamptz
+);

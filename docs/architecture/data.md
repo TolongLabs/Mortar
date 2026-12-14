@@ -21,7 +21,7 @@ Every table defined in `server/db/schema.sql`:
 
 ### `meta`
 
-Key-value store (`key text primary key, value jsonb not null`). Stores simulation parameters (`seed`, `referenceDate`, `resetAt`, `resetAtWall`), `project_settings` (`ProjectSettings` layout and numbering), `session_secret` (generated once via `crypto.randomUUID()` for HMAC-SHA256 session cookies), and `forecast_model_v1` (weekly case-free conversion model with 7-day TTL from `server/db/forecast-model.ts`).
+Key-value store (`key text primary key, value jsonb not null`). Stores simulation parameters (`seed`, `referenceDate`, `resetAt`, `resetAtWall`), `project_settings` (`ProjectSettings` layout and numbering), `session_secret` (generated once via `crypto.randomUUID()` for HMAC-SHA256 session cookies), `mcp_sign_in` (whether MCP sign-in is on), and `forecast_model_v1` (weekly case-free conversion model with 7-day TTL from `server/db/forecast-model.ts`).
 
 ### `bookings`
 
@@ -179,10 +179,23 @@ CAD floor-plan and unit-mapping tables (`server/db/schema.sql`, `server/db/index
 
 Renovation packages configured by a Manager in Settings (`server/db/schema.sql`): `id text primary key`, `name text not null`, `price_rm integer not null check (price_rm >= 0)`, `pack_id text not null`, `finish_id text not null` (referencing entries in `frontend/public/interior/manifest.json`). On initial schema creation, `renovation_demo_packages_v1` seeds `RP-1` (`Scandi Light`, RM 38,000) and `RP-2` (`Modern Warm`, RM 45,000) once.
 
+### OAuth tables
+
+MCP sign-in state (`server/db/oauth.ts`). Codes and tokens are stored as SHA-256 hashes. Turning sign-in on or off writes `connection_events` with kind `mcp_sign_in`. `bun run db:reset` empties these tables; Delete Demo Data leaves them.
+
+| Table            | Holds                                                                                                                    |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `oauth_clients`  | Registered apps: `name`, `redirects`, `refresh` and `created_at`.                                                        |
+| `oauth_requests` | Pending authorization requests: validated `params`, `expires_at` (10 minutes) and `decided_at`.                          |
+| `oauth_grants`   | One per Allow: `client_id`, `profile_id`, `resource`, `scope`, `connected_at`, `last_used_at` and `revoked_at`.          |
+| `oauth_codes`    | Code `hash`, `grant_id`, `redirect_uri`, PKCE `challenge`, `expires_at` (60 seconds) and `used_at`.                      |
+| `oauth_tokens`   | Token `hash`, `grant_id`, `kind` (`access` or `refresh`), `expires_at` and `used_at` (set when a refresh token rotates). |
+
 ## Locks and snapshot caching
 
 `createDatabase` (`server/db/index.ts`) coordinates concurrent writes with PostgreSQL transaction advisory locks and row locks:
 
+- `20261214`: Serializes OAuth client registration so the 1,000-client cap holds.
 - `20_260_917`: Weekly forecast model refresh lock (`forecastModel`) and demo reset coordination.
 - `IMPORT_LOCK` (`20_260_918`): Serializes `importBookings` so concurrent imports never collide on unit reservations or `BK-nnnn` IDs.
 - `MESSAGE_LOCK` (`20_260_919`, keyed with `hashtext(messageId)`): Serializes `replaceProposal` per message.

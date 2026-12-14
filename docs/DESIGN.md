@@ -805,7 +805,7 @@ The landing follows one example booking from deposit to signature in six rooms. 
 
 ### Sign-In
 
-`/sign-in` opens directly on Choose A Desk. From 900 px, a two-pane canvas places the chooser in a column up to 440 px wide beside an inset `bg/shell` pane with `radius/xl` and `v2/Shadow/Shell`. Below 900 px the chooser is a single column up to 520 px wide, and the tower pane is hidden. At heights of 720 px or less, profile rows compact from 72 to 56 px.
+`/sign-in` opens directly on Choose A Desk. From 900 px, a two-pane canvas places the chooser in a column up to 440 px wide beside an inset `bg/shell` pane with `radius/xl` and `v2/Shadow/Shell`. Below 900 px the chooser is a single column up to 520 px wide, and the tower pane is hidden. At heights of 720 px or less, profile rows compact from 72 to 56 px. The page never scrolls: when the window is still too small, the chooser and the tower pane scale down to fit (`useFitToBox`).
 
 - **Header:** a 20 px Mortar mark and home link sit above Choose A Desk and “Demo profiles with sample data. No password needed.”
 - **Profiles:** a labelled Radix radio group lists Nurul Aina, Farah Izzati, Tan Mei Ling, Arvind Raj and Robert Khoo. Each surface card holds an avatar, name, role and a desk description. The stored profile is preselected. The selected card has `v2/Shadow/Raised` and an ink check. The scope line reads “Access to your assigned cases only.” or “Access to all cases.” for the Manager.

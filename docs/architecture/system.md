@@ -52,6 +52,7 @@ Key files within each workspace include:
 - `packages/core/src/cad/`: DXF floor-plan and site-plan parsers, unit layout mapping, and renovation package helpers (`@mortar/core/cad`).
 - `server/src/index.ts`: Application bootstrap, schema application, Jev/Gemini wiring, hourly document purge timer, and static file serving (`PORT`, `idleTimeout`, `maxRequestBodySize`).
 - `server/src/app.ts`: Route table, session cookie signing/verification, request validation, and SQLSTATE error mapping.
+- `server/src/oauth/`: OAuth 2.1 discovery, registration, authorization, token and consent routes for MCP sign-in, stored through `server/db/oauth.ts`.
 - `server/src/assistant/`: Ask Mortar AI Gemini service, read-only tools (`tools.ts`), guardrails (`guardrails.ts`), and untrusted message prompt fencing (`prompt.ts`).
 - `server/src/documents/`: Document upload routes (`routes.ts`), text extraction (`extract.ts`), PII masking (`mask.ts`), AI backup (`ai.ts`), and auto-update decision pipeline (`pipeline.ts`).
 - `server/db/schema.sql`: PostgreSQL table definitions applied idempotently on server start.

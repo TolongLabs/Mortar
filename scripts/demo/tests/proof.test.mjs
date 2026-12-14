@@ -3,16 +3,15 @@ import test from 'node:test'
 
 const proof = await import('../proof.mjs')
 
-const SEEDED_MESSAGES = Array.from({ length: 27 }, (_, i) => ({
+const SEEDED_MESSAGES = Array.from({ length: 26 }, (_, i) => ({
   id: `MSG-${9000 + i}`,
-  bookingId: i < 4 ? 'BK-9001' : 'BK-9002'
+  bookingId: i < 3 ? 'BK-9001' : 'BK-9002'
 }))
 SEEDED_MESSAGES[0].id = 'MSG-9001-1'
 SEEDED_MESSAGES[1].id = 'MSG-9001-2'
 SEEDED_MESSAGES[2].id = 'MSG-9001-3'
-SEEDED_MESSAGES[3].id = 'MSG-9001-4'
 
-const cleanEvents = [
+const requestEvents = [
   {
     id: 'EV-9001-1',
     bookingId: 'BK-9001',
@@ -20,7 +19,7 @@ const cleanEvents = [
     document: 'payslip',
     status: 'provisional',
     source: 'jev',
-    messageId: 'MSG-9001-4'
+    messageId: 'MSG-test-banker'
   }
 ]
 
@@ -29,7 +28,7 @@ const fetchJson = (payload) => async (url) =>
     ? new Response('{}', { headers: { 'set-cookie': 'mortar_session=demo-test; HttpOnly' } })
     : { ok: true, json: async () => payload }
 
-const cleanSnapshot = () => ({ messages: SEEDED_MESSAGES, events: cleanEvents, tasks: [] })
+const cleanSnapshot = () => ({ messages: SEEDED_MESSAGES, events: [], tasks: [] })
 
 test('the canonical reset passes the clean-seed check', async () => {
   const result = await proof.verifyCleanSeed('https://mortar.example', { fetchImpl: fetchJson(cleanSnapshot()) })
@@ -44,12 +43,17 @@ test('a leftover task or extra message fails the check', async () => {
   const result = await proof.verifyCleanSeed('https://mortar.example', { fetchImpl: fetchJson(dirty) })
   assert.equal(result.clean, false)
   assert.ok(result.problems.some((p) => p.includes('tasks')))
-  assert.ok(result.problems.some((p) => p.includes('27')))
+  assert.ok(result.problems.some((p) => p.includes('expected 26 seeded messages, found 27')))
 })
 
 test('a confirmed or consumed proposal fails the check', async () => {
+  const pending = { ...cleanSnapshot(), events: requestEvents }
+  const result = await proof.verifyCleanSeed('https://mortar.example', { fetchImpl: fetchJson(pending) })
+  assert.equal(result.clean, false)
+  assert.ok(result.problems.some((p) => p.includes('provisional payslip')))
+
   const confirmed = cleanSnapshot()
-  confirmed.events = [{ ...cleanEvents[0], status: 'confirmed' }]
+  confirmed.events = [{ ...requestEvents[0], status: 'confirmed' }]
   const a = await proof.verifyCleanSeed('https://mortar.example', { fetchImpl: fetchJson(confirmed) })
   assert.equal(a.clean, false)
 

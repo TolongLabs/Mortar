@@ -1,6 +1,6 @@
 /**
  * Declares the top-level React Router shell for Mortar.
- * `/` is the landing and `/app` redirects to the active persona's home route.
+ * `/` redirects to `/sign-in` and `/app` to the active persona's home route.
  * Only the public pages sit inside SiteShell, which adds the fixed bar and the
  * fold-over footer; the app routes, the 404 and `/sign-in` render without them.
  *
@@ -21,9 +21,9 @@ import { FaqPage } from './pages/FaqPage'
 import { ForecastPage } from './pages/ForecastPage'
 import { ImportPage } from './pages/ImportPage'
 import { LegalPage } from './pages/LegalPage'
-import { LandingPage } from './pages/LandingPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { ConnectPage } from './pages/ConnectPage'
 import { SignInPage } from './pages/SignInPage'
 import { TeamPage } from './pages/TeamPage'
 import { SalesChartPage } from '@/pages/SalesChartPage'
@@ -41,8 +41,9 @@ function HomeRedirect() {
 export function App() {
   return (
     <Routes>
+      {/* The landing page is hidden until its redesign; `LandingPage` stays for that work. */}
+      <Route path="/" element={<Navigate to="/sign-in" replace />} />
       <Route element={<SiteShell />}>
-        <Route path="/" element={<LandingPage />} />
         <Route path="/faq" element={<FaqPage />} />
       </Route>
       <Route path="/app" element={<HomeRedirect />} />
@@ -72,6 +73,7 @@ export function App() {
         />
       </Route>
       <Route path="*" element={<NotFoundPage />} />
+      <Route path="/connect" element={<ConnectPage />} />
       <Route path="/sign-in" element={<SignInPage />} />
     </Routes>
   )
