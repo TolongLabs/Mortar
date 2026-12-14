@@ -831,7 +831,8 @@ export function createApp(options: AppOptions): App {
       pipeline: createDocumentPipeline({ db, assistant: options.assistant, occurredAtFor }),
       canUndo: coreCanUndo,
       rules: {
-        eventKinds: EVENT_KINDS,
+        // A pass is recorded only through POST /api/events, which names its desk; a document link has no desk to give.
+        eventKinds: EVENT_KINDS.filter((kind) => kind !== 'passed_to'),
         documentKinds: DOCUMENT_KINDS,
         needsApplication: NEEDS_APPLICATION,
         maxName: MAX_NAME,
@@ -1047,9 +1048,12 @@ export function createApp(options: AppOptions): App {
         if (refused) return error(409, refused)
         if (b.kind === 'passed_to') {
           if (summary.stage === 'disbursed') return error(409, 'This booking is disbursed, so it cannot be passed on.')
+          if (summary.spaSigned) return error(409, 'This booking is SPA signed, so it cannot be passed on.')
           const holder = currentCaseAssignee(booking, summary)
           if (holder && PERSONA_DESK[holder.persona] === b.targetDesk)
             return error(400, 'This case is already on that desk.')
+          const receiver = currentCaseAssignee(booking, { ...summary, passedTo: b.targetDesk as PassDesk })
+          if (!receiver) return error(409, 'No one on that desk covers this booking, so it cannot be passed there.')
         }
         if (b.kind === 'loan_agreement_signed' || b.kind === 'disbursed') {
           const noSpa = signedSpaProblem(b.kind, booking.id, (await db.caseData()).events)

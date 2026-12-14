@@ -390,12 +390,18 @@ export function deriveCase(
   let spaAppointmentOn: IsoDate | null = null
   let lastEvidenceOn: IsoDate | null = null
   let passedTo: PassDesk | null = null
+  let rankAtPass = -1
   for (const e of confirmed) {
     const day = dateOf(e.occurredAt)
     const r = KIND_RANK[e.kind]
-    // A pass stands until the case moves on: a rank or a withdrawal after it ends it.
-    if (e.kind === 'passed_to') passedTo = e.targetDesk ?? null
-    else if (r !== null || e.kind === 'buyer_withdrew') passedTo = null
+    // A pass stands until the case reaches a higher rank than it had at the
+    // pass, or the buyer withdraws; an event at the same rank leaves it be.
+    if (e.kind === 'passed_to') {
+      passedTo = e.targetDesk ?? null
+      rankAtPass = rank
+    } else if (e.kind === 'buyer_withdrew') {
+      passedTo = null
+    }
     if (r !== null && (r <= SIGNED_RANK || r === EXIT_RANK || signedOn !== null)) {
       if (r < EXIT_RANK) {
         // A lower-rank event can sort after a higher one taken on the same day
@@ -407,6 +413,7 @@ export function deriveCase(
         if (r > funnelRank) funnelRank = r
       }
       if (r > rank) rank = r
+      if (passedTo !== null && r > rankAtPass) passedTo = null
     }
     if (e.kind === 'loan_approved' && loIssuedOn === null) loIssuedOn = day
     if (e.kind === 'spa_appointment_set') {

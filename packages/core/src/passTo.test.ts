@@ -44,6 +44,32 @@ function passedToEvent(
   }
 }
 
+function followUpEvent(
+  id: string,
+  bookingId: string,
+  kind: CaseEvent['kind'],
+  occurredAt: string,
+  applicationId: string | null = null,
+  track: CaseEvent['track'] = 'loan'
+): CaseEvent {
+  return {
+    id,
+    bookingId,
+    applicationId,
+    track,
+    kind,
+    occurredAt,
+    recordedAt: occurredAt,
+    reportedBy: 'Tan Mei Ling',
+    verifiedBy: 'Tan Mei Ling',
+    status: 'confirmed',
+    source: 'staff',
+    messageId: null,
+    document: null,
+    note: null
+  }
+}
+
 describe('passed_to handoff in currentCaseAssignee and scopeSnapshot', () => {
   const story = STORIES[0]!
   const sales = profileFor('sales-nurul-aina')!
@@ -144,5 +170,63 @@ describe('passed_to handoff in currentCaseAssignee and scopeSnapshot', () => {
     expect(currentCaseAssignee(story.booking, summary)?.id).toBe(loan.id)
     expect(canAccessBooking(story.booking, legal, context)).toBe(false)
     expect(scopeSnapshot({ ...baseSnapshot, events }, legal).bookings).toHaveLength(0)
+  })
+
+  test('keeps the pass standing when a later event stays at the same rank', () => {
+    const events = [
+      ...story.events,
+      passedToEvent(
+        'EV-PASS-SAME',
+        story.booking.id,
+        '2026-09-13T10:00:00+08:00',
+        'Loan Admin',
+        'Legal Admin',
+        'Check SPA readiness'
+      ),
+      followUpEvent(
+        'EV-DOCS-SAME',
+        story.booking.id,
+        'documents_received',
+        '2026-09-14T10:00:00+08:00',
+        story.applications[0]!.id
+      )
+    ]
+    const context = createAssignmentAccessContext(
+      { bookings: [story.booking], applications: story.applications, events, tasks: [] },
+      '2026-09-18'
+    )
+    const summary = context.summaries.find((c) => c.bookingId === story.booking.id)!
+
+    expect(summary.passedTo).toBe('legal')
+    expect(currentCaseAssignee(story.booking, summary)?.id).toBe(legal.id)
+  })
+
+  test('clears the pass when a later event reaches a higher rank', () => {
+    const events = [
+      ...story.events,
+      passedToEvent(
+        'EV-PASS-HIGHER',
+        story.booking.id,
+        '2026-09-13T10:00:00+08:00',
+        'Loan Admin',
+        'Sales Admin',
+        'Check SPA readiness'
+      ),
+      followUpEvent(
+        'EV-APPROVED-HIGHER',
+        story.booking.id,
+        'loan_approved',
+        '2026-09-14T10:00:00+08:00',
+        story.applications[0]!.id
+      )
+    ]
+    const context = createAssignmentAccessContext(
+      { bookings: [story.booking], applications: story.applications, events, tasks: [] },
+      '2026-09-18'
+    )
+    const summary = context.summaries.find((c) => c.bookingId === story.booking.id)!
+
+    expect(summary.passedTo).toBeNull()
+    expect(currentCaseAssignee(story.booking, summary)?.id).not.toBe(sales.id)
   })
 })

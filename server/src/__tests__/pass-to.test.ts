@@ -75,10 +75,64 @@ const disbursedEvents: CaseEvent[] = [
   }
 ]
 
+const spaSignedBooking: Booking = {
+  ...openStory.booking,
+  id: 'BK-SPA-SIGNED',
+  unit: 'A-12-07'
+}
+const spaSignedEvents: CaseEvent[] = [
+  { ...openStory.events[0]!, id: 'EV-SPA-1', bookingId: 'BK-SPA-SIGNED', kind: 'booked' },
+  {
+    ...openStory.events[0]!,
+    id: 'EV-SPA-2',
+    bookingId: 'BK-SPA-SIGNED',
+    kind: 'spa_signed',
+    track: 'legal',
+    occurredAt: '2026-09-09T10:00:00+08:00',
+    recordedAt: '2026-09-09T10:00:00+08:00'
+  }
+]
+
+const orphanLoanBooking: Booking = {
+  ...openStory.booking,
+  id: 'BK-ORPHAN-LOAN',
+  unit: 'A-12-08',
+  loanOwner: 'No Demo Loan Owner'
+}
+const orphanLoanEvents: CaseEvent[] = [
+  { ...openStory.events[0]!, id: 'EV-ORPHAN-1', bookingId: 'BK-ORPHAN-LOAN', kind: 'booked' }
+]
+
 function makeApp() {
-  const bookings: Booking[] = [openStory.booking, cancelledBooking, lapsedBooking, disbursedBooking]
+  const bookings: Booking[] = [
+    openStory.booking,
+    cancelledBooking,
+    lapsedBooking,
+    disbursedBooking,
+    spaSignedBooking,
+    orphanLoanBooking
+  ]
   const applications: LoanApplication[] = [...openStory.applications]
-  const events: CaseEvent[] = [...openStory.events, ...cancelledEvents, ...lapsedEvents, ...disbursedEvents]
+  const events: CaseEvent[] = [
+    ...openStory.events,
+    ...cancelledEvents,
+    ...lapsedEvents,
+    ...disbursedEvents,
+    ...spaSignedEvents,
+    ...orphanLoanEvents
+  ]
+
+  const doc = {
+    id: 'DOC-TEST-1',
+    bookingId: null,
+    fileName: 'payslip.pdf',
+    mime: 'application/pdf',
+    size: 10,
+    sha256: 'test-sha',
+    uploadedBy: 'Nurul Aina',
+    uploadedById: 'sales-nurul-aina',
+    uploadedAt: '2026-09-18T10:00:00+08:00'
+  }
 
   const db = {
     ping: async () => {},
@@ -90,6 +144,8 @@ function makeApp() {
       events.push(event)
       return event
     },
+    getDocument: async (id: string) => (id === doc.id ? doc : null),
+    purgeUnlinkedDocuments: async () => 0,
     caseData: async () => ({ bookings, applications, events, tasks: [] })
   }
 
@@ -157,7 +213,8 @@ describe('POST /api/events with passed_to', () => {
   test.each([
     ['cancelled', 'BK-CANCELLED'],
     ['lapsed', 'BK-LAPSED'],
-    ['disbursed', 'BK-DISBURSED']
+    ['disbursed', 'BK-DISBURSED'],
+    ['spa_signed', 'BK-SPA-SIGNED']
   ])('refuses passed_to on a %s case', async (_stage, bookingId) => {
     const { app } = makeApp()
     const res = await as(app, 'sales-nurul-aina', '/api/events', post({ ...validPayload, bookingId }))
@@ -196,5 +253,31 @@ describe('POST /api/events with passed_to', () => {
 
     const invalid = await as(app, 'sales-nurul-aina', '/api/events', post({ ...validPayload, targetDesk: 'manager' }))
     expect(invalid?.status).toBe(400)
+  })
+
+  test('refuses passed_to to a desk with no staff member for this booking', async () => {
+    const { app, events } = makeApp()
+    const beforeCount = events.length
+    const res = await as(
+      app,
+      'sales-nurul-aina',
+      '/api/events',
+      post({ ...validPayload, bookingId: 'BK-ORPHAN-LOAN', targetDesk: 'loan_admin' })
+    )
+    expect(res?.status).toBe(409)
+    expect(events).toHaveLength(beforeCount)
+  })
+
+  test('refuses passed_to through the document link route', async () => {
+    const { app, events } = makeApp()
+    const beforeCount = events.length
+    const res = await as(
+      app,
+      'sales-nurul-aina',
+      '/api/documents/DOC-TEST-1/link',
+      post({ bookingId: openStory.booking.id, kind: 'passed_to' })
+    )
+    expect(res?.status).toBe(400)
+    expect(events).toHaveLength(beforeCount)
   })
 })
