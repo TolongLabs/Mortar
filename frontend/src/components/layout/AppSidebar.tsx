@@ -21,6 +21,7 @@ import { AskTrigger } from '@/components/brain/AskTrigger'
 import { NotificationPopover } from '@/components/ui/NotificationPopover'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { managerQueue } from '@/components/manager/managerQueue'
+import { isActiveBooking } from '@/components/bookings/bookingHolders'
 import { myQueueItems } from '@/components/overview/queue'
 import { useTheme } from '@/hooks/useTheme'
 import { useCases, useSnapshot } from '@/lib/data'
@@ -125,7 +126,12 @@ function useNavCounts(): Record<string, number | undefined> {
     const suggestions = new Map(snapshot.nextActions.map((s) => [s.bookingId, s]))
     return myQueueItems({ snapshot, cases, profile, suggestions }).length
   }, [snapshot, cases, profile])
-  return { '/chase': queue, '/bookings': snapshot?.bookings.length }
+  const bookings = useMemo(() => {
+    if (!snapshot) return undefined
+    const active = cases.filter(isActiveBooking).length
+    return active > 0 ? active : undefined
+  }, [snapshot, cases])
+  return { '/chase': queue, '/bookings': bookings }
 }
 
 /** Fades a label in from 4 px left, `index` steps of 40 ms after the width starts to open. */

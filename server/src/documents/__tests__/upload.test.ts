@@ -72,6 +72,17 @@ describe.skipIf(!TEST_DATABASE_URL)('POST /api/documents and GET /api/documents/
       const res = await env.upload(P.nurul, 'big.pdf', bytes, MIME.pdf)
       expect(res.status).toBe(201)
     })
+
+    test.each([
+      ['extensionless PDF', 'IMG_0001', () => makePdf(textFor('payslip', 1))],
+      ['extensionless PNG', 'IMG_0002', () => PNG_1X1]
+    ])('%s is accepted by magic bytes', async (_label, name, bytes) => {
+      await seedBooking(env, { n: 1 })
+      const res = await env.upload(P.nurul, name, bytes(), 'application/octet-stream')
+      expect(res.status).toBe(201)
+      const body = (await res.json()) as { document: { fileName: string } }
+      expect(body.document.fileName).toBe(name)
+    })
   })
 
   describe('what is refused, with a plain reason (AC-B1)', () => {
