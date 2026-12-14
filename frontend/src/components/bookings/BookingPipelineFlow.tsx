@@ -21,25 +21,13 @@ import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { useState } from 'react'
 import { InfoTooltip } from '@/components/ui/InfoTooltip'
+import type { PipelineCounts, PipelineStageCounts, PipelineStageId } from './bookingHolders'
 
-export type PipelineStageId = 'buyer' | 'bank' | 'solicitor' | 'spa' | 'developer'
+export type { PipelineCounts, PipelineStageCounts, PipelineStageId }
 
 export interface PipelineSelection {
   stageId: PipelineStageId | null
   stalledOnly?: boolean
-}
-
-export interface PipelineStageCounts {
-  total: number
-  stalled: number
-}
-
-export interface PipelineCounts {
-  buyer: PipelineStageCounts
-  bank: PipelineStageCounts
-  solicitor: PipelineStageCounts
-  spa: { total: number }
-  developer: PipelineStageCounts
 }
 
 export interface BookingPipelineFlowProps {

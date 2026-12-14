@@ -198,7 +198,7 @@ export function RoleOverview({
         ) : (
           <>
             <SigningWeeks insights={insights} compact={loan} />
-            <BookingHolders insights={insights} signed={cases.filter((summary) => summary.spaSigned).length} />
+            <BookingHolders cases={cases} />
             {loan && <ExpectedByStage insights={insights} />}
           </>
         ))
