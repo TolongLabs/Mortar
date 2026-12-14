@@ -85,6 +85,9 @@ export const MAX_FILE_BYTES = 15 * 1024 * 1024
 /** Room for the multipart framing around a 15 MiB file when checking Content-Length. */
 const FRAMING_BYTES = 64 * 1024
 const UNDO_WINDOW_MS = 24 * 60 * 60 * 1000
+/** A pasted message longer than this is refused. */
+export const MAX_TEXT_CHARS = 20_000
+const TEXT_TOO_LONG = 'That message is too long. Paste 20,000 characters or fewer.'
 const REFUSED_TYPE = 'Upload a JPG, PNG, PDF or Word file.'
 
 type Sniffed = 'pdf' | 'jpeg' | 'png' | 'docx'
@@ -243,6 +246,56 @@ export function documentRoutes(deps: DocumentRouteDeps): [string, string, Handle
     }
   }
 
+  /** Stores one document's bytes and runs the pipeline: shared by the file and the pasted-text routes. */
+  const intake = async (bytes: Uint8Array, mime: string, fileName: string, profile: StaffProfile) => {
+    await purge()
+    const now = deps.now()
+    const sha256 = new Bun.CryptoHasher('sha256').update(bytes).digest('hex')
+    // The same file already on a booking this person may open: answer with that one, write nothing.
+    for (const earlier of await db.linkedDocumentsBySha(sha256)) {
+      // An undone update is read afresh: the person wants it applied again.
+      if (earlier.undoneAt || !(await mayOpen(earlier, profile))) continue
+      const live = earlier.autoEventId !== null
+      const result: UploadResult = {
+        outcome: live ? 'auto' : earlier.proposalEventId ? 'proposal' : 'no_match',
+        bookingId: earlier.bookingId,
+        eventId: earlier.autoEventId ?? earlier.proposalEventId ?? earlier.linkEventId,
+        undoUntil: live ? undoUntil(earlier) : null,
+        message: `Already uploaded: ${earlier.fileName} is already on this booking, so nothing changed.`,
+        reasons: []
+      }
+      return json({ document: publicDoc(earlier), result }, 201)
+    }
+    const stored = {
+      id: newId('DOC'),
+      fileName,
+      mime,
+      size: bytes.length,
+      sha256,
+      uploadedBy: profile.name,
+      uploadedById: profile.id,
+      uploadedAt: now.toISOString()
+    }
+    await db.insertDocument(stored, bytes)
+    let result: UploadResult
+    try {
+      const doc = (await db.getDocument(stored.id))!
+      result = await deps.pipeline({ doc, bytes, mime, profile, now })
+    } catch (e) {
+      console.error('document pipeline failed', e)
+      result = {
+        outcome: 'no_match',
+        bookingId: null,
+        eventId: null,
+        undoUntil: null,
+        message: 'Mortar could not read this document. Pick the booking yourself.',
+        reasons: ['The document could not be read.']
+      }
+    }
+    const saved = (await db.getDocument(stored.id)) ?? (stored as unknown as StoredDocument)
+    return json({ document: publicDoc(saved), result }, 201)
+  }
+
   return [
     [
       'POST',
@@ -274,52 +327,21 @@ export function documentRoutes(deps: DocumentRouteDeps): [string, string, Handle
         if (extension !== null && !EXTENSIONS[kind].includes(extension)) {
           return error(415, `The file name ends in .${extension} but the file is not that kind. ${REFUSED_TYPE}`)
         }
-        await purge()
-        const now = deps.now()
-        const sha256 = new Bun.CryptoHasher('sha256').update(bytes).digest('hex')
-        // The same file already on a booking this person may open: answer with that one, write nothing.
-        for (const earlier of await db.linkedDocumentsBySha(sha256)) {
-          // An undone update is read afresh: the person wants it applied again.
-          if (earlier.undoneAt || !(await mayOpen(earlier, profile))) continue
-          const live = earlier.autoEventId !== null
-          const result: UploadResult = {
-            outcome: live ? 'auto' : earlier.proposalEventId ? 'proposal' : 'no_match',
-            bookingId: earlier.bookingId,
-            eventId: earlier.autoEventId ?? earlier.proposalEventId ?? earlier.linkEventId,
-            undoUntil: live ? undoUntil(earlier) : null,
-            message: `Already uploaded: ${earlier.fileName} is already on this booking, so nothing changed.`,
-            reasons: []
-          }
-          return json({ document: publicDoc(earlier), result }, 201)
-        }
-        const stored = {
-          id: newId('DOC'),
-          fileName,
-          mime: MIME[kind],
-          size: bytes.length,
-          sha256,
-          uploadedBy: profile.name,
-          uploadedById: profile.id,
-          uploadedAt: now.toISOString()
-        }
-        await db.insertDocument(stored, bytes)
-        let result: UploadResult
-        try {
-          const doc = (await db.getDocument(stored.id))!
-          result = await deps.pipeline({ doc, bytes, mime: stored.mime, profile, now })
-        } catch (e) {
-          console.error('document pipeline failed', e)
-          result = {
-            outcome: 'no_match',
-            bookingId: null,
-            eventId: null,
-            undoUntil: null,
-            message: 'Mortar could not read this document. Pick the booking yourself.',
-            reasons: ['The document could not be read.']
-          }
-        }
-        const saved = (await db.getDocument(stored.id)) ?? (stored as unknown as StoredDocument)
-        return json({ document: publicDoc(saved), result }, 201)
+        return intake(bytes, MIME[kind], fileName, profile)
+      }
+    ],
+    [
+      'POST',
+      '/api/documents/text',
+      async ({ req, profile }) => {
+        // The text is never logged or echoed in an error: it may hold personal data.
+        const length = Number(req.headers.get('content-length'))
+        if (Number.isFinite(length) && length > MAX_TEXT_CHARS * 4 + 1024) return error(413, TEXT_TOO_LONG)
+        const text = (await body(req))?.text
+        if (typeof text !== 'string' || !text.trim()) return error(400, 'Paste a message first.')
+        if (text.length > MAX_TEXT_CHARS) return error(413, TEXT_TOO_LONG)
+        const stamp = deps.now().toISOString().slice(0, 16).replace('T', ' ')
+        return intake(new TextEncoder().encode(text), 'text/plain', `Pasted Message ${stamp}.txt`, profile)
       }
     ],
     [

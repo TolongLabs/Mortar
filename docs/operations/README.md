@@ -12,4 +12,3 @@ Runbooks and references for deploying Mortar, managing demo data, and handling l
 | [database.md](database.md)                             | Schema on boot, databases in use, reset, back up and inspect, and retention rules.                                     |
 | [provisioning-checklist.md](provisioning-checklist.md) | Every outside service Mortar depends on and who holds it.                                                              |
 | [connections-runbook.md](connections-runbook.md)       | How a Manager connects Slack and an AI agent in Settings, each AI app's setup, and what to do when a connection fails. |
-| [finals-day.md](finals-day.md)                         | The finals pitch: the day before, reset, protect, warm up, roll back, fallbacks and rehearsals.                        |

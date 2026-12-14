@@ -5,7 +5,7 @@
  */
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter } from 'react-router-dom'
+import { BrowserRouter, useLocation } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
 import { AppErrorBoundary } from './components/layout/AppErrorBoundary'
 import { ScrollToTop } from './components/layout/ScrollToTop'
@@ -36,8 +36,10 @@ window.addEventListener('unhandledrejection', (event) => {
 
 function ProfileWorkspace() {
   const { profile } = usePersona()
+  // Keep the sign-in form mounted while the chosen profile opens its session.
+  const { pathname } = useLocation()
   return (
-    <SnapshotProvider key={profile.id}>
+    <SnapshotProvider key={pathname === '/sign-in' ? 'sign-in' : profile.id}>
       <App />
       <Toaster position="bottom-center" toastOptions={{ duration: 4000 }} />
     </SnapshotProvider>

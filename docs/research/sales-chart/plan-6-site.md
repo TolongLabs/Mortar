@@ -533,7 +533,7 @@ Claude-Session: https://claude.ai/code/session_01W7s74co9WkbrhgkSJgxrZZ"
 - Modify: `frontend/src/components/sales-chart/sceneColors.ts` and its test
 - Modify: `frontend/src/components/sales-chart/SalesChartBuilding.tsx`
 - Modify: `docs/DESIGN.md` (Building View), `docs/agents/notes.md`
-- Modify: `docs/demo/mortar-pitch-deck.html` and `docs/demo/mortar-pitch-deck.pdf` (slide 7's screenshot)
+- Modify: `docs/demo/prelim/mortar-pitch-deck.html` and `docs/demo/prelim/mortar-pitch-deck.pdf` (slide 7's screenshot)
 
 **Interfaces:**
 
@@ -827,7 +827,7 @@ Build, serve on a local database, sign in as Robert Khoo and screenshot at 1440p
 
 - [ ] **Step 6: Refresh slide 7**
 
-Replace the Sales Chart screenshot on slide 7 of `docs/demo/mortar-pitch-deck.html` with a fresh 1440px capture of the All framing (as a WebP data URI, the way the slide embeds its image today), then rebuild `docs/demo/mortar-pitch-deck.pdf` with headless Chrome's `--print-to-pdf` and check it still has 11 pages.
+Replace the Sales Chart screenshot on slide 7 of `docs/demo/prelim/mortar-pitch-deck.html` with a fresh 1440px capture of the All framing (as a WebP data URI, the way the slide embeds its image today), then rebuild `docs/demo/mortar-pitch-deck.pdf` with headless Chrome's `--print-to-pdf` and check it still has 11 pages.
 
 - [ ] **Step 7: Commit**
 

@@ -1,5 +1,8 @@
+import type { Database } from '../db'
+import type { createActions } from './assistant/actions'
+import { post, scrub, actionMessage, interact } from './slack-interactions'
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import type { StaffProfile } from '@mortar/core'
+import { profileFor } from '@mortar/core'
 import type { createAssistant } from './assistant'
 import { MAX_QUESTION_CHARS } from './assistant/guardrails'
 import { error, json } from './util'
@@ -7,26 +10,16 @@ import { error, json } from './util'
 export interface SlackOptions {
   signingSecret: string
   botToken: string
-  profile: StaffProfile
 }
 
 export type SlackFetch = (url: string, init: RequestInit) => Promise<Response>
 type AnswerAs = ReturnType<typeof createAssistant>['answerAs']
+const MORTAR = { ...profileFor('manager')!, name: 'Mortar' }
 const MAX_BODY_BYTES = 64 * 1024
 const EVENT_TTL_MS = 10 * 60_000
 const MAX_EVENTS = 5_000
 const UNAVAILABLE = 'Mortar could not answer right now. Try again in a minute.'
 const HELP = 'Ask a question, for example: /mortar Which bookings are stalled over 10 days?'
-
-function post(fetchImpl: SlackFetch, url: string, body: object, token?: string) {
-  return fetchImpl(url, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', ...(token && { authorization: `Bearer ${token}` }) },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(10_000),
-    redirect: 'error'
-  })
-}
 
 export async function testSlack(botToken: string, fetchImpl: SlackFetch = fetch) {
   try {
@@ -78,21 +71,13 @@ function question(text: string) {
     .slice(0, MAX_QUESTION_CHARS)
 }
 
-function scrub(answer: string) {
-  return answer
-    .replace(/\[([^\]]+)\]\(\/bookings\/[^)]*\)/g, '$1')
-    .replace(/\b\d{6}[\s-]?\d{2}[\s-]?\d{4}\b/g, '[IC hidden]')
-    .replace(/(?:\+?60|\b0)[\s-]?\d{1,2}[\s-]?\d{3,4}[\s-]?\d{4}\b/g, '[phone hidden]')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-}
-
 export function createSlackRoute(
   resolve: () => Promise<SlackOptions | null>,
   answerAs: AnswerAs,
   now: () => Date,
-  fetchImpl: SlackFetch = fetch
+  fetchImpl: SlackFetch = fetch,
+  links?: Database['slackLinks'],
+  actions?: ReturnType<typeof createActions>
 ) {
   const seen = new Map<string, number>()
   function duplicate(id: string, at: number) {
@@ -106,21 +91,36 @@ export function createSlackRoute(
     return false
   }
 
-  function respond(profile: StaffProfile, team: string, prompt: string, send: (text: string) => Promise<void>) {
+  function respond(
+    team: string,
+    member: string,
+    prompt: string,
+    send: (message: { text: string; blocks?: unknown[] }) => Promise<void>
+  ) {
     async function answer() {
-      if (!prompt) return HELP
-      const result = await answerAs(profile, prompt, `slack:${team}`)
-      if ('busy' in result) return 'Mortar is busy. Try again in a minute.'
-      if ('unavailable' in result) return UNAVAILABLE
-      return `${scrub(result.answer)}\n_From Mortar data, answered as ${profile.name}. Nothing in Mortar was changed._`
+      if (!prompt) return { text: HELP }
+      const id = team && member && links ? (await links.list())[member] : undefined
+      const actor = id ? profileFor(id) : null
+      const result = actor
+        ? await answerAs(MORTAR, prompt, `slack:${team}`, {
+            actor,
+            channel: 'slack',
+            conversation: `${team}:${member}`
+          })
+        : await answerAs(MORTAR, prompt, `slack:${team}`)
+      if ('busy' in result) return { text: 'Mortar is busy. Try again in a minute.' }
+      if ('unavailable' in result) return { text: UNAVAILABLE }
+      if (actor && result.actions?.length) return actionMessage(result.answer, result.actions)
+      const hint = actor ? '' : '\nTo make changes from Slack, ask a Manager to link your Slack account.'
+      return { text: `${scrub(result.answer)}\n_From Mortar data. Nothing in Mortar was changed._` + hint }
     }
     const fallback = (log: string) => {
       console.error(log)
-      return send(UNAVAILABLE)
+      return send({ text: UNAVAILABLE })
     }
     void answer()
       .then(
-        (text) => send(text).catch(() => fallback('slack: delivery failed')),
+        (message) => send(message).catch(() => fallback('slack: delivery failed')),
         () => fallback('slack: answer failed')
       )
       .catch(() => console.error('slack: delivery failed'))
@@ -128,11 +128,12 @@ export function createSlackRoute(
 
   return async (req: Request): Promise<Response> => {
     const options = await resolve()
-    if (!options) return error(404, 'no route POST /api/slack/events')
-    const { signingSecret, botToken, profile } = options
+    if (!options) return error(404, `no route POST ${new URL(req.url).pathname}`)
+    const { signingSecret, botToken } = options
     const at = now().getTime()
     const raw = await signedBody(req, signingSecret, at)
     if (raw instanceof Response) return raw
+    if (new URL(req.url).pathname === '/api/slack/interactions') return interact(raw, fetchImpl, links, actions)
     if (req.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded')) {
       const form = new URLSearchParams(raw)
       if (form.get('command') !== '/mortar') return json({})
@@ -141,8 +142,8 @@ export function createSlackRoute(
       const prompt = question(form.get('text') ?? '')
       const url = form.get('response_url')
       if (prompt && url?.startsWith('https://hooks.slack.com/')) {
-        respond(profile, form.get('team_id') ?? '', prompt, async (text) => {
-          const response = await post(fetchImpl, url, { response_type: 'ephemeral', text })
+        respond(form.get('team_id') ?? '', form.get('user_id') ?? '', prompt, async (message) => {
+          const response = await post(fetchImpl, url, { response_type: 'ephemeral', ...message })
           if (!response.ok) throw new Error('delivery')
         })
       }
@@ -167,11 +168,11 @@ export function createSlackRoute(
     const thread_ts = mention ? event.thread_ts || event.ts : undefined
     const channel = event.channel
     const prompt = question(event.text ?? '')
-    respond(profile, payload.team_id, prompt, async (text) => {
+    respond(payload.team_id, event.user, prompt, async (message) => {
       const response = await post(
         fetchImpl,
         'https://slack.com/api/chat.postMessage',
-        { channel, text, thread_ts },
+        { channel, ...message, thread_ts },
         botToken
       )
       if (!response.ok || !((await response.json()) as { ok: boolean }).ok) throw new Error('delivery')
