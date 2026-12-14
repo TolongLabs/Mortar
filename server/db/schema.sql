@@ -23,6 +23,10 @@ create table if not exists bookings (
 alter table bookings add column if not exists demo_seed boolean not null default false;
 -- Do not mark legacy bookings as newly created when applying the migration.
 alter table bookings add column if not exists created_at timestamptz;
+-- Optional Loan Readiness answers given at booking.
+alter table bookings add column if not exists financing text;
+alter table bookings add column if not exists bank_applied text;
+alter table bookings add column if not exists pre_approval text;
 
 create table if not exists loan_applications (
   id text primary key,
@@ -71,6 +75,8 @@ create table if not exists events (
   demo_seed boolean not null default false
 );
 alter table events add column if not exists demo_seed boolean not null default false;
+-- The desk a passed_to event hands the case to; null on every other event.
+alter table events add column if not exists target_desk text;
 -- Numbers existing rows in storage order, once.
 alter table events add column if not exists seq bigint not null default nextval('events_seq');
 alter sequence events_seq owned by events.seq;

@@ -417,7 +417,8 @@ function eventRow(event: CaseEvent) {
     source: event.source,
     message_id: event.messageId,
     document: event.document,
-    note: event.note
+    note: event.note,
+    target_desk: event.targetDesk ?? null
   }
 }
 
@@ -1090,7 +1091,10 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
             buyer: b.buyer,
             sales_owner: b.salesOwner,
             loan_owner: b.loanOwner,
-            legal_firm: b.legalFirm
+            legal_firm: b.legalFirm,
+            financing: b.financing ?? null,
+            bank_applied: b.bankApplied ?? null,
+            pre_approval: b.preApproval ?? null
           }))
         )}`
         await tx`insert into events ${tx(

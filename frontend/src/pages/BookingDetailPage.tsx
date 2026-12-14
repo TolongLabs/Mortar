@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { Plus, XCircle } from 'lucide-react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Plus, Send, XCircle } from 'lucide-react'
 import { PERSONA_STAFF, type BuyerSignals, type CaseSummary, type LoanApplication, type Snapshot } from '@mortar/core'
 import { useCases, useSnapshot } from '@/lib/data'
 import { usePersona } from '@/lib/persona'
@@ -17,7 +17,9 @@ import { useWaitingOnTask } from '@/components/bookings/WaitingOn'
 import { BALL_HOLDER_LABELS } from '@/components/case/ball'
 import { formatDate, formatRm } from '@/components/case/format'
 import { AssignedTeam } from '@/components/case-v2/AssignedTeam'
+import { LoanReadinessCard } from '@/components/case-v2/LoanReadinessCard'
 import { CloseCaseDialog } from '@/components/case-v2/CloseCaseDialog'
+import { PassToDialog } from '@/components/case-v2/PassToDialog'
 import { CaseFacts } from '@/components/case-v2/CaseFacts'
 import { CasePager, caseNeighbors } from '@/components/case-v2/CasePager'
 import { CaseTimeline } from '@/components/case-v2/CaseTimeline'
@@ -40,6 +42,9 @@ export function BookingDetailPage() {
   const { snapshot, loading, error, refresh } = useSnapshot()
   const cases = useCases()
   const page = useRef<HTMLDivElement>(null)
+  const navigate = useNavigate()
+  // Set when this desk has just passed the case on: if the refreshed snapshot no longer shows it, go to the list.
+  const justPassed = useRef(false)
 
   useEffect(() => {
     page.current?.closest('[data-content-shell]')?.scrollTo?.({ top: 0 })
@@ -48,6 +53,12 @@ export function BookingDetailPage() {
   const booking = snapshot?.bookings.find((entry) => entry.id === id)
   const summary = cases.find((entry) => entry.bookingId === id)
   const shownId = booking && summary ? booking.id : null
+
+  useEffect(() => {
+    if (!justPassed.current || !snapshot) return
+    justPassed.current = false
+    if (!shownId) navigate('/bookings')
+  }, [snapshot, shownId, navigate])
 
   // The case remounts per booking, so a keyboard user who pressed Next or Previous Case loses focus to the page body.
   // Give it to the new case's heading instead, without scrolling.
@@ -70,6 +81,9 @@ export function BookingDetailPage() {
           snapshot={snapshot}
           cases={cases}
           onRefresh={refresh}
+          onPassed={() => {
+            justPassed.current = true
+          }}
           error={error}
         />
       ) : (
@@ -90,6 +104,7 @@ function CaseContent({
   snapshot,
   cases,
   onRefresh,
+  onPassed,
   error
 }: {
   booking: Snapshot['bookings'][number]
@@ -97,6 +112,8 @@ function CaseContent({
   snapshot: Snapshot
   cases: CaseSummary[]
   onRefresh: () => Promise<void>
+  /** Runs when this desk has passed the case on, before the snapshot is re-read. */
+  onPassed: () => void
   error: string | null
 }) {
   const id = booking.id
@@ -108,6 +125,7 @@ function CaseContent({
   const [fetchedSignals, setFetchedSignals] = useState<BuyerSignals | null>(null)
   const [signalsLoading, setSignalsLoading] = useState(true)
   const [closing, setClosing] = useState(false)
+  const [passing, setPassing] = useState(false)
   const [panel, setPanel] = useState<CaseAction | null>(null)
   const [reviewRequest, setReviewRequest] = useState(() => Number(params.get('view') === 'messages'))
   const opener = useRef<HTMLElement | null>(null)
@@ -234,6 +252,11 @@ function CaseContent({
         />
         <div className="flex flex-wrap justify-end gap-2 px-2 pb-4 pt-2 sm:px-6">
           {canClose && (
+            <Button type="button" variant="secondary" size="sm" onClick={() => setPassing(true)} aria-haspopup="dialog">
+              <Send aria-hidden="true" className="size-4" /> Pass To
+            </Button>
+          )}
+          {canClose && (
             <Button
               type="button"
               variant="destructive"
@@ -264,7 +287,10 @@ function CaseContent({
             onRecord={record}
             onGuidance={() => openPanel('guidance')}
           />
-          <AssignedTeam booking={booking} />
+          <div className="flex flex-col gap-4">
+            <AssignedTeam booking={booking} />
+            <LoanReadinessCard booking={booking} />
+          </div>
         </div>
         <StageTracker model={model} onLoanHistory={() => openHistory('loan')} />
         <div className={ROW}>
@@ -304,6 +330,19 @@ function CaseContent({
           referenceDate={referenceDate}
           reportedBy={reviewer}
           onClosed={onChanged}
+        />
+      )}
+      {canClose && (
+        <PassToDialog
+          open={passing}
+          onOpenChange={setPassing}
+          booking={booking}
+          referenceDate={referenceDate}
+          reportedBy={reviewer}
+          onPassed={async () => {
+            onPassed()
+            await onChanged()
+          }}
         />
       )}
       <CasePager id={id} {...neighbors} />

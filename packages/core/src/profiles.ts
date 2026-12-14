@@ -47,6 +47,10 @@ export function currentCaseAssignee(booking: Booking, summary: CaseSummary): Sta
     DEMO_PROFILES.find((profile) => profile.persona === 'loan-admin' && profile.name === booking.loanOwner) ?? null
   const salesAdmin = () =>
     DEMO_PROFILES.find((profile) => profile.persona === 'sales-admin' && profile.name === booking.salesOwner) ?? null
+  // A confirmed pass names the desk that works the case now.
+  if (summary.passedTo === 'sales_admin') return salesAdmin()
+  if (summary.passedTo === 'loan_admin') return loanAdmin()
+  if (summary.passedTo === 'legal') return profileFor('legal-admin')
   if (nextMove === 'call_buyer') return salesAdmin()
   if (nextMove === 'review_financing') return loanAdmin()
   if (holder === 'buyer' || holder === 'bank') return loanAdmin()

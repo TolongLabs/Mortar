@@ -16,7 +16,7 @@ import { ASK_QUESTIONS } from './questions'
 
 export { ASK_QUESTIONS } from './questions'
 export { FORECAST_DOCUMENT_QUESTIONS } from './forecast'
-export { isLive } from './helpers'
+export { isLive, isOpen } from './helpers'
 
 /** Words that carry no topic, dropped before coverage is measured. */
 const STOPWORDS = new Set([
