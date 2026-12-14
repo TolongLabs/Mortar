@@ -37,8 +37,8 @@ export const DEFAULT_PERSONA: Persona = 'sales-admin'
  */
 export type NavGroup = 'primary' | 'add' | 'account'
 
-/** Which collapsible section in the sidebar a page belongs to. */
-export type SidebarGroupId = 'work' | 'bringIn' | 'plan' | 'account'
+/** Which labelled group of sidebar links a page sits in. */
+export type SidebarGroupId = 'work' | 'bringIn' | 'plan'
 
 /**
  * The persona-scoped pages.
@@ -53,8 +53,8 @@ export type PersonaPage = {
   label: string
   /** Where the page sits for a persona with no sidebar slot. */
   group: Exclude<NavGroup, 'primary'>
-  /** Which collapsible sidebar group holds the page. */
-  navGroup: SidebarGroupId
+  /** The sidebar group that shows the page; a page with none is reached from the profile menu. */
+  navGroup?: SidebarGroupId
   /** The personas that may open this page. */
   personas: readonly Persona[]
   /** The page's position in each persona's sidebar, from 0. */
@@ -107,7 +107,7 @@ export const PERSONA_PAGES: readonly PersonaPage[] = [
   },
   { to: '/documents/upload', label: 'Upload Document', group: 'add', navGroup: 'bringIn', personas: EVERYONE },
   { to: '/import', label: 'Add Bookings', group: 'add', navGroup: 'bringIn', personas: ['sales-admin', 'manager'] },
-  { to: '/settings', label: 'Settings', group: 'account', navGroup: 'account', personas: EVERYONE }
+  { to: '/settings', label: 'Settings', group: 'account', personas: EVERYONE }
 ] as const
 
 /** Where `persona` reaches `page`. */
@@ -119,6 +119,24 @@ export function navGroupFor(page: PersonaPage, persona: Persona): NavGroup {
 export function pagesForPersona(persona: Persona, group: NavGroup = 'primary'): PersonaPage[] {
   const pages = PERSONA_PAGES.filter((page) => page.personas.includes(persona) && navGroupFor(page, persona) === group)
   return group === 'primary' ? pages.sort((a, b) => a.sidebar![persona]! - b.sidebar![persona]!) : pages
+}
+
+/** The sidebar's groups for a persona, in order, each with its pages in that persona's slot order. Empty groups are left out. */
+export function sidebarGroupsFor(persona: Persona): { id: SidebarGroupId; pages: PersonaPage[] }[] {
+  const slot = (page: PersonaPage) => page.sidebar?.[persona] ?? Number.MAX_SAFE_INTEGER
+  return (['work', 'bringIn', 'plan'] as const)
+    .map((id) => ({
+      id,
+      pages: PERSONA_PAGES.filter((page) => page.navGroup === id && page.personas.includes(persona)).sort(
+        (a, b) => slot(a) - slot(b)
+      )
+    }))
+    .filter((group) => group.pages.length > 0)
+}
+
+/** The pages in the profile menu's More list: the ones a persona can open that the sidebar does not show. */
+export function profileMenuPagesFor(persona: Persona): PersonaPage[] {
+  return PERSONA_PAGES.filter((page) => page.personas.includes(persona) && !page.navGroup)
 }
 
 /** The page at `path`, or `undefined` when the route is not persona-scoped. */

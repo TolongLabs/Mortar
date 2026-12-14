@@ -91,7 +91,7 @@ Contents:
 | Motion          | Short and interruptible across the app. The landing adds a GSAP and Lenis scroll story in rooms. Reduced motion shows the public pages' final states immediately.                                                                                   |
 | Public Pages    | Landing, FAQ and sign-in use Soft Ledger tokens and Inter. GSAP, SplitText and Lenis load on the landing only.                                                                                                                                      |
 
-Hero image scrims provide the app and public pages' gradients. Tokens kept in Figma but unused by screens: `bg/canvas-start` and `bg/canvas-end` (equal to `bg/canvas`), `glass/panel`, `glass/sidebar`, `v2/Glass/Panel`, `v2/Grain/Canvas` and `v2/Canvas/Light`. Components not used by screens: `v2/Scrim (DEPRECATED)`, `v2/Page Header (DEPRECATED)`, `v2/Ask Mortar AI Panel (DEPRECATED)`, `v2/Nav Item` (replaced by `v2/Nav Link`), `v2/Nav Group Label`, `v2/Project Switcher` and `v2/Demo Clock Card`. Build none of them.
+Hero image scrims provide the app and public pages' gradients. Tokens kept in Figma but unused by screens: `bg/canvas-start` and `bg/canvas-end` (equal to `bg/canvas`), `glass/panel`, `glass/sidebar`, `v2/Glass/Panel`, `v2/Grain/Canvas` and `v2/Canvas/Light`. Components not used by screens: `v2/Scrim (DEPRECATED)`, `v2/Page Header (DEPRECATED)`, `v2/Ask Mortar AI Panel (DEPRECATED)`, `v2/Nav Item` (replaced by `v2/Nav Link`), `v2/Project Switcher` and `v2/Demo Clock Card`. Build none of them.
 
 ## Typeface
 
@@ -631,15 +631,15 @@ Figures and money rules that carry over:
 
 The sidebar is the only navigation. Every role's first item is Overview. A page that leaves the sidebar keeps its route and its guard.
 
-| Role        | Sidebar pages                                          |
-| ----------- | ------------------------------------------------------ |
-| Sales Admin | Overview, Bookings, Sales Chart                        |
-| Loan Admin  | Overview, Bookings, Sales Chart                        |
-| Legal Admin | Overview, Legal, Bookings                              |
-| Manager     | Overview, Team, Forecast, Sales Chart, Bookings, Legal |
+| Role        | Work                                   | Bring In                      | Plan           |
+| ----------- | -------------------------------------- | ----------------------------- | -------------- |
+| Sales Admin | Overview, Bookings, Sales Chart        | Upload Document, Add Bookings | Forecast       |
+| Loan Admin  | Overview, Bookings, Sales Chart        | Upload Document               | Forecast       |
+| Legal Admin | Overview, Legal, Bookings, Sales Chart | Upload Document               | Forecast       |
+| Manager     | Overview, Sales Chart, Bookings, Legal | Upload Document, Add Bookings | Team, Forecast |
 
-- **Profile menu, under More:** Forecast (desk roles), Sales Chart (Legal Admin) and Settings (everyone), then Sign Out.
-- **Add menu:** Upload Document, New Booking and Import A Sheet reach their pages from here.
+- **Profile menu, under More:** Settings, then Sign Out.
+- **Add menu:** Paste A Message, Upload Document, New Booking and Import A Sheet, by role.
 - **Case:** a case keeps Bookings highlighted.
 
 ### Sidebar
@@ -651,10 +651,10 @@ The sidebar is the only navigation. Every role's first item is Overview. A page 
 1.  The brand row: the Mortar mark and the wordmark `Mortar` in `v2/Brand`, no project name, with the notification bell at the right end. The collapse toggle is hidden and appears on hover in exactly the same tile as the logo.
 1.  Slash search.
 1.  The Add and Ask AI buttons.
-1.  The page links. A `v2/Nav Link` is a 22 px thumbnail of the page's hero image, the label and a count. Active is a white pill (`bg/nav-active`) with a coral icon.
+1.  The page links in three groups, Work, Bring In and Plan, each under a `v2/Nav Group Label`: 12 px muted text with no icon, description, card or fold, so every link shows. A `v2/Nav Link` is a 22 px thumbnail of the page's hero image, the label and a count. Active is a white pill (`bg/nav-active`) with a coral icon.
 1.  At the bottom, the profile trigger (Avatar Photo, name, role) and the Light and Dark segmented theme toggle.
 
-**Collapsed:** a 72 px rail with only the logo (it expands on hover in the logo tile), the page icon tabs, the profile avatar, and the theme switch as one round button. The bell, search, Add and Ask AI are hidden.
+**Collapsed:** a 72 px rail with only the logo (it expands on hover in the logo tile), the page icon tabs with a 24 px hairline where each later group label was, the profile avatar, and the theme switch as one round button. The bell, search, Add and Ask AI are hidden.
 
 ### Profile Menu
 
@@ -662,7 +662,7 @@ The sidebar is the only navigation. Every role's first item is Overview. A page 
 
 1.  A Signed In As card: Avatar Photo, name, Role Badge and two figures.
 1.  Switch Profile: the five demo profiles with Avatar Photos and Role Badges. The current one has a grey row and no tick.
-1.  More: Forecast, Legal or Settings by role, then Sign Out.
+1.  More: Settings, then Sign Out.
 
 Picking a profile opens that role's home, Overview. Esc closes the menu and returns focus to the trigger.
 

@@ -153,10 +153,10 @@ describe('ProfileMenu', () => {
     expect(screen.getByTestId('location').textContent).toBe('/import')
   })
 
-  it('lists the pages each role reaches from More: Forecast and Settings for a desk, Legal for the Manager', () => {
+  it('lists only Settings under More, since the sidebar already shows Forecast', () => {
     renderMenu()
     const desk = openMenu()
-    expect(within(desk).getByRole('menuitem', { name: 'Forecast' })).toBeTruthy()
+    expect(within(desk).queryByRole('menuitem', { name: 'Forecast' })).toBeNull()
     fireEvent.click(within(desk).getByRole('menuitem', { name: 'Settings' }))
     expect(screen.getByTestId('location').textContent).toBe('/settings')
   })

@@ -211,11 +211,7 @@ describe('Booking counts reconciliation across Sidebar, Overview, Bookings, and 
       </MemoryRouter>
     )
     const nav = within(screen.getByRole('navigation', { name: 'Pages' }))
-    const workHeader = nav.getByRole('button', { name: /^Work\b/i })
-    if (workHeader.getAttribute('aria-expanded') !== 'true') {
-      fireEvent.click(workHeader)
-    }
-    const bookingsLink = await nav.findByRole('link', { name: /Bookings/ })
+    const bookingsLink = await nav.findByRole('link', { name: /^Bookings/ })
     const badgeNum = Number((bookingsLink.textContent ?? '').replace('Bookings', '').trim())
     expect(badgeNum).not.toBe(snap.bookings.length)
     expect(badgeNum).toBe(3)

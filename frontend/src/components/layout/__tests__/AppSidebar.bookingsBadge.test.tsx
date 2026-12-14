@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { summarizeCases, type CaseEvent, type CaseSummary, type Snapshot } from '@mortar/core'
 import { PERSONA_STORAGE_KEY, PersonaProvider, type Persona } from '@/lib/persona'
@@ -110,11 +110,7 @@ function renderSidebarFor(persona: Persona) {
 
 function readBookingsBadge(): number | null {
   const nav = within(screen.getByRole('navigation', { name: 'Pages' }))
-  const workHeader = nav.getByRole('button', { name: /^Work\b/i })
-  if (workHeader.getAttribute('aria-expanded') !== 'true') {
-    fireEvent.click(workHeader)
-  }
-  const link = nav.getByRole('link', { name: /Bookings/ })
+  const link = within(nav.getByRole('group', { name: 'Work' })).getByRole('link', { name: /Bookings/ })
   const raw = (link.textContent ?? '').replace('Bookings', '').trim()
   if (!raw) return null
   return Number(raw.replace(/,/g, ''))

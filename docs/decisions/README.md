@@ -83,3 +83,4 @@ Every record follows [`template.md`](template.md).
 | [0038](0038-slack-assistant.md)                    | Slack reads company-wide and writes only as the linked member who asked and approved                                                               | Security |
 | [0039](0039-email-intake.md)                       | Email providers deliver messages through one write-only intake route                                                                               | Security |
 | [0040](0040-mcp-sign-in.md)                        | A person connects an AI app to the MCP door by signing in to Mortar with OAuth 2.1                                                                 | Security |
+| [0041](0041-sidebar-quiet-group-labels.md)         | The sidebar groups its links under quiet labels that never fold                                                                                    | Design   |

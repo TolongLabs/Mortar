@@ -9,6 +9,8 @@ import {
   navGroupFor,
   pageAt,
   pagesForPersona,
+  profileMenuPagesFor,
+  sidebarGroupsFor,
   usePersona,
   type Persona
 } from '@/lib/persona'
@@ -120,5 +122,24 @@ describe('persona pages', () => {
     expect(pageAt('/bookings/BK-9001')?.to).toBe('/bookings')
     expect(pageAt('/bookings')).toBeDefined()
     expect(pageAt('/nope')).toBeUndefined()
+  })
+})
+
+describe('sidebar groups and the profile menu', () => {
+  it('groups each role under Work, Bring In and Plan, and leaves Settings to the profile menu', () => {
+    expect(sidebarGroupsFor('sales-admin').map((g) => [g.id, g.pages.map((p) => p.to)])).toEqual([
+      ['work', ['/chase', '/bookings', '/sales-chart']],
+      ['bringIn', ['/documents/upload', '/import']],
+      ['plan', ['/forecast']]
+    ])
+    expect(sidebarGroupsFor('legal-admin')[0]!.pages.map((p) => p.to)).toEqual([
+      '/chase',
+      '/legal',
+      '/bookings',
+      '/sales-chart'
+    ])
+    expect(sidebarGroupsFor('loan-admin').map((g) => g.id)).toEqual(['work', 'bringIn', 'plan'])
+    expect(profileMenuPagesFor('sales-admin').map((p) => p.to)).toEqual(['/settings'])
+    expect(profileMenuPagesFor('manager').map((p) => p.to)).toEqual(['/settings'])
   })
 })
