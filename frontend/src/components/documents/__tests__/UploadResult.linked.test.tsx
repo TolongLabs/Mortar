@@ -2,7 +2,7 @@
  * #211: Already Linked result card state (AC2) and existing outcomes kept (AC3).
  * Synthetic data only.
  */
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Booking } from '@mortar/core'
@@ -130,8 +130,14 @@ describe('UploadResultCard Already Linked state (AC2)', () => {
     Object.defineProperty(file, 'size', { value: 1024 })
     fireEvent.change(input, { target: { files: [file] } })
 
-    // The Bring In list labels the group and the card carries the same pill.
-    expect((await screen.findAllByText('Already Linked')).length).toBeGreaterThan(0)
+    // The file sits in its own group: the Already Linked section holds it, the summary counts it there.
+    const linkedGroup = await screen.findByRole('region', { name: 'Already Linked' })
+    expect(within(linkedGroup).getByText('linked-file.pdf')).toBeTruthy()
+    expect(within(linkedGroup).getByRole('heading', { name: /Already Linked/ }).textContent).toMatch(
+      /Already Linked\s*1/
+    )
+    expect(screen.getByRole('status').textContent).toContain('1 Already Linked')
+    expect(screen.queryByRole('region', { name: 'Could Not Match' })).toBeNull()
     expect(screen.getByRole('link', { name: 'Open Booking' }).getAttribute('href')).toBe('/bookings/BK-L1')
     expect(screen.getByRole('button', { name: 'Choose Another File' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Attach To A Booking/ })).toBeNull()

@@ -142,12 +142,18 @@ function makeFakeDb() {
       events.push(storedEvent)
       const d = docs.get(docId)
       if (d) {
+        // Mirrors `columns` in server/db/documents.ts and the auto column in attachDocumentEvent.
         docs.set(docId, {
           ...d,
           bookingId: storedEvent.bookingId,
-          autoEventId: storedEvent.status === 'confirmed' ? storedEvent.id : null,
-          autoAppliedAt: storedEvent.status === 'confirmed' ? autoAppliedAt : null,
-          proposalEventId: storedEvent.status === 'provisional' ? storedEvent.id : null
+          autoEventId: autoAppliedAt !== null && storedEvent.status === 'confirmed' ? storedEvent.id : null,
+          autoAppliedAt: autoAppliedAt !== null && storedEvent.status === 'confirmed' ? autoAppliedAt : null,
+          proposalEventId:
+            storedEvent.status === 'provisional' || storedEvent.status === 'disputed' ? storedEvent.id : null,
+          linkEventId:
+            storedEvent.source === 'staff' || (storedEvent.source === 'document' && storedEvent.status === 'confirmed')
+              ? storedEvent.id
+              : null
         })
       }
       return storedEvent
@@ -259,7 +265,7 @@ describe('POST /api/documents linked re-upload (non-DB unit)', () => {
     expect(body.result.message).not.toMatch(/at \w+\.\w+ \(|stack|TypeError|SQL/i)
   })
 
-  test('file linked via a confirmed proposal (proposalEventId points to confirmed event) -> outcome linked', async () => {
+  test('file linked via a confirmed proposal (linkEventId points to confirmed event) -> outcome linked', async () => {
     const bytes = makeDocx(['MEMORANDUM OF TRANSFER', 'NRIC No.: 000000-00-4801'])
     const confirmedEv: CaseEvent = {
       id: 'EV-PROP-CONF-1',
@@ -293,8 +299,8 @@ describe('POST /api/documents linked re-upload (non-DB unit)', () => {
       docType: 'signed_spa',
       autoEventId: null,
       autoAppliedAt: null,
-      proposalEventId: confirmedEv.id,
-      linkEventId: null,
+      proposalEventId: null,
+      linkEventId: confirmedEv.id,
       undoneAt: null,
       undoneBy: null,
       dismissedAt: null,

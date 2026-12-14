@@ -256,15 +256,10 @@ export function documentRoutes(deps: DocumentRouteDeps): [string, string, Handle
       // An undone update is read afresh: the person wants it applied again.
       if (earlier.undoneAt || !(await mayOpen(earlier, profile))) continue
       const live = earlier.autoEventId !== null
-      let openProposal = false
-      if (!live && earlier.proposalEventId && earlier.bookingId) {
-        const bookingEvents = await db.eventsForBooking(earlier.bookingId)
-        const prop = bookingEvents.find((e) => e.id === earlier.proposalEventId)
-        openProposal = prop?.status === 'provisional' || prop?.status === 'disputed'
-      }
+      // `proposalEventId` only names a provisional or disputed event (see `columns` in server/db/documents.ts).
       const outcome: UploadResult['outcome'] = live
         ? 'auto'
-        : openProposal
+        : earlier.proposalEventId
           ? 'proposal'
           : earlier.bookingId
             ? 'linked'
