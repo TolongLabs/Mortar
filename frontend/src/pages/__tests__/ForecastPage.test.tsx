@@ -313,16 +313,16 @@ describe('ForecastPage', () => {
     current = snapshot(DEMO)
     renderPage('manager')
     const methods = [
-      /Cancelled and lapsed bookings stay in the total/,
-      /Add up the booking prices/,
-      /includes bookings that sign after day 30/,
+      /Signed By Day 30 ÷ All Bookings Made11 ÷ 25 = 44%/,
+      /Sum Of Booking Prices\d+ bookings add up to RM/,
+      /Booking Price × Chance Of Signing By Day 30/,
       /Went To A Second Bank counts bookings/
     ]
     const buttons = screen.getAllByRole('button', { name: 'How This Is Counted' })
     expect(buttons).toHaveLength(4)
     for (const [index, button] of buttons.entries()) {
-      const explanation = screen.getByText(methods[index]!)
-      expect(button.getAttribute('aria-controls')).toBe(explanation.id)
+      const explanation = document.getElementById(button.getAttribute('aria-controls')!)!
+      expect(explanation.textContent).toMatch(methods[index]!)
       expect(button.getAttribute('aria-expanded')).toBe('false')
       expect(explanation.hidden).toBe(true)
       fireEvent.click(button)

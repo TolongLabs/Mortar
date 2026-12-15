@@ -1,7 +1,7 @@
 import { useId, useState, type ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
 import type { BookedAgainstExpected, CohortResult } from '@mortar/core'
-import { formatRm, formatRmCompact } from '@/components/case/format'
+import { formatDate, formatRm, formatRmCompact } from '@/components/case/format'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { WidgetCard } from '@/components/v2/Card'
@@ -27,21 +27,58 @@ export function ForecastRate({
           recorded
           highlight={`${cohort.signedByDay30} of ${cohort.enrolled}`}
           description="bookings signed by day 30"
-          method="Count the confirmed SPA signings made by booking day 30, then divide by the total number of bookings made in the dates above. Cancelled and lapsed bookings stay in the total."
+          method={
+            <Method
+              formula="Signed By Day 30 ÷ All Bookings Made"
+              worked={cohort.rate === null ? undefined : `${cohort.signedByDay30} ÷ ${cohort.enrolled} = ${rate}`}
+              points={[
+                `We take every booking made from ${formatDate(cohort.from)} to ${formatDate(cohort.to)}.`,
+                'We count the ones with a confirmed SPA signing within 30 days of booking.',
+                'Cancelled and lapsed bookings stay in the total, so leaving out failures cannot raise the rate.',
+                'This is what already happened, not an estimate.'
+              ]}
+            />
+          }
         />
         <RateCard
           title="Booked Value"
           value={<CardMoney value={value.bookedRm} exact={formatRm(value.bookedRm)} />}
           highlight={value.bookings}
           description={`${value.bookings === 1 ? 'booking' : 'bookings'} in the estimate`}
-          method="Add up the booking prices for all the bookings in the estimate."
+          method={
+            <Method
+              formula="Sum Of Booking Prices"
+              worked={`${value.bookings} ${value.bookings === 1 ? 'booking adds' : 'bookings add'} up to ${formatRm(value.bookedRm)}`}
+              points={[
+                'We add up the price of every open booking made less than 30 days ago.',
+                'Open means not signed, cancelled or lapsed.',
+                'This is the total if every one of them signs. Some will not, so read it next to Expected By Day 30.'
+              ]}
+            />
+          }
         />
         <RateCard
           title="Expected By Day 30"
           value={supported ? <CardMoney value={value.expectedRm} exact={formatRm(value.expectedRm)} /> : 'No Data'}
           highlight={supported ? `${Math.round(value.expectedUnits)} SPAs` : undefined}
           description={supported ? `likely ${value.unitsLow} to ${value.unitsHigh}` : 'More booking history is needed.'}
-          method="Multiply each booking price by its chance of signing by day 30, then add up those amounts. Only bookings with a signing chance contribute to the sum. The difference from booked value includes bookings that sign after day 30."
+          method={
+            <Method
+              formula="Sum Of (Booking Price × Chance Of Signing By Day 30)"
+              worked={
+                supported
+                  ? `${formatRm(value.expectedRm)} from ${value.bookings} ${value.bookings === 1 ? 'booking' : 'bookings'}`
+                  : undefined
+              }
+              points={[
+                'For example, a RM 500,000 booking with a 40% chance adds RM 200,000.',
+                'The chance comes from past bookings at the same stage and a similar age: the share that signed by day 30.',
+                'With fewer than 8 such bookings, we use all past bookings at that stage, then all past bookings.',
+                'Adding up the chances gives the expected number of SPAs. The likely range leaves out the lowest and highest 10% of outcomes.',
+                'It is lower than Booked Value because some bookings sign after day 30 or never sign. No AI is used.'
+              ]}
+            />
+          }
         />
       </div>
     </TooltipProvider>
@@ -79,7 +116,7 @@ function RateCard({
   value: ReactNode
   highlight?: ReactNode
   description: string
-  method: string
+  method: ReactNode
   recorded?: boolean
 }) {
   return (
@@ -109,6 +146,23 @@ function RateCard({
   )
 }
 
+/** The formula, the same formula with the card's own figures, then the method in short points. */
+function Method({ formula, worked, points }: { formula: string; worked?: string; points: string[] }) {
+  return (
+    <div className="space-y-2 pt-1">
+      <div className="rounded-v2-sm bg-v2-hover px-3 py-2 text-v2-text">
+        <p className="font-medium">{formula}</p>
+        {worked ? <p className="tabular-nums">{worked}</p> : null}
+      </div>
+      <ul className="list-disc space-y-1 pl-4">
+        {points.map((point) => (
+          <li key={point}>{point}</li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 /** A real button with `aria-expanded` that reveals how a figure is counted, in plain words. */
 export function HowThisIsCounted({ method }: { method: ReactNode }) {
   const [open, setOpen] = useState(false)
@@ -127,9 +181,9 @@ export function HowThisIsCounted({ method }: { method: ReactNode }) {
         How This Is Counted
         <ChevronDown aria-hidden="true" className={cn(open && 'rotate-180')} />
       </Button>
-      <p id={contentId} hidden={!open} className="text-[13px] leading-[18px] text-v2-text-secondary">
+      <div id={contentId} hidden={!open} className="text-[13px] leading-[18px] text-v2-text-secondary">
         {method}
-      </p>
+      </div>
     </>
   )
 }
