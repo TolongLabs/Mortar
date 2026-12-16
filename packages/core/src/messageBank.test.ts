@@ -1,7 +1,7 @@
 /** #583: a loan update is proposed only for the bank the message is about. Made-up data only. */
 import { describe, expect, test } from 'vitest'
 import { proposalFromExtraction } from './jev'
-import { bankOfMessage } from './messageBank'
+import { bankOfMessage, noBankReason } from './messageBank'
 import type { ApplicationStatus, CaseSummary, ExtractedEvent, Extraction, LoanApplication, Message } from './types'
 
 const BANKS = [
@@ -93,6 +93,35 @@ describe('a bank that already decided', () => {
 
 test('one bank on the booking and none named: that bank, as today', () => {
   expect(propose(['submitted'], {})?.applicationId).toBe('APP-1')
+})
+
+describe('no bank can take the update (#614)', () => {
+  test.each(['loan_approved', 'loan_rejected', 'valuation_shortfall'] as const)('%s is not proposed', (event) => {
+    for (const statuses of [[], ['withdrawn'], ['withdrawn', 'withdrawn'], ['rejected', 'approved']])
+      expect(propose(statuses as ApplicationStatus[], {}, event)).toBeNull()
+  })
+  test('a document or an update off the loan track still is', () => {
+    expect(propose(['withdrawn'], {}, 'documents_received', 'payslip')).toMatchObject({ applicationId: null })
+    expect(propose(['withdrawn'], {}, 'buyer_hesitant')).toMatchObject({ kind: 'buyer_hesitant' })
+  })
+  test('the reason says no bank is deciding, not that the bank is unclear', () => {
+    const message = { body: 'The loan is approved.', senderName: 'Loan Desk', senderRole: 'banker' as const }
+    const applications = BANKS.map((b) => ({ ...b, bookingId: 'BK-9002' }))
+    const reason = (statuses: ApplicationStatus[], event: ExtractedEvent = 'loan_approved') =>
+      noBankReason(
+        message,
+        applications,
+        {
+          applications: BANKS.map(({ id, bank }, i) => ({ id, bank, status: statuses[i] }))
+        } as CaseSummary,
+        event
+      )
+    const unclear = reason(deciding)
+    expect(reason(['withdrawn', 'withdrawn'])).not.toBe(unclear)
+    // A document could be for either bank that approved, so there the bank is what is unclear.
+    expect(propose(['approved', 'approved'], {}, 'documents_received', 'payslip')).toBeNull()
+    expect(reason(['approved', 'approved'], 'documents_received')).toBe(unclear)
+  })
 })
 
 test('with one bank left deciding, a message that gives no clue goes to that bank', () => {

@@ -872,7 +872,7 @@ export function createApp(options: AppOptions): App {
     const proposal = proposalFromExtraction(extraction, message, summary, applications)
     return proposal
       ? { event: { ...proposal, id: newId('EV'), recordedAt: stamp() }, reason: null }
-      : { event: null, reason: noBankReason(message, applications) }
+      : { event: null, reason: noBankReason(message, applications, summary, extraction.event.value) }
   }
 
   /** `value` for a person who may still open the case: it can pass to another desk while Jev is reading. */

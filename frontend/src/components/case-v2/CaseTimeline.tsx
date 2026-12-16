@@ -153,7 +153,10 @@ function ReadingRow({
         {extraction.document.value !== 'none' ? ` · ${DOCUMENT_LABELS[extraction.document.value]}` : ''}
       </p>
       {noBank && onRecord && (
-        <NoBankLine reason={noBankReason(message, review.applications)} onRecord={() => onRecord(message.id)} />
+        <NoBankLine
+          reason={noBankReason(message, review.applications, review.summary, extraction.event.value)}
+          onRecord={() => onRecord(message.id)}
+        />
       )}
       <Button
         type="button"

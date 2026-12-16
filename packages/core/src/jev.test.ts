@@ -211,6 +211,6 @@ describe('proposalFromExtraction', () => {
     const decision = extraction({
       event: { value: 'loan_approved', probabilities: { loan_approved: 0.9 }, confidence: 0.9 }
     })
-    expect(proposalFromExtraction(decision, message(), approvedOnly, onBooking)?.applicationId).toBeNull()
+    expect(proposalFromExtraction(decision, message(), approvedOnly, onBooking)).toBeNull()
   })
 })

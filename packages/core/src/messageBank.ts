@@ -1,7 +1,8 @@
 /** Which bank a message is about, read from its words and then its sender. Never a guess. */
+import { NEEDS_APPLICATION } from './caseRules'
 import { KNOWN_BANKS } from './documents/read'
 import { BANKS } from './sim/names'
-import type { EventKind, LoanApplication, Message } from './types'
+import type { CaseSummary, EventKind, ExtractedEvent, LoanApplication, Message } from './types'
 
 /** What a message can say about a loan: each belongs to one bank, so it is proposed for that bank or none. */
 export const MESSAGE_LOAN_KINDS: ReadonlySet<string> = new Set<EventKind>([
@@ -79,10 +80,15 @@ export function bankOfMessage(
 /** Why `proposalFromExtraction` proposed a loan update for no bank, for the person who records it by hand. */
 export function noBankReason(
   message: Pick<Message, 'body' | 'senderName' | 'senderRole'>,
-  applications: readonly LoanApplication[]
+  applications: readonly LoanApplication[],
+  summary: Pick<CaseSummary, 'applications'>,
+  event: ExtractedEvent
 ): string {
   const about = bankOfMessage(message, applications)
-  return about.kind === 'bank'
-    ? `${about.bank} is no longer deciding this loan.`
+  if (about.kind === 'bank') return `${about.bank} is no longer deciding this loan.`
+  const deciding = summary.applications.some((a) => a.status === 'submitted' || a.status === 'documents_pending')
+  const isDecision = (NEEDS_APPLICATION as ReadonlySet<string>).has(event)
+  return about.kind === 'none' && isDecision && !deciding
+    ? 'No bank is deciding this loan now.'
     : 'Mortar AI could not tell which bank this is about.'
 }
