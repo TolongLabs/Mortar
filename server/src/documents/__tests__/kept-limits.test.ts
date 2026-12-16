@@ -3,6 +3,7 @@
  * Made-up bookings only.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from 'bun:test'
+import { isPastKeeping } from '../../../db/documents'
 import { MIME, makeDocx } from './files'
 import {
   PROFILES as P,
@@ -91,9 +92,31 @@ describe.skipIf(!TEST_DATABASE_URL)('kept papers have an end date (#584)', () =>
     const { document } = await drop(textFor('letter_of_offer', 4), 'offer.docx')
     env.clock.now = after(91 * DAY)
     const body = { bookingId: idOf(4), bank: 'Apex Bank', banker: 'Kelvin Teo', reportedBy: 'Robert Khoo' }
-    expect((await post('/api/applications', body)).status).toBe(200)
+    const readBytes = env.db.getDocumentBytes
+    let reads = 0
+    env.db.getDocumentBytes = (id) => {
+      reads++
+      return readBytes.call(env.db, id)
+    }
+    try {
+      expect((await post('/api/applications', body)).status).toBe(200)
+    } finally {
+      env.db.getDocumentBytes = readBytes
+    }
+    expect(reads).toBe(0)
     expect((await env.db.eventsForBooking(idOf(4))).filter((e) => e.kind === 'loan_approved')).toEqual([])
     expect((await env.db.getDocument(document.id))!.bookingId).toBeNull()
+  })
+
+  test('past its limit means 90 days from upload, or 72 hours from its booking closing', async () => {
+    await seedBooking(env, { n: 6 })
+    const { document } = await drop(textFor('letter_of_offer', 6), 'offer.docx')
+    const doc = (await env.db.getDocument(document.id))!
+    expect(isPastKeeping(doc, after(90 * DAY - HOUR))).toBe(false)
+    expect(isPastKeeping(doc, after(90 * DAY + HOUR))).toBe(true)
+    const closed = { ...doc, unlinkedAt: after(10 * DAY).toISOString() }
+    expect(isPastKeeping(closed, after(10 * DAY + 71 * HOUR))).toBe(false)
+    expect(isPastKeeping(closed, after(10 * DAY + 73 * HOUR))).toBe(true)
   })
 
   test('a linked paper is never removed by this rule', async () => {

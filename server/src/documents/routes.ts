@@ -305,7 +305,7 @@ export function documentRoutes(deps: DocumentRouteDeps): [string, string, Handle
       }
     }
     if (result.outcome === 'auto' && result.bookingId) {
-      await readWaitingPapers(db, deps.pipeline, result.bookingId, now)
+      await readWaitingPapers(db, deps.pipeline, result.bookingId, deps.now())
     }
     const saved = (await db.getDocument(stored.id)) ?? (stored as unknown as StoredDocument)
     return json({ document: publicDoc(saved), result }, 201)

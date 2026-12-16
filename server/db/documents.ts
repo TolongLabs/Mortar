@@ -131,7 +131,8 @@ export const KEEP_DAYS = 90
 const KEEP_MS = KEEP_DAYS * 24 * 60 * 60 * 1000
 /** True once a kept paper is past its limit, whether or not the clean-up has run. */
 export const isPastKeeping = (doc: StoredDocument, now: Date): boolean =>
-  now.getTime() - Date.parse(doc.uploadedAt) >= KEEP_MS
+  now.getTime() - Date.parse(doc.uploadedAt) >= KEEP_MS ||
+  (doc.unlinkedAt !== null && now.getTime() - Date.parse(doc.unlinkedAt) >= PURGE_AFTER_MS)
 
 const columns = (sql: SQL) => sql`d.id, d.booking_id, d.file_name, d.mime, d.size, d.sha256, d.uploaded_by,
   d.uploaded_by_id, d.uploaded_at, d.method, d.doc_type, d.auto_event_id, d.auto_applied_at, d.undone_at,
