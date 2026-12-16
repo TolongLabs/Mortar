@@ -79,9 +79,9 @@ function CaseCard({ summary }: { summary: ReturnType<typeof caseWith>['summary']
   )
 }
 
-const STEPS = ['Compare Nearby Projects', 'Call The Buyer']
+const STEPS = ['Compare Nearby Projects', ...Object.values(NEXT_ACTION_LABELS)]
 
-/** Draws one screen for a profile and reads which of the two steps it shows as text, not as a button. */
+/** Draws one screen for a profile and reads every step it shows as text, not as a button: there must be one. */
 async function stepOn(screenElement: ReactNode, path = '/', profile = 'sales-nurul-aina', open?: () => Promise<void>) {
   window.localStorage.setItem('mortar.profile', profile)
   selectProfile(DEMO_PROFILES.find(({ id }) => id === profile)!)
@@ -98,7 +98,7 @@ async function stepOn(screenElement: ReactNode, path = '/', profile = 'sales-nur
       (node) => !node.closest('button') && node.textContent?.toLowerCase().startsWith(step.toLowerCase())
     )
   )
-  const learned = screen.queryAllByRole('link', { name: 'Learned By Mortar' }).length > 0
+  const learned = screen.queryAllByRole('link', { name: 'Learned By Mortar' }).map((link) => link.getAttribute('href'))
   view.unmount()
   return { found, learned }
 }
@@ -128,10 +128,10 @@ async function everyScreen() {
   }
 }
 
-const everywhere = (step: string, learned: boolean) => {
+const everywhere = (step: string, learned: string[]) => {
   const card = { found: [step], learned }
   // A dense list row shows the step alone.
-  const listRow = { found: [step], learned: false }
+  const listRow = { found: [step], learned: [] }
   return {
     overview: card,
     allActions: listRow,
@@ -142,8 +142,8 @@ const everywhere = (step: string, learned: boolean) => {
     managerQueue: listRow
   }
 }
-const USUAL = everywhere('Call The Buyer', false)
-const LEARNED = everywhere('Compare Nearby Projects', true)
+const USUAL = everywhere('Call The Buyer', [])
+const LEARNED = everywhere('Compare Nearby Projects', ['/what-works'])
 
 const step = (...events: CaseEvent[]) => {
   const { summary } = caseWith(...events)
@@ -166,6 +166,18 @@ describe('a step What Works kept', () => {
     undoWhatWorks()
     expect(await everyScreen()).toEqual(USUAL)
   }, 40_000)
+
+  it('leads on Overview even when Mortar AI suggests another step', async () => {
+    const overviewStep = async () => {
+      const { snapshot, summary } = caseWith(event({}))
+      data.snapshot = { ...snapshot, nextActions: [nextAction(booking.id, 'chase_banker', 'loan_admin')] }
+      data.cases = [summary]
+      return (await stepOn(<ChasePage />, '/chase')).found
+    }
+    expect(await overviewStep()).toEqual(['Call The Banker'])
+    runSample(2, 1)
+    expect(await overviewStep()).toEqual(['Compare Nearby Projects'])
+  })
 
   it('names the comparison and the buyer in the task it raises', () => {
     runSample(2, 1)

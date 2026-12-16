@@ -133,7 +133,8 @@ export function OverviewSuggested({
       const ai = suggestions.get(booking.id)
       if (!summary || !next || next.waitingOnNobody || !ai || ai.meta.source === 'unavailable' || ai.meta.stale)
         return []
-      const step = next.alternativeStep ?? next.defaultStep
+      // A step What Works kept leads here as it does on the case, even when Mortar AI suggests another.
+      const step = next.defaultStep.learned ? next.defaultStep : (next.alternativeStep ?? next.defaultStep)
       if (
         hidden.has(booking.id) ||
         snapshot.tasks.some((task) => task.status === 'open' && matchesSuggestedTask(task, booking, step))
