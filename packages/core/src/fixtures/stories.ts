@@ -422,7 +422,7 @@ export const STORIES: StoryFixture[] = [
         senderRole: 'sales_agent',
         senderName: 'Nurul Aina',
         language: 'zh',
-        sentAt: '2026-09-12T10:00:00+08:00',
+        sentAt: '2026-09-08T10:00:00+08:00',
         body: '林先生您好，房贷申请已递交给Apex Bank。一切都在顺利推进中。',
         origin: 'fixture'
       },
@@ -431,9 +431,9 @@ export const STORIES: StoryFixture[] = [
         bookingId: 'BK-9004',
         senderRole: 'buyer',
         senderName: 'Lim Wei Keat',
-        language: 'zh',
+        language: 'en',
         sentAt: '2026-09-17T11:20:00+08:00',
-        body: 'Nurul你好，我朋友最近在看隔壁街的新楼盘，每平方尺价格便宜很多，还送全套家私。我现在有点犹豫要不要继续，在考虑要不要转过去看那个项目。',
+        body: 'Hi Nurul, my friend is looking at the new launch on the next street. The price per sq ft is much cheaper and it comes with full furniture. I am not sure whether to continue with my unit, or go and see that project instead.',
         origin: 'fixture'
       }
     ],
@@ -476,8 +476,8 @@ export const STORIES: StoryFixture[] = [
         applicationId: null,
         track: 'sales',
         kind: 'buyer_contacted',
-        occurredAt: '2026-09-12T10:00:00+08:00',
-        recordedAt: '2026-09-12T10:15:00+08:00',
+        occurredAt: '2026-09-08T10:00:00+08:00',
+        recordedAt: '2026-09-08T10:15:00+08:00',
         reportedBy: 'Nurul Aina',
         verifiedBy: 'Nurul Aina',
         status: 'confirmed',

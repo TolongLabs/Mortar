@@ -619,7 +619,7 @@ Below a set height the lowest-priority widget hides first, then lists show fewer
 | Legal Admin             | My Queue, Suggested, Panel Load, Signing Outlook.                                                                         |
 | Manager                 | 30-Day SPA Rate (Warm), Team Load, Legal Panel Load, Decisions For You, Suggested.                                        |
 
-Suggested always sits inside a [Suggestion Card](#suggestion-card).
+Suggested always sits inside a [Suggestion Card](#suggestion-card). A reading to review leads, from the booking that has gone longest without an update, and a Status Pill says how long: `No Update For 10 Days`.
 
 Figures and money rules that carry over:
 
