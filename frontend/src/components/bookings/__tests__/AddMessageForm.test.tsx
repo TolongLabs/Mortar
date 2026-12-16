@@ -7,7 +7,7 @@ import { EXTRACTION_9001 } from './snapshotFixture'
 
 vi.mock('@/lib/api', async (importOriginal) => ({
   ApiError: (await importOriginal<typeof import('@/lib/api')>()).ApiError,
-  postMessage: vi.fn(async () => ({ message: {}, extraction: EXTRACTION_9001, event: null })),
+  postMessage: vi.fn(async () => ({ message: {}, extraction: EXTRACTION_9001, event: null, reason: null })),
   reviewEvent: vi.fn()
 }))
 
@@ -89,6 +89,8 @@ describe('AddMessageForm Use Sample', () => {
       senderName: 'Siti',
       body: `${filled} Thanks.`
     })
+    // The form clears only once the message is in.
+    await waitFor(() => expect((screen.getByLabelText('Message') as HTMLTextAreaElement).value).toBe(''))
   })
 
   it('is disabled while a message is sending', async () => {
@@ -140,7 +142,28 @@ describe('AddMessageForm with two banks', () => {
     expect(chooseBanker()).toBe('')
   })
 
-  it('says the bank is unclear once the message is read, and opens Record An Update', async () => {
+  it('takes back a banker it filled in when a second bank arrives, and keeps one a person typed', () => {
+    const form = (applications: typeof BANKS) => (
+      <AddMessageForm
+        booking={BOOKING}
+        banker={applications[applications.length - 1].banker}
+        referenceDate="2026-09-18"
+        bare
+        applications={applications}
+        onAdded={async () => {}}
+      />
+    )
+    const { rerender } = render(form(BANKS.slice(0, 1)))
+    expect(chooseBanker()).toBe('Faridah Osman')
+    rerender(form(BANKS))
+    const name = screen.getByLabelText('Sender Name') as HTMLInputElement
+    expect(name.value).toBe('')
+    fireEvent.change(name, { target: { value: 'Bernard Lim' } })
+    rerender(form(BANKS.slice(0, 1)))
+    expect(name.value).toBe('Bernard Lim')
+  })
+
+  it('gives the reason the server read it with, and opens Record An Update', async () => {
     vi.mocked(postMessage).mockResolvedValueOnce({
       message: {
         id: 'MSG-1',
@@ -149,11 +172,13 @@ describe('AddMessageForm with two banks', () => {
         senderName: 'Raymond Tan Wei Hong',
         language: 'en',
         sentAt: '2026-09-18T10:00:00+08:00',
-        body: 'The loan is approved.',
+        // Judged on the banks on screen alone, this one would say Crestline Bank had stopped deciding.
+        body: 'Crestline Bank approved.',
         origin: 'live'
       },
       extraction: EXTRACTION_9001,
-      event: null
+      event: null,
+      reason: 'Mortar AI could not tell which bank this is about.'
     })
     const onRecord = show(BANKS)
     fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'The loan is approved.' } })

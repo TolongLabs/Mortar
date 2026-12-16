@@ -16,6 +16,7 @@ import {
   REFERENCE_DATE,
   passNote,
   checkBookingDraft,
+  noBankReason,
   proposalFromExtraction,
   searchPlaybooks,
   simNow,
@@ -852,19 +853,25 @@ export function createApp(options: AppOptions): App {
    * Turns a Jev extraction into a provisional event, or `null` for `no_update`
    * and on a closed booking, which takes no more updates. Judged on the case as
    * it stands now: a bank may have been added or decided while Jev was reading.
+   * `reason` says why a loan update went to no bank.
    */
-  const proposalEvent = async (extraction: Extraction, message: Message): Promise<CaseEvent | null> => {
+  const proposalEvent = async (
+    extraction: Extraction,
+    message: Message
+  ): Promise<{ event: CaseEvent | null; reason: string | null }> => {
     const data = await db.caseData()
     const summary = summarizeCases(data, REFERENCE_DATE).find((s) => s.bookingId === message.bookingId)
-    if (!summary || isClosed(summary)) return null
+    if (!summary || isClosed(summary) || extraction.event.value === 'no_update') return { event: null, reason: null }
     const applications = data.applications.filter((a) => a.bookingId === message.bookingId)
     const proposal = proposalFromExtraction(extraction, message, summary, applications)
-    return proposal && { ...proposal, id: newId('EV'), recordedAt: simNow(REFERENCE_DATE) }
+    return proposal
+      ? { event: { ...proposal, id: newId('EV'), recordedAt: simNow(REFERENCE_DATE) }, reason: null }
+      : { event: null, reason: noBankReason(message, applications) }
   }
 
-  /** `event` for a person who may still open the case: it can pass to another desk while Jev is reading. */
-  const ifStillTheirs = async (event: CaseEvent | null, booking: Booking, profile: StaffProfile) =>
-    event && (await canAccess(booking, profile)) ? event : null
+  /** `value` for a person who may still open the case: it can pass to another desk while Jev is reading. */
+  const ifStillTheirs = async <T>(value: T | null, booking: Booking, profile: StaffProfile) =>
+    value && (await canAccess(booking, profile)) ? value : null
 
   async function recordMessage(booking: Booking, b: MessageInput, deliveryId?: string, profile?: StaffProfile) {
     // When the message was sent, not when it was pasted in: Jev reads reply
@@ -900,16 +907,21 @@ export function createApp(options: AppOptions): App {
     }
     const propose = async () => {
       const extraction = await jev.extract({ message, summary })
-      const event = await proposalEvent(extraction, message)
+      const { event, reason } = await proposalEvent(extraction, message)
       if (event) {
         if (deliveryId) await db.replaceProposal(message.id, event, 'if-empty')
         else await db.insertEvent(event)
       }
-      return { message, extraction, event }
+      return { message, extraction, event, reason }
     }
     if (!deliveryId) {
       const read = await propose()
-      return json(profile ? { ...read, event: await ifStillTheirs(read.event, booking, profile) } : read)
+      if (!profile) return json(read)
+      return json({
+        ...read,
+        event: await ifStillTheirs(read.event, booking, profile),
+        reason: await ifStillTheirs(read.reason, booking, profile)
+      })
     }
     setTimeout(() => {
       void propose().catch(() => console.error('email intake: proposal failed'))
@@ -1071,7 +1083,7 @@ export function createApp(options: AppOptions): App {
         // Jev first, outside any transaction: the call takes seconds. The swap
         // of the old proposal for the new one is then one step per message.
         const extraction = await jev.extract({ message, summary })
-        const event = await db.replaceProposal(message.id, await proposalEvent(extraction, message))
+        const event = await db.replaceProposal(message.id, (await proposalEvent(extraction, message)).event)
         return json({ extraction, event: await ifStillTheirs(event, booking, profile) })
       }
     ],

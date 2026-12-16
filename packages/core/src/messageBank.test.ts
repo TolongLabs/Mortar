@@ -118,7 +118,8 @@ describe('a wording that could point at the wrong bank', () => {
     [['Apex Bank', 'RHB'], 'BankIslam dah reject loan saya.', 'unclear'],
     [['Apex Bank'], 'Bank of China has approved my loan.', 'unclear'],
     [['Apex Bank', 'RHB'], 'Latest Bank Statement attached.', 'none'],
-    [['Apex Bank', 'RHB'], 'The Bank has approved the loan.', 'none']
+    [['Apex Bank', 'RHB'], 'The Bank has approved the loan.', 'none'],
+    [['Public Bank Berhad', 'RHB'], 'Loan approved before the public holiday.', 'none']
   ])('%j: %s is %s', (names, body, kind) => {
     expect(on(names, body).kind).toBe(kind)
   })
@@ -127,7 +128,9 @@ describe('a wording that could point at the wrong bank', () => {
     [['CIMB Bank', 'RHB'], 'CIMB Bank received the payslip.', 'CIMB Bank'],
     [['Apex Bank', 'RHB'], 'Apex dah approve.', 'Apex Bank'],
     [['Bank Islam', 'RHB'], 'BankIslam dah reject loan saya.', 'Bank Islam'],
-    [['Public Bank', 'RHB'], 'PublicBank dah approve.', 'Public Bank']
+    [['Public Bank', 'RHB'], 'PublicBank dah approve.', 'Public Bank'],
+    [['MBSB Bank Berhad', 'RHB'], 'MBSB dah reject loan saya.', 'MBSB Bank Berhad'],
+    [['Public Bank Berhad', 'RHB'], 'Public Bank has approved the loan.', 'Public Bank Berhad']
   ])('%j: %s is %s', (names, body, bank) => {
     expect(on(names, body)).toEqual({ kind: 'bank', bank })
   })

@@ -9,11 +9,14 @@ export const sameBank = (a: string, b: string) => squash(a) === squash(b)
 
 /** Short names that are also ordinary words: only the full name is sure, and a capitalised short one is unclear. */
 const ORDINARY = new Set(['public', 'alliance'])
-/** `Crestline Bank`, also written `Crestline`. */
+/** `MBSB Bank Berhad`, also written `MBSB Bank` and `MBSB`. */
 function namesOf(bank: string): string[] {
-  const full = squash(bank)
-  const short = full.replace(/ (?:bank|berhad)$/, '')
-  return short === full || ORDINARY.has(short) ? [full] : [full, short]
+  const names = [squash(bank)]
+  for (;;) {
+    const short = names[names.length - 1].replace(/ (?:bank|berhad)$/, '')
+    if (short === names[names.length - 1] || ORDINARY.has(short)) return names
+    names.push(short)
+  }
 }
 const pattern = (bank: string) =>
   `(?<![a-z0-9])(?:${namesOf(bank)

@@ -189,7 +189,13 @@ export const postMessage = (input: {
   body: string
   sentAt?: string
 }) =>
-  post<{ message: Message; extraction: Extraction; event: CaseEvent | null }>('/api/messages', input, JEV_TIMEOUT_MS)
+  post<{
+    message: Message
+    extraction: Extraction
+    event: CaseEvent | null
+    /** Why a loan update went to no bank, as the case stood once the message was read. */
+    reason: string | null
+  }>('/api/messages', input, JEV_TIMEOUT_MS)
 
 export const extractMessage = (messageId: string) =>
   post<{ extraction: Extraction; event: CaseEvent | null }>(

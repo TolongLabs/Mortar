@@ -50,8 +50,12 @@ describe.skipIf(!TEST_DATABASE_URL)('the bank a message is about', () => {
   const paste = async (body: string) => {
     const res = await post('/api/messages', { bookingId: idOf(1), senderRole: 'banker', senderName: 'Loan Desk', body })
     expect(res.status).toBe(200)
-    const { message, event } = (await res.json()) as { message: { id: string }; event: CaseEvent | null }
-    return { id: message.id, event }
+    const { message, event, reason } = (await res.json()) as {
+      message: { id: string }
+      event: CaseEvent | null
+      reason: string | null
+    }
+    return { id: message.id, event, reason }
   }
   const handOver = (by: string, targetDesk: string) =>
     env.call(by, '/api/events', {
@@ -73,6 +77,23 @@ describe.skipIf(!TEST_DATABASE_URL)('the bank a message is about', () => {
     for (const bank of ['Apex Bank', 'Crestline Bank'])
       expect(await bankOf((await paste(`${bank} has approved the loan.`)).event)).toBe(bank)
     expect((await paste('The loan is approved.')).event).toBeNull()
+  })
+
+  test('the reason is given on the banks as they stand after the reading', async () => {
+    await seedBooking(env, { n: 1, banks: ['Apex Bank'] })
+    // The sender turns out to be the second bank's banker, so the name and the sender disagree.
+    whileReading = () =>
+      post('/api/applications', {
+        bookingId: idOf(1),
+        bank: 'Crestline Bank',
+        banker: 'Loan Desk',
+        reportedBy: 'Robert Khoo'
+      })
+    const read = await paste('Apex Bank has approved the loan.')
+    expect(read.event).toBeNull()
+    expect(read.reason).toBe('Mortar AI could not tell which bank this is about.')
+    whileReading = async () => {}
+    expect((await paste('Crestline Bank has approved the loan.')).reason).toBeNull()
   })
 
   test('a bank added while Jev is reading is the one updated, on paste and on Ask Again', async () => {
@@ -105,8 +126,13 @@ describe.skipIf(!TEST_DATABASE_URL)('the bank a message is about', () => {
       })
     })
     expect(res.status).toBe(200)
-    const { message, event } = (await res.json()) as { message: { id: string }; event: CaseEvent | null }
+    const { message, event, reason } = (await res.json()) as {
+      message: { id: string }
+      event: CaseEvent | null
+      reason: string | null
+    }
     expect(event).toBeNull()
+    expect(reason).toBeNull()
     // It waits on the case for the desk that holds it now.
     expect((await env.db.eventsForMessage(message.id)).map((e) => e.status)).toEqual(['provisional'])
     whileReading = async () => {}
