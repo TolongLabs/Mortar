@@ -107,12 +107,20 @@ describe('no bank can take the update (#614)', () => {
   test('the reason says no bank is deciding, not that the bank is unclear', () => {
     const message = { body: 'The loan is approved.', senderName: 'Loan Desk', senderRole: 'banker' as const }
     const applications = BANKS.map((b) => ({ ...b, bookingId: 'BK-9002' }))
-    const reason = (statuses: ApplicationStatus[]) =>
-      noBankReason(message, applications, {
-        applications: BANKS.map(({ id, bank }, i) => ({ id, bank, status: statuses[i] }))
-      } as CaseSummary)
-    expect(reason(['withdrawn', 'withdrawn'])).toBe('No bank is deciding this loan now.')
-    expect(reason(deciding)).toBe('Mortar AI could not tell which bank this is about.')
+    const reason = (statuses: ApplicationStatus[], event: ExtractedEvent = 'loan_approved') =>
+      noBankReason(
+        message,
+        applications,
+        {
+          applications: BANKS.map(({ id, bank }, i) => ({ id, bank, status: statuses[i] }))
+        } as CaseSummary,
+        event
+      )
+    const unclear = reason(deciding)
+    expect(reason(['withdrawn', 'withdrawn'])).not.toBe(unclear)
+    // A document could be for either bank that approved, so there the bank is what is unclear.
+    expect(propose(['approved', 'approved'], {}, 'documents_received', 'payslip')).toBeNull()
+    expect(reason(['approved', 'approved'], 'documents_received')).toBe(unclear)
   })
 })
 

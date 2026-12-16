@@ -154,7 +154,7 @@ function ReadingRow({
       </p>
       {noBank && onRecord && (
         <NoBankLine
-          reason={noBankReason(message, review.applications, review.summary)}
+          reason={noBankReason(message, review.applications, review.summary, extraction.event.value)}
           onRecord={() => onRecord(message.id)}
         />
       )}
