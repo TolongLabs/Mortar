@@ -23,7 +23,7 @@ const HOUR = 3600_000
 
 describe.skipIf(!TEST_DATABASE_URL)('link, dismiss and purge of documents', () => {
   let env: Env
-  const t0 = new Date('2026-12-08T04:00:00Z')
+  const t0 = new Date('2026-09-18T04:00:00Z')
   beforeAll(async () => {
     env = await makeEnv()
   })

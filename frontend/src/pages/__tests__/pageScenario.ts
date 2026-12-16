@@ -1,5 +1,5 @@
 /**
- * Shared by the Usual Papers page tests (T7, T8): one made-up booking, BK-9001, with two banks deciding,
+ * For the Usual Papers page test: one made-up booking, BK-9001, with two banks deciding,
  * built event by event so the Usual Papers states are known. All data is invented.
  */
 import type { BuyerSignals, CaseEvent, EventKind, LoanApplication, Snapshot } from '@mortar/core'
@@ -41,7 +41,6 @@ export const asks = (app: LoanApplication, document: NonNullable<CaseEvent['docu
 /**
  * Mixed: needed Bank Statement (asked 2 Sep), plus EPF Statement, Employment Letter and Tax Form by the
  * "otherwise needed" rule; Payslip to send to Apex Bank; IC Copy on file. Both banks still deciding.
- * Label for a folded view: `Papers: 4 Needed, 1 To Send, 1 On File`.
  */
 export const mixedEvents = () => [
   booked(),
@@ -61,9 +60,6 @@ export const calmEvents = () => [
     received(d)
   )
 ]
-
-/** Apex Bank said no, Bumi Bank is still deciding. */
-export const rejectedEvents = () => [...mixedEvents(), ev('loan_rejected', '2026-09-10', { applicationId: APEX.id })]
 
 /** Apex Bank approved; Bank Statement still asked for, Payslip still to send. */
 export const approvedEvents = () => [...mixedEvents(), ev('loan_approved', '2026-09-10', { applicationId: APEX.id })]
@@ -131,29 +127,3 @@ export const PROFILES = {
   legal: 'legal-admin'
 } as const
 export type ProfileKey = keyof typeof PROFILES
-
-/** True when nothing between the element and the page hides it from sight, tab and screen reader. */
-export function reachable(el: Element | null): boolean {
-  for (let node: Element | null = el; node; node = node.parentElement) {
-    if (node.hasAttribute('hidden') || node.hasAttribute('inert') || node.getAttribute('aria-hidden') === 'true')
-      return false
-    const style = (node as HTMLElement).style
-    if (style && (style.display === 'none' || style.visibility === 'hidden')) return false
-  }
-  return el !== null
-}
-
-/** Words a person can see in `root`: text nodes whose parents are reachable. */
-export function visibleWords(root: Element): number {
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
-  let words = 0
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    if (
-      node.parentElement &&
-      reachable(node.parentElement) &&
-      !['SCRIPT', 'STYLE'].includes(node.parentElement.tagName)
-    )
-      words += (node.textContent ?? '').trim().split(/\s+/).filter(Boolean).length
-  }
-  return words
-}

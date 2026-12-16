@@ -34,7 +34,9 @@ if (!databaseUrl) {
 
 const port = Number(process.env.PORT ?? 8787)
 const sql = new SQL(databaseUrl)
-const db = createDatabase(sql)
+// One clock for the database, the app and the demo seed: today is the Malaysia day at this clock.
+const clock = () => new Date()
+const db = createDatabase(sql, clock)
 const resetEnabled = isResetEnabled(process.env.MORTAR_DEMO_RESET)
 
 await applySchema(sql)
@@ -168,11 +170,12 @@ try {
 console.log(channelWebhookUrl ? 'channel summary: on' : 'channel summary: off')
 
 const app = createApp({
+  now: clock,
   issuer,
   emailIntakeKey: process.env.EMAIL_INTAKE_KEY,
   db,
   jev,
-  addDemoData: () => addDemoData(sql),
+  addDemoData: () => addDemoData(sql, undefined, clock()),
   deleteDemoData: () => deleteDemoData(sql),
   jevAvailable,
   jevLastError: () => jevLastError,

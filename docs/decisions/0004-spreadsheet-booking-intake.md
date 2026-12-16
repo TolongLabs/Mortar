@@ -1,4 +1,4 @@
-# 0004. Booking intake imports spreadsheets beside existing systems and dates new bookings to the reference date
+# 0004. Booking intake imports spreadsheets beside existing systems and dates new bookings to today in Malaysia
 
 Contents:
 
@@ -10,11 +10,11 @@ Contents:
 
 ## Context
 
-Developer staff already enter new bookings in launch spreadsheets and existing property ERP or CRM tools. Requiring live bidirectional ERP integration before a team can track stalls would delay adoption, while allowing arbitrary future booking dates would break the simulation timeline. Staff also need an undo path when a sheet import lands with errors.
+Developer staff already enter new bookings in launch spreadsheets and existing property ERP or CRM tools. Requiring live bidirectional ERP integration before a team can track stalls would delay adoption, while allowing future booking dates would break the timeline of every case. Staff also need an undo path when a sheet import lands with errors.
 
 ## Decision
 
-Mortar imports bookings from CSV and XLSX spreadsheets beside existing systems via `POST /api/bookings/import`, defaulting `frontend/src/pages/ImportPage.tsx` to Upload A Sheet while keeping Demo Entry on a second tab. Every imported booking starts with a confirmed `booked` event recorded at `simNow(REFERENCE_DATE)`, and `server/src/app.ts` refuses rows dated after `REFERENCE_DATE` or holding an already-occupied unit.
+Mortar imports bookings from CSV and XLSX spreadsheets beside existing systems via `POST /api/bookings/import`, defaulting `frontend/src/pages/ImportPage.tsx` to Upload A Sheet while keeping Demo Entry on a second tab. Every imported booking starts with a confirmed `booked` event recorded at the server clock's time on today in Malaysia (`simNow(todayInMalaysia(clock), clock)`), and `server/src/app.ts` refuses rows dated after that day or holding an already-occupied unit. Today is the Malaysia day (+08:00) at the one shared server clock, so an update recorded on 15 December 2026 is dated 15 December 2026.
 
 ## Consequences
 
@@ -24,11 +24,12 @@ Mortar imports bookings from CSV and XLSX spreadsheets beside existing systems v
 
 ## Alternatives
 
-| Option                                 | Why not                                                                                     |
-| -------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Live bidirectional ERP synchronization | Custom connectors to IFCA, SAP or Salesforce exceed the prototype scope and block adoption. |
-| Default Add Bookings to manual entry   | Direct form entry fills synthetic buyer finances, whereas real staff bring launch sheets.   |
-| Accept future-dated booking sheet rows | A booking dated after `REFERENCE_DATE` cannot exist on the simulation's current desk clock. |
+| Option                                 | Why not                                                                                                                                                                                    |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Live bidirectional ERP synchronization | Custom connectors to IFCA, SAP or Salesforce exceed the prototype scope and block adoption.                                                                                                |
+| Default Add Bookings to manual entry   | Direct form entry fills synthetic buyer finances, whereas real staff bring launch sheets.                                                                                                  |
+| Accept future-dated booking sheet rows | A booking dated after today cannot exist on the desks' current clock.                                                                                                                      |
+| Keep the fixed 18 September 2026 day   | A live update stamped in September while the team works in December reads as wrong; demo data now moves to today when it is added, and `meta.demoDatedTo` shows the day it was seeded for. |
 
 ## References
 

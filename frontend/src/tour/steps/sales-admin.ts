@@ -47,7 +47,6 @@ export const salesAdminSteps: TourStep[] = [
     label: 'Review Reading',
     route: '/bookings/:id',
     target: '[data-tour="case-review-reading"]',
-    opens: 'timeline',
     needsReading: true,
     caption:
       'Open Review Reading and compare the proposal with the original message. Choose Confirm to record it, Dispute to flag it for review, or Dismiss to discard it.'
@@ -55,21 +54,22 @@ export const salesAdminSteps: TourStep[] = [
   {
     label: 'Copy Message',
     route: '/bookings/:id',
-    target: '[data-tour="case-copy-message"]',
+    target: '[data-tour="case-more"]',
     caption:
-      'Open Copy Message for a follow-up draft. Choose English or Bahasa Malaysia, then Copy to put it on your clipboard.'
+      'Open More and choose Copy Message for a follow-up draft. Choose English or Bahasa Malaysia, then Copy to put it on your clipboard.'
   },
   {
     label: 'Booking Journey',
     route: '/bookings/:id',
     target: '[data-tour="case-journey"]',
-    caption: 'Open Booking Journey to see which stages are complete. Choose a stage to see the details recorded for it.'
+    caption:
+      'Check Booking Journey to see which stages are complete. Choose a stage to see the details recorded for it.'
   },
   {
     label: 'Timeline',
     route: '/bookings/:id',
     target: '[data-tour="case-timeline"]',
-    caption: 'Open Timeline to scan recent messages, readings and updates. Choose View History to see the full record.'
+    caption: 'Scan Timeline for recent messages, readings and updates. Choose View History to see the full record.'
   },
   {
     label: 'Bookings Search',

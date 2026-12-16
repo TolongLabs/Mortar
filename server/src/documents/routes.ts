@@ -6,7 +6,7 @@
  * is for its uploader and Managers only. Anyone else gets the same 404 as for an
  * unknown id.
  */
-import { REFERENCE_DATE, signedSpaProblem, simNow, summarizeCases } from '@mortar/core'
+import { signedSpaProblem, simNow, summarizeCases, todayInMalaysia } from '@mortar/core'
 import type {
   CaseData,
   Booking,
@@ -20,7 +20,7 @@ import type {
   Track
 } from '@mortar/core'
 import { isoDateTime } from '../../db/mappers'
-import { DocumentStateError, type StoredDocument } from '../../db/documents'
+import { DocumentStateError, isPastKeeping, type StoredDocument } from '../../db/documents'
 import type { Database } from '../../db/index'
 import { readWaitingPapers } from './waiting'
 import { body, error, isIsoDate, isOneOf, isString, json, newId, tooLong } from '../util'
@@ -239,6 +239,8 @@ export function documentRoutes(deps: DocumentRouteDeps): [string, string, Handle
   /** The document for `id` when `profile` may open it; `null` is answered as 404 either way. */
   const visibleDoc = async (id: string, profile: StaffProfile): Promise<StoredDocument | null> => {
     const d = await db.getDocument(id)
+    // A kept paper past its limit is gone for everyone, even when the clean-up has not run or failed.
+    if (d?.waitingBookingId && isPastKeeping(d, deps.now())) return null
     return d && (await mayOpen(d, profile)) ? d : null
   }
 
@@ -305,7 +307,7 @@ export function documentRoutes(deps: DocumentRouteDeps): [string, string, Handle
       }
     }
     if (result.outcome === 'auto' && result.bookingId) {
-      await readWaitingPapers(db, deps.pipeline, result.bookingId, now)
+      await readWaitingPapers(db, deps.pipeline, result.bookingId, deps.now)
     }
     const saved = (await db.getDocument(stored.id)) ?? (stored as unknown as StoredDocument)
     return json({ document: publicDoc(saved), result }, 201)
@@ -476,7 +478,8 @@ export function documentRoutes(deps: DocumentRouteDeps): [string, string, Handle
         const applicationId = (b.applicationId as string | undefined) ?? null
         const occurredOn = (b.occurredOn as IsoDate | undefined) ?? null
         const build = (onRecord: CaseEvent[]): CaseEvent => {
-          const now = simNow(REFERENCE_DATE)
+          const at = deps.now()
+          const now = simNow(todayInMalaysia(at), at)
           return {
             id: newId('EV'),
             bookingId: booking.id,
@@ -508,7 +511,7 @@ export function documentRoutes(deps: DocumentRouteDeps): [string, string, Handle
           }
           const dateProblem = occurredOn === null ? null : rules.occurredOnProblem(occurredOn, current)
           if (dateProblem) throw new LinkRefusal(400, dateProblem)
-          const summary = summarizeCases(fresh, REFERENCE_DATE).find((x) => x.bookingId === booking.id)
+          const summary = summarizeCases(fresh, todayInMalaysia(deps.now())).find((x) => x.bookingId === booking.id)
           if (!summary) throw new LinkRefusal(500, `no case summary for ${booking.id}`)
           const refused = rules.caseRuleProblem(summary, b.kind as EventKind, applicationId)
           if (refused) throw new LinkRefusal(409, refused)
@@ -525,7 +528,7 @@ export function documentRoutes(deps: DocumentRouteDeps): [string, string, Handle
           throw e
         }
         if (!event) return error(500, 'The update could not be recorded.')
-        await readWaitingPapers(db, deps.pipeline, booking.id, deps.now())
+        await readWaitingPapers(db, deps.pipeline, booking.id, deps.now)
         const saved = (await db.getDocument(d.id))!
         return json({ document: publicDoc(saved), event }, 201)
       }

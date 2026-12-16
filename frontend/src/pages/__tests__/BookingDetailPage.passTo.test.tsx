@@ -74,20 +74,23 @@ describe('BookingDetailPage Pass To', () => {
     cleanup()
   })
 
-  it('shows a Pass To button on an open case next to Close Case and opens the dialog', async () => {
+  it('offers Pass To beside More on an open case, not inside it, and opens the dialog', async () => {
     renderDetail('BK-9001')
 
-    const trigger = await screen.findByRole('button', { name: 'Pass To' })
-    expect(trigger.getAttribute('aria-haspopup')).toBe('dialog')
-    expect(screen.getByRole('button', { name: 'Close Case' })).toBeTruthy()
+    const more = await screen.findByRole('button', { name: 'More' })
+    expect(more.getAttribute('aria-haspopup')).toBe('menu')
+    fireEvent.keyDown(more, { key: 'Enter' })
+    expect(await screen.findByRole('menuitem', { name: 'Close Case' })).toBeTruthy()
+    expect(screen.queryByRole('menuitem', { name: 'Pass To' })).toBeNull()
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
 
-    fireEvent.click(trigger)
+    fireEvent.click(await screen.findByRole('button', { name: 'Pass To' }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByRole('radio', { name: 'Loan Admin' })).toBeTruthy()
     expect(within(dialog).getByText(/lose access/i)).toBeTruthy()
   })
 
-  it('hides the Pass To button when the case is closed or disbursed', async () => {
+  it('hides Pass To when the case is closed or disbursed', async () => {
     const snapshot = buildSnapshot()
     const closed = summarizeCases(snapshot, snapshot.meta.referenceDate).find(
       (c) => c.stage === 'cancelled' || c.stage === 'lapsed'
@@ -96,6 +99,7 @@ describe('BookingDetailPage Pass To', () => {
 
     renderDetail(closed!.bookingId)
     expect(await screen.findByRole('heading', { name: 'Timeline' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'More' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Pass To' })).toBeNull()
   })
 

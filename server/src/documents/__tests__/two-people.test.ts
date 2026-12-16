@@ -35,7 +35,7 @@ describe.skipIf(!TEST_DATABASE_URL)('a file with two people through the real upl
   })
   beforeEach(async () => {
     await reset(env)
-    env.clock.now = new Date('2026-12-08T04:00:00Z')
+    env.clock.now = new Date('2026-09-18T04:00:00Z')
     env.ai.answer = { docType: null }
   })
   const drop = async (lines: string[]) => {

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { pickFromCaseMenu } from './openCaseMenu'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { summarizeCases } from '@mortar/core'
 import { ThemeProvider } from '@/hooks/useTheme'
@@ -73,19 +74,21 @@ describe('BookingDetailPage Close Case', () => {
     cleanup()
   })
 
-  it('shows a danger-toned Close Case button on an open case and opens the dialog', async () => {
+  it('offers a danger-toned Close Case in the More menu on an open case and opens the dialog', async () => {
     renderDetail('BK-9001')
 
-    const trigger = await screen.findByRole('button', { name: 'Close Case' })
-    expect(trigger.getAttribute('aria-haspopup')).toBe('dialog')
-    expect(trigger.className).toContain('text-v2-danger-fg')
+    const more = await screen.findByRole('button', { name: 'More' })
+    expect(more.getAttribute('aria-haspopup')).toBe('menu')
+    fireEvent.keyDown(more, { key: 'Enter' })
+    const trigger = await screen.findByRole('menuitem', { name: 'Close Case' })
+    expect(trigger.getAttribute('data-variant')).toBe('destructive')
 
     fireEvent.click(trigger)
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByRole('radiogroup', { name: 'Close reason' })).toBeTruthy()
   })
 
-  it('hides the Close Case button when the case is already closed', async () => {
+  it('hides Close Case when the case is already closed', async () => {
     const snapshot = buildSnapshot()
     const closed = summarizeCases(snapshot, snapshot.meta.referenceDate).find(
       (c) => c.stage === 'cancelled' || c.stage === 'lapsed'
@@ -94,13 +97,13 @@ describe('BookingDetailPage Close Case', () => {
 
     renderDetail(closed!.bookingId)
     expect(await screen.findByRole('heading', { name: 'Timeline' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Close Case' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'More' })).toBeNull()
   })
 
   it('records the close event through postEvent and refreshes the snapshot on confirm', async () => {
     renderDetail('BK-9001')
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Close Case' }))
+    await pickFromCaseMenu('More', 'Close Case')
     const dialog = await screen.findByRole('dialog')
 
     fireEvent.click(within(dialog).getByRole('radio', { name: 'Buyer Did Not Respond (Lapsed)' }))

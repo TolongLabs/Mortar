@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SEED, REFERENCE_DATE, STORIES, demoPaperEvents, generate, summarizeCases, usualPapers } from '../index'
+import {
+  DEFAULT_SEED,
+  REFERENCE_DATE,
+  STORIES,
+  demoPaperEvents,
+  generate,
+  shiftDates,
+  summarizeCases,
+  usualPapers
+} from '../index'
 import type { CaseEvent } from '../types'
 
 const generated = generate({ seed: DEFAULT_SEED, referenceDate: REFERENCE_DATE, bookings: 140 })
@@ -15,6 +24,14 @@ describe('demoPaperEvents for the canonical demo dataset', () => {
   it('adds events, and the same ones every time', () => {
     expect(extra.length).toBeGreaterThan(0)
     expect(demoPaperEvents(data, REFERENCE_DATE)).toEqual(extra)
+  })
+
+  it('gives a demo moved to another day the same papers, moved with it', () => {
+    // 1 to 7 days, so every weekday is tried: working days must not change which bookings get papers.
+    for (let days = 1; days <= 7; days++) {
+      const day = `2026-09-${18 + days}`
+      expect(demoPaperEvents(shiftDates(data, days), day)).toEqual(shiftDates(extra, days))
+    }
   })
 
   it('never adds an event after the reference date, and every one is confirmed', () => {

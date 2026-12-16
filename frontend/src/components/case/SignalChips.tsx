@@ -29,11 +29,10 @@ const SOURCE_NOTE =
 
 const band = (score: number) => Math.min(2, Math.max(0, Math.round(score)))
 
-/** The doubt chip a buyer's messages earn: only `Some Doubts` and `Strong Doubts`, never a calm buyer. */
-export function doubtChip(signals?: BuyerSignals | null): { tone: StatusPillTone; label: string } | null {
-  if (!signals) return null
-  const b = band(signals.hesitation.score)
-  return b === 0 ? null : HESITATION[b]
+/** The doubt a buyer's messages show: only `Some Doubts` and `Strong Doubts`, never a calm buyer. */
+export function doubtChip(signals?: BuyerSignals | null) {
+  const level = signals ? band(signals.hesitation.score) : 0
+  return level === 0 ? null : HESITATION[level]
 }
 
 export function SignalChips({ signals, className }: { signals?: BuyerSignals | null; className?: string }) {

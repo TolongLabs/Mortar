@@ -6,6 +6,4 @@ export type TourStep = {
   caption: string
   needsClick?: boolean
   needsReading?: boolean
-  /** The page fold this step's target sits in; the page opens it when the step is shown. */
-  opens?: 'timeline'
 }

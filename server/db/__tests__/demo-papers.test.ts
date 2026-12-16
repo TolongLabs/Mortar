@@ -1,10 +1,10 @@
 /** Add Demo Data stores the demo papers: confirmed, dated on or before the reference day, on generated bookings only. */
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
 import { SQL } from 'bun'
-import { REFERENCE_DATE } from '@mortar/core'
 import { addDemoData, applySchema, deleteDemoData } from '../reset'
 
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL
+const SEED_DAY = '2026-12-16'
 setDefaultTimeout(60_000)
 
 describe.skipIf(!TEST_DATABASE_URL)('Add Demo Data and the demo papers', () => {
@@ -12,7 +12,7 @@ describe.skipIf(!TEST_DATABASE_URL)('Add Demo Data and the demo papers', () => {
   beforeAll(async () => {
     await applySchema(sql)
     await deleteDemoData(sql)
-    await addDemoData(sql)
+    await addDemoData(sql, SEED_DAY)
   })
   afterAll(async () => {
     await deleteDemoData(sql)
@@ -29,12 +29,11 @@ describe.skipIf(!TEST_DATABASE_URL)('Add Demo Data and the demo papers', () => {
     }[]
     expect(rows.length).toBeGreaterThan(0)
     expect(new Set(rows.map((r) => r.kind))).toEqual(new Set(['documents_received', 'documents_requested']))
+    // The papers move with the demo, so some land in December.
+    expect(rows.some((r) => new Date(r.occurred_at) > new Date('2026-12-01T00:00:00+08:00'))).toBe(true)
     for (const row of rows) {
       expect(row.status, row.id).toBe('confirmed')
-      expect(
-        new Date(row.occurred_at).getTime() <= new Date(`${REFERENCE_DATE}T23:59:59+08:00`).getTime(),
-        row.id
-      ).toBe(true)
+      expect(new Date(row.occurred_at).getTime() <= new Date(`${SEED_DAY}T23:59:59+08:00`).getTime(), row.id).toBe(true)
       expect(row.booking_id < 'BK-9000', row.id).toBe(true)
     }
   })

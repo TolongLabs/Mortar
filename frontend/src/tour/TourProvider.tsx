@@ -8,13 +8,8 @@ import { TOUR_STEPS, type TourStep } from './tourSteps'
 import { Spotlight } from './Spotlight'
 import { TourStepBar } from './TourStepBar'
 
-type TourContextValue = {
-  active: boolean
-  start: (persona?: Persona) => void
-  /** The fold the current step needs open, so a page can open it; `null` when none. */
-  openFold: TourStep['opens'] | null
-}
-const TourContext = createContext<TourContextValue>({ active: false, start: () => {}, openFold: null })
+type TourContextValue = { active: boolean; start: (persona?: Persona) => void }
+const TourContext = createContext<TourContextValue>({ active: false, start: () => {} })
 export const useTour = () => useContext(TourContext)
 
 function resolveRoute(step: TourStep, snapshot: ReturnType<typeof useSnapshot>['snapshot']) {
@@ -230,8 +225,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [active, index, steps.length, goTo, stop])
 
-  const openFold = (active && step?.opens) || null
-  const value = useMemo(() => ({ active, start, openFold }), [active, start, openFold])
+  const value = useMemo(() => ({ active, start }), [active, start])
   return (
     <TourContext.Provider value={value}>
       {children}

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { pickFromCaseMenu } from './openCaseMenu'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { summarizeCases } from '@mortar/core'
 import { notify } from '@/components/ui/toastConfig'
@@ -30,7 +31,11 @@ vi.mock('@/lib/api', async () => {
     fetchBookingDocuments: vi.fn(async () => ({ documents: [] })),
     reviewEvent: vi.fn(async () => ({})),
     extractMessage: vi.fn(async () => ({})),
-    postMessage: vi.fn(async () => ({ message: {}, extraction: fixture.EXTRACTION_9001, event: null })),
+    postMessage: vi.fn(async () => ({
+      message: snapshot.messages[0],
+      extraction: fixture.EXTRACTION_9001,
+      event: null
+    })),
     postEvent: vi.fn(async () => ({})),
     postApplication: vi.fn(async () => ({})),
     updateTask: vi.fn(async () => ({}))
@@ -78,25 +83,14 @@ function closeOutTask(result = 'Payslips received, update recorded') {
 
 /** Opens Record An Update in the case panel, which the page keeps closed until asked. */
 async function openRecordUpdate() {
-  fireEvent.click(await screen.findByRole('button', { name: 'Record An Update' }))
+  await pickFromCaseMenu('Add Update', 'Record An Update')
 }
 
 async function openPasteMessage() {
-  const trigger = await screen.findByRole('button', { name: 'Add Update' })
-  fireEvent.keyDown(trigger, { key: 'Enter' })
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'Paste A Message' }))
-  return trigger
-}
-
-/** Opens one of the page's closed folds (Booking Journey, Timeline, Assigned Team, Loan Readiness, Case Facts). */
-async function openFold(name: string) {
-  const toggle = await screen.findByRole('button', { name: new RegExp(`^${name}\\b`) })
-  if (toggle.getAttribute('aria-expanded') === 'false') fireEvent.click(toggle)
-  return toggle
+  return pickFromCaseMenu('Add Update', 'Paste A Message')
 }
 
 async function openFact(name: string) {
-  await openFold('Case Facts')
   const toggle = await screen.findByRole('button', { name: new RegExp(`^${name}\\b`) })
   fireEvent.click(toggle)
   return toggle
@@ -126,7 +120,6 @@ describe('BookingDetailPage', () => {
 
   it('draws the five-step journey and opens the awaited stop detail', async () => {
     renderDetail('BK-9002')
-    await openFold('Booking Journey')
     const list = await screen.findByRole('list', { name: 'Booking Journey' })
     expect(within(list).getAllByRole('listitem')).toHaveLength(5)
     const current = within(list).getByRole('button', { name: /^Loan Submitted/ })
@@ -149,7 +142,6 @@ describe('BookingDetailPage', () => {
 
   it('reveals the stop detail as a drawer card and closes it again', async () => {
     renderDetail('BK-9002')
-    await openFold('Booking Journey')
     const list = await screen.findByRole('list', { name: 'Booking Journey' })
     const approval = within(list).getByRole('button', { name: 'Loan Approved' })
     const drawer = document.getElementById(approval.getAttribute('aria-controls')!)!
@@ -173,8 +165,7 @@ describe('BookingDetailPage', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Mohd Hafiz bin Razak')
     expect(screen.queryByText(/Waiting On Bank · 17 Days Old/)).toBeNull()
     expect(screen.queryByText(/Nurul Aina \(Sales\)/)).toBeNull()
-    const teamToggle = await openFold('Assigned Team')
-    const team = document.getElementById(teamToggle.getAttribute('aria-controls')!)!
+    const team = screen.getByText('Assigned Team').closest('section')!
     expect(team.textContent).toContain('Nurul Aina')
     expect(screen.queryByText('Up To Date')).toBeNull()
     expect(screen.queryByText(/Your Desk/)).toBeNull()
@@ -185,33 +176,27 @@ describe('BookingDetailPage', () => {
 
     expect(await screen.findByText('A-12-03')).toBeTruthy()
     expect(screen.getAllByText('Raymond Tan Wei Hong').length).toBeGreaterThan(0)
-    // The hero shows the unit alone to Sales, Loan and Legal; the price is the Manager's (checked below).
-    expect(within(screen.getByRole('region', { name: 'Raymond Tan Wei Hong' })).queryByText(/RM 550,000/)).toBeNull()
-    // The five sections are folds now: each is a closed toggle, and Loan Readiness At Booking sits inside its fold.
-    for (const title of ['Assigned Team', 'Booking Journey', 'Timeline', 'Loan Readiness', 'Case Facts']) {
-      expect(screen.getByRole('button', { name: new RegExp(`^${title}\\b`) })).toBeTruthy()
+    expect(screen.getByText(/RM 550,000/)).toBeTruthy()
+    for (const title of [
+      'Assigned Team',
+      'Booking Journey',
+      'Timeline',
+      'Usual Papers',
+      'Loan Readiness At Booking',
+      'Case Facts'
+    ]) {
+      expect(screen.getByRole('heading', { name: title })).toBeTruthy()
     }
-    await openFold('Loan Readiness')
-    expect(screen.getByRole('heading', { name: 'Loan Readiness At Booking' })).toBeTruthy()
-    expect(screen.getAllByRole('heading').length).toBeLessThanOrEqual(7)
+    expect(screen.getAllByRole('heading').length).toBeLessThanOrEqual(8)
     expect(screen.getByRole('navigation', { name: 'Case Pager' }).textContent).toContain('BK-9001')
     await openFact('Bank Applications')
     expect(within(screen.getByRole('region', { name: /^Bank Applications/ })).getByText('Apex Bank')).toBeTruthy()
-
-    // The price is the Manager's: the same hero shows it to them.
-    cleanup()
-    window.localStorage.setItem('mortar.profile', 'manager')
-    renderDetail()
-    const hero = await screen.findByRole('region', { name: 'Raymond Tan Wei Hong' })
-    expect(within(hero).getByText(/RM 550,000/)).toBeTruthy()
-    window.localStorage.removeItem('mortar.profile')
   })
 
   it.each(['Bank Applications', 'Documents', 'Financing Risk', 'Buyer Response', 'Tasks'])(
     'toggles the %s case fact',
     async (title) => {
       renderDetail()
-      await openFold('Case Facts')
       const facts = await screen.findByRole('region', { name: 'Case Facts' })
       const toggle = within(facts).getByRole('button', { name: new RegExp(`^${title}\\b`) })
       const content = document.getElementById(toggle.getAttribute('aria-controls')!)
@@ -271,12 +256,9 @@ describe('BookingDetailPage', () => {
       renderDetail()
 
       const card = await screen.findByRole('region', { name: 'Case Next Step' })
-      expect(card.classList.contains('bg-v2-tint-lavender')).toBe(ownsStep)
-      // The manager's one main button is Request Follow-Up, which opens the same message dialog.
-      const label = profile === 'manager' ? 'Request Follow-Up' : 'Copy Message'
-      const trigger = within(card).getByRole('button', { name: label })
-      fireEvent.click(trigger)
-      const dialog = within(await screen.findByRole('dialog', { name: label }))
+      expect(within(card).queryByText('Your Step') !== null).toBe(ownsStep)
+      const trigger = await pickFromCaseMenu('More', 'Copy Message')
+      const dialog = within(await screen.findByRole('dialog', { name: 'Copy Message' }))
       expect(dialog.getByText('To the banker, Kelvin')).toBeTruthy()
       const message = dialog.getByRole<HTMLTextAreaElement>('textbox', { name: 'Message' })
       expect(message.value).toContain('Hi Kelvin')
@@ -296,7 +278,7 @@ describe('BookingDetailPage', () => {
       await waitFor(() => expect(toast).toHaveBeenCalledWith('Message copied.'))
 
       fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
-      expect(screen.queryByRole('dialog', { name: label })).toBeNull()
+      expect(screen.queryByRole('dialog', { name: 'Copy Message' })).toBeNull()
       await waitFor(() => expect(document.activeElement).toBe(trigger))
     } finally {
       toast.mockRestore()
@@ -308,8 +290,9 @@ describe('BookingDetailPage', () => {
   it('hides Copy Message on a case with no stall reason', async () => {
     renderDetail('BK-9008')
 
-    const card = await screen.findByRole('region', { name: 'Case Next Step' })
-    expect(within(card).queryByRole('button', { name: 'Copy Message' })).toBeNull()
+    fireEvent.keyDown(await screen.findByRole('button', { name: 'More' }), { key: 'Enter' })
+    expect(await screen.findByRole('menuitem', { name: 'Close Case' })).toBeTruthy()
+    expect(screen.queryByRole('menuitem', { name: 'Copy Message' })).toBeNull()
   })
 
   it('ranks the missing-documents playbook first by Jev fit', async () => {
@@ -352,7 +335,7 @@ describe('BookingDetailPage', () => {
     await waitFor(() => expect(screen.queryByText('Could Not Refresh. Showing The Last Loaded Data.')).toBeNull())
   })
 
-  it('puts the alternative and guidance in the secondary row with one primary action', async () => {
+  it('gives the suggestion its own card and button, apart from Add Task and What To Do', async () => {
     // The page used to pass no suggestion, so "Jev Suggests" only ever
     // appeared on Today. One cached answer, differing from the rule, must
     // reach the panel here too.
@@ -375,30 +358,30 @@ describe('BookingDetailPage', () => {
 
     expect(await screen.findByText('Waiting On')).toBeTruthy()
     const card = screen.getByRole('region', { name: 'Case Next Step' })
-    expect(within(card).getByText('Mortar AI Suggests')).toBeTruthy()
-    expect(within(card).getByText('Call The Buyer')).toBeTruthy()
+    const suggestion = within(card).getByText('Mortar AI Suggests').parentElement!
+    expect(suggestion.className).toContain('bg-v2-tint-lavender')
+    expect(within(suggestion).getByText('Call The Buyer')).toBeTruthy()
+    const use = within(suggestion).getByRole('button', { name: 'Use This Action' })
     const secondary = within(card).getByRole('group', { name: 'Secondary Actions' })
-    expect(within(secondary).getByRole('button', { name: 'Use This Action' })).toBeTruthy()
     expect(within(secondary).getByRole('button', { name: 'What To Do' })).toBeTruthy()
     const primary = within(card)
       .getAllByRole('button')
       .filter((button) => !secondary.contains(button))
-    // The one main button is now Ask For All Missing while a paper is needed; Add Task steps down to a secondary look.
-    const main = primary.filter((button) => button.className.includes('bg-v2-accent'))
-    expect(main).toEqual([within(card).getByRole('button', { name: 'Ask For All Missing' })])
-    expect(within(card).getAllByRole('button', { name: 'Add Task' })).toHaveLength(1)
+    expect(primary).toEqual([use, within(card).getByRole('button', { name: 'Add Task' })])
   })
 
-  it('draws the next step as the viewer’s own lavender card only for the desk that owns it', async () => {
+  it('draws one next-step card for every desk, and marks it Your Step only for the desk that owns it', async () => {
     renderDetail()
     const theirs = await screen.findByRole('region', { name: 'Case Next Step' })
-    expect(theirs.className).not.toContain('bg-v2-tint-lavender')
+    expect(within(theirs).queryByText('Your Step')).toBeNull()
+    const shared = theirs.className
     cleanup()
 
     window.localStorage.setItem('mortar.profile', 'loan-tan-mei-ling')
     renderDetail()
     const mine = await screen.findByRole('region', { name: 'Case Next Step' })
-    expect(mine.className).toContain('bg-v2-tint-lavender')
+    expect(mine.className).toBe(shared)
+    expect(within(mine).getByText('Your Step')).toBeTruthy()
     expect(within(mine).getByRole('heading', { name: 'Next Step' })).toBeTruthy()
     window.localStorage.removeItem('mortar.profile')
   })
@@ -422,7 +405,7 @@ describe('BookingDetailPage', () => {
     fireEvent.keyDown(paste, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
-    fireEvent.click(screen.getByRole('button', { name: 'Record An Update' }))
+    await openRecordUpdate()
     const record = screen.getByRole('dialog', { name: 'Record An Update' })
     expect(within(record).getByLabelText('What Happened')).toBeTruthy()
     expect(within(record).getByRole('button', { name: 'Record Update' })).toBeTruthy()
@@ -454,7 +437,7 @@ describe('BookingDetailPage', () => {
 
   it('lets a pasted message’s reading be confirmed in the same panel', async () => {
     vi.mocked(postMessage).mockResolvedValueOnce({
-      message: {},
+      message: buildSnapshot().messages[0],
       extraction: (await import('@/components/bookings/__tests__/snapshotFixture')).EXTRACTION_9001,
       event: { id: 'EV-NEW', status: 'provisional', track: 'documents', kind: 'documents_requested' }
     } as never)
@@ -519,7 +502,6 @@ describe('BookingDetailPage', () => {
   it('opens the loan history from the journey’s bank detour', async () => {
     renderDetail('BK-9002')
 
-    await openFold('Booking Journey')
     fireEvent.click(await screen.findByRole('button', { name: /View Loan History/ }))
     expect(screen.getByRole('dialog', { name: 'Case History' })).toBeTruthy()
     expect(screen.getByRole('button', { name: /^Loan \d+$/ }).getAttribute('aria-pressed')).toBe('true')
@@ -529,7 +511,6 @@ describe('BookingDetailPage', () => {
     renderDetail('BK-9002')
 
     // MSG-9002-1: Jev read documents_received, but the message only carries the confirmed `booked`.
-    await openFold('Timeline')
     expect(await screen.findByText(/Passing my payslips and bank statement/)).toBeTruthy()
     const item = screen.getByText('Documents Received · Payslip').closest('li')!
     fireEvent.click(within(item).getByRole('button', { name: 'Reading Details' }))
@@ -690,8 +671,9 @@ describe('BookingDetailPage', () => {
 
       expect(await screen.findByRole('heading', { name: 'Timeline' })).toBeTruthy()
       // Messages can still be logged; only updates stop.
-      expect(screen.getByRole('button', { name: 'Add Update' })).toBeTruthy()
-      expect(screen.queryByRole('button', { name: 'Record An Update' })).toBeNull()
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Add Update' }), { key: 'Enter' })
+      expect(await screen.findByRole('menuitem', { name: 'Paste A Message' })).toBeTruthy()
+      expect(screen.queryByRole('menuitem', { name: 'Record An Update' })).toBeNull()
     })
   })
 

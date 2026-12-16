@@ -7,8 +7,8 @@
 import { SQL } from 'bun'
 import { cacheSnapshot, forgetOnWrite } from './snapshot-cache'
 import {
-  REFERENCE_DATE,
   summarizeCases,
+  todayInMalaysia,
   buildForecastModel,
   unitKey,
   canAccessBooking,
@@ -17,7 +17,8 @@ import {
   ballInCourt,
   DEFAULT_PROJECT_SETTINGS,
   normalizeProjectSettings,
-  reviewBeforeMoreBanks
+  reviewBeforeMoreBanks,
+  SPA_ON_RECORD
 } from '@mortar/core'
 import type {
   Booking,
@@ -208,7 +209,7 @@ export interface Database extends DocumentStore {
   /** Whether `bookings` has any row at all; boot uses it to tell an empty database from one whose `meta` row went missing. */
   hasBookings(): Promise<boolean>
   /** The case-derivation input: bookings, applications, events and tasks. */
-  caseData(): Promise<CaseData>
+  caseData(q?: SQL): Promise<CaseData>
   /**
    * Everything `GET /api/snapshot` returns, buyer IC and phone masked to their
    * last four digits; throws when the database is unseeded.
@@ -378,6 +379,21 @@ export class EventSettledError extends Error {
   }
 }
 
+/** The booking already holds a confirmed signing. */
+export class SpaOnRecordError extends Error {
+  constructor() {
+    super(SPA_ON_RECORD)
+  }
+}
+
+/** Refuses a second confirmed signing; the caller's transaction keeps the booking's row lock. */
+async function oneSigning(tx: SQL, bookingId: string): Promise<void> {
+  await tx`select id from bookings where id = ${bookingId} for update`
+  const signed = await tx`select 1 from events
+    where booking_id = ${bookingId} and kind = 'spa_signed' and status = 'confirmed' limit 1`
+  if (signed.length > 0) throw new SpaOnRecordError()
+}
+
 /** The bank already holds an undecided application on the booking. */
 export class OpenApplicationError extends Error {
   constructor(
@@ -476,6 +492,7 @@ const SNAPSHOT_READS: ReadonlySet<keyof Database> = new Set<keyof Database>([
 ])
 
 export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): Database {
+  const today = () => todayInMalaysia(clock())
   const meta = async () => rowsToMeta(await sql`select key, value from meta`)
 
   const caseData = async (q: SQL = sql): Promise<CaseData> => {
@@ -521,11 +538,13 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
   }
 
   const forecastModel = async (referenceDate: string): Promise<ForecastModel> => {
+    // A model built for another day is stale however young it is: asOf moves with the Malaysia day.
+    const stale = (m: ForecastModel | null) => forecastModelExpired(m, clock().getTime()) || m?.asOf !== referenceDate
     const retryDeadline = Date.now() + FORECAST_LOCK_RETRY_LIMIT_MS
     let delayMs = 20
     while (true) {
       const cachedModel = await modelFromMeta()
-      if (!forecastModelExpired(cachedModel, clock().getTime())) return cachedModel!
+      if (!stale(cachedModel)) return cachedModel!
 
       const refreshed = await sql.begin(async (tx) => {
         // Avoid parking pooled transactions behind another refresh or reset.
@@ -546,7 +565,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
           }
         }
         const refreshedAt = clock()
-        if (!forecastModelExpired(lockedModel, refreshedAt.getTime())) return lockedModel!
+        if (!stale(lockedModel)) return lockedModel!
         // Load corpus only once the lock is held; never promote an earlier
         // pre-lock snapshot to the authoritative weekly rate model.
         const bookings = await tx`select * from bookings order by id`
@@ -575,6 +594,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
   }
 
   const assembleSnapshot = async (): Promise<Snapshot> => {
+    const day = today()
     const [metaRow, data, messageRows, playbooks, answers, settingsRows] = await Promise.all([
       meta(),
       caseData(),
@@ -583,7 +603,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
       latestJevAnswers(),
       sql`select value from meta where key = 'project_settings'`
     ])
-    const model = await forecastModel(metaRow?.referenceDate ?? REFERENCE_DATE)
+    const model = await forecastModel(day)
     const messages = messageRows.map(rowToMessage)
 
     // One summarizeCases pass for the whole snapshot, then compare each
@@ -592,7 +612,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
     // version the live jobs.ts path hashes, so a match here means the cached
     // answer is still what Jev would say today. extract is keyed by an
     // immutable message, so a cached extraction can never go stale.
-    const summaries = new Map<string, CaseSummary>(summarizeCases(data, REFERENCE_DATE).map((s) => [s.bookingId, s]))
+    const summaries = new Map<string, CaseSummary>(summarizeCases(data, day).map((s) => [s.bookingId, s]))
     const messagesByBooking = new Map<string, Message[]>()
     for (const message of messages) {
       const forBooking = messagesByBooking.get(message.bookingId)
@@ -626,7 +646,10 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
     return {
       ...data,
       bookings: data.bookings.map(withMaskedContact),
-      meta: metaRow ?? { seed: 0, referenceDate: REFERENCE_DATE, resetAt: null },
+      // referenceDate is today; the day the demo data was seeded for is demoDatedTo, absent once it is deleted.
+      meta: metaRow
+        ? { ...metaRow, referenceDate: day, demoDatedTo: metaRow.referenceDate }
+        : { seed: 0, referenceDate: day, resetAt: null },
       forecastModel: model,
       // The layout the Sales Chart draws; a stored record that no longer reads falls back to the demo's.
       projectSettings:
@@ -640,6 +663,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
     }
   }
   const snapshots = cacheSnapshot(assembleSnapshot, SNAPSHOT_TTL_MS)
+  let snapshotDay = ''
   let version = crypto.randomUUID()
   function forgetSnapshot() {
     snapshots.forget()
@@ -662,7 +686,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
         rowToApplication
       )
       const events = (await tx`select * from events where booking_id = ${task.bookingId} order by seq`).map(rowToEvent)
-      const summary = summarizeCases({ bookings: [booking], applications, events, tasks: [] }, REFERENCE_DATE)[0]
+      const summary = summarizeCases({ bookings: [booking], applications, events, tasks: [] }, today())[0]
       const recipient = summary ? currentCaseAssignee(booking, summary) : null
       const expectedRole =
         recipient?.persona === 'legal-admin'
@@ -739,7 +763,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
         await sql`update assistant_actions set status=${ok ? 'approved' : 'failed'}, result=${result} where id=${id} and status='approved'`
       }
     },
-    ...documentMethods(sql, { eventRow, rowToEvent, caseData }),
+    ...documentMethods(sql, { eventRow, rowToEvent, caseData, clock }),
     slackLinks: {
       async list() {
         const rows = await sql`select member_id,profile_id from slack_links order by member_id`
@@ -879,9 +903,18 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
       return (rows[0]?.n as number | undefined) ?? 0
     },
 
-    snapshot: () => snapshots.get(),
+    snapshot: () => {
+      // The cached snapshot says what day it is, so a new Malaysia day drops it.
+      const day = today()
+      if (snapshotDay !== day) {
+        snapshots.forget()
+        snapshotDay = day
+      }
+      return snapshots.get()
+    },
     forgetSnapshot,
-    snapshotVersion: () => version,
+    // The day is part of it, so an open page reads the new day soon after midnight.
+    snapshotVersion: () => `${version}:${today()}`,
     intake: intakeStore(sql),
 
     async getBooking(id) {
@@ -963,7 +996,10 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
     },
 
     async insertEvent(event) {
-      await sql`insert into events ${sql(eventRow(event))}`
+      await sql.begin(async (tx) => {
+        if (event.kind === 'spa_signed' && event.status === 'confirmed') await oneSigning(tx, event.bookingId)
+        await tx`insert into events ${tx(eventRow(event))}`
+      })
     },
 
     async insertApplication(application, submitted) {
@@ -1004,6 +1040,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
           (current.source === 'jev' || current.source === 'document') &&
           (current.status === 'provisional' || current.status === 'disputed')
         if (!pending || current.status === status) throw new EventSettledError(current)
+        if (current.kind === 'spa_signed' && status === 'confirmed') await oneSigning(tx, current.bookingId)
         const updated =
           await tx`update events set status = ${status}, verified_by = ${reviewer}, note = ${note ?? current.note}
           where id = ${id} returning *`
@@ -1131,7 +1168,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
     },
 
     async canUndoImport(id, profile) {
-      const context = createAssignmentAccessContext(await this.caseData(), REFERENCE_DATE)
+      const context = createAssignmentAccessContext(await this.caseData(), today())
       const rows = await sql`select b.* from imports i
         cross join unnest(i.booking_ids) as imported(booking_id)
         join bookings b on b.id = imported.booking_id

@@ -1,40 +1,33 @@
-import { useId, useState, type ReactNode } from 'react'
-import { ChevronDown } from 'lucide-react'
-import { motion, useReducedMotion } from 'framer-motion'
+import type { ReactNode } from 'react'
+import { ChevronRight } from 'lucide-react'
 import type { NextStepTried, WhatWorksResult } from '@mortar/core'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { CARD } from '@/components/v2/Card'
-import { cn } from '@/lib/utils'
 import { STEP_WORDING, count, percent, signedOf, signedShare } from './wording'
 
-/** One collapsed row that opens on the five parts. Every figure is read from the result. */
+/** One row that opens the five parts in a dialog, so they show whole. Every figure is read from the result. */
 export function HowMortarLearned({ result, before }: { result: WhatWorksResult; before: NextStepTried | null }) {
-  const [open, setOpen] = useState(false)
-  const id = useId()
-  const reduce = useReducedMotion()
   return (
     <div className={CARD}>
-      <h2>
-        <Button
-          type="button"
-          variant="ghost"
-          aria-expanded={open}
-          aria-controls={id}
-          onClick={() => setOpen(!open)}
-          className="h-auto w-full justify-between rounded-v2-lg px-6 py-4 text-left text-[15px] leading-[22px]"
-        >
-          How Mortar Learned This
-          <ChevronDown aria-hidden="true" className={cn('size-5', open && 'rotate-180')} />
-        </Button>
-      </h2>
-      <div id={id} hidden={!open}>
-        {open && (
-          <motion.dl
-            initial={{ opacity: 0, y: reduce ? 0 : 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: reduce ? 0.12 : 0.2 }}
-            className="divide-y divide-v2-hairline px-6 pb-3"
-          >
+      <Dialog>
+        <h2>
+          <DialogTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-auto w-full justify-between rounded-v2-lg px-6 py-4 text-left text-[15px] leading-[22px]"
+            >
+              How Mortar Learned This
+              <ChevronRight aria-hidden="true" className="size-5" />
+            </Button>
+          </DialogTrigger>
+        </h2>
+        <DialogContent className="max-w-[800px] grid-cols-1 gap-2" aria-describedby={undefined}>
+          <DialogHeader className="pr-10 text-left">
+            <DialogTitle>How Mortar Learned This</DialogTitle>
+          </DialogHeader>
+          <dl className="divide-y divide-v2-hairline">
             <Part title="What Changed">{whatChanged(result, before)}</Part>
             <Part title="Why">
               <Why result={result} />
@@ -47,16 +40,16 @@ export function HowMortarLearned({ result, before }: { result: WhatWorksResult; 
               <p>{aboutSample(result)}</p>
               <p>Simulated. Not a result from real buyers.</p>
             </Part>
-          </motion.dl>
-        )}
-      </div>
+          </dl>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-1 gap-x-6 gap-y-1 py-4 sm:grid-cols-[180px_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 gap-x-6 gap-y-1 py-3 sm:grid-cols-[160px_minmax(0,1fr)]">
       <dt className="text-[13px] font-medium leading-[22px] text-v2-text">{title}</dt>
       <dd className="v2-body max-w-[68ch] space-y-1 text-v2-text-secondary">{children}</dd>
     </div>

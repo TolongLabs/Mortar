@@ -50,7 +50,6 @@ export const loanAdminSteps: TourStep[] = [
     label: 'Review Reading',
     route: '/bookings/:id',
     target: '[data-tour="case-review-reading"]',
-    opens: 'timeline',
     needsReading: true,
     caption:
       'Open Review Reading and check the proposal against the banker’s message. Choose Confirm to record it, Dispute to flag it for review, or Dismiss to discard it.'
@@ -58,29 +57,29 @@ export const loanAdminSteps: TourStep[] = [
   {
     label: 'Copy Message',
     route: '/bookings/:id',
-    target: '[data-tour="case-copy-message"]',
+    target: '[data-tour="case-more"]',
     caption:
-      'Open Copy Message for a follow-up draft. Choose English or Bahasa Malaysia, then Copy to put it on your clipboard.'
+      'Open More and choose Copy Message for a follow-up draft. Choose English or Bahasa Malaysia, then Copy to put it on your clipboard.'
   },
   {
     label: 'Booking Journey',
     route: '/bookings/:id',
     target: '[data-tour="case-journey"]',
     caption:
-      'Open Booking Journey, then choose Loan Submitted or Loan Approved to check which banks the booking went to and what they decided.'
+      'In Booking Journey, choose Loan Submitted or Loan Approved to check which banks the booking went to and what they decided.'
   },
   {
     label: 'Timeline',
     route: '/bookings/:id',
     target: '[data-tour="case-timeline"]',
-    caption: 'Open Timeline to scan recent messages, readings and updates. Choose View History to see the full record.'
+    caption: 'Scan Timeline for recent messages, readings and updates. Choose View History to see the full record.'
   },
   {
     label: 'Record A Second Bank',
     route: '/bookings/:id',
-    target: '[data-tour="case-record-update"]',
+    target: '[data-tour="case-message"]',
     caption:
-      'After sending the loan to a second bank, open Record An Update and choose Submitted To A Bank. Enter Bank and Banker, then choose Record Update to log the new application.'
+      'After sending the loan to a second bank, open Add Update, choose Record An Update, then Submitted To A Bank. Enter Bank and Banker, then choose Record Update to log the new application.'
   },
   {
     label: 'Upload Document',

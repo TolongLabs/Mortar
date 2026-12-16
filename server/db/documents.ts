@@ -85,14 +85,14 @@ export interface DocumentStore {
   linkedDocumentsBySha(sha256: string): Promise<StoredDocument[]>
   documentsForBooking(bookingId: string): Promise<StoredDocument[]>
   setDocumentRead(id: string, method: string, docType: string | null): Promise<void>
-  /** Keeps an unlinked paper for `bookingId` until `waitingFor` is recorded; it is not purged meanwhile. */
+  /** Keeps an unlinked paper for `bookingId` until `waitingFor` is recorded or its limit passes (`isPastKeeping`). */
   setDocumentWaiting(id: string, bookingId: string, waitingFor: string): Promise<void>
   /** Unlinked papers kept for this booking, oldest first. */
   waitingDocuments(bookingId: string): Promise<StoredDocument[]>
   /**
    * Records `event` (it carries the booking) and links the document to that booking in
    * one transaction, under the booking's row lock. `autoAt` marks an automatic update.
-   * Throws `DocumentStateError` unless the document is still unlinked and not removed.
+   * Throws `DocumentStateError` unless the document is still unlinked, not removed and not past its keeping limit.
    * `sourceDocumentId` is written onto the event row. An automatic update is re-judged
    * under the lock: `recheck` sees the case data as it stands now and returns the event to
    * record (the same one, a proposal in its place) or `null` to record nothing and leave the
@@ -117,11 +117,22 @@ export interface DocumentStore {
     now: IsoDateTime,
     guard?: (event: CaseEvent, bookingEvents: CaseEvent[], doc: StoredDocument) => string | null
   ): Promise<CaseEvent>
-  /** Deletes the bytes of unlinked documents left 72 h with no waiting proposal; returns how many. */
+  /**
+   * Deletes the bytes of unlinked documents left 72 h with no waiting proposal; returns how many.
+   * A paper kept for a missing step goes 90 days after upload, or 72 h after the first run that
+   * finds its booking cancelled or lapsed, whichever is first.
+   */
   purgeUnlinkedDocuments(now: IsoDateTime): Promise<number>
 }
 
 const PURGE_AFTER_MS = 72 * 60 * 60 * 1000
+/** How long a paper is kept for a step that has not come. */
+export const KEEP_DAYS = 90
+const KEEP_MS = KEEP_DAYS * 24 * 60 * 60 * 1000
+/** True once a kept paper is past its limit, whether or not the clean-up has run. */
+export const isPastKeeping = (doc: StoredDocument, now: Date): boolean =>
+  now.getTime() - Date.parse(doc.uploadedAt) >= KEEP_MS ||
+  (doc.unlinkedAt !== null && now.getTime() - Date.parse(doc.unlinkedAt) >= PURGE_AFTER_MS)
 
 const columns = (sql: SQL) => sql`d.id, d.booking_id, d.file_name, d.mime, d.size, d.sha256, d.uploaded_by,
   d.uploaded_by_id, d.uploaded_at, d.method, d.doc_type, d.auto_event_id, d.auto_applied_at, d.undone_at,
@@ -138,6 +149,7 @@ export function documentMethods(
     eventRow: (event: CaseEvent) => Record<string, unknown>
     rowToEvent: (row: Row) => CaseEvent
     caseData: (q: SQL) => Promise<CaseData>
+    clock: () => Date
   }
 ): DocumentStore {
   return {
@@ -199,9 +211,12 @@ export function documentMethods(
     async attachDocumentEvent(documentId, event, autoAt, recheck) {
       return sql.begin(async (tx) => {
         await tx`select id from bookings where id = ${event.bookingId} for update`
-        const docs = await tx`select id from documents where id = ${documentId}
-          and booking_id is null and removed_at is null for update`
-        if (docs.length === 0) throw new DocumentStateError('This document is already linked or was removed.')
+        const docs = await tx`select ${columns(tx)} from documents d where d.id = ${documentId}
+          and d.booking_id is null and d.removed_at is null for update of d`
+        // A kept paper can pass its limit while this waits for the lock.
+        const doc = docs.length > 0 ? rowToDocument(docs[0]) : null
+        if (!doc || (doc.waitingBookingId && isPastKeeping(doc, deps.clock())))
+          throw new DocumentStateError('This document is already linked or was removed.')
         let recorded: CaseEvent | null = event
         if (recheck) recorded = recheck(await deps.caseData(tx))
         if (!recorded || recorded.bookingId !== event.bookingId) return null
@@ -257,10 +272,18 @@ export function documentMethods(
 
     async purgeUnlinkedDocuments(now) {
       const cutoff = new Date(new Date(now).getTime() - PURGE_AFTER_MS).toISOString()
+      const keptCutoff = new Date(new Date(now).getTime() - KEEP_MS).toISOString()
       return sql.begin(async (tx) => {
+        // An event can be dated before the day it was recorded, so the 72 h start when a run first sees the booking closed.
+        await tx`update documents d set unlinked_at = ${now}
+          where d.waiting_booking_id is not null and d.booking_id is null and d.removed_at is null
+            and d.unlinked_at is null and exists (select 1 from events e where e.booking_id = d.waiting_booking_id
+              and e.status = 'confirmed' and e.kind in ('cancelled', 'lapsed'))`
         const rows = await tx`update documents d set removed_at = ${now}
-          where d.booking_id is null and d.removed_at is null and d.waiting_booking_id is null
-            and greatest(d.uploaded_at, coalesce(d.unlinked_at, d.uploaded_at)) <= ${cutoff}
+          where d.booking_id is null and d.removed_at is null
+            and case when d.waiting_booking_id is null
+              then greatest(d.uploaded_at, coalesce(d.unlinked_at, d.uploaded_at)) <= ${cutoff}
+              else d.uploaded_at <= ${keptCutoff} or d.unlinked_at <= ${cutoff} end
             and not exists (select 1 from events e where e.source_document_id = d.id
               and e.status in ('provisional', 'disputed'))
           returning d.id`

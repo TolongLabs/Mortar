@@ -8,7 +8,7 @@
  * bookings, so it is sentence case, short, and says who should do the next
  * thing.
  */
-import { REFERENCE_DATE, type Persona } from '@mortar/core'
+import { todayInMalaysia, type IsoDate, type Persona } from '@mortar/core'
 import type { AssistantPage } from './guardrails'
 
 /** The desks, what each owns, and which moves are theirs. Copied from `MOVE_OWNER`; no frontend import. */
@@ -40,7 +40,12 @@ function deskLine(persona: Persona): string {
   return `The person asking works the ${desk.label} desk. That desk is responsible for ${desk.owns}. The next steps that desk personally owns are ${desk.moves}. When the question touches another desk, say which desk owns it rather than answering for them.`
 }
 
-export function systemPrompt(persona: Persona, page: AssistantPage | null = null, canPropose = false): string {
+export function systemPrompt(
+  persona: Persona,
+  page: AssistantPage | null = null,
+  canPropose = false,
+  today: IsoDate = todayInMalaysia()
+): string {
   const pageLine = page
     ? `
 ${
@@ -55,7 +60,7 @@ ${
 
 ${deskLine(persona)}${pageLine}
 
-Today is ${new Date(REFERENCE_DATE).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })} ${REFERENCE_DATE}. Work out "Monday", "tomorrow" and every other relative date from it.
+Today is ${new Date(today).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })} ${today}. Work out "Monday", "tomorrow" and every other relative date from it.
 
 HOW TO ANSWER
 

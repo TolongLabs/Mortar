@@ -44,7 +44,13 @@ export function StageTracker({ model, onLoanHistory }: { model: BookingJourneyMo
   )
   return (
     <div>
-      <WidgetCard title="Booking Journey" meta={meta} index={2} className="gap-1.5 px-4 py-2 sm:px-6">
+      <WidgetCard
+        title="Booking Journey"
+        data-tour="case-journey"
+        meta={meta}
+        index={2}
+        className="gap-1.5 px-4 py-2 sm:px-6"
+      >
         <ol aria-label="Booking Journey" className="grid grid-cols-5 gap-2">
           {model.stops.map((entry) => {
             const isCurrent = entry === current

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Plus, Send, XCircle } from 'lucide-react'
+import { Copy, MoreHorizontal, Plus, Send, XCircle } from 'lucide-react'
 import {
   PERSONA_STAFF,
   usualPapers,
+  followUpDraft,
+  offersComparison,
   type BuyerSignals,
   type CaseSummary,
   type LoanApplication,
@@ -21,36 +23,30 @@ import { readingsToReview } from '@/components/bookings/MessagesPanel'
 import { PlaybooksPanel } from '@/components/bookings/PlaybooksPanel'
 import { RecordUpdateForm } from '@/components/bookings/RecordUpdateForm'
 import { useWaitingOnTask } from '@/components/bookings/WaitingOn'
-import { formatRm } from '@/components/case/format'
+import { BALL_HOLDER_LABELS } from '@/components/case/ball'
+import { formatDate, formatRm } from '@/components/case/format'
 import { AssignedTeam } from '@/components/case-v2/AssignedTeam'
-import { BanksLine } from '@/components/case-v2/BanksLine'
 import { CloseCaseDialog } from '@/components/case-v2/CloseCaseDialog'
+import { CopyMessageDialog } from '@/components/case-v2/CopyMessageDialog'
 import { PassToDialog } from '@/components/case-v2/PassToDialog'
 import { CaseFacts } from '@/components/case-v2/CaseFacts'
 import { LoanReadinessCard } from '@/components/case-v2/LoanReadinessCard'
 import { CasePager, caseNeighbors } from '@/components/case-v2/CasePager'
 import { CaseTimeline } from '@/components/case-v2/CaseTimeline'
 import { NextStepCard, type CaseHolder } from '@/components/case-v2/NextStepCard'
-import { StageTracker } from '@/components/case-v2/StageTracker'
 import { UsualPapersCard } from '@/components/case-v2/UsualPapersCard'
+import { StageTracker } from '@/components/case-v2/StageTracker'
 import { Button } from '@/components/ui/button'
-import { Disclosure } from '@/components/ui/Disclosure'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/DropdownMenu'
 import { RefreshErrorBanner } from '@/components/ui/RefreshErrorBanner'
 import { Skeleton } from '@/components/ui/skeleton'
-import { CARD, StatusPill, WidgetCard } from '@/components/v2/Card'
+import { StatusPill, WidgetCard } from '@/components/v2/Card'
 import { HeroCard } from '@/components/v2/HeroCard'
-import { doubtChip } from '@/components/case/SignalChips'
-import { cn } from '@/lib/utils'
-import { useTour } from '@/tour/TourProvider'
 
 const ROW = 'grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,2.07fr)_minmax(0,1fr)]'
 // Cards sit 32 px in from the content shell, as on every other page (the hero sits 8 px in).
 const BODY = 'space-y-4 px-4 pb-10 sm:px-8'
-// A card shown inside a fold loses its own frame and title: the fold's header already names it.
-const EMBED =
-  '[&_.shadow-v2-card]:border-0 [&_.shadow-v2-card]:bg-transparent [&_.shadow-v2-card]:p-0 [&_.shadow-v2-card]:shadow-none [&_.shadow-v2-card>header>h2]:sr-only [&_.shadow-v2-card>header>span]:hidden'
-type FoldId = 'doubts' | 'journey' | 'timeline' | 'team' | 'readiness' | 'facts'
 const HERO =
   'max-lg:[&_h1]:text-[42px] max-lg:[&_h1]:leading-[1.05] max-sm:[&>div:last-child]:flex-col max-sm:[&>div:last-child]:items-start max-sm:[&>div:last-child]:gap-3 max-sm:[&_h1]:w-full max-sm:[&_h1]:whitespace-normal max-sm:[&_h1]:text-[32px] max-sm:[&>div]:inset-x-4 max-sm:[&>div:last-child>div]:flex-wrap max-sm:[&>div:last-child>div]:gap-2 max-sm:[&_dl]:gap-3'
 
@@ -144,12 +140,22 @@ function CaseContent({
   const [signalsLoading, setSignalsLoading] = useState(true)
   const [closing, setClosing] = useState(false)
   const [passing, setPassing] = useState(false)
+  const [copying, setCopying] = useState(false)
+  const [asking, setAsking] = useState(false)
+  const passTo = useRef<HTMLButtonElement>(null)
+  const askOpener = useRef<HTMLElement | null>(null)
+  const [comparing, setComparing] = useState(false)
   const [panel, setPanel] = useState<CaseAction | null>(null)
+  /** The message Record An Update was opened from, if any. */
+  const [recordedFrom, setRecordedFrom] = useState<string>()
   const [reviewRequest, setReviewRequest] = useState(() => Number(params.get('view') === 'messages'))
   const opener = useRef<HTMLElement | null>(null)
   const addUpdate = useRef<HTMLButtonElement>(null)
+  const more = useRef<HTMLButtonElement>(null)
   const nextStep = useRef<HTMLElement>(null)
   const [confirmed, setConfirmed] = useState<string | null>(null)
+  /** A reading is open for review, so its Confirm is the coral button. */
+  const [reviewing, setReviewing] = useState(false)
   const handled = useRef<string | null>(null)
   const historyOpener = useRef<HTMLElement | null>(null)
   const applications = snapshot.applications.filter((entry) => entry.bookingId === id)
@@ -161,50 +167,12 @@ function CaseContent({
   const signals = fetchedSignals ?? snapshot.signals.find((entry) => entry.bookingId === id) ?? null
   const suggestion = snapshot.nextActions.find((entry) => entry.bookingId === id)
   const hasReading = readingsToReview(messages, extractions, events) > 0
-  // Every fold starts closed, except the ones a link or a waiting reading points at.
-  const [openFolds, setOpenFolds] = useState<ReadonlySet<FoldId>>(() => {
-    const view = params.get('view')
-    const open = new Set<FoldId>()
-    if (view === 'messages' || hasReading) open.add('timeline')
-    if (view === 'tasks') open.add('facts')
-    return open
-  })
-  const setFold = useCallback(
-    (fold: FoldId, open: boolean) =>
-      setOpenFolds((current) => {
-        if (current.has(fold) === open) return current
-        const next = new Set(current)
-        if (open) next.add(fold)
-        else next.delete(fold)
-        return next
-      }),
-    []
-  )
-  const foldProps = (fold: FoldId) => ({
-    open: openFolds.has(fold),
-    onOpenChange: (open: boolean) => setFold(fold, open)
-  })
-  // The guided tour opens the fold its step points into.
-  const { openFold } = useTour()
-  // A link followed while the page is open (the same booking, a new ?view=) opens its fold too.
-  const view = params.get('view')
-  const [seenView, setSeenView] = useState(view)
-  if (view !== seenView) {
-    setSeenView(view)
-    if (view === 'messages') setFold('timeline', true)
-    if (view === 'tasks') setFold('facts', true)
-  }
-  const [seenFold, setSeenFold] = useState<typeof openFold>(null)
-  if (openFold !== seenFold) {
-    setSeenFold(openFold)
-    if (openFold) setFold(openFold, true)
-  }
-  const papers = usualPapers(booking, summary, events)
-  const compact = persona === 'manager' || persona === 'legal-admin'
   const model = bookingJourney({ booking, summary, events, applications, referenceDate })
+  const papers = usualPapers(booking, summary, events)
   const canRecord = summary.stage !== 'cancelled' && summary.stage !== 'lapsed'
   // A disbursed sale is finished: its unit is sold, so there is no case left to close.
   const canClose = canRecord && summary.stage !== 'disbursed'
+  const canCopy = followUpDraft({ booking, summary, applications }, 'en') !== null
   const neighbors = caseNeighbors(cases, summary, persona)
 
   const onChanged = useCallback(async () => {
@@ -225,6 +193,9 @@ function CaseContent({
   const liveBanks = summary.applications.filter(
     (entry) => entry.status === 'submitted' || entry.status === 'documents_pending'
   )
+  // Once What Works keeps the comparison, opening it is the step itself, so it is the one coral button.
+  // Until then nothing is coral: Add Task would pull the reader past the comparison beside it.
+  const comparisonLeads = Boolean(task.next.defaultStep.learned) && offersComparison(summary)
   const holder = describeHolder(task.ball.holder, booking.legalFirm, liveBanks, applications)
 
   useEffect(() => {
@@ -247,7 +218,12 @@ function CaseContent({
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setPanel(action)
   }
+  const askPapers = () => {
+    askOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setAsking(true)
+  }
   const closePanel = () => setPanel(null)
+  const menuOpener = () => more.current ?? addUpdate.current
   const panelOpener = () => (opener.current?.isConnected ? opener.current : addUpdate.current)
   const addMessage = params.get('add') === 'message'
   const action = addMessage ? 'message' : panel
@@ -282,7 +258,11 @@ function CaseContent({
     showHistory(track)
   }
   const track = params.get('track')
-  const record = canRecord ? () => openPanel('record') : undefined
+  const recordFrom = (messageId?: string) => {
+    setRecordedFrom(messageId)
+    openPanel('record')
+  }
+  const record = canRecord ? () => recordFrom() : undefined
 
   return (
     <>
@@ -295,40 +275,70 @@ function CaseContent({
           title={booking.buyer.name}
           meta={
             <>
-              <span>{booking.unit}</span>
-              {persona === 'manager' && <> · {formatRm(booking.priceRm)}</>}
+              <span>{booking.unit}</span> · {booking.project} · {formatRm(booking.priceRm)} · Booked{' '}
+              {formatDate(booking.bookingDate)}
             </>
           }
+          stats={[
+            { value: model.ageDays, label: model.ageDays === 1 ? 'day since booking' : 'days since booking' },
+            {
+              value:
+                holder && task.ball.holder === 'bank'
+                  ? liveBanks.length === 1
+                    ? liveBanks[0]?.bank
+                    : `${liveBanks.length} Banks`
+                  : task.ball.holder
+                    ? BALL_HOLDER_LABELS[task.ball.holder]
+                    : 'Nobody',
+              label: 'waiting on'
+            }
+          ]}
           action={
-            hasReading
-              ? {
-                  label: 'Review Reading',
-                  onClick: () => {
-                    setFold('timeline', true)
-                    setReviewRequest((request) => request + 1)
-                  }
-                }
-              : undefined
+            reviewing
+              ? undefined
+              : hasReading
+                ? { label: 'Review Reading', onClick: () => setReviewRequest((request) => request + 1) }
+                : comparisonLeads
+                  ? { label: 'Compare Nearby Projects', onClick: () => setComparing(true) }
+                  : !offersComparison(summary) && task.addDefault && task.adding === null
+                    ? { label: 'Add Task', onClick: task.addDefault }
+                    : undefined
           }
         />
         <div className="flex flex-wrap justify-end gap-2 px-4 pb-4 pt-2 sm:px-8">
+          {(canClose || canCopy) && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  ref={more}
+                  type="button"
+                  data-tour={canCopy ? 'case-more' : undefined}
+                  variant="secondary"
+                  size="sm"
+                >
+                  <MoreHorizontal aria-hidden="true" className="size-4" /> More
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" sideOffset={8} aria-label="More">
+                {canCopy && (
+                  <DropdownMenuItem onSelect={() => setCopying(true)}>
+                    <Copy aria-hidden="true" /> Copy Message
+                  </DropdownMenuItem>
+                )}
+                {canClose && (
+                  <DropdownMenuItem data-variant="destructive" onSelect={() => setClosing(true)}>
+                    <XCircle aria-hidden="true" /> Close Case
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
           {canClose && (
-            <Button type="button" variant="secondary" size="sm" onClick={() => setPassing(true)} aria-haspopup="dialog">
+            <Button ref={passTo} type="button" variant="secondary" size="sm" onClick={() => setPassing(true)}>
               <Send aria-hidden="true" className="size-4" /> Pass To
             </Button>
           )}
-          {canClose && (
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              onClick={() => setClosing(true)}
-              aria-haspopup="dialog"
-            >
-              <XCircle aria-hidden="true" className="size-4" /> Close Case
-            </Button>
-          )}
-          <AddMenu bookingId={id} persona={persona} align="end">
+          <AddMenu bookingId={id} persona={persona} onRecord={record} align="end">
             <Button ref={addUpdate} type="button" data-tour="case-message" variant="secondary" size="sm">
               <Plus aria-hidden="true" className="size-4" /> Add Update
             </Button>
@@ -337,58 +347,51 @@ function CaseContent({
       </header>
       <div className={BODY}>
         {error && <RefreshErrorBanner onRetry={() => void onRefresh()} />}
-        <NextStepCard
-          ref={nextStep}
-          readings={readingsToReview(messages, extractions, events)}
-          booking={booking}
-          summary={summary}
-          applications={applications}
-          task={task}
-          holder={holder}
-          onRecord={record}
-          onGuidance={() => openPanel('guidance')}
-          papers={papers}
-          signals={signals}
-        />
-        <BanksLine summary={summary} />
-        <UsualPapersCard papers={papers} compact={compact} />
-        <section aria-label="More" className={cn(CARD, 'px-6 py-1', EMBED)}>
-          {persona === 'legal-admin' && doubtChip(signals) && (
-            <Disclosure title="Buyer Doubts" {...foldProps('doubts')}>
-              <StatusPill tone={doubtChip(signals)!.tone}>{doubtChip(signals)!.label}</StatusPill>
-            </Disclosure>
-          )}
-          <Disclosure title="Booking Journey" tour="case-journey" {...foldProps('journey')}>
-            <StageTracker model={model} onLoanHistory={() => openHistory('loan')} />
-          </Disclosure>
-          <Disclosure title="Timeline" tour="case-timeline" {...foldProps('timeline')}>
-            <CaseTimeline
-              messages={messages}
-              events={events}
-              extractions={extractions}
-              review={{
-                reviewer,
-                bookingDate: booking.bookingDate,
-                referenceDate,
-                applications,
-                onChanged,
-                onConfirmed: setConfirmed
-              }}
-              reviewRequest={reviewRequest}
-              onHistory={() => openHistory('all')}
-              onRecord={record}
-              onPaste={() => openPanel('message')}
-              unavailable={Boolean(error)}
-              onRetry={() => void onRefresh()}
+        <div className={ROW}>
+          <NextStepCard
+            ref={nextStep}
+            readings={readingsToReview(messages, extractions, events)}
+            signals={signals}
+            booking={booking}
+            summary={summary}
+            task={task}
+            holder={holder}
+            onGuidance={() => openPanel('guidance')}
+            comparing={comparing}
+            onComparingChange={setComparing}
+          />
+          <AssignedTeam booking={booking} />
+        </div>
+        <StageTracker model={model} onLoanHistory={() => openHistory('loan')} />
+        <div className={ROW}>
+          <CaseTimeline
+            messages={messages}
+            events={events}
+            extractions={extractions}
+            review={{
+              reviewer,
+              bookingDate: booking.bookingDate,
+              referenceDate,
+              applications,
+              summary,
+              onChanged,
+              onConfirmed: setConfirmed
+            }}
+            reviewRequest={reviewRequest}
+            onReviewing={setReviewing}
+            onHistory={() => openHistory('all')}
+            onRecord={canRecord ? recordFrom : undefined}
+            onPaste={() => openPanel('message')}
+            unavailable={Boolean(error)}
+            onRetry={() => void onRefresh()}
+          />
+          {/* The facts column: Loan Readiness above Case Facts, both beside the taller timeline. */}
+          <div className="grid min-w-0 content-start gap-4 self-start">
+            <UsualPapersCard
+              papers={papers}
+              onAsk={persona === 'sales-admin' || persona === 'loan-admin' ? askPapers : undefined}
             />
-          </Disclosure>
-          <Disclosure title="Assigned Team" {...foldProps('team')}>
-            <AssignedTeam booking={booking} />
-          </Disclosure>
-          <Disclosure title="Loan Readiness" {...foldProps('readiness')}>
             <LoanReadinessCard booking={booking} />
-          </Disclosure>
-          <Disclosure title="Case Facts" {...foldProps('facts')}>
             <CaseFacts
               booking={booking}
               summary={summary}
@@ -402,13 +405,14 @@ function CaseContent({
               showTasks={params.get('view') === 'tasks'}
               onChanged={onChanged}
             />
-          </Disclosure>
-        </section>
+          </div>
+        </div>
       </div>
       {canClose && (
         <CloseCaseDialog
           open={closing}
           onOpenChange={setClosing}
+          returnFocusTo={menuOpener}
           booking={booking}
           summary={summary}
           referenceDate={referenceDate}
@@ -420,6 +424,7 @@ function CaseContent({
         <PassToDialog
           open={passing}
           onOpenChange={setPassing}
+          returnFocusTo={() => passTo.current}
           booking={booking}
           referenceDate={referenceDate}
           reportedBy={reviewer}
@@ -429,6 +434,25 @@ function CaseContent({
           }}
         />
       )}
+      {canCopy && (
+        <CopyMessageDialog
+          open={copying}
+          onOpenChange={setCopying}
+          returnFocusTo={menuOpener}
+          booking={booking}
+          summary={summary}
+          applications={applications}
+        />
+      )}
+      <CopyMessageDialog
+        open={asking}
+        onOpenChange={setAsking}
+        returnFocusTo={() => askOpener.current}
+        papers={papers.filter((paper) => paper.state === 'needed').map((paper) => paper.document)}
+        booking={booking}
+        summary={summary}
+        applications={applications}
+      />
       <CasePager id={id} {...neighbors} />
       <Dialog
         open={params.get('view') === 'history'}
@@ -472,6 +496,7 @@ function CaseContent({
             summary={summary}
             referenceDate={referenceDate}
             reportedBy={reviewer}
+            messageId={recordedFrom}
             bare
             onRecorded={async () => {
               await onChanged()
@@ -485,6 +510,7 @@ function CaseContent({
             referenceDate={referenceDate}
             bare
             onAdded={onChanged}
+            onRecord={canRecord ? recordFrom : undefined}
             applications={applications}
             reviewer={reviewer}
           />

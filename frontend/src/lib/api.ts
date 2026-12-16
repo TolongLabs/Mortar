@@ -189,7 +189,13 @@ export const postMessage = (input: {
   body: string
   sentAt?: string
 }) =>
-  post<{ message: Message; extraction: Extraction; event: CaseEvent | null }>('/api/messages', input, JEV_TIMEOUT_MS)
+  post<{
+    message: Message
+    extraction: Extraction
+    event: CaseEvent | null
+    /** Why a loan update went to no bank, as the case stood once the message was read. */
+    reason: string | null
+  }>('/api/messages', input, JEV_TIMEOUT_MS)
 
 export const extractMessage = (messageId: string) =>
   post<{ extraction: Extraction; event: CaseEvent | null }>(
@@ -213,6 +219,8 @@ export const postEvent = (input: {
   note?: string
   /** The desk a `passed_to` hands the case to. */
   targetDesk?: PassDesk
+  /** The message a loan update is recorded from, when Mortar AI could not place it. */
+  messageId?: string
   reportedBy: string
 }) => post<CaseEvent>('/api/events', input)
 

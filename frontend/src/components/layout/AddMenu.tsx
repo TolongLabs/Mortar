@@ -5,14 +5,15 @@
  * Entries: Paste A Message, Upload Document, New Booking and Import A Sheet. An
  * entry the persona may not use is absent, not disabled. With a `bookingId`,
  * Paste A Message opens that booking's message form; without one it first asks
- * which booking. Upload Document opens the Upload Document page, which matches
+ * which booking. `onRecord` adds Record An Update, on a case that still takes
+ * updates. Upload Document opens the Upload Document page, which matches
  * the file to its booking itself.
  */
 
 import { useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { LucideIcon } from 'lucide-react'
-import { ClipboardPaste, FilePlus, FileSpreadsheet, Upload } from 'lucide-react'
+import { ClipboardPaste, FilePlus, FileSpreadsheet, SquarePen, Upload } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/DropdownMenu'
 import { pagesForPersona, type Persona } from '@/lib/persona'
 import { FindBooking } from './FindBooking'
@@ -28,11 +29,13 @@ export function messageFormPath(bookingId: string) {
 export function AddMenu({
   persona,
   bookingId,
+  onRecord,
   children,
   align = 'start'
 }: {
   persona: Persona
   bookingId?: string
+  onRecord?: () => void
   /** The trigger button. */
   children: ReactNode
   align?: 'start' | 'end'
@@ -51,6 +54,7 @@ export function AddMenu({
       run: () => (bookingId ? navigate(messageFormPath(bookingId)) : setAsking(true))
     }
   ]
+  if (onRecord) entries.push({ label: 'Record An Update', icon: SquarePen, run: onRecord })
   if (pages.includes('/documents/upload')) {
     entries.push({ label: 'Upload Document', icon: Upload, run: () => navigate('/documents/upload') })
   }
