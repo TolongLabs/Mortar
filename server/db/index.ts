@@ -755,7 +755,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
         await sql`update assistant_actions set status=${ok ? 'approved' : 'failed'}, result=${result} where id=${id} and status='approved'`
       }
     },
-    ...documentMethods(sql, { eventRow, rowToEvent, caseData }),
+    ...documentMethods(sql, { eventRow, rowToEvent, caseData, clock }),
     slackLinks: {
       async list() {
         const rows = await sql`select member_id,profile_id from slack_links order by member_id`
