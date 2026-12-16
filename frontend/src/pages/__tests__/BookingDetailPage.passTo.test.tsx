@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { pickFromCaseMenu } from './openCaseMenu'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { summarizeCases } from '@mortar/core'
 import { ThemeProvider } from '@/hooks/useTheme'
@@ -74,12 +75,14 @@ describe('BookingDetailPage Pass To', () => {
     cleanup()
   })
 
-  it('shows a Pass To button on an open case next to Close Case and opens the dialog', async () => {
+  it('offers Pass To beside Close Case in the More menu on an open case and opens the dialog', async () => {
     renderDetail('BK-9001')
 
-    const trigger = await screen.findByRole('button', { name: 'Pass To' })
-    expect(trigger.getAttribute('aria-haspopup')).toBe('dialog')
-    expect(screen.getByRole('button', { name: 'Close Case' })).toBeTruthy()
+    const more = await screen.findByRole('button', { name: 'More' })
+    expect(more.getAttribute('aria-haspopup')).toBe('menu')
+    fireEvent.keyDown(more, { key: 'Enter' })
+    const trigger = await screen.findByRole('menuitem', { name: 'Pass To' })
+    expect(screen.getByRole('menuitem', { name: 'Close Case' })).toBeTruthy()
 
     fireEvent.click(trigger)
     const dialog = await screen.findByRole('dialog')
@@ -87,7 +90,7 @@ describe('BookingDetailPage Pass To', () => {
     expect(within(dialog).getByText(/lose access/i)).toBeTruthy()
   })
 
-  it('hides the Pass To button when the case is closed or disbursed', async () => {
+  it('hides Pass To when the case is closed or disbursed', async () => {
     const snapshot = buildSnapshot()
     const closed = summarizeCases(snapshot, snapshot.meta.referenceDate).find(
       (c) => c.stage === 'cancelled' || c.stage === 'lapsed'
@@ -96,13 +99,13 @@ describe('BookingDetailPage Pass To', () => {
 
     renderDetail(closed!.bookingId)
     expect(await screen.findByRole('heading', { name: 'Timeline' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Pass To' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'More' })).toBeNull()
   })
 
   it('records the passed_to event through postEvent and refreshes the snapshot on confirm', async () => {
     renderDetail('BK-9001')
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Pass To' }))
+    await pickFromCaseMenu('More', 'Pass To')
     const dialog = await screen.findByRole('dialog')
 
     fireEvent.click(within(dialog).getByRole('radio', { name: 'Loan Admin' }))

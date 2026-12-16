@@ -60,7 +60,16 @@ function SimulatedNote() {
 }
 
 /** The booking's project beside the ones nearby, and a message about it for staff to copy. Mortar sends nothing. */
-export function CompareNearbyDialog({ booking }: { booking: Booking }) {
+export function CompareNearbyDialog({
+  booking,
+  open,
+  onOpenChange
+}: {
+  booking: Booking
+  /** Set both to open it from somewhere else as well; alone, its own button opens it. */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+}) {
   const { settings, loading, error } = useProjectSettings()
   const [language, setLanguage] = useState<FollowUpLanguage>('en')
   const content = useRef<HTMLDivElement>(null)
@@ -79,7 +88,13 @@ export function CompareNearbyDialog({ booking }: { booking: Booking }) {
   }
 
   return (
-    <Dialog onOpenChange={(open) => open && setLanguage('en')}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next) setLanguage('en')
+        onOpenChange?.(next)
+      }}
+    >
       <DialogTrigger asChild>
         <Button type="button" variant="secondary" size="sm">
           Compare Nearby Projects
