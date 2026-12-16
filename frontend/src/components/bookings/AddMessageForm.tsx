@@ -79,7 +79,7 @@ export function AddMessageForm({
   /** The latest application's banker, used to prefill the sender name. */
   banker?: string
   /** Opens Record An Update, offered when the bank a message is about is unclear. */
-  onRecord?: () => void
+  onRecord?: (messageId: string) => void
   /** The desks' today: Sent At defaults to it and cannot run past it. */
   referenceDate: string
   onAdded: () => Promise<void>
@@ -281,7 +281,7 @@ export function AddMessageForm({
           </p>
         )}
       </div>
-      {result?.reason && onRecord && <NoBankLine reason={result.reason} onRecord={onRecord} />}
+      {result?.reason && onRecord && <NoBankLine reason={result.reason} onRecord={() => onRecord(result.message.id)} />}
       {result?.event && reviewer && (
         <ProposalBlock
           body={result.message.body}

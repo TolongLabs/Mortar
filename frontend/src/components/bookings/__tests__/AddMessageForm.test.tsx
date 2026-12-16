@@ -185,7 +185,7 @@ describe('AddMessageForm with two banks', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add Message' }))
     await waitFor(() => expect(screen.queryByText('Mortar AI could not tell which bank this is about.')).not.toBeNull())
     fireEvent.click(screen.getByRole('button', { name: 'Record An Update' }))
-    expect(onRecord).toHaveBeenCalledOnce()
+    expect(onRecord).toHaveBeenCalledExactlyOnceWith('MSG-1')
   })
 
   it('keeps Confirm off until the bank it would update is on screen', async () => {

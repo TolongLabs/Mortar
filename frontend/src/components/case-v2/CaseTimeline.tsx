@@ -123,7 +123,7 @@ function ReadingRow({
   onToggle,
   onRecord
 }: {
-  onRecord?: () => void
+  onRecord?: (messageId?: string) => void
   entry: MessageEntry
   review: ReviewProps
   open: boolean
@@ -152,7 +152,9 @@ function ReadingRow({
         {EXTRACTED_EVENT_LABELS[extraction.event.value]}
         {extraction.document.value !== 'none' ? ` · ${DOCUMENT_LABELS[extraction.document.value]}` : ''}
       </p>
-      {noBank && onRecord && <NoBankLine reason={noBankReason(message, review.applications)} onRecord={onRecord} />}
+      {noBank && onRecord && (
+        <NoBankLine reason={noBankReason(message, review.applications)} onRecord={() => onRecord(message.id)} />
+      )}
       <Button
         type="button"
         id={readingId}
@@ -251,7 +253,7 @@ export function CaseTimeline({
   review: ReviewProps
   reviewRequest: number
   onHistory: () => void
-  onRecord?: () => void
+  onRecord?: (messageId?: string) => void
   onPaste: () => void
   unavailable?: boolean
   onRetry: () => void
@@ -390,7 +392,7 @@ export function CaseTimeline({
             ) : (
               <div className="flex flex-wrap justify-center gap-2">
                 {onRecord && (
-                  <Button type="button" variant="secondary" size="sm" onClick={onRecord}>
+                  <Button type="button" variant="secondary" size="sm" onClick={() => onRecord()}>
                     Record An Update
                   </Button>
                 )}

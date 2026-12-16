@@ -89,7 +89,7 @@ it('says the bank is unclear and opens Record An Update', () => {
   const onRecord = show()
   expect(screen.queryByText(UNCLEAR)).not.toBeNull()
   fireEvent.click(record()!)
-  expect(onRecord).toHaveBeenCalledOnce()
+  expect(onRecord).toHaveBeenCalledExactlyOnceWith('MSG-1')
 })
 
 it('names a bank that is no longer deciding', () => {
@@ -104,6 +104,8 @@ it('stays quiet when the update was proposed, is not about a loan, or the bookin
   for (const over of [
     { events: [proposal] },
     { events: [recorded] },
+    // Recorded by hand from this message, for the bank a person picked.
+    { events: [{ ...proposal, status: 'confirmed', source: 'staff' } as CaseEvent] },
     { event: 'buyer_hesitant' as const },
     { canRecord: false }
   ]) {

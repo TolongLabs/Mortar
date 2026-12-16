@@ -112,6 +112,59 @@ describe.skipIf(!TEST_DATABASE_URL)('the bank a message is about', () => {
     expect(((await again.json()) as { event: CaseEvent | null }).event).toBeNull()
   })
 
+  test('an update recorded by hand from a message belongs to it, once', async () => {
+    await seedBooking(env, { n: 1, banks: ['Apex Bank', 'Crestline Bank'] })
+    const read = await paste('Payslip received.')
+    expect(read.event).toBeNull()
+    const apex = (await env.db.caseData()).applications.find((a) => a.bank === 'Apex Bank')!
+    const record = (over: object = {}) =>
+      post('/api/events', {
+        bookingId: idOf(1),
+        track: 'loan',
+        kind: 'documents_received',
+        document: 'payslip',
+        applicationId: apex.id,
+        messageId: read.id,
+        reportedBy: 'x',
+        ...over
+      })
+    const both = await Promise.all([record(), record()])
+    expect(both.map((r) => r.status).sort()).toEqual([200, 409])
+    expect((await env.db.eventsForMessage(read.id)).map((e) => [e.status, e.source, e.applicationId])).toEqual([
+      ['confirmed', 'staff', apex.id]
+    ])
+    // Without the message it is an update like any other.
+    expect((await record({ messageId: undefined })).status).toBe(200)
+
+    await seedBooking(env, { n: 2 })
+    expect((await record({ bookingId: idOf(2), applicationId: undefined })).status).toBe(400)
+    expect((await record({ messageId: 'MSG-none' })).status).toBe(400)
+    expect((await record({ track: 'sales', kind: 'buyer_hesitant', document: null })).status).toBe(400)
+  })
+
+  test('a person who loses the case while Jev is reading is not sent the reason either', async () => {
+    await seedBooking(env, { n: 1 })
+    expect((await handOver(P.nurul, 'legal')).status).toBe(200)
+    whileReading = async () => {
+      await apply('Apex Bank')
+      await apply('Crestline Bank')
+    }
+    const res = await env.call(P.legal, '/api/messages', {
+      method: 'POST',
+      body: JSON.stringify({
+        bookingId: idOf(1),
+        senderRole: 'banker',
+        senderName: 'Someone Else',
+        body: 'The loan is approved.'
+      })
+    })
+    expect(res.status).toBe(200)
+    const read = (await res.json()) as { message: { id: string }; event: CaseEvent | null; reason: string | null }
+    // Two banks are deciding, so nothing was proposed and there was a reason to give.
+    expect(await env.db.eventsForMessage(read.message.id)).toEqual([])
+    expect(read.reason).toBeNull()
+  })
+
   test('a person who loses the case while Jev is reading is not sent the proposal', async () => {
     await seedBooking(env, { n: 1 })
     expect((await handOver(P.nurul, 'legal')).status).toBe(200)

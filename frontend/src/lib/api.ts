@@ -219,6 +219,8 @@ export const postEvent = (input: {
   note?: string
   /** The desk a `passed_to` hands the case to. */
   targetDesk?: PassDesk
+  /** The message a loan update is recorded from, when Mortar AI could not place it. */
+  messageId?: string
   reportedBy: string
 }) => post<CaseEvent>('/api/events', input)
 

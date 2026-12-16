@@ -873,7 +873,9 @@ export function createApp(options: AppOptions): App {
   const ifStillTheirs = async <T>(value: T | null, booking: Booking, profile: StaffProfile) =>
     value && (await canAccess(booking, profile)) ? value : null
 
-  async function recordMessage(booking: Booking, b: MessageInput, deliveryId?: string, profile?: StaffProfile) {
+  /** `from` is the email delivery that brought the message, or the person who pasted it. */
+  async function recordMessage(booking: Booking, b: MessageInput, from: string | StaffProfile) {
+    const deliveryId = typeof from === 'string' ? from : undefined
     // When the message was sent, not when it was pasted in: Jev reads reply
     // speed from the gaps between messages. Stored in +08:00 like the rest.
     const now = simNow(REFERENCE_DATE)
@@ -914,13 +916,12 @@ export function createApp(options: AppOptions): App {
       }
       return { message, extraction, event, reason }
     }
-    if (!deliveryId) {
+    if (typeof from !== 'string') {
       const read = await propose()
-      if (!profile) return json(read)
       return json({
         ...read,
-        event: await ifStillTheirs(read.event, booking, profile),
-        reason: await ifStillTheirs(read.reason, booking, profile)
+        event: await ifStillTheirs(read.event, booking, from),
+        reason: await ifStillTheirs(read.reason, booking, from)
       })
     }
     setTimeout(() => {
@@ -1066,7 +1067,6 @@ export function createApp(options: AppOptions): App {
             body: b.body,
             sentAt: b.sentAt as string | undefined
           },
-          undefined,
           profile
         )
       }
@@ -1138,6 +1138,14 @@ export function createApp(options: AppOptions): App {
           if (!application || application.bookingId !== booking.id)
             return error(400, `applicationId ${applicationId} is not a loan application on ${booking.id}`)
         }
+        // Recorded from a message whose bank was unclear: the update belongs to that message, once.
+        const messageId = (b.messageId as string | undefined) ?? null
+        if (messageId !== null) {
+          if (!isString(messageId) || b.track !== 'loan')
+            return error(400, 'messageId goes with a loan update read from a message')
+          if ((await db.getMessage(messageId))?.bookingId !== booking.id)
+            return error(400, `messageId ${messageId} is not a message on ${booking.id}`)
+        }
         // A pass is stamped by the server: a back-dated one would sort before a later stage event and be void.
         const occurredOn = b.kind === 'passed_to' ? null : ((b.occurredOn as IsoDate | undefined) ?? null)
         const problem = occurredOn === null ? null : occurredOnProblem(occurredOn, booking)
@@ -1173,13 +1181,15 @@ export function createApp(options: AppOptions): App {
           verifiedBy: profile.name,
           status: 'confirmed',
           source: 'staff',
-          messageId: null,
+          messageId,
           document: (b.document as DocumentKind | undefined) ?? null,
           note: passNoteText ?? (b.note as string | undefined) ?? null,
           ...(passNoteText ? { targetDesk: b.targetDesk as PassDesk } : {})
         }
         try {
-          await db.insertEvent(event)
+          if (messageId === null) await db.insertEvent(event)
+          else if (!(await db.replaceProposal(messageId, event)))
+            return error(409, 'This message already has an update on record.')
         } catch (e) {
           if (e instanceof SpaOnRecordError) return error(409, e.message)
           throw e

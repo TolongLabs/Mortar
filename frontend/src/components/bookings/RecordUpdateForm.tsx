@@ -269,6 +269,7 @@ export function RecordUpdateForm({
   summary,
   referenceDate,
   reportedBy,
+  messageId,
   onRecorded,
   onPartialSaved,
   initialKind,
@@ -293,6 +294,8 @@ export function RecordUpdateForm({
   referenceDate: string
   /** The staff name the update is recorded under. */
   reportedBy: string
+  /** The message this was opened from: a loan update recorded here belongs to it. */
+  messageId?: string
   /** Re-reads the case once the update is saved. */
   onRecorded: () => Promise<void>
   /** Runs when a multi-booking save stops partway through or hits an unknown result. */
@@ -440,6 +443,7 @@ export function RecordUpdateForm({
       applicationId: (bankRequired || bankOptional) && application ? application.id : undefined,
       document: takesDocument ? (documentKind === ALL_DOCUMENTS ? null : (documentKind as DocumentKind)) : undefined,
       occurredOn,
+      messageId: TRACK_OF[kind] === 'loan' ? messageId : undefined,
       note: written.filter(Boolean).join(' · ') || undefined,
       reportedBy
     })

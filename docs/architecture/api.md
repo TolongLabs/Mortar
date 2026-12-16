@@ -88,21 +88,21 @@ The two request routes return `404` when sign-in is off or the request is expire
 
 ### Cases, messages, events, applications, and tasks
 
-| Method   | Path                            | Who may call                     | Request                                                                                 | Response                                 |
-| -------- | ------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------- |
-| `POST`   | `/api/messages`                 | Booking access                   | `{ bookingId, senderRole, senderName, body, sentAt? }`                                  | `{ message, extraction, event, reason }` |
-| `POST`   | `/api/messages/:id/extract`     | Booking access                   | None                                                                                    | `{ extraction, event }`                  |
-| `POST`   | `/api/events`                   | Booking access                   | `{ bookingId, track, kind, applicationId?, document?, note?, occurredOn?, reportedBy }` | `CaseEvent`                              |
-| `POST`   | `/api/applications`             | Booking access                   | `{ bookingId, bank, banker, note?, occurredOn?, reportedBy }`                           | `{ application, event }`                 |
-| `POST`   | `/api/events/:id/review`        | Booking access                   | `{ decision, reviewer, appointmentOn? }`                                                | `CaseEvent`                              |
-| `POST`   | `/api/bookings/:id/next-action` | Booking access                   | None                                                                                    | `NextActionSuggestion`                   |
-| `GET`    | `/api/bookings/:id/playbooks`   | Booking access                   | Optional query `q`                                                                      | `PlaybookRanking`                        |
-| `GET`    | `/api/bookings/:id/signals`     | Booking access                   | None                                                                                    | `BuyerSignals`                           |
-| `DELETE` | `/api/bookings/:id`             | Booking access                   | `{ reportedBy }`                                                                        | `{ removed: id }`                        |
-| `POST`   | `/api/bookings/import`          | Sales Admin or Manager           | `{ bookings: BookingDraft[], reportedBy, source? }`                                     | `{ importId, bookings }`                 |
-| `POST`   | `/api/imports/:id/undo`         | Access to all batch rows         | `{ reportedBy }`                                                                        | `{ removed: string[] }`                  |
-| `POST`   | `/api/tasks`                    | Booking access (Manager to flag) | `{ bookingId, action, title, ownerRole, ownerName, dueOn, origin, managerFlaggedBy? }`  | `Task`                                   |
-| `PATCH`  | `/api/tasks/:id`                | Task owner or Manager            | `{ status, result?, followUpOn? }`                                                      | `Task`                                   |
+| Method   | Path                            | Who may call                     | Request                                                                                             | Response                                 |
+| -------- | ------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| `POST`   | `/api/messages`                 | Booking access                   | `{ bookingId, senderRole, senderName, body, sentAt? }`                                              | `{ message, extraction, event, reason }` |
+| `POST`   | `/api/messages/:id/extract`     | Booking access                   | None                                                                                                | `{ extraction, event }`                  |
+| `POST`   | `/api/events`                   | Booking access                   | `{ bookingId, track, kind, applicationId?, document?, note?, occurredOn?, messageId?, reportedBy }` | `CaseEvent`                              |
+| `POST`   | `/api/applications`             | Booking access                   | `{ bookingId, bank, banker, note?, occurredOn?, reportedBy }`                                       | `{ application, event }`                 |
+| `POST`   | `/api/events/:id/review`        | Booking access                   | `{ decision, reviewer, appointmentOn? }`                                                            | `CaseEvent`                              |
+| `POST`   | `/api/bookings/:id/next-action` | Booking access                   | None                                                                                                | `NextActionSuggestion`                   |
+| `GET`    | `/api/bookings/:id/playbooks`   | Booking access                   | Optional query `q`                                                                                  | `PlaybookRanking`                        |
+| `GET`    | `/api/bookings/:id/signals`     | Booking access                   | None                                                                                                | `BuyerSignals`                           |
+| `DELETE` | `/api/bookings/:id`             | Booking access                   | `{ reportedBy }`                                                                                    | `{ removed: id }`                        |
+| `POST`   | `/api/bookings/import`          | Sales Admin or Manager           | `{ bookings: BookingDraft[], reportedBy, source? }`                                                 | `{ importId, bookings }`                 |
+| `POST`   | `/api/imports/:id/undo`         | Access to all batch rows         | `{ reportedBy }`                                                                                    | `{ removed: string[] }`                  |
+| `POST`   | `/api/tasks`                    | Booking access (Manager to flag) | `{ bookingId, action, title, ownerRole, ownerName, dueOn, origin, managerFlaggedBy? }`              | `Task`                                   |
+| `PATCH`  | `/api/tasks/:id`                | Task owner or Manager            | `{ status, result?, followUpOn? }`                                                                  | `Task`                                   |
 
 ### Documents
 
@@ -158,6 +158,7 @@ The two request routes return `404` when sign-in is off or the request is expire
 
 Case-rule checks apply to staff events, applications, proposal confirmation and document decisions; `signedSpaProblem` is checked for staff events, manual document links and deterministic document decisions, rather than every write route:
 
+- `POST /api/events` takes `messageId` on a loan update recorded by hand from a message on the same booking (`400` otherwise); a message that already has a confirmed update answers `409`.
 - `POST /api/events` and `POST /api/documents/:id/link` refuse `booked` and `loan_submitted` (`400`), require `applicationId` for `loan_approved`, `loan_rejected`, and `valuation_shortfall` (`400`), require a confirmed `spa_signed` before `loan_agreement_signed` or `disbursed` (`400`), and refuse updates on `cancelled`/`lapsed` bookings, second decisions on decided bank applications, or a second signed SPA (`409`). The signed SPA is checked again under the booking's row lock (`oneSigning` in `server/db/index.ts`), so a Confirm and a hand record at the same moment leave one signing.
 - `POST /api/events/:id/review` refuses confirming a proposal that violates the case rules or lacks a required `applicationId` (`409`), and refuses reviewing an already-settled proposal (`409`).
 
