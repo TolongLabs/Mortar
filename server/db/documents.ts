@@ -92,7 +92,7 @@ export interface DocumentStore {
   /**
    * Records `event` (it carries the booking) and links the document to that booking in
    * one transaction, under the booking's row lock. `autoAt` marks an automatic update.
-   * Throws `DocumentStateError` unless the document is still unlinked and not removed.
+   * Throws `DocumentStateError` unless the document is still unlinked, not removed and not past its keeping limit.
    * `sourceDocumentId` is written onto the event row. An automatic update is re-judged
    * under the lock: `recheck` sees the case data as it stands now and returns the event to
    * record (the same one, a proposal in its place) or `null` to record nothing and leave the
@@ -149,6 +149,7 @@ export function documentMethods(
     eventRow: (event: CaseEvent) => Record<string, unknown>
     rowToEvent: (row: Row) => CaseEvent
     caseData: (q: SQL) => Promise<CaseData>
+    clock: () => Date
   }
 ): DocumentStore {
   return {
@@ -210,9 +211,12 @@ export function documentMethods(
     async attachDocumentEvent(documentId, event, autoAt, recheck) {
       return sql.begin(async (tx) => {
         await tx`select id from bookings where id = ${event.bookingId} for update`
-        const docs = await tx`select id from documents where id = ${documentId}
-          and booking_id is null and removed_at is null for update`
-        if (docs.length === 0) throw new DocumentStateError('This document is already linked or was removed.')
+        const docs = await tx`select ${columns(tx)} from documents d where d.id = ${documentId}
+          and d.booking_id is null and d.removed_at is null for update of d`
+        // A kept paper can pass its limit while this waits for the lock.
+        const doc = docs.length > 0 ? rowToDocument(docs[0]) : null
+        if (!doc || (doc.waitingBookingId && isPastKeeping(doc, deps.clock())))
+          throw new DocumentStateError('This document is already linked or was removed.')
         let recorded: CaseEvent | null = event
         if (recheck) recorded = recheck(await deps.caseData(tx))
         if (!recorded || recorded.bookingId !== event.bookingId) return null

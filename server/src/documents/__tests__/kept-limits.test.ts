@@ -151,6 +151,23 @@ describe.skipIf(!TEST_DATABASE_URL)('kept papers have an end date (#584)', () =>
     }
   })
 
+  test('a paper that expires while its link waits for the booking is not linked', async () => {
+    await seedBooking(env, { n: 10 })
+    const { document } = await drop(textFor('letter_of_offer', 10), 'offer.docx')
+    env.clock.now = after(90 * DAY - 1000)
+    env.hooks.beforeAttach = async () => {
+      env.clock.now = after(90 * DAY + 1000)
+    }
+    const res = await post(`/api/documents/${document.id}/link`, {
+      bookingId: idOf(10),
+      kind: 'documents_received',
+      document: 'payslip'
+    })
+    expect(res.status).toBe(409)
+    expect((await env.db.getDocument(document.id))!.bookingId).toBeNull()
+    expect((await env.db.eventsForBooking(idOf(10))).filter((e) => e.kind === 'documents_received')).toEqual([])
+  })
+
   test('past its limit means 90 days from upload, or 72 hours from its booking closing', async () => {
     await seedBooking(env, { n: 6 })
     const { document } = await drop(textFor('letter_of_offer', 6), 'offer.docx')
