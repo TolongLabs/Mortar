@@ -11,9 +11,13 @@
  * keeps Jev's action as an alternative only when the two actually differ. The
  * rules in `@mortar/core` are untouched; this only decides which one leads and
  * what a button raises when a person picks the other.
+ *
+ * A step What Works kept leads here too, so every screen agrees on it. It is
+ * read from the store when the step is worked out: only the What Works page
+ * changes it, and every screen that shows a step mounts again after that.
  */
 
-import { SPA_APPOINTMENT_MISSED, ballInCourt } from '@mortar/core'
+import { SPA_APPOINTMENT_MISSED, ballInCourt, offersComparison } from '@mortar/core'
 import { currentCaseAssignee } from '@mortar/core'
 import type {
   Booking,
@@ -26,6 +30,7 @@ import type {
 } from '@mortar/core'
 import { MOVE_OWNER } from '@/components/case/ball'
 import { addDays, ownerName, taskTitle } from '@/components/chase/chase'
+import { keptStep } from '@/lib/whatWorks'
 
 /** One step a person can take, and who on the developer's side takes it. */
 export type NextStep = {
@@ -34,6 +39,8 @@ export type NextStep = {
   ownerRole: OwnerRole
   /** The document the step refers to, when one is outstanding or proposed. */
   document?: DocumentKind
+  /** What Works kept this step, so it leads in place of the rule-based label. The action stays the same. */
+  learned?: boolean
 }
 
 /** A case's next step, plus the alternative only where Jev disagrees. */
@@ -87,12 +94,16 @@ export function nextStepFor(
   // shortcut: a missed SPA appointment is the one legal case that names its own recovery move.
   const missed =
     ball.nextMove === 'escalate_legal' && summary.stallReasons.some((r) => r.startsWith(SPA_APPOINTMENT_MISSED))
-  const defaultStep = stepFor(
-    ball.nextMove,
-    missed ? 'Reschedule Missed SPA Signing' : labels[ball.nextMove],
-    defaultOwnerRole(booking, summary, ball.nextMove),
-    document
-  )
+  const learned = ball.nextMove === 'call_buyer' && offersComparison(summary) && keptStep() === 'compare_nearby'
+  const defaultStep = {
+    ...stepFor(
+      ball.nextMove,
+      missed ? 'Reschedule Missed SPA Signing' : learned ? 'Compare Nearby Projects' : labels[ball.nextMove],
+      defaultOwnerRole(booking, summary, ball.nextMove),
+      document
+    ),
+    ...(learned && { learned })
+  }
   const alternativeStep = jevStep(suggestion, document, labels)
   return {
     defaultStep,
@@ -130,7 +141,9 @@ export function stepToTask(
   return {
     bookingId: booking.id,
     action: step.action,
-    title: taskTitle(step.action, booking, step.document),
+    title: step.learned
+      ? `Compare Nearby Projects And Call ${booking.buyer.name}`
+      : taskTitle(step.action, booking, step.document),
     ownerRole: step.ownerRole,
     ownerName: ownerName(step.ownerRole, booking),
     dueOn: addDays(referenceDate, options?.daysUntilDue ?? 2),

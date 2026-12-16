@@ -1,0 +1,214 @@
+/**
+ * A step What Works kept leads on every screen, and leaves every screen once it is dropped or undone.
+ * Each screen is drawn for the same booking.
+ */
+import type { ReactNode } from 'react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { DEFAULT_PROJECT_SETTINGS, DEMO_PROFILES, REFERENCE_DATE, STORIES, summarizeCases } from '@mortar/core'
+import type { CaseEvent, CaseSummary, ChartUnit, Snapshot } from '@mortar/core'
+import { useWaitingOnTask, waitingOnTask } from '@/components/bookings/WaitingOn'
+import { NextStepCard } from '@/components/case-v2/NextStepCard'
+import { nextStepFor, stepToTask } from '@/components/case/nextStep'
+import { NEXT_ACTION_LABELS } from '@/components/chase/chase'
+import { coverOfStep } from '@/components/chase/today'
+import { UnitCard } from '@/components/sales-chart/UnitCard'
+import { unitOverview } from '@/components/sales-chart/unitOverview'
+import { ThemeProvider } from '@/hooks/useTheme'
+import { PersonaProvider } from '@/lib/persona'
+import { selectProfile } from '@/lib/session'
+import { runSample, undoWhatWorks } from '@/lib/whatWorks'
+import { BookingsPage } from '@/pages/BookingsPage'
+import { ChasePage } from '@/pages/ChasePage'
+import { nextAction, snapshot as mockSnapshot } from '@/pages/__tests__/mockSnapshot'
+
+const data = vi.hoisted(() => ({ snapshot: null as Snapshot | null, cases: [] as CaseSummary[] }))
+vi.mock('@/lib/data', () => ({
+  useSnapshot: () => ({ snapshot: data.snapshot, loading: false, error: null, refresh: vi.fn() }),
+  useCases: () => data.cases
+}))
+
+vi.mock('@/lib/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api')>()),
+  fetchProjectSettings: vi.fn(async () => ({ settings: DEFAULT_PROJECT_SETTINGS }))
+}))
+Element.prototype.scrollIntoView = vi.fn()
+vi.stubGlobal(
+  'ResizeObserver',
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+)
+
+const story = STORIES.find((entry) => entry.booking.id === 'BK-9004')!
+const { booking, applications } = story
+
+// Confirmed three days before today, so the Manager's clock has run out as well.
+const event = (over: Partial<CaseEvent>): CaseEvent => ({
+  id: 'EV-T-1',
+  bookingId: booking.id,
+  applicationId: null,
+  track: 'sales',
+  kind: 'buyer_hesitant',
+  occurredAt: '2026-09-14T11:20:00+08:00',
+  recordedAt: '2026-09-14T11:20:00+08:00',
+  reportedBy: 'Jev',
+  verifiedBy: 'Nurul Aina',
+  status: 'confirmed',
+  source: 'jev',
+  messageId: null,
+  document: null,
+  note: null,
+  ...over
+})
+
+function caseWith(...added: CaseEvent[]) {
+  const events = [...story.events, ...added]
+  const snapshot: Snapshot = mockSnapshot({ bookings: [booking], applications, events })
+  const [summary] = summarizeCases({ bookings: [booking], applications, events, tasks: [] }, REFERENCE_DATE)
+  return { snapshot, summary: summary! }
+}
+
+function CaseCard({ summary }: { summary: ReturnType<typeof caseWith>['summary'] }) {
+  const task = useWaitingOnTask(booking, summary, REFERENCE_DATE, async () => {})
+  return (
+    <NextStepCard booking={booking} summary={summary} applications={applications} task={task} onGuidance={() => {}} />
+  )
+}
+
+const STEPS = ['Compare Nearby Projects', 'Call The Buyer']
+
+/** Draws one screen for a profile and reads which of the two steps it shows as text, not as a button. */
+async function stepOn(screenElement: ReactNode, path = '/', profile = 'sales-nurul-aina', open?: () => Promise<void>) {
+  window.localStorage.setItem('mortar.profile', profile)
+  selectProfile(DEMO_PROFILES.find(({ id }) => id === profile)!)
+  const view = render(
+    <MemoryRouter initialEntries={[path]}>
+      <ThemeProvider>
+        <PersonaProvider>{screenElement}</PersonaProvider>
+      </ThemeProvider>
+    </MemoryRouter>
+  )
+  await open?.()
+  const found = STEPS.filter((step) =>
+    [...document.body.querySelectorAll('p, span, strong')].some(
+      (node) => !node.closest('button') && node.textContent?.toLowerCase().startsWith(step.toLowerCase())
+    )
+  )
+  const learned = screen.queryAllByRole('link', { name: 'Learned By Mortar' }).length > 0
+  view.unmount()
+  return { found, learned }
+}
+
+async function everyScreen() {
+  const { snapshot, summary } = caseWith(event({}))
+  data.snapshot = { ...snapshot, nextActions: [nextAction(booking.id, 'call_buyer', 'sales_admin')] }
+  data.cases = [summary]
+  const row = { booking, summary, signals: null, confirmedKinds: new Set<CaseEvent['kind']>(), openTask: null }
+  const overview = unitOverview(
+    { code: booking.unit, floorLabel: '15', unitLabel: '08', block: 'B', state: 'needs_action' } as ChartUnit,
+    row
+  )
+  return {
+    overview: await stepOn(<ChasePage />, '/chase'),
+    allActions: await stepOn(<ChasePage />, '/chase?view=all'),
+    bookings: await stepOn(<BookingsPage />, '/bookings', undefined, async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^Quick View B-15-08/ }))
+      await screen.findByRole('dialog')
+    }),
+    case: await stepOn(<CaseCard summary={summary} />),
+    salesChart: await stepOn(
+      <UnitCard overview={overview} row={row} onOpenCase={() => {}} onClose={() => {}} showClose={false} />
+    ),
+    managerOverview: await stepOn(<ChasePage />, '/chase', 'manager'),
+    managerQueue: await stepOn(<ChasePage />, '/chase?view=all', 'manager')
+  }
+}
+
+const everywhere = (step: string, learned: boolean) => {
+  const card = { found: [step], learned }
+  // A dense list row shows the step alone.
+  const listRow = { found: [step], learned: false }
+  return {
+    overview: card,
+    allActions: listRow,
+    bookings: card,
+    case: card,
+    salesChart: card,
+    managerOverview: card,
+    managerQueue: listRow
+  }
+}
+const USUAL = everywhere('Call The Buyer', false)
+const LEARNED = everywhere('Compare Nearby Projects', true)
+
+const step = (...events: CaseEvent[]) => {
+  const { summary } = caseWith(...events)
+  return nextStepFor(booking, summary, NEXT_ACTION_LABELS).defaultStep
+}
+
+describe('a step What Works kept', () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+    undoWhatWorks()
+  })
+
+  it('leads on every screen once kept, and on none after a drop or an undo', async () => {
+    expect(await everyScreen()).toEqual(USUAL)
+    runSample(2, 1)
+    expect(await everyScreen()).toEqual(LEARNED)
+    runSample(1, 1)
+    expect(await everyScreen()).toEqual(USUAL)
+    runSample(2, 1)
+    undoWhatWorks()
+    expect(await everyScreen()).toEqual(USUAL)
+  }, 40_000)
+
+  it('names the comparison and the buyer in the task it raises', () => {
+    runSample(2, 1)
+    const { summary } = caseWith(event({}))
+    expect(waitingOnTask(booking, summary, REFERENCE_DATE)).toMatchObject({
+      action: 'call_buyer',
+      title: 'Compare Nearby Projects And Call Lim Wei Keat'
+    })
+  })
+
+  it('changes no booking the comparison is not offered on', () => {
+    runSample(2, 1)
+    expect(step(event({ note: 'Reconsidering Finances' })).label).toBe('Call The Buyer')
+    expect(step().label).toBe('Call The Banker')
+  })
+
+  it('counts an open Call The Buyer task as the same step', () => {
+    const { summary } = caseWith(event({}))
+    const usual = nextStepFor(booking, summary, NEXT_ACTION_LABELS).defaultStep
+    const open = {
+      ...stepToTask(usual, booking, REFERENCE_DATE),
+      id: 'TSK-T-1',
+      status: 'open' as const,
+      createdAt: '2026-09-17T09:00:00+08:00',
+      completedAt: null
+    }
+    runSample(2, 1)
+    const learned = nextStepFor(booking, summary, NEXT_ACTION_LABELS).defaultStep
+    expect(learned).toMatchObject({ action: 'call_buyer', learned: true })
+    expect(coverOfStep([open], booking, learned).openTask?.id).toBe('TSK-T-1')
+  })
+
+  it('leaves a case passed to another desk with that desk', () => {
+    const passed = event({
+      id: 'EV-T-2',
+      kind: 'passed_to',
+      targetDesk: 'loan_admin',
+      occurredAt: '2026-09-15T09:00:00+08:00',
+      recordedAt: '2026-09-15T09:00:00+08:00'
+    })
+    const before = step(event({}), passed).ownerRole
+    expect(before).toBe('loan_admin')
+    runSample(2, 1)
+    expect(step(event({}), passed).ownerRole).toBe(before)
+  })
+})
