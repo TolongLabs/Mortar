@@ -63,7 +63,7 @@ Every record follows [`template.md`](template.md).
 | [0017](0017-snapshot-cache-invalidation.md)        | Database snapshots are cached until a write or explicit invalidation clears them                                                                   | Data     |
 | [0018](0018-separate-jev-and-gemini.md)            | Mortar AI keeps Jev classification separate from question answering, on a swappable provider                                                       | AI       |
 | [0019](0019-ask-mortar-ai-read-only-tools.md)      | Ask Mortar AI requires separate approval for each proposed change                                                                                  | AI       |
-| [0020](0020-rule-based-default-next-step.md)       | Rule-based ball-in-court logic supplies the default next step when Jev disagrees                                                                   | AI       |
+| [0020](0020-rule-based-default-next-step.md)       | Rule-based logic supplies the default next step, and a step What Works kept can take its place                                                     | AI       |
 | [0021](0021-validated-playbooks-and-coverage.md)   | Playbook guidance requires a named reviewer, and question matching gates on query coverage                                                         | AI       |
 | [0022](0022-flat-ledger-and-color-tokens.md)       | One semantic token set serves light and dark modes, and status tones always carry a word                                                           | Design   |
 | [0023](0023-typography-density-and-controls.md)    | The UI replaces native controls with restyled Radix primitives and standardizes on Lucide icons                                                    | Design   |

@@ -3,6 +3,7 @@ import type { Ref } from 'react'
 import { offersComparison, type FollowUpInput } from '@mortar/core'
 import { ChevronDown } from 'lucide-react'
 import { BALL_HOLDER_LABELS } from '@/components/case/ball'
+import { LearnedByMortar } from '@/components/case/LearnedByMortar'
 import { documentStepLabel } from '@/components/chase/chase'
 import type { useWaitingOnTask } from '@/components/bookings/WaitingOn'
 import { DESK_OF_PERSONA, DESK_OF_ROLE } from '@/components/people/RoleLabel'
@@ -134,6 +135,7 @@ export function NextStepCard({
         <div className="space-y-3">
           <p className="text-[12px] leading-4 text-v2-text-muted">Next Step</p>
           <p className="text-[30px] leading-[34px] tracking-[-0.04em]">{step}</p>
+          {next.defaultStep.learned && <LearnedByMortar />}
           <div className="flex flex-wrap items-center gap-2 text-[14px] font-medium">
             <StaffAvatar name={owner} desk={desk} size={32} />
             <span>{owner}</span>
@@ -187,6 +189,7 @@ export function NextStepCard({
           <div className="space-y-2">
             <h2 className="text-[13px] leading-[18px] text-v2-text-muted">Next Step</h2>
             <p className="text-[17px] font-medium leading-6">{step}</p>
+            {next.defaultStep.learned && <LearnedByMortar />}
             <div className="flex flex-wrap items-center gap-2 text-[13px]">
               <StaffAvatar name={owner} desk={desk} size={24} />
               <span>{owner}</span>

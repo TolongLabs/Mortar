@@ -120,7 +120,7 @@ Who can open it: every persona (`/what-works` in `frontend/src/App.tsx`).
 4. After `Kept`, follow a buyer's name to a booking the step now leads. The list holds only bookings you may open. `Undo` clears the result.
 5. `Run Again` tests the same sample on newly made bookings, so the figures change.
 
-**Notes:** The result stays in this browser and changes the suggested next step only. It never changes a booking. See [ADR 0043](/docs/decisions/0043-what-works-fair-test.md).
+**Notes:** While a comparison is `Kept`, the bookings it helps lead with `Compare Nearby Projects` on every screen, in place of `Call The Buyer`, and the case marks it `Learned By Mortar`. A drop or `Undo` puts `Call The Buyer` back. Ask Mortar AI, Slack and connected agents still say Call The Buyer. The result stays in this browser and changes the suggested next step only. It never changes a booking. See [ADR 0043](/docs/decisions/0043-what-works-fair-test.md).
 
 ## Team
 

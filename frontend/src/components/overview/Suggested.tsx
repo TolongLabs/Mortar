@@ -12,6 +12,7 @@ import { DECISION_TOASTS } from '@/components/bookings/MessagesPanel'
 import { DOCUMENT_LABELS, EXTRACTED_EVENT_LABELS } from '@/components/bookings/labels'
 import { documentStepLabel } from '@/components/chase/chase'
 import { matchesSuggestedTask } from '@/components/chase/today'
+import { LearnedByMortar } from '@/components/case/LearnedByMortar'
 import type { CaseNextStep, NextStep } from '@/components/case/nextStep'
 import { SuggestionCard, StatusPill } from '@/components/v2/Card'
 import { Button } from '@/components/ui/button'
@@ -53,9 +54,11 @@ export function ManagerSuggested({
     <SuggestionCard
       suggestion={
         <>
-          Ask {item.recipient.name} to <strong className="font-medium">{step}</strong> about {item.booking.unit}.
+          Ask {item.recipient.name} to <strong className="font-medium">{step}</strong>{' '}
+          {item.step.learned ? 'for' : 'about'} {item.booking.unit}.
         </>
       }
+      reason={item.step.learned && <LearnedByMortar />}
       actions={
         <>
           <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={() => void send()}>
@@ -130,7 +133,8 @@ export function OverviewSuggested({
       const ai = suggestions.get(booking.id)
       if (!summary || !next || next.waitingOnNobody || !ai || ai.meta.source === 'unavailable' || ai.meta.stale)
         return []
-      const step = next.alternativeStep ?? next.defaultStep
+      // A step What Works kept leads here as it does on the case, even when Mortar AI suggests another.
+      const step = next.defaultStep.learned ? next.defaultStep : (next.alternativeStep ?? next.defaultStep)
       if (
         hidden.has(booking.id) ||
         snapshot.tasks.some((task) => task.status === 'open' && matchesSuggestedTask(task, booking, step))
@@ -213,6 +217,7 @@ export function OverviewSuggested({
       ) : suggestion ? (
         <SuggestionCard
           suggestion={`${documentStepLabel(suggestion.step.label, suggestion.step.document)} for ${suggestion.booking.unit}, ${suggestion.booking.buyer.name}.`}
+          reason={suggestion.step.learned && <LearnedByMortar />}
           actions={
             <>
               <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={confirmSuggestion}>

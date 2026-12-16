@@ -28,6 +28,7 @@ import type { NextActionSuggestion } from '@mortar/core'
 import { BALL_HOLDER_ICONS, BALL_HOLDER_LABELS } from '@/components/case/ball'
 import { OwnerBadge } from '@/components/case/OwnerBadge'
 import { formatDaysLong } from '@/components/case/format'
+import { LearnedByMortar } from '@/components/case/LearnedByMortar'
 import { nextStepFor, stepToTask } from '@/components/case/nextStep'
 import { NEXT_ACTION_ICONS, NEXT_ACTION_LABELS, documentStepLabel } from '@/components/chase/chase'
 import { Button } from '@/components/ui/button'
@@ -317,6 +318,7 @@ export function WaitingOnPanel({
             <MoveIcon aria-hidden="true" className="size-4 shrink-0 text-v2-text-muted" />
             {documentStepLabel(next.defaultStep.label, next.defaultStep.document)}
           </span>
+          {next.defaultStep.learned && <LearnedByMortar />}
           <OwnerBadge role={ownerRole} name={owner} className="self-start" />
         </div>
         {alternative && addAlternative ? (
