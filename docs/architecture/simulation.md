@@ -79,3 +79,7 @@ Rules governing summary derivation:
   - `"<Bank> Has Not Decided After N Working Days"` while no loan is approved and `pendingWorkDays >= 9` (`undecidedStallWorkDays`).
   - Legal wait when `stage === 'lo_issued'`: `"SPA Appointment Missed N Day(s) Ago"` once working days since the appointment date reach `SPA_MISSED_AFTER_WORK_DAYS` (1 working day in `packages/core/src/sim/constants.ts`), `"SPA Set N Days Ago, Still Unsigned"` after 14 days (`spaSigningStallDays`) if the appointment note names no valid date on or after `bookingDate`, or `"SPA Not Scheduled N Days After LO"` after 10 days (`spaSchedulingStallDays`) when no appointment is recorded.
   - `"Disputed Evidence Awaits Review"` when `disputedCount > 0`.
+
+## Demo papers
+
+`demoPaperEvents` (`packages/core/src/sim/demoPapers.ts`) adds confirmed `documents_received` events to the demo seed in `server/db/reset.ts` only, so Usual Papers shows a real mix: most of the six papers on file, one or two missing on some bookings, and on some a bank still deciding that asks again for a paper already on file (`to_send`). It is deterministic (a hash of the booking id, no draw from the simulation's random stream), adds no event after `REFERENCE_DATE`, and leaves story bookings and every booking a saved Jev answer covers untouched, so `server/fixtures/jev-cache.json` keeps its input hashes.

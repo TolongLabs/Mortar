@@ -9,6 +9,7 @@ import {
   DEFAULT_PROJECT_SETTINGS,
   DEFAULT_SEED,
   PLAYBOOKS,
+  demoPaperEvents,
   REFERENCE_DATE,
   STORIES,
   seededLoanReadiness,
@@ -65,7 +66,11 @@ export async function addDemoData(sql: SQL): Promise<SimulationMeta> {
   const bookings = [...dataset.bookings, ...storyBookings()]
   const applications = [...dataset.applications, ...STORIES.flatMap((s) => s.applications)]
   const messages = STORIES.flatMap((s) => s.messages)
-  const events = [...dataset.events, ...STORIES.flatMap((s) => s.events)]
+  const generatedEvents = [...dataset.events, ...STORIES.flatMap((s) => s.events)]
+  const events = [
+    ...generatedEvents,
+    ...demoPaperEvents({ bookings, applications, events: generatedEvents }, REFERENCE_DATE)
+  ]
 
   const cacheEntries = await readJevCacheEntries()
   const extractionByMessage = new Map(
