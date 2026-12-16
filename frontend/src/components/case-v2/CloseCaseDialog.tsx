@@ -22,6 +22,7 @@ import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { notify } from '@/components/ui/toastConfig'
 import { ApiError, postEvent } from '@/lib/api'
+import { returnFocus } from './returnFocus'
 
 type Reason = 'withdrew' | 'rejected' | 'lapsed' | 'mistake' | 'other'
 
@@ -46,6 +47,7 @@ const FIELD =
 export function CloseCaseDialog({
   open,
   onOpenChange,
+  returnFocusTo,
   booking,
   summary,
   referenceDate,
@@ -54,6 +56,8 @@ export function CloseCaseDialog({
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** Takes focus when the dialog closes, since the menu item that opened it is gone. */
+  returnFocusTo?: () => HTMLElement | null
   booking: Booking
   summary: CaseSummary
   referenceDate: string
@@ -118,7 +122,7 @@ export function CloseCaseDialog({
         onOpenChange(next)
       }}
     >
-      <DialogContent>
+      <DialogContent onCloseAutoFocus={returnFocus(returnFocusTo)}>
         <DialogHeader>
           <DialogTitle>Close Case · {booking.id}</DialogTitle>
           <DialogDescription>Say why the client stopped. This is saved on the case.</DialogDescription>
