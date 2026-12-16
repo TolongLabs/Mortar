@@ -39,7 +39,10 @@ export function ResultCard({
       tabIndex={-1}
       aria-label="Result"
       aria-live="polite"
-      className={cn(CARD, 'flex min-h-[244px] flex-col justify-center p-6 outline-none')}
+      className={cn(
+        CARD,
+        'flex min-h-[244px] flex-col justify-center p-6 outline-none focus-visible:ring-2 focus-visible:ring-v2-focus'
+      )}
     >
       {ticked !== null ? (
         <RunSteps ticked={ticked} />
@@ -173,7 +176,11 @@ function NowFirstOn() {
   }
   const named = all ? bookings : bookings.slice(0, NAMED)
   return (
-    <p ref={list} tabIndex={-1} className="text-[13px] leading-[18px] text-v2-text outline-none">
+    <p
+      ref={list}
+      tabIndex={-1}
+      className="rounded-v2-xs text-[13px] leading-[18px] text-v2-text outline-none focus-visible:ring-2 focus-visible:ring-v2-focus"
+    >
       Now first on {bookings.length} open {bookings.length === 1 ? 'booking' : 'bookings'}:{' '}
       {named.map((booking, i) => (
         <span key={booking.id}>

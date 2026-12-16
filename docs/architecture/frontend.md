@@ -63,12 +63,12 @@ No route renders `LandingPage`: `/` redirects to `/sign-in` while it waits for a
 
 Each page lists the personas that may open it and, in `sidebar`, its slot in each persona's sidebar. A persona that may open a page without a slot reaches it from the page's `group`: `account` (More in `ProfileMenu`) or `add` (`AddMenu`). `pagesForPersona(persona, group)` returns one group, sidebar pages in slot order, and `navGroupFor` says where a persona reaches a page.
 
-| Persona     | Sidebar                                         | Profile menu, More                          |
-| ----------- | ----------------------------------------------- | ------------------------------------------- |
-| Sales Admin | Overview, Bookings, Sales Chart                 | Forecast, What Works, Settings              |
-| Loan Admin  | Overview, Bookings, Sales Chart                 | Forecast, What Works, Settings              |
-| Legal Admin | Overview, Legal, Bookings                       | Forecast, What Works, Sales Chart, Settings |
-| Manager     | Overview, Team, Forecast, Sales Chart, Bookings | Legal, What Works, Settings                 |
+| Persona     | Sidebar                                                                                           | Profile menu, More |
+| ----------- | ------------------------------------------------------------------------------------------------- | ------------------ |
+| Sales Admin | Overview, Bookings, Sales Chart, Upload Document, Add Bookings, Forecast, What Works              | Settings           |
+| Loan Admin  | Overview, Bookings, Sales Chart, Upload Document, Forecast, What Works                            | Settings           |
+| Legal Admin | Overview, Legal, Bookings, Sales Chart, Upload Document, Forecast, What Works                     | Settings           |
+| Manager     | Overview, Sales Chart, Bookings, Legal, Upload Document, Add Bookings, Team, Forecast, What Works | Settings           |
 
 `AddMenu` (`frontend/src/components/layout/AddMenu.tsx`) offers Paste A Message and Upload Document to everyone, and New Booking (`/import?tab=type`) and Import A Sheet (`/import`) to the personas that may open `/import`. With a `bookingId` (the sidebar passes the case the route is on), Paste A Message opens `/bookings/:id?add=message`, which `BookingDetailPage` turns into its message panel; without one, `FindBooking` first asks which booking. Upload Document opens `/documents/upload`, which matches the file to its booking.
 

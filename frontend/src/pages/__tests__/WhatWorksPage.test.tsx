@@ -1,10 +1,11 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { runWhatWorks, type CaseSummary, type Snapshot, type WhatWorksResult } from '@mortar/core'
+import { runWhatWorks, type CaseSummary, type SignedCount, type Snapshot, type WhatWorksResult } from '@mortar/core'
 import { ThemeProvider } from '@/hooks/useTheme'
 import { PersonaProvider } from '@/lib/persona'
-import { undoWhatWorks } from '@/lib/whatWorks'
+import { resultSentence } from '@/components/what-works/wording'
+import { keptStep, runSample, undoWhatWorks } from '@/lib/whatWorks'
 import { booking, snapshot, stalledCase } from './mockSnapshot'
 
 const motion = vi.hoisted(() => ({ reduced: false }))
@@ -126,7 +127,8 @@ describe('What Works', () => {
   it('says so when no open booking needs the kept step', () => {
     open()
     click(/Sample 2/)
-    expect(result().textContent).toContain('No open booking needs it right now.')
+    expect(result().textContent).not.toContain('Now first on')
+    expect(screen.queryAllByRole('link')).toEqual([])
   })
 
   it('goes back to the start on Undo, and keeps the keyboard on the card', () => {
@@ -152,33 +154,41 @@ describe('What Works', () => {
     for (const part of ['What Changed', 'Why', 'How It Was Checked', 'Also Tried', 'About This Sample']) {
       expect(screen.getByText(part).closest('[hidden]')).toBeNull()
     }
-    const panel = container.querySelector(`[id="${row.getAttribute('aria-controls')}"]`)!
     const expected = runWhatWorks(sample, run)
     const tested = expected.past.find((p) => p.step === expected.step)!
-    const counts = [tested.with, tested.without, expected.trial!.asked, expected.trial!.usual]
+    const { asked, usual, followed } = expected.trial!
     const { signs, compared, comparisonAdds } = expected.hidden
-    const hidden =
-      comparisonAdds > 0
-        ? [comparisonAdds * 100]
-        : [signs.keen, signs.unsure, compared.keen, compared.unsure].map((share) => share * 100)
-    const allowed = [
-      ...counts.flatMap(({ signed, total }) => [signed, total, (100 * signed) / total]),
-      expected.trial!.followed,
-      1_000,
+    const group = ({ signed, total }: SignedCount) => [signed, total, Math.round((100 * signed) / total)]
+    // Every figure in a part, in the order it reads, so one swapped or moved figure fails.
+    expect(figuresIn('Why')).toEqual([...group(tested.with), ...group(tested.without)])
+    expect(figuresIn('How It Was Checked')).toEqual([1_000, followed, ...group(asked), ...group(usual)])
+    expect(figuresIn('About This Sample')).toEqual([
       sample,
-      // "Call Within 2 Days" and "Chase Documents Within 3 Days" are names.
-      2,
-      3,
-      ...hidden
-    ].map(Math.round)
-    const figures = [...panel.textContent!.matchAll(/\d[\d,]*/g)].map(([n]) => Number(n.replace(/,/g, '')))
-    for (const { signed, total } of counts) {
-      expect(panel.textContent).toContain(
-        `${signed.toLocaleString('en-MY')} of ${total.toLocaleString('en-MY')} signed`
-      )
-    }
-    expect(figures.filter((n) => !allowed.includes(n))).toEqual([])
-    expect(panel.textContent).toContain('Simulated. Not a result from real buyers.')
+      ...(comparisonAdds > 0
+        ? [comparisonAdds * 100]
+        : [signs.keen, signs.unsure, compared.keen, compared.unsure].map((share) => share * 100))
+    ])
+    expect(container.textContent).toContain('Simulated. Not a result from real buyers.')
+  })
+
+  it('compares shares, not counts, when the smaller group signs more often', () => {
+    const { trial } = runWhatWorks(2, 191)
+    expect(trial!.finding).toBe('better')
+    expect(trial!.asked.signed).toBeLessThan(trial!.usual.signed)
+    expect(resultSentence(runWhatWorks(2, 191))).toMatch(/larger share/)
+    expect(resultSentence(runWhatWorks(1, 527))).toMatch(/smaller share/)
+  })
+
+  it('shows Nothing Stood Out with no pill, bars or Undo, and clears an earlier kept step', () => {
+    runSample(2, 1)
+    runSample(1, 718)
+    open()
+    expect(keptStep()).toBeNull()
+    expect(result().textContent).toContain('Nothing Stood Out')
+    expect(result().querySelector('dl')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+    click(/How Mortar Learned This/)
+    expect(figuresIn('Why')).toEqual([])
   })
 
   it('never shows a method term', () => {
@@ -191,6 +201,10 @@ describe('What Works', () => {
   })
 })
 
+const figuresIn = (part: string) =>
+  [...screen.getByText(part).nextElementSibling!.textContent!.matchAll(/\d[\d,]*/g)].map(([n]) =>
+    Number(n.replace(/,/g, ''))
+  )
 const shown = () => [...result().querySelectorAll('dd')].map((dd) => dd.textContent!.match(/\d+ of \d+ signed/)?.[0])
 const groupCounts = ({ trial }: WhatWorksResult) =>
   [trial!.asked, trial!.usual].map(({ signed, total }) => `${signed} of ${total} signed`)

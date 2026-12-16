@@ -56,7 +56,7 @@ export function HowMortarLearned({ result }: { result: WhatWorksResult }) {
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="grid gap-x-6 gap-y-1 py-4 sm:grid-cols-[180px_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 gap-x-6 gap-y-1 py-4 sm:grid-cols-[180px_minmax(0,1fr)]">
       <dt className="text-[13px] font-medium leading-[22px] text-v2-text">{title}</dt>
       <dd className="v2-body max-w-[68ch] space-y-1 text-v2-text-secondary">{children}</dd>
     </div>
@@ -71,7 +71,13 @@ function whatChanged({ outcome, step }: WhatWorksResult): string {
 
 function Why({ result: { step, past } }: { result: WhatWorksResult }) {
   const row = past.find((p) => p.step === step)
-  if (!row) return <p>Mortar studied four steps in past bookings. None was followed by clearly more signings.</p>
+  if (!row)
+    return (
+      <p>
+        Mortar studied four steps in past bookings, comparing keen buyers with keen ones and unsure with unsure. None
+        held up.
+      </p>
+    )
   return (
     <>
       <p>
@@ -84,7 +90,7 @@ function Why({ result: { step, past } }: { result: WhatWorksResult }) {
 }
 
 function HowChecked({ result: { step, trial } }: { result: WhatWorksResult }) {
-  if (!step || !trial) return <p>No step looked good enough to test.</p>
+  if (!step || !trial) return <p>With no step to test, Mortar tried nothing on new bookings.</p>
   return (
     <>
       <p>
@@ -97,7 +103,7 @@ function HowChecked({ result: { step, trial } }: { result: WhatWorksResult }) {
         {signedOf(trial.usual)} ({signedShare(trial.usual)}).
       </p>
       <p>
-        Mortar keeps a step only when the first group signs clearly more.
+        Mortar keeps a step only when the first group signs clearly more often.
         {trial.finding === 'no_clear_difference' && ' A gap this small can be luck.'}
       </p>
     </>

@@ -15,9 +15,9 @@ export const signedOf = ({ signed, total }: SignedCount) => `${count(signed)} of
 
 /** The one sentence under a result. */
 export function resultSentence({ outcome, trial }: WhatWorksResult): string {
-  if (outcome === 'nothing_stood_out') return 'No step looked better in past bookings, so nothing changes.'
-  if (outcome === 'kept') return 'It looked good in past bookings. In a fair test, more buyers signed.'
+  if (outcome === 'nothing_stood_out') return 'No step held up in past bookings, so nothing changes.'
+  if (outcome === 'kept') return 'It looked good in past bookings. In a fair test, a larger share of buyers signed.'
   return trial?.finding === 'worse'
-    ? 'It looked good in past bookings. In a fair test, fewer buyers signed.'
+    ? 'It looked good in past bookings. In a fair test, a smaller share of buyers signed.'
     : 'It looked good in past bookings. In a fair test it made no clear difference.'
 }
