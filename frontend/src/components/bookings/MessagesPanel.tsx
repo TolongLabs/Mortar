@@ -275,7 +275,13 @@ export function ProposalBlock({
   )
 }
 
-export function useMessageReview(messageId: string, reviewer: string, onChanged: () => Promise<void>) {
+export function useMessageReview(
+  messageId: string,
+  reviewer: string,
+  onChanged: () => Promise<void>,
+  /** Runs once a confirmed reading shows on the page. */
+  onConfirmed?: () => void
+) {
   // Which action is running, not just whether one is: Confirm/Dispute/Dismiss
   // share this busy state with Ask Jev so only one can run on a message at
   // once, but the Ask Jev label must say so only when it is the one running.
@@ -286,13 +292,15 @@ export function useMessageReview(messageId: string, reviewer: string, onChanged:
     action: 'jev' | 'review',
     work: () => Promise<unknown>,
     toast: string,
-    refreshOnFailure = false
+    refreshOnFailure = false,
+    onDone?: () => void
   ) => {
     setPendingAction(action)
     try {
       await work()
       notify.success(toast)
       await onChanged()
+      onDone?.()
     } catch (e) {
       // The server's own words for a refusal it wants read (4xx); a plain sentence
       // for anything else, never a raw status or technical wording (DESIGN.md).
@@ -314,7 +322,8 @@ export function useMessageReview(messageId: string, reviewer: string, onChanged:
         'review',
         () => reviewEvent(eventId, { decision, reviewer, appointmentOn }),
         DECISION_TOASTS[decision],
-        true
+        true,
+        decision === 'confirm' ? onConfirmed : undefined
       )
   }
 }

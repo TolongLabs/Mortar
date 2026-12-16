@@ -24,13 +24,16 @@ export interface ComparedProject {
 
 const perSqft = (priceRm: number, sqft: number | null) => (sqft === null ? null : Math.round(priceRm / sqft))
 
-/** The booking does not record a size, so it takes that of the unit type closest in list price; a tie goes to the larger. */
+/**
+ * The booking does not record a size, so it takes that of the unit type closest
+ * in list price; a tie goes to the larger. `null` when one of those has no size.
+ */
 function likelySize(priceRm: number, settings: ProjectSettings | null): number | null {
-  const gap = (model: { priceRm: number }) => Math.abs(model.priceRm - priceRm)
-  const [closest] = [...(settings?.models ?? [])].sort(
-    (a, b) => gap(a) - gap(b) || (b.builtUpSqft ?? 0) - (a.builtUpSqft ?? 0)
-  )
-  return closest?.builtUpSqft ?? null
+  if (!settings) return null
+  const gaps = settings.models.map((model) => Math.abs(model.priceRm - priceRm))
+  const closest = settings.models.filter((_, index) => gaps[index] === Math.min(...gaps))
+  const sizes = closest.flatMap((model) => model.builtUpSqft ?? [])
+  return sizes.length === closest.length ? Math.max(...sizes) : null
 }
 
 const months = (readyOn: string) => {
@@ -40,10 +43,12 @@ const months = (readyOn: string) => {
 
 const PHRASES = {
   en: {
-    price: (gap: number, unit: string) =>
-      gap === 0 ? `is the same price${unit}` : `is ${rm(Math.abs(gap))} ${gap < 0 ? 'less' : 'more'}${unit}`,
-    perSqft: ' per sq ft',
-    total: ' in total',
+    perSqft: (gap: number) =>
+      gap === 0
+        ? 'is about the same price per sq ft'
+        : `is about ${rm(Math.abs(gap))} ${gap < 0 ? 'less' : 'more'} per sq ft`,
+    total: (gap: number) =>
+      gap === 0 ? 'is the same total price' : `is ${rm(Math.abs(gap))} ${gap < 0 ? 'less' : 'more'} in total`,
     furniture: (included: boolean) => (included ? 'includes furniture' : 'does not include furniture'),
     ready: (gap: number) => {
       const count = Math.abs(gap)
@@ -53,10 +58,14 @@ const PHRASES = {
     and: 'and'
   },
   ms: {
-    price: (gap: number, unit: string) =>
-      gap === 0 ? `sama harga${unit}` : `lebih ${gap < 0 ? 'murah' : 'mahal'} ${rm(Math.abs(gap))}${unit}`,
-    perSqft: ' setiap kaki persegi',
-    total: ' secara keseluruhan',
+    perSqft: (gap: number) =>
+      gap === 0
+        ? 'mempunyai harga setiap kaki persegi yang hampir sama'
+        : `lebih ${gap < 0 ? 'murah' : 'mahal'} kira-kira ${rm(Math.abs(gap))} setiap kaki persegi`,
+    total: (gap: number) =>
+      gap === 0
+        ? 'mempunyai jumlah harga yang sama'
+        : `lebih ${gap < 0 ? 'murah' : 'mahal'} ${rm(Math.abs(gap))} secara keseluruhan`,
     furniture: (included: boolean) => (included ? 'termasuk perabot' : 'tidak termasuk perabot'),
     ready: (gap: number) =>
       gap === 0 ? 'siap pada masa yang sama' : `siap ${Math.abs(gap)} bulan lebih ${gap > 0 ? 'lewat' : 'awal'}`,
@@ -66,15 +75,16 @@ const PHRASES = {
 
 /**
  * One sentence on how `other` differs from the booking's own project, whichever
- * is better. The total price is added when it points the other way from the
- * price per sq ft, so neither figure hides that the other project costs less.
+ * is better. The price per sq ft says "about", because the booking's size is a
+ * likely one. The total is added when it does not point the same way, so
+ * neither figure hides that the other project costs less.
  */
 export function compareWith(own: ComparedProject, other: ComparedProject, language: FollowUpLanguage): string {
   const say = PHRASES[language]
   const total = other.priceRm - own.priceRm
   const each = own.perSqftRm === null || other.perSqftRm === null ? null : other.perSqftRm - own.perSqftRm
-  const parts = [each === null ? say.price(total, '') : say.price(each, say.perSqft)]
-  if (each !== null && total !== 0 && Math.sign(total) !== Math.sign(each)) parts.push(say.price(total, say.total))
+  const parts = each === null ? [] : [say.perSqft(each)]
+  if (each === null || Math.sign(total) !== Math.sign(each)) parts.push(say.total(total))
   if (own.furnished !== other.furnished) parts.push(say.furniture(other.furnished))
   parts.push(say.ready(months(other.readyOn) - months(own.readyOn)))
   const last = parts.pop()!

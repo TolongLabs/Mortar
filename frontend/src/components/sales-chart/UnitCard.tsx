@@ -1,8 +1,9 @@
-import type { UnitState } from '@mortar/core'
+import { offersComparison, type UnitState } from '@mortar/core'
 import { Sparkles, X } from 'lucide-react'
 import { askMortarAI } from '@/components/brain/askBus'
 import type { BookingRow } from '@/components/bookings/BookingsTable'
 import { PersonInitials, StaffAvatar } from '@/components/case-v2/AssignedTeam'
+import { CompareNearbyDialog } from '@/components/case-v2/CompareNearbyDialog'
 import { OWNER_ROLE_LABELS } from '@/components/case/OwnerBadge'
 import { STAGE_LABELS } from '@/components/case/StagePill'
 import { nextStepFor } from '@/components/case/nextStep'
@@ -182,6 +183,7 @@ export function UnitCard({
           <Button type="button" variant="secondary" size="sm" onClick={onOpenCase}>
             Open Case
           </Button>
+          {row && offersComparison(row.summary) && <CompareNearbyDialog booking={row.booking} />}
           <Button
             type="button"
             variant="ghost"
