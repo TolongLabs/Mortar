@@ -30,7 +30,7 @@ describe.skipIf(!TEST_DATABASE_URL)('papers in any order', () => {
   })
   beforeEach(async () => {
     await reset(env)
-    env.clock.now = new Date('2026-12-08T04:00:00Z')
+    env.clock.now = new Date('2026-09-18T04:00:00Z')
     env.ai.answer = { docType: null }
   })
 

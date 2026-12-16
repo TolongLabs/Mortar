@@ -36,7 +36,7 @@ describe.skipIf(!TEST_DATABASE_URL)('approvals and kept papers', () => {
   })
   beforeEach(async () => {
     await reset(env)
-    env.clock.now = new Date('2026-12-08T04:00:00Z')
+    env.clock.now = new Date('2026-09-18T04:00:00Z')
     env.aiCalls.length = 0
     env.ai.answer = { docType: null }
     env.ai.status = 200
