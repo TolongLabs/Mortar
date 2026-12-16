@@ -22,6 +22,7 @@ import {
 setDefaultTimeout(60_000)
 
 const APPROVAL = 'A person confirms every loan approval.'
+const SIGNING = 'A person confirms every SPA signing.'
 const KEPT = 'This paper was kept from earlier, so a person must check it.'
 const AI_HELP = 'Mortar needed AI help to read this file, so a person must check it.'
 
@@ -51,6 +52,14 @@ describe.skipIf(!TEST_DATABASE_URL)('approvals and kept papers', () => {
     summarizeCases(await env.db.caseData(), REFERENCE_DATE)
       .find((s) => s.bookingId === idOf(n))!
       .applications.find((a) => a.bank === bank)?.status
+
+  /** Uploads the signed SPA for buyer n and confirms it, as staff do. */
+  const signSpa = async (n: number) => {
+    const up = await drop(textFor('signed_spa', n), 'spa.docx')
+    expect(up.result.outcome).toBe('proposal')
+    const res = await post(`/api/events/${up.result.eventId}/review`, { decision: 'confirm', reviewer: 'Robert Khoo' })
+    expect(res.status).toBe(200)
+  }
 
   test('AC2: an on-time approval letter is a proposal and the bank does not change until Confirm', async () => {
     await seedBooking(env, { n: 1, banks: ['Apex Bank'] })
@@ -95,7 +104,7 @@ describe.skipIf(!TEST_DATABASE_URL)('approvals and kept papers', () => {
   test('AC3: a kept paper that is not a loan approval also waits for a person', async () => {
     await seedBooking(env, { n: 5, banks: ['Apex Bank'] })
     expect((await drop(textFor('loan_agreement_signed', 5), 'loan.docx')).result.outcome).toBe('waiting')
-    expect((await drop(textFor('signed_spa', 5), 'spa.docx')).result.outcome).toBe('auto')
+    await signSpa(5)
     const events = await env.db.eventsForBooking(idOf(5))
     const kept = events.filter((e) => e.kind === 'loan_agreement_signed')
     expect(kept.map((e) => e.status)).toEqual(['provisional'])
@@ -103,13 +112,30 @@ describe.skipIf(!TEST_DATABASE_URL)('approvals and kept papers', () => {
 
   test('control: a fresh loan agreement after the SPA is still automatic (kept is only for kept papers)', async () => {
     await seedBooking(env, { n: 6, banks: ['Apex Bank'] })
-    expect((await drop(textFor('signed_spa', 6), 'spa.docx')).result.outcome).toBe('auto')
+    await signSpa(6)
     expect((await drop(textFor('loan_agreement_signed', 6), 'loan.docx')).result.outcome).toBe('auto')
   })
 
-  test('must not change: how a signed SPA is decided', async () => {
+  test('a clean signed SPA waits for a person, and signs the booking only on Confirm', async () => {
     await seedBooking(env, { n: 7 })
-    expect((await drop(textFor('signed_spa', 7), 'spa.docx')).result.outcome).toBe('auto')
+    const up = await drop(textFor('signed_spa', 7), 'spa.docx')
+    expect(up.result.outcome).toBe('proposal')
+    expect(up.result.reasons).toEqual([SIGNING])
+    const signed = async () => (await env.db.eventsForBooking(idOf(7))).filter((e) => e.kind === 'spa_signed')
+    expect((await signed()).map((e) => e.status)).toEqual(['provisional'])
+    await post(`/api/events/${up.result.eventId}/review`, { decision: 'confirm', reviewer: 'Robert Khoo' })
+    expect((await signed()).map((e) => e.status)).toEqual(['confirmed'])
+  })
+
+  test('an SPA that says it is not signed is never read as signed, even when the AI says it is', async () => {
+    await seedBooking(env, { n: 12 })
+    env.ai.answer = { docType: 'signed_spa', confidence: 'high' }
+    const lines = textFor('signed_spa', 12).map((l) =>
+      l.startsWith('Signed by') ? 'This agreement has not been signed by the Purchaser.' : l
+    )
+    expect((await drop(lines, 'unsigned.docx')).result.outcome).toBe('no_match')
+    expect(env.aiCalls).toHaveLength(1)
+    expect((await env.db.eventsForBooking(idOf(12))).filter((e) => e.kind === 'spa_signed')).toHaveLength(0)
   })
 
   test('AC4: a proposal that never used AI stays a proposal on recheck, even when the cause has gone', async () => {
@@ -182,7 +208,7 @@ describe.skipIf(!TEST_DATABASE_URL)('approvals and kept papers', () => {
     const waiting = await drop(textFor('loan_agreement_signed', 11), 'loan.docx')
     expect(waiting.result.outcome).toBe('waiting')
     const docId = (await env.db.waitingDocuments(idOf(11)))[0]!.id
-    await drop(textFor('signed_spa', 11), 'spa.docx')
+    await signSpa(11)
     const kept = (await env.db.eventsForBooking(idOf(11))).find(
       (e) => e.kind === 'loan_agreement_signed' && e.status === 'provisional'
     )!

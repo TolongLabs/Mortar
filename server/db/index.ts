@@ -470,6 +470,7 @@ const SNAPSHOT_READS: ReadonlySet<keyof Database> = new Set<keyof Database>([
   'setDocumentRead',
   'dismissDocument',
   'setDocumentWaiting',
+  'waitingDocuments',
   'purgeUnlinkedDocuments',
   'jevGet'
 ])

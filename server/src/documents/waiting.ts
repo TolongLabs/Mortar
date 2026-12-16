@@ -1,4 +1,4 @@
-import { DEMO_PROFILES } from '@mortar/core'
+import { DEMO_PROFILES, WAITS_FOR_SPA } from '@mortar/core'
 import type { Database } from '../../db/index'
 import type { Pipeline } from './routes'
 
@@ -10,7 +10,12 @@ import type { Pipeline } from './routes'
  */
 export async function readWaitingPapers(db: Database, pipeline: Pipeline, bookingId: string, now: Date): Promise<void> {
   try {
+    const signed = (await db.eventsForBooking(bookingId)).some(
+      (e) => e.kind === 'spa_signed' && e.status === 'confirmed'
+    )
     for (const doc of await db.waitingDocuments(bookingId)) {
+      // A paper kept for the SPA is read again only once a person has confirmed the signing.
+      if (doc.waitingFor === WAITS_FOR_SPA && !signed) continue
       const profile = DEMO_PROFILES.find((p) => p.id === doc.uploadedById)
       const bytes = profile && (await db.getDocumentBytes(doc.id))
       if (profile && bytes) await pipeline({ doc, bytes, mime: doc.mime, profile, now, kept: true })

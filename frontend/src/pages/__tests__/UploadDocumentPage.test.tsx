@@ -105,7 +105,9 @@ describe('the page', () => {
       expect(within(row!).getByText(record)).toBeTruthy()
     }
     expect(
-      screen.getByText('Clear matches update the booking. Anything Mortar is unsure of waits for your check.')
+      screen.getByText(
+        'Clear matches update the booking. Loan approvals, signed SPAs and unclear papers wait for your check.'
+      )
     ).toBeTruthy()
   })
 
