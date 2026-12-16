@@ -85,7 +85,7 @@ export interface DocumentStore {
   linkedDocumentsBySha(sha256: string): Promise<StoredDocument[]>
   documentsForBooking(bookingId: string): Promise<StoredDocument[]>
   setDocumentRead(id: string, method: string, docType: string | null): Promise<void>
-  /** Keeps an unlinked paper for `bookingId` until `waitingFor` is recorded; it is not purged meanwhile. */
+  /** Keeps an unlinked paper for `bookingId` until `waitingFor` is recorded or its limit passes (`isPastKeeping`). */
   setDocumentWaiting(id: string, bookingId: string, waitingFor: string): Promise<void>
   /** Unlinked papers kept for this booking, oldest first. */
   waitingDocuments(bookingId: string): Promise<StoredDocument[]>

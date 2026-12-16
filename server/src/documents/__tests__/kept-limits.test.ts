@@ -47,7 +47,7 @@ describe.skipIf(!TEST_DATABASE_URL)('kept papers have an end date (#584)', () =>
     env.call(P.manager, path, { method: 'POST', body: JSON.stringify(body) })
   const purge = (ms: number) => env.db.purgeUnlinkedDocuments(after(ms).toISOString())
   const held = async (id: string) => (await env.db.getDocumentBytes(id)) !== null
-  const close = (n: number, kind: 'cancelled' | 'lapsed') =>
+  const close = (n: number, kind: 'cancelled' | 'lapsed', status: 'confirmed' | 'provisional' = 'confirmed') =>
     env.db.insertEvent({
       id: `B4TEST-EV-${n}-close`,
       bookingId: idOf(n),
@@ -58,7 +58,7 @@ describe.skipIf(!TEST_DATABASE_URL)('kept papers have an end date (#584)', () =>
       recordedAt: '2026-09-18T10:00:00+08:00',
       reportedBy: 'Nurul Aina',
       verifiedBy: 'Nurul Aina',
-      status: 'confirmed',
+      status,
       source: 'staff',
       messageId: null,
       document: null,
@@ -85,6 +85,15 @@ describe.skipIf(!TEST_DATABASE_URL)('kept papers have an end date (#584)', () =>
     expect(await held(document.id)).toBe(true)
     await purge(10 * DAY + 74 * HOUR)
     expect(await held(document.id)).toBe(false)
+  })
+
+  test('a cancellation nobody has confirmed starts no clock', async () => {
+    await seedBooking(env, { n: 7 })
+    const { document } = await drop(textFor('letter_of_offer', 7), 'offer.docx')
+    await close(7, 'cancelled', 'provisional')
+    await purge(HOUR)
+    await purge(80 * HOUR)
+    expect(await held(document.id)).toBe(true)
   })
 
   test('a paper past its limit is not read again, even before the clean-up runs', async () => {
