@@ -20,17 +20,19 @@ export function WhatWorksPage() {
   const numeral = usePageNumeral('/what-works')
   const result = useWhatWorks()
   const reduce = useReducedMotion()
-  const [ticked, setTicked] = useState<number | null>(null)
+  // An object, so a second click on a sample restarts the timer even when no step has ticked yet.
+  const [progress, setProgress] = useState<{ ticked: number } | null>(null)
 
   useEffect(() => {
-    if (ticked === null) return
-    const timer = setTimeout(() => setTicked(ticked < RUN_STEPS.length ? ticked + 1 : null), STEP_MS)
+    if (!progress) return
+    const { ticked } = progress
+    const timer = setTimeout(() => setProgress(ticked < RUN_STEPS.length ? { ticked: ticked + 1 } : null), STEP_MS)
     return () => clearTimeout(timer)
-  }, [ticked])
+  }, [progress])
 
   const run = (sample: WhatWorksSample, number: number) => {
     runSample(sample, number)
-    setTicked(reduce ? null : 0)
+    setProgress(reduce ? null : { ticked: 0 })
   }
 
   return (
@@ -45,11 +47,11 @@ export function WhatWorksPage() {
         <SampleChoices chosen={result?.sample ?? null} onRun={(sample) => run(sample, 1)} />
         <ResultCard
           result={result}
-          ticked={ticked}
+          ticked={progress?.ticked ?? null}
           onRunAgain={() => result && run(result.sample, result.run + 1)}
           onUndo={undoWhatWorks}
         />
-        {result && ticked === null && <HowMortarLearned key={`${result.sample}-${result.run}`} result={result} />}
+        {result && !progress && <HowMortarLearned key={`${result.sample}-${result.run}`} result={result} />}
       </div>
     </div>
   )

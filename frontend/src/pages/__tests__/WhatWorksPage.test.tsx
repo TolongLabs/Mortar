@@ -87,6 +87,25 @@ describe('What Works', () => {
     expect(result().textContent).toContain('Dropped')
   })
 
+  it('starts the steps over when another sample is clicked', () => {
+    motion.reduced = false
+    vi.useFakeTimers()
+    open()
+    click(/Sample 1/)
+    act(() => vi.advanceTimersByTime(500))
+    click(/Sample 2/)
+    act(() => vi.advanceTimersByTime(500))
+    expect(within(result()).queryAllByText('Done')).toHaveLength(0)
+  })
+
+  it('says which step comes first after a drop, whatever was kept before', () => {
+    runSample(2, 1)
+    open()
+    click(/Sample 1/)
+    click(/How Mortar Learned This/)
+    expect(screen.getByText('What Changed').nextElementSibling!.textContent).toMatch(/Call The Buyer comes first/)
+  })
+
   it('drops the step in Sample 1 and keeps it in Sample 2, at once with reduced motion', () => {
     open()
     click(/Sample 1/)
@@ -145,7 +164,9 @@ describe('What Works', () => {
   it.each([
     [1, 1],
     [2, 1],
-    [2, 2]
+    [2, 2],
+    // Runs 1 and 2 happen to share how many staff followed.
+    [2, 3]
   ] as const)('explains sample %i, run %i in five parts, with only the figures of that run', (sample, run) => {
     const { container } = open()
     click(sample === 1 ? /Sample 1/ : /Sample 2/)

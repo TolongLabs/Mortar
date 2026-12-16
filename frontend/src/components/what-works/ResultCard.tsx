@@ -63,6 +63,7 @@ function RunSteps({ ticked }: { ticked: number }) {
       {RUN_STEPS.map((step, i) => (
         <li
           key={step}
+          aria-atomic="true"
           className={cn(
             'flex items-center gap-3 text-[15px] leading-[22px] transition-colors duration-[var(--motion-base)]',
             i <= ticked ? 'text-v2-text' : 'text-v2-text-muted'

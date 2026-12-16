@@ -65,8 +65,8 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
 
 function whatChanged({ outcome, step }: WhatWorksResult): string {
   return outcome === 'kept' && step
-    ? `When a buyer says another project is cheaper, the first step was Call The Buyer. It is now ${STEP_WORDING[step].name}.`
-    : 'Nothing. When a buyer says another project is cheaper, Call The Buyer still comes first.'
+    ? `When a buyer says another project is cheaper, ${STEP_WORDING[step].name} now comes first, in place of Call The Buyer.`
+    : 'When a buyer says another project is cheaper, Call The Buyer comes first.'
 }
 
 function Why({ result: { step, past } }: { result: WhatWorksResult }) {
