@@ -122,12 +122,13 @@ describe.skipIf(!TEST_DATABASE_URL)('kept papers have an end date (#584)', () =>
   test('a paper that expires while the one before it is being read is not read', async () => {
     await seedBooking(env, { n: 8 })
     await drop(textFor('letter_of_offer', 8), 'first.docx')
+    env.clock.now = after(1000)
     await drop([...textFor('letter_of_offer', 8), 'Second copy'], 'second.docx')
     env.clock.now = after(90 * DAY - 1000)
     const read: string[] = []
     const slow = (async ({ doc }: PipelineInput) => {
       read.push(doc.fileName)
-      env.clock.now = after(90 * DAY + 1000)
+      env.clock.now = after(90 * DAY + 2000)
     }) as unknown as Pipeline
     await readWaitingPapers(env.db, slow, idOf(8), () => env.clock.now)
     expect(read).toEqual(['first.docx'])
