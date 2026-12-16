@@ -113,11 +113,11 @@ describe.skipIf(!TEST_DATABASE_URL)('POST /api/documents linked re-upload (DB)',
 
   test('re-upload with live auto event keeps outcome auto', async () => {
     await seedBooking(env, { n: 1 })
-    const bytes = makeDocx(textFor('signed_spa', 1))
-    const first = await env.upload(P.nurul, 'spa-auto.docx', bytes, MIME.docx)
+    const bytes = makeDocx(textFor('payslip', 1))
+    const first = await env.upload(P.nurul, 'payslip-auto.docx', bytes, MIME.docx)
     expect(((await first.json()) as { result: { outcome: string } }).result.outcome).toBe('auto')
 
-    const again = await env.upload(P.nurul, 'spa-auto.docx', bytes, MIME.docx)
+    const again = await env.upload(P.nurul, 'payslip-auto.docx', bytes, MIME.docx)
     expect(again.status).toBe(201)
     const body = (await again.json()) as { result: { outcome: string; bookingId: string | null } }
     expect(body.result.outcome).toBe('auto')

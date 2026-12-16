@@ -13,6 +13,7 @@ import {
   canAccessBooking,
   decide,
   readDocument,
+  saysNotSigned,
   simNow
 } from '@mortar/core'
 import type {
@@ -129,7 +130,8 @@ export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
       ])
       const ai = await askDocumentAi({ text, known, assistant: deps.assistant })
       if (ai) {
-        reading = withAi(reading, ai)
+        const claimsSigned = ai.docType?.value === 'signed_spa' || ai.docType?.value === 'loan_agreement_signed'
+        reading = withAi(reading, claimsSigned && saysNotSigned(text) ? { ...ai, docType: null } : ai)
         usedAi = true
       }
     }
