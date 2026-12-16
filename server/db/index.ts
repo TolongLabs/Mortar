@@ -17,7 +17,8 @@ import {
   ballInCourt,
   DEFAULT_PROJECT_SETTINGS,
   normalizeProjectSettings,
-  reviewBeforeMoreBanks
+  reviewBeforeMoreBanks,
+  SPA_ON_RECORD
 } from '@mortar/core'
 import type {
   Booking,
@@ -376,6 +377,21 @@ export class EventSettledError extends Error {
   constructor(readonly event: CaseEvent) {
     super(`event ${event.id} is not a proposal waiting for review`)
   }
+}
+
+/** The booking already holds a confirmed signing. */
+export class SpaOnRecordError extends Error {
+  constructor() {
+    super(SPA_ON_RECORD)
+  }
+}
+
+/** Refuses a second confirmed signing; the caller's transaction keeps the booking's row lock. */
+async function oneSigning(tx: SQL, bookingId: string): Promise<void> {
+  await tx`select id from bookings where id = ${bookingId} for update`
+  const signed = await tx`select 1 from events
+    where booking_id = ${bookingId} and kind = 'spa_signed' and status = 'confirmed' limit 1`
+  if (signed.length > 0) throw new SpaOnRecordError()
 }
 
 /** The bank already holds an undecided application on the booking. */
@@ -963,7 +979,10 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
     },
 
     async insertEvent(event) {
-      await sql`insert into events ${sql(eventRow(event))}`
+      await sql.begin(async (tx) => {
+        if (event.kind === 'spa_signed' && event.status === 'confirmed') await oneSigning(tx, event.bookingId)
+        await tx`insert into events ${tx(eventRow(event))}`
+      })
     },
 
     async insertApplication(application, submitted) {
@@ -1004,6 +1023,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
           (current.source === 'jev' || current.source === 'document') &&
           (current.status === 'provisional' || current.status === 'disputed')
         if (!pending || current.status === status) throw new EventSettledError(current)
+        if (current.kind === 'spa_signed' && status === 'confirmed') await oneSigning(tx, current.bookingId)
         const updated =
           await tx`update events set status = ${status}, verified_by = ${reviewer}, note = ${note ?? current.note}
           where id = ${id} returning *`

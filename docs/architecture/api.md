@@ -158,7 +158,7 @@ The two request routes return `404` when sign-in is off or the request is expire
 
 Case-rule checks apply to staff events, applications, proposal confirmation and document decisions; `signedSpaProblem` is checked for staff events, manual document links and deterministic document decisions, rather than every write route:
 
-- `POST /api/events` and `POST /api/documents/:id/link` refuse `booked` and `loan_submitted` (`400`), require `applicationId` for `loan_approved`, `loan_rejected`, and `valuation_shortfall` (`400`), require a confirmed `spa_signed` before `loan_agreement_signed` or `disbursed` (`400`), and refuse updates on `cancelled`/`lapsed` bookings or second decisions on decided bank applications (`409`).
+- `POST /api/events` and `POST /api/documents/:id/link` refuse `booked` and `loan_submitted` (`400`), require `applicationId` for `loan_approved`, `loan_rejected`, and `valuation_shortfall` (`400`), require a confirmed `spa_signed` before `loan_agreement_signed` or `disbursed` (`400`), and refuse updates on `cancelled`/`lapsed` bookings second decisions on decided bank applications, or a second signed SPA (`409`). The signed SPA is checked again under the booking's row lock (`oneSigning` in `server/db/index.ts`), so a Confirm and a hand record at the same moment leave one signing.
 - `POST /api/events/:id/review` refuses confirming a proposal that violates the case rules or lacks a required `applicationId` (`409`), and refuses reviewing an already-settled proposal (`409`).
 
 Server, payload, and rate limits enforced in code:

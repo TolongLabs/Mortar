@@ -71,6 +71,7 @@ import type {
 import {
   BookingMovedOnError,
   EventSettledError,
+  SpaOnRecordError,
   ImportMovedOnError,
   OpenApplicationError,
   UnitHeldError,
@@ -1148,7 +1149,12 @@ export function createApp(options: AppOptions): App {
           note: passNoteText ?? (b.note as string | undefined) ?? null,
           ...(passNoteText ? { targetDesk: b.targetDesk as PassDesk } : {})
         }
-        await db.insertEvent(event)
+        try {
+          await db.insertEvent(event)
+        } catch (e) {
+          if (e instanceof SpaOnRecordError) return error(409, e.message)
+          throw e
+        }
         if (event.kind === 'spa_signed') await useWaitingPapers(booking.id)
         return json(event)
       }
@@ -1274,6 +1280,7 @@ export function createApp(options: AppOptions): App {
           return json(event)
         } catch (e) {
           if (e instanceof EventSettledError) return error(409, settledMessage(e.event))
+          if (e instanceof SpaOnRecordError) return error(409, e.message)
           throw e
         }
       }
