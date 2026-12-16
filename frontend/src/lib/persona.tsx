@@ -81,6 +81,7 @@ export const PERSONA_PAGES: readonly PersonaPage[] = [
     personas: EVERYONE,
     sidebar: { manager: 2 }
   },
+  { to: '/what-works', label: 'What Works', group: 'account', navGroup: 'plan', personas: EVERYONE },
   {
     to: '/legal',
     label: 'Legal',

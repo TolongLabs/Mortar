@@ -87,6 +87,12 @@ export const legalAdminSteps: TourStep[] = [
     caption: 'Choose Solicitor under Who Holds Each Booking to see bookings waiting on a solicitor.'
   },
   {
+    label: 'What Works',
+    route: '/what-works',
+    target: '[data-tour="what-works-samples"]',
+    caption: 'Choose Sample 1 or Sample 2 to see Mortar test a next step, then keep it or drop it.'
+  },
+  {
     label: 'Ask Mortar AI',
     route: '/chase',
     target: '[data-tour="ask-mortar"]',

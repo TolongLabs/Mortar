@@ -35,6 +35,7 @@ Routes (`frontend/src/App.tsx`):
 | `/documents/upload` | Every persona        | Upload Document intake                                           |
 | `/legal`            | Legal Admin, Manager | SPA execution queue                                              |
 | `/forecast`         | Every persona        | Projected signings and reports                                   |
+| `/what-works`       | Every persona        | Test a next step on simulated bookings, keep or drop it          |
 | `/import`           | Sales Admin, Manager | Add Bookings                                                     |
 | `/settings`         | Every persona        | Settings, project layout and demo data controls (saves: Manager) |
 

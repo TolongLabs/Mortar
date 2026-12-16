@@ -8,6 +8,7 @@ Contents:
 1.  [Routes and guards](#routes-and-guards)
 1.  [The snapshot provider](#the-snapshot-provider)
 1.  [Personas and sessions](#personas-and-sessions)
+1.  [The What Works store](#the-what-works-store)
 1.  [Theme tokens](#theme-tokens)
 1.  [The tour](#the-tour)
 1.  [The 3D building view](#the-3d-building-view)
@@ -62,18 +63,22 @@ No route renders `LandingPage`: `/` redirects to `/sign-in` while it waits for a
 
 Each page lists the personas that may open it and, in `sidebar`, its slot in each persona's sidebar. A persona that may open a page without a slot reaches it from the page's `group`: `account` (More in `ProfileMenu`) or `add` (`AddMenu`). `pagesForPersona(persona, group)` returns one group, sidebar pages in slot order, and `navGroupFor` says where a persona reaches a page.
 
-| Persona     | Sidebar                                         | Profile menu, More              |
-| ----------- | ----------------------------------------------- | ------------------------------- |
-| Sales Admin | Overview, Bookings, Sales Chart                 | Forecast, Settings              |
-| Loan Admin  | Overview, Bookings, Sales Chart                 | Forecast, Settings              |
-| Legal Admin | Overview, Legal, Bookings                       | Forecast, Sales Chart, Settings |
-| Manager     | Overview, Team, Forecast, Sales Chart, Bookings | Legal, Settings                 |
+| Persona     | Sidebar                                         | Profile menu, More                          |
+| ----------- | ----------------------------------------------- | ------------------------------------------- |
+| Sales Admin | Overview, Bookings, Sales Chart                 | Forecast, What Works, Settings              |
+| Loan Admin  | Overview, Bookings, Sales Chart                 | Forecast, What Works, Settings              |
+| Legal Admin | Overview, Legal, Bookings                       | Forecast, What Works, Sales Chart, Settings |
+| Manager     | Overview, Team, Forecast, Sales Chart, Bookings | Legal, What Works, Settings                 |
 
 `AddMenu` (`frontend/src/components/layout/AddMenu.tsx`) offers Paste A Message and Upload Document to everyone, and New Booking (`/import?tab=type`) and Import A Sheet (`/import`) to the personas that may open `/import`. With a `bookingId` (the sidebar passes the case the route is on), Paste A Message opens `/bookings/:id?add=message`, which `BookingDetailPage` turns into its message panel; without one, `FindBooking` first asks which booking. Upload Document opens `/documents/upload`, which matches the file to its booking.
 
 Choose A Desk (`frontend/src/pages/SignInPage.tsx`) presents the five named profiles as one labelled radio group, preselects the stored profile and opens Overview (`/chase`) for the selected persona on submit.
 
 `frontend/src/lib/session.ts` persists the selected profile ID from `DEMO_PROFILES` (`packages/core/src/profiles.ts`) in `localStorage` under `mortar.profile` (wrapped in `try/catch` for private-mode browsers) and migrates legacy `mortar.persona` values (mapping `'finance'` to `'legal-admin'`). `ensureSession()` serializes `POST /api/session` calls so concurrent profile switches never apply a stale cookie, and `signOut()` calls `DELETE /api/session`. `notificationStore` (`frontend/src/lib/notificationStore.ts`) stores notifications in separate `localStorage` namespaces per profile ID.
+
+## The What Works store
+
+`frontend/src/lib/whatWorks.ts` holds the last What Works run in this browser. Under `mortar.whatWorks` it stores the sample and the run number only, and works the result out again with `runWhatWorks` from `@mortar/core`, inside `try/catch` so a private window still runs. `useWhatWorks()` gives the page its result. `useKeptStep()` and `keptStep()` give every other screen the step Mortar kept, or `null`. Nothing is sent to the server ([ADR 0043](/docs/decisions/0043-what-works-fair-test.md)).
 
 ## Theme tokens
 

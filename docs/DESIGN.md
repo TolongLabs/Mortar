@@ -61,6 +61,7 @@ Contents:
     1.  [Add Bookings](#add-bookings)
     1.  [Case](#case)
     1.  [Forecast](#forecast)
+    1.  [What Works](#what-works)
     1.  [Other Pages](#other-pages)
     1.  [Page States](#page-states)
 1.  [Public Pages](#public-pages)
@@ -303,7 +304,7 @@ Each desk's Hero Card carries a generated soft-focus image of one simple object 
 | Sales Chart          | `frontend/public/heroes/sales-chart.webp` | `frontend/public/heroes/sales-chart-dark.webp` |
 | Case                 | `frontend/public/heroes/case.webp`        | `frontend/public/heroes/case-dark.webp`        |
 | Legal                | `frontend/public/heroes/legal.webp`       | `frontend/public/heroes/legal-dark.webp`       |
-| Forecast             | `frontend/public/heroes/forecast.webp`    | `frontend/public/heroes/forecast-dark.webp`    |
+| Forecast, What Works | `frontend/public/heroes/forecast.webp`    | `frontend/public/heroes/forecast-dark.webp`    |
 | Team                 | `frontend/public/heroes/team.webp`        | `frontend/public/heroes/team-dark.webp`        |
 | Upload, Add Bookings | `frontend/public/heroes/intake.webp`      | `frontend/public/heroes/intake-dark.webp`      |
 | Settings             | `frontend/public/heroes/settings.webp`    | `frontend/public/heroes/settings-dark.webp`    |
@@ -631,12 +632,12 @@ Figures and money rules that carry over:
 
 The sidebar is the only navigation. Every role's first item is Overview. A page that leaves the sidebar keeps its route and its guard.
 
-| Role        | Work                                   | Bring In                      | Plan           |
-| ----------- | -------------------------------------- | ----------------------------- | -------------- |
-| Sales Admin | Overview, Bookings, Sales Chart        | Upload Document, Add Bookings | Forecast       |
-| Loan Admin  | Overview, Bookings, Sales Chart        | Upload Document               | Forecast       |
-| Legal Admin | Overview, Legal, Bookings, Sales Chart | Upload Document               | Forecast       |
-| Manager     | Overview, Sales Chart, Bookings, Legal | Upload Document, Add Bookings | Team, Forecast |
+| Role        | Work                                   | Bring In                      | Plan                       |
+| ----------- | -------------------------------------- | ----------------------------- | -------------------------- |
+| Sales Admin | Overview, Bookings, Sales Chart        | Upload Document, Add Bookings | Forecast, What Works       |
+| Loan Admin  | Overview, Bookings, Sales Chart        | Upload Document               | Forecast, What Works       |
+| Legal Admin | Overview, Legal, Bookings, Sales Chart | Upload Document               | Forecast, What Works       |
+| Manager     | Overview, Sales Chart, Bookings, Legal | Upload Document, Add Bookings | Team, Forecast, What Works |
 
 - **Profile menu, under More:** Settings, then Sign Out.
 - **Add menu:** Paste A Message, Upload Document, New Booking and Import A Sheet, by role.
@@ -759,6 +760,15 @@ A Compact hero with the buyer's name, then the next-step card beside the assigne
 - **Meaning:** estimates refer to signing by each booking's day-30 deadline, not the next calendar month. Recorded appointments are a separate fact, not promised signings. Show the report date, sample and access scope, distinguish missing evidence from zero, and call monetary totals booking value rather than revenue or guaranteed recoveries. An estimate is not a recorded signing, a booking value is not collected revenue, and a missing historical sample is not zero. No alternate-data runs, placeholder parameters or claims of proven business accuracy.
 - **Accuracy and cohort:** Signing Outlook's How This Is Counted ends on the accuracy check: one sentence on what the method expected at the cut-off against what happened, the bands where it was over-confident, a four-row band table (Signing Chance, Bookings, Expected, Happened) and "Simulated history; not measured on real bookings." No Brier score. Conversion And Turnaround opens on the intake dates (Booked From, Booked To) and a stacked bar of what happened to those bookings. On a Sales Admin's view figures say "of your bookings"; on a Loan or Legal view, which drops a booking as it signs, the cohort figure reads "Not shown here" with the reason.
 - **Tables:** the read-only table pattern, with the paging bar.
+
+### What Works
+
+- **Order:** the Hero Card, two choice cards, one result card, then How Mortar Learned This, collapsed. The whole result fits 1280 x 720 without scrolling.
+- **Choice cards:** Sample 1 and Sample 2, each with "3,000 simulated bookings". A click runs the sample; the chosen card takes the lavender selection tint. They are the page's main action, so nothing on the page is coral. Neither card hints at what is hidden in it.
+- **Before and during a run:** one line, then three steps that tick off in about 3 seconds. With reduced motion the result shows at once.
+- **Result:** a Status Pill, Kept (`positive`) or Dropped (`neutral`), the step's name, two bars with counts and shares, and one sentence. Run Again is always there; Undo only after Kept, with the bookings the step now leads, newest concern first, three named and the rest one click away. Nothing Stood Out takes no pill and no bars.
+- **How Mortar Learned This:** What Changed, Why, How It Was Checked, Also Tried and About This Sample. Every figure comes from the run. What was hidden in the sample shows here only, and the part ends "Simulated. Not a result from real buyers."
+- **Words:** a method term never shows. Say "a fair test", "two groups by chance" and "no clear difference". The screen never says AI did it.
 
 ### Other Pages
 

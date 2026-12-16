@@ -44,6 +44,7 @@ const THUMBNAILS: Record<string, string> = {
   '/chase': 'overview',
   '/team': 'team',
   '/forecast': 'forecast',
+  '/what-works': 'forecast',
   '/legal': 'legal',
   '/sales-chart': 'sales-chart',
   '/bookings': 'bookings',
