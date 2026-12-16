@@ -21,13 +21,15 @@ const DOC_TYPES: [DocType, RegExp][] = [
 // A blank "Tandatangan Pembeli:" label or a future "will be executed" is not signing.
 const SIGNED = /(?<!to be |will be |akan )\b(?:signed by|duly signed|executed|ditandatangani)\b/i
 const SIGNED_TYPES: ReadonlySet<DocType> = new Set<DocType>(['signed_spa', 'loan_agreement_signed'])
-/** Wording that denies a signing, English then Malay. One missing signature is enough: both sides must sign an SPA. */
+const AGREEMENT_TITLE =
+  /^\s*(?:sale (?:and|&) purchase agreement|perjanjian jual (?:dan |& )?beli|loan agreement|perjanjian pinjaman)/i
+/** The usual wording that denies a signing, English then Malay. One missing signature is enough: both sides must sign an SPA. */
 const NOT_SIGNED = [
   /\bunsigned\b|\byet to (?:sign|be (?:\w+ly )?(?:signed|executed))\b/i,
-  /(?:\b(?:not|never)|n['’]t)\s+(?:(?:yet|been|being|\w+ly)\s+)*(?:signed|executed)\b/i,
-  /\b(?:signed|executed)\b[^.]*\bnot (?:yet )?by the\b/i,
-  /\b(?:pending|awaiting) (?:the )?(?:\w+(?:['’]s)? )?signature\b/i,
-  /\b(?:belum|tidak|tak)\s+(?:(?:lagi|pernah|sempat|dapat)\s+)*(?:ditandatangani?|menandatangani)\b/i,
+  /(?:\b(?:not|never)|n['’]t)\s+(?:(?:yet|been|being|\w+ly)\s+)*(?:signed|executed)\b|\bdid(?: not|n['’]t) sign\b/i,
+  /\b(?:signed|executed)\b[^.\n]*\bnot (?:yet )?by the\b/i,
+  /\b(?:pending|awaiting) (?:the )?(?:\w+(?:['’]s)? )?signature\b|\bsignature (?:is |remains )?(?:still )?(?:outstanding|missing|pending)\b/i,
+  /\b(?:belum|tidak|tak)\s+(?:(?:lagi|pernah|sempat|dapat|menurunkan)\s+)*(?:ditandatangani?|menandatangani|tandatangan)\b/i,
   /\btandatangan \w+ (?:masih )?belum\b/i
 ]
 /** True when the text says a signature is missing, so no reading of it, AI included, may call it signed. */
@@ -47,15 +49,13 @@ function typesIn(raw: string): DocType[] {
     DOC_TYPES.filter(([type, re]) => re.test(t) && (!SIGNED_TYPES.has(type) || (SIGNED.test(text) && !denied))).map(
       ([type]) => type
     )
-  // An agreement refused as unsigned names no other type: the ID label it prints is not a copy of an IC.
-  const refused = (t: string) =>
-    denied &&
-    !found(t).includes('spa_appointment_letter') &&
-    DOC_TYPES.some(([type, re]) => SIGNED_TYPES.has(type) && re.test(t))
+  const mentionsAgreement = DOC_TYPES.some(([type, re]) => SIGNED_TYPES.has(type) && re.test(text))
   const titled = found(heading)
-  if (refused(heading)) return []
+  // An agreement refused as unsigned names no other type: the ID label or the appointment it prints is not one.
+  // A letter about signing names the agreement inside a sentence, so it stays an appointment letter.
+  if (denied && heading.split('\n').some((l) => AGREEMENT_TITLE.test(l))) return []
   if (titled.length === 1) return titled
-  if (refused(text)) return []
+  if (denied && mentionsAgreement && !found(text).includes('spa_appointment_letter')) return []
   // Signed types need signed wording anywhere in the file, so an appointment letter is never a signed SPA;
   // with both cues, two types are reported (low confidence).
   return found(text)

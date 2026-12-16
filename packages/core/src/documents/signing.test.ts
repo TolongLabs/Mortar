@@ -47,6 +47,12 @@ describe('text that says it is not signed is not a signed SPA', () => {
     english("Signed by the Vendor. Pending the Purchaser's signature."),
     malay('Perjanjian ini belum dapat ditandatangani oleh Pembeli.'),
     malay('Ditandatangani oleh Penjual sahaja. Tandatangan Pembeli masih belum diterima.'),
+    english('Signed by the Vendor. The Purchaser did not sign.'),
+    english("Signed by the Vendor only. The Purchaser's signature is outstanding."),
+    malay('Ditandatangani oleh Penjual sahaja. Pembeli belum menurunkan tandatangan.'),
+    malay('Ditandatangani oleh Penjual. Pembeli masih belum tandatangan.'),
+    // Nor may a cancelled appointment it mentions be recorded as one.
+    english('Signing appointment on 15 September 2026 was cancelled.\nNot signed by the Purchaser.'),
     // With the agreement refused, an ID label must not turn the file into a copy of an IC.
     english('MyKad No.: 000000-00-9001\nNot signed by the Purchaser.'),
     english('Between the Vendor\nand the Purchaser\nMyKad No.: 000000-00-9001\nThis agreement has not been signed.')
@@ -62,7 +68,8 @@ describe('a clean signed SPA waits for a person', () => {
     malay('Ditandatangani oleh Pembeli dan Penjual'),
     // An unrelated "not" is not a denial of the signing.
     english('The Purchaser shall not assign this agreement.\nSigned by the Purchaser and the Vendor'),
-    english('Costs are borne by the Vendor and not by the Purchaser.\nSigned by the Purchaser and the Vendor')
+    english('Costs are borne by the Vendor and not by the Purchaser.\nSigned by the Purchaser and the Vendor'),
+    english('Signed by the Purchaser and the Vendor\nStamp duty is paid by the Purchaser and not by the Vendor.')
   ])('%s', (text) => {
     expect(readDocument(text).docType).toEqual({ value: 'signed_spa', confidence: 'high' })
     const d = judge(text)
