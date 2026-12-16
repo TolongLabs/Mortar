@@ -18,9 +18,8 @@ Mortar keeps every paper on the booking when the step it depends on is not recor
 
 ## Consequences
 
-- No paper is lost and the buyer is never asked twice for one already on file.
-- A bank never shows approved on a letter alone: the person who confirms owns that fact.
-- Staff confirm every loan approval and every SPA signing, even a clear one, which adds one click.
+- A paper is kept for a step that has not come for up to 90 days, or 72 hours after its booking closes, and the buyer is never asked twice for one on file.
+- Staff confirm every loan approval and every SPA signing, even a clear one, which adds one click, and the person who confirms owns that fact.
 - An agreement that says in usual English or Malay wording that a signature is missing is not read as signed; other wording still waits for the person who confirms, and a loan agreement kept for the SPA waits until a person confirms the signing.
 - A second person with no label and no readable IC in the same file is not caught.
 - Dismiss unlinks the file and restarts its 72-hour purge clock.

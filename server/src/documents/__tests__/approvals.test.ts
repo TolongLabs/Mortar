@@ -96,7 +96,7 @@ describe.skipIf(!TEST_DATABASE_URL)('approvals and kept papers', () => {
     const up = await drop(textFor('letter_of_offer', 4), 'offer.docx')
     expect(up.result.outcome).toBe('waiting')
     expect(up.result.message).toBe(
-      'Saved. Mortar will bring up offer.docx for your check once the loan application to Apex Bank is recorded.'
+      'Saved for up to 90 days. Mortar will bring up offer.docx for your check once the loan application to Apex Bank is recorded.'
     )
     expect(up.result.message).not.toContain('by itself')
   })

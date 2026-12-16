@@ -117,11 +117,21 @@ export interface DocumentStore {
     now: IsoDateTime,
     guard?: (event: CaseEvent, bookingEvents: CaseEvent[], doc: StoredDocument) => string | null
   ): Promise<CaseEvent>
-  /** Deletes the bytes of unlinked documents left 72 h with no waiting proposal; returns how many. */
+  /**
+   * Deletes the bytes of unlinked documents left 72 h with no waiting proposal; returns how many.
+   * A paper kept for a missing step goes 90 days after upload, or 72 h after the first run that
+   * finds its booking cancelled or lapsed, whichever is first.
+   */
   purgeUnlinkedDocuments(now: IsoDateTime): Promise<number>
 }
 
 const PURGE_AFTER_MS = 72 * 60 * 60 * 1000
+/** How long a paper is kept for a step that has not come. */
+export const KEEP_DAYS = 90
+const KEEP_MS = KEEP_DAYS * 24 * 60 * 60 * 1000
+/** True once a kept paper is past its limit, whether or not the clean-up has run. */
+export const isPastKeeping = (doc: StoredDocument, now: Date): boolean =>
+  now.getTime() - Date.parse(doc.uploadedAt) >= KEEP_MS
 
 const columns = (sql: SQL) => sql`d.id, d.booking_id, d.file_name, d.mime, d.size, d.sha256, d.uploaded_by,
   d.uploaded_by_id, d.uploaded_at, d.method, d.doc_type, d.auto_event_id, d.auto_applied_at, d.undone_at,
@@ -257,10 +267,18 @@ export function documentMethods(
 
     async purgeUnlinkedDocuments(now) {
       const cutoff = new Date(new Date(now).getTime() - PURGE_AFTER_MS).toISOString()
+      const keptCutoff = new Date(new Date(now).getTime() - KEEP_MS).toISOString()
       return sql.begin(async (tx) => {
+        // Events carry the demo's date, not the real one, so the 72 h start when a run first sees the booking closed.
+        await tx`update documents d set unlinked_at = ${now}
+          where d.waiting_booking_id is not null and d.booking_id is null and d.removed_at is null
+            and d.unlinked_at is null and exists (select 1 from events e where e.booking_id = d.waiting_booking_id
+              and e.status = 'confirmed' and e.kind in ('cancelled', 'lapsed'))`
         const rows = await tx`update documents d set removed_at = ${now}
-          where d.booking_id is null and d.removed_at is null and d.waiting_booking_id is null
-            and greatest(d.uploaded_at, coalesce(d.unlinked_at, d.uploaded_at)) <= ${cutoff}
+          where d.booking_id is null and d.removed_at is null
+            and case when d.waiting_booking_id is null
+              then greatest(d.uploaded_at, coalesce(d.unlinked_at, d.uploaded_at)) <= ${cutoff}
+              else d.uploaded_at <= ${keptCutoff} or d.unlinked_at <= ${cutoff} end
             and not exists (select 1 from events e where e.source_document_id = d.id
               and e.status in ('provisional', 'disputed'))
           returning d.id`

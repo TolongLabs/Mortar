@@ -1,0 +1,108 @@
+/**
+ * #584, through the real app and a real test database: no kept paper stays without an end date.
+ * Made-up bookings only.
+ */
+import { afterAll, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from 'bun:test'
+import { MIME, makeDocx } from './files'
+import {
+  PROFILES as P,
+  TEST_DATABASE_URL,
+  cleanup,
+  idOf,
+  makeEnv,
+  reset,
+  seedBooking,
+  textFor,
+  type Env
+} from './harness'
+
+setDefaultTimeout(60_000)
+
+const START = new Date('2026-12-08T04:00:00Z')
+const HOUR = 3600_000
+const DAY = 24 * HOUR
+const after = (ms: number) => new Date(START.getTime() + ms)
+
+describe.skipIf(!TEST_DATABASE_URL)('kept papers have an end date (#584)', () => {
+  let env: Env
+  beforeAll(async () => {
+    env = await makeEnv()
+  })
+  afterAll(async () => {
+    await cleanup(env)
+  })
+  beforeEach(async () => {
+    await reset(env)
+    env.clock.now = START
+    env.ai.answer = { docType: null }
+  })
+
+  const drop = async (lines: string[], name: string) =>
+    (await (await env.upload(P.manager, name, makeDocx(lines), MIME.docx)).json()) as {
+      document: { id: string }
+      result: { outcome: string; eventId: string | null; reasons: string[] }
+    }
+  const post = (path: string, body: unknown) =>
+    env.call(P.manager, path, { method: 'POST', body: JSON.stringify(body) })
+  const purge = (ms: number) => env.db.purgeUnlinkedDocuments(after(ms).toISOString())
+  const held = async (id: string) => (await env.db.getDocumentBytes(id)) !== null
+  const close = (n: number, kind: 'cancelled' | 'lapsed') =>
+    env.db.insertEvent({
+      id: `B4TEST-EV-${n}-close`,
+      bookingId: idOf(n),
+      applicationId: null,
+      track: 'sales',
+      kind,
+      occurredAt: '2026-09-18T10:00:00+08:00',
+      recordedAt: '2026-09-18T10:00:00+08:00',
+      reportedBy: 'Nurul Aina',
+      verifiedBy: 'Nurul Aina',
+      status: 'confirmed',
+      source: 'staff',
+      messageId: null,
+      document: null,
+      note: null
+    })
+
+  test('a kept paper is removed 90 days after upload, not before', async () => {
+    await seedBooking(env, { n: 2 })
+    const { document } = await drop(textFor('letter_of_offer', 2), 'offer.docx')
+    await purge(90 * DAY - HOUR)
+    expect(await held(document.id)).toBe(true)
+    await purge(90 * DAY + HOUR)
+    expect(await held(document.id)).toBe(false)
+  })
+
+  test.each(['cancelled', 'lapsed'] as const)('a kept paper goes 72 hours after its booking is %s', async (kind) => {
+    await seedBooking(env, { n: 3 })
+    const { document } = await drop(textFor('letter_of_offer', 3), 'offer.docx')
+    await purge(10 * DAY)
+    await close(3, kind)
+    // The clean-up runs every hour, so the first one after the close starts the clock.
+    await purge(10 * DAY + HOUR)
+    await purge(10 * DAY + 72 * HOUR)
+    expect(await held(document.id)).toBe(true)
+    await purge(10 * DAY + 74 * HOUR)
+    expect(await held(document.id)).toBe(false)
+  })
+
+  test('a paper past its limit is not read again, even before the clean-up runs', async () => {
+    await seedBooking(env, { n: 4 })
+    const { document } = await drop(textFor('letter_of_offer', 4), 'offer.docx')
+    env.clock.now = after(91 * DAY)
+    const body = { bookingId: idOf(4), bank: 'Apex Bank', banker: 'Kelvin Teo', reportedBy: 'Robert Khoo' }
+    expect((await post('/api/applications', body)).status).toBe(200)
+    expect((await env.db.eventsForBooking(idOf(4))).filter((e) => e.kind === 'loan_approved')).toEqual([])
+    expect((await env.db.getDocument(document.id))!.bookingId).toBeNull()
+  })
+
+  test('a linked paper is never removed by this rule', async () => {
+    await seedBooking(env, { n: 5 })
+    const { document, result } = await drop(textFor('payslip', 5), 'payslip.docx')
+    expect(result.outcome).toBe('auto')
+    await close(5, 'cancelled')
+    await purge(91 * DAY)
+    await purge(100 * DAY)
+    expect(await held(document.id)).toBe(true)
+  })
+})
