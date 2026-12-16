@@ -18,7 +18,7 @@ Mortar shows a next step and a button that raises it on Overview, All Actions, B
 
 ## Consequences
 
-- Every screen gives one booking the same step and owner, Overview's Suggested card puts a learned step before Mortar AI's, and a drop or an undo puts Call The Buyer back on all of them.
+- Every screen gives one booking the same step and owner, Overview's Suggested card puts a learned step before Mortar AI's, and a drop or an undo makes Call The Buyer the default again on all of them.
 - An open Call The Buyer task for the same person still covers the step, so no second one is raised, and the database, the server and Mortar AI do not change. A case passed to another desk stays with that desk.
 - A task already raised keeps its title after a drop or an undo, because a person chose to raise it.
 - The kept step lives in one browser, whichever profile is signed in, and a second open tab follows it after a reload. Ask Mortar AI, Slack and connected agents read the server, so they still say Call The Buyer.
