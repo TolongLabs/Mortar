@@ -202,7 +202,8 @@ export function ProposalBlock({
   proposal,
   applications,
   pending,
-  onReview
+  onReview,
+  accent = false
 }: {
   body: string
   bookingDate?: string
@@ -212,6 +213,8 @@ export function ProposalBlock({
   applications: readonly LoanApplication[]
   pending: boolean
   onReview: (eventId: string, decision: Decision, appointmentOn?: string) => void
+  /** Confirm is the page's one coral button. */
+  accent?: boolean
 }) {
   const [appointmentOn, setAppointmentOn] = useState(() => dayInBody(body))
   const { event, document, owner, meta } = extraction
@@ -274,7 +277,7 @@ export function ProposalBlock({
               )}
               <Button
                 size="sm"
-                variant="secondary"
+                variant={accent ? 'accent' : 'secondary'}
                 disabled={pending || bankUnseen || (askDate && !appointmentOn)}
                 onClick={() => onReview(proposal.id, 'confirm', askDate ? appointmentOn : undefined)}
               >

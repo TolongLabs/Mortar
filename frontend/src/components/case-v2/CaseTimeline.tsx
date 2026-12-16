@@ -183,6 +183,7 @@ function ReadingRow({
               applications={review.applications}
               pending={pending}
               onReview={onReview}
+              accent
             />
             <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={askAgain}>
               {asking ? 'Asking Mortar AI…' : 'Ask Mortar AI Again'}
@@ -241,6 +242,7 @@ export function CaseTimeline({
   extractions,
   review,
   reviewRequest,
+  onReviewing,
   onHistory,
   onRecord,
   onPaste,
@@ -252,6 +254,8 @@ export function CaseTimeline({
   extractions: Map<string, Extraction>
   review: ReviewProps
   reviewRequest: number
+  /** Told whether a reading is open and still waits for this person. */
+  onReviewing?: (reviewing: boolean) => void
   onHistory: () => void
   onRecord?: (messageId?: string) => void
   onPaste: () => void
@@ -295,6 +299,13 @@ export function CaseTimeline({
         (entry.proposal?.status === 'provisional' || entry.proposal?.status === 'disputed'))
   )
   const waitingId = waiting?.id
+  const reviewing = entries.some(
+    (entry) =>
+      entry.kind === 'Mortar AI' &&
+      entry.id === selected &&
+      (entry.proposal?.status === 'provisional' || entry.proposal?.status === 'disputed')
+  )
+  useEffect(() => onReviewing?.(reviewing), [onReviewing, reviewing])
   const [handled, setHandled] = useState(0)
   const requested = reviewRequest > handled
   if (requested) {
