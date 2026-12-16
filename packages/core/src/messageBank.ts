@@ -7,13 +7,15 @@ const squash = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim()
 /** Two applications are at one bank whatever the spelling. */
 export const sameBank = (a: string, b: string) => squash(a) === squash(b)
 
-/** Short names that are also ordinary words: only the full name is sure, and a capitalised short one is unclear. */
+/** Short names that are also ordinary words: only the full name is sure. */
 const ORDINARY = new Set(['public', 'alliance'])
+/** A short name or initials that point at a bank, but not surely enough to pick it. */
+const LOOSE_NAME = /\b(?:public(?! holiday)|alliance|islam|rakyat|muamalat|hlb|pbb|mbb|bimb|scb)\b/i
 /** `MBSB Bank Berhad`, also written `MBSB Bank` and `MBSB`. */
 function namesOf(bank: string): string[] {
   const names = [squash(bank)]
   for (;;) {
-    const short = names[names.length - 1].replace(/ (?:bank|berhad)$/, '')
+    const short = names[names.length - 1].replace(/ (?:bank|berhad|bhd\.?|malaysia|\(m\))$/, '')
     if (short === names[names.length - 1] || ORDINARY.has(short)) return names
     names.push(short)
   }
@@ -51,8 +53,7 @@ export function bankOfMessage(
   const rest = named.reduce((text, bank) => text.replace(new RegExp(pattern(bank), 'gi'), ' '), body)
   if (SOME_BANK.test(rest) || [...KNOWN_BANKS, ...BANKS].some((bank) => new RegExp(pattern(bank), 'i').test(rest)))
     return { kind: 'unclear' }
-  if ([...ORDINARY].some((word) => new RegExp(`\\b${word[0].toUpperCase()}${word.slice(1)}\\b`).test(rest)))
-    return { kind: 'unclear' }
+  if (LOOSE_NAME.test(rest)) return { kind: 'unclear' }
   const sentBy =
     message.senderRole === 'banker'
       ? onBooking.filter((bank) =>

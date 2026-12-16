@@ -115,6 +115,12 @@ describe('a wording that could point at the wrong bank', () => {
     [['Maybank', 'CIMB'], "It wasn't Maybank that approved the loan.", 'unclear'],
     [['Maybank', 'CIMB'], 'I sent my Maybank statements to the other bank.', 'unclear'],
     [['Alliance Bank', 'RHB'], 'Alliance dah reject loan saya.', 'unclear'],
+    [['Alliance Bank', 'RHB'], 'ALLIANCE dah reject loan saya.', 'unclear'],
+    [['Alliance Bank', 'RHB'], 'alliance dah reject loan saya.', 'unclear'],
+    [['Public Bank', 'RHB'], 'public dah approve.', 'unclear'],
+    [['Bank Islam', 'RHB'], 'Islam dah reject loan saya.', 'unclear'],
+    [['Hong Leong Bank', 'RHB'], 'HLB dah reject loan saya.', 'unclear'],
+    [['Public Bank', 'RHB'], 'PBB dah reject loan saya.', 'unclear'],
     [['Apex Bank', 'RHB'], 'BankIslam dah reject loan saya.', 'unclear'],
     [['Apex Bank'], 'Bank of China has approved my loan.', 'unclear'],
     [['Apex Bank', 'RHB'], 'Latest Bank Statement attached.', 'none'],
@@ -130,6 +136,10 @@ describe('a wording that could point at the wrong bank', () => {
     [['Bank Islam', 'RHB'], 'BankIslam dah reject loan saya.', 'Bank Islam'],
     [['Public Bank', 'RHB'], 'PublicBank dah approve.', 'Public Bank'],
     [['MBSB Bank Berhad', 'RHB'], 'MBSB dah reject loan saya.', 'MBSB Bank Berhad'],
+    [['MBSB Bank Bhd', 'CIMB'], 'MBSB dah reject loan saya.', 'MBSB Bank Bhd'],
+    [['MBSB Bank Bhd.', 'CIMB'], 'mbsb dah reject loan saya.', 'MBSB Bank Bhd.'],
+    [['HSBC Bank Malaysia Berhad', 'CIMB'], 'HSBC dah reject loan saya.', 'HSBC Bank Malaysia Berhad'],
+    [['OCBC Bank (M) Bhd', 'CIMB'], 'OCBC dah reject loan saya.', 'OCBC Bank (M) Bhd'],
     [['Public Bank Berhad', 'RHB'], 'Public Bank has approved the loan.', 'Public Bank Berhad']
   ])('%j: %s is %s', (names, body, bank) => {
     expect(on(names, body)).toEqual({ kind: 'bank', bank })
