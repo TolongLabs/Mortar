@@ -69,10 +69,11 @@ Who can open the ledger: every persona (`/bookings`). The case page (`/bookings/
 
 Who can open it: every persona (`/documents/upload` in `frontend/src/App.tsx`).
 
-1. Open `Upload Document`. The page states that Mortar reads the file and, when the match is clear, updates the booking for you; matching only searches bookings you can open.
+1. Open `Upload Document`. The page states that Mortar reads the file and, when the match is clear, updates the booking for you (a loan approval always waits for your check); matching only searches bookings you can open.
 2. Drop a file onto `Drop A File Here, Or Pick One` or pick one with the file control. Accepted types are PDF, JPG, PNG or Word (`.docx`), up to 15 MB; anything else is refused in the browser with `Upload a JPG, PNG, PDF or Word file` and nothing is sent. `Use Sample` sends two bundled synthetic scans, a payslip and a letter of offer, through the same upload, and each result row carries an eye button that opens that file in a new tab.
-3. Read the result card: `Updated Automatically` (clear match, applied with `Undo` available for 24 hours), `Needs Your Check` (matched but uncertain, with `Confirm`, `Pick Another Booking` or `Dismiss`), or `Could Not Match` (with `Choose Another File`, `Attach To A Booking` and `Remove File`).
-4. Select `Open Booking` to see the updated case. `Dismiss` on `Needs Your Check` unlinks the file and restarts its 72-hour purge clock; `Remove File` on `Could Not Match` deletes the file bytes at once and leaves a metadata stub.
+3. If a paper arrives before the step it depends on (a bank's offer before its loan application, a loan agreement before the SPA), Mortar keeps it on the booking and says `Saved. Mortar will bring up <file> for your check once <step> is recorded.` When the step is recorded, the paper shows on the booking's Timeline as a row with the file name, what it would record, `Confirm` and `Dismiss`. It never changes the booking until a person confirms, and a kept paper counts in the readings to review on the header and the Next Step card. `Dismiss` unlinks the file again and restarts its 72-hour purge clock.
+4. Read the result card: `Updated Automatically` (clear match, applied with `Undo` available for 24 hours), `Needs Your Check` (matched but uncertain, with `Confirm`, `Pick Another Booking` or `Dismiss`), or `Could Not Match` (with `Choose Another File`, `Attach To A Booking` and `Remove File`).
+5. Select `Open Booking` to see the updated case. `Dismiss` on `Needs Your Check` unlinks the file and restarts its 72-hour purge clock; `Remove File` on `Could Not Match` deletes the file bytes at once and leaves a metadata stub.
 
 **Notes:** Files that can never be read (type, size) are refused before upload in plain words. AI-assisted reads only ever stage proposals for a person to confirm (`ai: true` caps at proposal in `packages/core/src/documents/decide.ts`).
 
