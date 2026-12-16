@@ -55,6 +55,8 @@ describe('text that says it is not signed is not a signed SPA', () => {
     english('Signing appointment on 15 September 2026 was cancelled.\nNot signed by the Purchaser.'),
     english("Signed by the Vendor. Purchaser's signature: pending."),
     malay('Ditandatangani oleh Penjual. Tandatangan Pembeli: belum diterima.'),
+    english('Signed by the Vendor only.'),
+    malay('Ditandatangani oleh Penjual sahaja.'),
     // With the agreement refused, an ID label must not turn the file into a copy of an IC.
     english('MyKad No.: 000000-00-9001\nNot signed by the Purchaser.'),
     english('Between the Vendor\nand the Purchaser\nMyKad No.: 000000-00-9001\nThis agreement has not been signed.')

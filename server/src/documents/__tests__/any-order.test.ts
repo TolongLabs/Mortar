@@ -101,6 +101,19 @@ describe.skipIf(!TEST_DATABASE_URL)('papers in any order', () => {
     const before = await env.db.eventsForBooking(idOf(3))
     expect(before.map((e) => e.kind)).not.toContain('loan_agreement_signed')
     expect(await env.db.waitingDocuments(idOf(3))).toHaveLength(1)
+    // Another paper landing meanwhile does not read the kept one again: only the confirmed signing does.
+    const readBytes = env.db.getDocumentBytes
+    let reads = 0
+    env.db.getDocumentBytes = (id) => {
+      reads++
+      return readBytes.call(env.db, id)
+    }
+    try {
+      expect((await drop(textFor('payslip', 3), 'payslip.docx')).result.outcome).toBe('auto')
+      expect(reads).toBe(0)
+    } finally {
+      env.db.getDocumentBytes = readBytes
+    }
     expect((await review(before.find((e) => e.kind === 'spa_signed')!.id, 'confirm')).status).toBe(200)
     const events = await env.db.eventsForBooking(idOf(3))
     expect(events.filter((e) => e.status === 'confirmed').map((e) => e.kind)).toContain('spa_signed')
