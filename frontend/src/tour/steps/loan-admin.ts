@@ -57,9 +57,9 @@ export const loanAdminSteps: TourStep[] = [
   {
     label: 'Copy Message',
     route: '/bookings/:id',
-    target: '[data-tour="case-copy-message"]',
+    target: '[data-tour="case-more"]',
     caption:
-      'Open Copy Message for a follow-up draft. Choose English or Bahasa Malaysia, then Copy to put it on your clipboard.'
+      'Open More and choose Copy Message for a follow-up draft. Choose English or Bahasa Malaysia, then Copy to put it on your clipboard.'
   },
   {
     label: 'Booking Journey',
@@ -77,9 +77,9 @@ export const loanAdminSteps: TourStep[] = [
   {
     label: 'Record A Second Bank',
     route: '/bookings/:id',
-    target: '[data-tour="case-record-update"]',
+    target: '[data-tour="case-message"]',
     caption:
-      'After sending the loan to a second bank, open Record An Update and choose Submitted To A Bank. Enter Bank and Banker, then choose Record Update to log the new application.'
+      'After sending the loan to a second bank, open Add Update, choose Record An Update, then Submitted To A Bank. Enter Bank and Banker, then choose Record Update to log the new application.'
   },
   {
     label: 'Upload Document',

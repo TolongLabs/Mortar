@@ -7,13 +7,14 @@ it('keeps edits in each language when switching between drafts', () => {
   const id = 'BK-9001'
   render(
     <CopyMessageDialog
+      open
+      onOpenChange={() => {}}
       booking={booking(id)}
       summary={stalledCase(id, { stallReasons: ['Buyer Raised A Concern'] })}
       applications={[]}
     />
   )
 
-  fireEvent.click(screen.getByRole('button', { name: 'Copy Message' }))
   const message = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Message' })
   const english = 'Could we talk tomorrow?'
   const malay = 'Boleh kita bercakap esok?'

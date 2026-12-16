@@ -1,7 +1,7 @@
 /** T3 (AC7): a paper kept from earlier shows on the booking page for Confirm or Dismiss. Made-up data only. */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import type { CaseEvent, LoanApplication } from '@mortar/core'
+import type { CaseEvent, CaseSummary, LoanApplication } from '@mortar/core'
 import { CaseTimeline } from '@/components/case-v2/CaseTimeline'
 import { readingsToReview } from '@/components/bookings/MessagesPanel'
 import { reviewEvent } from '@/lib/api'
@@ -48,6 +48,7 @@ function renderTimeline(events: CaseEvent[]) {
         bookingDate: '2026-09-02',
         referenceDate: '2026-09-18',
         applications: APPLICATIONS,
+        summary: {} as CaseSummary,
         onChanged
       }}
       reviewRequest={0}

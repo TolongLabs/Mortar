@@ -64,7 +64,7 @@ async function openPasteMessage() {
 async function pasteMessage(withProposal: boolean) {
   const fixture = await import('@/components/bookings/__tests__/snapshotFixture')
   vi.mocked(postMessage).mockResolvedValue({
-    message: {},
+    message: fixture.buildSnapshot().messages[0],
     extraction: fixture.EXTRACTION_9001,
     event: withProposal ? { ...PROPOSAL_9001, id: 'EV-NEW' } : null
   } as never)

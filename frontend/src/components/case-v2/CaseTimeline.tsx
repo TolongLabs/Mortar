@@ -1,10 +1,21 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { byOccurred, type CaseEvent, type Extraction, type LoanApplication, type Message } from '@mortar/core'
+import {
+  byOccurred,
+  noBankReason,
+  proposalFromExtraction,
+  type CaseEvent,
+  type CaseSummary,
+  type Extraction,
+  type LoanApplication,
+  type Message
+} from '@mortar/core'
 import { Check, FileText, Sparkles } from 'lucide-react'
 import {
   currentProposal,
   displayNote,
+  isLoanReading,
   isPaperToReview,
+  NoBankLine,
   ProposalBlock,
   useMessageReview
 } from '@/components/bookings/MessagesPanel'
@@ -26,6 +37,8 @@ type MessageEntry = {
   extraction: Extraction | null
   proposal: CaseEvent | null
   hasReading: boolean
+  /** An update that still stands came from this message. */
+  recorded: boolean
 }
 type Entry =
   | (MessageEntry & { kind: 'Message' | 'Mortar AI' })
@@ -75,6 +88,7 @@ type ReviewProps = {
   bookingDate: string
   referenceDate: string
   applications: LoanApplication[]
+  summary: CaseSummary
   onChanged: () => Promise<void>
   onConfirmed?: (eventId: string) => void
 }
@@ -106,8 +120,10 @@ function ReadingRow({
   entry,
   review,
   open,
-  onToggle
+  onToggle,
+  onRecord
 }: {
+  onRecord?: (messageId?: string) => void
   entry: MessageEntry
   review: ReviewProps
   open: boolean
@@ -121,6 +137,12 @@ function ReadingRow({
     review.onConfirmed
   )
   const readingId = `case-reading-${message.id}`
+  // Read, but it goes to no bank as the case stands now. A message with any update on record was dealt with.
+  const noBank =
+    !entry.recorded &&
+    !!extraction &&
+    isLoanReading(extraction) &&
+    proposalFromExtraction(extraction, message, review.summary, review.applications) === null
   const canReview = proposal?.status === 'provisional' || proposal?.status === 'disputed'
 
   if (!extraction) return null
@@ -130,6 +152,9 @@ function ReadingRow({
         {EXTRACTED_EVENT_LABELS[extraction.event.value]}
         {extraction.document.value !== 'none' ? ` · ${DOCUMENT_LABELS[extraction.document.value]}` : ''}
       </p>
+      {noBank && onRecord && (
+        <NoBankLine reason={noBankReason(message, review.applications)} onRecord={() => onRecord(message.id)} />
+      )}
       <Button
         type="button"
         id={readingId}
@@ -158,6 +183,7 @@ function ReadingRow({
               applications={review.applications}
               pending={pending}
               onReview={onReview}
+              accent
             />
             <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={askAgain}>
               {asking ? 'Asking Mortar AI…' : 'Ask Mortar AI Again'}
@@ -216,6 +242,7 @@ export function CaseTimeline({
   extractions,
   review,
   reviewRequest,
+  onReviewing,
   onHistory,
   onRecord,
   onPaste,
@@ -227,8 +254,10 @@ export function CaseTimeline({
   extractions: Map<string, Extraction>
   review: ReviewProps
   reviewRequest: number
+  /** Told whether a reading is open and still waits for this person. */
+  onReviewing?: (reviewing: boolean) => void
   onHistory: () => void
-  onRecord?: () => void
+  onRecord?: (messageId?: string) => void
   onPaste: () => void
   unavailable?: boolean
   onRetry: () => void
@@ -245,6 +274,7 @@ export function CaseTimeline({
       extraction,
       proposal,
       hasReading,
+      recorded: events.some((e) => e.messageId === message.id && e.status !== 'superseded'),
       kind: 'Message' as const,
       at: message.sentAt
     }
@@ -269,6 +299,13 @@ export function CaseTimeline({
         (entry.proposal?.status === 'provisional' || entry.proposal?.status === 'disputed'))
   )
   const waitingId = waiting?.id
+  const reviewing = entries.some(
+    (entry) =>
+      entry.kind === 'Mortar AI' &&
+      entry.id === selected &&
+      (entry.proposal?.status === 'provisional' || entry.proposal?.status === 'disputed')
+  )
+  useEffect(() => onReviewing?.(reviewing), [onReviewing, reviewing])
   const [handled, setHandled] = useState(0)
   const requested = reviewRequest > handled
   if (requested) {
@@ -334,6 +371,7 @@ export function CaseTimeline({
                   key={`reading-${entry.id}`}
                   entry={entry}
                   review={review}
+                  onRecord={onRecord}
                   open={selected === entry.id}
                   onToggle={() => setSelected(selected === entry.id ? null : entry.id)}
                 />
@@ -365,7 +403,7 @@ export function CaseTimeline({
             ) : (
               <div className="flex flex-wrap justify-center gap-2">
                 {onRecord && (
-                  <Button type="button" variant="secondary" size="sm" onClick={onRecord}>
+                  <Button type="button" variant="secondary" size="sm" onClick={() => onRecord()}>
                     Record An Update
                   </Button>
                 )}

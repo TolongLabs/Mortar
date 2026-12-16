@@ -28,7 +28,7 @@ import { JevTag } from '@/components/case/JevTag'
 import { DOCUMENT_LABELS, EXTRACTED_EVENT_LABELS, SENDER_ROLE_LABELS } from './labels'
 import { DateField } from './DateField'
 import { ApiError, postMessage, reviewEvent } from '@/lib/api'
-import { DECISION_TOASTS, ProposalBlock } from './MessagesPanel'
+import { DECISION_TOASTS, NoBankLine, ProposalBlock } from './MessagesPanel'
 import { notify } from '@/components/ui/toastConfig'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -72,11 +72,14 @@ export function AddMessageForm({
   collapsible = false,
   bare = false,
   applications,
-  reviewer
+  reviewer,
+  onRecord
 }: {
   booking: Booking
   /** The latest application's banker, used to prefill the sender name. */
   banker?: string
+  /** Opens Record An Update, offered when the bank a message is about is unclear. */
+  onRecord?: (messageId: string) => void
   /** The desks' today: Sent At defaults to it and cannot run past it. */
   referenceDate: string
   onAdded: () => Promise<void>
@@ -94,7 +97,8 @@ export function AddMessageForm({
 }) {
   const [role, setRole] = useState<SenderRole>('buyer')
   const [open, setOpen] = useState(false)
-  const [name, setName] = useState(() => booking.buyer.name)
+  /** The sender a person typed; until then the form fills one in. */
+  const [typedName, setTypedName] = useState<string | null>(null)
   const [body, setBody] = useState('')
   const [sentOn, setSentOn] = useState(referenceDate)
   const [sentTime, setSentTime] = useState(() => timeNow(referenceDate))
@@ -102,11 +106,17 @@ export function AddMessageForm({
   const [sentAtChosen, setSentAtChosen] = useState(false)
   const [timeError, setTimeError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
-  const [result, setResult] = useState<{ message: Message; extraction: Extraction; event: CaseEvent | null } | null>(
-    null
-  )
+  const [result, setResult] = useState<{
+    message: Message
+    extraction: Extraction
+    event: CaseEvent | null
+    reason: string | null
+  } | null>(null)
   const [reviewing, setReviewing] = useState(false)
 
+  const oneBanker = new Set((applications ?? []).map((a) => a.banker)).size <= 1
+  // With several bankers on the booking the sender says which bank wrote, so a person names them.
+  const name = typedName ?? defaultName(role, booking, oneBanker ? banker : undefined)
   const time = normalTime(sentTime)
 
   const submit = async () => {
@@ -157,7 +167,7 @@ export function AddMessageForm({
   /** Fills the form with the sample and sends nothing: the person still clicks Add Message. */
   const useSample = () => {
     setRole('banker')
-    setName(defaultName('banker', booking, banker) || 'Bank Officer')
+    setTypedName(defaultName('banker', booking, oneBanker ? banker : undefined) ? null : 'Bank Officer')
     setBody(sampleBankerMessage(booking))
   }
 
@@ -169,9 +179,8 @@ export function AddMessageForm({
           <Select
             value={role}
             onValueChange={(next) => {
-              const senderRole = next as SenderRole
-              setRole(senderRole)
-              setName(defaultName(senderRole, booking, banker))
+              setRole(next as SenderRole)
+              setTypedName(null)
             }}
           >
             <SelectTrigger id="add-message-role" className="w-full">
@@ -188,7 +197,7 @@ export function AddMessageForm({
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="add-message-name">Sender Name</Label>
-          <Input id="add-message-name" value={name} onChange={(e) => setName(e.target.value)} />
+          <Input id="add-message-name" value={name} onChange={(e) => setTypedName(e.target.value)} />
         </div>
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-[180px_140px]">
@@ -272,6 +281,7 @@ export function AddMessageForm({
           </p>
         )}
       </div>
+      {result?.reason && onRecord && <NoBankLine reason={result.reason} onRecord={() => onRecord(result.message.id)} />}
       {result?.event && reviewer && (
         <ProposalBlock
           body={result.message.body}

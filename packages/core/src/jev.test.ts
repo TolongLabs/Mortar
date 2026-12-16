@@ -150,13 +150,15 @@ describe('playbookValidated', () => {
 })
 
 describe('proposalFromExtraction', () => {
+  const onBooking = summary().applications.map(({ id, bank }) => ({ id, bank, bookingId: 'BK-9001', banker: '' }))
+
   it('returns null for no_update', () => {
     const e = extraction({ event: { value: 'no_update', probabilities: { no_update: 0.9 }, confidence: 0.9 } })
-    expect(proposalFromExtraction(e, message(), summary())).toBeNull()
+    expect(proposalFromExtraction(e, message(), summary(), onBooking)).toBeNull()
   })
 
   it('maps a document update to a provisional loan-track event on the latest open application', () => {
-    const proposal = proposalFromExtraction(extraction(), message(), summary())
+    const proposal = proposalFromExtraction(extraction(), message(), summary(), onBooking)
     expect(proposal).toMatchObject({
       bookingId: 'BK-9001',
       applicationId: 'LA-1',
@@ -177,7 +179,7 @@ describe('proposalFromExtraction', () => {
     const e = extraction({
       event: { value: 'buyer_withdrawing', probabilities: { buyer_withdrawing: 0.5 }, confidence: 0.5 }
     })
-    const proposal = proposalFromExtraction(e, message(), summary())
+    const proposal = proposalFromExtraction(e, message(), summary(), onBooking)
     expect(proposal?.track).toBe('sales')
     expect(proposal?.kind).toBe('buyer_withdrew')
     expect(proposal?.applicationId).toBeNull()
@@ -185,7 +187,7 @@ describe('proposalFromExtraction', () => {
 
   it('maps spa_appointment to the legal spa_appointment_set kind', () => {
     const e = extraction({ event: { value: 'spa_appointment', probabilities: { spa_appointment: 1 }, confidence: 1 } })
-    const proposal = proposalFromExtraction(e, message(), summary())
+    const proposal = proposalFromExtraction(e, message(), summary(), onBooking)
     expect(proposal?.track).toBe('legal')
     expect(proposal?.kind).toBe('spa_appointment_set')
     expect(proposal?.note).toBe('100% Probability')
@@ -193,7 +195,7 @@ describe('proposalFromExtraction', () => {
 
   it('leaves the document null when none was identified', () => {
     const e = extraction({ document: { value: 'none', probabilities: {}, confidence: 0.5 } })
-    expect(proposalFromExtraction(e, message(), summary())?.document).toBeNull()
+    expect(proposalFromExtraction(e, message(), summary(), onBooking)?.document).toBeNull()
   })
 
   // Issue #75: once approved, the approving bank's request clears only with a receipt that names it.
@@ -204,11 +206,11 @@ describe('proposalFromExtraction', () => {
         { id: 'LA-2', bank: 'Bank B', status: 'rejected' }
       ]
     })
-    expect(proposalFromExtraction(extraction(), message(), approvedOnly)?.applicationId).toBe('LA-1')
+    expect(proposalFromExtraction(extraction(), message(), approvedOnly, onBooking)?.applicationId).toBe('LA-1')
     // A decision is never guessed onto a bank that has already decided.
     const decision = extraction({
       event: { value: 'loan_approved', probabilities: { loan_approved: 0.9 }, confidence: 0.9 }
     })
-    expect(proposalFromExtraction(decision, message(), approvedOnly)?.applicationId).toBeNull()
+    expect(proposalFromExtraction(decision, message(), approvedOnly, onBooking)?.applicationId).toBeNull()
   })
 })

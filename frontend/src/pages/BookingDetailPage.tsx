@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Plus, Send, XCircle } from 'lucide-react'
-import { PERSONA_STAFF, type BuyerSignals, type CaseSummary, type LoanApplication, type Snapshot } from '@mortar/core'
+import { Copy, MoreHorizontal, Plus, Send, XCircle } from 'lucide-react'
+import {
+  PERSONA_STAFF,
+  followUpDraft,
+  offersComparison,
+  type BuyerSignals,
+  type CaseSummary,
+  type LoanApplication,
+  type Snapshot
+} from '@mortar/core'
 import { useCases, useSnapshot } from '@/lib/data'
 import { usePersona } from '@/lib/persona'
 import { fetchSignals } from '@/lib/api'
@@ -18,6 +26,7 @@ import { BALL_HOLDER_LABELS } from '@/components/case/ball'
 import { formatDate, formatRm } from '@/components/case/format'
 import { AssignedTeam } from '@/components/case-v2/AssignedTeam'
 import { CloseCaseDialog } from '@/components/case-v2/CloseCaseDialog'
+import { CopyMessageDialog } from '@/components/case-v2/CopyMessageDialog'
 import { PassToDialog } from '@/components/case-v2/PassToDialog'
 import { CaseFacts } from '@/components/case-v2/CaseFacts'
 import { LoanReadinessCard } from '@/components/case-v2/LoanReadinessCard'
@@ -27,6 +36,7 @@ import { NextStepCard, type CaseHolder } from '@/components/case-v2/NextStepCard
 import { StageTracker } from '@/components/case-v2/StageTracker'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/DropdownMenu'
 import { RefreshErrorBanner } from '@/components/ui/RefreshErrorBanner'
 import { Skeleton } from '@/components/ui/skeleton'
 import { StatusPill, WidgetCard } from '@/components/v2/Card'
@@ -128,12 +138,19 @@ function CaseContent({
   const [signalsLoading, setSignalsLoading] = useState(true)
   const [closing, setClosing] = useState(false)
   const [passing, setPassing] = useState(false)
+  const [copying, setCopying] = useState(false)
+  const [comparing, setComparing] = useState(false)
   const [panel, setPanel] = useState<CaseAction | null>(null)
+  /** The message Record An Update was opened from, if any. */
+  const [recordedFrom, setRecordedFrom] = useState<string>()
   const [reviewRequest, setReviewRequest] = useState(() => Number(params.get('view') === 'messages'))
   const opener = useRef<HTMLElement | null>(null)
   const addUpdate = useRef<HTMLButtonElement>(null)
+  const more = useRef<HTMLButtonElement>(null)
   const nextStep = useRef<HTMLElement>(null)
   const [confirmed, setConfirmed] = useState<string | null>(null)
+  /** A reading is open for review, so its Confirm is the coral button. */
+  const [reviewing, setReviewing] = useState(false)
   const handled = useRef<string | null>(null)
   const historyOpener = useRef<HTMLElement | null>(null)
   const applications = snapshot.applications.filter((entry) => entry.bookingId === id)
@@ -149,6 +166,7 @@ function CaseContent({
   const canRecord = summary.stage !== 'cancelled' && summary.stage !== 'lapsed'
   // A disbursed sale is finished: its unit is sold, so there is no case left to close.
   const canClose = canRecord && summary.stage !== 'disbursed'
+  const canCopy = followUpDraft({ booking, summary, applications }, 'en') !== null
   const neighbors = caseNeighbors(cases, summary, persona)
 
   const onChanged = useCallback(async () => {
@@ -169,6 +187,9 @@ function CaseContent({
   const liveBanks = summary.applications.filter(
     (entry) => entry.status === 'submitted' || entry.status === 'documents_pending'
   )
+  // Once What Works keeps the comparison, opening it is the step itself, so it is the one coral button.
+  // Until then nothing is coral: Add Task would pull the reader past the comparison beside it.
+  const comparisonLeads = Boolean(task.next.defaultStep.learned) && offersComparison(summary)
   const holder = describeHolder(task.ball.holder, booking.legalFirm, liveBanks, applications)
 
   useEffect(() => {
@@ -192,6 +213,7 @@ function CaseContent({
     setPanel(action)
   }
   const closePanel = () => setPanel(null)
+  const menuOpener = () => more.current ?? addUpdate.current
   const panelOpener = () => (opener.current?.isConnected ? opener.current : addUpdate.current)
   const addMessage = params.get('add') === 'message'
   const action = addMessage ? 'message' : panel
@@ -226,7 +248,11 @@ function CaseContent({
     showHistory(track)
   }
   const track = params.get('track')
-  const record = canRecord ? () => openPanel('record') : undefined
+  const recordFrom = (messageId?: string) => {
+    setRecordedFrom(messageId)
+    openPanel('record')
+  }
+  const record = canRecord ? () => recordFrom() : undefined
 
   return (
     <>
@@ -258,31 +284,51 @@ function CaseContent({
             }
           ]}
           action={
-            hasReading
-              ? { label: 'Review Reading', onClick: () => setReviewRequest((request) => request + 1) }
-              : task.addDefault && task.adding === null
-                ? { label: 'Add Task', onClick: task.addDefault }
-                : undefined
+            reviewing
+              ? undefined
+              : hasReading
+                ? { label: 'Review Reading', onClick: () => setReviewRequest((request) => request + 1) }
+                : comparisonLeads
+                  ? { label: 'Compare Nearby Projects', onClick: () => setComparing(true) }
+                  : !offersComparison(summary) && task.addDefault && task.adding === null
+                    ? { label: 'Add Task', onClick: task.addDefault }
+                    : undefined
           }
         />
         <div className="flex flex-wrap justify-end gap-2 px-4 pb-4 pt-2 sm:px-8">
-          {canClose && (
-            <Button type="button" variant="secondary" size="sm" onClick={() => setPassing(true)} aria-haspopup="dialog">
-              <Send aria-hidden="true" className="size-4" /> Pass To
-            </Button>
+          {(canClose || canCopy) && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  ref={more}
+                  type="button"
+                  data-tour={canCopy ? 'case-more' : undefined}
+                  variant="secondary"
+                  size="sm"
+                >
+                  <MoreHorizontal aria-hidden="true" className="size-4" /> More
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" sideOffset={8} aria-label="More">
+                {canCopy && (
+                  <DropdownMenuItem onSelect={() => setCopying(true)}>
+                    <Copy aria-hidden="true" /> Copy Message
+                  </DropdownMenuItem>
+                )}
+                {canClose && (
+                  <DropdownMenuItem onSelect={() => setPassing(true)}>
+                    <Send aria-hidden="true" /> Pass To
+                  </DropdownMenuItem>
+                )}
+                {canClose && (
+                  <DropdownMenuItem data-variant="destructive" onSelect={() => setClosing(true)}>
+                    <XCircle aria-hidden="true" /> Close Case
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
-          {canClose && (
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              onClick={() => setClosing(true)}
-              aria-haspopup="dialog"
-            >
-              <XCircle aria-hidden="true" className="size-4" /> Close Case
-            </Button>
-          )}
-          <AddMenu bookingId={id} persona={persona} align="end">
+          <AddMenu bookingId={id} persona={persona} onRecord={record} align="end">
             <Button ref={addUpdate} type="button" data-tour="case-message" variant="secondary" size="sm">
               <Plus aria-hidden="true" className="size-4" /> Add Update
             </Button>
@@ -297,11 +343,11 @@ function CaseContent({
             readings={readingsToReview(messages, extractions, events)}
             booking={booking}
             summary={summary}
-            applications={applications}
             task={task}
             holder={holder}
-            onRecord={record}
             onGuidance={() => openPanel('guidance')}
+            comparing={comparing}
+            onComparingChange={setComparing}
           />
           <AssignedTeam booking={booking} />
         </div>
@@ -316,12 +362,14 @@ function CaseContent({
               bookingDate: booking.bookingDate,
               referenceDate,
               applications,
+              summary,
               onChanged,
               onConfirmed: setConfirmed
             }}
             reviewRequest={reviewRequest}
+            onReviewing={setReviewing}
             onHistory={() => openHistory('all')}
-            onRecord={record}
+            onRecord={canRecord ? recordFrom : undefined}
             onPaste={() => openPanel('message')}
             unavailable={Boolean(error)}
             onRetry={() => void onRefresh()}
@@ -349,6 +397,7 @@ function CaseContent({
         <CloseCaseDialog
           open={closing}
           onOpenChange={setClosing}
+          returnFocusTo={menuOpener}
           booking={booking}
           summary={summary}
           referenceDate={referenceDate}
@@ -360,6 +409,7 @@ function CaseContent({
         <PassToDialog
           open={passing}
           onOpenChange={setPassing}
+          returnFocusTo={menuOpener}
           booking={booking}
           referenceDate={referenceDate}
           reportedBy={reviewer}
@@ -367,6 +417,16 @@ function CaseContent({
             onPassed()
             await onChanged()
           }}
+        />
+      )}
+      {canCopy && (
+        <CopyMessageDialog
+          open={copying}
+          onOpenChange={setCopying}
+          returnFocusTo={menuOpener}
+          booking={booking}
+          summary={summary}
+          applications={applications}
         />
       )}
       <CasePager id={id} {...neighbors} />
@@ -412,6 +472,7 @@ function CaseContent({
             summary={summary}
             referenceDate={referenceDate}
             reportedBy={reviewer}
+            messageId={recordedFrom}
             bare
             onRecorded={async () => {
               await onChanged()
@@ -425,6 +486,7 @@ function CaseContent({
             referenceDate={referenceDate}
             bare
             onAdded={onChanged}
+            onRecord={canRecord ? recordFrom : undefined}
             applications={applications}
             reviewer={reviewer}
           />

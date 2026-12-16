@@ -26,6 +26,7 @@ import type {
   StaffProfile,
   VisibleBooking
 } from '@mortar/core'
+import { KEEP_DAYS } from '../../db/documents'
 import type { Database } from '../../db/index'
 import { isoDateTime } from '../../db/mappers'
 import { askDocumentAi } from './ai'
@@ -151,7 +152,7 @@ export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
         bookingId: decision.bookingId,
         eventId: null,
         undoUntil: null,
-        message: `Saved. Mortar will bring up ${doc.fileName} for your check once ${decision.waitingFor} is recorded.`,
+        message: `Saved for up to ${KEEP_DAYS} days, or 72 hours after the booking closes. Mortar will bring up ${doc.fileName} for your check once ${decision.waitingFor} is recorded.`,
         reasons: []
       }
     }

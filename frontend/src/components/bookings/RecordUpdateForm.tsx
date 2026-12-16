@@ -25,7 +25,7 @@
  */
 
 import { useEffect, useId, useRef, useState } from 'react'
-import { BANKS } from '@mortar/core'
+import { BANKS, MESSAGE_LOAN_KINDS } from '@mortar/core'
 import type {
   ApplicationStatus,
   Booking,
@@ -269,6 +269,7 @@ export function RecordUpdateForm({
   summary,
   referenceDate,
   reportedBy,
+  messageId,
   onRecorded,
   onPartialSaved,
   initialKind,
@@ -293,6 +294,8 @@ export function RecordUpdateForm({
   referenceDate: string
   /** The staff name the update is recorded under. */
   reportedBy: string
+  /** The message this was opened from: only what it can say about a loan is offered, and the update belongs to it. */
+  messageId?: string
   /** Re-reads the case once the update is saved. */
   onRecorded: () => Promise<void>
   /** Runs when a multi-booking save stops partway through or hits an unknown result. */
@@ -366,7 +369,8 @@ export function RecordUpdateForm({
   const takesDocument = kind !== '' && BANK_OPTIONAL.has(kind)
   const decision = kind !== '' && DECISIONS.has(kind)
   const confirmation = kind === '' ? undefined : CONFIRM[kind]
-  const offered = (value: UpdateKind) => summary.spaSigned || !AFTER_SPA.has(value)
+  const offered = (value: UpdateKind) =>
+    (summary.spaSigned || !AFTER_SPA.has(value)) && (messageId === undefined || MESSAGE_LOAN_KINDS.has(value))
 
   const choose = (next: UpdateKind) => {
     if (lockedKind) return
@@ -378,7 +382,9 @@ export function RecordUpdateForm({
     // One application still with a bank is the one meant (for documents, the
     // approving bank once none is deciding); otherwise a document is on file for
     // every bank until the reader names the one it was sent to.
-    if (BANK_REQUIRED.has(next)) setApplicationId(stillOpen.length === 1 ? stillOpen[0].id : '')
+    // Opened from a message whose bank was unclear, the form never picks one.
+    if (messageId !== undefined) setApplicationId('')
+    else if (BANK_REQUIRED.has(next)) setApplicationId(stillOpen.length === 1 ? stillOpen[0].id : '')
     else if (BANK_OPTIONAL.has(next)) setApplicationId(documentsBank ? documentsBank.id : NO_BANK)
     else setApplicationId('')
   }
@@ -407,6 +413,7 @@ export function RecordUpdateForm({
     bulkUsesBank ||
     (kind === 'loan_submitted' && (!bank.trim() || !banker.trim() || bankAlreadyOpen)) ||
     (bankRequired && (!applicationId || applicationId === NO_BANK)) ||
+    (messageId !== undefined && applications.length > 0 && !applicationId) ||
     (takesDocument && !documentKind) ||
     (kind === 'spa_appointment_set' && !appointmentOn)
 
@@ -440,6 +447,7 @@ export function RecordUpdateForm({
       applicationId: (bankRequired || bankOptional) && application ? application.id : undefined,
       document: takesDocument ? (documentKind === ALL_DOCUMENTS ? null : (documentKind as DocumentKind)) : undefined,
       occurredOn,
+      messageId,
       note: written.filter(Boolean).join(' · ') || undefined,
       reportedBy
     })
@@ -535,7 +543,7 @@ export function RecordUpdateForm({
                   <SelectValue placeholder="Choose What Happened" />
                 </SelectTrigger>
                 <SelectContent>
-                  {GROUPS.map((group, i) => (
+                  {GROUPS.filter((group) => group.kinds.some(([value]) => offered(value))).map((group, i) => (
                     <SelectGroup key={group.track}>
                       {i > 0 && <SelectSeparator />}
                       <SelectLabel>{group.label}</SelectLabel>

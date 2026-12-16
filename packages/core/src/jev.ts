@@ -3,12 +3,14 @@
  * Signatures are part of the contract.
  */
 import MiniSearch from 'minisearch'
+import { bankOfMessage, sameBank } from './messageBank'
 import type {
   CaseEvent,
   CaseSummary,
   EventKind,
   ExtractedEvent,
   Extraction,
+  LoanApplication,
   Message,
   NextActionSuggestion,
   Playbook,
@@ -80,24 +82,38 @@ const EVENT_MAP: Partial<Record<ExtractedEvent, { track: Track; kind: EventKind 
   spa_signed: { track: 'legal', kind: 'spa_signed' }
 }
 
-/** Turn an extraction into a provisional event for staff review; `null` for `no_update`. */
+/**
+ * Turn an extraction into a provisional event for staff review; `null` for `no_update`,
+ * and for a loan update whose bank is unclear or no longer deciding.
+ */
 export function proposalFromExtraction(
   extraction: Extraction,
   message: Message,
-  summary: CaseSummary
+  summary: CaseSummary,
+  applications: readonly LoanApplication[]
 ): Omit<CaseEvent, 'id' | 'recordedAt'> | null {
   const target = EVENT_MAP[extraction.event.value]
   if (!target) return null
   const probability = extraction.event.probabilities[extraction.event.value] ?? 0
-  const openApplications = summary.applications.filter(
+  const about = bankOfMessage(message, applications)
+  if (target.track === 'loan' && about.kind === 'unclear') return null
+  // A message about one bank is never moved to another.
+  const theirs = summary.applications.filter(
+    (application) => about.kind !== 'bank' || sameBank(application.bank, about.bank)
+  )
+  const openApplications = theirs.filter(
     (application) => application.status === 'submitted' || application.status === 'documents_pending'
   )
   // Once no bank is deciding, a document still moves for the bank that
   // approved: its request clears only with a receipt that names it.
-  const approved = summary.applications.filter((application) => application.status === 'approved')
+  const approved = theirs.filter((application) => application.status === 'approved')
   const forDocuments = target.kind === 'documents_requested' || target.kind === 'documents_received'
-  const application =
-    openApplications[openApplications.length - 1] ?? (forDocuments ? approved[approved.length - 1] : undefined)
+  const couldApply = openApplications.length > 0 || !forDocuments ? openApplications : approved
+  if (target.track === 'loan') {
+    if (about.kind === 'bank' && couldApply.length === 0) return null
+    if (about.kind === 'none' && couldApply.some((a) => !sameBank(a.bank, couldApply[0].bank))) return null
+  }
+  const application = couldApply[couldApply.length - 1]
   return {
     bookingId: message.bookingId,
     applicationId: target.track === 'loan' ? (application?.id ?? null) : null,

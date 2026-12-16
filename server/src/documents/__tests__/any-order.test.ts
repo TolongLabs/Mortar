@@ -130,7 +130,8 @@ describe.skipIf(!TEST_DATABASE_URL)('papers in any order', () => {
   test('a kept paper survives the 72 hour clean-up', async () => {
     await seedBooking(env, { n: 4 })
     const { document } = await drop(textFor('letter_of_offer', 4), 'offer.docx')
-    await env.db.purgeUnlinkedDocuments(new Date('2027-01-08T04:00:00Z').toISOString())
+    const later = new Date(env.clock.now.getTime() + 31 * 24 * 60 * 60 * 1000)
+    await env.db.purgeUnlinkedDocuments(later.toISOString())
     expect(await env.db.getDocumentBytes(document.id)).not.toBeNull()
   })
 })

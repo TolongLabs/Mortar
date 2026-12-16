@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { pickFromCaseMenu } from './openCaseMenu'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { summarizeCases } from '@mortar/core'
 import { notify } from '@/components/ui/toastConfig'
@@ -30,7 +31,11 @@ vi.mock('@/lib/api', async () => {
     fetchBookingDocuments: vi.fn(async () => ({ documents: [] })),
     reviewEvent: vi.fn(async () => ({})),
     extractMessage: vi.fn(async () => ({})),
-    postMessage: vi.fn(async () => ({ message: {}, extraction: fixture.EXTRACTION_9001, event: null })),
+    postMessage: vi.fn(async () => ({
+      message: snapshot.messages[0],
+      extraction: fixture.EXTRACTION_9001,
+      event: null
+    })),
     postEvent: vi.fn(async () => ({})),
     postApplication: vi.fn(async () => ({})),
     updateTask: vi.fn(async () => ({}))
@@ -78,14 +83,11 @@ function closeOutTask(result = 'Payslips received, update recorded') {
 
 /** Opens Record An Update in the case panel, which the page keeps closed until asked. */
 async function openRecordUpdate() {
-  fireEvent.click(await screen.findByRole('button', { name: 'Record An Update' }))
+  await pickFromCaseMenu('Add Update', 'Record An Update')
 }
 
 async function openPasteMessage() {
-  const trigger = await screen.findByRole('button', { name: 'Add Update' })
-  fireEvent.keyDown(trigger, { key: 'Enter' })
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'Paste A Message' }))
-  return trigger
+  return pickFromCaseMenu('Add Update', 'Paste A Message')
 }
 
 async function openFact(name: string) {
@@ -248,8 +250,7 @@ describe('BookingDetailPage', () => {
 
       const card = await screen.findByRole('region', { name: 'Case Next Step' })
       expect(card.classList.contains('bg-v2-tint-lavender')).toBe(ownsStep)
-      const trigger = within(card).getByRole('button', { name: 'Copy Message' })
-      fireEvent.click(trigger)
+      const trigger = await pickFromCaseMenu('More', 'Copy Message')
       const dialog = within(await screen.findByRole('dialog', { name: 'Copy Message' }))
       expect(dialog.getByText('To the banker, Kelvin')).toBeTruthy()
       const message = dialog.getByRole<HTMLTextAreaElement>('textbox', { name: 'Message' })
@@ -282,8 +283,9 @@ describe('BookingDetailPage', () => {
   it('hides Copy Message on a case with no stall reason', async () => {
     renderDetail('BK-9008')
 
-    const card = await screen.findByRole('region', { name: 'Case Next Step' })
-    expect(within(card).queryByRole('button', { name: 'Copy Message' })).toBeNull()
+    fireEvent.keyDown(await screen.findByRole('button', { name: 'More' }), { key: 'Enter' })
+    expect(await screen.findByRole('menuitem', { name: 'Pass To' })).toBeTruthy()
+    expect(screen.queryByRole('menuitem', { name: 'Copy Message' })).toBeNull()
   })
 
   it('ranks the missing-documents playbook first by Jev fit', async () => {
@@ -393,7 +395,7 @@ describe('BookingDetailPage', () => {
     fireEvent.keyDown(paste, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
-    fireEvent.click(screen.getByRole('button', { name: 'Record An Update' }))
+    await openRecordUpdate()
     const record = screen.getByRole('dialog', { name: 'Record An Update' })
     expect(within(record).getByLabelText('What Happened')).toBeTruthy()
     expect(within(record).getByRole('button', { name: 'Record Update' })).toBeTruthy()
@@ -425,7 +427,7 @@ describe('BookingDetailPage', () => {
 
   it('lets a pasted message’s reading be confirmed in the same panel', async () => {
     vi.mocked(postMessage).mockResolvedValueOnce({
-      message: {},
+      message: buildSnapshot().messages[0],
       extraction: (await import('@/components/bookings/__tests__/snapshotFixture')).EXTRACTION_9001,
       event: { id: 'EV-NEW', status: 'provisional', track: 'documents', kind: 'documents_requested' }
     } as never)
@@ -659,8 +661,9 @@ describe('BookingDetailPage', () => {
 
       expect(await screen.findByRole('heading', { name: 'Timeline' })).toBeTruthy()
       // Messages can still be logged; only updates stop.
-      expect(screen.getByRole('button', { name: 'Add Update' })).toBeTruthy()
-      expect(screen.queryByRole('button', { name: 'Record An Update' })).toBeNull()
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Add Update' }), { key: 'Enter' })
+      expect(await screen.findByRole('menuitem', { name: 'Paste A Message' })).toBeTruthy()
+      expect(screen.queryByRole('menuitem', { name: 'Record An Update' })).toBeNull()
     })
   })
 

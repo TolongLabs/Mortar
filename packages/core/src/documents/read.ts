@@ -56,7 +56,7 @@ function typesIn(raw: string): DocType[] {
   return denied && types.some((type) => SIGNED_TYPES.has(type)) ? [] : types
 }
 
-const BANKS = [
+export const KNOWN_BANKS = [
   'Perdana Commercial Bank',
   'Malayan Trust Bank',
   'Crestline Bank',
@@ -163,7 +163,7 @@ export function readDocument(text: string): Reading {
   const unit = unitMatch ? { value: unitMatch[1].toUpperCase(), confidence: 'high' as const } : null
 
   const labelled = /(?:^|\n)[ \t]*bank[ \t]*[:\-][ \t]*([^\n,;]+)/i.exec(text)
-  const knownBanks = BANKS.filter((b) => new RegExp(`\\b${b}\\b`, 'i').test(text))
+  const knownBanks = KNOWN_BANKS.filter((b) => new RegExp(`\\b${b}\\b`, 'i').test(text))
   const known = knownBanks[0]
   const bank = labelled
     ? { value: labelled[1].trim(), confidence: 'high' as const }

@@ -20,6 +20,7 @@ import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { notify } from '@/components/ui/toastConfig'
 import { ApiError, postEvent } from '@/lib/api'
+import { returnFocus } from './returnFocus'
 
 const FIELD =
   'min-h-20 w-full rounded-v2-sm border border-v2-strong bg-v2-surface px-3 py-2 v2-body text-v2-text placeholder:text-v2-text-muted outline-none focus-visible:border-v2-focus focus-visible:shadow-[inset_0_0_0_1px_var(--v2-focus)] aria-invalid:border-v2-danger-fg disabled:cursor-not-allowed disabled:bg-v2-hover motion-safe:transition-colors'
@@ -27,6 +28,7 @@ const FIELD =
 export function PassToDialog({
   open,
   onOpenChange,
+  returnFocusTo,
   booking,
   referenceDate,
   reportedBy,
@@ -34,6 +36,8 @@ export function PassToDialog({
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** Takes focus when the dialog closes, since the menu item that opened it is gone. */
+  returnFocusTo?: () => HTMLElement | null
   booking: Booking
   referenceDate: string
   reportedBy: string
@@ -82,7 +86,7 @@ export function PassToDialog({
         if (!busy) onOpenChange(next)
       }}
     >
-      <DialogContent>
+      <DialogContent onCloseAutoFocus={returnFocus(returnFocusTo)}>
         <DialogHeader>
           <DialogTitle>Pass To · {booking.id}</DialogTitle>
           <DialogDescription>Pick the desk that works this booking next, and say why.</DialogDescription>

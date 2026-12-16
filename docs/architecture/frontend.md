@@ -70,7 +70,7 @@ Each page lists the personas that may open it and, in `sidebar`, its slot in eac
 | Legal Admin | Overview, Legal, Bookings, Sales Chart, Upload Document, Forecast, What Works                     | Settings           |
 | Manager     | Overview, Sales Chart, Bookings, Legal, Upload Document, Add Bookings, Team, Forecast, What Works | Settings           |
 
-`AddMenu` (`frontend/src/components/layout/AddMenu.tsx`) offers Paste A Message and Upload Document to everyone, and New Booking (`/import?tab=type`) and Import A Sheet (`/import`) to the personas that may open `/import`. With a `bookingId` (the sidebar passes the case the route is on), Paste A Message opens `/bookings/:id?add=message`, which `BookingDetailPage` turns into its message panel; without one, `FindBooking` first asks which booking. Upload Document opens `/documents/upload`, which matches the file to its booking.
+`AddMenu` (`frontend/src/components/layout/AddMenu.tsx`) offers Paste A Message and Upload Document to everyone, and New Booking (`/import?tab=type`) and Import A Sheet (`/import`) to the personas that may open `/import`. On a case that still takes updates, `onRecord` adds Record An Update. With a `bookingId` (the sidebar passes the case the route is on), Paste A Message opens `/bookings/:id?add=message`, which `BookingDetailPage` turns into its message panel; without one, `FindBooking` first asks which booking. Upload Document opens `/documents/upload`, which matches the file to its booking.
 
 Choose A Desk (`frontend/src/pages/SignInPage.tsx`) presents the five named profiles as one labelled radio group, preselects the stored profile and opens Overview (`/chase`) for the selected persona on submit.
 

@@ -15,6 +15,8 @@ import {
   type PassDesk,
   passNote,
   checkBookingDraft,
+  MESSAGE_LOAN_KINDS,
+  noBankReason,
   proposalFromExtraction,
   searchPlaybooks,
   simNow,
@@ -71,6 +73,7 @@ import type {
 import {
   BookingMovedOnError,
   EventSettledError,
+  SpaOnRecordError,
   ImportMovedOnError,
   OpenApplicationError,
   UnitHeldError,
@@ -854,15 +857,31 @@ export function createApp(options: AppOptions): App {
 
   /**
    * Turns a Jev extraction into a provisional event, or `null` for `no_update`
-   * and on a closed booking, which takes no more updates.
+   * and on a closed booking, which takes no more updates. Judged on the case as
+   * it stands now: a bank may have been added or decided while Jev was reading.
+   * `reason` says why a loan update went to no bank.
    */
-  const proposalEvent = (extraction: Extraction, message: Message, summary: CaseSummary): CaseEvent | null => {
-    if (isClosed(summary)) return null
-    const proposal = proposalFromExtraction(extraction, message, summary)
-    return proposal && { ...proposal, id: newId('EV'), recordedAt: stamp() }
+  const proposalEvent = async (
+    extraction: Extraction,
+    message: Message
+  ): Promise<{ event: CaseEvent | null; reason: string | null }> => {
+    const data = await db.caseData()
+    const summary = summarizeCases(data, today()).find((s) => s.bookingId === message.bookingId)
+    if (!summary || isClosed(summary) || extraction.event.value === 'no_update') return { event: null, reason: null }
+    const applications = data.applications.filter((a) => a.bookingId === message.bookingId)
+    const proposal = proposalFromExtraction(extraction, message, summary, applications)
+    return proposal
+      ? { event: { ...proposal, id: newId('EV'), recordedAt: stamp() }, reason: null }
+      : { event: null, reason: noBankReason(message, applications) }
   }
 
-  async function recordMessage(booking: Booking, b: MessageInput, deliveryId?: string) {
+  /** `value` for a person who may still open the case: it can pass to another desk while Jev is reading. */
+  const ifStillTheirs = async <T>(value: T | null, booking: Booking, profile: StaffProfile) =>
+    value && (await canAccess(booking, profile)) ? value : null
+
+  /** `from` is the email delivery that brought the message, or the person who pasted it. */
+  async function recordMessage(booking: Booking, b: MessageInput, from: string | StaffProfile) {
+    const deliveryId = typeof from === 'string' ? from : undefined
     // When the message was sent, not when it was pasted in: Jev reads reply
     // speed from the gaps between messages. Stored in +08:00 like the rest.
     const now = stamp()
@@ -896,14 +915,19 @@ export function createApp(options: AppOptions): App {
     }
     const propose = async () => {
       const extraction = await jev.extract({ message, summary })
-      const event = proposalEvent(extraction, message, summary)
-      if (event) {
-        if (deliveryId) await db.replaceProposal(message.id, event, 'if-empty')
-        else await db.insertEvent(event)
-      }
-      return { message, extraction, event }
+      const { event, reason } = await proposalEvent(extraction, message)
+      // A person may have recorded this message by hand while Jev was reading it.
+      const saved = event && (await db.replaceProposal(message.id, event, 'if-empty'))
+      return { message, extraction, event: saved, reason }
     }
-    if (!deliveryId) return json(await propose())
+    if (typeof from !== 'string') {
+      const read = await propose()
+      return json({
+        ...read,
+        event: await ifStillTheirs(read.event, booking, from),
+        reason: await ifStillTheirs(read.reason, booking, from)
+      })
+    }
     setTimeout(() => {
       void propose().catch(() => console.error('email intake: proposal failed'))
     }, 0)
@@ -911,7 +935,7 @@ export function createApp(options: AppOptions): App {
   }
 
   const pipeline = createDocumentPipeline({ db, assistant: options.assistant, occurredAtFor })
-  const useWaitingPapers = (bookingId: string) => readWaitingPapers(db, pipeline, bookingId, now())
+  const useWaitingPapers = (bookingId: string) => readWaitingPapers(db, pipeline, bookingId, now)
   const intake = createIntake(db, now, SENDER_ROLES, MAX_NAME, MAX_MESSAGE_BODY, recordMessage, options.emailIntakeKey)
   const routes: [string, string, Handler][] = [
     ...connections.routes,
@@ -1039,27 +1063,32 @@ export function createApp(options: AppOptions): App {
         const booking = await db.getBooking(b.bookingId)
         if (!booking) return error(404, `booking ${b.bookingId} not found`)
         if (!(await canAccess(booking, profile))) return error(404, `booking ${b.bookingId} not found`)
-        return recordMessage(booking, {
-          senderRole: b.senderRole,
-          senderName: b.senderName,
-          body: b.body,
-          sentAt: b.sentAt as string | undefined
-        })
+        return recordMessage(
+          booking,
+          {
+            senderRole: b.senderRole,
+            senderName: b.senderName,
+            body: b.body,
+            sentAt: b.sentAt as string | undefined
+          },
+          profile
+        )
       }
     ],
     [
       'POST',
       '/api/messages/:id/extract',
-      async ({ params }) => {
+      async ({ params, profile }) => {
         const message = await db.getMessage(params.id)
-        if (!message) return error(404, `message ${params.id} not found`)
+        const booking = message && (await db.getBooking(message.bookingId))
+        if (!message || !booking) return error(404, `message ${params.id} not found`)
         const summary = await summaryFor(message.bookingId)
         if (!summary) return error(500, `no case summary for ${message.bookingId}`)
         // Jev first, outside any transaction: the call takes seconds. The swap
         // of the old proposal for the new one is then one step per message.
         const extraction = await jev.extract({ message, summary })
-        const event = await db.replaceProposal(message.id, proposalEvent(extraction, message, summary))
-        return json({ extraction, event })
+        const event = await db.replaceProposal(message.id, (await proposalEvent(extraction, message)).event)
+        return json({ extraction, event: await ifStillTheirs(event, booking, profile) })
       }
     ],
     [
@@ -1113,6 +1142,14 @@ export function createApp(options: AppOptions): App {
           if (!application || application.bookingId !== booking.id)
             return error(400, `applicationId ${applicationId} is not a loan application on ${booking.id}`)
         }
+        // Recorded from a message whose bank was unclear: the update belongs to that message, once.
+        const messageId = (b.messageId as string | undefined) ?? null
+        if (messageId !== null) {
+          if (!isString(messageId) || b.track !== 'loan' || !MESSAGE_LOAN_KINDS.has(b.kind))
+            return error(400, 'messageId goes with a loan update read from a message')
+          if ((await db.getMessage(messageId))?.bookingId !== booking.id)
+            return error(400, `messageId ${messageId} is not a message on ${booking.id}`)
+        }
         // A pass is stamped by the server: a back-dated one would sort before a later stage event and be void.
         const occurredOn = b.kind === 'passed_to' ? null : ((b.occurredOn as IsoDate | undefined) ?? null)
         const problem = occurredOn === null ? null : occurredOnProblem(occurredOn, booking, today())
@@ -1148,12 +1185,19 @@ export function createApp(options: AppOptions): App {
           verifiedBy: profile.name,
           status: 'confirmed',
           source: 'staff',
-          messageId: null,
+          messageId,
           document: (b.document as DocumentKind | undefined) ?? null,
           note: passNoteText ?? (b.note as string | undefined) ?? null,
           ...(passNoteText ? { targetDesk: b.targetDesk as PassDesk } : {})
         }
-        await db.insertEvent(event)
+        try {
+          if (messageId === null) await db.insertEvent(event)
+          else if (!(await db.replaceProposal(messageId, event)))
+            return error(409, 'This message already has an update on record.')
+        } catch (e) {
+          if (e instanceof SpaOnRecordError) return error(409, e.message)
+          throw e
+        }
         if (event.kind === 'spa_signed') await useWaitingPapers(booking.id)
         return json(event)
       }
@@ -1279,6 +1323,7 @@ export function createApp(options: AppOptions): App {
           return json(event)
         } catch (e) {
           if (e instanceof EventSettledError) return error(409, settledMessage(e.event))
+          if (e instanceof SpaOnRecordError) return error(409, e.message)
           throw e
         }
       }

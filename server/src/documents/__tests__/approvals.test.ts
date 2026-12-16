@@ -96,7 +96,7 @@ describe.skipIf(!TEST_DATABASE_URL)('approvals and kept papers', () => {
     const up = await drop(textFor('letter_of_offer', 4), 'offer.docx')
     expect(up.result.outcome).toBe('waiting')
     expect(up.result.message).toBe(
-      'Saved. Mortar will bring up offer.docx for your check once the loan application to Apex Bank is recorded.'
+      'Saved for up to 90 days, or 72 hours after the booking closes. Mortar will bring up offer.docx for your check once the loan application to Apex Bank is recorded.'
     )
     expect(up.result.message).not.toContain('by itself')
   })
@@ -125,6 +125,44 @@ describe.skipIf(!TEST_DATABASE_URL)('approvals and kept papers', () => {
     expect((await signed()).map((e) => e.status)).toEqual(['provisional'])
     await post(`/api/events/${up.result.eventId}/review`, { decision: 'confirm', reviewer: 'Robert Khoo' })
     expect((await signed()).map((e) => e.status)).toEqual(['confirmed'])
+  })
+
+  describe('a booking holds one confirmed signing (#607)', () => {
+    const byHand = (n: number) =>
+      post('/api/events', { bookingId: idOf(n), track: 'legal', kind: 'spa_signed', reportedBy: 'Robert Khoo' })
+    const review = (eventId: string | null, decision: string) =>
+      post(`/api/events/${eventId}/review`, { decision, reviewer: 'Robert Khoo' })
+    const signings = async (n: number) =>
+      (await env.db.eventsForBooking(idOf(n))).filter((e) => e.kind === 'spa_signed' && e.status === 'confirmed')
+
+    test('recorded by hand while the uploaded SPA waits: Confirm is refused with the reason, Dismiss works', async () => {
+      await seedBooking(env, { n: 13 })
+      const up = await drop(textFor('signed_spa', 13), 'spa.docx')
+      expect((await byHand(13)).status).toBe(200)
+      const refused = await review(up.result.eventId, 'confirm')
+      expect(refused.status).toBe(409)
+      expect(((await refused.json()) as { error: string }).error).toBe('The signed SPA is already on record.')
+      expect(await signings(13)).toHaveLength(1)
+      expect((await review(up.result.eventId, 'dismiss')).status).toBe(200)
+    })
+
+    test('recorded by hand twice: the second is refused', async () => {
+      await seedBooking(env, { n: 14 })
+      expect((await byHand(14)).status).toBe(200)
+      expect((await byHand(14)).status).toBe(409)
+      expect(await signings(14)).toHaveLength(1)
+    })
+
+    test('Confirm and a hand record at the same moment: one wins, the other is refused', async () => {
+      for (let round = 0; round < 8; round++) {
+        await reset(env)
+        await seedBooking(env, { n: 15 })
+        const up = await drop(textFor('signed_spa', 15), 'spa.docx')
+        const both = await Promise.all([review(up.result.eventId, 'confirm'), byHand(15), byHand(15)])
+        expect(both.map((r) => r.status).sort()).toEqual([200, 409, 409])
+        expect(await signings(15)).toHaveLength(1)
+      }
+    })
   })
 
   test('an SPA that says it is not signed is never read as signed, even when the AI says it is', async () => {
