@@ -120,4 +120,27 @@ describe.skipIf(!TEST_DATABASE_URL)('POST /api/documents/text (DB)', () => {
     expect(remainingDemo).toHaveLength(0)
     expect(remainingVisitor).toHaveLength(1)
   })
+
+  test('Delete Demo Data removes a paper kept for a demo booking and keeps one kept for a visitor booking', async () => {
+    await seedBooking(env, { n: 6 })
+    await seedBooking(env, { n: 7 })
+    await env.sql`update bookings set demo_seed = true where id = ${idOf(6)}`
+    await env.sql`update bookings set demo_seed = false where id = ${idOf(7)}`
+
+    // No bank is recorded yet, so each offer is kept for its booking and not linked to it.
+    const keep = async (n: number) => {
+      const res = await postText(P.nurul, textFor('letter_of_offer', n).join('\n'))
+      const body = (await res.json()) as { document: { id: string }; result: { outcome: string } }
+      expect(body.result.outcome).toBe('waiting')
+      return body.document.id
+    }
+    const demoDocId = await keep(6)
+    const visitorDocId = await keep(7)
+
+    await deleteDemoData(env.sql)
+
+    expect(await env.sql`select id from documents where id = ${demoDocId}`).toHaveLength(0)
+    expect(await env.sql`select document_id from document_files where document_id = ${demoDocId}`).toHaveLength(0)
+    expect((await env.db.waitingDocuments(idOf(7))).map((d) => d.id)).toEqual([visitorDocId])
+  })
 })
