@@ -12,6 +12,9 @@ export function isClosed(summary: CaseSummary): boolean {
   return summary.stage === 'cancelled' || summary.stage === 'lapsed'
 }
 
+/** A booking holds one confirmed signing. */
+export const SPA_ON_RECORD = 'The signed SPA is already on record.'
+
 /**
  * Why the case as it stands refuses a `kind` update on `applicationId`, or
  * `null` when it takes it. The forms enforce the same rules; this is the
@@ -19,6 +22,7 @@ export function isClosed(summary: CaseSummary): boolean {
  */
 export function caseRuleProblem(summary: CaseSummary, kind: EventKind, applicationId: string | null): string | null {
   if (isClosed(summary)) return `This booking is ${summary.stage}, so it takes no more updates.`
+  if (kind === 'spa_signed' && summary.spaSigned) return SPA_ON_RECORD
   // A bank decides an application once, and a valuation shortfall is part of
   // that decision: after it, neither changes anything, and a shortfall left on
   // a decided application could never be settled.
