@@ -7,7 +7,7 @@ const squash = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim()
 /** Two applications are at one bank whatever the spelling. */
 export const sameBank = (a: string, b: string) => squash(a) === squash(b)
 
-/** Short names that are also ordinary words, so only the full name counts. */
+/** Short names that are also ordinary words: only the full name is sure, and a capitalised short one is unclear. */
 const ORDINARY = new Set(['public', 'alliance'])
 /** `Crestline Bank`, also written `Crestline`. */
 function namesOf(bank: string): string[] {
@@ -20,10 +20,12 @@ const pattern = (bank: string) =>
     .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
     .join('|')})(?![a-z0-9])`
 /** "not Maybank", "bukan dari Maybank": the name rules a bank out, so it does not say which one is meant. */
-const RULED_OUT = '(?:not|except|other than|bukan|selain)(?: (?:from|with|by|dari|daripada|oleh))? '
+const RULED_OUT = "(?:not|\\w+n['\u2019]t|except|other than|bukan|selain)(?: (?:from|with|by|dari|daripada|oleh))? "
+/** "the other bank", "bank satu lagi": a second bank the message does not name. */
+const OTHER_BANK = /\b(?:(?:an)?other|second|different) bank\b|\bbank (?:lain|satu lagi|yang lain|kedua)\b/i
 /** A capitalised name before "Bank" that is not just the start of a sentence. */
 const SOME_BANK =
-  /\b(?!(?:The|Your|Our|My|This|That|Any|Other|Second|Dear|Hi|Hello|From|With|And|By|To)\b)[A-Z]\w+ Bank\b/
+  /\b(?!(?:The|Your|Our|My|This|That|Any|Other|Second|Dear|Hi|Hello|From|With|And|By|To)\b)[A-Z]\w+ Bank\b(?! Statement)|\bBank of [A-Z]/
 
 /**
  * The bank a message is about, as the booking spells it: the one its text names,
@@ -40,9 +42,12 @@ export function bankOfMessage(
   const named = onBooking.filter((bank) => new RegExp(pattern(bank), 'i').test(body))
   if (named.length > 1 || named.some((bank) => new RegExp(RULED_OUT + pattern(bank), 'i').test(body)))
     return { kind: 'unclear' }
+  if (OTHER_BANK.test(body)) return { kind: 'unclear' }
   // What is left once the booking's own banks are taken out may name another.
   const rest = named.reduce((text, bank) => text.replace(new RegExp(pattern(bank), 'gi'), ' '), body)
   if (SOME_BANK.test(rest) || [...KNOWN_BANKS, ...BANKS].some((bank) => new RegExp(pattern(bank), 'i').test(rest)))
+    return { kind: 'unclear' }
+  if ([...ORDINARY].some((word) => new RegExp(`\\b${word[0].toUpperCase()}${word.slice(1)}\\b`).test(rest)))
     return { kind: 'unclear' }
   const sentBy =
     message.senderRole === 'banker'

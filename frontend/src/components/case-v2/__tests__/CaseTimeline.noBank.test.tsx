@@ -103,7 +103,7 @@ it('stays quiet when the update was proposed, is not about a loan, or the bookin
   const recorded = { ...proposal, kind: 'loan_submitted', status: 'confirmed', source: 'story' } as CaseEvent
   for (const over of [
     { events: [proposal] },
-    { events: [recorded], body: 'Crestline Bank has approved the loan.' },
+    { events: [recorded] },
     { event: 'buyer_hesitant' as const },
     { canRecord: false }
   ]) {

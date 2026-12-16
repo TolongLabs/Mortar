@@ -111,6 +111,12 @@ describe('a wording that could point at the wrong bank', () => {
     [['Maybank', 'CIMB'], 'The approval is not from CIMB.', 'unclear'],
     [['Apex Bank', 'RHB'], 'Crestline dah approve, Apex belum reply.', 'unclear'],
     [['Apex Bank', 'RHB'], 'Bumi Bank dah luluskan pinjaman saya.', 'unclear'],
+    [['Maybank', 'CIMB'], 'Maybank belum reply, bank satu lagi dah approve.', 'unclear'],
+    [['Maybank', 'CIMB'], "It wasn't Maybank that approved the loan.", 'unclear'],
+    [['Maybank', 'CIMB'], 'I sent my Maybank statements to the other bank.', 'unclear'],
+    [['Alliance Bank', 'RHB'], 'Alliance dah reject loan saya.', 'unclear'],
+    [['Apex Bank'], 'Bank of China has approved my loan.', 'unclear'],
+    [['Apex Bank', 'RHB'], 'Latest Bank Statement attached.', 'none'],
     [['Apex Bank', 'RHB'], 'The Bank has approved the loan.', 'none']
   ])('%j: %s is %s', (names, body, kind) => {
     expect(on(names, body).kind).toBe(kind)
