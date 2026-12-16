@@ -382,7 +382,9 @@ export function RecordUpdateForm({
     // One application still with a bank is the one meant (for documents, the
     // approving bank once none is deciding); otherwise a document is on file for
     // every bank until the reader names the one it was sent to.
-    if (BANK_REQUIRED.has(next)) setApplicationId(stillOpen.length === 1 ? stillOpen[0].id : '')
+    // Opened from a message whose bank was unclear, the form never picks one.
+    if (messageId !== undefined) setApplicationId('')
+    else if (BANK_REQUIRED.has(next)) setApplicationId(stillOpen.length === 1 ? stillOpen[0].id : '')
     else if (BANK_OPTIONAL.has(next)) setApplicationId(documentsBank ? documentsBank.id : NO_BANK)
     else setApplicationId('')
   }
@@ -411,6 +413,7 @@ export function RecordUpdateForm({
     bulkUsesBank ||
     (kind === 'loan_submitted' && (!bank.trim() || !banker.trim() || bankAlreadyOpen)) ||
     (bankRequired && (!applicationId || applicationId === NO_BANK)) ||
+    (messageId !== undefined && applications.length > 0 && !applicationId) ||
     (takesDocument && !documentKind) ||
     (kind === 'spa_appointment_set' && !appointmentOn)
 

@@ -390,6 +390,12 @@ describe('RecordUpdateForm', () => {
     ])
     expect(screen.queryByText('Legal')).toBeNull()
     fireEvent.click(screen.getByRole('option', { name: 'Loan Approved' }))
+    // Even the only bank still deciding is not filled in: the message may be about another.
+    expect(recordButton().disabled).toBe(true)
+    await choose('What Happened', 'Documents Received')
+    await choose('Document', 'Payslip')
+    expect(recordButton().disabled).toBe(true)
+    await choose('What Happened', 'Loan Approved')
     await choose('Which Bank', /Malayan Trust Bank/)
     fireEvent.click(recordButton())
     await waitFor(() => expect(postEvent).toHaveBeenCalledOnce())

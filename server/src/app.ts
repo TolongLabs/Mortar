@@ -911,11 +911,9 @@ export function createApp(options: AppOptions): App {
     const propose = async () => {
       const extraction = await jev.extract({ message, summary })
       const { event, reason } = await proposalEvent(extraction, message)
-      if (event) {
-        if (deliveryId) await db.replaceProposal(message.id, event, 'if-empty')
-        else await db.insertEvent(event)
-      }
-      return { message, extraction, event, reason }
+      // A person may have recorded this message by hand while Jev was reading it.
+      const saved = event && (await db.replaceProposal(message.id, event, 'if-empty'))
+      return { message, extraction, event: saved, reason }
     }
     if (typeof from !== 'string') {
       const read = await propose()

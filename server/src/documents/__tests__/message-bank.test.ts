@@ -141,9 +141,35 @@ describe.skipIf(!TEST_DATABASE_URL)('the bank a message is about', () => {
     expect((await record({ messageId: 'MSG-none' })).status).toBe(400)
     // A fresh message, so only the kind can be what is refused.
     const other = (await paste('Payslip received.')).id
-    for (const kind of ['spa_signed', 'buyer_hesitant', 'loan_agreement_signed'])
-      expect((await record({ kind, document: null, applicationId: undefined, messageId: other })).status).toBe(400)
+    const wrongKind = async (kind: string, messageId?: string) =>
+      (await record({ kind, document: null, applicationId: undefined, messageId })).status
+    expect(await wrongKind('buyer_hesitant', other)).toBe(400)
+    expect(await wrongKind('spa_signed', other)).toBe(400)
+    // With the SPA signed, a loan agreement is refused only because it comes from a message.
+    expect(await wrongKind('spa_signed')).toBe(200)
+    expect(await wrongKind('loan_agreement_signed', other)).toBe(400)
+    expect(await wrongKind('loan_agreement_signed')).toBe(200)
     expect(await env.db.eventsForMessage(other)).toEqual([])
+  })
+
+  test('a message recorded by hand while Jev is reading gets no proposal as well', async () => {
+    const { applications } = await seedBooking(env, { n: 1, banks: ['Apex Bank'] })
+    whileReading = async () => {
+      const [{ id }] = await env.sql`select id from messages where booking_id = ${idOf(1)}`
+      const res = await post('/api/events', {
+        bookingId: idOf(1),
+        track: 'loan',
+        kind: 'documents_received',
+        document: 'payslip',
+        applicationId: applications[0].id,
+        messageId: id,
+        reportedBy: 'x'
+      })
+      expect(res.status).toBe(200)
+    }
+    const read = await paste('Apex Bank has approved the loan.')
+    expect(read.event).toBeNull()
+    expect((await env.db.eventsForMessage(read.id)).map((e) => e.source)).toEqual(['staff'])
   })
 
   test('a person who loses the case while Jev is reading is not sent the reason either', async () => {
