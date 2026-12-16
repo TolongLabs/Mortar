@@ -139,7 +139,11 @@ describe.skipIf(!TEST_DATABASE_URL)('the bank a message is about', () => {
     await seedBooking(env, { n: 2 })
     expect((await record({ bookingId: idOf(2), applicationId: undefined })).status).toBe(400)
     expect((await record({ messageId: 'MSG-none' })).status).toBe(400)
-    expect((await record({ track: 'sales', kind: 'buyer_hesitant', document: null })).status).toBe(400)
+    // A fresh message, so only the kind can be what is refused.
+    const other = (await paste('Payslip received.')).id
+    for (const kind of ['spa_signed', 'buyer_hesitant', 'loan_agreement_signed'])
+      expect((await record({ kind, document: null, applicationId: undefined, messageId: other })).status).toBe(400)
+    expect(await env.db.eventsForMessage(other)).toEqual([])
   })
 
   test('a person who loses the case while Jev is reading is not sent the reason either', async () => {

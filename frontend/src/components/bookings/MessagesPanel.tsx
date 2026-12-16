@@ -15,7 +15,7 @@ import { useState, type ReactNode } from 'react'
 import { Check, Sparkles } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { CaseEvent, EventKind, Extraction, ExtractedEvent, LoanApplication, Message, Snapshot } from '@mortar/core'
-import { JEV_REVIEW_THRESHOLD } from '@mortar/core'
+import { MESSAGE_LOAN_KINDS, JEV_REVIEW_THRESHOLD } from '@mortar/core'
 import { JevTag } from '@/components/case/JevTag'
 import { EvidencePill } from '@/components/case/EvidencePill'
 import { DOCUMENT_LABELS, EXTRACTED_EVENT_LABELS, SENDER_ROLE_LABELS, formatDateTime } from './labels'
@@ -191,15 +191,8 @@ export function NoBankLine({ reason, onRecord }: { reason: string; onRecord?: ()
   )
 }
 
-const LOAN_READINGS: ReadonlySet<ExtractedEvent> = new Set([
-  'loan_approved',
-  'loan_rejected',
-  'documents_requested',
-  'documents_received',
-  'valuation_shortfall'
-])
 /** True when a reading is about a bank's decision or papers, which always belong to one bank. */
-export const isLoanReading = (extraction: Extraction): boolean => LOAN_READINGS.has(extraction.event.value)
+export const isLoanReading = (extraction: Extraction): boolean => MESSAGE_LOAN_KINDS.has(extraction.event.value)
 
 export function ProposalBlock({
   body,

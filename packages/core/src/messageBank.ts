@@ -1,7 +1,16 @@
 /** Which bank a message is about, read from its words and then its sender. Never a guess. */
 import { KNOWN_BANKS } from './documents/read'
 import { BANKS } from './sim/names'
-import type { LoanApplication, Message } from './types'
+import type { EventKind, LoanApplication, Message } from './types'
+
+/** What a message can say about a loan: each belongs to one bank, so it is proposed for that bank or none. */
+export const MESSAGE_LOAN_KINDS: ReadonlySet<string> = new Set<EventKind>([
+  'loan_approved',
+  'loan_rejected',
+  'documents_requested',
+  'documents_received',
+  'valuation_shortfall'
+])
 
 const squash = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim()
 /** Two applications are at one bank whatever the spelling. */

@@ -16,6 +16,7 @@ import {
   REFERENCE_DATE,
   passNote,
   checkBookingDraft,
+  MESSAGE_LOAN_KINDS,
   noBankReason,
   proposalFromExtraction,
   searchPlaybooks,
@@ -1141,7 +1142,7 @@ export function createApp(options: AppOptions): App {
         // Recorded from a message whose bank was unclear: the update belongs to that message, once.
         const messageId = (b.messageId as string | undefined) ?? null
         if (messageId !== null) {
-          if (!isString(messageId) || b.track !== 'loan')
+          if (!isString(messageId) || b.track !== 'loan' || !MESSAGE_LOAN_KINDS.has(b.kind))
             return error(400, 'messageId goes with a loan update read from a message')
           if ((await db.getMessage(messageId))?.bookingId !== booking.id)
             return error(400, `messageId ${messageId} is not a message on ${booking.id}`)
