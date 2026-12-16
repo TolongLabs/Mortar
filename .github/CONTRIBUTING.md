@@ -39,7 +39,7 @@ Every change reaches `main` through a pull request. The ruleset "main: pull requ
 - **Start with an issue,** then write the plan in it, then branch.
 - **Use a form:** **Task** or **Bug**. Blank issues are turned off. An issue filed from the CLI reproduces the form's sections, and is incomplete without **Acceptance Criteria** and **File Scope**.
 - **Labels:** `type:task` or `type:bug`, one `area:*`, and a `priority:*` (`priority:high` or `priority:low`) where it matters.
-- **Assignee:** the person who will do it. An issue opened without one gets its area's usual owner (`AlaskanTuna`), or the author when assignable (#195).
+- **Assignee:** the person who will do it. An issue opened without one goes to its author, or to `AlaskanTuna` when GitHub cannot assign the author.
 - **Milestone:** every issue has one. Work that does not gate `Finalist Presentation` (due 15 Dec 2026) goes in `After Presentation`. An issue opened without one is labelled `needs-milestone` until a person picks (#195).
 - **One deliverable per issue.** If it needs more than one pull request, split it.
 - **Suggestions go in #75:** anyone who posts, triages or fixes a suggestion from #75 follows [Suggestions issue](/docs/agents/suggestions.md), including posting a Fix Update comment in #75 when its pull request opens.
