@@ -21,3 +21,6 @@ export const PERSONA_STAFF: Record<
   'legal-admin': { name: 'Arvind Raj', role: 'legal' },
   manager: { name: 'Robert Khoo', role: 'manager' }
 }
+
+/** The recorded reason for a buyer's concern that a comparison with nearby projects does not answer. */
+export const RECONSIDERING_FINANCES = 'Reconsidering Finances'
