@@ -74,8 +74,8 @@ function Why({ result: { step, past } }: { result: WhatWorksResult }) {
   if (!row)
     return (
       <p>
-        Mortar studied four steps in past bookings, comparing keen buyers with keen ones and unsure with unsure. None
-        held up.
+        Mortar studied four steps in past bookings, comparing buyers recorded as keen with each other, and unsure with
+        each other. None held up.
       </p>
     )
   return (
@@ -129,7 +129,7 @@ function aboutSample({ sample, outcome, step, hidden }: WhatWorksResult): string
   const helps = comparisonAdds > 0
   const planted = helps
     ? `In Sample ${sample}, comparing was made to help: it adds ${Math.round(comparisonAdds * 100)} points to a buyer's chance of signing.`
-    : `In Sample ${sample}, comparing was made to change nothing. Keen buyers sign ${percent(signs.keen)} of the time and unsure buyers ${percent(signs.unsure)}. Staff compared for ${percent(compared.keen)} of keen buyers and ${percent(compared.unsure)} of unsure ones, so comparing only looked good.`
+    : `In Sample ${sample}, comparing was made to change nothing. Keen buyers had a ${percent(signs.keen)} chance of signing and unsure buyers ${percent(signs.unsure)}. Keen buyers also had a ${percent(compared.keen)} chance of getting a comparison, and unsure buyers ${percent(compared.unsure)}. So comparing only looked good.`
   const gotItRight = helps ? outcome === 'kept' && step === 'compare_nearby' : outcome !== 'kept'
   return gotItRight ? planted : `${planted} This run got it wrong, which chance sometimes does.`
 }

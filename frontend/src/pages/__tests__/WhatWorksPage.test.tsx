@@ -80,7 +80,10 @@ describe('What Works', () => {
     click(/Sample 1/)
     expect(within(result()).getAllByRole('listitem')).toHaveLength(3)
     expect(result().textContent).not.toContain('Dropped')
-    for (let i = 0; i < 4; i++) act(() => vi.advanceTimersByTime(800))
+    for (const done of [0, 1, 2, 3]) {
+      expect(within(result()).queryAllByText('Done')).toHaveLength(done)
+      act(() => vi.advanceTimersByTime(800))
+    }
     expect(result().textContent).toContain('Dropped')
   })
 
@@ -175,8 +178,11 @@ describe('What Works', () => {
     const { trial } = runWhatWorks(2, 191)
     expect(trial!.finding).toBe('better')
     expect(trial!.asked.signed).toBeLessThan(trial!.usual.signed)
-    expect(resultSentence(runWhatWorks(2, 191))).toMatch(/larger share/)
-    expect(resultSentence(runWhatWorks(1, 527))).toMatch(/smaller share/)
+    // As many signed in each group here, yet the share is lower.
+    const worse = runWhatWorks(1, 527)
+    expect(worse.trial!.finding).toBe('worse')
+    expect(worse.trial!.asked.signed).toBe(worse.trial!.usual.signed)
+    for (const run of [runWhatWorks(2, 191), worse]) expect(resultSentence(run)).not.toMatch(/(more|fewer) buyers/)
   })
 
   it('shows Nothing Stood Out with no pill, bars or Undo, and clears an earlier kept step', () => {
