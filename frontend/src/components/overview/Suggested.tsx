@@ -1,14 +1,13 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  proposalFromExtraction,
   type Booking,
   type CaseSummary,
   type Snapshot,
   type StaffProfile,
   type NextActionSuggestion
 } from '@mortar/core'
-import { DECISION_TOASTS } from '@/components/bookings/MessagesPanel'
+import { currentProposal, DECISION_TOASTS } from '@/components/bookings/MessagesPanel'
 import { DOCUMENT_LABELS, EXTRACTED_EVENT_LABELS } from '@/components/bookings/labels'
 import { documentStepLabel } from '@/components/chase/chase'
 import { matchesSuggestedTask } from '@/components/chase/today'
@@ -107,15 +106,7 @@ export function OverviewSuggested({
       const summary = byId.get(message.bookingId)
       const extraction = extractions.get(message.id)
       if (!summary || !extraction || !readings.has(message.bookingId)) return []
-      const proposal = proposalFromExtraction(extraction, message, summary)
-      if (!proposal) return []
-      const event = snapshot?.events
-        .filter(
-          (event) =>
-            event.messageId === message.id && event.kind === proposal.kind && event.document === proposal.document
-        )
-        .sort((a, b) => b.recordedAt.localeCompare(a.recordedAt) || b.id.localeCompare(a.id))
-        .find((event) => event.status !== 'superseded')
+      const event = currentProposal(snapshot?.events ?? [], message.id, extraction)
       if (!event || hidden.has(event.id) || (event.status !== 'provisional' && event.status !== 'disputed')) return []
       const document = event.document ? ` · ${DOCUMENT_LABELS[event.document]}` : ''
       return [

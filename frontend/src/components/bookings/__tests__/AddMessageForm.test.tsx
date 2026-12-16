@@ -103,3 +103,63 @@ describe('AddMessageForm Use Sample', () => {
     )
   })
 })
+
+// Issue #583: a loan update is proposed only for the bank the message is about.
+describe('AddMessageForm with two banks', () => {
+  const BANKS = [
+    { id: 'APP-1', bookingId: 'BK-9001', bank: 'Malayan Trust Bank', banker: 'Faridah Osman' },
+    { id: 'APP-2', bookingId: 'BK-9001', bank: 'Crestline Bank', banker: 'Bernard Lim' }
+  ]
+  const show = (applications: typeof BANKS) => {
+    const onRecord = vi.fn()
+    render(
+      <AddMessageForm
+        booking={BOOKING}
+        banker={applications[applications.length - 1].banker}
+        referenceDate="2026-09-18"
+        bare
+        applications={applications}
+        reviewer="Tan Mei Ling"
+        onRecord={onRecord}
+        onAdded={async () => {}}
+      />
+    )
+    return onRecord
+  }
+  const chooseBanker = () => {
+    fireEvent.keyDown(screen.getByLabelText('Sender Role'), { key: 'Enter' })
+    fireEvent.click(screen.getByRole('option', { name: 'Banker' }))
+    return (screen.getByLabelText('Sender Name') as HTMLInputElement).value
+  }
+
+  it('fills in the only banker, and leaves the name to a person when there are two', () => {
+    show(BANKS.slice(0, 1))
+    expect(chooseBanker()).toBe('Faridah Osman')
+    document.body.innerHTML = ''
+    show(BANKS)
+    expect(chooseBanker()).toBe('')
+  })
+
+  it('says the bank is unclear once the message is read, and opens Record An Update', async () => {
+    vi.mocked(postMessage).mockResolvedValueOnce({
+      message: {
+        id: 'MSG-1',
+        bookingId: 'BK-9001',
+        senderRole: 'buyer',
+        senderName: 'Raymond Tan Wei Hong',
+        language: 'en',
+        sentAt: '2026-09-18T10:00:00+08:00',
+        body: 'The loan is approved.',
+        origin: 'live'
+      },
+      extraction: EXTRACTION_9001,
+      event: null
+    })
+    const onRecord = show(BANKS)
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'The loan is approved.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add Message' }))
+    await waitFor(() => expect(screen.queryByText('Mortar AI could not tell which bank this is about.')).not.toBeNull())
+    fireEvent.click(screen.getByRole('button', { name: 'Record An Update' }))
+    expect(onRecord).toHaveBeenCalledOnce()
+  })
+})

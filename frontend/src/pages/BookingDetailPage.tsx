@@ -425,6 +425,7 @@ function CaseContent({
             referenceDate={referenceDate}
             bare
             onAdded={onChanged}
+            onRecord={record}
             applications={applications}
             reviewer={reviewer}
           />

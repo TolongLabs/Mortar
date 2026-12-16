@@ -4,7 +4,9 @@ import { Check, FileText, Sparkles } from 'lucide-react'
 import {
   currentProposal,
   displayNote,
+  isLoanReading,
   isPaperToReview,
+  NoBankLine,
   ProposalBlock,
   useMessageReview
 } from '@/components/bookings/MessagesPanel'
@@ -26,6 +28,8 @@ type MessageEntry = {
   extraction: Extraction | null
   proposal: CaseEvent | null
   hasReading: boolean
+  /** An update that still stands came from this message. */
+  recorded: boolean
 }
 type Entry =
   | (MessageEntry & { kind: 'Message' | 'Mortar AI' })
@@ -106,8 +110,10 @@ function ReadingRow({
   entry,
   review,
   open,
-  onToggle
+  onToggle,
+  onRecord
 }: {
+  onRecord?: () => void
   entry: MessageEntry
   review: ReviewProps
   open: boolean
@@ -121,6 +127,8 @@ function ReadingRow({
     review.onConfirmed
   )
   const readingId = `case-reading-${message.id}`
+  // Read, but proposed for no bank. A message with any update on record was dealt with.
+  const noBank = !entry.recorded && !proposal && !!extraction && isLoanReading(extraction)
   const canReview = proposal?.status === 'provisional' || proposal?.status === 'disputed'
 
   if (!extraction) return null
@@ -130,6 +138,7 @@ function ReadingRow({
         {EXTRACTED_EVENT_LABELS[extraction.event.value]}
         {extraction.document.value !== 'none' ? ` · ${DOCUMENT_LABELS[extraction.document.value]}` : ''}
       </p>
+      {noBank && onRecord && <NoBankLine message={message} applications={review.applications} onRecord={onRecord} />}
       <Button
         type="button"
         id={readingId}
@@ -245,6 +254,7 @@ export function CaseTimeline({
       extraction,
       proposal,
       hasReading,
+      recorded: events.some((e) => e.messageId === message.id && e.status !== 'superseded'),
       kind: 'Message' as const,
       at: message.sentAt
     }
@@ -334,6 +344,7 @@ export function CaseTimeline({
                   key={`reading-${entry.id}`}
                   entry={entry}
                   review={review}
+                  onRecord={onRecord}
                   open={selected === entry.id}
                   onToggle={() => setSelected(selected === entry.id ? null : entry.id)}
                 />

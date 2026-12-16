@@ -15,7 +15,7 @@ import { useState, type ReactNode } from 'react'
 import { Check, Sparkles } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { CaseEvent, EventKind, Extraction, ExtractedEvent, LoanApplication, Message, Snapshot } from '@mortar/core'
-import { JEV_REVIEW_THRESHOLD } from '@mortar/core'
+import { JEV_REVIEW_THRESHOLD, noBankReason } from '@mortar/core'
 import { JevTag } from '@/components/case/JevTag'
 import { EvidencePill } from '@/components/case/EvidencePill'
 import { DOCUMENT_LABELS, EXTRACTED_EVENT_LABELS, SENDER_ROLE_LABELS, formatDateTime } from './labels'
@@ -173,6 +173,41 @@ export function dayInBody(body: string): string {
   if (d.getUTCMonth() !== month || d.getUTCDate() !== day) return ''
   return d.toISOString().slice(0, 10)
 }
+
+/**
+ * A loan update Mortar AI read but proposed for no bank, because the bank is
+ * unclear or no longer deciding: the reason, and the way to record it by hand.
+ */
+export function NoBankLine({
+  message,
+  applications,
+  onRecord
+}: {
+  message: Message
+  applications: readonly LoanApplication[]
+  onRecord?: () => void
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <p className="text-[13px] text-v2-text-secondary">{noBankReason(message, applications)}</p>
+      {onRecord && (
+        <Button type="button" variant="secondary" size="sm" onClick={onRecord} aria-haspopup="dialog">
+          Record An Update
+        </Button>
+      )}
+    </div>
+  )
+}
+
+const LOAN_READINGS: ReadonlySet<ExtractedEvent> = new Set([
+  'loan_approved',
+  'loan_rejected',
+  'documents_requested',
+  'documents_received',
+  'valuation_shortfall'
+])
+/** True when a reading is about a bank's decision or papers, which always belong to one bank. */
+export const isLoanReading = (extraction: Extraction): boolean => LOAN_READINGS.has(extraction.event.value)
 
 export function ProposalBlock({
   body,

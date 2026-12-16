@@ -852,9 +852,14 @@ export function createApp(options: AppOptions): App {
    * Turns a Jev extraction into a provisional event, or `null` for `no_update`
    * and on a closed booking, which takes no more updates.
    */
-  const proposalEvent = (extraction: Extraction, message: Message, summary: CaseSummary): CaseEvent | null => {
+  const proposalEvent = async (
+    extraction: Extraction,
+    message: Message,
+    summary: CaseSummary
+  ): Promise<CaseEvent | null> => {
     if (isClosed(summary)) return null
-    const proposal = proposalFromExtraction(extraction, message, summary)
+    const applications = (await db.caseData()).applications.filter((a) => a.bookingId === message.bookingId)
+    const proposal = proposalFromExtraction(extraction, message, summary, applications)
     return proposal && { ...proposal, id: newId('EV'), recordedAt: simNow(REFERENCE_DATE) }
   }
 
@@ -892,7 +897,7 @@ export function createApp(options: AppOptions): App {
     }
     const propose = async () => {
       const extraction = await jev.extract({ message, summary })
-      const event = proposalEvent(extraction, message, summary)
+      const event = await proposalEvent(extraction, message, summary)
       if (event) {
         if (deliveryId) await db.replaceProposal(message.id, event, 'if-empty')
         else await db.insertEvent(event)
@@ -1054,7 +1059,7 @@ export function createApp(options: AppOptions): App {
         // Jev first, outside any transaction: the call takes seconds. The swap
         // of the old proposal for the new one is then one step per message.
         const extraction = await jev.extract({ message, summary })
-        const event = await db.replaceProposal(message.id, proposalEvent(extraction, message, summary))
+        const event = await db.replaceProposal(message.id, await proposalEvent(extraction, message, summary))
         return json({ extraction, event })
       }
     ],

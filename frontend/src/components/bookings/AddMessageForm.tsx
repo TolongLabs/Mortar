@@ -28,7 +28,7 @@ import { JevTag } from '@/components/case/JevTag'
 import { DOCUMENT_LABELS, EXTRACTED_EVENT_LABELS, SENDER_ROLE_LABELS } from './labels'
 import { DateField } from './DateField'
 import { ApiError, postMessage, reviewEvent } from '@/lib/api'
-import { DECISION_TOASTS, ProposalBlock } from './MessagesPanel'
+import { DECISION_TOASTS, isLoanReading, NoBankLine, ProposalBlock } from './MessagesPanel'
 import { notify } from '@/components/ui/toastConfig'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -72,11 +72,14 @@ export function AddMessageForm({
   collapsible = false,
   bare = false,
   applications,
-  reviewer
+  reviewer,
+  onRecord
 }: {
   booking: Booking
   /** The latest application's banker, used to prefill the sender name. */
   banker?: string
+  /** Opens Record An Update, offered when the bank a message is about is unclear. */
+  onRecord?: () => void
   /** The desks' today: Sent At defaults to it and cannot run past it. */
   referenceDate: string
   onAdded: () => Promise<void>
@@ -107,6 +110,7 @@ export function AddMessageForm({
   )
   const [reviewing, setReviewing] = useState(false)
 
+  const oneBanker = new Set((applications ?? []).map((a) => a.banker)).size <= 1
   const time = normalTime(sentTime)
 
   const submit = async () => {
@@ -171,7 +175,8 @@ export function AddMessageForm({
             onValueChange={(next) => {
               const senderRole = next as SenderRole
               setRole(senderRole)
-              setName(defaultName(senderRole, booking, banker))
+              // With several bankers on the booking the sender says which bank wrote, so a person names them.
+              setName(defaultName(senderRole, booking, oneBanker ? banker : undefined))
             }}
           >
             <SelectTrigger id="add-message-role" className="w-full">
@@ -272,6 +277,9 @@ export function AddMessageForm({
           </p>
         )}
       </div>
+      {result && !result.event && onRecord && isLoanReading(result.extraction) && (
+        <NoBankLine message={result.message} applications={applications ?? []} onRecord={onRecord} />
+      )}
       {result?.event && reviewer && (
         <ProposalBlock
           body={result.message.body}
