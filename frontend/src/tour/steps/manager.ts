@@ -87,6 +87,12 @@ export const managerSteps: TourStep[] = [
     caption: 'Edit Project Name to change the name used across the project.'
   },
   {
+    label: 'What Works',
+    route: '/what-works',
+    target: '[data-tour="what-works-samples"]',
+    caption: 'Choose Sample 1 or Sample 2 to see Mortar test a next step, then keep it or drop it.'
+  },
+  {
     label: 'Ask Mortar AI',
     route: '/chase',
     target: '[data-tour="ask-mortar"]',

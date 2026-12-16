@@ -12,6 +12,7 @@ Contents:
 1.  [Sales Chart](#sales-chart)
 1.  [Legal](#legal)
 1.  [Forecast](#forecast)
+1.  [What Works](#what-works)
 1.  [Team](#team)
 1.  [Settings](#settings)
 1.  [Ask Mortar AI](#ask-mortar-ai)
@@ -108,6 +109,18 @@ Who can open it: every persona (`/forecast` in `frontend/src/App.tsx`).
 4. Reach (whose history counts) follows the persona: Manager sees all, Sales Admin keeps their own, Loan and Legal hold a booking only while it is theirs to move (`frontend/src/pages/ForecastPage.tsx`).
 
 **Notes:** Every figure is computed from recorded bookings through `forecastInsights()` in `packages/core`; unconfirmed events, post-cutoff history and placeholder assumptions never feed it.
+
+## What Works
+
+Who can open it: every persona (`/what-works` in `frontend/src/App.tsx`).
+
+1. Choose `Sample 1` or `Sample 2`. Each is 3,000 simulated bookings where the buyer said another project is cheaper. Mortar studies the past ones, tries the best step on new ones, then keeps or drops it, in about 3 seconds.
+2. Read the result: `Kept` or `Dropped`, and how many buyers signed when staff were asked to take the step against when they carried on as usual.
+3. Open `How Mortar Learned This` for what changed, why, how it was checked, what else was tried and what was hidden in the sample.
+4. After `Kept`, follow a buyer's name to a booking the step now leads. The list holds only bookings you may open. `Undo` clears the result.
+5. `Run Again` tests the same sample on newly made bookings, so the figures change.
+
+**Notes:** The result stays in this browser and changes the suggested next step only. It never changes a booking. See [ADR 0043](/docs/decisions/0043-what-works-fair-test.md).
 
 ## Team
 

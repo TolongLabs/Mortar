@@ -26,6 +26,7 @@ import { SettingsPage } from './pages/SettingsPage'
 import { ConnectPage } from './pages/ConnectPage'
 import { SignInPage } from './pages/SignInPage'
 import { TeamPage } from './pages/TeamPage'
+import { WhatWorksPage } from './pages/WhatWorksPage'
 import { SalesChartPage } from '@/pages/SalesChartPage'
 
 /** Sends `/app` to the current persona's home route. */
@@ -65,6 +66,7 @@ export function App() {
                 <Route path="/chase" element={<ChasePage />} />
                 <Route path="/legal" element={<LegalPage />} />
                 <Route path="/forecast" element={<ForecastPage />} />
+                <Route path="/what-works" element={<WhatWorksPage />} />
                 <Route path="/import" element={<ImportPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
               </Routes>

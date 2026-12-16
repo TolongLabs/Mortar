@@ -122,7 +122,8 @@ describe('AppSidebar keyboard and drawer accessibility', () => {
       'Sales Chart',
       'Upload Document',
       'Add Bookings',
-      'Forecast'
+      'Forecast',
+      'What Works'
     ])
     expect(links.every((link) => link.tabIndex !== -1 && !link.closest('[inert]'))).toBe(true)
   })
