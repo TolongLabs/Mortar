@@ -97,9 +97,12 @@ export function HeroCard({
                 <span className="truncate text-[17px] font-medium leading-6 tracking-[-0.01em] text-v2-text">
                   {title}
                 </span>
-                <span aria-hidden="true" className="shrink-0 text-[15px] font-light leading-5 text-v2-text-muted">
-                  {numeral}
-                </span>
+                {/* `00` is no place in the sidebar, and beside a buyer's name it reads as a name cut short. */}
+                {numeral !== '00' && (
+                  <span aria-hidden="true" className="shrink-0 text-[15px] font-light leading-5 text-v2-text-muted">
+                    {numeral}
+                  </span>
+                )}
               </div>
               <div className="flex shrink-0 items-center gap-4">
                 {stickyMeta && <span className="text-[13px] leading-[18px] text-v2-text-muted">{stickyMeta}</span>}

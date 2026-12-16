@@ -206,6 +206,7 @@ function NowFirstOn() {
           </button>
         </>
       )}
+      . <span className="text-v2-text-secondary">Demo only. Undo reverses it.</span>
     </p>
   )
 }
