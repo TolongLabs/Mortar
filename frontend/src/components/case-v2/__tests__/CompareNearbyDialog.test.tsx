@@ -60,7 +60,7 @@ describe('CompareNearbyDialog', () => {
 
   it('copies the message in the language on screen', async () => {
     const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
-    const writeText = vi.fn(async (_: string) => {})
+    const writeText = vi.fn<(text: string) => Promise<void>>(async () => {})
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
     try {
       const dialog = await open()

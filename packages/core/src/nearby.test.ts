@@ -73,10 +73,7 @@ describe('compareNearby', () => {
 function withSize(builtUpSqft: number | undefined) {
   return {
     ...DEFAULT_PROJECT_SETTINGS,
-    models: DEFAULT_PROJECT_SETTINGS.models.map(({ builtUpSqft: _, ...model }) => ({
-      ...model,
-      ...(builtUpSqft ? { builtUpSqft } : {})
-    }))
+    models: DEFAULT_PROJECT_SETTINGS.models.map((model) => ({ ...model, builtUpSqft }))
   }
 }
 
