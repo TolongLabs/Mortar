@@ -1,0 +1,38 @@
+# 0044. The Open WhatsApp link is a server redirect that holds the phone number and the message
+
+Contents:
+
+1.  [Context](#context)
+1.  [Decision](#decision)
+1.  [Consequences](#consequences)
+1.  [Alternatives](#alternatives)
+1.  [References](#references)
+
+## Context
+
+Staff copy the one message for everything missing and paste it into WhatsApp. A link that opens the chat saves a step, but a `wa.me` link carries the buyer's phone number and the text. The browser only ever holds a masked phone, and a phone number in a URL can reach history, logs and referrers.
+
+## Decision
+
+The dialog links to `GET /api/bookings/:id/whatsapp`, and the server, behind the session and booking access, builds the message from the booking and redirects to `wa.me` with no referrer and no caching. The browser never holds the phone or the text, only `kind` and `lang`. Mortar records nothing as sent.
+
+## Consequences
+
+- The snapshot keeps masking the phone, and no log or error carries the number or the message.
+- Only the buyer can be reached; a banker or solicitor has no link.
+- The link sends the unedited message, so an edited message must be copied by hand.
+- The client counts digits in the masked phone to hide a link that cannot work; the server decides in the end.
+- A number WhatsApp does not know opens a chat WhatsApp itself reports.
+
+## Alternatives
+
+| Option                                             | Why not                                                       |
+| -------------------------------------------------- | ------------------------------------------------------------- |
+| Build the `wa.me` link in the browser              | The raw phone and the text would sit in the page and its URL. |
+| Copy only, no link                                 | Safe, but one more step for staff on every message.           |
+| Send through the WhatsApp Business API from Mortar | Out of scope: Mortar sends nothing and reads no chats.        |
+
+## References
+
+- [`docs/architecture/api.md`](/docs/architecture/api.md): the route, its checks and its headers.
+- [`docs/USER-GUIDE.md`](/docs/USER-GUIDE.md): what staff see in the dialog.
