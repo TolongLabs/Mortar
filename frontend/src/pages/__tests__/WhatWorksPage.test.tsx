@@ -101,9 +101,11 @@ describe('What Works', () => {
   it('says which step came first before each run and which does after it', () => {
     const changed = () => {
       click(/How Mortar Learned This/)
-      return screen
+      const steps = screen
         .getByText('What Changed')
         .nextElementSibling!.textContent!.match(/Nothing|Call The Buyer|Compare Nearby Projects/g)
+      click(/Close/)
+      return steps
     }
     open()
     click(/Sample 1/)
@@ -180,15 +182,16 @@ describe('What Works', () => {
     // Runs 1 and 2 happen to share how many staff followed.
     [2, 3]
   ] as const)('explains sample %i, run %i in five parts, with only the figures of that run', (sample, run) => {
-    const { container } = open()
+    open()
     click(sample === 1 ? /Sample 1/ : /Sample 2/)
     for (let i = 1; i < run; i++) click(/Run Again/)
     const row = screen.getByRole('button', { name: /How Mortar Learned This/ })
     expect(row.getAttribute('aria-expanded')).toBe('false')
     fireEvent.click(row)
     expect(row.getAttribute('aria-expanded')).toBe('true')
+    const dialog = screen.getByRole('dialog', { name: 'How Mortar Learned This' })
     for (const part of ['What Changed', 'Why', 'How It Was Checked', 'Also Tried', 'About This Sample']) {
-      expect(screen.getByText(part).closest('[hidden]')).toBeNull()
+      expect(dialog.contains(screen.getByText(part))).toBe(true)
     }
     const expected = runWhatWorks(sample, run)
     const tested = expected.past.find((p) => p.step === expected.step)!
@@ -204,7 +207,7 @@ describe('What Works', () => {
         ? [comparisonAdds * 100]
         : [signs.keen, signs.unsure, compared.keen, compared.unsure].map((share) => share * 100))
     ])
-    expect(container.textContent).toContain('Simulated. Not a result from real buyers.')
+    expect(dialog.textContent).toContain('Simulated. Not a result from real buyers.')
   })
 
   it('rounds a share of exactly a half up', () => {
@@ -237,10 +240,11 @@ describe('What Works', () => {
   })
 
   it('never shows a method term', () => {
-    const { container } = open()
+    open()
     click(/Sample 1/)
     click(/How Mortar Learned This/)
-    expect(container.textContent).not.toMatch(
+    expect(screen.getByRole('dialog').textContent).toContain('Why')
+    expect(document.body.textContent).not.toMatch(
       /p-value|significan|\barm\b|cohort|confound|algorithm|\bmodel\b|dataset|\bAI\b/i
     )
   })

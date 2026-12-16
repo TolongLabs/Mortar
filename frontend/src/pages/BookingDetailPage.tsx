@@ -147,6 +147,8 @@ function CaseContent({
   const more = useRef<HTMLButtonElement>(null)
   const nextStep = useRef<HTMLElement>(null)
   const [confirmed, setConfirmed] = useState<string | null>(null)
+  /** A reading is open for review, so its Confirm is the coral button. */
+  const [reviewing, setReviewing] = useState(false)
   const handled = useRef<string | null>(null)
   const historyOpener = useRef<HTMLElement | null>(null)
   const applications = snapshot.applications.filter((entry) => entry.bookingId === id)
@@ -184,6 +186,7 @@ function CaseContent({
     (entry) => entry.status === 'submitted' || entry.status === 'documents_pending'
   )
   // Once What Works keeps the comparison, opening it is the step itself, so it is the one coral button.
+  // Until then nothing is coral: Add Task would pull the reader past the comparison beside it.
   const comparisonLeads = Boolean(task.next.defaultStep.learned) && offersComparison(summary)
   const holder = describeHolder(task.ball.holder, booking.legalFirm, liveBanks, applications)
 
@@ -275,13 +278,15 @@ function CaseContent({
             }
           ]}
           action={
-            hasReading
-              ? { label: 'Review Reading', onClick: () => setReviewRequest((request) => request + 1) }
-              : comparisonLeads
-                ? { label: 'Compare Nearby Projects', onClick: () => setComparing(true) }
-                : task.addDefault && task.adding === null
-                  ? { label: 'Add Task', onClick: task.addDefault }
-                  : undefined
+            reviewing
+              ? undefined
+              : hasReading
+                ? { label: 'Review Reading', onClick: () => setReviewRequest((request) => request + 1) }
+                : comparisonLeads
+                  ? { label: 'Compare Nearby Projects', onClick: () => setComparing(true) }
+                  : !offersComparison(summary) && task.addDefault && task.adding === null
+                    ? { label: 'Add Task', onClick: task.addDefault }
+                    : undefined
           }
         />
         <div className="flex flex-wrap justify-end gap-2 px-4 pb-4 pt-2 sm:px-8">
@@ -355,6 +360,7 @@ function CaseContent({
               onConfirmed: setConfirmed
             }}
             reviewRequest={reviewRequest}
+            onReviewing={setReviewing}
             onHistory={() => openHistory('all')}
             onRecord={record}
             onPaste={() => openPanel('message')}
