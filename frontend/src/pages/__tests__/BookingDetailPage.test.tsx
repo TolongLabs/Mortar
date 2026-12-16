@@ -88,7 +88,15 @@ async function openPasteMessage() {
   return trigger
 }
 
+/** Opens one of the page's closed folds (Booking Journey, Timeline, Assigned Team, Loan Readiness, Case Facts). */
+async function openFold(name: string) {
+  const toggle = await screen.findByRole('button', { name: new RegExp(`^${name}\\b`) })
+  if (toggle.getAttribute('aria-expanded') === 'false') fireEvent.click(toggle)
+  return toggle
+}
+
 async function openFact(name: string) {
+  await openFold('Case Facts')
   const toggle = await screen.findByRole('button', { name: new RegExp(`^${name}\\b`) })
   fireEvent.click(toggle)
   return toggle
@@ -118,6 +126,7 @@ describe('BookingDetailPage', () => {
 
   it('draws the five-step journey and opens the awaited stop detail', async () => {
     renderDetail('BK-9002')
+    await openFold('Booking Journey')
     const list = await screen.findByRole('list', { name: 'Booking Journey' })
     expect(within(list).getAllByRole('listitem')).toHaveLength(5)
     const current = within(list).getByRole('button', { name: /^Loan Submitted/ })
@@ -140,6 +149,7 @@ describe('BookingDetailPage', () => {
 
   it('reveals the stop detail as a drawer card and closes it again', async () => {
     renderDetail('BK-9002')
+    await openFold('Booking Journey')
     const list = await screen.findByRole('list', { name: 'Booking Journey' })
     const approval = within(list).getByRole('button', { name: 'Loan Approved' })
     const drawer = document.getElementById(approval.getAttribute('aria-controls')!)!
@@ -163,7 +173,8 @@ describe('BookingDetailPage', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Mohd Hafiz bin Razak')
     expect(screen.queryByText(/Waiting On Bank · 17 Days Old/)).toBeNull()
     expect(screen.queryByText(/Nurul Aina \(Sales\)/)).toBeNull()
-    const team = screen.getByText('Assigned Team').closest('section')!
+    const teamToggle = await openFold('Assigned Team')
+    const team = document.getElementById(teamToggle.getAttribute('aria-controls')!)!
     expect(team.textContent).toContain('Nurul Aina')
     expect(screen.queryByText('Up To Date')).toBeNull()
     expect(screen.queryByText(/Your Desk/)).toBeNull()
@@ -174,20 +185,33 @@ describe('BookingDetailPage', () => {
 
     expect(await screen.findByText('A-12-03')).toBeTruthy()
     expect(screen.getAllByText('Raymond Tan Wei Hong').length).toBeGreaterThan(0)
-    expect(screen.getByText(/RM 550,000/)).toBeTruthy()
-    for (const title of ['Assigned Team', 'Booking Journey', 'Timeline', 'Loan Readiness At Booking', 'Case Facts']) {
-      expect(screen.getByRole('heading', { name: title })).toBeTruthy()
+    // The hero shows the unit alone to Sales, Loan and Legal; the price is the Manager's (checked below).
+    expect(within(screen.getByRole('region', { name: 'Raymond Tan Wei Hong' })).queryByText(/RM 550,000/)).toBeNull()
+    // The five sections are folds now: each is a closed toggle, and Loan Readiness At Booking sits inside its fold.
+    for (const title of ['Assigned Team', 'Booking Journey', 'Timeline', 'Loan Readiness', 'Case Facts']) {
+      expect(screen.getByRole('button', { name: new RegExp(`^${title}\\b`) })).toBeTruthy()
     }
+    await openFold('Loan Readiness')
+    expect(screen.getByRole('heading', { name: 'Loan Readiness At Booking' })).toBeTruthy()
     expect(screen.getAllByRole('heading').length).toBeLessThanOrEqual(7)
     expect(screen.getByRole('navigation', { name: 'Case Pager' }).textContent).toContain('BK-9001')
     await openFact('Bank Applications')
     expect(within(screen.getByRole('region', { name: /^Bank Applications/ })).getByText('Apex Bank')).toBeTruthy()
+
+    // The price is the Manager's: the same hero shows it to them.
+    cleanup()
+    window.localStorage.setItem('mortar.profile', 'manager')
+    renderDetail()
+    const hero = await screen.findByRole('region', { name: 'Raymond Tan Wei Hong' })
+    expect(within(hero).getByText(/RM 550,000/)).toBeTruthy()
+    window.localStorage.removeItem('mortar.profile')
   })
 
   it.each(['Bank Applications', 'Documents', 'Financing Risk', 'Buyer Response', 'Tasks'])(
     'toggles the %s case fact',
     async (title) => {
       renderDetail()
+      await openFold('Case Facts')
       const facts = await screen.findByRole('region', { name: 'Case Facts' })
       const toggle = within(facts).getByRole('button', { name: new RegExp(`^${title}\\b`) })
       const content = document.getElementById(toggle.getAttribute('aria-controls')!)
@@ -248,9 +272,11 @@ describe('BookingDetailPage', () => {
 
       const card = await screen.findByRole('region', { name: 'Case Next Step' })
       expect(card.classList.contains('bg-v2-tint-lavender')).toBe(ownsStep)
-      const trigger = within(card).getByRole('button', { name: 'Copy Message' })
+      // The manager's one main button is Request Follow-Up, which opens the same message dialog.
+      const label = profile === 'manager' ? 'Request Follow-Up' : 'Copy Message'
+      const trigger = within(card).getByRole('button', { name: label })
       fireEvent.click(trigger)
-      const dialog = within(await screen.findByRole('dialog', { name: 'Copy Message' }))
+      const dialog = within(await screen.findByRole('dialog', { name: label }))
       expect(dialog.getByText('To the banker, Kelvin')).toBeTruthy()
       const message = dialog.getByRole<HTMLTextAreaElement>('textbox', { name: 'Message' })
       expect(message.value).toContain('Hi Kelvin')
@@ -270,7 +296,7 @@ describe('BookingDetailPage', () => {
       await waitFor(() => expect(toast).toHaveBeenCalledWith('Message copied.'))
 
       fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
-      expect(screen.queryByRole('dialog', { name: 'Copy Message' })).toBeNull()
+      expect(screen.queryByRole('dialog', { name: label })).toBeNull()
       await waitFor(() => expect(document.activeElement).toBe(trigger))
     } finally {
       toast.mockRestore()
@@ -357,7 +383,10 @@ describe('BookingDetailPage', () => {
     const primary = within(card)
       .getAllByRole('button')
       .filter((button) => !secondary.contains(button))
-    expect(primary).toEqual([within(card).getByRole('button', { name: 'Add Task' })])
+    // The one main button is now Ask For All Missing while a paper is needed; Add Task steps down to a secondary look.
+    const main = primary.filter((button) => button.className.includes('bg-v2-accent'))
+    expect(main).toEqual([within(card).getByRole('button', { name: 'Ask For All Missing' })])
+    expect(within(card).getAllByRole('button', { name: 'Add Task' })).toHaveLength(1)
   })
 
   it('draws the next step as the viewer’s own lavender card only for the desk that owns it', async () => {
@@ -490,6 +519,7 @@ describe('BookingDetailPage', () => {
   it('opens the loan history from the journey’s bank detour', async () => {
     renderDetail('BK-9002')
 
+    await openFold('Booking Journey')
     fireEvent.click(await screen.findByRole('button', { name: /View Loan History/ }))
     expect(screen.getByRole('dialog', { name: 'Case History' })).toBeTruthy()
     expect(screen.getByRole('button', { name: /^Loan \d+$/ }).getAttribute('aria-pressed')).toBe('true')
@@ -499,6 +529,7 @@ describe('BookingDetailPage', () => {
     renderDetail('BK-9002')
 
     // MSG-9002-1: Jev read documents_received, but the message only carries the confirmed `booked`.
+    await openFold('Timeline')
     expect(await screen.findByText(/Passing my payslips and bank statement/)).toBeTruthy()
     const item = screen.getByText('Documents Received · Payslip').closest('li')!
     fireEvent.click(within(item).getByRole('button', { name: 'Reading Details' }))

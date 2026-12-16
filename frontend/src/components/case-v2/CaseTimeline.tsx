@@ -188,6 +188,7 @@ function PaperRow({ event, review }: { event: CaseEvent; review: ReviewProps }) 
         <Button
           type="button"
           id={`case-reading-${event.id}`}
+          data-tour="case-review-reading"
           size="sm"
           variant="secondary"
           disabled={pending}
@@ -285,7 +286,6 @@ export function CaseTimeline({
 
   return (
     <div
-      data-tour="case-timeline"
       ref={(node) => {
         timeline.current = node
       }}

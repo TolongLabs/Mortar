@@ -47,6 +47,7 @@ export const salesAdminSteps: TourStep[] = [
     label: 'Review Reading',
     route: '/bookings/:id',
     target: '[data-tour="case-review-reading"]',
+    opens: 'timeline',
     needsReading: true,
     caption:
       'Open Review Reading and compare the proposal with the original message. Choose Confirm to record it, Dispute to flag it for review, or Dismiss to discard it.'
@@ -62,14 +63,13 @@ export const salesAdminSteps: TourStep[] = [
     label: 'Booking Journey',
     route: '/bookings/:id',
     target: '[data-tour="case-journey"]',
-    caption:
-      'Check Booking Journey to see which stages are complete. Choose a stage to see the details recorded for it.'
+    caption: 'Open Booking Journey to see which stages are complete. Choose a stage to see the details recorded for it.'
   },
   {
     label: 'Timeline',
     route: '/bookings/:id',
     target: '[data-tour="case-timeline"]',
-    caption: 'Scan Timeline for recent messages, readings and updates. Choose View History to see the full record.'
+    caption: 'Open Timeline to scan recent messages, readings and updates. Choose View History to see the full record.'
   },
   {
     label: 'Bookings Search',

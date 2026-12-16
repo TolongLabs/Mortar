@@ -50,6 +50,7 @@ export const loanAdminSteps: TourStep[] = [
     label: 'Review Reading',
     route: '/bookings/:id',
     target: '[data-tour="case-review-reading"]',
+    opens: 'timeline',
     needsReading: true,
     caption:
       'Open Review Reading and check the proposal against the banker’s message. Choose Confirm to record it, Dispute to flag it for review, or Dismiss to discard it.'
@@ -66,13 +67,13 @@ export const loanAdminSteps: TourStep[] = [
     route: '/bookings/:id',
     target: '[data-tour="case-journey"]',
     caption:
-      'In Booking Journey, choose Loan Submitted or Loan Approved to check which banks the booking went to and what they decided.'
+      'Open Booking Journey, then choose Loan Submitted or Loan Approved to check which banks the booking went to and what they decided.'
   },
   {
     label: 'Timeline',
     route: '/bookings/:id',
     target: '[data-tour="case-timeline"]',
-    caption: 'Scan Timeline for recent messages, readings and updates. Choose View History to see the full record.'
+    caption: 'Open Timeline to scan recent messages, readings and updates. Choose View History to see the full record.'
   },
   {
     label: 'Record A Second Bank',

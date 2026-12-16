@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Plus, Send, XCircle } from 'lucide-react'
-import { PERSONA_STAFF, type BuyerSignals, type CaseSummary, type LoanApplication, type Snapshot } from '@mortar/core'
+import {
+  PERSONA_STAFF,
+  usualPapers,
+  type BuyerSignals,
+  type CaseSummary,
+  type LoanApplication,
+  type Snapshot
+} from '@mortar/core'
 import { useCases, useSnapshot } from '@/lib/data'
 import { usePersona } from '@/lib/persona'
 import { fetchSignals } from '@/lib/api'
@@ -14,9 +21,9 @@ import { readingsToReview } from '@/components/bookings/MessagesPanel'
 import { PlaybooksPanel } from '@/components/bookings/PlaybooksPanel'
 import { RecordUpdateForm } from '@/components/bookings/RecordUpdateForm'
 import { useWaitingOnTask } from '@/components/bookings/WaitingOn'
-import { BALL_HOLDER_LABELS } from '@/components/case/ball'
-import { formatDate, formatRm } from '@/components/case/format'
+import { formatRm } from '@/components/case/format'
 import { AssignedTeam } from '@/components/case-v2/AssignedTeam'
+import { BanksLine } from '@/components/case-v2/BanksLine'
 import { CloseCaseDialog } from '@/components/case-v2/CloseCaseDialog'
 import { PassToDialog } from '@/components/case-v2/PassToDialog'
 import { CaseFacts } from '@/components/case-v2/CaseFacts'
@@ -25,16 +32,25 @@ import { CasePager, caseNeighbors } from '@/components/case-v2/CasePager'
 import { CaseTimeline } from '@/components/case-v2/CaseTimeline'
 import { NextStepCard, type CaseHolder } from '@/components/case-v2/NextStepCard'
 import { StageTracker } from '@/components/case-v2/StageTracker'
+import { UsualPapersCard } from '@/components/case-v2/UsualPapersCard'
 import { Button } from '@/components/ui/button'
+import { Disclosure } from '@/components/ui/Disclosure'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { RefreshErrorBanner } from '@/components/ui/RefreshErrorBanner'
 import { Skeleton } from '@/components/ui/skeleton'
-import { StatusPill, WidgetCard } from '@/components/v2/Card'
+import { CARD, StatusPill, WidgetCard } from '@/components/v2/Card'
 import { HeroCard } from '@/components/v2/HeroCard'
+import { doubtChip } from '@/components/case/SignalChips'
+import { cn } from '@/lib/utils'
+import { useTour } from '@/tour/TourProvider'
 
 const ROW = 'grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,2.07fr)_minmax(0,1fr)]'
 // Cards sit 32 px in from the content shell, as on every other page (the hero sits 8 px in).
 const BODY = 'space-y-4 px-4 pb-10 sm:px-8'
+// A card shown inside a fold loses its own frame and title: the fold's header already names it.
+const EMBED =
+  '[&_.shadow-v2-card]:border-0 [&_.shadow-v2-card]:bg-transparent [&_.shadow-v2-card]:p-0 [&_.shadow-v2-card]:shadow-none [&_.shadow-v2-card>header>h2]:sr-only [&_.shadow-v2-card>header>span]:hidden'
+type FoldId = 'doubts' | 'journey' | 'timeline' | 'team' | 'readiness' | 'facts'
 const HERO =
   'max-lg:[&_h1]:text-[42px] max-lg:[&_h1]:leading-[1.05] max-sm:[&>div:last-child]:flex-col max-sm:[&>div:last-child]:items-start max-sm:[&>div:last-child]:gap-3 max-sm:[&_h1]:w-full max-sm:[&_h1]:whitespace-normal max-sm:[&_h1]:text-[32px] max-sm:[&>div]:inset-x-4 max-sm:[&>div:last-child>div]:flex-wrap max-sm:[&>div:last-child>div]:gap-2 max-sm:[&_dl]:gap-3'
 
@@ -145,6 +161,46 @@ function CaseContent({
   const signals = fetchedSignals ?? snapshot.signals.find((entry) => entry.bookingId === id) ?? null
   const suggestion = snapshot.nextActions.find((entry) => entry.bookingId === id)
   const hasReading = readingsToReview(messages, extractions, events) > 0
+  // Every fold starts closed, except the ones a link or a waiting reading points at.
+  const [openFolds, setOpenFolds] = useState<ReadonlySet<FoldId>>(() => {
+    const view = params.get('view')
+    const open = new Set<FoldId>()
+    if (view === 'messages' || hasReading) open.add('timeline')
+    if (view === 'tasks') open.add('facts')
+    return open
+  })
+  const setFold = useCallback(
+    (fold: FoldId, open: boolean) =>
+      setOpenFolds((current) => {
+        if (current.has(fold) === open) return current
+        const next = new Set(current)
+        if (open) next.add(fold)
+        else next.delete(fold)
+        return next
+      }),
+    []
+  )
+  const foldProps = (fold: FoldId) => ({
+    open: openFolds.has(fold),
+    onOpenChange: (open: boolean) => setFold(fold, open)
+  })
+  // The guided tour opens the fold its step points into.
+  const { openFold } = useTour()
+  // A link followed while the page is open (the same booking, a new ?view=) opens its fold too.
+  const view = params.get('view')
+  const [seenView, setSeenView] = useState(view)
+  if (view !== seenView) {
+    setSeenView(view)
+    if (view === 'messages') setFold('timeline', true)
+    if (view === 'tasks') setFold('facts', true)
+  }
+  const [seenFold, setSeenFold] = useState<typeof openFold>(null)
+  if (openFold !== seenFold) {
+    setSeenFold(openFold)
+    if (openFold) setFold(openFold, true)
+  }
+  const papers = usualPapers(booking, summary, events)
+  const compact = persona === 'manager' || persona === 'legal-admin'
   const model = bookingJourney({ booking, summary, events, applications, referenceDate })
   const canRecord = summary.stage !== 'cancelled' && summary.stage !== 'lapsed'
   // A disbursed sale is finished: its unit is sold, so there is no case left to close.
@@ -239,30 +295,20 @@ function CaseContent({
           title={booking.buyer.name}
           meta={
             <>
-              <span>{booking.unit}</span> · {booking.project} · {formatRm(booking.priceRm)} · Booked{' '}
-              {formatDate(booking.bookingDate)}
+              <span>{booking.unit}</span>
+              {persona === 'manager' && <> · {formatRm(booking.priceRm)}</>}
             </>
           }
-          stats={[
-            { value: model.ageDays, label: model.ageDays === 1 ? 'day since booking' : 'days since booking' },
-            {
-              value:
-                holder && task.ball.holder === 'bank'
-                  ? liveBanks.length === 1
-                    ? liveBanks[0]?.bank
-                    : `${liveBanks.length} Banks`
-                  : task.ball.holder
-                    ? BALL_HOLDER_LABELS[task.ball.holder]
-                    : 'Nobody',
-              label: 'waiting on'
-            }
-          ]}
           action={
             hasReading
-              ? { label: 'Review Reading', onClick: () => setReviewRequest((request) => request + 1) }
-              : task.addDefault && task.adding === null
-                ? { label: 'Add Task', onClick: task.addDefault }
-                : undefined
+              ? {
+                  label: 'Review Reading',
+                  onClick: () => {
+                    setFold('timeline', true)
+                    setReviewRequest((request) => request + 1)
+                  }
+                }
+              : undefined
           }
         />
         <div className="flex flex-wrap justify-end gap-2 px-4 pb-4 pt-2 sm:px-8">
@@ -291,44 +337,58 @@ function CaseContent({
       </header>
       <div className={BODY}>
         {error && <RefreshErrorBanner onRetry={() => void onRefresh()} />}
-        <div className={ROW}>
-          <NextStepCard
-            ref={nextStep}
-            readings={readingsToReview(messages, extractions, events)}
-            booking={booking}
-            summary={summary}
-            applications={applications}
-            task={task}
-            holder={holder}
-            onRecord={record}
-            onGuidance={() => openPanel('guidance')}
-          />
-          <AssignedTeam booking={booking} />
-        </div>
-        <StageTracker model={model} onLoanHistory={() => openHistory('loan')} />
-        <div className={ROW}>
-          <CaseTimeline
-            messages={messages}
-            events={events}
-            extractions={extractions}
-            review={{
-              reviewer,
-              bookingDate: booking.bookingDate,
-              referenceDate,
-              applications,
-              onChanged,
-              onConfirmed: setConfirmed
-            }}
-            reviewRequest={reviewRequest}
-            onHistory={() => openHistory('all')}
-            onRecord={record}
-            onPaste={() => openPanel('message')}
-            unavailable={Boolean(error)}
-            onRetry={() => void onRefresh()}
-          />
-          {/* The facts column: Loan Readiness above Case Facts, both beside the taller timeline. */}
-          <div className="grid min-w-0 content-start gap-4 self-start">
+        <NextStepCard
+          ref={nextStep}
+          readings={readingsToReview(messages, extractions, events)}
+          booking={booking}
+          summary={summary}
+          applications={applications}
+          task={task}
+          holder={holder}
+          onRecord={record}
+          onGuidance={() => openPanel('guidance')}
+          papers={papers}
+          signals={signals}
+        />
+        <BanksLine summary={summary} />
+        <UsualPapersCard papers={papers} compact={compact} />
+        <section aria-label="More" className={cn(CARD, 'px-6 py-1', EMBED)}>
+          {persona === 'legal-admin' && doubtChip(signals) && (
+            <Disclosure title="Buyer Doubts" {...foldProps('doubts')}>
+              <StatusPill tone={doubtChip(signals)!.tone}>{doubtChip(signals)!.label}</StatusPill>
+            </Disclosure>
+          )}
+          <Disclosure title="Booking Journey" tour="case-journey" {...foldProps('journey')}>
+            <StageTracker model={model} onLoanHistory={() => openHistory('loan')} />
+          </Disclosure>
+          <Disclosure title="Timeline" tour="case-timeline" {...foldProps('timeline')}>
+            <CaseTimeline
+              messages={messages}
+              events={events}
+              extractions={extractions}
+              review={{
+                reviewer,
+                bookingDate: booking.bookingDate,
+                referenceDate,
+                applications,
+                onChanged,
+                onConfirmed: setConfirmed
+              }}
+              reviewRequest={reviewRequest}
+              onHistory={() => openHistory('all')}
+              onRecord={record}
+              onPaste={() => openPanel('message')}
+              unavailable={Boolean(error)}
+              onRetry={() => void onRefresh()}
+            />
+          </Disclosure>
+          <Disclosure title="Assigned Team" {...foldProps('team')}>
+            <AssignedTeam booking={booking} />
+          </Disclosure>
+          <Disclosure title="Loan Readiness" {...foldProps('readiness')}>
             <LoanReadinessCard booking={booking} />
+          </Disclosure>
+          <Disclosure title="Case Facts" {...foldProps('facts')}>
             <CaseFacts
               booking={booking}
               summary={summary}
@@ -342,8 +402,8 @@ function CaseContent({
               showTasks={params.get('view') === 'tasks'}
               onChanged={onChanged}
             />
-          </div>
-        </div>
+          </Disclosure>
+        </section>
       </div>
       {canClose && (
         <CloseCaseDialog

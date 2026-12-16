@@ -39,6 +39,7 @@ export const legalAdminSteps: TourStep[] = [
     label: 'Review Reading',
     route: '/bookings/:id',
     target: '[data-tour="case-review-reading"]',
+    opens: 'timeline',
     needsReading: true,
     caption:
       'Open Review Reading to check the proposal against the solicitor’s message and enter the Appointment Date if prompted. Choose Confirm to record the update.'
@@ -54,13 +55,13 @@ export const legalAdminSteps: TourStep[] = [
     label: 'Booking Journey',
     route: '/bookings/:id',
     target: '[data-tour="case-journey"]',
-    caption: 'In Booking Journey, choose SPA Signed to check the signing details recorded so far.'
+    caption: 'Open Booking Journey, then choose SPA Signed to check the signing details recorded so far.'
   },
   {
     label: 'Timeline',
     route: '/bookings/:id',
     target: '[data-tour="case-timeline"]',
-    caption: 'Scan Timeline for recent messages, readings and updates. Choose View History to see the full record.'
+    caption: 'Open Timeline to scan recent messages, readings and updates. Choose View History to see the full record.'
   },
   {
     label: 'Upload Document',
