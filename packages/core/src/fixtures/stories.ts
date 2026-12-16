@@ -1,4 +1,6 @@
-import type { StoryFixture } from '../types'
+import type { IsoDate, StoryFixture } from '../types'
+import { REFERENCE_DATE } from '../sim/constants'
+import { addDays, diffDays } from '../sim/dates'
 
 /** Hand-written demo bookings `BK-9001` onward, with their histories and messages (lane W4). */
 export const STORIES: StoryFixture[] = [
@@ -885,3 +887,37 @@ export const STORIES: StoryFixture[] = [
     ]
   }
 ]
+
+/** Every `YYYY-MM-DD` inside any string of `value`, moved by `days` (times and everything else kept). Returns a copy. */
+export function shiftDates<T>(value: T, days: number): T {
+  if (typeof value === 'string') {
+    return value.replace(/(?<!\d)20\d\d-\d\d-\d\d(?!\d)/g, (d) => addDays(d, days)) as T
+  }
+  if (Array.isArray(value)) return value.map((v) => shiftDates(v, days)) as T
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, shiftDates(v, days)])) as T
+  }
+  return value
+}
+
+/** The weekday and date Mortar writes in words, e.g. `Friday, 25 September 2026`. */
+function longDay(date: IsoDate): string {
+  const d = new Date(`${date}T00:00:00Z`)
+  const weekday = d.toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })
+  const day = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+  return `${weekday}, ${day}`
+}
+
+/** The stories moved up so the day they are written for (`REFERENCE_DATE`) becomes `to`; no change when it already is. */
+export function shiftStoryDates(stories: StoryFixture[], to: IsoDate): StoryFixture[] {
+  const days = diffDays(REFERENCE_DATE, to)
+  if (days === 0) return stories
+  const moved = shiftDates(stories, days)
+  // One message names its appointment day in words, so the words move with the date.
+  const written = longDay('2026-09-25')
+  const now = longDay(addDays('2026-09-25', days))
+  return moved.map((s) => ({
+    ...s,
+    messages: s.messages.map((m) => (m.id === 'MSG-9006-3' ? { ...m, body: m.body.replace(written, now) } : m))
+  }))
+}
