@@ -160,6 +160,7 @@ export function CompareNearbyDialog({
           <SimulatedNote />
         </div>
         <div className="space-y-3 rounded-v2-md bg-v2-surface-muted p-3">
+          <p className="px-1 text-[12px] leading-4 text-v2-text-muted">Example message</p>
           <MessageLanguage value={language} onChange={setLanguage} />
           <p aria-label="Message" lang={language} className="px-1 text-[13px] leading-[18px] text-v2-text-secondary">
             {message}

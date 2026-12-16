@@ -67,6 +67,25 @@ describe('HeroCard action arrow', () => {
 })
 
 describe('HeroCard sticky bar', () => {
+  it.each([
+    ['03', 'Forecast03'],
+    ['00', 'Forecast']
+  ])('numbers a page in the sidebar, and no other: %s', (numeral, text) => {
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(private callback: (entries: Partial<IntersectionObserverEntry>[]) => void) {}
+        observe() {
+          this.callback([{ isIntersecting: false, boundingClientRect: { top: -300 } as DOMRect, rootBounds: null }])
+        }
+        disconnect() {}
+      }
+    )
+    wrap(<HeroCard image="forecast" numeral={numeral} title="Forecast" />)
+    expect(document.querySelector('[data-hero-sticky]')!.textContent).toBe(text)
+    vi.unstubAllGlobals()
+  })
+
   it('shows the frosted bar with the title and action once the card has scrolled out, and hides it on the way back', async () => {
     let report: (entry: Partial<IntersectionObserverEntry>) => void = () => {}
     vi.stubGlobal(
