@@ -46,9 +46,9 @@ export const legalAdminSteps: TourStep[] = [
   {
     label: 'Copy Message',
     route: '/bookings/:id',
-    target: '[data-tour="case-copy-message"]',
+    target: '[data-tour="case-more"]',
     caption:
-      'Open Copy Message for a follow-up draft. Choose English or Bahasa Malaysia, then Copy to put it on your clipboard.'
+      'Open More and choose Copy Message for a follow-up draft. Choose English or Bahasa Malaysia, then Copy to put it on your clipboard.'
   },
   {
     label: 'Booking Journey',
