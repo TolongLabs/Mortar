@@ -3,6 +3,7 @@
  * Signatures are part of the contract.
  */
 import MiniSearch from 'minisearch'
+import { NEEDS_APPLICATION } from './caseRules'
 import { bankOfMessage, sameBank } from './messageBank'
 import type {
   CaseEvent,
@@ -84,7 +85,7 @@ const EVENT_MAP: Partial<Record<ExtractedEvent, { track: Track; kind: EventKind 
 
 /**
  * Turn an extraction into a provisional event for staff review; `null` for `no_update`,
- * and for a loan update whose bank is unclear or no longer deciding.
+ * and for a loan update whose bank is unclear or no longer deciding, or a decision no bank can take.
  */
 export function proposalFromExtraction(
   extraction: Extraction,
@@ -110,7 +111,8 @@ export function proposalFromExtraction(
   const forDocuments = target.kind === 'documents_requested' || target.kind === 'documents_received'
   const couldApply = openApplications.length > 0 || !forDocuments ? openApplications : approved
   if (target.track === 'loan') {
-    if (about.kind === 'bank' && couldApply.length === 0) return null
+    // Confirm refuses a decision with no bank to mark, so it is not proposed either.
+    if (couldApply.length === 0 && (about.kind === 'bank' || NEEDS_APPLICATION.has(target.kind))) return null
     if (about.kind === 'none' && couldApply.some((a) => !sameBank(a.bank, couldApply[0].bank))) return null
   }
   const application = couldApply[couldApply.length - 1]
