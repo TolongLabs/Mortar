@@ -22,6 +22,7 @@ import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { notify } from '@/components/ui/toastConfig'
 import { ApiError, postEvent } from '@/lib/api'
+import { returnFocus } from './returnFocus'
 
 type Reason = 'withdrew' | 'rejected' | 'lapsed' | 'mistake' | 'other'
 
@@ -121,14 +122,7 @@ export function CloseCaseDialog({
         onOpenChange(next)
       }}
     >
-      <DialogContent
-        onCloseAutoFocus={(event) => {
-          const target = returnFocusTo?.()
-          if (!target) return
-          event.preventDefault()
-          target.focus()
-        }}
-      >
+      <DialogContent onCloseAutoFocus={returnFocus(returnFocusTo)}>
         <DialogHeader>
           <DialogTitle>Close Case · {booking.id}</DialogTitle>
           <DialogDescription>Say why the client stopped. This is saved on the case.</DialogDescription>

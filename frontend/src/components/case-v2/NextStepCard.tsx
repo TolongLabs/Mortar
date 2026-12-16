@@ -54,7 +54,7 @@ export function NextStepCard({
   const waiting = ball.holder ? `Waiting For ${ball.waitingFor}.` : `${ball.waitingFor}.`
   const reasons = ball.stalled ? summary.stallReasons : []
   // Nothing that could block the case is folded away, so what the card does not already say gets its own line.
-  const open = (said: string[]) => (ball.holder ? openItems(summary, said.join(' ')) : [])
+  const open = (said: string[]) => (ball.holder ? openItems(summary, said) : [])
   const actions = (
     <>
       <div className="flex flex-wrap items-center gap-2">
@@ -203,15 +203,26 @@ export function NextStepCard({
 }
 
 /** The papers still missing and the banks still deciding that the card has not said yet. */
-function openItems(summary: CaseSummary, said: string) {
+function openItems(summary: CaseSummary, said: string[]) {
+  const papers = summary.outstandingDocuments.map((document) => DOCUMENT_LABELS[document])
+  const deciding = summary.applications
+    .filter((entry) => entry.status === 'submitted' || entry.status === 'documents_pending')
+    .map((entry) => entry.bank)
+  const banks = summary.applications.map((entry) => entry.bank)
   return [
-    ...summary.outstandingDocuments
-      .map((document) => DOCUMENT_LABELS[document])
-      .filter((paper) => !said.includes(paper))
-      .map((paper) => `${paper} Not Received`),
-    ...summary.applications
-      .filter((entry) => entry.status === 'submitted' || entry.status === 'documents_pending')
-      .filter((entry) => !said.includes(entry.bank))
-      .map((entry) => `${entry.bank} Still Deciding`)
+    ...unsaid(papers, papers, said).map((paper) => `${paper} Not Received`),
+    ...unsaid(deciding, banks, said).map((bank) => `${bank} Still Deciding`)
   ]
+}
+
+/** The names no line carries. A longer name is taken out first, so North Apex Bank does not count as Apex Bank. */
+function unsaid(names: string[], known: string[], said: string[]) {
+  let text = said.join('\n')
+  const found = new Set<string>()
+  for (const name of [...known].sort((a, b) => b.length - a.length)) {
+    if (!text.includes(name)) continue
+    found.add(name)
+    text = text.split(name).join('\n')
+  }
+  return [...new Set(names)].filter((name) => !found.has(name))
 }

@@ -288,7 +288,13 @@ function CaseContent({
           {(canClose || canCopy) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button ref={more} type="button" data-tour="case-more" variant="secondary" size="sm">
+                <Button
+                  ref={more}
+                  type="button"
+                  data-tour={canCopy ? 'case-more' : undefined}
+                  variant="secondary"
+                  size="sm"
+                >
                   <MoreHorizontal aria-hidden="true" className="size-4" /> More
                 </Button>
               </DropdownMenuTrigger>

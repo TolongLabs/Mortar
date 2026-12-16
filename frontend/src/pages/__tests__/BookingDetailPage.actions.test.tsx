@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { STORIES, summarizeCases, type CaseEvent, type Extraction, type Snapshot } from '@mortar/core'
 import { PersonaProvider } from '@/lib/persona'
 import { runSample, undoWhatWorks } from '@/lib/whatWorks'
@@ -9,6 +9,7 @@ import { nextAction, snapshot as mockSnapshot } from './mockSnapshot'
 import { pickFromCaseMenu } from './openCaseMenu'
 
 const data = vi.hoisted(() => ({ snapshot: null as Snapshot | null }))
+const postTask = vi.hoisted(() => vi.fn(async () => ({})))
 vi.mock('@/lib/data', async () => {
   const { summarizeCases: summarize } = await import('@mortar/core')
   return {
@@ -20,8 +21,9 @@ vi.mock('@/lib/api', async (importOriginal) => {
   const { DEFAULT_PROJECT_SETTINGS } = await import('@mortar/core')
   return {
     ...(await importOriginal<typeof import('@/lib/api')>()),
+    postTask,
     fetchSignals: vi.fn(async () => null),
-    fetchPlaybooks: vi.fn(async () => []),
+    fetchPlaybooks: vi.fn(async () => ({ results: [], query: '', meta: { stale: false } })),
     fetchRenovationPackages: vi.fn(async () => []),
     fetchBookingDocuments: vi.fn(async () => ({ documents: [] })),
     fetchProjectSettings: vi.fn(async () => ({ settings: DEFAULT_PROJECT_SETTINGS }))
@@ -81,6 +83,11 @@ function caseOf(id: string, ...added: Partial<CaseEvent>[]) {
   })
 }
 
+function Elsewhere() {
+  const { pathname, search } = useLocation()
+  return <p>Opened {pathname + search}</p>
+}
+
 async function open(id: string, profile: string) {
   window.localStorage.setItem('mortar.profile', profile)
   render(
@@ -88,6 +95,7 @@ async function open(id: string, profile: string) {
       <PersonaProvider>
         <Routes>
           <Route path="/bookings/:id" element={<BookingDetailPage />} />
+          <Route path="*" element={<Elsewhere />} />
         </Routes>
       </PersonaProvider>
     </MemoryRouter>
@@ -139,6 +147,77 @@ describe('case page actions', () => {
       ])
     }
   )
+
+  describe.each(PROFILES)('as %s', (profile) => {
+    beforeEach(async () => {
+      postTask.mockClear()
+      caseOf('BK-9004', {})
+      await open('BK-9004', profile)
+    })
+
+    it.each([
+      ['More', 'Copy Message', 'Copy Message'],
+      ['More', 'Pass To', 'Pass To · BK-9004'],
+      ['More', 'Close Case', 'Close Case · BK-9004'],
+      ['Add Update', 'Paste A Message', 'Paste A Message'],
+      ['Add Update', 'Record An Update', 'Record An Update']
+    ] as const)('%s opens %s', async (menu, entry, dialog) => {
+      await pickFromCaseMenu(menu, entry)
+      expect(await screen.findByRole('dialog', { name: dialog })).toBeTruthy()
+    })
+
+    it('opens What To Do', async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'What To Do' }))
+      expect(await screen.findByRole('dialog', { name: 'What To Do' })).toBeTruthy()
+    })
+
+    it('opens the reading from Review Reading', async () => {
+      expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull()
+      fireEvent.click(within(header()).getByRole('button', { name: 'Review Reading' }))
+      expect(await screen.findByRole('button', { name: 'Confirm' })).toBeTruthy()
+    })
+
+    it.each([profile === 'manager' ? 'Request Follow-Up' : 'Add Task', 'Use This Action'])(
+      'saves a task from %s',
+      async (name) => {
+        fireEvent.click(screen.getByRole('button', { name }))
+        await waitFor(() => expect(postTask).toHaveBeenCalledTimes(1))
+      }
+    )
+
+    it.each([
+      ['Upload Document', '/documents/upload'],
+      ...(profile === 'sales-nurul-aina' || profile === 'manager'
+        ? [
+            ['New Booking', '/import?tab=type'],
+            ['Import A Sheet', '/import']
+          ]
+        : [])
+    ])('goes from %s to its page', async (entry, path) => {
+      await pickFromCaseMenu('Add Update', entry!)
+      expect(await screen.findByText(`Opened ${path}`)).toBeTruthy()
+    })
+  })
+
+  it('names a bank still deciding whose name sits inside another bank’s', async () => {
+    caseOf('BK-9004', { status: 'confirmed', verifiedBy: 'Nurul Aina' })
+    const first = data.snapshot!.applications[0]!
+    data.snapshot!.applications = [
+      { ...first, bank: 'North Apex Bank' },
+      { ...first, id: 'APP-T-2', bank: 'Apex Bank', submittedAt: '2026-09-16T09:00:00+08:00' }
+    ]
+    const submitted = data.snapshot!.events.find((event) => event.kind === 'loan_submitted')!
+    data.snapshot!.events.push({
+      ...submitted,
+      id: 'EV-T-SUB',
+      applicationId: 'APP-T-2',
+      occurredAt: '2026-09-16T09:00:00+08:00',
+      recordedAt: '2026-09-16T09:00:00+08:00'
+    })
+    const card = await open('BK-9004', 'sales-nurul-aina')
+    expect(card.textContent).toContain('North Apex Bank Has Not Decided')
+    expect(within(card).getByText('Apex Bank Still Deciding')).toBeTruthy()
+  })
 
   it.each(['Copy Message', 'Pass To', 'Close Case'])('returns focus to More when %s closes', async (entry) => {
     caseOf('BK-9004', {})

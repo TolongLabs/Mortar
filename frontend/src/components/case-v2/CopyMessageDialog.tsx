@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dialog'
 import { notify } from '@/components/ui/toastConfig'
 import { MessageLanguage } from './MessageLanguage'
+import { returnFocus } from './returnFocus'
 
 export function CopyMessageDialog({
   open,
@@ -28,12 +29,7 @@ export function CopyMessageDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className="max-w-md rounded-v2-lg border-v2-hairline bg-v2-surface text-v2-text"
-        onCloseAutoFocus={(event) => {
-          const target = returnFocusTo?.()
-          if (!target) return
-          event.preventDefault()
-          target.focus()
-        }}
+        onCloseAutoFocus={returnFocus(returnFocusTo)}
       >
         <CopyMessageForm {...input} />
       </DialogContent>
