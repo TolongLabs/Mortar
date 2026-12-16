@@ -17,6 +17,7 @@
 import { useState } from 'react'
 import {
   simNow,
+  noBankReason,
   type Booking,
   type CaseEvent,
   type Extraction,
@@ -105,9 +106,12 @@ export function AddMessageForm({
   const [sentAtChosen, setSentAtChosen] = useState(false)
   const [timeError, setTimeError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
-  const [result, setResult] = useState<{ message: Message; extraction: Extraction; event: CaseEvent | null } | null>(
-    null
-  )
+  const [result, setResult] = useState<{
+    message: Message
+    extraction: Extraction
+    event: CaseEvent | null
+    reason: string
+  } | null>(null)
   const [reviewing, setReviewing] = useState(false)
 
   const oneBanker = new Set((applications ?? []).map((a) => a.banker)).size <= 1
@@ -142,7 +146,8 @@ export function AddMessageForm({
         body,
         sentAt: `${day}T${at}:00+08:00`
       })
-      setResult(posted)
+      // The reason as it was when the message was read: the banks can change while this stays open.
+      setResult({ ...posted, reason: noBankReason(posted.message, applications ?? []) })
       setBody('')
       setSentOn(referenceDate)
       setSentTime(timeNow(referenceDate))
@@ -278,7 +283,7 @@ export function AddMessageForm({
         )}
       </div>
       {result && !result.event && onRecord && isLoanReading(result.extraction) && (
-        <NoBankLine message={result.message} applications={applications ?? []} onRecord={onRecord} />
+        <NoBankLine reason={result.reason} onRecord={onRecord} />
       )}
       {result?.event && reviewer && (
         <ProposalBlock

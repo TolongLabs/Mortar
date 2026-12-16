@@ -162,4 +162,38 @@ describe('AddMessageForm with two banks', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Record An Update' }))
     expect(onRecord).toHaveBeenCalledOnce()
   })
+
+  it('keeps Confirm off until the bank it would update is on screen', async () => {
+    const event = {
+      id: 'EV-1',
+      status: 'provisional',
+      track: 'loan',
+      kind: 'documents_received',
+      applicationId: 'APP-2'
+    }
+    vi.mocked(postMessage).mockResolvedValueOnce({
+      message: { body: 'Received.', senderName: 'Bernard Lim', senderRole: 'banker' },
+      extraction: EXTRACTION_9001,
+      event
+    } as never)
+    const form = (applications: typeof BANKS) => (
+      <AddMessageForm
+        booking={BOOKING}
+        referenceDate="2026-09-18"
+        bare
+        applications={applications}
+        reviewer="Tan Mei Ling"
+        onAdded={async () => {}}
+      />
+    )
+    const { rerender } = render(form(BANKS.slice(0, 1)))
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Received.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add Message' }))
+    const confirm = (await screen.findByRole('button', { name: 'Confirm' })) as HTMLButtonElement
+    expect(confirm.disabled).toBe(true)
+    expect(screen.queryByText('No Bank')).toBeNull()
+    rerender(form(BANKS))
+    expect(screen.queryByText('Crestline Bank')).not.toBeNull()
+    expect(confirm.disabled).toBe(false)
+  })
 })

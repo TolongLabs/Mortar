@@ -53,6 +53,18 @@ describe.skipIf(!TEST_DATABASE_URL)('the bank a message is about', () => {
     const { message, event } = (await res.json()) as { message: { id: string }; event: CaseEvent | null }
     return { id: message.id, event }
   }
+  const handOver = (by: string, targetDesk: string) =>
+    env.call(by, '/api/events', {
+      method: 'POST',
+      body: JSON.stringify({
+        bookingId: idOf(1),
+        track: 'sales',
+        kind: 'passed_to',
+        targetDesk,
+        note: 'Please check',
+        reportedBy: 'x'
+      })
+    })
   const bankOf = async (event: CaseEvent | null) =>
     (await env.db.caseData()).applications.find((a) => a.id === event?.applicationId)?.bank
 
@@ -77,5 +89,27 @@ describe.skipIf(!TEST_DATABASE_URL)('the bank a message is about', () => {
     whileReading = () => apply('Crestline Bank')
     const again = await post(`/api/messages/${first.id}/extract`, {})
     expect(((await again.json()) as { event: CaseEvent | null }).event).toBeNull()
+  })
+
+  test('a person who loses the case while Jev is reading is not sent the proposal', async () => {
+    await seedBooking(env, { n: 1 })
+    expect((await handOver(P.nurul, 'legal')).status).toBe(200)
+    whileReading = () => apply('Crestline Bank')
+    const res = await env.call(P.legal, '/api/messages', {
+      method: 'POST',
+      body: JSON.stringify({
+        bookingId: idOf(1),
+        senderRole: 'banker',
+        senderName: 'Loan Desk',
+        body: 'Crestline Bank has approved the loan.'
+      })
+    })
+    expect(res.status).toBe(200)
+    const { message, event } = (await res.json()) as { message: { id: string }; event: CaseEvent | null }
+    expect(event).toBeNull()
+    // It waits on the case for the desk that holds it now.
+    expect((await env.db.eventsForMessage(message.id)).map((e) => e.status)).toEqual(['provisional'])
+    whileReading = async () => {}
+    expect((await env.call(P.legal, `/api/messages/${message.id}/extract`, { method: 'POST' })).status).toBe(404)
   })
 })

@@ -107,7 +107,7 @@ describe('a wording that could point at the wrong bank', () => {
     )
   test.each([
     [['Public Bank', 'RHB'], 'Loan approved before the public holiday.', 'none'],
-    [['Maybank', 'CIMB'], 'Yang luluskan pinjaman saya bank satu lagi, bukan Maybank.', 'unclear'],
+    [['Maybank', 'CIMB'], 'Yang luluskan pinjaman saya bukan Maybank.', 'unclear'],
     [['Maybank', 'CIMB'], 'The approval is not from CIMB.', 'unclear'],
     [['Apex Bank', 'RHB'], 'Crestline dah approve, Apex belum reply.', 'unclear'],
     [['Apex Bank', 'RHB'], 'Bumi Bank dah luluskan pinjaman saya.', 'unclear'],
@@ -115,6 +115,7 @@ describe('a wording that could point at the wrong bank', () => {
     [['Maybank', 'CIMB'], "It wasn't Maybank that approved the loan.", 'unclear'],
     [['Maybank', 'CIMB'], 'I sent my Maybank statements to the other bank.', 'unclear'],
     [['Alliance Bank', 'RHB'], 'Alliance dah reject loan saya.', 'unclear'],
+    [['Apex Bank', 'RHB'], 'BankIslam dah reject loan saya.', 'unclear'],
     [['Apex Bank'], 'Bank of China has approved my loan.', 'unclear'],
     [['Apex Bank', 'RHB'], 'Latest Bank Statement attached.', 'none'],
     [['Apex Bank', 'RHB'], 'The Bank has approved the loan.', 'none']
@@ -124,7 +125,9 @@ describe('a wording that could point at the wrong bank', () => {
   test.each([
     [['Public Bank', 'RHB'], 'Public Bank has approved the loan.', 'Public Bank'],
     [['CIMB Bank', 'RHB'], 'CIMB Bank received the payslip.', 'CIMB Bank'],
-    [['Apex Bank', 'RHB'], 'Apex dah approve.', 'Apex Bank']
+    [['Apex Bank', 'RHB'], 'Apex dah approve.', 'Apex Bank'],
+    [['Bank Islam', 'RHB'], 'BankIslam dah reject loan saya.', 'Bank Islam'],
+    [['Public Bank', 'RHB'], 'PublicBank dah approve.', 'Public Bank']
   ])('%j: %s is %s', (names, body, bank) => {
     expect(on(names, body)).toEqual({ kind: 'bank', bank })
   })

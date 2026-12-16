@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   byOccurred,
+  noBankReason,
   proposalFromExtraction,
   type CaseEvent,
   type CaseSummary,
@@ -151,7 +152,7 @@ function ReadingRow({
         {EXTRACTED_EVENT_LABELS[extraction.event.value]}
         {extraction.document.value !== 'none' ? ` · ${DOCUMENT_LABELS[extraction.document.value]}` : ''}
       </p>
-      {noBank && onRecord && <NoBankLine message={message} applications={review.applications} onRecord={onRecord} />}
+      {noBank && onRecord && <NoBankLine reason={noBankReason(message, review.applications)} onRecord={onRecord} />}
       <Button
         type="button"
         id={readingId}

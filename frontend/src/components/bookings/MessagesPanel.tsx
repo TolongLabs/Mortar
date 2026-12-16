@@ -15,7 +15,7 @@ import { useState, type ReactNode } from 'react'
 import { Check, Sparkles } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { CaseEvent, EventKind, Extraction, ExtractedEvent, LoanApplication, Message, Snapshot } from '@mortar/core'
-import { JEV_REVIEW_THRESHOLD, noBankReason } from '@mortar/core'
+import { JEV_REVIEW_THRESHOLD } from '@mortar/core'
 import { JevTag } from '@/components/case/JevTag'
 import { EvidencePill } from '@/components/case/EvidencePill'
 import { DOCUMENT_LABELS, EXTRACTED_EVENT_LABELS, SENDER_ROLE_LABELS, formatDateTime } from './labels'
@@ -178,18 +178,10 @@ export function dayInBody(body: string): string {
  * A loan update Mortar AI read but proposed for no bank, because the bank is
  * unclear or no longer deciding: the reason, and the way to record it by hand.
  */
-export function NoBankLine({
-  message,
-  applications,
-  onRecord
-}: {
-  message: Message
-  applications: readonly LoanApplication[]
-  onRecord?: () => void
-}) {
+export function NoBankLine({ reason, onRecord }: { reason: string; onRecord?: () => void }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <p className="text-[13px] text-v2-text-secondary">{noBankReason(message, applications)}</p>
+      <p className="text-[13px] text-v2-text-secondary">{reason}</p>
       {onRecord && (
         <Button type="button" variant="secondary" size="sm" onClick={onRecord} aria-haspopup="dialog">
           Record An Update
@@ -249,6 +241,8 @@ export function ProposalBlock({
     owner.value !== 'none' ? OWNER_ROLE_LABELS[owner.value] : null
   ].filter(Boolean)
   const bank = proposal ? proposalBank(proposal, applications) : undefined
+  // A bank added a moment ago may not be on this screen yet; nobody confirms a bank they cannot see.
+  const bankUnseen = bank === null && !!proposal?.applicationId
   const askDate = proposal?.kind === 'spa_appointment_set' && proposal.status !== 'confirmed'
   return (
     <div data-tour="case-ai-suggests" className="mt-2 rounded-v2-md bg-v2-tint-lavender p-4 font-v2-sans">
@@ -270,7 +264,7 @@ export function ProposalBlock({
               {bank !== undefined ? (
                 <span className="text-[13px]">
                   <span className="text-v2-text-muted">Updates </span>
-                  <span className="font-medium">{bank ?? 'No Bank'}</span>
+                  <span className="font-medium">{bank ?? (bankUnseen ? 'A Bank Still Loading' : 'No Bank')}</span>
                 </span>
               ) : null}
               {askDate && (
@@ -288,7 +282,7 @@ export function ProposalBlock({
               <Button
                 size="sm"
                 variant="secondary"
-                disabled={pending || (askDate && !appointmentOn)}
+                disabled={pending || bankUnseen || (askDate && !appointmentOn)}
                 onClick={() => onReview(proposal.id, 'confirm', askDate ? appointmentOn : undefined)}
               >
                 <Check className="size-4" />

@@ -862,7 +862,11 @@ export function createApp(options: AppOptions): App {
     return proposal && { ...proposal, id: newId('EV'), recordedAt: simNow(REFERENCE_DATE) }
   }
 
-  async function recordMessage(booking: Booking, b: MessageInput, deliveryId?: string) {
+  /** `event` for a person who may still open the case: it can pass to another desk while Jev is reading. */
+  const ifStillTheirs = async (event: CaseEvent | null, booking: Booking, profile: StaffProfile) =>
+    event && (await canAccess(booking, profile)) ? event : null
+
+  async function recordMessage(booking: Booking, b: MessageInput, deliveryId?: string, profile?: StaffProfile) {
     // When the message was sent, not when it was pasted in: Jev reads reply
     // speed from the gaps between messages. Stored in +08:00 like the rest.
     const now = simNow(REFERENCE_DATE)
@@ -903,7 +907,10 @@ export function createApp(options: AppOptions): App {
       }
       return { message, extraction, event }
     }
-    if (!deliveryId) return json(await propose())
+    if (!deliveryId) {
+      const read = await propose()
+      return json(profile ? { ...read, event: await ifStillTheirs(read.event, booking, profile) } : read)
+    }
     setTimeout(() => {
       void propose().catch(() => console.error('email intake: proposal failed'))
     }, 0)
@@ -1039,27 +1046,33 @@ export function createApp(options: AppOptions): App {
         const booking = await db.getBooking(b.bookingId)
         if (!booking) return error(404, `booking ${b.bookingId} not found`)
         if (!(await canAccess(booking, profile))) return error(404, `booking ${b.bookingId} not found`)
-        return recordMessage(booking, {
-          senderRole: b.senderRole,
-          senderName: b.senderName,
-          body: b.body,
-          sentAt: b.sentAt as string | undefined
-        })
+        return recordMessage(
+          booking,
+          {
+            senderRole: b.senderRole,
+            senderName: b.senderName,
+            body: b.body,
+            sentAt: b.sentAt as string | undefined
+          },
+          undefined,
+          profile
+        )
       }
     ],
     [
       'POST',
       '/api/messages/:id/extract',
-      async ({ params }) => {
+      async ({ params, profile }) => {
         const message = await db.getMessage(params.id)
-        if (!message) return error(404, `message ${params.id} not found`)
+        const booking = message && (await db.getBooking(message.bookingId))
+        if (!message || !booking) return error(404, `message ${params.id} not found`)
         const summary = await summaryFor(message.bookingId)
         if (!summary) return error(500, `no case summary for ${message.bookingId}`)
         // Jev first, outside any transaction: the call takes seconds. The swap
         // of the old proposal for the new one is then one step per message.
         const extraction = await jev.extract({ message, summary })
         const event = await db.replaceProposal(message.id, await proposalEvent(extraction, message))
-        return json({ extraction, event })
+        return json({ extraction, event: await ifStillTheirs(event, booking, profile) })
       }
     ],
     [
