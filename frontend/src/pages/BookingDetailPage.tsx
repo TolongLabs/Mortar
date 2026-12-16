@@ -133,7 +133,7 @@ function CaseContent({
   const opener = useRef<HTMLElement | null>(null)
   const addUpdate = useRef<HTMLButtonElement>(null)
   const nextStep = useRef<HTMLElement>(null)
-  const [confirmed, setConfirmed] = useState(0)
+  const [confirmed, setConfirmed] = useState<string | null>(null)
   const historyOpener = useRef<HTMLElement | null>(null)
   const applications = snapshot.applications.filter((entry) => entry.bookingId === id)
   const events = snapshot.events.filter((entry) => entry.bookingId === id)
@@ -155,11 +155,13 @@ function CaseContent({
     setRefreshKey((key) => key + 1)
   }, [onRefresh])
   // A confirmed reading can change the next step, so the page goes to it rather than staying on the timeline.
+  // It waits for the refreshed case, so a refresh that failed does not move anyone to the old step.
+  const confirmedShows = events.some((event) => event.id === confirmed && event.status === 'confirmed')
   useEffect(() => {
-    if (!confirmed) return
+    if (!confirmedShows) return
     nextStep.current?.focus({ preventScroll: true })
     nextStep.current?.scrollIntoView?.({ block: 'center' })
-  }, [confirmed])
+  }, [confirmed, confirmedShows])
   const task = useWaitingOnTask(booking, summary, referenceDate, onChanged, suggestion)
   const liveBanks = summary.applications.filter(
     (entry) => entry.status === 'submitted' || entry.status === 'documents_pending'
@@ -312,7 +314,7 @@ function CaseContent({
               referenceDate,
               applications,
               onChanged,
-              onConfirmed: () => setConfirmed((count) => count + 1)
+              onConfirmed: setConfirmed
             }}
             reviewRequest={reviewRequest}
             onHistory={() => openHistory('all')}

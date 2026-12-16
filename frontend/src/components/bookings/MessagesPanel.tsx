@@ -279,8 +279,8 @@ export function useMessageReview(
   messageId: string,
   reviewer: string,
   onChanged: () => Promise<void>,
-  /** Runs once a confirmed reading shows on the page. */
-  onConfirmed?: () => void
+  /** Runs with the event's ID once a person has confirmed a reading. */
+  onConfirmed?: (eventId: string) => void
 ) {
   // Which action is running, not just whether one is: Confirm/Dispute/Dismiss
   // share this busy state with Ask Jev so only one can run on a message at
@@ -323,7 +323,7 @@ export function useMessageReview(
         () => reviewEvent(eventId, { decision, reviewer, appointmentOn }),
         DECISION_TOASTS[decision],
         true,
-        decision === 'confirm' ? onConfirmed : undefined
+        decision === 'confirm' ? () => onConfirmed?.(eventId) : undefined
       )
   }
 }

@@ -34,14 +34,14 @@ describe('CompareNearbyDialog', () => {
     const dialog = await open()
     expect(await within(dialog).findByText('About 950 sq ft')).toBeTruthy()
     expect(within(dialog).getAllByRole('row')).toHaveLength(5)
-    expect(within(dialog).getByText(/^Cedar Row is about RM 19 less per sq ft/)).toBeTruthy()
+    expect(within(dialog).getByText(/^Meranti Row is about RM 19 less per sq ft/)).toBeTruthy()
     expect(within(dialog).getByText('Simulated projects')).toBeTruthy()
   })
 
   it('shows prices without a size when Settings cannot be read', async () => {
     vi.mocked(fetchProjectSettings).mockRejectedValue(new Error('offline'))
     const dialog = await open()
-    expect(within(dialog).getByText(/^Cedar Row is RM 55,000 less in total/)).toBeTruthy()
+    expect(within(dialog).getByText(/^Meranti Row is RM 55,000 less in total/)).toBeTruthy()
     expect(within(dialog).queryByText(/^About/)).toBeNull()
   })
 
@@ -69,8 +69,8 @@ describe('CompareNearbyDialog', () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Bahasa Malaysia' }))
       fireEvent.click(within(dialog).getByRole('button', { name: 'Copy Message' }))
       const [english, malay] = writeText.mock.calls.map(([text]) => text)
-      expect(english).toMatch(/^Hi Raymond, .*Cedar Row is about RM 19 less per sq ft.* call/)
-      expect(malay).toMatch(/^Hai Raymond, .*Cedar Row lebih murah kira-kira RM 19/)
+      expect(english).toMatch(/^Hi Raymond, .*Meranti Row is about RM 19 less per sq ft.* call/)
+      expect(malay).toMatch(/^Hai Raymond, .*Meranti Row lebih murah kira-kira RM 19/)
     } finally {
       if (original) Object.defineProperty(navigator, 'clipboard', original)
       else Reflect.deleteProperty(navigator, 'clipboard')

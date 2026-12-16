@@ -68,7 +68,7 @@ type ReviewProps = {
   referenceDate: string
   applications: LoanApplication[]
   onChanged: () => Promise<void>
-  onConfirmed?: () => void
+  onConfirmed?: (eventId: string) => void
 }
 
 function MessageRow({ entry, review }: { entry: MessageEntry; review: ReviewProps }) {

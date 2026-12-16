@@ -10,8 +10,8 @@ export interface NearbyProject {
 }
 
 export const NEARBY_PROJECTS: readonly NearbyProject[] = [
-  { name: 'Cedar Row', distanceKm: 0.4, priceRm: 465_000, builtUpSqft: 880, readyOn: '2029-12', furnished: true },
-  { name: 'Harbour Walk', distanceKm: 1.8, priceRm: 598_000, builtUpSqft: 1000, readyOn: '2028-03', furnished: false },
+  { name: 'Meranti Row', distanceKm: 0.4, priceRm: 465_000, builtUpSqft: 880, readyOn: '2029-12', furnished: true },
+  { name: 'Kelisa Walk', distanceKm: 1.8, priceRm: 598_000, builtUpSqft: 1000, readyOn: '2028-03', furnished: false },
   { name: 'Tanah Hijau', distanceKm: 3.1, priceRm: 540_000, builtUpSqft: 900, readyOn: '2028-06', furnished: true }
 ]
 

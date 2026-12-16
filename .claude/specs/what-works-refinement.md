@@ -94,7 +94,7 @@ Suggestion 44 in #75 asked for this.
 
 1.  `packages/core/src/fixtures/nearbyProjects.ts`: three made-up projects, each with a name, distance, price, built-up size, ready date and whether furniture is included, plus the ready date for Aster Heights. Check each name with a web search, so none is a real project.
 1.  `compareNearby(booking, settings)` in core returns the four rows and one sentence. The Aster Heights row uses the booking's own price and the size of the unit type closest in list price; a tie goes to the larger type. The booking does not record its size, so the row reads "About 950 sq ft". With no size in Settings, that row leaves out size and price per sq ft, and the sentence compares price.
-1.  The sentence compares Aster Heights with the nearest project and states the result whichever way it falls. For example: "Cedar Row is RM 19 less per sq ft, includes furniture, and is ready 24 months later." It never hides that the other project is cheaper.
+1.  The sentence compares Aster Heights with the nearest project and states the result whichever way it falls. For example: "Meranti Row is about RM 19 less per sq ft, includes furniture, and is ready 24 months later." It never hides that the other project is cheaper.
 1.  A dialog, **Compare Nearby Projects**: the sentence as the lead, a four-row table (Project, Distance, Price, Per Sq Ft, Ready, Furniture) with Aster Heights marked by the lavender selection tint, the line "Simulated projects" with an info icon beside it, and one coral button, **Copy Message**, in English or Bahasa Malaysia. The message uses the same facts and asks for a call.
 1.  The info icon says where the data comes from: "Made-up projects for this demo. With permission, this could use the housing ministry's public project records." Use the existing Tooltip. It opens on hover, keyboard focus and tap. The words "Simulated projects" stay visible without it.
 1.  It opens from the case's Next Step card, and from the unit card on Sales Chart for a unit whose booking the viewer may open.
@@ -107,8 +107,8 @@ Suggestion 44 in #75 asked for this.
 | Project       | Distance | Price      | Size            | Per Sq Ft | Ready    | Furniture |
 | ------------- | -------- | ---------- | --------------- | --------- | -------- | --------- |
 | Aster Heights | Here     | RM 520,000 | About 950 sq ft | RM 547    | Dec 2027 | No        |
-| Cedar Row     | 0.4 km   | RM 465,000 | 880 sq ft       | RM 528    | Dec 2029 | Yes       |
-| Harbour Walk  | 1.8 km   | RM 598,000 | 1,000 sq ft     | RM 598    | Mar 2028 | No        |
+| Meranti Row   | 0.4 km   | RM 465,000 | 880 sq ft       | RM 528    | Dec 2029 | Yes       |
+| Kelisa Walk   | 1.8 km   | RM 598,000 | 1,000 sq ft     | RM 598    | Mar 2028 | No        |
 | Tanah Hijau   | 3.1 km   | RM 540,000 | 900 sq ft       | RM 600    | Jun 2028 | Yes       |
 
 **Must not change:** Mortar sends nothing. Staff copy the message and send it.
