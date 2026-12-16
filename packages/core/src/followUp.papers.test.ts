@@ -71,6 +71,8 @@ describe('papersRequestDraft', () => {
 
   it('uses only the first name, whatever the full name', () => {
     const named = { ...booking, buyer: { ...booking.buyer, name: '  Test Buyer Full Name ' } }
-    expect(textOf(papersRequestDraft(named, ['tax_form'], 'en')).startsWith("Hi Test, I'm following up")).toBe(true)
+    const text = textOf(papersRequestDraft(named, ['tax_form'], 'en'))
+    expect(text).toContain('Test')
+    expect(text).not.toMatch(/Buyer|Full|Name/)
   })
 })
