@@ -118,6 +118,9 @@ async function entriesOf(menu: string) {
   return entries
 }
 
+const coral = () =>
+  screen.queryAllByRole('button').filter((button) => /(^|\s)bg-v2-accent(\s|$)/.test(button.className))
+
 describe('case page actions', () => {
   beforeEach(() => {
     window.localStorage.clear()
@@ -237,8 +240,6 @@ describe('case page actions', () => {
   it('makes Confirm the one coral button while a reading is open, and gives it back on close', async () => {
     caseOf('BK-9004', {})
     await open('BK-9004', 'sales-nurul-aina')
-    const coral = () =>
-      screen.getAllByRole('button').filter((button) => /(^|\s)bg-v2-accent(\s|$)/.test(button.className))
     expect(coral().map((button) => button.textContent)).toEqual(['Review Reading'])
     fireEvent.click(coral()[0]!)
     const confirm = await screen.findByRole('button', { name: 'Confirm' })
@@ -252,6 +253,7 @@ describe('case page actions', () => {
     const card = await open('BK-9004', 'sales-nurul-aina')
     expect(buttonsIn(header())).toEqual(['More', 'Add Update'])
     expect(buttonsIn(card).slice(0, 2)).toEqual(['Compare Nearby Projects', 'Add Task'])
+    expect(coral()).toEqual([])
   })
 
   it('opens the comparison from the coral button while What Works keeps it', async () => {

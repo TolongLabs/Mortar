@@ -117,7 +117,7 @@ Who can open it: every persona (`/what-works` in `frontend/src/App.tsx`).
 
 1. Choose `Sample 1` or `Sample 2`. Each is 3,000 simulated bookings where the buyer said another project is cheaper. Mortar studies the past ones, tries the best step on new ones, then keeps or drops it, in about 3 seconds.
 2. Read the result: `Kept` or `Dropped`, and how many buyers signed when staff were asked to take the step against when they carried on as usual.
-3. Open `How Mortar Learned This` for what changed, why, how it was checked, what else was tried and what was hidden in the sample.
+3. Open `How Mortar Learned This` for what changed, why, how it was checked, what else was tried and what was hidden in the sample. It opens over the page and, on a desktop screen, shows every part for both samples without scrolling.
 4. After `Kept`, follow a buyer's name to a booking the step now leads. The list holds only bookings you may open. `Undo` clears the result.
 5. `Run Again` tests the same sample on newly made bookings, so the figures change.
 
