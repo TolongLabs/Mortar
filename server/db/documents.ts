@@ -33,6 +33,9 @@ export interface StoredDocument {
   proposalEventId: string | null
   /** The confirmed event that links this document without being an automatic update (a manual link, or a confirmed proposal), if any. */
   linkEventId: string | null
+  /** The booking this unlinked paper is kept for until `waitingFor` is recorded. */
+  waitingBookingId: string | null
+  waitingFor: string | null
 }
 
 export type NewDocument = Pick<
@@ -67,7 +70,9 @@ export function rowToDocument(row: Row): StoredDocument {
     removedAt: opt(row.removed_at),
     unlinkedAt: opt(row.unlinked_at),
     proposalEventId: str(row.proposal_event_id),
-    linkEventId: str(row.link_event_id)
+    linkEventId: str(row.link_event_id),
+    waitingBookingId: str(row.waiting_booking_id),
+    waitingFor: str(row.waiting_for)
   }
 }
 
@@ -80,6 +85,10 @@ export interface DocumentStore {
   linkedDocumentsBySha(sha256: string): Promise<StoredDocument[]>
   documentsForBooking(bookingId: string): Promise<StoredDocument[]>
   setDocumentRead(id: string, method: string, docType: string | null): Promise<void>
+  /** Keeps an unlinked paper for `bookingId` until `waitingFor` is recorded; it is not purged meanwhile. */
+  setDocumentWaiting(id: string, bookingId: string, waitingFor: string): Promise<void>
+  /** Unlinked papers kept for this booking, oldest first. */
+  waitingDocuments(bookingId: string): Promise<StoredDocument[]>
   /**
    * Records `event` (it carries the booking) and links the document to that booking in
    * one transaction, under the booking's row lock. `autoAt` marks an automatic update.
@@ -116,7 +125,7 @@ const PURGE_AFTER_MS = 72 * 60 * 60 * 1000
 
 const columns = (sql: SQL) => sql`d.id, d.booking_id, d.file_name, d.mime, d.size, d.sha256, d.uploaded_by,
   d.uploaded_by_id, d.uploaded_at, d.method, d.doc_type, d.auto_event_id, d.auto_applied_at, d.undone_at,
-  d.undone_by, d.dismissed_at, d.removed_at, d.unlinked_at,
+  d.undone_by, d.dismissed_at, d.removed_at, d.unlinked_at, d.waiting_booking_id, d.waiting_for,
   (select e.id from events e where e.source_document_id = d.id and e.status in ('provisional', 'disputed')
     order by e.seq limit 1) as proposal_event_id,
   (select e.id from events e where e.source_document_id = d.id
@@ -175,6 +184,18 @@ export function documentMethods(
       await sql`update documents set method = ${method}, doc_type = ${docType} where id = ${id}`
     },
 
+    async setDocumentWaiting(id, bookingId, waitingFor) {
+      await sql`update documents set waiting_booking_id = ${bookingId}, waiting_for = ${waitingFor}
+        where id = ${id} and booking_id is null and removed_at is null`
+    },
+
+    async waitingDocuments(bookingId) {
+      const rows = await sql`select ${columns(sql)} from documents d
+        where d.waiting_booking_id = ${bookingId} and d.booking_id is null and d.removed_at is null
+        order by d.uploaded_at, d.id`
+      return rows.map(rowToDocument)
+    },
+
     async attachDocumentEvent(documentId, event, autoAt, recheck) {
       return sql.begin(async (tx) => {
         await tx`select id from bookings where id = ${event.bookingId} for update`
@@ -187,6 +208,7 @@ export function documentMethods(
         const auto = autoAt !== null && recorded.status === 'confirmed' ? autoAt : null
         await tx`insert into events ${tx({ ...deps.eventRow(recorded), source_document_id: documentId })}`
         await tx`update documents set booking_id = ${event.bookingId}, unlinked_at = null,
+          waiting_booking_id = null, waiting_for = null,
           auto_event_id = ${auto ? recorded.id : null}, auto_applied_at = ${auto} where id = ${documentId}`
         return recorded
       })
@@ -237,7 +259,7 @@ export function documentMethods(
       const cutoff = new Date(new Date(now).getTime() - PURGE_AFTER_MS).toISOString()
       return sql.begin(async (tx) => {
         const rows = await tx`update documents d set removed_at = ${now}
-          where d.booking_id is null and d.removed_at is null
+          where d.booking_id is null and d.removed_at is null and d.waiting_booking_id is null
             and greatest(d.uploaded_at, coalesce(d.unlinked_at, d.uploaded_at)) <= ${cutoff}
             and not exists (select 1 from events e where e.source_document_id = d.id
               and e.status in ('provisional', 'disputed'))

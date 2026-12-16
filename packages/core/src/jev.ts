@@ -3,7 +3,17 @@
  * Signatures are part of the contract.
  */
 import MiniSearch from 'minisearch'
-import type { CaseEvent, CaseSummary, EventKind, ExtractedEvent, Extraction, Message, Playbook, Track } from './types'
+import type {
+  CaseEvent,
+  CaseSummary,
+  EventKind,
+  ExtractedEvent,
+  Extraction,
+  Message,
+  NextActionSuggestion,
+  Playbook,
+  Track
+} from './types'
 
 /** Answers below this confidence are shown as "Needs Review" in the UI. */
 export const JEV_REVIEW_THRESHOLD = 0.6
@@ -101,5 +111,18 @@ export function proposalFromExtraction(
     messageId: message.id,
     document: extraction.document.value === 'none' ? null : extraction.document.value,
     note: `${Math.round(probability * 100)}% Probability`
+  }
+}
+
+/**
+ * Buyers apply to several banks at once, so once those reject the useful step is
+ * finding the reason, not sending more banks. Saved and live answers both pass here.
+ */
+export function reviewBeforeMoreBanks(suggestion: NextActionSuggestion): NextActionSuggestion {
+  if (suggestion.action.value !== 'submit_another_bank') return suggestion
+  return {
+    ...suggestion,
+    action: { ...suggestion.action, value: 'review_financing' },
+    owner: { ...suggestion.owner, value: 'loan_admin' }
   }
 }

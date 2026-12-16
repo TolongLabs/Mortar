@@ -9,9 +9,8 @@
  *   submission (`POST /api/applications`); every other update is one event
  *   (`POST /api/events`).
  * - A bank's decision names the application it decides, so the right bank
- *   shows approved or rejected. Documents Received names its bank too while
- *   more than one bank is deciding: a receipt not for one bank clears no
- *   bank's own request.
+ *   shows approved or rejected. Documents Received not for one bank puts the
+ *   paper on file for every bank; naming a bank says it was sent there.
  * - SPA Appointment Set writes its note as `Appointment On YYYY-MM-DD`, the
  *   form the Legal desk and the SPA stall rule read the appointment date from.
  * - Loan Agreement Signed and Disbursed are offered only once the SPA is
@@ -362,13 +361,8 @@ export function RecordUpdateForm({
   const approved = applications.filter((a) => status(a) === 'approved')
   const documentsBank =
     stillOpen.length === 1 ? stillOpen[0] : stillOpen.length === 0 && approved.length === 1 ? approved[0] : null
-  /**
-   * With two banks still deciding, a receipt names the bank it reached: the
-   * buyer handing a document to us is not each bank having it.
-   */
-  const receiptNeedsBank = kind === 'documents_received' && stillOpen.length > 1
-  const bankRequired = kind !== '' && (BANK_REQUIRED.has(kind) || receiptNeedsBank)
-  const bankOptional = kind !== '' && BANK_OPTIONAL.has(kind) && !receiptNeedsBank
+  const bankRequired = kind !== '' && BANK_REQUIRED.has(kind)
+  const bankOptional = kind !== '' && BANK_OPTIONAL.has(kind)
   const takesDocument = kind !== '' && BANK_OPTIONAL.has(kind)
   const decision = kind !== '' && DECISIONS.has(kind)
   const confirmation = kind === '' ? undefined : CONFIRM[kind]
@@ -382,13 +376,10 @@ export function RecordUpdateForm({
     setBank('')
     setBanker('')
     // One application still with a bank is the one meant (for documents, the
-    // approving bank once none is deciding); otherwise the reader picks, and a
-    // receipt with two banks deciding has no "not for one bank".
+    // approving bank once none is deciding); otherwise a document is on file for
+    // every bank until the reader names the one it was sent to.
     if (BANK_REQUIRED.has(next)) setApplicationId(stillOpen.length === 1 ? stillOpen[0].id : '')
-    else if (BANK_OPTIONAL.has(next))
-      setApplicationId(
-        documentsBank ? documentsBank.id : next === 'documents_received' && stillOpen.length > 1 ? '' : NO_BANK
-      )
+    else if (BANK_OPTIONAL.has(next)) setApplicationId(documentsBank ? documentsBank.id : NO_BANK)
     else setApplicationId('')
   }
 
@@ -630,7 +621,11 @@ export function RecordUpdateForm({
                   <SelectValue placeholder="Choose The Bank" />
                 </SelectTrigger>
                 <SelectContent>
-                  {bankOptional && <SelectItem value={NO_BANK}>Not For One Bank</SelectItem>}
+                  {bankOptional && (
+                    <SelectItem value={NO_BANK}>
+                      {kind === 'documents_received' ? 'On File, For Every Bank' : 'Not For One Bank'}
+                    </SelectItem>
+                  )}
                   {applications.map((app) => (
                     <SelectItem key={app.id} value={app.id} disabled={decision && DECIDED.has(status(app))}>
                       <span>{app.bank}</span>
@@ -639,11 +634,6 @@ export function RecordUpdateForm({
                   ))}
                 </SelectContent>
               </Select>
-              {receiptNeedsBank ? (
-                <p className="text-[13px] text-v2-text-secondary">
-                  More Than One Bank Is Deciding: Name The Bank That Received It.
-                </p>
-              ) : null}
             </div>
           ) : null}
           {takesDocument && (

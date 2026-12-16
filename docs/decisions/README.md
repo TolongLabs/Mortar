@@ -84,4 +84,5 @@ Every record follows [`template.md`](template.md).
 | [0039](0039-email-intake.md)                       | Email providers deliver messages through one write-only intake route                                                                               | Security |
 | [0040](0040-mcp-sign-in.md)                        | A person connects an AI app to the MCP door by signing in to Mortar with OAuth 2.1                                                                 | Security |
 | [0041](0041-sidebar-quiet-group-labels.md)         | The sidebar groups its links under quiet labels that never fold                                                                                    | Design   |
+| [0042](0042-papers-on-file-and-person-confirms.md) | A paper the buyer gave us is kept on file apart from what the bank has, and a person confirms every loan approval                                  | Product  |
 | [0043](0043-what-works-fair-test.md)               | Mortar keeps a next step only after a fair test on new bookings, with no approval and one Undo                                                     | Data     |

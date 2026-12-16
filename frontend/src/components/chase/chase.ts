@@ -15,6 +15,7 @@ import {
   Landmark,
   Phone,
   Scale,
+  Send,
   UserRound
 } from 'lucide-react'
 import type { Booking, DocumentKind, NextAction, NextActionSuggestion, OwnerRole } from '@mortar/core'
@@ -32,6 +33,7 @@ import { OWNER_ROLE_LABELS } from '@/components/case'
  */
 export const NEXT_ACTION_LABELS: Record<NextAction, string> = {
   request_document: 'Ask For The Missing Document',
+  send_documents: 'Send The Papers To The Bank',
   chase_banker: 'Call The Banker',
   submit_another_bank: 'Submit To Another Bank',
   review_financing: 'Hold A Financing Review',
@@ -118,6 +120,8 @@ export function taskTitle(action: NextAction, booking: Booking, document?: Docum
   switch (action) {
     case 'request_document':
       return `Ask ${buyer} For ${document ? DOCUMENT_LABELS[document] : 'The Documents'}`
+    case 'send_documents':
+      return `Send ${buyer}'s Papers To The Bank`
     case 'chase_banker':
       return `Call The Banker About ${booking.unit}`
     case 'submit_another_bank':
@@ -148,6 +152,7 @@ export function ownerRoleLabel(role: OwnerRole): string {
  */
 export const NEXT_ACTION_ICONS: Record<NextAction, LucideIcon> = {
   request_document: FileText,
+  send_documents: Send,
   chase_banker: Landmark,
   submit_another_bank: Landmark,
   review_financing: Calculator,

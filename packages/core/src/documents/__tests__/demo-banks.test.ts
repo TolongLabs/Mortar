@@ -104,8 +104,8 @@ describe('demo banks in readDocument (AC11)', () => {
     ].join('\n')
 
     const decision = decide(readDocument(text), visible, { persona: 'loan-admin', ai: false })
-    expect(decision).toEqual({
-      kind: 'auto',
+    expect(decision).toMatchObject({
+      kind: 'proposal',
       bookingId: match.booking.id,
       event: {
         kind: 'loan_approved',
@@ -115,6 +115,7 @@ describe('demo banks in readDocument (AC11)', () => {
         occurredOn: null
       }
     })
+    if (decision.kind === 'proposal') expect(decision.reasons).toContain('A person confirms every loan approval.')
   })
 
   test('names Apex Bank and Crestline Bank without a label: low confidence and no auto approval', () => {

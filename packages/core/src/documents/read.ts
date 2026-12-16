@@ -133,8 +133,14 @@ export function readDocument(text: string): Reading {
   const docType: Found<DocType> | null =
     types.length === 0 ? null : { value: types[0], confidence: types.length === 1 ? 'high' : 'low' }
 
-  const nameMatch = /(?:^|\n)\s*(?:buyer\s+)?(?:name|nama)\s*[:\-]\s*([^\n]+)/i.exec(text)
-  const name = nameMatch ? { value: nameMatch[1].trim(), confidence: 'high' as const } : null
+  const names: Found<string>[] = []
+  for (const m of text.matchAll(/(?:^|\n)\s*(?:buyer\s+)?(?:name|nama)\s*[:\-]\s*([^\n]+)/gi)) {
+    const value = m[1].trim()
+    if (!value) continue
+    if (!names.some((n) => n.value.toLowerCase().replace(/\s+/g, '') === value.toLowerCase().replace(/\s+/g, '')))
+      names.push({ value, confidence: 'high' })
+  }
+  const name = names[0] ?? null
 
   const unitMatch = /\b(?:unit(?:\s*(?:no\.?|number))?|parcel)\s*[:\-]?\s*([A-Z]{1,3}-?\d{1,3}-\d{1,3}[A-Z]?)\b/i.exec(
     text
@@ -166,5 +172,5 @@ export function readDocument(text: string): Reading {
   const appointmentDate: Found<string> | null =
     apptValues.size === 0 ? null : { value: [...apptValues][0], confidence: apptValues.size === 1 ? 'high' : 'low' }
 
-  return { ics: readIcs(text), name, unit, docType, bank, dates: uniq, appointmentDate }
+  return { ics: readIcs(text), name, names, unit, docType, bank, dates: uniq, appointmentDate }
 }

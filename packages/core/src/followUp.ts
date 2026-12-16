@@ -50,8 +50,8 @@ function followUpFor({ booking, summary, applications }: FollowUpInput): FollowU
       return {
         ...buyer,
         requests: {
-          en: 'Would you like us to help you apply to a second bank?',
-          ms: 'Adakah anda mahu kami bantu membuat permohonan pinjaman dengan bank kedua?'
+          en: 'The banks did not approve the loan. Could we talk about the reason and your options?',
+          ms: 'Pihak bank tidak meluluskan pinjaman ini. Bolehkah kita bincangkan sebabnya dan pilihan anda?'
         }
       }
     case 'Valuation Shortfall Confirmed':

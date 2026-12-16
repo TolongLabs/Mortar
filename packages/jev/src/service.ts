@@ -18,6 +18,7 @@ import type {
   PlaybookRanking,
   ScoreAnswer
 } from '@mortar/core'
+import { reviewBeforeMoreBanks } from '@mortar/core'
 import { jevInputHash } from './hash'
 import { QUESTION_VERSION, extractJob, nextActionJob, playbooksJob, signalsJob } from './jobs'
 
@@ -163,9 +164,9 @@ export function createJevService(options: JevServiceOptions): JevService {
       })
     },
 
-    nextAction(input) {
+    async nextAction(input) {
       const job = nextActionJob(input)
-      return run({
+      const suggestion = await run({
         kind: 'next_action',
         subjectId: input.summary.bookingId,
         cacheFirst: false,
@@ -194,6 +195,7 @@ export function createJevService(options: JevServiceOptions): JevService {
           meta: UNAVAILABLE
         })
       })
+      return reviewBeforeMoreBanks(suggestion)
     },
 
     rankPlaybooks(input) {

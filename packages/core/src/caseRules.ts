@@ -28,12 +28,6 @@ export function caseRuleProblem(summary: CaseSummary, kind: EventKind, applicati
       return `${application.bank} has already ${application.status} this application.`
     }
   }
-  // One bank's receipt is not another's: with two banks still deciding, a
-  // receipt names the bank it reached, or no bank's request would clear.
-  if (kind === 'documents_received' && applicationId === null) {
-    const deciding = summary.applications.filter((a) => a.status === 'submitted' || a.status === 'documents_pending')
-    if (deciding.length > 1) return 'More than one bank is deciding. Say which bank received the document.'
-  }
   return null
 }
 

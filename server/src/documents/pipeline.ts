@@ -61,6 +61,10 @@ export function withAi(script: Reading, ai: Reading): Reading {
   return {
     ics: [...script.ics, ...ai.ics.filter((a) => !script.ics.some((s) => s.value === a.value))],
     name: script.name ?? ai.name,
+    names: [
+      ...(script.names ?? []),
+      ...(ai.names ?? []).filter((a) => !script.names?.some((s) => s.value === a.value))
+    ],
     unit: script.unit ?? ai.unit,
     docType: script.docType?.confidence === 'high' ? script.docType : (lift(ai.docType) ?? script.docType),
     bank: script.bank ?? ai.bank,
@@ -95,7 +99,7 @@ function visibleFor(data: CaseData, profile: StaffProfile): VisibleBooking[] {
 
 export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
   const { db } = deps
-  return async ({ doc, bytes, mime, profile, now: clockNow }) => {
+  return async ({ doc, bytes, mime, profile, now: clockNow, kept }) => {
     let text: string
     let method: string
     try {
@@ -131,14 +135,26 @@ export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
     }
 
     // A pasted message is never recorded automatically: `decide` caps it at a proposal.
-    const pasted = mime === 'text/plain'
-    const decision = decide(reading, visible, { persona: profile.persona, ai: usedAi, pasted })
+    const pasted = mime === 'text/plain' ? text : null
+    const decision = decide(reading, visible, { persona: profile.persona, ai: usedAi, pasted, kept })
     await db.setDocumentRead(doc.id, usedAi ? `${method}+ai` : method, reading.docType?.value ?? null)
     if (decision.kind === 'no_match') {
       return noMatch('Mortar could not match this document to a booking. Pick the booking yourself.', decision.reasons)
     }
 
-    const buildEvent = (d: Exclude<Decision, { kind: 'no_match' }>, onRecord: VisibleBooking[]): CaseEvent => {
+    if (decision.kind === 'waiting') {
+      await db.setDocumentWaiting(doc.id, decision.bookingId, decision.waitingFor)
+      return {
+        outcome: 'waiting',
+        bookingId: decision.bookingId,
+        eventId: null,
+        undoUntil: null,
+        message: `Saved. Mortar will bring up ${doc.fileName} for your check once ${decision.waitingFor} is recorded.`,
+        reasons: []
+      }
+    }
+
+    const buildEvent = (d: Extract<Decision, { kind: 'auto' | 'proposal' }>, onRecord: VisibleBooking[]): CaseEvent => {
       const auto = d.kind === 'auto'
       const appointment =
         d.event.kind === 'spa_appointment_set' && d.event.occurredOn ? ` Appointment On ${d.event.occurredOn}` : ''
@@ -164,12 +180,20 @@ export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
     // another update landed since, it is recorded as a proposal, or not at all, instead.
     const last = { decision: decision as Decision }
     // A proposal is re-judged too (a duplicate or a closed booking may have landed during OCR or the AI call),
-    // but with `ai: true` so the fresh case can never upgrade it to an automatic update.
-    const capped = usedAi || (decision.kind === 'proposal' && !pasted)
+    // but `capped` stops the fresh case upgrading it to an automatic update. `ai` stays true only when AI was used.
+    const capped = usedAi || (decision.kind === 'proposal' && pasted === null)
     const recheck = (fresh: CaseData) => {
       const now = visibleFor(fresh, profile)
-      last.decision = decide(reading, now, { persona: profile.persona, ai: capped, pasted })
-      return last.decision.kind === 'no_match' ? null : buildEvent(last.decision, now)
+      last.decision = decide(reading, now, { persona: profile.persona, ai: usedAi, pasted, kept })
+      if (capped && last.decision.kind === 'auto')
+        last.decision = {
+          kind: 'proposal',
+          bookingId: last.decision.bookingId,
+          event: last.decision.event,
+          reasons: ['A person must check this update.']
+        }
+      const fit = last.decision.kind === 'auto' || last.decision.kind === 'proposal'
+      return fit ? buildEvent(last.decision as Extract<Decision, { kind: 'auto' | 'proposal' }>, now) : null
     }
     const event = await db.attachDocumentEvent(
       doc.id,

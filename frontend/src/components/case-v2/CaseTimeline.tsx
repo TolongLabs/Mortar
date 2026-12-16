@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { byOccurred, type CaseEvent, type Extraction, type LoanApplication, type Message } from '@mortar/core'
-import { FileText, Sparkles } from 'lucide-react'
-import { currentProposal, displayNote, ProposalBlock, useMessageReview } from '@/components/bookings/MessagesPanel'
+import { Check, FileText, Sparkles } from 'lucide-react'
+import {
+  currentProposal,
+  displayNote,
+  isPaperToReview,
+  ProposalBlock,
+  useMessageReview
+} from '@/components/bookings/MessagesPanel'
 import {
   DOCUMENT_LABELS,
   EVENT_KIND_LABELS,
@@ -22,7 +28,9 @@ type MessageEntry = {
   hasReading: boolean
 }
 type Entry =
-  (MessageEntry & { kind: 'Message' | 'Mortar AI' }) | { id: string; at: string; kind: 'Update'; event: CaseEvent }
+  | (MessageEntry & { kind: 'Message' | 'Mortar AI' })
+  | { id: string; at: string; kind: 'Update'; event: CaseEvent }
+  | { id: string; at: string; kind: 'Paper'; event: CaseEvent }
 
 function TimelineEntry({
   at,
@@ -161,6 +169,47 @@ function ReadingRow({
   )
 }
 
+/** A paper kept from earlier or read from an upload: shows the file and what it would record, for Confirm or Dismiss. */
+function PaperRow({ event, review }: { event: CaseEvent; review: ReviewProps }) {
+  const { pending, onReview } = useMessageReview(event.id, review.reviewer, review.onChanged)
+  const file = /^Read from (.+?)\.?$/.exec(event.note ?? '')?.[1] ?? 'An Uploaded File'
+  const bank = review.applications.find((a) => a.id === event.applicationId)?.bank
+  return (
+    <TimelineEntry at={event.recordedAt} who="Mortar AI" kind="Mortar AI">
+      <p className="flex items-center gap-1.5 wrap-anywhere">
+        <FileText aria-hidden="true" className="size-4 shrink-0 text-v2-text-muted" />
+        <span>{file}</span>
+      </p>
+      <p className="v2-body">Would Record: {[EVENT_KIND_LABELS[event.kind], bank].filter(Boolean).join(' · ')}</p>
+      <p className="text-[13px] text-v2-text-secondary">
+        A person must check this paper before it changes the booking.
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          id={`case-reading-${event.id}`}
+          size="sm"
+          variant="secondary"
+          disabled={pending}
+          onClick={() => onReview(event.id, 'confirm')}
+        >
+          <Check className="size-4" />
+          Confirm
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          disabled={pending}
+          onClick={() => onReview(event.id, 'dismiss')}
+        >
+          Dismiss
+        </Button>
+      </div>
+    </TimelineEntry>
+  )
+}
+
 export function CaseTimeline({
   messages,
   events,
@@ -204,17 +253,20 @@ export function CaseTimeline({
   })
   for (const event of events) {
     if (event.status === 'confirmed') entries.push({ id: event.id, kind: 'Update', at: event.occurredAt, event })
+    else if (isPaperToReview(event)) entries.push({ id: event.id, kind: 'Paper', at: event.recordedAt, event })
   }
   entries.sort(
     (a, b) =>
       Date.parse(b.at) - Date.parse(a.at) ||
-      (a.kind === 'Update' && b.kind === 'Update'
+      ('event' in a && 'event' in b
         ? byOccurred(b.event, a.event)
         : Number(a.kind === 'Mortar AI') - Number(b.kind === 'Mortar AI') || b.id.localeCompare(a.id))
   )
   const waiting = entries.find(
     (entry) =>
-      entry.kind === 'Mortar AI' && (entry.proposal?.status === 'provisional' || entry.proposal?.status === 'disputed')
+      entry.kind === 'Paper' ||
+      (entry.kind === 'Mortar AI' &&
+        (entry.proposal?.status === 'provisional' || entry.proposal?.status === 'disputed'))
   )
   const waitingId = waiting?.id
   const [handled, setHandled] = useState(0)
@@ -255,6 +307,7 @@ export function CaseTimeline({
         {entries.length > 0 ? (
           <ol aria-label="Timeline">
             {entries.map((entry) => {
+              if (entry.kind === 'Paper') return <PaperRow key={entry.id} event={entry.event} review={review} />
               if (entry.kind === 'Update') {
                 const event = entry.event
                 const bank = review.applications.find((application) => application.id === event.applicationId)?.bank

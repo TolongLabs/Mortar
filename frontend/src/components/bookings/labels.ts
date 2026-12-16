@@ -59,6 +59,7 @@ export const APPLICATION_STATUS_LABELS: Record<ApplicationStatus, string> = {
 
 export const NEXT_ACTION_LABELS: Record<NextAction, string> = {
   request_document: 'Request Document',
+  send_documents: 'Send Documents',
   chase_banker: 'Chase Banker',
   submit_another_bank: 'Submit Another Bank',
   review_financing: 'Financing Review',

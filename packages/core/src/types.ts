@@ -151,6 +151,7 @@ export interface Playbook {
 
 export type NextAction =
   | 'request_document'
+  | 'send_documents'
   | 'chase_banker'
   | 'submit_another_bank'
   | 'review_financing'
@@ -221,6 +222,10 @@ export interface CaseSummary {
     note?: string | null
   }[]
   outstandingDocuments: DocumentKind[]
+  /** Papers held on file, in whatever order they came: the buyer is never asked for these again. */
+  papersOnFile?: { document: DocumentKind; receivedOn: IsoDate }[]
+  /** Papers on file that a bank asked for and still has to be sent: staff's move, not the buyer's. */
+  papersToSend?: { applicationId: string; bank: string; document: DocumentKind }[]
   /**
    * The buyer's last word is a withdrawal: a confirmed `buyer_withdrew`, whatever
    * the banks decided, with no bank submitted on a later day.

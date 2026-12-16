@@ -420,7 +420,8 @@ describe('one document ledger for the case and each bank', () => {
     )
     // Bumi's later rejection does not make the earlier receipt Apex's.
     expect(statuses(s)).toEqual(['Apex Bank: documents_pending', 'Bumi Bank: rejected'])
-    expect(s.outstandingDocuments).toEqual(['payslip'])
+    expect(s.outstandingDocuments).toEqual([])
+    expect(s.papersToSend?.map((p) => p.bank)).toEqual(['Apex Bank'])
   })
 
   it('clears neither bank’s request with one receipt not for one bank', () => {
@@ -436,7 +437,8 @@ describe('one document ledger for the case and each bank', () => {
       ]
     )
     expect(statuses(s)).toEqual(['Apex Bank: documents_pending', 'Bumi Bank: documents_pending'])
-    expect(s.outstandingDocuments).toEqual(['payslip'])
+    expect(s.outstandingDocuments).toEqual([])
+    expect(s.papersToSend?.map((p) => p.bank)).toEqual(['Apex Bank', 'Bumi Bank'])
   })
 
   it('clears a request not for one bank with a receipt not for one bank, restarting no bank’s clock', () => {
@@ -538,5 +540,81 @@ describe('the bank clock', () => {
   it('restarts at a receipt after the submission', () => {
     const events = [booked, submitted(A, '2026-08-27'), received(A, 'payslip', '2026-09-08')]
     expect(deriveCase(b, [A], events, REFERENCE_DATE).applications[0].pendingSince).toBe('2026-09-08')
+  })
+})
+
+describe('papers on file', () => {
+  const papers = { document: 'payslip' } as const
+  const summaryOf = (events: CaseEvent[]) =>
+    summarizeCases({ bookings: [b], applications: [A, B], events, tasks: [] }, REFERENCE_DATE)[0]
+  const onFile = (on: string) => ev('documents_received', on, papers)
+  const asks = (app: LoanApplication, on: string) => ev('documents_requested', on, { ...papers, applicationId: app.id })
+  const sent = (app: LoanApplication, on: string) => ev('documents_received', on, { ...papers, applicationId: app.id })
+
+  it('never asks the buyer for a paper given before any bank was recorded', () => {
+    const s = summaryOf([
+      booked,
+      onFile('2026-08-26'),
+      submitted(A, '2026-08-27'),
+      submitted(B, '2026-08-27'),
+      asks(A, '2026-08-28'),
+      asks(B, '2026-08-29')
+    ])
+    expect(s.outstandingDocuments).toEqual([])
+    expect(s.papersOnFile).toEqual([{ document: 'payslip', receivedOn: '2026-08-26' }])
+    expect(s.papersToSend?.map((p) => p.bank)).toEqual(['Apex Bank', 'Bumi Bank'])
+    expect(ballInCourt(s)).toMatchObject({
+      holder: 'developer',
+      waitingFor: 'Payslip To Be Sent To Apex Bank And Bumi Bank',
+      nextMove: 'send_documents'
+    })
+  })
+
+  it('reads the same whether the paper came before or after the banks asked', () => {
+    const banks = [submitted(A, '2026-08-27'), submitted(B, '2026-08-27'), asks(A, '2026-08-28'), asks(B, '2026-08-28')]
+    const before = summaryOf([booked, onFile('2026-08-26'), ...banks])
+    const after = summaryOf([booked, ...banks, onFile('2026-08-30')])
+    expect(after.outstandingDocuments).toEqual(before.outstandingDocuments)
+    expect(after.papersToSend).toEqual(before.papersToSend)
+  })
+
+  it('clears one bank when the paper is sent to it and keeps the other', () => {
+    const s = summaryOf([
+      booked,
+      onFile('2026-08-26'),
+      submitted(A, '2026-08-27'),
+      submitted(B, '2026-08-27'),
+      asks(A, '2026-08-28'),
+      asks(B, '2026-08-28'),
+      sent(A, '2026-08-29')
+    ])
+    expect(s.papersToSend?.map((p) => p.bank)).toEqual(['Bumi Bank'])
+    expect(s.applications.map((a) => a.status)).toEqual(['submitted', 'documents_pending'])
+  })
+
+  it('asks the buyer again only when a bank that already had the paper wants a newer one', () => {
+    const history = [booked, onFile('2026-08-26'), submitted(A, '2026-08-27'), sent(A, '2026-08-28')]
+    expect(summaryOf([...history, asks(A, '2026-09-02')]).outstandingDocuments).toEqual(['payslip'])
+    const renewed = summaryOf([...history, asks(A, '2026-09-02'), submitted(B, '2026-09-02'), onFile('2026-09-03')])
+    expect(renewed.outstandingDocuments).toEqual([])
+    expect(renewed.papersToSend?.map((p) => p.bank)).toEqual(['Apex Bank'])
+  })
+
+  it('still asks the buyer for a paper that is not on file', () => {
+    const s = summaryOf([booked, submitted(A, '2026-08-27'), asks(A, '2026-08-28')])
+    expect(s.outstandingDocuments).toEqual(['payslip'])
+    expect(s.papersToSend).toEqual([])
+  })
+
+  it('drops a paper to send once that bank has decided', () => {
+    const s = summaryOf([
+      booked,
+      onFile('2026-08-26'),
+      submitted(A, '2026-08-27'),
+      submitted(B, '2026-08-27'),
+      asks(A, '2026-08-28'),
+      rejected(A, '2026-08-30')
+    ])
+    expect(s.papersToSend).toEqual([])
   })
 })

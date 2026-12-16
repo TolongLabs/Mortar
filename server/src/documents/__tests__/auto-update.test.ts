@@ -116,9 +116,11 @@ describe.skipIf(!TEST_DATABASE_URL)('automatic update, proposals and Undo', () =
     test("letter of offer from the booking's bank -> loan_approved on that application", async () => {
       const { applications } = await seedBooking(env, { n: 1, banks: ['Apex Bank', 'Crestline Bank'] })
       const r = await send(P.nurul, textFor('letter_of_offer', 1, { bank: 'Apex Bank' }))
-      expect(r.result.outcome).toBe('auto')
+      expect(r.result.outcome).toBe('proposal')
+      expect(r.result.reasons).toContain('A person confirms every loan approval.')
       const [event] = await documentEvents(idOf(1))
       expect(event!.kind).toBe('loan_approved')
+      expect(event!.status).toBe('provisional')
       expect(event!.applicationId).toBe(applications[0]!.id)
     })
 
