@@ -13,12 +13,14 @@ import { DOCUMENT_LABELS, EXTRACTED_EVENT_LABELS } from '@/components/bookings/l
 import { documentStepLabel } from '@/components/chase/chase'
 import { matchesSuggestedTask } from '@/components/chase/today'
 import type { CaseNextStep, NextStep } from '@/components/case/nextStep'
-import { SuggestionCard } from '@/components/v2/Card'
+import { SuggestionCard, StatusPill } from '@/components/v2/Card'
 import { Button } from '@/components/ui/button'
 import { ApiError, reviewEvent } from '@/lib/api'
 import { notify } from '@/components/ui/toastConfig'
+import { daysTitle } from '@/components/chase/worklist'
 import type { OverdueCase } from '@/components/manager/managerQueue'
 import { OverviewErrorToast } from './Overview'
+import { OVERDUE_DAYS } from './queue'
 
 export function ManagerSuggested({
   item,
@@ -93,7 +95,11 @@ export function OverviewSuggested({
   const byId = new Map(cases.map((summary) => [summary.bookingId, summary]))
   const extractions = new Map(snapshot?.extractions.map((extraction) => [extraction.messageId, extraction]))
   const reading = [...(snapshot?.messages ?? [])]
-    .sort((a, b) => b.sentAt.localeCompare(a.sentAt))
+    .sort(
+      (a, b) =>
+        (byId.get(b.bookingId)?.daysSinceEvidence ?? 0) - (byId.get(a.bookingId)?.daysSinceEvidence ?? 0) ||
+        b.sentAt.localeCompare(a.sentAt)
+    )
     .flatMap((message) => {
       const summary = byId.get(message.bookingId)
       const extraction = extractions.get(message.id)
@@ -109,7 +115,13 @@ export function OverviewSuggested({
         .find((event) => event.status !== 'superseded')
       if (!event || hidden.has(event.id) || (event.status !== 'provisional' && event.status !== 'disputed')) return []
       const document = event.document ? ` · ${DOCUMENT_LABELS[event.document]}` : ''
-      return [{ event, label: `${EXTRACTED_EVENT_LABELS[extraction.event.value]}${document}` }]
+      return [
+        {
+          event,
+          label: `${EXTRACTED_EVENT_LABELS[extraction.event.value]}${document}`,
+          quietDays: summary.daysSinceEvidence
+        }
+      ]
     })[0]
   const suggestion = snapshot?.bookings
     .flatMap((booking) => {
@@ -179,6 +191,13 @@ export function OverviewSuggested({
             <>
               <strong className="font-medium">{reading.label}</strong> For {reading.event.bookingId}
             </>
+          }
+          reason={
+            reading.quietDays > 0 && (
+              <StatusPill tone={reading.quietDays >= OVERDUE_DAYS ? 'danger' : 'neutral'}>
+                No Update For {daysTitle(reading.quietDays)}
+              </StatusPill>
+            )
           }
           actions={
             <>

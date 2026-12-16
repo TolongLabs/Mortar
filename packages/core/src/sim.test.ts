@@ -522,10 +522,10 @@ describe('backtest', () => {
 describe('stories merged into the dataset', () => {
   const merged = withStories(DEFAULT_SEED)
 
-  it('flags exactly one story booking as unknown: BK-9007', () => {
+  it('flags the two story bookings that have gone quiet as unknown: BK-9004 and BK-9007', () => {
     const out = summarizeCases({ ...merged, tasks: [] }, REFERENCE_DATE)
     const unknown = out.filter((s) => s.unknown).map((s) => s.bookingId)
-    expect(unknown.filter((id) => id.startsWith('BK-9'))).toEqual(['BK-9007'])
+    expect(unknown.filter((id) => id.startsWith('BK-9'))).toEqual(['BK-9004', 'BK-9007'])
   })
 
   it('keeps live bookings a minority of the book', () => {
