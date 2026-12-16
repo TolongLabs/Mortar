@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Plus, Send, XCircle } from 'lucide-react'
 import { PERSONA_STAFF, type BuyerSignals, type CaseSummary, type LoanApplication, type Snapshot } from '@mortar/core'
@@ -47,7 +47,8 @@ export function BookingDetailPage() {
   // Set when this desk has just passed the case on: if the refreshed snapshot no longer shows it, go to the list.
   const justPassed = useRef(false)
 
-  useEffect(() => {
+  // A layout effect, so it runs before the timeline scrolls to a reading the link asked for.
+  useLayoutEffect(() => {
     page.current?.closest('[data-content-shell]')?.scrollTo?.({ top: 0 })
   }, [id])
 

@@ -21,7 +21,7 @@ const sqft = new Intl.NumberFormat('en-MY')
 const monthOf = (readyOn: string) => formatDate(`${readyOn}-01`).replace(/^\d+ /, '')
 
 // On a phone each project is two lines, its name and price above the rest, so no figure sits off the screen.
-const ROW = 'max-sm:flex max-sm:h-auto max-sm:flex-wrap max-sm:items-baseline max-sm:gap-x-3 max-sm:px-3 max-sm:py-2.5'
+const ROW = 'max-sm:flex max-sm:h-auto max-sm:flex-wrap max-sm:items-baseline max-sm:gap-x-2 max-sm:px-3 max-sm:py-2.5'
 const CELL = 'px-3 tabular-nums max-sm:p-0'
 const DETAIL = 'max-sm:text-[12px] max-sm:leading-4 max-sm:text-v2-text-secondary'
 
@@ -130,7 +130,7 @@ export function CompareNearbyDialog({ booking }: { booking: Booking }) {
 
                     <TableCell className={`${CELL} ${DETAIL} max-sm:order-2`}>
                       {formatRm(row.perSqftRm)}
-                      {row.perSqftRm !== null && <span className="sm:hidden"> per sq ft</span>}
+                      {row.perSqftRm !== null && <span className="sm:hidden"> / sq ft</span>}
                     </TableCell>
                     <TableCell className={`${CELL} ${DETAIL} max-sm:order-3`}>{monthOf(row.readyOn)}</TableCell>
                     <TableCell className={`${CELL} ${DETAIL} max-sm:order-4`}>
