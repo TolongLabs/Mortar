@@ -31,9 +31,9 @@ function namesOf(bank: string): string[] {
 }
 const pattern = (bank: string) =>
   `(?<![a-z0-9])(?:${namesOf(bank)
-    // `BankIslam` is Bank Islam.
+    // `BankIslam` is Bank Islam, and `HongLeongBank` is Hong Leong.
     .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, ' ?'))
-    .join('|')})(?![a-z0-9])`
+    .join('|')})(?: ?bank)?(?![a-z0-9])`
 /** "not Maybank", "bukan dari Maybank": the name rules a bank out, so it does not say which one is meant. */
 const RULED_OUT = "(?:not|\\w+n['\u2019]t|except|other than|bukan|selain)(?: (?:from|with|by|dari|daripada|oleh))? "
 /** "the other bank", "bank satu lagi": a second bank the message does not name. */
