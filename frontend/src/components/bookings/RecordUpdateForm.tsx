@@ -334,7 +334,9 @@ export function RecordUpdateForm({
   const [banker, setBanker] = useState('')
   const [documentKind, setDocumentKind] = useState('')
   const [appointmentOn, setAppointmentOn] = useState('')
-  const [occurredOn, setOccurredOn] = useState(referenceDate)
+  // Null until the person picks a date, so a form left open past midnight moves to the new day.
+  const [pickedOn, setPickedOn] = useState<string | null>(null)
+  const occurredOn = pickedOn ?? referenceDate
   const [note, setNote] = useState('')
   const [pending, setPending] = useState(false)
   const [confirming, setConfirming] = useState(false)
@@ -396,7 +398,7 @@ export function RecordUpdateForm({
     setBanker('')
     setDocumentKind('')
     setAppointmentOn('')
-    setOccurredOn(referenceDate)
+    setPickedOn(null)
     setNote('')
   }
 
@@ -567,7 +569,7 @@ export function RecordUpdateForm({
             id="record-update-when"
             label="When It Happened"
             value={occurredOn}
-            onChange={setOccurredOn}
+            onChange={setPickedOn}
             min={minBookingDate}
             max={referenceDate}
             today={referenceDate}

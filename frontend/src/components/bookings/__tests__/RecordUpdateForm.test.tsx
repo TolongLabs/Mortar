@@ -138,6 +138,26 @@ describe('RecordUpdateForm', () => {
     expect(screen.getByRole('combobox', { name: 'What Happened' }).textContent).toContain('Choose What Happened')
   })
 
+  it('moves to the new day when a form nobody dated is left open past midnight', async () => {
+    const form = (referenceDate: string) => (
+      <RecordUpdateForm
+        booking={BOOKING}
+        applications={[]}
+        summary={summary([])}
+        referenceDate={referenceDate}
+        reportedBy="Tan Mei Ling"
+        onRecorded={async () => {}}
+      />
+    )
+    const { rerender } = render(form('2026-09-18'))
+    await choose('What Happened', 'Buyer Contacted')
+    rerender(form('2026-09-19'))
+    fireEvent.click(recordButton())
+    await waitFor(() =>
+      expect(vi.mocked(postEvent)).toHaveBeenCalledWith(expect.objectContaining({ occurredOn: '2026-09-19' }))
+    )
+  })
+
   it('offers only the undecided bank for a decision, and picks it when it is the only one', async () => {
     renderForm(
       [MALAYAN, CREST],

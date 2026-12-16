@@ -6,7 +6,7 @@
  * is for its uploader and Managers only. Anyone else gets the same 404 as for an
  * unknown id.
  */
-import { REFERENCE_DATE, signedSpaProblem, simNow, summarizeCases } from '@mortar/core'
+import { signedSpaProblem, simNow, summarizeCases, todayInMalaysia } from '@mortar/core'
 import type {
   CaseData,
   Booking,
@@ -478,7 +478,8 @@ export function documentRoutes(deps: DocumentRouteDeps): [string, string, Handle
         const applicationId = (b.applicationId as string | undefined) ?? null
         const occurredOn = (b.occurredOn as IsoDate | undefined) ?? null
         const build = (onRecord: CaseEvent[]): CaseEvent => {
-          const now = simNow(REFERENCE_DATE)
+          const at = deps.now()
+          const now = simNow(todayInMalaysia(at), at)
           return {
             id: newId('EV'),
             bookingId: booking.id,
@@ -510,7 +511,7 @@ export function documentRoutes(deps: DocumentRouteDeps): [string, string, Handle
           }
           const dateProblem = occurredOn === null ? null : rules.occurredOnProblem(occurredOn, current)
           if (dateProblem) throw new LinkRefusal(400, dateProblem)
-          const summary = summarizeCases(fresh, REFERENCE_DATE).find((x) => x.bookingId === booking.id)
+          const summary = summarizeCases(fresh, todayInMalaysia(deps.now())).find((x) => x.bookingId === booking.id)
           if (!summary) throw new LinkRefusal(500, `no case summary for ${booking.id}`)
           const refused = rules.caseRuleProblem(summary, b.kind as EventKind, applicationId)
           if (refused) throw new LinkRefusal(409, refused)

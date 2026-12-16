@@ -274,7 +274,7 @@ export function documentMethods(
       const cutoff = new Date(new Date(now).getTime() - PURGE_AFTER_MS).toISOString()
       const keptCutoff = new Date(new Date(now).getTime() - KEEP_MS).toISOString()
       return sql.begin(async (tx) => {
-        // Events carry the demo's date, not the real one, so the 72 h start when a run first sees the booking closed.
+        // An event can be dated before the day it was recorded, so the 72 h start when a run first sees the booking closed.
         await tx`update documents d set unlinked_at = ${now}
           where d.waiting_booking_id is not null and d.booking_id is null and d.removed_at is null
             and d.unlinked_at is null and exists (select 1 from events e where e.booking_id = d.waiting_booking_id
