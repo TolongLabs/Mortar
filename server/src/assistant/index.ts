@@ -10,7 +10,7 @@
  */
 import type { Database } from '../../db/index'
 import type { StaffProfile } from '@mortar/core'
-import { canAccessBooking, createAssignmentAccessContext, REFERENCE_DATE } from '@mortar/core'
+import { canAccessBooking, createAssignmentAccessContext, todayInMalaysia } from '@mortar/core'
 import { scopeSnapshot } from '@mortar/core'
 import { clientIp, readAssistantRequest, RateLimiter, type AssistantRequest } from './guardrails'
 import {
@@ -45,6 +45,8 @@ export interface AssistantOptions extends AiSettings {
    * loop shares one deadline rather than one per round.
    */
   timeoutMs?: number
+  /** The server clock; defaults to the real one. */
+  now?: () => Date
 }
 
 export interface AssistantAnswer {
@@ -66,10 +68,11 @@ export function createAssistant(options: AssistantOptions) {
   /** `null` when no provider is configured: the route answers 503 and the panel falls back. */
   const target = modelTarget(options)
   const limiter = new RateLimiter()
+  const now = options.now ?? (() => new Date())
   const canAccess = async (bookingId: string, profile: StaffProfile): Promise<boolean> => {
     const booking = await options.db.getBooking(bookingId)
     if (!booking) return false
-    const context = createAssignmentAccessContext(await options.db.caseData(), REFERENCE_DATE)
+    const context = createAssignmentAccessContext(await options.db.caseData(), todayInMalaysia(now()))
     return canAccessBooking(booking, profile, context)
   }
 
@@ -124,7 +127,7 @@ export function createAssistant(options: AssistantOptions) {
 
       for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
         const response = await callModel(model, {
-          systemInstruction: systemPrompt(input.persona, page, Boolean(turn)),
+          systemInstruction: systemPrompt(input.persona, page, Boolean(turn), todayInMalaysia(now())),
           contents,
           tools: turn ? [...TOOL_DECLARATIONS, ...WRITE_DECLARATIONS] : [...TOOL_DECLARATIONS],
           signal: controller.signal,

@@ -47,7 +47,7 @@ Every record follows [`template.md`](template.md).
 | [0001](0001-synthetic-buyer-data.md)               | Mortar holds synthetic buyer data only, with no real purchaser records                                                                             | Product  |
 | [0002](0002-single-developer-deployment.md)        | Each Mortar deployment serves one property developer instance                                                                                      | Product  |
 | [0003](0003-advisory-financing-risk.md)            | Financing risk stays advisory and does not gate bookings                                                                                           | Product  |
-| [0004](0004-spreadsheet-booking-intake.md)         | Booking intake imports spreadsheets beside existing systems and dates new bookings to the reference date                                           | Product  |
+| [0004](0004-spreadsheet-booking-intake.md)         | Booking intake imports spreadsheets beside existing systems and dates new bookings to today in Malaysia                                            | Product  |
 | [0005](0005-existing-outreach-channels.md)         | Staff keep external outreach in existing buyer, banker and solicitor channels                                                                      | Product  |
 | [0006](0006-single-bun-server.md)                  | One Bun server process serves both the API and the compiled frontend                                                                               | Server   |
 | [0007](0007-shared-domain-core.md)                 | The browser and server share pure domain rules in `@mortar/core`                                                                                   | Server   |

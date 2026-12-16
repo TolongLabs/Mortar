@@ -238,15 +238,22 @@ describe.skipIf(!TEST_DATABASE_URL)('database integration', () => {
 
   test('persists weekly rate across stores, refreshes at seven days, and serializes concurrent refreshes', async () => {
     await sql`delete from meta where key = ${FORECAST_MODEL_KEY}`
-    let wall = Date.now()
+    let wall = Date.parse('2026-12-15T04:00:00Z')
     const clock = () => new Date(wall)
     const first = await createDatabase(sql, clock).snapshot()
     const persisted = first.forecastModel!
     expect(persisted).toBeTruthy()
-    wall += FORECAST_MODEL_TTL_MS - 1
+    // The rate is kept for the rest of the Malaysia day (it is rebuilt when the day changes, see real-dates-snapshot).
+    wall += 3_600_000
     expect((await createDatabase(sql, clock).snapshot()).forecastModel).toEqual(persisted)
 
-    wall += 1
+    // The next Malaysia day, long before the seven days are up: rebuilt.
+    wall = Date.parse('2026-12-15T04:00:00Z') + 24 * 3_600_000
+    const nextDay = await createDatabase(sql, clock).snapshot()
+    expect(nextDay.forecastModel?.refreshedAt).toBe(clock().toISOString())
+    expect(nextDay.forecastModel?.asOf).toBe('2026-12-16')
+
+    wall = Date.parse('2026-12-15T04:00:00Z') + FORECAST_MODEL_TTL_MS
     const atExpiry = await createDatabase(sql, clock).snapshot()
     expect(atExpiry.forecastModel?.refreshedAt).toBe(clock().toISOString())
     wall += FORECAST_MODEL_TTL_MS
@@ -628,6 +635,13 @@ describe.skipIf(!TEST_DATABASE_URL)('database integration', () => {
       legalFirm: 'Firm'
     }
 
+    // The hashes below are computed on the demo day, so the snapshot is read on the demo day too.
+    const onDemoDay = () => createDatabase(sql, () => new Date('2026-09-18T04:00:00Z'))
+    beforeAll(async () => {
+      await deleteDemoData(sql)
+      await addDemoData(sql, '2026-09-18')
+    })
+
     afterAll(async () => {
       await sql`delete from jev_answers where subject_id = ${bookingId}`
       await sql`delete from messages where booking_id = ${bookingId}`
@@ -712,7 +726,7 @@ describe.skipIf(!TEST_DATABASE_URL)('database integration', () => {
         latencyMs: 10
       })
 
-      const snapshot = await db.snapshot()
+      const snapshot = await onDemoDay().snapshot()
       const nextAction = snapshot.nextActions.find((n) => n.bookingId === bookingId)
       const signals = snapshot.signals.find((s) => s.bookingId === bookingId)
       const extraction = snapshot.extractions.find((e) => e.messageId === messageId)
@@ -743,7 +757,7 @@ describe.skipIf(!TEST_DATABASE_URL)('database integration', () => {
         source: 'precomputed',
         latencyMs: 10
       })
-      const secondSnapshot = await db.snapshot()
+      const secondSnapshot = await onDemoDay().snapshot()
       expect(secondSnapshot.signals.find((s) => s.bookingId === bookingId)?.meta.stale).toBe(false)
       expect(secondSnapshot.nextActions.find((n) => n.bookingId === bookingId)?.meta.stale).toBe(true)
     })

@@ -9,18 +9,23 @@ import {
   DEFAULT_PROJECT_SETTINGS,
   DEFAULT_SEED,
   PLAYBOOKS,
-  REFERENCE_DATE,
   STORIES,
   seededLoanReadiness,
-  generate,
+  demoDatasetAt,
+  demoShiftDays,
+  shiftStoryDates,
   proposalFromExtraction,
   simNow,
   summarizeCases,
+  todayInMalaysia,
   unitKey,
   uniqueUnits
 } from '@mortar/core'
-import type { CaseEvent, Extraction, JevCacheEntry, SimulationMeta } from '@mortar/core'
+import type { CaseEvent, Extraction, IsoDate, JevCacheEntry, Message, SimulationMeta, StoryFixture } from '@mortar/core'
+import { QUESTION_VERSION, extractJob, jevInputHash, nextActionJob, signalsJob } from '@mortar/jev'
 import { newId } from '../src/util'
+import { createDatabase } from './index'
+import { rowToMessage } from './mappers'
 
 const SCHEMA_PATH = new URL('./schema.sql', import.meta.url)
 const JEV_CACHE_PATH = new URL('../fixtures/jev-cache.json', import.meta.url)
@@ -56,23 +61,68 @@ export class DemoUnitConflictError extends Error {
  * already carries the message id) get a provisional `jev` event.
  */
 /** The story bookings with their demo Loan Readiness answers. */
-const storyBookings = () => STORIES.map((s) => ({ ...s.booking, ...seededLoanReadiness(s.booking.id, s.applications) }))
+const storyBookings = (stories: StoryFixture[]) =>
+  stories.map((s) => ({ ...s.booking, ...seededLoanReadiness(s.booking.id, s.applications) }))
 
-export async function addDemoData(sql: SQL): Promise<SimulationMeta> {
-  const dataset = generate({ seed: DEFAULT_SEED, referenceDate: REFERENCE_DATE, bookings: 140 })
-  const resetAt = simNow(REFERENCE_DATE)
+/**
+ * Jev's saved answers are matched by a hash of what they were asked about, and the dates are part of it.
+ * The demo was moved by a pure shift, so each saved answer still describes the same case; its hash is
+ * recomputed on the moved data (the way the snapshot does) and its text is kept. No AI call is made.
+ */
+async function rematchSavedAnswers(sql: SQL, tx: SQL, entries: JevCacheEntry[], referenceDate: IsoDate): Promise<void> {
+  const data = await createDatabase(sql).caseData(tx)
+  const summaries = new Map(summarizeCases(data, referenceDate).map((s) => [s.bookingId, s]))
+  const byId = new Map<string, Message>()
+  const byBooking = new Map<string, Message[]>()
+  for (const row of await tx`select * from messages order by sent_at, id`) {
+    const m = rowToMessage(row)
+    byId.set(m.id, m)
+    byBooking.set(m.bookingId, [...(byBooking.get(m.bookingId) ?? []), m])
+  }
+  for (const e of entries) {
+    const messages = byBooking.get(e.subjectId) ?? []
+    let state: unknown
+    let version: number
+    if (e.kind === 'next_action') {
+      const summary = summaries.get(e.subjectId)
+      if (!summary) continue
+      state = nextActionJob({ summary, recentMessages: messages }).state
+      version = QUESTION_VERSION.next_action
+    } else if (e.kind === 'signals') {
+      if (!summaries.has(e.subjectId)) continue
+      state = signalsJob({ bookingId: e.subjectId, messages }).state
+      version = QUESTION_VERSION.signals
+    } else if (e.kind === 'extract') {
+      const message = byId.get(e.subjectId)
+      const summary = message && summaries.get(message.bookingId)
+      if (!summary) continue
+      state = extractJob({ message, summary }).state
+      version = QUESTION_VERSION.extract
+    } else continue
+    await tx`update jev_answers set input_hash = ${jevInputHash(e.kind, state as never, version)}
+      where kind = ${e.kind} and subject_id = ${e.subjectId} and demo_seed`
+  }
+}
 
-  const bookings = [...dataset.bookings, ...storyBookings()]
-  const applications = [...dataset.applications, ...STORIES.flatMap((s) => s.applications)]
-  const messages = STORIES.flatMap((s) => s.messages)
-  const events = [...dataset.events, ...STORIES.flatMap((s) => s.events)]
+/** `at` is the one instant the seed day and its time of day both come from; `seedDay` overrides the day. */
+export async function addDemoData(sql: SQL, seedDay?: IsoDate, at: Date = new Date()): Promise<SimulationMeta> {
+  const referenceDate = seedDay ?? todayInMalaysia(at)
+  // The demo as written for 18 September, every date moved up to the seed day: a pure shift.
+  const dataset = demoDatasetAt(referenceDate)
+  const stories = shiftStoryDates(STORIES, referenceDate)
+  const resetAt = simNow(referenceDate, at)
+
+  const bookings = [...dataset.bookings, ...storyBookings(stories)]
+  const applications = [...dataset.applications, ...stories.flatMap((s) => s.applications)]
+  const messages = stories.flatMap((s) => s.messages)
+  const events = [...dataset.events, ...stories.flatMap((s) => s.events)]
 
   const cacheEntries = await readJevCacheEntries()
   const extractionByMessage = new Map(
     cacheEntries.filter((e) => e.kind === 'extract').map((e) => [e.subjectId, e.answer as Extraction])
   )
   const summaryByBooking = new Map(
-    summarizeCases({ bookings, applications, events, tasks: [] }, REFERENCE_DATE).map((s) => [s.bookingId, s])
+    summarizeCases({ bookings, applications, events, tasks: [] }, referenceDate).map((s) => [s.bookingId, s])
   )
   const messageIdsWithEvents = new Set(events.map((e) => e.messageId).filter((id) => id != null))
 
@@ -104,7 +154,7 @@ export async function addDemoData(sql: SQL): Promise<SimulationMeta> {
     const held = new Set(
       heldRows.map((r: { project: unknown; unit: unknown }) => unitKey(String(r.project), String(r.unit)))
     )
-    const story = storyBookings()
+    const story = storyBookings(stories)
     const clash = story.find((b) => held.has(unitKey(b.project, b.unit)))
     if (clash) throw new DemoUnitConflictError(clash.unit)
     const reserved = dataset.bookings.filter((b) => held.has(unitKey(b.project, b.unit))).map((b) => b.unit)
@@ -216,13 +266,14 @@ export async function addDemoData(sql: SQL): Promise<SimulationMeta> {
     // Keep the display time in the simulation's fixed reference timeline.
     await tx`insert into meta (key, value) values
       ('seed', to_jsonb(${DEFAULT_SEED}::int)),
-      ('referenceDate', to_jsonb(${REFERENCE_DATE}::text)),
+      ('referenceDate', to_jsonb(${referenceDate}::text)),
       ('resetAt', to_jsonb(${resetAt}::text)),
       ('resetAtWall', to_jsonb(${new Date().toISOString()}::text))
       on conflict (key) do update set value = excluded.value`
+    if (demoShiftDays(referenceDate) !== 0) await rematchSavedAnswers(sql, tx, cacheEntries, referenceDate)
   })
 
-  return { seed: DEFAULT_SEED, referenceDate: REFERENCE_DATE, resetAt }
+  return { seed: DEFAULT_SEED, referenceDate, resetAt }
 }
 
 /**
@@ -267,11 +318,11 @@ export async function deleteDemoData(sql: SQL): Promise<void> {
  * is deleted first, so work a visitor added to a demo booking goes too;
  * Add Demo Data alone does nothing while demo rows exist.
  */
-export async function resetDemoData(sql: SQL): Promise<SimulationMeta> {
+export async function resetDemoData(sql: SQL, referenceDate?: IsoDate): Promise<SimulationMeta> {
   await applySchema(sql)
   await sql`truncate intake_rejects, intake_deliveries, intake_senders`
   await sql`truncate oauth_clients, oauth_requests, oauth_grants, oauth_codes, oauth_tokens`
   await sql`delete from meta where key = 'mcp_sign_in'`
   await deleteDemoData(sql)
-  return addDemoData(sql)
+  return addDemoData(sql, referenceDate)
 }

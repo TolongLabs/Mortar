@@ -8,7 +8,7 @@
  */
 
 import { useEffect, useState } from 'react'
-import { REFERENCE_DATE, simNow } from '@mortar/core'
+import { simNow, todayInMalaysia } from '@mortar/core'
 import type { Notification } from '@/components/ui/NotificationPopover'
 
 let profileId = (() => {
@@ -97,12 +97,13 @@ export const notificationStore = {
    * bell never grows unbounded: older notifications drop off silently.
    */
   push: (title: string, description: string) => {
+    const at = new Date()
     notifications = [
       {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         title,
         description,
-        timestamp: simNow(REFERENCE_DATE),
+        timestamp: simNow(todayInMalaysia(at), at),
         read: false
       },
       ...notifications

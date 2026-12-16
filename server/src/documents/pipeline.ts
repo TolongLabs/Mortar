@@ -7,14 +7,14 @@
  */
 import { modelTarget, type AiSettings } from '../assistant/model'
 import {
-  REFERENCE_DATE,
   canUndo,
   createAssignmentAccessContext,
   canAccessBooking,
   decide,
   readDocument,
   saysNotSigned,
-  simNow
+  simNow,
+  todayInMalaysia
 } from '@mortar/core'
 import type {
   CaseData,
@@ -79,8 +79,8 @@ export function withAi(script: Reading, ai: Reading): Reading {
 }
 
 /** The bookings `profile` may open, each with what the sure rule needs, by the rule every booking route uses. */
-function visibleFor(data: CaseData, profile: StaffProfile): VisibleBooking[] {
-  const access = createAssignmentAccessContext(data, REFERENCE_DATE)
+function visibleFor(data: CaseData, profile: StaffProfile, today: IsoDate): VisibleBooking[] {
+  const access = createAssignmentAccessContext(data, today)
   return data.bookings
     .filter((b) => canAccessBooking(b, profile, access))
     .flatMap((booking) => {
@@ -118,7 +118,7 @@ export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
     }
 
     // Only bookings this person may open take part, by the same rule every booking route uses.
-    const visible = visibleFor(await db.caseData(), profile)
+    const visible = visibleFor(await db.caseData(), profile, todayInMalaysia(clockNow))
 
     let reading = readDocument(text)
     let usedAi = false
@@ -161,7 +161,7 @@ export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
       const auto = d.kind === 'auto'
       const appointment =
         d.event.kind === 'spa_appointment_set' && d.event.occurredOn ? ` Appointment On ${d.event.occurredOn}` : ''
-      const now = simNow(REFERENCE_DATE)
+      const now = simNow(todayInMalaysia(clockNow), clockNow)
       return {
         id: newId('EV'),
         bookingId: d.bookingId,
@@ -186,7 +186,7 @@ export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
     // but `capped` stops the fresh case upgrading it to an automatic update. `ai` stays true only when AI was used.
     const capped = usedAi || (decision.kind === 'proposal' && pasted === null)
     const recheck = (fresh: CaseData) => {
-      const now = visibleFor(fresh, profile)
+      const now = visibleFor(fresh, profile, todayInMalaysia(clockNow))
       last.decision = decide(reading, now, { persona: profile.persona, ai: usedAi, pasted, kept })
       if (capped && last.decision.kind === 'auto')
         last.decision = {
