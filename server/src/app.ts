@@ -907,7 +907,7 @@ export function createApp(options: AppOptions): App {
   }
 
   const pipeline = createDocumentPipeline({ db, assistant: options.assistant, occurredAtFor })
-  const useWaitingPapers = (bookingId: string) => readWaitingPapers(db, pipeline, bookingId, now())
+  const useWaitingPapers = (bookingId: string) => readWaitingPapers(db, pipeline, bookingId, now)
   const intake = createIntake(db, now, SENDER_ROLES, MAX_NAME, MAX_MESSAGE_BODY, recordMessage, options.emailIntakeKey)
   const routes: [string, string, Handler][] = [
     ...connections.routes,

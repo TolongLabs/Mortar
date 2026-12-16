@@ -4,6 +4,8 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from 'bun:test'
 import { isPastKeeping } from '../../../db/documents'
+import type { Pipeline, PipelineInput } from '../routes'
+import { readWaitingPapers } from '../waiting'
 import { MIME, makeDocx } from './files'
 import {
   PROFILES as P,
@@ -115,6 +117,37 @@ describe.skipIf(!TEST_DATABASE_URL)('kept papers have an end date (#584)', () =>
     expect(reads).toBe(0)
     expect((await env.db.eventsForBooking(idOf(4))).filter((e) => e.kind === 'loan_approved')).toEqual([])
     expect((await env.db.getDocument(document.id))!.bookingId).toBeNull()
+  })
+
+  test('a paper that expires while the one before it is being read is not read', async () => {
+    await seedBooking(env, { n: 8 })
+    await drop(textFor('letter_of_offer', 8), 'first.docx')
+    await drop([...textFor('letter_of_offer', 8), 'Second copy'], 'second.docx')
+    env.clock.now = after(90 * DAY - 1000)
+    const read: string[] = []
+    const slow = (async ({ doc }: PipelineInput) => {
+      read.push(doc.fileName)
+      env.clock.now = after(90 * DAY + 1000)
+    }) as unknown as Pipeline
+    await readWaitingPapers(env.db, slow, idOf(8), () => env.clock.now)
+    expect(read).toEqual(['first.docx'])
+  })
+
+  test('a paper past its limit cannot be opened, even when the clean-up fails', async () => {
+    await seedBooking(env, { n: 9 })
+    const { document } = await drop(textFor('letter_of_offer', 9), 'offer.docx')
+    const open = async () => (await env.call(P.manager, `/api/documents/${document.id}/file`)).status
+    expect(await open()).toBe(200)
+    await env.sql`update documents set uploaded_at = ${after(-91 * DAY).toISOString()} where id = ${document.id}`
+    const broken = env.db.purgeUnlinkedDocuments
+    env.db.purgeUnlinkedDocuments = async () => {
+      throw new Error('database busy')
+    }
+    try {
+      expect(await open()).toBe(404)
+    } finally {
+      env.db.purgeUnlinkedDocuments = broken
+    }
   })
 
   test('past its limit means 90 days from upload, or 72 hours from its booking closing', async () => {
