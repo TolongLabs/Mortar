@@ -53,6 +53,8 @@ describe('text that says it is not signed is not a signed SPA', () => {
     malay('Ditandatangani oleh Penjual. Pembeli masih belum tandatangan.'),
     // Nor may a cancelled appointment it mentions be recorded as one.
     english('Signing appointment on 15 September 2026 was cancelled.\nNot signed by the Purchaser.'),
+    english("Signed by the Vendor. Purchaser's signature: pending."),
+    malay('Ditandatangani oleh Penjual. Tandatangan Pembeli: belum diterima.'),
     // With the agreement refused, an ID label must not turn the file into a copy of an IC.
     english('MyKad No.: 000000-00-9001\nNot signed by the Purchaser.'),
     english('Between the Vendor\nand the Purchaser\nMyKad No.: 000000-00-9001\nThis agreement has not been signed.')
@@ -87,3 +89,11 @@ The agreement has not been signed.
 NRIC No.: ${IC}`
   expect(readDocument(text).docType).toEqual({ value: 'spa_appointment_letter', confidence: 'high' })
 })
+
+test.each(['DRAFT SALE AND PURCHASE AGREEMENT', 'Messrs Khor & Associates\nRe: Sale And Purchase Agreement'])(
+  'an unsigned agreement under any title is refused, and never read as the IC label it prints: %s',
+  (title) => {
+    for (const denial of ['Not signed by the Purchaser.', 'This agreement has not been signed.'])
+      expect(judge(`${title}\nMyKad No.: ${IC}\n${denial}\nName: Test Buyer One`).kind).toBe('no_match')
+  }
+)
