@@ -23,9 +23,9 @@ describe('the What Works store', () => {
     expect(store.keptStep()).toBeNull()
   })
 
-  it('brings the kept step back on the next page load, from the sample and run alone', async () => {
+  it('brings the kept step back on the next page load, without saving the result itself', async () => {
     ;(await open()).runSample(2, 1)
-    expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ sample: 2, run: 1 })
+    expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ sample: 2, run: 1, before: null })
     expect((await open()).keptStep()).toBe('compare_nearby')
   })
 

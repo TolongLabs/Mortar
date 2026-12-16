@@ -18,7 +18,8 @@ const STEP_MS = 700
 
 export function WhatWorksPage() {
   const numeral = usePageNumeral('/what-works')
-  const result = useWhatWorks()
+  const last = useWhatWorks()
+  const result = last?.result ?? null
   const reduce = useReducedMotion()
   // An object, so a second click on a sample restarts the timer even when no step has ticked yet.
   const [progress, setProgress] = useState<{ ticked: number } | null>(null)
@@ -51,7 +52,13 @@ export function WhatWorksPage() {
           onRunAgain={() => result && run(result.sample, result.run + 1)}
           onUndo={undoWhatWorks}
         />
-        {result && !progress && <HowMortarLearned key={`${result.sample}-${result.run}`} result={result} />}
+        {last && !progress && (
+          <HowMortarLearned
+            key={`${last.result.sample}-${last.result.run}`}
+            result={last.result}
+            before={last.before}
+          />
+        )}
       </div>
     </div>
   )

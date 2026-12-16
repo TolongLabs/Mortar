@@ -98,12 +98,22 @@ describe('What Works', () => {
     expect(within(result()).queryAllByText('Done')).toHaveLength(0)
   })
 
-  it('says which step comes first after a drop, whatever was kept before', () => {
-    runSample(2, 1)
+  it('says which step came first before each run and which does after it', () => {
+    const changed = () => {
+      click(/How Mortar Learned This/)
+      return screen
+        .getByText('What Changed')
+        .nextElementSibling!.textContent!.match(/Nothing|Call The Buyer|Compare Nearby Projects/g)
+    }
     open()
     click(/Sample 1/)
-    click(/How Mortar Learned This/)
-    expect(screen.getByText('What Changed').nextElementSibling!.textContent).toMatch(/Call The Buyer comes first/)
+    expect(changed()).toEqual(['Nothing', 'Call The Buyer'])
+    click(/Sample 2/)
+    expect(changed()).toEqual(['Call The Buyer', 'Compare Nearby Projects'])
+    click(/Run Again/)
+    expect(changed()).toEqual(['Nothing', 'Compare Nearby Projects'])
+    click(/Sample 1/)
+    expect(changed()).toEqual(['Compare Nearby Projects', 'Call The Buyer'])
   })
 
   it('drops the step in Sample 1 and keeps it in Sample 2, at once with reduced motion', () => {

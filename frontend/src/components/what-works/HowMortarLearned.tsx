@@ -1,14 +1,14 @@
 import { useId, useState, type ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { motion, useReducedMotion } from 'framer-motion'
-import type { WhatWorksResult } from '@mortar/core'
+import type { NextStepTried, WhatWorksResult } from '@mortar/core'
 import { Button } from '@/components/ui/button'
 import { CARD } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
 import { STEP_WORDING, count, percent, signedOf, signedShare } from './wording'
 
 /** One collapsed row that opens on the five parts. Every figure is read from the result. */
-export function HowMortarLearned({ result }: { result: WhatWorksResult }) {
+export function HowMortarLearned({ result, before }: { result: WhatWorksResult; before: NextStepTried | null }) {
   const [open, setOpen] = useState(false)
   const id = useId()
   const reduce = useReducedMotion()
@@ -35,7 +35,7 @@ export function HowMortarLearned({ result }: { result: WhatWorksResult }) {
             transition={{ duration: reduce ? 0.12 : 0.2 }}
             className="divide-y divide-v2-hairline px-6 pb-3"
           >
-            <Part title="What Changed">{whatChanged(result)}</Part>
+            <Part title="What Changed">{whatChanged(result, before)}</Part>
             <Part title="Why">
               <Why result={result} />
             </Part>
@@ -63,10 +63,13 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-function whatChanged({ outcome, step }: WhatWorksResult): string {
-  return outcome === 'kept' && step
-    ? `When a buyer says another project is cheaper, ${STEP_WORDING[step].name} now comes first, in place of Call The Buyer.`
-    : 'When a buyer says another project is cheaper, Call The Buyer comes first.'
+/** The first step before this run and after it. With no step kept, Call The Buyer comes first. */
+function whatChanged({ outcome, step }: WhatWorksResult, before: NextStepTried | null): string {
+  const name = (kept: NextStepTried | null) => (kept ? STEP_WORDING[kept].name : 'Call The Buyer')
+  const was = name(before)
+  const now = name(outcome === 'kept' ? step : null)
+  const when = 'When a buyer says another project is cheaper,'
+  return was === now ? `Nothing. ${when} ${now} still comes first.` : `${when} ${was} came first. Now ${now} does.`
 }
 
 function Why({ result: { step, past } }: { result: WhatWorksResult }) {

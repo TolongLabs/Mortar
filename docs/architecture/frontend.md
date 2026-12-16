@@ -78,7 +78,7 @@ Choose A Desk (`frontend/src/pages/SignInPage.tsx`) presents the five named prof
 
 ## The What Works store
 
-`frontend/src/lib/whatWorks.ts` holds the last What Works run in this browser. Under `mortar.whatWorks` it stores the sample and the run number only, and works the result out again with `runWhatWorks` from `@mortar/core`, inside `try/catch` so a private window still runs. `useWhatWorks()` gives the page its result. `useKeptStep()` and `keptStep()` give every other screen the step Mortar kept, or `null`. Nothing is sent to the server ([ADR 0043](/docs/decisions/0043-what-works-fair-test.md)).
+`frontend/src/lib/whatWorks.ts` holds the last What Works run in this browser. Under `mortar.whatWorks` it stores the sample, the run number and the step kept before that run, and works the result out again with `runWhatWorks` from `@mortar/core`, inside `try/catch` so a private window still runs. `useWhatWorks()` gives the page its result. `useKeptStep()` and `keptStep()` give every other screen the step Mortar kept, or `null`. Nothing is sent to the server ([ADR 0043](/docs/decisions/0043-what-works-fair-test.md)).
 
 ## Theme tokens
 
