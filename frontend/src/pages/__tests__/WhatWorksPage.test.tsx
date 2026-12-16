@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runWhatWorks, type CaseSummary, type SignedCount, type Snapshot, type WhatWorksResult } from '@mortar/core'
 import { ThemeProvider } from '@/hooks/useTheme'
 import { PersonaProvider } from '@/lib/persona'
-import { resultSentence } from '@/components/what-works/wording'
+import { resultSentence, signedShare } from '@/components/what-works/wording'
 import { keptStep, runSample, undoWhatWorks } from '@/lib/whatWorks'
 import { booking, snapshot, stalledCase } from './mockSnapshot'
 
@@ -149,6 +149,8 @@ describe('What Works', () => {
   it('says so when no open booking needs the kept step', () => {
     open()
     click(/Sample 2/)
+    // The result's own sentence, then one that explains the missing list.
+    expect([...result().querySelectorAll('p')].filter((p) => p.textContent)).toHaveLength(2)
     expect(result().textContent).not.toContain('Now first on')
     expect(screen.queryAllByRole('link')).toEqual([])
   })
@@ -193,6 +195,12 @@ describe('What Works', () => {
         : [signs.keen, signs.unsure, compared.keen, compared.unsure].map((share) => share * 100))
     ])
     expect(container.textContent).toContain('Simulated. Not a result from real buyers.')
+  })
+
+  it('rounds a share of exactly a half up', () => {
+    const { asked } = runWhatWorks(2, 197).trial!
+    expect([asked.signed, asked.total]).toEqual([276, 480])
+    expect(signedShare(asked)).toBe('58%')
   })
 
   it('compares shares, not counts, when the smaller group signs more often', () => {

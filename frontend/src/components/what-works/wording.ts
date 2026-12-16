@@ -10,7 +10,7 @@ export const STEP_WORDING: Record<NextStepTried, { name: string; asked: string }
 
 export const count = (n: number) => n.toLocaleString('en-MY')
 export const percent = (share: number) => `${Math.round(share * 100)}%`
-export const signedShare = ({ signed, total }: SignedCount) => percent(signed / total)
+export const signedShare = ({ signed, total }: SignedCount) => `${Math.round((100 * signed) / total)}%`
 export const signedOf = ({ signed, total }: SignedCount) => `${count(signed)} of ${count(total)} signed`
 
 /** The one sentence under a result. */

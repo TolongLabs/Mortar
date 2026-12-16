@@ -187,7 +187,7 @@ function NowFirstOn() {
         <span key={booking.id}>
           {i > 0 && ', '}
           <Link to={`/bookings/${booking.id}`} className={TEXT_LINK}>
-            {booking.buyer.name} ({booking.unit})
+            {booking.buyer.name} (<span className="font-v2-mono">{booking.unit}</span>)
           </Link>
         </span>
       ))}
