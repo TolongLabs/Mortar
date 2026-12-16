@@ -1,0 +1,21 @@
+import { DEMO_PROFILES } from '@mortar/core'
+import type { Database } from '../../db/index'
+import type { Pipeline } from './routes'
+
+/**
+ * Reads again the papers kept on `bookingId` because an earlier step was missing
+ * (a bank's offer before its application, a loan agreement before the SPA). Runs
+ * as the person who uploaded each one, so their access still decides. A paper
+ * that still cannot be used stays kept; a failure never fails the caller's update.
+ */
+export async function readWaitingPapers(db: Database, pipeline: Pipeline, bookingId: string, now: Date): Promise<void> {
+  try {
+    for (const doc of await db.waitingDocuments(bookingId)) {
+      const profile = DEMO_PROFILES.find((p) => p.id === doc.uploadedById)
+      const bytes = profile && (await db.getDocumentBytes(doc.id))
+      if (profile && bytes) await pipeline({ doc, bytes, mime: doc.mime, profile, now })
+    }
+  } catch (e) {
+    console.error('waiting papers', e)
+  }
+}

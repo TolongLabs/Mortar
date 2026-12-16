@@ -91,6 +91,7 @@ import { modelTarget, type AiSettings } from './assistant/model'
 import { createSlackRoute, testSlack, type SlackFetch, type SlackOptions } from './slack'
 import { documentRoutes } from './documents/routes'
 import { createDocumentPipeline, canUndo as coreCanUndo } from './documents/pipeline'
+import { readWaitingPapers } from './documents/waiting'
 import {
   CHANNEL_SUMMARY_COOLDOWN_MS,
   postSummary,
@@ -904,6 +905,8 @@ export function createApp(options: AppOptions): App {
     return json({ ok: true })
   }
 
+  const pipeline = createDocumentPipeline({ db, assistant: options.assistant, occurredAtFor })
+  const useWaitingPapers = (bookingId: string) => readWaitingPapers(db, pipeline, bookingId, now())
   const intake = createIntake(db, now, SENDER_ROLES, MAX_NAME, MAX_MESSAGE_BODY, recordMessage, options.emailIntakeKey)
   const routes: [string, string, Handler][] = [
     ...connections.routes,
@@ -914,7 +917,7 @@ export function createApp(options: AppOptions): App {
       now,
       canAccess,
       summaryFor,
-      pipeline: createDocumentPipeline({ db, assistant: options.assistant, occurredAtFor }),
+      pipeline,
       canUndo: coreCanUndo,
       rules: {
         // A pass is recorded only through POST /api/events, which names its desk; a document link has no desk to give.
@@ -1146,6 +1149,7 @@ export function createApp(options: AppOptions): App {
           ...(passNoteText ? { targetDesk: b.targetDesk as PassDesk } : {})
         }
         await db.insertEvent(event)
+        if (event.kind === 'spa_signed') await useWaitingPapers(booking.id)
         return json(event)
       }
     ],
@@ -1216,6 +1220,7 @@ export function createApp(options: AppOptions): App {
           }
           throw e
         }
+        await useWaitingPapers(booking.id)
         return json({ application, event })
       }
     ],
@@ -1265,6 +1270,7 @@ export function createApp(options: AppOptions): App {
             (options.now?.() ?? new Date()).toISOString()
           )
           if (!event) return error(404, `event ${params.id} not found`)
+          if (status === 'confirmed') await useWaitingPapers(event.bookingId)
           return json(event)
         } catch (e) {
           if (e instanceof EventSettledError) return error(409, settledMessage(e.event))

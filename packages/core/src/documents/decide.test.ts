@@ -322,13 +322,11 @@ describe('no_match: no single candidate booking or an incomplete event', () => {
 
   test.each([
     ['bank missing', null, [app(b1, 'Apex Bank')]],
-    ['bank matches no application', { value: 'Zenith Bank', confidence: 'high' as const }, [app(b1, 'Apex Bank')]],
     [
       'bank matches two applications',
       { value: 'Apex Bank', confidence: 'high' as const },
       [app(b1, 'Apex Bank', 1), app(b1, 'apex bank ', 2)]
-    ],
-    ['booking has no application', { value: 'Apex Bank', confidence: 'high' as const }, []]
+    ]
   ])('letter of offer: %s -> the draft cannot be completed -> no_match', (_n, bank, apps) => {
     const d = decide(
       reading({ docType: { value: 'letter_of_offer', confidence: 'high' }, bank }),
@@ -336,6 +334,50 @@ describe('no_match: no single candidate booking or an incomplete event', () => {
       ctx()
     )
     expect(d.kind).toBe('no_match')
+  })
+
+  test.each([
+    ['no application at that bank', [app(b1, 'Apex Bank')]],
+    ['no application at all', []]
+  ])('letter of offer that came early (%s) -> kept on the booking until the bank is recorded', (_n, apps) => {
+    const letter = reading({
+      docType: { value: 'letter_of_offer', confidence: 'high' },
+      bank: { value: 'Zenith Bank', confidence: 'high' }
+    })
+    expect(decide(letter, [visible(b1, apps)], ctx())).toEqual({
+      kind: 'waiting',
+      bookingId: b1.id,
+      waitingFor: 'the loan application to Zenith Bank'
+    })
+    expect(decide(letter, [visible(b1, [...apps, app(b1, 'Zenith Bank', 9)])], ctx()).kind).toBe('auto')
+  })
+
+  test.each([
+    'We still need the latest payslip before we can decide.',
+    'Tolong hantar slip gaji terkini.',
+    'Payslip not received yet.'
+  ])('a pasted message asking for a paper is a request, not a receipt: %s', (text) => {
+    const apps = [app(b1, 'Apex Bank', 1), app(b1, 'Zenith Bank', 2)]
+    const d = decide(
+      reading({
+        docType: { value: 'payslip', confidence: 'high' },
+        bank: { value: 'Zenith Bank', confidence: 'high' }
+      }),
+      [visible(b1, apps)],
+      { ...ctx(), pasted: text }
+    )
+    expect(d).toMatchObject({
+      kind: 'proposal',
+      event: { kind: 'documents_requested', document: 'payslip', applicationId: apps[1].id }
+    })
+  })
+
+  test('a pasted message that hands over a paper stays a receipt', () => {
+    const d = decide(reading({ docType: { value: 'payslip', confidence: 'high' } }), [visible(b1)], {
+      ...ctx(),
+      pasted: 'Here is my August payslip.'
+    })
+    expect(d).toMatchObject({ kind: 'proposal', event: { kind: 'documents_received', document: 'payslip' } })
   })
 
   test('appointment letter without one clear date -> no_match', () => {

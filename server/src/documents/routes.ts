@@ -22,11 +22,13 @@ import type {
 import { isoDateTime } from '../../db/mappers'
 import { DocumentStateError, type StoredDocument } from '../../db/documents'
 import type { Database } from '../../db/index'
+import { readWaitingPapers } from './waiting'
 import { body, error, isIsoDate, isOneOf, isString, json, newId, tooLong } from '../util'
 
 /** What the pipeline tells the person who uploaded (contract B, `result`). */
 export interface UploadResult {
-  outcome: 'auto' | 'proposal' | 'linked' | 'no_match'
+  /** `waiting`: the booking is clear, the step before this paper is not recorded yet, so the file is kept for it. */
+  outcome: 'auto' | 'proposal' | 'linked' | 'waiting' | 'no_match'
   bookingId: string | null
   eventId: string | null
   undoUntil: string | null
@@ -300,6 +302,9 @@ export function documentRoutes(deps: DocumentRouteDeps): [string, string, Handle
         reasons: ['The document could not be read.']
       }
     }
+    if (result.outcome === 'auto' && result.bookingId) {
+      await readWaitingPapers(db, deps.pipeline, result.bookingId, now)
+    }
     const saved = (await db.getDocument(stored.id)) ?? (stored as unknown as StoredDocument)
     return json({ document: publicDoc(saved), result }, 201)
   }
@@ -518,6 +523,7 @@ export function documentRoutes(deps: DocumentRouteDeps): [string, string, Handle
           throw e
         }
         if (!event) return error(500, 'The update could not be recorded.')
+        await readWaitingPapers(db, deps.pipeline, booking.id, deps.now())
         const saved = (await db.getDocument(d.id))!
         return json({ document: publicDoc(saved), event }, 201)
       }

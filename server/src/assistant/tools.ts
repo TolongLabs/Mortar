@@ -164,6 +164,7 @@ export const TOOL_DECLARATIONS = [
  */
 export const MOVE_OWNER: Record<string, 'sales' | 'sales_admin' | 'loan_admin' | 'legal'> = {
   request_document: 'loan_admin',
+  send_documents: 'loan_admin',
   chase_banker: 'loan_admin',
   submit_another_bank: 'loan_admin',
   review_financing: 'loan_admin',
@@ -560,8 +561,8 @@ export function isPendingProposal(event: CaseEvent): boolean {
 export const OWNER_ROLES: readonly OwnerRole[] = ['sales', 'sales_admin', 'loan_admin', 'legal']
 export const NEXT_ACTIONS: readonly NextAction[] = [
   'request_document',
+  'send_documents',
   'chase_banker',
-  'submit_another_bank',
   'review_financing',
   'call_buyer',
   'schedule_spa',

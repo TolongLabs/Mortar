@@ -53,4 +53,6 @@ export interface DocEventDraft {
 export type Decision =
   | { kind: 'auto'; bookingId: string; event: DocEventDraft }
   | { kind: 'proposal'; bookingId: string; event: DocEventDraft; reasons: string[] }
+  /** The booking is clear but a step before this paper is missing: keep the file and read it again once that lands. */
+  | { kind: 'waiting'; bookingId: string; waitingFor: string }
   | { kind: 'no_match'; reasons: string[] }

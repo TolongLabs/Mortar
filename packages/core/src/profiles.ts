@@ -52,7 +52,7 @@ export function currentCaseAssignee(booking: Booking, summary: CaseSummary): Sta
   if (summary.passedTo === 'loan_admin') return loanAdmin()
   if (summary.passedTo === 'legal') return profileFor('legal-admin')
   if (nextMove === 'call_buyer') return salesAdmin()
-  if (nextMove === 'review_financing') return loanAdmin()
+  if (nextMove === 'review_financing' || nextMove === 'send_documents') return loanAdmin()
   if (holder === 'buyer' || holder === 'bank') return loanAdmin()
   if (holder === 'solicitor') return profileFor('legal-admin')
   if (holder === 'developer') return salesAdmin()

@@ -27,6 +27,7 @@ export const BALL_HOLDERS = Object.keys(BALL_HOLDER_LABELS) as BallHolder[]
 /** The desk that makes each move: loan admin chases paperwork and banks, legal the SPA, sales the buyer. */
 export const MOVE_OWNER: Record<NextAction, OwnerRole> = {
   request_document: 'loan_admin',
+  send_documents: 'loan_admin',
   chase_banker: 'loan_admin',
   submit_another_bank: 'loan_admin',
   review_financing: 'loan_admin',

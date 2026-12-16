@@ -117,6 +117,7 @@ const LABELS: Record<JourneyStopId, string> = {
 /** Where each next move puts the "you are here" marker. */
 const CURRENT: Partial<Record<NextAction, JourneyStopId>> = {
   request_document: 'documents',
+  send_documents: 'documents',
   chase_banker: 'loan_approved',
   submit_another_bank: 'loan_submitted',
   // Whether to resubmit, top up or release is the review's to decide: the case
@@ -324,9 +325,11 @@ export function bookingJourney({
     const current = id === currentId
     const caption = current
       ? id === 'documents'
-        ? requests.length > 0
-          ? 'Documents Outstanding'
-          : 'Collecting Documents'
+        ? ball.nextMove === 'send_documents'
+          ? 'On File, Send To Bank'
+          : requests.length > 0
+            ? 'Documents Outstanding'
+            : 'Collecting Documents'
         : id === 'loan_approved'
           ? ball.nextMove === 'review_financing'
             ? 'Financing Review'
