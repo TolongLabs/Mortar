@@ -221,11 +221,12 @@ describe('OpenAI-compatible adapter over HTTP', () => {
 
   test('a failure names neither the address nor what the endpoint echoed back', async () => {
     const unreachable = callModel(
-      { ...target, baseUrl: 'https://mortar-no-such-host.invalid/v1' },
+      // Nothing listens on port 1, so it is refused at once, with no name lookup to wait for.
+      { ...target, baseUrl: 'http://127.0.0.1:1/v1' },
       { systemInstruction: 's', contents: [{ role: 'user', parts: [{ text: 'q' }] }], tools: [], signal: signal() }
     )
-    const lookup = await unreachable.catch((e: Error) => e.message)
-    expect(lookup).toBe('openai-compatible request failed')
+    const refused = await unreachable.catch((e: Error) => e.message)
+    expect(refused).toBe('openai-compatible request failed')
 
     const echoed = await callModel(
       { ...target, baseUrl: `http://localhost:${server.port}/echo/v1` },
