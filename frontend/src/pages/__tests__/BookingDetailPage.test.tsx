@@ -31,7 +31,11 @@ vi.mock('@/lib/api', async () => {
     fetchBookingDocuments: vi.fn(async () => ({ documents: [] })),
     reviewEvent: vi.fn(async () => ({})),
     extractMessage: vi.fn(async () => ({})),
-    postMessage: vi.fn(async () => ({ message: {}, extraction: fixture.EXTRACTION_9001, event: null })),
+    postMessage: vi.fn(async () => ({
+      message: snapshot.messages[0],
+      extraction: fixture.EXTRACTION_9001,
+      event: null
+    })),
     postEvent: vi.fn(async () => ({})),
     postApplication: vi.fn(async () => ({})),
     updateTask: vi.fn(async () => ({}))
@@ -423,7 +427,7 @@ describe('BookingDetailPage', () => {
 
   it('lets a pasted message’s reading be confirmed in the same panel', async () => {
     vi.mocked(postMessage).mockResolvedValueOnce({
-      message: {},
+      message: buildSnapshot().messages[0],
       extraction: (await import('@/components/bookings/__tests__/snapshotFixture')).EXTRACTION_9001,
       event: { id: 'EV-NEW', status: 'provisional', track: 'documents', kind: 'documents_requested' }
     } as never)

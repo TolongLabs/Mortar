@@ -368,6 +368,40 @@ describe('RecordUpdateForm', () => {
     expect(screen.getByRole('combobox', { name: 'What Happened' }).textContent).toContain('SPA Appointment Set')
   })
 
+  it('opened from a message, offers only what a message about a loan can say, and ties it to that message', async () => {
+    render(
+      <RecordUpdateForm
+        booking={BOOKING}
+        applications={[MALAYAN]}
+        summary={summary([{ id: 'APP-1', bank: 'Malayan Trust Bank', status: 'submitted' }], { spaSigned: true })}
+        referenceDate="2026-09-18"
+        reportedBy="Tan Mei Ling"
+        messageId="MSG-1"
+        onRecorded={vi.fn(async () => {})}
+      />
+    )
+    fireEvent.click(screen.getByRole('combobox', { name: 'What Happened' }))
+    expect((await screen.findAllByRole('option')).map((o) => o.textContent).sort()).toEqual([
+      'Documents Received',
+      'Documents Requested',
+      'Loan Approved',
+      'Loan Rejected',
+      'Valuation Shortfall'
+    ])
+    expect(screen.queryByText('Legal')).toBeNull()
+    fireEvent.click(screen.getByRole('option', { name: 'Loan Approved' }))
+    // Even the only bank still deciding is not filled in: the message may be about another.
+    expect(recordButton().disabled).toBe(true)
+    await choose('What Happened', 'Documents Received')
+    await choose('Document', 'Payslip')
+    expect(recordButton().disabled).toBe(true)
+    await choose('What Happened', 'Loan Approved')
+    await choose('Which Bank', /Malayan Trust Bank/)
+    fireEvent.click(recordButton())
+    await waitFor(() => expect(postEvent).toHaveBeenCalledOnce())
+    expect(vi.mocked(postEvent).mock.calls[0][0]).toMatchObject({ kind: 'loan_approved', messageId: 'MSG-1' })
+  })
+
   it('refuses a bulk save when a locked kind needs bank-specific fields', () => {
     const errorSpy = vi.spyOn(notify, 'error')
     const second: Booking = { ...BOOKING, id: 'BK-9002', unit: 'A-12-04' }

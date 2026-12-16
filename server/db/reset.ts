@@ -81,7 +81,12 @@ export async function addDemoData(sql: SQL): Promise<SimulationMeta> {
     const extraction = extractionByMessage.get(message.id)
     const summary = summaryByBooking.get(message.bookingId)
     if (!extraction || !summary || messageIdsWithEvents.has(message.id)) continue
-    const proposal = proposalFromExtraction(extraction, message, summary)
+    const proposal = proposalFromExtraction(
+      extraction,
+      message,
+      summary,
+      applications.filter((a) => a.bookingId === message.bookingId)
+    )
     if (proposal) proposals.push({ ...proposal, id: newId('EV'), recordedAt: resetAt })
   }
 
