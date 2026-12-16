@@ -3,7 +3,7 @@
  * Signatures are part of the contract.
  */
 import MiniSearch from 'minisearch'
-import { bankOfMessage } from './messageBank'
+import { bankOfMessage, sameBank } from './messageBank'
 import type {
   CaseEvent,
   CaseSummary,
@@ -96,11 +96,10 @@ export function proposalFromExtraction(
   if (!target) return null
   const probability = extraction.event.probabilities[extraction.event.value] ?? 0
   const about = bankOfMessage(message, applications)
-  const banks = new Set(summary.applications.map((application) => application.bank))
   if (target.track === 'loan' && about.kind === 'unclear') return null
-  // A message about one bank is never moved to another; with one bank on the booking there is no other.
+  // A message about one bank is never moved to another.
   const theirs = summary.applications.filter(
-    (application) => banks.size === 1 || about.kind !== 'bank' || application.bank === about.bank
+    (application) => about.kind !== 'bank' || sameBank(application.bank, about.bank)
   )
   const openApplications = theirs.filter(
     (application) => application.status === 'submitted' || application.status === 'documents_pending'
@@ -110,9 +109,9 @@ export function proposalFromExtraction(
   const approved = theirs.filter((application) => application.status === 'approved')
   const forDocuments = target.kind === 'documents_requested' || target.kind === 'documents_received'
   const couldApply = openApplications.length > 0 || !forDocuments ? openApplications : approved
-  if (target.track === 'loan' && banks.size > 1) {
+  if (target.track === 'loan') {
     if (about.kind === 'bank' && couldApply.length === 0) return null
-    if (about.kind === 'none' && couldApply.length > 1) return null
+    if (about.kind === 'none' && couldApply.some((a) => !sameBank(a.bank, couldApply[0].bank))) return null
   }
   const application = couldApply[couldApply.length - 1]
   return {

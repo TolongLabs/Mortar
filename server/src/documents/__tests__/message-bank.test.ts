@@ -1,0 +1,81 @@
+/** #583: a message is judged on the booking as it stands once Jev has read it. Real test database, made-up bookings. */
+import { afterAll, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from 'bun:test'
+import type { CaseEvent, Extraction } from '@mortar/core'
+import {
+  PROFILES as P,
+  TEST_DATABASE_URL,
+  cleanup,
+  fakeJev,
+  idOf,
+  makeEnv,
+  reset,
+  seedBooking,
+  type Env
+} from './harness'
+
+setDefaultTimeout(60_000)
+
+describe.skipIf(!TEST_DATABASE_URL)('the bank a message is about', () => {
+  let env: Env
+  let whileReading: () => Promise<unknown> = async () => {}
+  beforeAll(async () => {
+    env = await makeEnv({
+      ...fakeJev(),
+      extract: async ({ message }) => {
+        await whileReading()
+        return {
+          messageId: message.id,
+          event: { value: 'loan_approved', probabilities: { loan_approved: 0.9 }, confidence: 0.9 },
+          document: { value: 'none', probabilities: {}, confidence: 0.9 },
+          owner: { value: 'loan_admin', probabilities: {}, confidence: 0.9 },
+          withdrawalRisk: 0,
+          needsAction: 0,
+          meta: { source: 'live', stale: false, latencyMs: 1 }
+        } as Extraction
+      }
+    })
+  })
+  afterAll(async () => {
+    await cleanup(env)
+  })
+  beforeEach(async () => {
+    await reset(env)
+    whileReading = async () => {}
+  })
+
+  const post = (path: string, body: unknown) =>
+    env.call(P.manager, path, { method: 'POST', body: JSON.stringify(body) })
+  const apply = (bank: string) =>
+    post('/api/applications', { bookingId: idOf(1), bank, banker: `${bank} Desk`, reportedBy: 'Robert Khoo' })
+  const paste = async (body: string) => {
+    const res = await post('/api/messages', { bookingId: idOf(1), senderRole: 'banker', senderName: 'Loan Desk', body })
+    expect(res.status).toBe(200)
+    const { message, event } = (await res.json()) as { message: { id: string }; event: CaseEvent | null }
+    return { id: message.id, event }
+  }
+  const bankOf = async (event: CaseEvent | null) =>
+    (await env.db.caseData()).applications.find((a) => a.id === event?.applicationId)?.bank
+
+  test('each bank still deciding gets its own message, and an unclear one gets none', async () => {
+    await seedBooking(env, { n: 1, banks: ['Apex Bank', 'Crestline Bank'] })
+    for (const bank of ['Apex Bank', 'Crestline Bank'])
+      expect(await bankOf((await paste(`${bank} has approved the loan.`)).event)).toBe(bank)
+    expect((await paste('The loan is approved.')).event).toBeNull()
+  })
+
+  test('a bank added while Jev is reading is the one updated, on paste and on Ask Again', async () => {
+    await seedBooking(env, { n: 1, banks: ['Apex Bank'] })
+    whileReading = () => apply('Crestline Bank')
+    const { event } = await paste('Crestline Bank has approved the loan.')
+    expect(await bankOf(event)).toBe('Crestline Bank')
+
+    await reset(env)
+    await seedBooking(env, { n: 1, banks: ['Apex Bank'] })
+    whileReading = async () => {}
+    const first = await paste('The loan is approved.')
+    expect(await bankOf(first.event)).toBe('Apex Bank')
+    whileReading = () => apply('Crestline Bank')
+    const again = await post(`/api/messages/${first.id}/extract`, {})
+    expect(((await again.json()) as { event: CaseEvent | null }).event).toBeNull()
+  })
+})

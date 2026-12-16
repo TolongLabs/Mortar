@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { byOccurred, type CaseEvent, type Extraction, type LoanApplication, type Message } from '@mortar/core'
+import {
+  byOccurred,
+  proposalFromExtraction,
+  type CaseEvent,
+  type CaseSummary,
+  type Extraction,
+  type LoanApplication,
+  type Message
+} from '@mortar/core'
 import { Check, FileText, Sparkles } from 'lucide-react'
 import {
   currentProposal,
@@ -79,6 +87,7 @@ type ReviewProps = {
   bookingDate: string
   referenceDate: string
   applications: LoanApplication[]
+  summary: CaseSummary
   onChanged: () => Promise<void>
   onConfirmed?: (eventId: string) => void
 }
@@ -127,8 +136,12 @@ function ReadingRow({
     review.onConfirmed
   )
   const readingId = `case-reading-${message.id}`
-  // Read, but proposed for no bank. A message with any update on record was dealt with.
-  const noBank = !entry.recorded && !proposal && !!extraction && isLoanReading(extraction)
+  // Read, but it goes to no bank as the case stands now. A message with any update on record was dealt with.
+  const noBank =
+    !entry.recorded &&
+    !!extraction &&
+    isLoanReading(extraction) &&
+    proposalFromExtraction(extraction, message, review.summary, review.applications) === null
   const canReview = proposal?.status === 'provisional' || proposal?.status === 'disputed'
 
   if (!extraction) return null

@@ -161,7 +161,7 @@ export function AddMessageForm({
   /** Fills the form with the sample and sends nothing: the person still clicks Add Message. */
   const useSample = () => {
     setRole('banker')
-    setName(defaultName('banker', booking, banker) || 'Bank Officer')
+    setName(defaultName('banker', booking, oneBanker ? banker : undefined) || 'Bank Officer')
     setBody(sampleBankerMessage(booking))
   }
 

@@ -850,15 +850,14 @@ export function createApp(options: AppOptions): App {
 
   /**
    * Turns a Jev extraction into a provisional event, or `null` for `no_update`
-   * and on a closed booking, which takes no more updates.
+   * and on a closed booking, which takes no more updates. Judged on the case as
+   * it stands now: a bank may have been added or decided while Jev was reading.
    */
-  const proposalEvent = async (
-    extraction: Extraction,
-    message: Message,
-    summary: CaseSummary
-  ): Promise<CaseEvent | null> => {
-    if (isClosed(summary)) return null
-    const applications = (await db.caseData()).applications.filter((a) => a.bookingId === message.bookingId)
+  const proposalEvent = async (extraction: Extraction, message: Message): Promise<CaseEvent | null> => {
+    const data = await db.caseData()
+    const summary = summarizeCases(data, REFERENCE_DATE).find((s) => s.bookingId === message.bookingId)
+    if (!summary || isClosed(summary)) return null
+    const applications = data.applications.filter((a) => a.bookingId === message.bookingId)
     const proposal = proposalFromExtraction(extraction, message, summary, applications)
     return proposal && { ...proposal, id: newId('EV'), recordedAt: simNow(REFERENCE_DATE) }
   }
@@ -897,7 +896,7 @@ export function createApp(options: AppOptions): App {
     }
     const propose = async () => {
       const extraction = await jev.extract({ message, summary })
-      const event = await proposalEvent(extraction, message, summary)
+      const event = await proposalEvent(extraction, message)
       if (event) {
         if (deliveryId) await db.replaceProposal(message.id, event, 'if-empty')
         else await db.insertEvent(event)
@@ -1059,7 +1058,7 @@ export function createApp(options: AppOptions): App {
         // Jev first, outside any transaction: the call takes seconds. The swap
         // of the old proposal for the new one is then one step per message.
         const extraction = await jev.extract({ message, summary })
-        const event = await db.replaceProposal(message.id, await proposalEvent(extraction, message, summary))
+        const event = await db.replaceProposal(message.id, await proposalEvent(extraction, message))
         return json({ extraction, event })
       }
     ],

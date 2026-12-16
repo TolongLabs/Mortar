@@ -1,6 +1,7 @@
 /** #583: a loan update is proposed only for the bank the message is about. Made-up data only. */
 import { describe, expect, test } from 'vitest'
 import { proposalFromExtraction } from './jev'
+import { bankOfMessage } from './messageBank'
 import type { ApplicationStatus, CaseSummary, ExtractedEvent, Extraction, LoanApplication, Message } from './types'
 
 const BANKS = [
@@ -96,4 +97,40 @@ test('one bank on the booking and none named: that bank, as today', () => {
 
 test('with one bank left deciding, a message that gives no clue goes to that bank', () => {
   expect(propose(oneLeft, {})?.applicationId).toBe('APP-2')
+})
+
+describe('a wording that could point at the wrong bank', () => {
+  const on = (names: string[], body: string, over: Partial<Message> = {}) =>
+    bankOfMessage(
+      { body, senderName: 'Test Buyer', senderRole: 'buyer', ...over },
+      names.map((bank, i) => ({ id: `A-${i}`, bookingId: 'BK-9002', bank, banker: `Banker ${i}` }))
+    )
+  test.each([
+    [['Public Bank', 'RHB'], 'Loan approved before the public holiday.', 'none'],
+    [['Maybank', 'CIMB'], 'Yang luluskan pinjaman saya bank satu lagi, bukan Maybank.', 'unclear'],
+    [['Maybank', 'CIMB'], 'The approval is not from CIMB.', 'unclear'],
+    [['Apex Bank', 'RHB'], 'Crestline dah approve, Apex belum reply.', 'unclear'],
+    [['Apex Bank', 'RHB'], 'Bumi Bank dah luluskan pinjaman saya.', 'unclear'],
+    [['Apex Bank', 'RHB'], 'The Bank has approved the loan.', 'none']
+  ])('%j: %s is %s', (names, body, kind) => {
+    expect(on(names, body).kind).toBe(kind)
+  })
+  test.each([
+    [['Public Bank', 'RHB'], 'Public Bank has approved the loan.', 'Public Bank'],
+    [['CIMB Bank', 'RHB'], 'CIMB Bank received the payslip.', 'CIMB Bank'],
+    [['Apex Bank', 'RHB'], 'Apex dah approve.', 'Apex Bank']
+  ])('%j: %s is %s', (names, body, bank) => {
+    expect(on(names, body)).toEqual({ kind: 'bank', bank })
+  })
+  test('a bank sent the case twice, spelled two ways, still knows its first banker', () => {
+    const about = on(['Apex Bank', 'Crestline Bank', 'APEX BANK'], 'We have approved it.', {
+      senderRole: 'banker',
+      senderName: 'Banker 0'
+    })
+    expect(about.kind === 'bank' && about.bank.toLowerCase()).toBe('apex bank')
+  })
+})
+
+test('the only bank, named, has already decided: nothing', () => {
+  expect(propose(['rejected'], { body: 'Malayan Trust Bank rejected my loan.' }, 'loan_rejected')).toBeNull()
 })

@@ -316,6 +316,7 @@ function CaseContent({
               bookingDate: booking.bookingDate,
               referenceDate,
               applications,
+              summary,
               onChanged,
               onConfirmed: setConfirmed
             }}

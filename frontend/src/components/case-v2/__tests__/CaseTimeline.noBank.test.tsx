@@ -1,7 +1,7 @@
 /** #583: a loan update whose bank is unclear is proposed for no bank; the message says why and offers Record An Update. Made-up data only. */
 import { expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
-import type { CaseEvent, Extraction, LoanApplication, Message } from '@mortar/core'
+import type { ApplicationStatus, CaseEvent, CaseSummary, Extraction, LoanApplication, Message } from '@mortar/core'
 import { CaseTimeline } from '@/components/case-v2/CaseTimeline'
 import { EXTRACTION_9001 } from '@/components/bookings/__tests__/snapshotFixture'
 
@@ -15,8 +15,10 @@ function show({
   body = 'The loan is approved.',
   event = 'loan_approved',
   events = [],
+  statuses = ['submitted', 'submitted'],
   canRecord = true
 }: {
+  statuses?: ApplicationStatus[]
   body?: string
   event?: Extraction['event']['value']
   events?: CaseEvent[]
@@ -49,6 +51,10 @@ function show({
         bookingDate: '2026-09-02',
         referenceDate: '2026-09-18',
         applications: APPLICATIONS,
+        summary: {
+          bookingId: 'BK-9002',
+          applications: APPLICATIONS.map(({ id, bank }, i) => ({ id, bank, status: statuses[i] }))
+        } as CaseSummary,
         onChanged: async () => {}
       }}
       reviewRequest={0}
@@ -62,6 +68,23 @@ function show({
 }
 const record = () => screen.queryByRole('button', { name: 'Record An Update' })
 
+const proposal = {
+  id: 'EV-1',
+  bookingId: 'BK-9002',
+  applicationId: 'APP-2',
+  track: 'loan',
+  kind: 'loan_approved',
+  occurredAt: '2026-09-17T14:00:00+08:00',
+  recordedAt: '2026-09-17T14:00:00+08:00',
+  reportedBy: 'Jev',
+  verifiedBy: null,
+  status: 'provisional',
+  source: 'jev',
+  messageId: 'MSG-1',
+  document: null,
+  note: null
+} as CaseEvent
+
 it('says the bank is unclear and opens Record An Update', () => {
   const onRecord = show()
   expect(screen.queryByText(UNCLEAR)).not.toBeNull()
@@ -70,28 +93,12 @@ it('says the bank is unclear and opens Record An Update', () => {
 })
 
 it('names a bank that is no longer deciding', () => {
-  show({ body: 'Malayan Trust Bank has approved the loan.' })
+  show({ body: 'Malayan Trust Bank has approved the loan.', statuses: ['rejected', 'submitted'] })
   expect(screen.queryByText('Malayan Trust Bank is no longer deciding this loan.')).not.toBeNull()
   expect(record()).not.toBeNull()
 })
 
 it('stays quiet when the update was proposed, is not about a loan, or the booking takes no updates', () => {
-  const proposal = {
-    id: 'EV-1',
-    bookingId: 'BK-9002',
-    applicationId: 'APP-2',
-    track: 'loan',
-    kind: 'loan_approved',
-    occurredAt: '2026-09-17T14:00:00+08:00',
-    recordedAt: '2026-09-17T14:00:00+08:00',
-    reportedBy: 'Jev',
-    verifiedBy: null,
-    status: 'provisional',
-    source: 'jev',
-    messageId: 'MSG-1',
-    document: null,
-    note: null
-  } as CaseEvent
   // The story's own update, of another kind, is already on record for this message.
   const recorded = { ...proposal, kind: 'loan_submitted', status: 'confirmed', source: 'story' } as CaseEvent
   for (const over of [
@@ -105,4 +112,15 @@ it('stays quiet when the update was proposed, is not about a loan, or the bookin
     expect(screen.queryByText(/could not tell which bank|no longer deciding/)).toBeNull()
     expect(record()).toBeNull()
   }
+})
+
+it('never says a bank stopped deciding while it still is', () => {
+  show({ body: 'Crestline Bank has approved the loan.' })
+  expect(screen.queryByText(/no longer deciding/)).toBeNull()
+})
+
+it('still explains itself once a new bank makes an earlier proposal unclear', () => {
+  show({ events: [{ ...proposal, status: 'superseded' }] })
+  expect(screen.queryByText(UNCLEAR)).not.toBeNull()
+  expect(record()).not.toBeNull()
 })

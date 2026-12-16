@@ -4,31 +4,50 @@ import { BANKS } from './sim/names'
 import type { LoanApplication, Message } from './types'
 
 const squash = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim()
-/** `Crestline Bank` is also written `Crestline`; `Public Bank` is not also `public`. */
-const shortName = (bank: string) => squash(bank).replace(/ (?:bank|berhad)$/, '')
-const says = (text: string, name: string) =>
-  new RegExp(`(?<![a-z0-9])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9])`).test(text)
+/** Two applications are at one bank whatever the spelling. */
+export const sameBank = (a: string, b: string) => squash(a) === squash(b)
+
+/** Short names that are also ordinary words, so only the full name counts. */
+const ORDINARY = new Set(['public', 'alliance'])
+/** `Crestline Bank`, also written `Crestline`. */
+function namesOf(bank: string): string[] {
+  const full = squash(bank)
+  const short = full.replace(/ (?:bank|berhad)$/, '')
+  return short === full || ORDINARY.has(short) ? [full] : [full, short]
+}
+const pattern = (bank: string) =>
+  `(?<![a-z0-9])(?:${namesOf(bank)
+    .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('|')})(?![a-z0-9])`
+/** "not Maybank", "bukan dari Maybank": the name rules a bank out, so it does not say which one is meant. */
+const RULED_OUT = '(?:not|except|other than|bukan|selain)(?: (?:from|with|by|dari|daripada|oleh))? '
+/** A capitalised name before "Bank" that is not just the start of a sentence. */
+const SOME_BANK =
+  /\b(?!(?:The|Your|Our|My|This|That|Any|Other|Second|Dear|Hi|Hello|From|With|And|By|To)\b)[A-Z]\w+ Bank\b/
 
 /**
  * The bank a message is about, as the booking spells it: the one its text names,
- * else the one whose banker sent it. `unclear` when it names two banks or a bank
- * not on the booking, or the name and the sender disagree. `none` when it gives no clue.
+ * else the one whose banker sent it. `unclear` when it names two banks, rules one
+ * out or names a bank not on the booking, or when the name and the sender
+ * disagree. `none` when it gives no clue.
  */
 export function bankOfMessage(
   message: Pick<Message, 'body' | 'senderName' | 'senderRole'>,
   applications: readonly LoanApplication[]
 ): { kind: 'bank'; bank: string } | { kind: 'unclear' } | { kind: 'none' } {
-  const body = squash(message.body)
+  const body = message.body.replace(/\s+/g, ' ')
   const onBooking = [...new Map(applications.map((a) => [squash(a.bank), a.bank])).values()]
-  const named = onBooking.filter((bank) => says(body, shortName(bank)))
-  const elsewhere = [...KNOWN_BANKS, ...BANKS].some(
-    (bank) => !onBooking.some((b) => squash(b) === squash(bank)) && says(body, squash(bank))
-  )
-  if (named.length > 1 || elsewhere) return { kind: 'unclear' }
+  const named = onBooking.filter((bank) => new RegExp(pattern(bank), 'i').test(body))
+  if (named.length > 1 || named.some((bank) => new RegExp(RULED_OUT + pattern(bank), 'i').test(body)))
+    return { kind: 'unclear' }
+  // What is left once the booking's own banks are taken out may name another.
+  const rest = named.reduce((text, bank) => text.replace(new RegExp(pattern(bank), 'gi'), ' '), body)
+  if (SOME_BANK.test(rest) || [...KNOWN_BANKS, ...BANKS].some((bank) => new RegExp(pattern(bank), 'i').test(rest)))
+    return { kind: 'unclear' }
   const sentBy =
     message.senderRole === 'banker'
       ? onBooking.filter((bank) =>
-          applications.some((a) => a.bank === bank && squash(a.banker) === squash(message.senderName))
+          applications.some((a) => sameBank(a.bank, bank) && squash(a.banker) === squash(message.senderName))
         )
       : []
   if (named.length === 1) {
@@ -38,7 +57,7 @@ export function bankOfMessage(
   return sentBy.length === 1 ? { kind: 'bank', bank: sentBy[0] } : { kind: 'none' }
 }
 
-/** Why a loan update read from a message was proposed for no bank, for the person who records it by hand. */
+/** Why `proposalFromExtraction` proposed a loan update for no bank, for the person who records it by hand. */
 export function noBankReason(
   message: Pick<Message, 'body' | 'senderName' | 'senderRole'>,
   applications: readonly LoanApplication[]
