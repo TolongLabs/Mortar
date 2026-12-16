@@ -7,7 +7,7 @@
  */
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
 import { SQL } from 'bun'
-import { STORIES } from '@mortar/core'
+import { STORIES, reviewBeforeMoreBanks, type NextActionSuggestion } from '@mortar/core'
 import { join } from 'node:path'
 import { createDatabase } from '../index'
 import { addDemoData, applySchema, deleteDemoData } from '../reset'
@@ -21,6 +21,13 @@ interface Saved {
   inputHash: string
   answer: Record<string, unknown>
 }
+/** What the snapshot shows for a saved answer: a saved next step passes through the review-before-more-banks rule. */
+const expectedText = (e: { kind: string; answer: Record<string, unknown> }) =>
+  withoutMeta(
+    e.kind === 'next_action'
+      ? (reviewBeforeMoreBanks(e.answer as unknown as NextActionSuggestion) as unknown as Record<string, unknown>)
+      : e.answer
+  )
 const withoutMeta = (answer: Record<string, unknown>) => ({ ...answer, meta: undefined })
 
 describe.skipIf(!TEST_DATABASE_URL)('real dates: saved story Jev answers still match after a shift (AC7)', () => {
@@ -62,7 +69,7 @@ describe.skipIf(!TEST_DATABASE_URL)('real dates: saved story Jev answers still m
         expect(found, `${kind} ${e.subjectId} is shown`).toBeDefined()
         expect(found!.meta.stale, `${kind} ${e.subjectId} is stale`).toBe(false)
         expect(withoutMeta(found as unknown as Record<string, unknown>), `${kind} ${e.subjectId} text`).toEqual(
-          withoutMeta(e.answer)
+          expectedText(e)
         )
       }
     }
@@ -86,7 +93,7 @@ describe.skipIf(!TEST_DATABASE_URL)('real dates: saved story Jev answers still m
       expect(found, `${e.kind} ${e.subjectId} is shown`).toBeDefined()
       expect(found!.meta.stale, `${e.kind} ${e.subjectId} is stale`).toBe(false)
       expect(withoutMeta(found as unknown as Record<string, unknown>), `${e.kind} ${e.subjectId} text`).toEqual(
-        withoutMeta(e.answer)
+        expectedText(e)
       )
     }
   })
