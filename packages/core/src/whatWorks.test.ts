@@ -47,7 +47,21 @@ describe('runWhatWorks', () => {
 
   it('gives the same result for the same inputs and a new one for the next run', () => {
     expect(runWhatWorks(1, 7)).toEqual(runWhatWorks(1, 7))
-    expect(runWhatWorks(1, 8)).not.toEqual(runWhatWorks(1, 7))
+    expect(runWhatWorks(1, 8).past).not.toEqual(runWhatWorks(1, 7).past)
+  })
+
+  it('is not changed by a caller that edits a result', () => {
+    const before = runWhatWorks(1, 1)
+    runWhatWorks(1, 1).hidden.signs.keen = 0
+    expect(runWhatWorks(1, 1)).toEqual(before)
+  })
+
+  it('puts about half the new bookings in each group, and staff follow about 4 in 5', () => {
+    const trials = Array.from({ length: 100 }, (_, i) => runWhatWorks(2, i + 1).trial).filter((t) => t !== null)
+    const sum = (read: (t: (typeof trials)[number]) => number) => trials.reduce((n, t) => n + read(t), 0)
+    const asked = sum((t) => t.asked.total)
+    expect(asked / (trials.length * 1_000)).toBeCloseTo(0.5, 1)
+    expect(sum((t) => t.followed) / asked).toBeCloseTo(0.8, 1)
   })
 
   it('accounts for all 2,000 past bookings and all 1,000 new ones', () => {
@@ -143,9 +157,12 @@ describe('learn', () => {
     expect(learn(newerOnly, () => trial(0.9, 0.1)).outcome).toBe('nothing_stood_out')
   })
 
-  it('tries the step with the highest first score when more than one passes', () => {
-    // Signing follows the second viewing exactly, and the comparison only in part.
-    const both = favoured.map((b) => ({ ...b, steps: { ...b.steps, second_viewing: b.signed } }))
+  it('ranks by the older bookings when more than one step passes', () => {
+    // The second viewing is stronger in the older bookings, and the comparison in the newer ones.
+    const both = past((i) => (i < 1_200 ? 0.6 : 1), 0.4).map((b, i) => ({
+      ...b,
+      steps: { ...b.steps, second_viewing: i < 1_200 || i % 4 < 2 ? b.signed : !b.signed && i % 8 < 4 }
+    }))
     const tried: NextStepTried[] = []
     const result = learn(both, (step) => {
       tried.push(step)
@@ -153,6 +170,32 @@ describe('learn', () => {
     })
     expect(result.past.filter((p) => p.stoodOut)).toHaveLength(2)
     expect(tried).toEqual(['second_viewing'])
+  })
+
+  it('holds each pass line: 2.5 on the older bookings, 1.645 on the newer, above 2 in the test', () => {
+    // Half of each period got the comparison and half of each signed, so one booking more or less crosses the line.
+    const period = (total: number, signedWith: number) =>
+      Array.from({ length: total }, (_, i): PastBooking => {
+        const compared = i < total / 2
+        const place = compared ? i : i - total / 2
+        return {
+          recordedKeen: true,
+          steps: { ...NO_STEPS, compare_nearby: compared },
+          signed: place < (compared ? signedWith : total / 2 - signedWith)
+        }
+      })
+    const outcome = (olderSigned: number, newerSigned: number) =>
+      learn([...period(1_200, olderSigned), ...period(800, newerSigned)], () => trial(0.6, 0.4)).outcome
+    expect(outcome(322, 212)).toBe('kept') // 2.54 and 1.70
+    expect(outcome(321, 212)).toBe('nothing_stood_out') // 2.42
+    expect(outcome(322, 211)).toBe('nothing_stood_out') // 1.55
+
+    // 6 of 8 against 2 of 8 scores exactly 2, which is not above it.
+    const exactlyTwo = Array.from({ length: 16 }, (_, i): TrialBooking => {
+      const asked = i < 8
+      return { asked, followed: asked, signed: i % 8 < (asked ? 6 : 2) }
+    })
+    expect(learn(favoured, () => exactlyTwo).trial!.finding).toBe('no_clear_difference')
   })
 
   it('compares keen buyers with keen and unsure with unsure', () => {

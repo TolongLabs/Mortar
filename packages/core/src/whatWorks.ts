@@ -97,7 +97,7 @@ const OTHER_STEPS = { call_in_2_days: 0.5, chase_documents_in_3_days: 0.35, seco
 export function runWhatWorks(sample: WhatWorksSample, run: number): WhatWorksResult {
   const hidden = HIDDEN[sample]
   const { past, tryStep } = makeSample(hidden, createRng(run))
-  return { sample, run, ...learn(past, tryStep), hidden }
+  return { sample, run, ...learn(past, tryStep), hidden: structuredClone(hidden) }
 }
 
 /** Studies the past, tries the step that stood out most on new bookings, then keeps or drops it. */
