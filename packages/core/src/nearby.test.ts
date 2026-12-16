@@ -179,7 +179,7 @@ describe('offersComparison', () => {
         ...concern(null),
         id: 'EV-T-4',
         kind: 'passed_to',
-        note: 'loan_admin',
+        targetDesk: 'loan_admin',
         occurredAt: '2026-09-18T09:00:00+08:00',
         recordedAt: '2026-09-18T09:00:00+08:00'
       })
