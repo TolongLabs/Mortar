@@ -152,7 +152,7 @@ export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
         bookingId: decision.bookingId,
         eventId: null,
         undoUntil: null,
-        message: `Saved for up to ${KEEP_DAYS} days. Mortar will bring up ${doc.fileName} for your check once ${decision.waitingFor} is recorded.`,
+        message: `Saved for up to ${KEEP_DAYS} days, or 72 hours after the booking closes. Mortar will bring up ${doc.fileName} for your check once ${decision.waitingFor} is recorded.`,
         reasons: []
       }
     }
