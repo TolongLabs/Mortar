@@ -155,15 +155,28 @@ describe.skipIf(!TEST_DATABASE_URL)('kept papers have an end date (#584)', () =>
     await seedBooking(env, { n: 10 })
     const { document } = await drop(textFor('letter_of_offer', 10), 'offer.docx')
     env.clock.now = after(90 * DAY - 1000)
-    env.hooks.beforeAttach = async () => {
+    const link = () =>
+      post(`/api/documents/${document.id}/link`, {
+        bookingId: idOf(10),
+        kind: 'documents_received',
+        document: 'payslip'
+      })
+    let linking!: ReturnType<typeof link>
+    await env.sql.begin(async (tx) => {
+      await tx`select id from bookings where id = ${idOf(10)} for update`
+      linking = link()
+      // The limit passes only once the link is seen waiting for this lock.
+      const waiting = async () =>
+        (await env.sql`select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`)
+          .length > 0
+      const giveUp = Date.now() + 10_000
+      while (!(await waiting())) {
+        if (Date.now() > giveUp) throw new Error('the link never waited for the booking')
+        await Bun.sleep(10)
+      }
       env.clock.now = after(90 * DAY + 1000)
-    }
-    const res = await post(`/api/documents/${document.id}/link`, {
-      bookingId: idOf(10),
-      kind: 'documents_received',
-      document: 'payslip'
     })
-    expect(res.status).toBe(409)
+    expect((await linking).status).toBe(409)
     expect((await env.db.getDocument(document.id))!.bookingId).toBeNull()
     expect((await env.db.eventsForBooking(idOf(10))).filter((e) => e.kind === 'documents_received')).toEqual([])
   })
