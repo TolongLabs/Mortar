@@ -51,12 +51,15 @@ describe.skipIf(!TEST_DATABASE_URL)('real dates: snapshot and forecast model fol
     await addDemoData(sql)
     const db = fresh()
     const before = await db.snapshot()
+    const versionBefore = db.snapshotVersion?.()
+    expect(db.snapshotVersion?.(), 'same day, same version').toBe(versionBefore)
     expect(before.meta.referenceDate).toBe('2026-12-15')
     expect(before.forecastModel?.asOf).toBe('2026-12-15')
 
     // Thirty minutes of the clock, inside the cache's 10 s and the model's 7 days.
     clock.now = new Date('2026-12-16T00:30:00+08:00')
     try {
+      expect(db.snapshotVersion?.(), 'an open page learns of the new day').not.toBe(versionBefore)
       const after = await db.snapshot()
       expect(after.meta.referenceDate).toBe('2026-12-16')
       expect(after.forecastModel?.asOf).toBe('2026-12-16')

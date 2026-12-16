@@ -12,7 +12,7 @@
  */
 import { SQL } from 'bun'
 import path from 'node:path'
-import { profileFor, todayInMalaysia, type JevService } from '@mortar/core'
+import { profileFor, type JevService } from '@mortar/core'
 import { createJevService, createProxySystemOne } from '@mortar/jev'
 import { createDatabase } from '../db/index'
 import { addDemoData, applySchema, deleteDemoData } from '../db/reset'

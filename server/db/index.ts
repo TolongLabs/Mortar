@@ -913,7 +913,8 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
       return snapshots.get()
     },
     forgetSnapshot,
-    snapshotVersion: () => version,
+    // The day is part of it, so an open page reads the new day soon after midnight.
+    snapshotVersion: () => `${version}:${today()}`,
     intake: intakeStore(sql),
 
     async getBooking(id) {
