@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { DEFAULT_PROJECT_SETTINGS } from '@mortar/core'
 import { UnitCard } from '../UnitCard'
 import type { BookingRow } from '@/components/bookings/BookingsTable'
 import { booking, stalledCase } from '@/pages/__tests__/mockSnapshot'
@@ -42,7 +43,29 @@ const AVAILABLE_OVERVIEW: UnitOverview = {
   state: 'available'
 }
 
+vi.mock('@/lib/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api')>()),
+  fetchProjectSettings: vi.fn(async () => ({ settings: DEFAULT_PROJECT_SETTINGS }))
+}))
+
 describe('UnitCard', () => {
+  it.each([
+    ['offers the comparison while the buyer has a concern', { buyerConcern: true }, true],
+    ['not for a money worry', { buyerConcern: true, buyerConcernNote: 'Reconsidering Finances' }, false],
+    ['not on a closed booking', { buyerConcern: true, stage: 'cancelled' }, false],
+    ['not without a concern', {}, false]
+  ] as const)('%s', async (_, over, offered) => {
+    const row: BookingRow = {
+      booking: booking('BK-9001'),
+      summary: stalledCase('BK-9001', over),
+      signals: null,
+      confirmedKinds: new Set(),
+      openTask: null
+    }
+    render(<UnitCard overview={CASE_OVERVIEW} row={row} onOpenCase={vi.fn()} onClose={vi.fn()} showClose />)
+    expect(screen.queryAllByRole('button', { name: 'Compare Nearby Projects' })).toHaveLength(offered ? 1 : 0)
+  })
+
   it('renders a case overview with its three facts, status pill, and Open Case button', () => {
     const onOpenCase = vi.fn()
     render(<UnitCard overview={CASE_OVERVIEW} onOpenCase={onOpenCase} onClose={vi.fn()} showClose />)
