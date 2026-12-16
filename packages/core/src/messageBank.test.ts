@@ -38,6 +38,8 @@ const propose = (
   return proposalFromExtraction(extraction, message, summary, applications)
 }
 const deciding: ApplicationStatus[] = ['submitted', 'submitted']
+/** One bank could still take an update, so a guess would land on it. */
+const oneLeft: ApplicationStatus[] = ['rejected', 'submitted']
 
 describe('two banks still deciding', () => {
   test.each([
@@ -57,13 +59,15 @@ describe('two banks still deciding', () => {
     expect(propose(deciding, { senderName: 'Faridah Osman', body: 'Crestline Bank has approved it.' })).toBeNull()
   })
   test('both banks named: nothing', () => {
-    expect(propose(deciding, { body: 'Malayan Trust Bank and Crestline Bank have replied.' })).toBeNull()
+    const body = 'Malayan Trust Bank and Crestline Bank have replied.'
+    for (const statuses of [deciding, oneLeft]) expect(propose(statuses, { body })).toBeNull()
   })
   test('no bank named and an unknown sender: nothing', () => {
     expect(propose(deciding, {})).toBeNull()
   })
   test('a bank that is not on the booking: nothing', () => {
-    expect(propose(deciding, { body: 'Nusantara Bank has approved the loan.' })).toBeNull()
+    const body = 'Nusantara Bank has approved the loan.'
+    for (const statuses of [deciding, oneLeft]) expect(propose(statuses, { body })).toBeNull()
   })
   test('an update off the loan track needs no bank', () => {
     expect(propose(deciding, {}, 'buyer_hesitant')).toMatchObject({ kind: 'buyer_hesitant', applicationId: null })
@@ -74,7 +78,7 @@ describe('a bank that already decided', () => {
   test.each([{ body: 'Malayan Trust Bank has approved the loan.' }, { senderName: 'Faridah Osman' }])(
     'its update never moves to the bank still deciding: %o',
     (over) => {
-      expect(propose(['rejected', 'submitted'], over)?.applicationId ?? null).toBeNull()
+      expect(propose(oneLeft, over)).toBeNull()
     }
   )
   test('a document receipt still reaches the bank that approved, even while another decides', () => {
@@ -88,4 +92,8 @@ describe('a bank that already decided', () => {
 
 test('one bank on the booking and none named: that bank, as today', () => {
   expect(propose(['submitted'], {})?.applicationId).toBe('APP-1')
+})
+
+test('with one bank left deciding, a message that gives no clue goes to that bank', () => {
+  expect(propose(oneLeft, {})?.applicationId).toBe('APP-2')
 })
