@@ -27,7 +27,7 @@ Contents:
 
 - Deletes `jev_answers` marked `demo_seed` or keyed to demo bookings, messages, or events.
 - Deletes `event_reviews` for events on demo bookings.
-- Deletes `documents` (and cascading `document_files`) marked `demo_seed` or linked to demo bookings.
+- Deletes `documents` (and cascading `document_files`) marked `demo_seed`, linked to demo bookings, or kept for one until a missing step is recorded (`waiting_booking_id`).
 - Deletes `events` and `messages` marked `demo_seed`.
 - Deletes `tasks` and `loan_applications` belonging to demo bookings.
 - Deletes `bookings` and `playbooks` marked `demo_seed`.
