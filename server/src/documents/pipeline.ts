@@ -61,6 +61,10 @@ export function withAi(script: Reading, ai: Reading): Reading {
   return {
     ics: [...script.ics, ...ai.ics.filter((a) => !script.ics.some((s) => s.value === a.value))],
     name: script.name ?? ai.name,
+    names: [
+      ...(script.names ?? []),
+      ...(ai.names ?? []).filter((a) => !script.names?.some((s) => s.value === a.value))
+    ],
     unit: script.unit ?? ai.unit,
     docType: script.docType?.confidence === 'high' ? script.docType : (lift(ai.docType) ?? script.docType),
     bank: script.bank ?? ai.bank,

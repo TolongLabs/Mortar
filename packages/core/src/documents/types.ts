@@ -26,6 +26,8 @@ export type Found<T> = { value: T; confidence: 'high' | 'low' }
 export interface Reading {
   ics: Found<string>[]
   name: Found<string> | null
+  /** Every labelled name in the file, in order, one per distinct value; `name` is the first. */
+  names?: Found<string>[]
   unit: Found<string> | null
   docType: Found<DocType> | null
   bank: Found<string> | null
