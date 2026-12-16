@@ -1,10 +1,11 @@
 import { motion, useReducedMotion } from 'framer-motion'
 import type { Ref } from 'react'
-import { offersComparison, type FollowUpInput } from '@mortar/core'
+import { offersComparison, type Booking, type CaseSummary } from '@mortar/core'
 import { ChevronDown } from 'lucide-react'
 import { BALL_HOLDER_LABELS } from '@/components/case/ball'
 import { LearnedByMortar } from '@/components/case/LearnedByMortar'
 import { documentStepLabel } from '@/components/chase/chase'
+import { DOCUMENT_LABELS } from '@/components/bookings/labels'
 import type { useWaitingOnTask } from '@/components/bookings/WaitingOn'
 import { DESK_OF_PERSONA, DESK_OF_ROLE } from '@/components/people/RoleLabel'
 import { RoleBadge } from '@/components/people/StaffIdentity'
@@ -14,25 +15,28 @@ import { usePersona } from '@/lib/persona'
 import { cn } from '@/lib/utils'
 import { PersonInitials, StaffAvatar } from './AssignedTeam'
 import { CompareNearbyDialog } from './CompareNearbyDialog'
-import { CopyMessageDialog } from './CopyMessageDialog'
 
 export type CaseHolder = { title: string; detail: string; name?: string }
 
 export function NextStepCard({
   booking,
   summary,
-  applications,
   task,
   holder,
-  onRecord,
   onGuidance,
+  comparing,
+  onComparingChange,
   readings = 0,
   ref
-}: FollowUpInput & {
+}: {
+  booking: Booking
+  summary: CaseSummary
   task: ReturnType<typeof useWaitingOnTask>
   holder?: CaseHolder
-  onRecord?: () => void
   onGuidance: () => void
+  /** Compare Nearby Projects, which the hero opens too when it is the step. */
+  comparing?: boolean
+  onComparingChange?: (open: boolean) => void
   /** Readings that wait for this person's check. */
   readings?: number
   /** Takes focus after a reading is confirmed, so the new step is the next thing seen. */
@@ -47,10 +51,16 @@ export function NextStepCard({
   // The viewer's own move: the lavender, single-column card the Case frames draw for the person who owns the step.
   const mine = !next.waitingOnNobody && persona !== 'manager' && DESK_OF_PERSONA[persona] === desk
   const step = documentStepLabel(next.defaultStep.label, next.defaultStep.document)
+  const waiting = ball.holder ? `Waiting For ${ball.waitingFor}.` : `${ball.waitingFor}.`
+  const reasons = ball.stalled ? summary.stallReasons : []
+  // Nothing that could block the case is folded away, so what the card does not already say gets its own line.
+  const open = (said: string[]) => (ball.holder ? openItems(summary, said.join(' ')) : [])
   const actions = (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        {offersComparison(summary) && <CompareNearbyDialog booking={booking} />}
+        {offersComparison(summary) && (
+          <CompareNearbyDialog booking={booking} open={comparing} onOpenChange={onComparingChange} />
+        )}
         {!next.waitingOnNobody && (
           <Button
             type="button"
@@ -77,25 +87,13 @@ export function NextStepCard({
           <Button type="button" variant="ghost" size="sm" onClick={onGuidance} aria-haspopup="dialog">
             What To Do <ChevronDown aria-hidden="true" className="size-4" />
           </Button>
-          {onRecord && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              data-tour="case-record-update"
-              onClick={onRecord}
-              aria-haspopup="dialog"
-            >
-              Record An Update
-            </Button>
-          )}
-          <CopyMessageDialog booking={booking} summary={summary} applications={applications} />
         </div>
       </div>
     </>
   )
 
   if (mine) {
+    const pills = [...reasons, ...open([waiting, ...reasons])]
     return (
       <motion.section
         ref={ref}
@@ -110,17 +108,14 @@ export function NextStepCard({
         <h2 className="text-[17px] font-medium leading-6 tracking-[-0.01em]">Next Step</h2>
         <div className="space-y-2">
           <p className="text-[12px] leading-4 text-v2-text-muted">Waiting On</p>
-          <p className="text-[15px] leading-[22px]">
-            {ball.holder ? `Waiting For ${ball.waitingFor}.` : `${ball.waitingFor}.`}
-          </p>
-          {(ball.stalled || readings > 0) && (
+          <p className="text-[15px] leading-[22px]">{waiting}</p>
+          {(pills.length > 0 || readings > 0) && (
             <ul className="flex flex-wrap gap-2">
-              {ball.stalled &&
-                summary.stallReasons.map((reason) => (
-                  <li key={reason}>
-                    <StatusPill tone="warning">{reason}</StatusPill>
-                  </li>
-                ))}
+              {pills.map((pill) => (
+                <li key={pill}>
+                  <StatusPill tone="warning">{pill}</StatusPill>
+                </li>
+              ))}
               {readings > 0 && (
                 <li>
                   <StatusPill tone="info">
@@ -153,6 +148,7 @@ export function NextStepCard({
     )
   }
 
+  const lines = ball.stalled ? reasons : [waiting]
   return (
     <motion.section
       ref={ref}
@@ -177,11 +173,8 @@ export function NextStepCard({
             </div>
           ) : null}
           <div className="space-y-1 text-[13px] leading-[18px] text-v2-text-secondary">
-            {(ball.stalled
-              ? summary.stallReasons
-              : [ball.holder ? `Waiting For ${ball.waitingFor}.` : `${ball.waitingFor}.`]
-            ).map((reason) => (
-              <p key={reason}>{reason}</p>
+            {[...lines, ...open([holder?.title ?? '', holder?.detail ?? '', ...lines])].map((line) => (
+              <p key={line}>{line}</p>
             ))}
           </div>
         </div>
@@ -207,4 +200,18 @@ export function NextStepCard({
       {actions}
     </motion.section>
   )
+}
+
+/** The papers still missing and the banks still deciding that the card has not said yet. */
+function openItems(summary: CaseSummary, said: string) {
+  return [
+    ...summary.outstandingDocuments
+      .map((document) => DOCUMENT_LABELS[document])
+      .filter((paper) => !said.includes(paper))
+      .map((paper) => `${paper} Not Received`),
+    ...summary.applications
+      .filter((entry) => entry.status === 'submitted' || entry.status === 'documents_pending')
+      .filter((entry) => !said.includes(entry.bank))
+      .map((entry) => `${entry.bank} Still Deciding`)
+  ]
 }

@@ -27,6 +27,7 @@ const FIELD =
 export function PassToDialog({
   open,
   onOpenChange,
+  returnFocusTo,
   booking,
   referenceDate,
   reportedBy,
@@ -34,6 +35,8 @@ export function PassToDialog({
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** Takes focus when the dialog closes, since the menu item that opened it is gone. */
+  returnFocusTo?: () => HTMLElement | null
   booking: Booking
   referenceDate: string
   reportedBy: string
@@ -82,7 +85,14 @@ export function PassToDialog({
         if (!busy) onOpenChange(next)
       }}
     >
-      <DialogContent>
+      <DialogContent
+        onCloseAutoFocus={(event) => {
+          const target = returnFocusTo?.()
+          if (!target) return
+          event.preventDefault()
+          target.focus()
+        }}
+      >
         <DialogHeader>
           <DialogTitle>Pass To · {booking.id}</DialogTitle>
           <DialogDescription>Pick the desk that works this booking next, and say why.</DialogDescription>

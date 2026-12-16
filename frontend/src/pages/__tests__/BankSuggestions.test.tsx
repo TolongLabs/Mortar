@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { pickFromCaseMenu } from './openCaseMenu'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import type { CaseEvent, Snapshot } from '@mortar/core'
 import { PersonaProvider } from '@/lib/persona'
@@ -74,7 +75,7 @@ async function openSubmittedToABank() {
       </PersonaProvider>
     </MemoryRouter>
   )
-  fireEvent.click(await screen.findByRole('button', { name: 'Record An Update' }))
+  await pickFromCaseMenu('Add Update', 'Record An Update')
   fireEvent.click(screen.getByRole('combobox', { name: 'What Happened' }))
   fireEvent.click(await screen.findByRole('option', { name: 'Submitted To A Bank' }))
 }

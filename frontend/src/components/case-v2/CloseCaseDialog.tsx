@@ -46,6 +46,7 @@ const FIELD =
 export function CloseCaseDialog({
   open,
   onOpenChange,
+  returnFocusTo,
   booking,
   summary,
   referenceDate,
@@ -54,6 +55,8 @@ export function CloseCaseDialog({
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** Takes focus when the dialog closes, since the menu item that opened it is gone. */
+  returnFocusTo?: () => HTMLElement | null
   booking: Booking
   summary: CaseSummary
   referenceDate: string
@@ -118,7 +121,14 @@ export function CloseCaseDialog({
         onOpenChange(next)
       }}
     >
-      <DialogContent>
+      <DialogContent
+        onCloseAutoFocus={(event) => {
+          const target = returnFocusTo?.()
+          if (!target) return
+          event.preventDefault()
+          target.focus()
+        }}
+      >
         <DialogHeader>
           <DialogTitle>Close Case · {booking.id}</DialogTitle>
           <DialogDescription>Say why the client stopped. This is saved on the case.</DialogDescription>
