@@ -25,7 +25,13 @@ export async function readWaitingPapers(
       if (doc.waitingFor === WAITS_FOR_SPA && !signed) continue
       const profile = DEMO_PROFILES.find((p) => p.id === doc.uploadedById)
       const bytes = profile && (await db.getDocumentBytes(doc.id))
-      if (profile && bytes) await pipeline({ doc, bytes, mime: doc.mime, profile, now: now(), kept: true })
+      if (!profile || !bytes) continue
+      try {
+        await pipeline({ doc, bytes, mime: doc.mime, profile, now: now(), kept: true })
+      } catch (e) {
+        // One paper that fails, or passes its limit while being read, does not hold back the rest.
+        console.error('waiting papers', e)
+      }
     }
   } catch (e) {
     console.error('waiting papers', e)

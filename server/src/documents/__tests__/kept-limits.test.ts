@@ -134,6 +134,21 @@ describe.skipIf(!TEST_DATABASE_URL)('kept papers have an end date (#584)', () =>
     expect(read).toEqual(['first.docx'])
   })
 
+  test('a paper that expires while it is being read does not stop the next one', async () => {
+    await seedBooking(env, { n: 11 })
+    await drop(textFor('letter_of_offer', 11), 'first.docx')
+    env.clock.now = after(HOUR)
+    const second = await drop([...textFor('letter_of_offer', 11), 'Second copy'], 'second.docx')
+    env.clock.now = after(90 * DAY - 1000)
+    // The first passes its limit between being read and being recorded; the second has an hour left.
+    env.hooks.beforeAttach = async () => {
+      env.clock.now = after(90 * DAY + 1000)
+    }
+    const body = { bookingId: idOf(11), bank: 'Apex Bank', banker: 'Kelvin Teo', reportedBy: 'Robert Khoo' }
+    expect((await post('/api/applications', body)).status).toBe(200)
+    expect((await env.db.getDocument(second.document.id))!.bookingId).toBe(idOf(11))
+  })
+
   test('a paper past its limit cannot be opened, even when the clean-up fails', async () => {
     await seedBooking(env, { n: 9 })
     const { document } = await drop(textFor('letter_of_offer', 9), 'offer.docx')
@@ -163,12 +178,11 @@ describe.skipIf(!TEST_DATABASE_URL)('kept papers have an end date (#584)', () =>
       })
     let linking!: ReturnType<typeof link>
     await env.sql.begin(async (tx) => {
-      await tx`select id from bookings where id = ${idOf(10)} for update`
+      const [me] = await tx`select pg_backend_pid() as pid from bookings where id = ${idOf(10)} for update`
       linking = link()
       // The limit passes only once the link is seen waiting for this lock.
       const waiting = async () =>
-        (await env.sql`select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`)
-          .length > 0
+        (await env.sql`select 1 from pg_stat_activity where ${me.pid}::int = any(pg_blocking_pids(pid))`).length > 0
       const giveUp = Date.now() + 10_000
       while (!(await waiting())) {
         if (Date.now() > giveUp) throw new Error('the link never waited for the booking')
