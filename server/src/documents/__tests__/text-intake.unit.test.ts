@@ -276,12 +276,7 @@ describe('POST /api/documents/text (non-DB unit)', () => {
   })
 
   test('runs the same pipeline on clear text, stores text/plain, and returns UploadResult', async () => {
-    const whatsapp = [
-      'SALE AND PURCHASE AGREEMENT',
-      'Signed by the Purchaser and the Vendor',
-      'Name: Testbuyer One Syn',
-      'NRIC No.: 000000-00-4701'
-    ].join('\n')
+    const whatsapp = ['PAYSLIP', 'Name: Testbuyer One Syn', 'NRIC No.: 000000-00-4701'].join('\n')
 
     const res = await h.postText(PROFILES.nurul, whatsapp)
     expect(res.status).toBe(201)

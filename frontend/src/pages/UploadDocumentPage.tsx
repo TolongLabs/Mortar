@@ -292,7 +292,7 @@ export function UploadDocumentPage() {
               ))}
             </dl>
             <p className="mt-4 v2-body text-v2-text">
-              Clear matches update the booking. Anything Mortar is unsure of waits for your check.
+              Clear matches update the booking. Loan approvals, signed SPAs and unclear papers wait for your check.
             </p>
           </WidgetCard>
         </div>

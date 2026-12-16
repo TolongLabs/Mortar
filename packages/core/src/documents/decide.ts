@@ -19,6 +19,9 @@ const isOpen = (v: VisibleBooking, track: Track) => !isClosed(v.summary) && (tra
 
 const noMatch = (...reasons: string[]): Decision => ({ kind: 'no_match', reasons })
 
+/** What a paper that needs a signed SPA waits for; saved with the document and shown to staff. */
+export const WAITS_FOR_SPA = 'the signed SPA'
+
 /** Wording that asks for a paper, English and Malay: the message names it because it has not come. */
 const ASKS_FOR =
   /\b(?:(?:still |also )?(?:need|needs|require|requires|waiting for|missing)|please (?:send|provide|submit|share)|(?:have |has )?not (?:yet )?received|perlukan|memerlukan|masih perlu|tolong hantar|sila hantar|belum (?:terima|dapat))\b/i
@@ -107,7 +110,7 @@ export function decide(
   if (refused) return noMatch(refused)
   if (signedSpaProblem(draft.kind, v.booking.id, v.events)) {
     if (ctx.ai) return noMatch('This booking has no signed SPA on record yet, so this update cannot be recorded.')
-    return { kind: 'waiting', bookingId: v.booking.id, waitingFor: 'the signed SPA' }
+    return { kind: 'waiting', bookingId: v.booking.id, waitingFor: WAITS_FOR_SPA }
   }
 
   const duplicate = v.events.some(
@@ -126,6 +129,7 @@ export function decide(
     reasons.push('IC number read from an unclear scan')
   if (ctx.pasted != null) reasons.push('Pasted messages always need a person to confirm.')
   if (draft.kind === 'loan_approved') reasons.push('A person confirms every loan approval.')
+  if (draft.kind === 'spa_signed') reasons.push('A person confirms every SPA signing.')
   if (ctx.kept) reasons.push('This paper was kept from earlier, so a person must check it.')
   if (ctx.ai) reasons.push('Mortar needed AI help to read this file, so a person must check it.')
   if (!isOpen(v, draft.track))
