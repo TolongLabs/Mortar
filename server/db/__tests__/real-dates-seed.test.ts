@@ -63,6 +63,13 @@ describe.skipIf(!TEST_DATABASE_URL)('real dates: seeding the demo data at a day 
     await sql.end()
   })
 
+  test('the seed day and its time of day come from one instant, a second before midnight', async () => {
+    await deleteDemoData(sql)
+    const meta = await addDemoData(sql, undefined, new Date('2026-12-14T23:59:59+08:00'))
+    expect(meta.referenceDate).toBe('2026-12-14')
+    expect(meta.resetAt).toBe('2026-12-14T23:59:59+08:00')
+  })
+
   test('with no date it seeds at today in Malaysia', async () => {
     await deleteDemoData(sql)
     const before = todayInMalaysia()

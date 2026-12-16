@@ -35,7 +35,7 @@ describe('live server code does not use the fixed demo day', () => {
   test('the server entry gives the database and the app one shared clock', () => {
     const index = readFileSync(join(SERVER, 'src', 'index.ts'), 'utf8')
     // Booleans, so a failure does not print the whole file.
-    expect(/createDatabase\(sql,\s*\w+/.test(index)).toBe(true)
-    expect(/createApp\(\{[\s\S]*?\bnow\b/.test(index)).toBe(true)
+    expect(/createDatabase\(sql, clock\)/.test(index)).toBe(true)
+    expect(/createApp\(\{\s*now: clock,/.test(index)).toBe(true)
   })
 })

@@ -22,7 +22,7 @@ import {
   uniqueUnits
 } from '@mortar/core'
 import type { CaseEvent, Extraction, IsoDate, JevCacheEntry, Message, SimulationMeta, StoryFixture } from '@mortar/core'
-import { QUESTION_VERSION, jevInputHash, nextActionJob, signalsJob } from '@mortar/jev'
+import { QUESTION_VERSION, extractJob, jevInputHash, nextActionJob, signalsJob } from '@mortar/jev'
 import { newId } from '../src/util'
 import { createDatabase } from './index'
 import { rowToMessage } from './mappers'
@@ -69,12 +69,14 @@ const storyBookings = (stories: StoryFixture[]) =>
  * The demo was moved by a pure shift, so each saved answer still describes the same case; its hash is
  * recomputed on the moved data (the way the snapshot does) and its text is kept. No AI call is made.
  */
-async function rematchSavedAnswers(tx: SQL, entries: JevCacheEntry[], referenceDate: IsoDate): Promise<void> {
-  const data = await createDatabase(tx).caseData(tx)
+async function rematchSavedAnswers(sql: SQL, tx: SQL, entries: JevCacheEntry[], referenceDate: IsoDate): Promise<void> {
+  const data = await createDatabase(sql).caseData(tx)
   const summaries = new Map(summarizeCases(data, referenceDate).map((s) => [s.bookingId, s]))
+  const byId = new Map<string, Message>()
   const byBooking = new Map<string, Message[]>()
   for (const row of await tx`select * from messages order by sent_at, id`) {
     const m = rowToMessage(row)
+    byId.set(m.id, m)
     byBooking.set(m.bookingId, [...(byBooking.get(m.bookingId) ?? []), m])
   }
   for (const e of entries) {
@@ -90,17 +92,25 @@ async function rematchSavedAnswers(tx: SQL, entries: JevCacheEntry[], referenceD
       if (!summaries.has(e.subjectId)) continue
       state = signalsJob({ bookingId: e.subjectId, messages }).state
       version = QUESTION_VERSION.signals
+    } else if (e.kind === 'extract') {
+      const message = byId.get(e.subjectId)
+      const summary = message && summaries.get(message.bookingId)
+      if (!summary) continue
+      state = extractJob({ message, summary }).state
+      version = QUESTION_VERSION.extract
     } else continue
     await tx`update jev_answers set input_hash = ${jevInputHash(e.kind, state as never, version)}
       where kind = ${e.kind} and subject_id = ${e.subjectId} and demo_seed`
   }
 }
 
-export async function addDemoData(sql: SQL, referenceDate: IsoDate = todayInMalaysia()): Promise<SimulationMeta> {
+/** `at` is the one instant the seed day and its time of day both come from; `seedDay` overrides the day. */
+export async function addDemoData(sql: SQL, seedDay?: IsoDate, at: Date = new Date()): Promise<SimulationMeta> {
+  const referenceDate = seedDay ?? todayInMalaysia(at)
   // The demo as written for 18 September, every date moved up to the seed day: a pure shift.
   const dataset = demoDatasetAt(referenceDate)
   const stories = shiftStoryDates(STORIES, referenceDate)
-  const resetAt = simNow(referenceDate)
+  const resetAt = simNow(referenceDate, at)
 
   const bookings = [...dataset.bookings, ...storyBookings(stories)]
   const applications = [...dataset.applications, ...stories.flatMap((s) => s.applications)]
@@ -260,7 +270,7 @@ export async function addDemoData(sql: SQL, referenceDate: IsoDate = todayInMala
       ('resetAt', to_jsonb(${resetAt}::text)),
       ('resetAtWall', to_jsonb(${new Date().toISOString()}::text))
       on conflict (key) do update set value = excluded.value`
-    if (demoShiftDays(referenceDate) !== 0) await rematchSavedAnswers(tx, cacheEntries, referenceDate)
+    if (demoShiftDays(referenceDate) !== 0) await rematchSavedAnswers(sql, tx, cacheEntries, referenceDate)
   })
 
   return { seed: DEFAULT_SEED, referenceDate, resetAt }

@@ -175,7 +175,7 @@ const app = createApp({
   emailIntakeKey: process.env.EMAIL_INTAKE_KEY,
   db,
   jev,
-  addDemoData: () => addDemoData(sql, todayInMalaysia(clock())),
+  addDemoData: () => addDemoData(sql, undefined, clock()),
   deleteDemoData: () => deleteDemoData(sql),
   jevAvailable,
   jevLastError: () => jevLastError,

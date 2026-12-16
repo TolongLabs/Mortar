@@ -7,9 +7,11 @@
  */
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
 import { SQL } from 'bun'
-import { STORIES, reviewBeforeMoreBanks, type NextActionSuggestion } from '@mortar/core'
+import { STORIES, reviewBeforeMoreBanks, summarizeCases, type Message, type NextActionSuggestion } from '@mortar/core'
+import { QUESTION_VERSION, extractJob, jevInputHash } from '@mortar/jev'
 import { join } from 'node:path'
 import { createDatabase } from '../index'
+import { rowToMessage } from '../mappers'
 import { addDemoData, applySchema, deleteDemoData } from '../reset'
 
 setDefaultTimeout(120_000)
@@ -119,6 +121,44 @@ describe.skipIf(!TEST_DATABASE_URL)('real dates: saved story Jev answers still m
     const same = await stored()
     for (const e of [...story('signals'), ...story('next_action')]) {
       expect(same.get(`${e.kind}|${e.subjectId}`), `${e.kind} ${e.subjectId}`).toBe(e.inputHash)
+    }
+  })
+
+  test('every saved reading of a message is matched to the moved message', async () => {
+    const extracts = saved.filter((e) => e.kind === 'extract')
+    const computed = async (day: string) => {
+      await deleteDemoData(sql)
+      await addDemoData(sql, day)
+      const data = await createDatabase(sql, () => clock.now).caseData()
+      const summaries = new Map(summarizeCases(data, day).map((s) => [s.bookingId, s]))
+      const rows = await sql`select * from messages`
+      return new Map(
+        rows
+          .map(rowToMessage)
+          .map((message: Message) => [
+            message.id,
+            jevInputHash(
+              'extract',
+              extractJob({ message, summary: summaries.get(message.bookingId)! }).state,
+              QUESTION_VERSION.extract
+            )
+          ])
+      )
+    }
+    const stored = async () =>
+      new Map(
+        (await sql`select subject_id, input_hash from jev_answers where demo_seed and kind = 'extract'`).map(
+          (r: { subject_id: string; input_hash: string }) => [r.subject_id, r.input_hash]
+        )
+      )
+    const written = await computed('2026-09-18')
+    expect(extracts.length).toBeGreaterThan(20)
+    for (const e of extracts) expect(written.get(e.subjectId), e.subjectId).toBe(e.inputHash)
+    const moved = await computed('2026-12-16')
+    const now = await stored()
+    for (const e of extracts) {
+      expect(now.get(e.subjectId), e.subjectId).toBe(moved.get(e.subjectId))
+      expect(now.get(e.subjectId), e.subjectId).not.toBe(e.inputHash)
     }
   })
 
