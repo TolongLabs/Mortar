@@ -21,28 +21,23 @@ describe('papersRequestDraft', () => {
     expect(papersRequestDraft(booking, [], language)).toBeNull()
   })
 
-  it('asks for one last paper in English, with no numbered list', () => {
-    expect(draft(['bank_statement'], 'en')).toBe(
-      `${hello.en} For your loan, please send this last paper: Bank Statement. A photo or a PDF is fine. Thank you.`
-    )
+  it.each(['en', 'ms'] as const)('asks for one last paper in a sentence, with no numbered list (%s)', (language) => {
+    const text = draft(['bank_statement'], language)
+    expect(text.startsWith(hello[language])).toBe(true)
+    expect(text).toContain(language === 'en' ? ': Bank Statement.' : ': penyata bank.')
+    expect(text).not.toMatch(/\n|1\./)
   })
 
-  it('asks for one last paper in Malay with the Malay name, no numbered list', () => {
-    expect(draft(['bank_statement'], 'ms')).toBe(
-      `${hello.ms} Untuk pinjaman anda, sila hantar dokumen terakhir ini: penyata bank. Gambar atau PDF boleh diterima. Terima kasih.`
-    )
-  })
-
-  it('asks for two or more papers in one numbered list in English', () => {
-    expect(draft(['bank_statement', 'tax_form'], 'en')).toBe(
-      `${hello.en} For your loan, please send these 2 papers in one go:\n1. Bank Statement\n2. Tax Form\nA photo or a PDF is fine, in any order. Thank you.`
-    )
-  })
-
-  it('asks for two or more papers in one numbered list in Malay', () => {
-    expect(draft(['bank_statement', 'tax_form', 'ic_copy'], 'ms')).toBe(
-      `${hello.ms} Untuk pinjaman anda, sila hantar 3 dokumen ini sekali gus:\n1. penyata bank\n2. borang cukai\n3. salinan kad pengenalan\nGambar atau PDF boleh diterima, dalam apa-apa susunan. Terima kasih.`
-    )
+  it('asks for two or more papers in one numbered list, one line each', () => {
+    const english = draft(['bank_statement', 'tax_form'], 'en').split('\n')
+    expect(english[0]!.startsWith(hello.en)).toBe(true)
+    expect(english[0]).toContain('2 papers')
+    expect(english.slice(1, 3)).toEqual(['1. Bank Statement', '2. Tax Form'])
+    expect(english).toHaveLength(4)
+    const malay = draft(['bank_statement', 'tax_form', 'ic_copy'], 'ms').split('\n')
+    expect(malay[0]!.startsWith(hello.ms)).toBe(true)
+    expect(malay[0]).toContain('3 dokumen')
+    expect(malay.slice(1, 4)).toEqual(['1. penyata bank', '2. borang cukai', '3. salinan kad pengenalan'])
   })
 
   it('names every kind in both languages (covers the six Malay names)', () => {

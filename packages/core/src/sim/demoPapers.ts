@@ -1,11 +1,9 @@
 import { isClosed } from '../caseRules'
-import type { Booking, CaseEvent, DocumentKind, IsoDate, LoanApplication } from '../types'
+import type { Booking, CaseEvent, IsoDate, LoanApplication } from '../types'
+import { USUAL_PAPERS } from '../usualPapers'
 import { DEFAULT_ASSUMPTIONS } from './assumptions'
 import { summarizeCases } from './cases'
 import { addDays, dateOf, stamp } from './dates'
-
-/** The six papers, in the order of `DocumentKind`. */
-const KINDS: DocumentKind[] = ['payslip', 'epf_statement', 'bank_statement', 'ic_copy', 'employment_letter', 'tax_form']
 
 /** The first stalled bookings the Jev cache holds a next-action answer for (see `precomputeSteps`). */
 const CACHED_STALLED = 25
@@ -42,7 +40,7 @@ export function demoPaperEvents(
     if (!submitted) continue
     // A paper a bank already asked for, or that already came in, keeps the state the simulation gave it.
     const touched = new Set(events.filter((e) => e.document).map((e) => e.document))
-    const free = KINDS.filter((kind) => !touched.has(kind))
+    const free = USUAL_PAPERS.filter((kind) => !touched.has(kind))
     const seed = seedOf(id)
     const pattern = seed % 5
     const missing = pattern === 0 ? 0 : pattern === 3 ? 2 : 1
@@ -64,12 +62,13 @@ export function demoPaperEvents(
         note: null
       })
     )
-    const askDay = addDays(submitted, 1)
-    // A bank still deciding asks again for a paper the buyer already gave.
+    // A bank still deciding asks again for a paper the buyer already gave, the day after it got the loan.
     const deciding = data.applications.find(
       (a) => a.bookingId === id && summary.applications.some((x) => x.id === a.id && x.status === 'submitted')
     )
-    if (pattern % 2 === 0 && pattern > 0 && given[0] && deciding && askDay <= referenceDate) {
+    const sentToIt = events.find((e) => e.kind === 'loan_submitted' && e.applicationId === deciding?.id)
+    const askDay = sentToIt ? addDays(dateOf(sentToIt.occurredAt), 1) : ''
+    if (pattern % 2 === 0 && pattern > 0 && given[0] && deciding && askDay && askDay <= referenceDate) {
       out.push({
         ...base,
         id: `EV-P${id.slice(3)}-ask`,

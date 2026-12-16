@@ -75,23 +75,12 @@ export const readingEvent = () =>
     note: 'Read from approval-letter.pdf.'
   })
 
-export function scenarioSnapshot(
-  events: CaseEvent[],
-  applications: LoanApplication[] = [APEX, BUMI],
-  maskedPhone?: string
-): Snapshot {
+export function scenarioSnapshot(events: CaseEvent[], applications: LoanApplication[] = [APEX, BUMI]): Snapshot {
   const base = buildSnapshot()
   return {
     ...base,
     bookings: base.bookings.map((b) =>
-      b.id === BOOKING_ID
-        ? {
-            ...b,
-            financing: 'bank_loan' as const,
-            loanOwner: 'Tan Mei Ling',
-            buyer: { ...b.buyer, phone: maskedPhone ?? b.buyer.phone }
-          }
-        : b
+      b.id === BOOKING_ID ? { ...b, financing: 'bank_loan' as const, loanOwner: 'Tan Mei Ling' } : b
     ),
     applications: [...base.applications.filter((a) => a.bookingId !== BOOKING_ID), ...applications],
     events: [...base.events.filter((e) => e.bookingId !== BOOKING_ID), ...events],

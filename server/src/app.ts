@@ -1371,9 +1371,9 @@ export function createApp(options: AppOptions): App {
         if ((kind !== 'papers' && kind !== 'followup') || (lang !== 'en' && lang !== 'ms')) {
           return error(400, 'kind must be papers or followup and lang must be en or ms')
         }
+        // One read, so the summary and the papers on file describe the same moment. The booking exists, so it has one.
         const data = await db.caseData()
-        // The booking exists, so it has a summary.
-        const summary = (await summaryFor(booking.id))!
+        const summary = summarizeCases(data, today()).find((s) => s.bookingId === booking.id)!
         const draft =
           kind === 'papers'
             ? papersRequestDraft(
@@ -1981,7 +1981,6 @@ export function createApp(options: AppOptions): App {
   }
 }
 
-const WHATSAPP_PATH = /^\/api\/bookings\/[^/]+\/whatsapp$/
 const WHATSAPP_PAGES: Record<number, string> = {
   401: 'Your sign-in has ended. Sign in again, then reopen the booking.',
   409: 'Your profile changed in another tab. Close this tab and reopen the booking.'
@@ -1993,7 +1992,7 @@ const WHATSAPP_PAGES: Record<number, string> = {
  */
 function whatsAppPage(req: Request, res: Response | null): Response | null {
   if (!res || res.status < 400 || res.status >= 500) return res
-  if (req.method !== 'GET' || !WHATSAPP_PATH.test(new URL(req.url).pathname)) return res
+  if (req.method !== 'GET' || !match(new URL(req.url).pathname, '/api/bookings/:id/whatsapp')) return res
   if (!(req.headers.get('accept') ?? '').includes('text/html')) return res
   const message =
     WHATSAPP_PAGES[res.status] ?? 'This WhatsApp link cannot open. Close this tab and use Copy Message on the booking.'

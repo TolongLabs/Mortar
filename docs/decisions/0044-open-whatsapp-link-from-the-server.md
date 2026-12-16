@@ -14,14 +14,14 @@ Staff copy the one message for everything missing and paste it into WhatsApp. A 
 
 ## Decision
 
-The dialog links to `GET /api/bookings/:id/whatsapp`, and the server, behind the session and booking access, builds the message from the booking and redirects to `wa.me` with no referrer and no caching. The browser never holds the phone or the text, only `kind` and `lang`. Mortar records nothing as sent.
+The dialog links to `GET /api/bookings/:id/whatsapp`, and the server, behind the session and booking access, builds the message from the booking and redirects to `wa.me` with no referrer and no caching. Mortar's own page never holds the phone, and its link carries only `kind` and `lang`. The redirect hands the number and the text to WhatsApp, in the tab the person opened. Mortar records nothing as sent.
 
 ## Consequences
 
 - The snapshot keeps masking the phone, and no log or error carries the number or the message.
 - Only the buyer can be reached; a banker or solicitor has no link.
 - The link sends the unedited message, so an edited message must be copied by hand.
-- The client counts digits in the masked phone to hide a link that cannot work; the server decides in the end.
+- Only the server knows whether the number can be used. When it cannot, the new tab shows a short page in plain words.
 - A number WhatsApp does not know opens a chat WhatsApp itself reports.
 
 ## Alternatives

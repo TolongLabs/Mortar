@@ -368,13 +368,23 @@ describe.skipIf(!TEST_DATABASE_URL)('GET /api/bookings/:id/whatsapp', () => {
       expect(res.headers.get('content-type') ?? '').toMatch(/text\/html/)
       expect(res.headers.get('location')).toBeNull()
       const body = await res.text()
-      expect(body.replace(/<[^>]*>/g, ' ').trim().length).toBeGreaterThan(20)
+      const shown = body.replace(/<[^>]*>/g, ' ').trim()
+      expect(shown.length).toBeGreaterThan(20)
+      // What the person reads is a sentence: no JSON, no error field, wherever it sits in the page.
+      expect(shown).not.toMatch(/[{}\[\]"]|\berror\b/i)
       // No phone digits (of the seeded or any number), no message text, no raw error shape.
       expect(body).not.toMatch(/\d{6,}/)
       expect(body).not.toMatch(/4701|60 00-000|Testbuyer|Bank Statement|penyata|wa\.me/)
       expect(body).not.toMatch(/^\s*[{\[]/)
       expect(body).not.toMatch(/\bat .*\.ts:\d+/)
     }
+
+    test('a link with a trailing slash still answers an HTML page', async () => {
+      await papersBooking(1)
+      const path = `/api/bookings/${idOf(1)}/whatsapp/?kind=papers&lang=en`
+      expect((await get(P.nurul, path)).status, 'the route answers this path').toBe(302)
+      await expectPlainPage(await get(null, path, { headers: html }), 401)
+    })
 
     test('a short phone answers an HTML page in plain words', async () => {
       await papersBooking(1)

@@ -60,12 +60,12 @@ configure({ asyncUtilTimeout: 10_000 })
 async function open(
   profile: ProfileKey,
   events: CaseEvent[],
-  { signals = signalsWith(0), phone }: { signals?: BuyerSignals; phone?: string } = {}
+  { signals = signalsWith(0) }: { signals?: BuyerSignals } = {}
 ) {
   window.localStorage.clear()
   window.localStorage.setItem('mortar.profile', PROFILES[profile])
   vi.mocked(fetchSignals).mockClear()
-  state.snapshot = scenarioSnapshot(events, undefined, phone) satisfies Snapshot
+  state.snapshot = scenarioSnapshot(events) satisfies Snapshot
   state.signals = signals
   const view = render(
     <MemoryRouter initialEntries={[`/bookings/${BOOKING_ID}`]}>
@@ -179,7 +179,6 @@ describe('Open WhatsApp', () => {
     await pickFromCaseMenu('More', 'Copy Message')
     expect(await screen.findByText(/To the banker/)).toBeTruthy()
     expect(link()).toBeNull()
-    expect(screen.queryByText('Check The Phone Number')).toBeNull()
   })
 
   it('gives way to a note once the text is edited, in that language only', async () => {
@@ -190,19 +189,6 @@ describe('Open WhatsApp', () => {
     expect(screen.getByText('Copy Your Edited Message')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Bahasa Malaysia' }))
     expect(link()).toBeTruthy()
-  })
-
-  it.each([
-    ['nothing', '', false],
-    ['eight digits', '+•• ••-•• 12', false],
-    ['nine digits', '+•• ••-••1 23', true],
-    ['fifteen digits', '+•• ••-••• ••••••• 4', true],
-    ['sixteen digits', '+•• ••-••• •••••••• 4', false]
-  ])('needs a phone number it can use: %s', async (_name, phone, shows) => {
-    await open('sales', mixedEvents(), { phone })
-    ask()
-    expect(link() !== null).toBe(shows)
-    expect(screen.queryByText('Check The Phone Number') !== null).toBe(!shows)
   })
 
   it('records nothing when it is opened', async () => {

@@ -4,7 +4,14 @@ import type { Booking, CaseEvent, CaseSummary, DocumentKind } from './types'
 export type UsualPaper = { document: DocumentKind; state: 'needed' | 'to_send' | 'on_file'; banks: string[] }
 
 /** The order of the `DocumentKind` union in `types.ts`. */
-const KINDS: DocumentKind[] = ['payslip', 'epf_statement', 'bank_statement', 'ic_copy', 'employment_letter', 'tax_form']
+export const USUAL_PAPERS: DocumentKind[] = [
+  'payslip',
+  'epf_statement',
+  'bank_statement',
+  'ic_copy',
+  'employment_letter',
+  'tax_form'
+]
 const STATE_RANK = { needed: 0, to_send: 1, on_file: 2 } as const
 
 /** The six usual papers and where each stands, needed first; `[]` when no paper can still matter. */
@@ -16,7 +23,7 @@ export function usualPapers(booking: Booking, summary: CaseSummary, events: Case
   const receivedKinds = new Set(
     events.filter((e) => e.kind === 'documents_received' && e.status === 'confirmed').map((e) => e.document)
   )
-  const rows = KINDS.flatMap((document): UsualPaper[] => {
+  const rows = USUAL_PAPERS.flatMap((document): UsualPaper[] => {
     if (summary.outstandingDocuments.includes(document)) return [{ document, state: 'needed', banks: [] }]
     const banks = (summary.papersToSend ?? []).filter((p) => p.document === document).map((p) => p.bank)
     if (banks.length > 0) return [{ document, state: 'to_send', banks }]

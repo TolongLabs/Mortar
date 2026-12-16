@@ -69,11 +69,8 @@ function CopyMessageForm({ booking, summary, applications, papers }: FollowUpInp
   const drafts = { en: english.text, ms: malay.text }
   const text = edits[language] ?? drafts[language]
 
-  // Each digit but the last four is a dot in the masked phone. The server accepts 9 to 15 digits.
-  const digits = booking.buyer.phone.match(/[\d•]/g)?.length ?? 0
   // The server writes the WhatsApp message itself, so an edited one can only be copied.
-  const blocked =
-    digits < 9 || digits > 15 ? 'Check The Phone Number' : text !== drafts[language] ? 'Copy Your Edited Message' : null
+  const edited = text !== drafts[language]
 
   async function copy() {
     try {
@@ -105,15 +102,15 @@ function CopyMessageForm({ booking, summary, applications, papers }: FollowUpInp
         className="v2-body w-full rounded-v2-sm border border-v2-strong bg-v2-surface px-3 py-2 text-v2-text outline-none focus-visible:border-v2-focus focus-visible:shadow-[inset_0_0_0_1px_var(--v2-focus)] motion-safe:transition-colors motion-safe:duration-[var(--motion-fast)]"
       />
       <DialogFooter className="gap-2 sm:items-center sm:space-x-0">
-        {recipient.to === 'buyer' && blocked && (
-          <span className="text-sm text-v2-text-secondary sm:mr-auto">{blocked}</span>
+        {recipient.to === 'buyer' && edited && (
+          <span className="text-sm text-v2-text-secondary sm:mr-auto">Copy Your Edited Message</span>
         )}
         <DialogClose asChild>
           <Button type="button" variant="secondary">
             Cancel
           </Button>
         </DialogClose>
-        {recipient.to === 'buyer' && !blocked && (
+        {recipient.to === 'buyer' && !edited && (
           <Button asChild variant="secondary">
             <a
               href={`/api/bookings/${encodeURIComponent(booking.id)}/whatsapp?kind=${papers ? 'papers' : 'followup'}&lang=${language}`}

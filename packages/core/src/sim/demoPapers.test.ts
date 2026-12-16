@@ -34,6 +34,16 @@ describe('demoPaperEvents for the canonical demo dataset', () => {
     }
   })
 
+  it('has a bank ask again only after that bank got the loan', () => {
+    const asks = extra.filter((e) => e.kind === 'documents_requested')
+    expect(asks.length).toBeGreaterThan(0)
+    for (const ask of asks) {
+      const sent = data.events.find((e) => e.kind === 'loan_submitted' && e.applicationId === ask.applicationId)
+      expect(sent, `${ask.id} names a bank the loan went to`).toBeDefined()
+      expect(ask.occurredAt > sent!.occurredAt, `${ask.id} comes after the submission`).toBe(true)
+    }
+  })
+
   it('never adds an event after the reference date, and every one is confirmed', () => {
     for (const event of extra) {
       expect(event.status, event.id).toBe('confirmed')
