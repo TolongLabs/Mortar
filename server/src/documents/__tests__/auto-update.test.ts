@@ -373,7 +373,7 @@ describe.skipIf(!TEST_DATABASE_URL)('automatic update, proposals and Undo', () =
         bookingId: idOf(1),
         applicationId: null,
         track,
-        kind: 'spa_appointment_set',
+        kind: 'spa_signed',
         occurredAt: '2026-09-18T15:00:00+08:00',
         recordedAt: '2026-09-18T15:00:00+08:00',
         reportedBy: 'Tan Mei Ling',
@@ -444,6 +444,7 @@ describe.skipIf(!TEST_DATABASE_URL)('automatic update, proposals and Undo', () =
       await undo(P.nurul, r.document.id)
       const again = await send(P.nurul, textFor('spa_appointment_letter', 1), 'Appointment 1.docx')
       expect(again.result.outcome).toBe('auto')
+      expect(again.result.eventId).not.toBe(r.result.eventId)
     })
 
     test('Undo needs a session', async () => {

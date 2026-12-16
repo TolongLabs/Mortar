@@ -20,14 +20,18 @@ const DOC_TYPES: [DocType, RegExp][] = [
 /** An agreement only counts as signed when the file says so; a letter about signing it does not. */
 // A blank "Tandatangan Pembeli:" label or a future "will be executed" is not signing.
 const SIGNED = /(?<!to be |will be |akan )\b(?:signed by|duly signed|executed|ditandatangani)\b/i
-/** Wording that denies a signing. One missing signature is enough: an SPA only the vendor signed is not signed. */
-const NOT_SIGNED =
-  /\bunsigned\b|\byet to be (?:signed|executed)\b|(?:\b(?:not|never)|n['\u2019]t)\s+(?:(?:yet|been|being|duly|fully|properly|validly)\s+)*(?:signed|executed)\b|\b(?:belum|tidak|tak)\s+(?:(?:lagi|pernah|sempat)\s+)*(?:di|men)?(?:tandatangan|andatangan)i?\b/i
-
-/** True when the text says its agreement is signed, and nowhere says a signature is missing. */
-const saysSigned = (text: string): boolean => SIGNED.test(text) && !NOT_SIGNED.test(text)
+const SIGNED_TYPES: ReadonlySet<DocType> = new Set<DocType>(['signed_spa', 'loan_agreement_signed'])
+/** Wording that denies a signing, English then Malay. One missing signature is enough: both sides must sign an SPA. */
+const NOT_SIGNED = [
+  /\bunsigned\b|\byet to (?:sign|be (?:\w+ly )?(?:signed|executed))\b/i,
+  /(?:\b(?:not|never)|n['’]t)\s+(?:(?:yet|been|being|\w+ly)\s+)*(?:signed|executed)\b/i,
+  /\b(?:signed|executed)\b[^.]*\bnot (?:yet )?by the\b/i,
+  /\b(?:pending|awaiting) (?:the )?(?:\w+(?:['’]s)? )?signature\b/i,
+  /\b(?:belum|tidak|tak)\s+(?:(?:lagi|pernah|sempat|dapat)\s+)*(?:ditandatangani?|menandatangani)\b/i,
+  /\btandatangan \w+ (?:masih )?belum\b/i
+]
 /** True when the text says a signature is missing, so no reading of it, AI included, may call it signed. */
-export const saysNotSigned = (text: string): boolean => NOT_SIGNED.test(text)
+export const saysNotSigned = (text: string): boolean => NOT_SIGNED.some((re) => re.test(text))
 
 /** Which types the text holds; a heading beats a mention in the body, and an appointment letter is never a signed SPA. */
 function typesIn(raw: string): DocType[] {
@@ -38,12 +42,20 @@ function typesIn(raw: string): DocType[] {
     .filter((l) => l.trim())
     .slice(0, 3)
     .join('\n')
+  const denied = saysNotSigned(text)
   const found = (t: string) =>
-    DOC_TYPES.filter(
-      ([type, re]) => re.test(t) && ((type !== 'signed_spa' && type !== 'loan_agreement_signed') || saysSigned(text))
-    ).map(([type]) => type)
+    DOC_TYPES.filter(([type, re]) => re.test(t) && (!SIGNED_TYPES.has(type) || (SIGNED.test(text) && !denied))).map(
+      ([type]) => type
+    )
+  // An agreement refused as unsigned names no other type: the ID label it prints is not a copy of an IC.
+  const refused = (t: string) =>
+    denied &&
+    !found(t).includes('spa_appointment_letter') &&
+    DOC_TYPES.some(([type, re]) => SIGNED_TYPES.has(type) && re.test(t))
   const titled = found(heading)
+  if (refused(heading)) return []
   if (titled.length === 1) return titled
+  if (refused(text)) return []
   // Signed types need signed wording anywhere in the file, so an appointment letter is never a signed SPA;
   // with both cues, two types are reported (low confidence).
   return found(text)

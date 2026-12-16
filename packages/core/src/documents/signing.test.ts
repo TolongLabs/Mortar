@@ -40,7 +40,16 @@ describe('text that says it is not signed is not a signed SPA', () => {
     malay('Perjanjian ini belum ditandatangani oleh Pembeli.'),
     malay('Perjanjian ini tidak ditandatangani oleh Pembeli.'),
     malay('Perjanjian ini belum lagi ditandatangani oleh Pembeli.'),
-    malay('Ditandatangani oleh Penjual\nBelum ditandatangani oleh Pembeli')
+    malay('Ditandatangani oleh Penjual\nBelum ditandatangani oleh Pembeli'),
+    english('Signed by the Vendor but not by the Purchaser.'),
+    english('Signed by the Vendor. The Purchaser has yet to sign.'),
+    english('The agreement has not yet been formally executed.'),
+    english("Signed by the Vendor. Pending the Purchaser's signature."),
+    malay('Perjanjian ini belum dapat ditandatangani oleh Pembeli.'),
+    malay('Ditandatangani oleh Penjual sahaja. Tandatangan Pembeli masih belum diterima.'),
+    // With the agreement refused, an ID label must not turn the file into a copy of an IC.
+    english('MyKad No.: 000000-00-9001\nNot signed by the Purchaser.'),
+    english('Between the Vendor\nand the Purchaser\nMyKad No.: 000000-00-9001\nThis agreement has not been signed.')
   ])('%s', (text) => {
     expect(readDocument(text).docType?.value).not.toBe('signed_spa')
     expect(judge(text).kind).toBe('no_match')
@@ -52,7 +61,8 @@ describe('a clean signed SPA waits for a person', () => {
     english('Signed by the Purchaser and the Vendor'),
     malay('Ditandatangani oleh Pembeli dan Penjual'),
     // An unrelated "not" is not a denial of the signing.
-    english('The Purchaser shall not assign this agreement.\nSigned by the Purchaser and the Vendor')
+    english('The Purchaser shall not assign this agreement.\nSigned by the Purchaser and the Vendor'),
+    english('Costs are borne by the Vendor and not by the Purchaser.\nSigned by the Purchaser and the Vendor')
   ])('%s', (text) => {
     expect(readDocument(text).docType).toEqual({ value: 'signed_spa', confidence: 'high' })
     const d = judge(text)
@@ -61,4 +71,12 @@ describe('a clean signed SPA waits for a person', () => {
     expect(d.event.kind).toBe('spa_signed')
     expect(d.reasons).toEqual([SIGNING])
   })
+})
+
+test('an appointment letter that says the SPA is not signed yet is still an appointment letter', () => {
+  const text = `Messrs Khor & Associates
+We write to inform you the signing of the Sale and Purchase Agreement is fixed on 25 September 2026.
+The agreement has not been signed.
+NRIC No.: ${IC}`
+  expect(readDocument(text).docType).toEqual({ value: 'spa_appointment_letter', confidence: 'high' })
 })
