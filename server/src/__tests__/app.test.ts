@@ -208,6 +208,8 @@ class FakeDb implements Database {
   linkedDocumentsBySha = noDocuments
   documentsForBooking = noDocuments
   setDocumentRead = noDocuments
+  setDocumentWaiting = noDocuments
+  waitingDocuments = async () => []
   attachDocumentEvent = noDocuments
   dismissDocument = noDocuments
   undoDocumentEvent = noDocuments
@@ -1362,8 +1364,7 @@ describe('createApp', () => {
         }
       })
 
-      // Issue #75: with two banks deciding, a receipt names the bank it reached.
-      test('refuses a receipt not for one bank while two banks are deciding, and takes one that names its bank', async () => {
+      test('takes a receipt not for one bank while two banks are deciding, and one that names its bank', async () => {
         const db = new FakeDb()
         db.applications.push({ id: 'APP-9001-2', bookingId: 'BK-9001', bank: 'Crestline Bank', banker: 'Aida Rahman' })
         db.events.push(
@@ -1373,12 +1374,13 @@ describe('createApp', () => {
         const app = makeApp(db)
         const receipt = { ...valid, kind: 'documents_received', document: 'payslip' }
         const unnamed = await call(app, '/api/events', post(receipt))
-        expect(unnamed?.status).toBe(409)
-        expect(await errorOf(unnamed)).toBe('More than one bank is deciding. Say which bank received the document.')
-        expect(db.events).toHaveLength(2)
+        expect(unnamed?.status).toBe(200)
+        expect(db.events).toHaveLength(3)
+        expect(db.events[2]?.applicationId ?? null).toBeNull()
         const named = await call(app, '/api/events', post({ ...receipt, applicationId: 'APP-9001-2' }))
         expect(named?.status).toBe(200)
-        expect(db.events).toHaveLength(3)
+        expect(db.events).toHaveLength(4)
+        expect(db.events[3]?.applicationId).toBe('APP-9001-2')
       })
 
       test('takes a decision on another bank still deciding, and other updates on a decided one', async () => {

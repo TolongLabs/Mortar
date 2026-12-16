@@ -109,6 +109,7 @@ Mortar serves four distinct internal operational personas within a Malaysian pro
 - **US-11 (Action Buttons And Message Intake):** As a staff member, I want Record An Update, Paste A Message and What To Do to open in the floating case panel from explicit buttons, with Mortar AI freshness displayed only when it matters.
 - **US-12 (Playbook Knowledge Retrieval):** As a staff member, I want playbooks to show the top fit ("Applies" or "May Apply") and the rest behind "Show N More". A playbook shows its action and limits, with "Reviewed By <name> · <date>", only when it is approved with a named reviewer; any other reads "Illustrative, Not Yet Reviewed" and keeps its situation only. The seeded demo playbooks are drafts.
 - **US-13 (Risk In Plain Words):** As a user on any desk, I want to see the risk chip in plain words ("Monthly Repayments Compared With Income: 48%") for any case within my profile's access scope.
+- **US-28 (Papers In Any Order):** As a Loan Admin, I want a paper kept when it arrives before the step it depends on, and shown on the booking for Confirm or Dismiss once that step is recorded, so no paper is lost, the buyer is never asked twice, and a loan approval, an SPA signing or a file that may hold another person's papers never changes a booking without a person.
 
 ### Forecast (`/forecast`)
 

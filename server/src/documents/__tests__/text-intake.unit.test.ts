@@ -128,6 +128,7 @@ function makeFakeDb() {
     sessionSecret: async () => 'test-session-secret-0123456789abcdef',
     getBooking: async (id: string) => BOOKINGS.find((b) => b.id === id) ?? null,
     purgeUnlinkedDocuments: async () => {},
+    waitingDocuments: async () => [],
     linkedDocumentsBySha: async (sha256: string) =>
       [...docs.values()].filter((d) => d.sha256 === sha256 && d.bookingId !== null && d.removedAt === null),
     insertDocument: async (
@@ -152,6 +153,8 @@ function makeFakeDb() {
         autoAppliedAt: null,
         proposalEventId: null,
         linkEventId: null,
+        waitingBookingId: null,
+        waitingFor: null,
         undoneAt: null,
         undoneBy: null,
         dismissedAt: null,
@@ -273,12 +276,7 @@ describe('POST /api/documents/text (non-DB unit)', () => {
   })
 
   test('runs the same pipeline on clear text, stores text/plain, and returns UploadResult', async () => {
-    const whatsapp = [
-      'SALE AND PURCHASE AGREEMENT',
-      'Signed by the Purchaser and the Vendor',
-      'Name: Testbuyer One Syn',
-      'NRIC No.: 000000-00-4701'
-    ].join('\n')
+    const whatsapp = ['PAYSLIP', 'Name: Testbuyer One Syn', 'NRIC No.: 000000-00-4701'].join('\n')
 
     const res = await h.postText(PROFILES.nurul, whatsapp)
     expect(res.status).toBe(201)

@@ -83,7 +83,7 @@ const reading = (over: Partial<Reading> = {}): Reading => ({
   ics: [{ value: IC, confidence: 'high' }],
   name: null,
   unit: null,
-  docType: { value: 'signed_spa', confidence: 'high' },
+  docType: { value: 'payslip', confidence: 'high' },
   bank: null,
   dates: [],
   appointmentDate: null,
@@ -98,12 +98,14 @@ const ctx = (over: { persona?: Persona; ai?: boolean } = {}) => ({
 })
 
 const b1 = booking(1, IC)
+const signedSpa = () => reading({ docType: { value: 'signed_spa', confidence: 'high' } })
 
 describe('automatic: all six conditions hold', () => {
-  test('signed SPA -> auto spa_signed', () => {
-    const d = decide(reading(), [visible(b1)], ctx())
-    expect(d.kind).toBe('auto')
-    if (d.kind !== 'auto') return
+  test('signed SPA -> spa_signed, for a person to confirm', () => {
+    const d = decide(signedSpa(), [visible(b1)], ctx())
+    expect(d.kind).toBe('proposal')
+    if (d.kind !== 'proposal') return
+    expect(d.reasons).toEqual(['A person confirms every SPA signing.'])
     expect(d.bookingId).toBe(b1.id)
     expect(d.event.kind).toBe('spa_signed')
   })
@@ -133,8 +135,9 @@ describe('automatic: all six conditions hold', () => {
       [visible(b1, apps)],
       ctx()
     )
-    expect(d.kind).toBe('auto')
-    if (d.kind !== 'auto') return
+    expect(d.kind).toBe('proposal')
+    if (d.kind !== 'proposal') return
+    expect(d.reasons).toContain('A person confirms every loan approval.')
     expect(d.event.kind).toBe('loan_approved')
     expect(d.event.applicationId).toBe(apps[0]!.id)
   })
@@ -195,7 +198,7 @@ describe('proposal: exactly one candidate booking but not sure', () => {
   })
 
   test('a proposal always carries its booking and a complete draft', () => {
-    const d = decide(reading(), [visible(b1)], ctx({ ai: true }))
+    const d = decide(signedSpa(), [visible(b1)], ctx({ ai: true }))
     if (d.kind !== 'proposal') throw new Error('expected a proposal')
     expect(d.event.kind).toBe('spa_signed')
     expect(d.reasons.length).toBeGreaterThan(0)
@@ -213,7 +216,7 @@ describe('proposal: exactly one candidate booking but not sure', () => {
 
   test('the same event is already on record (duplicate) -> no_match "already on the booking", never a second event', () => {
     const dup = event(b1, { kind: 'spa_signed', track: 'legal', status: 'confirmed' })
-    const d = decide(reading(), [visible(b1, [], {}, [event(b1), dup])], ctx())
+    const d = decide(signedSpa(), [visible(b1, [], {}, [event(b1), dup])], ctx())
     expect(d.kind).toBe('no_match')
     if (d.kind === 'no_match') expect(d.reasons.join(' ')).toMatch(/already on the booking/i)
   })
@@ -268,7 +271,8 @@ describe('proposal: exactly one candidate booking but not sure', () => {
       [spaSigned()],
       ctx()
     )
-    expect(d.kind).toBe('auto')
+    expect(d.kind).toBe('proposal')
+    if (d.kind === 'proposal') expect(d.reasons).toContain('A person confirms every loan approval.')
   })
 })
 
@@ -322,13 +326,11 @@ describe('no_match: no single candidate booking or an incomplete event', () => {
 
   test.each([
     ['bank missing', null, [app(b1, 'Apex Bank')]],
-    ['bank matches no application', { value: 'Zenith Bank', confidence: 'high' as const }, [app(b1, 'Apex Bank')]],
     [
       'bank matches two applications',
       { value: 'Apex Bank', confidence: 'high' as const },
       [app(b1, 'Apex Bank', 1), app(b1, 'apex bank ', 2)]
-    ],
-    ['booking has no application', { value: 'Apex Bank', confidence: 'high' as const }, []]
+    ]
   ])('letter of offer: %s -> the draft cannot be completed -> no_match', (_n, bank, apps) => {
     const d = decide(
       reading({ docType: { value: 'letter_of_offer', confidence: 'high' }, bank }),
@@ -336,6 +338,52 @@ describe('no_match: no single candidate booking or an incomplete event', () => {
       ctx()
     )
     expect(d.kind).toBe('no_match')
+  })
+
+  test.each([
+    ['no application at that bank', [app(b1, 'Apex Bank')]],
+    ['no application at all', []]
+  ])('letter of offer that came early (%s) -> kept on the booking until the bank is recorded', (_n, apps) => {
+    const letter = reading({
+      docType: { value: 'letter_of_offer', confidence: 'high' },
+      bank: { value: 'Zenith Bank', confidence: 'high' }
+    })
+    expect(decide(letter, [visible(b1, apps)], ctx())).toEqual({
+      kind: 'waiting',
+      bookingId: b1.id,
+      waitingFor: 'the loan application to Zenith Bank'
+    })
+    const later = decide(letter, [visible(b1, [...apps, app(b1, 'Zenith Bank', 9)])], ctx())
+    expect(later.kind).toBe('proposal')
+    if (later.kind === 'proposal') expect(later.reasons).toContain('A person confirms every loan approval.')
+  })
+
+  test.each([
+    'We still need the latest payslip before we can decide.',
+    'Tolong hantar slip gaji terkini.',
+    'Payslip not received yet.'
+  ])('a pasted message asking for a paper is a request, not a receipt: %s', (text) => {
+    const apps = [app(b1, 'Apex Bank', 1), app(b1, 'Zenith Bank', 2)]
+    const d = decide(
+      reading({
+        docType: { value: 'payslip', confidence: 'high' },
+        bank: { value: 'Zenith Bank', confidence: 'high' }
+      }),
+      [visible(b1, apps)],
+      { ...ctx(), pasted: text }
+    )
+    expect(d).toMatchObject({
+      kind: 'proposal',
+      event: { kind: 'documents_requested', document: 'payslip', applicationId: apps[1].id }
+    })
+  })
+
+  test('a pasted message that hands over a paper stays a receipt', () => {
+    const d = decide(reading({ docType: { value: 'payslip', confidence: 'high' } }), [visible(b1)], {
+      ...ctx(),
+      pasted: 'Here is my August payslip.'
+    })
+    expect(d).toMatchObject({ kind: 'proposal', event: { kind: 'documents_received', document: 'payslip' } })
   })
 
   test('appointment letter without one clear date -> no_match', () => {

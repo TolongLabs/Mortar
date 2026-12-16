@@ -86,6 +86,19 @@ export function ballInCourt(summary: CaseSummary): BallInCourt {
     return { holder: 'buyer', waitingFor: `${documents} From The Buyer`, nextMove: 'request_document', stalled }
   }
 
+  // The buyer has given everything asked for; a bank is waiting on us to pass it on.
+  const toSend = summary.papersToSend ?? []
+  if (toSend.length > 0 && !declined) {
+    const banks = [...new Set(toSend.map((p) => p.bank))]
+    const papers = [...new Set(toSend.map((p) => DOCUMENT_LABELS[p.document]))]
+    return {
+      holder: 'developer',
+      waitingFor: `${listOf(papers)} To Be Sent To ${listOf(banks)}`,
+      nextMove: 'send_documents',
+      stalled
+    }
+  }
+
   // A real letter of offer, not an SPA appointment alone: an appointment set
   // while a bank is still deciding leaves the case with that bank.
   if (summary.stage === 'lo_issued' && summary.daysSinceLoIssued !== null) {

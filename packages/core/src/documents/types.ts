@@ -26,6 +26,8 @@ export type Found<T> = { value: T; confidence: 'high' | 'low' }
 export interface Reading {
   ics: Found<string>[]
   name: Found<string> | null
+  /** Every labelled name in the file, in order, one per distinct value; `name` is the first. */
+  names?: Found<string>[]
   unit: Found<string> | null
   docType: Found<DocType> | null
   bank: Found<string> | null
@@ -53,4 +55,6 @@ export interface DocEventDraft {
 export type Decision =
   | { kind: 'auto'; bookingId: string; event: DocEventDraft }
   | { kind: 'proposal'; bookingId: string; event: DocEventDraft; reasons: string[] }
+  /** The booking is clear but a step before this paper is missing: keep the file and read it again once that lands. */
+  | { kind: 'waiting'; bookingId: string; waitingFor: string }
   | { kind: 'no_match'; reasons: string[] }

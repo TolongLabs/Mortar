@@ -18,7 +18,13 @@ describe('followUpDraft', () => {
   it.each([
     ['No Update For 1 Day', 'buyer', 'Raymond', 'share an update', 'perkembangan terkini'],
     ['Buyer Raised A Concern', 'buyer', 'Raymond', 'your concern', 'perkara yang merisaukan anda'],
-    ['Loan Rejected, No Bank Still Deciding', 'buyer', 'Raymond', 'a second bank', 'bank kedua'],
+    [
+      'Loan Rejected, No Bank Still Deciding',
+      'buyer',
+      'Raymond',
+      'the reason and your options',
+      'sebabnya dan pilihan anda'
+    ],
     ['Valuation Shortfall Confirmed', 'buyer', 'Raymond', 'bank valuation', 'Penilaian bank'],
     ['Payslip Still Outstanding After 5 Days', 'buyer', 'Raymond', 'Payslip', 'slip gaji'],
     ['IC Copy Still Outstanding After 5 Days', 'buyer', 'Raymond', 'IC Copy', 'salinan kad pengenalan'],

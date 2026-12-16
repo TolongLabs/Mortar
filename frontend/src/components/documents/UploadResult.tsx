@@ -139,6 +139,8 @@ export function UploadResultCard({
         <StatusPill tone="warning">Needs Your Check</StatusPill>
       ) : outcome === 'linked' ? (
         <StatusPill tone="neutral">Already Linked</StatusPill>
+      ) : outcome === 'waiting' ? (
+        <StatusPill tone="positive">Saved For Later</StatusPill>
       ) : (
         <StatusPill tone="neutral">Could Not Match</StatusPill>
       )}
@@ -325,7 +327,7 @@ export function UploadResultCard({
         </div>
       </>
     )
-  } else if (outcome === 'linked') {
+  } else if (outcome === 'linked' || outcome === 'waiting') {
     body = (
       <>
         <div className="flex flex-col gap-1">
@@ -454,7 +456,7 @@ function AttachPicker({
     const status = cases.find((c) => c.bookingId === a.bookingId)?.applications.find((x) => x.id === a.id)?.status
     return !status || status === 'submitted' || status === 'documents_pending'
   })
-  const needsBank = kind === 'loan_approved' || (kind === 'documents_received' && banks.length > 1)
+  const needsBank = kind === 'loan_approved'
 
   const ready =
     !!bookingId &&
@@ -558,16 +560,6 @@ function AttachPicker({
             (v) => setDocument(v as DocumentKind),
             'Choose The Document',
             BUYER_DOCS.map((k) => [k, DOCUMENT_LABELS[k]])
-          )
-        : null}
-      {kind === 'documents_received' && needsBank
-        ? field(
-            'attach-bank',
-            'Which Bank Received It?',
-            applicationId,
-            setApplicationId,
-            'Choose The Bank',
-            banks.map((a) => [a.id, a.bank])
           )
         : null}
       {kind === 'spa_appointment_set' ? (

@@ -16,7 +16,8 @@ import {
   currentCaseAssignee,
   ballInCourt,
   DEFAULT_PROJECT_SETTINGS,
-  normalizeProjectSettings
+  normalizeProjectSettings,
+  reviewBeforeMoreBanks
 } from '@mortar/core'
 import type {
   Booking,
@@ -468,6 +469,8 @@ const SNAPSHOT_READS: ReadonlySet<keyof Database> = new Set<keyof Database>([
   'documentsForBooking',
   'setDocumentRead',
   'dismissDocument',
+  'setDocumentWaiting',
+  'waitingDocuments',
   'purgeUnlinkedDocuments',
   'jevGet'
 ])
@@ -613,7 +616,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
         const currentHash = summary
           ? jevInputHash('next_action', nextActionJob({ summary, recentMessages }).state, QUESTION_VERSION.next_action)
           : null
-        nextActions.push(cached(row.answer, currentHash !== row.inputHash))
+        nextActions.push(reviewBeforeMoreBanks(cached(row.answer, currentHash !== row.inputHash)))
       } else if (row.kind === 'signals') {
         const bookingMessages = messagesByBooking.get(row.subjectId) ?? []
         const currentHash = jevInputHash(

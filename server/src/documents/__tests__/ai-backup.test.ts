@@ -59,10 +59,10 @@ describe.skipIf(!TEST_DATABASE_URL)('AI backup through the app', () => {
 
     test('script cannot tell the type -> AI is asked, and even a confident answer stays a proposal', async () => {
       await seedBooking(env, { n: 1 })
-      env.ai.answer = { docType: 'signed_spa', documentType: 'signed_spa', type: 'signed_spa', confidence: 'high' }
+      env.ai.answer = { docType: 'payslip', documentType: 'payslip', type: 'payslip', confidence: 'high' }
       const r = await send(P.nurul, vague(1))
       expect(env.aiCalls.length).toBe(1)
-      expect(r.result.outcome).not.toBe('auto')
+      expect(r.result.outcome).toBe('proposal')
       expect((await documentEvents(idOf(1))).filter((e) => e.status === 'confirmed')).toHaveLength(0)
     })
 

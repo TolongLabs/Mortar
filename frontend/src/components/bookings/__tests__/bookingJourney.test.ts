@@ -184,8 +184,8 @@ describe('bookingJourney', () => {
     const a = app('APP-1', 'Apex Bank')
     const events = [
       ev('booked', '2026-09-01'),
-      ev('documents_received', '2026-09-02', { document: 'payslip' }),
       ev('loan_submitted', '2026-09-03', { applicationId: a.id }),
+      ev('documents_received', '2026-09-04', { applicationId: a.id, document: 'payslip' }),
       ev('documents_requested', '2026-09-12', { applicationId: a.id, document: 'payslip' })
     ]
     const model = journeyOf(story.booking, [a], events)
@@ -205,6 +205,22 @@ describe('bookingJourney', () => {
       events.filter((e) => e.kind !== 'documents_received')
     )
     expect(stop(noPrior, 'documents').reopened).toBe(false)
+  })
+
+  it('waits on us, not the buyer, when a bank asks for a paper already on file', () => {
+    const a = app('APP-1', 'Apex Bank')
+    const model = journeyOf(
+      story.booking,
+      [a],
+      [
+        ev('booked', '2026-09-01'),
+        ev('documents_received', '2026-09-02', { document: 'payslip' }),
+        ev('loan_submitted', '2026-09-03', { applicationId: a.id }),
+        ev('documents_requested', '2026-09-12', { applicationId: a.id, document: 'payslip' })
+      ]
+    )
+    expect(stop(model, 'documents')).toMatchObject({ current: true, caption: 'On File, Send To Bank' })
+    expect(stop(model, 'documents').outstandingDocuments ?? []).toEqual([])
   })
 
   it('puts a withdrawn buyer in release review, with no current stop and no closure', () => {

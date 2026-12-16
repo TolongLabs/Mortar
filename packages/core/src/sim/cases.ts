@@ -180,6 +180,9 @@ export interface CaseFacts {
   resolved: boolean
   signedWithinHorizon: boolean
   applications: ApplicationFacts[]
+  /** Papers held on file, whatever order they came in. */
+  papersOnFile: { document: DocumentKind; receivedOn: IsoDate }[]
+  papersToSend: { applicationId: string; bank: string; document: DocumentKind }[]
   outstandingDocuments: { document: DocumentKind; sinceDays: number }[]
   disputedCount: number
 }
@@ -192,7 +195,12 @@ interface OpenRequest {
 }
 
 interface DocumentLedger {
+  /** Requests the buyer still has to answer. */
   open: OpenRequest[]
+  /** Banks' requests for a paper already on file: staff send it, the buyer is not asked again. */
+  toSend: OpenRequest[]
+  /** Papers held on file, with the day the latest copy came. */
+  onFile: Map<DocumentKind, IsoDate>
   /** The last day documents reached each application. */
   receivedOn: Map<string, IsoDate>
 }
@@ -210,15 +218,23 @@ interface DocumentLedger {
  * fewer it is unambiguous (the server takes it only then), so it also clears
  * the matching requests banks made, as receipts saved before #75 expect, and
  * the documents reach those banks. A named receipt never clears an unnamed request.
+ *
+ * A paper received not for one bank, or read from an uploaded file, is on file.
+ * A bank's request for it, made before or after it came, then moves from
+ * `open` to `toSend`: our job, not the buyer's. A bank that already received the
+ * paper and asks again wants a newer copy, so that request goes to the buyer
+ * until a later copy is on file.
  */
 function documentLedger(events: CaseEvent[]): DocumentLedger {
-  const open = new Map<string, OpenRequest>()
+  const open = new Map<string, OpenRequest & { at: number; renewed: boolean }>()
   const receivedOn = new Map<string, IsoDate>()
+  const onFile = new Map<DocumentKind, { day: IsoDate; at: number }>()
+  const reached = new Set<string>()
   // Who is deciding when each receipt lands, read as deriveApplication reads it.
   const submittedOn = new Map<string, IsoDate>()
   const decided = new Set<string>()
   let withdrewOn: IsoDate | null = null
-  for (const e of events) {
+  for (const [at, e] of events.entries()) {
     const day = dateOf(e.occurredAt)
     if (e.kind === 'loan_submitted' && e.applicationId !== null) {
       if (!submittedOn.has(e.applicationId)) submittedOn.set(e.applicationId, day)
@@ -228,9 +244,16 @@ function documentLedger(events: CaseEvent[]): DocumentLedger {
       withdrewOn = day
     } else if (e.kind === 'documents_requested') {
       const key = `${e.applicationId ?? ''}|${e.document ?? ''}`
-      if (!open.has(key)) open.set(key, { applicationId: e.applicationId, document: e.document, since: day })
+      if (!open.has(key)) {
+        const renewed = reached.has(key)
+        open.set(key, { applicationId: e.applicationId, document: e.document, since: day, at, renewed })
+      }
     } else if (e.kind === 'documents_received') {
       if (e.applicationId !== null) receivedOn.set(e.applicationId, day)
+      if (e.document !== null) {
+        if (e.applicationId === null || e.source === 'document') onFile.set(e.document, { day, at })
+        if (e.applicationId !== null) reached.add(`${e.applicationId}|${e.document}`)
+      }
       const deciding = [...submittedOn].filter(
         ([id, on]) => !decided.has(id) && (withdrewOn === null || on > withdrewOn)
       )
@@ -243,11 +266,24 @@ function documentLedger(events: CaseEvent[]): DocumentLedger {
             : r.applicationId === e.applicationId || (r.applicationId === null && e.document !== null)
         if (!sameDocument || !sameBank) continue
         open.delete(key)
-        if (e.applicationId === null && r.applicationId !== null) receivedOn.set(r.applicationId, day)
+        if (e.applicationId === null && r.applicationId !== null) {
+          receivedOn.set(r.applicationId, day)
+          reached.add(key)
+        }
       }
     }
   }
-  return { open: [...open.values()], receivedOn }
+  const held = (r: { applicationId: string | null; document: DocumentKind | null; at: number; renewed: boolean }) => {
+    const paper = r.applicationId === null || r.document === null ? undefined : onFile.get(r.document)
+    return paper !== undefined && (!r.renewed || paper.at > r.at)
+  }
+  const requests = [...open.values()]
+  return {
+    open: requests.filter((r) => !held(r)),
+    toSend: requests.filter(held),
+    onFile: new Map([...onFile].map(([document, paper]) => [document, paper.day])),
+    receivedOn
+  }
 }
 
 /**
@@ -307,7 +343,7 @@ function deriveApplication(
   let status: ApplicationStatus
   if (decidedKind !== null) status = decidedKind
   else if (withdrawn) status = 'withdrawn'
-  else if (ledger.open.some((r) => r.applicationId === app.id)) status = 'documents_pending'
+  else if ([...ledger.open, ...ledger.toSend].some((r) => r.applicationId === app.id)) status = 'documents_pending'
   else status = 'submitted'
   // A receipt back-dated before the submission cannot start the clock early.
   const receivedOn = ledger.receivedOn.get(app.id) ?? null
@@ -354,6 +390,20 @@ function outstandingDocs(
   return [...since.entries()]
     .map(([document, day]) => ({ document, sinceDays: diffDays(day, asOf) }))
     .sort((a, b) => b.sinceDays - a.sinceDays)
+}
+
+/** Papers on file that a bank still in play asked for and has not been sent, oldest request first. */
+function papersToSend(ledger: DocumentLedger, applications: ApplicationFacts[], approved: boolean) {
+  return ledger.toSend
+    .flatMap((r) => {
+      const app = applications.find((a) => a.id === r.applicationId)
+      const inPlay = app && (approved ? app.status === 'approved' : app.status === 'documents_pending')
+      return inPlay && r.document !== null
+        ? [{ applicationId: app.id, bank: app.bank, document: r.document, since: r.since }]
+        : []
+    })
+    .sort((a, b) => (a.since < b.since ? -1 : a.since > b.since ? 1 : 0))
+    .map(({ applicationId, bank, document }) => ({ applicationId, bank, document }))
 }
 
 /** Day of the latest confirmed event of `kind`; `null` when there is none. */
@@ -478,6 +528,8 @@ export function deriveCase(
     signedWithinHorizon,
     applications: applicationFacts,
     outstandingDocuments: outstandingDocs(ledger, applicationFacts, loIssuedOn !== null, asOf),
+    papersOnFile: [...ledger.onFile].map(([document, receivedOn]) => ({ document, receivedOn })),
+    papersToSend: papersToSend(ledger, applicationFacts, loIssuedOn !== null),
     disputedCount: events.filter((e) => e.status === 'disputed' && dateOf(e.recordedAt) <= asOf).length
   }
 }
@@ -589,6 +641,8 @@ export function summarizeCases(data: CaseDataInput, asOf: IsoDate, assumptions: 
         note: a.note
       })),
       outstandingDocuments: facts.outstandingDocuments.map((d) => d.document),
+      papersOnFile: facts.papersOnFile,
+      papersToSend: facts.papersToSend,
       buyerWithdrew: facts.buyerWithdrew,
       passedTo: facts.passedTo,
       buyerConcern: facts.buyerConcern,

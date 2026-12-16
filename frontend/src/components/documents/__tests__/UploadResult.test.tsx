@@ -148,23 +148,20 @@ describe('finding 5 and 12: the bank picker', () => {
   const apps = [app('A1', 'Apex Bank'), app('A2', 'Beta Bank'), app('A3', 'Gamma Bank')]
   const cases = [summary({ A1: 'submitted', A2: 'documents_pending', A3: 'approved' })]
 
-  it('a buyer document on a booking with two deciding banks asks which bank and sends it', async () => {
+  it('a buyer document on a booking with two deciding banks goes on file without asking for a bank', async () => {
     api.linkDocument.mockResolvedValue({})
     card({ apps, cases, docType: 'payslip' })
     pickBooking()
-    expect(screen.getByText('Which Bank Received It?')).toBeTruthy()
-    expect(attachButton().disabled).toBe(true)
-    await choose('Beta Bank')
+    expect(screen.queryByText('Which Bank Received It?')).toBeNull()
     expect(attachButton().disabled).toBe(false)
     fireEvent.click(attachButton())
     await waitFor(() =>
-      expect(api.linkDocument).toHaveBeenCalledWith('D1', {
-        bookingId: 'BK-1',
-        kind: 'documents_received',
-        document: 'payslip',
-        applicationId: 'A2'
-      })
+      expect(api.linkDocument).toHaveBeenCalledWith(
+        'D1',
+        expect.objectContaining({ bookingId: 'BK-1', kind: 'documents_received', document: 'payslip' })
+      )
     )
+    expect(api.linkDocument.mock.calls[0][1].applicationId ?? null).toBeNull()
   })
 
   it('one deciding bank: no bank question for a buyer document', () => {

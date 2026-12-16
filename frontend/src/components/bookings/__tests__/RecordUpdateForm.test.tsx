@@ -163,8 +163,7 @@ describe('RecordUpdateForm', () => {
     )
   })
 
-  // Issue #75: with two banks deciding, a receipt names the bank it reached.
-  it('requires a receipt to name its bank while two banks are deciding', async () => {
+  it('puts a paper on file for every bank while two banks are deciding', async () => {
     renderForm(
       [MALAYAN, CREST],
       [
@@ -174,19 +173,18 @@ describe('RecordUpdateForm', () => {
     )
 
     await choose('What Happened', 'Documents Received')
-    expect(screen.getByText('More Than One Bank Is Deciding: Name The Bank That Received It.')).toBeTruthy()
+    expect(screen.getByRole('combobox', { name: 'Which Bank' }).textContent).toContain('On File, For Every Bank')
+    expect(screen.queryByText(/More Than One Bank Is Deciding/)).toBeNull()
     await choose('Document', 'Payslip')
-    expect(recordButton().disabled).toBe(true)
-    fireEvent.click(screen.getByRole('combobox', { name: 'Which Bank' }))
-    expect(screen.queryByRole('option', { name: 'Not For One Bank' })).toBeNull()
-    fireEvent.click(await screen.findByRole('option', { name: /Crestline Bank/ }))
+    expect(recordButton().disabled).toBe(false)
     fireEvent.click(recordButton())
 
     await waitFor(() =>
       expect(vi.mocked(postEvent)).toHaveBeenCalledWith(
-        expect.objectContaining({ kind: 'documents_received', applicationId: 'APP-2', document: 'payslip' })
+        expect.objectContaining({ kind: 'documents_received', applicationId: undefined, document: 'payslip' })
       )
     )
+    expect(vi.mocked(postEvent)).toHaveBeenCalledTimes(1)
   })
 
   it('still lets a receipt be recorded not for one bank when only one bank is deciding', async () => {
@@ -197,7 +195,7 @@ describe('RecordUpdateForm', () => {
     // The one bank still deciding is the one meant.
     expect(screen.getByRole('combobox', { name: 'Which Bank' }).textContent).toContain('Malayan Trust Bank')
     fireEvent.click(screen.getByRole('combobox', { name: 'Which Bank' }))
-    expect(await screen.findByRole('option', { name: 'Not For One Bank' })).toBeTruthy()
+    expect(await screen.findByRole('option', { name: 'On File, For Every Bank' })).toBeTruthy()
   })
 
   it('puts a receipt on the approving bank once no bank is deciding, so its request clears', async () => {

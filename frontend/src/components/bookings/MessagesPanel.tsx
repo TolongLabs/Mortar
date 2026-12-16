@@ -89,16 +89,22 @@ export function currentProposal(
   return linked.find((e) => e.status !== 'superseded') ?? linked[0] ?? null
 }
 
-/** How many messages carry a Mortar AI reading still waiting for Confirm, Dispute or Dismiss. */
+/** An uploaded paper's update that waits for a person: no message behind it, not yet confirmed or dismissed. */
+export const isPaperToReview = (e: CaseEvent): boolean =>
+  e.source === 'document' && e.messageId === null && (e.status === 'provisional' || e.status === 'disputed')
+
+/** How many messages and uploaded papers carry a reading still waiting for Confirm, Dispute or Dismiss. */
 export function readingsToReview(
   messages: readonly Message[],
   extractions: ReadonlyMap<string, Extraction>,
   events: CaseEvent[]
 ): number {
-  return messages.filter((m) => {
-    const proposal = currentProposal(events, m.id, extractions.get(m.id) ?? null)
-    return proposal?.status === 'provisional' || proposal?.status === 'disputed'
-  }).length
+  return (
+    messages.filter((m) => {
+      const proposal = currentProposal(events, m.id, extractions.get(m.id) ?? null)
+      return proposal?.status === 'provisional' || proposal?.status === 'disputed'
+    }).length + events.filter(isPaperToReview).length
+  )
 }
 
 /** Readings waiting for review per booking, for the bookings that have any. */

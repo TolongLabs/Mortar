@@ -22,6 +22,7 @@ type Found<T> = { value: T; confidence: 'high' | 'low' }
 export interface Reading {
   ics: Found<string>[]
   name: Found<string> | null
+  names?: Found<string>[]
   unit: Found<string> | null
   docType: Found<DocType> | null
   bank: Found<string> | null
