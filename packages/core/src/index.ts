@@ -42,3 +42,13 @@ export type * from './cad'
 export { placeFurniture } from './cad/furniture'
 export type { PackItem, Placed } from './cad/furniture'
 export { interiorOffer } from './cad/renovation'
+export { runWhatWorks } from './whatWorks'
+export type {
+  HiddenRule,
+  NextStepTried,
+  PastResult,
+  SignedCount,
+  TrialResult,
+  WhatWorksResult,
+  WhatWorksSample
+} from './whatWorks'
