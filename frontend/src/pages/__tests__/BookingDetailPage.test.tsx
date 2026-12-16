@@ -448,6 +448,40 @@ describe('BookingDetailPage', () => {
     expect(await screen.findByRole('button', { name: 'What To Do' })).toBeTruthy()
   })
 
+  it('goes to the next step, not the timeline, once a reading is confirmed', async () => {
+    renderDetail('BK-9001?view=messages')
+    const confirm = await screen.findByRole('button', { name: 'Confirm' })
+    const snapshot = buildSnapshot()
+    vi.mocked(fetchSnapshot).mockResolvedValueOnce({
+      ...snapshot,
+      events: snapshot.events.map((event) =>
+        event.id === 'EV-9001-J1' ? { ...event, status: 'confirmed' as const } : event
+      )
+    })
+    fireEvent.click(confirm)
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull())
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Case Next Step' })))
+  })
+
+  it('stays put when the case could not refresh after a confirm, even once it can', async () => {
+    renderDetail('BK-9001?view=messages')
+    const confirm = await screen.findByRole('button', { name: 'Confirm' })
+    vi.mocked(fetchSnapshot).mockRejectedValueOnce(new Error('network down'))
+    fireEvent.click(confirm)
+    const retry = await screen.findByRole('button', { name: 'Try Again' })
+    retry.focus()
+    const snapshot = buildSnapshot()
+    vi.mocked(fetchSnapshot).mockResolvedValueOnce({
+      ...snapshot,
+      events: snapshot.events.map((event) =>
+        event.id === 'EV-9001-J1' ? { ...event, status: 'confirmed' as const } : event
+      )
+    })
+    fireEvent.click(retry)
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull())
+    expect(document.activeElement).not.toBe(screen.getByRole('region', { name: 'Case Next Step' }))
+  })
+
   it('opens a waiting reading from a Messages link', async () => {
     renderDetail('BK-9001?view=messages')
     expect(await screen.findByRole('button', { name: 'Confirm' })).toBeTruthy()

@@ -28,6 +28,7 @@ export type { CohortResult } from './sim/cohort'
 export * from './ball'
 export * from './passTo'
 export * from './followUp'
+export * from './nearby'
 export * from './import'
 export * from './numberInput'
 export * from './jev'
@@ -42,3 +43,13 @@ export type * from './cad'
 export { placeFurniture } from './cad/furniture'
 export type { PackItem, Placed } from './cad/furniture'
 export { interiorOffer } from './cad/renovation'
+export { runWhatWorks } from './whatWorks'
+export type {
+  HiddenRule,
+  NextStepTried,
+  PastResult,
+  SignedCount,
+  TrialResult,
+  WhatWorksResult,
+  WhatWorksSample
+} from './whatWorks'

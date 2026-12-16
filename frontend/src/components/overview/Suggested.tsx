@@ -12,13 +12,16 @@ import { DECISION_TOASTS } from '@/components/bookings/MessagesPanel'
 import { DOCUMENT_LABELS, EXTRACTED_EVENT_LABELS } from '@/components/bookings/labels'
 import { documentStepLabel } from '@/components/chase/chase'
 import { matchesSuggestedTask } from '@/components/chase/today'
+import { LearnedByMortar } from '@/components/case/LearnedByMortar'
 import type { CaseNextStep, NextStep } from '@/components/case/nextStep'
-import { SuggestionCard } from '@/components/v2/Card'
+import { SuggestionCard, StatusPill } from '@/components/v2/Card'
 import { Button } from '@/components/ui/button'
 import { ApiError, reviewEvent } from '@/lib/api'
 import { notify } from '@/components/ui/toastConfig'
+import { daysTitle } from '@/components/chase/worklist'
 import type { OverdueCase } from '@/components/manager/managerQueue'
 import { OverviewErrorToast } from './Overview'
+import { OVERDUE_DAYS } from './queue'
 
 export function ManagerSuggested({
   item,
@@ -51,9 +54,11 @@ export function ManagerSuggested({
     <SuggestionCard
       suggestion={
         <>
-          Ask {item.recipient.name} to <strong className="font-medium">{step}</strong> about {item.booking.unit}.
+          Ask {item.recipient.name} to <strong className="font-medium">{step}</strong>{' '}
+          {item.step.learned ? 'for' : 'about'} {item.booking.unit}.
         </>
       }
+      reason={item.step.learned && <LearnedByMortar />}
       actions={
         <>
           <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={() => void send()}>
@@ -93,7 +98,11 @@ export function OverviewSuggested({
   const byId = new Map(cases.map((summary) => [summary.bookingId, summary]))
   const extractions = new Map(snapshot?.extractions.map((extraction) => [extraction.messageId, extraction]))
   const reading = [...(snapshot?.messages ?? [])]
-    .sort((a, b) => b.sentAt.localeCompare(a.sentAt))
+    .sort(
+      (a, b) =>
+        (byId.get(b.bookingId)?.daysSinceEvidence ?? 0) - (byId.get(a.bookingId)?.daysSinceEvidence ?? 0) ||
+        b.sentAt.localeCompare(a.sentAt)
+    )
     .flatMap((message) => {
       const summary = byId.get(message.bookingId)
       const extraction = extractions.get(message.id)
@@ -109,7 +118,13 @@ export function OverviewSuggested({
         .find((event) => event.status !== 'superseded')
       if (!event || hidden.has(event.id) || (event.status !== 'provisional' && event.status !== 'disputed')) return []
       const document = event.document ? ` · ${DOCUMENT_LABELS[event.document]}` : ''
-      return [{ event, label: `${EXTRACTED_EVENT_LABELS[extraction.event.value]}${document}` }]
+      return [
+        {
+          event,
+          label: `${EXTRACTED_EVENT_LABELS[extraction.event.value]}${document}`,
+          quietDays: summary.daysSinceEvidence
+        }
+      ]
     })[0]
   const suggestion = snapshot?.bookings
     .flatMap((booking) => {
@@ -118,7 +133,8 @@ export function OverviewSuggested({
       const ai = suggestions.get(booking.id)
       if (!summary || !next || next.waitingOnNobody || !ai || ai.meta.source === 'unavailable' || ai.meta.stale)
         return []
-      const step = next.alternativeStep ?? next.defaultStep
+      // A step What Works kept leads here as it does on the case, even when Mortar AI suggests another.
+      const step = next.defaultStep.learned ? next.defaultStep : (next.alternativeStep ?? next.defaultStep)
       if (
         hidden.has(booking.id) ||
         snapshot.tasks.some((task) => task.status === 'open' && matchesSuggestedTask(task, booking, step))
@@ -180,6 +196,13 @@ export function OverviewSuggested({
               <strong className="font-medium">{reading.label}</strong> For {reading.event.bookingId}
             </>
           }
+          reason={
+            reading.quietDays > 0 && (
+              <StatusPill tone={reading.quietDays >= OVERDUE_DAYS ? 'danger' : 'neutral'}>
+                No Update For {daysTitle(reading.quietDays)}
+              </StatusPill>
+            )
+          }
           actions={
             <>
               <Button asChild variant="secondary" size="sm">
@@ -194,6 +217,7 @@ export function OverviewSuggested({
       ) : suggestion ? (
         <SuggestionCard
           suggestion={`${documentStepLabel(suggestion.step.label, suggestion.step.document)} for ${suggestion.booking.unit}, ${suggestion.booking.buyer.name}.`}
+          reason={suggestion.step.learned && <LearnedByMortar />}
           actions={
             <>
               <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={confirmSuggestion}>

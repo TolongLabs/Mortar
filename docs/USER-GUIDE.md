@@ -12,6 +12,7 @@ Contents:
 1.  [Sales Chart](#sales-chart)
 1.  [Legal](#legal)
 1.  [Forecast](#forecast)
+1.  [What Works](#what-works)
 1.  [Team](#team)
 1.  [Settings](#settings)
 1.  [Ask Mortar AI](#ask-mortar-ai)
@@ -61,7 +62,8 @@ Who can open the ledger: every persona (`/bookings`). The case page (`/bookings/
 4. When `Closed` is checked in `Filters`, `Export To Excel` inside that popover downloads the closed rows currently shown (and the bulk selection bar also offers `Export To Excel` for selected rows). The export never includes IC or phone numbers (`frontend/src/components/bookings/closedExport.ts`).
 5. On the case page, the header names the booking with `Record An Update` and `Paste A Message` at the right. One summary card names who holds the case, the next step and its owner, with the illustrated booking journey beneath.
 6. Four views hold the record: `Overview` (bank applications, the latest message, Case Details), `Messages` (with Mortar AI readings to review), `History` (the evidence log by loan, legal and sales tracks) and `Tasks`.
-7. In `Messages`, each reading carries `Confirm`, `Dispute` or `Dismiss`; low-confidence reads carry a `Needs Review` marker, `no_update` reads collapse to one line, and pending proposals are counted in `Readings To Review`. In `Paste A Message`, pick `Sender Role` and `Sender Name`, then `Add Message`; `Use Sample` beside the `Message` label fills in a synthetic banker message for this booking, which is sent only on `Add Message`; Mortar AI posts its reading as a proposal for a person to confirm, never as a confirmed fact, and `Confirm` records it on the case.
+7. In `Messages`, each reading carries `Confirm`, `Dispute` or `Dismiss`; low-confidence reads carry a `Needs Review` marker, `no_update` reads collapse to one line, and pending proposals are counted in `Readings To Review`. In `Paste A Message`, pick `Sender Role` and `Sender Name`, then `Add Message`; `Use Sample` beside the `Message` label fills in a synthetic banker message for this booking, which is sent only on `Add Message`; Mortar AI posts its reading as a proposal for a person to confirm, never as a confirmed fact, and `Confirm` records it on the case. The page then moves to the next step.
+8. When the buyer has raised a concern that is not about their finances, `Compare Nearby Projects` on the next step (and on the unit card in `Sales Chart`) shows the booking beside three nearby projects and sums up the nearest in one sentence, even when it is the better offer. `Copy Message` copies a message to the buyer in English or Bahasa Malaysia. Mortar sends nothing, and the projects are simulated.
 
 **Notes:** Manual booking entry lives on `Add Bookings` (`/import`) under `Demo Entry`. `DELETE /api/bookings/:id` refuses once a booking has moved past its initial `booked` event, and `POST /api/imports/:id/undo` removes an import batch only while none of its bookings has progressed (`server/db/index.ts`).
 
@@ -108,6 +110,18 @@ Who can open it: every persona (`/forecast` in `frontend/src/App.tsx`).
 4. Reach (whose history counts) follows the persona: Manager sees all, Sales Admin keeps their own, Loan and Legal hold a booking only while it is theirs to move (`frontend/src/pages/ForecastPage.tsx`).
 
 **Notes:** Every figure is computed from recorded bookings through `forecastInsights()` in `packages/core`; unconfirmed events, post-cutoff history and placeholder assumptions never feed it.
+
+## What Works
+
+Who can open it: every persona (`/what-works` in `frontend/src/App.tsx`).
+
+1. Choose `Sample 1` or `Sample 2`. Each is 3,000 simulated bookings where the buyer said another project is cheaper. Mortar studies the past ones, tries the best step on new ones, then keeps or drops it, in about 3 seconds.
+2. Read the result: `Kept` or `Dropped`, and how many buyers signed when staff were asked to take the step against when they carried on as usual.
+3. Open `How Mortar Learned This` for what changed, why, how it was checked, what else was tried and what was hidden in the sample.
+4. After `Kept`, follow a buyer's name to a booking the step now leads. The list holds only bookings you may open. `Undo` clears the result.
+5. `Run Again` tests the same sample on newly made bookings, so the figures change.
+
+**Notes:** While a comparison is `Kept`, the bookings it helps lead with `Compare Nearby Projects` on every screen, in place of `Call The Buyer`, and the case marks it `Learned By Mortar`. A drop or `Undo` puts `Call The Buyer` back. Ask Mortar AI, Slack and connected agents still say Call The Buyer. The result stays in this browser and changes the suggested next step only. It never changes a booking. See [ADR 0043](/docs/decisions/0043-what-works-fair-test.md).
 
 ## Team
 

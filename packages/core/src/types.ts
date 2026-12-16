@@ -242,6 +242,8 @@ export interface CaseSummary {
    * answered yet.
    */
   buyerConcern: boolean
+  /** The reason recorded with that concern; `null` when none was, or no concern stands. */
+  buyerConcernNote?: string | null
   /**
    * A confirmed `valuation_shortfall` with no later submission, approval or
    * rejection by the same bank: the funding gap waits on the loan desk's

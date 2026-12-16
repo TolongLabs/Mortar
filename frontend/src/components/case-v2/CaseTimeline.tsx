@@ -76,6 +76,7 @@ type ReviewProps = {
   referenceDate: string
   applications: LoanApplication[]
   onChanged: () => Promise<void>
+  onConfirmed?: (eventId: string) => void
 }
 
 function MessageRow({ entry, review }: { entry: MessageEntry; review: ReviewProps }) {
@@ -113,7 +114,12 @@ function ReadingRow({
   onToggle: () => void
 }) {
   const { message, extraction, proposal } = entry
-  const { pending, asking, askAgain, onReview } = useMessageReview(message.id, review.reviewer, review.onChanged)
+  const { pending, asking, askAgain, onReview } = useMessageReview(
+    message.id,
+    review.reviewer,
+    review.onChanged,
+    review.onConfirmed
+  )
   const readingId = `case-reading-${message.id}`
   const canReview = proposal?.status === 'provisional' || proposal?.status === 'disputed'
 

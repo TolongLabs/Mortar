@@ -63,7 +63,7 @@ Every record follows [`template.md`](template.md).
 | [0017](0017-snapshot-cache-invalidation.md)        | Database snapshots are cached until a write or explicit invalidation clears them                                                                   | Data     |
 | [0018](0018-separate-jev-and-gemini.md)            | Mortar AI keeps Jev classification separate from question answering, on a swappable provider                                                       | AI       |
 | [0019](0019-ask-mortar-ai-read-only-tools.md)      | Ask Mortar AI requires separate approval for each proposed change                                                                                  | AI       |
-| [0020](0020-rule-based-default-next-step.md)       | Rule-based ball-in-court logic supplies the default next step when Jev disagrees                                                                   | AI       |
+| [0020](0020-rule-based-default-next-step.md)       | Rule-based logic supplies the default next step, and a step What Works kept can take its place                                                     | AI       |
 | [0021](0021-validated-playbooks-and-coverage.md)   | Playbook guidance requires a named reviewer, and question matching gates on query coverage                                                         | AI       |
 | [0022](0022-flat-ledger-and-color-tokens.md)       | One semantic token set serves light and dark modes, and status tones always carry a word                                                           | Design   |
 | [0023](0023-typography-density-and-controls.md)    | The UI replaces native controls with restyled Radix primitives and standardizes on Lucide icons                                                    | Design   |
@@ -85,3 +85,4 @@ Every record follows [`template.md`](template.md).
 | [0040](0040-mcp-sign-in.md)                        | A person connects an AI app to the MCP door by signing in to Mortar with OAuth 2.1                                                                 | Security |
 | [0041](0041-sidebar-quiet-group-labels.md)         | The sidebar groups its links under quiet labels that never fold                                                                                    | Design   |
 | [0042](0042-papers-on-file-and-person-confirms.md) | A paper the buyer gave us is kept on file apart from what the bank has, and a person confirms every loan approval                                  | Product  |
+| [0043](0043-what-works-fair-test.md)               | Mortar keeps a next step only after a fair test on new bookings, with no approval and one Undo                                                     | Data     |

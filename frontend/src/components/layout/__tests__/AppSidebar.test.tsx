@@ -152,7 +152,7 @@ describe('AppSidebar', () => {
       '/bookings',
       '/legal'
     ])
-    expect(hrefsIn(pagesNav().getByRole('group', { name: 'Plan' }))).toEqual(['/team', '/forecast'])
+    expect(hrefsIn(pagesNav().getByRole('group', { name: 'Plan' }))).toEqual(['/team', '/forecast', '/what-works'])
   })
 
   it('keeps every link open on first load, so Team and Forecast need no click', () => {

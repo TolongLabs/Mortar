@@ -14,6 +14,7 @@ import { assumptionValue, DEFAULT_ASSUMPTIONS } from './assumptions'
 import { addDays, addWorkDays, diffDays, stamp } from './dates'
 import { drawBuyer, pickBank, pickBanker, pickLawFirm, pickSalesAgent, pickSolicitor, PROJECT_NAME } from './names'
 import { computeFinancingRisk } from './risk'
+import { RECONSIDERING_FINANCES } from './constants'
 import { DEFAULT_PROJECT_SETTINGS } from '../projectSettings'
 import { STORIES } from '../fixtures/stories'
 import { seededLoanReadiness } from './loanReadiness'
@@ -47,7 +48,7 @@ const PRICE_BANDS: readonly (readonly [number, number, number])[] = [
 ]
 
 const REJECTION_NOTES = ['Income Below Requirement', 'Credit History', 'Documents Incomplete'] as const
-const HESITANT_NOTES = ['Comparing Another Project', 'Reconsidering Finances'] as const
+const HESITANT_NOTES = ['Comparing Another Project', RECONSIDERING_FINANCES] as const
 
 /** Kinds a reviewer could plausibly dispute without breaking the funnel story. */
 const DISPUTABLE: ReadonlySet<EventKind> = new Set([

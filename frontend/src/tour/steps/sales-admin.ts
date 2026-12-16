@@ -98,11 +98,10 @@ export const salesAdminSteps: TourStep[] = [
       'Select a unit in Sales Chart to open its overview. Choose Open Case when available to preview the booking.'
   },
   {
-    label: 'Building Or Grid',
-    route: '/sales-chart',
-    target: '[data-tour="sales-chart-view"]',
-    caption:
-      'Choose Building to see units in 3D or Grid to scan by floor. Select a unit in either view to open its overview.'
+    label: 'What Works',
+    route: '/what-works',
+    target: '[data-tour="what-works-samples"]',
+    caption: 'Choose Sample 1 or Sample 2 to see Mortar test a next step, then keep it or drop it.'
   },
   {
     label: 'Add',

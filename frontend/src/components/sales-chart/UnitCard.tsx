@@ -1,10 +1,12 @@
-import type { UnitState } from '@mortar/core'
+import { offersComparison, type UnitState } from '@mortar/core'
 import { Sparkles, X } from 'lucide-react'
 import { askMortarAI } from '@/components/brain/askBus'
 import type { BookingRow } from '@/components/bookings/BookingsTable'
 import { PersonInitials, StaffAvatar } from '@/components/case-v2/AssignedTeam'
+import { CompareNearbyDialog } from '@/components/case-v2/CompareNearbyDialog'
 import { OWNER_ROLE_LABELS } from '@/components/case/OwnerBadge'
 import { STAGE_LABELS } from '@/components/case/StagePill'
+import { LearnedByMortar } from '@/components/case/LearnedByMortar'
 import { nextStepFor } from '@/components/case/nextStep'
 import { NEXT_ACTION_LABELS, ownerName } from '@/components/chase/chase'
 import { Button } from '@/components/ui/button'
@@ -171,6 +173,7 @@ export function UnitCard({
               <p className="text-[15px]">
                 {step?.label ?? (row ? 'Nobody Owes A Move' : (overview.nextStep ?? 'Nobody Owes A Move'))}
               </p>
+              {step?.learned && <LearnedByMortar />}
               {step && owner && (
                 <p className="mt-1 flex items-center gap-1.5 text-[12px] text-v2-text-secondary">
                   <PersonInitials name={owner} size={24} />
@@ -182,6 +185,7 @@ export function UnitCard({
           <Button type="button" variant="secondary" size="sm" onClick={onOpenCase}>
             Open Case
           </Button>
+          {row && offersComparison(row.summary) && <CompareNearbyDialog booking={row.booking} />}
           <Button
             type="button"
             variant="ghost"

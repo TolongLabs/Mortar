@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Plus, Send, XCircle } from 'lucide-react'
 import { PERSONA_STAFF, type BuyerSignals, type CaseSummary, type LoanApplication, type Snapshot } from '@mortar/core'
@@ -47,7 +47,8 @@ export function BookingDetailPage() {
   // Set when this desk has just passed the case on: if the refreshed snapshot no longer shows it, go to the list.
   const justPassed = useRef(false)
 
-  useEffect(() => {
+  // A layout effect, so it runs before the timeline scrolls to a reading the link asked for.
+  useLayoutEffect(() => {
     page.current?.closest('[data-content-shell]')?.scrollTo?.({ top: 0 })
   }, [id])
 
@@ -131,6 +132,9 @@ function CaseContent({
   const [reviewRequest, setReviewRequest] = useState(() => Number(params.get('view') === 'messages'))
   const opener = useRef<HTMLElement | null>(null)
   const addUpdate = useRef<HTMLButtonElement>(null)
+  const nextStep = useRef<HTMLElement>(null)
+  const [confirmed, setConfirmed] = useState<string | null>(null)
+  const handled = useRef<string | null>(null)
   const historyOpener = useRef<HTMLElement | null>(null)
   const applications = snapshot.applications.filter((entry) => entry.bookingId === id)
   const events = snapshot.events.filter((entry) => entry.bookingId === id)
@@ -151,6 +155,16 @@ function CaseContent({
     await onRefresh()
     setRefreshKey((key) => key + 1)
   }, [onRefresh])
+  // A confirmed reading can change the next step, so the page goes to it rather than staying on the timeline.
+  // One try only: a refresh that failed leaves the old step, and a later one must not pull the reader away.
+  const confirmedShows = events.some((event) => event.id === confirmed && event.status === 'confirmed')
+  useEffect(() => {
+    if (!confirmed || handled.current === confirmed) return
+    handled.current = confirmed
+    if (!confirmedShows) return
+    nextStep.current?.focus({ preventScroll: true })
+    nextStep.current?.scrollIntoView?.({ block: 'center' })
+  }, [confirmed, confirmedShows])
   const task = useWaitingOnTask(booking, summary, referenceDate, onChanged, suggestion)
   const liveBanks = summary.applications.filter(
     (entry) => entry.status === 'submitted' || entry.status === 'documents_pending'
@@ -279,6 +293,7 @@ function CaseContent({
         {error && <RefreshErrorBanner onRetry={() => void onRefresh()} />}
         <div className={ROW}>
           <NextStepCard
+            ref={nextStep}
             readings={readingsToReview(messages, extractions, events)}
             booking={booking}
             summary={summary}
@@ -296,7 +311,14 @@ function CaseContent({
             messages={messages}
             events={events}
             extractions={extractions}
-            review={{ reviewer, bookingDate: booking.bookingDate, referenceDate, applications, onChanged }}
+            review={{
+              reviewer,
+              bookingDate: booking.bookingDate,
+              referenceDate,
+              applications,
+              onChanged,
+              onConfirmed: setConfirmed
+            }}
             reviewRequest={reviewRequest}
             onHistory={() => openHistory('all')}
             onRecord={record}

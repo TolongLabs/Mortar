@@ -20,6 +20,7 @@ const ROUTE_LABELS: Record<string, string> = {
   '/chase': 'Overview',
   '/legal': 'Legal',
   '/forecast': 'Forecast',
+  '/what-works': 'What Works',
   '/documents/upload': 'Upload A Document',
   '/import': 'Add Bookings',
   '/settings': 'Settings'
