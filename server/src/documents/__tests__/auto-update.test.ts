@@ -58,13 +58,8 @@ describe.skipIf(!TEST_DATABASE_URL)('automatic update, proposals and Undo', () =
     const res = await env.upload(profile, name, makeDocx(lines), MIME.docx)
     return { status: res.status, ...((await res.json()) as UploadBody) }
   }
-  /** A signed SPA with the right IC and a wrong name: an exact match that is not sure, so a proposal. */
-  const conflictDoc = (n: number) => [
-    'SALE AND PURCHASE AGREEMENT',
-    'Signed by the Purchaser and the Vendor',
-    'Name: Somebody Else Entirely',
-    `NRIC No.: ${icOf(n)}`
-  ]
+  /** A payslip with the right IC and a wrong name: an exact match that is not sure, so a proposal. */
+  const conflictDoc = (n: number) => ['PAYSLIP', 'Name: Somebody Else Entirely', `NRIC No.: ${icOf(n)}`]
   /** Confirmed events for a booking that came from a document. */
   const documentEvents = async (bookingId: string) =>
     (await env.db.eventsForBooking(bookingId)).filter((e) => (e.source as string) === 'document')
