@@ -3,10 +3,8 @@ import { STORIES, papersRequestDraft, type DocumentKind, type FollowUpLanguage }
 
 const { booking } = STORIES[0]
 const first = booking.buyer.name.trim().split(/\s+/)[0]
-const hello = {
-  en: `Hi ${first}, I'm following up on unit ${booking.unit} at ${booking.project}.`,
-  ms: `Hai ${first}, saya ingin membuat susulan tentang unit ${booking.unit} di ${booking.project}.`
-}
+/** The message names the buyer by first name, the unit and the project, whatever its wording. */
+const greets = (text: string) => [first, booking.unit, booking.project].every((part) => text.includes(part))
 
 // The draft is the existing Draft shape, as followUpDraft returns: the buyer and the text.
 function textOf(draft: unknown): string {
@@ -23,19 +21,20 @@ describe('papersRequestDraft', () => {
 
   it.each(['en', 'ms'] as const)('asks for one last paper in a sentence, with no numbered list (%s)', (language) => {
     const text = draft(['bank_statement'], language)
-    expect(text.startsWith(hello[language])).toBe(true)
+    expect(greets(text)).toBe(true)
     expect(text).toContain(language === 'en' ? ': Bank Statement.' : ': penyata bank.')
+    expect(text).toContain(language === 'en' ? 'last' : 'terakhir')
     expect(text).not.toMatch(/\n|1\./)
   })
 
   it('asks for two or more papers in one numbered list, one line each', () => {
     const english = draft(['bank_statement', 'tax_form'], 'en').split('\n')
-    expect(english[0]!.startsWith(hello.en)).toBe(true)
+    expect(greets(english[0]!)).toBe(true)
     expect(english[0]).toContain('2 papers')
     expect(english.slice(1, 3)).toEqual(['1. Bank Statement', '2. Tax Form'])
     expect(english).toHaveLength(4)
     const malay = draft(['bank_statement', 'tax_form', 'ic_copy'], 'ms').split('\n')
-    expect(malay[0]!.startsWith(hello.ms)).toBe(true)
+    expect(greets(malay[0]!)).toBe(true)
     expect(malay[0]).toContain('3 dokumen')
     expect(malay.slice(1, 4)).toEqual(['1. penyata bank', '2. borang cukai', '3. salinan kad pengenalan'])
   })

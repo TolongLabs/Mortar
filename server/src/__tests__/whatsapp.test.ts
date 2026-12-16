@@ -372,6 +372,8 @@ describe.skipIf(!TEST_DATABASE_URL)('GET /api/bookings/:id/whatsapp', () => {
       expect(shown.length).toBeGreaterThan(20)
       // What the person reads is a sentence: no JSON, no error field, wherever it sits in the page.
       expect(shown).not.toMatch(/[{}\[\]"]|\berror\b/i)
+      // Not one digit: no part of any phone number, whatever number the booking holds.
+      expect(shown).not.toMatch(/\d/)
       // No phone digits (of the seeded or any number), no message text, no raw error shape.
       expect(body).not.toMatch(/\d{6,}/)
       expect(body).not.toMatch(/4701|60 00-000|Testbuyer|Bank Statement|penyata|wa\.me/)
