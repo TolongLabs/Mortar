@@ -82,7 +82,7 @@ describe('Suggested readings', () => {
       [
         stalledCase('BK-0101', { daysSinceEvidence: 3 }),
         stalledCase('BK-0102', { daysSinceEvidence: 11 }),
-        stalledCase('BK-0103', { daysSinceEvidence: 7 })
+        stalledCase('BK-0103', { daysSinceEvidence: 10 })
       ]
     )
     expect(reviewing()).toBe('/bookings/BK-0102?view=messages')
