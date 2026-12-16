@@ -70,25 +70,39 @@ describe.skipIf(!TEST_DATABASE_URL)('automatic update, proposals and Undo', () =
     (await env.db.eventsForBooking(bookingId)).filter((e) => (e.source as string) === 'document')
 
   describe('exact IC + exactly one open visible booking -> automatic (AC-B5)', () => {
-    test('signed SPA: confirmed spa_signed event, linked document, text and 24 h Undo', async () => {
+    test('signed SPA: a spa_signed proposal on the linked document, with no Undo', async () => {
       await seedBooking(env, { n: 1 })
       const r = await send(P.nurul, textFor('signed_spa', 1), 'Signed SPA 1.docx')
+      expect(r.status).toBe(201)
+      expect(r.result.outcome).toBe('proposal')
+      expect(r.result.reasons).toEqual(['A person confirms every SPA signing.'])
+      expect(r.result.undoUntil).toBeNull()
+      expect(r.document.bookingId).toBe(idOf(1))
+      const [event] = await documentEvents(idOf(1))
+      expect(event!.kind).toBe('spa_signed')
+      expect(event!.status).toBe('provisional')
+      expect(event!.id).toBe(r.result.eventId!)
+    })
+
+    test('appointment letter: confirmed spa_appointment_set event, linked document, text and 24 h Undo', async () => {
+      await seedBooking(env, { n: 1 })
+      const r = await send(P.nurul, textFor('spa_appointment_letter', 1), 'Appointment 1.docx')
       expect(r.status).toBe(201)
       expect(r.result.outcome).toBe('auto')
       expect(r.result.bookingId).toBe(idOf(1))
       expect(r.document.bookingId).toBe(idOf(1))
-      expect(r.result.message).toContain('Updated automatically from Signed SPA 1.docx')
+      expect(r.result.message).toContain('Updated automatically from Appointment 1.docx')
       const until = Date.parse(r.result.undoUntil!)
       expect(until - env.clock.now.getTime()).toBe(24 * 3600 * 1000)
 
       const [event] = await documentEvents(idOf(1))
       expect(event).toBeDefined()
-      expect(event!.kind).toBe('spa_signed')
+      expect(event!.kind).toBe('spa_appointment_set')
       expect(event!.status).toBe('confirmed')
       expect(event!.id).toBe(r.result.eventId!)
       expect(event!.reportedBy).toBe('Nurul Aina')
       // The history screen shows the note, so the wording lives on the event, not only in the response.
-      expect(event!.note ?? '').toContain('Updated automatically from Signed SPA 1.docx')
+      expect(event!.note ?? '').toContain('Updated automatically from Appointment 1.docx')
     })
 
     test('payslip -> documents_received with document=payslip', async () => {
@@ -135,8 +149,8 @@ describe.skipIf(!TEST_DATABASE_URL)('automatic update, proposals and Undo', () =
 
     test('the same file uploaded twice returns the earlier document, says so, and writes no second event', async () => {
       await seedBooking(env, { n: 1 })
-      const first = await send(P.nurul, textFor('signed_spa', 1), 'a.docx')
-      const second = await send(P.nurul, textFor('signed_spa', 1), 'a.docx')
+      const first = await send(P.nurul, textFor('payslip', 1), 'a.docx')
+      const second = await send(P.nurul, textFor('payslip', 1), 'a.docx')
       expect(first.result.outcome).toBe('auto')
       expect(second.status).toBe(201)
       expect(second.document.id).toBe(first.document.id)
@@ -147,13 +161,13 @@ describe.skipIf(!TEST_DATABASE_URL)('automatic update, proposals and Undo', () =
 
     test('an automatic update uses no AI call', async () => {
       await seedBooking(env, { n: 1 })
-      await send(P.nurul, textFor('signed_spa', 1))
+      expect((await send(P.nurul, textFor('payslip', 1))).result.outcome).toBe('auto')
       expect(env.aiCalls).toHaveLength(0)
     })
 
     test('a Manager may upload for any booking and gets the automatic update', async () => {
       await seedBooking(env, { n: 1 })
-      const r = await send(P.manager, textFor('signed_spa', 1))
+      const r = await send(P.manager, textFor('payslip', 1))
       expect(r.result.outcome).toBe('auto')
     })
   })
@@ -169,7 +183,7 @@ describe.skipIf(!TEST_DATABASE_URL)('automatic update, proposals and Undo', () =
 
     test('the only booking with that IC is cancelled -> never automatic, nothing confirmed', async () => {
       await seedBooking(env, { n: 1, stage: 'cancelled' })
-      const r = await send(P.nurul, textFor('signed_spa', 1))
+      const r = await send(P.nurul, textFor('payslip', 1))
       expect(r.result.outcome).not.toBe('auto')
       expect((await documentEvents(idOf(1))).filter((e) => e.status === 'confirmed')).toHaveLength(0)
     })
@@ -262,7 +276,7 @@ describe.skipIf(!TEST_DATABASE_URL)('automatic update, proposals and Undo', () =
     test("a hidden booking with the same IC does not turn the uploader's own match into a proposal, and is never mentioned", async () => {
       await seedBooking(env, { n: 1 })
       await seedBooking(env, { n: 2, ic: icOf(1), salesOwner: 'Farah Izzati' })
-      const r = await send(P.nurul, textFor('signed_spa', 1))
+      const r = await send(P.nurul, textFor('payslip', 1))
       expect(r.result.outcome).toBe('auto')
       expect(r.result.bookingId).toBe(idOf(1))
       expect(JSON.stringify(r).toLowerCase()).not.toContain(idOf(2).toLowerCase())
@@ -284,9 +298,9 @@ describe.skipIf(!TEST_DATABASE_URL)('automatic update, proposals and Undo', () =
   })
 
   describe('Undo (AC-B6)', () => {
-    const autoSpa = async () => {
+    const autoAppointment = async () => {
       await seedBooking(env, { n: 1 })
-      const r = await send(P.nurul, textFor('signed_spa', 1), 'Signed SPA 1.docx')
+      const r = await send(P.nurul, textFor('spa_appointment_letter', 1), 'Appointment 1.docx')
       expect(r.result.outcome).toBe('auto')
       return r
     }
@@ -295,7 +309,7 @@ describe.skipIf(!TEST_DATABASE_URL)('automatic update, proposals and Undo', () =
       new Date(new Date('2026-12-08T04:00:00Z').getTime() + h * 3600_000 + extraMs)
 
     test('inside 24 hours: the event is superseded, a review row is written, history keeps it, the file stays', async () => {
-      const r = await autoSpa()
+      const r = await autoAppointment()
       env.clock.now = hours(23, 59 * 60_000 + 59_000)
       const res = await undo(P.nurul, r.document.id)
       expect(res.status).toBe(200)
@@ -315,7 +329,7 @@ describe.skipIf(!TEST_DATABASE_URL)('automatic update, proposals and Undo', () =
     test('after 24 hours: refused with 409, the event is untouched', async () => {
       for (const later of [hours(24, 1000), hours(72)]) {
         await reset(env)
-        const r = await autoSpa()
+        const r = await autoAppointment()
         env.clock.now = later
         const res = await undo(P.nurul, r.document.id)
         expect(res.status).toBe(409)
@@ -327,7 +341,7 @@ describe.skipIf(!TEST_DATABASE_URL)('automatic update, proposals and Undo', () =
     })
 
     test('a second Undo -> 409 and no second review row', async () => {
-      const r = await autoSpa()
+      const r = await autoAppointment()
       expect((await undo(P.nurul, r.document.id)).status).toBe(200)
       expect((await undo(P.nurul, r.document.id)).status).toBe(409)
       const reviews = await env.sql`select 1 from event_reviews where event_id = ${r.result.eventId!}`
@@ -335,13 +349,13 @@ describe.skipIf(!TEST_DATABASE_URL)('automatic update, proposals and Undo', () =
     })
 
     test('a profile that cannot see the booking cannot undo it: 404, event untouched', async () => {
-      const r = await autoSpa()
+      const r = await autoAppointment()
       expect((await undo(P.farah, r.document.id)).status).toBe(404)
       expect((await env.db.getEvent(r.result.eventId!))!.status).toBe('confirmed')
     })
 
     test('a Manager may undo', async () => {
-      const r = await autoSpa()
+      const r = await autoAppointment()
       expect((await undo(P.manager, r.document.id)).status).toBe(200)
     })
 
@@ -357,7 +371,7 @@ describe.skipIf(!TEST_DATABASE_URL)('automatic update, proposals and Undo', () =
     })
 
     test('the booking moved on after the automatic update: Undo is refused (409) rather than corrupt the case', async () => {
-      const r = await autoSpa()
+      const r = await autoAppointment()
       const track = (await env.db.getEvent(r.result.eventId!))!.track
       await env.db.insertEvent({
         id: 'B4TEST-EV-1-later',
@@ -380,7 +394,7 @@ describe.skipIf(!TEST_DATABASE_URL)('automatic update, proposals and Undo', () =
     })
 
     test('a later confirmed event on ANOTHER track does not block Undo', async () => {
-      const r = await autoSpa()
+      const r = await autoAppointment()
       const track = (await env.db.getEvent(r.result.eventId!))!.track
       await env.db.insertEvent({
         id: 'B4TEST-EV-1-other',
@@ -402,7 +416,7 @@ describe.skipIf(!TEST_DATABASE_URL)('automatic update, proposals and Undo', () =
     })
 
     test('the document list shows the automatic update, its undo deadline and then the undone state', async () => {
-      const r = await autoSpa()
+      const r = await autoAppointment()
       type Item = {
         id: string
         outcome: string
@@ -421,7 +435,7 @@ describe.skipIf(!TEST_DATABASE_URL)('automatic update, proposals and Undo', () =
         outcome: 'auto',
         eventId: r.result.eventId,
         canOpen: true,
-        docType: 'signed_spa',
+        docType: 'spa_appointment_letter',
         undoneAt: null
       })
       expect(before!.undoUntil).toBe(r.result.undoUntil)
@@ -431,14 +445,14 @@ describe.skipIf(!TEST_DATABASE_URL)('automatic update, proposals and Undo', () =
     })
 
     test('after Undo the same file may be uploaded again and is read afresh', async () => {
-      const r = await autoSpa()
+      const r = await autoAppointment()
       await undo(P.nurul, r.document.id)
-      const again = await send(P.nurul, textFor('signed_spa', 1), 'Signed SPA 1.docx')
+      const again = await send(P.nurul, textFor('spa_appointment_letter', 1), 'Appointment 1.docx')
       expect(again.result.outcome).toBe('auto')
     })
 
     test('Undo needs a session', async () => {
-      const r = await autoSpa()
+      const r = await autoAppointment()
       const res = await env.app.fetch(
         new Request(`http://test/api/documents/${r.document.id}/undo`, { method: 'POST' })
       )

@@ -93,10 +93,15 @@ describe.skipIf(!TEST_DATABASE_URL)('papers in any order', () => {
     expect(ballInCourt(s)).toMatchObject({ holder: 'developer', waitingFor: 'Payslip To Be Sent To Apex Bank' })
   })
 
-  test('a loan agreement before the SPA is kept, then used when the signed SPA lands', async () => {
+  test('a loan agreement before the SPA is kept, then used once a person confirms the signing', async () => {
     await seedBooking(env, { n: 3, banks: ['Apex Bank'] })
     expect((await drop(textFor('loan_agreement_signed', 3), 'loan.docx')).result.outcome).toBe('waiting')
-    expect((await drop(textFor('signed_spa', 3), 'spa.docx')).result.outcome).toBe('auto')
+    expect((await drop(textFor('signed_spa', 3), 'spa.docx')).result.outcome).toBe('proposal')
+    // Nobody has confirmed the signing, so the loan agreement is still kept.
+    const before = await env.db.eventsForBooking(idOf(3))
+    expect(before.map((e) => e.kind)).not.toContain('loan_agreement_signed')
+    expect(await env.db.waitingDocuments(idOf(3))).toHaveLength(1)
+    expect((await review(before.find((e) => e.kind === 'spa_signed')!.id, 'confirm')).status).toBe(200)
     const events = await env.db.eventsForBooking(idOf(3))
     expect(events.filter((e) => e.status === 'confirmed').map((e) => e.kind)).toContain('spa_signed')
     // The kept loan agreement is waiting for a person, not recorded.

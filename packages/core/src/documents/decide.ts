@@ -126,6 +126,7 @@ export function decide(
     reasons.push('IC number read from an unclear scan')
   if (ctx.pasted != null) reasons.push('Pasted messages always need a person to confirm.')
   if (draft.kind === 'loan_approved') reasons.push('A person confirms every loan approval.')
+  if (draft.kind === 'spa_signed') reasons.push('A person confirms every SPA signing.')
   if (ctx.kept) reasons.push('This paper was kept from earlier, so a person must check it.')
   if (ctx.ai) reasons.push('Mortar needed AI help to read this file, so a person must check it.')
   if (!isOpen(v, draft.track))

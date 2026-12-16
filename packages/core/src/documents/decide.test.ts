@@ -83,7 +83,7 @@ const reading = (over: Partial<Reading> = {}): Reading => ({
   ics: [{ value: IC, confidence: 'high' }],
   name: null,
   unit: null,
-  docType: { value: 'signed_spa', confidence: 'high' },
+  docType: { value: 'payslip', confidence: 'high' },
   bank: null,
   dates: [],
   appointmentDate: null,
@@ -98,12 +98,14 @@ const ctx = (over: { persona?: Persona; ai?: boolean } = {}) => ({
 })
 
 const b1 = booking(1, IC)
+const signedSpa = () => reading({ docType: { value: 'signed_spa', confidence: 'high' } })
 
 describe('automatic: all six conditions hold', () => {
-  test('signed SPA -> auto spa_signed', () => {
-    const d = decide(reading(), [visible(b1)], ctx())
-    expect(d.kind).toBe('auto')
-    if (d.kind !== 'auto') return
+  test('signed SPA -> spa_signed, for a person to confirm', () => {
+    const d = decide(signedSpa(), [visible(b1)], ctx())
+    expect(d.kind).toBe('proposal')
+    if (d.kind !== 'proposal') return
+    expect(d.reasons).toEqual(['A person confirms every SPA signing.'])
     expect(d.bookingId).toBe(b1.id)
     expect(d.event.kind).toBe('spa_signed')
   })
@@ -196,7 +198,7 @@ describe('proposal: exactly one candidate booking but not sure', () => {
   })
 
   test('a proposal always carries its booking and a complete draft', () => {
-    const d = decide(reading(), [visible(b1)], ctx({ ai: true }))
+    const d = decide(signedSpa(), [visible(b1)], ctx({ ai: true }))
     if (d.kind !== 'proposal') throw new Error('expected a proposal')
     expect(d.event.kind).toBe('spa_signed')
     expect(d.reasons.length).toBeGreaterThan(0)
@@ -214,7 +216,7 @@ describe('proposal: exactly one candidate booking but not sure', () => {
 
   test('the same event is already on record (duplicate) -> no_match "already on the booking", never a second event', () => {
     const dup = event(b1, { kind: 'spa_signed', track: 'legal', status: 'confirmed' })
-    const d = decide(reading(), [visible(b1, [], {}, [event(b1), dup])], ctx())
+    const d = decide(signedSpa(), [visible(b1, [], {}, [event(b1), dup])], ctx())
     expect(d.kind).toBe('no_match')
     if (d.kind === 'no_match') expect(d.reasons.join(' ')).toMatch(/already on the booking/i)
   })

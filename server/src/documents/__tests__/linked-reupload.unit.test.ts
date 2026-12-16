@@ -337,18 +337,17 @@ describe('POST /api/documents linked re-upload (non-DB unit)', () => {
 
   test('re-upload with live auto event keeps outcome auto', async () => {
     const bytes = makeDocx([
-      'SALE AND PURCHASE AGREEMENT',
-      'Signed by the Purchaser and the Vendor',
+      'PAYSLIP',
       'Name: Testbuyer Linked Syn',
       'NRIC No.: 000000-00-4801',
       'Unit: L-01-01, Mortar Test Residences'
     ])
-    const first = await h.uploadFile('spa.docx', bytes)
+    const first = await h.uploadFile('payslip.docx', bytes)
     expect(first.status).toBe(201)
     const firstBody = (await first.json()) as { result: { outcome: string } }
     expect(firstBody.result.outcome).toBe('auto')
 
-    const second = await h.uploadFile('spa.docx', bytes)
+    const second = await h.uploadFile('payslip.docx', bytes)
     expect(second.status).toBe(201)
     const secondBody = (await second.json()) as { result: { outcome: string; bookingId: string | null } }
     expect(secondBody.result.outcome).toBe('auto')
