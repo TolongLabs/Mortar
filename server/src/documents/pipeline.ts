@@ -99,7 +99,7 @@ function visibleFor(data: CaseData, profile: StaffProfile): VisibleBooking[] {
 
 export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
   const { db } = deps
-  return async ({ doc, bytes, mime, profile, now: clockNow }) => {
+  return async ({ doc, bytes, mime, profile, now: clockNow, kept }) => {
     let text: string
     let method: string
     try {
@@ -136,7 +136,7 @@ export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
 
     // A pasted message is never recorded automatically: `decide` caps it at a proposal.
     const pasted = mime === 'text/plain' ? text : null
-    const decision = decide(reading, visible, { persona: profile.persona, ai: usedAi, pasted })
+    const decision = decide(reading, visible, { persona: profile.persona, ai: usedAi, pasted, kept })
     await db.setDocumentRead(doc.id, usedAi ? `${method}+ai` : method, reading.docType?.value ?? null)
     if (decision.kind === 'no_match') {
       return noMatch('Mortar could not match this document to a booking. Pick the booking yourself.', decision.reasons)
@@ -149,7 +149,7 @@ export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
         bookingId: decision.bookingId,
         eventId: null,
         undoUntil: null,
-        message: `Saved. Mortar will use ${doc.fileName} by itself once ${decision.waitingFor} is recorded.`,
+        message: `Saved. Mortar will bring up ${doc.fileName} for your check once ${decision.waitingFor} is recorded.`,
         reasons: []
       }
     }
@@ -180,11 +180,18 @@ export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
     // another update landed since, it is recorded as a proposal, or not at all, instead.
     const last = { decision: decision as Decision }
     // A proposal is re-judged too (a duplicate or a closed booking may have landed during OCR or the AI call),
-    // but with `ai: true` so the fresh case can never upgrade it to an automatic update.
+    // but `capped` stops the fresh case upgrading it to an automatic update. `ai` stays true only when AI was used.
     const capped = usedAi || (decision.kind === 'proposal' && pasted === null)
     const recheck = (fresh: CaseData) => {
       const now = visibleFor(fresh, profile)
-      last.decision = decide(reading, now, { persona: profile.persona, ai: capped, pasted })
+      last.decision = decide(reading, now, { persona: profile.persona, ai: usedAi, pasted, kept })
+      if (capped && last.decision.kind === 'auto')
+        last.decision = {
+          kind: 'proposal',
+          bookingId: last.decision.bookingId,
+          event: last.decision.event,
+          reasons: ['A person must check this update.']
+        }
       const fit = last.decision.kind === 'auto' || last.decision.kind === 'proposal'
       return fit ? buildEvent(last.decision as Extract<Decision, { kind: 'auto' | 'proposal' }>, now) : null
     }

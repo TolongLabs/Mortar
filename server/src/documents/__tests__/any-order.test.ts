@@ -45,6 +45,8 @@ describe.skipIf(!TEST_DATABASE_URL)('papers in any order', () => {
     env.call(P.manager, path, { method: 'POST', body: JSON.stringify(body) })
   const apply = (n: number, bank: string) =>
     post('/api/applications', { bookingId: idOf(n), bank, banker: 'Kelvin Teo', reportedBy: 'Robert Khoo' })
+  const review = (eventId: string, decision: string) =>
+    post(`/api/events/${eventId}/review`, { decision, reviewer: 'Robert Khoo' })
   const caseOf = async (n: number) =>
     summarizeCases(await env.db.caseData(), REFERENCE_DATE).find((s) => s.bookingId === idOf(n))!
 
@@ -59,11 +61,17 @@ describe.skipIf(!TEST_DATABASE_URL)('papers in any order', () => {
     for (const bank of ['Crestline Bank', 'Nusantara Bank', 'Apex Bank'])
       expect((await apply(1, bank)).status).toBe(200)
 
-    // The kept offer was used the moment its bank was recorded.
+    // The kept offer is read again once its bank is recorded, but a person must confirm it: the bank stays undecided.
     const s = await caseOf(1)
-    expect(s.applications.find((a) => a.bank === 'Apex Bank')?.status).toBe('approved')
+    expect(s.applications.find((a) => a.bank === 'Apex Bank')?.status).not.toBe('approved')
     expect(s.papersOnFile?.map((p) => p.document)).toEqual(['payslip'])
     expect(await env.db.waitingDocuments(idOf(1))).toEqual([])
+    const provisional = (await env.db.eventsForBooking(idOf(1))).filter(
+      (e) => e.kind === 'loan_approved' && e.status === 'provisional'
+    )
+    expect(provisional).toHaveLength(1)
+    expect((await review(provisional[0].id, 'confirm')).status).toBe(200)
+    expect((await caseOf(1)).applications.find((a) => a.bank === 'Apex Bank')?.status).toBe('approved')
   })
 
   test('a bank asking for a paper on file is our job, with three banks deciding', async () => {
@@ -89,9 +97,16 @@ describe.skipIf(!TEST_DATABASE_URL)('papers in any order', () => {
     await seedBooking(env, { n: 3, banks: ['Apex Bank'] })
     expect((await drop(textFor('loan_agreement_signed', 3), 'loan.docx')).result.outcome).toBe('waiting')
     expect((await drop(textFor('signed_spa', 3), 'spa.docx')).result.outcome).toBe('auto')
-    const kinds = (await env.db.eventsForBooking(idOf(3))).filter((e) => e.status === 'confirmed').map((e) => e.kind)
-    expect(kinds).toContain('spa_signed')
-    expect(kinds).toContain('loan_agreement_signed')
+    const events = await env.db.eventsForBooking(idOf(3))
+    expect(events.filter((e) => e.status === 'confirmed').map((e) => e.kind)).toContain('spa_signed')
+    // The kept loan agreement is waiting for a person, not recorded.
+    expect(events.filter((e) => e.status === 'confirmed').map((e) => e.kind)).not.toContain('loan_agreement_signed')
+    const kept = events.filter((e) => e.kind === 'loan_agreement_signed' && e.status === 'provisional')
+    expect(kept).toHaveLength(1)
+    expect(await env.db.waitingDocuments(idOf(3))).toEqual([])
+    expect((await review(kept[0].id, 'confirm')).status).toBe(200)
+    const after = (await env.db.eventsForBooking(idOf(3))).filter((e) => e.status === 'confirmed').map((e) => e.kind)
+    expect(after).toContain('loan_agreement_signed')
   })
 
   test('a kept paper survives the 72 hour clean-up', async () => {

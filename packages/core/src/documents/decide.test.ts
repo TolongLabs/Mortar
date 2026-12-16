@@ -133,8 +133,9 @@ describe('automatic: all six conditions hold', () => {
       [visible(b1, apps)],
       ctx()
     )
-    expect(d.kind).toBe('auto')
-    if (d.kind !== 'auto') return
+    expect(d.kind).toBe('proposal')
+    if (d.kind !== 'proposal') return
+    expect(d.reasons).toContain('A person confirms every loan approval.')
     expect(d.event.kind).toBe('loan_approved')
     expect(d.event.applicationId).toBe(apps[0]!.id)
   })
@@ -268,7 +269,8 @@ describe('proposal: exactly one candidate booking but not sure', () => {
       [spaSigned()],
       ctx()
     )
-    expect(d.kind).toBe('auto')
+    expect(d.kind).toBe('proposal')
+    if (d.kind === 'proposal') expect(d.reasons).toContain('A person confirms every loan approval.')
   })
 })
 
@@ -349,7 +351,9 @@ describe('no_match: no single candidate booking or an incomplete event', () => {
       bookingId: b1.id,
       waitingFor: 'the loan application to Zenith Bank'
     })
-    expect(decide(letter, [visible(b1, [...apps, app(b1, 'Zenith Bank', 9)])], ctx()).kind).toBe('auto')
+    const later = decide(letter, [visible(b1, [...apps, app(b1, 'Zenith Bank', 9)])], ctx())
+    expect(later.kind).toBe('proposal')
+    if (later.kind === 'proposal') expect(later.reasons).toContain('A person confirms every loan approval.')
   })
 
   test.each([

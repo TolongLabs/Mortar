@@ -13,7 +13,7 @@ export async function readWaitingPapers(db: Database, pipeline: Pipeline, bookin
     for (const doc of await db.waitingDocuments(bookingId)) {
       const profile = DEMO_PROFILES.find((p) => p.id === doc.uploadedById)
       const bytes = profile && (await db.getDocumentBytes(doc.id))
-      if (profile && bytes) await pipeline({ doc, bytes, mime: doc.mime, profile, now })
+      if (profile && bytes) await pipeline({ doc, bytes, mime: doc.mime, profile, now, kept: true })
     }
   } catch (e) {
     console.error('waiting papers', e)

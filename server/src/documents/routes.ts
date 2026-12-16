@@ -42,6 +42,8 @@ export interface PipelineInput {
   mime: string
   profile: StaffProfile
   now: Date
+  /** True when the paper was kept from an earlier upload: a person must check it. */
+  kept?: boolean
 }
 export type Pipeline = (input: PipelineInput) => Promise<UploadResult>
 

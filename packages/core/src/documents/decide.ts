@@ -80,7 +80,7 @@ const sameDay = (iso: string, day: string | null) => day === null || iso.slice(0
 export function decide(
   reading: Reading,
   visible: VisibleBooking[],
-  ctx: { persona: Persona; ai: boolean; pasted?: string | null }
+  ctx: { persona: Persona; ai: boolean; pasted?: string | null; kept?: boolean }
 ): Decision {
   const ics = new Set(reading.ics.map((f) => f.value))
   if (ics.size === 0) return noMatch('Mortar could not find an ID number in this file.')
@@ -125,6 +125,8 @@ export function decide(
   if (reading.ics.some((f) => f.value === v.booking.buyer.ic && f.confidence !== 'high'))
     reasons.push('IC number read from an unclear scan')
   if (ctx.pasted != null) reasons.push('Pasted messages always need a person to confirm.')
+  if (draft.kind === 'loan_approved') reasons.push('A person confirms every loan approval.')
+  if (ctx.kept) reasons.push('This paper was kept from earlier, so a person must check it.')
   if (ctx.ai) reasons.push('Mortar needed AI help to read this file, so a person must check it.')
   if (!isOpen(v, draft.track))
     reasons.push('The SPA is already signed on this booking, so a person must check this update.')
