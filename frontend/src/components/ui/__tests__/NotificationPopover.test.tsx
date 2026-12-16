@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NotificationPopover } from '@/components/ui/NotificationPopover'
 import { notificationStore } from '@/lib/notificationStore'
 
@@ -8,6 +8,8 @@ describe('NotificationPopover', () => {
     window.localStorage.clear()
     notificationStore.clearAll()
   })
+
+  afterEach(() => vi.useRealTimers())
 
   it('names the icon-only buttons', async () => {
     notificationStore.push('Success', 'Proposal confirmed.')
@@ -19,12 +21,15 @@ describe('NotificationPopover', () => {
   })
 
   it('shows simulated time in the house date format', async () => {
+    // The day this test is written for, not the real day.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-09-18T04:00:00Z'))
     notificationStore.push('Success', 'Proposal confirmed.')
     render(<NotificationPopover />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Notifications' }))
 
-    // `simNow` pins the reference date; never the wall-clock US locale date.
+    // The stamp is the Malaysia day of the clock; never the wall-clock US locale date.
     expect(await screen.findByText('18 Sep 2026')).toBeTruthy()
     expect(screen.queryByText(/\d{1,2}\/\d{1,2}\/\d{4}/)).toBeNull()
   })

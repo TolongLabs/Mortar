@@ -44,7 +44,7 @@ describe.skipIf(!TEST_DATABASE_URL)('automatic update, proposals and Undo', () =
   beforeEach(async () => {
     await reset(env)
     env.aiCalls.length = 0
-    env.clock.now = new Date('2026-12-08T04:00:00Z')
+    env.clock.now = new Date('2026-09-18T04:00:00Z')
     env.ai.answer = { docType: null }
     env.ai.status = 200
     env.ai.throws = false
@@ -290,7 +290,7 @@ describe.skipIf(!TEST_DATABASE_URL)('automatic update, proposals and Undo', () =
     }
     const undo = (profile: string, id: string) => env.call(profile, `/api/documents/${id}/undo`, { method: 'POST' })
     const hours = (h: number, extraMs = 0) =>
-      new Date(new Date('2026-12-08T04:00:00Z').getTime() + h * 3600_000 + extraMs)
+      new Date(new Date('2026-09-18T04:00:00Z').getTime() + h * 3600_000 + extraMs)
 
     test('inside 24 hours: the event is superseded, a review row is written, history keeps it, the file stays', async () => {
       const r = await autoSpa()
@@ -320,7 +320,7 @@ describe.skipIf(!TEST_DATABASE_URL)('automatic update, proposals and Undo', () =
         const body = (await res.json()) as { error: string }
         expect(body.error).toMatch(/24/)
         expect((await env.db.getEvent(r.result.eventId!))!.status).toBe('confirmed')
-        env.clock.now = new Date('2026-12-08T04:00:00Z')
+        env.clock.now = new Date('2026-09-18T04:00:00Z')
       }
     })
 

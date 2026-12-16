@@ -518,7 +518,9 @@ const makeApp = (
       addDemoData ??
       (async () => ({ seed: 20260918, referenceDate: '2026-09-18', resetAt: '2026-09-18T12:00:00+08:00' })),
     deleteDemoData: async () => {},
-    jevAvailable: false
+    jevAvailable: false,
+    // The route's "today" is the fixed demo day these tests are written for.
+    now: () => new Date(clock.now)
   })
 
 const sessions = new WeakMap<App, string>()
@@ -2425,7 +2427,8 @@ describe('Ask Mortar AI approvals', () => {
   }
   function setup(script: unknown[][] = []) {
     const db = new FakeDb()
-    let time = Date.now()
+    // The demo day these tests are written for, not the real day.
+    let time = Date.parse('2026-09-18T04:00:00Z')
     let parts: unknown[] = []
     const rounds: string[] = []
     const app = createApp({

@@ -138,11 +138,13 @@ describe.skipIf(!TEST_DATABASE_URL)('jsonb columns (#213)', () => {
   })
 
   test('readers accept old-style forecast_model_v1 stored as JSON text', async () => {
-    const refreshedAt = new Date().toISOString()
-    const nextRefreshAt = new Date(Date.now() + FORECAST_MODEL_TTL_MS).toISOString()
+    // Read on the demo day, with a model dated to it, so it is kept and not rebuilt.
+    const demoDay = new Date('2026-09-18T04:00:00Z')
+    const refreshedAt = demoDay.toISOString()
+    const nextRefreshAt = new Date(demoDay.getTime() + FORECAST_MODEL_TTL_MS).toISOString()
     const oldModel: ForecastModel = {
       version: 1,
-      asOf: '2026-09-28',
+      asOf: '2026-09-18',
       refreshedAt,
       nextRefreshAt,
       groups: {},
@@ -151,9 +153,7 @@ describe.skipIf(!TEST_DATABASE_URL)('jsonb columns (#213)', () => {
     }
     await sql`insert into meta (key, value) values (${FORECAST_MODEL_KEY}, to_jsonb(${JSON.stringify(oldModel)}::text))
       on conflict (key) do update set value = excluded.value`
-    db.forgetSnapshot()
-
-    await db.snapshot()
+    await createDatabase(sql, () => demoDay).snapshot()
     // Accepted without falling back to a rebuild (which would overwrite the row).
     const [row] =
       await sql`select jsonb_typeof(value) as t, value #>> '{}' as raw from meta where key = ${FORECAST_MODEL_KEY}`

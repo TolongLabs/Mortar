@@ -31,7 +31,7 @@ describe.skipIf(!TEST_DATABASE_URL)('AI backup through the app', () => {
   beforeEach(async () => {
     await reset(env)
     env.aiCalls.length = 0
-    env.clock.now = new Date('2026-12-08T04:00:00Z')
+    env.clock.now = new Date('2026-09-18T04:00:00Z')
     env.ai.answer = { docType: null }
     env.ai.status = 200
     env.ai.throws = false

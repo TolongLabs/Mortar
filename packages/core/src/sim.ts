@@ -15,13 +15,14 @@ import type {
   IsoDateTime,
   Task
 } from './types'
-import { DEFAULT_SEED } from './sim/constants'
+import { DEFAULT_SEED, REFERENCE_DATE } from './sim/constants'
 import { DEFAULT_ASSUMPTIONS } from './sim/assumptions'
 import { summarizeCases as summarize } from './sim/cases'
 import { forecast as runForecast, backtest as runBacktest, buildForecastModel } from './sim/forecast'
 import { generateDataset } from './sim/generate'
 import { financingRiskFor } from './sim/risk'
-import { addDays } from './sim/dates'
+import { addDays, diffDays } from './sim/dates'
+import { shiftDates } from './fixtures/stories'
 
 export { DEFAULT_SEED, REFERENCE_DATE, HORIZON_DAYS, PERSONA_STAFF } from './sim/constants'
 export { PROJECT_NAME, BANKS } from './sim/names'
@@ -123,8 +124,27 @@ export function generate(options: GeneratorOptions): Dataset {
   return addSalesTodayOverdueExamples(addFarahOverdueExample(dataset, options.referenceDate), options.referenceDate)
 }
 
+/** How many days the demo is moved from the day it is written for to `referenceDate`. */
+export function demoShiftDays(referenceDate: IsoDate): number {
+  return diffDays(REFERENCE_DATE, referenceDate)
+}
+
 /**
- * The reference date with the current wall-clock time, in +08:00. Live writes
+ * The demo dataset as it is written for `REFERENCE_DATE`, with every date moved up so that day becomes
+ * `referenceDate`. A pure shift, not a new draw, so saved Jev answers still describe the same cases.
+ */
+export function demoDatasetAt(referenceDate: IsoDate): Dataset {
+  const base = generate({ seed: DEFAULT_SEED, referenceDate: REFERENCE_DATE, bookings: CANONICAL_DEMO_BOOKINGS })
+  return shiftDates(base, demoShiftDays(referenceDate))
+}
+
+/** The calendar day in Malaysia (+08:00) at `clock`: what "today" means for every live update. */
+export function todayInMalaysia(clock: Date = new Date()): IsoDate {
+  return new Date(clock.getTime() + 8 * 3_600_000).toISOString().slice(0, 10)
+}
+
+/**
+ * The given day with the current wall-clock time, in +08:00. Live writes
  * use this. The date never moves, so at midnight Malaysia time the result
  * falls back to 00:00: never time a duration by it, or order rows by it alone.
  */

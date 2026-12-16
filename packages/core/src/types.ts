@@ -424,7 +424,10 @@ export interface StoryFixture {
 
 export interface SimulationMeta {
   seed: number
+  /** Today in Malaysia. */
   referenceDate: IsoDate
+  /** The day the demo data was seeded for; absent when demo data is deleted. */
+  demoDatedTo?: IsoDate
   resetAt: IsoDateTime | null
 }
 

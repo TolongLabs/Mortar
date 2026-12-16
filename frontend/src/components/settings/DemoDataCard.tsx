@@ -3,6 +3,7 @@ import { usePersona } from '@/lib/persona'
 import type { Snapshot } from '@mortar/core'
 import { notify } from '@/components/ui/toastConfig'
 import { addDemoData, deleteDemoData } from '@/lib/api'
+import { formatDate } from '@/components/case/format'
 import { Button } from '@/components/ui/button'
 import { CardContent } from '@/components/ui/card'
 import { CARD } from '@/components/v2/Card'
@@ -73,6 +74,12 @@ export function DemoDataCard({
             <dt className="text-xs leading-4 text-v2-text-secondary">Reference Date</dt>
             <dd className="font-v2-mono text-[13px] leading-[18px]">{referenceDate}</dd>
           </div>
+          {snapshot.meta.demoDatedTo && (
+            <div>
+              <dt className="text-xs leading-4 text-v2-text-secondary">Demo Data Dated To</dt>
+              <dd className="font-v2-mono text-[13px] leading-[18px]">{formatDate(snapshot.meta.demoDatedTo)}</dd>
+            </div>
+          )}
         </dl>
         <div>
           <h3 className="text-xs leading-4 text-v2-text-secondary">Records</h3>

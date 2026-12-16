@@ -57,7 +57,7 @@ export interface Env {
 export async function makeEnv(): Promise<Env> {
   const sql = new SQL(TEST_DATABASE_URL!)
   await applySchema(sql)
-  const clock = { now: new Date('2026-12-08T04:00:00Z') }
+  const clock = { now: new Date('2026-09-18T04:00:00Z') }
   const db = createDatabase(sql, () => clock.now)
   const aiCalls: Env['aiCalls'] = []
   const ai: Env['ai'] = { answer: { docType: null }, status: 200, throws: false }

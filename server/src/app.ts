@@ -13,13 +13,13 @@ import {
   PASS_NOTE_MAX,
   PERSONA_DESK,
   type PassDesk,
-  REFERENCE_DATE,
   passNote,
   checkBookingDraft,
   proposalFromExtraction,
   searchPlaybooks,
   simNow,
   summarizeCases,
+  todayInMalaysia,
   unitKey,
   DEMO_PROFILES,
   profileFor,
@@ -293,8 +293,8 @@ function parseDrawing<T>(parse: (text: string) => T, text: string): T | Response
   }
 }
 
-function occurredOnProblem(occurredOn: IsoDate, booking: Booking): string | null {
-  if (occurredOn > REFERENCE_DATE) return `occurredOn cannot be after today (${REFERENCE_DATE})`
+function occurredOnProblem(occurredOn: IsoDate, booking: Booking, today: IsoDate): string | null {
+  if (occurredOn > today) return `occurredOn cannot be after today (${today})`
   if (occurredOn < booking.bookingDate) {
     return `occurredOn cannot be before the booking date (${booking.bookingDate})`
   }
@@ -723,6 +723,11 @@ function createConnections(options: AppOptions, now: () => Date) {
 
 export function createApp(options: AppOptions): App {
   const { db, jev, now = () => new Date() } = options
+  const today = () => todayInMalaysia(now())
+  const stamp = () => {
+    const at = now()
+    return simNow(todayInMalaysia(at), at)
+  }
   const connections = createConnections(options, now)
   let lastSummaryAttemptAt: number | null = null
   const summaryCooldownResponse = (nowMs: number): Response | null => {
@@ -749,8 +754,8 @@ export function createApp(options: AppOptions): App {
     return route[2]({ req, url, params: { id }, profile })
   })
   const assistant = options.assistant
-    ? createAssistant({ db, actions, ...options.assistant })
-    : createAssistant({ db, apiKey: null })
+    ? createAssistant({ db, actions, now, ...options.assistant })
+    : createAssistant({ db, apiKey: null, now })
   const oauth = publicRoutes(db.oauth, options.issuer || null, now)
   const mcp = createMcpRoute(db, connections.resolveMcp, options.issuer)
   const slack = createSlackRoute(
@@ -839,12 +844,12 @@ export function createApp(options: AppOptions): App {
   ]
 
   const summaryFor = async (bookingId: string): Promise<CaseSummary | null> => {
-    const summaries = summarizeCases(await db.caseData(), REFERENCE_DATE)
+    const summaries = summarizeCases(await db.caseData(), today())
     return summaries.find((s) => s.bookingId === bookingId) ?? null
   }
 
   const canAccess = async (booking: Booking, profile: StaffProfile): Promise<boolean> =>
-    canAccessBooking(booking, profile, createAssignmentAccessContext(await db.caseData(), REFERENCE_DATE))
+    canAccessBooking(booking, profile, createAssignmentAccessContext(await db.caseData(), today()))
 
   /**
    * Turns a Jev extraction into a provisional event, or `null` for `no_update`
@@ -853,13 +858,13 @@ export function createApp(options: AppOptions): App {
   const proposalEvent = (extraction: Extraction, message: Message, summary: CaseSummary): CaseEvent | null => {
     if (isClosed(summary)) return null
     const proposal = proposalFromExtraction(extraction, message, summary)
-    return proposal && { ...proposal, id: newId('EV'), recordedAt: simNow(REFERENCE_DATE) }
+    return proposal && { ...proposal, id: newId('EV'), recordedAt: stamp() }
   }
 
   async function recordMessage(booking: Booking, b: MessageInput, deliveryId?: string) {
     // When the message was sent, not when it was pasted in: Jev reads reply
     // speed from the gaps between messages. Stored in +08:00 like the rest.
-    const now = simNow(REFERENCE_DATE)
+    const now = stamp()
     let sentAt = now
     if (b.sentAt != null) {
       const sent = Date.parse(b.sentAt)
@@ -923,7 +928,7 @@ export function createApp(options: AppOptions): App {
         needsApplication: NEEDS_APPLICATION,
         maxName: MAX_NAME,
         caseRuleProblem,
-        occurredOnProblem,
+        occurredOnProblem: (occurredOn, booking) => occurredOnProblem(occurredOn, booking, today()),
         occurredAtFor
       }
     }),
@@ -1107,7 +1112,7 @@ export function createApp(options: AppOptions): App {
         }
         // A pass is stamped by the server: a back-dated one would sort before a later stage event and be void.
         const occurredOn = b.kind === 'passed_to' ? null : ((b.occurredOn as IsoDate | undefined) ?? null)
-        const problem = occurredOn === null ? null : occurredOnProblem(occurredOn, booking)
+        const problem = occurredOn === null ? null : occurredOnProblem(occurredOn, booking, today())
         if (problem) return error(400, problem)
         const summary = await summaryFor(booking.id)
         if (!summary) return error(500, `no case summary for ${booking.id}`)
@@ -1126,7 +1131,7 @@ export function createApp(options: AppOptions): App {
           const noSpa = signedSpaProblem(b.kind, booking.id, (await db.caseData()).events)
           if (noSpa) return error(400, noSpa)
         }
-        const now = simNow(REFERENCE_DATE)
+        const now = stamp()
         const occurredAt = occurredAtFor(occurredOn, now, await db.eventsForBooking(booking.id))
         const event: CaseEvent = {
           id: newId('EV'),
@@ -1175,13 +1180,13 @@ export function createApp(options: AppOptions): App {
         if (!booking) return error(404, `booking ${b.bookingId} not found`)
         if (!(await canAccess(booking, profile))) return error(404, `booking ${b.bookingId} not found`)
         const occurredOn = (b.occurredOn as IsoDate | undefined) ?? null
-        const problem = occurredOn === null ? null : occurredOnProblem(occurredOn, booking)
+        const problem = occurredOn === null ? null : occurredOnProblem(occurredOn, booking, today())
         if (problem) return error(400, problem)
         const summary = await summaryFor(booking.id)
         if (!summary) return error(500, `no case summary for ${booking.id}`)
         const refused = caseRuleProblem(summary, 'loan_submitted', null)
         if (refused) return error(409, refused)
-        const now = simNow(REFERENCE_DATE)
+        const now = stamp()
         const occurredAt = occurredAtFor(occurredOn, now, await db.eventsForBooking(booking.id))
         const reportedBy = profile.name
         const application: LoanApplication = {
@@ -1260,7 +1265,7 @@ export function createApp(options: AppOptions): App {
             params.id,
             status,
             profile.name,
-            simNow(REFERENCE_DATE),
+            stamp(),
             note,
             (options.now?.() ?? new Date()).toISOString()
           )
@@ -1327,7 +1332,7 @@ export function createApp(options: AppOptions): App {
         const booking = await db.getBooking(params.id)
         if (!booking || !(await canAccess(booking, profile))) return error(404, `booking ${params.id} not found`)
         try {
-          const removed = await db.deleteBooking(params.id, profile.name, simNow(REFERENCE_DATE))
+          const removed = await db.deleteBooking(params.id, profile.name, stamp())
           if (!removed) return error(404, `booking ${params.id} not found`)
           return json({ removed: params.id })
         } catch (e) {
@@ -1351,7 +1356,7 @@ export function createApp(options: AppOptions): App {
         const reportedByTooLong = tooLong('reportedBy', b.reportedBy, MAX_NAME)
         if (reportedByTooLong) return reportedByTooLong
         const problems = b.bookings.flatMap((draft, i) =>
-          checkBookingDraft(draft, REFERENCE_DATE).map((p) => `row ${i + 1}: ${p}`)
+          checkBookingDraft(draft, today()).map((p) => `row ${i + 1}: ${p}`)
         )
         if (problems.length > 0) return error(400, problems.slice(0, 5).join('; '))
         const drafts = b.bookings.map(cleanDraft).map((draft) => ({
@@ -1381,7 +1386,7 @@ export function createApp(options: AppOptions): App {
         const reportedBy = profile.name
         const source = isString(b.source) ? b.source.trim().slice(0, 120) : null
         const note = source ? `Imported From ${source}` : 'Imported From A Booking Sheet'
-        const recordedAt = simNow(REFERENCE_DATE)
+        const recordedAt = stamp()
         const importId = newId('IMP')
         try {
           // The database refuses a unit an open booking holds (a cancelled or
@@ -1425,7 +1430,7 @@ export function createApp(options: AppOptions): App {
         if (reportedByTooLong) return reportedByTooLong
         try {
           if (!(await db.canUndoImport(params.id, profile))) return error(404, `import ${params.id} not found`)
-          const result = await db.undoImport(params.id, profile.name, simNow(REFERENCE_DATE))
+          const result = await db.undoImport(params.id, profile.name, stamp())
           if (!result) return error(404, `import ${params.id} not found or already undone`)
           return json(result)
         } catch (e) {
@@ -1488,7 +1493,7 @@ export function createApp(options: AppOptions): App {
           dueOn: b.dueOn,
           status: 'open',
           origin: b.origin,
-          createdAt: simNow(REFERENCE_DATE),
+          createdAt: stamp(),
           completedAt: null,
           managerFlaggedBy
         }
@@ -1523,14 +1528,14 @@ export function createApp(options: AppOptions): App {
           if (resultTooLong) return resultTooLong
         }
         if (b.followUpOn != null && !isIsoDate(b.followUpOn)) return error(400, 'followUpOn must be a YYYY-MM-DD date')
-        if (typeof b.followUpOn === 'string' && b.followUpOn < REFERENCE_DATE)
-          return error(400, `followUpOn cannot be before today (${REFERENCE_DATE})`)
+        if (typeof b.followUpOn === 'string' && b.followUpOn < today())
+          return error(400, `followUpOn cannot be before today (${today()})`)
         // A task closes out once: a second close-out would raise a second
         // follow-up, and a repeated done would wipe what the first one said.
         if ((b.result != null || b.followUpOn != null) && current.status !== 'open')
           return error(409, 'This task is already closed. Refresh to see its close-out.')
         if (b.status === 'done' && current.status === 'done') return json(current)
-        const now = simNow(REFERENCE_DATE)
+        const now = stamp()
         const completedAt = b.status === 'done' ? now : null
         const result = typeof b.result === 'string' ? b.result.trim() : null
         // A chase that produced nothing stays a dated task on the same desk, so
