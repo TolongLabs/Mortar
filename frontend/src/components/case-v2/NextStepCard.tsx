@@ -1,5 +1,6 @@
 import { motion, useReducedMotion } from 'framer-motion'
-import type { FollowUpInput } from '@mortar/core'
+import type { Ref } from 'react'
+import { offersComparison, type FollowUpInput } from '@mortar/core'
 import { ChevronDown } from 'lucide-react'
 import { BALL_HOLDER_LABELS } from '@/components/case/ball'
 import { documentStepLabel } from '@/components/chase/chase'
@@ -11,6 +12,7 @@ import { CARD, StatusPill, SuggestionCard } from '@/components/v2/Card'
 import { usePersona } from '@/lib/persona'
 import { cn } from '@/lib/utils'
 import { PersonInitials, StaffAvatar } from './AssignedTeam'
+import { CompareNearbyDialog } from './CompareNearbyDialog'
 import { CopyMessageDialog } from './CopyMessageDialog'
 
 export type CaseHolder = { title: string; detail: string; name?: string }
@@ -23,7 +25,8 @@ export function NextStepCard({
   holder,
   onRecord,
   onGuidance,
-  readings = 0
+  readings = 0,
+  ref
 }: FollowUpInput & {
   task: ReturnType<typeof useWaitingOnTask>
   holder?: CaseHolder
@@ -31,6 +34,8 @@ export function NextStepCard({
   onGuidance: () => void
   /** Readings that wait for this person's check. */
   readings?: number
+  /** Takes focus after a reading is confirmed, so the new step is the next thing seen. */
+  ref?: Ref<HTMLElement>
 }) {
   const reduce = useReducedMotion()
   const { ball, next, owner, ownerRole } = task
@@ -44,6 +49,7 @@ export function NextStepCard({
   const actions = (
     <>
       <div className="flex flex-wrap items-center gap-2">
+        {offersComparison(summary) && <CompareNearbyDialog booking={booking} />}
         {!next.waitingOnNobody && (
           <Button
             type="button"
@@ -91,12 +97,14 @@ export function NextStepCard({
   if (mine) {
     return (
       <motion.section
+        ref={ref}
+        tabIndex={-1}
         data-tour="case-status"
         aria-label="Case Next Step"
         initial={{ opacity: 0, y: reduce ? 0 : 4 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: reduce ? 0.12 : 0.2, ease: [0.2, 0.7, 0.3, 1] }}
-        className={cn(CARD, 'flex min-w-0 flex-col gap-5 border-transparent bg-v2-tint-lavender p-6')}
+        className={cn(CARD, 'flex min-w-0 flex-col outline-none gap-5 border-transparent bg-v2-tint-lavender p-6')}
       >
         <h2 className="text-[17px] font-medium leading-6 tracking-[-0.01em]">Next Step</h2>
         <div className="space-y-2">
@@ -145,12 +153,14 @@ export function NextStepCard({
 
   return (
     <motion.section
+      ref={ref}
+      tabIndex={-1}
       data-tour="case-status"
       aria-label="Case Next Step"
       initial={{ opacity: 0, y: reduce ? 0 : 4 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: reduce ? 0.12 : 0.2, ease: [0.2, 0.7, 0.3, 1] }}
-      className={cn(CARD, 'flex min-w-0 flex-col justify-between gap-5 p-6')}
+      className={cn(CARD, 'flex min-w-0 flex-col outline-none justify-between gap-5 p-6')}
     >
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-8">
         <div className="space-y-2">

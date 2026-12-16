@@ -748,7 +748,9 @@ A sibling of Upload Document. Its Hero Card's stats are booked this month, missi
 
 ### Case
 
-A Compact hero with the buyer's name, then the next-step card beside the assigned team, the [Stage Tracker](#stage-tracker), the timeline beside the facts column (Loan Readiness At Booking above the collapsed Case Facts sections) and a floating `v2/Case Pager`. The next-step card carries one primary button, then a secondary row.
+A Compact hero with the buyer's name, then the next-step card beside the assigned team, the [Stage Tracker](#stage-tracker), the timeline beside the facts column (Loan Readiness At Booking above the collapsed Case Facts sections) and a floating `v2/Case Pager`. The next-step card carries one primary button, then a secondary row. After a reading is confirmed, focus and view go to this card.
+
+**Compare Nearby Projects** is a secondary button on the next-step card, and on the Sales Chart unit card, while `offersComparison` is true. Its dialog leads with one sentence that states the result whichever project is better, then a table with the booking's own project on top in the selection tint, then the message to copy. `Copy Message` is its one Accent button. “Simulated projects” always shows under the table, and the info icon beside it says where the data comes from on hover, focus and tap. On a phone each project is two lines, never a sideways scroll. The booking's size is a likely one, so it reads “About 950 sq ft”, and the price per sq ft reads “about” in the sentence.
 
 ### Forecast
 

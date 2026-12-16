@@ -162,6 +162,8 @@ export interface CaseFacts {
    * later call outcome (`buyer_contacted`) or withdrawal.
    */
   buyerConcern: boolean
+  /** The reason recorded with that concern; `null` when none was. */
+  buyerConcernNote: string | null
   /** A confirmed `valuation_shortfall` with no later submission or bank decision. */
   valuationShortfall: boolean
   /** Days of the latest confirmed `buyer_withdrew`, `loan_rejected`, `buyer_hesitant`, `valuation_shortfall`; `null` when none. */
@@ -249,20 +251,20 @@ function documentLedger(events: CaseEvent[]): DocumentLedger {
 }
 
 /**
- * Whether the latest confirmed `concern` still stands: no later event answers
- * it on the log. `false` when there is no such concern.
+ * The latest confirmed `concern` while it still stands: no later event answers
+ * it on the log. `null` when there is no such concern.
  */
 function unanswered(
   events: CaseEvent[],
   concern: EventKind,
   answers: (event: CaseEvent, concern: CaseEvent) => boolean
-): boolean {
+): CaseEvent | null {
   let open: CaseEvent | null = null
   for (const e of events) {
     if (e.kind === concern) open = e
     else if (open !== null && answers(e, open)) open = null
   }
-  return open !== null
+  return open
 }
 
 /**
@@ -435,8 +437,8 @@ export function deriveCase(
   const withdrewOn = lastDayOf(confirmed, 'buyer_withdrew')
   const lastSubmittedOn = lastDayOf(confirmed, 'loan_submitted')
   const buyerWithdrew = withdrewOn !== null && (lastSubmittedOn === null || lastSubmittedOn <= withdrewOn)
-  const buyerConcern = unanswered(confirmed, 'buyer_hesitant', answersConcern)
-  const valuationShortfall = unanswered(confirmed, 'valuation_shortfall', settlesShortfall)
+  const concern = unanswered(confirmed, 'buyer_hesitant', answersConcern)
+  const valuationShortfall = unanswered(confirmed, 'valuation_shortfall', settlesShortfall) !== null
   const ledger = documentLedger(confirmed)
   const applicationFacts = applications.map((app) =>
     deriveApplication(app, confirmed, ledger, terminal !== null, withdrewOn)
@@ -464,7 +466,8 @@ export function deriveCase(
     live,
     buyerWithdrew,
     passedTo: terminal === null ? passedTo : null,
-    buyerConcern,
+    buyerConcern: concern !== null,
+    buyerConcernNote: concern?.note ?? null,
     valuationShortfall,
     withdrewOn,
     rejectedOn: lastDayOf(confirmed, 'loan_rejected'),
@@ -589,6 +592,7 @@ export function summarizeCases(data: CaseDataInput, asOf: IsoDate, assumptions: 
       buyerWithdrew: facts.buyerWithdrew,
       passedTo: facts.passedTo,
       buyerConcern: facts.buyerConcern,
+      buyerConcernNote: facts.buyerConcernNote,
       valuationShortfall: facts.valuationShortfall,
       risk,
       stallReasons,
