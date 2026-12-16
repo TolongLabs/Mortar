@@ -141,6 +141,8 @@ function CaseContent({
   const [copying, setCopying] = useState(false)
   const [comparing, setComparing] = useState(false)
   const [panel, setPanel] = useState<CaseAction | null>(null)
+  /** The message Record An Update was opened from, if any. */
+  const [recordedFrom, setRecordedFrom] = useState<string>()
   const [reviewRequest, setReviewRequest] = useState(() => Number(params.get('view') === 'messages'))
   const opener = useRef<HTMLElement | null>(null)
   const addUpdate = useRef<HTMLButtonElement>(null)
@@ -246,7 +248,11 @@ function CaseContent({
     showHistory(track)
   }
   const track = params.get('track')
-  const record = canRecord ? () => openPanel('record') : undefined
+  const recordFrom = (messageId?: string) => {
+    setRecordedFrom(messageId)
+    openPanel('record')
+  }
+  const record = canRecord ? () => recordFrom() : undefined
 
   return (
     <>
@@ -356,13 +362,14 @@ function CaseContent({
               bookingDate: booking.bookingDate,
               referenceDate,
               applications,
+              summary,
               onChanged,
               onConfirmed: setConfirmed
             }}
             reviewRequest={reviewRequest}
             onReviewing={setReviewing}
             onHistory={() => openHistory('all')}
-            onRecord={record}
+            onRecord={canRecord ? recordFrom : undefined}
             onPaste={() => openPanel('message')}
             unavailable={Boolean(error)}
             onRetry={() => void onRefresh()}
@@ -465,6 +472,7 @@ function CaseContent({
             summary={summary}
             referenceDate={referenceDate}
             reportedBy={reviewer}
+            messageId={recordedFrom}
             bare
             onRecorded={async () => {
               await onChanged()
@@ -478,6 +486,7 @@ function CaseContent({
             referenceDate={referenceDate}
             bare
             onAdded={onChanged}
+            onRecord={canRecord ? recordFrom : undefined}
             applications={applications}
             reviewer={reviewer}
           />
