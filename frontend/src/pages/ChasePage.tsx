@@ -452,6 +452,7 @@ function AdminToday({ all }: { all: boolean }) {
         suggested={(heroBookingId) => (
           <OverviewSuggested
             hideWhenEmpty
+            slim
             learnedLinkOn={heroBookingId}
             snapshot={snapshot}
             cases={cases}

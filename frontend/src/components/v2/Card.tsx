@@ -141,13 +141,36 @@ export function SuggestionCard({
   suggestion,
   reason,
   actions,
-  className
+  className,
+  variant = 'card'
 }: {
   suggestion: ReactNode
   reason?: ReactNode
   actions?: ReactNode
   className?: string
+  /** `row` is one slim line (two on a phone) for a page that must stay compact. */
+  variant?: 'card' | 'row'
 }) {
+  if (variant === 'row') {
+    return (
+      <div
+        className={cn(
+          'flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 rounded-v2-md bg-v2-tint-lavender px-4 py-2.5 font-v2-sans',
+          className
+        )}
+      >
+        <span className="flex shrink-0 items-center gap-1.5 text-[12px] font-medium leading-4 text-v2-link">
+          <Sparkles aria-hidden="true" className="size-4" />
+          Mortar AI Suggests
+        </span>
+        <p className="min-w-0 flex-1 basis-60 text-[14px] leading-5 text-v2-text">
+          {suggestion}
+          {reason && <span className="ml-2 text-[12px] font-medium leading-4 text-v2-text-secondary">{reason}</span>}
+        </p>
+        {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+      </div>
+    )
+  }
   return (
     <div className={cn('flex flex-col gap-3 rounded-v2-md bg-v2-tint-lavender p-4 font-v2-sans', className)}>
       <span className="flex items-center gap-1.5 text-[12px] font-medium leading-4 text-v2-link">

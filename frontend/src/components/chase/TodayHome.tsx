@@ -135,13 +135,13 @@ export function TodayHome({
                 </p>
                 <div className="min-w-0">
                   <h2 className="text-[21px] font-semibold leading-[1.25] tracking-[-0.015em] [overflow-wrap:anywhere]">
-                    <span>{documentStepLabel(hero.step.label, hero.step.document)}</span>
+                    <span>{documentStepLabel(hero.step.label, hero.step.document)}</span> for {hero.booking.buyer.name}
                   </h2>
                   {hero.step.learned ? <LearnedByMortar /> : null}
                   <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] text-v2-text-secondary">
                     <AgePill days={hero.summary.daysSinceEvidence} />
                     <span className="min-w-0 [overflow-wrap:anywhere]">
-                      <span className="font-v2-mono text-[14px]">{hero.booking.unit}</span> · {hero.booking.buyer.name}
+                      <span className="font-v2-mono text-[14px]">{hero.booking.unit}</span>
                       {blocker && !blocker.generic ? <> · {blocker.text}</> : null}
                     </span>
                   </p>
@@ -151,7 +151,13 @@ export function TodayHome({
                     <Link to={`/bookings/${hero.booking.id}`}>Open The Case</Link>
                   </Button>
                   {rows.length > 1 ? (
-                    <Button type="button" variant="ghost" size="lg" onClick={() => setSkipped((n) => n + 1)}>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="lg"
+                      className="px-2 text-v2-text-secondary underline underline-offset-4 hover:bg-transparent hover:text-v2-text"
+                      onClick={() => setSkipped((n) => n + 1)}
+                    >
                       Not Now
                     </Button>
                   ) : null}
@@ -231,7 +237,7 @@ function QueueRow({ row, rank }: { row: TodayRow; rank: number }) {
             {booking.unit}
           </span>
           <span className="block min-w-0">
-            <b className="block font-semibold [overflow-wrap:anywhere]">{booking.buyer.name}</b>
+            <b className="block truncate font-semibold">{booking.buyer.name}</b>
             <span className="block text-[14px] text-v2-text-secondary">
               {documentStepLabel(step.label, step.document)}
             </span>
