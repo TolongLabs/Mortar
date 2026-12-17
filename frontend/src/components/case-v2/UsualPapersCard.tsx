@@ -1,47 +1,30 @@
 import type { UsualPaper } from '@mortar/core'
 import { DOCUMENT_LABELS } from '@/components/bookings/labels'
-import { SMALL_GHOST, StatusPill, WidgetCard, type V2Tone } from '@/components/v2/Card'
+import { PapersStatusBar } from '@/components/case-v2/PapersStatusBar'
+import { Button } from '@/components/ui/button'
+import { CARD } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
 
-const STATE_PILL: Record<UsualPaper['state'], [V2Tone, string]> = {
-  needed: ['warning', 'Needed'],
-  to_send: ['info', 'To Send'],
-  on_file: ['positive', 'On File']
-}
-
-/** The six usual papers, needed first. */
+/** The six usual papers, needed first, as one folded status bar. A paper waiting to go to a bank is on file. */
 export function UsualPapersCard({ papers, onAsk }: { papers: UsualPaper[]; onAsk?: () => void }) {
   if (papers.length === 0) return null
   return (
-    <WidgetCard
-      title="Usual Papers"
-      aria-label="Usual Papers"
-      index={3}
-      action={
+    <PapersStatusBar
+      className={cn(CARD, 'p-4')}
+      papers={papers.map((paper) => ({
+        document: paper.document,
+        label: DOCUMENT_LABELS[paper.document],
+        onFile: paper.state !== 'needed',
+        note: paper.state === 'to_send' ? `To send: ${paper.banks.join(', ')}` : undefined
+      }))}
+      footer={
         onAsk &&
         papers.some((paper) => paper.state === 'needed') && (
-          <button type="button" className={cn(SMALL_GHOST, '-mr-3 shrink-0')} onClick={onAsk}>
+          <Button type="button" variant="secondary" size="sm" className="min-h-10" onClick={onAsk}>
             Ask For All Missing
-          </button>
+          </Button>
         )
       }
-    >
-      <ul className="space-y-2 text-sm">
-        {papers.map((paper) => {
-          const [tone, label] = STATE_PILL[paper.state]
-          return (
-            <li key={paper.document} className="flex items-center justify-between gap-3">
-              <span className="min-w-0">
-                {DOCUMENT_LABELS[paper.document]}
-                {paper.state === 'to_send' && (
-                  <span className="block text-[13px] leading-[18px] text-v2-text-muted">{paper.banks.join(', ')}</span>
-                )}
-              </span>
-              <StatusPill tone={tone}>{label}</StatusPill>
-            </li>
-          )
-        })}
-      </ul>
-    </WidgetCard>
+    />
   )
 }

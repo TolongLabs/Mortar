@@ -90,7 +90,13 @@ async function open(
 }
 
 const ROLES = ['sales', 'loan', 'manager', 'legal'] as const
-const papers = () => screen.getByRole('region', { name: 'Usual Papers' })
+/** The Papers fold, opened: it is closed by default (#639). */
+const papers = () => {
+  const region = screen.getByRole('region', { name: 'Papers' })
+  const toggle = within(region).getByRole('button', { name: /^Papers/ })
+  if (toggle.getAttribute('aria-expanded') === 'false') fireEvent.click(toggle)
+  return region
+}
 const rows = () =>
   within(papers())
     .getAllByRole('listitem')
@@ -103,26 +109,42 @@ describe('Usual Papers on the booking page', () => {
   it.each(ROLES)('shows %s every paper and where it stands, what is needed first', async (who) => {
     await open(who, mixedEvents())
     expect(rows()).toEqual([
-      'EPF StatementNeeded',
-      'Bank StatementNeeded',
-      'Employment LetterNeeded',
-      'Tax FormNeeded',
-      'PayslipApex BankTo Send',
-      'IC CopyOn File'
+      'EPF StatementMissing',
+      'Bank StatementMissing',
+      'Employment LetterMissing',
+      'Tax FormMissing',
+      'PayslipTo send: Apex BankOn file',
+      'IC CopyOn file'
     ])
     const button = within(papers()).queryByRole('button', { name: 'Ask For All Missing' })
     expect(button !== null).toBe(who === 'sales' || who === 'loan')
   })
 
+  it('is closed by default and shows only the count: 2 of 6 with some missing', async () => {
+    await open('sales', mixedEvents())
+    const region = screen.getByRole('region', { name: 'Papers' })
+    const toggle = within(region).getByRole('button', { name: /^Papers/ })
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect(toggle.textContent).toContain('2 of 6')
+    expect(within(region).queryAllByRole('listitem')).toHaveLength(0)
+    expect(within(region).queryByRole('button', { name: 'Ask For All Missing' })).toBeNull()
+  })
+
+  it('reads 6 of 6 when every paper is in', async () => {
+    await open('sales', calmEvents())
+    const toggle = within(screen.getByRole('region', { name: 'Papers' })).getByRole('button', { name: /^Papers/ })
+    expect(toggle.textContent).toContain('6 of 6')
+  })
+
   it('drops the papers on file once a bank has approved', async () => {
     await open('loan', approvedEvents())
-    expect(rows()).toEqual(['Bank StatementNeeded', 'PayslipApex BankTo Send'])
+    expect(rows()).toEqual(['Bank StatementMissing', 'PayslipTo send: Apex BankOn file'])
   })
 
   it('offers nothing to ask when every paper is on file', async () => {
     await open('sales', calmEvents())
-    expect(rows().every((row) => row!.endsWith('On File'))).toBe(true)
-    expect(within(papers()).queryByRole('button')).toBeNull()
+    expect(rows().every((row) => row!.endsWith('On file'))).toBe(true)
+    expect(within(papers()).queryByRole('button', { name: 'Ask For All Missing' })).toBeNull()
   })
 
   it('asks the buyer for every needed paper at once, and gives focus back on close', async () => {
