@@ -98,6 +98,11 @@ export function NextStepCard({
   const actions = (
     <>
       <div className="flex flex-wrap items-center gap-2">
+        <div role="group" aria-label="Secondary Actions" className="flex flex-wrap gap-1">
+          <Button type="button" variant="ghost" size="sm" onClick={onGuidance} aria-haspopup="dialog">
+            What To Do <ChevronDown aria-hidden="true" className="size-4" />
+          </Button>
+        </div>
         {offersComparison(summary) && (
           <CompareNearbyDialog booking={booking} open={comparing} onOpenChange={onComparingChange} />
         )}
@@ -112,11 +117,6 @@ export function NextStepCard({
             {task.primaryLabel}
           </Button>
         )}
-        <div role="group" aria-label="Secondary Actions" className="flex flex-wrap gap-1">
-          <Button type="button" variant="ghost" size="sm" onClick={onGuidance} aria-haspopup="dialog">
-            What To Do <ChevronDown aria-hidden="true" className="size-4" />
-          </Button>
-        </div>
       </div>
     </>
   )
