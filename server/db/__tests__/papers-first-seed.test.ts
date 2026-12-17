@@ -37,15 +37,9 @@ describe.skipIf(!TEST_DATABASE_URL)('the seeded demo puts papers before the bank
       .filter((e) => e.bookingId === id && e.kind === 'loan_submitted' && e.status === 'confirmed')
       .map((e) => e.occurredAt.slice(0, 10))
       .sort()[0]
-  // The guided tour tells Lim's story (BK-9004) with his papers still to collect, so the seed leaves him without them.
-  const TOUR_STORY = new Set(['BK-9004'])
   const reachedBank = () =>
     summaries.filter(
-      (s) =>
-        s.stage !== 'cancelled' &&
-        s.stage !== 'lapsed' &&
-        firstSubmission(s.bookingId) !== undefined &&
-        !TOUR_STORY.has(s.bookingId)
+      (s) => s.stage !== 'cancelled' && s.stage !== 'lapsed' && firstSubmission(s.bookingId) !== undefined
     )
 
   test('the seed is real: many bookings, many at the bank', () => {
@@ -83,11 +77,6 @@ describe.skipIf(!TEST_DATABASE_URL)('the seeded demo puts papers before the bank
 
   test('AC4: some seeded cases still chase the banker, so the demo keeps its stalled banks', () => {
     expect(summaries.filter((s) => ballInCourt(s).nextMove === 'chase_banker').length).toBeGreaterThan(5)
-  })
-
-  test('the tour story BK-9004 asks for papers first, not the banker', () => {
-    const s = summaries.find((x) => x.bookingId === 'BK-9004')!
-    expect(ballInCourt(s).nextMove).toBe('request_document')
   })
 
   test('BK-9007 holds its papers and its banker chase is true', () => {

@@ -101,7 +101,12 @@ describe('the tour tells the truth about the practice copy', () => {
 
   it('keeps every other booking exactly as the demo seeds it, moved only to the story’s day', () => {
     const others = (snapshot: Snapshot) => snapshot.events.filter((event) => event.bookingId !== STORY_BOOKING)
-    const seeded = [...project.dataset.events, ...project.papers, ...project.others.flatMap((story) => story.events)]
+    // Lim's own papers belong to his story (the practice copy writes them, #642), so only the others are compared.
+    const seeded = [
+      ...project.dataset.events,
+      ...project.papers,
+      ...project.others.flatMap((story) => story.events)
+    ].filter((event) => event.bookingId !== STORY_BOOKING)
     expect(others(at('payslip-in'))).toEqual(seeded)
     expect(others(at('next-morning'))).toEqual(shiftDates(seeded, dayOf('next-morning') - dayOf('payslip-in')))
     expect(at('quiet').bookings).toHaveLength(at('next-morning').bookings.length)

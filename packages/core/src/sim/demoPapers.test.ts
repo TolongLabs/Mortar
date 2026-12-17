@@ -21,8 +21,6 @@ const data = {
 }
 const extra = demoPaperEvents(data, REFERENCE_DATE)
 const combined: CaseEvent[] = [...data.events, ...extra]
-// The guided tour tells Lim's story (BK-9004) with his papers still to collect, so the seed leaves him without them.
-const TOUR_STORY: ReadonlySet<string> = new Set(['BK-9004'])
 
 describe('demoPaperEvents for the canonical demo dataset', () => {
   it('adds events, and the same ones every time', () => {
@@ -78,7 +76,7 @@ describe('demoPaperEvents for the canonical demo dataset', () => {
       .sort()[0]
 
   it('puts every usual paper on file for every booking with an open bank, stories and cached ones included (#642)', () => {
-    const atBank = open().filter((s) => firstSubmission(s.bookingId) !== undefined && !TOUR_STORY.has(s.bookingId))
+    const atBank = open().filter((s) => firstSubmission(s.bookingId) !== undefined)
     expect(atBank.length).toBeGreaterThan(40)
     expect(atBank.some((s) => s.bookingId >= 'BK-9000')).toBe(true)
     const lacking = atBank
