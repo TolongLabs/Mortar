@@ -129,4 +129,15 @@ describe('flow page Papers fold (#639)', () => {
     const region = await open(view(DOCS.map(([document, label]) => ({ document, label, onFile: true }))))
     expect(within(region).getByRole('button', { name: /^Papers/ }).textContent).toContain('6 of 6')
   })
+
+  it('says Could Not Copy, and does not throw, when the browser has no clipboard', async () => {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })
+    const region = await open(
+      view(DOCS.map(([document, label]) => ({ document, label, onFile: document !== 'payslip' })))
+    )
+    fireEvent.click(within(region).getByRole('button', { name: /^Papers/ }))
+    fireEvent.click(within(region).getByRole('button', { name: /^Copy Message To Ask SAMPLE BUYER/ }))
+    expect(await within(region).findByText(/Could Not Copy/)).toBeTruthy()
+    expect(within(region).getByRole('button', { name: /^Copy Message To Ask SAMPLE BUYER/ })).toBeTruthy()
+  })
 })
