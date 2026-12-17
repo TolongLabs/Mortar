@@ -40,7 +40,10 @@ describe('notificationStore links (#633)', () => {
     ['a backslash host', '/\\evil.example'],
     ['a javascript URL', 'javascript:alert(1)'],
     ['a relative path', 'bookings/BK-1'],
-    ['an empty string', '']
+    ['an empty string', ''],
+    ['a trailing newline', '/bookings/1\n'],
+    ['a null character', '/a\u0000b'],
+    ['a tab', '/bookings/\t1']
   ])('ignores %s: the notification is stored without a link', async (_name, href) => {
     const { notificationStore } = await import('../notificationStore')
     notificationStore.push('Success', 'Saved.', href)

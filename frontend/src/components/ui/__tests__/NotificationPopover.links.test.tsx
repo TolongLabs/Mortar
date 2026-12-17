@@ -73,6 +73,39 @@ describe('NotificationPopover links (#633)', () => {
     notificationStore.setProfile('sales-nurul-aina')
   })
 
+  it('does not follow a stored link that holds a control character', async () => {
+    window.localStorage.setItem(
+      'mortar.notifications.control',
+      JSON.stringify([
+        {
+          id: 'c',
+          title: 'Success',
+          description: 'Ctrl.',
+          timestamp: '2026-09-18T10:00:00',
+          read: false,
+          href: '/bookings/1\n'
+        },
+        {
+          id: 'z',
+          title: 'Success',
+          description: 'Nul.',
+          timestamp: '2026-09-18T10:00:00',
+          read: false,
+          href: '/a\u0000b'
+        }
+      ])
+    )
+    notificationStore.setProfile('control')
+    mount()
+    open()
+    fireEvent.click(await screen.findByRole('button', { name: /Ctrl\./ }))
+    fireEvent.click(await screen.findByRole('button', { name: /Nul\./ }))
+
+    await waitFor(() => expect(notificationStore.get().every((n) => n.read)).toBe(true))
+    expect(where()).toBe('/chase')
+    notificationStore.setProfile('sales-nurul-aina')
+  })
+
   it('keeps the row a real button so Enter follows the link, and keeps Dismiss and Clear All', async () => {
     notificationStore.push('Success', 'Task added.', '/bookings/BK-2')
     mount()
