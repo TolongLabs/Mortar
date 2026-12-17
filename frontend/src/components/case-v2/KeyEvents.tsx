@@ -42,9 +42,9 @@ const KEY: Record<
   loan_submitted: {
     title: 'Loan Application Sent To Bank',
     word: 'Sent To Bank',
-    tone: 'signed',
-    text: 'text-v2-signed-fg',
-    bg: 'bg-v2-signed-bg',
+    tone: 'info',
+    text: 'text-v2-link',
+    bg: 'bg-v2-tint-lavender',
     Icon: Send
   },
   loan_approved: {
@@ -187,20 +187,27 @@ function Row({
     </>
   )
   return (
-    <li className="group grid grid-cols-[32px_minmax(0,1fr)] gap-x-3">
+    <li className="group grid grid-cols-[var(--dc,0px)_32px_minmax(0,1fr)] sm:[--dc:104px]">
       <time
         dateTime={item.at}
-        className="col-start-2 row-start-1 pt-0.5 text-[12px] leading-4 text-v2-text-muted tabular-nums"
+        className="col-start-1 row-span-2 row-start-1 hidden pr-3 pt-0.5 text-[12px] leading-4 text-v2-text-muted tabular-nums sm:block"
       >
-        {formatDate(item.at.slice(0, 10))} · {item.at.slice(11, 16)}
+        <b className="block text-[14px] leading-5 font-semibold text-v2-text">{formatDate(item.at.slice(0, 10))}</b>
+        {item.at.slice(11, 16)}
       </time>
-      <span aria-hidden="true" className="relative col-start-1 row-span-2 row-start-1 flex justify-center">
+      <span aria-hidden="true" className="relative col-start-2 row-span-2 row-start-1 flex justify-center">
         <span className="absolute top-8 bottom-[-4px] w-px bg-v2-hairline group-last:hidden" />
         <span className={cn('relative grid size-8 place-items-center rounded-full', bg, text)}>
           <Icon className="size-4" />
         </span>
       </span>
-      <div className="col-start-2 row-start-2 min-w-0 pb-5">
+      <div className="col-start-3 row-span-2 row-start-1 min-w-0 pb-5 pl-3">
+        <time
+          dateTime={item.at}
+          className="block pb-0.5 text-[12px] leading-4 text-v2-text-muted tabular-nums sm:hidden"
+        >
+          {formatDate(item.at.slice(0, 10))} · {item.at.slice(11, 16)}
+        </time>
         {fold ? (
           <details className="group/fold">
             <summary className="flex min-h-8 cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">

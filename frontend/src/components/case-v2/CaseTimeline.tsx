@@ -55,10 +55,10 @@ function TimelineEntry({
   return (
     <li
       data-tour={tour}
-      className="group grid grid-cols-[65px_8px_minmax(0,1fr)] gap-x-2.5 sm:grid-cols-[minmax(84px,23%)_8px_minmax(0,1fr)] sm:gap-x-4"
+      className="group grid grid-cols-[65px_8px_minmax(0,1fr)] gap-x-2.5 sm:grid-cols-[104px_8px_minmax(0,1fr)] sm:gap-x-4"
     >
       <time dateTime={at} className="pt-0.5 text-[12px] leading-4 text-v2-text-muted tabular-nums">
-        {formatDate(at.slice(0, 10))}
+        <b className="block text-[14px] leading-5 font-semibold text-v2-text">{formatDate(at.slice(0, 10))}</b>
         <span className="block">{at.slice(11, 16)}</span>
       </time>
       <span aria-hidden="true" className="relative mt-1.5 flex justify-center">
