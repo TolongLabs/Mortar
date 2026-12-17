@@ -288,7 +288,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     route: '/sales-chart?state=signed',
     target: tour('sales-chart-unit'),
     title: 'The Whole Building',
-    body: 'Every home in the project, coloured by how far it has come. Here only the signed homes are lit. Each one is a buyer like Lim, carried all the way to the signature.'
+    body: 'Every home in the project, coloured by how far it has come. Here only the signed homes stand out. Each one is a buyer like Lim, carried all the way to the signature.'
   },
   {
     chapter: 'Manager',
@@ -347,7 +347,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     beat: 'next-morning',
     route: '/chase',
     title: 'Signed Is Sold',
-    body: 'Four desks, one booking, and nobody had to ask who has it. Mortar read the messages and papers, and always named who moves next. People made every decision.'
+    body: 'Four desks, one booking, and nobody had to ask who has it. Mortar read the messages and papers, filed the clear ones, and always named who moves next. People made every big decision.'
   }
 ]
 
