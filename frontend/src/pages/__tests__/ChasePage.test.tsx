@@ -299,7 +299,12 @@ describe('ChasePage', () => {
   it('offers no Mortar AI suggestion from an answer given for an earlier state of the case', () => {
     SNAP = { ...SNAP, nextActions: SNAP.nextActions.map((a) => ({ ...a, meta: { ...a.meta, stale: true } })) }
     renderPage('/chase?view=all')
-    expect(screen.queryByText(/Mortar AI Suggests/)).toBeNull()
+    // Open the card: the suggestion lives in its details, so a collapsed card would pass for the wrong reason.
+    const card = screen.getByTestId('chase-card-BK-9001')
+    fireEvent.click(within(card).getByRole('button', { name: /^Details For/ }))
+    expect(within(card).getByRole('button', { name: 'Open Case' })).toBeTruthy()
+    expect(within(card).queryByText(/Mortar AI Suggests/)).toBeNull()
+    expect(within(card).queryByRole('button', { name: /^Use This Action/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull()
   })
 

@@ -123,10 +123,13 @@ describe('the desk personas’ Today (#638)', () => {
 
   it('AC2: the first item is the Do This Now strip for the most urgent stalled case', () => {
     renderToday()
-    const first = document.querySelector('main, body')!
     expect(strip()).toBeTruthy()
-    // It is the first region on the page, and the page opens with the queue, not with figures.
-    expect(first.querySelector('[aria-label="Do This Now"]')).toBe(strip())
+    // The page opens with the queue: the strip is the first region, and it comes before Next Up and every row.
+    expect(screen.getAllByRole('region')[0]).toBe(strip())
+    const nextUp = screen.getByRole('heading', { name: 'Next Up' })
+    expect(strip().compareDocumentPosition(nextUp) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    for (const row of screen.getAllByTestId(/^today-row-/))
+      expect(strip().compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(strip().textContent).toContain('SAMPLE BUYER ONE')
     expect(strip().textContent).toContain('A-01-01')
     expect(strip().textContent).toContain('1 of 6')
