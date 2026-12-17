@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { BriefcaseBusiness, CalendarDays, Camera, FileText, Landmark, Lock, Pen, Upload } from 'lucide-react'
+import { Camera, Lock, Upload } from 'lucide-react'
 import { DOCUMENT_LABELS } from '@/components/bookings/labels'
 import { BringInList, type BringInItem } from '@/components/documents/BringInList'
 import { loadSample, SAMPLE_DOCUMENTS, UseSampleButton, type SampleFile } from '@/components/samples/samples'
@@ -20,14 +20,10 @@ const HAS_EXTENSION = /\.[^./\\]+$/
 const MAX_TEXT = 20_000
 const REFUSAL = 'Upload a JPG, PNG, PDF or Word file.'
 
-// The reader groups these file types by the booking update they record (packages/core/src/documents/decide.ts).
+// The reader groups these file types by the booking update they record (packages/core/src/documents/decide.ts),
+// listed in the order a case moves through them. `check` marks the updates that always wait for a person.
 const DOCUMENT_ROWS = [
-  { icon: Landmark, name: 'Bank Approval Letter (Letter Of Offer)', record: 'Loan Approved' },
-  { icon: CalendarDays, name: 'SPA Appointment Letter', record: 'SPA Appointment Set' },
-  { icon: Pen, name: 'Signed SPA', record: 'SPA Signed' },
-  { icon: FileText, name: 'Signed Loan Agreement', record: 'Loan Agreement Signed' },
   {
-    icon: BriefcaseBusiness,
     name:
       [
         DOCUMENT_LABELS.payslip,
@@ -36,8 +32,13 @@ const DOCUMENT_ROWS = [
         DOCUMENT_LABELS.bank_statement,
         DOCUMENT_LABELS.ic_copy
       ].join(', ') + ` Or ${DOCUMENT_LABELS.tax_form}`,
-    record: 'Documents Received'
-  }
+    record: 'Documents Received',
+    check: false
+  },
+  { name: 'Bank Approval Letter (Letter Of Offer)', record: 'Loan Approved', check: true },
+  { name: 'SPA Appointment Letter', record: 'SPA Appointment Set', check: false },
+  { name: 'Signed SPA', record: 'SPA Signed', check: true },
+  { name: 'Signed Loan Agreement', record: 'Loan Agreement Signed', check: false }
 ]
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'Something Went Wrong. Try Again.')
@@ -173,8 +174,8 @@ export function UploadDocumentPage() {
       />
 
       <div className="@container px-2 pb-10 lg:px-6">
-        <div className="grid grid-cols-1 items-start gap-4 @min-[55rem]:grid-cols-[minmax(0,2.07fr)_minmax(22rem,1fr)] @min-[65rem]:grid-cols-[minmax(0,2.07fr)_minmax(min-content,1fr)]">
-          <div className="flex min-w-0 flex-col gap-4 self-stretch">
+        <div className="mx-auto grid max-w-[80rem] grid-cols-1 items-stretch gap-4 @min-[55rem]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+          <div className="flex min-w-0 flex-col gap-4">
             <section
               data-tour="upload-drop"
               aria-labelledby="upload-drop-title"
@@ -234,7 +235,7 @@ export function UploadDocumentPage() {
               </p>
             </section>
 
-            <section aria-labelledby="paste-title" className={cn(CARD, 'flex min-w-0 flex-col gap-3 p-5')}>
+            <section aria-labelledby="paste-title" className={cn(CARD, 'flex min-w-0 flex-1 flex-col gap-3 p-5')}>
               <h2 id="paste-title" className="text-[15px] font-medium leading-5">
                 Or Paste A Message
               </h2>
@@ -244,7 +245,7 @@ export function UploadDocumentPage() {
                 rows={4}
                 aria-label="Message To Read"
                 placeholder="Paste a WhatsApp message from a buyer, bank or lawyer"
-                className="w-full resize-none rounded-v2-md border border-v2-strong bg-v2-surface p-3 text-[14px] leading-5 text-v2-text focus-visible:outline-2 focus-visible:outline-v2-focus"
+                className="min-h-28 w-full flex-1 resize-none rounded-v2-md border border-v2-strong bg-v2-surface p-3 text-[14px] leading-5 text-v2-text focus-visible:outline-2 focus-visible:outline-v2-focus"
               />
               {message ? (
                 <p role="alert" className="text-[13px] leading-[18px] text-v2-danger-fg">
@@ -263,35 +264,60 @@ export function UploadDocumentPage() {
             </section>
 
             {items.length > 0 ? (
-              <BringInList
-                items={items}
-                bookings={snapshot?.bookings ?? []}
-                applications={snapshot?.applications ?? []}
-                cases={cases}
-                today={snapshot?.meta.referenceDate ?? new Date().toLocaleDateString('en-CA')}
-                reviewer={profile.name}
-                onRemove={(id) => setItems((all) => all.filter((i) => i.id !== id))}
-                onChanged={refresh}
-              />
+              <div className="py-1">
+                <BringInList
+                  items={items}
+                  bookings={snapshot?.bookings ?? []}
+                  applications={snapshot?.applications ?? []}
+                  cases={cases}
+                  today={snapshot?.meta.referenceDate ?? new Date().toLocaleDateString('en-CA')}
+                  reviewer={profile.name}
+                  onRemove={(id) => setItems((all) => all.filter((i) => i.id !== id))}
+                  onChanged={refresh}
+                />
+              </div>
             ) : null}
           </div>
 
-          <WidgetCard title="What Mortar Reads" className="gap-3 p-5">
-            <dl className="flex flex-col gap-2">
-              {DOCUMENT_ROWS.map(({ icon: Icon, name, record }) => (
-                <div
-                  key={name}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 @min-[65rem]:grid-cols-[minmax(max-content,1fr)_max-content]"
-                >
-                  <dt className="flex items-start gap-1.5 text-[13px] leading-4 tracking-[-0.01em]">
-                    <Icon aria-hidden="true" className="size-4 shrink-0" />
-                    <span>{name}</span>
-                  </dt>
-                  <dd className="text-right text-[12px] leading-4 text-v2-text-secondary">{record}</dd>
-                </div>
+          <WidgetCard
+            title="What Mortar Reads"
+            className="gap-3 self-start p-5 @min-[55rem]:sticky @min-[55rem]:top-6 @min-[55rem]:p-6"
+          >
+            <p className="-mt-1 mb-3 text-[13px] leading-[18px] text-v2-text-secondary">
+              Which paper moves a case to which step.
+            </p>
+            <ol className="relative flex flex-col gap-3 before:absolute before:bottom-4 before:left-4 before:top-4 before:w-0.5 before:-translate-x-1/2 before:bg-v2-strong before:content-['']">
+              {DOCUMENT_ROWS.map(({ name, record, check }, i) => (
+                <li key={name} className="relative grid grid-cols-[2rem_minmax(0,1fr)] items-start gap-3">
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'z-10 flex size-8 items-center justify-center rounded-full bg-v2-surface text-[13px] font-semibold tabular-nums ring-2 ring-inset',
+                      check ? 'text-v2-text-accent ring-v2-accent' : 'ring-v2-strong'
+                    )}
+                  >
+                    {i + 1}
+                  </span>
+                  <dl className="min-w-0">
+                    <div className="flex min-w-0 flex-col gap-0.5 rounded-v2-md bg-v2-surface-muted px-3.5 py-2.5">
+                      <dt className="order-2 text-[13px] leading-[18px] tracking-[-0.01em]">
+                        <span>{name}</span>
+                      </dt>
+                      <dd className="order-1 text-[14px] leading-5 text-v2-text-secondary">
+                        <span className="text-[13px] text-v2-text-muted">Moves the case to</span>{' '}
+                        <b className="font-medium text-v2-text">{record}</b>
+                        {check ? (
+                          <span className="mt-1 block w-fit rounded-full bg-v2-data-lavender-soft px-2.5 py-0.5 text-[12px] font-medium leading-4 text-v2-text">
+                            Waits for your check
+                          </span>
+                        ) : null}
+                      </dd>
+                    </div>
+                  </dl>
+                </li>
               ))}
-            </dl>
-            <p className="mt-4 v2-body text-v2-text">
+            </ol>
+            <p className="mt-2 rounded-v2-md bg-v2-tint-lavender px-3.5 py-3 v2-body text-v2-text">
               Clear matches update the booking. Loan approvals, signed SPAs and unclear papers wait for your check.
             </p>
           </WidgetCard>
