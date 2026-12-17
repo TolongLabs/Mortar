@@ -149,10 +149,10 @@ describe('demoPaperEvents for the canonical demo dataset', () => {
       recordedAt: '2026-09-02T10:00:00+08:00',
       status
     })
-    const only = (events: CaseEvent[]) => ({ bookings: [booking], applications: [app], events: [base, ...events] })
-    expect(demoPaperEvents(only([submitted('provisional')]), REFERENCE_DATE)).toEqual([])
-    expect(demoPaperEvents(only([submitted('superseded')]), REFERENCE_DATE)).toEqual([])
-    const given = demoPaperEvents(only([submitted('confirmed')]), REFERENCE_DATE).filter(
+    const caseWith = (events: CaseEvent[]) => ({ bookings: [booking], applications: [app], events: [base, ...events] })
+    expect(demoPaperEvents(caseWith([submitted('provisional')]), REFERENCE_DATE)).toEqual([])
+    expect(demoPaperEvents(caseWith([submitted('superseded')]), REFERENCE_DATE)).toEqual([])
+    const given = demoPaperEvents(caseWith([submitted('confirmed')]), REFERENCE_DATE).filter(
       (e) => e.kind === 'documents_received'
     )
     expect(given.map((e) => e.document).sort()).toEqual([...USUAL_PAPERS].sort())
@@ -165,7 +165,7 @@ describe('demoPaperEvents for the canonical demo dataset', () => {
       applicationId: null,
       track: 'loan'
     }
-    const again = demoPaperEvents(only([submitted('confirmed'), had]), REFERENCE_DATE).filter(
+    const again = demoPaperEvents(caseWith([submitted('confirmed'), had]), REFERENCE_DATE).filter(
       (e) => e.kind === 'documents_received'
     )
     expect(again.map((e) => e.document)).not.toContain('payslip')
