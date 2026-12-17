@@ -6,6 +6,7 @@
  */
 import type { CaseSummary, NextAction } from './types'
 import { DOCUMENT_LABELS } from './sim/cases'
+import { USUAL_PAPERS } from './usualPapers'
 
 export type BallHolder = 'buyer' | 'bank' | 'solicitor' | 'developer'
 
@@ -117,6 +118,25 @@ export function ballInCourt(summary: CaseSummary): BallInCourt {
     }
   }
 
+  // The case's own usual papers come before chasing a bank that cannot decide without them. Only
+  // before a confirmed approval (after it the SPA is next), and never once every bank has declined.
+  // Papers on file stay apart from what a bank asked for (decision 0042): this reads `papersOnFile` only.
+  // shortcut: ball cannot see the financing type; a cash buyer has no bank application, so this
+  // rule never reaches one, and the IC-only rule for cash lives in the no-bank branch and usualPapers.
+  const approved = summary.applications.some((a) => a.status === 'approved')
+  if (summary.applications.length > 0 && !approved && !declined) {
+    const onFile = new Set((summary.papersOnFile ?? []).map((p) => p.document))
+    const missingPapers = USUAL_PAPERS.filter((k) => !onFile.has(k))
+    if (missingPapers.length > 0) {
+      return {
+        holder: 'buyer',
+        waitingFor: `${listOf(missingPapers.map((d) => DOCUMENT_LABELS[d]))} From The Buyer`,
+        nextMove: 'request_document',
+        stalled
+      }
+    }
+  }
+
   const withBank = summary.applications.filter((a) => a.status === 'submitted')
   if (withBank.length > 0) {
     return {
@@ -134,6 +154,17 @@ export function ballInCourt(summary: CaseSummary): BallInCourt {
       holder: 'developer',
       waitingFor: 'A Financing Review After The Rejection',
       nextMove: 'review_financing',
+      stalled
+    }
+  }
+  // No bank yet and every usual paper is on file: the next step is the bank, not more papers.
+  // shortcut: ball cannot see the financing type, so a cash booking with all six papers gets this too.
+  const onFile = (summary.papersOnFile ?? []).map((p) => p.document)
+  if (USUAL_PAPERS.every((k) => onFile.includes(k))) {
+    return {
+      holder: 'developer',
+      waitingFor: 'The Papers To Be Submitted To A Bank',
+      nextMove: 'send_documents',
       stalled
     }
   }

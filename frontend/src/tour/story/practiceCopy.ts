@@ -244,7 +244,7 @@ export function practiceProject(today: IsoDate) {
     DEFAULT_PROJECT_SETTINGS,
     storyBookings.map((booking) => booking.unit)
   )
-  // The papers buyers handed over, as Add Demo Data seeds them (server/db/reset.ts). None is Lim's.
+  // The papers buyers handed over, as Add Demo Data seeds them (server/db/reset.ts). Lim's payslip is held back for one stretch of the story, below.
   const generatedEvents = [...dataset.events, ...stories.flatMap((story) => story.events)]
   const papers = demoPaperEvents(
     {
@@ -279,6 +279,14 @@ export function practiceSnapshot(project: PracticeProject, beat: Beat): Snapshot
     extractions: [reading('MSG-9004-1', 'no_update'), reading('MSG-9004-2', 'no_update')]
   }
   for (const entry of BEATS.slice(0, upTo + 1)) entry.tell(story, at)
+  // Lim's six papers come from the demo seed like every booking at the bank. The bank then wants a newer
+  // payslip, so the old one stops counting until the new one arrives (day 5).
+  const wantsNewPayslip =
+    upTo >= BEATS.findIndex((entry) => entry.id === 'ask-confirmed') &&
+    upTo < BEATS.findIndex((entry) => entry.id === 'payslip-in')
+  const shownPapers = papers.filter(
+    (event) => !(wantsNewPayslip && event.bookingId === STORY_BOOKING && event.document === 'payslip')
+  )
   const snapshot: Snapshot = {
     meta: { seed: DEFAULT_SEED, referenceDate: today, demoDatedTo: today, resetAt: null },
     projectSettings: DEFAULT_PROJECT_SETTINGS,
@@ -289,7 +297,7 @@ export function practiceSnapshot(project: PracticeProject, beat: Beat): Snapshot
       )
     ],
     applications: [...dataset.applications, ...others.flatMap((s) => s.applications), ...lim.applications],
-    events: [...dataset.events, ...papers, ...others.flatMap((s) => s.events), ...story.events],
+    events: [...dataset.events, ...shownPapers, ...others.flatMap((s) => s.events), ...story.events],
     messages: [...others.flatMap((s) => s.messages), ...story.messages],
     extractions: story.extractions,
     playbooks: PLAYBOOKS,

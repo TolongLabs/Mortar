@@ -62,6 +62,10 @@ const legalReasons = (reasons: string[]) => reasons.filter((r) => r.startsWith('
 
 const booked = ev('booked', '2026-08-25', { track: 'sales' })
 const submitted = ev('loan_submitted', '2026-08-27', { applicationId: APEX.id })
+// The six usual papers on file before the bank got the case (#642), for the test about who holds it.
+const papers = (
+  ['payslip', 'epf_statement', 'bank_statement', 'ic_copy', 'employment_letter', 'tax_form'] as const
+).map((document) => ev('documents_received', '2026-08-26', { document }))
 const approved = ev('loan_approved', '2026-09-01', { applicationId: APEX.id })
 
 describe('a loan agreement or disbursement with no signed SPA', () => {
@@ -112,7 +116,7 @@ describe('an SPA appointment set before any approval', () => {
   const appointment = ev('spa_appointment_set', '2026-09-01', { track: 'legal', note: 'Appointment On 2026-09-10' })
 
   it('keeps the case with the bank that still owes a decision', () => {
-    const out = summarize([booked, submitted, appointment])
+    const out = summarize([booked, ...papers, submitted, appointment])
     expect(out.stage).toBe('loan_applied')
     expect(out.daysSinceLoIssued).toBeNull()
     expect(ballInCourt(out)).toMatchObject({

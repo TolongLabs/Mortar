@@ -158,11 +158,11 @@ describe('TourProvider', () => {
     expect(within(dialog).getByRole('button', { name: 'Start Tour' })).toBeTruthy()
   })
 
-  it('shows Lim’s journey as his case page does, with his papers still open', async () => {
+  it('shows Lim’s journey as his case page does, with his papers on file and the bank still to decide', async () => {
     renderApp()
     await startTour()
     const stops = within(screen.getByRole('list', { name: 'Lim’s Booking' })).getAllByRole('listitem')
-    expect(stops.map((stop) => stop.textContent?.endsWith(', Done'))).toEqual([true, false, true, false, false])
+    expect(stops.map((stop) => stop.textContent?.endsWith(', Done'))).toEqual([true, true, true, false, false])
   })
 
   it('takes the app off the page while the tour runs, and puts it back where it was', async () => {

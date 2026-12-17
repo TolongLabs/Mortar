@@ -10,6 +10,7 @@ import {
   PLAYBOOKS,
   REFERENCE_DATE,
   STORIES,
+  demoPaperEvents,
   generate,
   type BuyerSignals,
   type CaseEvent,
@@ -125,10 +126,15 @@ export const RANKING_9001: PlaybookRanking = {
 
 export function buildSnapshot(): Snapshot {
   const generated = generate({ seed: DEFAULT_SEED, referenceDate: REFERENCE_DATE, bookings: 20 })
+  const bookings = [...generated.bookings, ...STORIES.map((s) => s.booking)]
+  const applications = [...generated.applications, ...STORIES.flatMap((s) => s.applications)]
+  const storyEvents = [...generated.events, ...STORIES.flatMap((s) => s.events)]
+  // As the seeded demo does (#642): every booking at a bank has its usual papers on file.
+  const papers = demoPaperEvents({ bookings, applications, events: storyEvents }, REFERENCE_DATE)
   return {
-    bookings: [...generated.bookings, ...STORIES.map((s) => s.booking)],
-    applications: [...generated.applications, ...STORIES.flatMap((s) => s.applications)],
-    events: [...generated.events, ...STORIES.flatMap((s) => s.events), PROPOSAL_9001],
+    bookings,
+    applications,
+    events: [...storyEvents, ...papers, PROPOSAL_9001],
     messages: [...STORIES.flatMap((s) => s.messages), bankerMessage],
     playbooks: PLAYBOOKS,
     tasks: [TASK_9001],
