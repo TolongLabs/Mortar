@@ -9,6 +9,7 @@ import { reviewEvent } from '@/lib/api'
 vi.mock('@/lib/api', async (importOriginal) => ({
   ApiError: (await importOriginal<typeof import('@/lib/api')>()).ApiError,
   extractMessage: vi.fn(async () => ({})),
+  fetchBookingDocuments: vi.fn(async () => ({ documents: [] })),
   reviewEvent: vi.fn(async () => ({}))
 }))
 vi.mock('@/components/ui/toastConfig', () => ({
@@ -40,6 +41,7 @@ function renderTimeline(events: CaseEvent[]) {
   const onChanged = vi.fn(async () => {})
   render(
     <CaseTimeline
+      bookingId="BK-9001"
       messages={[]}
       events={events}
       extractions={new Map()}
