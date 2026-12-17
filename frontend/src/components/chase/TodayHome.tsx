@@ -61,6 +61,8 @@ export function TodayHome({
   // Not Now walks down the queue and wraps round after the last case.
   const current = rows.length > 0 ? skipped % rows.length : 0
   const hero = rows[current]
+  // The generic "No Update For N Days" is the pill already; only a specific reason adds words.
+  const blocker = hero ? headlineBlocker(hero.summary.stallReasons) : null
   const rest = rows.map((row, index) => ({ row, rank: index + 1 })).filter((_, index) => index !== current)
   const shown = rest.slice(0, NEXT_UP)
   const folded = rest.slice(NEXT_UP)
@@ -130,9 +132,7 @@ export function TodayHome({
                     <AgePill days={hero.summary.daysSinceEvidence} />
                     <span className="min-w-0 [overflow-wrap:anywhere]">
                       <span className="font-mono text-[14px]">{hero.booking.unit}</span> · {hero.booking.buyer.name}
-                      {headlineBlocker(hero.summary.stallReasons) ? (
-                        <> · {headlineBlocker(hero.summary.stallReasons)?.text}</>
-                      ) : null}
+                      {blocker && !blocker.generic ? <> · {blocker.text}</> : null}
                     </span>
                   </p>
                 </div>
