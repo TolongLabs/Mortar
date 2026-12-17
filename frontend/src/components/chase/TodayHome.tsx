@@ -131,7 +131,7 @@ export function TodayHome({
                   <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] text-v2-text-secondary">
                     <AgePill days={hero.summary.daysSinceEvidence} />
                     <span className="min-w-0 [overflow-wrap:anywhere]">
-                      <span className="font-mono text-[14px]">{hero.booking.unit}</span> · {hero.booking.buyer.name}
+                      <span className="font-v2-mono text-[14px]">{hero.booking.unit}</span> · {hero.booking.buyer.name}
                       {blocker && !blocker.generic ? <> · {blocker.text}</> : null}
                     </span>
                   </p>
@@ -212,7 +212,7 @@ function QueueRow({ row, rank }: { row: TodayRow; rank: number }) {
           {rank}
         </span>
         <span className="min-w-0 flex-1 sm:contents">
-          <span className="block font-mono text-[13px] text-v2-text-secondary sm:text-[14px]">
+          <span className="block font-v2-mono text-[13px] text-v2-text-secondary sm:text-[14px]">
             <span className="sr-only">Rank {rank}, unit </span>
             {booking.unit}
           </span>
