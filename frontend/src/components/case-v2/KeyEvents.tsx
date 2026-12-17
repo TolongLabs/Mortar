@@ -1,10 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { byOccurred, type CaseEvent, type EventKind, type LoanApplication } from '@mortar/core'
-import { CalendarDays, CheckCircle2, FileText, Lock, PenLine, Send, Bookmark, XCircle, ChevronDown } from 'lucide-react'
+import { CalendarDays, CheckCircle2, FileText, Lock, PenLine, Send, Bookmark, XCircle } from 'lucide-react'
 import { displayNote } from '@/components/bookings/MessagesPanel'
 import { DOCUMENT_LABELS } from '@/components/bookings/labels'
 import { formatDate } from '@/components/case/format'
-import { StatusPill, type V2Tone } from '@/components/v2/Card'
+import type { V2Tone } from '@/components/v2/Card'
 import { documentFileUrl, fetchBookingDocuments, type BookingDocument } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
@@ -164,7 +164,7 @@ function Row({
   applications: LoanApplication[]
   documents: BookingDocument[]
 }) {
-  const { title, word, tone, bg, text, Icon } = KEY[item.kind]
+  const { title, word, bg, text, Icon } = KEY[item.kind]
   const event = item.events[0]
   const bank = applications.find((a) => a.id === event.applicationId)?.bank
   const note = event.note ? displayNote(event.note) : ''
@@ -177,7 +177,7 @@ function Row({
     <>
       <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
         <strong className="text-[15px] leading-5 font-semibold">{title}</strong>
-        <StatusPill tone={tone}>{word}</StatusPill>
+        <span className="sr-only">{word}</span>
       </span>
       <span className="block text-[13px] leading-5 text-v2-text-secondary">
         {item.kind === 'documents_received'
@@ -187,28 +187,30 @@ function Row({
     </>
   )
   return (
-    <li className="group grid grid-cols-[minmax(65px,23%)_32px_minmax(0,1fr)] gap-x-2.5 sm:gap-x-4">
-      <time dateTime={item.at} className="pt-1 text-[12px] leading-4 text-v2-text-muted tabular-nums">
-        {formatDate(item.at.slice(0, 10))}
-        <span className="block">{item.at.slice(11, 16)}</span>
+    <li className="group grid grid-cols-[32px_minmax(0,1fr)] gap-x-3">
+      <time
+        dateTime={item.at}
+        className="col-start-2 row-start-1 pt-0.5 text-[12px] leading-4 text-v2-text-muted tabular-nums"
+      >
+        {formatDate(item.at.slice(0, 10))} · {item.at.slice(11, 16)}
       </time>
-      <span aria-hidden="true" className="relative flex justify-center">
+      <span aria-hidden="true" className="relative col-start-1 row-span-2 row-start-1 flex justify-center">
         <span className="absolute top-8 bottom-[-4px] w-px bg-v2-hairline group-last:hidden" />
         <span className={cn('relative grid size-8 place-items-center rounded-full', bg, text)}>
           <Icon className="size-4" />
         </span>
       </span>
-      <div className="min-w-0 pb-5">
+      <div className="col-start-2 row-start-2 min-w-0 pb-5">
         {fold ? (
           <details className="group/fold">
             <summary className="flex min-h-8 cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
               <span className="min-w-0">{summary}</span>
-              <ChevronDown
+              <span
                 aria-hidden="true"
-                className="size-4 shrink-0 text-v2-text-muted transition-transform group-open/fold:rotate-180"
+                className="mr-1 size-2 shrink-0 rotate-45 border-r-2 border-b-2 border-v2-text-secondary transition-transform group-open/fold:-rotate-[135deg]"
               />
             </summary>
-            <div className="mt-2 grid gap-2 rounded-v2-md bg-v2-tint-warm/50 p-3">
+            <div className="mt-2 grid gap-2 rounded-v2-md bg-v2-surface-muted p-3">
               {item.kind === 'documents_received' ? (
                 <ul className="grid gap-1 text-[13px] leading-5">
                   {item.events.map((e) => (
