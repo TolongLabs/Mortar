@@ -20,10 +20,10 @@ import {
   Users
 } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
-import { teamSummary } from '@mortar/core'
+import { inQueue, nextAction, rankQueue, teamSummary } from '@mortar/core'
 import type { EventKind, NextActionSuggestion, OwnerRole, RiskLevel, Task } from '@mortar/core'
 import { useCases, useSnapshot } from '@/lib/data'
-import { fetchNextAction, postTask, updateTask, type TaskCloseOut } from '@/lib/api'
+import { fetchNextAction, fetchTellContext, postTask, type TellContext, updateTask, type TaskCloseOut } from '@/lib/api'
 import { notify } from '@/components/ui/toastConfig'
 import { Button } from '@/components/ui/button'
 import { Pagination, usePagination } from '@/components/ui/Pagination'
@@ -54,7 +54,7 @@ import {
   ViewHeader,
   YourTasks
 } from '@/components/chase/TodayRail'
-import { TodayHome } from '@/components/chase/TodayHome'
+import { TodayHome, type TodayRow } from '@/components/chase/TodayHome'
 import { Worklist } from '@/components/chase/worklist'
 import {
   assignedTasksFor,
@@ -68,6 +68,8 @@ import { ManagerCard } from '@/components/manager/ManagerCard'
 import { managerQueue } from '@/components/manager/managerQueue'
 import { NEXT_ACTION_LABELS, ownerName as resolveOwnerName } from '@/components/chase/chase'
 import { formatRm, formatRmCompact } from '@/components/case'
+import { formatDate } from '@/components/case/format'
+import { tellFacts } from '@/lib/tellFacts'
 import { nextStepFor, stepToTask, type NextStep } from '@/components/case/nextStep'
 import { PERSONA_DESK_ROLE, usePageNumeral, usePersona } from '@/lib/persona'
 import { HeroCard } from '@/components/v2/HeroCard'
@@ -123,6 +125,20 @@ function AdminToday({ all }: { all: boolean }) {
   const [mineOnly, setMineOnly] = useState(true)
   const [inspecting, setInspecting] = useState<string | null>(null)
   const [live, setLive] = useState<Record<string, NextActionSuggestion>>({})
+  // Offers and bankers, so "the loan offer ends" can lead. Without them the other rules still work.
+  const [tell, setTell] = useState<TellContext | null>(null)
+  useEffect(() => {
+    if (all) return
+    let current = true
+    fetchTellContext()
+      .then((context) => current && setTell(context))
+      .catch(() => {
+        /* Today carries on with no offer facts. */
+      })
+    return () => {
+      current = false
+    }
+  }, [all])
   const [creating, setCreating] = useState<ReadonlySet<string>>(new Set())
   const [completing, setCompleting] = useState<ReadonlySet<string>>(new Set())
   const [sendingTasks, setSendingTasks] = useState(false)
@@ -429,21 +445,45 @@ function AdminToday({ all }: { all: boolean }) {
     />
   )
   if (!all) {
-    // The desk personas' Today is the stalled queue, most urgent first, with no forecast.
+    // The desk personas' Today is the stalled queue in rankQueue order, with no forecast.
+    const today = snapshot?.meta.referenceDate ?? ''
+    const deskRows = rankQueue(
+      stalled.flatMap((summary) => {
+        const booking = bookings.get(summary.bookingId)
+        if (!booking || !inQueue(summary, openTasksByBooking.get(summary.bookingId) ?? [], today)) return []
+        const action = nextAction(summary, booking, today, tellFacts(tell, summary.bookingId, today))
+        // "none" means nothing to do now: it is not a row.
+        return action.kind === 'none' ? [] : [action]
+      })
+    ).flatMap((action) => {
+      const booking = bookings.get(action.bookingId)
+      const summary = caseMap.get(action.bookingId)
+      const next = steps.get(action.bookingId)
+      if (!booking || !summary || !next) return []
+      // The step leads as it does on the Mortar AI card: a kept step first, else a usable suggestion's.
+      const ai = suggestions.get(action.bookingId)
+      const usable = ai && ai.meta.source !== 'unavailable' && !ai.meta.stale
+      const step = next.defaultStep.learned || !usable ? next.defaultStep : (next.alternativeStep ?? next.defaultStep)
+      return [{ booking, summary, step, action }]
+    })
+    /** Snooze is a task due on the chosen day, raised through the usual task route. */
+    const snoozeCase = async (row: TodayRow, reason: string, dueOn: string) => {
+      if (!snapshot) return
+      // A failure rejects and the panel says why in plain words.
+      await postTask({
+        ...stepToTask(row.step, row.booking, snapshot.meta.referenceDate, { daysUntilDue: 0, origin: 'staff' }),
+        title: `Snoozed: ${reason}`,
+        dueOn
+      })
+      notify.success(`Snoozed until ${formatDate(dueOn)}.`, { href: '/chase' })
+      await refresh()
+    }
     return (
       <TodayHome
         firstName={profile.callName ?? profile.name.split(' ')[0] ?? profile.name}
-        rows={recommended.flatMap((summary) => {
-          const booking = bookings.get(summary.bookingId)
-          const next = steps.get(summary.bookingId)
-          if (!booking || !next) return []
-          // The step leads as it does on the Mortar AI card: a kept step first, else a usable suggestion's.
-          const ai = suggestions.get(summary.bookingId)
-          const usable = ai && ai.meta.source !== 'unavailable' && !ai.meta.stale
-          const step =
-            next.defaultStep.learned || !usable ? next.defaultStep : (next.alternativeStep ?? next.defaultStep)
-          return [{ booking, summary, step }]
-        })}
+        rows={deskRows}
+        today={snapshot?.meta.referenceDate ?? ''}
+        onSnooze={snoozeCase}
         loading={!snapshot && (loading || !error)}
         failed={!!error && !snapshot}
         refreshFailed={!!error && !!snapshot}

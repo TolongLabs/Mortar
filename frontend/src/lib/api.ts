@@ -637,3 +637,35 @@ export const setFlowSigningDate = (bookingId: string, date: IsoDate) =>
 export const flowDraftEmlUrl = (bookingId: string, bank: string) =>
   flowPath(bookingId, `/drafts/${encodeURIComponent(bank)}/eml`)
 export const flowPapersZipUrl = (bookingId: string) => flowPath(bookingId, '/papers.zip')
+
+export interface AnalyseAnswer {
+  takeaway: string
+  table: { columns: string[]; rows: (string | number)[][] }
+  chart: { label: string; value: number }[]
+  dataUsed: string
+  sample: boolean
+  source: 'ai'
+}
+export const analyseQuestion = (question: string) =>
+  post<AnalyseAnswer>('/api/assistant/analyse', { question }, JEV_TIMEOUT_MS)
+/** What to say on the call, in plain words. `source: 'ai'` only when Mortar AI reworded the rule line. */
+export type SayLine = { say: string | null; source: 'ai' | 'rules' }
+export const fetchSay = (bookingId: string) =>
+  post<SayLine>(`/api/bookings/${encodeURIComponent(bookingId)}/say`, undefined, JEV_TIMEOUT_MS)
+
+/** Mortar AI's read of a note before it is saved: a clearer note and a follow-up. Nothing is saved by this call. */
+export type UpdateAssist = {
+  rewrite: string | null
+  followUp: { title: string; action: Task['action']; dueOn: IsoDate; reason: string } | null
+  nextSentence: string | null
+  source: 'ai' | 'rules'
+}
+export const postUpdateAssist = (bookingId: string, note: string) =>
+  post<UpdateAssist>(`/api/bookings/${encodeURIComponent(bookingId)}/update-assist`, { note }, JEV_TIMEOUT_MS)
+
+/** The loan offers (with their accept-by day) and bankers the plain next action reads; only bookings this person can open. */
+export interface TellContext {
+  offers: Record<string, { bank: string; acceptBy: IsoDate | null }[]>
+  bankers: Record<string, string>
+}
+export const fetchTellContext = () => request<TellContext>('/api/tell-context')

@@ -155,7 +155,8 @@ const everywhere = (step: string, learned: string[]) => {
     overview: card,
     allActions: listRow,
     bookings: card,
-    case: card,
+    // The case page shows one instruction (#653): no old step label and no learned mark.
+    case: { found: [], learned: [] },
     salesChart: card,
     managerOverview: card,
     managerQueue: listRow

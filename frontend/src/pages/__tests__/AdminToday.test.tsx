@@ -5,7 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CaseSummary, Snapshot } from '@mortar/core'
 import { ThemeProvider } from '@/hooks/useTheme'
 import { PersonaProvider } from '@/lib/persona'
-import { booking, nextAction, snapshot, stalledCase } from './mockSnapshot'
+import { nextAction as jevNextAction, booking, snapshot, stalledCase } from './mockSnapshot'
+import { callName, nextAction, rankQueue } from '@mortar/core'
 
 Element.prototype.scrollIntoView = vi.fn()
 for (const observer of ['ResizeObserver', 'IntersectionObserver'] as const) {
@@ -28,6 +29,13 @@ const mocks = vi.hoisted(() => ({
   postApplication: vi.fn()
 }))
 
+const tell = vi.hoisted(() => ({
+  ctx: { offers: {}, bankers: {} } as {
+    offers: Record<string, { bank: string; acceptBy: string | null }[]>
+    bankers: Record<string, string>
+  }
+}))
+
 let SNAP: Snapshot
 let CASES: CaseSummary[]
 
@@ -37,6 +45,8 @@ vi.mock('@/lib/data', () => ({
 }))
 vi.mock('@/lib/api', async (importOriginal) => ({
   ApiError: (await importOriginal<typeof import('@/lib/api')>()).ApiError,
+  fetchTellContext: vi.fn(async () => tell.ctx),
+  fetchSay: vi.fn(() => new Promise(() => {})),
   postTask: mocks.postTask,
   updateTask: mocks.updateTask,
   fetchNextAction: mocks.fetchNextAction,
@@ -57,13 +67,14 @@ import { ChasePage } from '@/pages/ChasePage'
 const NAMES = ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX']
 const DAYS = [30, 25, 20, 15, 12, 9]
 
-/** Six stalled cases with the bank deciding on each: the step is "Call The Banker", most days without an update first. */
+/** Six stalled cases with a buyer in doubt on each: the action is a call, ranked by urgency then value (the first case is worth most). */
 function data(count = 6) {
   const ids = NAMES.slice(0, count).map((_, i) => `BK-000${i + 1}`)
   SNAP = snapshot({
     bookings: ids.map((id, i) =>
       booking(id, {
         unit: `A-0${i + 1}-01`,
+        priceRm: 500000 - i * 10000,
         buyer: { ...booking(id).buyer, name: `SAMPLE BUYER ${NAMES[i]}`, ic: '000000-00-XXXX' }
       })
     ),
@@ -73,6 +84,7 @@ function data(count = 6) {
     stalledCase(id, {
       daysSinceEvidence: DAYS[i],
       stallReasons: [`No Update For ${DAYS[i]} Days`],
+      buyerConcern: true,
       applications: [{ id: `APP-${i}`, bank: 'Crestline Bank', status: 'submitted' }]
     })
   )
@@ -105,6 +117,7 @@ describe('the desk personas’ Today (#638)', () => {
     window.localStorage.clear()
     vi.clearAllMocks()
     kept.step = null
+    tell.ctx = { offers: {}, bankers: {} }
     data()
   })
 
@@ -130,11 +143,15 @@ describe('the desk personas’ Today (#638)', () => {
     expect(strip().compareDocumentPosition(nextUp) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     for (const row of screen.getAllByTestId(/^today-row-/))
       expect(strip().compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(strip().textContent).toContain('SAMPLE BUYER ONE')
-    expect(strip().textContent).toContain('A-01-01')
+    // It is for the top-ranked case: the link opens it, and the sentence is the one core gives for it.
+    expect(within(strip()).getByRole('link', { name: 'Open The Case' }).getAttribute('href')).toBe('/bookings/BK-0001')
     expect(strip().textContent).toContain('1 of 6')
-    // Its sentence is the case's own next step in plain words.
-    expect(within(strip()).getByText('Call The Banker')).toBeTruthy()
+    expect(strip().textContent).toContain('Why first: Buyer is doubting')
+    expect(
+      within(strip()).getByText(`Call ${callName('SAMPLE BUYER ONE')}: a concern is waiting for an answer.`, {
+        exact: false
+      })
+    ).toBeTruthy()
   })
 
   it('AC2: one coral button on the page, "Open The Case", which opens that case', () => {
@@ -146,7 +163,7 @@ describe('the desk personas’ Today (#638)', () => {
     expect(screen.getByTestId('where').textContent).toBe('/bookings/BK-0001')
   })
 
-  it('AC3: the next four cases are ranked rows with a days-stalled pill, the rest fold', () => {
+  it('AC3: the next four cases are ranked rows with a why chip, the rest fold', () => {
     renderToday()
     const rows = screen.getAllByTestId(/^today-row-/)
     expect(rows.map((r) => r.getAttribute('data-testid'))).toEqual([
@@ -155,11 +172,11 @@ describe('the desk personas’ Today (#638)', () => {
       'today-row-BK-0004',
       'today-row-BK-0005'
     ])
-    expect(rows[0].textContent).toContain('SAMPLE BUYER TWO')
-    expect(rows[0].textContent).toMatch(/25 days/i)
-    expect(rows[3].textContent).toMatch(/12 days/i)
+    expect(rows[0].textContent).toContain('A-02-01')
+    expect(rows[0].textContent).toContain('Buyer is doubting')
+    expect(rows[3].textContent).toContain('A-05-01')
     expect(screen.queryByTestId('today-row-BK-0006')).toBeNull()
-    const fold = screen.getByRole('button', { name: '1 More Stalling Case' })
+    const fold = screen.getByRole('button', { name: '1 More Case' })
     expect(fold.getAttribute('aria-expanded')).toBe('false')
     fireEvent.click(fold)
     expect(screen.getByTestId('today-row-BK-0006')).toBeTruthy()
@@ -172,30 +189,32 @@ describe('the desk personas’ Today (#638)', () => {
     expect(document.body.textContent).toMatch(/RM [\d.,]+[mk]? is waiting on them/i)
   })
 
-  it('Not Now moves the strip to the next case for this visit only and writes nothing', () => {
+  it('Snooze opens its panel, Cancel leaves the strip as it was and writes nothing, and a fresh visit starts at the top', () => {
     renderToday()
     const before = JSON.stringify({ ...window.localStorage })
-    fireEvent.click(within(strip()).getByRole('button', { name: 'Not Now' }))
-    expect(strip().textContent).toContain('SAMPLE BUYER TWO')
-    expect(strip().textContent).toContain('2 of 6')
-    // The skipped case drops into the rows; nothing is saved anywhere.
-    expect(screen.getByTestId('today-row-BK-0001')).toBeTruthy()
+    fireEvent.click(within(strip()).getByRole('button', { name: 'Snooze' }))
+    const panel = screen.getByRole('region', { name: 'Snooze SAMPLE BUYER ONE' })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('region', { name: 'Snooze SAMPLE BUYER ONE' })).toBeNull()
+    expect(strip().textContent).toContain('1 of 6')
+    expect(screen.queryByTestId('today-row-BK-0001')).toBeNull()
     expect(JSON.stringify({ ...window.localStorage })).toBe(before)
     for (const write of [mocks.postTask, mocks.updateTask, mocks.postEvent, mocks.postApplication])
       expect(write).not.toHaveBeenCalled()
     // A fresh visit starts at the top again.
     cleanup()
     renderToday()
-    expect(strip().textContent).toContain('SAMPLE BUYER ONE')
+    expect(strip().textContent).toContain('1 of 6')
   })
 
-  it('shows no Not Now when only one case is stalling', () => {
+  it('shows no Next Up and no fold when only one case is stalling, and Snooze instead of Not Now', () => {
     data(1)
     renderToday()
     expect(within(strip()).getByRole('link', { name: 'Open The Case' })).toBeTruthy()
+    expect(within(strip()).getByRole('button', { name: 'Snooze' })).toBeTruthy()
     expect(within(strip()).queryByRole('button', { name: 'Not Now' })).toBeNull()
     expect(screen.queryAllByTestId(/^today-row-/)).toHaveLength(0)
-    expect(screen.queryByRole('button', { name: /More Stalling/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /More Case/ })).toBeNull()
   })
 
   it('says "Nothing is stalling" when no case is stalling', () => {
@@ -217,11 +236,24 @@ describe('the desk personas’ Today (#638)', () => {
   it('the strip sentence stays the next step of the case: a document owed reads as asking for it', () => {
     CASES[0] = {
       ...CASES[0],
+      buyerConcern: false,
       applications: [{ id: 'APP-0', bank: 'Crestline Bank', status: 'documents_pending' }],
       outstandingDocuments: ['payslip']
     }
+    // Whatever core says leads the strip: its sentence is on screen word for word.
+    const first = [...CASES].map((c) =>
+      nextAction(
+        c,
+        SNAP.bookings.find((b) => b.id === c.bookingId)!,
+        SNAP.meta.referenceDate
+      )
+    )
     renderToday()
-    expect(within(strip()).getByText('Ask For Payslip')).toBeTruthy()
+    const top = rankQueue(first)[0]
+    expect(within(strip()).getByText(top.sentence)).toBeTruthy()
+    expect(within(strip()).getByRole('link', { name: 'Open The Case' }).getAttribute('href')).toBe(
+      `/bookings/${top.bookingId}`
+    )
   })
 
   describe('the Mortar AI block under the strip', () => {
@@ -284,7 +316,7 @@ describe('the desk personas’ Today (#638)', () => {
     it('shows a waiting suggestion with Confirm, and saves the task only on that click', async () => {
       mocks.postTask.mockResolvedValue({})
       mocks.refresh.mockResolvedValue(undefined)
-      SNAP = { ...SNAP, nextActions: [nextAction('BK-0001', 'request_document', 'sales')] }
+      SNAP = { ...SNAP, nextActions: [jevNextAction('BK-0001', 'request_document', 'sales')] }
       renderToday()
       expect(screen.getByText('Mortar AI Suggests')).toBeTruthy()
       expect(mocks.postTask).not.toHaveBeenCalled()
@@ -295,7 +327,7 @@ describe('the desk personas’ Today (#638)', () => {
   })
 
   describe('a step What Works kept', () => {
-    it('shows the Learned By Mortar link on the strip', () => {
+    it('no longer leads on Today: the strip keeps the sentence core gives, with no Learned By Mortar link', () => {
       kept.step = 'compare_nearby'
       CASES[0] = {
         ...CASES[0],
@@ -304,12 +336,16 @@ describe('the desk personas’ Today (#638)', () => {
         applications: []
       }
       renderToday()
-      expect(within(strip()).getByText('Compare Nearby Projects')).toBeTruthy()
-      const link = within(strip()).getByRole('link', { name: 'Learned By Mortar' })
-      expect(link.getAttribute('href')).toBe('/what-works')
+      expect(within(strip()).queryByText('Compare Nearby Projects')).toBeNull()
+      expect(screen.queryByRole('link', { name: 'Learned By Mortar' })).toBeNull()
+      expect(
+        within(strip()).getByText(`Call ${callName('SAMPLE BUYER ONE')}: a concern is waiting for an answer.`, {
+          exact: false
+        })
+      ).toBeTruthy()
     })
 
-    it('shows no Learned By Mortar link when nothing was kept', () => {
+    it('shows no Learned By Mortar link when nothing was kept either', () => {
       CASES[0] = {
         ...CASES[0],
         buyerConcern: true,
@@ -320,5 +356,24 @@ describe('the desk personas’ Today (#638)', () => {
       expect(within(strip()).queryByText('Compare Nearby Projects')).toBeNull()
       expect(screen.queryByRole('link', { name: 'Learned By Mortar' })).toBeNull()
     })
+  })
+
+  it('a loan offer ending within 7 days leads the strip, with the offer as the why', async () => {
+    // BK-0003 ranks third on doubt alone; an offer ending in 3 days puts it first.
+    tell.ctx = { offers: { 'BK-0003': [{ bank: 'Apex Bank', acceptBy: '2026-09-21' }] }, bankers: {} }
+    renderToday()
+    await vi.waitFor(() => expect(strip().textContent).toContain('Why first: Loan offer ends in 3 days'))
+    expect(within(strip()).getByRole('link', { name: 'Open The Case' }).getAttribute('href')).toBe('/bookings/BK-0003')
+    expect(strip().textContent).toContain('Apex Bank')
+    expect(strip().textContent).toContain('1 of 6')
+  })
+
+  it('keeps the doubt-first order, with no error, when the offers cannot be read', async () => {
+    const api = await import('@/lib/api')
+    vi.mocked(api.fetchTellContext).mockRejectedValueOnce(new Error('down'))
+    renderToday()
+    expect(within(strip()).getByRole('link', { name: 'Open The Case' }).getAttribute('href')).toBe('/bookings/BK-0001')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(strip().textContent).not.toMatch(/offer ends/i)
   })
 })

@@ -1,0 +1,151 @@
+/** Bug hunt (#652): claims 5, 13 and 15 of the Gemini review, each with a failing test on the unfixed code. Made-up data only. */
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Booking, CaseSummary, TellAction } from '@mortar/core'
+import { TodayHome, type TodayRow } from '@/components/chase/TodayHome'
+import { SnoozePanel } from '@/components/chase/SnoozePanel'
+import { fetchSay } from '@/lib/api'
+import { booking as makeBooking, stalledCase } from '@/pages/__tests__/mockSnapshot'
+
+vi.mock('@/lib/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api')>()),
+  fetchSay: vi.fn()
+}))
+Element.prototype.scrollIntoView = vi.fn()
+for (const observer of ['ResizeObserver', 'IntersectionObserver'] as const) {
+  vi.stubGlobal(
+    observer,
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+  )
+}
+
+const action = (id: string, over: Partial<TellAction> = {}): TellAction =>
+  ({
+    bookingId: id,
+    kind: 'call',
+    channel: 'call',
+    who: 'SAMPLE BUYER',
+    sentence: `Call SAMPLE: a concern is waiting for an answer (${id}).`,
+    why: 'Buyer is doubting',
+    whyKind: 'buyer_doubt',
+    say: `Hi SAMPLE, the rule line for ${id}.`,
+    valueRm: 500000,
+    urgency: 500,
+    ...over
+  }) as TellAction
+
+const row = (id: string, over: Partial<TellAction> = {}): TodayRow => {
+  const booking: Booking = makeBooking(id, { unit: `A-${id.slice(-2)}-01` })
+  return {
+    booking,
+    summary: stalledCase(id) as CaseSummary,
+    step: { action: 'call_buyer', label: 'Call The Buyer', ownerRole: 'sales' } as TodayRow['step'],
+    action: action(id, over)
+  }
+}
+
+function show(
+  rows: TodayRow[],
+  onSnooze: (r: TodayRow, reason: string, dueOn: string) => Promise<void> = async () => {}
+) {
+  const ui = (rs: TodayRow[]) => (
+    <MemoryRouter>
+      <TodayHome
+        firstName="Nurul"
+        rows={rs}
+        today="2026-09-18"
+        loading={false}
+        failed={false}
+        refreshFailed={false}
+        onRetry={() => {}}
+        allActionsTo="/chase?view=all"
+        onSnooze={onSnooze}
+      />
+    </MemoryRouter>
+  )
+  const view = render(ui(rows))
+  return { rerender: (rs: TodayRow[]) => view.rerender(ui(rs)) }
+}
+const strip = () => screen.getByRole('region', { name: 'Do This Now' })
+
+describe('claim 5: the AI line follows the case, not only its id (TodayHome half)', () => {
+  beforeEach(() => {
+    vi.mocked(fetchSay).mockResolvedValue({ say: 'Hi, the AI line.', source: 'ai' })
+  })
+  afterEach(cleanup)
+
+  it('drops the AI line and its mark when the same case loses its line to say', async () => {
+    const { rerender } = show([row('BK-0001')])
+    expect(await within(strip()).findByText('Hi, the AI line.')).toBeTruthy()
+    expect(within(strip()).getByText('Mortar AI wrote this')).toBeTruthy()
+
+    rerender([row('BK-0001', { say: null, channel: null })])
+
+    expect(screen.queryByText('Mortar AI wrote this')).toBeNull()
+    expect(screen.queryByText('Hi, the AI line.')).toBeNull()
+    expect(within(strip()).queryByText('What to say')).toBeNull()
+  })
+
+  it('asks for a new line when the same case gets a different action', async () => {
+    vi.mocked(fetchSay).mockResolvedValueOnce({ say: 'Hi, the AI line for the doubt.', source: 'ai' })
+    const { rerender } = show([row('BK-0001')])
+    expect(await within(strip()).findByText('Hi, the AI line for the doubt.')).toBeTruthy()
+
+    vi.mocked(fetchSay).mockResolvedValueOnce({ say: 'Hi, the AI line for the offer.', source: 'ai' })
+    rerender([
+      row('BK-0001', {
+        sentence: 'Call SAMPLE: the Apex Bank loan offer ends Mon 21 Sep.',
+        why: 'Loan offer ends in 3 days',
+        whyKind: 'offer_expiring',
+        say: 'Hi SAMPLE, the offer ends on Mon 21 Sep.'
+      })
+    ])
+
+    // The old AI line was written for the doubt, so it must not stay under the offer sentence.
+    expect(screen.queryByText('Hi, the AI line for the doubt.')).toBeNull()
+    await waitFor(() => expect(vi.mocked(fetchSay).mock.calls.length).toBeGreaterThanOrEqual(2))
+  })
+})
+
+describe('claim 13: snooze state belongs to the case it was started on', () => {
+  afterEach(cleanup)
+
+  it('does not carry a busy snooze or its answer over to the next case on top', async () => {
+    let settle: () => void = () => {}
+    const first = new Promise<void>((resolve) => {
+      settle = resolve
+    })
+    const { rerender } = show([row('BK-0001'), row('BK-0002')], () => first)
+    fireEvent.click(within(strip()).getByRole('button', { name: 'Snooze' }))
+    fireEvent.click(
+      within(screen.getByRole('region', { name: /^Snooze/ })).getByRole('button', { name: /^Snooze Until/ })
+    )
+
+    // A refresh puts the next case on top while the first request is still in flight.
+    rerender([row('BK-0002'), row('BK-0003')])
+    fireEvent.click(within(strip()).getByRole('button', { name: 'Snooze' }))
+    const panel = screen.getByRole('region', { name: /^Snooze/ })
+    const go = within(panel).getByRole('button', { name: /^Snooz(e Until|ing)/ })
+    expect(go.textContent).toMatch(/^Snooze Until/)
+    expect(go.hasAttribute('disabled')).toBe(false)
+
+    settle()
+    await waitFor(() => expect(screen.getByRole('region', { name: /^Snooze/ })).toBeTruthy())
+  })
+})
+
+describe('claim 15: the Snooze panel has valid element ids', () => {
+  afterEach(cleanup)
+
+  it('uses no whitespace or comma in any id', () => {
+    render(<SnoozePanel name="SAMPLE BUYER" today="2026-09-18" busy={false} onSnooze={() => {}} onCancel={() => {}} />)
+    const ids = [...document.querySelectorAll('[id]')].map((el) => el.id)
+    expect(ids.length).toBeGreaterThan(4)
+    for (const id of ids) expect(id).not.toMatch(/[\s,]/)
+  })
+})
