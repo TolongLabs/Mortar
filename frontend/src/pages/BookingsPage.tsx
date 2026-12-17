@@ -20,7 +20,7 @@
  * `?stalled=1` (a Team row) opens the ledger with Stalled Only on, also chipped.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ClipboardList, Search, X } from 'lucide-react'
 import {
@@ -28,10 +28,6 @@ import {
   DEMO_PROFILES,
   ballInCourt,
   currentCaseAssignee,
-  nextAction,
-  pickOffer,
-  rankQueue,
-  type ActionKind,
   type EventKind,
   type Stage,
   type Task
@@ -52,7 +48,6 @@ import { BookingPipelineFlow, type PipelineStageId } from '@/components/bookings
 import { CLOSED_STAGES, countBookingHolders } from '@/components/bookings/bookingHolders'
 import { BookingsTable, type BookingRow, type Sort } from '@/components/bookings/BookingsTable'
 import { alarmLevel } from '@/components/bookings/StuckAlarm'
-import { BookingKindFilter } from '@/components/bookings/BookingRowAction'
 import { buildClosedExportRows, downloadClosedExport, exportSelectedBookings } from '@/components/bookings/closedExport'
 import { Pagination, usePagination } from '@/components/ui/Pagination'
 import { SelectionIsland, islandActionClassName, useRowSelection } from '@/components/ui/RowSelection'
@@ -75,14 +70,13 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog'
-import { deleteBooking, fetchTellContext, postTask, type TellContext } from '@/lib/api'
+import { deleteBooking, postTask } from '@/lib/api'
 import { waitingOnTask } from '@/components/bookings/WaitingOn'
 
 type View = 'active' | 'closed'
 
 const SORT_OPTIONS = [
-  { label: 'Most Important First', sort: null },
-  { label: 'Stalled Bookings First', sort: { key: 'stalled', dir: 'desc' } },
+  { label: 'Stalled Bookings First', sort: null },
   { label: 'Oldest Bookings First', sort: { key: 'age', dir: 'desc' } },
   { label: 'Recent Bookings First', sort: { key: 'age', dir: 'asc' } },
   { label: 'Highest Risk First', sort: { key: 'risk', dir: 'desc' } },
@@ -158,18 +152,6 @@ export function BookingsPage() {
     stalledOnly: stalledLink,
     unknownOnly: false
   })
-  const [kind, setKind] = useState<ActionKind | 'all'>('all')
-  // Offers and bankers sharpen the next action; without them (or if the call fails) the rule wording is used.
-  const [tell, setTell] = useState<TellContext | null>(null)
-  useEffect(() => {
-    let live = true
-    fetchTellContext()
-      .then((context) => live && setTell(context))
-      .catch(() => undefined)
-    return () => {
-      live = false
-    }
-  }, [])
   const [view, setView] = useState<View>('active')
   const [exporting, setExporting] = useState(false)
   const [search, setSearch] = useState('')
@@ -210,16 +192,6 @@ export function BookingsPage() {
     return map
   }, [snapshot])
 
-  /** The open offer to chase (`pickOffer`: soonest end date, undated last, ended ones ignored), with the bankers. */
-  const factsFor = useCallback(
-    (bookingId: string, today: string) => {
-      if (!tell) return undefined
-      const picked = pickOffer(tell.offers[bookingId] ?? [], today)
-      return { offerAcceptBy: picked?.acceptBy ?? null, offerBank: picked?.bank ?? null, bankers: tell.bankers }
-    },
-    [tell]
-  )
-
   const rows = useMemo<Row[]>(() => {
     if (!snapshot) return []
     const bookingsById = new Map(snapshot.bookings.map((b) => [b.id, b]))
@@ -240,25 +212,20 @@ export function BookingsPage() {
             booking,
             nextStepFor(booking, summary, NEXT_ACTION_LABELS).defaultStep
           ),
-          action: nextAction(
-            summary,
-            booking,
-            snapshot.meta.referenceDate,
-            factsFor(booking.id, snapshot.meta.referenceDate)
-          ),
           stalled,
           live,
           closed
         }
       })
       .filter((r): r is NonNullable<typeof r> => r !== null)
-  }, [snapshot, cases, confirmedKinds, signalsByBooking, openTasksByBooking, factsFor])
-
-  // The default order: what to do next ranks the list (urgency, then value, then booking id), not days stalled.
-  const importanceRank = useMemo(
-    () => new Map(rankQueue(rows.flatMap((r) => (r.action ? [r.action] : []))).map((a, i) => [a.bookingId, i])),
-    [rows]
-  )
+      .sort(
+        (a, b) =>
+          Number(b.stalled) - Number(a.stalled) ||
+          Number(b.live) - Number(a.live) ||
+          b.summary.daysSinceEvidence - a.summary.daysSinceEvidence ||
+          a.booking.id.localeCompare(b.booking.id)
+      )
+  }, [snapshot, cases, confirmedKinds, signalsByBooking, openTasksByBooking])
 
   // Active and Closed are two separate ledgers sharing one filter/sort state
   // (issue #23): a closed booking is never deleted, per the 7-year retention
@@ -282,7 +249,6 @@ export function BookingsPage() {
         if (filter.risk !== 'all' && r.summary.risk.level !== filter.risk) return false
         if (filter.stalledOnly && !r.stalled) return false
         if (filter.unknownOnly && !r.summary.unknown) return false
-        if (kind !== 'all' && r.action?.kind !== kind) return false
         if (waitingOn && (view !== 'active' || currentCaseAssignee(r.booking, r.summary)?.id !== waitingOn.id))
           return false
 
@@ -311,23 +277,12 @@ export function BookingsPage() {
 
         return true
       }),
-    [viewRows, filter, kind, view, stripHolder, search, waitingOn]
+    [viewRows, filter, view, stripHolder, search, waitingOn]
   )
 
   // Applied after filtering so the sort acts on what the reader can see.
   const sorted = useMemo(() => {
-    if (!sort)
-      return [...visible].sort(
-        (a, b) => (importanceRank.get(a.booking.id) ?? Infinity) - (importanceRank.get(b.booking.id) ?? Infinity)
-      )
-    if (sort.key === 'stalled')
-      return [...visible].sort(
-        (a, b) =>
-          Number(b.stalled) - Number(a.stalled) ||
-          Number(b.live) - Number(a.live) ||
-          b.summary.daysSinceEvidence - a.summary.daysSinceEvidence ||
-          a.booking.id.localeCompare(b.booking.id)
-      )
+    if (!sort) return visible
     const RISK_ORDER = { low: 0, medium: 1, high: 2 } as const
     const value = (r: (typeof visible)[number]) =>
       sort.key === 'age'
@@ -337,7 +292,7 @@ export function BookingsPage() {
           : RISK_ORDER[r.summary.risk.level]
     const dir = sort.dir === 'asc' ? 1 : -1
     return [...visible].sort((a, b) => (value(a) - value(b)) * dir || a.booking.id.localeCompare(b.booking.id))
-  }, [visible, sort, importanceRank])
+  }, [visible, sort])
 
   const stats = useMemo(
     () => ({
@@ -591,15 +546,6 @@ export function BookingsPage() {
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
-
-            <BookingKindFilter
-              value={kind}
-              onChange={(next) => {
-                clear()
-                setKind(next)
-                pagination.onPageChange(1)
-              }}
-            />
 
             {view === 'active' && (
               <div data-tour="booking-holder">

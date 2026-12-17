@@ -2,11 +2,15 @@ import {
   type Booking,
   type BuyerSignals,
   type CaseSummary,
-  type TellAction,
+  type Stage,
+  ballInCourt,
   type EventKind,
   type Task
 } from '@mortar/core'
-import { BookingRowAction } from '@/components/bookings/BookingRowAction'
+import { STAGE_LABELS } from '@/components/case/StagePill'
+import { BALL_HOLDER_LABELS } from '@/components/case/ball'
+import { formatDays } from '@/components/case/format'
+import { StatusPill, type V2Tone } from '@/components/v2/Card'
 import { BookingRowDetails } from '@/components/bookings/BookingRowDetails'
 import { type SortState } from '@/components/ui/SortHeader'
 import { Table } from '@/components/ui/table'
@@ -25,12 +29,25 @@ export interface BookingRow {
   openTask: Task | null
   /** Open tasks for some other step than the case's current one. */
   otherOpen?: number
-  /** What to do next on this booking; the row reads `none` when absent. */
-  action?: TellAction
 }
 
-export type SortKey = 'age' | 'value' | 'risk' | 'stalled'
+export type SortKey = 'age' | 'value' | 'risk'
 export type Sort = SortState<SortKey>
+
+const STAGE_TONES: Record<Stage, V2Tone> = {
+  booked: 'neutral',
+  loan_applied: 'neutral',
+  lo_issued: 'positive',
+  loan_agreement: 'positive',
+  disbursed: 'positive',
+  spa_signed: 'signed',
+  cancelled: 'danger',
+  lapsed: 'danger'
+}
+
+/** The banks a case has open applications with, for the Bank column. */
+const banksOf = (summary: CaseSummary) =>
+  [...new Set(summary.applications.map((entry) => entry.bank))].join(', ') || 'None'
 
 const CHECKBOX =
   "relative after:absolute after:-inset-[3px] after:content-[''] size-[18px] rounded-v2-xs border-v2-strong bg-v2-surface data-[state=checked]:border-v2-primary data-[state=checked]:bg-v2-primary data-[state=checked]:text-v2-on-primary data-[state=indeterminate]:border-v2-primary data-[state=indeterminate]:bg-v2-primary data-[state=indeterminate]:text-v2-on-primary"
@@ -67,8 +84,11 @@ export function BookingsTable({
       <colgroup>
         <col style={{ width: 44 }} />
         <col style={{ width: isPhone ? 140 : 112 }} />
-        {!isPhone && <col style={{ width: 200 }} />}
-        <col />
+        {!isPhone && <col style={{ minWidth: 140 }} />}
+        <col style={{ width: 140 }} />
+        <col style={{ width: 150 }} />
+        {!isPhone && <col style={{ width: 150 }} />}
+        {!isPhone && <col style={{ width: 90 }} />}
         <col style={{ width: 40 }} />
       </colgroup>
       <thead className="text-left text-[12px] text-v2-text-muted [&_th]:h-10 [&_th]:bg-v2-surface-muted [&_th]:font-medium">
@@ -83,7 +103,10 @@ export function BookingsTable({
           </th>
           <th scope="col">Unit</th>
           {!isPhone && <th scope="col">Buyer</th>}
-          <th scope="col">What To Do Next</th>
+          <th scope="col">Stage</th>
+          <th scope="col">Waiting On</th>
+          {!isPhone && <th scope="col">Bank</th>}
+          {!isPhone && <th scope="col">Last Moved</th>}
           <th scope="col" className="rounded-r-v2-sm">
             <span className="sr-only">Details</span>
           </th>
@@ -94,6 +117,8 @@ export function BookingsTable({
           const { booking, summary } = row
           const selected = selectedIds.includes(booking.id)
           const open = openId === booking.id
+          const holder = ballInCourt(summary).holder
+          const holderLabel = holder ? BALL_HOLDER_LABELS[holder] : null
           const panelId = `booking-details-${booking.id}`
           return (
             <Fragment key={booking.id}>
@@ -125,12 +150,15 @@ export function BookingsTable({
                 </td>
                 {!isPhone && <td className="align-top">{booking.buyer.name}</td>}
                 <td className="align-top">
-                  {row.action ? (
-                    <BookingRowAction action={row.action} />
-                  ) : (
-                    <span className="text-v2-text-muted">Nothing to do</span>
-                  )}
+                  <StatusPill tone={STAGE_TONES[summary.stage]}>{STAGE_LABELS[summary.stage]}</StatusPill>
                 </td>
+                <td className="align-top text-[13px] text-v2-text-secondary">{holderLabel ? holderLabel : 'None'}</td>
+                {!isPhone && <td className="align-top text-[13px]">{banksOf(summary)}</td>}
+                {!isPhone && (
+                  <td className="align-top text-[13px] text-v2-text-secondary tabular-nums">
+                    {formatDays(summary.daysSinceEvidence)}
+                  </td>
+                )}
                 <td className="align-top">
                   <button
                     type="button"
@@ -153,7 +181,7 @@ export function BookingsTable({
               </tr>
               {open && (
                 <tr className="border-b border-v2-hairline bg-v2-surface-muted">
-                  <td colSpan={isPhone ? 4 : 5} className="px-4">
+                  <td colSpan={isPhone ? 5 : 8} className="px-4">
                     <BookingRowDetails row={row} id={panelId} />
                   </td>
                 </tr>

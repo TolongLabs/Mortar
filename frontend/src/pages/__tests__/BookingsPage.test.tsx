@@ -12,15 +12,16 @@ import {
   summarizeCases,
   type CaseEvent,
   type Booking,
-  type Snapshot,
-  nextAction,
-  rankQueue
+  type Snapshot
 } from '@mortar/core'
 import { PersonaProvider, type Persona } from '@/lib/persona'
 import { SnapshotProvider } from '@/lib/data'
 import { deleteBooking, fetchSnapshot, importBookings, postTask } from '@/lib/api'
 import type { ClosedExportRow } from '@/components/bookings/closedExport'
 import { BookingsPage } from '@/pages/BookingsPage'
+import { BALL_HOLDER_LABELS } from '@/components/case/ball'
+import { STAGE_LABELS } from '@/components/case/StagePill'
+import { formatDays } from '@/components/case/format'
 
 const exportMocks = vi.hoisted(() => ({
   download: vi.fn<(rows: readonly ClosedExportRow[], date: string) => Promise<void>>(async () => {})
@@ -284,35 +285,37 @@ describe('BookingsPage', () => {
     expect(rows.map((row) => row.booking)).toEqual(['BK-9002', 'BK-9003'])
   })
 
-  it('defaults to Most Important First (the what-to-do order) and keeps the other sorts as choices', async () => {
+  it('defaults to Stalled Bookings First and keeps the other sorts as choices', async () => {
     renderBookings()
     await screen.findByText('BK-9001')
 
-    expect(screen.getByRole('button', { name: 'Sort: Most Important First' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Sort: Stalled Bookings First' })).toBeTruthy()
     const idsNow = () =>
       [...document.querySelectorAll('tbody tr')]
         .map((row) =>
           row.querySelector('[aria-label^="Select BK-"]')?.getAttribute('aria-label')?.replace('Select ', '')
         )
         .filter((id): id is string => !!id)
-    // The default order is rankQueue's: urgency, then value, then booking id, from the same core answer.
     const { buildSnapshot } = await import('@/components/bookings/__tests__/snapshotFixture')
     const snap = buildSnapshot()
     const cases = summarizeCases(snap, snap.meta.referenceDate)
-    const actionOf = (id: string) =>
-      nextAction(
-        cases.find((c) => c.bookingId === id)!,
-        snap.bookings.find((b) => b.id === id)!,
-        snap.meta.referenceDate
-      )
     const shown = idsNow()
     expect(shown.length).toBeGreaterThan(3)
-    expect(shown).toEqual(rankQueue(shown.map(actionOf)).map((a) => a.bookingId))
+    // Stalled first, then the days since the case last moved (most first), then the booking id.
+    expect(shown[0]).toBe('BK-9007')
+    const stalled = (id: string) => cases.find((c) => c.bookingId === id)!.stallReasons.length > 0
+    const firstLive = shown.findIndex((id) => !stalled(id))
+    expect(shown.slice(0, firstLive === -1 ? shown.length : firstLive).every(stalled)).toBe(true)
+    expect(shown.slice(firstLive === -1 ? shown.length : firstLive).some(stalled)).toBe(false)
 
     const choose = (name: string) => {
       fireEvent.keyDown(screen.getByRole('button', { name: /^Sort: / }), { key: 'Enter' })
       fireEvent.click(screen.getByRole('menuitemradio', { name }))
     }
+    // The menu has no importance order and no extra "stalled" key.
+    fireEvent.keyDown(screen.getByRole('button', { name: /^Sort: / }), { key: 'Enter' })
+    expect(screen.queryByRole('menuitemradio', { name: 'Most Important First' })).toBeNull()
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
     choose('Stalled Bookings First')
     expect(screen.getByRole('button', { name: 'Sort: Stalled Bookings First' })).toBeTruthy()
     expect(document.querySelector('tbody tr')!.textContent).toContain('BK-9007')
@@ -320,7 +323,7 @@ describe('BookingsPage', () => {
     expect(screen.getByRole('button', { name: 'Sort: Recent Bookings First' })).toBeTruthy()
     const ages = idsNow().map((id) => cases.find((c) => c.bookingId === id)!.bookingAgeDays)
     expect(ages).toEqual([...ages].sort((x, y) => x - y))
-    choose('Most Important First')
+    choose('Stalled Bookings First')
     expect(idsNow()).toEqual(shown)
   })
 
@@ -335,20 +338,41 @@ describe('BookingsPage', () => {
     expect(screen.getByText('BK-9007')).toBeTruthy()
   })
 
-  it('keeps booking ID under the unit, and one What To Do Next column in place of the old ones', async () => {
+  it('shows the case on each row: unit with its id, buyer, stage, waiting on, bank and days since it moved', async () => {
     renderBookings()
     await screen.findByText('BK-9001')
 
     // Booking ID is shown neatly under the unit name
     expect(screen.getByText('BK-9001')).toBeTruthy()
     expect(screen.queryByText('Buyer Response')).toBeNull()
+    expect(screen.queryByRole('columnheader', { name: 'What To Do Next' })).toBeNull()
     expect(screen.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
       '',
       'Unit',
       'Buyer',
-      'What To Do Next',
+      'Stage',
+      'Waiting On',
+      'Bank',
+      'Last Moved',
       'Details'
     ])
+    const { buildSnapshot } = await import('@/components/bookings/__tests__/snapshotFixture')
+    const snap = buildSnapshot()
+    const summary = summarizeCases(snap, snap.meta.referenceDate).find((c) => c.bookingId === 'BK-9001')!
+    const booking = snap.bookings.find((b) => b.id === 'BK-9001')!
+    const row = screen.getByRole('checkbox', { name: 'Select BK-9001' }).closest('tr')!
+    const cells = [...row.children].map((cell) => cell.textContent)
+    const holder = ballInCourt(summary).holder
+    const banks = [...new Set(summary.applications.map((a) => a.bank))].join(', ') || 'None'
+    expect(cells[1]).toContain(booking.unit)
+    expect(cells[1]).toContain('BK-9001')
+    expect(cells[2]).toBe(booking.buyer.name)
+    expect(cells[3]).toBe(STAGE_LABELS[summary.stage])
+    expect(cells[4]).toBe(holder ? BALL_HOLDER_LABELS[holder] : 'None')
+    expect(cells[5]).toBe(banks)
+    expect(cells[6]).toBe(formatDays(summary.daysSinceEvidence))
+    // The old what-to-do wording is not on a Bookings row.
+    expect(row.textContent).not.toMatch(/offer ends|Nothing To Do/i)
   })
 
   it('keeps a closed booking off the Active list until Closed is selected (issue #23)', async () => {

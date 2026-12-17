@@ -13,7 +13,7 @@ import { TaskCell } from './TaskCell'
 import type { BookingRow } from './BookingsTable'
 
 export function BookingRowDetails({ row, id }: { row: BookingRow; id: string }) {
-  const { booking, summary, action } = row
+  const { booking, summary } = row
   const { holder } = ballInCourt(summary)
   const waiting = holder ? BALL_HOLDER_LABELS[holder] : null
   const owner = currentCaseAssignee(booking, summary)?.name
@@ -30,7 +30,6 @@ export function BookingRowDetails({ row, id }: { row: BookingRow; id: string }) 
   return (
     <div id={id} className="space-y-3 px-1 py-2">
       <p className="text-[14px] text-v2-text">
-        {action?.why ? `${action.why}. ` : ''}
         {waiting
           ? `Waiting on ${waiting}, no update for ${formatDaysLong(summary.daysSinceEvidence)}.`
           : 'Nobody is holding this case.'}

@@ -353,7 +353,7 @@ describe('BookingsPage alarm and high-risk tint (T3)', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'All Risk Levels' }))
     await waitFor(() => expect(rowOf('BK-9002')).toBeTruthy())
 
-    const sortBtn = screen.getByRole('button', { name: 'Sort: Most Important First' })
+    const sortBtn = screen.getByRole('button', { name: 'Sort: Stalled Bookings First' })
     fireEvent.keyDown(sortBtn, { key: 'Enter' })
     fireEvent.click(screen.getByRole('menuitemradio', { name: 'Highest Value First' }))
 
