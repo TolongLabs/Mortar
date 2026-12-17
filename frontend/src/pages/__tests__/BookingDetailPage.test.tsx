@@ -520,7 +520,7 @@ describe('BookingDetailPage', () => {
     renderDetail('BK-9001')
 
     // MSG-9001-3: the linked buyer_contacted is confirmed, but Jev read no update.
-    await screen.findByRole('list', { name: 'Key Events' })
+    expect(await screen.findByRole('list', { name: 'Key Events' })).toBeTruthy()
     // A message with no case update leaves the timeline altogether (#641).
     expect(screen.queryByText(/Very keen to sign once the loan is approved/)).toBeNull()
     expect(screen.queryByText('No Case Update In This Message.')).toBeNull()
