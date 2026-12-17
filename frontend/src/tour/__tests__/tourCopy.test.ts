@@ -55,7 +55,9 @@ describe('the tour tells the truth about the practice copy', () => {
     const { sentence, rows } = compareNearby(booking, DEFAULT_PROJECT_SETTINGS)
     const [own, nearest] = rows
     expect(nearest.perSqftRm).toBeLessThan(own.perSqftRm!)
-    expect(nearest.readyOn > own.readyOn).toBe(true)
+    const months = (on: string) => Number(on.slice(0, 4)) * 12 + Number(on.slice(5, 7))
+    // Both captions say two years.
+    expect(months(nearest.readyOn) - months(own.readyOn)).toBe(24)
     expect(sentence).toContain('less per sq ft')
   })
 
@@ -98,8 +100,9 @@ describe('the tour tells the truth about the practice copy', () => {
 
   it('keeps every other booking exactly as the demo seeds it, moved only to the story’s day', () => {
     const others = (snapshot: Snapshot) => snapshot.events.filter((event) => event.bookingId !== STORY_BOOKING)
-    const days = dayOf('next-morning') - dayOf('quiet')
-    expect(others(at('next-morning'))).toEqual(shiftDates(others(at('quiet')), days))
+    const seeded = [...project.dataset.events, ...project.papers, ...project.others.flatMap((story) => story.events)]
+    expect(others(at('payslip-in'))).toEqual(seeded)
+    expect(others(at('next-morning'))).toEqual(shiftDates(seeded, dayOf('next-morning') - dayOf('payslip-in')))
     expect(at('quiet').bookings).toHaveLength(at('next-morning').bookings.length)
   })
 })

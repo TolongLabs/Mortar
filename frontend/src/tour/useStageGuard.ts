@@ -18,6 +18,9 @@ export function onStage(act: () => void) {
   }
 }
 
+/** The keys that press the story's own buttons. */
+const STORY_KEYS = new Set(['Enter', ' '])
+
 const PRESSES = [
   'pointerdown',
   'pointerup',
@@ -70,7 +73,7 @@ export function useStageGuard({
     // Focus arriving in the story is stopped by the story's own layer, after the story has heard it.
     // A page part that takes focus by itself, such as a dialog the story opened, hands it back to the story.
     const onFocus = (event: FocusEvent) => {
-      if (event.type === 'focusout' && own(event.relatedTarget)) event.stopPropagation()
+      if (event.type === 'focusout' && !own(event.target) && own(event.relatedTarget)) event.stopPropagation()
       if (event.type !== 'focusin' || own(event.target)) return
       queueMicrotask(() => {
         if (own(document.activeElement)) return
@@ -97,7 +100,10 @@ export function useStageGuard({
         if (!stops.length) return
         const at = stops.indexOf(document.activeElement as HTMLElement)
         stops[(at + (event.shiftKey ? -1 : 1) + stops.length) % stops.length]?.focus()
-      } else if (!inside || event.ctrlKey || event.metaKey || event.altKey) event.stopImmediatePropagation()
+      } else if (!inside || !STORY_KEYS.has(event.key) || event.ctrlKey || event.metaKey || event.altKey) {
+        // The story's own buttons need only Enter and Space; any other key could be a page shortcut.
+        event.stopImmediatePropagation()
+      }
     }
 
     // The page still scrolls under the wheel, but no part of it hears the wheel, such as the Sales Chart's zoom.

@@ -150,11 +150,11 @@ describe('TourProvider', () => {
     expect(within(dialog).getByRole('button', { name: 'Start Tour' })).toBeTruthy()
   })
 
-  it('fills Lim’s journey up to the furthest step he has reached, with no gap for a paper still missing', async () => {
+  it('shows Lim’s journey as his case page does, with his papers still open', async () => {
     renderApp()
     await startTour()
     const stops = within(screen.getByRole('list', { name: 'Lim’s Booking' })).getAllByRole('listitem')
-    expect(stops.map((stop) => stop.textContent?.endsWith(', Done'))).toEqual([true, true, true, false, false])
+    expect(stops.map((stop) => stop.textContent?.endsWith(', Done'))).toEqual([true, false, true, false, false])
   })
 
   it('takes the app off the page while the tour runs, and puts it back where it was', async () => {
@@ -246,6 +246,7 @@ describe('TourProvider', () => {
     const pageButton = screen.getByRole('button', { name: 'Page Button' })
     pageButton.addEventListener('wheel', heard)
     fireEvent.keyDown(card()!.querySelector<HTMLElement>('[data-tour-next]')!, { key: 'k', ctrlKey: true })
+    fireEvent.keyDown(card()!.querySelector<HTMLElement>('[data-tour-next]')!, { key: '/' })
     fireEvent.wheel(pageButton, { deltaY: 100, ctrlKey: true })
     window.removeEventListener('keydown', heard)
     expect(heard).not.toHaveBeenCalled()
@@ -258,6 +259,8 @@ describe('TourProvider', () => {
     const bookmark = layer()!.querySelector<HTMLElement>('[data-tour-bookmark]')!
     act(() => bookmark.focus())
     await waitFor(() => expect(bookmark.getAttribute('aria-expanded')).toBe('true'))
+    act(() => card()!.querySelector<HTMLElement>('[data-tour-next]')!.focus())
+    await waitFor(() => expect(bookmark.getAttribute('aria-expanded')).toBe('false'))
   })
 
   it('steps with the arrow keys and ends with Escape', async () => {
@@ -277,10 +280,13 @@ describe('TourProvider', () => {
     renderApp()
     await startTour()
     await waitFor(() => expect(layer()?.contains(document.activeElement)).toBe(true))
-    for (let i = 0; i < 4; i++) {
-      fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Tab' })
-      expect(layer()?.contains(document.activeElement)).toBe(true)
-    }
+    const next = card()!.querySelector<HTMLElement>('[data-tour-next]')!
+    const bookmark = layer()!.querySelector<HTMLElement>('[data-tour-bookmark]')!
+    act(() => next.focus())
+    fireEvent.keyDown(next, { key: 'Tab' })
+    expect(document.activeElement).toBe(bookmark)
+    fireEvent.keyDown(bookmark, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(next)
     expect(document.activeElement?.closest('main')).toBeNull()
   })
 

@@ -298,6 +298,7 @@ export function Spotlight({
         ref={captionRef}
         data-tour-overlay
         data-tour-card=""
+        data-tour-lights={step.press ? 'target press' : 'target'}
         role="alert"
         aria-live="polite"
         className={cn(

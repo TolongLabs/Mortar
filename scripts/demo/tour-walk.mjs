@@ -102,10 +102,13 @@ for (const profile of PROFILES) {
             !!r && r.width > 0 && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth
           return {
             title: card?.querySelector('h2')?.textContent ?? '',
+            // A step on the page says what it lights; a step that lights nothing is a missing target.
+            lights: card?.getAttribute('data-tour-lights') ?? '',
             words: (card?.querySelector('h2 + p')?.textContent ?? '').split(/\s+/).filter(Boolean).length,
             cardInView: inView(cr),
             lit: !!focus,
             litOnScreen: !fr || (fr.bottom > 0 && fr.top < innerHeight),
+            ringed: !!press,
             pressCovered: cross(cr, pr),
             pressOnScreen: !pr || inView(pr),
             tabOverCard: cross(br, cr),
@@ -117,6 +120,8 @@ for (const profile of PROFILES) {
         run.steps.push({ n: i + 1, ...s, errors: logged })
         const at = `step ${i + 1} ${s.title}`
         if (!s.title) run.problems.push(`${at}: no card`)
+        if (s.lights.includes('target') && !s.lit) run.problems.push(`${at}: it lights nothing on the page`)
+        if (s.lights.includes('press') && !s.ringed) run.problems.push(`${at}: the button to press has no ring`)
         if (!s.cardInView) run.problems.push(`${at}: the card is not fully on screen`)
         if (!s.litOnScreen) run.problems.push(`${at}: what it lights is off screen`)
         if (s.pressCovered) run.problems.push(`${at}: the card covers the button it lights`)
