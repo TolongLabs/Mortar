@@ -1,31 +1,67 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SEED, REFERENCE_DATE, STORIES, demoPaperEvents, generate } from '@mortar/core'
+import {
+  DEFAULT_SEED,
+  REFERENCE_DATE,
+  STORIES,
+  USUAL_PAPERS,
+  demoPaperEvents,
+  generate,
+  summarizeCases
+} from '@mortar/core'
 import type { JevService } from '@mortar/core'
 import { precomputeSteps } from './precomputePlan'
 
-// The saved Jev answers (`server/fixtures/jev-cache.json`) are keyed by what each booking's case looks like.
-// Demo papers must not touch a booking a saved answer covers; precomputePlan.test.ts proves the cache still
-// answers every step, and this proves the demo data leaves those bookings alone.
+// #642: every booking with an open bank holds its usual papers in the demo, the ones a saved Jev answer covers
+// and the story bookings too. Those saved answers miss until the cache is regenerated (accepted, #642);
+// precomputePlan.test.ts still proves the plan names every step.
 describe('demo papers and the Jev cache', () => {
   const generated = generate({ seed: DEFAULT_SEED, referenceDate: REFERENCE_DATE, bookings: 140 })
-  const extra = demoPaperEvents(
-    {
-      bookings: [...generated.bookings, ...STORIES.map((story) => story.booking)],
-      applications: [...generated.applications, ...STORIES.flatMap((story) => story.applications)],
-      events: [...generated.events, ...STORIES.flatMap((story) => story.events)]
-    },
-    REFERENCE_DATE
-  )
+  const data = {
+    bookings: [...generated.bookings, ...STORIES.map((story) => story.booking)],
+    applications: [...generated.applications, ...STORIES.flatMap((story) => story.applications)],
+    events: [...generated.events, ...STORIES.flatMap((story) => story.events)]
+  }
+  const extra = demoPaperEvents(data, REFERENCE_DATE)
+  const summaries = summarizeCases({ ...data, events: [...data.events, ...extra], tasks: [] }, REFERENCE_DATE)
+  const atOpenBank = (ids: Set<string>) =>
+    summaries.filter(
+      (s) =>
+        ids.has(s.bookingId) &&
+        !s.spaSigned &&
+        !s.buyerWithdrew &&
+        s.stage !== 'cancelled' &&
+        s.stage !== 'lapsed' &&
+        s.applications.length > 0
+    )
+  const lacking = (ids: Set<string>) =>
+    atOpenBank(ids)
+      .filter((s) => USUAL_PAPERS.some((k) => !(s.papersOnFile ?? []).some((p) => p.document === k)))
+      .map((s) => s.bookingId)
 
-  it('adds no event to any booking a precompute step names', () => {
+  it('gives every booking a precompute step names, and has a bank, all six usual papers', () => {
     const subjects = new Set(precomputeSteps({} as JevService).map((step) => step.subjectId))
-    const bookingSubjects = [...subjects].filter((id) => id.startsWith('BK-'))
-    expect(bookingSubjects.length).toBeGreaterThan(25)
-    expect(extra.filter((event) => subjects.has(event.bookingId))).toEqual([])
+    const bookingSubjects = new Set([...subjects].filter((id) => id.startsWith('BK-')))
+    expect(bookingSubjects.size).toBeGreaterThan(25)
+    expect(atOpenBank(bookingSubjects).length).toBeGreaterThan(5)
+    expect(lacking(bookingSubjects)).toEqual([])
   })
 
-  it('adds no event to a story booking, whose messages the cache holds', () => {
+  it('gives every story booking at a bank all six usual papers', () => {
     const stories = new Set(STORIES.map((story) => story.booking.id))
-    expect(extra.filter((event) => stories.has(event.bookingId))).toEqual([])
+    expect(atOpenBank(stories).length).toBeGreaterThan(3)
+    expect(lacking(stories)).toEqual([])
+  })
+
+  it('dates each of those papers on or before the first submission', () => {
+    const late: string[] = []
+    for (const s of summaries) {
+      const sent = data.events
+        .filter((e) => e.bookingId === s.bookingId && e.kind === 'loan_submitted')
+        .map((e) => e.occurredAt.slice(0, 10))
+        .sort()[0]
+      if (!sent) continue
+      for (const p of s.papersOnFile ?? []) if (p.receivedOn > sent) late.push(`${s.bookingId} ${p.document}`)
+    }
+    expect(late).toEqual([])
   })
 })
