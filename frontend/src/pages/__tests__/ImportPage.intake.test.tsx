@@ -229,15 +229,14 @@ describe('ImportPage intake redesign (#497)', () => {
     await waitFor(() => expect(heroStat('held over 6 weeks')).toBe('1'))
   })
 
-  it('AC3: renders the three choice cards, switches between DropZone and DirectTableImport, and preserves side cards', async () => {
+  it('AC3: renders the two choice cards and no Paste From WhatsApp card, switches between DropZone and DirectTableImport, and preserves side cards', async () => {
     renderImport()
     await screen.findByRole('heading', { name: 'Add Bookings' })
 
     const importChoice = screen.getByRole('button', { name: /Import A Sheet/i })
     const typeChoice = screen.getByRole('button', { name: /Type One Booking/i })
-    const whatsappChoice = screen.getByRole('button', { name: /Paste From WhatsApp/i })
 
-    expect(within(whatsappChoice).getByText(/Coming Soon/i)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Paste From WhatsApp/i })).toBeNull()
     expect(screen.getByRole('button', { name: 'Choose A File' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'What The Sheet Needs' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Booking Settings' })).toBeTruthy()
@@ -251,7 +250,7 @@ describe('ImportPage intake redesign (#497)', () => {
     expect(await screen.findByRole('button', { name: 'Choose A File' })).toBeTruthy()
   })
 
-  it('AC3: honours ?tab=type deep link and keeps form state when clicking Coming Soon WhatsApp card', async () => {
+  it('AC3: honours ?tab=type deep link and keeps form state when the chosen card is clicked again', async () => {
     renderImport('/import?tab=type')
     expect(await screen.findByText(/Enter Buyer Names And Choose Available Units/i)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Choose A File' })).toBeNull()
@@ -260,8 +259,7 @@ describe('ImportPage intake redesign (#497)', () => {
     fireEvent.change(buyerInput, { target: { value: 'SAMPLE BUYER Z' } })
     expect(buyerInput.value).toBe('SAMPLE BUYER Z')
 
-    const whatsappChoice = screen.getByRole('button', { name: /Paste From WhatsApp/i })
-    fireEvent.click(whatsappChoice)
+    fireEvent.click(screen.getByRole('button', { name: /Type One Booking/i }))
 
     expect(screen.getByText(/Enter Buyer Names And Choose Available Units/i)).toBeTruthy()
     expect((screen.getByLabelText(/Buyer Name/i) as HTMLInputElement).value).toBe('SAMPLE BUYER Z')

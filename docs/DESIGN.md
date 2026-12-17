@@ -739,7 +739,7 @@ A drop zone (`v2/Drop Zone`, Default, Drag Over, Reading) with Choose A File as 
 
 ### Add Bookings
 
-A sibling of Upload Document. Its Hero Card's stats are booked this month, missing loan info and held over 6 weeks. Three choice cards, Import A Sheet, Type One Booking and Paste From WhatsApp (Coming Soon), switch the view; the chosen card takes the lavender selection tint. The drop zone carries the template links. Beside it, What The Sheet Needs lists required and optional columns and Booking Settings. Below it, Recent Imports.
+A sibling of Upload Document. Its Hero Card's stats are booked this month, missing loan info and held over 6 weeks. Two choice cards, Import A Sheet and Type One Booking, switch the view; the chosen card takes the lavender selection tint. The drop zone carries the template links. Beside it, What The Sheet Needs lists required and optional columns and Booking Settings. Below it, Recent Imports.
 
 | State            | What it shows                                         |
 | ---------------- | ----------------------------------------------------- |
