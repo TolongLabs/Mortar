@@ -40,7 +40,7 @@ export function HeroCard({
   className
 }: {
   image: HeroImage
-  /** Sidebar order, `00` for a page outside the sidebar. */
+  /** Sidebar order, `00` for a page outside the sidebar, which shows no numeral. */
   numeral: string
   meta?: ReactNode
   title: ReactNode
@@ -97,7 +97,7 @@ export function HeroCard({
                 <span className="truncate text-[17px] font-medium leading-6 tracking-[-0.01em] text-v2-text">
                   {title}
                 </span>
-                {/* `00` is no place in the sidebar, and beside a buyer's name it reads as a name cut short. */}
+                {/* `00` is no place in the sidebar: it reads as a missing value, here and on the card. */}
                 {numeral !== '00' && (
                   <span aria-hidden="true" className="shrink-0 text-[15px] font-light leading-5 text-v2-text-muted">
                     {numeral}
@@ -130,11 +130,13 @@ export function HeroCard({
         />
         <div aria-hidden="true" className="v2-hero-scrim absolute inset-0" />
         <div className="absolute inset-x-7 top-6 flex h-5 items-center justify-between gap-6 text-v2-on-image-muted">
-          <span aria-hidden="true" className="text-[15px] font-light leading-5 tabular-nums">
-            {numeral}
-          </span>
+          {numeral !== '00' && (
+            <span aria-hidden="true" className="text-[15px] font-light leading-5 tabular-nums">
+              {numeral}
+            </span>
+          )}
           {meta && (
-            <p className="min-w-0 truncate text-[13px] leading-[18px] text-v2-on-image [text-shadow:0_1px_3px_rgb(13_15_23/0.7)]">
+            <p className="ml-auto min-w-0 truncate text-[13px] leading-[18px] text-v2-on-image [text-shadow:0_1px_3px_rgb(13_15_23/0.7)]">
               {meta}
             </p>
           )}

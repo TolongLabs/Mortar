@@ -596,13 +596,13 @@ Frames in Figma are exactly 1440 x 900, and 1280 x 720 for the small-window stat
 
 ### Hero Card
 
-Every page opens with `v2/Hero Card` at the top of the content shell: a hero image (see [Hero Images](#hero-images)), a page numeral (sidebar order, `00` for pages outside the sidebar), a meta line, the big title bottom left, up to three stats as lower-case labels, one Accent action and, beside it, an optional frosted Secondary chip (`glass/chip`).
+Every page opens with `v2/Hero Card` at the top of the content shell: a hero image (see [Hero Images](#hero-images)), a page numeral (sidebar order; a page outside the sidebar, such as a case or Settings, shows none), a meta line, the big title bottom left, up to three stats as lower-case labels, one Accent action and, beside it, an optional frosted Secondary chip (`glass/chip`).
 
-| Size    | Use                                                                                                                                                       |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Compact | Every page, Overview included.                                                                                                                            |
-| Tall    | Kept for reference.                                                                                                                                       |
-| Sticky  | The frosted bar the hero shrinks into when the content scrolls (glass), rendered in a portal and fixed to the top of the content shell. It shows no `00`. |
+| Size    | Use                                                                                                                                     |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Compact | Every page, Overview included.                                                                                                          |
+| Tall    | Kept for reference.                                                                                                                     |
+| Sticky  | The frosted bar the hero shrinks into when the content scrolls (glass), rendered in a portal and fixed to the top of the content shell. |
 
 ### Content Grid
 
