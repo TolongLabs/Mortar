@@ -6,6 +6,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { formatRm } from '@/components/case/format'
+import { PapersStatusBar } from '@/components/case-v2/PapersStatusBar'
+import { CopyMissing } from '@/components/flow/CopyMissing'
 import { FlowCardView } from '@/components/flow/FlowCardView'
 import { MortarDidThis } from '@/components/flow/MortarDidThis'
 import { ProgressLine } from '@/components/flow/ProgressLine'
@@ -124,15 +126,17 @@ function FlowPage({ id }: { id: string }) {
       <ProgressLine step={emails ? 'banks' : view.progressStep} />
       <MortarDidThis items={view.didThis} />
       <div className="space-y-3">
-        <Disclosure title="Papers">
-          <ul className="space-y-1 text-[14px]">
-            {view.papers.map((entry) => (
-              <li key={entry.document}>
-                {entry.label}: {entry.onFile ? 'On file' : 'Missing'}
-              </li>
-            ))}
-          </ul>
-        </Disclosure>
+        <PapersStatusBar
+          papers={view.papers}
+          footer={
+            view.papers.some((paper) => !paper.onFile) && (
+              <CopyMissing
+                booking={booking}
+                missing={view.papers.filter((paper) => !paper.onFile).map((p) => p.document)}
+              />
+            )
+          }
+        />
         <Disclosure title="Banks">
           {view.banks.length === 0 ? (
             <p className="text-[14px] text-v2-text-secondary">No bank yet.</p>
