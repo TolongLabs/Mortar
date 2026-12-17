@@ -107,6 +107,7 @@ export function DropZone({
   return (
     <div className={cn('flex flex-col gap-2', className)}>
       <section
+        data-tour="import-drop"
         aria-labelledby={headingId}
         onDragOver={(e) => {
           e.preventDefault()

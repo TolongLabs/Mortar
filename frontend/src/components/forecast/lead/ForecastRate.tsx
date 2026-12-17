@@ -20,7 +20,7 @@ export function ForecastRate({
 }) {
   return (
     <TooltipProvider>
-      <div className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-3">
+      <div data-tour="forecast-rate" className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-3">
         <RateCard
           title="30-Day SPA Rate"
           value={rate}

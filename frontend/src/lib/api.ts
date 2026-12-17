@@ -1,4 +1,5 @@
 import type { ChannelState, Connections, McpState, SlackState } from './connections'
+import { practiceServer } from './practice'
 import { activeProfileId, ensureSession, invalidateSession } from './session'
 
 export type { ChannelState, Connections, McpState, SlackState } from './connections'
@@ -54,6 +55,8 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<T> {
+  const practice = practiceServer()
+  if (practice) return (await practice(path, init)) as T
   const profileId = activeProfileId()
   await ensureSession()
   return requestWithSession<T>(profileId, path, init, timeoutMs)
@@ -423,6 +426,8 @@ export async function askAssistantStream(
   onEvent: (event: AssistantStreamEvent) => void,
   signal?: AbortSignal
 ): Promise<void> {
+  // The panel then answers from the practice copy by arithmetic, as it does when no model is set up.
+  if (practiceServer()) throw new ApiError('Mortar AI is not used in the Guided Tour.', 503)
   const profileId = activeProfileId()
   await ensureSession()
   if (profileId !== activeProfileId()) throw new ApiError('Profile changed. Please try again.', 409)

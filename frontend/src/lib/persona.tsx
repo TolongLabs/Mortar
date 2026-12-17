@@ -234,6 +234,20 @@ export function PersonaProvider({ children, initialPersona }: { children: ReactN
   )
 }
 
+const stay = () => {}
+
+/** Shows the app as `profile` without signing in as them: no session, nothing saved. For the Guided Tour only. */
+export function PracticePersona({ profile, children }: { profile: StaffProfile; children: ReactNode }) {
+  const meta = PERSONAS.find((p) => p.id === profile.persona) ?? PERSONAS[0]
+  return (
+    <PersonaContext.Provider
+      value={{ persona: profile.persona, profile, setProfile: stay, meta, home: meta.home, setPersona: stay }}
+    >
+      {children}
+    </PersonaContext.Provider>
+  )
+}
+
 /**
  * Hook that returns the active persona context. Must be called inside
  * `PersonaProvider`; throws otherwise.

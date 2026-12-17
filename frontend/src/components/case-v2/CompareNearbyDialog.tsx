@@ -96,12 +96,13 @@ export function CompareNearbyDialog({
       }}
     >
       <DialogTrigger asChild>
-        <Button type="button" variant="secondary" size="sm">
+        <Button type="button" variant="secondary" size="sm" data-tour="case-compare">
           Compare Nearby Projects
         </Button>
       </DialogTrigger>
       <DialogContent
         ref={content}
+        data-tour="compare-nearby"
         className="max-w-[720px] grid-cols-1 gap-4 outline-none"
         // Focus the dialog, not its first control: that is the info icon, whose tooltip would open by itself.
         onOpenAutoFocus={(event) => {

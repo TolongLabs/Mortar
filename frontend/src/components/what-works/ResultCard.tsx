@@ -38,6 +38,7 @@ export function ResultCard({
       ref={card}
       tabIndex={-1}
       aria-label="Result"
+      data-tour="what-works-result"
       aria-live="polite"
       className={cn(
         CARD,

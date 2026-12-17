@@ -49,15 +49,20 @@ function TimelineEntry({
   at,
   who,
   kind,
+  tour,
   children
 }: {
   at: string
   who: string
   kind: 'Message' | 'Update' | 'Mortar AI'
+  tour?: string
   children: ReactNode
 }) {
   return (
-    <li className="group grid grid-cols-[65px_8px_minmax(0,1fr)] gap-x-2.5 sm:grid-cols-[minmax(84px,23%)_8px_minmax(0,1fr)] sm:gap-x-4">
+    <li
+      data-tour={tour}
+      className="group grid grid-cols-[65px_8px_minmax(0,1fr)] gap-x-2.5 sm:grid-cols-[minmax(84px,23%)_8px_minmax(0,1fr)] sm:gap-x-4"
+    >
       <time dateTime={at} className="pt-0.5 text-[12px] leading-4 text-v2-text-muted tabular-nums">
         {formatDate(at.slice(0, 10))}
         <span className="block">{at.slice(11, 16)}</span>
@@ -204,7 +209,7 @@ function PaperRow({ event, review }: { event: CaseEvent; review: ReviewProps }) 
   const file = /^Read from (.+?)\.?$/.exec(event.note ?? '')?.[1] ?? 'An Uploaded File'
   const bank = review.applications.find((a) => a.id === event.applicationId)?.bank
   return (
-    <TimelineEntry at={event.recordedAt} who="Mortar AI" kind="Mortar AI">
+    <TimelineEntry at={event.recordedAt} who="Mortar AI" kind="Mortar AI" tour="case-paper">
       <p className="flex items-center gap-1.5 wrap-anywhere">
         <FileText aria-hidden="true" className="size-4 shrink-0 text-v2-text-muted" />
         <span>{file}</span>
@@ -217,6 +222,7 @@ function PaperRow({ event, review }: { event: CaseEvent; review: ReviewProps }) 
         <Button
           type="button"
           id={`case-reading-${event.id}`}
+          data-tour="case-confirm"
           size="sm"
           variant="secondary"
           disabled={pending}

@@ -1,0 +1,107 @@
+/**
+ * During the tour the page is a stage: it draws and scrolls, but nothing on it
+ * reacts to the person, except the one button a step lights. Pressing that moves
+ * the story on, the same as the card's own button. The tour's own clicks on the
+ * page (`onStage`) pass through.
+ */
+import { useEffect, useRef, type RefObject } from 'react'
+
+let directing = false
+
+/** Runs the tour's own action on the page, past the guard. */
+export function onStage(act: () => void) {
+  directing = true
+  try {
+    act()
+  } finally {
+    directing = false
+  }
+}
+
+const PRESSES = [
+  'pointerdown',
+  'pointerup',
+  'mousedown',
+  'mouseup',
+  'click',
+  'auxclick',
+  'dblclick',
+  'submit',
+  'dragstart',
+  'dragover',
+  'drop'
+] as const
+
+export function useStageGuard({
+  overlay,
+  lit,
+  onNext,
+  onBack,
+  onEnd
+}: {
+  /** The tour's own card and bar, which work as normal. */
+  overlay: RefObject<HTMLElement | null>
+  /** The button on the page this step lights, if any. */
+  lit: string | undefined
+  onNext: () => void
+  onBack: () => void
+  onEnd: () => void
+}) {
+  const latest = useRef({ lit, onNext, onBack, onEnd })
+  useEffect(() => {
+    latest.current = { lit, onNext, onBack, onEnd }
+  })
+
+  useEffect(() => {
+    const own = (node: EventTarget | null) => node instanceof Node && overlay.current?.contains(node) === true
+    const swallow = (event: Event) => {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    }
+
+    const onPress = (event: Event) => {
+      if (directing || own(event.target)) return
+      swallow(event)
+      const { lit, onNext } = latest.current
+      if (event.type === 'click' && lit && event.target instanceof Element && event.target.closest(lit)) onNext()
+    }
+
+    // An open dialog on the page pulls focus back to itself; it must not see focus reach the tour.
+    const onFocus = (event: FocusEvent) => {
+      if (own(event.target) || own(event.relatedTarget)) event.stopPropagation()
+    }
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (directing) return
+      const { onNext, onBack, onEnd } = latest.current
+      const inside = own(event.target)
+      if (event.key === 'Escape') {
+        swallow(event)
+        onEnd()
+      } else if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+        swallow(event)
+        if (event.key === 'ArrowRight') onNext()
+        else onBack()
+      } else if (event.key === 'Tab') {
+        swallow(event)
+        const stops = [
+          ...(overlay.current?.querySelectorAll<HTMLElement>('button:not(:disabled), a[href]') ?? [])
+        ].filter((stop) => !stop.closest('[inert]'))
+        if (!stops.length) return
+        const at = stops.indexOf(document.activeElement as HTMLElement)
+        stops[(at + (event.shiftKey ? -1 : 1) + stops.length) % stops.length]?.focus()
+      } else if (!inside) event.stopImmediatePropagation()
+    }
+
+    for (const type of PRESSES) window.addEventListener(type, onPress, true)
+    window.addEventListener('focusin', onFocus, true)
+    window.addEventListener('focusout', onFocus, true)
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => {
+      for (const type of PRESSES) window.removeEventListener(type, onPress, true)
+      window.removeEventListener('focusin', onFocus, true)
+      window.removeEventListener('focusout', onFocus, true)
+      window.removeEventListener('keydown', onKeyDown, true)
+    }
+  }, [overlay])
+}

@@ -1,27 +1,64 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { Button } from '@/components/ui/button'
+import { AvatarPhoto } from '@/components/people/StaffIdentity'
 import { CARD } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
-import type { TourStep } from './tourSteps'
+import { firstName } from './StoryCard'
+import { dayOf } from './story/practiceCopy'
+import type { TourStep } from './story/script'
 
 const VIEWPORT_MARGIN = 16
 const CAPTION_GAP = 12
 const BOOKMARK_CLEARANCE = 44 // Conservative fallback before the bookmark can be measured.
+/** A page's hero turns into a bar pinned to the top once it scrolls away (`HeroCard`, `data-hero-sticky`). */
+const STICKY_BAR = 56 + 16
+
+/** The bottom of the page's pinned title bar, or 0 when none shows. */
+const stickyBottom = () => document.querySelector('[data-hero-sticky]')?.getBoundingClientRect().bottom ?? 0
+
+/** One box around every element the selector finds, so a step can light a few rows together. */
+function boxOf(selector: string): { box: DOMRect; first: Element } | null {
+  const found = [...document.querySelectorAll(selector)].filter(
+    (element) => !element.closest('[inert]') && element.checkVisibility?.() !== false
+  )
+  if (!found.length) return null
+  const boxes = found.map((element) => element.getBoundingClientRect())
+  const top = Math.min(...boxes.map((b) => b.top))
+  const left = Math.min(...boxes.map((b) => b.left))
+  const bottom = Math.max(...boxes.map((b) => b.bottom))
+  const right = Math.max(...boxes.map((b) => b.right))
+  return { box: new DOMRect(left, top, right - left, bottom - top), first: found[0] }
+}
 
 type Size = { width: number; height: number }
 type Rect = Size & { top: number; left: number }
 
-function captionPosition(rect: Rect, caption: Size, viewport: Size, bottomClearance: number) {
+function captionPosition(
+  rect: Rect,
+  caption: Size,
+  viewport: Size,
+  bottomClearance: number,
+  topClearance: number,
+  /** The button the step lights, which the caption must leave in sight. */
+  press: Rect | null
+) {
+  const minTop = Math.max(VIEWPORT_MARGIN, topClearance + CAPTION_GAP)
   const maxLeft = viewport.width - VIEWPORT_MARGIN - caption.width
   const maxTop = viewport.height - bottomClearance - VIEWPORT_MARGIN - caption.height
   const clamp = (value: number, max: number) => Math.max(VIEWPORT_MARGIN, Math.min(max, value))
   const centeredLeft = clamp(rect.left + (rect.width - caption.width) / 2, maxLeft)
-  const below = Math.max(VIEWPORT_MARGIN, rect.top + rect.height + CAPTION_GAP)
+  const below = Math.max(minTop, rect.top + rect.height + CAPTION_GAP)
   const above = Math.min(maxTop, rect.top - CAPTION_GAP - caption.height)
 
-  if (below <= maxTop) return { top: below, left: centeredLeft }
-  if (above >= VIEWPORT_MARGIN) return { top: above, left: centeredLeft }
+  const clear = (top: number, left: number) =>
+    !press ||
+    left + caption.width <= press.left ||
+    left >= press.left + press.width ||
+    top + caption.height <= press.top ||
+    top >= press.top + press.height
+  if (below <= maxTop && clear(below, centeredLeft)) return { top: below, left: centeredLeft }
+  if (above >= minTop && clear(above, centeredLeft)) return { top: above, left: centeredLeft }
 
   const leftRoom = rect.left - CAPTION_GAP - VIEWPORT_MARGIN
   const rightRoom = viewport.width - rect.left - rect.width - CAPTION_GAP - VIEWPORT_MARGIN
@@ -53,20 +90,25 @@ function veilMask(hole: { top: number; left: number; width: number; height: numb
   } as const
 }
 
+type SpotlightProps = {
+  step: TourStep
+  onBack: () => void
+  onNext: () => void
+  canBack: boolean
+  last: boolean
+}
+
+/** A step on the page: the rest of the screen softens, and the card stands beside what it talks about. */
 export function Spotlight({
   step,
   onBack,
   onNext,
   canBack,
   last
-}: {
-  step: TourStep
-  onBack: () => void
-  onNext: () => void
-  canBack: boolean
-  last: boolean
-}) {
+}: SpotlightProps & { step: TourStep & { target: string } }) {
   const [rect, setRect] = useState<Rect | null>(null)
+  const [pressRect, setPressRect] = useState<Rect | null>(null)
+  const [topClearance, setTopClearance] = useState(0)
   const captionRef = useRef<HTMLElement>(null)
   const [captionSize, setCaptionSize] = useState<Size>({ width: 0, height: 0 })
   const [bottomClearance, setBottomClearance] = useState(BOOKMARK_CLEARANCE)
@@ -84,7 +126,7 @@ export function Spotlight({
     const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure)
     observer?.observe(caption)
     return () => observer?.disconnect()
-  }, [step.caption])
+  }, [step.body])
 
   useLayoutEffect(() => {
     const bar = document.getElementById('tour-step-bar')
@@ -121,17 +163,17 @@ export function Spotlight({
     let observer: ResizeObserver | undefined
     let observedTarget: Element | null = null
     const measure = () => {
-      let target = document.querySelector(step.target)
-      // A target inside an inactive tab panel: open that tab, then measure again.
-      const panel = target?.closest('[role="tabpanel"][data-state="inactive"]')
-      const trigger = panel ? document.getElementById(panel.getAttribute('aria-labelledby') ?? '') : null
-      if (trigger) {
-        trigger.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
-        schedule()
-        return
-      }
-      // A hidden target is no target: the caption sits at the bottom instead of boxing the corner.
-      if (target?.closest('[inert]') || target?.checkVisibility?.() === false) target = null
+      const found = boxOf(step.target)
+      const target = found?.first ?? null
+      setTopClearance(stickyBottom())
+      const press = step.press ? document.querySelector(step.press.target)?.getBoundingClientRect() : undefined
+      setPressRect((current) =>
+        !press
+          ? null
+          : current && current.top === press.top && current.left === press.left && current.width === press.width
+            ? current
+            : { top: press.top, left: press.left, width: press.width, height: press.height }
+      )
       if (target !== observedTarget) {
         observer?.disconnect()
         observedTarget = target
@@ -140,8 +182,8 @@ export function Spotlight({
           observer.observe(target)
         }
       }
-      if (target) {
-        const box = target.getBoundingClientRect()
+      if (found) {
+        const { box } = found
         const next = {
           top: box.top,
           left: box.left,
@@ -169,18 +211,19 @@ export function Spotlight({
     }
     window.addEventListener('resize', onResize)
     window.addEventListener('scroll', schedule, true)
-    const initial = window.setTimeout(() => {
-      const target = document.querySelector(step.target)
-      if (target && !target.closest('[inert]') && target.checkVisibility?.() !== false) {
+    const scrollToTarget = () => {
+      const found = boxOf(step.target)
+      if (found) {
+        const target = found.first
         const captionHeight = captionRef.current?.getBoundingClientRect().height ?? 0
         const shellHeight = target.closest('[data-content-shell]')?.clientHeight
-        const availableHeight = shellHeight || window.innerHeight - bottomClearance
+        const availableHeight = (shellHeight || window.innerHeight - bottomClearance) - STICKY_BAR
         // Centring leaves half the spare height on each side; when neither half fits the caption,
         // scroll the target's top into view instead and give the caption the room below it.
-        const tall =
-          target.getBoundingClientRect().height > availableHeight - (VIEWPORT_MARGIN + CAPTION_GAP + captionHeight) * 2
+        const tall = found.box.height > availableHeight - (VIEWPORT_MARGIN + CAPTION_GAP + captionHeight) * 2
         const margin = tall ? 'scrollMarginTop' : 'scrollMarginBottom'
-        const inset = tall ? VIEWPORT_MARGIN : shellHeight ? 0 : bottomClearance + VIEWPORT_MARGIN
+        // The page's title bar pins itself to the top once it scrolls, so the top of a tall target keeps clear of it.
+        const inset = tall ? STICKY_BAR + VIEWPORT_MARGIN : shellHeight ? 0 : bottomClearance + VIEWPORT_MARGIN
         const style = inset && target instanceof HTMLElement ? target.style : undefined
         const previousMargin = style?.[margin] ?? ''
         if (style) style[margin] = `${inset}px`
@@ -188,20 +231,27 @@ export function Spotlight({
         if (style) style[margin] = previousMargin
       }
       schedule()
-    }, 90)
+    }
+    // Once now, and again after the page has finished moving itself, such as to a reading it opened.
+    const initial = window.setTimeout(scrollToTarget, 90)
+    const settle = window.setTimeout(() => {
+      const found = boxOf(step.target)
+      if (found && found.box.top < stickyBottom() + CAPTION_GAP) scrollToTarget()
+    }, 700)
     schedule()
     return () => {
       clearTimeout(initial)
+      clearTimeout(settle)
       cancelAnimationFrame(frame)
       mutations.disconnect()
       observer?.disconnect()
       window.removeEventListener('resize', onResize)
       window.removeEventListener('scroll', schedule, true)
     }
-  }, [step.target, reduce, bottomClearance, viewport.height])
+  }, [step.target, step.press, reduce, bottomClearance, viewport.height])
 
   const captionStyle = rect
-    ? captionPosition(rect, captionSize, viewport, bottomClearance)
+    ? captionPosition(rect, captionSize, viewport, bottomClearance, topClearance, pressRect)
     : { bottom: bottomClearance + VIEWPORT_MARGIN }
   const pad = 8
   const hole = rect
@@ -227,34 +277,51 @@ export function Spotlight({
           style={hole}
         />
       ) : null}
+      {pressRect ? (
+        <motion.div
+          data-tour-overlay
+          data-tour-press=""
+          aria-hidden="true"
+          className="pointer-events-none fixed z-[85] rounded-v2-md ring-2 ring-v2-accent ring-offset-2 ring-offset-v2-surface"
+          style={pressRect}
+          initial={{ opacity: 0 }}
+          animate={reduce ? { opacity: 1 } : { opacity: [1, 0.35, 1] }}
+          transition={reduce ? { duration: 0.12 } : { duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
+        />
+      ) : null}
       <motion.section
         {...fade}
         ref={captionRef}
         data-tour-overlay
+        data-tour-card=""
         role="alert"
         aria-live="polite"
         className={cn(
           CARD,
-          'pointer-events-auto fixed z-[90] w-[min(22rem,calc(100vw-2rem))] p-4 font-v2-sans text-v2-text shadow-v2-overlay',
+          'pointer-events-auto fixed z-[90] w-[min(22rem,calc(100vw-2rem))] p-5 font-v2-sans text-v2-text shadow-v2-overlay',
           !rect && 'left-1/2 -translate-x-1/2'
         )}
         style={captionStyle}
       >
-        <motion.p
-          key={`${step.target}-${step.caption}`}
+        <motion.div
+          key={step.title}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: reduce ? 0.12 : 0.2 }}
-          className="text-sm leading-5"
         >
-          {step.caption}
-        </motion.p>
-        <div className="mt-3 flex justify-between gap-2">
+          <p className="flex items-center gap-2 text-[12px] leading-4 text-v2-text-muted">
+            <AvatarPhoto profile={step.who} size={24} />
+            Day {dayOf(step.beat)} · {firstName(step.who)}’s Screen
+          </p>
+          <h2 className="mt-3 text-[17px] font-medium leading-6 tracking-[-0.01em]">{step.title}</h2>
+          <p className="mt-1 v2-body text-v2-text-secondary">{step.body}</p>
+        </motion.div>
+        <div className="mt-4 flex justify-between gap-2">
           <Button type="button" variant="secondary" size="sm" disabled={!canBack} onClick={onBack}>
             Back
           </Button>
-          <Button type="button" variant="accent" size="sm" onClick={onNext}>
-            {last ? 'Finish' : 'Next'}
+          <Button type="button" variant="accent" size="sm" data-tour-next="" onClick={onNext}>
+            {last ? 'Finish' : (step.press?.does ?? 'Next')}
           </Button>
         </div>
       </motion.section>
