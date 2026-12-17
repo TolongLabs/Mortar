@@ -1,8 +1,9 @@
 import { motion, useReducedMotion } from 'framer-motion'
 import type { Ref } from 'react'
-import { offersComparison, type Booking, type CaseSummary } from '@mortar/core'
+import { offersComparison, type Booking, type BuyerSignals, type CaseSummary } from '@mortar/core'
 import { ChevronDown } from 'lucide-react'
 import { BALL_HOLDER_LABELS } from '@/components/case/ball'
+import { doubtChip } from '@/components/case/SignalChips'
 import { LearnedByMortar } from '@/components/case/LearnedByMortar'
 import { documentStepLabel } from '@/components/chase/chase'
 import { DOCUMENT_LABELS } from '@/components/bookings/labels'
@@ -10,7 +11,7 @@ import type { useWaitingOnTask } from '@/components/bookings/WaitingOn'
 import { DESK_OF_PERSONA, DESK_OF_ROLE } from '@/components/people/RoleLabel'
 import { RoleBadge } from '@/components/people/StaffIdentity'
 import { Button } from '@/components/ui/button'
-import { CARD, StatusPill, SuggestionCard } from '@/components/v2/Card'
+import { CARD, SMALL_SECONDARY, StatusPill, SuggestionCard } from '@/components/v2/Card'
 import { usePersona } from '@/lib/persona'
 import { cn } from '@/lib/utils'
 import { PersonInitials, StaffAvatar } from './AssignedTeam'
@@ -27,6 +28,7 @@ export function NextStepCard({
   comparing,
   onComparingChange,
   readings = 0,
+  signals,
   ref
 }: {
   booking: Booking
@@ -39,6 +41,8 @@ export function NextStepCard({
   onComparingChange?: (open: boolean) => void
   /** Readings that wait for this person's check. */
   readings?: number
+  /** Mortar AI's reading of the buyer's messages, for a visible doubt. */
+  signals?: BuyerSignals | null
   /** Takes focus after a reading is confirmed, so the new step is the next thing seen. */
   ref?: Ref<HTMLElement>
 }) {
@@ -48,13 +52,49 @@ export function NextStepCard({
   const alternative = next.alternativeStep
   const person = holder?.name ?? (ball.holder === 'buyer' ? booking.buyer.name : undefined)
   const { persona } = usePersona()
-  // The viewer's own move: the lavender, single-column card the Case frames draw for the person who owns the step.
+  // The viewer's own move gets a chip; the card itself looks the same for everyone.
   const mine = !next.waitingOnNobody && persona !== 'manager' && DESK_OF_PERSONA[persona] === desk
   const step = documentStepLabel(next.defaultStep.label, next.defaultStep.document)
   const waiting = ball.holder ? `Waiting For ${ball.waitingFor}.` : `${ball.waitingFor}.`
   const reasons = ball.stalled ? summary.stallReasons : []
   // Nothing that could block the case is folded away, so what the card does not already say gets its own line.
   const open = (said: string[]) => (ball.holder ? openItems(summary, said) : [])
+  const doubt = doubtChip(signals)
+  const chips = (
+    <>
+      {readings > 0 && (
+        <li>
+          <StatusPill tone="info">
+            {readings} {readings === 1 ? 'Reading' : 'Readings'} To Review
+          </StatusPill>
+        </li>
+      )}
+      {doubt && (
+        <li>
+          <StatusPill tone={doubt.tone}>{doubt.label}</StatusPill>
+        </li>
+      )}
+    </>
+  )
+  // The suggestion sits in its own card with its own button, so it never reads as one more line of the case.
+  const suggested = alternative && !next.waitingOnNobody && (
+    <SuggestionCard
+      suggestion={<span className="font-medium">{documentStepLabel(alternative.label, alternative.document)}</span>}
+      actions={
+        task.addAlternative && (
+          <button
+            type="button"
+            className={SMALL_SECONDARY}
+            onClick={task.addAlternative}
+            disabled={task.adding !== null}
+          >
+            {task.addingAlternative ? 'Adding…' : 'Use This Action'}
+          </button>
+        )
+      }
+      className="gap-1 max-sm:[&>div]:mt-2 sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-4 sm:[&>div]:col-start-2 sm:[&>div]:row-span-2 sm:[&>div]:row-start-1"
+    />
+  )
   const actions = (
     <>
       <div className="flex flex-wrap items-center gap-2">
@@ -73,17 +113,6 @@ export function NextStepCard({
           </Button>
         )}
         <div role="group" aria-label="Secondary Actions" className="flex flex-wrap gap-1">
-          {!next.waitingOnNobody && task.addAlternative && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={task.addAlternative}
-              disabled={task.adding !== null}
-            >
-              {task.addingAlternative ? 'Adding…' : 'Use This Action'}
-            </Button>
-          )}
           <Button type="button" variant="ghost" size="sm" onClick={onGuidance} aria-haspopup="dialog">
             What To Do <ChevronDown aria-hidden="true" className="size-4" />
           </Button>
@@ -91,62 +120,6 @@ export function NextStepCard({
       </div>
     </>
   )
-
-  if (mine) {
-    const pills = [...reasons, ...open([waiting, ...reasons])]
-    return (
-      <motion.section
-        ref={ref}
-        tabIndex={-1}
-        data-tour="case-status"
-        aria-label="Case Next Step"
-        initial={{ opacity: 0, y: reduce ? 0 : 4 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: reduce ? 0.12 : 0.2, ease: [0.2, 0.7, 0.3, 1] }}
-        className={cn(CARD, 'flex min-w-0 flex-col outline-none gap-5 border-transparent bg-v2-tint-lavender p-6')}
-      >
-        <h2 className="text-[17px] font-medium leading-6 tracking-[-0.01em]">Next Step</h2>
-        <div className="space-y-2">
-          <p className="text-[12px] leading-4 text-v2-text-muted">Waiting On</p>
-          <p className="text-[15px] leading-[22px]">{waiting}</p>
-          {(pills.length > 0 || readings > 0) && (
-            <ul className="flex flex-wrap gap-2">
-              {pills.map((pill) => (
-                <li key={pill}>
-                  <StatusPill tone="warning">{pill}</StatusPill>
-                </li>
-              ))}
-              {readings > 0 && (
-                <li>
-                  <StatusPill tone="info">
-                    {readings} {readings === 1 ? 'Reading' : 'Readings'} To Review
-                  </StatusPill>
-                </li>
-              )}
-            </ul>
-          )}
-        </div>
-        <span aria-hidden="true" className="h-px w-full bg-v2-hairline" />
-        <div className="space-y-3">
-          <p className="text-[12px] leading-4 text-v2-text-muted">Next Step</p>
-          <p className="text-[30px] leading-[34px] tracking-[-0.04em]">{step}</p>
-          {next.defaultStep.learned && <LearnedByMortar />}
-          <div className="flex flex-wrap items-center gap-2 text-[14px] font-medium">
-            <StaffAvatar name={owner} desk={desk} size={32} />
-            <span>{owner}</span>
-            <RoleBadge desk={desk} className="bg-transparent" />
-          </div>
-          {alternative && (
-            <SuggestionCard
-              suggestion={documentStepLabel(alternative.label, alternative.document)}
-              className="gap-1 bg-transparent p-0 [&_span]:inline-flex [&_span]:text-v2-text-secondary"
-            />
-          )}
-        </div>
-        {actions}
-      </motion.section>
-    )
-  }
 
   const lines = ball.stalled ? reasons : [waiting]
   return (
@@ -177,6 +150,7 @@ export function NextStepCard({
               <p key={line}>{line}</p>
             ))}
           </div>
+          {(readings > 0 || doubt) && <ul className="flex flex-wrap gap-2 pt-1">{chips}</ul>}
         </div>
         {!next.waitingOnNobody && (
           <div className="space-y-2">
@@ -187,16 +161,12 @@ export function NextStepCard({
               <StaffAvatar name={owner} desk={desk} size={24} />
               <span>{owner}</span>
               <RoleBadge desk={desk} />
+              {mine && <StatusPill tone="neutral">Your Step</StatusPill>}
             </div>
-            {alternative && (
-              <SuggestionCard
-                suggestion={documentStepLabel(alternative.label, alternative.document)}
-                className="gap-1 bg-transparent p-0 [&_span]:inline-flex [&_span]:text-v2-text-secondary"
-              />
-            )}
           </div>
         )}
       </div>
+      {suggested}
       {actions}
     </motion.section>
   )

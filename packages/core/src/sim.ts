@@ -179,3 +179,4 @@ export function forecast(
 export function backtest(data: Dataset, cutoff: IsoDate): Backtest {
   return runBacktest(data, cutoff)
 }
+export { demoPaperEvents } from './sim/demoPapers'

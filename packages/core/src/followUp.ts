@@ -1,5 +1,5 @@
 import { DOCUMENT_LABELS, SPA_APPOINTMENT_MISSED } from './sim/cases'
-import type { Booking, CaseSummary, LoanApplication } from './types'
+import type { Booking, CaseSummary, DocumentKind, LoanApplication } from './types'
 
 export type FollowUpLanguage = 'en' | 'ms'
 
@@ -152,4 +152,40 @@ export function followUpDraft(input: FollowUpInput, language: FollowUpLanguage):
       ? `Hi ${name}, I'm following up on unit ${unit} at ${project}. ${requests.en} Thanks.`
       : `Hai ${name}, saya ingin membuat susulan tentang unit ${unit} di ${project}. ${requests.ms} Terima kasih.`
   return { to, text }
+}
+
+const PAPERS_COPY = {
+  en: {
+    hello: (name: string, unit: string, project: string) =>
+      `Hi ${name}, I'm following up on unit ${unit} at ${project}.`,
+    one: 'For your loan, please send this last paper:',
+    many: (n: number) => `For your loan, please send these ${n} papers in one go:`,
+    closeOne: 'A photo or a PDF is fine. Thank you.',
+    closeMany: 'A photo or a PDF is fine, in any order. Thank you.'
+  },
+  ms: {
+    hello: (name: string, unit: string, project: string) =>
+      `Hai ${name}, saya ingin membuat susulan tentang unit ${unit} di ${project}.`,
+    one: 'Untuk pinjaman anda, sila hantar dokumen terakhir ini:',
+    many: (n: number) => `Untuk pinjaman anda, sila hantar ${n} dokumen ini sekali gus:`,
+    closeOne: 'Gambar atau PDF boleh diterima. Terima kasih.',
+    closeMany: 'Gambar atau PDF boleh diterima, dalam apa-apa susunan. Terima kasih.'
+  }
+} as const
+
+/** One message to the buyer for every paper still missing; `null` when none is. */
+export function papersRequestDraft(
+  booking: Booking,
+  documents: readonly DocumentKind[],
+  language: FollowUpLanguage
+): Draft | null {
+  if (documents.length === 0) return null
+  const t = PAPERS_COPY[language]
+  const label = (d: DocumentKind) => (language === 'en' ? DOCUMENT_LABELS[d] : MALAY_DOCUMENTS.get(DOCUMENT_LABELS[d]))
+  const hello = t.hello(firstName(booking.buyer.name), booking.unit, booking.project)
+  const text =
+    documents.length === 1
+      ? `${hello} ${t.one} ${label(documents[0])}. ${t.closeOne}`
+      : `${hello} ${t.many(documents.length)}\n${documents.map((d, i) => `${i + 1}. ${label(d)}`).join('\n')}\n${t.closeMany}`
+  return { to: 'buyer', text }
 }

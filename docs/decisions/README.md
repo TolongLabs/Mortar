@@ -86,3 +86,4 @@ Every record follows [`template.md`](template.md).
 | [0041](0041-sidebar-quiet-group-labels.md)         | The sidebar groups its links under quiet labels that never fold                                                                                    | Design   |
 | [0042](0042-papers-on-file-and-person-confirms.md) | A paper the buyer gave us is kept on file apart from what the bank has, and a person confirms every loan approval and SPA signing                  | Product  |
 | [0043](0043-what-works-fair-test.md)               | Mortar keeps a next step only after a fair test on new bookings, with no approval and one Undo                                                     | Data     |
+| [0044](0044-open-whatsapp-link-from-the-server.md) | The Open WhatsApp link is a server redirect that holds the phone number and the message                                                            | Security |

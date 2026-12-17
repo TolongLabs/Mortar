@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { pickFromCaseMenu } from './openCaseMenu'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { summarizeCases } from '@mortar/core'
 import { ThemeProvider } from '@/hooks/useTheme'
@@ -75,16 +74,17 @@ describe('BookingDetailPage Pass To', () => {
     cleanup()
   })
 
-  it('offers Pass To beside Close Case in the More menu on an open case and opens the dialog', async () => {
+  it('offers Pass To beside More on an open case, not inside it, and opens the dialog', async () => {
     renderDetail('BK-9001')
 
     const more = await screen.findByRole('button', { name: 'More' })
     expect(more.getAttribute('aria-haspopup')).toBe('menu')
     fireEvent.keyDown(more, { key: 'Enter' })
-    const trigger = await screen.findByRole('menuitem', { name: 'Pass To' })
-    expect(screen.getByRole('menuitem', { name: 'Close Case' })).toBeTruthy()
+    expect(await screen.findByRole('menuitem', { name: 'Close Case' })).toBeTruthy()
+    expect(screen.queryByRole('menuitem', { name: 'Pass To' })).toBeNull()
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
 
-    fireEvent.click(trigger)
+    fireEvent.click(await screen.findByRole('button', { name: 'Pass To' }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByRole('radio', { name: 'Loan Admin' })).toBeTruthy()
     expect(within(dialog).getByText(/lose access/i)).toBeTruthy()
@@ -100,12 +100,13 @@ describe('BookingDetailPage Pass To', () => {
     renderDetail(closed!.bookingId)
     expect(await screen.findByRole('heading', { name: 'Timeline' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'More' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Pass To' })).toBeNull()
   })
 
   it('records the passed_to event through postEvent and refreshes the snapshot on confirm', async () => {
     renderDetail('BK-9001')
 
-    await pickFromCaseMenu('More', 'Pass To')
+    fireEvent.click(await screen.findByRole('button', { name: 'Pass To' }))
     const dialog = await screen.findByRole('dialog')
 
     fireEvent.click(within(dialog).getByRole('radio', { name: 'Loan Admin' }))

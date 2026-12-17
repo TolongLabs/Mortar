@@ -164,6 +164,7 @@ describe('What Works', () => {
     // The result's own sentence, then one that explains the missing list.
     expect([...result().querySelectorAll('p')].filter((p) => p.textContent)).toHaveLength(2)
     expect(result().textContent).not.toContain('Now first on')
+    expect(result().textContent).toContain('Demo only.')
     expect(screen.queryAllByRole('link')).toEqual([])
   })
 

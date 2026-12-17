@@ -38,7 +38,10 @@ import {
   NEEDS_APPLICATION,
   isClosed,
   caseRuleProblem,
-  signedSpaProblem
+  signedSpaProblem,
+  usualPapers,
+  papersRequestDraft,
+  followUpDraft
 } from '@mortar/core'
 import type { RenovationPackage } from '@mortar/core/cad'
 import {
@@ -183,7 +186,8 @@ export function withSecurityHeaders(res: Response): Response {
   const headers = res.headers
   headers.set('strict-transport-security', 'max-age=31536000')
   headers.set('x-content-type-options', 'nosniff')
-  headers.set('referrer-policy', 'strict-origin-when-cross-origin')
+  // A route may set a stricter policy (the WhatsApp redirect); only fill the default.
+  if (!headers.has('referrer-policy')) headers.set('referrer-policy', 'strict-origin-when-cross-origin')
 
   const policy = headers.get('content-security-policy')
   const frameAncestors = "frame-ancestors 'none'"
@@ -1358,6 +1362,54 @@ export function createApp(options: AppOptions): App {
     ],
     [
       'GET',
+      '/api/bookings/:id/whatsapp',
+      async ({ url, params, profile }) => {
+        const booking = await db.getBooking(params.id)
+        if (!booking || !(await canAccess(booking, profile))) return error(404, `booking ${params.id} not found`)
+        const kind = url.searchParams.get('kind')
+        const lang = url.searchParams.get('lang')
+        if ((kind !== 'papers' && kind !== 'followup') || (lang !== 'en' && lang !== 'ms')) {
+          return error(400, 'kind must be papers or followup and lang must be en or ms')
+        }
+        // One read, so the summary and the papers on file describe the same moment. The booking exists, so it has one.
+        const data = await db.caseData()
+        const summary = summarizeCases(data, today()).find((s) => s.bookingId === booking.id)!
+        const draft =
+          kind === 'papers'
+            ? papersRequestDraft(
+                booking,
+                usualPapers(
+                  booking,
+                  summary,
+                  data.events.filter((e) => e.bookingId === booking.id)
+                )
+                  .filter((p) => p.state === 'needed')
+                  .map((p) => p.document),
+                lang
+              )
+            : followUpDraft(
+                { booking, summary, applications: data.applications.filter((a) => a.bookingId === booking.id) },
+                lang
+              )
+        if (!draft || draft.to !== 'buyer') return error(400, 'there is no message for the buyer')
+        // The raw phone stays in this handler; it is never logged or put in an error.
+        let digits = (booking.buyer.phone ?? '').replace(/\D/g, '')
+        if (digits.startsWith('00'))
+          digits = digits.slice(2) // international prefix, 0060... -> 60...
+        else if (digits.startsWith('0')) digits = `60${digits.slice(1)}`
+        if (!/^\d{9,15}$/.test(digits)) return error(400, 'the buyer phone number cannot be used for WhatsApp')
+        return new Response(null, {
+          status: 302,
+          headers: {
+            location: `https://wa.me/${digits}?text=${encodeURIComponent(draft.text)}`,
+            'cache-control': 'private, no-store',
+            'referrer-policy': 'no-referrer'
+          }
+        })
+      }
+    ],
+    [
+      'GET',
       '/api/bookings/:id/signals',
       async ({ params, profile }) => {
         const booking = await db.getBooking(params.id)
@@ -1834,96 +1886,121 @@ export function createApp(options: AppOptions): App {
     ]
   ]
 
+  const dispatch = async (req: Request): Promise<Response | null> => {
+    const url = new URL(req.url)
+    if (url.pathname.startsWith('/oauth/') || url.pathname.startsWith('/.well-known/')) {
+      const response = await oauth(req, url).catch((e) => {
+        console.error('oauth: request failed', e instanceof SQL.PostgresError ? e.code : '')
+        return error(500, 'internal error')
+      })
+      response.headers.set('cache-control', 'no-store')
+      return response
+    }
+    if (!url.pathname.startsWith('/api/')) return null
+    // The agent door has a token and no cookie, so it is answered before the
+    // session check, and only here: no other route accepts the token.
+    if (req.method === 'POST' && url.pathname === '/api/intake/email') return intake.receive(req)
+    if (url.pathname === '/api/mcp') {
+      try {
+        return await mcp(req)
+      } catch {
+        console.error('mcp: request failed')
+        return error(500, 'internal error')
+      }
+    }
+    if (req.method === 'POST' && (url.pathname === '/api/slack/events' || url.pathname === '/api/slack/interactions')) {
+      try {
+        return await slack(req)
+      } catch {
+        console.error('slack: request failed')
+        return error(500, 'internal error')
+      }
+    }
+    for (const [method, pattern, handler] of sessionRoutes) {
+      if (method !== req.method || !match(url.pathname, pattern)) continue
+      return handler(req)
+    }
+    if (req.method === 'GET' && url.pathname === '/api/health') {
+      const health = routes.find(([method, pattern]) => method === 'GET' && pattern === '/api/health')
+      if (health) return health[2]({ req, url, params: {}, profile: profileFor('manager')! })
+    }
+    const profile = await sessionProfile(req)
+    const sessionError = (status: number, message: string) => {
+      const response = error(status, message)
+      if (url.pathname.startsWith('/api/oauth/') || url.pathname.startsWith('/api/connections'))
+        response.headers.set('cache-control', 'no-store')
+      return response
+    }
+    if (!profile) return sessionError(401, 'select a demo profile to continue')
+    const selectedProfile = req.headers.get('x-mortar-profile')
+    if (selectedProfile && selectedProfile !== profile.id)
+      return sessionError(409, 'profile changed in another tab; select your profile again')
+    for (const [method, pattern, handler] of routes) {
+      if (method !== req.method) continue
+      const params = match(url.pathname, pattern)
+      if (!params) continue
+      try {
+        if (pattern === '/api/snapshot') {
+          // A burst of page loads for one profile scopes and serializes one snapshot once.
+          const version = db.snapshotVersion?.()
+          const body = await snapshotBodies(db.snapshot(), profile.id, (snapshot) =>
+            JSON.stringify({ ...scopeSnapshot(snapshot, profile), version })
+          )
+          return new Response(body, { headers: { 'content-type': 'application/json;charset=utf-8' } })
+        }
+        if (pattern === '/api/messages/:id/extract') {
+          const message = await db.getMessage(params.id)
+          const booking = message ? await db.getBooking(message.bookingId) : null
+          if (!booking || !(await canAccess(booking, profile))) return error(404, 'message not found')
+        }
+        return await handler({ req, url, params, profile })
+      } catch (e) {
+        // Connection writes may carry credentials in database error details.
+        if (pattern.startsWith('/api/connections') || pattern.startsWith('/api/oauth'))
+          console.error('connections: request failed', e instanceof SQL.PostgresError ? e.code : '')
+        else console.error(e)
+        if (e instanceof SQL.PostgresError) {
+          // SQLSTATE class (the first two digits): 22 is data exception (bad
+          // input Postgres itself rejected, e.g. a value out of range), 23 is
+          // integrity constraint violation (a foreign key, unique or check
+          // failure, including the undo/insert race in `undoImport`).
+          const sqlStateClass = e.code.slice(0, 2)
+          if (sqlStateClass === '22') return error(400, 'the request has invalid input')
+          if (sqlStateClass === '23') return error(409, 'the request conflicts with existing data')
+        }
+        return error(500, 'internal error')
+      }
+    }
+    return error(404, `no route ${req.method} ${url.pathname}`)
+  }
+
   return {
     async fetch(req) {
-      const url = new URL(req.url)
-      if (url.pathname.startsWith('/oauth/') || url.pathname.startsWith('/.well-known/')) {
-        const response = await oauth(req, url).catch((e) => {
-          console.error('oauth: request failed', e instanceof SQL.PostgresError ? e.code : '')
-          return error(500, 'internal error')
-        })
-        response.headers.set('cache-control', 'no-store')
-        return response
-      }
-      if (!url.pathname.startsWith('/api/')) return null
-      // The agent door has a token and no cookie, so it is answered before the
-      // session check, and only here: no other route accepts the token.
-      if (req.method === 'POST' && url.pathname === '/api/intake/email') return intake.receive(req)
-      if (url.pathname === '/api/mcp') {
-        try {
-          return await mcp(req)
-        } catch {
-          console.error('mcp: request failed')
-          return error(500, 'internal error')
-        }
-      }
-      if (
-        req.method === 'POST' &&
-        (url.pathname === '/api/slack/events' || url.pathname === '/api/slack/interactions')
-      ) {
-        try {
-          return await slack(req)
-        } catch {
-          console.error('slack: request failed')
-          return error(500, 'internal error')
-        }
-      }
-      for (const [method, pattern, handler] of sessionRoutes) {
-        if (method !== req.method || !match(url.pathname, pattern)) continue
-        return handler(req)
-      }
-      if (req.method === 'GET' && url.pathname === '/api/health') {
-        const health = routes.find(([method, pattern]) => method === 'GET' && pattern === '/api/health')
-        if (health) return health[2]({ req, url, params: {}, profile: profileFor('manager')! })
-      }
-      const profile = await sessionProfile(req)
-      const sessionError = (status: number, message: string) => {
-        const response = error(status, message)
-        if (url.pathname.startsWith('/api/oauth/') || url.pathname.startsWith('/api/connections'))
-          response.headers.set('cache-control', 'no-store')
-        return response
-      }
-      if (!profile) return sessionError(401, 'select a demo profile to continue')
-      const selectedProfile = req.headers.get('x-mortar-profile')
-      if (selectedProfile && selectedProfile !== profile.id)
-        return sessionError(409, 'profile changed in another tab; select your profile again')
-      for (const [method, pattern, handler] of routes) {
-        if (method !== req.method) continue
-        const params = match(url.pathname, pattern)
-        if (!params) continue
-        try {
-          if (pattern === '/api/snapshot') {
-            // A burst of page loads for one profile scopes and serializes one snapshot once.
-            const version = db.snapshotVersion?.()
-            const body = await snapshotBodies(db.snapshot(), profile.id, (snapshot) =>
-              JSON.stringify({ ...scopeSnapshot(snapshot, profile), version })
-            )
-            return new Response(body, { headers: { 'content-type': 'application/json;charset=utf-8' } })
-          }
-          if (pattern === '/api/messages/:id/extract') {
-            const message = await db.getMessage(params.id)
-            const booking = message ? await db.getBooking(message.bookingId) : null
-            if (!booking || !(await canAccess(booking, profile))) return error(404, 'message not found')
-          }
-          return await handler({ req, url, params, profile })
-        } catch (e) {
-          // Connection writes may carry credentials in database error details.
-          if (pattern.startsWith('/api/connections') || pattern.startsWith('/api/oauth'))
-            console.error('connections: request failed', e instanceof SQL.PostgresError ? e.code : '')
-          else console.error(e)
-          if (e instanceof SQL.PostgresError) {
-            // SQLSTATE class (the first two digits): 22 is data exception (bad
-            // input Postgres itself rejected, e.g. a value out of range), 23 is
-            // integrity constraint violation (a foreign key, unique or check
-            // failure, including the undo/insert race in `undoImport`).
-            const sqlStateClass = e.code.slice(0, 2)
-            if (sqlStateClass === '22') return error(400, 'the request has invalid input')
-            if (sqlStateClass === '23') return error(409, 'the request conflicts with existing data')
-          }
-          return error(500, 'internal error')
-        }
-      }
-      return error(404, `no route ${req.method} ${url.pathname}`)
+      return whatsAppPage(req, await dispatch(req))
     }
   }
+}
+
+const WHATSAPP_PAGES: Record<number, string> = {
+  401: 'Your sign-in has ended. Sign in again, then reopen the booking.',
+  409: 'Your profile changed in another tab. Close this tab and reopen the booking.'
+}
+
+/**
+ * The Open WhatsApp link is clicked in a browser tab, so a failure there must read as a short page in plain
+ * words, not as JSON. Other clients keep the JSON answer. The page holds no phone number and no message.
+ */
+function whatsAppPage(req: Request, res: Response | null): Response | null {
+  if (!res || res.status < 400 || res.status >= 500) return res
+  if (req.method !== 'GET' || !match(new URL(req.url).pathname, '/api/bookings/:id/whatsapp')) return res
+  if (!(req.headers.get('accept') ?? '').includes('text/html')) return res
+  const message =
+    WHATSAPP_PAGES[res.status] ?? 'This WhatsApp link cannot open. Close this tab and use Copy Message on the booking.'
+  return new Response(
+    `<!doctype html><html lang="en"><meta charset="utf-8"><title>WhatsApp Link</title><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem"><p>${message}</p></body></html>`,
+    {
+      status: res.status,
+      headers: { 'content-type': 'text/html;charset=utf-8', 'cache-control': 'private, no-store' }
+    }
+  )
 }

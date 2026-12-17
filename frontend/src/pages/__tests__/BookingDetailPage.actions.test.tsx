@@ -128,28 +128,20 @@ describe('case page actions', () => {
   })
   afterEach(() => undoWhatWorks())
 
-  it.each(PROFILES)(
-    'keeps every action within reach of %s, with two menus and at most five actions',
-    async (profile) => {
-      caseOf('BK-9004', {})
-      const card = await open('BK-9004', profile)
+  it.each(PROFILES)('keeps every action within reach of %s, with Pass To beside the two menus', async (profile) => {
+    caseOf('BK-9004', {})
+    const card = await open('BK-9004', profile)
 
-      expect(buttonsIn(header())).toEqual(['Review Reading', 'More', 'Add Update'])
-      expect(buttonsIn(card)).toEqual([
-        profile === 'manager' ? 'Request Follow-Up' : 'Add Task',
-        'Use This Action',
-        'What To Do'
-      ])
-      expect(await entriesOf('More')).toEqual(['Copy Message', 'Pass To', 'Close Case'])
-      const intake = profile === 'sales-nurul-aina' || profile === 'manager' ? ['New Booking', 'Import A Sheet'] : []
-      expect(await entriesOf('Add Update')).toEqual([
-        'Paste A Message',
-        'Record An Update',
-        'Upload Document',
-        ...intake
-      ])
-    }
-  )
+    expect(buttonsIn(header())).toEqual(['Review Reading', 'More', 'Pass To', 'Add Update'])
+    expect(buttonsIn(card)).toEqual([
+      'Use This Action',
+      profile === 'manager' ? 'Request Follow-Up' : 'Add Task',
+      'What To Do'
+    ])
+    expect(await entriesOf('More')).toEqual(['Copy Message', 'Close Case'])
+    const intake = profile === 'sales-nurul-aina' || profile === 'manager' ? ['New Booking', 'Import A Sheet'] : []
+    expect(await entriesOf('Add Update')).toEqual(['Paste A Message', 'Record An Update', 'Upload Document', ...intake])
+  })
 
   describe.each(PROFILES)('as %s', (profile) => {
     beforeEach(async () => {
@@ -160,13 +152,21 @@ describe('case page actions', () => {
 
     it.each([
       ['More', 'Copy Message', 'Copy Message'],
-      ['More', 'Pass To', 'Pass To · BK-9004'],
       ['More', 'Close Case', 'Close Case · BK-9004'],
       ['Add Update', 'Paste A Message', 'Paste A Message'],
       ['Add Update', 'Record An Update', 'Record An Update']
     ] as const)('%s opens %s', async (menu, entry, dialog) => {
       await pickFromCaseMenu(menu, entry)
       expect(await screen.findByRole('dialog', { name: dialog })).toBeTruthy()
+    })
+
+    it('opens Pass To, and gives focus back to it on close', async () => {
+      const passTo = screen.getByRole('button', { name: 'Pass To' })
+      fireEvent.click(passTo)
+      const dialog = await screen.findByRole('dialog', { name: 'Pass To · BK-9004' })
+      fireEvent.keyDown(dialog, { key: 'Escape' })
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(document.activeElement).toBe(passTo)
     })
 
     it('opens What To Do', async () => {
@@ -222,7 +222,7 @@ describe('case page actions', () => {
     expect(within(card).getByText('Apex Bank Still Deciding')).toBeTruthy()
   })
 
-  it.each(['Copy Message', 'Pass To', 'Close Case'])('returns focus to More when %s closes', async (entry) => {
+  it.each(['Copy Message', 'Close Case'])('returns focus to More when %s closes', async (entry) => {
     caseOf('BK-9004', {})
     await open('BK-9004', 'sales-nurul-aina')
     const more = await pickFromCaseMenu('More', entry)
@@ -251,7 +251,7 @@ describe('case page actions', () => {
   it('leaves Add Task quiet while the comparison is on offer and What Works has not kept it', async () => {
     caseOf('BK-9004', { status: 'confirmed', verifiedBy: 'Nurul Aina' })
     const card = await open('BK-9004', 'sales-nurul-aina')
-    expect(buttonsIn(header())).toEqual(['More', 'Add Update'])
+    expect(buttonsIn(header())).toEqual(['More', 'Pass To', 'Add Update'])
     expect(buttonsIn(card).slice(0, 2)).toEqual(['Compare Nearby Projects', 'Add Task'])
     expect(coral()).toEqual([])
   })

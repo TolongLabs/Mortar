@@ -132,7 +132,12 @@ function Outcome({
         </dl>
       )}
       <p className="v2-body text-v2-text-secondary">{resultSentence(result)}</p>
-      {outcome === 'kept' && step === 'compare_nearby' && <NowFirstOn />}
+      {outcome === 'kept' && (
+        <div className="flex flex-wrap gap-x-1 text-[13px] leading-[18px] text-v2-text-secondary">
+          {step === 'compare_nearby' && <NowFirstOn />}
+          <span>Demo only. Undo reverses it.</span>
+        </div>
+      )}
     </motion.div>
   )
 }
@@ -207,6 +212,7 @@ function NowFirstOn() {
           </button>
         </>
       )}
+      .
     </p>
   )
 }

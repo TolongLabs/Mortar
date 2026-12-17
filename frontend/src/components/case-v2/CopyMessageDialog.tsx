@@ -1,5 +1,12 @@
 import { useMemo, useState } from 'react'
-import { followUpDraft, followUpRecipient, type FollowUpInput, type FollowUpLanguage } from '@mortar/core'
+import {
+  followUpDraft,
+  followUpRecipient,
+  papersRequestDraft,
+  type DocumentKind,
+  type FollowUpInput,
+  type FollowUpLanguage
+} from '@mortar/core'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -20,6 +27,8 @@ export function CopyMessageDialog({
   returnFocusTo,
   ...input
 }: FollowUpInput & {
+  /** The papers to ask the buyer for; without them the dialog drafts the usual follow-up. */
+  papers?: DocumentKind[]
   open: boolean
   onOpenChange: (open: boolean) => void
   /** Takes focus when the dialog closes, since the menu item that opened it is gone. */
@@ -38,21 +47,30 @@ export function CopyMessageDialog({
 }
 
 /** Mounted with the dialog, so each opening starts from a fresh English draft. */
-function CopyMessageForm({ booking, summary, applications }: FollowUpInput) {
+function CopyMessageForm({ booking, summary, applications, papers }: FollowUpInput & { papers?: DocumentKind[] }) {
   const { english, malay, recipient } = useMemo(() => {
     const input = { booking, summary, applications }
+    if (papers)
+      return {
+        english: papersRequestDraft(booking, papers, 'en'),
+        malay: papersRequestDraft(booking, papers, 'ms'),
+        recipient: { to: 'buyer', name: booking.buyer.name.trim().split(/\s+/)[0] }
+      }
     return {
       english: followUpDraft(input, 'en'),
       malay: followUpDraft(input, 'ms'),
       recipient: followUpRecipient(input)
     }
-  }, [booking, summary, applications])
+  }, [booking, summary, applications, papers])
   const [language, setLanguage] = useState<FollowUpLanguage>('en')
   const [edits, setEdits] = useState<Partial<Record<FollowUpLanguage, string>>>({})
   if (!english || !malay || !recipient) return null
 
   const drafts = { en: english.text, ms: malay.text }
   const text = edits[language] ?? drafts[language]
+
+  // The server writes the WhatsApp message itself, so an edited one can only be copied.
+  const edited = text !== drafts[language]
 
   async function copy() {
     try {
@@ -66,7 +84,7 @@ function CopyMessageForm({ booking, summary, applications }: FollowUpInput) {
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Copy Message</DialogTitle>
+        <DialogTitle>{papers ? 'Ask For All Missing' : 'Copy Message'}</DialogTitle>
         <DialogDescription className="text-v2-text-secondary">
           To the {recipient.to}, {recipient.name}
         </DialogDescription>
@@ -80,15 +98,29 @@ function CopyMessageForm({ booking, summary, applications }: FollowUpInput) {
           const value = event.target.value
           setEdits((current) => ({ ...current, [language]: value }))
         }}
-        rows={5}
+        rows={papers ? 10 : 5}
         className="v2-body w-full rounded-v2-sm border border-v2-strong bg-v2-surface px-3 py-2 text-v2-text outline-none focus-visible:border-v2-focus focus-visible:shadow-[inset_0_0_0_1px_var(--v2-focus)] motion-safe:transition-colors motion-safe:duration-[var(--motion-fast)]"
       />
-      <DialogFooter className="gap-2 sm:space-x-0">
+      <DialogFooter className="gap-2 sm:items-center sm:space-x-0">
+        {recipient.to === 'buyer' && edited && (
+          <span className="text-sm text-v2-text-secondary sm:mr-auto">Copy Your Edited Message</span>
+        )}
         <DialogClose asChild>
           <Button type="button" variant="secondary">
             Cancel
           </Button>
         </DialogClose>
+        {recipient.to === 'buyer' && !edited && (
+          <Button asChild variant="secondary">
+            <a
+              href={`/api/bookings/${encodeURIComponent(booking.id)}/whatsapp?kind=${papers ? 'papers' : 'followup'}&lang=${language}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Open WhatsApp
+            </a>
+          </Button>
+        )}
         <Button
           type="button"
           className="bg-v2-accent text-v2-on-accent hover:bg-v2-accent-hover focus-visible:ring-2 focus-visible:ring-v2-focus"

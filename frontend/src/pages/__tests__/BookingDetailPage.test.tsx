@@ -177,10 +177,17 @@ describe('BookingDetailPage', () => {
     expect(await screen.findByText('A-12-03')).toBeTruthy()
     expect(screen.getAllByText('Raymond Tan Wei Hong').length).toBeGreaterThan(0)
     expect(screen.getByText(/RM 550,000/)).toBeTruthy()
-    for (const title of ['Assigned Team', 'Booking Journey', 'Timeline', 'Loan Readiness At Booking', 'Case Facts']) {
+    for (const title of [
+      'Assigned Team',
+      'Booking Journey',
+      'Timeline',
+      'Usual Papers',
+      'Loan Readiness At Booking',
+      'Case Facts'
+    ]) {
       expect(screen.getByRole('heading', { name: title })).toBeTruthy()
     }
-    expect(screen.getAllByRole('heading').length).toBeLessThanOrEqual(7)
+    expect(screen.getAllByRole('heading').length).toBeLessThanOrEqual(8)
     expect(screen.getByRole('navigation', { name: 'Case Pager' }).textContent).toContain('BK-9001')
     await openFact('Bank Applications')
     expect(within(screen.getByRole('region', { name: /^Bank Applications/ })).getByText('Apex Bank')).toBeTruthy()
@@ -249,7 +256,7 @@ describe('BookingDetailPage', () => {
       renderDetail()
 
       const card = await screen.findByRole('region', { name: 'Case Next Step' })
-      expect(card.classList.contains('bg-v2-tint-lavender')).toBe(ownsStep)
+      expect(within(card).queryByText('Your Step') !== null).toBe(ownsStep)
       const trigger = await pickFromCaseMenu('More', 'Copy Message')
       const dialog = within(await screen.findByRole('dialog', { name: 'Copy Message' }))
       expect(dialog.getByText('To the banker, Kelvin')).toBeTruthy()
@@ -284,7 +291,7 @@ describe('BookingDetailPage', () => {
     renderDetail('BK-9008')
 
     fireEvent.keyDown(await screen.findByRole('button', { name: 'More' }), { key: 'Enter' })
-    expect(await screen.findByRole('menuitem', { name: 'Pass To' })).toBeTruthy()
+    expect(await screen.findByRole('menuitem', { name: 'Close Case' })).toBeTruthy()
     expect(screen.queryByRole('menuitem', { name: 'Copy Message' })).toBeNull()
   })
 
@@ -328,7 +335,7 @@ describe('BookingDetailPage', () => {
     await waitFor(() => expect(screen.queryByText('Could Not Refresh. Showing The Last Loaded Data.')).toBeNull())
   })
 
-  it('puts the alternative and guidance in the secondary row with one primary action', async () => {
+  it('gives the suggestion its own card and button, apart from Add Task and What To Do', async () => {
     // The page used to pass no suggestion, so "Jev Suggests" only ever
     // appeared on Today. One cached answer, differing from the rule, must
     // reach the panel here too.
@@ -351,27 +358,30 @@ describe('BookingDetailPage', () => {
 
     expect(await screen.findByText('Waiting On')).toBeTruthy()
     const card = screen.getByRole('region', { name: 'Case Next Step' })
-    expect(within(card).getByText('Mortar AI Suggests')).toBeTruthy()
-    expect(within(card).getByText('Call The Buyer')).toBeTruthy()
+    const suggestion = within(card).getByText('Mortar AI Suggests').parentElement!
+    expect(suggestion.className).toContain('bg-v2-tint-lavender')
+    expect(within(suggestion).getByText('Call The Buyer')).toBeTruthy()
+    const use = within(suggestion).getByRole('button', { name: 'Use This Action' })
     const secondary = within(card).getByRole('group', { name: 'Secondary Actions' })
-    expect(within(secondary).getByRole('button', { name: 'Use This Action' })).toBeTruthy()
     expect(within(secondary).getByRole('button', { name: 'What To Do' })).toBeTruthy()
     const primary = within(card)
       .getAllByRole('button')
       .filter((button) => !secondary.contains(button))
-    expect(primary).toEqual([within(card).getByRole('button', { name: 'Add Task' })])
+    expect(primary).toEqual([use, within(card).getByRole('button', { name: 'Add Task' })])
   })
 
-  it('draws the next step as the viewer’s own lavender card only for the desk that owns it', async () => {
+  it('draws one next-step card for every desk, and marks it Your Step only for the desk that owns it', async () => {
     renderDetail()
     const theirs = await screen.findByRole('region', { name: 'Case Next Step' })
-    expect(theirs.className).not.toContain('bg-v2-tint-lavender')
+    expect(within(theirs).queryByText('Your Step')).toBeNull()
+    const shared = theirs.className
     cleanup()
 
     window.localStorage.setItem('mortar.profile', 'loan-tan-mei-ling')
     renderDetail()
     const mine = await screen.findByRole('region', { name: 'Case Next Step' })
-    expect(mine.className).toContain('bg-v2-tint-lavender')
+    expect(mine.className).toBe(shared)
+    expect(within(mine).getByText('Your Step')).toBeTruthy()
     expect(within(mine).getByRole('heading', { name: 'Next Step' })).toBeTruthy()
     window.localStorage.removeItem('mortar.profile')
   })
