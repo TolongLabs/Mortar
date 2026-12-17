@@ -202,7 +202,7 @@ function QueueRow({ row, rank }: { row: TodayRow; rank: number }) {
         data-testid={`today-row-${booking.id}`}
         className={cn(
           CARD,
-          'flex min-h-16 items-center gap-3 px-3 py-3 outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-v2-focus sm:grid sm:grid-cols-[28px_92px_minmax(0,1fr)_auto_16px] sm:px-4'
+          'flex min-h-16 items-center gap-3 px-3 py-3 outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-v2-focus grid-cols-1 sm:grid sm:grid-cols-[28px_92px_minmax(0,1fr)_auto_16px] sm:px-4'
         )}
       >
         <span
