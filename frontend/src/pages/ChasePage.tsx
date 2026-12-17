@@ -73,7 +73,7 @@ import { PERSONA_DESK_ROLE, usePageNumeral, usePersona } from '@/lib/persona'
 import { HeroCard } from '@/components/v2/HeroCard'
 import { ALL_ACTIONS } from '@/components/overview/Overview'
 import { RoleOverview } from '@/components/overview/RoleOverview'
-import { ManagerSuggested } from '@/components/overview/Suggested'
+import { ManagerSuggested, OverviewSuggested } from '@/components/overview/Suggested'
 import { decisionItem, queueRows } from '@/components/overview/queue'
 
 const RISK_OPTIONS: { value: 'all' | RiskLevel; label: string }[] = [
@@ -435,14 +435,39 @@ function AdminToday({ all }: { all: boolean }) {
         firstName={profile.callName ?? profile.name.split(' ')[0] ?? profile.name}
         rows={recommended.flatMap((summary) => {
           const booking = bookings.get(summary.bookingId)
-          const step = steps.get(summary.bookingId)?.defaultStep
-          return booking && step ? [{ booking, summary, step }] : []
+          const next = steps.get(summary.bookingId)
+          if (!booking || !next) return []
+          // The step leads as it does on the Mortar AI card: a kept step first, else a usable suggestion's.
+          const ai = suggestions.get(summary.bookingId)
+          const usable = ai && ai.meta.source !== 'unavailable' && !ai.meta.stale
+          const step =
+            next.defaultStep.learned || !usable ? next.defaultStep : (next.alternativeStep ?? next.defaultStep)
+          return [{ booking, summary, step }]
         })}
         loading={!snapshot && (loading || !error)}
         failed={!!error && !snapshot}
         refreshFailed={!!error && !!snapshot}
         onRetry={() => void refresh()}
         allActionsTo={ALL_ACTIONS}
+        suggested={(heroBookingId) => (
+          <OverviewSuggested
+            hideWhenEmpty
+            learnedLinkOn={heroBookingId}
+            snapshot={snapshot}
+            cases={cases}
+            steps={steps}
+            readings={readings}
+            suggestions={suggestions}
+            profile={profile}
+            onChanged={refresh}
+            onCreate={async (booking, step) => {
+              if (!snapshot || openTasks.some((task) => matchesSuggestedTask(task, booking, step))) return
+              await postTask(stepToTask(step, booking, snapshot.meta.referenceDate, { daysUntilDue: 0, origin: 'jev' }))
+              notify.success(`Task created for ${booking.id}: ${step.label}`, { href: `/bookings/${booking.id}` })
+              await refresh()
+            }}
+          />
+        )}
       />
     )
   }

@@ -8,12 +8,13 @@
  * on for this visit: it writes nothing and a reload starts again at the top.
  */
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { Booking, CaseSummary } from '@mortar/core'
 import { formatRmCompact } from '@/components/case'
 import type { NextStep } from '@/components/case/nextStep'
+import { LearnedByMortar } from '@/components/case/LearnedByMortar'
 import { OVERDUE_DAYS } from '@/components/overview/queue'
 import { Button } from '@/components/ui/button'
 import { RefreshErrorBanner } from '@/components/ui/RefreshErrorBanner'
@@ -44,7 +45,8 @@ export function TodayHome({
   failed,
   refreshFailed,
   onRetry,
-  allActionsTo
+  allActionsTo,
+  suggested
 }: {
   firstName: string
   rows: TodayRow[]
@@ -54,6 +56,8 @@ export function TodayHome({
   onRetry: () => void
   /** Where the full worklist lives. */
   allActionsTo: string
+  /** Mortar AI's reading or suggestion; renders nothing when none waits. */
+  suggested?: (heroBookingId: string | null) => ReactNode
 }) {
   const [skipped, setSkipped] = useState(0)
   const [more, setMore] = useState(false)
@@ -97,10 +101,15 @@ export function TodayHome({
         <>
           {refreshFailed ? <RefreshErrorBanner onRetry={onRetry} /> : null}
           {!hero ? (
-            <section aria-label="Do This Now" className={cn(CARD, 'p-5')}>
-              <p className="text-[17px] font-medium leading-6">Nothing is stalling.</p>
-              <p className="mt-1 text-[14px] text-v2-text-muted">Every case on your desk has a next step in hand.</p>
-            </section>
+            <>
+              <section aria-label="Do This Now" className={cn(CARD, 'p-5')}>
+                <p className="text-[17px] font-medium leading-6">Nothing is stalling.</p>
+                <p className="mt-1 text-[14px] text-v2-text-muted">Every case on your desk has a next step in hand.</p>
+              </section>
+              <div data-tour="overview-suggested" className="empty:hidden">
+                {suggested?.(null)}
+              </div>
+            </>
           ) : (
             <>
               <p className="flex flex-wrap gap-x-5 text-[15px] text-v2-text-secondary">
@@ -126,8 +135,9 @@ export function TodayHome({
                 </p>
                 <div className="min-w-0">
                   <h2 className="text-[21px] font-semibold leading-[1.25] tracking-[-0.015em] [overflow-wrap:anywhere]">
-                    {documentStepLabel(hero.step.label, hero.step.document)}
+                    <span>{documentStepLabel(hero.step.label, hero.step.document)}</span>
                   </h2>
+                  {hero.step.learned ? <LearnedByMortar /> : null}
                   <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] text-v2-text-secondary">
                     <AgePill days={hero.summary.daysSinceEvidence} />
                     <span className="min-w-0 [overflow-wrap:anywhere]">
@@ -147,6 +157,10 @@ export function TodayHome({
                   ) : null}
                 </div>
               </section>
+
+              <div data-tour="overview-suggested" className="empty:hidden">
+                {suggested?.(hero.booking.id)}
+              </div>
 
               {shown.length > 0 ? (
                 <section aria-labelledby="next-up-heading" className="flex flex-col gap-2">
