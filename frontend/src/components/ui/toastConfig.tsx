@@ -73,8 +73,8 @@ function LoadingIcon() {
  * notification bell store.
  */
 export const notify = {
-  success: (message: string) => {
-    notificationStore.push('Success', message)
+  success: (message: string, options?: { href?: string }) => {
+    notificationStore.push('Success', message, options?.href)
     return toast.success(renderMessage(message), {
       ...baseOptions,
       icon: <CircleCheck aria-hidden="true" className={ICON_CLASS} />

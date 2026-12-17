@@ -67,7 +67,7 @@ export function PassToDialog({
         note: trimmed,
         reportedBy
       })
-      notify.success(`Passed ${booking.unit} to ${PASS_DESK_LABELS[desk]}.`)
+      notify.success(`Passed ${booking.unit} to ${PASS_DESK_LABELS[desk]}.`, { href: `/bookings/${booking.id}` })
       onOpenChange(false)
       setDesk('')
       setNote('')

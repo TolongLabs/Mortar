@@ -45,7 +45,8 @@ export function TasksPanel({
     try {
       await updateTask(task.id, 'done', closeOut)
       notify.success(
-        closeOut.followUpOn ? `Task completed. Follow-up due ${formatDate(closeOut.followUpOn)}.` : 'Task completed.'
+        closeOut.followUpOn ? `Task completed. Follow-up due ${formatDate(closeOut.followUpOn)}.` : 'Task completed.',
+        { href: `/bookings/${task.bookingId}` }
       )
       setClosing(null)
       await onChanged()

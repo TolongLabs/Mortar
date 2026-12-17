@@ -83,7 +83,8 @@ export const notificationStore = {
         title: 'Manager Follow-Up',
         description: `${task.managerFlaggedBy}: ${task.title} (${task.bookingId})`,
         timestamp: task.createdAt,
-        read: false
+        read: false,
+        href: `/bookings/${task.bookingId}`
       },
       ...notifications
     ].slice(0, 50)
@@ -96,15 +97,18 @@ export const notificationStore = {
    * Prepends a new notification. Truncates to the 50-most-recent so the
    * bell never grows unbounded: older notifications drop off silently.
    */
-  push: (title: string, description: string) => {
+  push: (title: string, description: string, href?: string) => {
     const at = new Date()
+    // App paths only: a single leading "/" (not "//" or "/\\"), so a stored link can never leave the app.
+    const safeHref = href && /^\/(?![/\\])/.test(href) ? href : undefined
     notifications = [
       {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         title,
         description,
         timestamp: simNow(todayInMalaysia(at), at),
-        read: false
+        read: false,
+        ...(safeHref ? { href: safeHref } : {})
       },
       ...notifications
     ].slice(0, 50) // keep max 50

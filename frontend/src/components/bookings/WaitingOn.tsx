@@ -201,7 +201,7 @@ export function useWaitingOnTask(
     try {
       await postTask(payload)
       setAddedTaskKey(`${payload.action}:${payload.title}`)
-      notify.success(`Task added for ${payload.ownerName}.`)
+      notify.success(`Task added for ${payload.ownerName}.`, { href: `/bookings/${booking.id}` })
       await onChanged()
     } catch (e) {
       // A 409 means the case moved on under us: refresh so the panel shows the current state.

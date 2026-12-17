@@ -486,7 +486,7 @@ export function RecordUpdateForm({
       if (targets.length === 1) {
         const application = kind === 'loan_submitted' ? undefined : applications.find((a) => a.id === applicationId)
         const detail = kind === 'loan_submitted' ? `, ${bank.trim()}` : application ? `, ${application.bank}` : ''
-        notify.success(`Recorded: ${LABEL_OF[kind]}${detail}.`)
+        notify.success(`Recorded: ${LABEL_OF[kind]}${detail}.`, { href: `/bookings/${targets[0]!.id}` })
       } else {
         notify.success(`Recorded ${LABEL_OF[kind]} For ${targets.length} Bookings.`)
       }

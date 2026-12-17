@@ -13,6 +13,7 @@
  */
 
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Bell, X } from 'lucide-react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { formatDate } from '@/components/case/format'
@@ -31,6 +32,8 @@ export type Notification = {
   timestamp: string
   /** `false` until the user opens the panel and clicks this notification. */
   read: boolean
+  /** App path to open on click; absent on older entries. */
+  href?: string
 }
 
 /**
@@ -42,6 +45,7 @@ export type Notification = {
 export function NotificationPopover() {
   const [open, setOpen] = useState(false)
   const reduce = useReducedMotion()
+  const navigate = useNavigate()
   const notifications = useNotifications()
   const unreadCount = notifications.filter((n) => !n.read).length
 
@@ -109,7 +113,12 @@ export function NotificationPopover() {
                 />
                 <button
                   type="button"
-                  onClick={() => notificationStore.markAsRead(notification.id)}
+                  onClick={() => {
+                    notificationStore.markAsRead(notification.id)
+                    if (!notification.href) return
+                    setOpen(false)
+                    navigate(notification.href)
+                  }}
                   className="min-w-0 flex-1 rounded-v2-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-v2-focus"
                 >
                   <span className="flex items-baseline justify-between gap-3">
