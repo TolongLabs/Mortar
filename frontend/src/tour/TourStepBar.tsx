@@ -1,35 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, List } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CARD } from '@/components/v2/Card'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger
-} from '@/components/ui/DropdownMenu'
-import { PERSONAS, type Persona } from '@/lib/persona'
 import { cn } from '@/lib/utils'
-import type { TourStep } from './tourSteps'
+import { CHAPTERS, TOUR_STEPS, chapterStart } from './story/script'
 import { TOUR_TOP_Z_CLASS } from './tourLayer'
 
+/** The label pinned to the bottom of the window, and the chapters it opens on hover, focus or tap. */
 export function TourStepBar({
-  steps,
   index,
   onGoTo,
-  onEnd,
-  persona,
-  onSwitchRole
+  onEnd
 }: {
-  steps: TourStep[]
   index: number
   onGoTo: (index: number) => void
   onEnd: () => void
-  persona: Persona
-  onSwitchRole: (persona: Persona) => void
 }) {
-  const [expanded, setExpanded] = useState(false)
   // A tap pins the bar for the step it was tapped on; moving to another step unpins it.
   const [pinnedAt, setPinnedAt] = useState<number | null>(null)
   const pinned = pinnedAt === index
@@ -37,13 +22,11 @@ export function TourStepBar({
     setPinnedAt((at) => ((typeof value === 'function' ? value(at === index) : value) ? index : null))
   const [hovered, setHovered] = useState(false)
   const [focusedWithin, setFocusedWithin] = useState(false)
-  // The role menu draws outside the bar, so the bar stays up while it is open.
-  const [roleMenuOpen, setRoleMenuOpen] = useState(false)
   const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const lastPointerType = useRef<string | undefined>(undefined)
   const container = useRef<HTMLDivElement>(null)
-  const current = steps[index]
-  const open = pinned || hovered || focusedWithin || roleMenuOpen || current?.needsClick === true
+  const current = TOUR_STEPS[index]
+  const open = pinned || hovered || focusedWithin
 
   useEffect(() => () => clearTimeout(closeTimer.current), [])
 
@@ -54,7 +37,7 @@ export function TourStepBar({
       setHovered(false)
       // Moving off with the pointer must not leave keyboard focus parked in the bar.
       const active = document.activeElement
-      if (!roleMenuOpen && active instanceof HTMLElement && container.current?.contains(active)) active.blur()
+      if (active instanceof HTMLElement && container.current?.contains(active)) active.blur()
     }, 300)
   }
 
@@ -107,14 +90,14 @@ export function TourStepBar({
           } else setPinned(true)
         }}
       >
-        Tour, Step {index + 1} Of {steps.length}
+        {current.chapter} · {index + 1} Of {TOUR_STEPS.length}
       </Button>
       <nav
         id="tour-step-bar"
         tabIndex={-1}
         inert={!open}
         data-tour-overlay
-        aria-label="Walkthrough Progress"
+        aria-label="Tour Chapters"
         className={cn(
           CARD,
           TOUR_TOP_Z_CLASS,
@@ -124,107 +107,32 @@ export function TourStepBar({
             : 'pointer-events-none opacity-0 duration-[var(--motion-fast)] ease-v2-in motion-safe:transform-[translateY(0.75rem)]'
         )}
       >
-        <div className="flex flex-wrap items-center gap-x-2">
-          <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:flex-1">
-            <div className="hidden h-1 flex-1 overflow-hidden rounded-v2-xs bg-v2-surface-muted sm:block">
-              <div
-                className="h-full origin-left bg-v2-accent motion-safe:transition-transform motion-safe:duration-[var(--motion-base)] motion-safe:ease-v2-in-out"
-                style={{ transform: `scaleX(${(index + 1) / steps.length})` }}
-              />
-            </div>
-            <span className="min-w-0 flex-1 truncate text-xs sm:flex-initial">
-              {index + 1} / {steps.length} · {current.label}
-            </span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label={expanded ? 'Hide All Steps' : 'Show All Steps'}
-              aria-expanded={expanded}
-              aria-controls="tour-step-list"
-              onClick={() => setExpanded((v) => !v)}
-            >
-              <List aria-hidden="true" />
-            </Button>
-          </div>
-          {expanded ? (
-            <ol id="tour-step-list" className="my-2 flex max-h-32 basis-full flex-wrap gap-1 overflow-y-auto">
-              {steps.map((step, i) => (
-                <li key={`${step.label}-${i}`}>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    aria-current={i === index ? 'step' : undefined}
-                    onClick={() => onGoTo(i)}
-                    className="h-auto px-2 py-1 aria-[current=step]:font-semibold"
-                  >
-                    {i + 1}. {step.label}
-                  </Button>
-                </li>
-              ))}
-            </ol>
-          ) : null}
-          <div className="flex min-w-0 flex-1 items-center gap-2 sm:ml-auto sm:flex-initial">
-            <div className="flex min-w-0 flex-1 flex-wrap">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="px-2"
-                onClick={() => onGoTo(index - 1)}
-                disabled={index === 0}
-              >
-                Back
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="px-2"
-                onClick={() => onGoTo(index + 1)}
-                disabled={index === steps.length - 1}
-              >
-                Next
-              </Button>
-              <Button type="button" variant="ghost" size="sm" className="px-2" onClick={onEnd}>
-                Skip
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="px-2"
-                onClick={() => onGoTo(0)}
-                disabled={index === 0}
-              >
-                Restart
-              </Button>
-            </div>
-            <DropdownMenu modal={false} open={roleMenuOpen} onOpenChange={setRoleMenuOpen}>
-              <DropdownMenuTrigger asChild>
+        <div aria-hidden="true" className="mx-2 mt-2 h-1 overflow-hidden rounded-v2-xs bg-v2-surface-muted">
+          <div
+            className="h-full origin-left bg-v2-accent motion-safe:transition-transform motion-safe:duration-[var(--motion-base)] motion-safe:ease-v2-in-out"
+            style={{ transform: `scaleX(${(index + 1) / TOUR_STEPS.length})` }}
+          />
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-1 py-1">
+          <ol className="flex flex-wrap">
+            {CHAPTERS.map((chapter) => (
+              <li key={chapter}>
                 <Button
                   type="button"
-                  variant="secondary"
+                  variant="ghost"
                   size="sm"
-                  aria-label="Switch Role"
-                  className="ml-auto shrink-0 gap-1 text-xs"
+                  className="px-2 aria-[current=step]:font-semibold"
+                  aria-current={chapter === current.chapter ? 'step' : undefined}
+                  onClick={() => onGoTo(chapterStart(chapter))}
                 >
-                  {PERSONAS.find((item) => item.id === persona)?.label}
-                  <ChevronDown aria-hidden="true" className="size-3.5" />
+                  {chapter}
                 </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" side="top" className={TOUR_TOP_Z_CLASS}>
-                <DropdownMenuRadioGroup value={persona} onValueChange={(value) => onSwitchRole(value as Persona)}>
-                  {PERSONAS.map((item) => (
-                    <DropdownMenuRadioItem key={item.id} value={item.id}>
-                      {item.label}
-                    </DropdownMenuRadioItem>
-                  ))}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
+              </li>
+            ))}
+          </ol>
+          <Button type="button" variant="secondary" size="sm" onClick={onEnd}>
+            End Tour
+          </Button>
         </div>
       </nav>
     </div>

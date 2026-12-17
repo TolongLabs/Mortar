@@ -559,7 +559,7 @@ export function AskPanel({
                   <p className="self-end rounded-v2-lg bg-v2-hover px-4 py-2 text-[15px] leading-[22px] break-words text-v2-text">
                     {turn.question}
                   </p>
-                  <div className="flex flex-col gap-3 rounded-v2-lg bg-v2-tint-lavender p-4">
+                  <div data-tour="ask-answer" className="flex flex-col gap-3 rounded-v2-lg bg-v2-tint-lavender p-4">
                     <div className="flex items-center gap-2">
                       <MascotTile tile={24} image={18} />
                       <p className="text-[14px] font-medium leading-5 text-v2-text">Mortar AI</p>

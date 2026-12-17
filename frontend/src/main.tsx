@@ -13,6 +13,7 @@ import { ThemeProvider } from './hooks/useTheme'
 import { PersonaProvider, usePersona } from './lib/persona'
 import { SnapshotProvider } from './lib/data'
 import { App } from './App'
+import { TourProvider } from './tour/TourProvider'
 import './globals.css'
 
 // Recharts' ResponsiveContainer + Radix dropdown's pointer-event tracking
@@ -49,14 +50,17 @@ function ProfileWorkspace() {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AppErrorBoundary>
-      <BrowserRouter>
-        <ScrollToTop />
-        <ThemeProvider>
-          <PersonaProvider>
-            <ProfileWorkspace />
-          </PersonaProvider>
-        </ThemeProvider>
-      </BrowserRouter>
+      <ThemeProvider>
+        <PersonaProvider>
+          {/* Above the router: the Guided Tour takes the app's place while it runs, on a router of its own. */}
+          <TourProvider>
+            <BrowserRouter>
+              <ScrollToTop />
+              <ProfileWorkspace />
+            </BrowserRouter>
+          </TourProvider>
+        </PersonaProvider>
+      </ThemeProvider>
     </AppErrorBoundary>
   </StrictMode>
 )

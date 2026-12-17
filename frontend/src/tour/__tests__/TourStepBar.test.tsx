@@ -1,23 +1,22 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TourStepBar } from '@/tour/TourStepBar'
-import type { TourStep } from '@/tour/tourSteps'
+import { CHAPTERS, TOUR_STEPS, chapterStart } from '@/tour/story/script'
 
-// Radix Select scrolls to and captures the pointer; jsdom has neither.
-Element.prototype.scrollIntoView = () => {}
-Element.prototype.hasPointerCapture = () => false
-
-const steps: TourStep[] = [
-  { label: 'Overview', route: '/chase', target: '[data-tour="a"]', caption: 'One' },
-  { label: 'My Queue', route: '/chase', target: '[data-tour="b"]', caption: 'Two', needsClick: true }
-]
+const TOTAL = TOUR_STEPS.length
+const LOANS = chapterStart('Loans')
 
 function bar() {
-  return screen.getByRole('navigation', { name: 'Walkthrough Progress', hidden: true })
+  return screen.getByRole('navigation', { name: 'Tour Chapters', hidden: true })
 }
 
-function bookmark() {
-  return screen.getByRole('button', { name: 'Tour, Step 1 Of 2' })
+function bookmark(label = `The Booking · 1 Of ${TOTAL}`) {
+  return screen.getByRole('button', { name: label })
+}
+
+function renderBar(index = 0, onGoTo = vi.fn(), onEnd = vi.fn()) {
+  render(<TourStepBar index={index} onGoTo={onGoTo} onEnd={onEnd} />)
+  return { onGoTo, onEnd }
 }
 
 describe('TourStepBar', () => {
@@ -25,18 +24,9 @@ describe('TourStepBar', () => {
     vi.useRealTimers()
   })
 
-  it('is hidden by default, leaving only the bookmark tab visible', () => {
-    render(
-      <TourStepBar
-        steps={steps}
-        index={0}
-        onGoTo={() => {}}
-        onEnd={() => {}}
-        persona="sales-admin"
-        onSwitchRole={() => {}}
-      />
-    )
-    expect(bookmark().textContent).toBe('Tour, Step 1 Of 2')
+  it('is hidden by default, leaving only the bookmark tab with the chapter and step', () => {
+    renderBar()
+    expect(bookmark().textContent).toBe(`The Booking · 1 Of ${TOTAL}`)
     expect(bookmark().parentElement?.classList.contains('fixed')).toBe(true)
     expect(bookmark().parentElement?.classList.contains('bottom-0')).toBe(true)
     expect(bar().hasAttribute('inert')).toBe(true)
@@ -44,50 +34,21 @@ describe('TourStepBar', () => {
     expect(bar().className).not.toContain('opacity-100')
   })
 
+  it('names the chapter the story is in on the tab', () => {
+    renderBar(LOANS)
+    expect(bookmark(`Loans · ${LOANS + 1} Of ${TOTAL}`)).toBeTruthy()
+  })
+
   it('opens when the bookmark tab receives focus', async () => {
-    render(
-      <TourStepBar
-        steps={steps}
-        index={0}
-        onGoTo={() => {}}
-        onEnd={() => {}}
-        persona="sales-admin"
-        onSwitchRole={() => {}}
-      />
-    )
+    renderBar()
     act(() => bookmark().focus())
     await waitFor(() => expect(bar().className).toContain('opacity-100'))
     expect(bar().hasAttribute('inert')).toBe(false)
     expect(bookmark().getAttribute('aria-expanded')).toBe('true')
   })
 
-  it('shows open while the current step needs a click', () => {
-    render(
-      <TourStepBar
-        steps={steps}
-        index={1}
-        onGoTo={() => {}}
-        onEnd={() => {}}
-        persona="sales-admin"
-        onSwitchRole={() => {}}
-      />
-    )
-    expect(screen.getByRole('button', { name: 'Tour, Step 2 Of 2' }).getAttribute('aria-expanded')).toBe('true')
-    expect(bar().className).toContain('opacity-100')
-    expect(bar().hasAttribute('inert')).toBe(false)
-  })
-
   it('toggles open and closed on a tap of the bookmark tab', () => {
-    render(
-      <TourStepBar
-        steps={steps}
-        index={0}
-        onGoTo={() => {}}
-        onEnd={() => {}}
-        persona="sales-admin"
-        onSwitchRole={() => {}}
-      />
-    )
+    renderBar()
     fireEvent.click(bookmark())
     expect(bar().className).toContain('opacity-100')
     fireEvent.click(bookmark())
@@ -96,17 +57,8 @@ describe('TourStepBar', () => {
 
   it('opens on hover and slides back after leaving', () => {
     vi.useFakeTimers()
-    const { container } = render(
-      <TourStepBar
-        steps={steps}
-        index={0}
-        onGoTo={() => {}}
-        onEnd={() => {}}
-        persona="sales-admin"
-        onSwitchRole={() => {}}
-      />
-    )
-    const wrapper = container.firstElementChild as HTMLElement
+    renderBar()
+    const wrapper = bookmark().parentElement as HTMLElement
     fireEvent.mouseOver(wrapper)
     expect(bar().className).toContain('opacity-100')
     fireEvent.mouseOut(wrapper)
@@ -121,16 +73,7 @@ describe('TourStepBar', () => {
   })
 
   it('transitions only transform and opacity, and only slides when motion is allowed', () => {
-    render(
-      <TourStepBar
-        steps={steps}
-        index={0}
-        onGoTo={() => {}}
-        onEnd={() => {}}
-        persona="sales-admin"
-        onSwitchRole={() => {}}
-      />
-    )
+    renderBar()
     expect([...bar().classList].filter((name) => name.includes('transition'))).toEqual([
       'transition-[transform,opacity]'
     ])
@@ -148,72 +91,50 @@ describe('TourStepBar', () => {
     expect(bar().classList.contains('opacity-100')).toBe(true)
   })
 
-  it('uses an icon for the step list and keeps Switch Role as the last control', () => {
-    const onGoTo = vi.fn()
-    render(
-      <TourStepBar
-        steps={steps}
-        index={0}
-        onGoTo={onGoTo}
-        onEnd={() => {}}
-        persona="sales-admin"
-        onSwitchRole={() => {}}
-      />
-    )
+  it('lists every chapter, marks the current one, and jumps to the start of another', () => {
+    const { onGoTo } = renderBar(LOANS + 2)
+    fireEvent.click(bookmark(`Loans · ${LOANS + 3} Of ${TOTAL}`))
+    const nav = within(bar())
+    const chapters = nav.getAllByRole('listitem').map((item) => item.textContent)
+    expect(chapters).toEqual([...CHAPTERS])
+    expect(nav.getByRole('button', { name: 'Loans' }).getAttribute('aria-current')).toBe('step')
+    expect(nav.getByRole('button', { name: 'Sales' }).hasAttribute('aria-current')).toBe(false)
+    fireEvent.click(nav.getByRole('button', { name: 'Legal' }))
+    expect(onGoTo).toHaveBeenCalledWith(chapterStart('Legal'))
+    fireEvent.click(nav.getByRole('button', { name: 'The Booking' }))
+    expect(onGoTo).toHaveBeenLastCalledWith(0)
+  })
+
+  it('has no role switcher: one story serves every role', () => {
+    renderBar()
     fireEvent.click(bookmark())
     const nav = within(bar())
-    const show = nav.getByRole('button', { name: 'Show All Steps' })
-    expect(nav.queryByText(/\bSteps\b/)).toBeNull()
-    expect(show.getAttribute('aria-expanded')).toBe('false')
-    fireEvent.click(show)
-    const hide = nav.getByRole('button', { name: 'Hide All Steps' })
-    expect(nav.queryByText(/\bSteps\b/)).toBeNull()
-    expect(hide.getAttribute('aria-expanded')).toBe('true')
-    expect(nav.getByRole('list')).toBeTruthy()
+    expect(nav.queryByRole('button', { name: 'Switch Role' })).toBeNull()
+    expect(nav.queryByText(/Sales Admin|Loan Admin|Legal Admin/)).toBeNull()
+  })
 
+  it('ends the tour from its last control', () => {
+    const { onEnd } = renderBar(3)
+    fireEvent.click(bookmark(`Sales · 4 Of ${TOTAL}`))
     const controls = [...bar().querySelectorAll('button')]
-    const role = nav.getByRole('button', { name: 'Switch Role' })
-    expect(controls.at(-1)).toBe(role)
-    expect(controls.slice(-5, -1).map((control) => control.textContent)).toEqual(['Back', 'Next', 'Skip', 'Restart'])
-    expect(nav.getByRole('button', { name: 'Back' }).hasAttribute('disabled')).toBe(true)
-    fireEvent.click(nav.getByRole('button', { name: 'Next' }))
-    expect(onGoTo).toHaveBeenCalledWith(1)
-    fireEvent.click(hide)
-    expect(nav.queryByRole('list')).toBeNull()
+    expect(controls.at(-1)?.textContent).toBe('End Tour')
+    fireEvent.click(controls.at(-1)!)
+    expect(onEnd).toHaveBeenCalledTimes(1)
   })
 
-  it('restarts at the first step', () => {
-    const onGoTo = vi.fn()
-    render(
-      <TourStepBar
-        steps={steps}
-        index={1}
-        onGoTo={onGoTo}
-        onEnd={() => {}}
-        persona="sales-admin"
-        onSwitchRole={() => {}}
-      />
-    )
-    fireEvent.click(screen.getByRole('button', { name: 'Restart', hidden: true }))
-    expect(onGoTo).toHaveBeenCalledWith(0)
+  it('fills its progress line in step with the story', () => {
+    renderBar(TOTAL - 1)
+    const fill = bar().querySelector<HTMLElement>('[aria-hidden="true"] > div')
+    expect(fill?.style.transform).toBe('scaleX(1)')
+    expect(fill?.classList.contains('origin-left')).toBe(true)
   })
 
-  it('switches the tour to another role', async () => {
-    const onSwitchRole = vi.fn()
-    render(
-      <TourStepBar
-        steps={steps}
-        index={0}
-        onGoTo={() => {}}
-        onEnd={() => {}}
-        persona="sales-admin"
-        onSwitchRole={onSwitchRole}
-      />
-    )
-    act(() => bookmark().focus())
-    const trigger = screen.getByRole('button', { name: 'Switch Role' })
-    fireEvent.keyDown(trigger, { key: 'Enter' })
-    fireEvent.click(await screen.findByRole('menuitemradio', { name: 'Manager' }))
-    expect(onSwitchRole).toHaveBeenCalledWith('manager')
+  it('stays pinned for the step it was tapped on, and closes when the story moves on', () => {
+    const { rerender } = render(<TourStepBar index={0} onGoTo={() => {}} onEnd={() => {}} />)
+    fireEvent.click(bookmark())
+    expect(bookmark().getAttribute('aria-controls')).toBe('tour-step-bar')
+    expect(bar().hasAttribute('inert')).toBe(false)
+    rerender(<TourStepBar index={1} onGoTo={() => {}} onEnd={() => {}} />)
+    expect(bar().hasAttribute('inert')).toBe(true)
   })
 })

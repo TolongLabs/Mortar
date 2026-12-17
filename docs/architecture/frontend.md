@@ -95,11 +95,14 @@ Choose A Desk (`frontend/src/pages/SignInPage.tsx`) presents the five named prof
 
 ## The tour
 
-The guided walkthrough lives in `frontend/src/tour/`, mounted inside `AppLayout` (`TourProvider` and `TourButton`).
+The Guided Tour lives in `frontend/src/tour/`. `TourProvider` sits in `main.tsx` above the router, and `TourButton` sits in `AppLayout`.
 
-- **Launching:** `TourButton` (`TourButton.tsx`) renders a floating help button (`data-tour-button`, hidden while `#root[inert]` is set by an expanded modal) that opens a dialog to pick a persona and start the tour.
-- **Navigation and keyboard:** `TourProvider` (`TourProvider.tsx`) drives persona-specific step lists from `TOUR_STEPS` (`tourSteps.ts`), resolves `/bookings/:id` dynamically to a stalled or open booking, restarts at step 0 if the persona changes, and ends the tour if the user navigates away manually. It binds `Escape`, `ArrowLeft`, and `ArrowRight`, skipping keystrokes inside `input`, `textarea`, `select`, `[contenteditable="true"]`, `[role="combobox"]`, `[role="dialog"]`, and `[role="radiogroup"]`.
-- **Spotlight:** `Spotlight` (`Spotlight.tsx`) queries `step.target` (`[data-tour="..."]`), opens an inactive Radix tab (`[role="tabpanel"][data-state="inactive"]`) if needed, tracks layout changes via `MutationObserver` and `ResizeObserver`, and renders the highlight border and caption popover (falling back to bottom-center if the target is hidden).
+- **Launching:** `TourButton` renders the floating help button (`data-tour-button`) above every overlay. Its dialog starts the story, or carries on from the step a person left part way.
+- **The story:** `story/script.ts` holds `TOUR_STEPS`, one list in six chapters. Each step names its person (`who`), its moment in the story (`beat`), its page (`route`), what it lights (`target`), the button a person would press (`press`) and what the tour does on the page first (`stage`).
+- **The practice copy:** `story/practiceCopy.ts` builds the demo project in the browser with `demoDatasetAt` and moves Lim's booking through the beats. `practiceSnapshotFor` scopes it for each person with `scopeSnapshot`. `story/practiceServer.ts` answers the pages' calls through the `lib/practice.ts` seam in `request()`, and refuses and logs any call it does not know.
+- **The stage:** while the tour runs, `TourProvider` draws `TourStage` in place of the app: `App` on its own `MemoryRouter`, inside `PracticePersona` and `PracticeSnapshot`. The real router, session and snapshot leave the page and come back unchanged when the tour ends. `practiseWhatWorks` keeps sample runs out of storage.
+- **Guard and keyboard:** `useStageGuard` swallows presses and keys aimed at the page, except the lit button, keeps Tab inside the story's layer, takes focus back from any page part that grabs it, and binds `ArrowLeft`, `ArrowRight` and `Escape`. `useStageActions` runs a step's own clicks on the page through `onStage`.
+- **Spotlight:** `Spotlight` softens the page around the target, rings the lit button and places the card beside the target, never over the lit button. A target too tall to stand beside gets the card at the top or bottom of the screen. `StoryCard` holds the opening, chapter and closing cards, and `TourStepBar` the chapter bar.
 
 ## The 3D building view
 

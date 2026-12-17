@@ -12,7 +12,6 @@ import { usePersona } from '@/lib/persona'
 import { notificationStore } from '@/lib/notificationStore'
 import { AppNav } from './AppNav'
 import { AppSidebar, useIsDesktop } from './AppSidebar'
-import { TourProvider } from '@/tour/TourProvider'
 import { TourButton } from '@/tour/TourButton'
 
 type AppLayoutProps = {
@@ -57,15 +56,13 @@ export function AppLayout({ children, minimalNav }: AppLayoutProps) {
     >
       <AppSidebar mobileOpen={mobileSidebarOpen} onMobileClose={() => setMobileSidebarOpen(false)} />
       {!desktop && <AppNav minimal={minimalNav} onMenuClick={() => setMobileSidebarOpen(true)} />}
-      <TourProvider>
-        <main
-          data-content-shell
-          className="relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden bg-v2-shell [scrollbar-gutter:stable] lg:rounded-v2-xl lg:shadow-v2-shell"
-        >
-          {children}
-        </main>
-        <TourButton />
-      </TourProvider>
+      <main
+        data-content-shell
+        className="relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden bg-v2-shell [scrollbar-gutter:stable] lg:rounded-v2-xl lg:shadow-v2-shell"
+      >
+        {children}
+      </main>
+      <TourButton />
     </div>
   )
 }

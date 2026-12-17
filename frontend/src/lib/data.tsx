@@ -77,6 +77,24 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
   return <SnapshotContext.Provider value={value}>{children}</SnapshotContext.Provider>
 }
 
+const nothingToFetch = async () => {}
+
+/** Shows one ready-made snapshot and never fetches: the Guided Tour's practice copy. */
+export function PracticeSnapshot({ snapshot, children }: { snapshot: Snapshot; children: ReactNode }) {
+  const value = useMemo<SnapshotContextValue>(
+    () => ({
+      snapshot,
+      loading: false,
+      error: null,
+      refresh: nothingToFetch,
+      refreshQuietly: nothingToFetch,
+      ensure: () => {}
+    }),
+    [snapshot]
+  )
+  return <SnapshotContext.Provider value={value}>{children}</SnapshotContext.Provider>
+}
+
 /** Snapshot state for a screen; fetches lazily on the first call. */
 export function useSnapshot() {
   const context = useContext(SnapshotContext)

@@ -28,10 +28,13 @@ function load(): State {
 }
 
 let state = load()
+let practising = false
 const listeners = new Set<() => void>()
 
 function set(next: State) {
   state = next
+  for (const listener of listeners) listener()
+  if (practising) return
   try {
     if (next) {
       const { result, before } = next
@@ -40,7 +43,17 @@ function set(next: State) {
   } catch {
     // Storage is optional: the result still holds until the page is reloaded.
   }
-  for (const listener of listeners) listener()
+}
+
+/** The Guided Tour runs samples from a clean start and saves none. The returned function puts this browser's own run back. */
+export function practiseWhatWorks(): () => void {
+  const own = state
+  practising = true
+  set(null)
+  return () => {
+    set(own)
+    practising = false
+  }
 }
 
 function subscribe(listener: () => void) {

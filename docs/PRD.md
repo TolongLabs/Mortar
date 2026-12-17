@@ -428,15 +428,15 @@ The system must provide Ask MortarAI, the panel where staff question MortarAI's 
 - **AC-23.8:** `GEMINI_API_KEY`, image data, and message bodies must never be logged. On Gemini's free tier, prompts and responses may be used by Google to improve products; Ask MortarAI must only be used with simulated data unless configured with a paid tier or Vertex AI under a Data Processing Agreement.
 - **AC-23.9:** The larger panel shows starter and follow-up prompts. Its stream reports tool progress before the answer, supports cancellation, and retains citations and the scripted fallback when live service is unavailable.
 
-### FR-24: Guided Walkthrough
+### FR-24: Guided Tour
 
-Every signed-in page offers a help button that starts a persona-specific tour.
+Every signed-in page offers a help button that starts one Guided Tour: the story of one booking, Lim Wei Keat's B-15-08, from a quiet morning to a signed SPA, through the Sales, Loans, Legal and Manager desks.
 
-- **AC-24.1:** The dialog preselects the active persona; choosing another switches persona and starts at that desk's home.
-- **AC-24.2:** Each step has a spotlight, caption, Back and Next (or Finish), with a step list and End control. The highlighted page remains usable.
-- **AC-24.3:** Arrow keys move between steps and Escape ends the tour, without intercepting typing or controls inside an open dialog.
-- **AC-24.4:** Missing targets retain a caption and navigation controls. Case steps resolve a booking from the current snapshot or stay on Bookings when none exists.
-- **AC-24.5:** Other page navigation ends the tour; switching persona restarts it. Finish returns home, while End leaves the current page. Progress is not persisted.
+- **AC-24.1:** The tour has no role to pick. It starts the same story for every profile and changes desks by itself, showing each step as the person whose screen it is, without signing in as them.
+- **AC-24.2:** The tour runs on a practice copy made in the browser. From start to end it makes no call to Mortar's API and changes no booking, profile, setting or saved What Works result. Ending it, or reloading, throws the copy away and returns the app to the page and profile it was on.
+- **AC-24.3:** Each step has a title and at most 45 words, and SPA is explained before it is used. The card stands beside what the step lights and never covers the button it lights.
+- **AC-24.4:** Where a person decides in real life, pressing the lit button or the card's own button moves the story on. Every other control on the page ignores the person while the tour runs.
+- **AC-24.5:** Next, Back, the arrow keys, Escape, Tab, jumping to a chapter and starting again work with mouse, touch and keyboard, and focus stays in the story. A tour left part way offers to carry on.
 
 ### FR-25: Sales Chart
 

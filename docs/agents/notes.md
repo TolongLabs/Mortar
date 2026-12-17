@@ -29,7 +29,7 @@ Contents:
 
 ## File map
 
-The guided walkthrough lives in `frontend/src/tour/`, mounted by `AppLayout`. Keep `tourSteps.ts` selectors aligned with the pages' `data-tour` anchors and their tests. Its keyboard controls must leave inputs and dialogs usable.
+The Guided Tour lives in `frontend/src/tour/`. Keep the selectors in `story/script.ts` aligned with the pages' `data-tour` anchors: `tourAnchors.test.tsx` draws every step on the real pages. A page the story visits that makes a new server call needs an answer in `story/practiceServer.ts`, or the tour logs an error and its walk fails.
 
 Demo data actions live in `server/db/reset.ts`: startup applies the schema without seeding. Add and Delete Demo Data use `demo_seed` provenance; deletion removes every demo booking with the rows attached to it, the demo playbooks and the demo `meta` keys, and touches nothing a visitor created. Test these paths only with `TEST_DATABASE_URL` pointing at a disposable database. Recording (`scripts/demo/`) requires an explicit disposable `DEMO_WEB`; demo deletion no longer restores a clean recording seed.
 

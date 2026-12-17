@@ -60,7 +60,7 @@ export function BringInList({ items, bookings, applications, cases, today, revie
   const count = (g: Group) => finished.filter((i) => groupOf(i) === g).length
   const pending = items.filter((i) => i.state === 'waiting' || i.state === 'reading')
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div data-tour="upload-result" className="flex min-w-0 flex-col gap-4">
       <p role="status" className="text-[13px] leading-[18px] text-v2-text-secondary">
         {items.length} In: {count('updated')} Updated, {count('saved') > 0 ? `${count('saved')} Saved For Later, ` : ''}
         {count('check')} Need Your Check, {count('linked')} Already Linked, {count('none')} Could Not Match

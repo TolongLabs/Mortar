@@ -277,6 +277,7 @@ export function ProposalBlock({
               )}
               <Button
                 size="sm"
+                data-tour="case-confirm"
                 variant={accent ? 'accent' : 'secondary'}
                 disabled={pending || bankUnseen || (askDate && !appointmentOn)}
                 onClick={() => onReview(proposal.id, 'confirm', askDate ? appointmentOn : undefined)}

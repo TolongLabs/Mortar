@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
+import { practiceServer } from '@/lib/practice'
 import { detectTier } from './interior/tier'
 import type { SceneColors } from './sceneColors'
 import type { SiteModel } from './siteModel'
@@ -50,7 +51,9 @@ export function DetailBudget({ onSlow }: { onSlow: () => void }) {
       if ((sorted[BUDGET_WINDOW / 2 - 1]! + sorted[BUDGET_WINDOW / 2]!) / 2 <= 36) return
       dropped.current = true
       try {
-        sessionStorage.setItem(LOW_DETAIL_KEY, '1')
+        // The Guided Tour saves nothing, so there the lower detail is kept in memory only.
+        if (practiceServer()) reducedInMemory = true
+        else sessionStorage.setItem(LOW_DETAIL_KEY, '1')
       } catch {
         reducedInMemory = true
       }
