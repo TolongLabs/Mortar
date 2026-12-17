@@ -753,11 +753,19 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
       and action = ${task.action} and (owner_role = ${task.ownerRole} or (${roleKey === 'sales_admin'} and owner_role in ('sales', 'sales_admin')))
       and owner_name = ${task.ownerName} and status = 'open' order by created_at, id limit 1 for update`
     if (existing.length) {
-      if (!task.managerFlaggedBy || existing[0].manager_flagged_by) return rowToTask(existing[0]!)
+      let row = existing[0]!
+      // The earlier due date wins: a second request for the same step with an earlier day moves the open task
+      // (and its title) there; a later day leaves the open task as it is. Under the lock, so parallel ones agree.
+      if (task.dueOn < rowToTask(row).dueOn) {
+        const moved = await tx`update tasks set due_on = ${task.dueOn}::date, title = ${task.title}
+          where id = ${row.id} returning *`
+        row = moved[0]!
+      }
+      if (!task.managerFlaggedBy || row.manager_flagged_by) return rowToTask(row)
       // The reused task keeps its own created_at; the flag's time is when the Manager sent it.
       const updated = await tx`update tasks set manager_flagged_by = ${task.managerFlaggedBy},
         manager_flagged_at = ${task.createdAt}, due_on = least(due_on, ${task.dueOn}::date)
-        where id = ${existing[0].id} returning *`
+        where id = ${row.id} returning *`
       return rowToTask(updated[0]!)
     }
     const rows = await tx`insert into tasks ${tx({

@@ -23,7 +23,10 @@ export function match(pathname: string, pattern: string): Record<string, string>
   for (let i = 0; i < want.length; i++) {
     if (want[i].startsWith(':')) {
       try {
-        params[want[i].slice(1)] = decodeURIComponent(have[i])
+        const value = decodeURIComponent(have[i])
+        // A control character (a NUL byte, say) is in no id; it is an unknown id, not a database error.
+        if (/[\u0000-\u001f\u007f]/.test(value)) return null
+        params[want[i].slice(1)] = value
       } catch {
         return null
       }

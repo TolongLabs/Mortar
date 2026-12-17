@@ -88,6 +88,7 @@ import { isoDateTime, withMaskedContact } from '../db/mappers'
 import { DemoUnitConflictError } from '../db/reset'
 import { cacheBodies } from '../db/snapshot-cache'
 import { createAssistant } from './assistant/index'
+import { createAnalyse } from './assistant/analyse'
 import { createActions } from './assistant/actions'
 import { isPendingProposal, NEXT_ACTIONS, OWNER_ROLES, TOOL_DECLARATIONS } from './assistant/tools'
 import { publicRoutes } from './oauth/public'
@@ -97,6 +98,10 @@ import { modelTarget, type AiSettings } from './assistant/model'
 import { createSlackRoute, testSlack, type SlackFetch, type SlackOptions } from './slack'
 import { documentRoutes } from './documents/routes'
 import { flowRoutes } from './flow/routes'
+import { assistRoutes } from './assist/routes'
+import { ruleSayForBuyer } from './assist/assist'
+import { buyerDigits } from './assist/phone'
+import { factsFor, tellContext } from './assist/context'
 import { createDocumentPipeline, canUndo as coreCanUndo } from './documents/pipeline'
 import { readWaitingPapers } from './documents/waiting'
 import {
@@ -765,6 +770,7 @@ export function createApp(options: AppOptions): App {
   const assistant = options.assistant
     ? createAssistant({ db, actions, now, ...options.assistant })
     : createAssistant({ db, apiKey: null, now })
+  const analyse = createAnalyse({ db, apiKey: null, ...options.assistant })
   const oauth = publicRoutes(db.oauth, options.issuer || null, now)
   const mcp = createMcpRoute(db, connections.resolveMcp, options.issuer)
   const slack = createSlackRoute(
@@ -1003,6 +1009,7 @@ export function createApp(options: AppOptions): App {
     ...connections.routes,
     ...intake.routes,
     ['GET', '/api/snapshot/version', async () => json({ version: db.snapshotVersion?.() })],
+    ...assistRoutes({ db, assistant: options.assistant, today, canAccess, summaryFor }),
     ...flowRoutes({
       db,
       today,
@@ -1036,6 +1043,7 @@ export function createApp(options: AppOptions): App {
     ['POST', '/api/assistant/actions/:id/approve', ({ params, profile }) => actions.approve(params.id, profile)],
     ['POST', '/api/assistant/actions/:id/cancel', ({ params, profile }) => actions.cancel(params.id, profile)],
     ['POST', '/api/assistant', (ctx) => assistant(ctx)],
+    ['POST', '/api/assistant/analyse', (ctx) => analyse(ctx)],
     [
       'POST',
       '/api/assistant/stream',
@@ -1417,14 +1425,31 @@ export function createApp(options: AppOptions): App {
         if (!booking || !(await canAccess(booking, profile))) return error(404, `booking ${params.id} not found`)
         const kind = url.searchParams.get('kind')
         const lang = url.searchParams.get('lang')
-        if ((kind !== 'papers' && kind !== 'followup') || (lang !== 'en' && lang !== 'ms')) {
-          return error(400, 'kind must be papers or followup and lang must be en or ms')
+        const wantsSay = kind === 'say'
+        // lang is en or ms for every kind; the say line is worked out on the server, so it may leave lang out.
+        const langOk = lang === 'en' || lang === 'ms' || (wantsSay && lang === null)
+        if ((kind !== 'papers' && kind !== 'followup' && kind !== 'say') || !langOk) {
+          return error(400, 'kind must be papers, followup or say and lang must be en or ms')
         }
+        // A phone that cannot be used ends the request first, before anything reads the case; the raw value is never logged.
+        const digits = buyerDigits(booking.buyer.phone)
+        if (!digits) return error(400, 'the buyer phone number cannot be used for WhatsApp')
         // One read, so the summary and the papers on file describe the same moment. The booking exists, so it has one.
         const data = await db.caseData()
         const summary = summarizeCases(data, today()).find((s) => s.bookingId === booking.id)!
-        const draft =
-          kind === 'papers'
+        // `say` is the case's own next-action line, worked out here from the case; nothing in the text comes from the client.
+        const sayLine = wantsSay
+          ? ruleSayForBuyer({
+              booking,
+              summary,
+              today: today(),
+              facts: factsFor(await tellContext(db, profile, today()), booking.id, today())
+            })
+          : null
+        if (wantsSay && !sayLine) return error(400, 'there is nothing to say to the buyer')
+        const draft = wantsSay
+          ? { to: 'buyer' as const, text: sayLine! }
+          : kind === 'papers'
             ? papersRequestDraft(
                 booking,
                 usualPapers(
@@ -1434,19 +1459,14 @@ export function createApp(options: AppOptions): App {
                 )
                   .filter((p) => p.state === 'needed')
                   .map((p) => p.document),
-                lang
+                lang as 'en' | 'ms'
               )
             : followUpDraft(
                 { booking, summary, applications: data.applications.filter((a) => a.bookingId === booking.id) },
-                lang
+                lang as 'en' | 'ms'
               )
         if (!draft || draft.to !== 'buyer') return error(400, 'there is no message for the buyer')
         // The raw phone stays in this handler; it is never logged or put in an error.
-        let digits = (booking.buyer.phone ?? '').replace(/\D/g, '')
-        if (digits.startsWith('00'))
-          digits = digits.slice(2) // international prefix, 0060... -> 60...
-        else if (digits.startsWith('0')) digits = `60${digits.slice(1)}`
-        if (!/^\d{9,15}$/.test(digits)) return error(400, 'the buyer phone number cannot be used for WhatsApp')
         return new Response(null, {
           status: 302,
           headers: {

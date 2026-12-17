@@ -40,6 +40,8 @@ export interface FlowStore {
   /** A booking's records, oldest first. */
   list(bookingId: string): Promise<StoredFlowRecord[]>
   insert(record: StoredFlowRecord): Promise<void>
+  /** Every booking's offer rows, oldest first: what the Today queue and the Bookings list read dates from. */
+  listOffers(): Promise<StoredFlowRecord[]>
   /**
    * The buyer's yes, in one transaction under the booking's applications lock: refuses with `YesTakenError`
    * when a confirmed `loan_approved` exists, dismisses a waiting Jev or document `loan_approved` for the
@@ -84,6 +86,12 @@ export function createFlowStore(
     async list(bookingId) {
       const rows = await sql`select id, booking_id, kind, data, created_at, created_by from flow_records
         where booking_id = ${bookingId} order by created_at, seq`
+      return rows.map(toRecord)
+    },
+
+    async listOffers() {
+      const rows = await sql`select id, booking_id, kind, data, created_at, created_by from flow_records
+        where kind = 'offer' order by created_at, seq`
       return rows.map(toRecord)
     },
 
