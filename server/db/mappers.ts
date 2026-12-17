@@ -64,7 +64,8 @@ export function rowToBooking(row: Row): Booking {
     ...(row.renovation_package_id == null ? {} : { renovationPackageId: String(row.renovation_package_id) }),
     ...(row.financing == null ? {} : { financing: String(row.financing) as Booking['financing'] }),
     ...(row.bank_applied == null ? {} : { bankApplied: String(row.bank_applied) }),
-    ...(row.pre_approval == null ? {} : { preApproval: String(row.pre_approval) as Booking['preApproval'] })
+    ...(row.pre_approval == null ? {} : { preApproval: String(row.pre_approval) as Booking['preApproval'] }),
+    ...(row.bumiputera == null ? {} : { bumiputera: Boolean(row.bumiputera) })
   }
 }
 
