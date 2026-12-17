@@ -89,7 +89,7 @@ describe('MessagesPanel review', () => {
 
     await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1))
     expect(reviewEvent).toHaveBeenCalledWith('EV-9001-9', { decision: 'confirm', reviewer: 'Nurul Aina' })
-    expect(notify.success).toHaveBeenCalledWith('Proposal confirmed.')
+    expect(notify.success).toHaveBeenCalledWith('Proposal confirmed.', { href: '/bookings/BK-9001' })
   })
 
   it('shows why a review was refused and re-reads the case, so a stale proposal is replaced', async () => {

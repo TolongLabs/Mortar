@@ -302,7 +302,9 @@ describe('ForecastPage', () => {
           `New Stalls: ${summary.newStallIds.join(', ')}`
         ].join('\n')
       )
-      await waitFor(() => expect(notify.success).toHaveBeenCalledWith('Weekly summary copied to the clipboard.'))
+      await waitFor(() =>
+        expect(notify.success).toHaveBeenCalledWith('Weekly summary copied to the clipboard.', { href: '/forecast' })
+      )
     } finally {
       if (original) Object.defineProperty(navigator, 'clipboard', original)
       else Reflect.deleteProperty(navigator, 'clipboard')
@@ -488,7 +490,11 @@ describe('ForecastPage', () => {
       api.sendWeeklySummary.mockResolvedValueOnce({ sent: true })
       renderPage('manager')
       fireEvent.click(await screen.findByRole('button', { name: 'Send Weekly Summary' }))
-      await waitFor(() => expect(notify.success).toHaveBeenCalledWith('Weekly summary sent to the team channel.'))
+      await waitFor(() =>
+        expect(notify.success).toHaveBeenCalledWith('Weekly summary sent to the team channel.', {
+          href: '/forecast'
+        })
+      )
       expect(api.sendWeeklySummary).toHaveBeenCalledOnce()
     })
 
@@ -502,7 +508,9 @@ describe('ForecastPage', () => {
       renderPage('manager')
       fireEvent.click(await screen.findByRole('button', { name: 'Send Weekly Summary' }))
       await waitFor(() => expect(notify.error).toHaveBeenCalledWith('The team channel did not accept the message.'))
-      expect(notify.success).not.toHaveBeenCalledWith('Weekly summary sent to the team channel.')
+      expect(notify.success).not.toHaveBeenCalledWith('Weekly summary sent to the team channel.', {
+        href: '/forecast'
+      })
     })
   })
 })
