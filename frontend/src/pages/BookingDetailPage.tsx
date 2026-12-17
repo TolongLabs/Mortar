@@ -333,6 +333,9 @@ function CaseContent({
               </DropdownMenuContent>
             </DropdownMenu>
           )}
+          <Button asChild variant="secondary" size="sm">
+            <Link to={`/bookings/${id}/flow`}>Open Simple View</Link>
+          </Button>
           {canClose && (
             <Button ref={passTo} type="button" variant="secondary" size="sm" onClick={() => setPassing(true)}>
               <Send aria-hidden="true" className="size-4" /> Pass To
