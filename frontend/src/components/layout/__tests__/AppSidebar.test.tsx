@@ -167,7 +167,8 @@ describe('AppSidebar', () => {
   })
 
   it('shows the My Queue count beside Overview', () => {
-    data.cases = [stalledCase('BK-9001'), stalledCase('BK-0040')]
+    // Two cases with no papers on file yet: the next step is to collect them (#642), which is the sales desk's.
+    data.cases = [stalledCase('BK-9001', { papersOnFile: [] }), stalledCase('BK-0040', { papersOnFile: [] })]
     renderSidebar()
     const overview = pagesNav().getByRole('link', { name: /Overview/ })
     expect(overview.textContent).toContain('2')
