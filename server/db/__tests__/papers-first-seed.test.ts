@@ -79,6 +79,43 @@ describe.skipIf(!TEST_DATABASE_URL)('the seeded demo puts papers before the bank
     expect(summaries.filter((s) => ballInCourt(s).nextMove === 'chase_banker').length).toBeGreaterThan(5)
   })
 
+  test('AC4 can fail: take one usual paper off any seeded case at a bank and it reads get the papers, not the banker', () => {
+    const chasing = summaries.filter((s) => ballInCourt(s).nextMove === 'chase_banker')
+    expect(chasing.length).toBeGreaterThan(5)
+    for (const s of chasing) {
+      const gone = USUAL_PAPERS[3]
+      const ball = ballInCourt({ ...s, papersOnFile: (s.papersOnFile ?? []).filter((p) => p.document !== gone) })
+      expect({ id: s.bookingId, move: ball.nextMove }).toEqual({ id: s.bookingId, move: 'request_document' })
+      expect(ball.holder).toBe('buyer')
+      expect(ball.waitingFor).toContain('IC Copy')
+    }
+  })
+
+  test('an unconfirmed loan_submitted gets no papers, and no booking has two receipts of one paper from the seed', () => {
+    const confirmedSubmission = new Set(
+      events.filter((e) => e.kind === 'loan_submitted' && e.status === 'confirmed').map((e) => e.bookingId)
+    )
+    const seeded = events.filter((e) => e.id.startsWith('EV-P') && e.kind === 'documents_received')
+    expect(seeded.length).toBeGreaterThan(100)
+    for (const e of seeded) expect(confirmedSubmission.has(e.bookingId), `${e.id} on ${e.bookingId}`).toBe(true)
+    const keys = seeded.map((e) => `${e.bookingId}:${e.document}`)
+    expect(new Set(keys).size).toBe(keys.length)
+    // A paper the case already holds from a general receipt or a read document is not given a second time
+    // (a receipt tied to one bank is that bank's own, so the case's papers are still given).
+    const earlier = new Set(
+      events
+        .filter(
+          (e) =>
+            !e.id.startsWith('EV-P') &&
+            e.kind === 'documents_received' &&
+            e.status === 'confirmed' &&
+            (e.applicationId === null || e.source === 'document')
+        )
+        .map((e) => `${e.bookingId}:${e.document}`)
+    )
+    expect(keys.filter((k) => earlier.has(k))).toEqual([])
+  })
+
   test('BK-9007 holds its papers and its banker chase is true', () => {
     const s = summaries.find((x) => x.bookingId === 'BK-9007')!
     expect(s).toBeDefined()

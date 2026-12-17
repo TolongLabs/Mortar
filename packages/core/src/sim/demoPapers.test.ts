@@ -134,4 +134,41 @@ describe('demoPaperEvents for the canonical demo dataset', () => {
       if (!touched.has(summary.bookingId)) expect(after.find((s) => s.bookingId === summary.bookingId)).toEqual(summary)
     }
   })
+
+  it('gives no papers to a booking whose only loan_submitted is not confirmed, and none twice', () => {
+    const booking = data.bookings.find((b) => b.id === 'BK-0001')!
+    const app = { id: 'LA-X-1', bookingId: booking.id, bank: 'Apex Bank', banker: 'Kelvin Teo' }
+    const base = data.events.find((e) => e.bookingId === booking.id && e.kind === 'booked')!
+    const submitted = (status: CaseEvent['status']): CaseEvent => ({
+      ...base,
+      id: `EV-X-${status}`,
+      kind: 'loan_submitted',
+      applicationId: app.id,
+      track: 'loan',
+      occurredAt: '2026-09-02T10:00:00+08:00',
+      recordedAt: '2026-09-02T10:00:00+08:00',
+      status
+    })
+    const only = (events: CaseEvent[]) => ({ bookings: [booking], applications: [app], events: [base, ...events] })
+    expect(demoPaperEvents(only([submitted('provisional')]), REFERENCE_DATE)).toEqual([])
+    expect(demoPaperEvents(only([submitted('superseded')]), REFERENCE_DATE)).toEqual([])
+    const given = demoPaperEvents(only([submitted('confirmed')]), REFERENCE_DATE).filter(
+      (e) => e.kind === 'documents_received'
+    )
+    expect(given.map((e) => e.document).sort()).toEqual([...USUAL_PAPERS].sort())
+    // A paper already received for the whole case is not given again.
+    const had: CaseEvent = {
+      ...base,
+      id: 'EV-X-had',
+      kind: 'documents_received',
+      document: 'payslip',
+      applicationId: null,
+      track: 'loan'
+    }
+    const again = demoPaperEvents(only([submitted('confirmed'), had]), REFERENCE_DATE).filter(
+      (e) => e.kind === 'documents_received'
+    )
+    expect(again.map((e) => e.document)).not.toContain('payslip')
+    expect(again).toHaveLength(USUAL_PAPERS.length - 1)
+  })
 })

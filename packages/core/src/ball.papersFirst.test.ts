@@ -143,10 +143,40 @@ describe('the rules above the papers rule keep their place (AC5)', () => {
       'review_financing'
     )
   })
-  it('a bank asked for its own document: that request stands, naming the bank request', () => {
-    const ball = ballInCourt(summary({ ...missing, outstandingDocuments: ['payslip'] }))
-    expect(ball).toMatchObject({ holder: 'buyer', nextMove: 'request_document' })
-    expect(ball.waitingFor).toContain('Payslip')
+  it('a bank asked for its own document: that request wins over the usual papers still missing', () => {
+    const ball = ballInCourt(
+      summary({
+        applications: [{ id: 'A', bank: 'Apex Bank', status: 'documents_pending', outstandingDocuments: ['payslip'] }],
+        outstandingDocuments: ['payslip'],
+        papersOnFile: onFile(['ic_copy'])
+      })
+    )
+    expect(ball).toMatchObject({ holder: 'buyer', nextMove: 'request_document', waitingFor: 'Payslip From The Buyer' })
+    expect(ball.waitingFor).not.toContain('EPF')
+    // Take the request away and the usual papers speak instead: this is what the request changes.
+    const without = ballInCourt(
+      summary({
+        applications: [{ id: 'A', bank: 'Apex Bank', status: 'submitted' }],
+        outstandingDocuments: [],
+        papersOnFile: onFile(['ic_copy'])
+      })
+    )
+    expect(without.waitingFor).toContain('EPF Statement')
+    expect(without.waitingFor).not.toBe(ball.waitingFor)
+  })
+  it('a bank that is waiting on documents holds the case before the usual papers do', () => {
+    const ball = ballInCourt(
+      summary({
+        applications: [{ id: 'A', bank: 'Apex Bank', status: 'documents_pending' }],
+        outstandingDocuments: [],
+        papersOnFile: onFile(['ic_copy'])
+      })
+    )
+    expect(ball).toMatchObject({
+      holder: 'buyer',
+      nextMove: 'request_document',
+      waitingFor: 'Documents For Apex Bank From The Buyer'
+    })
   })
   it('papers on file that a bank still has to be sent go to the bank, as before', () => {
     const ball = ballInCourt(
