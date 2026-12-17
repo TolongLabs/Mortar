@@ -1,3 +1,4 @@
+import { isClosed } from '../caseRules'
 import type { Booking, CaseEvent, IsoDate, LoanApplication } from '../types'
 import { USUAL_PAPERS } from '../usualPapers'
 import { DEFAULT_ASSUMPTIONS } from './assumptions'
@@ -11,10 +12,11 @@ const CACHED_STALLED = 25
 const seedOf = (id: string) => [...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 1_000_003, 7)
 
 /**
- * Papers the buyer handed over, for the demo: every generated booking that has gone to a bank gets all of the
- * six papers on file, dated on its submission day, and on some a bank asking again for a paper
- * already on file. It draws nothing from the simulation's random stream and adds no event after
- * `referenceDate`. A booking a saved Jev answer covers is left alone, so those answers keep their hash.
+ * Papers the buyer handed over, for the demo: every booking that has gone to a bank (the stories and
+ * the bookings a saved Jev answer covers included) gets all six papers on file, dated on its submission day,
+ * and on some generated ones a bank asks again for a paper already on file. It draws nothing from the
+ * simulation's random stream and adds no event after `referenceDate`. Papers change a booking's case
+ * summary, so the saved Jev answers for the bookings listed by `demoPaperEvents` no longer match.
  */
 export function demoPaperEvents(
   data: { bookings: Booking[]; applications: LoanApplication[]; events: CaseEvent[] },
@@ -30,7 +32,8 @@ export function demoPaperEvents(
   const out: CaseEvent[] = []
   for (const summary of summaries) {
     const id = summary.bookingId
-    if (id >= 'BK-9000' || cached.has(id)) continue
+    // A cancelled or lapsed booking is left as it is; every other booking that reached a bank gets its papers.
+    if (isClosed(summary)) continue
     const events = data.events.filter((e) => e.bookingId === id)
     const submitted = events
       .filter((e) => e.kind === 'loan_submitted')
@@ -63,7 +66,9 @@ export function demoPaperEvents(
     )
     const sentToIt = events.find((e) => e.kind === 'loan_submitted' && e.applicationId === deciding?.id)
     const askDay = sentToIt ? addDays(dateOf(sentToIt.occurredAt), 1) : ''
-    if (pattern % 2 === 0 && pattern > 0 && given[0] && deciding && askDay && askDay <= referenceDate) {
+    // Only generated bookings no saved Jev answer covers get this extra story; the stories keep their own.
+    const mayAsk = id < 'BK-9000' && !cached.has(id)
+    if (mayAsk && pattern % 2 === 0 && pattern > 0 && given[0] && deciding && askDay && askDay <= referenceDate) {
       out.push({
         ...base,
         id: `EV-P${id.slice(3)}-ask`,
