@@ -5,6 +5,11 @@ import type { ApplicationStatus, CaseEvent, CaseSummary, Extraction, LoanApplica
 import { CaseTimeline } from '@/components/case-v2/CaseTimeline'
 import { EXTRACTION_9001 } from '@/components/bookings/__tests__/snapshotFixture'
 
+vi.mock('@/lib/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api')>()),
+  fetchBookingDocuments: vi.fn(async () => ({ documents: [] }))
+}))
+
 const APPLICATIONS: LoanApplication[] = [
   { id: 'APP-1', bookingId: 'BK-9002', bank: 'Malayan Trust Bank', banker: 'Faridah Osman' },
   { id: 'APP-2', bookingId: 'BK-9002', bank: 'Crestline Bank', banker: 'Bernard Lim' }
@@ -43,6 +48,7 @@ function show({
   const onRecord = vi.fn()
   render(
     <CaseTimeline
+      bookingId="BK-9002"
       messages={[message]}
       events={events}
       extractions={new Map([['MSG-1', extraction]])}

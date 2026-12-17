@@ -368,6 +368,7 @@ function CaseContent({
         <StageTracker model={model} onLoanHistory={() => openHistory('loan')} />
         <div className={ROW}>
           <CaseTimeline
+            bookingId={booking.id}
             messages={messages}
             events={events}
             extractions={extractions}
