@@ -202,30 +202,29 @@ function QueueRow({ row, rank }: { row: TodayRow; rank: number }) {
         data-testid={`today-row-${booking.id}`}
         className={cn(
           CARD,
-          'grid min-h-16 grid-cols-[28px_minmax(0,1fr)_auto_16px] items-center gap-x-3 gap-y-1 px-3 py-3 outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-v2-focus sm:grid-cols-[28px_92px_minmax(0,1fr)_auto_16px] sm:px-4'
+          'flex min-h-16 items-center gap-3 px-3 py-3 outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-v2-focus sm:grid sm:grid-cols-[28px_92px_minmax(0,1fr)_auto_16px] sm:px-4'
         )}
       >
         <span
           aria-hidden="true"
-          className="row-span-2 flex size-7 items-center justify-center self-start rounded-full bg-v2-surface-muted text-[13px] font-semibold text-v2-text-secondary sm:row-span-1 sm:self-center"
+          className="flex size-7 shrink-0 items-center justify-center self-start rounded-full bg-v2-surface-muted text-[13px] font-semibold text-v2-text-secondary sm:self-center"
         >
           {rank}
         </span>
-        <span className="min-w-0 font-mono text-[13px] text-v2-text-secondary sm:text-[14px]">
-          <span className="sr-only">Rank {rank}, unit </span>
-          {booking.unit}
-        </span>
-        <span className="col-span-2 col-start-2 row-start-2 min-w-0 sm:col-span-1 sm:col-start-3 sm:row-start-1">
-          <b className="block truncate font-semibold [overflow-wrap:anywhere]">{booking.buyer.name}</b>
-          <span className="block text-[14px] text-v2-text-secondary">
-            {documentStepLabel(step.label, step.document)}
+        <span className="min-w-0 flex-1 sm:contents">
+          <span className="block font-mono text-[13px] text-v2-text-secondary sm:text-[14px]">
+            <span className="sr-only">Rank {rank}, unit </span>
+            {booking.unit}
+          </span>
+          <span className="block min-w-0">
+            <b className="block font-semibold [overflow-wrap:anywhere]">{booking.buyer.name}</b>
+            <span className="block text-[14px] text-v2-text-secondary">
+              {documentStepLabel(step.label, step.document)}
+            </span>
           </span>
         </span>
-        <AgePill days={summary.daysSinceEvidence} className="col-start-3 row-start-1 justify-self-end sm:col-start-4" />
-        <ChevronRight
-          aria-hidden="true"
-          className="col-start-4 row-span-2 size-4 text-v2-text-muted sm:col-start-5 sm:row-span-1"
-        />
+        <AgePill days={summary.daysSinceEvidence} className="self-start sm:self-center" />
+        <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-v2-text-muted" />
       </Link>
     </li>
   )
