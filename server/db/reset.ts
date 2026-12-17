@@ -12,6 +12,7 @@ import {
   STORIES,
   seededLoanReadiness,
   demoDatasetAt,
+  demoPaperEvents,
   demoShiftDays,
   shiftStoryDates,
   proposalFromExtraction,
@@ -115,7 +116,11 @@ export async function addDemoData(sql: SQL, seedDay?: IsoDate, at: Date = new Da
   const bookings = [...dataset.bookings, ...storyBookings(stories)]
   const applications = [...dataset.applications, ...stories.flatMap((s) => s.applications)]
   const messages = stories.flatMap((s) => s.messages)
-  const events = [...dataset.events, ...stories.flatMap((s) => s.events)]
+  const generatedEvents = [...dataset.events, ...stories.flatMap((s) => s.events)]
+  const events = [
+    ...generatedEvents,
+    ...demoPaperEvents({ bookings, applications, events: generatedEvents }, referenceDate)
+  ]
 
   const cacheEntries = await readJevCacheEntries()
   const extractionByMessage = new Map(

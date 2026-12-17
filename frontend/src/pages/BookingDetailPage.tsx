@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Copy, MoreHorizontal, Plus, Send, XCircle } from 'lucide-react'
 import {
   PERSONA_STAFF,
+  usualPapers,
   followUpDraft,
   offersComparison,
   type BuyerSignals,
@@ -33,6 +34,7 @@ import { LoanReadinessCard } from '@/components/case-v2/LoanReadinessCard'
 import { CasePager, caseNeighbors } from '@/components/case-v2/CasePager'
 import { CaseTimeline } from '@/components/case-v2/CaseTimeline'
 import { NextStepCard, type CaseHolder } from '@/components/case-v2/NextStepCard'
+import { UsualPapersCard } from '@/components/case-v2/UsualPapersCard'
 import { StageTracker } from '@/components/case-v2/StageTracker'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
@@ -139,6 +141,9 @@ function CaseContent({
   const [closing, setClosing] = useState(false)
   const [passing, setPassing] = useState(false)
   const [copying, setCopying] = useState(false)
+  const [asking, setAsking] = useState(false)
+  const passTo = useRef<HTMLButtonElement>(null)
+  const askOpener = useRef<HTMLElement | null>(null)
   const [comparing, setComparing] = useState(false)
   const [panel, setPanel] = useState<CaseAction | null>(null)
   /** The message Record An Update was opened from, if any. */
@@ -163,6 +168,7 @@ function CaseContent({
   const suggestion = snapshot.nextActions.find((entry) => entry.bookingId === id)
   const hasReading = readingsToReview(messages, extractions, events) > 0
   const model = bookingJourney({ booking, summary, events, applications, referenceDate })
+  const papers = usualPapers(booking, summary, events)
   const canRecord = summary.stage !== 'cancelled' && summary.stage !== 'lapsed'
   // A disbursed sale is finished: its unit is sold, so there is no case left to close.
   const canClose = canRecord && summary.stage !== 'disbursed'
@@ -211,6 +217,10 @@ function CaseContent({
   const openPanel = (action: CaseAction) => {
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setPanel(action)
+  }
+  const askPapers = () => {
+    askOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setAsking(true)
   }
   const closePanel = () => setPanel(null)
   const menuOpener = () => more.current ?? addUpdate.current
@@ -316,17 +326,17 @@ function CaseContent({
                   </DropdownMenuItem>
                 )}
                 {canClose && (
-                  <DropdownMenuItem onSelect={() => setPassing(true)}>
-                    <Send aria-hidden="true" /> Pass To
-                  </DropdownMenuItem>
-                )}
-                {canClose && (
                   <DropdownMenuItem data-variant="destructive" onSelect={() => setClosing(true)}>
                     <XCircle aria-hidden="true" /> Close Case
                   </DropdownMenuItem>
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
+          )}
+          {canClose && (
+            <Button ref={passTo} type="button" variant="secondary" size="sm" onClick={() => setPassing(true)}>
+              <Send aria-hidden="true" className="size-4" /> Pass To
+            </Button>
           )}
           <AddMenu bookingId={id} persona={persona} onRecord={record} align="end">
             <Button ref={addUpdate} type="button" data-tour="case-message" variant="secondary" size="sm">
@@ -341,6 +351,7 @@ function CaseContent({
           <NextStepCard
             ref={nextStep}
             readings={readingsToReview(messages, extractions, events)}
+            signals={signals}
             booking={booking}
             summary={summary}
             task={task}
@@ -376,6 +387,10 @@ function CaseContent({
           />
           {/* The facts column: Loan Readiness above Case Facts, both beside the taller timeline. */}
           <div className="grid min-w-0 content-start gap-4 self-start">
+            <UsualPapersCard
+              papers={papers}
+              onAsk={persona === 'sales-admin' || persona === 'loan-admin' ? askPapers : undefined}
+            />
             <LoanReadinessCard booking={booking} />
             <CaseFacts
               booking={booking}
@@ -409,7 +424,7 @@ function CaseContent({
         <PassToDialog
           open={passing}
           onOpenChange={setPassing}
-          returnFocusTo={menuOpener}
+          returnFocusTo={() => passTo.current}
           booking={booking}
           referenceDate={referenceDate}
           reportedBy={reviewer}
@@ -429,6 +444,15 @@ function CaseContent({
           applications={applications}
         />
       )}
+      <CopyMessageDialog
+        open={asking}
+        onOpenChange={setAsking}
+        returnFocusTo={() => askOpener.current}
+        papers={papers.filter((paper) => paper.state === 'needed').map((paper) => paper.document)}
+        booking={booking}
+        summary={summary}
+        applications={applications}
+      />
       <CasePager id={id} {...neighbors} />
       <Dialog
         open={params.get('view') === 'history'}

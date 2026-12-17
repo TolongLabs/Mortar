@@ -106,15 +106,16 @@ The two request routes return `404` when sign-in is off or the request is expire
 
 ### Documents
 
-| Method | Path                          | Who may call                                | Request                                                       | Response                                |
-| ------ | ----------------------------- | ------------------------------------------- | ------------------------------------------------------------- | --------------------------------------- |
-| `POST` | `/api/documents`              | Signed-in user                              | `multipart/form-data` (`file`)                                | `201 { document, result }`              |
-| `POST` | `/api/documents/text`         | Signed-in user                              | `{ text }`                                                    | `201 { document, result }`              |
-| `GET`  | `/api/documents/:id/file`     | Booking access (linked) or uploader/Manager | None                                                          | Raw file bytes with sandbox CSP headers |
-| `GET`  | `/api/bookings/:id/documents` | Booking access                              | None                                                          | `{ documents }` metadata list           |
-| `POST` | `/api/documents/:id/undo`     | Booking access (subject to `canUndo`)       | None                                                          | `{ event }`                             |
-| `POST` | `/api/documents/:id/dismiss`  | Uploader or Manager (unlinked only)         | None                                                          | `{ document }` stub                     |
-| `POST` | `/api/documents/:id/link`     | Uploader/Manager + target booking access    | `{ bookingId, kind, document?, applicationId?, occurredOn? }` | `201 { document, event }`               |
+| Method | Path                          | Who may call                                | Request                                                       | Response                                                                                                     |
+| ------ | ----------------------------- | ------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `POST` | `/api/documents`              | Signed-in user                              | `multipart/form-data` (`file`)                                | `201 { document, result }`                                                                                   |
+| `POST` | `/api/documents/text`         | Signed-in user                              | `{ text }`                                                    | `201 { document, result }`                                                                                   |
+| `GET`  | `/api/documents/:id/file`     | Booking access (linked) or uploader/Manager | None                                                          | Raw file bytes with sandbox CSP headers                                                                      |
+| `GET`  | `/api/bookings/:id/whatsapp`  | Booking access                              | Query `kind=papers\|followup`, `lang=en\|ms`                  | `302` to `https://wa.me/<digits>?text=...`; `400`, `401`, `404` JSON, or a short HTML page for a browser tab |
+| `GET`  | `/api/bookings/:id/documents` | Booking access                              | None                                                          | `{ documents }` metadata list                                                                                |
+| `POST` | `/api/documents/:id/undo`     | Booking access (subject to `canUndo`)       | None                                                          | `{ event }`                                                                                                  |
+| `POST` | `/api/documents/:id/dismiss`  | Uploader or Manager (unlinked only)         | None                                                          | `{ document }` stub                                                                                          |
+| `POST` | `/api/documents/:id/link`     | Uploader/Manager + target booking access    | `{ bookingId, kind, document?, applicationId?, occurredOn? }` | `201 { document, event }`                                                                                    |
 
 ### Admin, renovation packages, and CAD layouts
 
@@ -196,3 +197,7 @@ All JSON errors return `{ "error": "<message>" }` (`error()` in `server/src/util
 | `429`  | Assistant per-minute or per-day rate limit exceeded                                                                 |
 | `500`  | Unhandled server or Postgres error (logged server-side, never returned raw)                                         |
 | `503`  | Missing `GEMINI_API_KEY` (`fallback: true`), Gemini timeout/error, or unconfigured optional store                   |
+
+### The WhatsApp redirect
+
+`GET /api/bookings/:id/whatsapp?kind=papers|followup&lang=en|ms` sits behind the session and `canAccess`, like the document file route. The server builds the message from the booking (`papersRequestDraft` over the papers `usualPapers` marks `needed`, or `followUpDraft`) and answers `302` to `https://wa.me/<digits>?text=<encoded>` with `cache-control: private, no-store` and `referrer-policy: no-referrer`. `withSecurityHeaders` keeps a `referrer-policy` a route has set. Only the buyer is reachable: it answers `400` when the draft is for a banker or solicitor, when there is no draft, when `kind` or `lang` is not listed, or when the buyer phone, with every non-digit removed and a leading `0` read as `60`, is not 9 to 15 digits. No request value besides `kind` and `lang` reaches the URL, nothing logs the `Location` header, phone or text, and the snapshot still masks the phone. When the request asks for `text/html` (a click in a browser tab), a `400`, `401`, `404` or `409` is a one-line page in plain words with no phone or message in it; other clients keep the JSON error.
