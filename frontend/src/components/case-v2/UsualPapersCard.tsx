@@ -1,7 +1,8 @@
 import type { UsualPaper } from '@mortar/core'
 import { DOCUMENT_LABELS } from '@/components/bookings/labels'
 import { PapersStatusBar } from '@/components/case-v2/PapersStatusBar'
-import { CARD, SMALL_GHOST } from '@/components/v2/Card'
+import { Button } from '@/components/ui/button'
+import { CARD } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
 
 /** The six usual papers, needed first, as one folded status bar. A paper waiting to go to a bank is on file. */
@@ -19,9 +20,9 @@ export function UsualPapersCard({ papers, onAsk }: { papers: UsualPaper[]; onAsk
       footer={
         onAsk &&
         papers.some((paper) => paper.state === 'needed') && (
-          <button type="button" className={cn(SMALL_GHOST, '-ml-3 min-h-10')} onClick={onAsk}>
+          <Button type="button" variant="secondary" size="sm" className="min-h-10" onClick={onAsk}>
             Ask For All Missing
-          </button>
+          </Button>
         )
       }
     />

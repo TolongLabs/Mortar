@@ -28,7 +28,10 @@ export function PapersStatusBar({
   return (
     <section
       aria-label="Papers"
-      className={cn('rounded-v2-md border border-v2-hairline bg-v2-surface p-4 font-v2-sans text-v2-text', className)}
+      className={cn(
+        '@container rounded-v2-md border border-v2-hairline bg-v2-surface p-4 font-v2-sans text-v2-text',
+        className
+      )}
     >
       <button
         type="button"
@@ -55,14 +58,14 @@ export function PapersStatusBar({
             className="grid gap-1"
             style={{ gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))` }}
           >
-            {papers.map((paper) => (
+            {papers.map((paper, index) => (
               <i
                 key={paper.document}
-                className={cn('h-2 rounded-full', paper.onFile ? 'bg-v2-positive-fg' : 'bg-v2-hairline')}
+                className={cn('h-2 rounded-full', index < have ? 'bg-v2-positive-fg' : 'bg-v2-hairline')}
               />
             ))}
           </div>
-          <ul aria-label="Papers on file" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <ul aria-label="Papers on file" className="grid grid-cols-1 gap-2 @min-[30rem]:grid-cols-2">
             {papers.map((paper) => (
               <li
                 key={paper.document}
