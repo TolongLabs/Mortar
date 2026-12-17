@@ -41,6 +41,9 @@ function saveNotifications(notifications: Notification[]) {
   }
 }
 
+/** App paths only: a single leading "/" (not "//" or "/\\"), so a link can never leave the app. */
+export const isAppPath = (href: unknown): href is string => typeof href === 'string' && /^\/(?![/\\])/.test(href)
+
 /** Subscriber callback type: receives the full notifications list. */
 type Listener = (notifications: Notification[]) => void
 
@@ -99,8 +102,7 @@ export const notificationStore = {
    */
   push: (title: string, description: string, href?: string) => {
     const at = new Date()
-    // App paths only: a single leading "/" (not "//" or "/\\"), so a stored link can never leave the app.
-    const safeHref = href && /^\/(?![/\\])/.test(href) ? href : undefined
+    const safeHref = isAppPath(href) ? href : undefined
     notifications = [
       {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,

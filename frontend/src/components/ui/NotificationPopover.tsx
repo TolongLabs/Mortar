@@ -20,7 +20,7 @@ import { formatDate } from '@/components/case/format'
 import { FocusScrim } from '@/components/layout/FocusScrim'
 import { SMALL_GHOST } from '@/components/v2/Card'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { notificationStore, useNotifications } from '@/lib/notificationStore'
+import { isAppPath, notificationStore, useNotifications } from '@/lib/notificationStore'
 import { cn } from '@/lib/utils'
 
 /** A single stored notification rendered in the panel. */
@@ -115,7 +115,7 @@ export function NotificationPopover() {
                   type="button"
                   onClick={() => {
                     notificationStore.markAsRead(notification.id)
-                    if (!notification.href) return
+                    if (!isAppPath(notification.href)) return
                     setOpen(false)
                     navigate(notification.href)
                   }}
