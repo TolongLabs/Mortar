@@ -298,21 +298,23 @@ describe('ChasePage', () => {
 
   it('offers no Mortar AI suggestion from an answer given for an earlier state of the case', () => {
     SNAP = { ...SNAP, nextActions: SNAP.nextActions.map((a) => ({ ...a, meta: { ...a.meta, stale: true } })) }
-    renderPage('/chase')
-    expect(screen.getByText('Nothing needs a decision today.')).toBeTruthy()
+    renderPage('/chase?view=all')
+    expect(screen.queryByText(/Mortar AI Suggests/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull()
   })
 
-  it('only saves a suggested task after explicit confirmation and makes a failed save retryable', async () => {
+  it('only saves a suggested task after an explicit click on All Actions and makes a failed save retryable', async () => {
     mocks.postTask.mockRejectedValueOnce(new ApiError('Please try again.', 409)).mockResolvedValueOnce({})
-    mocks.refresh.mockResolvedValueOnce(undefined)
-    renderPage('/chase')
-    expect(screen.getByText('Mortar AI Suggests')).toBeTruthy()
+    mocks.refresh.mockResolvedValue(undefined)
+    renderPage('/chase?view=all')
+    const card = screen.getByTestId('chase-card-BK-9001')
+    fireEvent.click(within(card).getByRole('button', { name: /^(Show|Expand|Open|Details)/i }))
+    expect(within(card).getByText(/Mortar AI Suggests/)).toBeTruthy()
     expect(mocks.postTask).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
-    const toast = await screen.findByRole('alert')
-    expect(within(toast).getByText('Could Not Save The Task.')).toBeTruthy()
-    fireEvent.click(within(toast).getByRole('button', { name: 'Try Again' }))
+    fireEvent.click(within(card).getByRole('button', { name: /^Use This Action For/ }))
+    await waitFor(() => expect(notify.error).toHaveBeenCalledWith('Please try again.'))
+    expect(mocks.postTask).toHaveBeenCalledTimes(1)
+    fireEvent.click(within(card).getByRole('button', { name: /^Use This Action For/ }))
     await waitFor(() => expect(mocks.postTask).toHaveBeenCalledTimes(2))
     expect(mocks.postTask).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -321,6 +323,32 @@ describe('ChasePage', () => {
         origin: 'jev'
       })
     )
+  })
+
+  it('shows no Mortar AI Suggests block on Today, the stalling count equals the queue, and a covered step leaves it', () => {
+    window.localStorage.setItem(PERSONA_STORAGE_KEY, 'sales-nurul-aina')
+    renderPage('/chase')
+    expect(screen.queryByText(/Mortar AI Suggests/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull()
+    expect(screen.getByText(/cases are stalling/)).toBeTruthy()
+    expect(document.body.textContent).toMatch(/2\s*cases are stalling/)
+    cleanup()
+    SNAP = snapshot({
+      bookings: SNAP.bookings,
+      nextActions: [],
+      tasks: [task('BK-9001', { action: 'chase_banker', ownerName: 'Tan Mei Ling', ownerRole: 'loan_admin' })]
+    })
+    CASES = [
+      stalledCase('BK-9001', { applications: [{ id: 'APP-1', bank: 'Crestline', status: 'submitted' }] }),
+      stalledCase('BK-0040', {
+        applications: [{ id: 'APP-2', bank: 'Crestline', status: 'submitted' }],
+        daysSinceEvidence: 1,
+        stallReasons: ['Application Undecided For 10 Working Days']
+      })
+    ]
+    renderPage('/chase')
+    expect(document.body.textContent).toMatch(/1\s*case is stalling/)
+    expect(screen.getByRole('region', { name: 'Do This Now' }).textContent).toContain('A-15-05')
   })
 
   it('counts the cards it is showing under the headline figure', () => {
