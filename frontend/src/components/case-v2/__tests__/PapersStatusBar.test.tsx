@@ -27,13 +27,23 @@ describe('PapersStatusBar', () => {
     expect(screen.queryByText('Missing')).toBeNull()
   })
 
-  it('reads N of M with a word for the tone: some missing is not read as all in', () => {
+  /** The chip is the pill that holds the N of M text; its tone is the colour class it carries. */
+  const chip = () =>
+    [...toggle().querySelectorAll('*')].find(
+      (el) => /^\d+ of \d+/.test(el.textContent ?? '') && /v2-(warning|positive)/.test(el.className)
+    )!
+
+  it('reads N of M with a word and the right tone: warning while any paper is missing, positive when all are in', () => {
     const { unmount } = render(<PapersStatusBar papers={papers(['payslip'])} />)
     expect(toggle().textContent).toMatch(/5 of 6.*some missing/i)
+    expect(chip().className).toContain('text-v2-warning-fg')
+    expect(chip().className).not.toContain('text-v2-positive-fg')
     unmount()
     render(<PapersStatusBar papers={papers()} />)
     expect(toggle().textContent).toContain('6 of 6')
     expect(toggle().textContent).not.toMatch(/missing/i)
+    expect(chip().className).toContain('text-v2-positive-fg')
+    expect(chip().className).not.toContain('text-v2-warning-fg')
   })
 
   it('a cash buyer shows 1 of 1', () => {
