@@ -1,375 +1,436 @@
+/**
+ * The Guided Tour as a person meets it: one story for every role, run on a
+ * practice copy in place of the app, and gone without a trace when it ends.
+ * The app itself is a small stand-in here, so these tests cover the tour's own
+ * plumbing; `tourAnchors.test.tsx` draws every step on the real pages.
+ */
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { PersonaProvider, usePersona, type Persona } from '@/lib/persona'
-import { buildSnapshot } from '@/components/bookings/__tests__/snapshotFixture'
-import { TourProvider, useTour } from './TourProvider'
-import { TOUR_STEPS } from './tourSteps'
+import { MemoryRouter, useLocation } from 'react-router-dom'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { profileFor } from '@mortar/core'
+import { ThemeProvider } from '@/hooks/useTheme'
+import { ApiError } from '@/lib/api'
+import { PersonaProvider, usePersona } from '@/lib/persona'
+import { practiceServer } from '@/lib/practice'
 import { TourButton } from './TourButton'
-import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+import { TourProvider, useTour } from './TourProvider'
+import { practiceProject, practiceSnapshot, practiceSnapshotFor, STORY_BOOKING } from './story/practiceCopy'
+import { createPracticeServer } from './story/practiceServer'
+import { TOUR_STEPS, chapterStart } from './story/script'
 
-const mocks = vi.hoisted(() => ({ snapshot: null as ReturnType<typeof buildSnapshot> | null }))
+const pageClick = vi.hoisted(() => vi.fn())
 
-vi.mock('@/lib/data', () => ({ useSnapshot: () => ({ snapshot: mocks.snapshot }) }))
+vi.mock('@/App', async () => {
+  const { useLocation } = await import('react-router-dom')
+  const { usePersona } = await import('@/lib/persona')
+  const { useSnapshot } = await import('@/lib/data')
+  return {
+    App: function StagePage() {
+      const { pathname } = useLocation()
+      const { profile } = usePersona()
+      const { snapshot } = useSnapshot()
+      return (
+        <main>
+          <output data-testid="stage-route">{pathname}</output>
+          <output data-testid="stage-profile">{profile.name}</output>
+          <output data-testid="stage-sees-lim">
+            {String(snapshot?.bookings.some((booking) => booking.id === 'BK-9004'))}
+          </output>
+          <section data-tour="overview-suggested">
+            <a data-tour="overview-review-reading" href="#reading">
+              Review Reading
+            </a>
+          </section>
+          <button type="button" onClick={pageClick}>
+            Page Button
+          </button>
+          <input aria-label="Page Field" />
+        </main>
+      )
+    }
+  }
+})
 
-vi.mock('@/components/ui/toastConfig', () => ({
-  notify: { info: vi.fn(), success: vi.fn(), error: vi.fn(), warning: vi.fn() }
-}))
+const QUIET = TOUR_STEPS.findIndex((step) => step.title === 'The Quiet One Comes First')
+const LAST = TOUR_STEPS.length - 1
 
-import { notify } from '@/components/ui/toastConfig'
-
-function Harness({ missingTargets = false }: { missingTargets?: boolean }) {
+function RealPage() {
+  const { pathname, search } = useLocation()
+  const { profile } = usePersona()
   const { start } = useTour()
-  const { persona, profile, setPersona } = usePersona()
-  const location = useLocation()
-  const navigate = useNavigate()
   return (
     <>
-      <output data-testid="location">{location.pathname + location.search}</output>
-      <output data-testid="persona">{persona}</output>
-      <output data-testid="profile">{profile.id}</output>
-      <button type="button" onClick={() => start()}>
-        Start tour
+      <p>The Real App</p>
+      <output data-testid="real-route">{pathname + search}</output>
+      <output data-testid="real-profile">{profile.id}</output>
+      <button type="button" onClick={() => start(QUIET)}>
+        Start At The Quiet One
       </button>
-      <button type="button" onClick={() => start('manager')}>
-        Start manager tour
+      <button type="button" onClick={() => start(LAST)}>
+        Start At The End
       </button>
-      <button type="button" onClick={() => setPersona('legal-admin')}>
-        Switch to Legal
-      </button>
-      <button type="button" onClick={() => navigate('/forecast')}>
-        Leave tour route
-      </button>
-      <button type="button" onClick={() => navigate(`${location.pathname}?tab=type`)}>
-        Write page state
-      </button>
-      <Routes>
-        <Route
-          path="*"
-          element={
-            <main>
-              {!missingTargets ? (
-                <>
-                  <div data-tour="today-card">Queue row</div>
-                  <div data-tour="today-actions">Row actions</div>
-                  <div data-tour="today-quick-view">Quick View</div>
-                  <div data-tour="overview-suggested">Suggested</div>
-                  <div data-tour="all-actions-filters">All Actions filters</div>
-                  <div data-tour="all-actions-list">All Actions list</div>
-                  <div data-tour="case-status">Next Step</div>
-                  <div data-tour="case-message">Add Update</div>
-                  <div data-tour="legal-no-appointment">No Appointment Yet</div>
-                  <div data-tour="ask-mortar">Ask Mortar AI</div>
-                </>
-              ) : null}
-            </main>
-          }
-        />
-      </Routes>
-      <div role="dialog" aria-label="Example dialog">
-        <input aria-label="Dialog input" />
-        <button type="button">Dialog button</button>
-      </div>
+      <TourButton />
     </>
   )
 }
 
-function ProfileWorkspace({ missingTargets }: { missingTargets: boolean }) {
-  const { profile } = usePersona()
-  return (
-    <TourProvider key={profile.id}>
-      <Harness missingTargets={missingTargets} />
-    </TourProvider>
-  )
-}
-
-function renderTour(path = '/chase', persona: Persona = 'sales-admin', missingTargets = false) {
-  window.localStorage.setItem('mortar.persona', persona)
+function renderApp() {
   return render(
-    <MemoryRouter initialEntries={[path]}>
+    <ThemeProvider>
       <PersonaProvider>
         <TourProvider>
-          <Harness missingTargets={missingTargets} />
+          <MemoryRouter initialEntries={['/bookings?stage=loan_applied']}>
+            <RealPage />
+          </MemoryRouter>
         </TourProvider>
       </PersonaProvider>
-    </MemoryRouter>
+    </ThemeProvider>
   )
 }
 
-function progress() {
-  return screen.getByRole('navigation', { name: 'Walkthrough Progress', hidden: true })
+const card = () => document.querySelector<HTMLElement>('[data-tour-card]')
+const title = () => card()?.querySelector('h2')?.textContent
+const layer = () => document.querySelector<HTMLElement>('[data-tour-layer]')
+const next = () => fireEvent.click(card()!.querySelector<HTMLElement>('[data-tour-next]')!)
+
+async function startTour() {
+  fireEvent.click(screen.getByRole('button', { name: 'Take A Guided Tour' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Start Tour' }))
+  await waitFor(() => expect(title()).toBe(TOUR_STEPS[0].title))
 }
 
-function next() {
-  fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Next' }))
+async function startAt(name: string, index: number) {
+  fireEvent.click(screen.getByRole('button', { name }))
+  await waitFor(() => expect(title()).toBe(TOUR_STEPS[index].title))
 }
 
-/** Index of the first step on a case page for this persona. */
-function caseIndex(persona: Persona) {
-  return TOUR_STEPS[persona].findIndex((step) => step.route.includes(':id'))
+async function endWithEscape() {
+  fireEvent.keyDown(document.body, { key: 'Escape' })
+  await screen.findByText('The Real App')
 }
+
+/** Every request a page makes; static files may load, nothing may reach `/api`. */
+// A server call fails at once, so the next page's calls are still made and counted.
+const fetchCalls = vi.fn((url: RequestInfo | URL) =>
+  String(url).includes('/api/')
+    ? Promise.reject(new TypeError('No server in this test'))
+    : new Promise<Response>(() => {})
+)
+const serverCalls = () => fetchCalls.mock.calls.map(([url]) => String(url)).filter((url) => url.includes('/api/'))
 
 describe('TourProvider', () => {
+  beforeAll(() => {
+    Element.prototype.scrollIntoView = () => {}
+    window.scrollTo = () => {}
+  })
+
   beforeEach(() => {
     window.localStorage.clear()
-    vi.mocked(notify.info).mockClear()
-    mocks.snapshot = buildSnapshot()
-    Element.prototype.scrollIntoView = () => {}
+    window.localStorage.setItem('mortar.profile', 'manager')
+    vi.mocked(pageClick).mockClear()
+    fetchCalls.mockClear()
+    vi.stubGlobal('fetch', fetchCalls)
   })
 
-  it('closes a blocking modal before starting and leaves the caption and Escape usable', async () => {
-    render(
-      <MemoryRouter initialEntries={['/chase']}>
-        <PersonaProvider initialPersona="sales-admin">
-          <TourProvider>
-            <Dialog>
-              <DialogTrigger>Find A Booking</DialogTrigger>
-              <DialogContent onInteractOutside={(event) => event.preventDefault()}>
-                <DialogTitle>Find A Booking</DialogTitle>
-                <DialogDescription>Search for a booking.</DialogDescription>
-              </DialogContent>
-            </Dialog>
-            <TourButton />
-          </TourProvider>
-        </PersonaProvider>
-      </MemoryRouter>
-    )
-
-    fireEvent.click(screen.getByRole('button', { name: 'Find A Booking' }))
-    const bookingDialog = screen.getByRole('dialog', { name: 'Find A Booking' })
-    expect(document.body.style.pointerEvents).toBe('none')
-    fireEvent.click(screen.getByRole('button', { name: 'Take A Guided Tour', hidden: true }))
-    fireEvent.click(screen.getByRole('button', { name: 'Start Tour' }))
-    const caption = await screen.findByRole('alert')
-    expect(bookingDialog.isConnected).toBe(false)
-    expect(document.querySelector('[role="dialog"]')).toBeNull()
-    expect(document.body.style.pointerEvents).toBe('')
-    expect(caption.className).toContain('pointer-events-auto')
-
-    next()
-    expect(progress().textContent).toContain(`2 / ${TOUR_STEPS['sales-admin'].length}`)
-    fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Back' }))
-    expect(progress().textContent).toContain(`1 / ${TOUR_STEPS['sales-admin'].length}`)
-    fireEvent.keyDown(within(screen.getByRole('alert')).getByRole('button', { name: 'Next' }), { key: 'Escape' })
-    expect(screen.queryByRole('alert')).toBeNull()
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    document.querySelectorAll('[data-tour-layer]').forEach((element) => element.remove())
   })
 
-  it('skips the Review Reading step when no case in scope holds an unconfirmed reading', async () => {
-    const snapshot = buildSnapshot()
-    mocks.snapshot = { ...snapshot, events: snapshot.events.filter((event) => !event.messageId) }
-    const total = TOUR_STEPS['sales-admin'].filter((step) => !step.needsReading).length
-    expect(total).toBe(TOUR_STEPS['sales-admin'].length - 1)
-    renderTour('/chase', 'sales-admin')
-    fireEvent.click(screen.getByRole('button', { name: 'Start tour' }))
-    expect(progress().textContent).toContain(`1 / ${total}`)
+  it('offers one story for every role, with no role to pick', async () => {
+    renderApp()
+    fireEvent.click(screen.getByRole('button', { name: 'Take A Guided Tour' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Take A Guided Tour?' })
+    expect(within(dialog).getByText(/Follow one booking/)).toBeTruthy()
+    expect(within(dialog).getByText(/practice copy that resets itself/)).toBeTruthy()
+    expect(within(dialog).queryByRole('combobox')).toBeNull()
+    expect(within(dialog).getByRole('button', { name: 'Not Now' })).toBeTruthy()
+    expect(within(dialog).getByRole('button', { name: 'Start Tour' })).toBeTruthy()
   })
 
-  it('starts for the active persona and progresses to a case resolved from the snapshot', async () => {
-    const steps = TOUR_STEPS['loan-admin']
-    renderTour('/bookings', 'loan-admin')
-    fireEvent.click(screen.getByRole('button', { name: 'Start tour' }))
-    expect(screen.getByTestId('location').textContent).toBe('/chase')
-    expect(progress().textContent).toContain(`1 / ${steps.length}`)
-
-    next()
-    expect(progress().textContent).toContain(`2 / ${steps.length}`)
-    for (let i = 1; i < caseIndex('loan-admin'); i++) next()
-    await waitFor(() => expect(screen.getByTestId('location').textContent).toMatch(/^\/bookings\/BK-\d{4}$/))
-    const selectedId = screen.getByTestId('location').textContent?.split('/').at(-1)
-    expect(mocks.snapshot?.bookings.some((booking) => booking.id === selectedId)).toBe(true)
-    expect(progress().textContent).toContain(`${caseIndex('loan-admin') + 1} / ${steps.length}`)
+  it('takes the app off the page while the tour runs, and puts it back where it was', async () => {
+    renderApp()
+    await startTour()
+    expect(screen.queryByText('The Real App')).toBeNull()
+    expect(screen.getByTestId('stage-route').textContent).toBe('/chase')
+    expect(screen.queryByRole('button', { name: 'Take A Guided Tour' })).toBeNull()
+    await endWithEscape()
+    expect(screen.getByTestId('real-route').textContent).toBe('/bookings?stage=loan_applied')
+    expect(screen.getByTestId('real-profile').textContent).toBe('manager')
+    expect(card()).toBeNull()
   })
 
-  it('restarts at the first step when the persona changes during a tour', async () => {
-    const sales = TOUR_STEPS['sales-admin']
-    renderTour()
-    fireEvent.click(screen.getByRole('button', { name: 'Start tour' }))
-    next()
-    expect(progress().textContent).toContain(`2 / ${sales.length}`)
-    for (let i = 1; i < caseIndex('sales-admin'); i++) next()
-    await waitFor(() => expect(screen.getByTestId('location').textContent).toMatch(/^\/bookings\/BK-\d{4}$/))
-
-    fireEvent.click(screen.getByRole('button', { name: 'Switch to Legal' }))
-    const legal = TOUR_STEPS['legal-admin']
-    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe(legal[0].route))
-    expect(progress().textContent).toContain(`1 / ${legal.length}`)
-    expect(screen.getByText(legal[0].caption)).toBeTruthy()
+  it('shows each step as the person whose screen it is, without signing in as them', async () => {
+    renderApp()
+    await startTour()
+    expect(screen.getByTestId('stage-profile').textContent).toBe('Nurul Aina')
+    fireEvent.click(screen.getByRole('button', { name: /^The Booking · 1 Of/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Legal' }))
+    await waitFor(() => expect(title()).toBe('Meet Arvind, Legal'))
+    expect(screen.getByTestId('stage-profile').textContent).toBe('Arvind Raj')
+    expect(screen.getByTestId('stage-sees-lim').textContent).toBe('true')
+    expect(window.localStorage.getItem('mortar.profile')).toBe('manager')
   })
 
-  it('ends when navigation leaves the route requested by the current step, with one toast', async () => {
-    renderTour()
-    fireEvent.click(screen.getByRole('button', { name: 'Start tour' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Leave tour route' }))
-    await waitFor(() =>
-      expect(screen.queryByRole('navigation', { name: 'Walkthrough Progress', hidden: true })).toBeNull()
-    )
-    expect(screen.getByTestId('location').textContent).toBe('/forecast')
-    expect(notify.info).toHaveBeenCalledTimes(1)
-    expect(notify.info).toHaveBeenCalledWith('Tour Ended. Take A Guided Tour To Start Again.')
+  it('sends nothing to the server and leaves the browser’s saved data exactly as it was', async () => {
+    window.localStorage.setItem('mortar.whatWorks', JSON.stringify({ sample: 2, run: 1, before: null }))
+    const before = { ...window.localStorage }
+    renderApp()
+    await startTour()
+    for (let i = 0; i < 12; i++) {
+      act(() => next())
+      await waitFor(() => expect(title()).toBe(TOUR_STEPS[i + 1].title))
+    }
+    await endWithEscape()
+    expect(serverCalls()).toEqual([])
+    expect({ ...window.localStorage }).toEqual(before)
   })
 
-  it('keeps going when the page writes its own state to the query', async () => {
-    renderTour()
-    fireEvent.click(screen.getByRole('button', { name: 'Start tour' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Write page state' }))
-    await waitFor(() => expect(screen.getByTestId('location').textContent).toContain('?tab=type'))
-    expect(screen.getByRole('navigation', { name: 'Walkthrough Progress', hidden: true })).toBeTruthy()
+  it('answers the pages from the practice copy only while the tour runs', async () => {
+    renderApp()
+    expect(practiceServer()).toBeNull()
+    await startTour()
+    expect(practiceServer()).not.toBeNull()
+    await endWithEscape()
+    expect(practiceServer()).toBeNull()
   })
 
-  it('does not consume tour keys from inputs or dialogs, but advances from the page', () => {
-    const total = TOUR_STEPS['sales-admin'].length
-    renderTour()
-    fireEvent.click(screen.getByRole('button', { name: 'Start tour' }))
-    const input = screen.getByRole('textbox', { name: 'Dialog input' })
-    fireEvent.keyDown(input, { key: 'ArrowRight' })
-    expect(progress().textContent).toContain(`1 / ${total}`)
-    fireEvent.keyDown(input, { key: 'Escape' })
-    expect(progress().textContent).toContain(`1 / ${total}`)
+  it('starts What Works from nothing, and puts this browser’s own run back after', async () => {
+    window.localStorage.setItem('mortar.whatWorks', JSON.stringify({ sample: 2, run: 1, before: null }))
+    vi.resetModules()
+    const store = await import('@/lib/whatWorks')
+    expect(store.keptStep()).toBe('compare_nearby')
+    const saved = window.localStorage.getItem('mortar.whatWorks')
+    const restore = store.practiseWhatWorks()
+    expect(store.keptStep()).toBeNull()
+    store.runSample(1, 1)
+    store.undoWhatWorks()
+    expect(window.localStorage.getItem('mortar.whatWorks')).toBe(saved)
+    restore()
+    expect(store.keptStep()).toBe('compare_nearby')
+  })
 
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Dialog button' }), { key: 'ArrowRight' })
-    expect(progress().textContent).toContain(`1 / ${total}`)
+  it('moves on when the lit button on the page is pressed, as the card’s own button does', async () => {
+    renderApp()
+    await startAt('Start At The Quiet One', QUIET)
+    expect(within(card()!).getByRole('button', { name: 'Review Reading' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('link', { name: 'Review Reading' }))
+    await waitFor(() => expect(title()).toBe(TOUR_STEPS[QUIET + 1].title))
+    expect(screen.getByTestId('stage-route').textContent).toBe(`/bookings/${STORY_BOOKING}`)
+  })
+
+  it('ignores every other press and keystroke meant for the page', async () => {
+    renderApp()
+    await startAt('Start At The Quiet One', QUIET)
+    fireEvent.click(screen.getByRole('button', { name: 'Page Button' }))
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Page Field' }), { key: 'a' })
+    expect(pageClick).not.toHaveBeenCalled()
+    expect(title()).toBe(TOUR_STEPS[QUIET].title)
+  })
+
+  it('steps with the arrow keys and ends with Escape', async () => {
+    renderApp()
+    await startTour()
     fireEvent.keyDown(document.body, { key: 'ArrowRight' })
-    expect(progress().textContent).toContain(`2 / ${total}`)
+    await waitFor(() => expect(title()).toBe(TOUR_STEPS[1].title))
+    fireEvent.keyDown(document.body, { key: 'ArrowRight' })
+    await waitFor(() => expect(title()).toBe(TOUR_STEPS[2].title))
+    fireEvent.keyDown(document.body, { key: 'ArrowLeft' })
+    await waitFor(() => expect(title()).toBe(TOUR_STEPS[1].title))
+    await endWithEscape()
+    expect(screen.getByText('The Real App')).toBeTruthy()
   })
 
-  it('keeps the caption available when a step has no matching target', () => {
-    renderTour('/chase', 'sales-admin', true)
-    fireEvent.click(screen.getByRole('button', { name: 'Start tour' }))
-    expect(screen.getByText(TOUR_STEPS['sales-admin'][0].caption)).toBeTruthy()
-    expect(parseFloat(screen.getByRole('alert').style.bottom)).toBeGreaterThanOrEqual(60)
+  it('keeps Tab inside the story, so the keyboard never lands on the page behind it', async () => {
+    renderApp()
+    await startTour()
+    await waitFor(() => expect(layer()?.contains(document.activeElement)).toBe(true))
+    for (let i = 0; i < 4; i++) {
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Tab' })
+      expect(layer()?.contains(document.activeElement)).toBe(true)
+    }
+    expect(document.activeElement?.closest('main')).toBeNull()
   })
 
-  it('leaves the step bar hidden behind its bookmark tab and keeps keyboard navigation working', () => {
-    const total = TOUR_STEPS['sales-admin'].length
-    renderTour()
-    fireEvent.click(screen.getByRole('button', { name: 'Start tour' }))
-    expect(screen.getByRole('button', { name: /Tour, Step 1 Of/ })).toBeTruthy()
-    expect(progress().hasAttribute('inert')).toBe(true)
-    expect(document.activeElement).not.toBe(progress())
-
-    const next = within(screen.getByRole('alert')).getByRole('button', { name: 'Next' })
-    next.focus()
-    fireEvent.keyDown(next, { key: 'ArrowRight' })
-    expect(progress().textContent).toContain(`2 / ${total}`)
-    expect(document.activeElement).toBe(next)
-
-    const back = within(screen.getByRole('alert')).getByRole('button', { name: 'Back' })
-    back.focus()
-    fireEvent.keyDown(back, { key: 'ArrowLeft' })
-    expect(progress().textContent).toContain(`1 / ${total}`)
-    expect(document.activeElement).not.toBe(progress())
-
-    fireEvent.keyDown(progress(), { key: 'Escape' })
-    expect(screen.queryByRole('navigation', { name: 'Walkthrough Progress', hidden: true })).toBeNull()
+  it('takes focus back from a page part that grabs it, such as a dialog the story opened', async () => {
+    renderApp()
+    await startAt('Start At The Quiet One', QUIET)
+    act(() => screen.getByRole('textbox', { name: 'Page Field' }).focus())
+    await waitFor(() => expect(document.activeElement?.hasAttribute('data-tour-next')).toBe(true))
   })
 
-  it('offers a focusable Skip button that ends the tour on the current page', () => {
-    renderTour()
-    fireEvent.click(screen.getByRole('button', { name: 'Start tour' }))
-    const bookmark = screen.getByRole('button', { name: /Tour, Step 1 Of/ })
-    act(() => bookmark.focus())
-    const skip = screen.getByRole('button', { name: 'Skip' })
-    act(() => skip.focus())
-    expect(document.activeElement).toBe(skip)
-    fireEvent.click(skip, { detail: 0 })
-    expect(screen.queryByRole('navigation', { name: 'Walkthrough Progress', hidden: true })).toBeNull()
-    expect(screen.getByTestId('location').textContent).toBe('/chase')
+  it('offers to carry on from the step a person left at', async () => {
+    renderApp()
+    await startAt('Start At The Quiet One', QUIET)
+    await endWithEscape()
+    fireEvent.click(screen.getByRole('button', { name: 'Take A Guided Tour' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Take A Guided Tour?' })
+    expect(within(dialog).getByRole('button', { name: 'Start Again' })).toBeTruthy()
+    expect(within(dialog).queryByRole('button', { name: 'Not Now' })).toBeNull()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Carry On' }))
+    await waitFor(() => expect(title()).toBe(TOUR_STEPS[QUIET].title))
+    expect(screen.queryByText('The Real App')).toBeNull()
   })
 
-  it('starts the chosen tour when switching profiles remounts the workspace', async () => {
-    render(
-      <MemoryRouter initialEntries={['/bookings']}>
-        <PersonaProvider initialPersona="sales-admin">
-          <ProfileWorkspace missingTargets={false} />
-        </PersonaProvider>
-      </MemoryRouter>
-    )
-    fireEvent.click(screen.getByRole('button', { name: 'Start manager tour' }))
-    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/chase'))
-    expect(progress().textContent).toContain(`1 / ${TOUR_STEPS.manager.length}`)
-    expect(screen.getByText(TOUR_STEPS.manager[0].caption)).toBeTruthy()
+  it('starts a finished story from the beginning next time', async () => {
+    renderApp()
+    await startAt('Start At The End', LAST)
+    expect(within(card()!).getByRole('button', { name: 'Start Again' })).toBeTruthy()
+    fireEvent.click(within(card()!).getByRole('button', { name: 'Finish' }))
+    await screen.findByText('The Real App')
+    fireEvent.click(screen.getByRole('button', { name: 'Take A Guided Tour' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Take A Guided Tour?' })
+    expect(within(dialog).queryByRole('button', { name: 'Carry On' })).toBeNull()
+    expect(within(dialog).getByRole('button', { name: 'Start Tour' })).toBeTruthy()
   })
 
-  it('restores the starting profile when a role-switched tour is skipped, with no toast', async () => {
-    render(
-      <MemoryRouter initialEntries={['/bookings']}>
-        <PersonaProvider initialPersona="sales-admin">
-          <ProfileWorkspace missingTargets={false} />
-        </PersonaProvider>
-      </MemoryRouter>
-    )
-    fireEvent.click(screen.getByRole('button', { name: 'Start manager tour' }))
-    await waitFor(() => expect(screen.getByTestId('profile').textContent).toBe('manager'))
-    expect(progress().textContent).toContain(`1 / ${TOUR_STEPS.manager.length}`)
-
-    fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
-    await waitFor(() => expect(screen.getByTestId('profile').textContent).toBe('sales-nurul-aina'))
-    expect(screen.getByTestId('persona').textContent).toBe('sales-admin')
-    expect(screen.queryByRole('navigation', { name: 'Walkthrough Progress', hidden: true })).toBeNull()
-    expect(notify.info).not.toHaveBeenCalled()
+  it('goes back to the first step from the last card', async () => {
+    renderApp()
+    await startAt('Start At The End', LAST)
+    fireEvent.click(within(card()!).getByRole('button', { name: 'Start Again' }))
+    await waitFor(() => expect(title()).toBe(TOUR_STEPS[0].title))
   })
 
-  it('restores the starting profile on Escape after a role switch, with no toast', async () => {
-    renderTour()
-    fireEvent.click(screen.getByRole('button', { name: 'Start manager tour' }))
-    await waitFor(() => expect(screen.getByTestId('persona').textContent).toBe('manager'))
-    await waitFor(() => expect(progress().textContent).toContain(`1 / ${TOUR_STEPS.manager.length}`))
-
-    fireEvent.keyDown(document.body, { key: 'Escape' })
-    await waitFor(() => expect(screen.getByTestId('profile').textContent).toBe('sales-nurul-aina'))
-    expect(screen.queryByRole('navigation', { name: 'Walkthrough Progress', hidden: true })).toBeNull()
-    expect(notify.info).not.toHaveBeenCalled()
+  it('gives focus back to the tour button once the app is back', async () => {
+    renderApp()
+    await startTour()
+    await endWithEscape()
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Take A Guided Tour' })))
   })
 
-  it('restores the starting profile and shows one toast when a role-switched tour is left', async () => {
-    render(
-      <MemoryRouter initialEntries={['/bookings']}>
-        <PersonaProvider initialPersona="sales-admin">
-          <ProfileWorkspace missingTargets={false} />
-        </PersonaProvider>
-      </MemoryRouter>
-    )
-    fireEvent.click(screen.getByRole('button', { name: 'Start manager tour' }))
-    await waitFor(() => expect(screen.getByTestId('profile').textContent).toBe('manager'))
-
-    fireEvent.click(screen.getByRole('button', { name: 'Leave tour route' }))
-    await waitFor(() => expect(screen.getByTestId('profile').textContent).toBe('sales-nurul-aina'))
-    expect(screen.getByTestId('location').textContent).toBe('/forecast')
-    expect(screen.queryByRole('navigation', { name: 'Walkthrough Progress', hidden: true })).toBeNull()
-    expect(notify.info).toHaveBeenCalledTimes(1)
-    expect(notify.info).toHaveBeenCalledWith('Tour Ended. Take A Guided Tour To Start Again.')
+  it('jumps to a chapter from the bar, as that chapter’s person', async () => {
+    renderApp()
+    await startTour()
+    fireEvent.click(screen.getByRole('button', { name: /^The Booking · 1 Of/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Manager' }))
+    await waitFor(() => expect(title()).toBe(TOUR_STEPS[chapterStart('Manager')].title))
+    expect(screen.getByTestId('stage-profile').textContent).toBe('Robert Khoo')
   })
 
-  it('finishes the loan tour at that persona home', async () => {
-    const steps = TOUR_STEPS['loan-admin']
-    renderTour('/bookings', 'loan-admin')
-    fireEvent.click(screen.getByRole('button', { name: 'Start tour' }))
-    for (let i = 0; i < caseIndex('loan-admin'); i++) next()
-    await waitFor(() => expect(screen.getByTestId('location').textContent).toMatch(/^\/bookings\/BK-\d{4}$/))
-    for (let i = caseIndex('loan-admin'); i < steps.length - 1; i++) next()
-    fireEvent.click(screen.getByRole('button', { name: 'Finish' }))
-    await waitFor(() =>
-      expect(screen.queryByRole('navigation', { name: 'Walkthrough Progress', hidden: true })).toBeNull()
-    )
-    expect(screen.getByTestId('location').textContent).toBe('/chase')
+  it('keeps nothing of a tour across a reload', async () => {
+    const { unmount } = renderApp()
+    await startAt('Start At The Quiet One', QUIET)
+    await endWithEscape()
+    unmount()
+    renderApp()
+    fireEvent.click(screen.getByRole('button', { name: 'Take A Guided Tour' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Take A Guided Tour?' })
+    expect(within(dialog).queryByRole('button', { name: 'Carry On' })).toBeNull()
   })
 
-  it('drops the search when the walk returns to a plain /chase step after /chase?view=all', async () => {
-    const steps = TOUR_STEPS.manager
-    const allIndex = steps.findIndex((step) => step.route === '/chase?view=all')
-    expect(allIndex).toBeGreaterThan(0)
-    expect(steps[allIndex - 1].route).toBe('/chase')
-    renderTour('/chase?view=all', 'manager')
-    fireEvent.click(screen.getByRole('button', { name: 'Start tour' }))
-    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/chase'))
-    expect(progress().textContent).toContain(`1 / ${steps.length}`)
+  it('draws the story in its own layer, which keeps its presses from the page’s dialogs', async () => {
+    renderApp()
+    await startTour()
+    expect(document.body.lastElementChild).toBe(layer())
+    const heard = vi.fn()
+    document.body.addEventListener('pointerdown', heard)
+    fireEvent.pointerDown(card()!)
+    document.body.removeEventListener('pointerdown', heard)
+    expect(heard).not.toHaveBeenCalled()
+    await endWithEscape()
+    expect(layer()).toBeNull()
+  })
+})
 
-    for (let i = 0; i < allIndex; i++) next()
-    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/chase?view=all'))
-    expect(progress().textContent).toContain(`${allIndex + 1} / ${steps.length}`)
+describe('starting and leaving', () => {
+  beforeAll(() => {
+    Element.prototype.scrollIntoView = () => {}
+    window.scrollTo = () => {}
+  })
 
-    fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Back' }))
-    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/chase'))
-    expect(progress().textContent).toContain(`${allIndex} / ${steps.length}`)
+  afterEach(() => {
+    document.querySelectorAll('[data-tour-layer]').forEach((element) => element.remove())
+  })
+
+  it('closes the offer on Not Now and leaves the app as it was', async () => {
+    renderApp()
+    fireEvent.click(screen.getByRole('button', { name: 'Take A Guided Tour' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Not Now' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(card()).toBeNull()
+    expect(screen.getByText('The Real App')).toBeTruthy()
+  })
+
+  it('ends from the bar’s End Tour, and has no Back on the first step', async () => {
+    renderApp()
+    await startTour()
+    expect(within(card()!).getByRole('button', { name: 'Back' }).hasAttribute('disabled')).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: /^The Booking · 1 Of/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'End Tour' }))
+    await screen.findByText('The Real App')
+    expect(card()).toBeNull()
+  })
+})
+
+describe('the practice server', () => {
+  const project = practiceProject('2026-12-17')
+  let beat: Parameters<typeof practiceSnapshot>[1] = 'quiet'
+  const serve = createPracticeServer(() => practiceSnapshot(project, beat))
+
+  it('answers the reads the story’s pages make', async () => {
+    expect(await serve('/api/health')).toMatchObject({ ok: true })
+    expect(await serve('/api/settings')).toHaveProperty('settings.projectName')
+    expect(await serve('/api/oauth/apps')).toEqual({ apps: [] })
+    expect(await serve('/api/connections')).toHaveProperty('slack.status', 'off')
+    expect(await serve('/api/renovation-packages')).toEqual({ packages: [] })
+  })
+
+  it('reads Lim as unsure until he says he is staying', async () => {
+    beat = 'quiet'
+    expect(await serve(`/api/bookings/${STORY_BOOKING}/signals`)).toMatchObject({ hesitation: { score: 1 } })
+    beat = 'lim-stays'
+    expect(await serve(`/api/bookings/${STORY_BOOKING}/signals`)).toMatchObject({ hesitation: { score: 0 } })
+  })
+
+  it('lists Lim’s papers as the story has them so far', async () => {
+    beat = 'quiet'
+    expect(await serve(`/api/bookings/${STORY_BOOKING}/documents`)).toEqual({ documents: [] })
+    beat = 'payslip-in'
+    const { documents } = (await serve(`/api/bookings/${STORY_BOOKING}/documents`)) as {
+      documents: { fileName: string }[]
+    }
+    expect(documents.map((paper) => paper.fileName)).toEqual(['lim-payslips.pdf'])
+  })
+
+  it('files the dropped payslip on Lim’s booking, with a while to undo it', async () => {
+    beat = 'payslip-in'
+    const body = new FormData()
+    body.append('file', new File(['%PDF'], 'lim-payslips.pdf'))
+    const { result } = (await serve('/api/documents', { method: 'POST', body })) as {
+      result: { outcome: string; bookingId: string; undoUntil: string }
+    }
+    expect(result.outcome).toBe('auto')
+    expect(result.bookingId).toBe(STORY_BOOKING)
+    expect(Date.parse(result.undoUntil)).toBeGreaterThan(Date.now())
+  })
+
+  it('refuses, and says so, any call the story did not plan for', async () => {
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await expect(serve('/api/events', { method: 'POST', body: '{}' })).rejects.toBeInstanceOf(ApiError)
+    expect(said).toHaveBeenCalledWith('The Guided Tour has no practice answer for POST /api/events')
+    said.mockRestore()
+  })
+})
+
+describe('the practice copy', () => {
+  const project = practiceProject('2026-12-17')
+
+  it('shows each person only the bookings their real session would', () => {
+    const nurul = practiceSnapshotFor(project, 'quiet', profileFor('sales-nurul-aina')!)
+    const robert = practiceSnapshotFor(project, 'quiet', profileFor('manager')!)
+    expect(nurul.bookings.every((booking) => booking.salesOwner === 'Nurul Aina')).toBe(true)
+    expect(robert.bookings.length).toBeGreaterThan(nurul.bookings.length)
+  })
+
+  it('stands at today from the first step to the last', () => {
+    expect(practiceSnapshot(project, 'quiet').meta.referenceDate).toBe('2026-12-17')
+    expect(practiceSnapshot(project, 'next-morning').meta.referenceDate).toBe('2026-12-17')
+    const latest = (beat: Parameters<typeof practiceSnapshot>[1]) =>
+      practiceSnapshot(project, beat)
+        .events.filter((event) => event.bookingId === STORY_BOOKING)
+        .map((event) => event.recordedAt.slice(0, 10))
+        .sort()
+        .at(-1)
+    expect(latest('signed')).toBe('2026-12-17')
   })
 })

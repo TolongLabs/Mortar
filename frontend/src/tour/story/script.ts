@@ -270,7 +270,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     route: '/forecast',
     target: tour('forecast-rate'),
     title: 'A Number He Can Defend',
-    body: 'On the right is how many homes Mortar expects to be signed in the next 30 days, and the likely range. It is arithmetic, not an AI guess, and it counts only what a person confirmed.'
+    body: 'On the right is how many homes Mortar expects to be signed within a month, and the likely range. It is arithmetic, not an AI guess, and it counts only what a person confirmed.'
   },
   {
     chapter: 'Manager',

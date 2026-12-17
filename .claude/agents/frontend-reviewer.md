@@ -31,7 +31,7 @@ Do not invent `services/` or global Redux stores. State flows from `SnapshotProv
 | `frontend/src/components/ui/` | Restyled shadcn/Radix primitives (`button`, `dialog`, `popover`, `select`, `DropdownMenu`, `table`, etc.) plus `status-pill.tsx`, `EmptyState`, `RefreshErrorBanner`, `NotificationPopover`, `SortHeader` |
 | `frontend/src/lib/` | `api.ts`, `data.tsx`, `persona.tsx`, `session.ts`, `notificationStore.ts`, `formatters.ts`, `utils.ts` |
 | `frontend/src/hooks/` | `useTheme.tsx`, `useMediaQuery.ts` |
-| `frontend/src/tour/` | `TourProvider.tsx`, `TourButton.tsx`, `Spotlight.tsx`, `tourSteps.ts` |
+| `frontend/src/tour/` | `TourProvider.tsx`, `TourStage.tsx`, `TourButton.tsx`, `Spotlight.tsx`, `StoryCard.tsx`, `useStageGuard.ts`, `story/script.ts`, `story/practiceCopy.ts`, `story/practiceServer.ts` |
 
 ## When invoked
 

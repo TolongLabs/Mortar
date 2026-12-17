@@ -3,7 +3,7 @@
  * call it does not know is refused, so a page added to the story shows up in the
  * tour's tests instead of quietly reaching the real server.
  */
-import { DEFAULT_PROJECT_SETTINGS, type Snapshot } from '@mortar/core'
+import { DEFAULT_PROJECT_SETTINGS, type BuyerSignals, type Snapshot } from '@mortar/core'
 import {
   ApiError,
   type BookingDocument,
@@ -13,7 +13,7 @@ import {
   type UploadResult
 } from '@/lib/api'
 import type { PracticeServer } from '@/lib/practice'
-import { STORY_BOOKING } from './practiceCopy'
+import { LIM_STAYS, STORY_BOOKING } from './practiceCopy'
 
 const HEALTH: Health = {
   ok: true,
@@ -50,6 +50,17 @@ const FILED = (): UploadResult => ({
   reasons: []
 })
 
+/** How Lim sounds in his messages: unsure until he says he is staying. */
+function signals({ messages }: Snapshot): BuyerSignals {
+  const stays = messages.some((message) => message.id === LIM_STAYS)
+  return {
+    bookingId: STORY_BOOKING,
+    responsiveness: { score: stays ? 2 : 1, confidence: 0.9 },
+    hesitation: { score: stays ? 0 : 1, confidence: 0.9 },
+    meta: { source: 'cache', stale: false, latencyMs: null }
+  }
+}
+
 /** The papers on the story's booking, read off its updates so far. */
 function papers({ events }: Snapshot): BookingDocument[] {
   return events
@@ -84,8 +95,14 @@ export function createPracticeServer(snapshot: () => Snapshot): PracticeServer {
         return CONNECTIONS
       case 'GET /api/connections/email':
         return EMAIL
+      case 'GET /api/oauth/apps':
+        return { apps: [] }
       case 'GET /api/layouts':
         return { plans: [], rules: [], siteUnits: 0 }
+      case 'GET /api/renovation-packages':
+        return { packages: [] }
+      case `GET /api/bookings/${STORY_BOOKING}/signals`:
+        return signals(snapshot())
       case `GET /api/bookings/${STORY_BOOKING}/documents`:
         return { documents: papers(snapshot()) }
       case 'POST /api/documents': {
@@ -108,6 +125,8 @@ export function createPracticeServer(snapshot: () => Snapshot): PracticeServer {
       }
     }
     if (/^GET \/api\/layouts\/unit\//.test(call)) return { layout: null, source: null, plan: null }
+    // Said out loud, so the tour's walk and tests catch a page that asks for something new.
+    console.error(`The Guided Tour has no practice answer for ${call}`)
     throw new ApiError('This is a practice copy, so nothing is saved.', 403)
   }
 }

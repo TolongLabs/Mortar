@@ -1,8 +1,25 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { DEMO_PROFILES } from '@mortar/core'
 import { Spotlight } from '@/tour/Spotlight'
+import type { TourStep } from '@/tour/story/script'
 import { useReducedMotion } from 'framer-motion'
+
+const NURUL = DEMO_PROFILES[0]
+
+/** A step on the page that lights `target`. */
+function stepOf(target: string, more: Partial<TourStep> = {}): TourStep & { target: string } {
+  return {
+    chapter: 'Sales',
+    who: NURUL,
+    beat: 'quiet',
+    route: '/chase',
+    title: 'Title',
+    body: 'Caption',
+    target,
+    ...more
+  }
+}
 
 vi.mock('framer-motion', async (importOriginal) => ({
   ...(await importOriginal<typeof import('framer-motion')>()),
@@ -26,36 +43,6 @@ describe('Spotlight', () => {
     vi.unstubAllGlobals()
   })
 
-  it('opens the tab that holds a step’s target before spotlighting it', async () => {
-    render(
-      <>
-        <Tabs defaultValue="tasks">
-          <TabsList>
-            <TabsTrigger value="actions">Actions</TabsTrigger>
-            <TabsTrigger value="tasks">Your Tasks</TabsTrigger>
-          </TabsList>
-          <TabsContent value="actions" forceMount className="data-[state=inactive]:hidden">
-            <div data-tour="today-card">First Row</div>
-          </TabsContent>
-          <TabsContent value="tasks" forceMount className="data-[state=inactive]:hidden">
-            Tasks
-          </TabsContent>
-        </Tabs>
-        <Spotlight
-          step={{ label: 'My Queue', route: '/chase', target: '[data-tour="today-card"]', caption: 'Caption' }}
-          onBack={() => {}}
-          onNext={() => {}}
-          canBack={false}
-          last={false}
-        />
-      </>
-    )
-    await act(async () => {
-      await new Promise((resolve) => requestAnimationFrame(() => resolve(null)))
-    })
-    expect(screen.getByRole('tab', { name: 'Actions' }).getAttribute('data-state')).toBe('active')
-  })
-
   it('jumps to the target when reduced motion is requested', async () => {
     const motionPreference = vi.mocked(useReducedMotion)
     motionPreference.mockReturnValue(true)
@@ -71,7 +58,7 @@ describe('Spotlight', () => {
           Overview
         </div>
         <Spotlight
-          step={{ label: 'Overview', route: '/chase', target: '[data-tour="today-header"]', caption: 'Caption' }}
+          step={stepOf('[data-tour="today-header"]', { body: 'Caption' })}
           onBack={() => {}}
           onNext={() => {}}
           canBack={false}
@@ -84,10 +71,11 @@ describe('Spotlight', () => {
     motionPreference.mockReset()
   })
 
-  it('scrolls a tall Timeline to its top with a margin', async () => {
+  it('scrolls a tall Timeline to its top, clear of the pinned title bar', async () => {
     vi.mocked(useReducedMotion).mockReturnValue(false)
     const scrollIntoView = vi.fn(function (this: HTMLElement) {
-      expect(this.style.scrollMarginTop).toBe('16px')
+      // Clear of the title bar a scrolled page pins to the top, and 16 px more.
+      expect(this.style.scrollMarginTop).toBe('88px')
     })
     render(
       <>
@@ -102,7 +90,7 @@ describe('Spotlight', () => {
           Timeline
         </div>
         <Spotlight
-          step={{ label: 'Timeline', route: '/bookings/1', target: '[data-tour="case-timeline"]', caption: 'Caption' }}
+          step={stepOf('[data-tour="case-timeline"]', { body: 'Caption' })}
           onBack={() => {}}
           onNext={() => {}}
           canBack={false}
@@ -156,7 +144,7 @@ describe('Spotlight', () => {
             }}
           />
           <Spotlight
-            step={{ label: 'Target', route: '/chase', target: '[data-tour="target"]', caption: 'A longer caption' }}
+            step={stepOf('[data-tour="target"]', { body: 'A longer caption' })}
             onBack={() => {}}
             onNext={() => {}}
             canBack={false}
@@ -179,7 +167,7 @@ describe('Spotlight', () => {
       <>
         <main data-content-shell style={{ marginBlockEnd: 8 }} />
         <Spotlight
-          step={{ label: 'Timeline', route: '/bookings/1', target: '[data-tour="case-timeline"]', caption: 'Caption' }}
+          step={stepOf('[data-tour="case-timeline"]', { body: 'Caption' })}
           onBack={() => {}}
           onNext={() => {}}
           canBack={false}
@@ -218,7 +206,7 @@ describe('Spotlight', () => {
           Overview
         </div>
         <Spotlight
-          step={{ label: 'Overview', route: '/chase', target: '[data-tour="today-header"]', caption: 'Caption' }}
+          step={stepOf('[data-tour="today-header"]', { body: 'Caption' })}
           onBack={() => {}}
           onNext={() => {}}
           canBack={false}
@@ -258,7 +246,7 @@ describe('Spotlight', () => {
     vi.mocked(useReducedMotion).mockReturnValue(false)
     const { container } = render(
       <Spotlight
-        step={{ label: 'Overview', route: '/chase', target: '[data-tour="absent"]', caption: 'Caption' }}
+        step={stepOf('[data-tour="absent"]', { body: 'Caption' })}
         onBack={() => {}}
         onNext={() => {}}
         canBack={false}
@@ -271,5 +259,173 @@ describe('Spotlight', () => {
     })
     expect(container.querySelector('[data-tour-focus]')).toBeNull()
     expect(container.querySelectorAll('[data-tour-veil]')).toHaveLength(0)
+  })
+
+  it('lights several rows as one box', async () => {
+    vi.mocked(useReducedMotion).mockReturnValue(false)
+    const box = (top: number) => () => new DOMRect(40, top, 300, 50)
+    const { container } = render(
+      <>
+        <ol data-tour="rows">
+          <li ref={(row) => row && (row.getBoundingClientRect = box(100))}>Nurul called</li>
+          <li ref={(row) => row && (row.getBoundingClientRect = box(160))}>Lim stays</li>
+          <li ref={(row) => row && (row.getBoundingClientRect = box(220))}>Older</li>
+        </ol>
+        <Spotlight
+          step={stepOf('[data-tour="rows"] > li:nth-child(-n+2)')}
+          onBack={() => {}}
+          onNext={() => {}}
+          canBack={false}
+          last={false}
+        />
+      </>
+    )
+    await waitFor(() => expect(container.querySelector('[data-tour-focus]')).not.toBeNull())
+    const focus = container.querySelector<HTMLElement>('[data-tour-focus]')!
+    expect(focus.style.top).toBe('92px')
+    expect(focus.style.left).toBe('32px')
+    expect(focus.style.width).toBe('316px')
+    expect(focus.style.height).toBe('126px')
+  })
+
+  it('rings the button the step lights, and its card offers the same action', async () => {
+    vi.mocked(useReducedMotion).mockReturnValue(true)
+    const onNext = vi.fn()
+    const { container } = render(
+      <>
+        <section
+          data-tour="card"
+          ref={(card) => card && (card.getBoundingClientRect = () => new DOMRect(40, 100, 500, 200))}
+        >
+          <button
+            type="button"
+            data-tour="lit"
+            ref={(button) => button && (button.getBoundingClientRect = () => new DOMRect(60, 250, 120, 32))}
+          >
+            Review Reading
+          </button>
+        </section>
+        <Spotlight
+          step={stepOf('[data-tour="card"]', { press: { target: '[data-tour="lit"]', does: 'Review Reading' } })}
+          onBack={() => {}}
+          onNext={onNext}
+          canBack
+          last={false}
+        />
+      </>
+    )
+    await waitFor(() => expect(container.querySelector('[data-tour-press]')).not.toBeNull())
+    const ring = container.querySelector<HTMLElement>('[data-tour-press]')!
+    expect(ring.style.top).toBe('250px')
+    expect(ring.style.width).toBe('120px')
+    expect(ring.getAttribute('aria-hidden')).toBe('true')
+    const action = within(screen.getByRole('alert')).getByRole('button', { name: 'Review Reading' })
+    fireEvent.click(action)
+    expect(onNext).toHaveBeenCalledTimes(1)
+  })
+
+  it('moves the caption off the lit button when the place below would cover it', async () => {
+    vi.mocked(useReducedMotion).mockReturnValue(true)
+    vi.stubGlobal('innerWidth', 1280)
+    vi.stubGlobal('innerHeight', 720)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.getAttribute('role') === 'alert') return new DOMRect(0, 0, 352, 150)
+      if (this.dataset.tour === 'card') return new DOMRect(300, 300, 500, 100)
+      if (this.dataset.tour === 'lit') return new DOMRect(450, 420, 200, 40)
+      return new DOMRect()
+    })
+    render(
+      <>
+        <section data-tour="card" />
+        <button type="button" data-tour="lit">
+          Compare Nearby Projects
+        </button>
+        <Spotlight
+          step={stepOf('[data-tour="card"]', {
+            press: { target: '[data-tour="lit"]', does: 'Compare Nearby Projects' }
+          })}
+          onBack={() => {}}
+          onNext={() => {}}
+          canBack
+          last={false}
+        />
+      </>
+    )
+    const caption = screen.getByRole('alert')
+    await waitFor(() => expect(caption.style.top).toBe('138px'))
+    expect(Number.parseFloat(caption.style.top) + 150).toBeLessThanOrEqual(420)
+  })
+
+  it('on a phone, covers the top of a tall target rather than the button it lights', async () => {
+    vi.mocked(useReducedMotion).mockReturnValue(true)
+    vi.stubGlobal('innerWidth', 390)
+    vi.stubGlobal('innerHeight', 844)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.getAttribute('role') === 'alert') return new DOMRect(0, 0, 358, 260)
+      if (this.dataset.tour === 'card') return new DOMRect(16, 80, 358, 740)
+      if (this.dataset.tour === 'lit') return new DOMRect(24, 700, 200, 40)
+      return new DOMRect()
+    })
+    render(
+      <>
+        <section data-tour="card" />
+        <button type="button" data-tour="lit">
+          Review Reading
+        </button>
+        <Spotlight
+          step={stepOf('[data-tour="card"]', { press: { target: '[data-tour="lit"]', does: 'Review Reading' } })}
+          onBack={() => {}}
+          onNext={() => {}}
+          canBack
+          last={false}
+        />
+      </>
+    )
+    const caption = screen.getByRole('alert')
+    await waitFor(() => expect(caption.style.top).toBe('16px'))
+  })
+
+  it('keeps the caption below the title bar a scrolled page pins to the top', async () => {
+    vi.mocked(useReducedMotion).mockReturnValue(true)
+    vi.stubGlobal('innerWidth', 1280)
+    vi.stubGlobal('innerHeight', 720)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.getAttribute('role') === 'alert') return new DOMRect(0, 0, 352, 150)
+      if (this.dataset.heroSticky !== undefined) return new DOMRect(300, 16, 900, 56)
+      if (this.dataset.tour === 'tall') return new DOMRect(300, 60, 500, 600)
+      return new DOMRect()
+    })
+    render(
+      <>
+        <div data-hero-sticky="" />
+        <section data-tour="tall" />
+        <Spotlight step={stepOf('[data-tour="tall"]')} onBack={() => {}} onNext={() => {}} canBack last={false} />
+      </>
+    )
+    const caption = screen.getByRole('alert')
+    await waitFor(() => expect(caption.style.top).not.toBe(''))
+    expect(Number.parseFloat(caption.style.top)).toBeGreaterThanOrEqual(72 + 12)
+  })
+
+  it('says whose screen it is, on which day, with a title above the words', () => {
+    render(
+      <Spotlight
+        step={stepOf('[data-tour="absent"]', { title: 'The Quiet One Comes First', body: 'Words' })}
+        onBack={() => {}}
+        onNext={() => {}}
+        canBack={false}
+        last={false}
+      />
+    )
+    const card = within(screen.getByRole('alert'))
+    expect(card.getByText('Day 1 · Nurul’s Screen')).toBeTruthy()
+    expect(card.getByRole('heading', { name: 'The Quiet One Comes First' })).toBeTruthy()
+  })
+
+  it('offers Finish on the last step, and no Back on the first', () => {
+    render(<Spotlight step={stepOf('[data-tour="absent"]')} onBack={() => {}} onNext={() => {}} canBack={false} last />)
+    const card = within(screen.getByRole('alert'))
+    expect(card.getByRole('button', { name: 'Finish' })).toBeTruthy()
+    expect(card.getByRole('button', { name: 'Back' }).hasAttribute('disabled')).toBe(true)
   })
 })

@@ -1,18 +1,14 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TourStepBar } from '@/tour/TourStepBar'
 import { TOUR_LAYER_Z, TOUR_TOP_Z_CLASS } from '@/tour/tourLayer'
-import type { TourStep } from '@/tour/tourSteps'
+import { TOUR_STEPS } from '@/tour/story/script'
 
 Element.prototype.scrollIntoView = () => {}
 Element.prototype.hasPointerCapture = () => false
 
-const steps: TourStep[] = [
-  { label: 'Overview', route: '/chase', target: '[data-tour="a"]', caption: 'One' },
-  { label: 'My Queue', route: '/chase', target: '[data-tour="b"]', caption: 'Two' }
-]
 const SRC = join(__dirname, '..', '..')
 const TOUR_DIR = join(__dirname, '..')
 
@@ -26,24 +22,15 @@ function sources(dir: string): string[] {
 }
 
 function renderBar() {
-  return render(
-    <TourStepBar
-      steps={steps}
-      index={0}
-      onGoTo={() => {}}
-      onEnd={() => {}}
-      persona="sales-admin"
-      onSwitchRole={() => {}}
-    />
-  )
+  return render(<TourStepBar index={0} onGoTo={() => {}} onEnd={() => {}} />)
 }
 
 function bookmark() {
-  return screen.getByRole('button', { name: 'Tour, Step 1 Of 2' })
+  return screen.getByRole('button', { name: `The Booking · 1 Of ${TOUR_STEPS.length}` })
 }
 
 function nav() {
-  return screen.getByRole('navigation', { name: 'Walkthrough Progress', hidden: true })
+  return screen.getByRole('navigation', { name: 'Tour Chapters', hidden: true })
 }
 
 function bodyStyles() {
@@ -90,7 +77,7 @@ describe('tour layer', () => {
     expect(TOUR_LAYER_Z).toBeGreaterThan(10000)
   })
 
-  it('draws the bar, the bookmark tab and the open Select content at the top layer', async () => {
+  it('draws the bar and the bookmark tab at the top layer', async () => {
     renderBar()
     expect(bookmark().parentElement?.classList.contains(TOUR_TOP_Z_CLASS)).toBe(true)
     expect(bookmark().parentElement?.classList.contains('pointer-events-auto')).toBe(true)
@@ -99,22 +86,19 @@ describe('tour layer', () => {
 
     act(() => bookmark().focus())
     await waitFor(() => expect(nav().classList.contains('pointer-events-auto')).toBe(true))
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Switch Role' }), { key: 'Enter' })
-    const listbox = await screen.findByRole('menu')
-    expect(listbox.classList.contains(TOUR_TOP_Z_CLASS)).toBe(true)
+    expect(within(nav()).getByRole('button', { name: 'Sales' })).toBeTruthy()
   })
 
-  it('does not lock or shift the page when the step list or the role Select opens', async () => {
+  it('does not lock or shift the page when the chapters open or one is picked', () => {
     renderBar()
     const before = bodyStyles()
     fireEvent.click(bookmark())
-    fireEvent.click(screen.getByRole('button', { name: 'Show All Steps' }))
     expect(screen.getByRole('list')).toBeTruthy()
     expect(bodyStyles()).toEqual(before)
     expect(document.body.style.overflow).not.toBe('hidden')
 
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Switch Role' }), { key: 'Enter' })
-    expect(await screen.findByRole('menuitemradio', { name: 'Manager' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Manager' }))
+    expect(screen.getByRole('list')).toBeTruthy()
     expect(bodyStyles()).toEqual(before)
     expect(document.documentElement.style.overflow).not.toBe('hidden')
   })
@@ -124,7 +108,7 @@ describe('tour layer', () => {
     const { container } = renderBar()
     const wrapper = container.firstElementChild as HTMLElement
     fireEvent.mouseOver(wrapper)
-    const next = screen.getByRole('button', { name: 'Next', hidden: true })
+    const next = screen.getByRole('button', { name: 'End Tour', hidden: true })
     act(() => next.focus())
     expect(document.activeElement).toBe(next)
     fireEvent.mouseOut(wrapper)

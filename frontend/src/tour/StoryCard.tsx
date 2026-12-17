@@ -36,7 +36,10 @@ function LimsJourney({ snapshot }: { snapshot: Snapshot }) {
         {stops.map(({ id, label, confirmedAt }, i) => (
           <li
             key={id}
-            className={cn('text-[12px] leading-[14px]', confirmedAt ? 'text-v2-text' : 'text-v2-text-muted')}
+            className={cn(
+              'min-w-0 text-[12px] leading-[14px] [overflow-wrap:anywhere] max-sm:text-[10px] max-sm:leading-3',
+              confirmedAt ? 'text-v2-text' : 'text-v2-text-muted'
+            )}
           >
             <span aria-hidden="true" className="mb-1.5 block h-1.5 overflow-hidden rounded-full bg-v2-surface-muted">
               {confirmedAt && (

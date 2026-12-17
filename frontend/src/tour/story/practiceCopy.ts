@@ -14,6 +14,7 @@ import {
   PLAYBOOKS,
   STORIES,
   demoDatasetAt,
+  demoPaperEvents,
   scopeSnapshot,
   seededLoanReadiness,
   shiftDates,
@@ -35,6 +36,8 @@ export const STORY_BOOKING = 'BK-9004'
 const BANK_CASE = 'APP-9004-1'
 
 export const PAYSLIP_FILE = 'lim-payslips.pdf'
+/** Lim's reply after Nurul's call, saying he is staying. */
+export const LIM_STAYS = 'MSG-9004-4'
 
 const NURUL = 'Nurul Aina'
 const MEI_LING = 'Tan Mei Ling'
@@ -105,7 +108,7 @@ const BEATS = [
     day: 2,
     tell(story: Case, at: At) {
       story.messages.push({
-        id: 'MSG-9004-4',
+        id: LIM_STAYS,
         bookingId: STORY_BOOKING,
         senderRole: 'buyer',
         senderName: 'Lim Wei Keat',
@@ -114,10 +117,10 @@ const BEATS = [
         body: 'Thanks for the honest comparison, Nurul. Waiting two more years does not work for us. I am staying with B-15-08.',
         origin: 'live'
       })
-      story.extractions.push(reading('MSG-9004-4', 'no_update'))
+      story.extractions.push(reading(LIM_STAYS, 'no_update'))
       story.events.push(
         update('called', 'buyer_contacted', at(1, '17:45'), NURUL, {
-          messageId: 'MSG-9004-4',
+          messageId: LIM_STAYS,
           note: 'Compared the projects together. He is staying.'
         })
       )
@@ -237,9 +240,20 @@ export function practiceProject(today: IsoDate) {
     DEFAULT_PROJECT_SETTINGS,
     storyBookings.map((booking) => booking.unit)
   )
+  // The papers buyers handed over, as Add Demo Data seeds them (server/db/reset.ts). None is Lim's.
+  const generatedEvents = [...dataset.events, ...stories.flatMap((story) => story.events)]
+  const papers = demoPaperEvents(
+    {
+      bookings: [...dataset.bookings, ...storyBookings],
+      applications: [...dataset.applications, ...stories.flatMap((story) => story.applications)],
+      events: generatedEvents
+    },
+    today
+  )
   return {
     today,
     dataset: { ...dataset, bookings: placed },
+    papers,
     others,
     storyBookings,
     lim: stories.find((s) => s.booking.id === STORY_BOOKING)!
@@ -249,7 +263,7 @@ export type PracticeProject = ReturnType<typeof practiceProject>
 
 /** The whole project as it stands at `beat`, as the Manager sees it. */
 export function practiceSnapshot(project: PracticeProject, beat: Beat): Snapshot {
-  const { today, dataset, others, storyBookings, lim } = project
+  const { today, dataset, papers, others, storyBookings, lim } = project
   const upTo = BEATS.findIndex((entry) => entry.id === beat)
   const now = BEATS[upTo].day
   const at: At = (day, time) => `${shiftDates(today, day - now)}T${time}:00+08:00`
@@ -271,7 +285,7 @@ export function practiceSnapshot(project: PracticeProject, beat: Beat): Snapshot
       )
     ],
     applications: [...dataset.applications, ...others.flatMap((s) => s.applications), ...lim.applications],
-    events: [...dataset.events, ...others.flatMap((s) => s.events), ...story.events],
+    events: [...dataset.events, ...papers, ...others.flatMap((s) => s.events), ...story.events],
     messages: [...others.flatMap((s) => s.messages), ...story.messages],
     extractions: story.extractions,
     playbooks: PLAYBOOKS,

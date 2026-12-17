@@ -1,20 +1,8 @@
-// Keyboard-only new-user walk of the Guided Tour for every demo profile.
+// Keyboard-only new-user walk of the Guided Tour: one story, every step, in a real browser.
 // Usage: node scripts/demo/tour-walk.mjs <base-url>
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { legalAdminSteps } from '../../frontend/src/tour/steps/legal-admin.ts'
-import { loanAdminSteps } from '../../frontend/src/tour/steps/loan-admin.ts'
-import { managerSteps } from '../../frontend/src/tour/steps/manager.ts'
-import { salesAdminSteps } from '../../frontend/src/tour/steps/sales-admin.ts'
-
-// The step files directly: Node needs file extensions, which the app's own index leaves off.
-const STEPS = {
-  'sales-admin': salesAdminSteps,
-  'loan-admin': loanAdminSteps,
-  'legal-admin': legalAdminSteps,
-  manager: managerSteps
-}
 
 function loadChromium() {
   const dir = process.env.DEMO_DIR || join(tmpdir(), 'mortar-demo')
@@ -31,15 +19,12 @@ if (!process.argv[2]) {
   process.exit(2)
 }
 const base = new URL(process.argv[2]).origin
-const PROFILES = {
-  'sales-nurul-aina': 'sales-admin',
-  'loan-tan-mei-ling': 'loan-admin',
-  'legal-admin': 'legal-admin',
-  manager: 'manager'
-}
+// Who is signed in does not change the story; the walk checks it starts the same for each.
+const PROFILES = ['sales-nurul-aina', 'manager']
 const VIEWPORTS = [
-  [1440, 900],
-  [1280, 720]
+  [1440, 900, 'light'],
+  [1280, 720, 'dark'],
+  [390, 844, 'light']
 ]
 const results = []
 const b = await chromium.launch()
@@ -57,117 +42,103 @@ async function tabTo(page, name, max = 80) {
   return false
 }
 
-for (const [profile, persona] of Object.entries(PROFILES)) {
-  for (const [w, h] of VIEWPORTS) {
-    const ctx = await b.newContext({ viewport: { width: w, height: h } })
+for (const profile of PROFILES) {
+  for (const [w, h, theme] of VIEWPORTS) {
+    if (profile !== PROFILES[0] && w !== 1440) continue
+    const ctx = await b.newContext({ viewport: { width: w, height: h }, hasTouch: w < 600 })
     const page = await ctx.newPage()
     let errors = []
+    let touring = false
+    const calls = []
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text().slice(0, 160)))
     page.on('pageerror', (e) => errors.push(String(e).slice(0, 160)))
-    const run = { profile, viewport: `${w}x${h}`, steps: [], problems: [] }
+    page.on('request', (r) => touring && new URL(r.url()).pathname.startsWith('/api/') && calls.push(r.url()))
+    const run = { profile, viewport: `${w}x${h} ${theme}`, steps: [], problems: [] }
     results.push(run)
     try {
       await page.request.post(`${base}/api/session`, { data: { profileId: profile } })
       await page.goto(`${base}/sign-in`)
-      await page.evaluate((id) => {
-        localStorage.clear()
-        localStorage.setItem('mortar.profile', id)
-      }, profile)
-      await page.goto(`${base}/chase`)
+      await page.evaluate(
+        ([id, mode]) => {
+          localStorage.clear()
+          localStorage.setItem('mortar.profile', id)
+          localStorage.setItem('theme', mode)
+        },
+        [profile, theme]
+      )
+      await page.goto(`${base}/bookings`)
       await page.waitForLoadState('networkidle')
+      const saved = await page.evaluate(() => JSON.stringify({ ...globalThis.localStorage }))
       await page.locator('body').click({ position: { x: 1, y: 1 } })
       if (!(await tabTo(page, 'Take A Guided Tour'))) throw new Error('Take A Guided Tour not reachable by Tab')
       await page.keyboard.press('Enter')
       await page.getByRole('dialog', { name: 'Take A Guided Tour?' }).waitFor()
       if (!(await tabTo(page, 'Start Tour', 20))) throw new Error('Start Tour not reachable by Tab')
+      touring = true
       await page.keyboard.press('Enter')
-      const expected = STEPS[persona]
-      for (const [i, step] of expected.entries()) {
+      await page.locator('[data-tour-card]').waitFor()
+      const total = Number(
+        (await page.getByRole('button', { name: /^The Booking · 1 Of \d+$/ }).innerText()).match(/Of (\d+)/)[1]
+      )
+      for (let i = 0; i < total; i++) {
         errors = []
-        await page.waitForTimeout(1200)
-        const s = await page.evaluate(({ target, caption }) => {
-          const { document, innerHeight, innerWidth, location, getComputedStyle } = globalThis
-          const t = document.querySelector(target)
-          const ring = document.querySelector('[data-tour-focus]')
-          const veils = document.querySelectorAll('[data-tour-veil]')
-          const masked = [...veils].every((v) => getComputedStyle(v).maskImage.startsWith('url("data:image/svg+xml'))
-          const veil = masked ? veils.length : -veils.length
-          const outlined = [...document.querySelectorAll('[data-tour-overlay]')].some(
-            (el) => getComputedStyle(el).borderTopWidth !== '0px' && el.matches('[aria-hidden="true"]')
-          )
-          const bookmark = [...document.querySelectorAll('button')].some((b) =>
-            /^Tour, Step \d+ Of \d+$/.test(b.textContent?.trim() ?? '')
-          )
-          const card = document.querySelector('section[data-tour-overlay]')
-          const tr = t?.getBoundingClientRect()
-          const rr = ring?.getBoundingClientRect()
-          const onScreen =
-            !!tr &&
-            tr.width > 0 &&
-            tr.height > 0 &&
-            tr.top < innerHeight &&
-            tr.bottom > 0 &&
-            tr.left < innerWidth &&
-            tr.right > 0
-          const lit =
-            !!tr &&
-            !!rr &&
-            rr.left <= tr.left + 1 &&
-            rr.top <= tr.top + 1 &&
-            rr.right >= tr.right - 1 &&
-            rr.bottom >= tr.bottom - 1
-          const cr = card?.getBoundingClientRect()
-          const tab = [...document.querySelectorAll('button')].find((x) =>
-            /^Tour, Step/.test(x.textContent?.trim() ?? '')
-          )
-          const br = tab?.getBoundingClientRect()
+        await page.waitForTimeout(1400)
+        const s = await page.evaluate(() => {
+          const { document, innerHeight, innerWidth } = globalThis
+          const card = document.querySelector('[data-tour-card]')
+          const focus = document.querySelector('[data-tour-focus]')
+          const press = document.querySelector('[data-tour-press]')
+          const tab = [...document.querySelectorAll('button')].find((x) => / · \d+ Of \d+$/.test(x.textContent ?? ''))
+          const box = (el) => el?.getBoundingClientRect()
+          const cr = box(card)
+          const fr = box(focus)
+          const pr = box(press)
+          const br = box(tab)
           const cross = (a, z) =>
             !!a && !!z && a.left < z.right && a.right > z.left && a.top < z.bottom && a.bottom > z.top
-          // The caption may sit over a target only when the target leaves no room above or below it.
-          // Same room rule as the placement: 12 px gap, 16 px margin, 44 px kept for the bookmark tab.
-          const ch = cr?.height ?? 0
-          const cw = cr?.width ?? 0
-          const roomy =
-            !!tr &&
-            (innerHeight - 44 - 16 - (tr.bottom + 12) >= ch ||
-              tr.top - 12 - 16 >= ch ||
-              Math.max(tr.left, innerWidth - tr.right) - 12 - 16 >= cw)
-          const captionOverTarget = roomy && cross(cr, tr)
-          const tabOverCaption = cross(br, cr)
-          const topHidden = !!tr && tr.height > innerHeight && tr.top < 0
-          const text = card?.innerText.replace(/\s+/g, ' ') ?? ''
+          const inView = (r) =>
+            !!r && r.width > 0 && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth
           return {
-            path: location.pathname + location.search,
-            veil,
-            captionOverTarget,
-            tabOverCaption,
-            topHidden,
-            outlined,
-            bookmark,
-            found: !!t,
-            onScreen,
-            lit,
-            captionOk: text.includes(caption),
-            card: text.slice(0, 120)
+            title: card?.querySelector('h2')?.textContent ?? '',
+            words: (card?.querySelector('h2 + p')?.textContent ?? '').split(/\s+/).filter(Boolean).length,
+            cardInView: inView(cr),
+            lit: !!focus,
+            litOnScreen: !fr || (fr.bottom > 0 && fr.top < innerHeight),
+            pressCovered: cross(cr, pr),
+            pressOnScreen: !pr || inView(pr),
+            tabOverCard: cross(br, cr),
+            focusInStory: !!document.activeElement?.closest('[data-tour-layer]')
           }
-        }, step)
-        const row = { n: i + 1, label: step.label, ...s, errors: [...errors] }
-        run.steps.push(row)
-        const optional = step.target === '[data-tour="legal-no-appointment"]' && !s.found
-        if (!optional && !(s.found && s.onScreen && s.lit))
-          run.problems.push(
-            `step ${i + 1} ${step.label}: target found=${s.found} onScreen=${s.onScreen} lit=${s.lit} at ${s.path}`
-          )
-        if (s.found && (s.veil !== 1 || s.outlined))
-          run.problems.push(`step ${i + 1} ${step.label}: veil panels=${s.veil} outlined=${s.outlined}`)
-        if (!s.bookmark) run.problems.push(`step ${i + 1} ${step.label}: no bookmark tab`)
-        if (s.captionOverTarget) run.problems.push(`step ${i + 1} ${step.label}: caption covers the target`)
-        if (s.tabOverCaption) run.problems.push(`step ${i + 1} ${step.label}: bookmark tab covers the caption`)
-        if (s.topHidden) run.problems.push(`step ${i + 1} ${step.label}: tall target's top is above the screen`)
-        if (!s.captionOk) run.problems.push(`step ${i + 1} ${step.label}: caption mismatch, card reads "${s.card}"`)
-        if (errors.length) run.problems.push(`step ${i + 1} ${step.label}: console ${errors.join(' | ')}`)
-        await page.keyboard.press('ArrowRight')
+        })
+        run.steps.push({ n: i + 1, ...s, errors: [...errors] })
+        const at = `step ${i + 1} ${s.title}`
+        if (!s.title) run.problems.push(`${at}: no card`)
+        if (!s.cardInView) run.problems.push(`${at}: the card is not fully on screen`)
+        if (!s.litOnScreen) run.problems.push(`${at}: what it lights is off screen`)
+        if (s.pressCovered) run.problems.push(`${at}: the card covers the button it lights`)
+        if (!s.pressOnScreen) run.problems.push(`${at}: the button it lights is off screen`)
+        if (s.tabOverCard) run.problems.push(`${at}: the bookmark tab covers the card`)
+        if (!s.focusInStory) run.problems.push(`${at}: keyboard focus left the story`)
+        if (s.words > 45) run.problems.push(`${at}: ${s.words} words`)
+        if (errors.length) run.problems.push(`${at}: console ${errors.join(' | ')}`)
+        if (i < total - 1) await page.keyboard.press('ArrowRight')
+        else {
+          // From here the real app opens again and loads its own data, which is meant to reach the server.
+          touring = false
+          await page.keyboard.press('Enter')
+        }
       }
+      await page.locator('[data-tour-button]').waitFor()
+      await page.waitForTimeout(800)
+      const after = await page.evaluate(() => ({
+        path: globalThis.location.pathname,
+        storage: JSON.stringify({ ...globalThis.localStorage }),
+        card: !!globalThis.document.querySelector('[data-tour-card]')
+      }))
+      if (after.card) run.problems.push('the story is still on screen after Finish')
+      if (after.path !== '/bookings') run.problems.push(`after Finish the app is on ${after.path}, not /bookings`)
+      if (after.storage !== saved) run.problems.push('the tour changed what this browser saved')
+      if (calls.length) run.problems.push(`the tour called the server: ${[...new Set(calls)].join(', ')}`)
     } catch (e) {
       run.problems.push(`aborted: ${e.message.split('\n')[0]}`)
     }
@@ -272,7 +243,7 @@ for (const [w, h] of [
       await page.locator(opener).first().click()
       await page.waitForTimeout(700)
       await page.locator(BUTTON).click()
-      await page.getByRole('button', { name: 'Start Tour' }).click()
+      await page.getByRole('button', { name: /^Start (Tour|Again)$/ }).click()
       await page.waitForTimeout(1500)
       const left = await page.getByRole('dialog').count()
       const next = page.getByRole('alert').getByRole('button', { name: 'Next' })
@@ -281,7 +252,7 @@ for (const [w, h] of [
         () => false
       )
       await page.waitForTimeout(800)
-      const moved = await page.getByRole('button', { name: /^Tour, Step 2 Of/ }).count()
+      const moved = await page.getByRole('button', { name: /^The Booking · 2 Of/ }).count()
       if (left !== 0 || !clicked || !moved)
         run.problems.push(`start over ${opener}: dialogs left=${left}, Next clicked=${clicked}, on step 2=${moved > 0}`)
       await page.keyboard.press('Escape')
@@ -290,26 +261,27 @@ for (const [w, h] of [
     // During a tour the button hides; the bookmark tab and bar must stay clear of where it sits.
     const home = await buttonState(page)
     await page.locator(BUTTON).click()
-    await page.getByRole('button', { name: 'Start Tour' }).click()
+    await page.getByRole('button', { name: /^Start (Tour|Again)$/ }).click()
     await page.waitForTimeout(1200)
-    await page.getByRole('button', { name: /^Tour, Step/ }).hover()
+    await page.getByRole('button', { name: /^The Booking · 1 Of/ }).hover()
     await page.waitForTimeout(600)
     const overlap = await page.evaluate((r) => {
       const hit = (el) => {
         const o = el.getBoundingClientRect()
         return o.width > 0 && o.left < r.right && o.right > r.left && o.top < r.bottom && o.bottom > r.top
       }
-      const bar = globalThis.document.querySelector('[aria-label="Walkthrough Progress"]')
+      const bar = globalThis.document.querySelector('[aria-label="Tour Chapters"]')
       const tab = [...globalThis.document.querySelectorAll('button')].find((x) =>
-        /^Tour, Step/.test(x.textContent ?? '')
+        /^The Booking · /.test(x.textContent ?? '')
       )
       return { bar: !!bar && hit(bar), tab: !!tab && hit(tab) }
     }, home.rect)
     if (overlap.bar || overlap.tab)
       run.problems.push(`bookmark bar overlaps the button's place: ${JSON.stringify(overlap)}`)
-    for (const name of ['Restart', 'Skip'])
+    for (const name of ['Sales', 'End Tour'])
       if (!(await page.getByRole('button', { name }).count())) run.problems.push(`bar has no ${name}`)
-    if (!(await page.getByRole('button', { name: 'Switch Role' }).count())) run.problems.push('bar has no Switch Role')
+    if (await page.getByRole('button', { name: 'Switch Role' }).count())
+      run.problems.push('bar still offers Switch Role')
     run.steps.push({ layer: 'bookmark bar', ...overlap })
   } catch (e) {
     run.problems.push(`aborted: ${e.message.split('\n')[0]}`)

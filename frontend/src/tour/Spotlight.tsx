@@ -72,7 +72,9 @@ function captionPosition(
     }
   }
 
-  return { top: clamp(below, maxTop), left: centeredLeft }
+  // Too tall to stand beside: cover part of it, at the bottom of the screen or the top, whichever leaves the button in sight.
+  const ends = [clamp(below, maxTop), minTop]
+  return { top: ends.find((top) => clear(top, centeredLeft)) ?? ends[0], left: centeredLeft }
 }
 
 /** A soft, rounded hole in the veil: a window-sized SVG mask, white where the veil shows. */
@@ -232,11 +234,13 @@ export function Spotlight({
       }
       schedule()
     }
-    // Once now, and again after the page has finished moving itself, such as to a reading it opened.
+    // Once now, and again after the page has finished moving itself, such as to a reading it opened,
+    // or after parts above the target finished loading and pushed it down.
     const initial = window.setTimeout(scrollToTarget, 90)
     const settle = window.setTimeout(() => {
       const found = boxOf(step.target)
-      if (found && found.box.top < stickyBottom() + CAPTION_GAP) scrollToTarget()
+      const hidden = found && found.box.top > window.innerHeight - bottomClearance - VIEWPORT_MARGIN
+      if (found && (found.box.top < stickyBottom() + CAPTION_GAP || hidden)) scrollToTarget()
     }, 700)
     schedule()
     return () => {

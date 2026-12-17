@@ -1,46 +1,91 @@
+/**
+ * The tour's words, held to what Mortar's own rules make of the practice copy.
+ * Each claim a step makes about Lim's booking is checked against the case as
+ * the app derives it at that step, so a change to a rule that makes a step
+ * untrue fails here, not in front of a newcomer.
+ */
 import { describe, expect, it } from 'vitest'
-import { TOUR_STEPS } from '@/tour/tourSteps'
+import {
+  ballInCourt,
+  compareNearby,
+  currentCaseAssignee,
+  DEFAULT_PROJECT_SETTINGS,
+  forecastInsights,
+  profileFor,
+  summarizeCases,
+  type Snapshot
+} from '@mortar/core'
+import { practiceProject, practiceSnapshot, practiceSnapshotFor, STORY_BOOKING, type Beat } from '../story/practiceCopy'
+import { TOUR_STEPS } from '../story/script'
 
-describe('tour copy', () => {
-  it('says a Sales Chart unit opens its overview, not its case', () => {
-    const captions = Object.values(TOUR_STEPS)
-      .flat()
-      .filter((step) => step.route === '/sales-chart')
-      .map((step) => step.caption)
-    expect(captions.length).toBeGreaterThan(0)
-    for (const caption of captions) {
-      expect(caption).not.toMatch(/open its case/i)
-      expect(caption).toMatch(/overview/i)
-    }
+const project = practiceProject('2026-12-17')
+const at = (beat: Beat) => practiceSnapshot(project, beat)
+const lim = (snapshot: Snapshot) =>
+  summarizeCases(snapshot, snapshot.meta.referenceDate).find((entry) => entry.bookingId === STORY_BOOKING)!
+const booking = project.storyBookings.find((entry) => entry.id === STORY_BOOKING)!
+const sees = (beat: Beat, profileId: string) =>
+  practiceSnapshotFor(project, beat, profileFor(profileId)!).bookings.some((entry) => entry.id === STORY_BOOKING)
+const step = (title: string) => TOUR_STEPS.find((entry) => entry.title === title)!
+
+describe('the tour tells the truth about the practice copy', () => {
+  it('opens on a quiet booking whose reading Nurul has not confirmed yet', () => {
+    const quiet = lim(at('quiet'))
+    expect(quiet.daysSinceEvidence).toBeGreaterThanOrEqual(10)
+    expect(quiet.buyerConcern).toBe(false)
+    expect(step('The Quiet One Comes First').who.name).toBe('Nurul Aina')
   })
 
-  it('directs legal staff to select the row and choose Record Appointment on the island', () => {
-    const captions = TOUR_STEPS['legal-admin'].map((step) => step.caption)
-    const noAppointmentStep = TOUR_STEPS['legal-admin'].find(
-      (step) => step.target === '[data-tour="legal-no-appointment"]'
-    )
-    expect(noAppointmentStep?.caption).toMatch(/select its row and choose Record Appointment on the island/i)
-    for (const caption of captions) {
-      expect(caption).not.toMatch(/directly from its row/i)
-    }
+  it('changes the plan to calling Lim, named to Nurul, once she confirms', () => {
+    const before = ballInCourt(lim(at('quiet')))
+    const after = ballInCourt(lim(at('doubt-confirmed')))
+    expect(before.nextMove).toBe('chase_banker')
+    expect(after.nextMove).toBe('call_buyer')
+    expect(currentCaseAssignee(booking, lim(at('doubt-confirmed')))?.name).toBe('Nurul Aina')
   })
 
-  it('points Sales Admin to Add Task on the case page', () => {
-    const captions = TOUR_STEPS['sales-admin'].map((step) => step.caption)
-    const actionsStep = TOUR_STEPS['sales-admin'].find((step) => step.target === '[data-tour="case-status"]')
-    expect(actionsStep?.route).toBe('/bookings/:id')
-    expect(actionsStep?.target).toBe('[data-tour="case-status"]')
-    expect(actionsStep?.caption.trim().length).toBeGreaterThan(0)
-    expect(actionsStep?.caption).toMatch(/\bAdd Task\b/)
-    for (const caption of captions) {
-      expect(caption).not.toMatch(/Create a task for the next move here/i)
-    }
+  it('compares honestly: the nearest home is cheaper and ready later, and the sentence says so', () => {
+    const { sentence, rows } = compareNearby(booking, DEFAULT_PROJECT_SETTINGS)
+    const [own, nearest] = rows
+    expect(nearest.perSqftRm).toBeLessThan(own.perSqftRm!)
+    expect(nearest.readyOn > own.readyOn).toBe(true)
+    expect(sentence).toContain('less per sq ft')
   })
 
-  it('uses Overview copy without naming the previous page or its URL', () => {
-    for (const { label, caption } of Object.values(TOUR_STEPS).flat()) {
-      expect(label).not.toMatch(/\bToday\b|\/chase/i)
-      expect(caption).not.toMatch(/\bToday\b|\/chase/i)
-    }
+  it('moves the wait from the bank to Lim’s payslips once Mei Ling confirms the email', () => {
+    expect(ballInCourt(lim(at('bank-asks'))).holder).toBe('bank')
+    const asked = lim(at('ask-confirmed'))
+    expect(ballInCourt(asked).holder).toBe('buyer')
+    expect(asked.outstandingDocuments).toContain('payslip')
+  })
+
+  it('files the payslip by itself, and holds the approval until a person confirms it', () => {
+    expect(lim(at('payslip-in')).outstandingDocuments).not.toContain('payslip')
+    expect(lim(at('bank-approves')).stage).toBe('loan_applied')
+    expect(lim(at('approval-confirmed')).stage).toBe('lo_issued')
+  })
+
+  it('hands the case to Arvind by itself, with no one telling him', () => {
+    expect(sees('bank-asks', 'legal-admin')).toBe(false)
+    expect(sees('at-legal', 'legal-admin')).toBe(true)
+    expect(sees('at-legal', 'loan-tan-mei-ling')).toBe(false)
+  })
+
+  it('counts the signing only after Arvind confirms the signed SPA', () => {
+    expect(lim(at('spa-read')).spaSigned).toBe(false)
+    expect(lim(at('signed')).spaSigned).toBe(true)
+    expect(sees('signed', 'sales-nurul-aina')).toBe(true)
+  })
+
+  it('shows Robert a forecast in which Lim now counts as signed', () => {
+    const before = forecastInsights(at('quiet'), project.today)
+    const after = forecastInsights(at('next-morning'), project.today)
+    expect(after.forecast.expectedSignings).toBeGreaterThan(0)
+    expect(after.forecast.liveBookings).toBeLessThan(before.forecast.liveBookings)
+  })
+
+  it('keeps every other booking exactly as the demo seeds it', () => {
+    const others = (snapshot: Snapshot) => snapshot.events.filter((event) => event.bookingId !== STORY_BOOKING)
+    expect(others(at('next-morning'))).toEqual(others(at('quiet')))
+    expect(at('quiet').bookings).toHaveLength(at('next-morning').bookings.length)
   })
 })

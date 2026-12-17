@@ -225,7 +225,7 @@ node scripts/demo/tour-walk.mjs http://localhost:8787
 node scripts/demo/tour-walk.mjs https://mortar-d18f.onrender.com
 ```
 
-For each demo profile at 1440x900 and 1280x720, it clears saved settings, reaches Take A Guided Tour and Start Tour by Tab alone, then steps with the right arrow key. Every step must show its target on screen inside the highlight ring, a caption that matches `frontend/src/tour/tourSteps.ts`, and no console error. It prints one PASS or FAIL line per profile and size, names each failing step, and exits 1 on any failure. It only signs in and reads.
+It signs in as Nurul Aina at 1440x900 in light, 1280x720 in dark and 390x844, and as the Manager at 1440x900. Each run clears saved settings, reaches Take A Guided Tour and Start Tour by Tab alone, then steps through the whole story with the right arrow key. Every step must show its card fully on screen, keep what it lights on screen, leave the lit button uncovered, keep keyboard focus in the story, stay within 45 words, log no console error and make no call to the server. After Finish the app must be back on the same page with the same saved settings. A second part checks that the Take A Guided Tour button stays on top and clickable over every layer the app opens. It prints one PASS or FAIL line per run, names each failing step, and exits 1 on any failure. It only signs in and reads.
 
 ---
 

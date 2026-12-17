@@ -67,8 +67,14 @@ export function useStageGuard({
     }
 
     // An open dialog on the page pulls focus back to itself; it must not see focus reach the tour.
+    // A page part that takes focus by itself, such as a dialog the story opened, hands it back to the story.
     const onFocus = (event: FocusEvent) => {
       if (own(event.target) || own(event.relatedTarget)) event.stopPropagation()
+      if (event.type !== 'focusin' || own(event.target)) return
+      queueMicrotask(() => {
+        if (own(document.activeElement)) return
+        overlay.current?.querySelector<HTMLElement>('[data-tour-next]')?.focus({ preventScroll: true })
+      })
     }
 
     const onKeyDown = (event: KeyboardEvent) => {

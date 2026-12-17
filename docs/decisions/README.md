@@ -87,3 +87,4 @@ Every record follows [`template.md`](template.md).
 | [0042](0042-papers-on-file-and-person-confirms.md) | A paper the buyer gave us is kept on file apart from what the bank has, and a person confirms every loan approval and SPA signing                  | Product  |
 | [0043](0043-what-works-fair-test.md)               | Mortar keeps a next step only after a fair test on new bookings, with no approval and one Undo                                                     | Data     |
 | [0044](0044-open-whatsapp-link-from-the-server.md) | The Open WhatsApp link is a server redirect that holds the phone number and the message                                                            | Security |
+| [0045](0045-guided-tour-one-story.md)              | The Guided Tour tells one booking's story across all four desks, on a practice copy in the browser                                                 | Frontend |
