@@ -66,6 +66,18 @@ describe('HeroCard action arrow', () => {
   })
 })
 
+describe('HeroCard numeral', () => {
+  it.each([
+    ['03', '03'],
+    ['00', null]
+  ])('shows a sidebar page its numeral, and a page outside the sidebar none: %s', (numeral, shown) => {
+    wrap(<HeroCard image="forecast" numeral={numeral} meta="Meta" title="Forecast" />)
+    const row = screen.getByText('Meta').parentElement!
+    expect(row.querySelector('[aria-hidden="true"]')?.textContent ?? null).toBe(shown)
+    expect(row.textContent).toBe(`${shown ?? ''}Meta`)
+  })
+})
+
 describe('HeroCard sticky bar', () => {
   it.each([
     ['03', 'Forecast03'],
