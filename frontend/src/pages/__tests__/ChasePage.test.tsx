@@ -199,7 +199,7 @@ describe('ChasePage', () => {
     )
   })
 
-  it('shows only Nurul Aina’s own actions and tasks in My Queue with the overdue task first', () => {
+  it('ranks every stalled case on Today most urgent first, a days pill each, and leaves out a case that is not stalling', () => {
     window.localStorage.setItem(PERSONA_STORAGE_KEY, 'sales-nurul-aina')
     SNAP = snapshot({
       bookings: [
@@ -223,35 +223,46 @@ describe('ChasePage', () => {
         applications: [{ id: 'APP-LOAN', bank: 'Crestline', status: 'submitted' }]
       })
     ]
-    renderPage('/chase')
+    render(
+      <MemoryRouter initialEntries={['/chase']}>
+        <ThemeProvider>
+          <PersonaProvider>
+            <LocationProbe />
+            <ChasePage />
+          </PersonaProvider>
+        </ThemeProvider>
+      </MemoryRouter>
+    )
 
-    expect(screen.getByText('Good morning, Nurul. One booking has waited 8 days for a decision.')).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'My Queue' })).toBeTruthy()
-    const rows = screen.getAllByRole('button', { name: /^Quick View BK-/ })
-    expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual([
-      expect.stringContaining('BK-TASK'),
-      expect.stringContaining('BK-MINE')
-    ])
-    expect(within(rows[0]).getByText('Overdue 15 Days')).toBeTruthy()
-    expect(within(rows[1]).getByText('Buyer Raised A Concern')).toBeTruthy()
+    expect(screen.getByText('Good morning, Nurul.')).toBeTruthy()
+    const strip = screen.getByRole('region', { name: 'Do This Now' })
+    expect(strip.textContent).toContain('A-01-04')
+    expect(within(strip).getByText('Call The Banker')).toBeTruthy()
+    expect(within(strip).getByText('30 Days')).toBeTruthy()
+    const rows = screen.getAllByTestId(/^today-row-/)
+    expect(rows.map((row) => row.getAttribute('data-testid'))).toEqual(['today-row-BK-COLLEAGUE', 'today-row-BK-MINE'])
+    expect(within(rows[0]).getByText('22 Days')).toBeTruthy()
+    expect(within(rows[1]).getByText('6 Days')).toBeTruthy()
+    expect(screen.queryByText('A-01-02')).toBeNull()
     expect(screen.queryByRole('tab', { name: /Recent Bookings/ })).toBeNull()
     fireEvent.click(rows[1])
-    expect(within(screen.getByRole('dialog')).getByText(/BK-MINE/)).toBeTruthy()
+    expect(screen.getByTestId('route-location').textContent).toBe('/bookings/BK-MINE')
   })
 
-  it('does not repeat the no-update pill as the row blocker in My Queue', () => {
+  it('does not repeat the no-update pill as the strip blocker on Today', () => {
     window.localStorage.setItem(PERSONA_STORAGE_KEY, 'sales-nurul-aina')
     SNAP = snapshot({ bookings: [booking('BK-QUIET', { unit: 'A-01-05' })] })
     CASES = [
       stalledCase('BK-QUIET', { buyerConcern: true, daysSinceEvidence: 28, stallReasons: ['No Update For 28 Days'] })
     ]
     renderPage('/chase')
-    const row = screen.getByRole('button', { name: /^Quick View BK-QUIET/ })
-    expect(within(row).getByText('No Update 28 Days')).toBeTruthy()
-    expect(within(row).queryByText('No Update For 28 Days')).toBeNull()
+    const strip = screen.getByRole('region', { name: 'Do This Now' })
+    expect(within(strip).getByText('28 Days')).toBeTruthy()
+    expect(within(strip).queryByText('No Update For 28 Days')).toBeNull()
+    expect(strip.textContent).not.toMatch(/No Update For 28 Days/)
   })
 
-  it('opens the full queue from the hero’s Open My Queue', () => {
+  it('opens the full queue from the All Actions link', () => {
     window.localStorage.setItem(PERSONA_STORAGE_KEY, 'sales-nurul-aina')
     SNAP = snapshot({
       bookings: [booking('BK-TASK', { unit: 'A-01-02' })],
@@ -260,17 +271,17 @@ describe('ChasePage', () => {
     CASES = [stalledCase('BK-TASK', { stallReasons: [], daysSinceEvidence: 8 })]
     renderPage('/chase')
     expect(screen.queryByRole('heading', { name: 'All Actions' })).toBeNull()
-    fireEvent.click(screen.getByRole('link', { name: 'Open My Queue' }))
+    fireEvent.click(screen.getByRole('link', { name: 'All Actions' }))
     expect(screen.getByRole('heading', { name: 'All Actions' })).toBeTruthy()
   })
 
-  it('opens the full action table from View All and exposes bulk task creation', async () => {
+  it('opens the full action table from All Actions and exposes bulk task creation', async () => {
     mocks.postTask.mockResolvedValueOnce({})
     mocks.refresh.mockResolvedValueOnce(undefined)
     renderPage('/chase')
     expect(screen.queryByRole('combobox', { name: 'Filter by desk' })).toBeNull()
 
-    fireEvent.click(screen.getByRole('link', { name: /^View All/ }))
+    fireEvent.click(screen.getByRole('link', { name: 'All Actions' }))
     expect(screen.getByRole('heading', { name: 'All Actions' })).toBeTruthy()
     expect(screen.getByRole('combobox', { name: 'Filter by desk' })).toBeTruthy()
     expect(screen.getByRole('combobox', { name: 'Filter by risk' })).toBeTruthy()
