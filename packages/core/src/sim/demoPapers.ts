@@ -8,6 +8,9 @@ import { addDays, dateOf, stamp } from './dates'
 /** The first stalled bookings the Jev cache holds a next-action answer for (see `precomputeSteps`). */
 const CACHED_STALLED = 25
 
+/** The guided tour tells these stories with their papers still open (Lim's payslips), so they get none. */
+const TOUR_STORY: ReadonlySet<string> = new Set(['BK-9004'])
+
 /** A small stable number from a booking id, so the demo papers never move between resets. */
 const seedOf = (id: string) => [...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 1_000_003, 7)
 
@@ -33,7 +36,7 @@ export function demoPaperEvents(
   for (const summary of summaries) {
     const id = summary.bookingId
     // A cancelled or lapsed booking is left as it is; every other booking that reached a bank gets its papers.
-    if (isClosed(summary)) continue
+    if (isClosed(summary) || TOUR_STORY.has(id)) continue
     const events = data.events.filter((e) => e.bookingId === id)
     const submitted = events
       .filter((e) => e.kind === 'loan_submitted')
