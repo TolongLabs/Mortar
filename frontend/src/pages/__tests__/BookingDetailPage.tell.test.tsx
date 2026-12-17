@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import { act, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { type BuyerSignals, type CaseEvent, type Snapshot } from '@mortar/core'
+import { callName, type BuyerSignals, type CaseEvent, type NextAction, type Snapshot } from '@mortar/core'
 import { ThemeProvider } from '@/hooks/useTheme'
 import { PersonaProvider } from '@/lib/persona'
 import { SnapshotProvider } from '@/lib/data'
 import { BookingDetailPage } from '@/pages/BookingDetailPage'
-import { fetchSay, fetchSignals } from '@/lib/api'
+import { fetchSay, fetchSignals, postUpdateAssist } from '@/lib/api'
 import { BOOKING_ID, PROFILES, ev, mixedEvents, scenarioSnapshot, signalsWith, type ProfileKey } from './pageScenario'
 
 const state = vi.hoisted(() => ({ snapshot: null as unknown, signals: null as unknown }))
@@ -51,13 +51,41 @@ configure({ asyncUtilTimeout: 10_000 })
 async function open(
   profile: ProfileKey,
   events: CaseEvent[],
-  { signals = signalsWith(0) }: { signals?: BuyerSignals } = {}
+  {
+    signals = signalsWith(0),
+    buyerName,
+    suggestion
+  }: { signals?: BuyerSignals; buyerName?: string; suggestion?: { action: NextAction; confidence: number } } = {}
 ) {
   window.localStorage.clear()
   window.localStorage.setItem('mortar.profile', PROFILES[profile])
   vi.mocked(fetchSignals).mockClear()
   vi.mocked(fetchSay).mockClear()
-  state.snapshot = scenarioSnapshot(events) satisfies Snapshot
+  const snap = scenarioSnapshot(events) satisfies Snapshot
+  const withSuggestion = suggestion
+    ? {
+        ...snap,
+        nextActions: [
+          {
+            bookingId: BOOKING_ID,
+            action: {
+              value: suggestion.action,
+              probabilities: { [suggestion.action]: suggestion.confidence },
+              confidence: suggestion.confidence
+            },
+            owner: { value: 'loan_admin', probabilities: { loan_admin: 0.9 }, confidence: 0.9 },
+            urgency: { score: 2, confidence: 0.9 },
+            meta: { source: 'cache', stale: false, latencyMs: null }
+          }
+        ]
+      }
+    : snap
+  state.snapshot = buyerName
+    ? {
+        ...withSuggestion,
+        bookings: snap.bookings.map((b) => (b.id === BOOKING_ID ? { ...b, buyer: { ...b.buyer, name: buyerName } } : b))
+      }
+    : withSuggestion
   state.signals = signals
   const view = render(
     <MemoryRouter initialEntries={[`/bookings/${BOOKING_ID}`]}>
@@ -150,11 +178,12 @@ describe('the case page tells me what to do inside Next Step (#653)', () => {
     const concern = () =>
       ev('buyer_hesitant', '2026-09-10', { track: 'sales', note: 'I am worried the loan terms are too tight.' })
 
-    it('offers Call and WhatsApp as quiet links to the server routes, with the buyer first name only', async () => {
+    it('offers Call and WhatsApp as quiet links to the server routes, named with callName', async () => {
       await open('loan', callCase())
       const c = within(card())
-      const call = c.getByRole('link', { name: /^Call Raymond$/ })
-      const whatsapp = c.getByRole('link', { name: /^WhatsApp Raymond$/ })
+      const who = callName(state.snapshot!.bookings.find((b) => b.id === BOOKING_ID)!.buyer.name)
+      const call = c.getByRole('link', { name: `Call ${who}` })
+      const whatsapp = c.getByRole('link', { name: `WhatsApp ${who}` })
       expect(call.getAttribute('href')).toBe('/api/bookings/BK-9001/call')
       expect(whatsapp.getAttribute('href')).toBe('/api/bookings/BK-9001/whatsapp?kind=say')
       for (const link of [call, whatsapp]) {
@@ -184,6 +213,44 @@ describe('the case page tells me what to do inside Next Step (#653)', () => {
       expect(document.body.innerHTML).not.toContain(phone)
       expect(document.body.innerHTML.replace(/\D/g, '')).not.toContain(digits)
       expect(document.body.innerHTML).not.toMatch(/tel:|wa\.me|api\.whatsapp/)
+    })
+
+    it.each([
+      ['Ahmad Faisal bin Abdullah', 'Ahmad Faisal'],
+      ['Kavitha a/p Subramaniam', 'Kavitha'],
+      ['Tan Wei Ming', 'Tan Wei Ming']
+    ])('names the buyer %s as %s on both links (callName, not the first word)', async (full, expected) => {
+      await open('loan', callCase(), { buyerName: full })
+      const c = within(card())
+      expect(c.getByRole('link', { name: `Call ${expected}` })).toBeTruthy()
+      expect(c.getByRole('link', { name: `WhatsApp ${expected}` })).toBeTruthy()
+    })
+
+    describe.each([
+      ['Mortar AI wins', 0.95, /^Now: Chase /],
+      ['the rule stays', 0.2, /^Now: Call /]
+    ] as const)("the update panel's Now line when %s", (_label, confidence, expected) => {
+      it('shows the instruction the card shows, never the losing one', async () => {
+        vi.mocked(postUpdateAssist).mockResolvedValueOnce({
+          rewrite: null,
+          followUp: { title: 'Call again', action: 'call_buyer', dueOn: '2026-09-21', reason: 'Soon.' },
+          nextSentence: 'Call again on Mon 21 Sep.',
+          source: 'ai'
+        })
+        await open('loan', callCase(), { suggestion: { action: 'chase_banker', confidence } })
+        const cardText = card().textContent!
+        fireEvent.click(within(card()).getByRole('button', { name: 'Record An Update' }))
+        fireEvent.click(await screen.findByRole('combobox', { name: 'What Happened' }))
+        fireEvent.click(await screen.findByRole('option', { name: 'Buyer Contacted' }))
+        fireEvent.change(screen.getByRole('textbox', { name: /Note/ }), { target: { value: 'Spoke to the buyer.' } })
+        fireEvent.click(screen.getByRole('button', { name: 'Record Update' }))
+        const panel = await screen.findByLabelText('Mortar AI read of this update')
+        const now = within(panel).getByText(/^Now: /)
+        expect(now.textContent).toMatch(expected)
+        // The card and the panel agree.
+        const sentence = now.textContent!.replace(/^Now: /, '')
+        expect(cardText).toContain(sentence)
+      })
     })
 
     it('hides Call and WhatsApp when the buyer has no phone on record', async () => {

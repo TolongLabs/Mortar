@@ -422,6 +422,7 @@ export function RecordUpdateForm({
     setAppointmentOn('')
     setPickedOn(null)
     setNote('')
+    setNoteCut(false)
   }
 
   const targets = bookings ?? [booking]
@@ -591,10 +592,22 @@ export function RecordUpdateForm({
     return saved
   }
 
+  /** Runs `work` with the busy flag held (and the sheet told to stay open) until it and the refresh after it are done. */
+  const whileBusy = async (work: () => Promise<void>) => {
+    setPending(true)
+    onSavingChangeRef.current?.(true)
+    try {
+      await work()
+    } finally {
+      onSavingChangeRef.current?.(false)
+      if (mountedRef.current) setPending(false)
+    }
+  }
+
   /** Keep Rewrite, Keep Mine or Save Update: the note is recorded; the panel closes unless a follow-up still waits. */
   const keepNote = async (text: string) => {
     if (!(await saveRead(text))) return
-    if (!read?.result.followUp || followDone) await finishRead()
+    if ((!read?.result.followUp || followDone) && mountedRef.current) await whileBusy(finishRead)
   }
 
   /** Keep on the follow-up records the note as typed (if no choice was made yet) and creates the task, then closes. */
@@ -602,31 +615,34 @@ export function RecordUpdateForm({
     const followUp = read?.result.followUp
     if (!read || !followUp || !assist) return
     if (!(await saveRead(read.note))) return
-    setPending(true)
-    try {
-      await postTask({
-        bookingId: booking.id,
-        action: followUp.action,
-        title: followUp.title,
-        ownerRole: assist.owner.role,
-        ownerName: assist.owner.name,
-        dueOn,
-        origin: 'staff'
-      })
+    await whileBusy(async () => {
+      try {
+        await postTask({
+          bookingId: booking.id,
+          action: followUp.action,
+          title: followUp.title,
+          ownerRole: assist.owner.role,
+          ownerName: assist.owner.name,
+          dueOn,
+          origin: 'staff'
+        })
+      } catch (e) {
+        notify.error(e instanceof ApiError ? plainRefusal(e.message) : 'Could not add the follow-up. Try again.')
+        return
+      }
       notify.success('Follow-up added.', { href: `/bookings/${booking.id}` })
+      // A closed panel has already refreshed the case on its way out.
+      if (!mountedRef.current) return
       setFollowDone(true)
       await finishRead()
-    } catch (e) {
-      notify.error(e instanceof ApiError ? plainRefusal(e.message) : 'Could not add the follow-up. Try again.')
-    } finally {
-      setPending(false)
-    }
+    })
   }
   /** Skip records the note as typed (if no choice was made yet) with no follow-up, then closes. */
   const skipFollowUp = async () => {
     if (!read || !(await saveRead(read.note))) return
+    if (!mountedRef.current) return
     setFollowDone(true)
-    await finishRead()
+    await whileBusy(finishRead)
   }
 
   // Leaving the panel before any choice saves nothing, and the person is told so.

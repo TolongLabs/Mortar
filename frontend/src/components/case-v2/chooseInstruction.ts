@@ -1,4 +1,4 @@
-import type { Booking, CaseSummary, NextAction } from '@mortar/core'
+import { callName, type Booking, type CaseSummary, type NextAction } from '@mortar/core'
 import { documentStepLabel } from '@/components/chase/chase'
 import type { NextStep } from '@/components/case/nextStep'
 
@@ -62,7 +62,7 @@ export function aiInstruction(
   summary: CaseSummary,
   channel: 'call' | 'whatsapp' | null
 ) {
-  const name = booking.buyer.name.trim() || 'the buyer'
+  const name = callName(booking.buyer.name) || 'the buyer'
   const bank = summary.applications.find((a) => a.status === 'submitted' || a.status === 'documents_pending')?.bank
   const label = documentStepLabel(step.label, step.document)
   const sentence =
@@ -76,11 +76,33 @@ export function aiInstruction(
             ? `Send ${name}'s papers to a bank.`
             : `${label} for ${name}.`
   return {
-    kind: 'ai',
+    // A send-papers move is a documents instruction, so it gets the same Send Papers To Banks button as the rule's.
+    kind: step.action === 'send_documents' ? 'documents' : 'ai',
     channel,
     sentence,
     why: `Mortar AI is ${Math.round(confidence * 100)}% sure of this`,
     whyKind: 'ai',
     say: null
   }
+}
+
+/**
+ * The one instruction the case page shows, and whether it is Mortar AI's. The card and the update panel both
+ * read it, so the panel's "Now" line is the sentence the person sees, never the rule's losing one.
+ */
+export function instructionFor<R extends { kind: string; whyKind: string; sentence: string }>(
+  rule: R | null,
+  alternative: NextStep | undefined,
+  confidence: number | undefined,
+  booking: Booking,
+  summary: CaseSummary
+) {
+  const aiWins =
+    rule !== null &&
+    alternative !== undefined &&
+    confidence !== undefined &&
+    chooseInstruction(rule, { action: alternative.action, confidence }) === 'ai'
+  const channel = booking.buyer.phone.trim() !== '' && alternative?.action === 'call_buyer' ? 'call' : null
+  const todo = aiWins && alternative ? aiInstruction(alternative, confidence ?? 0, booking, summary, channel) : rule
+  return { todo, aiWins }
 }

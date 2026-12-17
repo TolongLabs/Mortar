@@ -1,6 +1,7 @@
 import { motion, useReducedMotion } from 'framer-motion'
 import type { Ref } from 'react'
 import {
+  callName,
   nextAction,
   type NextActionFacts,
   type IsoDate,
@@ -19,8 +20,8 @@ import { CARD, StatusPill } from '@/components/v2/Card'
 import { usePersona } from '@/lib/persona'
 import { cn } from '@/lib/utils'
 import { PersonInitials, StaffAvatar } from './AssignedTeam'
-import { aiInstruction, chooseInstruction } from './chooseInstruction'
-import { WhatToDo, type WhatToDoAction } from './WhatToDo'
+import { instructionFor } from './chooseInstruction'
+import { WhatToDo } from './WhatToDo'
 
 export type CaseHolder = { title: string; detail: string; name?: string }
 
@@ -98,14 +99,7 @@ export function NextStepCard({
   )
   const rule = !next.waitingOnNobody ? nextAction(summary, booking, referenceDate as IsoDate, facts) : null
   // One instruction: the rule's, unless Mortar AI names a different move with more confidence.
-  const aiWins =
-    rule !== null &&
-    alternative !== undefined &&
-    suggestionConfidence !== undefined &&
-    chooseInstruction(rule, { action: alternative.action, confidence: suggestionConfidence }) === 'ai'
-  const reach = booking.buyer.phone.trim() !== '' && alternative?.action === 'call_buyer' ? 'call' : null
-  const todo: WhatToDoAction | null =
-    aiWins && alternative ? aiInstruction(alternative, suggestionConfidence ?? 0, booking, summary, reach) : rule
+  const { todo, aiWins } = instructionFor(rule, alternative, suggestionConfidence, booking, summary)
   const actions = !next.waitingOnNobody && (
     <div className="flex flex-wrap items-center gap-2">
       <Button
@@ -170,7 +164,7 @@ export function NextStepCard({
           onRecordCall={onRecordCall}
           onRecordUpdate={onRecordUpdate}
           quiet={readings > 0 || reviewing}
-          firstName={booking.buyer.name.trim().split(/\s+/)[0] ?? 'Buyer'}
+          firstName={callName(booking.buyer.name) || 'Buyer'}
           said={said}
           ready={factsReady}
         />

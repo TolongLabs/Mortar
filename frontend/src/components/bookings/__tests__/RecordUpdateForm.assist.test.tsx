@@ -1,6 +1,6 @@
 /** #653: Record An Update reads the note with Mortar AI before anything is saved. Made-up data only. */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { Booking, CaseSummary, LoanApplication } from '@mortar/core'
 import { RecordUpdateForm } from '@/components/bookings/RecordUpdateForm'
 import { ApiError, postEvent, postTask, postUpdateAssist, type UpdateAssist } from '@/lib/api'
@@ -83,7 +83,7 @@ const ASSIST: UpdateAssist = {
   source: 'ai'
 }
 
-function renderForm(withAssist = true) {
+function renderForm(withAssist = true, onSavingChange?: (saving: boolean) => void) {
   const onRecorded = vi.fn(async () => {})
   const view = render(
     <RecordUpdateForm
@@ -98,6 +98,7 @@ function renderForm(withAssist = true) {
       referenceDate="2026-09-18"
       reportedBy="Tan Mei Ling"
       onRecorded={onRecorded}
+      onSavingChange={onSavingChange}
     />
   )
   return { onRecorded, view }
@@ -215,6 +216,54 @@ describe('Record An Update with the AI read (#653)', () => {
     expect(postEvent).toHaveBeenCalledTimes(1)
   })
 
+  it('Keep on the follow-up holds the busy flag across the task and the refresh, then lets go', async () => {
+    const saving = vi.fn()
+    let finishTask: (v: unknown) => void = () => {}
+    vi.mocked(postTask).mockReturnValueOnce(new Promise((resolve) => (finishTask = resolve)) as never)
+    let finishRecorded: () => void = () => {}
+    const view = renderForm(true, saving)
+    view.onRecorded.mockImplementationOnce(() => new Promise<void>((resolve) => (finishRecorded = resolve)))
+    await writeAndRecord()
+    fireEvent.click(within(await panel()).getByRole('button', { name: /^Keep: Call the buyer again/ }))
+    await waitFor(() => expect(postTask).toHaveBeenCalledTimes(1))
+    // The task is still being saved: the sheet must stay locked.
+    expect(saving.mock.calls.at(-1)![0]).toBe(true)
+    await act(async () => finishTask({}))
+    await waitFor(() => expect(view.onRecorded).toHaveBeenCalledTimes(1))
+    // The refresh is still running: still locked.
+    expect(saving.mock.calls.at(-1)![0]).toBe(true)
+    await act(async () => finishRecorded())
+    await waitFor(() => expect(saving.mock.calls.at(-1)![0]).toBe(false))
+  })
+
+  it('Skip holds the busy flag until the refresh is done', async () => {
+    const saving = vi.fn()
+    let finishRecorded: () => void = () => {}
+    const view = renderForm(true, saving)
+    view.onRecorded.mockImplementationOnce(() => new Promise<void>((resolve) => (finishRecorded = resolve)))
+    await writeAndRecord()
+    fireEvent.click(within(await panel()).getByRole('button', { name: 'Skip' }))
+    await waitFor(() => expect(view.onRecorded).toHaveBeenCalledTimes(1))
+    expect(saving.mock.calls.at(-1)![0]).toBe(true)
+    await act(async () => finishRecorded())
+    await waitFor(() => expect(saving.mock.calls.at(-1)![0]).toBe(false))
+  })
+
+  it('closing the form while the task is saved refreshes the case once, not twice', async () => {
+    let finishTask: (v: unknown) => void = () => {}
+    vi.mocked(postTask).mockReturnValueOnce(new Promise((resolve) => (finishTask = resolve)) as never)
+    const view = renderForm()
+    await writeAndRecord()
+    fireEvent.click(within(await panel()).getByRole('button', { name: /^Keep: Call the buyer again/ }))
+    await waitFor(() => expect(postTask).toHaveBeenCalledTimes(1))
+    view.view.unmount()
+    await act(async () => finishTask({}))
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30))
+    })
+    expect(view.onRecorded).toHaveBeenCalledTimes(1)
+  })
+
   it('a failed save keeps the panel open and creates no task', async () => {
     vi.mocked(postEvent).mockRejectedValueOnce(new Error('down'))
     renderForm()
@@ -260,6 +309,18 @@ describe('Record An Update with the AI read (#653)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Record Update' }))
     await waitFor(() => expect(notify.error).toHaveBeenCalledWith('Keep the note under 300 characters.'))
     expect(notify.error).not.toHaveBeenCalledWith(expect.stringMatching(/^note must be/))
+  })
+
+  it('after a recorded update the note is empty and the "Cut to 300" warning is gone', async () => {
+    const { onRecorded } = renderForm(false)
+    await choose('What Happened', 'Buyer Contacted')
+    const note = screen.getByRole('textbox', { name: /Note/ }) as HTMLTextAreaElement
+    fireEvent.change(note, { target: { value: 'z'.repeat(400) } })
+    expect(document.getElementById('record-update-note-left')!.textContent).toContain('Cut to 300')
+    fireEvent.click(screen.getByRole('button', { name: 'Record Update' }))
+    await waitFor(() => expect(onRecorded).toHaveBeenCalled())
+    await waitFor(() => expect(note.value).toBe(''))
+    expect(document.getElementById('record-update-note-left')!.textContent).toBe('300 of 300 characters left')
   })
 
   it('with no rewrite it offers Save Update for the typed note and still offers the follow-up; nothing is saved first', async () => {

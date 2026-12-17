@@ -15,6 +15,7 @@ import {
 } from '@mortar/core'
 import { useCases, useSnapshot } from '@/lib/data'
 import { usePersona } from '@/lib/persona'
+import { instructionFor } from '@/components/case-v2/chooseInstruction'
 import { fetchSignals, fetchTellContext, type TellContext } from '@/lib/api'
 import { AddMenu } from '@/components/layout/AddMenu'
 import { AddMessageForm } from '@/components/bookings/AddMessageForm'
@@ -152,7 +153,8 @@ function CaseContent({
   const passTo = useRef<HTMLButtonElement>(null)
   const askOpener = useRef<HTMLElement | null>(null)
   const [tell, setTell] = useState<TellContext | null>(null)
-  const [tellDone, setTellDone] = useState(false)
+  // The key whose offers and bankers have been read (or could not be); a new case or refresh is not ready until it settles.
+  const [tellSettled, setTellSettled] = useState('')
   const [recordKind, setRecordKind] = useState<'buyer_contacted'>()
   const [panel, setPanel] = useState<CaseAction | null>(null)
   /** The message Record An Update was opened from, if any. */
@@ -209,13 +211,21 @@ function CaseContent({
       .then(() => fetchTellContext())
       .then((result) => current && setTell(result))
       .catch(() => undefined)
-      .finally(() => current && setTellDone(true))
+      .finally(() => current && setTellSettled(`${id}:${refreshKey}`))
     return () => {
       current = false
     }
   }, [id, refreshKey])
   const offer = pickOffer(tell?.offers[id] ?? [], referenceDate as IsoDate)
   const facts = { offerAcceptBy: offer?.acceptBy ?? null, offerBank: offer?.bank ?? null, bankers: tell?.bankers }
+  // What the person is told to do now, the same choice the card shows; the update panel's "Now" line reads it.
+  const nowInstruction = instructionFor(
+    task.next.waitingOnNobody ? null : nextAction(summary, booking, referenceDate as IsoDate, facts),
+    task.next.alternativeStep,
+    suggestion?.action.confidence,
+    booking,
+    summary
+  ).todo
   // What the buyer actually said: the confirmed concern's note, else the message it came from.
   const concernEvent = events
     .filter((e) => e.status === 'confirmed' && e.kind === 'buyer_hesitant')
@@ -384,7 +394,7 @@ function CaseContent({
             readings={readingsToReview(messages, extractions, events)}
             reviewing={reviewing}
             said={said || undefined}
-            factsReady={tellDone}
+            factsReady={tellSettled === `${id}:${refreshKey}`}
             suggestionConfidence={suggestion?.action.confidence}
             signals={signals}
             booking={booking}
@@ -537,7 +547,7 @@ function CaseContent({
             initialKind={recordKind}
             assist={{
               owner: { role: task.ownerRole, name: task.owner },
-              nowSentence: nextAction(summary, booking, referenceDate as IsoDate, facts).sentence
+              nowSentence: nowInstruction?.sentence
             }}
             bare
             onRecorded={async () => {

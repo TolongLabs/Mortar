@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { NextAction } from '@mortar/core'
 import { booking, stalledCase } from '@/pages/__tests__/mockSnapshot'
-import { aiInstruction, chooseInstruction, ruleConfidence, sameMove } from '../chooseInstruction'
+import { aiInstruction, chooseInstruction, instructionFor, ruleConfidence, sameMove } from '../chooseInstruction'
 
 describe('how sure the rule is, by its reason', () => {
   it.each([
@@ -104,9 +104,54 @@ describe('the AI instruction reads as a full sentence naming the buyer, with one
     expect(of('schedule_spa').sentence).toBe('Do The Thing for SAMPLE BUYER ONE.')
   })
 
+  it('names the buyer by callName: a patronymic is dropped, a family-name-first name is kept whole', () => {
+    const named = (name: string) =>
+      aiInstruction(step('call_buyer'), 0.95, { ...b, buyer: { ...b.buyer, name } }, sub, null).sentence
+    expect(named('Ahmad Faisal bin Abdullah')).toBe('Call Ahmad Faisal.')
+    expect(named('Kavitha a/p Subramaniam')).toBe('Call Kavitha.')
+    expect(named('Tan Wei Ming')).toBe('Call Tan Wei Ming.')
+    expect(named('   ')).toBe('Call the buyer.')
+  })
+
+  it('sending papers is a documents instruction, so the Send Papers To Banks button can show', () => {
+    expect(of('send_documents').kind).toBe('documents')
+    expect(of('send_documents').whyKind).toBe('ai')
+    expect(of('call_buyer').kind).not.toBe('documents')
+  })
+
   it('the one chip says how sure Mortar AI is, rounded, and nothing else is claimed', () => {
     expect(of('call_buyer', sub, 0.954).why).toBe('Mortar AI is 95% sure of this')
     expect(of('call_buyer', sub, 0.6).why).toBe('Mortar AI is 60% sure of this')
     expect(of('call_buyer').say).toBeNull()
+  })
+})
+
+describe('instructionFor: the one instruction both the card and the update panel read', () => {
+  const b = booking('BK-0001', { buyer: { ...booking('BK-0001').buyer, name: 'Encik Ahmad bin Ali' } })
+  const summary = stalledCase('BK-0001', { applications: [{ id: 'A1', bank: 'Crestline Bank', status: 'submitted' }] })
+  const rule = { kind: 'call', whyKind: 'buyer_doubt', sentence: 'Call Ahmad: a concern is waiting for an answer.' }
+  const alt = { action: 'chase_banker', label: 'Call The Banker', ownerRole: 'loan_admin' } as never
+
+  it('is the AI sentence when the AI wins, never the losing rule sentence', () => {
+    const { todo, aiWins } = instructionFor(rule, alt, 0.95, b, summary)
+    expect(aiWins).toBe(true)
+    expect(todo!.sentence).toBe("Chase Crestline Bank for a decision on Ahmad's loan.")
+    expect(todo!.sentence).not.toContain('a concern is waiting')
+  })
+
+  it('is the rule when the AI is less sure, has no suggestion, or no confidence', () => {
+    expect(instructionFor(rule, alt, 0.5, b, summary)).toEqual({ todo: rule, aiWins: false })
+    expect(instructionFor(rule, undefined, 0.95, b, summary).todo).toBe(rule)
+    expect(instructionFor(rule, alt, undefined, b, summary).todo).toBe(rule)
+  })
+
+  it('is nothing when there is no rule action (the case waits on nobody)', () => {
+    expect(instructionFor(null, alt, 0.95, b, summary)).toEqual({ todo: null, aiWins: false })
+  })
+
+  it('names the buyer by callName with a title and a patronymic dropped', () => {
+    expect(aiInstruction({ action: 'call_buyer', label: 'x' } as never, 0.95, b, summary, null).sentence).toBe(
+      'Call Ahmad.'
+    )
   })
 })
