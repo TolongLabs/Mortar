@@ -19,11 +19,23 @@ describe.skipIf(!TEST_DATABASE_URL)('the seeded demo puts papers before the bank
   let summaries: CaseSummary[] = []
   let events: CaseEvent[] = []
 
+  /** The demo's own bookings only: other test files leave their made-up bookings behind in this database. */
+  const demoCaseData = async () => {
+    const all = await createDatabase(sql, () => new Date(`${SEED_DAY}T04:00:00Z`)).caseData()
+    const ids = new Set(((await sql`select id from bookings where demo_seed`) as { id: string }[]).map((r) => r.id))
+    return {
+      ...all,
+      bookings: all.bookings.filter((b) => ids.has(b.id)),
+      applications: all.applications.filter((a) => ids.has(a.bookingId)),
+      events: all.events.filter((e) => ids.has(e.bookingId)),
+      tasks: all.tasks.filter((t) => ids.has(t.bookingId))
+    }
+  }
   beforeAll(async () => {
     await applySchema(sql)
     await deleteDemoData(sql)
     await addDemoData(sql, SEED_DAY)
-    const data = await createDatabase(sql, () => new Date(`${SEED_DAY}T04:00:00Z`)).caseData()
+    const data = await demoCaseData()
     summaries = summarizeCases(data, SEED_DAY)
     events = data.events
   })
@@ -129,7 +141,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the seeded demo puts papers before the bank
     const before = JSON.stringify(summaries.map((s) => [s.bookingId, s.papersOnFile]))
     await deleteDemoData(sql)
     await addDemoData(sql, SEED_DAY)
-    const data = await createDatabase(sql, () => new Date(`${SEED_DAY}T04:00:00Z`)).caseData()
+    const data = await demoCaseData()
     const again = summarizeCases(data, SEED_DAY)
     expect(JSON.stringify(again.map((s) => [s.bookingId, s.papersOnFile]))).toBe(before)
   })
