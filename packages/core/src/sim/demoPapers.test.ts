@@ -7,7 +7,9 @@ import {
   generate,
   shiftDates,
   summarizeCases,
-  usualPapers
+  usualPapers,
+  USUAL_PAPERS,
+  ballInCourt
 } from '../index'
 import type { CaseEvent } from '../types'
 
@@ -63,23 +65,44 @@ describe('demoPaperEvents for the canonical demo dataset', () => {
     }
   })
 
-  it('leaves every story booking alone', () => {
-    expect(extra.filter((e) => e.bookingId >= 'BK-9000')).toEqual([])
+  const open = () =>
+    summarizeCases({ ...data, events: combined, tasks: [] }, REFERENCE_DATE).filter(
+      (s) => !s.spaSigned && !s.buyerWithdrew && s.stage !== 'cancelled' && s.stage !== 'lapsed'
+    )
+  const firstSubmission = (id: string) =>
+    combined
+      .filter((e) => e.bookingId === id && e.kind === 'loan_submitted')
+      .map((e) => e.occurredAt.slice(0, 10))
+      .sort()[0]
+
+  it('puts every usual paper on file for every booking with an open bank, stories and cached ones included (#642)', () => {
+    const atBank = open().filter((s) => firstSubmission(s.bookingId) !== undefined)
+    expect(atBank.length).toBeGreaterThan(40)
+    expect(atBank.some((s) => s.bookingId >= 'BK-9000')).toBe(true)
+    const lacking = atBank
+      .map((s) => ({
+        id: s.bookingId,
+        missing: USUAL_PAPERS.filter((k) => !(s.papersOnFile ?? []).some((p) => p.document === k))
+      }))
+      .filter((r) => r.missing.length > 0)
+    expect(lacking).toEqual([])
   })
 
-  it('leaves the stalled bookings (up to 25) the Jev cache covers alone, so their saved answers keep their hash', () => {
-    const summaries = summarizeCases({ ...data, tasks: [] }, REFERENCE_DATE)
-    const cached = summaries
-      .filter((s) => s.bookingId < 'BK-9000' && s.stallReasons.length > 0)
-      .slice(0, 25)
-      .map((s) => s.bookingId)
-    expect(cached.length).toBeGreaterThan(0)
-    const touched = new Set(extra.map((e) => e.bookingId))
-    expect(cached.filter((id) => touched.has(id))).toEqual([])
-    const after = summarizeCases({ ...data, events: combined, tasks: [] }, REFERENCE_DATE)
-    for (const id of cached) {
-      expect(after.find((s) => s.bookingId === id)).toEqual(summaries.find((s) => s.bookingId === id))
+  it('dates each paper on or before the booking first submission', () => {
+    const late: string[] = []
+    for (const s of open()) {
+      const sent = firstSubmission(s.bookingId)
+      if (!sent) continue
+      for (const p of s.papersOnFile ?? []) if (p.receivedOn > sent) late.push(`${s.bookingId} ${p.document}`)
     }
+    expect(late).toEqual([])
+  })
+
+  it('tells nobody to chase the banker while a usual paper is missing', () => {
+    const wrong = open()
+      .filter((s) => ballInCourt(s).nextMove === 'chase_banker')
+      .filter((s) => USUAL_PAPERS.some((k) => !(s.papersOnFile ?? []).some((p) => p.document === k)))
+    expect(wrong.map((s) => s.bookingId)).toEqual([])
   })
 
   it('gives the demo a mix: some paper needed, some to send, some on file, across bookings', () => {
