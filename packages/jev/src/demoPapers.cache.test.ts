@@ -23,10 +23,13 @@ describe('demo papers and the Jev cache', () => {
   }
   const extra = demoPaperEvents(data, REFERENCE_DATE)
   const summaries = summarizeCases({ ...data, events: [...data.events, ...extra], tasks: [] }, REFERENCE_DATE)
+  // The guided tour tells Lim's story (BK-9004) with his papers still to collect, so the seed leaves him without them.
+  const TOUR_STORY = new Set(['BK-9004'])
   const atOpenBank = (ids: Set<string>) =>
     summaries.filter(
       (s) =>
         ids.has(s.bookingId) &&
+        !TOUR_STORY.has(s.bookingId) &&
         !s.spaSigned &&
         !s.buyerWithdrew &&
         s.stage !== 'cancelled' &&
