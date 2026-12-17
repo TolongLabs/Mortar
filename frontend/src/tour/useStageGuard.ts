@@ -32,7 +32,14 @@ const PRESSES = [
   'submit',
   'dragstart',
   'dragover',
-  'drop'
+  'drop',
+  // Hover too: no tooltip or highlight on the page answers the pointer.
+  'pointerover',
+  'pointermove',
+  'pointerout',
+  'mouseover',
+  'mousemove',
+  'mouseout'
 ] as const
 
 export function useStageGuard({

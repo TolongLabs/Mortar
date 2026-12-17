@@ -39,6 +39,7 @@ export function ResultCard({
       tabIndex={-1}
       aria-label="Result"
       data-tour="what-works-result"
+      data-outcome={ticked === null && result ? result.outcome : undefined}
       aria-live="polite"
       className={cn(
         CARD,

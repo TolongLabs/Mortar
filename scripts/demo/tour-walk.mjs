@@ -85,6 +85,12 @@ for (const profile of PROFILES) {
       )
       for (let i = 0; i < total; i++) {
         await page.waitForTimeout(1400)
+        // A step whose target only appears once the page has worked, such as a sample's result, gets a while longer.
+        if ((await page.locator('[data-tour-card]').getAttribute('data-tour-lights'))?.includes('target'))
+          await page
+            .locator('[data-tour-focus]')
+            .waitFor({ timeout: 6000 })
+            .catch(() => {})
         const s = await page.evaluate(() => {
           const { document, innerHeight, innerWidth } = globalThis
           const card = document.querySelector('[data-tour-card]')

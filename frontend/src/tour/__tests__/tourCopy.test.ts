@@ -81,8 +81,9 @@ describe('the tour tells the truth about the practice copy', () => {
   })
 
   it('counts the signing only after Arvind confirms the signed SPA', () => {
-    expect(lim(at('spa-read')).spaSigned).toBe(false)
-    expect(lim(at('signed')).spaSigned).toBe(true)
+    // Read off the steps themselves, so moving a caption to another moment fails here.
+    expect(lim(at(step('The Signature').beat)).spaSigned).toBe(false)
+    expect(lim(at(step('Now It Is Sold').beat)).spaSigned).toBe(true)
     expect(sees('signed', 'sales-nurul-aina')).toBe(true)
   })
 

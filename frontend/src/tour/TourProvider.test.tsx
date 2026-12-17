@@ -355,10 +355,14 @@ describe('TourProvider', () => {
   })
 
   it('keeps nothing of a tour across a reload', async () => {
+    const stored = () => JSON.stringify([{ ...window.localStorage }, { ...window.sessionStorage }])
+    const before = stored()
     const { unmount } = renderApp()
     await startAt('Start At The Quiet One', QUIET)
-    await endWithEscape()
+    // The page goes away mid-story, as a reload takes it.
     unmount()
+    expect(stored()).toBe(before)
+    expect(practiceServer()).toBeNull()
     renderApp()
     fireEvent.click(screen.getByRole('button', { name: 'Take A Guided Tour' }))
     const dialog = await screen.findByRole('dialog', { name: 'Take A Guided Tour?' })
