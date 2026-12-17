@@ -1,13 +1,22 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto'
-import type { Booking, Message, SenderRole, StaffProfile } from '@mortar/core'
+import { looksLikeOffer, offerTerms, readDocument, simNow, todayInMalaysia } from '@mortar/core'
+import type { Booking, FlowOffer, Message, SenderRole, StaffProfile } from '@mortar/core'
+import type { AiSettings } from './assistant/model'
 import type { Database, IntakeReason } from '../db/index'
+import { extractText } from './documents/extract'
+import { askOfferAi, OFFER_FIELDS } from './flow/offerIntakeAi'
+import { offerFromText } from './flow/offers'
+import { flowId, toStored } from './flow/records'
 import { digestMcpToken as digest } from './mcp'
-import { body, error, isOneOf, isString, json } from './util'
+import { body, error, isOneOf, isString, json, newId } from './util'
 
 const LIMIT = 1024 * 1024
 const path = '/api/connections/email'
 type Context = { req: Request; profile: StaffProfile; params: Record<string, string> }
 type Route = [string, string, (ctx: Context) => Promise<Response>]
+export interface OfferIntake {
+  assistant?: AiSettings
+}
 export type MessageInput = Pick<Message, 'senderName' | 'senderRole' | 'body'> & { sentAt?: string }
 
 function validAddress(value: unknown): value is string {
@@ -44,6 +53,22 @@ function clean(value: unknown) {
   return isString(value) ? value.trim() : ''
 }
 
+/** The first PDF of either provider's attachment list, decoded; the 1 MB body limit already caps its size. */
+function firstPdf(fields: Record<string, unknown> | null): { name: string; bytes: Uint8Array } | null {
+  for (const a of [fields?.attachments, fields?.Attachments]) {
+    if (!Array.isArray(a)) continue
+    for (const f of a as Record<string, unknown>[]) {
+      const type = clean(f?.content_type ?? f?.ContentType).toLowerCase()
+      const content = f?.content ?? f?.Content
+      if (type !== 'application/pdf' || !isString(content)) continue
+      const bytes = Buffer.from(content, 'base64')
+      if (bytes.length > 0 && bytes.length <= LIMIT)
+        return { name: clean(f?.file_name ?? f?.Name).slice(0, 120) || 'offer.pdf', bytes }
+    }
+  }
+  return null
+}
+
 function parseEmail(fields: Record<string, unknown> | null) {
   const envelope = fields?.envelope as Record<string, unknown> | undefined
   const headers = fields?.headers as Record<string, unknown> | undefined
@@ -55,7 +80,8 @@ function parseEmail(fields: Record<string, unknown> | null) {
       subject: clean(fields?.Subject),
       messageId: clean(fields?.MessageID),
       mailboxHash: clean(fields?.MailboxHash),
-      text: clean(fields?.StrippedTextReply) || clean(fields?.TextBody)
+      text: clean(fields?.StrippedTextReply) || clean(fields?.TextBody),
+      pdf: firstPdf(fields)
     }
   }
   const from = clean(headers?.from)
@@ -70,7 +96,8 @@ function parseEmail(fields: Record<string, unknown> | null) {
     subject: clean(headers?.subject),
     messageId: clean(headers?.message_id),
     mailboxHash: /^[^+@]+\+([^@]+)@/.exec(clean(envelope?.to))?.[1] ?? '',
-    text: clean(fields?.reply_plain) || clean(fields?.plain)
+    text: clean(fields?.reply_plain) || clean(fields?.plain),
+    pdf: firstPdf(fields)
   }
 }
 
@@ -116,7 +143,8 @@ export function createIntake(
   maxName: number,
   maxBody: number,
   record: (booking: Booking, input: MessageInput, deliveryId: string) => Promise<Response>,
-  emailIntakeKey?: string
+  emailIntakeKey?: string,
+  offers?: OfferIntake
 ) {
   const store = db.intake
   if (store) {
@@ -130,6 +158,109 @@ export function createIntake(
   let windowKey = ''
   let until = 0
   let count = 0
+
+  /**
+   * Reads one offer out of a known banker's mail, after the webhook has answered. The booking is fixed by the
+   * intake address, so an emailed PDF is stored straight onto it and never matched to a buyer by IC (that match
+   * could attach a wrongly sent letter to another buyer's booking). A PDF whose IC is not this buyer's is not
+   * stored at all. Logs say nothing about the buyer or the mail.
+   */
+  async function readOffer(
+    booking: Booking,
+    sender: { name: string },
+    mail: { subject: string; text: string; pdf: { name: string; bytes: Uint8Array } | null }
+  ) {
+    const flow = db.flow
+    if (!flow) return
+    const banks = (await db.caseData()).applications.filter((a) => a.bookingId === booking.id).map((a) => a.bank)
+    let source: { text: string; stored: Uint8Array | null } | null = null
+    if (mail.pdf) {
+      const { text } = await extractText(mail.pdf.bytes, 'application/pdf').catch(() => ({ text: '' }))
+      const reading = readDocument(text)
+      const ics = reading.ics.map((i) => i.value)
+      // A labelled IC that is not this buyer's counts too, even when it is masked (000000-00-XXXX) and so is no readable IC.
+      const flat = (v: string) => v.replace(/[\s-]/g, '').toUpperCase()
+      const labelled = [...text.matchAll(/\b(?:NRIC|IC)\s*(?:No\.?|Number)?\s*[:\-]?\s*([0-9X*][0-9X*\- ]{7,})/gi)].map(
+        (m) => flat(m[1])
+      )
+      if (ics.some((i) => i !== booking.buyer.ic) || labelled.some((i) => i !== flat(booking.buyer.ic))) return
+      if (
+        text.trim() &&
+        (reading.docType?.value === 'letter_of_offer' || looksLikeOffer(text, offerTerms(text, banks)))
+      )
+        source = { text, stored: mail.pdf.bytes }
+    }
+    if (!source) {
+      const text = `${mail.subject}\n${mail.text}`
+      if (mail.text && looksLikeOffer(text, offerTerms(text, banks))) source = { text, stored: null }
+    }
+    if (!source) return
+    const at = now()
+    let documentId: string | null = null
+    if (source.stored && mail.pdf) {
+      const sha256 = new Bun.CryptoHasher('sha256').update(source.stored).digest('hex')
+      const same = (await db.linkedDocumentsBySha(sha256)).find((d) => d.bookingId === booking.id)
+      documentId = same?.id ?? newId('DOC')
+      if (!same) {
+        await db.insertDocument(
+          {
+            id: documentId,
+            fileName: mail.pdf.name,
+            mime: 'application/pdf',
+            size: source.stored.length,
+            sha256,
+            uploadedBy: sender.name,
+            uploadedById: 'email',
+            uploadedAt: at.toISOString()
+          },
+          source.stored
+        )
+        await db.setDocumentRead(documentId, 'pdf-text', 'letter_of_offer')
+        await flow.linkDocument(documentId, booking.id)
+      }
+    }
+    const receivedAt = simNow(todayInMalaysia(at), at)
+    if (documentId && (await flow.list(booking.id)).some((r) => r.kind === 'offer' && r.data.documentId === documentId))
+      return
+    const offer = offerFromText({
+      booking,
+      documentId,
+      text: source.text,
+      reading: readDocument(source.text),
+      banks,
+      source: 'email',
+      createdBy: sender.name,
+      receivedAt
+    })
+    if (OFFER_FIELDS.some((f) => offer[f] === null)) {
+      const b = booking.buyer
+      const ai = await askOfferAi({
+        text: source.text,
+        known: [
+          { kind: 'name', value: b.name },
+          { kind: 'ic', value: b.ic },
+          { kind: 'phone', value: b.phone }
+        ],
+        unit: booking.unit,
+        assistant: offers?.assistant
+      })
+      for (const f of OFFER_FIELDS) {
+        const v = ai?.[f]
+        if (offer[f] === null && v != null) {
+          ;(offer as Record<string, unknown>)[f] = v
+          offer.aiRead = [...offer.aiRead, f]
+        }
+      }
+    }
+    const id = flowId()
+    await flow.insert(
+      toStored(
+        booking.id,
+        { kind: 'offer', id, createdAt: receivedAt as FlowOffer['receivedAt'], offer: { id, ...offer } },
+        sender.name
+      )
+    )
+  }
 
   async function receive(req: Request) {
     const hash = await key()
@@ -165,15 +296,24 @@ export function createIntake(
     const code = bookingId(mailboxHash, subject)
     const booking = code && (await db.getBooking(code))
     if (!booking) return skip('no_booking')
-    if (!text) return error(400, 'expected plain text')
+    const pdf = offers ? email.pdf : null
+    if (!text && !pdf) return error(400, 'expected plain text')
     const sender = await store.sender(address)
     if (!sender) {
-      const hold = validAddress(address)
-        ? { bookingId: booking.id, fromName: fromName.slice(0, maxName), body: text.slice(0, maxBody).trim() }
-        : undefined
+      const hold =
+        validAddress(address) && text
+          ? { bookingId: booking.id, fromName: fromName.slice(0, maxName), body: text.slice(0, maxBody).trim() }
+          : undefined
       await store.reject(id, address, subject.slice(0, 200), 'unknown_sender', hold)
       return json({ ok: true })
     }
+    const banker = Boolean(offers) && sender.role === 'banker'
+    if (!text && !banker) return error(400, 'expected plain text')
+    if (banker)
+      setTimeout(() => {
+        void readOffer(booking, sender, { subject, text, pdf }).catch(() => console.error('email intake: offer failed'))
+      }, 0)
+    if (!text) return json({ ok: true })
     return record(
       booking,
       { senderName: sender.name, senderRole: sender.role, body: text.trim().slice(0, maxBody) },
