@@ -6,6 +6,7 @@
  */
 import type { CaseSummary, NextAction } from './types'
 import { DOCUMENT_LABELS } from './sim/cases'
+import { USUAL_PAPERS } from './usualPapers'
 
 export type BallHolder = 'buyer' | 'bank' | 'solicitor' | 'developer'
 
@@ -134,6 +135,17 @@ export function ballInCourt(summary: CaseSummary): BallInCourt {
       holder: 'developer',
       waitingFor: 'A Financing Review After The Rejection',
       nextMove: 'review_financing',
+      stalled
+    }
+  }
+  // No bank yet and every usual paper is on file: the next step is the bank, not more papers.
+  // shortcut: ball cannot see the financing type, so a cash booking with all six papers gets this too.
+  const onFile = (summary.papersOnFile ?? []).map((p) => p.document)
+  if (USUAL_PAPERS.every((k) => onFile.includes(k))) {
+    return {
+      holder: 'developer',
+      waitingFor: 'The Papers To Be Submitted To A Bank',
+      nextMove: 'send_documents',
       stalled
     }
   }
