@@ -187,7 +187,7 @@ function Row({
     </>
   )
   return (
-    <li className="group grid grid-cols-[65px_32px_minmax(0,1fr)] gap-x-2.5 sm:grid-cols-[minmax(84px,23%)_32px_minmax(0,1fr)] sm:gap-x-4">
+    <li className="group grid grid-cols-[minmax(65px,23%)_32px_minmax(0,1fr)] gap-x-2.5 sm:gap-x-4">
       <time dateTime={item.at} className="pt-1 text-[12px] leading-4 text-v2-text-muted tabular-nums">
         {formatDate(item.at.slice(0, 10))}
         <span className="block">{item.at.slice(11, 16)}</span>
