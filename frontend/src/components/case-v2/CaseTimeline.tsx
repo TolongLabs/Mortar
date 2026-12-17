@@ -53,15 +53,15 @@ function TimelineEntry({
   children: ReactNode
 }) {
   return (
-    <li
-      data-tour={tour}
-      className="group grid grid-cols-[65px_8px_minmax(0,1fr)] gap-x-2.5 sm:grid-cols-[104px_8px_minmax(0,1fr)] sm:gap-x-4"
-    >
-      <time dateTime={at} className="pt-0.5 text-[12px] leading-4 text-v2-text-muted tabular-nums">
+    <li data-tour={tour} className="group grid grid-cols-[var(--dc,0px)_32px_minmax(0,1fr)] sm:[--dc:104px]">
+      <time
+        dateTime={at}
+        className="col-start-1 row-span-2 row-start-1 hidden pr-3 pt-0.5 text-[12px] leading-4 text-v2-text-muted tabular-nums sm:block"
+      >
         <b className="block text-[14px] leading-5 font-semibold text-v2-text">{formatDate(at.slice(0, 10))}</b>
         <span className="block">{at.slice(11, 16)}</span>
       </time>
-      <span aria-hidden="true" className="relative mt-1.5 flex justify-center">
+      <span aria-hidden="true" className="relative col-start-2 row-span-2 row-start-1 mt-1.5 flex justify-center">
         <span className="absolute top-1 bottom-[-6px] w-px bg-v2-hairline group-last:bottom-0" />
         <span
           className={cn(
@@ -70,7 +70,10 @@ function TimelineEntry({
           )}
         />
       </span>
-      <div className="min-w-0 space-y-1 pb-6 text-sm leading-5">
+      <div className="col-start-3 row-span-2 row-start-1 min-w-0 space-y-1 pb-6 pl-3 text-sm leading-5">
+        <time dateTime={at} className="block text-[12px] leading-4 text-v2-text-muted tabular-nums sm:hidden">
+          {formatDate(at.slice(0, 10))} · {at.slice(11, 16)}
+        </time>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] leading-[18px]">
           {kind === 'Mortar AI' && <Sparkles aria-hidden="true" className="size-4 text-v2-link" />}
           <span className="font-medium">{who}</span>
