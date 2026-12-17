@@ -34,8 +34,12 @@ import { extractText } from './extract'
 import type { KnownValue } from './mask'
 import type { Pipeline, UploadResult } from './routes'
 import { newId } from '../util'
+import { recordOfferRow } from '../flow/offers'
 
 export { canUndo }
+
+/** The reason `decide` gives for an update the booking already holds. */
+const DUPLICATE_UPDATE = 'This update is already on the booking.'
 
 const UNDO_WINDOW_MS = 24 * 60 * 60 * 1000
 
@@ -101,7 +105,7 @@ function visibleFor(data: CaseData, profile: StaffProfile, today: IsoDate): Visi
 
 export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
   const { db } = deps
-  return async ({ doc, bytes, mime, profile, now: clockNow, kept }) => {
+  return async ({ doc, bytes, mime, profile, now: clockNow, kept, offerRow = true }) => {
     let text: string
     let method: string
     try {
@@ -141,6 +145,43 @@ export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
     const pasted = mime === 'text/plain' ? text : null
     const decision = decide(reading, visible, { persona: profile.persona, ai: usedAi, pasted, kept })
     await db.setDocumentRead(doc.id, usedAi ? `${method}+ai` : method, reading.docType?.value ?? null)
+    // A revised letter of offer repeats the update already on the booking, so the case refuses it; the flow page
+    // still takes it as a newer offer from that bank (the case itself stays as it is).
+    if (
+      decision.kind === 'no_match' &&
+      offerRow &&
+      reading.docType?.value === 'letter_of_offer' &&
+      decision.reasons.includes(DUPLICATE_UPDATE)
+    ) {
+      const ics = new Set(reading.ics.map((i) => i.value))
+      const found = visible.filter((v) => ics.has(v.booking.buyer.ic))
+      if (found.length === 1 && db.flow) {
+        const { booking, applications } = found[0]
+        try {
+          await recordOfferRow(db, {
+            booking,
+            documentId: doc.id,
+            text,
+            reading,
+            banks: applications.map((a) => a.bank),
+            source: 'upload',
+            createdBy: profile.name,
+            receivedAt: simNow(todayInMalaysia(clockNow), clockNow)
+          })
+          await db.flow.linkDocument(doc.id, booking.id)
+          return {
+            outcome: 'linked',
+            bookingId: booking.id,
+            eventId: null,
+            undoUntil: null,
+            message: `Read ${doc.fileName} as a newer offer. It is on the booking's flow page.`,
+            reasons: []
+          }
+        } catch {
+          console.error('flow: the offer could not be added to the flow page')
+        }
+      }
+    }
     if (decision.kind === 'no_match') {
       return noMatch('Mortar could not match this document to a booking. Pick the booking yourself.', decision.reasons)
     }
@@ -209,6 +250,28 @@ export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
         'Mortar could not match this document to a booking. Pick the booking yourself.',
         last.decision.kind === 'no_match' ? last.decision.reasons : []
       )
+    }
+    // A letter of offer on a booking also shows on the flow page as an offer to read and edit. It never
+    // changes the case; a failure here must not undo the upload, and logs nothing about the buyer.
+    if (offerRow && reading.docType?.value === 'letter_of_offer') {
+      try {
+        const booking = await db.getBooking(event.bookingId)
+        if (booking) {
+          const applications = (await db.caseData()).applications.filter((a) => a.bookingId === booking.id)
+          await recordOfferRow(db, {
+            booking,
+            documentId: doc.id,
+            text,
+            reading,
+            banks: applications.map((a) => a.bank),
+            source: 'upload',
+            createdBy: profile.name,
+            receivedAt: simNow(todayInMalaysia(clockNow), clockNow)
+          })
+        }
+      } catch {
+        console.error('flow: the offer could not be added to the flow page')
+      }
     }
     const auto = event.status === 'confirmed'
     const stored = auto ? await db.getDocument(doc.id) : null

@@ -57,6 +57,7 @@ import {
 import { documentMethods, type DocumentStore } from './documents'
 import { createOAuthStore, type OAuthStore } from './oauth'
 import { createConnectionStore, type ConnectionStore } from './connections'
+import { createFlowStore, type FlowStore } from './flow'
 import { FORECAST_MODEL_KEY, FORECAST_MODEL_TTL_MS, forecastModelExpired, isForecastModel } from './forecast-model'
 
 export interface LayoutRuleRow {
@@ -190,6 +191,8 @@ export interface Database extends DocumentStore {
     requester(id: string): Promise<{ conversation: string; requestedBy: string } | undefined>
   }
   connections?: ConnectionStore
+  /** The booking flow's records and the buyer's yes; absent in a bare test double. */
+  flow?: FlowStore
   oauth?: OAuthStore
   renovation?: RenovationStore
   /** Interior floor plans and unit mapping; absent in a bare test double. */
@@ -392,6 +395,50 @@ async function oneSigning(tx: SQL, bookingId: string): Promise<void> {
   const signed = await tx`select 1 from events
     where booking_id = ${bookingId} and kind = 'spa_signed' and status = 'confirmed' limit 1`
   if (signed.length > 0) throw new SpaOnRecordError()
+}
+
+/**
+ * `reviewEvent` inside the caller's transaction, so a larger step (the buyer's yes in
+ * `server/db/flow.ts`) can dismiss a waiting proposal and record its own event together.
+ */
+export async function reviewEventIn(
+  tx: SQL,
+  clock: () => Date,
+  id: string,
+  status: EvidenceStatus,
+  reviewer: string,
+  at: IsoDateTime,
+  note?: string,
+  unlinkedAt?: IsoDateTime
+): Promise<CaseEvent | null> {
+  // Serialize confirmed handoffs with manager routing before locking the event.
+  await tx`select id from bookings where id = (select booking_id from events where id = ${id}) for update`
+  // The row lock makes the check and the change one step: a second
+  // review waits here, then sees the first one's result.
+  const rows = await tx`select * from events where id = ${id} for update`
+  if (rows.length === 0) return null
+  const current = rowToEvent(rows[0])
+  const pending =
+    (current.source === 'jev' || current.source === 'document') &&
+    (current.status === 'provisional' || current.status === 'disputed')
+  if (!pending || current.status === status) throw new EventSettledError(current)
+  if (current.kind === 'spa_signed' && status === 'confirmed') await oneSigning(tx, current.bookingId)
+  const updated =
+    await tx`update events set status = ${status}, verified_by = ${reviewer}, note = ${note ?? current.note}
+      where id = ${id} returning *`
+  await tx`insert into event_reviews ${tx({
+    event_id: id,
+    from_status: current.status,
+    to_status: status,
+    reviewer,
+    at
+  })}`
+  // A dismissed document proposal sends its file back to unlinked, where the 72 h clock restarts.
+  if (status === 'superseded' && rows[0].source_document_id != null) {
+    await tx`update documents set booking_id = null, unlinked_at = ${unlinkedAt ?? clock().toISOString()}
+        where id = ${rows[0].source_document_id} and removed_at is null`
+  }
+  return rowToEvent(updated[0])
 }
 
 /** The bank already holds an undecided application on the booking. */
@@ -783,6 +830,11 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
         return row && { conversation: row.conversation, requestedBy: row.requested_by }
       }
     },
+    flow: createFlowStore(sql, {
+      eventRow,
+      reviewEventIn: (tx, ...a) => reviewEventIn(tx, clock, ...a),
+      lock: BOOKING_APPLICATIONS_LOCK
+    }),
     connections: createConnectionStore(sql),
     oauth: createOAuthStore(sql),
     async ping() {
@@ -1028,36 +1080,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
     },
 
     async reviewEvent(id, status, reviewer, at, note, unlinkedAt) {
-      return sql.begin(async (tx) => {
-        // Serialize confirmed handoffs with manager routing before locking the event.
-        await tx`select id from bookings where id = (select booking_id from events where id = ${id}) for update`
-        // The row lock makes the check and the change one step: a second
-        // review waits here, then sees the first one's result.
-        const rows = await tx`select * from events where id = ${id} for update`
-        if (rows.length === 0) return null
-        const current = rowToEvent(rows[0])
-        const pending =
-          (current.source === 'jev' || current.source === 'document') &&
-          (current.status === 'provisional' || current.status === 'disputed')
-        if (!pending || current.status === status) throw new EventSettledError(current)
-        if (current.kind === 'spa_signed' && status === 'confirmed') await oneSigning(tx, current.bookingId)
-        const updated =
-          await tx`update events set status = ${status}, verified_by = ${reviewer}, note = ${note ?? current.note}
-          where id = ${id} returning *`
-        await tx`insert into event_reviews ${tx({
-          event_id: id,
-          from_status: current.status,
-          to_status: status,
-          reviewer,
-          at
-        })}`
-        // A dismissed document proposal sends its file back to unlinked, where the 72 h clock restarts.
-        if (status === 'superseded' && rows[0].source_document_id != null) {
-          await tx`update documents set booking_id = null, unlinked_at = ${unlinkedAt ?? clock().toISOString()}
-            where id = ${rows[0].source_document_id} and removed_at is null`
-        }
-        return rowToEvent(updated[0])
-      })
+      return sql.begin((tx) => reviewEventIn(tx, clock, id, status, reviewer, at, note, unlinkedAt))
     },
 
     async replaceProposal(messageId, proposal, mode) {

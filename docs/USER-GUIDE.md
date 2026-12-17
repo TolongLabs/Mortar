@@ -68,6 +68,22 @@ Who can open the ledger: every persona (`/bookings`). The case page (`/bookings/
 
 **Notes:** Manual booking entry lives on `Add Bookings` (`/import`) under `Demo Entry`. `DELETE /api/bookings/:id` refuses once a booking has moved past its initial `booked` event, and `POST /api/imports/:id/undo` removes an import batch only while none of its bookings has progressed (`server/db/index.ts`).
 
+## Booking Flow
+
+Who can open it: anyone who can open the booking, at `/bookings/:id/flow`.
+
+1. One card says the next thing to do with at most one main button. The progress line is Papers, Banks, Offer, Client Says Yes, SPA Draft, Signing Date, and Signed.
+2. Drop the buyer's papers on the page so Mortar reads and files them, while the card names what is missing and who to ask. Copy Message copies a plain list, and a cash buyer needs only the IC copy.
+3. Submit opens a screen with the banks on the left and the email on the right, and Save Drafts saves them. Each bank offers Download Draft (an `.eml` file that opens as an unsent draft), Copy Email, and Download Papers; Mortar sends nothing, so you press Send in your mail app. Only papers Mortar has read as one of the six usual papers go in the draft and the download; a paper it could not read stays out.
+4. Mark As Sent records one application per bank. Pressing it twice changes nothing.
+5. An offer appears from a dropped letter of offer with bank, loan amount, rate, monthly payment, and accept-by date. Fields Mortar could not read say "Not found, type it in" and can be edited.
+6. Says Yes records the loan approval, needs the bank and loan amount filled in, and accepts only one yes per booking. Better Rate records a call, while Says No asks a Manager to release the unit or keep trying.
+7. Wants To Wait For All Offers sets a reminder 4 days before the first offer ends, moved back past weekends and fixed public holidays. Still Wait takes a date you pick.
+8. The SPA draft shows only after the yes, though a cash buyer sees it at once. Legal chooses Approve or Send Back with a note, and Send Back returns it to Sales, who press Resend To Legal.
+9. After Approve, pick the signing date and Mortar sets a reminder for the working day before. Then drop the signed SPA, and a person confirms it.
+
+**Notes:** Movable public holidays (Hari Raya, Deepavali, Chinese New Year) are not counted yet. Mortar sends no email or WhatsApp. Sales Admin, Loan Admin, and Manager can act, Legal Admin and Manager review the SPA draft, and only a Manager releases a unit.
+
 ## Upload A Document
 
 Who can open it: every persona (`/documents/upload` in `frontend/src/App.tsx`).

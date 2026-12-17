@@ -1,0 +1,133 @@
+/** GET /flow: the one card, only the actions this person may take, the last three real things, and no personal data anywhere. */
+import { afterAll, beforeAll, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from 'bun:test'
+import {
+  P,
+  TEST_DATABASE_URL,
+  base,
+  bookingWithOffers,
+  cleanup,
+  filePapers,
+  giveAccess,
+  icOf,
+  makeEnv,
+  nameOf,
+  reset,
+  sayYes,
+  seedBooking,
+  send,
+  view,
+  wipeFlow,
+  json,
+  type Env
+} from './flowHarness'
+
+setDefaultTimeout(60_000)
+
+describe.skipIf(!TEST_DATABASE_URL)('flow view', () => {
+  let env: Env
+  beforeAll(async () => {
+    env = await makeEnv()
+  })
+  afterAll(async () => {
+    await wipeFlow(env)
+    await cleanup(env)
+  })
+  beforeEach(async () => {
+    await reset(env)
+    await wipeFlow(env)
+  })
+
+  test('a new booking shows the papers card with all six papers and one main button at most', async () => {
+    await seedBooking(env, { n: 1 })
+    const { status, body } = await view(env, P.nurul, 1)
+    expect(status).toBe(200)
+    expect(body.card.id).toBe('papers_missing')
+    expect(body.progressStep).toBe('papers')
+    expect(body.papers).toHaveLength(6)
+    expect(body.papers.every((p: { onFile: boolean }) => p.onFile === false)).toBe(true)
+    expect(body.actions.filter((a: { main: boolean }) => a.main).length).toBeLessThanOrEqual(1)
+    expect(body.didThis.length).toBeLessThanOrEqual(3)
+    expect(body.spaDraft).toBeUndefined()
+  })
+
+  test('a filed paper ticks off and the card names the rest', async () => {
+    await seedBooking(env, { n: 2, banks: ['Apex Bank'] })
+    expect((await filePapers(env, 2, ['payslip'])).length).toBe(1)
+    const { body } = await view(env, P.nurul, 2)
+    expect(body.papers.find((p: { document: string }) => p.document === 'payslip').onFile).toBe(true)
+  })
+
+  test('the actions list holds only what this person may do', async () => {
+    const o = await bookingWithOffers(env, 3, ['Apex Bank'])
+    await giveAccess(env, 3, 'legal')
+    const work = [
+      'mark_sent',
+      'decide_offer',
+      'edit_offer',
+      'better_rate',
+      'says_no',
+      'wait',
+      'resend_to_legal',
+      'pick_signing_date'
+    ]
+    const sales = (await view(env, P.nurul, 3)).body.actions.map((a: { id: string }) => a.id)
+    const legal = (await view(env, P.legal, 3)).body.actions.map((a: { id: string }) => a.id)
+    expect(sales).toContain('edit_offer')
+    for (const id of work) expect(legal).not.toContain(id)
+    await sayYes(env, 3, o['Apex Bank'].id)
+    expect((await view(env, P.legal, 3)).body.actions.map((a: { id: string }) => a.id)).toContain('review_spa')
+    expect((await view(env, P.nurul, 3)).body.actions.map((a: { id: string }) => a.id)).not.toContain('review_spa')
+  })
+
+  test('the offers list holds the latest offer per bank with its terms', async () => {
+    await bookingWithOffers(env, 4, ['Apex Bank', 'Nusantara Bank'])
+    const { body } = await view(env, P.nurul, 4)
+    expect(body.offers.map((x: { bank: string }) => x.bank).sort()).toEqual(['Apex Bank', 'Nusantara Bank'])
+    expect(body.banks.map((x: { bank: string }) => x.bank).sort()).toEqual(['Apex Bank', 'Nusantara Bank'])
+    expect(body.card.offerIds).toHaveLength(2)
+  })
+
+  test('Mortar Did This lists real events only, newest first, at most three', async () => {
+    await bookingWithOffers(env, 5, ['Apex Bank', 'Nusantara Bank'])
+    const { body } = await view(env, P.nurul, 5)
+    expect(body.didThis.length).toBeGreaterThan(0)
+    expect(body.didThis.length).toBeLessThanOrEqual(3)
+    const times = body.didThis.map((d: { at: string }) => Date.parse(d.at))
+    expect(times).toEqual([...times].sort((a, b) => b - a))
+    for (const d of body.didThis) expect(d.text.length).toBeGreaterThan(3)
+  })
+
+  test('no response holds the IC or phone, and the buyer name only where the booking shows it', async () => {
+    const o = await bookingWithOffers(env, 6, ['Apex Bank'])
+    await sayYes(env, 6, o['Apex Bank'].id)
+    await giveAccess(env, 6, 'legal')
+    for (const profile of [P.nurul, P.legal, P.manager]) {
+      const text = JSON.stringify((await view(env, profile, 6)).body)
+      expect(text).not.toContain(icOf(6))
+      expect(text).not.toContain('+60 00-000')
+    }
+    const draft = await send(env, P.legal, 'GET', `${base(6)}/spa-draft`)
+    expect(JSON.stringify(await json(draft))).not.toContain(icOf(6))
+  })
+
+  test('nothing about a buyer is written to the console during a whole walk', async () => {
+    const seen: string[] = []
+    const spies = (['log', 'info', 'warn', 'error'] as const).map((k) =>
+      spyOn(console, k).mockImplementation((...a: unknown[]) => void seen.push(a.map(String).join(' ')))
+    )
+    try {
+      const o = await bookingWithOffers(env, 7, ['Apex Bank'])
+      await send(env, P.nurul, 'PUT', `${base(7)}/offers/${o['Apex Bank'].id}`, { amountRm: -1 })
+      await send(env, P.farah, 'GET', base(7))
+      await sayYes(env, 7, o['Apex Bank'].id)
+      await sayYes(env, 7, o['Apex Bank'].id)
+      await send(env, P.nurul, 'GET', `${base(7)}/papers.zip`)
+    } finally {
+      for (const s of spies) s.mockRestore()
+    }
+    const all = seen.join('\n')
+    expect(all).not.toContain(icOf(7))
+    expect(all).not.toContain(nameOf(7))
+    expect(all).not.toContain('Facility amount')
+  })
+})

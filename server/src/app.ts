@@ -96,6 +96,7 @@ import { createMcpRoute, digestMcpToken, type McpOptions } from './mcp'
 import { modelTarget, type AiSettings } from './assistant/model'
 import { createSlackRoute, testSlack, type SlackFetch, type SlackOptions } from './slack'
 import { documentRoutes } from './documents/routes'
+import { flowRoutes } from './flow/routes'
 import { createDocumentPipeline, canUndo as coreCanUndo } from './documents/pipeline'
 import { readWaitingPapers } from './documents/waiting'
 import {
@@ -856,6 +857,54 @@ export function createApp(options: AppOptions): App {
     return summaries.find((s) => s.bookingId === bookingId) ?? null
   }
 
+  /**
+   * Records one bank application and its confirmed `loan_submitted`, by the case rules, through
+   * `insertApplication` (one transaction under the booking's lock). Returns a ready error response when
+   * the case does not allow it; throws `OpenApplicationError` while that bank still holds an open one.
+   * The flow's Mark As Sent calls this too, so both routes follow one path.
+   */
+  const recordApplication = async (
+    booking: Booking,
+    profile: StaffProfile,
+    bank: string,
+    banker: string,
+    occurredOn: IsoDate | null,
+    note: string | null
+  ): Promise<{ application: LoanApplication; event: CaseEvent } | Response> => {
+    const summary = await summaryFor(booking.id)
+    if (!summary) return error(500, `no case summary for ${booking.id}`)
+    const refused = caseRuleProblem(summary, 'loan_submitted', null)
+    if (refused) return error(409, refused)
+    const at = stamp()
+    const occurredAt = occurredAtFor(occurredOn, at, await db.eventsForBooking(booking.id))
+    const application: LoanApplication = {
+      id: newId('APP'),
+      bookingId: booking.id,
+      bank: bank.trim(),
+      banker: banker.trim()
+    }
+    const event: CaseEvent = {
+      id: newId('EV'),
+      bookingId: booking.id,
+      applicationId: application.id,
+      track: 'loan',
+      kind: 'loan_submitted',
+      occurredAt,
+      recordedAt: at,
+      reportedBy: profile.name,
+      verifiedBy: profile.name,
+      status: 'confirmed',
+      source: 'staff',
+      messageId: null,
+      document: null,
+      note: note?.trim() || null
+    }
+    // A retried submission meets the first one's application under the database's per-booking lock;
+    // a bank that rejected can be tried again.
+    await db.insertApplication(application, event)
+    return { application, event }
+  }
+
   const canAccess = async (booking: Booking, profile: StaffProfile): Promise<boolean> =>
     canAccessBooking(booking, profile, createAssignmentAccessContext(await db.caseData(), today()))
 
@@ -945,6 +994,18 @@ export function createApp(options: AppOptions): App {
     ...connections.routes,
     ...intake.routes,
     ['GET', '/api/snapshot/version', async () => json({ version: db.snapshotVersion?.() })],
+    ...flowRoutes({
+      db,
+      today,
+      stamp,
+      maxName: MAX_NAME,
+      canAccess,
+      summaryFor,
+      caseRuleProblem,
+      occurredAtFor,
+      recordApplication,
+      useWaitingPapers
+    }),
     ...documentRoutes({
       db,
       now,
@@ -1234,45 +1295,24 @@ export function createApp(options: AppOptions): App {
         const occurredOn = (b.occurredOn as IsoDate | undefined) ?? null
         const problem = occurredOn === null ? null : occurredOnProblem(occurredOn, booking, today())
         if (problem) return error(400, problem)
-        const summary = await summaryFor(booking.id)
-        if (!summary) return error(500, `no case summary for ${booking.id}`)
-        const refused = caseRuleProblem(summary, 'loan_submitted', null)
-        if (refused) return error(409, refused)
-        const now = stamp()
-        const occurredAt = occurredAtFor(occurredOn, now, await db.eventsForBooking(booking.id))
-        const reportedBy = profile.name
-        const application: LoanApplication = {
-          id: newId('APP'),
-          bookingId: booking.id,
-          bank: b.bank.trim(),
-          banker: b.banker.trim()
-        }
-        const event: CaseEvent = {
-          id: newId('EV'),
-          bookingId: booking.id,
-          applicationId: application.id,
-          track: 'loan',
-          kind: 'loan_submitted',
-          occurredAt,
-          recordedAt: now,
-          reportedBy,
-          verifiedBy: reportedBy,
-          status: 'confirmed',
-          source: 'staff',
-          messageId: null,
-          document: null,
-          note: (b.note as string | undefined)?.trim() || null
-        }
+        let recorded
         try {
-          // A retried submission meets the first one's application under the
-          // database's per-booking lock; a bank that rejected can be tried again.
-          await db.insertApplication(application, event)
+          recorded = await recordApplication(
+            booking,
+            profile,
+            b.bank,
+            b.banker,
+            occurredOn,
+            (b.note as string | undefined) ?? null
+          )
         } catch (e) {
           if (e instanceof OpenApplicationError) {
             return error(409, `${e.bank} already has an application waiting on this booking.`)
           }
           throw e
         }
+        if (recorded instanceof Response) return recorded
+        const { application, event } = recorded
         await useWaitingPapers(booking.id)
         return json({ application, event })
       }

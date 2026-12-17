@@ -394,3 +394,19 @@ create table if not exists oauth_tokens (
   hash text primary key, grant_id text not null references oauth_grants,
   kind text not null check (kind in ('access','refresh')), expires_at timestamptz not null, used_at timestamptz
 );
+
+-- The simple booking flow's own notes, one row each: a saved bank draft, an offer, a decision about an
+-- offer, a Legal review of the SPA draft. `data` holds ids, numbers, dates, enums and short staff notes
+-- only (never draft text, IC or contact details). Read through the flow routes, never the snapshot.
+create table if not exists flow_records (
+  id text primary key,
+  booking_id text not null references bookings (id) on delete cascade,
+  kind text not null check (kind in ('bank_draft', 'offer', 'offer_decision', 'spa_draft_review')),
+  data jsonb not null default '{}',
+  created_at timestamptz not null,
+  created_by text not null,
+  demo_seed boolean not null default false
+);
+-- Equal times keep the order the rows were stored in, so the newest offer of a bank is always the last one.
+alter table flow_records add column if not exists seq bigint generated always as identity;
+create index if not exists flow_records_booking_idx on flow_records (booking_id, kind, created_at);
