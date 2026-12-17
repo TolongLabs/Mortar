@@ -12,9 +12,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import type { Booking, CaseSummary, TellAction } from '@mortar/core'
+import { callName, type Booking, type CaseSummary, type TellAction } from '@mortar/core'
 import { formatRmCompact } from '@/components/case'
-import type { NextStep } from '@/components/case/nextStep'
 import { Button } from '@/components/ui/button'
 import { RefreshErrorBanner } from '@/components/ui/RefreshErrorBanner'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -24,7 +23,7 @@ import { cn } from '@/lib/utils'
 import { SnoozePanel } from './SnoozePanel'
 
 type Action = TellAction
-export type TodayRow = { booking: Booking; summary: CaseSummary; step: NextStep; action: Action }
+export type TodayRow = { booking: Booking; summary: CaseSummary; action: Action }
 
 /** Rows shown before the fold. */
 const NEXT_UP = 4
@@ -215,7 +214,7 @@ export function TodayHome({
                           target="_blank"
                           rel="noopener noreferrer"
                         >
-                          Call {hero.booking.buyer.name.trim().split(/\s+/)[0]}
+                          Call {callName(hero.booking.buyer.name)}
                         </a>
                       </Button>
                       <Button asChild variant="secondary" size="lg">
@@ -224,7 +223,7 @@ export function TodayHome({
                           target="_blank"
                           rel="noopener noreferrer"
                         >
-                          WhatsApp {hero.booking.buyer.name.trim().split(/\s+/)[0]}
+                          WhatsApp {callName(hero.booking.buyer.name)}
                         </a>
                       </Button>
                     </>

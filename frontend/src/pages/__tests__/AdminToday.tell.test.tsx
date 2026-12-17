@@ -2,10 +2,10 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { CaseSummary, Snapshot, Task } from '@mortar/core'
+import { callName, type CaseSummary, type Snapshot, type Task } from '@mortar/core'
 import { ThemeProvider } from '@/hooks/useTheme'
 import { PersonaProvider } from '@/lib/persona'
-import { booking, snapshot, stalledCase } from './mockSnapshot'
+import { nextAction as jevNextAction, booking, snapshot, stalledCase } from './mockSnapshot'
 
 Element.prototype.scrollIntoView = vi.fn()
 for (const observer of ['ResizeObserver', 'IntersectionObserver'] as const) {
@@ -320,6 +320,17 @@ describe('Today tells me what to do (#652)', () => {
       }
     )
 
+    it("saves the rule's own action, never a different move Mortar AI suggests", async () => {
+      // Mortar AI (fresh, usable) names another move for the top case; Snooze must still follow the shown rule: a call.
+      SNAP = { ...SNAP, nextActions: [jevNextAction('BK-0003', 'request_document', 'sales_admin')] }
+      mocks.postTask.mockResolvedValue({})
+      renderToday()
+      const panel = openSnooze()
+      fireEvent.click(within(panel).getByRole('button', { name: /^Snooze Until/ }))
+      await waitFor(() => expect(mocks.postTask).toHaveBeenCalledTimes(1))
+      expect(mocks.postTask.mock.calls[0][0].action).toBe('call_buyer')
+    })
+
     it('Cancel closes the panel and saves nothing', () => {
       renderToday()
       const panel = openSnooze()
@@ -374,10 +385,11 @@ describe('Today tells me what to do (#652)', () => {
     const coral = () =>
       [...document.querySelectorAll('a, button')].filter((el) => el.classList.contains('bg-v2-accent'))
 
-    it('offers Call and WhatsApp as quiet links to the server routes, with the buyer first name only', () => {
+    it('offers Call and WhatsApp as quiet links to the server routes, named with callName', () => {
       renderToday()
-      const call = within(strip()).getByRole('link', { name: 'Call SAMPLE' })
-      const whatsapp = within(strip()).getByRole('link', { name: 'WhatsApp SAMPLE' })
+      const who = callName('SAMPLE BUYER THREE')
+      const call = within(strip()).getByRole('link', { name: `Call ${who}` })
+      const whatsapp = within(strip()).getByRole('link', { name: `WhatsApp ${who}` })
       expect(call.getAttribute('href')).toBe('/api/bookings/BK-0003/call')
       expect(whatsapp.getAttribute('href')).toBe('/api/bookings/BK-0003/whatsapp?kind=say')
       for (const link of [call, whatsapp]) {
@@ -386,6 +398,18 @@ describe('Today tells me what to do (#652)', () => {
       }
       expect(call.classList.contains('bg-v2-accent')).toBe(false)
       expect(whatsapp.classList.contains('bg-v2-accent')).toBe(false)
+    })
+
+    it.each([
+      ['Ahmad Faisal bin Abdullah', 'Ahmad Faisal'],
+      ['Kavitha a/p Subramaniam', 'Kavitha'],
+      ['Tan Wei Ming', 'Tan Wei Ming']
+    ])('names %s as %s on both buttons, never the first word alone', (full, expected) => {
+      expect(callName(full)).toBe(expected)
+      SNAP.bookings = SNAP.bookings.map((b) => (b.id === 'BK-0003' ? { ...b, buyer: { ...b.buyer, name: full } } : b))
+      renderToday()
+      expect(within(strip()).getByRole('link', { name: `Call ${expected}` })).toBeTruthy()
+      expect(within(strip()).getByRole('link', { name: `WhatsApp ${expected}` })).toBeTruthy()
     })
 
     it('still has exactly one coral button', () => {

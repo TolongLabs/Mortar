@@ -70,6 +70,7 @@ import { NEXT_ACTION_LABELS, ownerName as resolveOwnerName } from '@/components/
 import { formatRm, formatRmCompact } from '@/components/case'
 import { formatDate } from '@/components/case/format'
 import { tellFacts } from '@/lib/tellFacts'
+import { snoozeTask } from '@/components/chase/snoozeTask'
 import { nextStepFor, stepToTask, type NextStep } from '@/components/case/nextStep'
 import { PERSONA_DESK_ROLE, usePageNumeral, usePersona } from '@/lib/persona'
 import { HeroCard } from '@/components/v2/HeroCard'
@@ -460,21 +461,15 @@ function AdminToday({ all }: { all: boolean }) {
       const summary = caseMap.get(action.bookingId)
       const next = steps.get(action.bookingId)
       if (!booking || !summary || !next) return []
-      // The step leads as it does on the Mortar AI card: a kept step first, else a usable suggestion's.
-      const ai = suggestions.get(action.bookingId)
-      const usable = ai && ai.meta.source !== 'unavailable' && !ai.meta.stale
-      const step = next.defaultStep.learned || !usable ? next.defaultStep : (next.alternativeStep ?? next.defaultStep)
-      return [{ booking, summary, step, action }]
+      return [{ booking, summary, action }]
     })
     /** Snooze is a task due on the chosen day, raised through the usual task route. */
     const snoozeCase = async (row: TodayRow, reason: string, dueOn: string) => {
       if (!snapshot) return
       // A failure rejects and the panel says why in plain words.
-      await postTask({
-        ...stepToTask(row.step, row.booking, snapshot.meta.referenceDate, { daysUntilDue: 0, origin: 'staff' }),
-        title: `Snoozed: ${reason}`,
-        dueOn
-      })
+      const defaultStep = steps.get(row.booking.id)?.defaultStep
+      if (!defaultStep) return
+      await postTask(snoozeTask(row.action, row.booking, row.summary, defaultStep, reason, dueOn))
       notify.success(`Snoozed until ${formatDate(dueOn)}.`, { href: '/chase' })
       await refresh()
     }
