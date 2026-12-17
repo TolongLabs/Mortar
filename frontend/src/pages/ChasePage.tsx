@@ -54,6 +54,7 @@ import {
   ViewHeader,
   YourTasks
 } from '@/components/chase/TodayRail'
+import { TodayHome } from '@/components/chase/TodayHome'
 import { Worklist } from '@/components/chase/worklist'
 import {
   assignedTasksFor,
@@ -70,9 +71,10 @@ import { formatRm, formatRmCompact } from '@/components/case'
 import { nextStepFor, stepToTask, type NextStep } from '@/components/case/nextStep'
 import { PERSONA_DESK_ROLE, usePageNumeral, usePersona } from '@/lib/persona'
 import { HeroCard } from '@/components/v2/HeroCard'
+import { ALL_ACTIONS } from '@/components/overview/Overview'
 import { RoleOverview } from '@/components/overview/RoleOverview'
 import { ManagerSuggested, OverviewSuggested } from '@/components/overview/Suggested'
-import { decisionItem, myQueueItems, queueRows } from '@/components/overview/queue'
+import { decisionItem, queueRows } from '@/components/overview/queue'
 
 const RISK_OPTIONS: { value: 'all' | RiskLevel; label: string }[] = [
   { value: 'all', label: 'All Risk' },
@@ -150,10 +152,6 @@ function AdminToday({ all }: { all: boolean }) {
   } = useMemo(
     () => queueRows({ snapshot, cases, suggestions, riskFilter, ownerFilter }),
     [snapshot, cases, suggestions, riskFilter, ownerFilter]
-  )
-  const items = useMemo(
-    () => (all ? [] : myQueueItems({ snapshot, cases, profile, suggestions })),
-    [all, snapshot, cases, profile, suggestions]
   )
   const allStalled = useMemo(() => cases.filter((c) => c.stallReasons.length > 0), [cases])
   const assignedTasks = useMemo(() => assignedTasksFor(openTasks, profile), [openTasks, profile])
@@ -274,7 +272,7 @@ function AdminToday({ all }: { all: boolean }) {
           origin: suggestions.get(bookingId)?.action.value === step.action ? 'jev' : 'staff'
         })
       )
-      notify.success(`Task created for ${bookingId}: ${step.label}`)
+      notify.success(`Task created for ${bookingId}: ${step.label}`, { href: `/bookings/${bookingId}` })
       await refresh()
       focusNextCheckboxOrHeading(actionsSectionRef.current, pageIdsBefore, [bookingId], 'today-queue-heading')
     } catch (e) {
@@ -341,7 +339,7 @@ function AdminToday({ all }: { all: boolean }) {
       if (doneIds.length > 0) toggleAll(doneIds, false)
       if (doneIds.length > 0 || unknown) await refresh()
       if (!failed) {
-        notify.success(`Created ${doneIds.length} ${doneIds.length === 1 ? 'task' : 'tasks'}.`)
+        notify.success(`Created ${doneIds.length} ${doneIds.length === 1 ? 'task' : 'tasks'}.`, { href: '/chase' })
         pendingFocusRef.current = { orderedIds: pageIdsBefore, removedIds: doneIds }
       } else {
         const reason = failure instanceof Error ? failure.message : 'Could Not Create The Task. Try Again.'
@@ -431,45 +429,47 @@ function AdminToday({ all }: { all: boolean }) {
     />
   )
   if (!all) {
+    // The desk personas' Today is the stalled queue, most urgent first, with no forecast.
     return (
-      <>
-        <RoleOverview
-          snapshot={snapshot}
-          cases={cases}
-          profile={profile}
-          items={items}
-          stalled={allStalled}
-          stalledValueRm={valueAtRisk}
-          deskCount={headline.count}
-          due={dueToday}
-          actions={queueCount}
-          onInspect={setInspecting}
-          loading={!snapshot && (loading || !error)}
-          failed={!!error && !snapshot}
-          refreshFailed={!!error && !!snapshot}
-          onRetry={() => void refresh()}
-          suggested={
-            <OverviewSuggested
-              snapshot={snapshot}
-              cases={cases}
-              steps={steps}
-              readings={readings}
-              suggestions={suggestions}
-              profile={profile}
-              onChanged={refresh}
-              onCreate={async (booking, step) => {
-                if (!snapshot || openTasks.some((task) => matchesSuggestedTask(task, booking, step))) return
-                await postTask(
-                  stepToTask(step, booking, snapshot.meta.referenceDate, { daysUntilDue: 0, origin: 'jev' })
-                )
-                notify.success(`Task created for ${booking.id}: ${step.label}`)
-                await refresh()
-              }}
-            />
-          }
-        />
-        {quickView}
-      </>
+      <TodayHome
+        firstName={profile.callName ?? profile.name.split(' ')[0] ?? profile.name}
+        rows={recommended.flatMap((summary) => {
+          const booking = bookings.get(summary.bookingId)
+          const next = steps.get(summary.bookingId)
+          if (!booking || !next) return []
+          // The step leads as it does on the Mortar AI card: a kept step first, else a usable suggestion's.
+          const ai = suggestions.get(summary.bookingId)
+          const usable = ai && ai.meta.source !== 'unavailable' && !ai.meta.stale
+          const step =
+            next.defaultStep.learned || !usable ? next.defaultStep : (next.alternativeStep ?? next.defaultStep)
+          return [{ booking, summary, step }]
+        })}
+        loading={!snapshot && (loading || !error)}
+        failed={!!error && !snapshot}
+        refreshFailed={!!error && !!snapshot}
+        onRetry={() => void refresh()}
+        allActionsTo={ALL_ACTIONS}
+        suggested={(heroBookingId) => (
+          <OverviewSuggested
+            hideWhenEmpty
+            slim
+            learnedLinkOn={heroBookingId}
+            snapshot={snapshot}
+            cases={cases}
+            steps={steps}
+            readings={readings}
+            suggestions={suggestions}
+            profile={profile}
+            onChanged={refresh}
+            onCreate={async (booking, step) => {
+              if (!snapshot || openTasks.some((task) => matchesSuggestedTask(task, booking, step))) return
+              await postTask(stepToTask(step, booking, snapshot.meta.referenceDate, { daysUntilDue: 0, origin: 'jev' }))
+              notify.success(`Task created for ${booking.id}: ${step.label}`, { href: `/bookings/${booking.id}` })
+              await refresh()
+            }}
+          />
+        )}
+      />
     )
   }
 
@@ -791,7 +791,7 @@ function ManagerToday({ all }: { all: boolean }) {
       if (doneIds.length > 0 || unknown) await refresh()
       if (!failed) {
         const count = doneIds.length
-        notify.success(`Follow-up sent for ${count} ${count === 1 ? 'case' : 'cases'}.`)
+        notify.success(`Follow-up sent for ${count} ${count === 1 ? 'case' : 'cases'}.`, { href: '/chase' })
         if (all) pendingFocusRef.current = { orderedIds: pageIdsBefore, removedIds: doneIds }
       } else {
         const reason = failure instanceof Error ? failure.message : 'Could not send the follow-up. Try again.'

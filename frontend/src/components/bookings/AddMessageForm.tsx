@@ -153,7 +153,7 @@ export function AddMessageForm({
       setSentOn(referenceDate)
       setSentTime(timeNow(referenceDate))
       setSentAtChosen(false)
-      notify.success('Message added.')
+      notify.success('Message added.', { href: `/bookings/${booking.id}` })
       await onAdded()
     } catch (e) {
       // The server's own words for a refusal it wants read (4xx); a plain sentence
@@ -296,7 +296,7 @@ export function AddMessageForm({
             reviewEvent(eventId, { decision, reviewer, appointmentOn })
               .then(async (event) => {
                 setResult((r) => r && { ...r, event })
-                notify.success(DECISION_TOASTS[decision])
+                notify.success(DECISION_TOASTS[decision], { href: `/bookings/${booking.id}` })
                 await onAdded()
               })
               .catch((e) => notify.error(e instanceof ApiError ? e.message : 'Something Went Wrong. Try Again.'))

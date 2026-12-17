@@ -312,7 +312,9 @@ export function useMessageReview(
   reviewer: string,
   onChanged: () => Promise<void>,
   /** Runs with the event's ID once a person has confirmed a reading. */
-  onConfirmed?: (eventId: string) => void
+  onConfirmed?: (eventId: string) => void,
+  /** The booking the message is on; the notification opens it. */
+  bookingId?: string
 ) {
   // Which action is running, not just whether one is: Confirm/Dispute/Dismiss
   // share this busy state with Ask Jev so only one can run on a message at
@@ -330,7 +332,7 @@ export function useMessageReview(
     setPendingAction(action)
     try {
       await work()
-      notify.success(toast)
+      notify.success(toast, bookingId ? { href: `/bookings/${bookingId}` } : undefined)
       await onChanged()
       onDone?.()
     } catch (e) {
@@ -379,7 +381,13 @@ function MessageItem({
   reviewer: string
   onChanged: () => Promise<void>
 }) {
-  const { pending, asking, askAgain, onReview } = useMessageReview(message.id, reviewer, onChanged)
+  const { pending, asking, askAgain, onReview } = useMessageReview(
+    message.id,
+    reviewer,
+    onChanged,
+    undefined,
+    message.bookingId
+  )
 
   return (
     <li className="group py-4 first:pt-0 last:pb-0">

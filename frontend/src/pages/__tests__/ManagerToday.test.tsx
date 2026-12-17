@@ -377,7 +377,7 @@ describe("The Manager's Today", () => {
       })
     )
     await waitFor(() => expect(refreshMock).toHaveBeenCalledTimes(1))
-    expect(notify.success).toHaveBeenCalledWith('Follow-up sent for 2 cases.')
+    expect(notify.success).toHaveBeenCalledWith('Follow-up sent for 2 cases.', { href: '/chase' })
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Selected cases actions' })).toBeNull())
     expect(document.activeElement).toBe(document.getElementById('today-queue-heading'))
   })

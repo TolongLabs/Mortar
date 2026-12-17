@@ -382,7 +382,7 @@ export function BookingsPage() {
         return task && !row.openTask ? [task] : []
       })
       await Promise.all(tasks.map((task) => postTask(task)))
-      notify.success(`${tasks.length} Tasks Created`)
+      notify.success(`${tasks.length} Tasks Created`, { href: '/bookings' })
       clear()
       await refresh()
     } catch {
@@ -412,7 +412,7 @@ export function BookingsPage() {
       const outcomes = await Promise.allSettled(selectedRows.map((row) => deleteBooking(row.booking.id, profile.name)))
       const removed = outcomes.filter((outcome) => outcome.status === 'fulfilled').length
       const refused = outcomes.length - removed
-      if (removed > 0) notify.success(`${removed} Bookings Deleted`)
+      if (removed > 0) notify.success(`${removed} Bookings Deleted`, { href: '/bookings' })
       if (refused > 0)
         notify.error(`${refused} Bookings Could Not Be Deleted Because They Have Transaction Or Progression Data.`)
       clear()

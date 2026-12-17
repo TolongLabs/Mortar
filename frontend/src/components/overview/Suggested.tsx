@@ -22,6 +22,9 @@ import type { OverdueCase } from '@/components/manager/managerQueue'
 import { OverviewErrorToast } from './Overview'
 import { OVERDUE_DAYS } from './queue'
 
+/** The quiet underlined text action used beside a main button. */
+const QUIET = 'px-1 text-v2-text-secondary underline underline-offset-4 hover:bg-transparent hover:text-v2-text'
+
 export function ManagerSuggested({
   item,
   busy,
@@ -80,8 +83,17 @@ export function OverviewSuggested({
   suggestions,
   profile,
   onCreate,
-  onChanged
+  onChanged,
+  hideWhenEmpty = false,
+  slim = false,
+  learnedLinkOn = null
 }: {
+  /** The booking whose Learned By Mortar link is already on the page, so this card does not repeat it. */
+  learnedLinkOn?: string | null
+  /** Show nothing, not the "Nothing needs a decision" card, when no reading or suggestion waits. */
+  hideWhenEmpty?: boolean
+  /** One slim row instead of the full card. */
+  slim?: boolean
   snapshot: Snapshot | null
   cases: readonly CaseSummary[]
   steps: ReadonlyMap<string, CaseNextStep>
@@ -182,6 +194,7 @@ export function OverviewSuggested({
     <>
       {reading ? (
         <SuggestionCard
+          variant={slim ? 'row' : 'card'}
           suggestion={
             <>
               <strong className="font-medium">{reading.label}</strong> For {reading.event.bookingId}
@@ -201,7 +214,14 @@ export function OverviewSuggested({
                   Review Reading
                 </Link>
               </Button>
-              <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={dismissReading}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={busy}
+                onClick={dismissReading}
+                className={slim ? QUIET : undefined}
+              >
                 Dismiss
               </Button>
             </>
@@ -209,8 +229,9 @@ export function OverviewSuggested({
         />
       ) : suggestion ? (
         <SuggestionCard
+          variant={slim ? 'row' : 'card'}
           suggestion={`${documentStepLabel(suggestion.step.label, suggestion.step.document)} for ${suggestion.booking.unit}, ${suggestion.booking.buyer.name}.`}
-          reason={suggestion.step.learned && <LearnedByMortar />}
+          reason={suggestion.step.learned && suggestion.booking.id !== learnedLinkOn && <LearnedByMortar />}
           actions={
             <>
               <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={confirmSuggestion}>
@@ -221,6 +242,7 @@ export function OverviewSuggested({
                 variant="ghost"
                 size="sm"
                 disabled={busy}
+                className={slim ? QUIET : undefined}
                 onClick={() => {
                   setFailure(null)
                   dismiss(suggestion.booking.id)
@@ -231,7 +253,7 @@ export function OverviewSuggested({
             </>
           }
         />
-      ) : (
+      ) : hideWhenEmpty ? null : (
         <SuggestionCard suggestion="Nothing needs a decision today." />
       )}
       <OverviewErrorToast show={!!failure} message={failure?.message ?? ''} onRetry={retry} />

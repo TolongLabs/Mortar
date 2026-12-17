@@ -42,7 +42,7 @@ export function ManagerForecast({ data, children }: { data: ForecastData | null;
 
     try {
       await navigator.clipboard.writeText(text)
-      notify.success('Weekly summary copied to the clipboard.')
+      notify.success('Weekly summary copied to the clipboard.', { href: '/forecast' })
     } catch {
       notify.error('Could not copy the weekly summary. Try again.')
     }
@@ -64,7 +64,7 @@ export function ManagerForecast({ data, children }: { data: ForecastData | null;
     setSending(true)
     try {
       const result = await sendWeeklySummary()
-      if (result.sent) notify.success('Weekly summary sent to the team channel.')
+      if (result.sent) notify.success('Weekly summary sent to the team channel.', { href: '/forecast' })
       else notify.error(result.error)
     } catch (error) {
       notify.error(error instanceof Error ? error.message : 'Could not send the weekly summary. Try again.')

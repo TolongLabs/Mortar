@@ -41,6 +41,10 @@ function saveNotifications(notifications: Notification[]) {
   }
 }
 
+/** App paths only: a single leading "/" (not "//" or "/\\"), so a link can never leave the app. */
+export const isAppPath = (href: unknown): href is string =>
+  typeof href === 'string' && /^\/(?![/\\])[^\u0000-\u001f]*$/.test(href)
+
 /** Subscriber callback type: receives the full notifications list. */
 type Listener = (notifications: Notification[]) => void
 
@@ -83,7 +87,8 @@ export const notificationStore = {
         title: 'Manager Follow-Up',
         description: `${task.managerFlaggedBy}: ${task.title} (${task.bookingId})`,
         timestamp: task.createdAt,
-        read: false
+        read: false,
+        href: `/bookings/${task.bookingId}`
       },
       ...notifications
     ].slice(0, 50)
@@ -96,15 +101,17 @@ export const notificationStore = {
    * Prepends a new notification. Truncates to the 50-most-recent so the
    * bell never grows unbounded: older notifications drop off silently.
    */
-  push: (title: string, description: string) => {
+  push: (title: string, description: string, href?: string) => {
     const at = new Date()
+    const safeHref = isAppPath(href) ? href : undefined
     notifications = [
       {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         title,
         description,
         timestamp: simNow(todayInMalaysia(at), at),
-        read: false
+        read: false,
+        ...(safeHref ? { href: safeHref } : {})
       },
       ...notifications
     ].slice(0, 50) // keep max 50
