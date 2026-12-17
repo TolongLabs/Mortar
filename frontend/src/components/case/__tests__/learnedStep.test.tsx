@@ -135,8 +135,8 @@ async function everyScreen() {
     overview: await stepOn(<ChasePage />, '/chase'),
     allActions: await stepOn(<ChasePage />, '/chase?view=all'),
     bookings: await stepOn(<BookingsPage />, '/bookings', undefined, async () => {
-      fireEvent.click(screen.getByRole('button', { name: /^Quick View B-15-08/ }))
-      await screen.findByRole('dialog')
+      fireEvent.click(screen.getByRole('button', { name: /^Details for / }))
+      await screen.findByText('Open Full Case')
     }),
     case: await stepOn(<CaseCard summary={summary} />),
     salesChart: await stepOn(
@@ -152,9 +152,11 @@ const everywhere = (step: string, learned: string[]) => {
   // A dense list row shows the step alone.
   const listRow = { found: [step], learned: [] }
   return {
-    overview: card,
+    // The desk's Do This Now strip keeps the step with no Learned By Mortar link (#652).
+    overview: listRow,
     allActions: listRow,
-    bookings: card,
+    // Bookings shows the case, not a next step (#654): What To Do stays on Today.
+    bookings: { found: [], learned: [] },
     // The case page shows one instruction (#653): no old step label and no learned mark.
     case: { found: [], learned: [] },
     salesChart: card,
