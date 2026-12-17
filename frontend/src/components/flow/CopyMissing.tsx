@@ -14,6 +14,8 @@ export function CopyMissing({ booking, missing }: { booking: Booking; missing: D
         size="sm"
         className="min-h-10"
         onClick={() => {
+          // `navigator.clipboard` is undefined outside HTTPS, so `writeText` would throw before any `.catch`.
+          if (!navigator.clipboard) return setState('failed')
           navigator.clipboard
             .writeText(missingMessage(booking, missing))
             .then(() => setState('copied'))
