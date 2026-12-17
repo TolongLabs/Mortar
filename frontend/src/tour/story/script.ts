@@ -115,18 +115,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     route: CASE,
     target: tour('case-status'),
     title: 'The Plan Changes With It',
-    body: 'A minute ago everyone was waiting for the bank. Now the booking says what matters more: call Lim, and it names Nurul to do it. Every desk sees the same plan.',
-    press: { target: tour('case-compare'), does: 'Compare Nearby Projects' }
-  },
-  {
-    chapter: 'Sales',
-    who: NURUL,
-    beat: 'doubt-confirmed',
-    route: CASE,
-    stage: [{ click: tour('case-compare') }],
-    target: tour('compare-nearby'),
-    title: 'An Honest Answer',
-    body: 'Before she calls, Nurul compares the two homes. The other one is cheaper, and Mortar says so. But it will be ready two years later. Now she has something true to tell Lim.'
+    body: 'A minute ago everyone was waiting for the bank. Now the booking says what matters more: call Lim, and it names Nurul to do it. Every desk sees the same plan.'
   },
   {
     chapter: 'Sales',

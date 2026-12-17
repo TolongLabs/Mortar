@@ -95,8 +95,8 @@ describe('the tour script', () => {
   })
 
   it('keeps the page only for the next step on the same screen, and never after it opened something', () => {
-    const compare = TOUR_STEPS.findIndex((step) => step.title === 'An Honest Answer')
-    const secondSample = TOUR_STEPS.findIndex((step) => step.title === 'Keep What Works')
+    const compare = TOUR_STEPS.findIndex((step) => step.title === 'Lim Stays')
+    const secondSample = TOUR_STEPS.findIndex((step) => step.title === 'Now Everyone Knows Who To Chase')
     expect(flowsOn(compare - 1, compare)).toBe(true)
     expect(flowsOn(compare, compare + 1)).toBe(false)
     expect(flowsOn(secondSample - 1, secondSample)).toBe(true)

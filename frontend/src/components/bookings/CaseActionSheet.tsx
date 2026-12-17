@@ -1,7 +1,7 @@
 /**
- * The case's action panel: Record An Update, Paste A Message or What To Do in
+ * The case's action panel: Record An Update or Paste A Message in
  * the floating case panel, over the case they belong to. The page owns which
- * one is open and passes the form or guidance in as children; closing returns
+ * one is open and passes the form in as children; closing returns
  * focus to the button that opened it.
  */
 
@@ -9,12 +9,11 @@ import type { ReactNode } from 'react'
 import type { Booking } from '@mortar/core'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 
-export type CaseAction = 'record' | 'message' | 'guidance'
+export type CaseAction = 'record' | 'message'
 
 const TITLES: Record<CaseAction, string> = {
   record: 'Record An Update',
-  message: 'Paste A Message',
-  guidance: 'What To Do'
+  message: 'Paste A Message'
 }
 
 export function CaseActionSheet({
