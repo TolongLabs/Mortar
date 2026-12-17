@@ -4,7 +4,6 @@ import { CalendarDays, CheckCircle2, FileText, Lock, PenLine, Send, Bookmark, XC
 import { displayNote } from '@/components/bookings/MessagesPanel'
 import { DOCUMENT_LABELS } from '@/components/bookings/labels'
 import { formatDate } from '@/components/case/format'
-import type { V2Tone } from '@/components/v2/Card'
 import { documentFileUrl, fetchBookingDocuments, type BookingDocument } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
@@ -19,14 +18,10 @@ type KeyKind =
   | 'spa_signed'
   | 'closed'
 
-const KEY: Record<
-  KeyKind,
-  { title: string; word: string; tone: V2Tone; text: string; bg: string; Icon: typeof Bookmark }
-> = {
+const KEY: Record<KeyKind, { title: string; word: string; text: string; bg: string; Icon: typeof Bookmark }> = {
   booked: {
     title: 'Booked',
     word: 'Booked',
-    tone: 'neutral',
     text: 'text-v2-neutral-fg',
     bg: 'bg-v2-neutral-bg',
     Icon: Bookmark
@@ -34,7 +29,6 @@ const KEY: Record<
   documents_received: {
     title: 'Documents Received',
     word: 'Papers',
-    tone: 'info',
     text: 'text-v2-info-fg',
     bg: 'bg-v2-info-bg',
     Icon: FileText
@@ -42,7 +36,6 @@ const KEY: Record<
   loan_submitted: {
     title: 'Loan Application Sent To Bank',
     word: 'Sent To Bank',
-    tone: 'info',
     text: 'text-v2-link',
     bg: 'bg-v2-tint-lavender',
     Icon: Send
@@ -50,7 +43,6 @@ const KEY: Record<
   loan_approved: {
     title: 'Loan Approved',
     word: 'Approved',
-    tone: 'positive',
     text: 'text-v2-positive-fg',
     bg: 'bg-v2-positive-bg',
     Icon: CheckCircle2
@@ -58,7 +50,6 @@ const KEY: Record<
   loan_rejected: {
     title: 'Loan Rejected',
     word: 'Rejected',
-    tone: 'danger',
     text: 'text-v2-danger-fg',
     bg: 'bg-v2-danger-bg',
     Icon: XCircle
@@ -66,7 +57,6 @@ const KEY: Record<
   spa_appointment_set: {
     title: 'SPA Appointment Set',
     word: 'SPA Appointment',
-    tone: 'info',
     text: 'text-v2-info-fg',
     bg: 'bg-v2-info-bg',
     Icon: CalendarDays
@@ -74,7 +64,6 @@ const KEY: Record<
   spa_signed: {
     title: 'SPA Signed',
     word: 'SPA Signed',
-    tone: 'positive',
     text: 'text-v2-positive-fg',
     bg: 'bg-v2-positive-bg',
     Icon: PenLine
@@ -82,7 +71,6 @@ const KEY: Record<
   closed: {
     title: 'Case Closed',
     word: 'Closed',
-    tone: 'neutral',
     text: 'text-v2-neutral-fg',
     bg: 'bg-v2-neutral-bg',
     Icon: Lock
