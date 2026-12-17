@@ -42,7 +42,8 @@ function saveNotifications(notifications: Notification[]) {
 }
 
 /** App paths only: a single leading "/" (not "//" or "/\\"), so a link can never leave the app. */
-export const isAppPath = (href: unknown): href is string => typeof href === 'string' && /^\/(?![/\\])/.test(href)
+export const isAppPath = (href: unknown): href is string =>
+  typeof href === 'string' && /^\/(?![/\\])[^\u0000-\u001f]*$/.test(href)
 
 /** Subscriber callback type: receives the full notifications list. */
 type Listener = (notifications: Notification[]) => void

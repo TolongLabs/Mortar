@@ -488,7 +488,7 @@ export function RecordUpdateForm({
         const detail = kind === 'loan_submitted' ? `, ${bank.trim()}` : application ? `, ${application.bank}` : ''
         notify.success(`Recorded: ${LABEL_OF[kind]}${detail}.`, { href: `/bookings/${targets[0]!.id}` })
       } else {
-        notify.success(`Recorded ${LABEL_OF[kind]} For ${targets.length} Bookings.`)
+        notify.success(`Recorded ${LABEL_OF[kind]} For ${targets.length} Bookings.`, { href: '/bookings' })
       }
       setConfirming(false)
       reset()
