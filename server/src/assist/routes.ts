@@ -32,14 +32,17 @@ export function assistRoutes(deps: AssistDeps): [string, string, Handler][] {
         const booking = await deps.db.getBooking(params.id)
         const wantsPage = (req.headers.get('accept') ?? '').includes('text/html')
         // Opened in a new tab, so a refusal reads as a short page; elsewhere it is the usual JSON error.
-        const refuse = (status: number, message: string) =>
+        // The page holds fixed words only (never the id from the address) and is escaped all the same.
+        const escape = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+        const refuse = (status: number, message: string, page = message) =>
           wantsPage
             ? new Response(
-                `<!doctype html><html lang="en"><meta charset="utf-8"><title>Call Link</title><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem"><p>${message}</p></body></html>`,
+                `<!doctype html><html lang="en"><meta charset="utf-8"><title>Call Link</title><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem"><p>${escape(page)}</p></body></html>`,
                 { status, headers: { 'content-type': 'text/html;charset=utf-8', 'cache-control': 'private, no-store' } }
               )
             : error(status, message)
-        if (!booking || !(await deps.canAccess(booking, profile))) return refuse(404, `booking ${params.id} not found`)
+        if (!booking || !(await deps.canAccess(booking, profile)))
+          return refuse(404, `booking ${params.id} not found`, 'This booking could not be found.')
         // The raw phone stays in this handler; it is never logged or put in an error.
         const digits = buyerDigits(booking.buyer.phone)
         if (!digits) return refuse(400, 'the buyer phone number cannot be used for a call')

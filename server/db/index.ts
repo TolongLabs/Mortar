@@ -756,7 +756,11 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
       let row = existing[0]!
       // The earlier due date wins: a second request for the same step with an earlier day moves the open task
       // (and its title) there; a later day leaves the open task as it is. Under the lock, so parallel ones agree.
-      if (task.dueOn < rowToTask(row).dueOn) {
+      // A snooze is the exception: it always moves the open task to the day chosen, so the case leaves the queue.
+      const snooze = task.title.startsWith('Snoozed:')
+      if (
+        snooze ? task.dueOn !== rowToTask(row).dueOn || task.title !== row.title : task.dueOn < rowToTask(row).dueOn
+      ) {
         const moved = await tx`update tasks set due_on = ${task.dueOn}::date, title = ${task.title}
           where id = ${row.id} returning *`
         row = moved[0]!

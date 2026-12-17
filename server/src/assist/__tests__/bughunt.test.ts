@@ -365,3 +365,188 @@ describe.skipIf(!TEST_DATABASE_URL)('rules for update-assist and the WhatsApp la
     })
   })
 })
+
+describe.skipIf(!TEST_DATABASE_URL)('final review pins: the call page, snooze, partial names, the AI reason', () => {
+  let env: Env
+  beforeAll(async () => {
+    env = await makeEnv()
+  })
+  afterAll(async () => {
+    await wipeFlow(env)
+    await cleanup(env)
+  })
+  beforeEach(async () => {
+    await reset(env)
+    await wipeFlow(env)
+    env.clock.now = new Date('2026-09-18T04:00:00Z') // Friday 18 Sep 2026
+    env.ai.answer = { docType: null }
+    env.ai.status = 200
+    env.ai.throws = false
+  })
+  const outbound = () => env.aiCalls.map((c) => decodeURIComponent(c.body)).join('\n')
+  const rename = (n: number, name: string) =>
+    env.sql`update bookings set buyer = buyer || jsonb_build_object('name', ${name}::text) where id = ${idOf(n)}`
+  const assist = (n: number, note: string) =>
+    send(env, P.nurul, 'POST', `/api/bookings/${idOf(n)}/update-assist`, { note })
+
+  test('the call page for an unknown id does not echo markup', async () => {
+    const id = '%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E'
+    const res = await env.call(P.nurul, `/api/bookings/${id}/call`, { headers: { accept: 'text/html' } })
+    expect(res.status).toBe(404)
+    const page = await res.text()
+    expect(page).not.toContain('<img')
+    expect(page).not.toContain('onerror=alert')
+  })
+
+  test('a Snoozed task for a step that already has an open task due today moves the due day forward', async () => {
+    await seedBooking(env, { n: 60, banks: ['Apex Bank'] })
+    const task = (title: string, dueOn: string) => ({
+      bookingId: idOf(60),
+      action: 'call_buyer',
+      title,
+      ownerRole: 'sales_admin',
+      ownerName: 'Nurul Aina',
+      dueOn,
+      origin: 'staff'
+    })
+    expect((await send(env, P.nurul, 'POST', '/api/tasks', task('Call again', '2026-09-18'))).status).toBeLessThan(300)
+    const snooze = await send(env, P.nurul, 'POST', '/api/tasks', task('Snoozed: buyer is away', '2026-09-25'))
+    expect(snooze.status).toBeLessThan(300)
+    const open = (await tasksOf(env, 60)).filter((t) => t.status === 'open')
+    expect(open).toHaveLength(1)
+    expect(open[0]!.due_on).toBe('2026-09-25')
+  })
+
+  test.each([
+    ['Tan Wei Ming', 'Tan', 'Tan called back and will send the payslip'],
+    ['Encik Ahmad bin Ali', 'Ahmad', 'Ahmad did not answer the call'],
+    ['Encik Ahmad bin Ali', 'Ahmad bin Ali', 'Ahmad bin Ali will send papers']
+  ])('update-assist masks a part of the name: buyer %s, note word %s', async (name, word, note) => {
+    await seedBooking(env, { n: 61, banks: ['Apex Bank'] })
+    await rename(61, name)
+    env.ai.answer = { rewrite: 'Called [NAME_1].', followUpKind: 'call_buyer', days: 3 }
+    expect((await assist(61, note)).status).toBe(200)
+    expect(env.aiCalls.length).toBeGreaterThan(0)
+    expect(outbound()).not.toMatch(new RegExp(`\\b${word}\\b`))
+  })
+
+  test('a follow-up call that the model proposes does not say the call was not answered', async () => {
+    await seedBooking(env, { n: 62, banks: ['Apex Bank'] })
+    env.ai.answer = { rewrite: 'Spoke to the buyer, who wants time to decide.', followUpKind: 'call_buyer', days: 3 }
+    const body = await json(await assist(62, 'Spoke to buyer, wants time to decide until Friday'))
+    expect(body.source).toBe('ai')
+    expect(body.followUp.action).toBe('call_buyer')
+    expect(body.followUp.reason).not.toMatch(/not answered/i)
+  })
+  test.each([['<script>alert(1)</script>'], [`a"b'c&d`], ['x onerror=alert(1)']])(
+    'the call page for the unknown id %j holds none of the id',
+    async (id) => {
+      const res = await env.call(P.nurul, `/api/bookings/${encodeURIComponent(id)}/call`, {
+        headers: { accept: 'text/html' }
+      })
+      expect(res.status).toBe(404)
+      const page = await res.text()
+      for (const part of [id, encodeURIComponent(id), 'alert', 'onerror']) expect(page).not.toContain(part)
+      expect(page).toContain('This booking could not be found.')
+    }
+  )
+
+  test('the call page for a phone that cannot be used holds no part of the phone', async () => {
+    await seedBooking(env, { n: 63, banks: ['Apex Bank'] })
+    await env.sql`update bookings set buyer = buyer || jsonb_build_object('phone', ${'call me xyz 7788'}::text) where id = ${idOf(63)}`
+    const res = await env.call(P.nurul, `/api/bookings/${idOf(63)}/call`, { headers: { accept: 'text/html' } })
+    expect(res.status).toBe(400)
+    const page = await res.text()
+    for (const part of ['xyz', '7788', 'call me']) expect(page).not.toContain(part)
+  })
+
+  describe('snooze and the earlier day', () => {
+    const task = (n: number, title: string, dueOn: string) => ({
+      bookingId: idOf(n),
+      action: 'call_buyer',
+      title,
+      ownerRole: 'sales_admin',
+      ownerName: 'Nurul Aina',
+      dueOn,
+      origin: 'staff'
+    })
+    const post = (n: number, title: string, dueOn: string) =>
+      send(env, P.nurul, 'POST', '/api/tasks', task(n, title, dueOn))
+    const open = async (n: number) => (await tasksOf(env, n)).filter((t) => t.status === 'open')
+
+    test('a snooze moves the open task to the chosen day, sets its title and returns it', async () => {
+      await seedBooking(env, { n: 64, banks: ['Apex Bank'] })
+      await post(64, 'Call again', '2026-09-18')
+      const res = await post(64, 'Snoozed: buyer is away', '2026-09-25')
+      expect(res.status).toBeLessThan(300)
+      const body = await json(res)
+      expect(body.dueOn ?? body.task?.dueOn).toBe('2026-09-25')
+      expect(body.title ?? body.task?.title).toBe('Snoozed: buyer is away')
+      const rows = await open(64)
+      expect(rows).toHaveLength(1)
+      expect(rows[0]).toMatchObject({ due_on: '2026-09-25', title: 'Snoozed: buyer is away' })
+    })
+
+    test('a second snooze from a task that came back moves it again', async () => {
+      await seedBooking(env, { n: 65, banks: ['Apex Bank'] })
+      await post(65, 'Snoozed: first', '2026-09-18')
+      await post(65, 'Snoozed: second', '2026-10-02')
+      expect(await open(65)).toMatchObject([{ due_on: '2026-10-02', title: 'Snoozed: second' }])
+    })
+
+    test('a later day from a request that is not a snooze leaves the open task as it is, an earlier day moves it', async () => {
+      await seedBooking(env, { n: 66, banks: ['Apex Bank'] })
+      await post(66, 'Call again', '2026-09-22')
+      await post(66, 'Call later', '2026-09-30')
+      expect(await open(66)).toMatchObject([{ due_on: '2026-09-22', title: 'Call again' }])
+      await post(66, 'Call sooner', '2026-09-21')
+      expect(await open(66)).toMatchObject([{ due_on: '2026-09-21', title: 'Call sooner' }])
+    })
+
+    test('two snoozes at once leave one open task', async () => {
+      await seedBooking(env, { n: 67, banks: ['Apex Bank'] })
+      await post(67, 'Call again', '2026-09-18')
+      const both = await Promise.all([post(67, 'Snoozed: one', '2026-09-24'), post(67, 'Snoozed: two', '2026-09-28')])
+      for (const r of both) expect(r.status).toBeLessThan(300)
+      expect(await open(67)).toHaveLength(1)
+    })
+  })
+
+  describe('update-assist hides every word of the name', () => {
+    const note = 'Tan called back, Wei Ming wants to wait'
+    test.each([
+      ['Tan Wei Ming', ['Tan', 'Wei', 'Ming']],
+      ['Dr Tan Wei Ming bin Ali', ['Tan', 'Wei', 'Ming', 'Ali']]
+    ])('buyer %s', async (name, words) => {
+      await seedBooking(env, { n: 68, banks: ['Apex Bank'] })
+      await env.sql`update bookings set buyer = buyer || jsonb_build_object('name', ${name}::text) where id = ${idOf(68)}`
+      env.ai.answer = { rewrite: 'x', followUpKind: 'none', days: 1 }
+      await send(env, P.nurul, 'POST', `/api/bookings/${idOf(68)}/update-assist`, { note })
+      expect(env.aiCalls.length).toBeGreaterThan(0)
+      const sent = outbound()
+      for (const word of words) expect(sent, `must not send ${word}`).not.toMatch(new RegExp(`\\b${word}\\b`))
+      // The model echoes the masked note back: the restored rewrite shows the real words again.
+      const masked = (() => {
+        const all = [...sent.matchAll(/<note>([\s\S]*?)<\/note>/g)]
+        return all[all.length - 1]?.[1]?.trim()
+      })()
+      expect(masked).toBeTruthy()
+      env.ai.answer = { rewrite: masked, followUpKind: 'none', days: 1 }
+      const body = await json(await send(env, P.nurul, 'POST', `/api/bookings/${idOf(68)}/update-assist`, { note }))
+      for (const part of ['Tan', 'Wei Ming', 'called back', 'wants to wait']) expect(body.rewrite).toContain(part)
+      expect(body.rewrite).not.toMatch(/\[[A-Z]+_\d+\]/)
+    })
+  })
+
+  test('the reason of a call the model proposes is neutral, the rules keep the no-answer reason', async () => {
+    await seedBooking(env, { n: 69, banks: ['Apex Bank'] })
+    env.ai.answer = { rewrite: 'Spoke to the buyer.', followUpKind: 'call_buyer', days: 3 }
+    const ai = await json(await assist(69, 'Spoke to buyer, wants time to decide'))
+    expect(ai.followUp.reason).not.toMatch(/not answered|no answer|unanswered/i)
+    expect(ai.followUp.reason).toMatch(/follow/i)
+    env.ai.throws = true
+    const rules = await json(await assist(69, 'Called, no answer'))
+    expect(rules.source).toBe('rules')
+    expect(rules.followUp.reason).toBe('The call was not answered, so try again.')
+  })
+})

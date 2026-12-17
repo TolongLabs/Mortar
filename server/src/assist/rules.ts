@@ -85,7 +85,7 @@ export interface RuleAnswer {
 /** What the rules make of a note, or null when they see nothing in it to follow up. */
 export function ruleKind(raw: string, today: IsoDate): RuleAnswer | null {
   const note = raw.replace(NEGATED, ' ')
-  if (NO_ANSWER.test(note)) return { kind: 'call_buyer', days: 3, reason: REASON.call_buyer }
+  if (NO_ANSWER.test(note)) return { kind: 'call_buyer', days: 3, reason: 'The call was not answered, so try again.' }
   if (PAPERS.test(note)) return { kind: 'request_document', days: 3, reason: REASON.request_document }
   if (BANK.test(note) && (WAIT_CUE.test(note) || THINKING.test(note) || PROCESSING.test(note)))
     return { kind: 'chase_banker', days: 5, reason: REASON.chase_banker }
@@ -103,7 +103,7 @@ export function ruleKind(raw: string, today: IsoDate): RuleAnswer | null {
 }
 
 const REASON: Record<FollowUpKind, string> = {
-  call_buyer: 'The call was not answered, so try again.',
+  call_buyer: 'Follow up with the buyer.',
   chase_banker: 'Still waiting on the bank, so chase it.',
   request_document: 'A paper is still needed, so ask for it again.',
   wait: 'Waiting on someone, so look again then.'

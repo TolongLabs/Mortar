@@ -14,11 +14,21 @@ export interface UpdateAssistAnswer {
 }
 
 /** The buyer's own values, so the mask finds them even where no label or title gives them away. */
-export const knownFor = (booking: Booking): KnownValue[] => [
-  { kind: 'name', value: booking.buyer.name },
-  { kind: 'ic', value: booking.buyer.ic },
-  { kind: 'phone', value: booking.buyer.phone }
-]
+/** Titles and name connectors stay readable; every other word of a name is masked on its own too. */
+const NAME_SKIP =
+  /^(?:dr|mr|mrs|ms|miss|encik|en|puan|pn|cik|dato'?|datuk|datin|tuan|haji|hajjah|bin|binti|bte|bt|b\.|a\/l|a\/p|s\/o|d\/o)\.?$/i
+
+/** The buyer's own values, so the mask finds them even where no label or title gives them away. */
+export const knownFor = (booking: Booking): KnownValue[] => {
+  const full = booking.buyer.name.trim()
+  const words = full.split(/\s+/).filter((w) => w.length >= 2 && !NAME_SKIP.test(w))
+  const names = [...new Set([full, callName(full), ...words].filter(Boolean))]
+  return [
+    ...names.map((value) => ({ kind: 'name' as const, value })),
+    { kind: 'ic', value: booking.buyer.ic },
+    { kind: 'phone', value: booking.buyer.phone }
+  ]
+}
 
 export async function updateAssist(i: {
   note: string
