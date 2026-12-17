@@ -1,16 +1,36 @@
 import { describe, expect, it } from 'vitest'
 import { render } from '@testing-library/react'
-import { REFERENCE_DATE, STORIES, summarizeCases } from '@mortar/core'
+import { REFERENCE_DATE, STORIES, summarizeCases, type CaseEvent } from '@mortar/core'
 import { bookingJourney } from '@/components/bookings/bookingJourney'
 import { journeyDetails, stopStatus } from '@/components/bookings/journey/details'
 import { MilestoneIllustration } from '@/components/bookings/journey/MilestoneIllustrations'
 
 const story = STORIES.find((s) => s.booking.id === 'BK-9002')!
+/** The usual papers on file before the bank got the case, as the seeded demo has them (#642). */
+const papers: CaseEvent[] = (
+  ['payslip', 'epf_statement', 'bank_statement', 'ic_copy', 'employment_letter', 'tax_form'] as const
+).map((document, i) => ({
+  id: `EV-PAPER-9002-${i}`,
+  bookingId: story.booking.id,
+  applicationId: null,
+  track: 'loan',
+  kind: 'documents_received',
+  occurredAt: '2026-09-02T10:00:00+08:00',
+  recordedAt: '2026-09-02T10:05:00+08:00',
+  reportedBy: 'Tan Mei Ling',
+  verifiedBy: 'Tan Mei Ling',
+  status: 'confirmed',
+  source: 'staff',
+  messageId: null,
+  document,
+  note: null
+}))
+const seededEvents = [...story.events, ...papers]
 const summary = summarizeCases(
   {
     bookings: [story.booking],
     applications: story.applications,
-    events: story.events,
+    events: seededEvents,
     tasks: []
   },
   REFERENCE_DATE
@@ -18,7 +38,7 @@ const summary = summarizeCases(
 const model = bookingJourney({
   booking: story.booking,
   summary,
-  events: story.events,
+  events: seededEvents,
   applications: story.applications,
   referenceDate: REFERENCE_DATE
 })
@@ -50,9 +70,20 @@ describe('journeyDetails', () => {
   })
 
   it('names the desk and the missing receipt for an unproven stop', () => {
-    const docs = stop('documents')
-    expect(stopStatus(docs)).toBe('Receipt Not Recorded')
-    const copy = journeyDetails(docs, model)
+    // The story without its papers on file: papers come before the bank (#642).
+    const bare = bookingJourney({
+      booking: story.booking,
+      summary: summarizeCases(
+        { bookings: [story.booking], applications: story.applications, events: story.events, tasks: [] },
+        REFERENCE_DATE
+      )[0]!,
+      events: story.events,
+      applications: story.applications,
+      referenceDate: REFERENCE_DATE
+    })
+    const docs = bare.stops.find((s) => s.id === 'documents')!
+    expect(stopStatus(docs)).toBe('Collecting Documents')
+    const copy = journeyDetails(docs, bare)
     expect(copy.lines).toContain(`Desk: ${story.booking.loanOwner}`)
     expect(copy.rule).toBe('Later work is recorded, but no document receipt is on the log.')
   })
