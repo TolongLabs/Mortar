@@ -54,6 +54,7 @@ import {
   ViewHeader,
   YourTasks
 } from '@/components/chase/TodayRail'
+import { TodayHome } from '@/components/chase/TodayHome'
 import { Worklist } from '@/components/chase/worklist'
 import {
   assignedTasksFor,
@@ -70,9 +71,10 @@ import { formatRm, formatRmCompact } from '@/components/case'
 import { nextStepFor, stepToTask, type NextStep } from '@/components/case/nextStep'
 import { PERSONA_DESK_ROLE, usePageNumeral, usePersona } from '@/lib/persona'
 import { HeroCard } from '@/components/v2/HeroCard'
+import { ALL_ACTIONS } from '@/components/overview/Overview'
 import { RoleOverview } from '@/components/overview/RoleOverview'
-import { ManagerSuggested, OverviewSuggested } from '@/components/overview/Suggested'
-import { decisionItem, myQueueItems, queueRows } from '@/components/overview/queue'
+import { ManagerSuggested } from '@/components/overview/Suggested'
+import { decisionItem, queueRows } from '@/components/overview/queue'
 
 const RISK_OPTIONS: { value: 'all' | RiskLevel; label: string }[] = [
   { value: 'all', label: 'All Risk' },
@@ -150,10 +152,6 @@ function AdminToday({ all }: { all: boolean }) {
   } = useMemo(
     () => queueRows({ snapshot, cases, suggestions, riskFilter, ownerFilter }),
     [snapshot, cases, suggestions, riskFilter, ownerFilter]
-  )
-  const items = useMemo(
-    () => (all ? [] : myQueueItems({ snapshot, cases, profile, suggestions })),
-    [all, snapshot, cases, profile, suggestions]
   )
   const allStalled = useMemo(() => cases.filter((c) => c.stallReasons.length > 0), [cases])
   const assignedTasks = useMemo(() => assignedTasksFor(openTasks, profile), [openTasks, profile])
@@ -431,45 +429,21 @@ function AdminToday({ all }: { all: boolean }) {
     />
   )
   if (!all) {
+    // The desk personas' Today is the stalled queue, most urgent first, with no forecast.
     return (
-      <>
-        <RoleOverview
-          snapshot={snapshot}
-          cases={cases}
-          profile={profile}
-          items={items}
-          stalled={allStalled}
-          stalledValueRm={valueAtRisk}
-          deskCount={headline.count}
-          due={dueToday}
-          actions={queueCount}
-          onInspect={setInspecting}
-          loading={!snapshot && (loading || !error)}
-          failed={!!error && !snapshot}
-          refreshFailed={!!error && !!snapshot}
-          onRetry={() => void refresh()}
-          suggested={
-            <OverviewSuggested
-              snapshot={snapshot}
-              cases={cases}
-              steps={steps}
-              readings={readings}
-              suggestions={suggestions}
-              profile={profile}
-              onChanged={refresh}
-              onCreate={async (booking, step) => {
-                if (!snapshot || openTasks.some((task) => matchesSuggestedTask(task, booking, step))) return
-                await postTask(
-                  stepToTask(step, booking, snapshot.meta.referenceDate, { daysUntilDue: 0, origin: 'jev' })
-                )
-                notify.success(`Task created for ${booking.id}: ${step.label}`, { href: `/bookings/${booking.id}` })
-                await refresh()
-              }}
-            />
-          }
-        />
-        {quickView}
-      </>
+      <TodayHome
+        firstName={profile.callName ?? profile.name.split(' ')[0] ?? profile.name}
+        rows={recommended.flatMap((summary) => {
+          const booking = bookings.get(summary.bookingId)
+          const step = steps.get(summary.bookingId)?.defaultStep
+          return booking && step ? [{ booking, summary, step }] : []
+        })}
+        loading={!snapshot && (loading || !error)}
+        failed={!!error && !snapshot}
+        refreshFailed={!!error && !!snapshot}
+        onRetry={() => void refresh()}
+        allActionsTo={ALL_ACTIONS}
+      />
     )
   }
 
