@@ -148,6 +148,13 @@ describe('TourProvider', () => {
     expect(within(dialog).getByRole('button', { name: 'Start Tour' })).toBeTruthy()
   })
 
+  it('fills Lim’s journey up to the furthest step he has reached, with no gap for a paper still missing', async () => {
+    renderApp()
+    await startTour()
+    const stops = within(screen.getByRole('list', { name: 'Lim’s Booking' })).getAllByRole('listitem')
+    expect(stops.map((stop) => stop.textContent?.endsWith(', Done'))).toEqual([true, true, true, false, false])
+  })
+
   it('takes the app off the page while the tour runs, and puts it back where it was', async () => {
     renderApp()
     await startTour()
@@ -422,15 +429,26 @@ describe('the practice copy', () => {
     expect(robert.bookings.length).toBeGreaterThan(nurul.bookings.length)
   })
 
-  it('stands at today from the first step to the last', () => {
-    expect(practiceSnapshot(project, 'quiet').meta.referenceDate).toBe('2026-12-17')
-    expect(practiceSnapshot(project, 'next-morning').meta.referenceDate).toBe('2026-12-17')
+  it('moves the calendar with the story, with the payslips arriving today', () => {
+    expect(practiceSnapshot(project, 'quiet').meta.referenceDate).toBe('2026-12-13')
+    expect(practiceSnapshot(project, 'payslip-in').meta.referenceDate).toBe('2026-12-17')
+    expect(practiceSnapshot(project, 'next-morning').meta.referenceDate).toBe('2026-12-28')
     const latest = (beat: Parameters<typeof practiceSnapshot>[1]) =>
       practiceSnapshot(project, beat)
         .events.filter((event) => event.bookingId === STORY_BOOKING)
         .map((event) => event.recordedAt.slice(0, 10))
         .sort()
         .at(-1)
-    expect(latest('signed')).toBe('2026-12-17')
+    expect(latest('signed')).toBe('2026-12-27')
+  })
+
+  it('signs the SPA on the day Arvind set for it', () => {
+    const appointment = practiceSnapshot(project, 'date-set').events.find(
+      (event) => event.kind === 'spa_appointment_set' && event.bookingId === STORY_BOOKING
+    )
+    const signing = practiceSnapshot(project, 'signed').events.find(
+      (event) => event.kind === 'spa_signed' && event.bookingId === STORY_BOOKING
+    )
+    expect(appointment?.note).toBe(`Appointment On ${signing?.occurredAt.slice(0, 10)}`)
   })
 })

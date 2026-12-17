@@ -4,9 +4,10 @@
  * tour is a real page reading this copy through Mortar's own rules, so nothing here
  * says what a page should show. It is made again for each tour and never saved.
  *
- * A beat is one moment in the story. The rest of the project always stands at
- * today; as the story's days pass, only Lim's history moves back, so "today" on
- * screen is the real today from the first beat to the last.
+ * A beat is one moment in the story. The calendar moves with the story's days,
+ * the whole project with it, so a date set on one screen still holds on the next.
+ * The day Lim's payslips arrive is the real today, because the upload's Undo runs
+ * on the real clock.
  */
 import {
   DEFAULT_PROJECT_SETTINGS,
@@ -218,6 +219,9 @@ const BEATS = [
 
 export type Beat = (typeof BEATS)[number]['id']
 
+/** The story's day that is the real today. */
+const TODAY_IN_STORY = BEATS.find((entry) => entry.id === 'payslip-in')!.day
+
 export const dayOf = (beat: Beat): number => BEATS.find((entry) => entry.id === beat)!.day
 
 /** Lim's first two messages were written in Chinese. The tour tells them in English, so everyone can follow. */
@@ -261,7 +265,7 @@ export function practiceProject(today: IsoDate) {
 }
 export type PracticeProject = ReturnType<typeof practiceProject>
 
-/** The whole project as it stands at `beat`, as the Manager sees it. */
+/** The whole project as it stands at `beat`, on that day, as the Manager sees it. */
 export function practiceSnapshot(project: PracticeProject, beat: Beat): Snapshot {
   const { today, dataset, papers, others, storyBookings, lim } = project
   const upTo = BEATS.findIndex((entry) => entry.id === beat)
@@ -275,7 +279,7 @@ export function practiceSnapshot(project: PracticeProject, beat: Beat): Snapshot
     extractions: [reading('MSG-9004-1', 'no_update'), reading('MSG-9004-2', 'no_update')]
   }
   for (const entry of BEATS.slice(0, upTo + 1)) entry.tell(story, at)
-  return {
+  const snapshot: Snapshot = {
     meta: { seed: DEFAULT_SEED, referenceDate: today, demoDatedTo: today, resetAt: null },
     projectSettings: DEFAULT_PROJECT_SETTINGS,
     bookings: [
@@ -293,6 +297,8 @@ export function practiceSnapshot(project: PracticeProject, beat: Beat): Snapshot
     signals: [],
     nextActions: []
   }
+  // Built with this beat as today; the whole project then moves to the beat's own day.
+  return shiftDates(snapshot, now - TODAY_IN_STORY)
 }
 
 /** What one person sees at `beat`: the same scoping the server applies to a real session. */

@@ -12,10 +12,18 @@ import {
   DEFAULT_PROJECT_SETTINGS,
   forecastInsights,
   profileFor,
+  shiftDates,
   summarizeCases,
   type Snapshot
 } from '@mortar/core'
-import { practiceProject, practiceSnapshot, practiceSnapshotFor, STORY_BOOKING, type Beat } from '../story/practiceCopy'
+import {
+  dayOf,
+  practiceProject,
+  practiceSnapshot,
+  practiceSnapshotFor,
+  STORY_BOOKING,
+  type Beat
+} from '../story/practiceCopy'
 import { TOUR_STEPS } from '../story/script'
 
 const project = practiceProject('2026-12-17')
@@ -83,9 +91,10 @@ describe('the tour tells the truth about the practice copy', () => {
     expect(after.forecast.liveBookings).toBeLessThan(before.forecast.liveBookings)
   })
 
-  it('keeps every other booking exactly as the demo seeds it', () => {
+  it('keeps every other booking exactly as the demo seeds it, moved only to the story’s day', () => {
     const others = (snapshot: Snapshot) => snapshot.events.filter((event) => event.bookingId !== STORY_BOOKING)
-    expect(others(at('next-morning'))).toEqual(others(at('quiet')))
+    const days = dayOf('next-morning') - dayOf('quiet')
+    expect(others(at('next-morning'))).toEqual(shiftDates(others(at('quiet')), days))
     expect(at('quiet').bookings).toHaveLength(at('next-morning').bookings.length)
   })
 })

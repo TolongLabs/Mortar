@@ -76,7 +76,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     beat: 'quiet',
     route: '/chase',
     title: 'Follow Lim Through Four Desks',
-    body: 'You will sit with each person who helps him get there. Press Next, or the button that is lit. This is a practice copy with made-up people, so nothing here is saved or sent.'
+    body: 'You will sit with each person who helps him get there. Press Next. When a button on the page has a ring, press it, or the same button on the card. This is a practice copy with made-up people, so nothing is saved.'
   },
 
   {
@@ -95,7 +95,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     route: '/chase',
     target: tour('overview-suggested'),
     title: 'The Quiet One Comes First',
-    body: 'Nobody has heard from Lim for days. In a spreadsheet, that silence is easy to miss. Here it is the first thing Mortar asks Nurul to look at.',
+    body: 'Nobody has heard from Lim for days. In a spreadsheet, that silence is easy to miss. Here his booking, BK-9004, is the first thing Mortar asks Nurul to look at.',
     press: { target: tour('overview-review-reading'), does: 'Review Reading' }
   },
   {
@@ -184,7 +184,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     drops: PAYSLIP_FILE,
     target: tour('upload-result'),
     title: 'Drop The File In',
-    body: 'The next day Lim sends his payslips, and Mei Ling drops the file here. Mortar reads it, finds his booking and files it. Clear papers file themselves. Big decisions wait for a person.'
+    body: 'The next day Lim sent his payslips, and Mei Ling dropped the file on this page. Mortar read it, found his booking and filed it. Clear papers file themselves. Big decisions wait for a person.'
   },
   {
     chapter: 'Loans',
@@ -194,7 +194,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     stage: [{ click: `${tour('booking-holder')} button[aria-expanded="false"]` }],
     target: tour('booking-holder'),
     title: 'Every Booking, By Who Holds It',
-    body: 'Lim is one of many. This page shows where every booking is stuck: with a bank, a buyer or a lawyer. One click shows only those.'
+    body: 'Lim is one of many. This page shows who holds every booking now: the buyer, a bank, a lawyer, or us, the developer. Mei Ling’s page opens on the banks, since those are hers to chase.'
   },
   {
     chapter: 'Loans',
@@ -270,7 +270,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     route: '/forecast',
     target: tour('forecast-rate'),
     title: 'A Number He Can Defend',
-    body: 'On the right is how many homes Mortar expects to be signed within a month, and the likely range. It is arithmetic, not an AI guess, and it counts only what a person confirmed.'
+    body: 'On the right is what Mortar expects to be signed within a month: the value, how many homes, and the likely range. It is arithmetic, not an AI guess, and it counts only what a person confirmed.'
   },
   {
     chapter: 'Manager',
@@ -288,7 +288,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     route: '/sales-chart?state=signed',
     target: tour('sales-chart-unit'),
     title: 'The Whole Building',
-    body: 'Every home in the project, coloured by how far it has come. Here only the signed homes are lit, and Lim’s B-15-08 is one of them now.'
+    body: 'Every home in the project, coloured by how far it has come. Here only the signed homes are lit. Each one is a buyer like Lim, carried all the way to the signature.'
   },
   {
     chapter: 'Manager',
@@ -337,7 +337,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     route: '/settings',
     target: tour('settings-connections'),
     title: 'It Joins The Tools You Use',
-    body: 'Bank emails can reach Mortar by themselves, as Lim’s did. The team can ask it questions in Slack, and other AI tools can read from it, but never write.'
+    body: 'The team can ask Mortar questions in Slack, and other AI tools can read from it, but never write. Further down, bank emails can reach it by themselves, as Lim’s did.'
   },
 
   {

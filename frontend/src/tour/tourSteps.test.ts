@@ -40,7 +40,7 @@ describe('the tour script', () => {
       const text = `${step.title} ${step.body}`
       expect(text, step.title).not.toContain(String.fromCharCode(8212))
       expect(text, step.title).not.toMatch(/\p{Extended_Pictographic}/u)
-      expect(text.replace(/B-15-08|\bSPA\b/g, ''), step.title).not.toMatch(/\d/)
+      expect(text.replace(/B-15-08|BK-9004|\bSPA\b/g, ''), step.title).not.toMatch(/\d/)
     }
   })
 

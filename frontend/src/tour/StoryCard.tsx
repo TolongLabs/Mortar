@@ -26,23 +26,26 @@ function LimsJourney({ snapshot }: { snapshot: Snapshot }) {
     const events = snapshot.events.filter((entry) => entry.bookingId === STORY_BOOKING)
     const applications = snapshot.applications.filter((entry) => entry.bookingId === STORY_BOOKING)
     const [summary] = summarizeCases({ bookings: [booking], applications, events, tasks: [] }, referenceDate)
-    return bookingJourney({ booking, summary, events, applications, referenceDate }).stops
+    const { stops } = bookingJourney({ booking, summary, events, applications, referenceDate })
+    // How far Lim has come: a paper still missing must not read as a step he skipped.
+    const furthest = stops.reduce((last, stop, i) => (stop.confirmedAt ? i : last), -1)
+    return stops.map((stop, i) => ({ ...stop, reached: i <= furthest }))
   }, [snapshot])
   const reduce = useReducedMotion()
   return (
     <div className="mt-6 border-t border-v2-hairline pt-4">
       <p className="text-[12px] leading-4 text-v2-text-muted">Lim’s Booking</p>
       <ol aria-label="Lim’s Booking" className="mt-2 grid grid-cols-5 gap-2">
-        {stops.map(({ id, label, confirmedAt }, i) => (
+        {stops.map(({ id, label, reached }, i) => (
           <li
             key={id}
             className={cn(
               'min-w-0 text-[12px] leading-[14px] [overflow-wrap:anywhere] max-sm:text-[10px] max-sm:leading-3',
-              confirmedAt ? 'text-v2-text' : 'text-v2-text-muted'
+              reached ? 'text-v2-text' : 'text-v2-text-muted'
             )}
           >
             <span aria-hidden="true" className="mb-1.5 block h-1.5 overflow-hidden rounded-full bg-v2-surface-muted">
-              {confirmedAt && (
+              {reached && (
                 <motion.span
                   className="block h-full origin-left rounded-full bg-v2-inverse"
                   initial={{ scaleX: reduce ? 1 : 0 }}
@@ -52,7 +55,7 @@ function LimsJourney({ snapshot }: { snapshot: Snapshot }) {
               )}
             </span>
             {label}
-            {confirmedAt && <span className="sr-only">, Done</span>}
+            {reached && <span className="sr-only">, Done</span>}
           </li>
         ))}
       </ol>
