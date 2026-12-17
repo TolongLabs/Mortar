@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CaseSummary, Snapshot } from '@mortar/core'
 import { ThemeProvider } from '@/hooks/useTheme'
 import { PersonaProvider } from '@/lib/persona'
-import { booking, snapshot, stalledCase } from './mockSnapshot'
+import { booking, nextAction, snapshot, stalledCase } from './mockSnapshot'
 
 Element.prototype.scrollIntoView = vi.fn()
 for (const observer of ['ResizeObserver', 'IntersectionObserver'] as const) {
@@ -42,6 +42,11 @@ vi.mock('@/lib/api', async (importOriginal) => ({
   fetchNextAction: mocks.fetchNextAction,
   postEvent: mocks.postEvent,
   postApplication: mocks.postApplication
+}))
+const kept = vi.hoisted(() => ({ step: null as string | null }))
+vi.mock('@/lib/whatWorks', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/whatWorks')>()),
+  keptStep: () => kept.step
 }))
 vi.mock('@/components/ui/toastConfig', () => ({
   notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn() }
@@ -99,6 +104,7 @@ describe('the desk personas’ Today (#638)', () => {
     cleanup()
     window.localStorage.clear()
     vi.clearAllMocks()
+    kept.step = null
     data()
   })
 
@@ -213,5 +219,103 @@ describe('the desk personas’ Today (#638)', () => {
     }
     renderToday()
     expect(within(strip()).getByText('Ask For Payslip')).toBeTruthy()
+  })
+
+  describe('the Mortar AI block under the strip', () => {
+    const message = {
+      id: 'MSG-1',
+      bookingId: 'BK-0002',
+      senderRole: 'buyer' as const,
+      senderName: 'SAMPLE BUYER TWO',
+      language: 'en' as const,
+      sentAt: '2026-09-17T10:00:00+08:00',
+      body: 'I emailed my payslip this morning.',
+      origin: 'live' as const
+    }
+    const reading = {
+      id: 'EV-1',
+      bookingId: 'BK-0002',
+      applicationId: null,
+      track: 'sales' as const,
+      kind: 'documents_received' as const,
+      occurredAt: '2026-09-17T10:05:00+08:00',
+      recordedAt: '2026-09-17T10:05:00+08:00',
+      reportedBy: 'Jev',
+      verifiedBy: null,
+      status: 'provisional' as const,
+      source: 'jev' as const,
+      messageId: 'MSG-1',
+      document: 'payslip' as const,
+      note: null
+    }
+    const extraction = {
+      messageId: 'MSG-1',
+      event: { value: 'documents_received' as const, probabilities: { documents_received: 0.98 }, confidence: 0.98 },
+      document: { value: 'payslip' as const, probabilities: { payslip: 0.97 }, confidence: 0.9 },
+      owner: { value: 'loan_admin' as const, probabilities: { loan_admin: 0.9 }, confidence: 0.88 },
+      withdrawalRisk: 0.04,
+      needsAction: 0.3,
+      meta: { source: 'cache' as const, stale: false, latencyMs: null }
+    }
+
+    it('is absent when nothing waits for a person', () => {
+      renderToday()
+      expect(screen.queryByText('Mortar AI Suggests')).toBeNull()
+      expect(screen.queryByRole('link', { name: 'Review Reading' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull()
+    })
+
+    it('shows a waiting reading under the strip with Review Reading and Dismiss', () => {
+      SNAP = { ...SNAP, messages: [message], extractions: [extraction], events: [reading] }
+      renderToday()
+      const review = screen.getByRole('link', { name: 'Review Reading' })
+      expect(review.getAttribute('href')).toBe('/bookings/BK-0002?view=messages')
+      expect(screen.getByRole('button', { name: 'Dismiss' })).toBeTruthy()
+      // It sits under the strip, not above it.
+      expect(strip().compareDocumentPosition(review) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      // Still one coral button: the strip's.
+      const coral = [...document.querySelectorAll('a, button')].filter((el) => el.classList.contains('bg-v2-accent'))
+      expect(coral).toHaveLength(1)
+    })
+
+    it('shows a waiting suggestion with Confirm, and saves the task only on that click', async () => {
+      mocks.postTask.mockResolvedValue({})
+      mocks.refresh.mockResolvedValue(undefined)
+      SNAP = { ...SNAP, nextActions: [nextAction('BK-0001', 'request_document', 'sales')] }
+      renderToday()
+      expect(screen.getByText('Mortar AI Suggests')).toBeTruthy()
+      expect(mocks.postTask).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+      await vi.waitFor(() => expect(mocks.postTask).toHaveBeenCalledTimes(1))
+      expect(mocks.postTask).toHaveBeenCalledWith(expect.objectContaining({ bookingId: 'BK-0001', origin: 'jev' }))
+    })
+  })
+
+  describe('a step What Works kept', () => {
+    it('shows the Learned By Mortar link on the strip', () => {
+      kept.step = 'compare_nearby'
+      CASES[0] = {
+        ...CASES[0],
+        buyerConcern: true,
+        buyerConcernNote: 'Compared with another project',
+        applications: []
+      }
+      renderToday()
+      expect(within(strip()).getByText('Compare Nearby Projects')).toBeTruthy()
+      const link = within(strip()).getByRole('link', { name: 'Learned By Mortar' })
+      expect(link.getAttribute('href')).toBe('/what-works')
+    })
+
+    it('shows no Learned By Mortar link when nothing was kept', () => {
+      CASES[0] = {
+        ...CASES[0],
+        buyerConcern: true,
+        buyerConcernNote: 'Compared with another project',
+        applications: []
+      }
+      renderToday()
+      expect(within(strip()).queryByText('Compare Nearby Projects')).toBeNull()
+      expect(screen.queryByRole('link', { name: 'Learned By Mortar' })).toBeNull()
+    })
   })
 })

@@ -325,8 +325,10 @@ describe('ChasePage', () => {
     )
   })
 
-  it('shows no Mortar AI Suggests block on Today, the stalling count equals the queue, and a covered step leaves it', () => {
+  it('shows no Mortar AI Suggests block on Today when nothing waits, the stalling count equals the queue, and a covered step leaves it', () => {
     window.localStorage.setItem(PERSONA_STORAGE_KEY, 'sales-nurul-aina')
+    // Nothing waits for a person: no reading to review and no suggestion from Mortar AI.
+    SNAP = snapshot({ bookings: SNAP.bookings, nextActions: [], events: [] })
     renderPage('/chase')
     expect(screen.queryByText(/Mortar AI Suggests/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull()
