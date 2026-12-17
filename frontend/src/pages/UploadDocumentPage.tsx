@@ -264,21 +264,26 @@ export function UploadDocumentPage() {
             </section>
 
             {items.length > 0 ? (
-              <BringInList
-                items={items}
-                bookings={snapshot?.bookings ?? []}
-                applications={snapshot?.applications ?? []}
-                cases={cases}
-                today={snapshot?.meta.referenceDate ?? new Date().toLocaleDateString('en-CA')}
-                reviewer={profile.name}
-                onRemove={(id) => setItems((all) => all.filter((i) => i.id !== id))}
-                onChanged={refresh}
-              />
+              <div className="py-1">
+                <BringInList
+                  items={items}
+                  bookings={snapshot?.bookings ?? []}
+                  applications={snapshot?.applications ?? []}
+                  cases={cases}
+                  today={snapshot?.meta.referenceDate ?? new Date().toLocaleDateString('en-CA')}
+                  reviewer={profile.name}
+                  onRemove={(id) => setItems((all) => all.filter((i) => i.id !== id))}
+                  onChanged={refresh}
+                />
+              </div>
             ) : null}
           </div>
 
-          <WidgetCard title="What Mortar Reads" className="gap-3 p-5 @min-[55rem]:p-6">
-            <p className="-mt-1 text-[13px] leading-[18px] text-v2-text-secondary">
+          <WidgetCard
+            title="What Mortar Reads"
+            className="gap-3 self-start p-5 @min-[55rem]:sticky @min-[55rem]:top-6 @min-[55rem]:p-6"
+          >
+            <p className="-mt-1 mb-3 text-[13px] leading-[18px] text-v2-text-secondary">
               Which paper moves a case to which step.
             </p>
             <ol className="relative flex flex-col gap-3 before:absolute before:bottom-4 before:left-4 before:top-4 before:w-0.5 before:-translate-x-1/2 before:bg-v2-strong before:content-['']">
@@ -299,9 +304,10 @@ export function UploadDocumentPage() {
                         <span>{name}</span>
                       </dt>
                       <dd className="order-1 text-[14px] leading-5 text-v2-text-secondary">
-                        Moves the case to <b className="font-medium text-v2-text">{record}</b>
+                        <span className="text-[13px] text-v2-text-muted">Moves the case to</span>{' '}
+                        <b className="font-medium text-v2-text">{record}</b>
                         {check ? (
-                          <span className="mt-1 block w-fit rounded-full bg-v2-tint-lavender px-2.5 py-0.5 text-[12px] font-medium leading-4 text-v2-text">
+                          <span className="mt-1 block w-fit rounded-full bg-v2-data-lavender-soft px-2.5 py-0.5 text-[12px] font-medium leading-4 text-v2-text">
                             Waits for your check
                           </span>
                         ) : null}
