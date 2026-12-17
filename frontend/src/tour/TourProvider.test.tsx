@@ -19,6 +19,7 @@ import { createPracticeServer } from './story/practiceServer'
 import { TOUR_STEPS, chapterStart } from './story/script'
 
 const pageClick = vi.hoisted(() => vi.fn())
+const pageKey = vi.hoisted(() => vi.fn())
 
 vi.mock('@/App', async () => {
   const { useLocation } = await import('react-router-dom')
@@ -44,7 +45,7 @@ vi.mock('@/App', async () => {
           <button type="button" onClick={pageClick}>
             Page Button
           </button>
-          <input aria-label="Page Field" />
+          <input aria-label="Page Field" onKeyDown={pageKey} />
         </main>
       )
     }
@@ -128,6 +129,7 @@ describe('TourProvider', () => {
     window.localStorage.clear()
     window.localStorage.setItem('mortar.profile', 'manager')
     vi.mocked(pageClick).mockClear()
+    vi.mocked(pageKey).mockClear()
     fetchCalls.mockClear()
     vi.stubGlobal('fetch', fetchCalls)
   })
@@ -232,7 +234,30 @@ describe('TourProvider', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Page Button' }))
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'Page Field' }), { key: 'a' })
     expect(pageClick).not.toHaveBeenCalled()
+    expect(pageKey).not.toHaveBeenCalled()
     expect(title()).toBe(TOUR_STEPS[QUIET].title)
+  })
+
+  it('keeps shortcuts and the wheel from the page, even while focus is on the story', async () => {
+    renderApp()
+    await startAt('Start At The Quiet One', QUIET)
+    const heard = vi.fn()
+    window.addEventListener('keydown', heard)
+    const pageButton = screen.getByRole('button', { name: 'Page Button' })
+    pageButton.addEventListener('wheel', heard)
+    fireEvent.keyDown(card()!.querySelector<HTMLElement>('[data-tour-next]')!, { key: 'k', ctrlKey: true })
+    fireEvent.wheel(pageButton, { deltaY: 100, ctrlKey: true })
+    window.removeEventListener('keydown', heard)
+    expect(heard).not.toHaveBeenCalled()
+    expect(title()).toBe(TOUR_STEPS[QUIET].title)
+  })
+
+  it('opens the chapters when the bookmark gets focus during the tour', async () => {
+    renderApp()
+    await startTour()
+    const bookmark = layer()!.querySelector<HTMLElement>('[data-tour-bookmark]')!
+    act(() => bookmark.focus())
+    await waitFor(() => expect(bookmark.getAttribute('aria-expanded')).toBe('true'))
   })
 
   it('steps with the arrow keys and ends with Escape', async () => {

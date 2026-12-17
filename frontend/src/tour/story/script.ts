@@ -95,7 +95,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     route: '/chase',
     target: tour('overview-suggested'),
     title: 'The Quiet One Comes First',
-    body: 'Nobody has heard from Lim for days. In a spreadsheet, that silence is easy to miss. Here his booking, BK-9004, is the first thing Mortar asks Nurul to look at.',
+    body: 'Lim’s booking, BK-9004, has not moved for days, and he has just sent a worried message. In a spreadsheet, that is easy to miss. Here it is the first thing Mortar asks Nurul to look at.',
     press: { target: tour('overview-review-reading'), does: 'Review Reading' }
   },
   {
@@ -270,7 +270,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     route: '/forecast',
     target: tour('forecast-rate'),
     title: 'A Number He Can Defend',
-    body: 'On the right is what Mortar expects to be signed within a month: the value, how many homes, and the likely range. It is arithmetic, not an AI guess, and it counts only what a person confirmed.'
+    body: 'On the right is what Mortar expects to be signed within each booking’s first month: the value, how many homes, and the likely range. It is arithmetic, not an AI guess, and it counts only what a person confirmed.'
   },
   {
     chapter: 'Manager',

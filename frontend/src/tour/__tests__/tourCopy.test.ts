@@ -85,10 +85,15 @@ describe('the tour tells the truth about the practice copy', () => {
   })
 
   it('shows Robert a forecast in which Lim now counts as signed', () => {
-    const before = forecastInsights(at('quiet'), project.today)
-    const after = forecastInsights(at('next-morning'), project.today)
-    expect(after.forecast.expectedSignings).toBeGreaterThan(0)
-    expect(after.forecast.liveBookings).toBeLessThan(before.forecast.liveBookings)
+    const now = at('next-morning')
+    const day = now.meta.referenceDate
+    const unsigned = {
+      ...now,
+      events: now.events.filter((event) => !(event.bookingId === STORY_BOOKING && event.kind === 'spa_signed'))
+    }
+    const signed = forecastInsights(now, day)
+    expect(signed.forecast.expectedSignings).toBeGreaterThan(0)
+    expect(signed.forecast.liveBookings).toBe(forecastInsights(unsigned, day).forecast.liveBookings - 1)
   })
 
   it('keeps every other booking exactly as the demo seeds it, moved only to the story’s day', () => {

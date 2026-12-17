@@ -68,20 +68,22 @@ for (const profile of PROFILES) {
       )
       await page.goto(`${base}/bookings`)
       await page.waitForLoadState('networkidle')
-      const saved = await page.evaluate(() => JSON.stringify({ ...globalThis.localStorage }))
+      const stored = () =>
+        page.evaluate(() => JSON.stringify([{ ...globalThis.localStorage }, { ...globalThis.sessionStorage }]))
+      const saved = await stored()
       await page.locator('body').click({ position: { x: 1, y: 1 } })
       if (!(await tabTo(page, 'Take A Guided Tour'))) throw new Error('Take A Guided Tour not reachable by Tab')
       await page.keyboard.press('Enter')
       await page.getByRole('dialog', { name: 'Take A Guided Tour?' }).waitFor()
       if (!(await tabTo(page, 'Start Tour', 20))) throw new Error('Start Tour not reachable by Tab')
       touring = true
+      errors = []
       await page.keyboard.press('Enter')
       await page.locator('[data-tour-card]').waitFor()
       const total = Number(
         (await page.getByRole('button', { name: /^The Booking · 1 Of \d+$/ }).innerText()).match(/Of (\d+)/)[1]
       )
       for (let i = 0; i < total; i++) {
-        errors = []
         await page.waitForTimeout(1400)
         const s = await page.evaluate(() => {
           const { document, innerHeight, innerWidth } = globalThis
@@ -110,7 +112,9 @@ for (const profile of PROFILES) {
             focusInStory: !!document.activeElement?.closest('[data-tour-layer]')
           }
         })
-        run.steps.push({ n: i + 1, ...s, errors: [...errors] })
+        // Taken, not cleared before the step: an error logged while the step opened counts against it.
+        const logged = errors.splice(0)
+        run.steps.push({ n: i + 1, ...s, errors: logged })
         const at = `step ${i + 1} ${s.title}`
         if (!s.title) run.problems.push(`${at}: no card`)
         if (!s.cardInView) run.problems.push(`${at}: the card is not fully on screen`)
@@ -120,7 +124,7 @@ for (const profile of PROFILES) {
         if (s.tabOverCard) run.problems.push(`${at}: the bookmark tab covers the card`)
         if (!s.focusInStory) run.problems.push(`${at}: keyboard focus left the story`)
         if (s.words > 45) run.problems.push(`${at}: ${s.words} words`)
-        if (errors.length) run.problems.push(`${at}: console ${errors.join(' | ')}`)
+        if (logged.length) run.problems.push(`${at}: console ${logged.join(' | ')}`)
         if (i < total - 1) await page.keyboard.press('ArrowRight')
         else {
           // From here the real app opens again and loads its own data, which is meant to reach the server.
@@ -132,12 +136,11 @@ for (const profile of PROFILES) {
       await page.waitForTimeout(800)
       const after = await page.evaluate(() => ({
         path: globalThis.location.pathname,
-        storage: JSON.stringify({ ...globalThis.localStorage }),
         card: !!globalThis.document.querySelector('[data-tour-card]')
       }))
       if (after.card) run.problems.push('the story is still on screen after Finish')
       if (after.path !== '/bookings') run.problems.push(`after Finish the app is on ${after.path}, not /bookings`)
-      if (after.storage !== saved) run.problems.push('the tour changed what this browser saved')
+      if ((await stored()) !== saved) run.problems.push('the tour changed what this browser saved')
       if (calls.length) run.problems.push(`the tour called the server: ${[...new Set(calls)].join(', ')}`)
     } catch (e) {
       run.problems.push(`aborted: ${e.message.split('\n')[0]}`)

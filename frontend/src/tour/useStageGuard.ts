@@ -66,10 +66,11 @@ export function useStageGuard({
       if (event.type === 'click' && lit && event.target instanceof Element && event.target.closest(lit)) onNext()
     }
 
-    // An open dialog on the page pulls focus back to itself; it must not see focus reach the tour.
+    // An open dialog on the page pulls focus back to itself, so it must not hear focus leave it for the story.
+    // Focus arriving in the story is stopped by the story's own layer, after the story has heard it.
     // A page part that takes focus by itself, such as a dialog the story opened, hands it back to the story.
     const onFocus = (event: FocusEvent) => {
-      if (own(event.target) || own(event.relatedTarget)) event.stopPropagation()
+      if (event.type === 'focusout' && own(event.relatedTarget)) event.stopPropagation()
       if (event.type !== 'focusin' || own(event.target)) return
       queueMicrotask(() => {
         if (own(document.activeElement)) return
@@ -96,18 +97,25 @@ export function useStageGuard({
         if (!stops.length) return
         const at = stops.indexOf(document.activeElement as HTMLElement)
         stops[(at + (event.shiftKey ? -1 : 1) + stops.length) % stops.length]?.focus()
-      } else if (!inside) event.stopImmediatePropagation()
+      } else if (!inside || event.ctrlKey || event.metaKey || event.altKey) event.stopImmediatePropagation()
+    }
+
+    // The page still scrolls under the wheel, but no part of it hears the wheel, such as the Sales Chart's zoom.
+    const onWheel = (event: Event) => {
+      if (!own(event.target)) event.stopImmediatePropagation()
     }
 
     for (const type of PRESSES) window.addEventListener(type, onPress, true)
     window.addEventListener('focusin', onFocus, true)
     window.addEventListener('focusout', onFocus, true)
     window.addEventListener('keydown', onKeyDown, true)
+    window.addEventListener('wheel', onWheel, { capture: true, passive: true })
     return () => {
       for (const type of PRESSES) window.removeEventListener(type, onPress, true)
       window.removeEventListener('focusin', onFocus, true)
       window.removeEventListener('focusout', onFocus, true)
       window.removeEventListener('keydown', onKeyDown, true)
+      window.removeEventListener('wheel', onWheel, true)
     }
   }, [overlay])
 }

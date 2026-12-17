@@ -19,7 +19,7 @@ Take A Guided Tour runs one scripted story, Lim Wei Keat's B-15-08, through the 
 ## Consequences
 
 - The booking moves through Mortar's own rules and pages, so the tour shows what the app does today, and `tourAnchors.test.tsx` fails when a step's target leaves its page.
-- Nothing the tour does reaches the server, a session or this browser's saved data, and every visitor sees the same story.
+- Nothing the tour does reaches Mortar's API, a session or this browser's saved data, and every visitor sees the same story.
 - A page the story visits that makes a new call needs a practice answer, or the tour logs an error and `scripts/demo/tour-walk.mjs` fails.
 - The tour shows no live AI: readings are scripted, and Ask Mortar AI answers from the practice copy by arithmetic.
 - A person new to one desk takes the whole story, with no shorter tour of their own pages.
