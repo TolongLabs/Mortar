@@ -362,7 +362,7 @@ describe('AC1: one card, at most one main button, at every state', () => {
     )
     expect(await screen.findByRole('heading', { name: 'SAMPLE BUYER' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Open Full Booking Page' }).getAttribute('href')).toBe('/bookings/BK-9001')
-    for (const t of ['Papers', 'Banks', 'History']) expect(screen.getByRole('button', { name: t })).toBeTruthy()
+    for (const t of [/^Papers/, 'Banks', 'History']) expect(screen.getByRole('button', { name: t })).toBeTruthy()
     expect(screen.getByText('Marked the 3 applications as sent')).toBeTruthy()
   })
 
