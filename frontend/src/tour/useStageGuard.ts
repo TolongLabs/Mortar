@@ -4,7 +4,7 @@
  * the story on, the same as the card's own button. The tour's own clicks on the
  * page (`onStage`) pass through.
  */
-import { useEffect, useRef, type RefObject } from 'react'
+import { useLayoutEffect, useRef, type RefObject } from 'react'
 
 let directing = false
 
@@ -51,11 +51,12 @@ export function useStageGuard({
   onEnd: () => void
 }) {
   const latest = useRef({ lit, onNext, onBack, onEnd })
-  useEffect(() => {
+  useLayoutEffect(() => {
     latest.current = { lit, onNext, onBack, onEnd }
   })
 
-  useEffect(() => {
+  // Bound before the page's own effects run, so on a page opened fresh the guard hears every event first.
+  useLayoutEffect(() => {
     const own = (node: EventTarget | null) => node instanceof Node && overlay.current?.contains(node) === true
     const swallow = (event: Event) => {
       event.preventDefault()

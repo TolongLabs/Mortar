@@ -20,13 +20,20 @@ import { TOUR_STEPS, chapterStart } from './story/script'
 
 const pageClick = vi.hoisted(() => vi.fn())
 const pageKey = vi.hoisted(() => vi.fn())
+const pageShortcut = vi.hoisted(() => vi.fn())
 
 vi.mock('@/App', async () => {
   const { useLocation } = await import('react-router-dom')
   const { usePersona } = await import('@/lib/persona')
   const { useSnapshot } = await import('@/lib/data')
+  const { useEffect } = await import('react')
   return {
     App: function StagePage() {
+      // A page shortcut bound the way the Sales Chart binds its own, when the page first draws.
+      useEffect(() => {
+        window.addEventListener('keydown', pageShortcut, true)
+        return () => window.removeEventListener('keydown', pageShortcut, true)
+      }, [])
       const { pathname } = useLocation()
       const { profile } = usePersona()
       const { snapshot } = useSnapshot()
@@ -130,6 +137,7 @@ describe('TourProvider', () => {
     window.localStorage.setItem('mortar.profile', 'manager')
     vi.mocked(pageClick).mockClear()
     vi.mocked(pageKey).mockClear()
+    vi.mocked(pageShortcut).mockClear()
     fetchCalls.mockClear()
     vi.stubGlobal('fetch', fetchCalls)
   })
@@ -250,6 +258,7 @@ describe('TourProvider', () => {
     fireEvent.wheel(pageButton, { deltaY: 100, ctrlKey: true })
     window.removeEventListener('keydown', heard)
     expect(heard).not.toHaveBeenCalled()
+    expect(pageShortcut).not.toHaveBeenCalled()
     expect(title()).toBe(TOUR_STEPS[QUIET].title)
   })
 

@@ -14,13 +14,15 @@ import {
 } from '@/components/ui/dialog'
 
 export function TourButton() {
-  const { active, leftAt, ended, start } = useTour()
+  const { active, leftAt, ended, start, settle } = useTour()
   const [open, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
   // The app has just opened again after a tour, so the keyboard carries on from here.
   useEffect(() => {
-    if (ended) button.current?.focus({ preventScroll: true })
-  }, [ended])
+    if (!ended || !button.current) return
+    button.current.focus({ preventScroll: true })
+    settle()
+  }, [ended, settle])
   if (active) return null
   return (
     <Dialog open={open} onOpenChange={setOpen}>

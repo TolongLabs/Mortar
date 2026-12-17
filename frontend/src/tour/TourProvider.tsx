@@ -15,8 +15,16 @@ type TourContextValue = {
   /** True from the end of a tour until the next one, so focus can return to the button. */
   ended: boolean
   start: (from?: number) => void
+  /** Called once focus is back on the tour button, so a later page change does not move it there again. */
+  settle: () => void
 }
-const TourContext = createContext<TourContextValue>({ active: false, leftAt: null, ended: false, start: () => {} })
+const TourContext = createContext<TourContextValue>({
+  active: false,
+  leftAt: null,
+  ended: false,
+  start: () => {},
+  settle: () => {}
+})
 export const useTour = () => useContext(TourContext)
 
 export function TourProvider({ children }: { children: ReactNode }) {
@@ -32,6 +40,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
   const start = useCallback((from = 0) => {
     setAt((at) => ({ index: from, scene: at.scene + 1 }))
     setActive(true)
+    setEnded(false)
   }, [])
   const end = (finished: boolean) => {
     setLeftAt(finished || index === 0 ? null : index)
@@ -39,7 +48,8 @@ export function TourProvider({ children }: { children: ReactNode }) {
     setEnded(true)
   }
 
-  const value = useMemo(() => ({ active, leftAt, ended, start }), [active, leftAt, ended, start])
+  const settle = useCallback(() => setEnded(false), [])
+  const value = useMemo(() => ({ active, leftAt, ended, start, settle }), [active, leftAt, ended, start, settle])
   return (
     <TourContext.Provider value={value}>
       {active ? (

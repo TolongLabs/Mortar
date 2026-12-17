@@ -81,10 +81,7 @@ export function AskTrigger({ children }: { children?: ReactElement } = {}) {
           </Tooltip>
         </TooltipProvider>
       )}
-      <DialogContent
-        data-tour="ask-panel"
-        className="flex h-[680px] max-h-[calc(100vh-3rem)] w-[960px] max-w-[calc(100vw-3rem)] flex-col gap-0 overflow-hidden p-0 [&>button]:hidden"
-      >
+      <DialogContent className="flex h-[680px] max-h-[calc(100vh-3rem)] w-[960px] max-w-[calc(100vw-3rem)] flex-col gap-0 overflow-hidden p-0 [&>button]:hidden">
         <AskPanel
           key={`${profile.id}:${pending?.nonce ?? 0}`}
           bookingId={bookingId}
