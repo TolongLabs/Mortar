@@ -530,4 +530,28 @@ describe.skipIf(!TEST_DATABASE_URL)('count_sales and analyse', () => {
       expect(ours(rows)[0]!.sold).toBe(0)
     })
   })
+  describe('unit types split by Bumiputera', () => {
+    test('the answer is labelled sample data, because the Bumiputera flag on our bookings is made up', async () => {
+      await seed(1, 4, 2)
+      const counted = countSales(await snapshot(), { groupBy: ['unit_type', 'bumiputera'] })
+      expect(counted.sample).toBe(true)
+      expect(counted.dataUsed).toMatch(/sample/i)
+    })
+
+    test('the takeaway names the unit type with the most sold in total, both halves added', () => {
+      const row = (unitType: string, bumiputera: boolean, sold: number): SalesRow => ({
+        project: 'Ours',
+        distanceKm: null,
+        unitType,
+        bumiputera,
+        sold,
+        total: 17
+      })
+      const rows = [row('Type A', true, 4), row('Type A', false, 6), row('Type B', true, 0), row('Type B', false, 7)]
+      const line = plainTakeaway(rows, new Set(['unit_type', 'bumiputera'] as const))
+      expect(line).toContain('Type A')
+      expect(line).not.toContain('Type B')
+      expect(line).toContain('10 of 17')
+    })
+  })
 })

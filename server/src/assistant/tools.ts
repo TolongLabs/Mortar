@@ -125,7 +125,13 @@ export function countSales(
   }
   const rows = [...cells.values()]
   if (groups.has('unit_type')) {
-    return { rows, sample: false, dataUsed: 'Our bookings only; the nearby projects have no unit type figures.' }
+    // The Bumiputera mark is sample data on demo bookings, so a split by it is sample too.
+    const mark = groups.has('bumiputera')
+    return {
+      rows,
+      sample: mark,
+      dataUsed: `Our bookings only; the nearby projects have no unit type figures.${mark ? ' The Bumiputera mark is sample data, not real figures.' : ''}`
+    }
   }
   for (const p of NEARBY_PROJECTS) {
     if (km !== null && p.distanceKm > km) continue

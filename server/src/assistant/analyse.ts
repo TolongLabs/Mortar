@@ -92,7 +92,16 @@ const countSummary = (rows: SalesRow[]) =>
  */
 export function plainTakeaway(rows: SalesRow[], groups: ReadonlySet<SalesGroup>): string {
   if (groups.has('unit_type')) {
-    const top = [...rows].sort((x, y) => y.sold - x.sold || (x.unitType ?? '').localeCompare(y.unitType ?? ''))[0]
+    // Sum the halves of a Bumiputera split so the top seller is a whole unit type.
+    const byType = new Map<string, SalesRow>()
+    for (const r of rows) {
+      const type = r.unitType ?? ''
+      const have = byType.get(type)
+      byType.set(type, have ? { ...have, sold: have.sold + r.sold } : { ...r, bumiputera: undefined })
+    }
+    const top = [...byType.values()].sort(
+      (x, y) => y.sold - x.sold || (x.unitType ?? '').localeCompare(y.unitType ?? '')
+    )[0]
     return top
       ? `${top.project}: ${top.unitType} sells most, ${top.sold} of ${top.total} units sold.`
       : countSummary(rows)
