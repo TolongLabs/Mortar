@@ -108,6 +108,16 @@ export function ballInCourt(summary: CaseSummary): BallInCourt {
       : { holder: 'solicitor', waitingFor: 'The Solicitor To Schedule The SPA', nextMove: 'schedule_spa', stalled }
   }
 
+  const awaitingDocuments = summary.applications.find((a) => a.status === 'documents_pending')
+  if (awaitingDocuments) {
+    return {
+      holder: 'buyer',
+      waitingFor: `Documents For ${awaitingDocuments.bank} From The Buyer`,
+      nextMove: 'request_document',
+      stalled
+    }
+  }
+
   // The case's own usual papers come before chasing a bank that cannot decide without them. Only
   // before a confirmed approval (after it the SPA is next), and never once every bank has declined.
   // Papers on file stay apart from what a bank asked for (decision 0042): this reads `papersOnFile` only.
@@ -124,16 +134,6 @@ export function ballInCourt(summary: CaseSummary): BallInCourt {
         nextMove: 'request_document',
         stalled
       }
-    }
-  }
-
-  const awaitingDocuments = summary.applications.find((a) => a.status === 'documents_pending')
-  if (awaitingDocuments) {
-    return {
-      holder: 'buyer',
-      waitingFor: `Documents For ${awaitingDocuments.bank} From The Buyer`,
-      nextMove: 'request_document',
-      stalled
     }
   }
 

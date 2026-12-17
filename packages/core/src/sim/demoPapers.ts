@@ -36,7 +36,7 @@ export function demoPaperEvents(
     if (isClosed(summary)) continue
     const events = data.events.filter((e) => e.bookingId === id)
     const submitted = events
-      .filter((e) => e.kind === 'loan_submitted')
+      .filter((e) => e.kind === 'loan_submitted' && e.status === 'confirmed')
       .map((e) => dateOf(e.occurredAt))
       .sort()[0]
     if (!submitted) continue
@@ -44,9 +44,20 @@ export function demoPaperEvents(
     // before any bank asks for one): a bank is never left deciding while the case's own papers are missing.
     const seed = seedOf(id)
     const pattern = seed % 5
-    const given = USUAL_PAPERS
+    // A paper already on file (a confirmed receipt not tied to one bank, or read from a document) is not given twice.
+    const onFile = new Set(
+      events
+        .filter(
+          (e) =>
+            e.kind === 'documents_received' &&
+            e.status === 'confirmed' &&
+            (e.applicationId === null || e.source === 'document')
+        )
+        .map((e) => e.document)
+    )
     const base = { bookingId: id, track: 'loan', status: 'confirmed', source: 'generator', messageId: null } as const
-    given.forEach((document, i) =>
+    USUAL_PAPERS.forEach((document, i) => {
+      if (onFile.has(document)) return
       out.push({
         ...base,
         id: `EV-P${id.slice(3)}-${i + 1}`,
@@ -59,7 +70,7 @@ export function demoPaperEvents(
         document,
         note: null
       })
-    )
+    })
     // A bank still deciding asks again for a paper the buyer already gave, the day after it got the loan.
     const deciding = data.applications.find(
       (a) => a.bookingId === id && summary.applications.some((x) => x.id === a.id && x.status === 'submitted')
@@ -68,7 +79,7 @@ export function demoPaperEvents(
     const askDay = sentToIt ? addDays(dateOf(sentToIt.occurredAt), 1) : ''
     // Only generated bookings no saved Jev answer covers get this extra story; the stories keep their own.
     const mayAsk = id < 'BK-9000' && !cached.has(id)
-    if (mayAsk && pattern % 2 === 0 && pattern > 0 && given[0] && deciding && askDay && askDay <= referenceDate) {
+    if (mayAsk && pattern % 2 === 0 && pattern > 0 && deciding && askDay && askDay <= referenceDate) {
       out.push({
         ...base,
         id: `EV-P${id.slice(3)}-ask`,
@@ -78,7 +89,7 @@ export function demoPaperEvents(
         recordedAt: stamp(askDay, 10, 0),
         reportedBy: deciding.banker,
         verifiedBy: 'Tan Mei Ling',
-        document: given[0],
+        document: USUAL_PAPERS[0],
         note: null
       })
     }
