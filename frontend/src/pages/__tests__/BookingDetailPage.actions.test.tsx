@@ -135,8 +135,8 @@ describe('case page actions', () => {
     expect(buttonsIn(header())).toEqual(['Review Reading', 'More', 'Pass To', 'Add Update'])
     expect(buttonsIn(card)).toEqual([
       'Use This Action',
-      profile === 'manager' ? 'Request Follow-Up' : 'Add Task',
-      'What To Do'
+      'What To Do',
+      profile === 'manager' ? 'Request Follow-Up' : 'Add Task'
     ])
     expect(await entriesOf('More')).toEqual(['Copy Message', 'Close Case'])
     const intake = profile === 'sales-nurul-aina' || profile === 'manager' ? ['New Booking', 'Import A Sheet'] : []
@@ -252,7 +252,7 @@ describe('case page actions', () => {
     caseOf('BK-9004', { status: 'confirmed', verifiedBy: 'Nurul Aina' })
     const card = await open('BK-9004', 'sales-nurul-aina')
     expect(buttonsIn(header())).toEqual(['More', 'Pass To', 'Add Update'])
-    expect(buttonsIn(card).slice(0, 2)).toEqual(['Compare Nearby Projects', 'Add Task'])
+    expect(buttonsIn(card).slice(0, 3)).toEqual(['What To Do', 'Compare Nearby Projects', 'Add Task'])
     expect(coral()).toEqual([])
   })
 
