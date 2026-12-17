@@ -139,13 +139,25 @@ describe('Key Events (#641)', () => {
       'Documents Received',
       'Booked'
     ])
-    // A tone always carries a word (decision 0022): every row has more than its title.
+    // A tone always carries a word (decision 0022): each of the 8 kinds has its own word, as screen-reader text on the
+    // row and as the label in the key. The date is not a word.
+    const WORD: Record<string, string> = {
+      'Case Closed': 'Closed',
+      'SPA Signed': 'SPA Signed',
+      'SPA Appointment Set': 'SPA Appointment',
+      'Loan Approved': 'Approved',
+      'Loan Rejected': 'Rejected',
+      'Loan Application Sent To Bank': 'Sent To Bank',
+      'Documents Received': 'Papers',
+      Booked: 'Booked'
+    }
+    expect(Object.keys(WORD)).toHaveLength(8)
     for (const li of rows()) {
       const title = li.querySelector('strong')!.textContent!
-      expect((li.textContent ?? '').replace(title, '').trim().length).toBeGreaterThan(0)
+      expect(li.querySelector(':scope > div .sr-only, .sr-only')?.textContent).toBe(WORD[title])
     }
-    expect(within(list()).getAllByText('Approved').length).toBeGreaterThan(0)
-    expect(within(list()).getAllByText('Rejected').length).toBeGreaterThan(0)
+    const key = within(screen.getByRole('list', { name: 'Key' }))
+    for (const word of Object.values(WORD)) expect(key.getByText(word)).toBeTruthy()
   })
 
   it('shows several approvals as several rows', () => {
