@@ -99,11 +99,11 @@ const monthOf = (word: string) => MONTHS.findIndex((m) => m.test(word))
 
 const pad = (n: number | string) => String(n).padStart(2, '0')
 
-/** Shape only: 12 digits, with OCR O/0 and I/l/1 swaps and dash or space separators. No calendar or state check. */
-const IC_SHAPE = /(?<![0-9A-Za-z])([0-9OoIl]{6})([- ]?)([0-9OoIl]{2})([- ]?)([0-9OoIl]{4})(?![0-9A-Za-z])/g
+/** Shape only: 12 digits, with OCR O/0 and I/l/1 swaps and dash, dot or space separators. No calendar or state check. */
+const IC_SHAPE = /(?<![0-9A-Za-z])([0-9OoIl]{6})([-. ]?)([0-9OoIl]{2})([-. ]?)([0-9OoIl]{4})(?![0-9A-Za-z])/g
 
 export function normaliseIc(raw: string): string | null {
-  const m = /^([0-9OoIl]{6})[- ]?([0-9OoIl]{2})[- ]?([0-9OoIl]{4})$/.exec(raw.trim())
+  const m = /^([0-9OoIl]{6})[-. ]?([0-9OoIl]{2})[-. ]?([0-9OoIl]{4})$/.exec(raw.trim())
   if (!m) return null
   const fix = (s: string) => s.replace(/[Oo]/g, '0').replace(/[Il]/g, '1')
   return `${fix(m[1])}-${fix(m[2])}-${fix(m[3])}`

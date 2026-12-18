@@ -22,6 +22,7 @@ describe('IC numbers (AC-B4)', () => {
     ['dashed', IC],
     ['bare 12 digits', '000000009001'],
     ['spaces', '000000 00 9001'],
+    ['dots', '000000.00.9001'],
     ['label prefix', `NRIC: ${IC}.`],
     ['OCR letter O for zero inside the digits', '00000O-00-4701'.replace('4701', '9OO1')],
     ['OCR letter I and l for one', '000000-00-9OOI'],

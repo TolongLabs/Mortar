@@ -101,7 +101,7 @@ export interface ActionRecord extends ActionScope {
 }
 
 export type IntakeSender = { address: string; name: string; role: Message['senderRole'] }
-export type IntakeReason = 'no_booking' | 'unknown_sender' | 'too_large'
+export type IntakeReason = 'no_booking' | 'unknown_sender' | 'too_large' | 'not_read'
 
 export type IntakeHold = { bookingId: string; fromName: string; body: string }
 
@@ -125,6 +125,15 @@ function intakeStore(sql: SQL) {
     async delivered(id: string): Promise<boolean> {
       const rows = await sql`select 1 from intake_deliveries where message_id = ${id}`
       return rows.length > 0
+    },
+    /** Claims a delivery key once: true only for the first caller, however many arrive at the same time. */
+    async claim(key: string): Promise<boolean> {
+      const rows = await sql`insert into intake_deliveries values (${key}) on conflict do nothing returning message_id`
+      return rows.length > 0
+    },
+    /** Gives a claimed key back, so work that failed after claiming can run again. */
+    async release(key: string): Promise<void> {
+      await sql`delete from intake_deliveries where message_id = ${key}`
     },
     async sender(address: string): Promise<IntakeSender | null> {
       const rows = await sql`select address, name, role from intake_senders where address = ${address}`
