@@ -143,6 +143,24 @@ describe.skipIf(!TEST_DATABASE_URL)('flow yes and reminders after review', () =>
     expect(await staffYes(2)).toHaveLength(0)
   })
 
+  test('the store re-reads the letter under the lock: a yes whose letter was dismissed is refused', async () => {
+    await seedBooking(env, { n: 11, banks: ['Apex Bank'] })
+    const up = await dropOffer(env, 11, 'Apex Bank')
+    const [o] = await offers(env, 11)
+    expect(o.documentId).toBe(up.document.id)
+    // The dismissal commits before the store takes its lock, as a second tab dismissing the letter would.
+    const review = await send(env, P.nurul, 'POST', `/api/events/${up.result.eventId}/review`, {
+      decision: 'dismiss',
+      reviewer: 'Nurul Aina'
+    })
+    expect(review.status).toBe(200)
+    await expect(yesDirect(11, o.id, await applicationIdOf(11))).rejects.toThrow('That offer changed. Check it again.')
+    expect(await staffYes(11)).toHaveLength(0)
+    expect(
+      await env.sql`select 1 from flow_records where booking_id = ${idOf(11)} and kind = 'offer_decision'`
+    ).toHaveLength(0)
+  })
+
   test('the store refuses a yes after the bank rejected the application', async () => {
     const o = (await bookingWithOffers(env, 3, ['Apex Bank']))['Apex Bank']
     const appId = await applicationIdOf(3)

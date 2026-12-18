@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FIXED_HOLIDAYS, isWorkingDay, reminderDay, workingDayBefore } from '../index'
+import { FIXED_HOLIDAYS, earliestReminderDay, isWorkingDay, reminderDay, workingDayBefore } from '../index'
 
 describe('isWorkingDay', () => {
   it.each([
@@ -55,6 +55,23 @@ describe('reminderDay', () => {
   it('null for a date that is not a date', () => {
     expect(reminderDay('31/12/2026', '2026-12-17')).toBeNull()
     expect(reminderDay('2026-02-30', '2026-12-17')).toBeNull()
+  })
+})
+
+describe('earliestReminderDay', () => {
+  it('takes the earliest usable reminder day across the offers, skipping one whose deadline leaves none', () => {
+    expect(earliestReminderDay([{ acceptBy: '2026-09-19' }, { acceptBy: '2026-12-31' }], '2026-09-18')).toBe(
+      '2026-12-24'
+    )
+  })
+  it('takes the earliest usable day when several offers leave one', () => {
+    expect(earliestReminderDay([{ acceptBy: '2027-01-05' }, { acceptBy: '2026-12-31' }], '2026-12-17')).toBe(
+      '2026-12-24'
+    )
+  })
+  it('is null when no offer leaves a usable day', () => {
+    expect(earliestReminderDay([{ acceptBy: '2026-09-19' }, { acceptBy: null }], '2026-09-18')).toBeNull()
+    expect(earliestReminderDay([], '2026-09-18')).toBeNull()
   })
 })
 

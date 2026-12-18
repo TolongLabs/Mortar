@@ -296,11 +296,12 @@ describe('the client decides', () => {
     expect(c.button).toBeNull()
     expect(wait('2026-12-23').id).toBe('waiting_for_all_offers')
   })
-  it('on the reminder day the card asks again', () => {
+  it('on the reminder day the card asks whether to take this offer or keep waiting', () => {
     for (const day of ['2026-12-24', '2026-12-28']) {
       const c = wait(day)
       expect(c.id).toBe('wait_ask_again')
       expect(c.button?.action).toBe('decide_offer')
+      expect(c.sentence).toBe('Ask SAMPLE whether to take this offer or keep waiting.')
     }
   })
   it('only a button labelled with the buyer first name Says Yes records the yes', () => {

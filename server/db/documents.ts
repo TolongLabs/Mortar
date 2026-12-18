@@ -33,6 +33,8 @@ export interface StoredDocument {
   proposalEventId: string | null
   /** The confirmed event that links this document without being an automatic update (a manual link, or a confirmed proposal), if any. */
   linkEventId: string | null
+  /** The kind of that link event, when the row came from the database (`documents_received` for a receipt). */
+  linkEventKind?: string | null
   /** The booking this unlinked paper is kept for until `waitingFor` is recorded. */
   waitingBookingId: string | null
   waitingFor: string | null
@@ -71,6 +73,7 @@ export function rowToDocument(row: Row): StoredDocument {
     unlinkedAt: opt(row.unlinked_at),
     proposalEventId: str(row.proposal_event_id),
     linkEventId: str(row.link_event_id),
+    linkEventKind: str(row.link_event_kind),
     waitingBookingId: str(row.waiting_booking_id),
     waitingFor: str(row.waiting_for)
   }
@@ -141,7 +144,10 @@ const columns = (sql: SQL) => sql`d.id, d.booking_id, d.file_name, d.mime, d.siz
     order by e.seq limit 1) as proposal_event_id,
   (select e.id from events e where e.source_document_id = d.id
     and (e.source = 'staff' or (e.source = 'document' and e.status = 'confirmed'))
-    order by e.seq limit 1) as link_event_id`
+    order by e.seq limit 1) as link_event_id,
+  (select e.kind from events e where e.source_document_id = d.id
+    and (e.source = 'staff' or (e.source = 'document' and e.status = 'confirmed'))
+    order by e.seq limit 1) as link_event_kind`
 
 export function documentMethods(
   sql: SQL,

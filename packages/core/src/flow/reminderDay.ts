@@ -30,6 +30,15 @@ export function reminderDay(acceptBy: IsoDate | null, today: IsoDate): IsoDate |
   return iso(day) > today ? iso(day) : null
 }
 
+/** The earliest reminder day that is still usable across these offers, or null when none is. */
+export function earliestReminderDay(offers: readonly { acceptBy: IsoDate | null }[], today: IsoDate): IsoDate | null {
+  const days = offers
+    .map((offer) => reminderDay(offer.acceptBy, today))
+    .filter((day): day is IsoDate => day !== null)
+    .sort()
+  return days[0] ?? null
+}
+
 /** The working day before `date`, never earlier than today. */
 export function workingDayBefore(date: IsoDate, today: IsoDate): IsoDate {
   const t = parse(date)

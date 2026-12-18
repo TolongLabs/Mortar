@@ -5,7 +5,7 @@
  * Errors are plain English and never carry a name, IC, phone, email body or document text.
  */
 import { SQL } from 'bun'
-import { bankDraft, reminderDay, USUAL_PAPERS, workingDayBefore } from '@mortar/core'
+import { bankDraft, earliestReminderDay, USUAL_PAPERS, workingDayBefore } from '@mortar/core'
 import type {
   Booking,
   CaseEvent,
@@ -116,11 +116,24 @@ function topBanks(apps: { id: string; bank: string; banker: string }[], events: 
 }
 
 /**
- * A stored paper counts once a person confirmed that file itself: its own link event is confirmed and no
- * proposal still waits on it. A confirmed receipt of the same kind from elsewhere does not vouch for it.
+ * A stored paper counts once a person confirmed that file itself as a receipt: it is a real file (not a
+ * pasted `text/plain` message), its own link event is a confirmed `documents_received`, and no proposal
+ * still waits on it. A confirmed receipt of the same kind from elsewhere, and a confirmed pasted request
+ * for the paper, do not vouch for it.
  */
-const confirmedPaper = (d: { docType: string | null; linkEventId: string | null; proposalEventId: string | null }) =>
-  d.docType !== null && KINDS.has(d.docType) && d.linkEventId !== null && d.proposalEventId === null
+const confirmedPaper = (d: {
+  docType: string | null
+  mime: string
+  linkEventId: string | null
+  linkEventKind?: string | null
+  proposalEventId: string | null
+}) =>
+  d.docType !== null &&
+  KINDS.has(d.docType) &&
+  d.mime !== 'text/plain' &&
+  d.linkEventKind === 'documents_received' &&
+  d.linkEventId !== null &&
+  d.proposalEventId === null
 
 export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
   const { db } = deps
@@ -441,11 +454,18 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
         const note = typeof b.note === 'string' && b.note.trim() ? b.note.trim() : undefined
         const facts = l.facts
         // An offer whose letter was dismissed, removed or moved away is not selectable, here again.
+        // Replaced rows and offers without a live letter are dropped before each bank's latest offer is
+        // picked, exactly as the view and the locked store pick it, so an older linked letter stands
+        // again when a newer one was dismissed.
         const linked = new Set(l.docs.map((d) => d.id))
         const selectable = (o: FlowOffer) => !o.documentId || linked.has(o.documentId)
         const offers = latestOffers(
-          facts.records.filter((x) => !(x.kind === 'offer' && facts.replaced.has(x.offer.id)))
-        ).filter(selectable)
+          facts.records.filter(
+            (x) =>
+              !(x.kind === 'offer' && facts.replaced.has(x.offer.id)) &&
+              !(x.kind === 'offer' && x.offer.documentId && !linked.has(x.offer.documentId))
+          )
+        )
         const picked =
           b.offerId == null
             ? null
@@ -526,8 +546,7 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
         }
 
         if (choice === 'wait' || choice === 'still_wait') {
-          const accepts = offers.flatMap((o) => (o.acceptBy ? [o.acceptBy] : [])).sort()
-          const due = b.until ?? (choice === 'wait' ? reminderDay(accepts[0] ?? null, facts.today) : null)
+          const due = b.until ?? (choice === 'wait' ? earliestReminderDay(offers, facts.today) : null)
           if (!due || due <= facts.today) return error(400, 'Pick a reminder date after today.')
           const task = makeTask(l, 'call_buyer', WAIT_TITLE, due)
           const stored = toStored(l.booking.id, { ...decision, until: due } as FlowRecord, profile.name)
@@ -666,7 +685,8 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
           if (
             e instanceof SigningDateTakenError ||
             e instanceof SpaReviewTakenError ||
-            e instanceof SpaNotApprovedError
+            e instanceof SpaNotApprovedError ||
+            e instanceof CaseClosedError
           )
             return error(409, e.message)
           throw e

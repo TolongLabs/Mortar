@@ -1,7 +1,7 @@
 import { DOCUMENT_LABELS } from '../sim/cases'
 import { USUAL_PAPERS } from '../usualPapers'
 import type { DocumentKind, IsoDate, Persona } from '../types'
-import { reminderDay } from './reminderDay'
+import { earliestReminderDay } from './reminderDay'
 import type { FlowAction, FlowCard, FlowCardId, FlowInput, FlowOffer, FlowRecord, FlowStep } from './types'
 
 /** Papers a booking needs before the banks: a cash buyer needs only the IC copy. */
@@ -241,11 +241,7 @@ function decide(input: FlowInput): FlowCard | null {
   if (d.until) day = d.until
   else if (d.choice === 'still_wait') day = null
   else {
-    const dates = offers
-      .map((o) => o.acceptBy)
-      .filter((x): x is string => !!x)
-      .sort()
-    day = reminderDay(dates[0] ?? null, d.createdAt.slice(0, 10))
+    day = earliestReminderDay(offers, d.createdAt.slice(0, 10) as IsoDate)
   }
   if (day === null)
     return card(
@@ -266,7 +262,7 @@ function decide(input: FlowInput): FlowCard | null {
   return card(
     'wait_ask_again',
     'offer',
-    `Is ${first} still waiting for more offers?`,
+    `Ask ${first} whether to take this offer or keep waiting.`,
     { label: `${first} Says Yes`, action: 'decide_offer' },
     { offerIds }
   )

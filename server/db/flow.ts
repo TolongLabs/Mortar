@@ -106,9 +106,10 @@ export interface FlowStore {
   /**
    * The confirmed signing appointment, in one transaction under the booking's applications lock: refuses
    * with `SigningDateTakenError` when a confirmed `spa_appointment_set` already exists (re-read inside
-   * the lock) and with `SpaNotApprovedError` when Legal has not approved the draft, so a double click
-   * records one appointment. The reminder is written in the same transaction, cancelling only the signing
-   * reminder recorded on the approved review, and its task id is recorded there in turn.
+   * the lock), with `CaseClosedError` when the booking has a confirmed cancellation or lapse (also
+   * re-read inside the lock) and with `SpaNotApprovedError` when Legal has not approved the draft, so a
+   * double click records one appointment. The reminder is written in the same transaction, cancelling
+   * only the signing reminder recorded on the approved review, and its task id is recorded there in turn.
    */
   setSigningDate(input: { bookingId: string; event: CaseEvent; task: Task; at: IsoDateTime }): Promise<void>
   /**
@@ -125,6 +126,8 @@ export interface FlowStore {
   }): Promise<void>
   /** Links an unlinked, kept paper to a booking with no event (a revised offer the case already holds). */
   linkDocument(documentId: string, bookingId: string): Promise<void>
+  /** Deletes one offer row, so a pipeline attachment that was refused leaves no offer behind. */
+  removeOffer(offerId: string): Promise<void>
 }
 
 const toRecord = (row: Record<string, unknown>): StoredFlowRecord => ({
@@ -198,20 +201,48 @@ export function createFlowStore(
         where id = ${row.task_id as string} and booking_id = ${bookingId} and status = 'open'`
   }
 
-  /** Whether `offerId` is still its bank's newest offer row and no later edit replaced it. */
+  /** Whether a document is still live on this booking: linked here and not removed, undone or dismissed. */
+  const documentIsLive = async (tx: SQL, bookingId: string, documentId: string): Promise<boolean> => {
+    const docs =
+      await tx`select booking_id, removed_at, undone_at, dismissed_at from documents where id = ${documentId}`
+    return (
+      docs.length > 0 &&
+      docs[0].booking_id === bookingId &&
+      docs[0].removed_at == null &&
+      docs[0].undone_at == null &&
+      docs[0].dismissed_at == null
+    )
+  }
+
+  /**
+   * Whether `offerId` is still its bank's newest live offer. Replaced rows and rows whose letter is no
+   * longer live on the booking are dropped first, as the view and the decision route drop them, so an
+   * older linked letter stands again when a newer one was dismissed. Read inside the caller's lock, this
+   * is also the recheck that the chosen offer's document is still on this booking.
+   */
   const offerIsCurrent = async (tx: SQL, bookingId: string, offerId: string): Promise<boolean> => {
     const rows = await tx`select id, data from flow_records
       where booking_id = ${bookingId} and kind = 'offer' order by created_at, seq`
-    const offers: { id: string; bank: string; replaces: string | null }[] = rows.map((row: Record<string, unknown>) => {
-      const data = (typeof row.data === 'string' ? JSON.parse(row.data) : row.data) as Record<string, unknown> | null
-      return {
-        id: row.id as string,
-        bank: typeof data?.bank === 'string' ? (data.bank as string) : '',
-        replaces: typeof data?.replaces === 'string' ? (data.replaces as string) : null
+    const all: { id: string; bank: string; replaces: string | null; documentId: string | null }[] = rows.map(
+      (row: Record<string, unknown>) => {
+        const data = (typeof row.data === 'string' ? JSON.parse(row.data) : row.data) as Record<string, unknown> | null
+        return {
+          id: row.id as string,
+          bank: typeof data?.bank === 'string' ? (data.bank as string) : '',
+          replaces: typeof data?.replaces === 'string' ? (data.replaces as string) : null,
+          documentId: typeof data?.documentId === 'string' ? (data.documentId as string) : null
+        }
       }
-    })
+    )
+    const replaced = new Set(all.flatMap((o) => (o.replaces ? [o.replaces] : [])))
+    const offers: typeof all = []
+    for (const o of all) {
+      if (replaced.has(o.id)) continue
+      if (o.documentId && !(await documentIsLive(tx, bookingId, o.documentId))) continue
+      offers.push(o)
+    }
     const named = offers.find((o) => o.id === offerId)
-    if (!named || offers.some((o) => o.replaces === offerId)) return false
+    if (!named) return false
     const keyOf = (o: (typeof offers)[number]) => o.bank.trim().toLowerCase() || o.id
     let latest = named
     for (const o of offers) if (keyOf(o) === keyOf(named)) latest = o
@@ -232,6 +263,10 @@ export function createFlowStore(
     async linkDocument(documentId, bookingId) {
       await sql`update documents set booking_id = ${bookingId}, unlinked_at = null
         where id = ${documentId} and booking_id is null and removed_at is null`
+    },
+
+    async removeOffer(offerId) {
+      await sql`delete from flow_records where id = ${offerId} and kind = 'offer'`
     },
 
     async decideYes({ bookingId, applicationId, offerId, event, record, reviewer, at }) {
@@ -288,6 +323,10 @@ export function createFlowStore(
       await sql.begin(async (tx) => {
         await tx`select pg_advisory_xact_lock(${deps.lock}::int, hashtext(${bookingId}))`
         await tx`select id from bookings where id = ${bookingId} for update`
+        // The case can have closed while the page was open: re-read it here, under the lock.
+        const closed = await tx`select 1 from events
+          where booking_id = ${bookingId} and kind in ('cancelled', 'lapsed') and status = 'confirmed' limit 1`
+        if (closed.length > 0) throw new CaseClosedError()
         const taken = await tx`select 1 from events
           where booking_id = ${bookingId} and kind = 'spa_appointment_set' and status = 'confirmed' limit 1`
         if (taken.length > 0) throw new SigningDateTakenError()

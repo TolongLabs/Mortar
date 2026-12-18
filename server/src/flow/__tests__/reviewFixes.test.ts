@@ -17,6 +17,7 @@ import {
   sayYes,
   seedBooking,
   send,
+  tasksOf,
   view,
   wipeFlow,
   type Env
@@ -160,5 +161,42 @@ describe.skipIf(!TEST_DATABASE_URL)('flow review fixes', () => {
     const apex = banks.find((b) => b.bank === 'Apex Bank')
     expect(apex).toMatchObject({ status: 'draft_saved', bankerEmail: 'kelvin@apex.example' })
     for (const other of banks.filter((b) => b.bank !== 'Apex Bank')) expect(other.status).not.toBe('draft_saved')
+  })
+
+  test('wait_ask_again asks whether to take this offer, and Keep Waiting is its own button', async () => {
+    await seedBooking(env, { n: 11, banks: ['Apex Bank', 'Nusantara Bank'] })
+    await dropOffer(env, 11, 'Apex Bank', PAST_THE_DEADLINE)
+    const [o] = await offers(env, 11)
+    expect((await decide(11, { offerId: o.id, choice: 'wait' })).status).toBe(200)
+    env.clock.now = new Date('2026-12-26T04:00:00Z')
+    const { body } = await view(env, P.nurul, 11)
+    expect(body.card.id).toBe('wait_ask_again')
+    expect(body.card.sentence).toBe('Ask Testbuyer whether to take this offer or keep waiting.')
+    expect(body.actions).toContainEqual({ id: 'decide_offer', label: 'Testbuyer Says Yes', main: true })
+    expect(body.actions).toContainEqual({ id: 'wait', label: 'Keep Waiting', main: false })
+  })
+
+  test('15: wait with no date on the offer expiring tomorrow uses the far offer reminder day', async () => {
+    await seedBooking(env, { n: 12, banks: ['Apex Bank', 'Nusantara Bank'] })
+    await dropOffer(env, 12, 'Apex Bank', [
+      'Facility amount: RM 450,000',
+      'Interest rate: 4.10% a year',
+      'Estimated monthly payment: RM 2,100.35',
+      'Accept by: 19 September 2026'
+    ])
+    await dropOffer(env, 12, 'Nusantara Bank', [
+      'Facility amount: RM 450,000',
+      'Interest rate: 4.10% a year',
+      'Estimated monthly payment: RM 2,100.35',
+      'Accept by: 31 December 2026'
+    ])
+    const list = await offers(env, 12)
+    const tomorrow = list.find((x) => x.bank === 'Apex Bank')
+    expect(tomorrow.acceptBy).toBe('2026-09-19')
+    const res = await decide(12, { offerId: tomorrow.id, choice: 'wait' })
+    expect(res.status).toBe(200)
+    const reminders = (await tasksOf(env, 12)).filter((t) => t.action === 'call_buyer' && t.status === 'open')
+    expect(reminders).toHaveLength(1)
+    expect(reminders[0].due_on).toBe('2026-12-24')
   })
 })

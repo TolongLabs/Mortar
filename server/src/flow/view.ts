@@ -128,7 +128,7 @@ const extras = (card: FlowCard, first: string): [FlowActionId, string][] => {
     out.push(
       ['better_rate', 'Ask For A Better Rate'],
       ['says_no', `${first} Says No`],
-      ['wait', `${first} Wants To Wait For All Offers`]
+      ['wait', id === 'wait_ask_again' ? 'Keep Waiting' : `${first} Wants To Wait For All Offers`]
     )
   }
   if (id === 'all_answered') out.push(['better_rate', 'Ask For A Better Rate'], ['says_no', `${first} Says No`])
