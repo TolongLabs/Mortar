@@ -53,6 +53,17 @@ function clean(value: unknown) {
   return isString(value) ? value.trim() : ''
 }
 
+/** The sender's file name reduced to a plain base name: no directory part and no control characters. */
+function attachmentName(value: unknown): string {
+  const base = clean(value).split(/[\\/]/).pop() ?? ''
+  const name = [...base]
+    .filter((c) => c.charCodeAt(0) >= 32 && c.charCodeAt(0) !== 127)
+    .join('')
+    .trim()
+    .slice(0, 120)
+  return name || 'offer.pdf'
+}
+
 /** The first PDF of either provider's attachment list, decoded; the 1 MB body limit already caps its size. */
 function firstPdf(fields: Record<string, unknown> | null): { name: string; bytes: Uint8Array } | null {
   for (const a of [fields?.attachments, fields?.Attachments]) {
@@ -62,8 +73,7 @@ function firstPdf(fields: Record<string, unknown> | null): { name: string; bytes
       const content = f?.content ?? f?.Content
       if (type !== 'application/pdf' || !isString(content)) continue
       const bytes = Buffer.from(content, 'base64')
-      if (bytes.length > 0 && bytes.length <= LIMIT)
-        return { name: clean(f?.file_name ?? f?.Name).slice(0, 120) || 'offer.pdf', bytes }
+      if (bytes.length > 0 && bytes.length <= LIMIT) return { name: attachmentName(f?.file_name ?? f?.Name), bytes }
     }
   }
   return null
@@ -179,10 +189,11 @@ export function createIntake(
       const reading = readDocument(text)
       const ics = reading.ics.map((i) => i.value)
       // A labelled IC that is not this buyer's counts too, even when it is masked (000000-00-XXXX) and so is no readable IC.
-      const flat = (v: string) => v.replace(/[\s-]/g, '').toUpperCase()
-      const labelled = [...text.matchAll(/\b(?:NRIC|IC)\s*(?:No\.?|Number)?\s*[:\-]?\s*([0-9X*][0-9X*\- ]{7,})/gi)].map(
-        (m) => flat(m[1])
-      )
+      // Dots are separators too, so the comparison is on digits (and X) only.
+      const flat = (v: string) => v.replace(/[\s.-]/g, '').toUpperCase()
+      const labelled = [
+        ...text.matchAll(/\b(?:NRIC|IC)\s*(?:No\.?|Number)?\s*[:\-]?\s*([0-9X*][0-9X*.\- ]{7,})/gi)
+      ].map((m) => flat(m[1]))
       if (ics.some((i) => i !== booking.buyer.ic) || labelled.some((i) => i !== flat(booking.buyer.ic))) return
       if (
         text.trim() &&
@@ -192,7 +203,10 @@ export function createIntake(
     }
     if (!source) {
       const text = `${mail.subject}\n${mail.text}`
-      if (mail.text && looksLikeOffer(text, offerTerms(text, banks))) source = { text, stored: null }
+      const terms = offerTerms(text, banks)
+      // A text source needs real terms, not only the words "letter of offer" in a reply subject.
+      if (mail.text && looksLikeOffer(text, terms) && (terms.amountRm !== null || terms.ratePct !== null))
+        source = { text, stored: null }
     }
     if (!source) return
     const at = now()
@@ -309,7 +323,9 @@ export function createIntake(
     }
     const banker = Boolean(offers) && sender.role === 'banker'
     if (!text && !banker) return error(400, 'expected plain text')
-    if (banker)
+    // One offer read per delivery, across retries, simultaneous copies and server processes: the claim is
+    // one insert that only the first copy wins. A PDF-only mail has no message to claim, so this is its guard.
+    if (banker && (await store.claim(`offer:${id}`)))
       setTimeout(() => {
         void readOffer(booking, sender, { subject, text, pdf }).catch(() => console.error('email intake: offer failed'))
       }, 0)

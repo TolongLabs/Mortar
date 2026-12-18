@@ -126,6 +126,11 @@ function intakeStore(sql: SQL) {
       const rows = await sql`select 1 from intake_deliveries where message_id = ${id}`
       return rows.length > 0
     },
+    /** Claims a delivery key once: true only for the first caller, however many arrive at the same time. */
+    async claim(key: string): Promise<boolean> {
+      const rows = await sql`insert into intake_deliveries values (${key}) on conflict do nothing returning message_id`
+      return rows.length > 0
+    },
     async sender(address: string): Promise<IntakeSender | null> {
       const rows = await sql`select address, name, role from intake_senders where address = ${address}`
       return rows[0] ?? null
