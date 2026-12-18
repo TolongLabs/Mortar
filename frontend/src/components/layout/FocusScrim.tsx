@@ -13,16 +13,10 @@ import { useLayoutEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 
-/** Space around the trigger inside the hole, in px. */
-const PAD = 4
-
-/** An even-odd clip path: the whole viewport, less a rounded rectangle around `r`. */
+/** An even-odd clip path: the whole viewport, less the trigger's own rounded rectangle `r`. */
 export function holePath(r: DOMRect, radius: number, width: number, height: number): string {
-  const x = r.left - PAD
-  const y = r.top - PAD
-  const w = r.width + PAD * 2
-  const h = r.height + PAD * 2
-  const k = Math.min(radius + PAD, w / 2, h / 2)
+  const { left: x, top: y, width: w, height: h } = r
+  const k = Math.min(radius, w / 2, h / 2)
   return (
     `path(evenodd, "M0 0H${width}V${height}H0Z ` +
     `M${x + k} ${y}H${x + w - k}A${k} ${k} 0 0 1 ${x + w} ${y + k}V${y + h - k}` +

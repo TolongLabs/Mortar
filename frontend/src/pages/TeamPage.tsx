@@ -44,7 +44,7 @@ export function TeamPage() {
   const failed = Boolean(error && !snapshot)
 
   return (
-    <div className="flex min-w-0 flex-col gap-8 p-2 font-v2-sans text-v2-text">
+    <div className="mx-auto flex w-full min-w-0 max-w-[1600px] flex-col gap-8 px-2 pt-2 pb-12 font-v2-sans text-v2-text">
       <div data-tour="team-header" className="shrink-0">
         <HeroCard
           image="team"
