@@ -189,6 +189,7 @@ export async function addDemoData(sql: SQL, seedDay?: IsoDate, at: Date = new Da
         financing: b.financing ?? null,
         bank_applied: b.bankApplied ?? null,
         pre_approval: b.preApproval ?? null,
+        bumiputera: b.bumiputera ?? null,
         demo_seed: true
       }))
     )) {

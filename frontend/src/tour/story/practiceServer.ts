@@ -6,6 +6,7 @@
 import { DEFAULT_PROJECT_SETTINGS, type BuyerSignals, type Snapshot } from '@mortar/core'
 import {
   ApiError,
+  type AnalyseAnswer,
   type BookingDocument,
   type Connections,
   type EmailSettings,
@@ -23,6 +24,25 @@ const HEALTH: Health = {
   jevAnswers: 0,
   channelSummary: false,
   mcp: false
+}
+
+/** The fixed answer to any question typed into Ask Mortar AI during the tour. Made-up numbers, labelled sample data. */
+const ANALYSIS: AnalyseAnswer = {
+  takeaway: 'This is a practice answer: it compares our Bumiputera share with the nearby projects.',
+  table: {
+    columns: ['Project', 'Distance', 'Bumiputera units sold', 'All units sold', 'Bumiputera share'],
+    rows: [
+      ['Aster Heights', '0 km', 42, 99, '42%'],
+      ['Meranti Row', '0.4 km', 118, 260, '45%']
+    ]
+  },
+  chart: [
+    { label: 'Aster Heights', value: 42 },
+    { label: 'Meranti Row', value: 45 }
+  ],
+  dataUsed: 'Practice figures only. Sample data, not real figures.',
+  sample: true,
+  source: 'ai'
 }
 
 const CONNECTIONS: Connections = {
@@ -85,6 +105,10 @@ export function createPracticeServer(snapshot: () => Snapshot): PracticeServer {
   return async (path, init) => {
     const call = `${init?.method ?? 'GET'} ${path}`
     switch (call) {
+      case 'POST /api/assistant/analyse':
+        return ANALYSIS
+      case 'GET /api/tell-context':
+        return { offers: {}, bankers: {} }
       case 'GET /api/health':
         return HEALTH
       case 'GET /api/settings':
@@ -124,6 +148,10 @@ export function createPracticeServer(snapshot: () => Snapshot): PracticeServer {
         }
       }
     }
+    // The plain next action and the update read: no AI in practice, so the rule wording stands and a note is saved as typed.
+    if (/^POST \/api\/bookings\/[^/]+\/say$/.test(call)) return { say: null, source: 'rules' }
+    if (/^POST \/api\/bookings\/[^/]+\/update-assist$/.test(call))
+      return { rewrite: null, followUp: null, nextSentence: null, source: 'rules' }
     if (/^GET \/api\/layouts\/unit\//.test(call)) return { layout: null, source: null, plan: null }
     // Said out loud, so the tour's walk and tests catch a page that asks for something new.
     console.error(`The Guided Tour has no practice answer for ${call}`)

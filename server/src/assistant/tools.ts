@@ -10,8 +10,12 @@
  */
 import {
   DEFAULT_ASSUMPTIONS,
+  DEFAULT_UNIT_MODELS,
   ballInCourt,
+  NEARBY_PROJECTS,
   forecastInsights,
+  projectFigures,
+  soldBookings,
   playbookValidated,
   searchPlaybooks,
   summarizeCases
@@ -51,12 +55,98 @@ export const TOOL_NAMES = [
   'get_case',
   'get_my_queue',
   'get_forecast_summary',
-  'search_playbooks'
+  'search_playbooks',
+  'count_sales'
 ] as const
 export type ToolName = (typeof TOOL_NAMES)[number]
 
 /** Who a case can be waiting on; a filter may name any of them, or leave it out. */
 export type WaitingParty = 'buyer' | 'bank' | 'solicitor' | 'developer'
+
+export const SALES_GROUPS = ['project', 'bumiputera', 'unit_type'] as const
+export type SalesGroup = (typeof SALES_GROUPS)[number]
+
+/** `sold` units in the group; `total` is every unit that project has sold, the denominator for a share. */
+export interface SalesRow {
+  project: string
+  distanceKm: number | null
+  bumiputera?: boolean
+  unitType?: string
+  sold: number
+  total: number
+}
+
+/**
+ * Read-only counts over our bookings and the labelled nearby sample data. The
+ * figures every answer, table and chart shows come from here, never from the model.
+ */
+export function countSales(
+  snapshot: Snapshot,
+  args: { groupBy?: unknown; withinKm?: unknown }
+): { rows: SalesRow[]; sample: boolean; dataUsed: string } {
+  const asked = Array.isArray(args.groupBy) ? args.groupBy.filter((g): g is SalesGroup => SALES_GROUPS.includes(g)) : []
+  const groups = new Set<SalesGroup>(asked.length > 0 ? asked : ['project'])
+  const km = typeof args.withinKm === 'number' && args.withinKm > 0 ? args.withinKm : null
+  const mine = soldBookings(snapshot.bookings, snapshot.events)
+  const models = snapshot.projectSettings?.models ?? DEFAULT_UNIT_MODELS
+  const typeOf = (price: number) =>
+    models.reduce((best, m) => (Math.abs(m.priceRm - price) < Math.abs(best.priceRm - price) ? m : best)).name
+  const ourName = projectFigures(snapshot)[0]!.name.replace(' (ours)', '')
+  const cells = new Map<string, SalesRow>()
+  // Our project always has its rows, zero where nothing was sold, so it never drops out of a table or chart.
+  const bumiValues = groups.has('bumiputera') ? [true, false] : [undefined]
+  const typeValues = groups.has('unit_type') ? models.map((m) => m.name) : [undefined]
+  for (const bumiputera of bumiValues) {
+    for (const unitType of typeValues) {
+      cells.set(`${bumiputera}|${unitType}`, {
+        project: ourName,
+        distanceKm: null,
+        ...(bumiputera === undefined ? {} : { bumiputera }),
+        ...(unitType === undefined ? {} : { unitType }),
+        sold: 0,
+        total: mine.length
+      })
+    }
+  }
+  for (const b of mine) {
+    const bumiputera = groups.has('bumiputera') ? Boolean(b.bumiputera) : undefined
+    const unitType = groups.has('unit_type') ? typeOf(b.priceRm) : undefined
+    const key = `${bumiputera}|${unitType}`
+    const cell = cells.get(key) ?? {
+      project: ourName,
+      distanceKm: null,
+      ...(bumiputera === undefined ? {} : { bumiputera }),
+      ...(unitType === undefined ? {} : { unitType }),
+      sold: 0,
+      total: mine.length
+    }
+    cell.sold += 1
+    cells.set(key, cell)
+  }
+  const rows = [...cells.values()]
+  if (groups.has('unit_type')) {
+    // The Bumiputera mark is sample data on demo bookings, so a split by it is sample too.
+    const mark = groups.has('bumiputera')
+    return {
+      rows,
+      sample: mark,
+      dataUsed: `Our bookings only; the nearby projects have no unit type figures.${mark ? ' The Bumiputera mark is sample data, not real figures.' : ''}`
+    }
+  }
+  for (const p of NEARBY_PROJECTS) {
+    if (km !== null && p.distanceKm > km) continue
+    const base = { project: p.name, distanceKm: p.distanceKm, total: p.sold }
+    if (groups.has('bumiputera')) {
+      rows.push({ ...base, bumiputera: true, sold: p.bumiputeraSold })
+      rows.push({ ...base, bumiputera: false, sold: p.sold - p.bumiputeraSold })
+    } else rows.push({ ...base, sold: p.sold })
+  }
+  return {
+    rows,
+    sample: true,
+    dataUsed: `Our bookings, and the nearby projects' sample data${km === null ? '' : ` (within ${km} km)`}. Sample data, not real figures.`
+  }
+}
 
 /** The default cap on what one tool call returns. A model that ignores `limit` cannot flood the prompt. */
 const RESULT_LIMIT = 12
@@ -153,6 +243,26 @@ export const TOOL_DECLARATIONS = [
         limit: { type: 'integer', minimum: 1, maximum: PLAYBOOK_LIMIT, default: PLAYBOOK_LIMIT }
       },
       required: ['query']
+    }
+  },
+  {
+    name: 'count_sales',
+    description:
+      'Count units sold by our project and the nearby projects (sample data), grouped by project, Bumiputera or not, or unit ' +
+      'type. Use it for any question that asks how many units were sold or compares us with nearby projects. Never guess a count.',
+    parameters: {
+      type: 'object',
+      properties: {
+        groupBy: {
+          type: 'array',
+          items: { type: 'string', enum: [...SALES_GROUPS] },
+          description: 'What to group by. unit_type covers our project only.'
+        },
+        withinKm: {
+          type: 'number',
+          description: 'Only nearby projects this many km away or closer. Ours is always included.'
+        }
+      }
     }
   }
 ] as const
@@ -362,6 +472,8 @@ export interface ToolInput {
   bookingId?: string
   desk?: string
   query?: string
+  groupBy?: unknown
+  withinKm?: unknown
 }
 
 /**
@@ -544,6 +656,9 @@ export async function runTool(
         )
         .join('\n')
     }
+
+    case 'count_sales':
+      return JSON.stringify(countSales(snapshot, args))
 
     default:
       return `There is no tool called ${name}. Use one of: ${TOOL_NAMES.join(', ')}.`

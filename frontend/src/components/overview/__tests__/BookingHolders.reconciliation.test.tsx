@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
 }))
 
 vi.mock('@/lib/api', async () => ({
+  fetchTellContext: vi.fn(async () => ({ offers: {}, bankers: {} })),
   fetchSnapshot: vi.fn(async () => state.snapshot),
   fetchSignals: vi.fn(async () => ({})),
   fetchPlaybooks: vi.fn(async () => ({})),

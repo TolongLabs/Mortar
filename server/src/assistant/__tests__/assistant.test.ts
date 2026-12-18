@@ -870,7 +870,7 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
     expect(gemini.seen[0].url).toContain(provider.url)
   })
 
-  test('offers the five read-only tools and the model nothing else', async () => {
+  test('offers the six read-only tools and the model nothing else', async () => {
     const gemini = scriptedFetch([{ text: 'Nothing to say.' }])
     const app = makeApp(new FakeDb(), gemini.impl)
     await app.fetch(await withSession(app, ask(QUESTION)))
@@ -880,7 +880,8 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
       'get_case',
       'get_my_queue',
       'get_forecast_summary',
-      'search_playbooks'
+      'search_playbooks',
+      'count_sales'
     ])
   })
 

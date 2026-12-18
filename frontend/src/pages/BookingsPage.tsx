@@ -48,8 +48,6 @@ import { BookingPipelineFlow, type PipelineStageId } from '@/components/bookings
 import { CLOSED_STAGES, countBookingHolders } from '@/components/bookings/bookingHolders'
 import { BookingsTable, type BookingRow, type Sort } from '@/components/bookings/BookingsTable'
 import { alarmLevel } from '@/components/bookings/StuckAlarm'
-import { CaseQuickView } from '@/components/bookings/CaseQuickView'
-import { readingsByBooking } from '@/components/bookings/MessagesPanel'
 import { buildClosedExportRows, downloadClosedExport, exportSelectedBookings } from '@/components/bookings/closedExport'
 import { Pagination, usePagination } from '@/components/ui/Pagination'
 import { SelectionIsland, islandActionClassName, useRowSelection } from '@/components/ui/RowSelection'
@@ -154,7 +152,6 @@ export function BookingsPage() {
     stalledOnly: stalledLink,
     unknownOnly: false
   })
-  const [inspecting, setInspecting] = useState<string | null>(null)
   const [view, setView] = useState<View>('active')
   const [exporting, setExporting] = useState(false)
   const [search, setSearch] = useState('')
@@ -184,7 +181,6 @@ export function BookingsPage() {
     return map
   }, [snapshot])
 
-  const readings = useMemo(() => readingsByBooking(snapshot), [snapshot])
   const signalsByBooking = useMemo(() => new Map((snapshot?.signals ?? []).map((s) => [s.bookingId, s])), [snapshot])
 
   /** Each booking's open tasks, for the quick view and bulk task action. */
@@ -627,7 +623,6 @@ export function BookingsPage() {
                   <BookingsTable
                     rows={pageRows}
                     sort={sort}
-                    onInspect={setInspecting}
                     selectedIds={selectedIds}
                     onToggleSelected={toggle}
                     onToggleAll={(checked) =>
@@ -651,13 +646,6 @@ export function BookingsPage() {
       </section>
       {!initialLoading && (snapshot || !error) && (
         <>
-          <CaseQuickView
-            row={rows.find((r) => r.booking.id === inspecting) ?? null}
-            referenceDate={snapshot?.meta.referenceDate ?? ''}
-            readingsToReview={inspecting ? readings.get(inspecting) : undefined}
-            onClose={() => setInspecting(null)}
-            onChanged={refresh}
-          />
           <SelectionIsland count={selectedIds.length} label="Selected bookings actions" onClear={clear}>
             <Button
               type="button"

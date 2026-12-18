@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import {
+  callName,
   followUpDraft,
   followUpRecipient,
   papersRequestDraft,
@@ -54,7 +55,7 @@ function CopyMessageForm({ booking, summary, applications, papers }: FollowUpInp
       return {
         english: papersRequestDraft(booking, papers, 'en'),
         malay: papersRequestDraft(booking, papers, 'ms'),
-        recipient: { to: 'buyer', name: booking.buyer.name.trim().split(/\s+/)[0] }
+        recipient: { to: 'buyer', name: callName(booking.buyer.name) || 'the buyer' }
       }
     return {
       english: followUpDraft(input, 'en'),

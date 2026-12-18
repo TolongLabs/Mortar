@@ -30,3 +30,25 @@ it('keeps edits in each language when switching between drafts', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Bahasa Malaysia' }))
   expect(message.value).toBe(malay)
 })
+
+it.each([
+  ['Encik Ahmad bin Ali', 'Ahmad'],
+  ['Tan Wei Ming', 'Tan Wei Ming'],
+  ['   ', 'the buyer']
+])('asks for papers addressing the buyer %j as "%s" (callName)', (name, expected) => {
+  const id = 'BK-9001'
+  const b = booking(id)
+  render(
+    <CopyMessageDialog
+      open
+      onOpenChange={() => {}}
+      booking={{ ...b, buyer: { ...b.buyer, name } }}
+      summary={stalledCase(id, { stallReasons: ['Buyer Raised A Concern'] })}
+      applications={[]}
+      papers={['payslip']}
+    />
+  )
+  expect(screen.getByRole('dialog').getAttribute('aria-describedby')).toBeTruthy()
+  const described = document.getElementById(screen.getByRole('dialog').getAttribute('aria-describedby')!)
+  expect(described!.textContent).toBe(`To the buyer, ${expected}`)
+})

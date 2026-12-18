@@ -19,6 +19,7 @@ import { HeroCard } from '@/components/v2/HeroCard'
 import { fetchHealth, sendWeeklySummary } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ForecastReports } from '../ForecastReports'
+import { NearbyForecast } from '../NearbyForecast'
 import { ForecastRate } from './ForecastRate'
 import { SecondBankCard } from './SecondBankCard'
 import { usePageNumeral } from '@/lib/persona'
@@ -130,6 +131,7 @@ export function ManagerForecast({ data, children }: { data: ForecastData | null;
             <SecondBankCard scenario={secondBankScenario(data.insights)} />
             <DetailedReports {...data} />
           </section>
+          <NearbyForecast dataset={data.dataset} />
         </>
       ) : null}
     </div>

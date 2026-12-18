@@ -80,6 +80,8 @@ export interface Booking {
   financing?: Financing | null
   bankApplied?: string | null
   preApproval?: PreApproval | null
+  /** Sample-data mark for the Forecast's Bumiputera counts; set on demo bookings only. */
+  bumiputera?: boolean | null
 }
 
 /** An application's status is derived from the event log, never stored. */

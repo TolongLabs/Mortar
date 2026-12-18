@@ -27,6 +27,8 @@ alter table bookings add column if not exists created_at timestamptz;
 alter table bookings add column if not exists financing text;
 alter table bookings add column if not exists bank_applied text;
 alter table bookings add column if not exists pre_approval text;
+-- Sample-data mark on demo bookings, read by the Forecast's Bumiputera counts.
+alter table bookings add column if not exists bumiputera boolean;
 
 create table if not exists loan_applications (
   id text primary key,

@@ -1,7 +1,7 @@
 /**
- * The case's action panel: Record An Update, Paste A Message or What To Do in
+ * The case's action panel: Record An Update or Paste A Message in
  * the floating case panel, over the case they belong to. The page owns which
- * one is open and passes the form or guidance in as children; closing returns
+ * one is open and passes the form in as children; closing returns
  * focus to the button that opened it.
  */
 
@@ -9,34 +9,45 @@ import type { ReactNode } from 'react'
 import type { Booking } from '@mortar/core'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 
-export type CaseAction = 'record' | 'message' | 'guidance'
+export type CaseAction = 'record' | 'message'
 
 const TITLES: Record<CaseAction, string> = {
   record: 'Record An Update',
-  message: 'Paste A Message',
-  guidance: 'What To Do'
+  message: 'Paste A Message'
 }
 
 export function CaseActionSheet({
   action,
   booking,
   onClose,
+  closeBlocked = false,
   opener,
   children
 }: {
   action: CaseAction | null
   booking: Booking
   onClose: () => void
+  /** While the form inside is saving or being read, every close request is refused. */
+  closeBlocked?: boolean
   /** The button that opened the panel; focus returns there on close (there is no Sheet trigger). */
   opener?: () => HTMLElement | null
   children: ReactNode
 }) {
   return (
-    <Sheet open={action !== null} onOpenChange={(open) => (open ? undefined : onClose())}>
+    <Sheet open={action !== null} onOpenChange={(open) => (open || closeBlocked ? undefined : onClose())}>
       {action ? (
         <SheetContent
           side="floating"
           className="gap-5 p-4 md:p-6"
+          onEscapeKeyDown={(event) => {
+            if (closeBlocked) event.preventDefault()
+          }}
+          onPointerDownOutside={(event) => {
+            if (closeBlocked) event.preventDefault()
+          }}
+          onInteractOutside={(event) => {
+            if (closeBlocked) event.preventDefault()
+          }}
           onCloseAutoFocus={(event) => {
             const target = opener?.()
             if (!target) return

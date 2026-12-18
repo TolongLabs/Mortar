@@ -151,6 +151,7 @@ describe('a case once a bank has approved', () => {
       [A, B],
       [
         booked,
+        ...paperEvents(),
         submitted(A, '2026-08-27'),
         requested(A, 'payslip', '2026-08-28'),
         rejected(A, '2026-09-03'),
@@ -221,9 +222,11 @@ describe('a bank that declined', () => {
       [A, B],
       [
         booked,
+        ...paperEvents(['payslip']),
         submitted(A, '2026-08-27'),
         requested(A, 'payslip', '2026-08-28'),
         rejected(A, '2026-09-03'),
+        received(null, 'payslip', '2026-09-10'),
         submitted(B, '2026-09-14')
       ]
     )

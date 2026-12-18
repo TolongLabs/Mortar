@@ -41,6 +41,8 @@ for (const observer of ['ResizeObserver', 'IntersectionObserver'] as const) {
 }
 Element.prototype.scrollIntoView = () => {}
 
+/** A confirmed concern from the buyer makes the rule a call; the unread message keeps Review Reading on the page. */
+const CONCERN: Partial<CaseEvent> = { status: 'confirmed', verifiedBy: 'Nurul Aina', messageId: null, source: 'manual' }
 const PROFILES = ['sales-nurul-aina', 'loan-tan-mei-ling', 'legal-admin', 'manager']
 const READING = 'MSG-9004-3'
 
@@ -129,13 +131,13 @@ describe('case page actions', () => {
   afterEach(() => undoWhatWorks())
 
   it.each(PROFILES)('keeps every action within reach of %s, with Pass To beside the two menus', async (profile) => {
-    caseOf('BK-9004', {})
+    caseOf('BK-9004', {}, CONCERN)
     const card = await open('BK-9004', profile)
 
     expect(buttonsIn(header())).toEqual(['Review Reading', 'More', 'Pass To', 'Add Update'])
     expect(buttonsIn(card)).toEqual([
-      'Use This Action',
-      'What To Do',
+      'Record The Call',
+      'Record An Update',
       profile === 'manager' ? 'Request Follow-Up' : 'Add Task'
     ])
     expect(await entriesOf('More')).toEqual(['Copy Message', 'Close Case'])
@@ -146,7 +148,7 @@ describe('case page actions', () => {
   describe.each(PROFILES)('as %s', (profile) => {
     beforeEach(async () => {
       postTask.mockClear()
-      caseOf('BK-9004', {})
+      caseOf('BK-9004', {}, CONCERN)
       await open('BK-9004', profile)
     })
 
@@ -169,9 +171,14 @@ describe('case page actions', () => {
       expect(document.activeElement).toBe(passTo)
     })
 
-    it('opens What To Do', async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'What To Do' }))
-      expect(await screen.findByRole('dialog', { name: 'What To Do' })).toBeTruthy()
+    it('opens Record An Update from Next Step, and Record The Call too', async () => {
+      const card = screen.getByRole('region', { name: 'Case Next Step' })
+      fireEvent.click(within(card).getByRole('button', { name: 'Record An Update' }))
+      expect(await screen.findByRole('dialog', { name: 'Record An Update' })).toBeTruthy()
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      fireEvent.click(within(card).getByRole('button', { name: 'Record The Call' }))
+      expect(await screen.findByRole('dialog', { name: 'Record An Update' })).toBeTruthy()
     })
 
     it('opens the reading from Review Reading', async () => {
@@ -180,13 +187,11 @@ describe('case page actions', () => {
       expect(await screen.findByRole('button', { name: 'Confirm' })).toBeTruthy()
     })
 
-    it.each([profile === 'manager' ? 'Request Follow-Up' : 'Add Task', 'Use This Action'])(
-      'saves a task from %s',
-      async (name) => {
-        fireEvent.click(screen.getByRole('button', { name }))
-        await waitFor(() => expect(postTask).toHaveBeenCalledTimes(1))
-      }
-    )
+    it('saves a task from the one task button, and there is no second "Use This Action"', async () => {
+      expect(screen.queryByRole('button', { name: 'Use This Action' })).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: profile === 'manager' ? 'Request Follow-Up' : 'Add Task' }))
+      await waitFor(() => expect(postTask).toHaveBeenCalledTimes(1))
+    })
 
     it.each([
       ['Upload Document', '/documents/upload'],
@@ -200,6 +205,24 @@ describe('case page actions', () => {
       await pickFromCaseMenu('Add Update', entry!)
       expect(await screen.findByText(`Opened ${path}`)).toBeTruthy()
     })
+  })
+
+  it.each([
+    [0.95, 'chase_banker', 'Mortar AI is 95% sure of this'],
+    [0.9, 'call_buyer', null]
+  ] as const)('Add Task saves the instruction that is shown: AI %s %s', async (confidence, move, chip) => {
+    postTask.mockClear()
+    caseOf('BK-9004', {}, CONCERN)
+    const suggestion = nextAction('BK-9004', move, 'loan_admin')
+    suggestion.action = { value: move, probabilities: { [move]: confidence }, confidence }
+    data.snapshot!.nextActions = [suggestion]
+    const card = await open('BK-9004', 'sales-nurul-aina')
+    // The rule is a call about the buyer's doubt (0.9): only a more confident, different move replaces it.
+    if (chip) expect(within(card).getByText(chip)).toBeTruthy()
+    else expect(within(card).queryByText(/Mortar AI is \d+% sure of this/)).toBeNull()
+    fireEvent.click(within(card).getByRole('button', { name: 'Add Task' }))
+    await waitFor(() => expect(postTask).toHaveBeenCalledTimes(1))
+    expect(postTask.mock.calls[0][0]).toMatchObject({ action: move === 'chase_banker' ? 'chase_banker' : 'call_buyer' })
   })
 
   it('names a bank still deciding whose name sits inside another bank’s', async () => {
@@ -248,21 +271,22 @@ describe('case page actions', () => {
     expect(coral().map((button) => button.textContent)).toEqual(['Review Reading'])
   })
 
-  it('leaves Add Task quiet while the comparison is on offer and What Works has not kept it', async () => {
+  it('leaves Add Task quiet: Record The Call is the one coral button, and no comparison is offered', async () => {
     caseOf('BK-9004', { status: 'confirmed', verifiedBy: 'Nurul Aina' })
     const card = await open('BK-9004', 'sales-nurul-aina')
     expect(buttonsIn(header())).toEqual(['More', 'Pass To', 'Add Update'])
-    expect(buttonsIn(card).slice(0, 3)).toEqual(['What To Do', 'Compare Nearby Projects', 'Add Task'])
-    expect(coral()).toEqual([])
+    expect(buttonsIn(card).slice(0, 3)).toEqual(['Record The Call', 'Record An Update', 'Add Task'])
+    expect(screen.queryByRole('button', { name: 'Compare Nearby Projects' })).toBeNull()
+    expect(coral().map((button) => button.textContent)).toEqual(['Record The Call'])
   })
 
-  it('opens the comparison from the coral button while What Works keeps it', async () => {
+  it('offers no comparison anywhere on the case page, even while What Works keeps it', async () => {
     caseOf('BK-9004', { status: 'confirmed', verifiedBy: 'Nurul Aina' })
     runSample(2, 1)
     await open('BK-9004', 'sales-nurul-aina')
-    expect(buttonsIn(header())[0]).toBe('Compare Nearby Projects')
-    fireEvent.click(within(header()).getByRole('button', { name: 'Compare Nearby Projects' }))
-    expect(await screen.findByRole('dialog', { name: 'Compare Nearby Projects' })).toBeTruthy()
+    expect(buttonsIn(header())[0]).toBe('More')
+    expect(screen.queryByRole('button', { name: 'Compare Nearby Projects' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Compare Nearby Projects' })).toBeNull()
   })
 
   it.each(['sales-nurul-aina', 'manager'])(
