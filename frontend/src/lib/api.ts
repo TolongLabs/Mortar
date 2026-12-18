@@ -17,6 +17,15 @@ import type {
   BookingDraft,
   BuyerSignals,
   CaseEvent,
+  FlowAction,
+  FlowCard,
+  FlowOffer,
+  FlowStep,
+  IsoDate,
+  IsoDateTime,
+  OfferChoice,
+  SpaFields,
+  DocumentKind,
   PassDesk,
   Extraction,
   LoanApplication,
@@ -568,3 +577,67 @@ export const decideConsent = (id: string, decision: 'allow' | 'deny') =>
     method: 'POST',
     body: JSON.stringify({ decision })
   })
+
+/** The simple booking flow (contracts/FROZEN.md): the server decides the card and which actions this person may take. */
+export type FlowActionId =
+  | FlowAction
+  | 'save_drafts'
+  | 'copy_message'
+  | 'download_papers'
+  | 'edit_offer'
+  | 'better_rate'
+  | 'says_no'
+  | 'wait'
+  | 'send_back'
+
+export interface FlowView {
+  card: FlowCard
+  actions: { id: FlowActionId; label: string; main: boolean }[]
+  progressStep: FlowStep
+  didThis: { at: IsoDateTime; text: string }[]
+  offers: FlowOffer[]
+  banks: { bank: string; banker: string; status: string; bankerEmail?: string | null }[]
+  papers: { document: DocumentKind; label: string; onFile: boolean; hasFile: boolean }[]
+  spaDraft?: {
+    fields: SpaFields
+    problems: string[]
+    accepted: { nameUnit: 'match' | 'mismatch' | 'unverified'; documentId: string | null } | null
+  }
+}
+
+export interface FlowDraft {
+  bank: string
+  to: string
+  subject: string
+  body: string
+  attachments: string[]
+}
+
+const flowPath = (bookingId: string, rest = '') => `/api/bookings/${encodeURIComponent(bookingId)}/flow${rest}`
+const put = <T>(path: string, body: unknown) => request<T>(path, { method: 'PUT', body: JSON.stringify(body) })
+
+export const fetchFlowView = (bookingId: string) => request<FlowView>(flowPath(bookingId))
+export const saveFlowDrafts = (bookingId: string, banks: { bank: string; banker: string; bankerEmail?: string }[]) =>
+  put<{ drafts: FlowDraft[] }>(flowPath(bookingId, '/drafts'), { banks })
+export const markFlowSent = (bookingId: string, banks: { bank: string; banker: string }[]) =>
+  post<{ results: { bank: string; status: 'recorded' | 'already_open' }[] }>(flowPath(bookingId, '/mark-sent'), {
+    banks
+  })
+export const editFlowOffer = (
+  bookingId: string,
+  offerId: string,
+  fields: { bank?: string; amountRm?: number; ratePct?: number; monthlyRm?: number; acceptBy?: IsoDate }
+) => put<FlowOffer>(flowPath(bookingId, `/offers/${encodeURIComponent(offerId)}`), fields)
+export const decideFlow = (
+  bookingId: string,
+  body: { offerId?: string; choice: OfferChoice; until?: IsoDate; note?: string }
+) => post<FlowView>(flowPath(bookingId, '/decision'), body)
+export const reviewFlowSpa = (bookingId: string, body: { decision: 'approve' | 'send_back'; note?: string }) =>
+  post<FlowView>(flowPath(bookingId, '/spa-review'), body)
+export const resendFlowSpa = (bookingId: string) => post<FlowView>(flowPath(bookingId, '/spa-resend'), {})
+export const setFlowSigningDate = (bookingId: string, date: IsoDate) =>
+  post<FlowView>(flowPath(bookingId, '/signing-date'), { date })
+/** Plain links: the browser sends the session cookie with them. */
+export const flowDraftEmlUrl = (bookingId: string, bank: string) =>
+  flowPath(bookingId, `/drafts/${encodeURIComponent(bank)}/eml`)
+export const flowPapersZipUrl = (bookingId: string) => flowPath(bookingId, '/papers.zip')

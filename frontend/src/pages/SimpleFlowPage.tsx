@@ -1,0 +1,179 @@
+/**
+ * The simple booking page (`/bookings/:id/flow`): one Do This Now card from papers to a signed SPA, a progress line,
+ * the papers, the banks and the last three things Mortar did, in the case page's shell. It sits beside the current booking page, which is
+ * unchanged. The server decides the card and the actions this person may take.
+ */
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { formatRm } from '@/components/case/format'
+import { FlowCardView } from '@/components/flow/FlowCardView'
+import { MortarDidThis } from '@/components/flow/MortarDidThis'
+import { BankList } from '@/components/flow/BankList'
+import { ProgressLine } from '@/components/flow/ProgressLine'
+import { Button } from '@/components/ui/button'
+import { StatusPill, WidgetCard } from '@/components/v2/Card'
+import { HeroCard } from '@/components/v2/HeroCard'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { RefreshErrorBanner } from '@/components/ui/RefreshErrorBanner'
+import { Skeleton } from '@/components/ui/skeleton'
+import { fetchFlowView, type FlowView } from '@/lib/api'
+import { useCases, useSnapshot } from '@/lib/data'
+import { PERSONA_STAFF } from '@mortar/core'
+import { usePersona } from '@/lib/persona'
+
+// The case page's shell: the hero 8 px in, cards 32 px in, two columns from xl.
+const ROW = 'grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,2.07fr)_minmax(0,1fr)]'
+const BODY = 'space-y-4 px-4 pb-10 sm:px-8'
+const HERO =
+  'max-lg:[&_h1]:text-[42px] max-lg:[&_h1]:leading-[1.05] max-sm:[&>div:last-child]:flex-col max-sm:[&>div:last-child]:items-start max-sm:[&>div:last-child]:gap-3 max-sm:[&_h1]:w-full max-sm:[&_h1]:whitespace-normal max-sm:[&_h1]:text-[32px] max-sm:[&>div]:inset-x-4 max-sm:[&>div:last-child>div]:flex-wrap max-sm:[&>div:last-child>div]:gap-2 max-sm:[&_dl]:gap-3'
+
+const plain = (error: unknown) => (error instanceof Error ? error.message : 'Something Went Wrong. Try Again.')
+
+/** One page per booking: a new id starts with a clean view, error and forms. */
+export function SimpleFlowPage() {
+  const { id = '' } = useParams()
+  return <FlowPage key={id} id={id} />
+}
+
+function FlowPage({ id }: { id: string }) {
+  const { snapshot, refresh } = useSnapshot()
+  const cases = useCases()
+  const { persona, profile } = usePersona()
+  const [view, setView] = useState<FlowView | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [loaded, setLoaded] = useState(false)
+  const [emails, setEmails] = useState(false)
+
+  const load = useCallback(async () => {
+    try {
+      setView(await fetchFlowView(id))
+    } catch (caught) {
+      setError(plain(caught))
+    } finally {
+      setLoaded(true)
+    }
+  }, [id])
+  useEffect(() => {
+    let live = true
+    fetchFlowView(id)
+      .then((next) => {
+        if (live) setView(next)
+      })
+      .catch((caught) => {
+        if (live) setError(plain(caught))
+      })
+      .finally(() => {
+        if (live) setLoaded(true)
+      })
+    return () => {
+      live = false
+    }
+  }, [id])
+
+  const run = useCallback(
+    async <T,>(change: () => Promise<T>): Promise<T | undefined> => {
+      let result: T | undefined
+      setError(null)
+      try {
+        result = await change()
+      } catch (caught) {
+        setError(plain(caught))
+      }
+      await Promise.all([load(), refresh()])
+      return result
+    },
+    [load, refresh]
+  )
+
+  const booking = snapshot?.bookings.find((entry) => entry.id === id)
+  if (!loaded || !snapshot) return <Skeleton className="m-8 h-64" />
+  if (!view || !booking) {
+    // A booking this desk cannot open answers 404; the sentence is the server's own.
+    return (
+      <div className="p-8">
+        <EmptyState
+          title="This Booking Is Not Here"
+          description={error ?? 'Check the link, or go back to the bookings list.'}
+        />
+        <Link className="mt-4 inline-block text-v2-link underline-offset-4 hover:underline" to="/bookings">
+          Back To Bookings
+        </Link>
+      </div>
+    )
+  }
+
+  const reviewer = profile?.name ?? PERSONA_STAFF[persona].name
+  return (
+    <>
+      {/* `contents`: the hero's sticky bar must stick within the page, not this header. */}
+      <header className="contents">
+        <HeroCard
+          image="case"
+          numeral="00"
+          className={`${HERO} mx-2 mt-2`}
+          title={booking.buyer.name}
+          meta={
+            <>
+              <span>{booking.unit}</span> · {booking.project} · {formatRm(booking.priceRm)}
+            </>
+          }
+        />
+        <div className="flex flex-wrap justify-end gap-2 px-4 pb-4 pt-2 sm:px-8">
+          <Button asChild variant="secondary" size="sm">
+            <Link to={`/bookings/${booking.id}`}>Open Full Booking Page</Link>
+          </Button>
+        </div>
+      </header>
+      <div className={BODY}>
+        {error && <RefreshErrorBanner message={error} onRetry={() => void load()} />}
+        <div className={ROW}>
+          <FlowCardView
+            booking={booking}
+            view={view}
+            today={snapshot.meta.referenceDate}
+            reviewer={reviewer}
+            senderName={reviewer}
+            signedProposalId={
+              snapshot.events.find((e) => e.bookingId === id && e.kind === 'spa_signed' && e.status === 'provisional')
+                ?.id
+            }
+            emails={emails}
+            setEmails={setEmails}
+            run={run}
+            summary={cases.find((entry) => entry.bookingId === id)}
+            onError={(caught) => setError(plain(caught))}
+          />
+          <WidgetCard title="Banks" meta={view.banks.length || undefined} index={1}>
+            <BankList banks={view.banks} />
+          </WidgetCard>
+        </div>
+        {/* Full width, as the Booking Journey sits on the case page. A closed booking has no next step. */}
+        {view.card.id !== 'closed' && (
+          <WidgetCard title="Progress" index={2} className="gap-1.5 px-4 py-2 sm:px-6">
+            <ProgressLine step={emails ? 'banks' : view.progressStep} />
+          </WidgetCard>
+        )}
+        <div className={ROW}>
+          <MortarDidThis items={view.didThis} />
+          <WidgetCard
+            title="Papers"
+            meta={`${view.papers.filter((entry) => entry.onFile).length} of ${view.papers.length}`}
+            index={4}
+            className="xl:col-start-2"
+          >
+            <ul aria-label="Papers on file" className="space-y-2 text-[14px]">
+              {view.papers.map((entry) => (
+                <li key={entry.document} className="flex items-center justify-between gap-3">
+                  {entry.label}
+                  <StatusPill tone={entry.onFile ? 'positive' : 'warning'}>
+                    {entry.onFile ? 'On File' : 'Needed'}
+                  </StatusPill>
+                </li>
+              ))}
+            </ul>
+          </WidgetCard>
+        </div>
+      </div>
+    </>
+  )
+}
