@@ -104,6 +104,17 @@ describe.skipIf(!TEST_DATABASE_URL)('flow eSPA details, review, signing date', (
     expect((await json(res)).fields).toMatchObject({ bookingId: idOf(5), buyerName: nameOf(5) })
   })
 
+  test('the draft names the accepted offer, and null for a cash buyer', async () => {
+    const o = (await bookingWithOffers(env, 20, ['Apex Bank']))['Apex Bank']
+    expect((await sayYes(env, 20, o.id)).status).toBe(200)
+    const accepted = { nameUnit: 'match', documentId: o.documentId }
+    expect((await json(await draft(20))).accepted).toEqual(accepted)
+    expect((await view(env, P.nurul, 20)).body.spaDraft.accepted).toEqual(accepted)
+    await seedBooking(env, { n: 21 })
+    await setCash(env, 21)
+    expect((await json(await draft(21))).accepted).toBeNull()
+  })
+
   test('Legal approves: the card asks for the signing date', async () => {
     await approvedBooking(6)
     expect(await cardId(env, P.legal, 6)).toBe('spa_review')

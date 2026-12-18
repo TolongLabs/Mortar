@@ -163,8 +163,8 @@ function decide(input: FlowInput): FlowCard | null {
       'offer',
       'A bank wrote back but Mortar cannot tell which bank. Pick the bank.',
       {
-        label: 'Check The Offer',
-        action: 'decide_offer'
+        label: 'Pick The Bank',
+        action: 'edit_offer' as unknown as FlowAction
       },
       { offerIds }
     )
@@ -184,7 +184,7 @@ function decide(input: FlowInput): FlowCard | null {
       'offer_ready',
       'offer',
       `${terms} What does ${first} say?`,
-      { label: 'Record The Answer', action: 'decide_offer' },
+      { label: `${first} Says Yes`, action: 'decide_offer' },
       { offerIds }
     )
   }
@@ -219,7 +219,7 @@ function decide(input: FlowInput): FlowCard | null {
       'better_rate_waiting',
       'offer',
       `Waiting for ${bank ?? 'the bank'} to answer about the rate.`,
-      { label: 'Record The Answer', action: 'decide_offer' },
+      { label: `${first} Says Yes`, action: 'decide_offer' },
       { offerIds }
     )
   }
@@ -234,7 +234,7 @@ function decide(input: FlowInput): FlowCard | null {
       'all_answered',
       'offer',
       `Every bank has answered. Which offer does ${first} choose?`,
-      { label: 'Pick A Bank', action: 'pick_bank' },
+      { label: `${first} Says Yes`, action: 'pick_bank' },
       { offerIds }
     )
   let day: IsoDate | null
@@ -267,7 +267,7 @@ function decide(input: FlowInput): FlowCard | null {
     'wait_ask_again',
     'offer',
     `Is ${first} still waiting for more offers?`,
-    { label: 'Record The Answer', action: 'decide_offer' },
+    { label: `${first} Says Yes`, action: 'decide_offer' },
     { offerIds }
   )
 }

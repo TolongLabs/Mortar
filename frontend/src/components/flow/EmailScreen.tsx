@@ -22,8 +22,8 @@ export function EmailScreen({
 }: {
   booking: Booking
   banks: (FlowView['banks'][number] & { bankerEmail?: string | null })[]
-  /** File names of the papers on file, shown as the attachments. */
-  papers: string[]
+  /** The papers on file, shown as the attachments; a paper on file with no stored file is named as not attached. */
+  papers: FlowView['papers']
   senderName: string
   mainLabel: string
   onSaved: () => Promise<void>
@@ -36,6 +36,11 @@ export function EmailScreen({
   const [copied, setCopied] = useState(false)
   const [showMail, setShowMail] = useState(false)
 
+  const attached = useMemo(
+    () => papers.filter((entry) => entry.onFile && entry.hasFile).map((entry) => entry.label),
+    [papers]
+  )
+  const notAttached = papers.filter((entry) => entry.onFile && !entry.hasFile).map((entry) => entry.label)
   const drafts = useMemo(
     () =>
       banks.map((entry): FlowDraft => ({
@@ -46,10 +51,10 @@ export function EmailScreen({
           bankerName: entry.banker,
           bankerEmail: entry.bankerEmail ?? null,
           senderName,
-          papers
+          papers: attached
         })
       })),
-    [banks, booking, senderName, papers]
+    [banks, booking, senderName, attached]
   )
   // A draft the server already keeps ('draft_saved') counts as saved, after Open Drafts Again and after a reload.
   const isSaved = (bank: string, status?: string) => Boolean(saved[bank]) || status === 'draft_saved'
@@ -167,7 +172,7 @@ export function EmailScreen({
               !showMail && 'max-sm:hidden'
             )}
           >
-            <p className="text-[12px] text-v2-text-secondary">Email preview</p>
+            <p className="text-[12px] text-v2-text-secondary">Email Preview</p>
             <p className="mt-2 break-words text-[14px]">
               <span className="mr-2 text-v2-text-secondary">To</span>
               {current.to || 'No email address yet. Add it in your mail app.'}
@@ -186,6 +191,11 @@ export function EmailScreen({
                 </li>
               ))}
             </ul>
+            {notAttached.length > 0 && (
+              <p className="mt-2 text-[13px] text-v2-text-secondary">
+                Not Attached: {notAttached.join(', ')}. Attach them yourself.
+              </p>
+            )}
           </div>
           <div className="flex flex-wrap gap-2">
             {isSaved(current.bank, banks[selected]?.status) ? (

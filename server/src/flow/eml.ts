@@ -32,6 +32,22 @@ export function safeName(fileName: string, taken: Set<string>): string {
   return name
 }
 
+/**
+ * An attachment's name from its paper kind and the file's real extension only. The file name itself is
+ * never kept, so a name shaped like an IC number cannot reach the mail headers or the zip.
+ */
+export function paperName(label: string, fileName: string, taken: Set<string>): string {
+  const base = fileName.split(/[\\/]/).pop() ?? ''
+  const dot = base.lastIndexOf('.')
+  const rawExt = dot > 0 ? base.slice(dot + 1) : ''
+  const ext = /^[A-Za-z0-9]{1,10}$/.test(rawExt) ? `.${rawExt.toLowerCase()}` : ''
+  const stem = label.replace(/[^A-Za-z0-9]+/g, ' ').trim() || 'Paper'
+  let name = `${stem}${ext}`
+  for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${stem} ${n}${ext}`
+  taken.add(name.toLowerCase())
+  return name
+}
+
 export function buildEml(
   draft: { to: string; subject: string; body: string },
   attachments: EmlAttachment[],

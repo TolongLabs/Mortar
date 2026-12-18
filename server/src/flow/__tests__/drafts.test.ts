@@ -1,5 +1,5 @@
 /** AC3: the drafts, the .eml and the papers zip hold only this booking's papers, with safe headers and names. */
-import { afterAll, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from 'bun:test'
+import { afterAll, beforeAll, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from 'bun:test'
 import {
   P,
   SAFE_NAME,
@@ -11,7 +11,9 @@ import {
   icOf,
   idOf,
   json,
+  makeDocx,
   makeEnv,
+  MIME,
   nameOf,
   parseEml,
   readZip,
@@ -19,11 +21,23 @@ import {
   sameBytes,
   seedBooking,
   send,
+  unitOf,
   wipeFlow,
   type Env
 } from './flowHarness'
+import { paperName } from '../eml'
 
 setDefaultTimeout(60_000)
+
+describe('paperName', () => {
+  test('names from the paper kind and extension only, with a counter for the second of a kind', () => {
+    const taken = new Set<string>()
+    expect(paperName('Payslip', '000000-00-1234.pdf', taken)).toBe('Payslip.pdf')
+    expect(paperName('Bank Statement', '000000-00-1234.pdf', taken)).toBe('Bank Statement.pdf')
+    expect(paperName('Bank Statement', '../../000000-00-1234.PDF', taken)).toBe('Bank Statement 2.pdf')
+    expect(paperName('IC Copy', 'no extension', taken)).toBe('IC Copy')
+  })
+})
 
 describe.skipIf(!TEST_DATABASE_URL)('flow drafts, .eml and papers zip', () => {
   let env: Env
@@ -187,13 +201,27 @@ describe.skipIf(!TEST_DATABASE_URL)('flow drafts, .eml and papers zip', () => {
     }
   })
 
-  test('nothing is mailed by the server: no event and no application appears from any download', async () => {
+  test('nothing is mailed by the server: no event, no network call and no application appears from any download', async () => {
     await seedBooking(env, { n: 12 })
     const before = JSON.stringify((await env.db.eventsForBooking(idOf(12))).map((e) => e.id))
-    await send(env, P.nurul, 'PUT', `${base(12)}/drafts`, { banks })
-    await eml(12, 'Apex Bank')
-    await send(env, P.nurul, 'GET', `${base(12)}/papers.zip`)
+    const appsBefore = JSON.stringify((await env.db.caseData()).applications.filter((a) => a.bookingId === idOf(12)))
+    let networkCalls = 0
+    const fetchSpy = spyOn(globalThis, 'fetch').mockImplementation((async () => {
+      networkCalls++
+      throw new Error('no network call is expected while drafts and downloads are made')
+    }) as unknown as typeof fetch)
+    try {
+      await send(env, P.nurul, 'PUT', `${base(12)}/drafts`, { banks })
+      await eml(12, 'Apex Bank')
+      await send(env, P.nurul, 'GET', `${base(12)}/papers.zip`)
+    } finally {
+      fetchSpy.mockRestore()
+    }
+    expect(networkCalls).toBe(0)
     expect(JSON.stringify((await env.db.eventsForBooking(idOf(12))).map((e) => e.id))).toBe(before)
+    expect(JSON.stringify((await env.db.caseData()).applications.filter((a) => a.bookingId === idOf(12)))).toBe(
+      appsBefore
+    )
   })
 
   test('a blank or control-character bank name in the .eml route is a plain 400', async () => {
@@ -202,5 +230,61 @@ describe.skipIf(!TEST_DATABASE_URL)('flow drafts, .eml and papers zip', () => {
       const res = await send(env, P.nurul, 'GET', `${base(13)}/drafts/${encodeURIComponent(bank)}/eml`)
       expect({ bank: JSON.stringify(bank), status: res.status }).toEqual({ bank: JSON.stringify(bank), status: 400 })
     }
+  })
+
+  test('an IC shaped file name never reaches the mail headers or the zip', async () => {
+    await seedBooking(env, { n: 14, banks: ['Apex Bank'] })
+    const sent = await filePapers(env, 14, ['payslip', 'bank_statement'], [`${icOf(14)}.docx`, `${icOf(14)}.docx`])
+    expect(sent).toHaveLength(2)
+    await send(env, P.nurul, 'PUT', `${base(14)}/drafts`, { banks: [banks[0]] })
+    const { mail } = await eml(14, 'Apex Bank')
+    const names = attachmentsOf(mail!).map((a) => a.filename!)
+    expect(names).toEqual(['Payslip.docx', 'Bank Statement.docx'])
+    expect(mail!.raw).not.toContain(icOf(14))
+    const zipRes = await send(env, P.nurul, 'GET', `${base(14)}/papers.zip`)
+    const entries = readZip(new Uint8Array(await zipRes.arrayBuffer()))
+    expect(entries.map((e) => e.name)).toEqual(['Payslip.docx', 'Bank Statement.docx'])
+  })
+
+  test('a paper file no one confirmed is neither attached nor in the zip, even with a confirmed receipt of its kind', async () => {
+    await seedBooking(env, { n: 15, banks: ['Apex Bank'] })
+    const lines = [
+      'PAYSLIP',
+      'Name: Somebody Else Entirely',
+      `NRIC No.: ${icOf(15)}`,
+      `Unit: ${unitOf(15)}, B4TEST Project`,
+      'Reference payslip 15'
+    ]
+    const up = await env.upload(P.nurul, 'slip.docx', makeDocx(lines), MIME.docx)
+    const body = await json(up)
+    expect(body.result).toMatchObject({ outcome: 'proposal', bookingId: idOf(15) })
+    // A confirmed payslip receipt with no file, as the demo seed records: it must not vouch for another payslip file.
+    await env.db.insertEvent({
+      id: 'B4TEST-EV-15-PAYSLIP',
+      bookingId: idOf(15),
+      applicationId: null,
+      track: 'sales',
+      kind: 'documents_received',
+      occurredAt: '2026-09-18T09:30:00+08:00',
+      recordedAt: '2026-09-18T09:30:00+08:00',
+      reportedBy: 'Nurul Aina',
+      verifiedBy: 'Nurul Aina',
+      status: 'confirmed',
+      source: 'staff',
+      messageId: null,
+      document: 'payslip',
+      note: null
+    })
+    const put = await send(env, P.nurul, 'PUT', `${base(15)}/drafts`, { banks: [banks[0]] })
+    expect(put.status).toBe(200)
+    expect((await json(put)).drafts[0].attachments).toEqual([])
+    const { mail } = await eml(15, 'Apex Bank')
+    expect(attachmentsOf(mail!)).toHaveLength(0)
+    expect((await send(env, P.nurul, 'GET', `${base(15)}/papers.zip`)).status).toBe(404)
+    const view = await json(await send(env, P.nurul, 'GET', base(15)))
+    expect(view.papers.find((p: { document: string }) => p.document === 'payslip')).toMatchObject({
+      onFile: true,
+      hasFile: false
+    })
   })
 })

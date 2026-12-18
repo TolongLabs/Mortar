@@ -4,7 +4,8 @@
  * by the routes (`server/src/flow/routes.ts`); this module only reads and writes.
  */
 import type { SQL } from 'bun'
-import type { CaseEvent, EvidenceStatus, IsoDateTime } from '@mortar/core'
+import type { CaseEvent, EvidenceStatus, IsoDateTime, Task } from '@mortar/core'
+import { isoDateTime } from './mappers'
 
 export type FlowKind = 'bank_draft' | 'offer' | 'offer_decision' | 'spa_draft_review'
 
@@ -21,6 +22,27 @@ export interface StoredFlowRecord {
 export class YesTakenError extends Error {
   constructor() {
     super('A loan approval is already recorded for this booking.')
+  }
+}
+
+/** The offer named in the yes is no longer the current offer of its bank, re-read inside the lock. */
+export class OfferChangedError extends Error {
+  constructor() {
+    super('That offer changed. Check it again.')
+  }
+}
+
+/** The booking reached a terminal outcome, re-read inside the lock, so a yes on it changes nothing. */
+export class CaseClosedError extends Error {
+  constructor() {
+    super('This booking is closed.')
+  }
+}
+
+/** The application's bank has answered or the buyer withdrew, re-read inside the lock. */
+export class ApplicationNotOpenError extends Error {
+  constructor() {
+    super('That loan application is no longer open.')
   }
 }
 
@@ -53,6 +75,8 @@ export interface YesInput {
   bookingId: string
   /** The open application of the offer's bank. */
   applicationId: string
+  /** The offer the buyer said yes to; it must still be its bank's current offer inside the lock. */
+  offerId: string
   /** The confirmed staff `loan_approved` to record. */
   event: CaseEvent
   /** The `offer_decision` row (`kind` and `bookingId` are checked by the caller). */
@@ -67,8 +91,10 @@ export interface FlowStore {
   insert(record: StoredFlowRecord): Promise<void>
   /**
    * The buyer's yes, in one transaction under the booking's applications lock: refuses with `YesTakenError`
-   * when a confirmed `loan_approved` exists, dismisses a waiting Jev or document `loan_approved` for the
-   * bank, then records the staff event and the decision.
+   * when a confirmed `loan_approved` exists, with `CaseClosedError` or `ApplicationNotOpenError` when the
+   * booking or its application closed while the page was open, and with `OfferChangedError` when the named
+   * offer is no longer its bank's current offer; then dismisses a waiting Jev or document `loan_approved`
+   * for the bank, and records the staff event and the decision.
    */
   decideYes(input: YesInput): Promise<void>
   /**
@@ -81,9 +107,22 @@ export interface FlowStore {
    * The confirmed signing appointment, in one transaction under the booking's applications lock: refuses
    * with `SigningDateTakenError` when a confirmed `spa_appointment_set` already exists (re-read inside
    * the lock) and with `SpaNotApprovedError` when Legal has not approved the draft, so a double click
-   * records one appointment.
+   * records one appointment. The reminder is written in the same transaction, cancelling only the signing
+   * reminder recorded on the approved review, and its task id is recorded there in turn.
    */
-  setSigningDate(input: { bookingId: string; event: CaseEvent }): Promise<void>
+  setSigningDate(input: { bookingId: string; event: CaseEvent; task: Task; at: IsoDateTime }): Promise<void>
+  /**
+   * The wait reminder, in one transaction under the booking's applications lock: cancels only the reminder
+   * tasks recorded on earlier offer decisions (only while open), writes this reminder as its own task, and
+   * records its task id on the decision that made it.
+   */
+  setWaitReminder(input: {
+    bookingId: string
+    /** The `offer_decision` row, its `data` already carrying this reminder's task id. */
+    record: StoredFlowRecord
+    task: Task
+    at: IsoDateTime
+  }): Promise<void>
   /** Links an unlinked, kept paper to a booking with no event (a revised offer the case already holds). */
   linkDocument(documentId: string, bookingId: string): Promise<void>
 }
@@ -93,7 +132,8 @@ const toRecord = (row: Record<string, unknown>): StoredFlowRecord => ({
   bookingId: row.booking_id as string,
   kind: row.kind as FlowKind,
   data: (typeof row.data === 'string' ? JSON.parse(row.data) : row.data) as Record<string, unknown>,
-  createdAt: new Date(row.created_at as string).toISOString(),
+  // The same Malaysia-time mapping events use, so the two sort together by their stamps.
+  createdAt: isoDateTime(row.created_at),
   createdBy: row.created_by as string
 })
 
@@ -128,6 +168,56 @@ export function createFlowStore(
     return typeof verdict === 'string' ? verdict : null
   }
 
+  /**
+   * A flow reminder is always its own task: this insert never reuses an open task another step made, so
+   * the reminder keeps the date and title it was made with.
+   */
+  const insertTaskIn = (tx: SQL, task: Task) =>
+    tx`insert into tasks ${tx({
+      id: task.id,
+      booking_id: task.bookingId,
+      action: task.action,
+      title: task.title,
+      owner_role: task.ownerRole,
+      owner_name: task.ownerName,
+      due_on: task.dueOn,
+      status: task.status,
+      origin: task.origin,
+      created_at: task.createdAt,
+      completed_at: task.completedAt,
+      manager_flagged_by: task.managerFlaggedBy ?? null,
+      manager_flagged_at: task.managerFlaggedBy ? task.createdAt : null
+    })}`
+
+  /** Cancels, only while open, the tasks earlier flow records of `kind` recorded under `field` in `data`. */
+  const cancelRecorded = async (tx: SQL, bookingId: string, kind: FlowKind, field: string, at: IsoDateTime) => {
+    const prev = await tx`select data->>${field} as task_id from flow_records
+      where booking_id = ${bookingId} and kind = ${kind} and data->>${field} is not null`
+    for (const row of prev)
+      await tx`update tasks set status = 'cancelled', completed_at = ${at}
+        where id = ${row.task_id as string} and booking_id = ${bookingId} and status = 'open'`
+  }
+
+  /** Whether `offerId` is still its bank's newest offer row and no later edit replaced it. */
+  const offerIsCurrent = async (tx: SQL, bookingId: string, offerId: string): Promise<boolean> => {
+    const rows = await tx`select id, data from flow_records
+      where booking_id = ${bookingId} and kind = 'offer' order by created_at, seq`
+    const offers: { id: string; bank: string; replaces: string | null }[] = rows.map((row: Record<string, unknown>) => {
+      const data = (typeof row.data === 'string' ? JSON.parse(row.data) : row.data) as Record<string, unknown> | null
+      return {
+        id: row.id as string,
+        bank: typeof data?.bank === 'string' ? (data.bank as string) : '',
+        replaces: typeof data?.replaces === 'string' ? (data.replaces as string) : null
+      }
+    })
+    const named = offers.find((o) => o.id === offerId)
+    if (!named || offers.some((o) => o.replaces === offerId)) return false
+    const keyOf = (o: (typeof offers)[number]) => o.bank.trim().toLowerCase() || o.id
+    let latest = named
+    for (const o of offers) if (keyOf(o) === keyOf(named)) latest = o
+    return latest.id === offerId
+  }
+
   return {
     async list(bookingId) {
       const rows = await sql`select id, booking_id, kind, data, created_at, created_by from flow_records
@@ -144,13 +234,31 @@ export function createFlowStore(
         where id = ${documentId} and booking_id is null and removed_at is null`
     },
 
-    async decideYes({ bookingId, applicationId, event, record, reviewer, at }) {
+    async decideYes({ bookingId, applicationId, offerId, event, record, reviewer, at }) {
       await sql.begin(async (tx) => {
         await tx`select pg_advisory_xact_lock(${deps.lock}::int, hashtext(${bookingId}))`
         await tx`select id from bookings where id = ${bookingId} for update`
         const taken = await tx`select 1 from events
           where booking_id = ${bookingId} and kind = 'loan_approved' and status = 'confirmed' limit 1`
         if (taken.length > 0) throw new YesTakenError()
+        // The case can have moved on while the page was open: re-read it here, under the lock.
+        const closed = await tx`select 1 from events
+          where booking_id = ${bookingId} and kind in ('cancelled', 'lapsed') and status = 'confirmed' limit 1`
+        if (closed.length > 0) throw new CaseClosedError()
+        const applications = await tx`select id from loan_applications
+          where id = ${applicationId} and booking_id = ${bookingId}`
+        const rejected = await tx`select 1 from events
+          where booking_id = ${bookingId} and application_id = ${applicationId}
+            and kind = 'loan_rejected' and status = 'confirmed' limit 1`
+        const withdrew = await tx`select 1 from events b
+          where b.booking_id = ${bookingId} and b.kind = 'buyer_withdrew' and b.status = 'confirmed'
+            and not exists (select 1 from events s
+              where s.booking_id = ${bookingId} and s.application_id = ${applicationId}
+                and s.kind = 'loan_submitted' and s.status = 'confirmed'
+                and s.occurred_at::date > b.occurred_at::date)
+          limit 1`
+        if (applications.length === 0 || rejected.length > 0 || withdrew.length > 0) throw new ApplicationNotOpenError()
+        if (!(await offerIsCurrent(tx, bookingId, offerId))) throw new OfferChangedError()
         const waiting = await tx`select id, source_document_id from events
           where booking_id = ${bookingId} and application_id = ${applicationId} and kind = 'loan_approved'
             and source in ('jev', 'document') and status in ('provisional', 'disputed') order by seq`
@@ -176,7 +284,7 @@ export function createFlowStore(
       })
     },
 
-    async setSigningDate({ bookingId, event }) {
+    async setSigningDate({ bookingId, event, task, at }) {
       await sql.begin(async (tx) => {
         await tx`select pg_advisory_xact_lock(${deps.lock}::int, hashtext(${bookingId}))`
         await tx`select id from bookings where id = ${bookingId} for update`
@@ -187,6 +295,23 @@ export function createFlowStore(
         if (verdict === 'sent_back') throw new SpaReviewTakenError(verdict)
         if (verdict !== 'approved') throw new SpaNotApprovedError()
         await tx`insert into events ${tx(deps.eventRow(event))}`
+        // The reminder lands in the same transaction as the appointment, replacing only an earlier
+        // signing reminder by its recorded task id, never a task another desk happens to share a title with.
+        await cancelRecorded(tx, bookingId, 'spa_draft_review', 'signingReminderTaskId', at)
+        await insertTaskIn(tx, task)
+        await tx`update flow_records set data = data || ${JSON.stringify({ signingReminderTaskId: task.id })}::text::jsonb
+          where id = (select id from flow_records
+            where booking_id = ${bookingId} and kind = 'spa_draft_review' order by created_at desc, seq desc limit 1)`
+      })
+    },
+
+    async setWaitReminder({ bookingId, record, task, at }) {
+      await sql.begin(async (tx) => {
+        await tx`select pg_advisory_xact_lock(${deps.lock}::int, hashtext(${bookingId}))`
+        await tx`select id from bookings where id = ${bookingId} for update`
+        await cancelRecorded(tx, bookingId, 'offer_decision', 'reminderTaskId', at)
+        await insertTaskIn(tx, task)
+        await insertIn(tx, record)
       })
     }
   }

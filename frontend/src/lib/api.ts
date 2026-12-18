@@ -597,8 +597,12 @@ export interface FlowView {
   didThis: { at: IsoDateTime; text: string }[]
   offers: FlowOffer[]
   banks: { bank: string; banker: string; status: string; bankerEmail?: string | null }[]
-  papers: { document: DocumentKind; label: string; onFile: boolean }[]
-  spaDraft?: { fields: SpaFields; problems: string[] }
+  papers: { document: DocumentKind; label: string; onFile: boolean; hasFile: boolean }[]
+  spaDraft?: {
+    fields: SpaFields
+    problems: string[]
+    accepted: { nameUnit: 'match' | 'mismatch' | 'unverified'; documentId: string | null } | null
+  }
 }
 
 export interface FlowDraft {

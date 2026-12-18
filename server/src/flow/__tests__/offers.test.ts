@@ -21,6 +21,8 @@ import {
   send,
   tasksOf,
   icOf,
+  nameOf,
+  unitOf,
   wipeFlow,
   makeDocx,
   MIME,
@@ -226,5 +228,89 @@ describe.skipIf(!TEST_DATABASE_URL)('flow offers from a dropped letter', () => {
     expect(doc.booking_id).toBeNull()
     expect(await env.sql`select 1 from flow_records where booking_id = ${idOf(16)} and kind = 'offer'`).toHaveLength(1)
     expect((await offers(env, 16))[0].amountRm).toBe(450000)
+  })
+
+  test('a letter that mentions another bank before its labelled bank makes no banked offer', async () => {
+    await seedBooking(env, { n: 17, banks: ['Apex Bank', 'Nusantara Bank'] })
+    const lines = [
+      'Apex Bank Berhad',
+      'LETTER OF OFFER',
+      'Bank: Nusantara Bank',
+      `Name: ${nameOf(17)}`,
+      `NRIC No.: ${icOf(17)}`,
+      `Unit: ${unitOf(17)}, B4TEST Project`,
+      ...TERMS
+    ]
+    const up = await env.upload(P.nurul, 'mixed.docx', makeDocx(lines), MIME.docx)
+    expect(up.status).toBe(201)
+    const list = await offers(env, 17)
+    expect(list).toHaveLength(1)
+    expect(list[0].bank).toBe('')
+    expect(list[0].amountRm).toBe(450000)
+    expect(await cardId(env, P.nurul, 17)).toBe('offer_unclear')
+  })
+
+  test('editing the rate clears only the rate AI label of a seeded AI read offer', async () => {
+    await bookingWithOffers(env, 19, ['Apex Bank'])
+    await env.sql`update flow_records
+      set data = jsonb_set(data, '{aiRead}', '["ratePct", "monthlyRm"]'::jsonb)
+      where booking_id = ${idOf(19)} and kind = 'offer'`
+    const [seeded] = await offers(env, 19)
+    expect(seeded.aiRead).toEqual(['ratePct', 'monthlyRm'])
+    const res = await send(env, P.nurul, 'PUT', `${base(19)}/offers/${seeded.id}`, { ratePct: 4.25 })
+    expect(res.status).toBe(200)
+    const edited = await json(res)
+    expect(edited.ratePct).toBe(4.25)
+    expect(edited.aiRead).toEqual(['monthlyRm'])
+    expect(edited.monthlyRm).toBe(2100.35)
+  })
+
+  test('a failed offer row does not report success, and the same file then makes the offer', async () => {
+    await seedBooking(env, { n: 18, banks: ['Apex Bank'] })
+    const lines = [...textFor('letter_of_offer', 18, { bank: 'Apex Bank' }), ...TERMS]
+    const bytes = makeDocx(lines)
+    await env.sql`alter table flow_records rename to flow_records_hidden`
+    let firstOutcome = ''
+    try {
+      const first = await env.upload(P.nurul, 'offer-18.docx', bytes, MIME.docx)
+      firstOutcome = (await json(first)).result.outcome
+    } finally {
+      await env.sql`alter table flow_records_hidden rename to flow_records`
+    }
+    expect(firstOutcome).toBe('no_match')
+    expect(await env.sql`select 1 from flow_records where booking_id = ${idOf(18)} and kind = 'offer'`).toHaveLength(0)
+    const retry = await env.upload(P.nurul, 'offer-18.docx', bytes, MIME.docx)
+    expect(retry.status).toBe(201)
+    expect((await json(retry)).result.outcome).toBe('proposal')
+    const list = await offers(env, 18)
+    expect(list).toHaveLength(1)
+    expect(list[0]).toMatchObject({ bank: 'Apex Bank', amountRm: 450000 })
+    expect(await env.sql`select 1 from flow_records where booking_id = ${idOf(18)} and kind = 'offer'`).toHaveLength(1)
+  })
+
+  test('an offer whose letter was dismissed is off the card and its yes is refused', async () => {
+    await seedBooking(env, { n: 20, banks: ['Apex Bank'] })
+    const up = await dropOffer(env, 20, 'Apex Bank')
+    const [o] = await offers(env, 20)
+    expect(o.documentId).toBe(up.document.id)
+    const review = await send(env, P.nurul, 'POST', `/api/events/${up.result.eventId}/review`, {
+      decision: 'dismiss',
+      reviewer: 'Nurul Aina'
+    })
+    expect(review.status).toBe(200)
+    expect(await offers(env, 20)).toHaveLength(0)
+    expect((await sayYes(env, 20, o.id)).status).toBe(409)
+    expect(await confirmed(env, 20, 'loan_approved')).toHaveLength(0)
+  })
+
+  test('an offer whose letter was moved to another booking is off the card and its yes is refused', async () => {
+    await seedBooking(env, { n: 21, banks: ['Apex Bank'] })
+    await seedBooking(env, { n: 22 })
+    await dropOffer(env, 21, 'Apex Bank')
+    const [o] = await offers(env, 21)
+    await env.sql`update documents set booking_id = ${idOf(22)} where id = ${o.documentId}`
+    expect(await offers(env, 21)).toHaveLength(0)
+    expect((await sayYes(env, 21, o.id)).status).toBe(409)
+    expect(await confirmed(env, 21, 'loan_approved')).toHaveLength(0)
   })
 })

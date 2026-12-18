@@ -20,9 +20,17 @@ import type {
   Task
 } from '@mortar/core'
 import { OpenApplicationError, type Database } from '../../db/index'
-import { SigningDateTakenError, SpaNotApprovedError, SpaReviewTakenError, YesTakenError } from '../../db/flow'
+import {
+  ApplicationNotOpenError,
+  CaseClosedError,
+  OfferChangedError,
+  SigningDateTakenError,
+  SpaNotApprovedError,
+  SpaReviewTakenError,
+  YesTakenError
+} from '../../db/flow'
 import { body, error, isIsoDate, isOneOf, isString, json, newId } from '../util'
-import { buildEml, safeName } from './eml'
+import { buildEml, paperName, safeName } from './eml'
 import { flowId, latestOffers, sameBank, toFlowRecord, toStored } from './records'
 import type { DecisionRequest, DraftsResponse, MarkSentResponse, OfferEditRequest, SpaDraftResponse } from './types'
 import { buildView, LEGAL_PERSONAS, spaDraftFor, WORK_PERSONAS, type FlowFacts } from './view'
@@ -56,7 +64,7 @@ export interface FlowRouteDeps {
   useWaitingPapers(bookingId: string): Promise<unknown>
 }
 
-/** The wait reminder and the signing reminder are found again by these titles. */
+/** The wait reminder and the signing reminder titles. Tasks are found again by recorded id, never by these. */
 const WAIT_TITLE = 'Ask whether the buyer is still waiting for the other offers'
 const SIGNING_TITLE = 'Get ready for the signing day'
 const MAX_PAPERS_BYTES = 40 * 1024 * 1024
@@ -64,6 +72,15 @@ const MAX_BANKS = 8
 const MAX_NOTE = 300
 const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/
 const KINDS = new Set<string>(USUAL_PAPERS)
+/** An attachment is named from its paper kind, never from the file name a person gave it. */
+const PAPER_LABELS: Record<DocumentKind, string> = {
+  payslip: 'Payslip',
+  epf_statement: 'EPF Statement',
+  bank_statement: 'Bank Statement',
+  ic_copy: 'IC Copy',
+  employment_letter: 'Employment Letter',
+  tax_form: 'Tax Form'
+}
 const CHOICES: readonly OfferChoice[] = [
   'says_yes',
   'better_rate',
@@ -98,6 +115,13 @@ function topBanks(apps: { id: string; bank: string; banker: string }[], events: 
     .map(({ bank, banker }) => ({ bank, banker }))
 }
 
+/**
+ * A stored paper counts once a person confirmed that file itself: its own link event is confirmed and no
+ * proposal still waits on it. A confirmed receipt of the same kind from elsewhere does not vouch for it.
+ */
+const confirmedPaper = (d: { docType: string | null; linkEventId: string | null; proposalEventId: string | null }) =>
+  d.docType !== null && KINDS.has(d.docType) && d.linkEventId !== null && d.proposalEventId === null
+
 export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
   const { db } = deps
   const noStore = (res: Response) => {
@@ -122,9 +146,9 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
     if (!summary) return error(404, `booking ${id} not found`)
     const [data, stored, docs] = await Promise.all([db.caseData(), db.flow.list(id), db.documentsForBooking(id)])
     const events = data.events.filter((e) => e.bookingId === id)
-    const live = docs.filter((d) => d.bookingId === id && !d.removedAt && !d.undoneAt)
-    const papers = new Set<DocumentKind>()
-    for (const d of live) if (d.docType && KINDS.has(d.docType)) papers.add(d.docType as DocumentKind)
+    const live = docs.filter((d) => d.bookingId === id && !d.removedAt && !d.undoneAt && !d.dismissedAt)
+    const papersWithFile = live.filter(confirmedPaper).map((d) => d.docType as DocumentKind)
+    const papers = new Set<DocumentKind>(papersWithFile)
     for (const p of summary.papersOnFile ?? []) papers.add(p.document)
     for (const e of events)
       if (e.kind === 'documents_received' && e.status === 'confirmed' && e.document) papers.add(e.document)
@@ -138,6 +162,8 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
       records: stored.map(toFlowRecord),
       replaced: new Set(stored.flatMap((x) => (typeof x.data.replaces === 'string' ? [x.data.replaces] : []))),
       papersOnFile: [...papers],
+      papersWithFile,
+      linkedDocumentIds: live.map((d) => d.id),
       today: deps.today()
     }
     return { booking, summary, facts, docs: live }
@@ -152,18 +178,23 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
   const record = (l: Loaded, profile: StaffProfile, r: FlowRecord) =>
     db.flow!.insert(toStored(l.booking.id, r, profile.name))
 
-  /** The booking's papers as attachments: linked, not removed, of a usual kind, with safe unique names. */
+  /**
+   * The booking's papers as attachments: linked, not removed, of a usual kind, covered by a confirmed
+   * `documents_received` event (a pending proposal or a pasted message never goes to a bank), with names
+   * from the paper kind and the file's extension only.
+   */
   async function papersFor(l: Loaded) {
     const taken = new Set<string>()
     const out: { name: string; mime: string; bytes: Uint8Array }[] = []
     let total = 0
-    for (const d of l.docs) {
-      if (!d.docType || !KINDS.has(d.docType)) continue
+    // The usual papers' order, so the bank email always lists them the same way.
+    const order = (d: Loaded['docs'][number]) => USUAL_PAPERS.indexOf(d.docType as DocumentKind)
+    for (const d of l.docs.filter(confirmedPaper).sort((a, b) => order(a) - order(b))) {
       const bytes = await db.getDocumentBytes(d.id)
       if (!bytes) continue
       total += bytes.length
       if (total > MAX_PAPERS_BYTES) return null
-      out.push({ name: safeName(d.fileName, taken), mime: d.mime, bytes })
+      out.push({ name: paperName(PAPER_LABELS[d.docType as DocumentKind], d.fileName, taken), mime: d.mime, bytes })
     }
     return out
   }
@@ -171,26 +202,19 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
   const draftRecord = (l: Loaded, bank: string) =>
     [...l.facts.records].reverse().find((r) => r.kind === 'bank_draft' && sameBank(r.bank, bank))
 
-  const waitTasks = (l: Loaded) => l.facts.tasks.filter((t) => t.status === 'open' && t.title === WAIT_TITLE)
-  async function remind(l: Loaded, action: 'call_buyer' | 'schedule_spa', title: string, dueOn: IsoDate) {
-    const task: Task = {
-      id: newId('TSK'),
-      bookingId: l.booking.id,
-      action,
-      title,
-      ownerRole: 'sales_admin',
-      ownerName: l.booking.salesOwner,
-      dueOn,
-      status: 'open',
-      origin: 'staff',
-      createdAt: deps.stamp(),
-      completedAt: null
-    }
-    await db.insertTask(task)
-  }
-  const closeOld = async (tasks: Task[]) => {
-    for (const t of tasks) await db.updateTaskStatus(t.id, 'cancelled', deps.stamp())
-  }
+  const makeTask = (l: Loaded, action: 'call_buyer' | 'schedule_spa', title: string, dueOn: IsoDate): Task => ({
+    id: newId('TSK'),
+    bookingId: l.booking.id,
+    action,
+    title,
+    ownerRole: 'sales_admin',
+    ownerName: l.booking.salesOwner,
+    dueOn,
+    status: 'open',
+    origin: 'staff',
+    createdAt: deps.stamp(),
+    completedAt: null
+  })
 
   const routes: [string, string, Handler][] = [
     [
@@ -416,16 +440,24 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
         if (b.until != null && !isIsoDate(b.until)) return error(400, 'The date must look like 2026-12-31.')
         const note = typeof b.note === 'string' && b.note.trim() ? b.note.trim() : undefined
         const facts = l.facts
+        // An offer whose letter was dismissed, removed or moved away is not selectable, here again.
+        const linked = new Set(l.docs.map((d) => d.id))
+        const selectable = (o: FlowOffer) => !o.documentId || linked.has(o.documentId)
         const offers = latestOffers(
           facts.records.filter((x) => !(x.kind === 'offer' && facts.replaced.has(x.offer.id)))
-        )
+        ).filter(selectable)
         const picked =
           b.offerId == null
             ? null
             : (offers.find((o) => o.id === b.offerId) ??
               facts.records.flatMap((r) => (r.kind === 'offer' && r.offer.id === b.offerId ? [r.offer] : []))[0])
+        // A yes names one offer: it must be that bank's current offer, not an older row standing in for it.
+        if (choice === 'says_yes' && picked && !offers.some((o) => o.id === picked.id))
+          return error(409, 'That offer changed. Check it again.')
         // An older row of a bank stands in for its latest one.
-        const offer = picked ? (offers.find((o) => sameBank(o.bank, picked.bank)) ?? picked) : null
+        const offer = picked
+          ? (offers.find((o) => sameBank(o.bank, picked.bank)) ?? (selectable(picked) ? picked : null))
+          : null
         const needsOffer = choice === 'says_yes' || choice === 'better_rate' || choice === 'says_no'
         if (needsOffer && !offer) return error(400, 'Pick the offer first.')
         const at = deps.stamp()
@@ -468,28 +500,39 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
             await db.flow!.decideYes({
               bookingId: l.booking.id,
               applicationId: app.id,
+              offerId: offer.id,
               event,
               record: toStored(l.booking.id, decision, profile.name),
               reviewer: profile.name,
               at
             })
           } catch (e) {
-            if (e instanceof YesTakenError) return error(409, e.message)
+            if (
+              e instanceof YesTakenError ||
+              e instanceof OfferChangedError ||
+              e instanceof CaseClosedError ||
+              e instanceof ApplicationNotOpenError
+            )
+              return error(409, e.message)
             throw e
           }
           // The yes wrote an event outside the cached snapshot's own methods.
           db.forgetSnapshot()
           await deps.useWaitingPapers(l.booking.id)
-          return reload(l.booking.id, profile)
+          const after = await reload(l.booking.id, profile)
+          // The approval handed the case to another desk: this person can no longer open it, but their yes landed.
+          if (after instanceof Response && after.status === 404) return json({ ok: true, moved: true })
+          return after
         }
 
         if (choice === 'wait' || choice === 'still_wait') {
           const accepts = offers.flatMap((o) => (o.acceptBy ? [o.acceptBy] : [])).sort()
           const due = b.until ?? (choice === 'wait' ? reminderDay(accepts[0] ?? null, facts.today) : null)
           if (!due || due <= facts.today) return error(400, 'Pick a reminder date after today.')
-          await closeOld(waitTasks(l))
-          await remind(l, 'call_buyer', WAIT_TITLE, due)
-          await record(l, profile, { ...decision, until: due } as FlowRecord)
+          const task = makeTask(l, 'call_buyer', WAIT_TITLE, due)
+          const stored = toStored(l.booking.id, { ...decision, until: due } as FlowRecord, profile.name)
+          stored.data.reminderTaskId = task.id
+          await db.flow!.setWaitReminder({ bookingId: l.booking.id, record: stored, task, at: deps.stamp() })
           return reload(l.booking.id, profile)
         }
 
@@ -613,7 +656,12 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
         // the same moment meets the first one's confirmed appointment, re-read inside the lock, and
         // records nothing.
         try {
-          await db.flow!.setSigningDate({ bookingId: l.booking.id, event })
+          await db.flow!.setSigningDate({
+            bookingId: l.booking.id,
+            event,
+            task: makeTask(l, 'schedule_spa', SIGNING_TITLE, workingDayBefore(date, l.facts.today)),
+            at
+          })
         } catch (e) {
           if (
             e instanceof SigningDateTakenError ||
@@ -625,8 +673,6 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
         }
         // The appointment wrote an event outside the cached snapshot's own methods.
         db.forgetSnapshot()
-        await closeOld(l.facts.tasks.filter((t) => t.status === 'open' && t.title === SIGNING_TITLE))
-        await remind(l, 'schedule_spa', SIGNING_TITLE, workingDayBefore(date, l.facts.today))
         return reload(l.booking.id, profile)
       }
     ]
