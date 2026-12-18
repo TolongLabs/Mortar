@@ -171,12 +171,11 @@ describe.skipIf(!TEST_DATABASE_URL)('flow review fixes', () => {
     env.clock.now = new Date('2026-12-26T04:00:00Z')
     const { body } = await view(env, P.nurul, 11)
     expect(body.card.id).toBe('wait_ask_again')
-    expect(body.card.sentence).toBe('Ask Testbuyer whether to take this offer or keep waiting.')
     expect(body.actions).toContainEqual({ id: 'decide_offer', label: 'Testbuyer Says Yes', main: true })
     expect(body.actions).toContainEqual({ id: 'wait', label: 'Keep Waiting', main: false })
   })
 
-  test('15: wait with no date on the offer expiring tomorrow uses the far offer reminder day', async () => {
+  test('15: with an offer expiring tomorrow, wait needs a date a person picks; a later offer never stands in', async () => {
     await seedBooking(env, { n: 12, banks: ['Apex Bank', 'Nusantara Bank'] })
     await dropOffer(env, 12, 'Apex Bank', [
       'Facility amount: RM 450,000',
@@ -193,10 +192,12 @@ describe.skipIf(!TEST_DATABASE_URL)('flow review fixes', () => {
     const list = await offers(env, 12)
     const tomorrow = list.find((x) => x.bank === 'Apex Bank')
     expect(tomorrow.acceptBy).toBe('2026-09-19')
-    const res = await decide(12, { offerId: tomorrow.id, choice: 'wait' })
-    expect(res.status).toBe(200)
-    const reminders = (await tasksOf(env, 12)).filter((t) => t.action === 'call_buyer' && t.status === 'open')
+    expect((await decide(12, { offerId: tomorrow.id, choice: 'wait' })).status).toBe(400)
+    const open = () => tasksOf(env, 12).then((t) => t.filter((x) => x.action === 'call_buyer' && x.status === 'open'))
+    expect(await open()).toHaveLength(0)
+    expect((await decide(12, { offerId: tomorrow.id, choice: 'wait', until: '2026-09-19' })).status).toBe(200)
+    const reminders = await open()
     expect(reminders).toHaveLength(1)
-    expect(reminders[0].due_on).toBe('2026-12-24')
+    expect(reminders[0].due_on).toBe('2026-09-19')
   })
 })

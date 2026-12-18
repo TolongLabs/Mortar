@@ -913,7 +913,7 @@ describe('#634 page findings', () => {
     expect(h.decideFlow.mock.calls[0]).toEqual(['BK-9001', expect.objectContaining({ choice: 'wait', until: iso })])
   })
 
-  it('15: with one offer expiring tomorrow and one far away, Wait posts at once from the far reminder day', async () => {
+  it('15: with one offer expiring tomorrow and one far away, Wait opens the picker and posts nothing yet', async () => {
     mount(
       build('offer_ready', {
         step: 'offer',
@@ -928,9 +928,8 @@ describe('#634 page findings', () => {
     )
     const c = await card()
     await user.click(c.getByRole('button', { name: 'SAMPLE Wants To Wait For All Offers' }))
-    await waitFor(() => expect(h.decideFlow).toHaveBeenCalledTimes(1))
-    expect(h.decideFlow.mock.calls[0]).toEqual(['BK-9001', { offerId: 'OF-1', choice: 'wait' }])
-    expect(c.queryByRole('button', { name: /Check Again On/ })).toBeNull()
+    expect(await c.findByRole('button', { name: /Check Again On/ })).toBeTruthy()
+    expect(h.decideFlow).not.toHaveBeenCalled()
   })
 
   it('4: on the ask again card Says Yes records the yes and Keep Waiting picks a date and posts wait', async () => {

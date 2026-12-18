@@ -334,6 +334,35 @@ describe.skipIf(!TEST_DATABASE_URL)('flow offers from a dropped letter', () => {
     expect(await confirmed(env, 23, 'loan_approved')).toHaveLength(1)
   })
 
+  test('a refused attach keeps the offer row when the same letter ended up on the booking anyway', async () => {
+    await seedBooking(env, { n: 25, banks: ['Apex Bank'] })
+    // Another pipeline links the same file to the booking between this one's decision and its locked recording.
+    env.hooks.beforeAttach = async () => {
+      const [doc] = await env.sql`select id from documents order by uploaded_at desc limit 1`
+      await env.sql`update documents set booking_id = ${idOf(25)} where id = ${doc.id}`
+      await env.db.insertEvent({
+        id: 'B4TEST-EV-25-OTHER',
+        bookingId: idOf(25),
+        applicationId: null,
+        track: 'loan',
+        kind: 'documents_received',
+        occurredAt: '2026-09-18T10:00:00+08:00',
+        recordedAt: '2026-09-18T10:00:00+08:00',
+        reportedBy: 'Farah Izzati',
+        verifiedBy: 'Farah Izzati',
+        status: 'confirmed',
+        source: 'staff',
+        messageId: null,
+        document: null,
+        note: null
+      })
+      await env.sql`update events set source_document_id = ${doc.id} where id = 'B4TEST-EV-25-OTHER'`
+    }
+    await dropOffer(env, 25, 'Apex Bank')
+    env.hooks.beforeAttach = null
+    expect(await env.sql`select 1 from flow_records where booking_id = ${idOf(25)} and kind = 'offer'`).toHaveLength(1)
+  })
+
   test('when the locked recheck refuses a letter, no offer row remains for it', async () => {
     const { applications } = await seedBooking(env, { n: 24, banks: ['Apex Bank'] })
     // A confirmed approval lands between the pipeline decision and the locked recording.

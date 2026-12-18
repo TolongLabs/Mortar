@@ -59,10 +59,8 @@ describe('reminderDay', () => {
 })
 
 describe('earliestReminderDay', () => {
-  it('takes the earliest usable reminder day across the offers, skipping one whose deadline leaves none', () => {
-    expect(earliestReminderDay([{ acceptBy: '2026-09-19' }, { acceptBy: '2026-12-31' }], '2026-09-18')).toBe(
-      '2026-12-24'
-    )
+  it('follows the offer that expires first: when its deadline leaves no working day, a person picks the date', () => {
+    expect(earliestReminderDay([{ acceptBy: '2026-09-19' }, { acceptBy: '2026-12-31' }], '2026-09-18')).toBeNull()
   })
   it('takes the earliest usable day when several offers leave one', () => {
     expect(earliestReminderDay([{ acceptBy: '2027-01-05' }, { acceptBy: '2026-12-31' }], '2026-12-17')).toBe(

@@ -275,6 +275,14 @@ export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
       }
     }
     let event: CaseEvent | null
+    // A refused attach drops the offer row this upload wrote, unless the letter ended up on the booking anyway
+    // (another pipeline attached the same file first): then the row is that letter's only offer and stays.
+    const dropOffer = async () => {
+      if (!writtenOfferId || !db.flow) return
+      const now = await db.getDocument(doc.id)
+      if (now?.bookingId && (now.linkEventId !== null || now.proposalEventId !== null)) return
+      await db.flow.removeOffer(writtenOfferId)
+    }
     try {
       event = await db.attachDocumentEvent(
         doc.id,
@@ -283,11 +291,11 @@ export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
         recheck
       )
     } catch (e) {
-      if (writtenOfferId && db.flow) await db.flow.removeOffer(writtenOfferId)
+      await dropOffer()
       throw e
     }
     if (!event) {
-      if (writtenOfferId && db.flow) await db.flow.removeOffer(writtenOfferId)
+      await dropOffer()
       return noMatch(
         'Mortar could not match this document to a booking. Pick the booking yourself.',
         last.decision.kind === 'no_match' ? last.decision.reasons : []

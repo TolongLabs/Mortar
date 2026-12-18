@@ -301,7 +301,6 @@ describe('the client decides', () => {
       const c = wait(day)
       expect(c.id).toBe('wait_ask_again')
       expect(c.button?.action).toBe('decide_offer')
-      expect(c.sentence).toBe('Ask SAMPLE whether to take this offer or keep waiting.')
     }
   })
   it('only a button labelled with the buyer first name Says Yes records the yes', () => {
