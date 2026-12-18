@@ -60,15 +60,23 @@ describe('PapersStatusBar', () => {
     ])
   })
 
-  it('names a paper waiting to go to a bank To Send, with the bank under it', () => {
+  it('names a paper waiting to go to a bank To Send, with the bank under it, and stays open for it', () => {
     render(
       <PapersStatusBar
         title="Papers"
-        papers={[{ document: 'payslip', label: 'Payslip', state: 'to_send', note: 'Apex Bank' }]}
+        papers={papers({ payslip: 'to_send' }).map((paper) =>
+          paper.state === 'to_send' ? { ...paper, note: 'Apex Bank' } : paper
+        )}
+        action={<button type="button">Ask For All Missing</button>}
+        footer={<button type="button">Copy Message</button>}
       />
     )
-    fireEvent.click(within(card()).getByRole('button', { name: /^Show/ }))
-    expect(rows()).toEqual(['PayslipApex BankTo Send'])
+    expect(card().textContent).toContain('6 of 6')
+    expect(within(card()).queryByRole('button', { name: /^Show/ })).toBeNull()
+    expect(rows()).toContain('PayslipApex BankTo Send')
+    // Nothing to ask the buyer for: the paper is on file and only has to go to the bank.
+    expect(screen.queryByRole('button', { name: 'Ask For All Missing' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Copy Message' })).toBeNull()
   })
 
   it('shows the action and the footer only while a paper is needed', () => {

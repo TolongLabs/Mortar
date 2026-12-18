@@ -40,11 +40,13 @@ export function PapersStatusBar({
   className?: string
 }) {
   const needed = papers.some((paper) => paper.state === 'needed')
+  // A paper still to send is on file but still work, so the list stays open for it too.
+  const pending = papers.some((paper) => paper.state !== 'on_file')
   const [open, setOpen] = useState(false)
   const id = useId()
   if (papers.length === 0) return null
   const have = papers.filter((paper) => paper.state !== 'needed').length
-  const shown = needed || open
+  const shown = pending || open
   return (
     <WidgetCard
       title={title}
@@ -53,8 +55,8 @@ export function PapersStatusBar({
       index={index}
       className={className}
       action={
-        needed ? (
-          action
+        pending ? (
+          needed && action
         ) : (
           <button
             type="button"
