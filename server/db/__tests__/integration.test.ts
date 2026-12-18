@@ -1099,6 +1099,20 @@ describe.skipIf(!TEST_DATABASE_URL)('database integration', () => {
       expect(outcome).toBe('moved-on')
       expect(await db.getBooking(booking.id)).not.toBeNull()
     })
+
+    test('will not undo a batch whose only activity since is a flow record', async () => {
+      const [booking] = await db.importBookings(batch('H'), [draft('T-50')], booked('H'))
+      await sql`insert into flow_records (id, booking_id, kind, data, created_at, created_by)
+        values ('W2TEST-FLOW-H', ${booking.id}, 'bank_draft',
+          ${JSON.stringify({ bank: 'Apex Bank', banker: 'Kelvin Teo', bankerEmail: null })}::text::jsonb,
+          '2026-09-18T09:30:00+08:00', 'Tan Mei Ling')`
+      const outcome = await db.undoImport('W2TEST-H', 'Tan Mei Ling', '2026-09-18T10:00:00+08:00').then(
+        () => 'resolved',
+        (e: unknown) => (e instanceof ImportMovedOnError ? 'moved-on' : `other: ${String(e)}`)
+      )
+      expect(outcome).toBe('moved-on')
+      expect(await db.getBooking(booking.id)).not.toBeNull()
+    })
   })
 
   describe('write rules', () => {

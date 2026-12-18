@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextAction as coreNextAction, rankQueue, type CaseSummary, type Snapshot, type Task } from '@mortar/core'
+import type { CaseSummary, Snapshot, Task } from '@mortar/core'
 import { ThemeProvider } from '@/hooks/useTheme'
 import { PERSONA_STORAGE_KEY, PersonaProvider } from '@/lib/persona'
 import { booking, nextAction, snapshot, stalledCase } from './mockSnapshot'
@@ -96,8 +96,6 @@ vi.mock('@/lib/data', () => ({
 
 vi.mock('@/lib/api', async (importOriginal) => ({
   ApiError: (await importOriginal<typeof import('@/lib/api')>()).ApiError,
-  fetchTellContext: vi.fn(async () => ({ offers: {}, bankers: {} })),
-  fetchSay: vi.fn(() => new Promise(() => {})),
   postTask: mocks.postTask,
   updateTask: mocks.updateTask,
   fetchNextAction: mocks.fetchNextAction,
@@ -201,16 +199,20 @@ describe('ChasePage', () => {
     )
   })
 
-  it('ranks every stalled case with something to do on Today, the top one in the strip, and leaves out a case that is not stalling', () => {
+  it('ranks every stalled case on Today most urgent first, a days pill each, and leaves out a case that is not stalling', () => {
     window.localStorage.setItem(PERSONA_STORAGE_KEY, 'sales-nurul-aina')
     SNAP = snapshot({
       bookings: [
         booking('BK-MINE', { unit: 'A-01-01' }),
         booking('BK-TASK', { unit: 'A-01-02' }),
-        booking('BK-COLLEAGUE', { unit: 'A-01-03', salesOwner: 'Farah Izzati', priceRm: 900000 }),
+        booking('BK-COLLEAGUE', { unit: 'A-01-03', salesOwner: 'Farah Izzati' }),
         booking('BK-LOAN-DESK', { unit: 'A-01-04' })
       ],
-      tasks: [task('BK-TASK', { ownerName: 'Nurul Aina', ownerRole: 'sales_admin', dueOn: '2026-09-03' })]
+      tasks: [
+        task('BK-TASK', { ownerName: 'Nurul Aina', ownerRole: 'sales_admin', dueOn: '2026-09-03' }),
+        task('BK-COLLEAGUE', { ownerName: 'Farah Izzati', ownerRole: 'sales_admin', dueOn: '2026-09-01' }),
+        task('BK-LOAN-DESK', { ownerName: 'Nurul Aina', ownerRole: 'loan_admin', dueOn: '2026-09-02' })
+      ]
     })
     CASES = [
       stalledCase('BK-MINE', { buyerConcern: true, stallReasons: ['Buyer Raised A Concern'] }),
@@ -221,18 +223,6 @@ describe('ChasePage', () => {
         applications: [{ id: 'APP-LOAN', bank: 'Crestline', status: 'submitted' }]
       })
     ]
-    // What core says to do for each stalled case, in its own ranked order.
-    const actions = rankQueue(
-      CASES.filter((c) => c.stallReasons.length > 0 || c.daysSinceEvidence >= 10)
-        .map((c) =>
-          coreNextAction(
-            c,
-            SNAP.bookings.find((b) => b.id === c.bookingId)!,
-            SNAP.meta.referenceDate
-          )
-        )
-        .filter((a) => a.kind !== 'none')
-    )
     render(
       <MemoryRouter initialEntries={['/chase']}>
         <ThemeProvider>
@@ -244,28 +234,22 @@ describe('ChasePage', () => {
       </MemoryRouter>
     )
 
-    expect(screen.getByText('Good morning, Nurul.')).toBeTruthy()
+    expect(screen.getByText(/^Good morning, Nurul\./)).toBeTruthy()
     const strip = screen.getByRole('region', { name: 'Do This Now' })
-    expect(within(strip).getByRole('link', { name: 'Open The Case' }).getAttribute('href')).toBe(
-      `/bookings/${actions[0].bookingId}`
-    )
-    expect(within(strip).getByText(actions[0].sentence)).toBeTruthy()
-    expect(strip.textContent).toContain(`1 of ${actions.length}`)
-    const rows = screen.queryAllByTestId(/^today-row-/)
-    expect(rows.map((row) => row.getAttribute('data-testid'))).toEqual(
-      actions.slice(1, 5).map((a) => `today-row-${a.bookingId}`)
-    )
-    for (const [i, row] of rows.entries()) expect(within(row).getByText(actions[i + 1].why)).toBeTruthy()
+    expect(strip.textContent).toContain('A-01-04')
+    expect(within(strip).getByText('Call The Banker')).toBeTruthy()
+    expect(within(strip).getByText('30 Days')).toBeTruthy()
+    const rows = screen.getAllByTestId(/^today-row-/)
+    expect(rows.map((row) => row.getAttribute('data-testid'))).toEqual(['today-row-BK-COLLEAGUE', 'today-row-BK-MINE'])
+    expect(within(rows[0]).getByText('22 Days')).toBeTruthy()
+    expect(within(rows[1]).getByText('6 Days')).toBeTruthy()
     expect(screen.queryByText('A-01-02')).toBeNull()
     expect(screen.queryByRole('tab', { name: /Recent Bookings/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Not Now' })).toBeNull()
-    if (rows[0]) {
-      fireEvent.click(rows[0])
-      expect(screen.getByTestId('route-location').textContent).toBe(`/bookings/${actions[1].bookingId}`)
-    }
+    fireEvent.click(rows[1])
+    expect(screen.getByTestId('route-location').textContent).toBe('/bookings/BK-MINE')
   })
 
-  it('does not repeat the no-update reason in the strip on Today', () => {
+  it('does not repeat the no-update pill as the strip blocker on Today', () => {
     window.localStorage.setItem(PERSONA_STORAGE_KEY, 'sales-nurul-aina')
     SNAP = snapshot({ bookings: [booking('BK-QUIET', { unit: 'A-01-05' })] })
     CASES = [
@@ -273,12 +257,12 @@ describe('ChasePage', () => {
     ]
     renderPage('/chase')
     const strip = screen.getByRole('region', { name: 'Do This Now' })
-    expect(within(strip).getByText(/^Why first: /)).toBeTruthy()
+    expect(within(strip).getByText('28 Days')).toBeTruthy()
     expect(within(strip).queryByText('No Update For 28 Days')).toBeNull()
     expect(strip.textContent).not.toMatch(/No Update For 28 Days/)
   })
 
-  it('opens the full queue from the All Actions link', () => {
+  it('opens the full queue from Next Up’s View All', () => {
     window.localStorage.setItem(PERSONA_STORAGE_KEY, 'sales-nurul-aina')
     SNAP = snapshot({
       bookings: [booking('BK-TASK', { unit: 'A-01-02' })],
@@ -287,17 +271,17 @@ describe('ChasePage', () => {
     CASES = [stalledCase('BK-TASK', { stallReasons: [], daysSinceEvidence: 8 })]
     renderPage('/chase')
     expect(screen.queryByRole('heading', { name: 'All Actions' })).toBeNull()
-    fireEvent.click(screen.getByRole('link', { name: 'All Actions' }))
+    fireEvent.click(screen.getByRole('link', { name: 'View All' }))
     expect(screen.getByRole('heading', { name: 'All Actions' })).toBeTruthy()
   })
 
-  it('opens the full action table from All Actions and exposes bulk task creation', async () => {
+  it('opens the full action table from View All and exposes bulk task creation', async () => {
     mocks.postTask.mockResolvedValueOnce({})
     mocks.refresh.mockResolvedValueOnce(undefined)
     renderPage('/chase')
     expect(screen.queryByRole('combobox', { name: 'Filter by desk' })).toBeNull()
 
-    fireEvent.click(screen.getByRole('link', { name: 'All Actions' }))
+    fireEvent.click(screen.getByRole('link', { name: /^View All/ }))
     expect(screen.getByRole('heading', { name: 'All Actions' })).toBeTruthy()
     expect(screen.getByRole('combobox', { name: 'Filter by desk' })).toBeTruthy()
     expect(screen.getByRole('combobox', { name: 'Filter by risk' })).toBeTruthy()
@@ -309,6 +293,29 @@ describe('ChasePage', () => {
       expect(mocks.postTask).toHaveBeenCalledWith(
         expect.objectContaining({ bookingId: 'BK-9001', action: 'chase_banker' })
       )
+    )
+  })
+
+  it('offers no Mortar AI suggestion on Today from an answer given for an earlier state of the case', () => {
+    SNAP = { ...SNAP, nextActions: SNAP.nextActions.map((a) => ({ ...a, meta: { ...a.meta, stale: true } })) }
+    renderPage('/chase')
+    expect(screen.getByText('Nothing needs a decision today.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull()
+  })
+
+  it('only saves a suggested task on Today after explicit confirmation and makes a failed save retryable', async () => {
+    mocks.postTask.mockRejectedValueOnce(new ApiError('Please try again.', 409)).mockResolvedValueOnce({})
+    mocks.refresh.mockResolvedValueOnce(undefined)
+    renderPage('/chase')
+    expect(screen.getByText('Mortar AI Suggests')).toBeTruthy()
+    expect(mocks.postTask).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+    const toast = await screen.findByRole('alert')
+    expect(within(toast).getByText('Could Not Save The Task.')).toBeTruthy()
+    fireEvent.click(within(toast).getByRole('button', { name: 'Try Again' }))
+    await waitFor(() => expect(mocks.postTask).toHaveBeenCalledTimes(2))
+    expect(mocks.postTask).toHaveBeenLastCalledWith(
+      expect.objectContaining({ bookingId: 'BK-9001', action: 'request_document', origin: 'jev' })
     )
   })
 
@@ -346,38 +353,32 @@ describe('ChasePage', () => {
     )
   })
 
-  it('shows no Mortar AI Suggests block on Today when nothing waits, the stalling count equals the queue, and a snoozed case leaves it', () => {
+  it('says nothing needs a decision on Today when nothing waits, the stalling count equals the queue, and a covered step leaves it', () => {
     window.localStorage.setItem(PERSONA_STORAGE_KEY, 'sales-nurul-aina')
     // Nothing waits for a person: no reading to review and no suggestion from Mortar AI.
-    SNAP = snapshot({
-      bookings: [booking('BK-9001'), booking('BK-0040', { unit: 'A-15-05', priceRm: 756000 })],
-      nextActions: [],
-      events: []
-    })
-    CASES = [
-      stalledCase('BK-9001', { buyerConcern: true }),
-      stalledCase('BK-0040', { buyerConcern: true, daysSinceEvidence: 1, stallReasons: ['Buyer Raised A Concern'] })
-    ]
+    SNAP = snapshot({ bookings: SNAP.bookings, nextActions: [], events: [] })
     renderPage('/chase')
-    expect(screen.queryByText(/Mortar AI Suggests/)).toBeNull()
+    expect(screen.getByText('Nothing needs a decision today.')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull()
-    expect(screen.getByText(/cases to act on today/)).toBeTruthy()
-    expect(document.body.textContent).toMatch(/2\s*cases to act on today/)
+    expect(screen.getByText(/cases are stalling/)).toBeTruthy()
+    expect(document.body.textContent).toMatch(/2\s*cases are stalling/)
     cleanup()
-    // A task due after today (a snooze) takes the case out of the queue and out of the count.
     SNAP = snapshot({
       bookings: SNAP.bookings,
       nextActions: [],
-      tasks: [task('BK-9001', { title: 'Snoozed: Other', dueOn: '2026-09-25' })]
+      tasks: [task('BK-9001', { action: 'chase_banker', ownerName: 'Tan Mei Ling', ownerRole: 'loan_admin' })]
     })
+    CASES = [
+      stalledCase('BK-9001', { applications: [{ id: 'APP-1', bank: 'Crestline', status: 'submitted' }] }),
+      stalledCase('BK-0040', {
+        applications: [{ id: 'APP-2', bank: 'Crestline', status: 'submitted' }],
+        daysSinceEvidence: 1,
+        stallReasons: ['Application Undecided For 10 Working Days']
+      })
+    ]
     renderPage('/chase')
-    expect(document.body.textContent).toMatch(/1\s*case to act on today/)
-    expect(screen.getByRole('region', { name: 'Do This Now' }).textContent).toContain('1 of 1')
-    expect(
-      within(screen.getByRole('region', { name: 'Do This Now' }))
-        .getByRole('link', { name: 'Open The Case' })
-        .getAttribute('href')
-    ).toBe('/bookings/BK-0040')
+    expect(document.body.textContent).toMatch(/1\s*case is stalling/)
+    expect(screen.getByRole('region', { name: 'Do This Now' }).textContent).toContain('A-15-05')
   })
 
   it('counts the cards it is showing under the headline figure', () => {

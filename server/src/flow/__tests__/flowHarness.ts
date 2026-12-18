@@ -246,7 +246,7 @@ export function readZip(bytes: Uint8Array): { name: string; bytes: Uint8Array }[
   return out
 }
 export const sameBytes = (a: Uint8Array, b: Uint8Array) => Buffer.compare(Buffer.from(a), Buffer.from(b)) === 0
-export const SAFE_NAME = /^[A-Za-z0-9._-]+$/
+export const SAFE_NAME = /^[A-Za-z0-9 ._-]+$/
 
 const HEADER: Record<string, string> = {
   payslip: 'PAYSLIP',

@@ -42,9 +42,14 @@ export interface FlowView {
    * across all applications), status 'candidate', or 'draft_saved' with the draft's `bankerEmail`. Otherwise the booking's applications.
    */
   banks: { bank: string; banker: string; status: string; bankerEmail?: string | null }[]
-  papers: { document: DocumentKind; label: string; onFile: boolean }[]
+  papers: { document: DocumentKind; label: string; onFile: boolean; hasFile: boolean }[]
   /** Only after a confirmed loan approval, or at once for a cash buyer. */
-  spaDraft?: { fields: SpaFields; problems: string[] }
+  spaDraft?: {
+    fields: SpaFields
+    problems: string[]
+    /** The offer the buyer said yes to, or null when no offer was accepted. */
+    accepted: { nameUnit: FlowOffer['nameUnit']; documentId: string | null } | null
+  }
 }
 
 export interface DraftBankInput {
@@ -87,6 +92,8 @@ export interface DecisionRequest {
 export interface SpaDraftResponse {
   fields: SpaFields
   problems: string[]
+  /** The offer the buyer said yes to, or null when no offer was accepted. */
+  accepted: { nameUnit: FlowOffer['nameUnit']; documentId: string | null } | null
 }
 export interface SpaReviewRequest {
   decision: 'approve' | 'send_back'

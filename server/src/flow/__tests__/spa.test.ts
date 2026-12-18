@@ -1,5 +1,6 @@
-/** AC4, AC9, AC10 and the whole walk: SPA draft gate, Legal's review, signing date, signed. */
+/** AC4, AC9, AC10 and the whole walk: eSPA details gate, Legal's review, signing date, signed. */
 import { afterAll, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from 'bun:test'
+import type { CaseEvent, Task } from '@mortar/core'
 import {
   P,
   TERMS,
@@ -34,7 +35,7 @@ import {
 
 setDefaultTimeout(60_000)
 
-describe.skipIf(!TEST_DATABASE_URL)('flow SPA draft, review, signing date', () => {
+describe.skipIf(!TEST_DATABASE_URL)('flow eSPA details, review, signing date', () => {
   let env: Env
   beforeAll(async () => {
     env = await makeEnv()
@@ -104,6 +105,17 @@ describe.skipIf(!TEST_DATABASE_URL)('flow SPA draft, review, signing date', () =
     expect((await json(res)).fields).toMatchObject({ bookingId: idOf(5), buyerName: nameOf(5) })
   })
 
+  test('the draft names the accepted offer, and null for a cash buyer', async () => {
+    const o = (await bookingWithOffers(env, 20, ['Apex Bank']))['Apex Bank']
+    expect((await sayYes(env, 20, o.id)).status).toBe(200)
+    const accepted = { nameUnit: 'match', documentId: o.documentId }
+    expect((await json(await draft(20))).accepted).toEqual(accepted)
+    expect((await view(env, P.nurul, 20)).body.spaDraft.accepted).toEqual(accepted)
+    await seedBooking(env, { n: 21 })
+    await setCash(env, 21)
+    expect((await json(await draft(21))).accepted).toBeNull()
+  })
+
   test('Legal approves: the card asks for the signing date', async () => {
     await approvedBooking(6)
     expect(await cardId(env, P.legal, 6)).toBe('spa_review')
@@ -144,6 +156,15 @@ describe.skipIf(!TEST_DATABASE_URL)('flow SPA draft, review, signing date', () =
   test('unknown decisions are a plain 400', async () => {
     await approvedBooking(10)
     for (const body of [{ decision: 'maybe' }, {}, 'approve']) expect((await review(10, body)).status).toBe(400)
+  })
+
+  test('a note that is not a string is a plain 400 and records nothing', async () => {
+    await approvedBooking(17)
+    const res = await review(17, { decision: 'approve', note: 5 })
+    expect(res.status).toBe(400)
+    expect(
+      await env.sql`select 1 from flow_records where booking_id = ${idOf(17)} and kind = 'spa_draft_review'`
+    ).toHaveLength(0)
   })
 
   test('the signing date records the appointment and a reminder the working day before', async () => {
@@ -203,5 +224,81 @@ describe.skipIf(!TEST_DATABASE_URL)('flow SPA draft, review, signing date', () =
   test('filing papers still works through the existing upload route on a flow booking', async () => {
     await seedBooking(env, { n: 16, banks: ['Apex Bank'] })
     expect((await filePapers(env, 16)).length).toBe(3)
+  })
+
+  test('Approve and Send Back at once land one review row; the other is a 409', async () => {
+    await approvedBooking(18)
+    const [a, b] = await Promise.all([
+      review(18, { decision: 'approve' }),
+      review(18, { decision: 'send_back', note: 'The unit is wrong' })
+    ])
+    expect([a.status, b.status].sort()).toEqual([200, 409])
+    expect(
+      await env.sql`select 1 from flow_records where booking_id = ${idOf(18)} and kind = 'spa_draft_review'`
+    ).toHaveLength(1)
+  })
+
+  test('the same signing date twice at once records one confirmed appointment', async () => {
+    await approvedBooking(19)
+    await review(19, { decision: 'approve' })
+    const [a, b] = await Promise.all([date(19, '2026-09-30'), date(19, '2026-09-30')])
+    expect([a.status, b.status].sort()).toEqual([200, 409])
+    expect(await confirmed(env, 19, 'spa_appointment_set')).toHaveLength(1)
+  })
+
+  test('the store refuses a signing date under the lock once the booking has closed', async () => {
+    await approvedBooking(20)
+    await review(20, { decision: 'approve' })
+    await env.db.insertEvent({
+      id: 'B4TEST-EV-20-CANCEL',
+      bookingId: idOf(20),
+      applicationId: null,
+      track: 'sales',
+      kind: 'cancelled',
+      occurredAt: '2026-09-18T10:00:00+08:00',
+      recordedAt: '2026-09-18T10:00:00+08:00',
+      reportedBy: 'Nurul Aina',
+      verifiedBy: 'Nurul Aina',
+      status: 'confirmed',
+      source: 'staff',
+      messageId: null,
+      document: null,
+      note: null
+    })
+    const at = '2026-09-18T12:00:00+08:00' as CaseEvent['recordedAt']
+    const event: CaseEvent = {
+      id: 'EV-B4TEST-SIGN-20',
+      bookingId: idOf(20),
+      applicationId: null,
+      track: 'legal',
+      kind: 'spa_appointment_set',
+      occurredAt: at,
+      recordedAt: at,
+      reportedBy: 'Nurul Aina',
+      verifiedBy: 'Nurul Aina',
+      status: 'confirmed',
+      source: 'staff',
+      messageId: null,
+      document: null,
+      note: 'Appointment On 2026-09-30'
+    }
+    const task: Task = {
+      id: 'B4TEST-TASK-20-SIGN',
+      bookingId: idOf(20),
+      action: 'schedule_spa',
+      title: 'Get ready for the signing day',
+      ownerRole: 'sales_admin',
+      ownerName: 'Nurul Aina',
+      dueOn: '2026-09-29',
+      status: 'open',
+      origin: 'staff',
+      createdAt: at,
+      completedAt: null
+    }
+    await expect(env.db.flow!.setSigningDate({ bookingId: idOf(20), event, task, at })).rejects.toThrow(
+      'This booking is closed.'
+    )
+    expect(await confirmed(env, 20, 'spa_appointment_set')).toHaveLength(0)
+    expect((await tasksOf(env, 20)).filter((t) => t.action === 'schedule_spa')).toHaveLength(0)
   })
 })

@@ -180,7 +180,7 @@ export type EmailSettings = {
     bookingId?: string | null
     fromName?: string | null
     subject: string
-    reason: 'too_large' | 'unknown_sender' | 'no_booking'
+    reason: 'too_large' | 'unknown_sender' | 'no_booking' | 'not_read'
   }[]
 }
 
@@ -597,8 +597,12 @@ export interface FlowView {
   didThis: { at: IsoDateTime; text: string }[]
   offers: FlowOffer[]
   banks: { bank: string; banker: string; status: string; bankerEmail?: string | null }[]
-  papers: { document: DocumentKind; label: string; onFile: boolean }[]
-  spaDraft?: { fields: SpaFields; problems: string[] }
+  papers: { document: DocumentKind; label: string; onFile: boolean; hasFile: boolean }[]
+  spaDraft?: {
+    fields: SpaFields
+    problems: string[]
+    accepted: { nameUnit: 'match' | 'mismatch' | 'unverified'; documentId: string | null } | null
+  }
 }
 
 export interface FlowDraft {

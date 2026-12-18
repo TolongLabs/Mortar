@@ -1,28 +1,30 @@
 import type { UsualPaper } from '@mortar/core'
 import { DOCUMENT_LABELS } from '@/components/bookings/labels'
-import { PapersStatusBar } from '@/components/case-v2/PapersStatusBar'
-import { Button } from '@/components/ui/button'
-import { CARD } from '@/components/v2/Card'
+import { PapersStatusBar, type PaperItem } from '@/components/case-v2/PapersStatusBar'
+import { SMALL_GHOST } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
 
-/** The six usual papers, needed first, as one folded status bar. A paper waiting to go to a bank is on file. */
+/** The usual papers as the papers bar shows them, on the case page and the flow page alike. */
+export const paperItems = (papers: UsualPaper[]): PaperItem[] =>
+  papers.map((paper) => ({
+    document: paper.document,
+    label: DOCUMENT_LABELS[paper.document],
+    state: paper.state,
+    note: paper.state === 'to_send' ? paper.banks.join(', ') : undefined
+  }))
+
+/** The six usual papers, needed first, with Ask For All Missing while any is needed. */
 export function UsualPapersCard({ papers, onAsk }: { papers: UsualPaper[]; onAsk?: () => void }) {
-  if (papers.length === 0) return null
   return (
     <PapersStatusBar
-      className={cn(CARD, 'p-4')}
-      papers={papers.map((paper) => ({
-        document: paper.document,
-        label: DOCUMENT_LABELS[paper.document],
-        onFile: paper.state !== 'needed',
-        note: paper.state === 'to_send' ? `To send: ${paper.banks.join(', ')}` : undefined
-      }))}
-      footer={
-        onAsk &&
-        papers.some((paper) => paper.state === 'needed') && (
-          <Button type="button" variant="secondary" size="sm" className="min-h-10" onClick={onAsk}>
+      title="Usual Papers"
+      index={3}
+      papers={paperItems(papers)}
+      action={
+        onAsk && (
+          <button type="button" className={cn(SMALL_GHOST, '-mr-3 shrink-0')} onClick={onAsk}>
             Ask For All Missing
-          </Button>
+          </button>
         )
       }
     />

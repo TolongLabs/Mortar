@@ -30,6 +30,18 @@ export function reminderDay(acceptBy: IsoDate | null, today: IsoDate): IsoDate |
   return iso(day) > today ? iso(day) : null
 }
 
+/**
+ * The reminder day for the earliest accept-by date across these offers, or null when that deadline leaves no
+ * working day, so a person picks the date. A later offer never stands in for the one that expires first.
+ */
+export function earliestReminderDay(offers: readonly { acceptBy: IsoDate | null }[], today: IsoDate): IsoDate | null {
+  const first = offers
+    .map((offer) => offer.acceptBy)
+    .filter((date): date is IsoDate => date !== null && parse(date) !== null)
+    .sort()[0]
+  return first ? reminderDay(first, today) : null
+}
+
 /** The working day before `date`, never earlier than today. */
 export function workingDayBefore(date: IsoDate, today: IsoDate): IsoDate {
   const t = parse(date)

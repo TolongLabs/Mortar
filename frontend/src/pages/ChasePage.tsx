@@ -452,7 +452,7 @@ function AdminToday({ all }: { all: boolean }) {
     />
   )
   if (!all) {
-    // The desk personas' Today is the stalled queue in rankQueue order, with no forecast.
+    // The desk personas' Today is the stalled queue in rankQueue order, in the Overview shell with no forecast.
     const today = snapshot?.meta.referenceDate ?? ''
     const deskRows = rankQueue(
       stalled.flatMap((summary) => {
@@ -467,34 +467,37 @@ function AdminToday({ all }: { all: boolean }) {
       const summary = caseMap.get(action.bookingId)
       const next = steps.get(action.bookingId)
       if (!booking || !summary || !next) return []
-      return [{ booking, summary, action }]
+      // The case's own step rides along for the Learned By Mortar link; Mortar AI's stays in Suggested.
+      return [{ booking, summary, step: next.defaultStep, action }]
     })
     /** Snooze is a task due on the chosen day, raised through the usual task route. */
     const snoozeCase = async (row: TodayRow, reason: string, dueOn: string) => {
       if (!snapshot) return
       // A failure rejects and the panel says why in plain words.
-      const defaultStep = steps.get(row.booking.id)?.defaultStep
-      if (!defaultStep) return
-      await postTask(snoozeTask(row.action, row.booking, row.summary, defaultStep, reason, dueOn))
+      await postTask(snoozeTask(row.action, row.booking, row.summary, row.step, reason, dueOn))
       notify.success(`Snoozed until ${formatDate(dueOn)}.`, { href: '/chase' })
       await refresh()
     }
     return (
       <TodayHome
-        firstName={profile.callName ?? profile.name.split(' ')[0] ?? profile.name}
-        rows={deskRows}
-        today={snapshot?.meta.referenceDate ?? ''}
+        today={today}
+        factsReady={tellReady}
         onSnooze={snoozeCase}
+        snapshot={snapshot}
+        cases={cases}
+        profile={profile}
+        stalled={allStalled}
+        stalledValueRm={valueAtRisk}
+        deskCount={headline.count}
+        due={dueToday}
+        actions={queueCount}
+        rows={deskRows}
         loading={!snapshot && (loading || !error)}
         failed={!!error && !snapshot}
         refreshFailed={!!error && !!snapshot}
         onRetry={() => void refresh()}
-        allActionsTo={ALL_ACTIONS}
-        factsReady={tellReady}
         suggested={(heroBookingId) => (
           <OverviewSuggested
-            hideWhenEmpty
-            slim
             learnedLinkOn={heroBookingId}
             snapshot={snapshot}
             cases={cases}

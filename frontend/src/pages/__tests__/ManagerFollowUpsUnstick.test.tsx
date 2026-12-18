@@ -201,7 +201,7 @@ describe('Manager follow-ups closed without an update (A39)', () => {
       )
     )
     await waitFor(() => expect(refreshMock).toHaveBeenCalledTimes(1))
-    expect(notify.success).toHaveBeenCalledWith('Follow-up sent for 1 case.')
+    expect(notify.success).toHaveBeenCalledWith('Follow-up sent for 1 case.', { href: '/chase' })
   })
 
   it('offers no checkbox or re-flag action on a follow-up still awaiting a reply', () => {

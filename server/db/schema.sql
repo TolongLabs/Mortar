@@ -364,6 +364,17 @@ create table if not exists intake_rejects (
   reason text not null check (reason in ('unknown_sender', 'no_booking', 'too_large'))
 );
 
+-- A banker's PDF-only mail that gave no offer is kept as a reject too ('not_read').
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'intake_rejects_reason_check'
+      and conrelid = 'intake_rejects'::regclass and pg_get_constraintdef(oid) like '%not_read%') then
+    alter table intake_rejects drop constraint if exists intake_rejects_reason_check;
+    alter table intake_rejects add constraint intake_rejects_reason_check
+      check (reason in ('unknown_sender', 'no_booking', 'too_large', 'not_read'));
+  end if;
+end $$;
+
 alter table intake_rejects
   add column if not exists booking_id text,
   add column if not exists from_name text,
@@ -412,3 +423,5 @@ create table if not exists flow_records (
 -- Equal times keep the order the rows were stored in, so the newest offer of a bank is always the last one.
 alter table flow_records add column if not exists seq bigint generated always as identity;
 create index if not exists flow_records_booking_idx on flow_records (booking_id, kind, created_at);
+-- One edit of an offer row only: a second edit made from the same current row cannot also land.
+create unique index if not exists flow_records_replaces_idx on flow_records ((data->>'replaces')) where kind = 'offer' and data ? 'replaces';

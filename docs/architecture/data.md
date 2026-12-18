@@ -179,6 +179,30 @@ CAD floor-plan and unit-mapping tables (`server/db/schema.sql`, `server/db/index
 
 Renovation packages configured by a Manager in Settings (`server/db/schema.sql`): `id text primary key`, `name text not null`, `price_rm integer not null check (price_rm >= 0)`, `pack_id text not null`, `finish_id text not null` (referencing entries in `frontend/public/interior/manifest.json`). On initial schema creation, `renovation_demo_packages_v1` seeds `RP-1` (`Scandi Light`, RM 38,000) and `RP-2` (`Modern Warm`, RM 45,000) once.
 
+### `flow_records`
+
+The simple booking flow's own notes (`server/src/flow/routes.ts`, `server/db/flow.ts`), read through the flow routes and never the snapshot:
+
+| Column       | Type          | Meaning                                                                             |
+| ------------ | ------------- | ----------------------------------------------------------------------------------- |
+| `id`         | `text`        | Primary key (`FL-*`).                                                               |
+| `booking_id` | `text`        | `references bookings (id) on delete cascade`.                                       |
+| `kind`       | `text`        | Constrained to `'bank_draft'`, `'offer'`, `'offer_decision'`, `'spa_draft_review'`. |
+| `data`       | `jsonb`       | The record by kind (below); `not null default '{}'`.                                |
+| `created_at` | `timestamptz` | When the record was made.                                                           |
+| `created_by` | `text`        | Staff member who made it.                                                           |
+| `demo_seed`  | `boolean`     | Copied from the booking on insert (`false` by default).                             |
+| `seq`        | `bigint`      | Storage order (`generated always as identity`); equal times keep insert order.      |
+
+Indexed on `(booking_id, kind, created_at)` (`flow_records_booking_idx`). `data` holds, by kind:
+
+- `bank_draft`: `bank`, `banker` and `bankerEmail` (the banker company contact).
+- `offer`: `bank`, `amountRm`, `ratePct`, `monthlyRm`, `acceptBy`, `nameUnit`, `documentId`, `aiRead`, `source` and `receivedAt` for a `FlowOffer`; a staff edit is a new row whose `data` also carries `replaces` with the older offer id, and the older row stays stored.
+- `offer_decision`: `offerId`, `choice`, `until` and `note`.
+- `spa_draft_review`: `verdict` (`approved`, `sent_back` or `resent`) and `note`.
+
+`data` holds only ids, numbers, dates, enums and short staff notes: never draft text, document text, a buyer IC or any buyer contact detail. Insert copies the booking's `demo_seed`, so Delete Demo Data removes a demo booking's flow rows with the booking, visitor work on a demo booking included. A flow row counts as activity for a booking delete: `deleteBooking` and `undoImport` (`server/db/index.ts`) refuse while one exists for the booking.
+
 ### OAuth tables
 
 MCP sign-in state (`server/db/oauth.ts`). Codes and tokens are stored as SHA-256 hashes. Turning sign-in on or off writes `connection_events` with kind `mcp_sign_in`. `bun run db:reset` empties these tables; Delete Demo Data leaves them.

@@ -127,5 +127,5 @@ export interface SpaFields {
   unit: string
   priceRm: number
   bank: string
-  loanAmountRm: number
+  loanAmountRm: number | null
 }

@@ -22,7 +22,7 @@ export function CopyMissing({ booking, missing }: { booking: Booking; missing: D
             .catch(() => setState('failed'))
         }}
       >
-        <Copy aria-hidden="true" /> {state === 'copied' ? 'Copied' : `Copy Message To Ask ${booking.buyer.name}`}
+        <Copy aria-hidden="true" /> {state === 'copied' ? 'Copied' : 'Copy Message'}
       </Button>
       {state === 'failed' && (
         <p className="text-[13px] text-v2-danger-fg">Could Not Copy. Select The Text And Copy It.</p>

@@ -71,8 +71,8 @@ describe('demoPaperEvents for the canonical demo dataset', () => {
     )
   const firstSubmission = (id: string) =>
     combined
-      .filter((e) => e.bookingId === id && e.kind === 'loan_submitted')
-      .map((e) => e.occurredAt.slice(0, 10))
+      .filter((e) => e.bookingId === id && e.kind === 'loan_submitted' && e.status === 'confirmed')
+      .map((e) => e.occurredAt)
       .sort()[0]
 
   it('puts every usual paper on file for every booking with an open bank, stories and cached ones included (#642)', () => {
@@ -88,14 +88,24 @@ describe('demoPaperEvents for the canonical demo dataset', () => {
     expect(lacking).toEqual([])
   })
 
-  it('dates each paper on or before the booking first submission', () => {
+  it('dates each seeded paper before the first confirmed submission', () => {
+    const seeded = extra.filter((e) => e.kind === 'documents_received')
+    expect(seeded.length).toBeGreaterThan(0)
     const late: string[] = []
-    for (const s of open()) {
-      const sent = firstSubmission(s.bookingId)
-      if (!sent) continue
-      for (const p of s.papersOnFile ?? []) if (p.receivedOn > sent) late.push(`${s.bookingId} ${p.document}`)
+    for (const paper of seeded) {
+      const sent = firstSubmission(paper.bookingId)
+      if (!sent || paper.occurredAt >= sent) late.push(`${paper.bookingId} ${paper.document} ${paper.occurredAt}`)
     }
     expect(late).toEqual([])
+  })
+
+  it('dates each paper on or after the booking date', () => {
+    const early: string[] = []
+    for (const s of open()) {
+      const bookedOn = data.bookings.find((b) => b.id === s.bookingId)!.bookingDate
+      for (const p of s.papersOnFile ?? []) if (p.receivedOn < bookedOn) early.push(`${s.bookingId} ${p.document}`)
+    }
+    expect(early).toEqual([])
   })
 
   it('tells nobody to chase the banker while a usual paper is missing', () => {
@@ -170,5 +180,17 @@ describe('demoPaperEvents for the canonical demo dataset', () => {
     )
     expect(again.map((e) => e.document)).not.toContain('payslip')
     expect(again).toHaveLength(USUAL_PAPERS.length - 1)
+    // A submission before 08:00 still gets its papers before it, not at 08:00 that day.
+    const early: CaseEvent = {
+      ...submitted('confirmed'),
+      id: 'EV-X-early',
+      occurredAt: '2026-09-02T07:30:00+08:00',
+      recordedAt: '2026-09-02T07:30:00+08:00'
+    }
+    const earlyPapers = demoPaperEvents(caseWith([early]), REFERENCE_DATE).filter(
+      (e) => e.kind === 'documents_received'
+    )
+    expect(earlyPapers).toHaveLength(USUAL_PAPERS.length)
+    for (const paper of earlyPapers) expect(paper.occurredAt < early.occurredAt, paper.id).toBe(true)
   })
 })

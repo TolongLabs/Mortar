@@ -96,6 +96,7 @@ describe('bookingJourney', () => {
     })
     expect(approved.duration).toEqual({ kind: 'elapsed', from: '2026-09-10', through: '2026-09-18', calendarDays: 8 })
     expect(model.stops.filter((s) => s.current)).toHaveLength(1)
+    expect(model.routeThrough).toBe('loan_approved')
   })
 
   it('reads a signed case as all done, with no current stop', () => {
@@ -124,6 +125,7 @@ describe('bookingJourney', () => {
       events.filter((e) => e.kind !== 'documents_received')
     )
     expect(stop(noReceipt, 'documents').state).toBe('record_missing')
+    expect(stop(noReceipt, 'documents').caption).toBe('Receipt Not Recorded')
   })
 
   it('freezes a cancelled case at its cancellation', () => {
@@ -332,12 +334,22 @@ describe('bookingJourney', () => {
 
   it('marks unproven stops behind the awaited one as missing records, not upcoming', () => {
     const a = app('APP-1', 'Apex Bank')
+    // Approved with no submission or receipt on the log: the case waits at the
+    // SPA signing, so Documents and Loan Submitted sit behind it unproven.
     const model = journeyOf(
       story.booking,
       [a],
-      [ev('booked', '2026-09-01'), ev('loan_approved', '2026-09-10', { applicationId: a.id, status: 'provisional' })]
+      [ev('booked', '2026-09-01'), ev('loan_approved', '2026-09-10', { applicationId: a.id })]
     )
+    expect(stop(model, 'spa_signed')).toMatchObject({ current: true })
+    expect(stop(model, 'documents')).toMatchObject({ state: 'record_missing', current: false })
+    expect(stop(model, 'loan_submitted')).toMatchObject({ state: 'record_missing', current: false })
     const current = model.stops.findIndex((s) => s.current)
-    for (const s of model.stops.slice(1, current)) expect(s.state, s.id).not.toBe('upcoming')
+    let ran = 0
+    for (const s of model.stops.slice(1, current)) {
+      ran += 1
+      expect(s.state, s.id).not.toBe('upcoming')
+    }
+    expect(ran).toBeGreaterThan(0)
   })
 })

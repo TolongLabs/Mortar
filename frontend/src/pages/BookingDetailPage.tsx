@@ -34,6 +34,7 @@ import { PassToDialog } from '@/components/case-v2/PassToDialog'
 import { CaseFacts } from '@/components/case-v2/CaseFacts'
 import { LoanReadinessCard } from '@/components/case-v2/LoanReadinessCard'
 import { CasePager, caseNeighbors } from '@/components/case-v2/CasePager'
+import { CaseMessages } from '@/components/case-v2/CaseMessages'
 import { CaseTimeline } from '@/components/case-v2/CaseTimeline'
 import { NextStepCard, type CaseHolder } from '@/components/case-v2/NextStepCard'
 import { UsualPapersCard } from '@/components/case-v2/UsualPapersCard'
@@ -350,6 +351,10 @@ function CaseContent({
           }
         />
         <div className="flex flex-wrap justify-end gap-2 px-4 pb-4 pt-2 sm:px-8">
+          {/* First, so More and Pass To stay side by side. */}
+          <Button asChild variant="secondary" size="sm">
+            <Link to={`/bookings/${id}/flow`}>Open Simple View</Link>
+          </Button>
           {(canClose || canCopy) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -532,6 +537,14 @@ function CaseContent({
             applications={summary.applications}
             track={track === 'loan' || track === 'sales' || track === 'legal' ? track : 'all'}
             onTrackChange={showHistory}
+            messages={
+              <CaseMessages
+                messages={messages}
+                extractions={extractions}
+                events={events}
+                review={{ reviewer, onChanged }}
+              />
+            }
           />
         </DialogContent>
       </Dialog>

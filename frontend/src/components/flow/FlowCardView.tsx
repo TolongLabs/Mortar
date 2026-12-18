@@ -6,7 +6,7 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, Copy, Download, Upload } from 'lucide-react'
-import { missingMessage, type Booking, type CaseSummary } from '@mortar/core'
+import { earliestReminderDay, missingMessage, type Booking, type CaseSummary } from '@mortar/core'
 import { formatRm } from '@/components/case/format'
 import { DateField } from '@/components/bookings/DateField'
 import { Button } from '@/components/ui/button'
@@ -65,6 +65,8 @@ export function FlowCardView({
 }) {
   const { card, actions, offers } = view
   const files = useRef<HTMLInputElement>(null)
+  // The button that opened Close Case is gone once the view reloads, so focus comes back to the card.
+  const cardRef = useRef<HTMLElement>(null)
   const [ticked, setTicked] = useState<Record<string, boolean>>({})
   const [offerId, setOfferId] = useState<string | null>(null)
   const [note, setNote] = useState('')
@@ -72,8 +74,10 @@ export function FlowCardView({
   const [date, setDate] = useState('')
   const [extra, setExtra] = useState<FlowView['banks']>([])
   const [emailOf, setEmailOf] = useState<Record<string, string>>({})
+  const [bankerOf, setBankerOf] = useState<Record<string, string>>({})
   const [newBank, setNewBank] = useState('')
   const [closing, setClosing] = useState(false)
+  const awaitingRelease = useRef(false)
   const [copied, setCopied] = useState(false)
   const [reading, setReading] = useState(false)
 
@@ -85,14 +89,19 @@ export function FlowCardView({
     .filter((entry) => ticked[entry.bank] ?? true)
     .map((entry) => ({
       ...entry,
+      banker: bankerOf[entry.bank]?.trim() || entry.banker,
       bankerEmail: emailOf[entry.bank]?.trim() || entry.bankerEmail || undefined
     }))
   const needsDate = has('pick_wait_date') || has('pick_signing_date')
   const dateFirst = card.id === 'pick_wait_date' || card.id === 'pick_signing_date'
-  const pickerShown = needsDate && (dateFirst || asking === 'date')
-  const needsNote = has('send_back') || has('record_rate_call')
+  // On the ask-again card the person picking Keep Waiting chooses the next check date; elsewhere a date is
+  // needed only when the server could not work one out from the current offers.
+  const waitNeedsDate = has('wait') && (card.id === 'wait_ask_again' || earliestReminderDay(cardOffers, today) === null)
+  const pickerShown = (needsDate && (dateFirst || asking === 'date')) || (asking === 'date' && waitNeedsDate)
+  const needsNote = has('send_back')
   // At most one coral button, whatever the server lists.
-  const mainId = actions.find((entry) => entry.main)?.id
+  const mainEntry = actions.find((entry) => entry.main)
+  const mainId = mainEntry?.id
 
   const dropFiles = async (list: FileList | File[]) => {
     setReading(true)
@@ -129,24 +138,23 @@ export function FlowCardView({
         return run(() =>
           markFlowSent(
             booking.id,
-            view.banks.map(({ bank, banker }) => ({ bank, banker }))
+            view.banks.filter((entry) => entry.status === 'draft_saved').map(({ bank, banker }) => ({ bank, banker }))
           )
         )
       case 'decide_offer':
       case 'pick_bank':
         return choose('says_yes')
       case 'wait':
-        return choose('wait')
+        return waitNeedsDate && date === ''
+          ? setAsking('date')
+          : choose('wait', waitNeedsDate && date !== '' ? { until: date } : undefined)
       case 'better_rate':
         return choose('better_rate')
       case 'says_no':
         return choose('says_no')
-      case 'record_rate_call':
-        return note.trim() === '' ? setAsking('note') : choose('better_rate', { note: note.trim() })
       case 'release_or_keep':
-        return void choose('release').then((done) => {
-          if (done) setClosing(true)
-        })
+        awaitingRelease.current = true
+        return void setClosing(true)
       case 'pick_wait_date':
         return date === '' ? setAsking('date') : choose('still_wait', { until: date })
       case 'send_back':
@@ -166,6 +174,8 @@ export function FlowCardView({
       case 'copy_message':
         return copyMessage()
       case 'edit_offer':
+        cardRef.current?.querySelector<HTMLInputElement>('[aria-label^="Bank:"]')?.focus()
+        return
       case 'download_papers':
       case 'save_drafts':
       case 'call_banker':
@@ -178,9 +188,10 @@ export function FlowCardView({
   const disabledFor = (entry: Item): boolean => {
     if (reading) return true
     if (entry.id === 'decide_offer' || entry.id === 'pick_bank') return !offerIsComplete(chosen)
-    if (entry.id === 'review_drafts') return banks.length === 0
+    if (entry.id === 'review_drafts') return banks.length === 0 || banks.some((bank) => bank.banker.trim() === '')
+    if (entry.id === 'wait') return waitNeedsDate && pickerShown && date === ''
     if (entry.id === 'pick_wait_date' || entry.id === 'pick_signing_date') return pickerShown && date === ''
-    if (entry.id === 'send_back' || entry.id === 'record_rate_call') return asking === 'note' && note.trim() === ''
+    if (entry.id === 'send_back') return asking === 'note' && note.trim() === ''
     return false
   }
 
@@ -244,28 +255,35 @@ export function FlowCardView({
   const emailScreen = emails
   const spa = view.spaDraft
   const showSpa = Boolean(spa) && ['spa_review', 'spa_with_legal', 'sent_back'].includes(card.id)
-  const acceptedOffer = showSpa ? [...offers].reverse().find((o) => o.bank === spa?.fields.bank) : undefined
-  const uncheckedOnly = acceptedOffer?.nameUnit === 'unverified' ? acceptedOffer : undefined
-  const offerCard = card.step === 'banks' || card.step === 'offer'
+  const amountKnown = (spa?.fields.loanAmountRm ?? 0) > 0
+  const accepted = showSpa ? (spa?.accepted ?? null) : null
+  const uncheckedOnly =
+    showSpa && (accepted === null || accepted.nameUnit === 'unverified')
+      ? { documentId: accepted?.documentId ?? null }
+      : undefined
+  // While a bank only asks for papers, the drop zone speaks of papers, not the offer letter.
+  const offerCard = (card.step === 'banks' || card.step === 'offer') && card.id !== 'bank_wants_more'
   const uploads = has('drop_papers') || has('send_more_papers') || has('drop_signed_spa')
 
   return (
     <section
+      ref={cardRef}
+      tabIndex={-1}
       data-testid="flow-card"
       aria-label="Do This Now"
-      className={`${CARD} space-y-5 p-6 font-v2-sans text-v2-text`}
+      className={`${CARD} space-y-5 p-6 font-v2-sans text-v2-text outline-none`}
     >
-      <p className="text-[13px] font-medium uppercase tracking-[0.07em] text-v2-text-accent">Do This Now</p>
+      <p className="text-[13px] leading-[18px] text-v2-text-muted">Do This Now</p>
       {emailScreen ? (
         <>
-          <p className="text-[20px] font-medium leading-7">
+          <p className="v2-lead font-medium">
             Check the {banks.length} {banks.length === 1 ? 'email' : 'emails'}, then save{' '}
             {banks.length === 1 ? 'it' : 'them'} as drafts.
           </p>
           <EmailScreen
             booking={booking}
             banks={banks}
-            papers={view.papers.filter((entry) => entry.onFile).map((entry) => entry.label)}
+            papers={view.papers}
             senderName={senderName}
             mainLabel={`Save All ${banks.length} As Drafts`}
             onSaved={async () => {
@@ -278,7 +296,7 @@ export function FlowCardView({
         </>
       ) : (
         <>
-          <p className="text-[20px] font-medium leading-7">{card.sentence}</p>
+          <p className="v2-lead font-medium">{card.sentence}</p>
           {card.note && <p className="rounded-v2-md bg-v2-surface-muted p-3 text-[14px]">Legal's note: {card.note}</p>}
 
           {['bank_slow', 'better_rate_waiting'].includes(card.id) && view.banks.some((entry) => entry.banker) && (
@@ -309,7 +327,7 @@ export function FlowCardView({
             >
               {reading
                 ? 'Reading the files...'
-                : `${offerCard ? "Drop the files here, including the bank's offer letter. " : 'Drop the files here. '}PDF, JPG, PNG Or Word (.docx). Up to 15 MB each.`}
+                : `${offerCard ? "Drop the files here, including the bank's offer letter. " : 'Drop the files here. '}PDF, JPG, PNG or Word (.docx). Up to 15\u00a0MB each.`}
             </div>
           )}
           <input
@@ -350,6 +368,15 @@ export function FlowCardView({
                       onChange={(event) => setEmailOf((before) => ({ ...before, [entry.bank]: event.target.value }))}
                       className="h-9 min-w-0 flex-1 sm:max-w-72"
                     />
+                    {entry.banker.trim() === '' && (
+                      <Input
+                        aria-label={`Banker for ${entry.bank}`}
+                        placeholder="Banker"
+                        value={bankerOf[entry.bank] ?? ''}
+                        onChange={(event) => setBankerOf((before) => ({ ...before, [entry.bank]: event.target.value }))}
+                        className="h-9 min-w-0 flex-1 sm:max-w-72"
+                      />
+                    )}
                   </li>
                 ))}
               </ul>
@@ -379,21 +406,6 @@ export function FlowCardView({
             </div>
           )}
 
-          {['waiting_for_banks', 'bank_wants_more', 'bank_slow', 'drafts_saved'].includes(card.id) &&
-            view.banks.length > 0 && (
-              <ul className="space-y-1" aria-label="Banks">
-                {view.banks.map((entry) => (
-                  <li
-                    key={entry.bank}
-                    className="flex items-center justify-between gap-3 border-b border-v2-hairline py-2 text-[14px]"
-                  >
-                    {entry.bank}
-                    <span className="text-v2-text-secondary">{entry.status}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-
           {cardOffers.length > 0 && (
             <OfferPanel
               offers={cardOffers}
@@ -414,14 +426,14 @@ export function FlowCardView({
               <p className="text-[15px]" aria-label="Loan amount">
                 {spa.fields.bank === 'Cash'
                   ? 'Cash purchase, no loan'
-                  : spa.fields.loanAmountRm > 0
-                    ? `${spa.fields.bank}: loan ${formatRm(spa.fields.loanAmountRm)}`
+                  : amountKnown
+                    ? `${spa.fields.bank}: loan ${formatRm(spa.fields.loanAmountRm ?? 0)}`
                     : `${spa.fields.bank}: loan amount not read from the offer, check it`}
               </p>
-              <ul className="space-y-2" aria-label="SPA checks">
+              <ul className="space-y-2" aria-label="eSPA checks">
                 {[
                   {
-                    ok: !spa.problems.includes('name_unit'),
+                    ok: accepted?.nameUnit === 'match' && !spa.problems.includes('name_unit'),
                     good: 'Name and unit match the papers',
                     bad: 'The name or unit differs from the papers'
                   },
@@ -432,6 +444,8 @@ export function FlowCardView({
                   }
                 ]
                   .filter((row) => !(uncheckedOnly && row.good.startsWith('Name and unit')))
+                  // An unread amount proves nothing about the price, so it earns no tick.
+                  .filter((row) => amountKnown || spa.fields.bank === 'Cash' || !row.good.startsWith('The loan'))
                   .map((row) => (
                     <li
                       key={row.good}
@@ -469,7 +483,7 @@ export function FlowCardView({
           {pickerShown && (
             <DateField
               id="flow-date"
-              label={has('pick_signing_date') ? 'Signing date' : 'Check again on'}
+              label={has('pick_signing_date') ? 'Signing Date' : 'Check Again On'}
               value={date}
               onChange={setDate}
               min={today}
@@ -479,19 +493,24 @@ export function FlowCardView({
 
           {needsNote && asking === 'note' && (
             <div className="space-y-1">
-              <Label htmlFor="flow-note">
-                {has('send_back') ? 'What should sales fix?' : 'What did the banker say?'}
-              </Label>
+              <Label htmlFor="flow-note">What Should Sales Fix?</Label>
               <Input id="flow-note" value={note} onChange={(event) => setNote(event.target.value)} maxLength={300} />
             </div>
           )}
 
           <div className="flex flex-wrap gap-2">
             {actions
-              .filter((entry) => entry.id !== 'edit_offer' && entry.id !== 'save_drafts')
+              .filter((entry) => entry.id !== 'save_drafts' && (entry.id !== 'edit_offer' || entry === mainEntry))
               .map((entry) => button(entry, entry.id === mainId))}
             {card.id === 'says_no_manager' && has('release_or_keep') && (
-              <Button type="button" variant="secondary" onClick={() => void choose('keep_trying')}>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  awaitingRelease.current = false
+                  void choose('keep_trying')
+                }}
+              >
                 Keep Trying
               </Button>
             )}
@@ -511,8 +530,14 @@ export function FlowCardView({
           summary={summary}
           referenceDate={today}
           reportedBy={reviewer}
+          returnFocusTo={() => cardRef.current}
           onClosed={async () => {
-            await run(async () => undefined)
+            if (awaitingRelease.current) {
+              awaitingRelease.current = false
+              await choose('release')
+            } else {
+              await run(async () => undefined)
+            }
           }}
         />
       )}

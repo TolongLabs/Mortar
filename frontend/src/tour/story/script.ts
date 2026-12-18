@@ -95,7 +95,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     route: '/chase',
     target: tour('overview-suggested'),
     title: 'The Quiet One Comes First',
-    body: 'Lim’s booking, BK-9004, has not moved for days, and he has just sent a worried message. In a spreadsheet, that is easy to miss. Here it is the first thing Mortar asks Nurul to look at.',
+    body: 'Lim’s booking, BK-9004, has not moved for days, and he has just sent a worried message. In a spreadsheet, that is easy to miss. Here it is what Mortar AI flags for Nurul.',
     press: { target: tour('overview-review-reading'), does: 'Review Reading' }
   },
   {
@@ -122,7 +122,9 @@ export const TOUR_STEPS: readonly TourStep[] = [
     who: NURUL,
     beat: 'lim-stays',
     route: CASE,
-    target: `${tour('case-timeline')} ol > li:nth-child(-n+2)`,
+    // Key Events lists only the steps that moved the case, so the call and the reply are in Case History.
+    stage: [{ click: tour('case-see-all') }],
+    target: `${tour('case-messages')} li:first-child`,
     title: 'Lim Stays',
     body: 'Nurul called, and Lim does not want to wait two more years. The call and his reply stay on the booking, so nobody has to ask her what happened.'
   },

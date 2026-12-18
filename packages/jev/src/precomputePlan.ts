@@ -3,6 +3,7 @@ import {
   PLAYBOOKS,
   REFERENCE_DATE,
   STORIES,
+  demoPaperEvents,
   generate,
   searchPlaybooks,
   summarizeCases
@@ -26,10 +27,14 @@ export interface PrecomputeStep {
  */
 export function precomputeSteps(jev: JevService): PrecomputeStep[] {
   const generated = generate({ seed: DEFAULT_SEED, referenceDate: REFERENCE_DATE, bookings: 140 })
+  const bookings = [...generated.bookings, ...STORIES.map((story) => story.booking)]
+  const applications = [...generated.applications, ...STORIES.flatMap((story) => story.applications)]
+  const storyEvents = [...generated.events, ...STORIES.flatMap((story) => story.events)]
+  // The papers the demo seed files (`addDemoData`), so each answer is keyed on the case the live site shows.
   const caseData = {
-    bookings: [...generated.bookings, ...STORIES.map((story) => story.booking)],
-    applications: [...generated.applications, ...STORIES.flatMap((story) => story.applications)],
-    events: [...generated.events, ...STORIES.flatMap((story) => story.events)],
+    bookings,
+    applications,
+    events: [...storyEvents, ...demoPaperEvents({ bookings, applications, events: storyEvents }, REFERENCE_DATE)],
     tasks: [] as Task[]
   }
   const summaries = new Map(summarizeCases(caseData, REFERENCE_DATE).map((summary) => [summary.bookingId, summary]))

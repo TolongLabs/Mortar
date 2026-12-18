@@ -13,8 +13,8 @@ import { QUESTION_VERSION, defaultPlaybookQuery, extractJob, jevInputHash, nextA
 import { precomputeSteps } from './precomputePlan'
 
 // #642: every booking with an open bank holds its usual papers in the demo, the ones a saved Jev answer covers
-// and the story bookings too. Those saved answers miss until the cache is regenerated (accepted, #642);
-// precomputePlan.test.ts still proves the plan names every step.
+// and the story bookings too. The precompute plan seeds the same papers, so precomputePlan.test.ts proves the
+// saved answers match the cases the live site shows.
 describe('demo papers and the Jev cache', () => {
   const generated = generate({ seed: DEFAULT_SEED, referenceDate: REFERENCE_DATE, bookings: 140 })
   const data = {
@@ -53,23 +53,25 @@ describe('demo papers and the Jev cache', () => {
     expect(lacking(stories)).toEqual([])
   })
 
-  it('dates each of those papers on or before the first submission', () => {
+  it('dates each seeded paper before the first confirmed submission', () => {
+    const seeded = extra.filter((e) => e.kind === 'documents_received')
+    expect(seeded.length).toBeGreaterThan(0)
     const late: string[] = []
-    for (const s of summaries) {
+    for (const paper of seeded) {
       const sent = data.events
-        .filter((e) => e.bookingId === s.bookingId && e.kind === 'loan_submitted')
-        .map((e) => e.occurredAt.slice(0, 10))
+        .filter((e) => e.bookingId === paper.bookingId && e.kind === 'loan_submitted' && e.status === 'confirmed')
+        .map((e) => e.occurredAt)
         .sort()[0]
-      if (!sent) continue
-      for (const p of s.papersOnFile ?? []) if (p.receivedOn > sent) late.push(`${s.bookingId} ${p.document}`)
+      if (!sent || paper.occurredAt >= sent)
+        late.push(`${paper.bookingId} ${paper.document} ${paper.occurredAt} !< ${sent}`)
     }
     expect(late).toEqual([])
   })
 
   // The saved answers are keyed by a hash of the case state (stage, applications, outstanding documents, risk,
   // stall reasons, days since evidence, open tasks), not by papers on file. Papers change that state only where
-  // a bank's request or a stall reason read them. Exactly these seven stalled bookings miss the cache after the
-  // seed puts papers on file: this is the list to regenerate with `bun run jev:precompute`. The stories keep every key.
+  // a bank's request or a stall reason read them. Exactly these seven stalled bookings change key when the seed
+  // puts papers on file, so their saved answers were made again for #642. The stories keep every key.
   const REGENERATE = ['BK-0003', 'BK-0014', 'BK-0043', 'BK-0067', 'BK-0070', 'BK-0094', 'BK-0111']
   const before = new Map(summarizeCases({ ...data, tasks: [] }, REFERENCE_DATE).map((s) => [s.bookingId, s]))
   const after = new Map(summaries.map((s) => [s.bookingId, s]))

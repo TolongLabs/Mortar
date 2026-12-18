@@ -4,6 +4,7 @@
  * Bookings here are BK-88nn because intake finds a booking by a BK id in the address or subject.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from 'bun:test'
+import { simNow, todayInMalaysia } from '@mortar/core'
 import { makePdf } from '../../documents/__tests__/files'
 import { P, TEST_DATABASE_URL, TERMS, cleanup, json, makeEnv, send, type Env } from './flowHarness'
 
@@ -109,6 +110,51 @@ describe.skipIf(!TEST_DATABASE_URL)('offer by email', () => {
     ])
   const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64')
 
+  /** A picture-only PDF (no text layer), so its text can only come from OCR. */
+  async function scannedPdf(lines: string[]): Promise<Uint8Array> {
+    const { createCanvas } = await import('@napi-rs/canvas')
+    const width = 1200
+    const height = 420
+    const canvas = createCanvas(width, height)
+    const ctx = canvas.getContext('2d')
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, 0, width, height)
+    ctx.fillStyle = '#000000'
+    ctx.font = '30px sans-serif'
+    lines.forEach((line, i) => ctx.fillText(line, 30, 50 + i * 45))
+    const jpeg = canvas.toBuffer('image/jpeg')
+    const content = `q ${width} 0 0 ${height} 0 0 cm /Im1 Do Q`
+    const bodies = [
+      Buffer.from('<< /Type /Catalog /Pages 2 0 R >>'),
+      Buffer.from('<< /Type /Pages /Kids [3 0 R] /Count 1 >>'),
+      Buffer.from(
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Contents 4 0 R /Resources << /XObject << /Im1 5 0 R >> >> >>`
+      ),
+      Buffer.from(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`),
+      Buffer.concat([
+        Buffer.from(
+          `<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`
+        ),
+        jpeg,
+        Buffer.from('\nendstream')
+      ])
+    ]
+    const parts: Buffer[] = [Buffer.from('%PDF-1.4\n')]
+    const offsets: number[] = []
+    let at = parts[0]!.length
+    bodies.forEach((body, i) => {
+      offsets.push(at)
+      const chunk = Buffer.concat([Buffer.from(`${i + 1} 0 obj\n`), body, Buffer.from('\nendobj\n')])
+      parts.push(chunk)
+      at += chunk.length
+    })
+    const xref = Buffer.from(
+      `xref\n0 ${bodies.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`
+    )
+    parts.push(xref, Buffer.from(`trailer\n<< /Size ${bodies.length + 1} /Root 1 0 R >>\nstartxref\n${at}\n%%EOF\n`))
+    return new Uint8Array(Buffer.concat(parts))
+  }
+
   /** A CloudMailin-style delivery. */
   function cloudMail(
     n: number,
@@ -205,6 +251,97 @@ describe.skipIf(!TEST_DATABASE_URL)('offer by email', () => {
     expect(await docsOf(2)).toBe(1)
   })
 
+  test('the same text offer delivery posted twice at once gives one offer row', async () => {
+    await seed(31)
+    const payload = cloudMail(31, {
+      text: 'Good news. Facility amount: RM 430,000. Interest rate: 4.10% a year. Accept by: 31 December 2026.',
+      id: `<conc-text-${RUN}@bank.example>`
+    })
+    await Promise.all([deliver(payload), deliver(payload)])
+    await until(
+      () => offerRows(31),
+      (c) => c > 0
+    )
+    await Bun.sleep(800)
+    expect(await offerRows(31)).toBe(1)
+  })
+
+  test('the same PDF offer delivery posted twice at once gives one offer row and one document', async () => {
+    await seed(32)
+    const payload = cloudMail(32, {
+      pdfs: [{ name: 'offer.pdf', bytes: pdfOf(32, TERMS) }],
+      id: `<conc-pdf-${RUN}@bank.example>`
+    })
+    await Promise.all([deliver(payload), deliver(payload)])
+    await until(
+      () => offerRows(32),
+      (c) => c > 0
+    )
+    await Bun.sleep(800)
+    expect(await offerRows(32)).toBe(1)
+    expect(await docsOf(32)).toBe(1)
+    // The delivery is recorded, so a later repeat is turned away too.
+    await deliver(payload)
+    await Bun.sleep(800)
+    expect(await offerRows(32)).toBe(1)
+    expect(await docsOf(32)).toBe(1)
+  })
+
+  test('the same PDF in two different deliveries at once gives one offer row and one document', async () => {
+    await seed(33)
+    const pdf = { name: 'offer.pdf', bytes: pdfOf(33, TERMS) }
+    await Promise.all([
+      deliver(cloudMail(33, { text: '', pdfs: [pdf], id: `<two-a-${RUN}@bank.example>` })),
+      deliver(cloudMail(33, { text: '', pdfs: [pdf], id: `<two-b-${RUN}@bank.example>` }))
+    ])
+    await until(
+      () => offerRows(33),
+      (c) => c > 0
+    )
+    await Bun.sleep(800)
+    expect(await offerRows(33)).toBe(1)
+    expect(await docsOf(33)).toBe(1)
+  })
+
+  test('when storing the PDF fails, a resend of the same PDF still makes the offer', async () => {
+    await seed(42)
+    const pdf = { name: 'offer.pdf', bytes: pdfOf(42, TERMS) }
+    const original = env.db.insertDocument
+    env.db.insertDocument = async () => {
+      throw new Error('disk full')
+    }
+    await deliver(cloudMail(42, { text: '', pdfs: [pdf] }))
+    await Bun.sleep(1500)
+    env.db.insertDocument = original
+    expect(await offerRows(42)).toBe(0)
+    await deliver(cloudMail(42, { text: '', pdfs: [pdf] }))
+    await until(
+      () => offerRows(42),
+      (c) => c > 0
+    )
+    expect(await offerRows(42)).toBe(1)
+    expect(await docsOf(42)).toBe(1)
+  })
+
+  test('a PDF-only mail that gives no offer is kept as PDF Not Read, so it does not vanish', async () => {
+    await seed(34)
+    const subject = `Unread PDF ${RUN}`
+    await deliver(
+      cloudMail(34, {
+        text: '',
+        subject,
+        pdfs: [{ name: 'slip.pdf', bytes: makePdf(['PAYSLIP', `Name: ${NAME(34)}`, `NRIC No.: ${IC(34)}`]) }]
+      })
+    )
+    await until(
+      async () => (await env.sql`select reason from intake_rejects where subject = ${subject}`).length,
+      (c) => c > 0
+    )
+    const [row] = await env.sql`select reason from intake_rejects where subject = ${subject}`
+    expect(row.reason).toBe('not_read')
+    expect(await offerRows(34)).toBe(0)
+  })
+
   test('the Postmark shape works too', async () => {
     await seed(3)
     const bytes = pdfOf(3, TERMS)
@@ -287,6 +424,27 @@ describe.skipIf(!TEST_DATABASE_URL)('offer by email', () => {
     await Bun.sleep(800)
     expect(await offerRows(6)).toBe(1)
     const v = await view(6)
+    expect(v.offers).toHaveLength(1)
+    expect(v.offers[0].amountRm).toBe(450000)
+  })
+
+  test('a Letter of Offer reply with no terms creates no offer and leaves the existing one', async () => {
+    await seed(33)
+    await deliver(cloudMail(33, { pdfs: [{ name: 'offer.pdf', bytes: pdfOf(33, TERMS) }] }))
+    await until(
+      () => offerRows(33),
+      (c) => c > 0
+    )
+    const res = await deliver(
+      cloudMail(33, {
+        subject: 'Re: Letter of Offer',
+        text: 'Thanks, documents received, will revert'
+      })
+    )
+    expect(res!.status).toBe(200)
+    await Bun.sleep(1000)
+    expect(await offerRows(33)).toBe(1)
+    const v = await view(33)
     expect(v.offers).toHaveLength(1)
     expect(v.offers[0].amountRm).toBe(450000)
   })
@@ -405,6 +563,161 @@ describe.skipIf(!TEST_DATABASE_URL)('offer by email', () => {
     expect(await confirmedApprovals(15)).toBe(0)
   })
 
+  test('a PDF with another buyer IC written with dots stores nothing', async () => {
+    await seed(34)
+    const other = makePdf([
+      'Apex Bank Berhad',
+      'LETTER OF OFFER',
+      `Name: ${NAME(34)}`,
+      'NRIC No.: 000000.00.9999',
+      `Unit: ${UNIT(34)}, B4TEST Project`,
+      ...TERMS
+    ])
+    const res = await deliver(
+      cloudMail(34, {
+        text: 'Please see the attached offer for your client.',
+        pdfs: [{ name: 'offer.pdf', bytes: other }]
+      })
+    )
+    expect(res!.status).toBe(200)
+    await Bun.sleep(1200)
+    expect(await offerRows(34)).toBe(0)
+    expect(await docsOf(34)).toBe(0)
+  })
+
+  test('an attachment file name with a path and control characters is stored under the generated name', async () => {
+    await seed(35)
+    await deliver(cloudMail(35, { pdfs: [{ name: '../../etc/x\r\n.pdf', bytes: pdfOf(35, TERMS) }] }))
+    await until(
+      () => offerRows(35),
+      (c) => c > 0
+    )
+    const docs = await env.db.documentsForBooking(ID(35))
+    expect(docs).toHaveLength(1)
+    expect(docs[0]!.fileName).toBe('Letter Of Offer.pdf')
+  })
+
+  test('an IC-shaped attachment file name reaches neither the stored name nor the download disposition', async () => {
+    await seed(36)
+    await deliver(cloudMail(36, { pdfs: [{ name: '000000-00-9999-9876.pdf', bytes: pdfOf(36, TERMS) }] }))
+    await until(
+      () => offerRows(36),
+      (c) => c > 0
+    )
+    const docs = await env.db.documentsForBooking(ID(36))
+    expect(docs).toHaveLength(1)
+    expect(docs[0]!.fileName).toBe('Letter Of Offer.pdf')
+    expect(docs[0]!.method).toBe('pdf-text')
+    const file = await env.call(P.manager, `/api/documents/${docs[0]!.id}/file`)
+    expect(file.status).toBe(200)
+    const disposition = file.headers.get('content-disposition') ?? ''
+    expect(disposition).toContain('Letter Of Offer.pdf')
+    expect(disposition).not.toContain('9999')
+    expect(disposition).not.toContain('9876')
+    expect(disposition).not.toContain('000000')
+  })
+
+  test('a payslip PDF saying "Please provide your offer letter" makes no offer', async () => {
+    await seed(37)
+    await deliver(
+      cloudMail(37, {
+        text: 'Attached.',
+        pdfs: [
+          {
+            name: 'slip.pdf',
+            bytes: makePdf([
+              'PAYSLIP',
+              `Name: ${NAME(37)}`,
+              `NRIC No.: ${IC(37)}`,
+              'Please provide your offer letter for the facility.',
+              'Basic salary RM 6,000.00'
+            ])
+          }
+        ]
+      })
+    )
+    await Bun.sleep(1500)
+    expect(await offerRows(37)).toBe(0)
+    expect(await docsOf(37)).toBe(0)
+  })
+
+  test('a misdirected letter with a dotted IC and no label stores nothing and makes no offer', async () => {
+    await seed(38)
+    const other = makePdf([
+      'Apex Bank Berhad',
+      'LETTER OF OFFER',
+      `Name: ${NAME(38)}`,
+      '000000.00.9999',
+      `Unit: ${UNIT(38)}, B4TEST Project`,
+      ...TERMS
+    ])
+    await deliver(
+      cloudMail(38, {
+        text: 'Please see the attached offer for your client.',
+        pdfs: [{ name: 'offer.pdf', bytes: other }]
+      })
+    )
+    await Bun.sleep(1200)
+    expect(await offerRows(38)).toBe(0)
+    expect(await docsOf(38)).toBe(0)
+  })
+
+  test('a misdirected letter labelled MyKad with a masked IC stores nothing and makes no offer', async () => {
+    await seed(39)
+    const other = makePdf([
+      'Apex Bank Berhad',
+      'LETTER OF OFFER',
+      `Name: ${NAME(39)}`,
+      'MyKad: 111111-11-XXXX',
+      `Unit: ${UNIT(39)}, B4TEST Project`,
+      ...TERMS
+    ])
+    await deliver(
+      cloudMail(39, {
+        text: 'Please see the attached offer for your client.',
+        pdfs: [{ name: 'offer.pdf', bytes: other }]
+      })
+    )
+    await Bun.sleep(1200)
+    expect(await offerRows(39)).toBe(0)
+    expect(await docsOf(39)).toBe(0)
+  })
+
+  test('a scanned offer PDF read by OCR is stored with reading method ocr', async () => {
+    await seed(41)
+    const bytes = await scannedPdf([
+      'Apex Bank Berhad',
+      'LETTER OF OFFER',
+      `Name: ${NAME(41)}`,
+      `NRIC No.: ${IC(41)}`,
+      `Unit: ${UNIT(41)}, B4TEST Project`,
+      'Facility amount: RM 450,000',
+      'Accept by: 31 December 2026'
+    ])
+    await deliver(cloudMail(41, { pdfs: [{ name: 'scan.pdf', bytes }] }))
+    await until(
+      () => offerRows(41),
+      (c) => c > 0,
+      45_000
+    )
+    const docs = await env.db.documentsForBooking(ID(41))
+    expect(docs).toHaveLength(1)
+    expect(docs[0]!.method).toBe('ocr')
+  })
+
+  test('the offer receivedAt is the claim time, not when the slow read finishes', async () => {
+    await seed(40)
+    const claimed = new Date(env.clock.now)
+    await deliver(cloudMail(40, { pdfs: [{ name: 'offer.pdf', bytes: pdfOf(40, TERMS) }] }))
+    // The read runs after the webhook answers; move the clock on while it is still reading.
+    env.clock.now = new Date(env.clock.now.getTime() + 60_000)
+    const v = await until(
+      () => view(40),
+      (x) => x.offers.length > 0
+    )
+    expect(v.offers[0].receivedAt).toBe(simNow(todayInMalaysia(claimed), claimed))
+  })
+
   test('an offer mail with text is also kept as an ordinary message', async () => {
     await seed(16)
     const text = 'Good news. Facility amount: RM 430,000. Accept by: 31 December 2026.'
@@ -492,7 +805,7 @@ describe.skipIf(!TEST_DATABASE_URL)('offer by email', () => {
 
     test('AC3: the outbound request holds no buyer name, IC, phone, unit or banker address', async () => {
       await seed(20)
-      env.ai.answer = { amountRm: 440000, ratePct: 4.2, monthlyRm: 2100, acceptBy: '2026-12-30' }
+      env.ai.answer = { ratePct: 4.2, acceptBy: '2026-12-30' }
       await deliver(
         cloudMail(20, {
           text: `Dear ${NAME(20)}, the offer is as discussed.`,
@@ -509,10 +822,13 @@ describe.skipIf(!TEST_DATABASE_URL)('offer by email', () => {
         const sent = decodeURIComponent(call.body)
         for (const secret of [NAME(20), NAME(20).split(' ')[0], IC(20), PHONE(20), UNIT(20), BANKER, 'Kelvin'])
           expect(sent).not.toContain(secret)
+        // Amounts are placeholders in the masked text, so the model is never asked for them.
+        expect(sent).not.toContain('amountRm')
+        expect(sent).not.toContain('monthlyRm')
       }
     })
 
-    test('numbers and dates the AI gives are used when they pass the checks, and are labelled', async () => {
+    test('AI rate and date are used and labelled, amounts it returns are dropped', async () => {
       await seed(21)
       env.ai.answer = { amountRm: 440000, ratePct: 4.2, monthlyRm: 2100, acceptBy: '2026-12-30' }
       await deliver(cloudMail(21, { pdfs: [{ name: 'offer.pdf', bytes: vague(21) }] }))
@@ -521,8 +837,14 @@ describe.skipIf(!TEST_DATABASE_URL)('offer by email', () => {
         (x) => x.offers.length > 0
       )
       const o = v.offers[0]
-      expect(o.amountRm).toBe(440000)
-      expect(o.aiRead).toContain('amountRm')
+      expect(o.ratePct).toBe(4.2)
+      expect(o.acceptBy).toBe('2026-12-30')
+      expect(o.amountRm).toBeNull()
+      expect(o.monthlyRm).toBeNull()
+      expect(o.aiRead).toContain('ratePct')
+      expect(o.aiRead).toContain('acceptBy')
+      expect(o.aiRead).not.toContain('amountRm')
+      expect(o.aiRead).not.toContain('monthlyRm')
       expect(env.aiCalls.length).toBeGreaterThan(0)
     })
 

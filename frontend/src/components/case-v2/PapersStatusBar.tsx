@@ -1,94 +1,108 @@
 /**
- * The Papers fold: closed it shows the name and one "N of M" chip (warning while any paper is missing, green when all
- * are in); open it shows a segment bar and one pill per paper ("On file" or "Missing", a tone always carries its word,
- * decision 0022). Used on the case page (Usual Papers) and the flow page. `footer` sits inside the open fold.
+ * The usual papers as one card, on the case page (Usual Papers) and the flow page (Papers): the "N of M" count
+ * beside the title, a segment bar coloured by each paper's own state, and one pill per paper (a tone always carries
+ * its word, decision 0022). It stays open while any paper is needed, and folds once every paper is in.
  */
 import { useId, useState, type ReactNode } from 'react'
-import { ChevronDown, ChevronRight } from 'lucide-react'
-import { StatusPill } from '@/components/v2/Card'
+import { ChevronDown } from 'lucide-react'
+import { SMALL_GHOST, StatusPill, WidgetCard, type V2Tone } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
 
-export type PaperItem = { document: string; label: string; onFile: boolean; note?: string }
+export type PaperState = 'needed' | 'to_send' | 'on_file'
+export type PaperItem = { document: string; label: string; state: PaperState; note?: string }
+
+const PILL: Record<PaperState, [V2Tone, string]> = {
+  needed: ['warning', 'Needed'],
+  to_send: ['info', 'To Send'],
+  on_file: ['positive', 'On File']
+}
+const SEGMENT: Record<PaperState, string> = {
+  needed: 'bg-v2-surface-muted',
+  to_send: 'bg-v2-info-fg',
+  on_file: 'bg-v2-positive-fg'
+}
 
 export function PapersStatusBar({
+  title,
   papers,
+  action,
   footer,
+  index,
   className
 }: {
+  title: string
   papers: PaperItem[]
+  /** Beside the title while a paper is needed, such as Ask For All Missing. */
+  action?: ReactNode
+  /** Under the pills while a paper is needed, such as Copy Message. */
   footer?: ReactNode
+  index?: number
   className?: string
 }) {
+  const needed = papers.some((paper) => paper.state === 'needed')
+  // A paper still to send is on file but still work, so the list stays open for it too.
+  const pending = papers.some((paper) => paper.state !== 'on_file')
   const [open, setOpen] = useState(false)
   const id = useId()
-  const total = papers.length
-  const have = papers.filter((paper) => paper.onFile).length
-  if (total === 0) return null
-  const allIn = have === total
+  if (papers.length === 0) return null
+  const have = papers.filter((paper) => paper.state !== 'needed').length
+  const shown = pending || open
   return (
-    <section
-      aria-label="Papers"
-      className={cn(
-        '@container rounded-v2-md border border-v2-hairline bg-v2-surface p-4 font-v2-sans text-v2-text',
-        className
-      )}
-    >
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => setOpen(!open)}
-        className="flex w-full min-h-10 items-center gap-2 rounded-v2-sm text-left text-[15px] font-medium outline-none focus-visible:shadow-[inset_0_0_0_1px_var(--v2-focus)]"
-      >
-        {open ? (
-          <ChevronDown aria-hidden="true" className="size-4" />
+    <WidgetCard
+      title={title}
+      aria-label={title}
+      meta={`${have} of ${papers.length}`}
+      metaTone={needed ? 'warning' : pending ? 'info' : 'positive'}
+      index={index}
+      className={className}
+      action={
+        pending ? (
+          needed && action
         ) : (
-          <ChevronRight aria-hidden="true" className="size-4" />
-        )}
-        Papers
-        <StatusPill tone={allIn ? 'positive' : 'warning'}>
-          {have} of {total}
-          <span className="sr-only">{allIn ? ' papers on file' : ' papers on file, some missing'}</span>
-        </StatusPill>
-      </button>
-      {open && (
-        <div id={id} className="mt-4 space-y-4">
-          <div
-            aria-hidden="true"
-            className="grid gap-1"
-            style={{ gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))` }}
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={id}
+            className={cn(SMALL_GHOST, '-mr-3 shrink-0')}
+            onClick={() => setOpen(!open)}
           >
-            {papers.map((paper, index) => (
-              <i
-                key={paper.document}
-                className={cn('h-2 rounded-full', index < have ? 'bg-v2-positive-fg' : 'bg-v2-hairline')}
-              />
-            ))}
-          </div>
-          <ul aria-label="Papers on file" className="grid grid-cols-1 gap-2 @min-[30rem]:grid-cols-2">
-            {papers.map((paper) => (
-              <li
-                key={paper.document}
-                className="flex min-w-0 items-center justify-between gap-3 rounded-full border border-v2-hairline px-3 py-1.5 text-[14px]"
-              >
-                <span className="min-w-0">
-                  {paper.label}
-                  {paper.note && <span className="block text-[12px] leading-4 text-v2-text-muted">{paper.note}</span>}
-                </span>
-                {paper.onFile ? (
-                  <StatusPill tone="positive">On file</StatusPill>
-                ) : (
-                  <span className="inline-flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-v2-warning-fg px-2 text-[12px] font-medium leading-4 text-v2-warning-fg">
-                    <span aria-hidden="true" className="size-1.5 rounded-full border border-current" />
-                    Missing
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-          {footer}
+            {open ? 'Hide' : 'Show'}
+            <ChevronDown aria-hidden="true" className={cn('size-4', open && 'rotate-180')} />
+          </button>
+        )
+      }
+    >
+      <div className="space-y-4">
+        <div
+          aria-hidden="true"
+          className="grid gap-1"
+          style={{ gridTemplateColumns: `repeat(${papers.length}, minmax(0, 1fr))` }}
+        >
+          {papers.map((paper) => (
+            <i key={paper.document} className={cn('h-1.5 rounded-full', SEGMENT[paper.state])} />
+          ))}
         </div>
-      )}
-    </section>
+        {/* Always in the page, so the toggle's aria-controls names a real element; hidden while folded. */}
+        <div id={id} hidden={!shown} className="space-y-4">
+          <ul aria-label="Papers on file" className="space-y-2 text-sm">
+            {papers.map((paper) => {
+              const [tone, label] = PILL[paper.state]
+              return (
+                <li key={paper.document} className="flex items-center justify-between gap-3">
+                  <span className="min-w-0">
+                    {paper.label}
+                    {paper.note && (
+                      <span className="block text-[13px] leading-[18px] text-v2-text-muted">{paper.note}</span>
+                    )}
+                  </span>
+                  <StatusPill tone={tone}>{label}</StatusPill>
+                </li>
+              )
+            })}
+          </ul>
+          {needed && footer}
+        </div>
+      </div>
+    </WidgetCard>
   )
 }

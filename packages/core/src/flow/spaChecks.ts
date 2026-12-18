@@ -25,7 +25,7 @@ export function nameUnitCheck(booking: Booking, read: { name?: string | null; un
   return checks.length === 2 ? 'match' : 'unverified'
 }
 
-/** The SPA draft fields, from confirmed data only, and what Legal must look at first. */
+/** The eSPA details fields, from confirmed data only, and what Legal must look at first. */
 export function spaChecks(i: { booking: Booking; offer: FlowOffer }): {
   fields: SpaFields
   problems: ('name_unit' | 'amount_over_price')[]
@@ -41,7 +41,7 @@ export function spaChecks(i: { booking: Booking; offer: FlowOffer }): {
       unit: booking.unit,
       priceRm: booking.priceRm,
       bank: offer.bank,
-      loanAmountRm: offer.amountRm ?? 0
+      loanAmountRm: offer.amountRm
     },
     problems
   }
