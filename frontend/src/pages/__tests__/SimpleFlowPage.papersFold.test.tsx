@@ -129,7 +129,7 @@ describe('flow page Papers card (#639)', () => {
 
   it('offers Copy Message inside the card while a paper is needed, and it copies', async () => {
     const region = await open(scenarioSnapshot(mixedEvents()))
-    fireEvent.click(within(region).getByRole('button', { name: /^Copy Message To Ask / }))
+    fireEvent.click(within(region).getByRole('button', { name: /^Copy Message$/ }))
     await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledTimes(1))
   })
 
@@ -157,8 +157,8 @@ describe('flow page Papers card (#639)', () => {
   it('says Could Not Copy, and does not throw, when the browser has no clipboard', async () => {
     Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })
     const region = await open(scenarioSnapshot(mixedEvents()))
-    fireEvent.click(within(region).getByRole('button', { name: /^Copy Message To Ask / }))
+    fireEvent.click(within(region).getByRole('button', { name: /^Copy Message$/ }))
     expect(await within(region).findByText(/Could Not Copy/)).toBeTruthy()
-    expect(within(region).getByRole('button', { name: /^Copy Message To Ask / })).toBeTruthy()
+    expect(within(region).getByRole('button', { name: /^Copy Message$/ })).toBeTruthy()
   })
 })

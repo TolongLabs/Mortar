@@ -97,6 +97,19 @@ describe('PapersStatusBar', () => {
     expect(screen.queryByRole('button', { name: 'Copy Message' })).toBeNull()
   })
 
+  it('colours the count: Needed yellow, To Send blue, all on file green', () => {
+    const tone = (states: Partial<Record<string, PaperState>>) => {
+      const { unmount } = render(<PapersStatusBar title="Papers" papers={papers(states)} />)
+      const chip = within(card()).getByText(/^\d of 6$/)
+      const out = chip.className
+      unmount()
+      return out
+    }
+    expect(tone({ payslip: 'needed', ic_copy: 'to_send' })).toContain('bg-v2-warning-bg')
+    expect(tone({ ic_copy: 'to_send' })).toContain('bg-v2-info-bg')
+    expect(tone({})).toContain('bg-v2-positive-bg')
+  })
+
   it('draws nothing with no papers', () => {
     const { container } = render(<PapersStatusBar title="Papers" papers={[]} />)
     expect(container.innerHTML).toBe('')

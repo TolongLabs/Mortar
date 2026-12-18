@@ -21,6 +21,7 @@ export const CARD = 'rounded-v2-lg bg-v2-surface shadow-v2-card'
 export function WidgetCard({
   title,
   meta,
+  metaTone,
   action,
   children,
   index = 0,
@@ -31,6 +32,8 @@ export function WidgetCard({
 }: {
   title: ReactNode
   meta?: ReactNode
+  /** Colours the meta chip with a status tone; the chip's text is its word. Neutral when unset. */
+  metaTone?: V2Tone
   action?: ReactNode
   children: ReactNode
   index?: number
@@ -56,7 +59,12 @@ export function WidgetCard({
       <header className="@container/head flex min-w-0 shrink-0 items-center gap-2">
         <h2 className="truncate text-[17px] font-medium leading-6 tracking-[-0.01em]">{title}</h2>
         {meta !== undefined && meta !== null && (
-          <span className="shrink-0 rounded-full bg-v2-surface-muted px-2 py-0.5 text-[12px] font-medium leading-4 text-v2-text-secondary tabular-nums @max-[240px]/head:hidden">
+          <span
+            className={cn(
+              'shrink-0 rounded-full px-2 py-0.5 text-[12px] font-medium leading-4 tabular-nums @max-[240px]/head:hidden',
+              metaTone ? TONES[metaTone] : 'bg-v2-surface-muted text-v2-text-secondary'
+            )}
+          >
             {meta}
           </span>
         )}

@@ -52,6 +52,7 @@ export function PapersStatusBar({
       title={title}
       aria-label={title}
       meta={`${have} of ${papers.length}`}
+      metaTone={needed ? 'warning' : pending ? 'info' : 'positive'}
       index={index}
       className={className}
       action={
