@@ -120,7 +120,7 @@ function decide(input: FlowInput): FlowCard | null {
     .concat(apps.filter((a) => (a.outstandingDocuments ?? []).length > 0).map((a) => a.bank))
   if (wantsMore.length > 0) {
     return card('bank_wants_more', 'banks', `${listOf([...new Set(wantsMore)])} wants more papers. Send them.`, {
-      label: 'Send More Papers',
+      label: 'Choose Files',
       action: 'send_more_papers'
     })
   }

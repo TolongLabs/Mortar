@@ -133,7 +133,7 @@ const extras = (card: FlowCard, first: string): [FlowActionId, string][] => {
   }
   if (id === 'all_answered') out.push(['better_rate', 'Ask For A Better Rate'], ['says_no', `${first} Says No`])
   // A letter of offer can be dropped at any step where an offer may arrive.
-  if (OFFER_CARDS.includes(id)) out.push(['drop_papers', 'Drop The Offer Letter'])
+  if (OFFER_CARDS.includes(id)) out.push(['drop_papers', 'Choose The Offer Letter'])
   if (id === 'spa_review') out.push(['send_back', 'Send Back'])
   return out
 }
