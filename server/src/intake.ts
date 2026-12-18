@@ -178,28 +178,30 @@ export function createIntake(
   async function readOffer(
     booking: Booking,
     sender: { name: string },
-    mail: { subject: string; text: string; pdf: { name: string; bytes: Uint8Array } | null }
+    mail: { subject: string; text: string; pdf: { name: string; bytes: Uint8Array } | null },
+    claimedAt: Date
   ): Promise<boolean> {
     const flow = db.flow
     if (!flow) return false
     const banks = (await db.caseData()).applications.filter((a) => a.bookingId === booking.id).map((a) => a.bank)
-    let source: { text: string; stored: Uint8Array | null } | null = null
+    let source: { text: string; stored: Uint8Array | null; method?: string } | null = null
     if (mail.pdf) {
-      const { text } = await extractText(mail.pdf.bytes, 'application/pdf').catch(() => ({ text: '' }))
+      const { text, method } = await extractText(mail.pdf.bytes, 'application/pdf').catch(() => ({
+        text: '',
+        method: 'pdf-text' as const
+      }))
       const reading = readDocument(text)
       const ics = reading.ics.map((i) => i.value)
       // A labelled IC that is not this buyer's counts too, even when it is masked (000000-00-XXXX) and so is no readable IC.
       // Dots are separators too, so the comparison is on digits (and X) only.
       const flat = (v: string) => v.replace(/[\s.-]/g, '').toUpperCase()
       const labelled = [
-        ...text.matchAll(/\b(?:NRIC|IC)\s*(?:No\.?|Number)?\s*[:\-]?\s*([0-9X*][0-9X*.\- ]{7,})/gi)
+        ...text.matchAll(/\b(?:NRIC|MyKad|IC)\s*(?:No\.?|Number)?\s*[:\-]?\s*([0-9X*][0-9X*.\- ]{7,})/gi)
       ].map((m) => flat(m[1]))
       if (ics.some((i) => i !== booking.buyer.ic) || labelled.some((i) => i !== flat(booking.buyer.ic))) return false
-      if (
-        text.trim() &&
-        (reading.docType?.value === 'letter_of_offer' || looksLikeOffer(text, offerTerms(text, banks)))
-      )
-        source = { text, stored: mail.pdf.bytes }
+      // A PDF counts only when the shared reader classifies it as a letter of offer; the wording-plus-terms
+      // fallback below is for the email text alone, so a payslip mentioning an offer letter makes no offer.
+      if (text.trim() && reading.docType?.value === 'letter_of_offer') source = { text, stored: mail.pdf.bytes, method }
     }
     if (!source) {
       const text = `${mail.subject}\n${mail.text}`
@@ -209,7 +211,9 @@ export function createIntake(
         source = { text, stored: null }
     }
     if (!source) return false
-    const at = now()
+    // The offer is dated when its delivery was claimed, not when this slow read finished, so an older
+    // scanned letter never sorts after a newer revision that arrived while it was being read.
+    const at = claimedAt
     let documentId: string | null = null
     if (source.stored && mail.pdf) {
       const sha256 = new Bun.CryptoHasher('sha256').update(source.stored).digest('hex')
@@ -222,7 +226,7 @@ export function createIntake(
         await db.insertDocument(
           {
             id: documentId,
-            fileName: mail.pdf.name,
+            fileName: 'Letter Of Offer.pdf',
             mime: 'application/pdf',
             size: source.stored.length,
             sha256,
@@ -232,7 +236,7 @@ export function createIntake(
           },
           source.stored
         )
-        await db.setDocumentRead(documentId, 'pdf-text', 'letter_of_offer')
+        await db.setDocumentRead(documentId, source.method ?? 'pdf-text', 'letter_of_offer')
         await flow.linkDocument(documentId, booking.id)
       }
     }
@@ -329,9 +333,10 @@ export function createIntake(
     if (!text && !banker) return error(400, 'expected plain text')
     // One offer read per delivery, across retries, simultaneous copies and server processes: the claim is
     // one insert that only the first copy wins. A PDF-only mail has no message to claim, so this is its guard.
-    if (banker && (await store.claim(`offer:${id}`)))
+    if (banker && (await store.claim(`offer:${id}`))) {
+      const claimedAt = now()
       setTimeout(() => {
-        void readOffer(booking, sender, { subject, text, pdf })
+        void readOffer(booking, sender, { subject, text, pdf }, claimedAt)
           .catch(() => {
             console.error('email intake: offer failed')
             return false
@@ -340,6 +345,7 @@ export function createIntake(
           .then((read) => (!read && !text ? store.reject(id, address, subject.slice(0, 200), 'not_read') : undefined))
           .catch(() => console.error('email intake: offer failed'))
       }, 0)
+    }
     if (!text) return json({ ok: true })
     return record(
       booking,
