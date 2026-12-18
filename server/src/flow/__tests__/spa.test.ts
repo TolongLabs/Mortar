@@ -1,5 +1,6 @@
 /** AC4, AC9, AC10 and the whole walk: eSPA details gate, Legal's review, signing date, signed. */
 import { afterAll, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from 'bun:test'
+import type { CaseEvent, Task } from '@mortar/core'
 import {
   P,
   TERMS,
@@ -243,5 +244,61 @@ describe.skipIf(!TEST_DATABASE_URL)('flow eSPA details, review, signing date', (
     const [a, b] = await Promise.all([date(19, '2026-09-30'), date(19, '2026-09-30')])
     expect([a.status, b.status].sort()).toEqual([200, 409])
     expect(await confirmed(env, 19, 'spa_appointment_set')).toHaveLength(1)
+  })
+
+  test('the store refuses a signing date under the lock once the booking has closed', async () => {
+    await approvedBooking(20)
+    await review(20, { decision: 'approve' })
+    await env.db.insertEvent({
+      id: 'B4TEST-EV-20-CANCEL',
+      bookingId: idOf(20),
+      applicationId: null,
+      track: 'sales',
+      kind: 'cancelled',
+      occurredAt: '2026-09-18T10:00:00+08:00',
+      recordedAt: '2026-09-18T10:00:00+08:00',
+      reportedBy: 'Nurul Aina',
+      verifiedBy: 'Nurul Aina',
+      status: 'confirmed',
+      source: 'staff',
+      messageId: null,
+      document: null,
+      note: null
+    })
+    const at = '2026-09-18T12:00:00+08:00' as CaseEvent['recordedAt']
+    const event: CaseEvent = {
+      id: 'EV-B4TEST-SIGN-20',
+      bookingId: idOf(20),
+      applicationId: null,
+      track: 'legal',
+      kind: 'spa_appointment_set',
+      occurredAt: at,
+      recordedAt: at,
+      reportedBy: 'Nurul Aina',
+      verifiedBy: 'Nurul Aina',
+      status: 'confirmed',
+      source: 'staff',
+      messageId: null,
+      document: null,
+      note: 'Appointment On 2026-09-30'
+    }
+    const task: Task = {
+      id: 'B4TEST-TASK-20-SIGN',
+      bookingId: idOf(20),
+      action: 'schedule_spa',
+      title: 'Get ready for the signing day',
+      ownerRole: 'sales_admin',
+      ownerName: 'Nurul Aina',
+      dueOn: '2026-09-29',
+      status: 'open',
+      origin: 'staff',
+      createdAt: at,
+      completedAt: null
+    }
+    await expect(env.db.flow!.setSigningDate({ bookingId: idOf(20), event, task, at })).rejects.toThrow(
+      'This booking is closed.'
+    )
+    expect(await confirmed(env, 20, 'spa_appointment_set')).toHaveLength(0)
+    expect((await tasksOf(env, 20)).filter((t) => t.action === 'schedule_spa')).toHaveLength(0)
   })
 })

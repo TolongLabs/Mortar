@@ -203,6 +203,8 @@ describe.skipIf(!TEST_DATABASE_URL)('flow drafts, .eml and papers zip', () => {
 
   test('nothing is mailed by the server: no event, no network call and no application appears from any download', async () => {
     await seedBooking(env, { n: 12 })
+    const filed = await filePapers(env, 12, ['payslip'])
+    expect(filed).toHaveLength(1)
     const before = JSON.stringify((await env.db.eventsForBooking(idOf(12))).map((e) => e.id))
     const appsBefore = JSON.stringify((await env.db.caseData()).applications.filter((a) => a.bookingId === idOf(12)))
     let networkCalls = 0
@@ -211,9 +213,11 @@ describe.skipIf(!TEST_DATABASE_URL)('flow drafts, .eml and papers zip', () => {
       throw new Error('no network call is expected while drafts and downloads are made')
     }) as unknown as typeof fetch)
     try {
-      await send(env, P.nurul, 'PUT', `${base(12)}/drafts`, { banks })
-      await eml(12, 'Apex Bank')
-      await send(env, P.nurul, 'GET', `${base(12)}/papers.zip`)
+      const put = await send(env, P.nurul, 'PUT', `${base(12)}/drafts`, { banks })
+      expect(put.status).toBe(200)
+      const { res } = await eml(12, 'Apex Bank')
+      expect(res.status).toBe(200)
+      expect((await send(env, P.nurul, 'GET', `${base(12)}/papers.zip`)).status).toBe(200)
     } finally {
       fetchSpy.mockRestore()
     }
@@ -284,6 +288,51 @@ describe.skipIf(!TEST_DATABASE_URL)('flow drafts, .eml and papers zip', () => {
     const view = await json(await send(env, P.nurul, 'GET', base(15)))
     expect(view.papers.find((p: { document: string }) => p.document === 'payslip')).toMatchObject({
       onFile: true,
+      hasFile: false
+    })
+  })
+
+  test('a confirmed pasted request for a payslip is never attached as the payslip', async () => {
+    await seedBooking(env, { n: 16, banks: ['Apex Bank'] })
+    const text = [
+      'We still need the latest payslip before we can decide.',
+      `Name: ${nameOf(16)}`,
+      `NRIC No.: ${icOf(16)}`,
+      `Unit: ${unitOf(16)}, B4TEST Project`
+    ].join('\n')
+    const up = await env.call(P.nurul, '/api/documents/text', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text })
+    })
+    expect(up.status).toBe(201)
+    const body = await json(up)
+    expect(body.result).toMatchObject({ outcome: 'proposal', bookingId: idOf(16) })
+    const events = await env.db.eventsForBooking(idOf(16))
+    expect(events.find((e) => e.id === body.result.eventId)).toMatchObject({
+      kind: 'documents_requested',
+      document: 'payslip',
+      status: 'provisional'
+    })
+    const review = await send(env, P.nurul, 'POST', `/api/events/${body.result.eventId}/review`, {
+      decision: 'confirm',
+      reviewer: 'Nurul Aina'
+    })
+    expect(review.status).toBe(200)
+    expect(await env.db.getDocument(body.document.id)).toMatchObject({
+      mime: 'text/plain',
+      docType: 'payslip',
+      linkEventKind: 'documents_requested'
+    })
+    const put = await send(env, P.nurul, 'PUT', `${base(16)}/drafts`, { banks: [banks[0]] })
+    expect(put.status).toBe(200)
+    expect((await json(put)).drafts[0].attachments).toEqual([])
+    const { mail } = await eml(16, 'Apex Bank')
+    expect(attachmentsOf(mail!)).toHaveLength(0)
+    expect((await send(env, P.nurul, 'GET', `${base(16)}/papers.zip`)).status).toBe(404)
+    const view = await json(await send(env, P.nurul, 'GET', base(16)))
+    expect(view.papers.find((p: { document: string }) => p.document === 'payslip')).toMatchObject({
+      onFile: false,
       hasFile: false
     })
   })
