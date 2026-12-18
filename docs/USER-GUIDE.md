@@ -70,19 +70,19 @@ Who can open the ledger: every persona (`/bookings`). The case page (`/bookings/
 
 ## Booking Flow
 
-Who can open it: anyone who can open the booking, at `/bookings/:id/flow`.
+Who can open it: anyone who can open the booking, at `/bookings/:id/flow`, or with Open Simple View on the case page. Open Full Booking Page goes back.
 
-1. One card says the next thing to do with at most one main button. The progress line is Papers, Banks, Offer, Client Says Yes, SPA Draft, Signing Date, and Signed.
+1. The page opens with the booking's Hero Card. One card says the next thing to do with at most one main button, and the Papers, Banks and Mortar Did This cards sit beside it. The progress line is Papers, Banks, Offer, Buyer Says Yes, eSPA Check, Signing Date, and Signed. A closed booking shows no progress line.
 2. Drop the buyer's papers on the page so Mortar reads and files them, while the card names what is missing and who to ask. Copy Message copies a plain list, and a cash buyer needs only the IC copy.
 3. Submit opens a screen with the banks on the left and the email on the right, and Save Drafts saves them. Each bank offers Download Draft (an `.eml` file that opens as an unsent draft), Copy Email, and Download Papers; Mortar sends nothing, so you press Send in your mail app. Only papers Mortar has read as one of the six usual papers go in the draft and the download; a paper it could not read stays out.
 4. Mark As Sent records one application per bank. Pressing it twice changes nothing.
 5. An offer appears from a dropped letter of offer with bank, loan amount, rate, monthly payment, and accept-by date. Fields Mortar could not read say "Not found, type it in" and can be edited.
 6. Says Yes records the loan approval, needs the bank and loan amount filled in, and accepts only one yes per booking. Better Rate records a call, while Says No asks a Manager to release the unit or keep trying.
 7. Wants To Wait For All Offers sets a reminder 4 days before the first offer ends, moved back past weekends and fixed public holidays. Still Wait takes a date you pick.
-8. The SPA draft shows only after the yes, though a cash buyer sees it at once. Legal chooses Approve or Send Back with a note, and Send Back returns it to Sales, who press Resend To Legal.
+8. The eSPA details show only after the yes, though a cash buyer sees them at once. The ministry's portal makes the eSPA, and Mortar only checks the details before it: the name and unit against the papers, and the loan against the price. An unread loan amount gets no tick. Legal chooses Approve eSPA Details or Send Back with a note, and Send Back returns it to Sales, who press Resend To Legal.
 9. After Approve, pick the signing date and Mortar sets a reminder for the working day before. Then drop the signed SPA, and a person confirms it.
 
-**Notes:** Movable public holidays (Hari Raya, Deepavali, Chinese New Year) are not counted yet. Mortar sends no email or WhatsApp. Sales Admin, Loan Admin, and Manager can act, Legal Admin and Manager review the SPA draft, and only a Manager releases a unit.
+**Notes:** Movable public holidays (Hari Raya, Deepavali, Chinese New Year) are not counted yet. Mortar sends no email or WhatsApp. Sales Admin, Loan Admin, and Manager can act, Legal Admin and Manager check the eSPA details, and only a Manager releases a unit.
 
 ## Upload A Document
 

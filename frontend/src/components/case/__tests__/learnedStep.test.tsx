@@ -66,7 +66,26 @@ const event = (over: Partial<CaseEvent>): CaseEvent => ({
 })
 
 function caseWith(...added: CaseEvent[]) {
-  const events = [...story.events, ...added]
+  // The usual papers are on file before the bank got the case (#642), so the bank is the next move.
+  const papers: CaseEvent[] = (
+    ['payslip', 'epf_statement', 'bank_statement', 'ic_copy', 'employment_letter', 'tax_form'] as const
+  ).map((document, i) => ({
+    id: `EV-PAPER-${i}`,
+    bookingId: booking.id,
+    applicationId: null,
+    track: 'loan',
+    kind: 'documents_received',
+    occurredAt: '2026-08-01T10:00:00+08:00',
+    recordedAt: '2026-08-01T10:00:00+08:00',
+    reportedBy: 'Tan Mei Ling',
+    verifiedBy: 'Tan Mei Ling',
+    status: 'confirmed',
+    source: 'staff',
+    messageId: null,
+    document,
+    note: null
+  }))
+  const events = [...story.events, ...papers, ...added]
   const snapshot: Snapshot = mockSnapshot({ bookings: [booking], applications, events })
   const [summary] = summarizeCases({ bookings: [booking], applications, events, tasks: [] }, REFERENCE_DATE)
   return { snapshot, summary: summary! }

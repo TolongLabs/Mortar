@@ -18,6 +18,9 @@ import {
   view,
   wipeFlow,
   json,
+  makeDocx,
+  MIME,
+  unitOf,
   type Env
 } from './flowHarness'
 
@@ -55,6 +58,26 @@ describe.skipIf(!TEST_DATABASE_URL)('flow view', () => {
     expect((await filePapers(env, 2, ['payslip'])).length).toBe(1)
     const { body } = await view(env, P.nurul, 2)
     expect(body.papers.find((p: { document: string }) => p.document === 'payslip').onFile).toBe(true)
+  })
+
+  test('hasFile is true only for a paper with a stored document behind a confirmed receipt', async () => {
+    await seedBooking(env, { n: 10, banks: ['Apex Bank'] })
+    expect((await filePapers(env, 10, ['payslip'])).length).toBe(1)
+    const lines = [
+      'BANK STATEMENT',
+      'Name: Somebody Else Entirely',
+      `NRIC No.: ${icOf(10)}`,
+      `Unit: ${unitOf(10)}, B4TEST Project`,
+      'Reference bank_statement 10'
+    ]
+    const up = await env.upload(P.nurul, 'statement.docx', makeDocx(lines), MIME.docx)
+    expect((await json(up)).result.outcome).toBe('proposal')
+    const { body } = await view(env, P.nurul, 10)
+    const paper = (kind: string) => body.papers.find((p: { document: string }) => p.document === kind)
+    expect(paper('payslip')).toMatchObject({ onFile: true, hasFile: true })
+    // A file still waiting for a person is not on file yet, as the case page's usual papers say.
+    expect(paper('bank_statement')).toMatchObject({ onFile: false, hasFile: false })
+    expect(paper('tax_form')).toMatchObject({ onFile: false, hasFile: false })
   })
 
   test('the actions list holds only what this person may do', async () => {
@@ -95,6 +118,13 @@ describe.skipIf(!TEST_DATABASE_URL)('flow view', () => {
     const times = body.didThis.map((d: { at: string }) => Date.parse(d.at))
     expect(times).toEqual([...times].sort((a, b) => b - a))
     for (const d of body.didThis) expect(d.text.length).toBeGreaterThan(3)
+  })
+
+  test('Mortar Did This names the paper it filed', async () => {
+    await seedBooking(env, { n: 6 })
+    expect(await filePapers(env, 6, ['payslip'])).toHaveLength(1)
+    const { body } = await view(env, P.nurul, 6)
+    expect(body.didThis.map((d: { text: string }) => d.text)).toContain('Filed the Payslip')
   })
 
   test('no response holds the IC or phone, and the buyer name only where the booking shows it', async () => {

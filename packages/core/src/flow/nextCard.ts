@@ -105,7 +105,10 @@ function decide(input: FlowInput): FlowCard | null {
     )
   }
 
-  if (apps.every((a) => a.status === 'rejected')) {
+  if (
+    apps.some((a) => a.status === 'rejected') &&
+    apps.every((a) => a.status === 'rejected' || a.status === 'withdrawn')
+  ) {
     return card('all_rejected', 'offer', 'Every bank said no. Review the financing.', {
       label: 'Review Financing',
       action: 'review_financing'
@@ -117,7 +120,7 @@ function decide(input: FlowInput): FlowCard | null {
     .concat(apps.filter((a) => (a.outstandingDocuments ?? []).length > 0).map((a) => a.bank))
   if (wantsMore.length > 0) {
     return card('bank_wants_more', 'banks', `${listOf([...new Set(wantsMore)])} wants more papers. Send them.`, {
-      label: 'Send More Papers',
+      label: 'Choose Files',
       action: 'send_more_papers'
     })
   }
@@ -147,7 +150,10 @@ function decide(input: FlowInput): FlowCard | null {
         action: 'call_banker'
       })
     }
-    const banks = apps.filter((a) => a.status !== 'withdrawn').map((a) => a.bank)
+    const banks = apps
+      .filter((a) => a.status !== 'rejected' && a.status !== 'withdrawn' && a.status !== 'approved')
+      .map((a) => a.bank)
+    if (banks.length === 0) return checkCase()
     return card('waiting_for_banks', 'banks', `Waiting for ${listOf(banks)} to answer.`, null)
   }
 
@@ -157,8 +163,8 @@ function decide(input: FlowInput): FlowCard | null {
       'offer',
       'A bank wrote back but Mortar cannot tell which bank. Pick the bank.',
       {
-        label: 'Check The Offer',
-        action: 'decide_offer'
+        label: 'Pick The Bank',
+        action: 'edit_offer' as unknown as FlowAction
       },
       { offerIds }
     )
@@ -178,7 +184,7 @@ function decide(input: FlowInput): FlowCard | null {
       'offer_ready',
       'offer',
       `${terms} What does ${first} say?`,
-      { label: 'Record The Answer', action: 'decide_offer' },
+      { label: `${first} Says Yes`, action: 'decide_offer' },
       { offerIds }
     )
   }
@@ -213,7 +219,7 @@ function decide(input: FlowInput): FlowCard | null {
       'better_rate_waiting',
       'offer',
       `Waiting for ${bank ?? 'the bank'} to answer about the rate.`,
-      { label: 'Record The Answer', action: 'decide_offer' },
+      { label: `${first} Says Yes`, action: 'decide_offer' },
       { offerIds }
     )
   }
@@ -228,7 +234,7 @@ function decide(input: FlowInput): FlowCard | null {
       'all_answered',
       'offer',
       `Every bank has answered. Which offer does ${first} choose?`,
-      { label: 'Pick A Bank', action: 'pick_bank' },
+      { label: `${first} Says Yes`, action: 'pick_bank' },
       { offerIds }
     )
   let day: IsoDate | null
@@ -261,7 +267,7 @@ function decide(input: FlowInput): FlowCard | null {
     'wait_ask_again',
     'offer',
     `Is ${first} still waiting for more offers?`,
-    { label: 'Record The Answer', action: 'decide_offer' },
+    { label: `${first} Says Yes`, action: 'decide_offer' },
     { offerIds }
   )
 }
@@ -278,7 +284,7 @@ function spaPart(input: FlowInput): FlowCard | null {
     return card(
       'sent_back',
       'spa_draft',
-      'Legal sent the SPA draft back. Fix it and send it again.',
+      'Legal sent the eSPA details back. Fix them and send them again.',
       {
         label: 'Resend To Legal',
         action: 'resend_to_legal'
@@ -292,15 +298,15 @@ function spaPart(input: FlowInput): FlowCard | null {
           label: 'Choose Files',
           action: 'drop_signed_spa'
         })
-      : card('pick_signing_date', 'signing_date', 'Legal approved the SPA. Pick the signing date.', {
+      : card('pick_signing_date', 'signing_date', 'Legal checked the eSPA details. Pick the signing date.', {
           label: 'Pick Signing Date',
           action: 'pick_signing_date'
         })
   }
   return persona === 'legal-admin' || persona === 'manager'
-    ? card('spa_review', 'spa_draft', 'The SPA draft is ready. Approve it or send it back.', {
-        label: 'Review SPA Draft',
+    ? card('spa_review', 'spa_draft', 'The eSPA details are ready. Check them or send them back.', {
+        label: 'Approve eSPA Details',
         action: 'review_spa'
       })
-    : card('spa_with_legal', 'spa_draft', 'The SPA draft is with Legal.', null, { waitingFor: 'legal-admin' })
+    : card('spa_with_legal', 'spa_draft', 'The eSPA details are with Legal.', null, { waitingFor: 'legal-admin' })
 }

@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { ballInCourt } from './ball'
 import { DEFAULT_SEED, REFERENCE_DATE, generate, summarizeCases } from './sim'
 import { STORIES } from './fixtures/stories'
+import { USUAL_PAPERS } from './usualPapers'
 import type { CaseSummary } from './types'
+
+const SIX_PAPERS = USUAL_PAPERS.map((document) => ({ document, receivedOn: '2026-08-26' }))
 
 function summary(overrides: Partial<CaseSummary> = {}): CaseSummary {
   return {
@@ -53,7 +56,11 @@ describe('ballInCourt', () => {
 
   it('hands a submitted application to the bank', () => {
     const ball = ballInCourt(
-      summary({ stage: 'loan_applied', applications: [{ id: 'A', bank: 'Apex Bank', status: 'submitted' }] })
+      summary({
+        stage: 'loan_applied',
+        applications: [{ id: 'A', bank: 'Apex Bank', status: 'submitted' }],
+        papersOnFile: SIX_PAPERS
+      })
     )
     expect(ball).toMatchObject({
       holder: 'bank',
@@ -179,6 +186,7 @@ describe('ballInCourt', () => {
       summary({
         stage: 'lo_issued',
         applications: [{ id: 'A', bank: 'Apex Bank', status: 'submitted' }],
+        papersOnFile: SIX_PAPERS,
         daysSinceSpaSet: 3
       })
     )

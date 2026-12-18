@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
-import { REFERENCE_DATE, type FlowCard, type FlowOffer } from '@mortar/core'
+import { bankDraft, REFERENCE_DATE, type FlowCard, type FlowOffer } from '@mortar/core'
 import { ThemeProvider } from '@/hooks/useTheme'
 import { PersonaProvider } from '@/lib/persona'
 import { SnapshotProvider } from '@/lib/data'
@@ -60,11 +60,11 @@ vi.mock('@/lib/api', async (importOriginal) => {
 vi.mock('@mortar/core', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@mortar/core')>()),
   missingMessage: vi.fn((_b: unknown, docs: string[]) => `Please send: ${docs.join(', ')}`),
-  bankDraft: vi.fn((i: { booking: { buyer: { name: string } }; bank: string }) => ({
+  bankDraft: vi.fn((i: { booking: { buyer: { name: string } }; bank: string; papers?: string[] }) => ({
     to: '',
     subject: `Housing loan application: ${i.booking.buyer.name}, ${i.bank}`,
     body: `Dear banker, ${i.booking.buyer.name} applies.`,
-    attachments: ['1-ic-copy.pdf']
+    attachments: (i.papers ?? []).map((name) => `${name}.pdf`)
   }))
 }))
 vi.mock('@/components/ui/popover', () => import('@/components/bookings/__tests__/inlinePopover'))
@@ -144,7 +144,7 @@ function build(
     didThis: over.didThis ?? [],
     offers: over.offers ?? [],
     banks: over.banks ?? [],
-    papers: over.papers ?? DOCS.map(([document, label]) => ({ document, label, onFile: true })),
+    papers: over.papers ?? DOCS.map(([document, label]) => ({ document, label, onFile: true, hasFile: true })),
     spaDraft: over.spaDraft
   }
 }
@@ -186,7 +186,13 @@ const STATES: Record<Id, FlowView> = {
     others: [Q('copy_message', 'Copy Message')]
   }),
   bank_slow: build('bank_slow', { step: 'banks', banks: BANKS, main: M('call_banker', 'Record The Call') }),
-  offer_unclear: build('offer_unclear', { step: 'offer', main: M('open_case', 'Open The Booking') }),
+  offer_unclear: build('offer_unclear', {
+    step: 'offer',
+    offers: [offer({ bank: '' })],
+    offerIds: ['OF-1'],
+    main: M('edit_offer', 'Pick The Bank'),
+    others: [Q('edit_offer', 'Edit The Offer')]
+  }),
   offer_ready: build('offer_ready', {
     step: 'offer',
     offers: [offer()],
@@ -237,7 +243,8 @@ const STATES: Record<Id, FlowView> = {
         bank: 'Crestline Bank',
         loanAmountRm: 468000
       },
-      problems: []
+      problems: [],
+      accepted: { nameUnit: 'match', documentId: null }
     },
     main: M('review_spa', 'Approve Draft'),
     others: [Q('send_back', 'Send Back')]
@@ -309,9 +316,15 @@ describe('AC1: one card, at most one main button, at every state', () => {
     await screen.findByTestId('flow-card')
     expect(screen.getAllByTestId('flow-card')).toHaveLength(1)
     expect(document.querySelectorAll('[data-flow-main]').length).toBe(view.actions.some((a) => a.main) ? 1 : 0)
+    // The coral Accent variant itself, with or without the test hook: never more than one on the page.
+    const coral = [...document.querySelectorAll('button, a')].filter((el) =>
+      /(^|\s)bg-v2-accent(\s|$)/.test(el.className)
+    )
+    expect(coral.length).toBeLessThanOrEqual(1)
     expect(screen.getByText(view.card.sentence)).toBeTruthy()
+    // A closed booking has no next step, so it shows no progress line.
     const current = document.querySelectorAll('[aria-current="step"]')
-    expect(current).toHaveLength(1)
+    expect(current).toHaveLength(id === 'closed' ? 0 : 1)
   })
 
   it('draws only one coral button even if the server marks two as main', async () => {
@@ -335,8 +348,8 @@ describe('AC1: one card, at most one main button, at every state', () => {
       'Papers',
       'Banks',
       'Offer',
-      'Client Says Yes',
-      'SPA Draft',
+      'Buyer Says Yes',
+      'eSPA Check',
       'Signing Date',
       'Signed'
     ])
@@ -352,7 +365,7 @@ describe('AC1: one card, at most one main button, at every state', () => {
     }
   })
 
-  it('shows the buyer, unit, a link to the full page, the three folds and the last things Mortar did', async () => {
+  it('shows the buyer, unit, a link to the full page, the papers and banks cards and the last things Mortar did', async () => {
     mount(
       build('waiting_for_banks', {
         step: 'banks',
@@ -362,7 +375,9 @@ describe('AC1: one card, at most one main button, at every state', () => {
     )
     expect(await screen.findByRole('heading', { name: 'SAMPLE BUYER' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Open Full Booking Page' }).getAttribute('href')).toBe('/bookings/BK-9001')
-    for (const t of ['Papers', 'Banks', 'History']) expect(screen.getByRole('button', { name: t })).toBeTruthy()
+    for (const t of ['Papers', 'Banks', 'Mortar Did This'])
+      expect(screen.getByRole('heading', { name: t })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'History' })).toBeNull()
     expect(screen.getByText('Marked the 3 applications as sent')).toBeTruthy()
   })
 
@@ -455,7 +470,7 @@ describe('AC3, AC4: submit and the email screen', () => {
   })
 
   it('records the applications only when Mark As Sent is pressed', async () => {
-    mount(STATES.drafts_saved)
+    mount({ ...STATES.drafts_saved, banks: BANKS.map((b) => ({ ...b, status: 'draft_saved' })) })
     const c = await card()
     expect(c.getByRole('button', { name: 'Open Drafts Again' })).toBeTruthy()
     expect(h.markFlowSent).not.toHaveBeenCalled()
@@ -519,7 +534,7 @@ describe('AC4, AC6, AC7: the offer card', () => {
     mount(STATES.pick_wait_date)
     const c = await card()
     expect((c.getByRole('button', { name: 'Set The Reminder' }) as HTMLButtonElement).disabled).toBe(true)
-    expect(c.getByRole('button', { name: /Check again on/ })).toBeTruthy()
+    expect(c.getByRole('button', { name: /Check Again On/ })).toBeTruthy()
     expect(document.querySelector('input[type="date"]')).toBeNull()
   })
 
@@ -545,9 +560,9 @@ describe('AC9, AC10, role rule: the SPA draft, signing and signed', () => {
   it('shows the checks, approves, and needs a note to send back', async () => {
     mount(STATES.spa_review, 'legal-admin')
     const c = await card()
-    expect(c.getByRole('list', { name: 'SPA checks' }).textContent).toContain('match')
+    expect(c.getByRole('list', { name: 'eSPA checks' }).textContent).toContain('match')
     await user.click(c.getByRole('button', { name: 'Send Back' }))
-    const note = await c.findByLabelText(/What should sales fix/)
+    const note = await c.findByLabelText(/What Should Sales Fix/)
     expect(h.reviewFlowSpa).not.toHaveBeenCalled()
     expect((c.getByRole('button', { name: 'Send Back' }) as HTMLButtonElement).disabled).toBe(true)
     await user.type(note, 'Unit is wrong')
@@ -600,7 +615,7 @@ describe('AC9, AC10, role rule: the SPA draft, signing and signed', () => {
     mount(STATES.pick_signing_date, 'sales-nurul-aina')
     const c = await card()
     expect((c.getByRole('button', { name: 'Confirm Date' }) as HTMLButtonElement).disabled).toBe(true)
-    expect(c.getByRole('button', { name: /Signing date/ })).toBeTruthy()
+    expect(c.getByRole('button', { name: /Signing Date/ })).toBeTruthy()
     expect(h.setFlowSigningDate).not.toHaveBeenCalled()
   })
 
@@ -687,6 +702,21 @@ describe('final review: drafts, notes, drop zone, dates, checks, failed saves, b
     expect(c.getByText(/including the bank's offer letter/)).toBeTruthy()
   })
 
+  it('speaks only of papers, with 15 MB kept on one line, while a bank asks for more papers', async () => {
+    mount(
+      build('bank_wants_more', {
+        step: 'banks',
+        banks: BANKS,
+        sentence: 'Apex Bank wants more papers. Send them.',
+        others: [Q('drop_papers', 'Drop Papers')]
+      })
+    )
+    const c = await card()
+    const zone = c.getByText(/^Drop the files here\./)
+    expect(zone.textContent).not.toContain('offer letter')
+    expect(zone.textContent).toContain('Up to 15\u00a0MB each.')
+  })
+
   it('sends the picked date when the wait date is set', async () => {
     const [y, m, d] = REFERENCE_DATE.split('-').map(Number)
     const target = new Date(Date.UTC(y, m - 1, d + 7))
@@ -704,7 +734,7 @@ describe('final review: drafts, notes, drop zone, dates, checks, failed saves, b
     const label = `${target.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })}, ${target.toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' })} ${ordinal}, ${target.getUTCFullYear()}`
     mount(STATES.pick_wait_date)
     const c = await card()
-    await user.click(c.getByRole('button', { name: /Check again on/ }))
+    await user.click(c.getByRole('button', { name: /Check Again On/ }))
     await user.click(await screen.findByLabelText(label))
     const set = c.getByRole('button', { name: 'Set The Reminder' }) as HTMLButtonElement
     await waitFor(() => expect(set.disabled).toBe(false))
@@ -719,8 +749,12 @@ describe('final review: drafts, notes, drop zone, dates, checks, failed saves, b
   it('shows no "Name and unit match" tick while the offer letter was not checked', async () => {
     const view = {
       ...STATES.spa_review,
-      offers: [offer({ nameUnit: 'unverified', documentId: 'DOC-1' })],
-      spaDraft: { ...STATES.spa_review.spaDraft!, problems: [] }
+      offers: [offer({ nameUnit: 'match' }), offer({ id: 'OF-2', nameUnit: 'unverified', documentId: 'DOC-1' })],
+      spaDraft: {
+        ...STATES.spa_review.spaDraft!,
+        problems: [],
+        accepted: { nameUnit: 'unverified' as const, documentId: 'DOC-1' }
+      }
     }
     mount(view, 'legal-admin')
     const c = await card()
@@ -770,5 +804,168 @@ describe('final review: drafts, notes, drop zone, dates, checks, failed saves, b
     fireEvent.click(screen.getByRole('link', { name: 'Other booking' }))
     await waitFor(() => expect(screen.queryByText(STATES.papers_missing.card.sentence)).toBeNull())
     expect(screen.queryByTestId('flow-card')).toBeNull()
+  })
+})
+
+describe('#634 page findings', () => {
+  it('3: Mark As Sent posts only the banks whose drafts are saved', async () => {
+    const five = ['Bank One', 'Bank Two', 'Bank Three', 'Bank Four', 'Bank Five'].map((bank, i) => ({
+      bank,
+      banker: `Banker ${i + 1}`,
+      status: i < 2 ? 'draft_saved' : 'candidate'
+    }))
+    mount(build('drafts_saved', { step: 'banks', banks: five, main: M('mark_sent', 'Mark As Sent') }))
+    const c = await card()
+    await user.click(c.getByRole('button', { name: 'Mark As Sent' }))
+    await waitFor(() => expect(h.markFlowSent).toHaveBeenCalledTimes(1))
+    expect((h.markFlowSent.mock.calls[0] as [string, { bank: string }[]])[1].map((b) => b.bank)).toEqual([
+      'Bank One',
+      'Bank Two'
+    ])
+  })
+
+  it('4: the offer_unclear main button opens the offer for editing and never records a yes', async () => {
+    mount(STATES.offer_unclear)
+    const c = await card()
+    const pick = c.getByRole('button', { name: 'Pick The Bank' })
+    await user.click(pick)
+    expect(h.decideFlow).not.toHaveBeenCalled()
+    const bankInput = c.getByLabelText(/Bank: Not found/)
+    await waitFor(() => expect(document.activeElement).toBe(bankInput))
+  })
+
+  it('13: a bank with no banker on record needs a banker name before Submit', async () => {
+    const banks = [...BANKS, { bank: 'Added Bank', banker: '', status: 'candidate' }]
+    mount(build('ready_to_submit', { banks, main: M('review_drafts', 'Submit To Banks') }))
+    const c = await card()
+    const submit = c.getByRole('button', { name: 'Submit To 4 Banks' }) as HTMLButtonElement
+    expect(submit.disabled).toBe(true)
+    await user.type(c.getByLabelText('Banker for Added Bank'), 'Aida Rahman')
+    await waitFor(() => expect(submit.disabled).toBe(false))
+    await user.click(submit)
+    await user.click(await c.findByRole('button', { name: 'Save All 4 As Drafts' }))
+    await waitFor(() => expect(h.saveFlowDrafts).toHaveBeenCalledTimes(1))
+    const posted = (h.saveFlowDrafts.mock.calls[0] as [string, { bank: string; banker: string }[]])[1]
+    expect(posted.find((b) => b.bank === 'Added Bank')?.banker).toBe('Aida Rahman')
+  })
+
+  it('14: the email preview lists only papers with a stored file and names the rest', async () => {
+    ;(bankDraft as unknown as { mockClear: () => void }).mockClear()
+    mount(
+      build('ready_to_submit', {
+        banks: BANKS,
+        papers: [
+          { document: 'payslip', label: 'Payslip', onFile: true, hasFile: true },
+          { document: 'tax_form', label: 'Tax Form', onFile: true, hasFile: false },
+          { document: 'ic_copy', label: 'IC Copy', onFile: false, hasFile: false }
+        ],
+        main: M('review_drafts', 'Submit To Banks')
+      })
+    )
+    const c = await card()
+    await user.click(c.getByRole('button', { name: 'Submit To 3 Banks' }))
+    expect(await c.findByText('Email Preview')).toBeTruthy()
+    expect(c.getByText(/Not Attached: Tax Form\. Attach them yourself\./)).toBeTruthy()
+    const built = (bankDraft as unknown as { mock: { calls: [{ papers: string[] }] } }).mock.calls.map(
+      (call) => call[0].papers
+    )
+    expect(built[0]).toEqual(['Payslip'])
+    const attachments = within(c.getByRole('group', { name: /Email preview for/ })).getByRole('list', {
+      name: 'Attachments'
+    })
+    expect(attachments.textContent).toContain('Payslip')
+    expect(attachments.textContent).not.toContain('Tax Form')
+  })
+
+  it('15: an offer with no accept-by shows the date picker for Wait and posts until', async () => {
+    const [y, m, d] = REFERENCE_DATE.split('-').map(Number)
+    const target = new Date(Date.UTC(y, m - 1, d + 7))
+    const iso = target.toISOString().slice(0, 10)
+    const day = target.getUTCDate()
+    const ordinal =
+      day +
+      (day % 10 === 1 && day !== 11
+        ? 'st'
+        : day % 10 === 2 && day !== 12
+          ? 'nd'
+          : day % 10 === 3 && day !== 13
+            ? 'rd'
+            : 'th')
+    const label = `${target.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })}, ${target.toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' })} ${ordinal}, ${target.getUTCFullYear()}`
+    mount(
+      build('offer_ready', {
+        step: 'offer',
+        offers: [offer({ acceptBy: null })],
+        offerIds: ['OF-1'],
+        main: M('decide_offer', 'SAMPLE Says Yes'),
+        others: [Q('wait', 'SAMPLE Wants To Wait For All Offers')]
+      })
+    )
+    const c = await card()
+    await user.click(c.getByRole('button', { name: 'SAMPLE Wants To Wait For All Offers' }))
+    expect(h.decideFlow).not.toHaveBeenCalled()
+    await user.click(c.getByRole('button', { name: /Check Again On/ }))
+    await user.click(await screen.findByLabelText(label))
+    const waitAgain = c.getByRole('button', { name: 'SAMPLE Wants To Wait For All Offers' }) as HTMLButtonElement
+    await waitFor(() => expect(waitAgain.disabled).toBe(false))
+    await user.click(waitAgain)
+    await waitFor(() => expect(h.decideFlow).toHaveBeenCalledTimes(1))
+    expect(h.decideFlow.mock.calls[0]).toEqual(['BK-9001', expect.objectContaining({ choice: 'wait', until: iso })])
+  })
+
+  it('16: a cancelled release records nothing; closing the case records release after', async () => {
+    mount(STATES.says_no_manager, 'sales-nurul-aina')
+    const c = await card()
+    await user.click(c.getByRole('button', { name: 'Release The Unit' }))
+    expect(await screen.findByRole('dialog')).toBeTruthy()
+    expect(h.decideFlow).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Keep Booking' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(h.decideFlow).not.toHaveBeenCalled()
+    expect(h.postEvent).not.toHaveBeenCalled()
+    await user.click(c.getByRole('button', { name: 'Release The Unit' }))
+    await user.click(await screen.findByRole('button', { name: 'Close Case' }))
+    await waitFor(() => expect(h.postEvent).toHaveBeenCalledTimes(1))
+    await waitFor(() =>
+      expect(h.decideFlow.mock.calls[0]).toEqual(['BK-9001', expect.objectContaining({ choice: 'release' })])
+    )
+  })
+
+  it('17: an unverified accepted offer shows no name and unit tick', async () => {
+    const view = {
+      ...STATES.spa_review,
+      offers: [offer({ nameUnit: 'match' })],
+      spaDraft: {
+        ...STATES.spa_review.spaDraft!,
+        problems: [],
+        accepted: { nameUnit: 'unverified' as const, documentId: 'DOC-9' }
+      }
+    }
+    mount(view, 'legal-admin')
+    const c = await card()
+    expect(c.queryByText('Name and unit match the papers')).toBeNull()
+    expect(c.getByText(/not checked/i)).toBeTruthy()
+  })
+
+  it('22: the banker note label is Title Case', async () => {
+    mount(
+      build('offer_ready', {
+        step: 'offer',
+        offers: [offer()],
+        offerIds: ['OF-1'],
+        main: M('decide_offer', 'SAMPLE Says Yes'),
+        others: [Q('record_rate_call', 'Record The Call')]
+      })
+    )
+    const c = await card()
+    await user.click(c.getByRole('button', { name: 'Record The Call' }))
+    expect(await c.findByLabelText('What Did The Banker Say?')).toBeTruthy()
+    expect(h.decideFlow).not.toHaveBeenCalled()
+  })
+
+  it('23: the instruction line uses the v2-lead token', async () => {
+    mount(STATES.waiting_for_banks)
+    const c = await card()
+    expect(c.getByText(STATES.waiting_for_banks.card.sentence).className).toContain('v2-lead')
   })
 })

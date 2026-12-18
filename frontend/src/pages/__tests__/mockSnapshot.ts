@@ -49,6 +49,10 @@ export function stalledCase(id: string, overrides: Partial<CaseSummary> = {}): C
     daysSinceLoIssued: null,
     daysSinceSpaSet: null,
     applications: [],
+    // The usual papers are on file (#642), so a case at the bank waits on the bank.
+    papersOnFile: (
+      ['payslip', 'epf_statement', 'bank_statement', 'ic_copy', 'employment_letter', 'tax_form'] as const
+    ).map((document) => ({ document, receivedOn: '2026-09-01' })),
     outstandingDocuments: [],
     buyerWithdrew: false,
     buyerConcern: false,
