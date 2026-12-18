@@ -4,6 +4,7 @@
  * (400), then the state of the case (409). Nothing here sends mail; drafts are files and text a person sends.
  * Errors are plain English and never carry a name, IC, phone, email body or document text.
  */
+import { SQL } from 'bun'
 import { bankDraft, reminderDay, USUAL_PAPERS, workingDayBefore } from '@mortar/core'
 import type {
   Booking,
@@ -19,7 +20,7 @@ import type {
   Task
 } from '@mortar/core'
 import { OpenApplicationError, type Database } from '../../db/index'
-import { YesTakenError } from '../../db/flow'
+import { SigningDateTakenError, SpaNotApprovedError, SpaReviewTakenError, YesTakenError } from '../../db/flow'
 import { body, error, isIsoDate, isOneOf, isString, json, newId } from '../util'
 import { buildEml, safeName } from './eml'
 import { flowId, latestOffers, sameBank, toFlowRecord, toStored } from './records'
@@ -251,7 +252,8 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
       async ({ params, profile }) => {
         const l = await load(params.id, profile)
         if (l instanceof Response) return l
-        if (params.bank.length > deps.maxName) return error(400, 'That bank name is too long.')
+        if (params.bank.length > deps.maxName || !params.bank.trim() || /[\u0000-\u001f\u007f]/.test(params.bank))
+          return error(400, 'That bank name is not right.')
         // With no saved draft the file still opens, with no banker or address to fill in.
         const found = draftRecord(l, params.bank)
         const saved =
@@ -385,7 +387,14 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
         next.receivedAt = at
         // `replaces` keeps the old row stored but off the card; it is not part of the core offer.
         const row = toStored(l.booking.id, { kind: 'offer', id, createdAt: at, offer: next }, profile.name)
-        await db.flow!.insert({ ...row, data: { ...row.data, replaces: old.offer.id } })
+        try {
+          await db.flow!.insert({ ...row, data: { ...row.data, replaces: old.offer.id } })
+        } catch (e) {
+          // A second edit of the same offer, stale or at the same moment: the unique index on `replaces` lets only the first land.
+          if (e instanceof SQL.PostgresError && e.errno === '23505')
+            return error(409, 'That offer was already changed. Refresh the page.')
+          throw e
+        }
         return json(next)
       }
     ],
@@ -527,13 +536,27 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
         if (verdict === 'approved') return error(409, 'The eSPA details are already checked.')
         if (verdict === 'sent_back')
           return error(409, 'The draft was sent back. Sales has to send it to Legal again first.')
-        await record(l, profile, {
-          kind: 'spa_draft_review',
-          id: flowId(),
-          createdAt: deps.stamp(),
-          verdict: b.decision === 'approve' ? 'approved' : 'sent_back',
-          ...(note ? { note } : {})
-        })
+        // The check and the write are one step under the booking lock, so a second review at the same
+        // moment meets the first one's verdict, re-read inside the lock, and changes nothing.
+        try {
+          await db.flow!.spaReview({
+            bookingId: l.booking.id,
+            record: toStored(
+              l.booking.id,
+              {
+                kind: 'spa_draft_review',
+                id: flowId(),
+                createdAt: deps.stamp(),
+                verdict: b.decision === 'approve' ? 'approved' : 'sent_back',
+                ...(note ? { note } : {})
+              },
+              profile.name
+            )
+          })
+        } catch (e) {
+          if (e instanceof SpaReviewTakenError) return error(409, e.message)
+          throw e
+        }
         return reload(l.booking.id, profile)
       }
     ],
@@ -586,7 +609,22 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
           document: null,
           note: `Appointment On ${date}`
         }
-        await db.insertEvent(event)
+        // The appointment check and the write are one step under the booking lock, so a second click at
+        // the same moment meets the first one's confirmed appointment, re-read inside the lock, and
+        // records nothing.
+        try {
+          await db.flow!.setSigningDate({ bookingId: l.booking.id, event })
+        } catch (e) {
+          if (
+            e instanceof SigningDateTakenError ||
+            e instanceof SpaReviewTakenError ||
+            e instanceof SpaNotApprovedError
+          )
+            return error(409, e.message)
+          throw e
+        }
+        // The appointment wrote an event outside the cached snapshot's own methods.
+        db.forgetSnapshot()
         await closeOld(l.facts.tasks.filter((t) => t.status === 'open' && t.title === SIGNING_TITLE))
         await remind(l, 'schedule_spa', SIGNING_TITLE, workingDayBefore(date, l.facts.today))
         return reload(l.booking.id, profile)

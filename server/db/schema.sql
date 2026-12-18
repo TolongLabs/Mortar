@@ -410,3 +410,5 @@ create table if not exists flow_records (
 -- Equal times keep the order the rows were stored in, so the newest offer of a bank is always the last one.
 alter table flow_records add column if not exists seq bigint generated always as identity;
 create index if not exists flow_records_booking_idx on flow_records (booking_id, kind, created_at);
+-- One edit of an offer row only: a second edit made from the same current row cannot also land.
+create unique index if not exists flow_records_replaces_idx on flow_records ((data->>'replaces')) where kind = 'offer' and data ? 'replaces';

@@ -146,9 +146,11 @@ export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
     const decision = decide(reading, visible, { persona: profile.persona, ai: usedAi, pasted, kept })
     await db.setDocumentRead(doc.id, usedAi ? `${method}+ai` : method, reading.docType?.value ?? null)
     // A revised letter of offer repeats the update already on the booking, so the case refuses it; the flow page
-    // still takes it as a newer offer from that bank (the case itself stays as it is).
+    // still takes it as a newer offer from that bank (the case itself stays as it is). Only the script's own
+    // reading may link here: an AI-assisted reading stays a no-match for a person to place by hand.
     if (
       decision.kind === 'no_match' &&
+      !usedAi &&
       offerRow &&
       reading.docType?.value === 'letter_of_offer' &&
       decision.reasons.includes(DUPLICATE_UPDATE)

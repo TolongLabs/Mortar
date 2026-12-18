@@ -195,4 +195,12 @@ describe.skipIf(!TEST_DATABASE_URL)('flow drafts, .eml and papers zip', () => {
     await send(env, P.nurul, 'GET', `${base(12)}/papers.zip`)
     expect(JSON.stringify((await env.db.eventsForBooking(idOf(12))).map((e) => e.id))).toBe(before)
   })
+
+  test('a blank or control-character bank name in the .eml route is a plain 400', async () => {
+    await seedBooking(env, { n: 13 })
+    for (const bank of ['   ', 'Apex\0Bank', 'Apex\u0001Bank', 'Apex\u007fBank']) {
+      const res = await send(env, P.nurul, 'GET', `${base(13)}/drafts/${encodeURIComponent(bank)}/eml`)
+      expect({ bank: JSON.stringify(bank), status: res.status }).toEqual({ bank: JSON.stringify(bank), status: 400 })
+    }
+  })
 })

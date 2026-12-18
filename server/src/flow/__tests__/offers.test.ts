@@ -24,6 +24,7 @@ import {
   wipeFlow,
   makeDocx,
   MIME,
+  textFor,
   type Env
 } from './flowHarness'
 
@@ -180,5 +181,50 @@ describe.skipIf(!TEST_DATABASE_URL)('flow offers from a dropped letter', () => {
     }
     expect(await env.sql`select 1 from flow_records where booking_id = ${idOf(13)} and kind = 'offer'`).toHaveLength(1)
     expect((await offers(env, 13))[0].amountRm).toBe(450000)
+  })
+
+  test('editing an offer a later edit already replaced is a stale 409 and changes nothing', async () => {
+    const o = (await bookingWithOffers(env, 14, ['Apex Bank']))['Apex Bank']
+    const edited = await send(env, P.nurul, 'PUT', `${base(14)}/offers/${o.id}`, { amountRm: 430000 })
+    expect(edited.status).toBe(200)
+    const stale = await send(env, P.nurul, 'PUT', `${base(14)}/offers/${o.id}`, { amountRm: 410000 })
+    expect(stale.status).toBe(409)
+    expect((await json(stale)).error).toBe('That offer was already changed. Refresh the page.')
+    expect(await env.sql`select 1 from flow_records where booking_id = ${idOf(14)} and kind = 'offer'`).toHaveLength(2)
+    const list = await offers(env, 14)
+    expect(list).toHaveLength(1)
+    expect(list[0].amountRm).toBe(430000)
+  })
+
+  test('two edits of the same current offer at once land once, the other is a 409', async () => {
+    const o = (await bookingWithOffers(env, 15, ['Apex Bank']))['Apex Bank']
+    const [a, b] = await Promise.all([
+      send(env, P.nurul, 'PUT', `${base(15)}/offers/${o.id}`, { amountRm: 430000 }),
+      send(env, P.nurul, 'PUT', `${base(15)}/offers/${o.id}`, { ratePct: 4.5 })
+    ])
+    expect([a.status, b.status].sort()).toEqual([200, 409])
+    expect(await env.sql`select 1 from flow_records where booking_id = ${idOf(15)} and kind = 'offer'`).toHaveLength(2)
+    expect(await offers(env, 15)).toHaveLength(1)
+  })
+
+  test('a duplicate letter the AI backup had to read links nothing and adds no offer row', async () => {
+    await seedBooking(env, { n: 16, banks: ['Apex Bank'] })
+    await dropOffer(env, 16, 'Apex Bank')
+    expect(await env.sql`select 1 from flow_records where booking_id = ${idOf(16)} and kind = 'offer'`).toHaveLength(1)
+    env.aiCalls.length = 0
+    env.ai.answer = { docType: 'letter_of_offer' }
+    // No heading for the script reader to be sure of, so only the AI backup can call this a letter of offer.
+    const lines = textFor('letter_of_offer', 16, { bank: 'Apex Bank' }).filter((l) => l !== 'LETTER OF OFFER')
+    lines.push('Facility amount: RM 430,000', 'Accept by: 20 January 2027')
+    const up = await env.upload(P.nurul, 'revised-ai.docx', makeDocx(lines), MIME.docx)
+    env.ai.answer = { docType: null }
+    const body = await json(up)
+    expect(env.aiCalls).toHaveLength(1)
+    expect(up.status).toBe(201)
+    expect(body.result.outcome).toBe('no_match')
+    const [doc] = await env.sql`select booking_id from documents where id = ${body.document.id}`
+    expect(doc.booking_id).toBeNull()
+    expect(await env.sql`select 1 from flow_records where booking_id = ${idOf(16)} and kind = 'offer'`).toHaveLength(1)
+    expect((await offers(env, 16))[0].amountRm).toBe(450000)
   })
 })

@@ -24,6 +24,31 @@ export class YesTakenError extends Error {
   }
 }
 
+/** Legal has already reviewed the eSPA draft, so a second review changes nothing. */
+export class SpaReviewTakenError extends Error {
+  constructor(verdict: 'approved' | 'sent_back') {
+    super(
+      verdict === 'approved'
+        ? 'The eSPA details are already checked.'
+        : 'The draft was sent back. Sales has to send it to Legal again first.'
+    )
+  }
+}
+
+/** Legal has not approved the eSPA draft, so no signing date can be set yet. */
+export class SpaNotApprovedError extends Error {
+  constructor() {
+    super('Legal has to check the eSPA details before a signing date is set.')
+  }
+}
+
+/** A confirmed signing appointment is already on the booking, so a second one changes nothing. */
+export class SigningDateTakenError extends Error {
+  constructor() {
+    super('A signing date is already set for this booking.')
+  }
+}
+
 export interface YesInput {
   bookingId: string
   /** The open application of the offer's bank. */
@@ -46,6 +71,19 @@ export interface FlowStore {
    * bank, then records the staff event and the decision.
    */
   decideYes(input: YesInput): Promise<void>
+  /**
+   * One Legal review of the eSPA draft, in one transaction under the booking's applications lock: the
+   * latest verdict is re-read inside the lock and refuses with `SpaReviewTakenError` when it is already
+   * `approved` or `sent_back`, so two reviews at once cannot both land.
+   */
+  spaReview(input: { bookingId: string; record: StoredFlowRecord }): Promise<void>
+  /**
+   * The confirmed signing appointment, in one transaction under the booking's applications lock: refuses
+   * with `SigningDateTakenError` when a confirmed `spa_appointment_set` already exists (re-read inside
+   * the lock) and with `SpaNotApprovedError` when Legal has not approved the draft, so a double click
+   * records one appointment.
+   */
+  setSigningDate(input: { bookingId: string; event: CaseEvent }): Promise<void>
   /** Links an unlinked, kept paper to a booking with no event (a revised offer the case already holds). */
   linkDocument(documentId: string, bookingId: string): Promise<void>
 }
@@ -79,6 +117,16 @@ export function createFlowStore(
     tx`insert into flow_records (id, booking_id, kind, data, created_at, created_by, demo_seed)
       select ${r.id}, b.id, ${r.kind}, ${JSON.stringify(r.data)}::text::jsonb, ${r.createdAt}, ${r.createdBy}, b.demo_seed
       from bookings b where b.id = ${r.bookingId}`
+
+  /** The newest eSPA review verdict on the booking, read inside the caller's transaction. */
+  const latestVerdict = async (tx: SQL, bookingId: string): Promise<string | null> => {
+    const rows = await tx`select data from flow_records
+      where booking_id = ${bookingId} and kind = 'spa_draft_review' order by created_at desc, seq desc limit 1`
+    if (rows.length === 0) return null
+    const data = typeof rows[0].data === 'string' ? JSON.parse(rows[0].data) : rows[0].data
+    const verdict = (data as { verdict?: unknown } | null)?.verdict
+    return typeof verdict === 'string' ? verdict : null
+  }
 
   return {
     async list(bookingId) {
@@ -115,6 +163,30 @@ export function createFlowStore(
         }
         await tx`insert into events ${tx(deps.eventRow(event))}`
         await insertIn(tx, record)
+      })
+    },
+
+    async spaReview({ bookingId, record }) {
+      await sql.begin(async (tx) => {
+        await tx`select pg_advisory_xact_lock(${deps.lock}::int, hashtext(${bookingId}))`
+        await tx`select id from bookings where id = ${bookingId} for update`
+        const verdict = await latestVerdict(tx, bookingId)
+        if (verdict === 'approved' || verdict === 'sent_back') throw new SpaReviewTakenError(verdict)
+        await insertIn(tx, record)
+      })
+    },
+
+    async setSigningDate({ bookingId, event }) {
+      await sql.begin(async (tx) => {
+        await tx`select pg_advisory_xact_lock(${deps.lock}::int, hashtext(${bookingId}))`
+        await tx`select id from bookings where id = ${bookingId} for update`
+        const taken = await tx`select 1 from events
+          where booking_id = ${bookingId} and kind = 'spa_appointment_set' and status = 'confirmed' limit 1`
+        if (taken.length > 0) throw new SigningDateTakenError()
+        const verdict = await latestVerdict(tx, bookingId)
+        if (verdict === 'sent_back') throw new SpaReviewTakenError(verdict)
+        if (verdict !== 'approved') throw new SpaNotApprovedError()
+        await tx`insert into events ${tx(deps.eventRow(event))}`
       })
     }
   }
