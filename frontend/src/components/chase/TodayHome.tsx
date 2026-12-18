@@ -1,38 +1,36 @@
 /**
  * Today for the desk personas (Sales, Loan and Legal Admin), inside the Overview
- * shell: the Hero Card and the bento stay, the forecast widgets go. The first
- * case is the Do This Now card: who to reach, how, why it comes first and what
- * to say, opened by the hero's one Accent button. The next cases follow in Next
- * Up as ranked rows, as many as the card holds, and View All opens the rest.
- * Snooze moves a case out of the list until the day the person picks.
+ * shell: the Hero Card and the bento stay, the forecast widgets go. The most
+ * urgent stalled case is the Do This Now card, opened by the hero's one Accent
+ * button; the next cases follow in Next Up as ranked rows with a days-stalled
+ * pill, as many as the card holds, and View All opens the rest.
  *
- * `rows` arrive in `rankQueue` order (the rules rank; Mortar AI only words the
- * line to say, and its mark shows only when that wording was used).
+ * `rows` arrive in the queue's own urgency order. Not Now only moves Do This Now
+ * on for this visit: it writes nothing and a reload starts again at the top.
  */
 
-import { useEffect, useState, type ComponentProps, type ReactNode } from 'react'
+import { useState, type ComponentProps, type ReactNode } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { callName, type Booking, type CaseSummary, type TellAction } from '@mortar/core'
+import type { Booking, CaseSummary } from '@mortar/core'
 import { formatRmCompact } from '@/components/case'
 import type { NextStep } from '@/components/case/nextStep'
 import { LearnedByMortar } from '@/components/case/LearnedByMortar'
 import { ALL_ACTIONS, WidgetLink } from '@/components/overview/Overview'
+import { OVERDUE_DAYS } from '@/components/overview/queue'
 import { RoleOverview } from '@/components/overview/RoleOverview'
 import { useFitRows } from '@/components/overview/useFitRows'
 import { Button } from '@/components/ui/button'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { StatusPill, WidgetCard, type V2Tone } from '@/components/v2/Card'
-import { fetchSay } from '@/lib/api'
+import { StatusPill, WidgetCard } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
-import { SnoozePanel } from './SnoozePanel'
+import { documentStepLabel } from './chase'
+import { headlineBlocker } from './today'
+import { daysTitle } from './worklist'
 
 /** Rows Next Up shows at most. */
 const NEXT_UP = 4
 
-type Action = TellAction
-/** One case on Today: the rules' action for it, and the case's own step (for the Learned By Mortar link). */
-export type TodayRow = { booking: Booking; summary: CaseSummary; step: NextStep; action: Action }
+export type TodayRow = { booking: Booking; summary: CaseSummary; step: NextStep }
 
 type OverviewProps = Pick<
   ComponentProps<typeof RoleOverview>,
@@ -50,52 +48,33 @@ type OverviewProps = Pick<
   | 'onRetry'
 >
 
-const WHY_TONE: Record<Action['whyKind'], V2Tone> = {
-  offer_expiring: 'danger',
-  buyer_doubt: 'danger',
-  papers_missing: 'warning',
-  bank_silent: 'warning',
-  signing_not_set: 'info',
-  value: 'neutral',
-  other: 'neutral'
-}
-
-function Chips({ action, first = false }: { action: Action; first?: boolean }) {
+function AgePill({ days, className }: { days: number; className?: string }) {
   return (
-    <>
-      {action.channel ? (
-        <StatusPill tone="info">{action.channel === 'whatsapp' ? 'WhatsApp' : 'Call'}</StatusPill>
-      ) : null}
-      <StatusPill tone={WHY_TONE[action.whyKind]}>
-        {first ? 'Why first: ' : ''}
-        {action.why}
-      </StatusPill>
-    </>
+    <StatusPill tone={days >= OVERDUE_DAYS ? 'danger' : 'warning'} className={className}>
+      {daysTitle(days)}
+    </StatusPill>
   )
 }
 
 export function TodayHome({
   rows,
   suggested,
-  today,
-  factsReady = false,
-  onSnooze,
   ...overview
 }: OverviewProps & {
   rows: TodayRow[]
   /** Mortar AI's reading or suggestion, told which case Do This Now shows. */
   suggested: (heroBookingId: string | null) => ReactNode
-  /** The desks' today, for the Snooze dates. */
-  today: string
-  /** The offers and bankers have been read, so Mortar AI's line may replace the rule line; until then the rule line stays. */
-  factsReady?: boolean
-  /** Raises the "Snoozed: <reason>" task due on the chosen day. Rejects when it could not save. */
-  onSnooze: (row: TodayRow, reason: string, dueOn: string) => Promise<void>
 }) {
-  const hero = rows[0]
+  // The case on the card is held by booking, so a refresh that reorders the queue never swaps it for another;
+  // once it leaves the queue the card goes back to the top.
+  const [currentId, setCurrentId] = useState<string | null>(null)
+  const hero = rows.find((row) => row.booking.id === currentId) ?? rows[0]
+  const position = hero ? rows.indexOf(hero) + 1 : 0
   const valueRm = rows.reduce((sum, row) => sum + row.booking.priceRm, 0)
-  const rest = rows.slice(1).map((row, index) => ({ row, rank: index + 2 }))
-  const count = `${rows.length} ${rows.length === 1 ? 'case' : 'cases'} to act on today.`
+  const rest = rows.map((row, index) => ({ row, rank: index + 1 })).filter(({ row }) => row !== hero)
+  // Not Now walks down the queue and starts again at the top after the last case.
+  const notNow = () => setCurrentId(rows[position % rows.length].booking.id)
+  const count = `${rows.length} ${rows.length === 1 ? 'case is' : 'cases are'} stalling.`
 
   return (
     <RoleOverview
@@ -107,16 +86,7 @@ export function TodayHome({
           : undefined
       }
       heroAction={hero ? { label: 'Open The Case', to: `/bookings/${hero.booking.id}` } : undefined}
-      doNow={
-        <DoThisNow
-          key={hero?.booking.id ?? 'none'}
-          hero={hero}
-          total={rows.length}
-          today={today}
-          factsReady={factsReady}
-          onSnooze={onSnooze}
-        />
-      }
+      doNow={<DoThisNow hero={hero} position={position} total={rows.length} onNotNow={notNow} />}
       queue={<NextUp rest={rest} total={rows.length} />}
       suggested={suggested(hero?.booking.id ?? null)}
     />
@@ -125,146 +95,51 @@ export function TodayHome({
 
 function DoThisNow({
   hero,
+  position,
   total,
-  today,
-  factsReady,
-  onSnooze
+  onNotNow
 }: {
   hero: TodayRow | undefined
+  position: number
   total: number
-  today: string
-  factsReady: boolean
-  onSnooze: (row: TodayRow, reason: string, dueOn: string) => Promise<void>
+  onNotNow: () => void
 }) {
-  const [snoozing, setSnoozing] = useState(false)
-  const [snooze, setSnooze] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null })
-
-  // The rule line shows at once; Mortar AI's wording replaces it only when the server says it wrote it.
-  const hasLine = !!hero?.action.say
-  // An answer belongs to one case, one sentence and one rule line: if any changes, it is stale.
-  const sayKey = hero ? `${hero.booking.id}|${hero.action.sentence}|${hero.action.say ?? ''}` : ''
-  const heroId = hero?.booking.id ?? null
-  const [said, setSaid] = useState<{ key: string; say: string; source: 'ai' | 'rules' } | null>(null)
-  useEffect(() => {
-    if (!heroId || !hasLine || !factsReady) return
-    let live = true
-    fetchSay(heroId)
-      .then((result) => {
-        if (live && result.say) setSaid({ key: sayKey, say: result.say, source: result.source })
-      })
-      .catch(() => {
-        /* The rule wording stays. */
-      })
-    return () => {
-      live = false
-    }
-  }, [heroId, hasLine, sayKey, factsReady])
-  const aiSay = factsReady && hasLine && said && said.key === sayKey && said.source === 'ai' ? said.say : null
-  const say = aiSay ?? hero?.action.say ?? null
-  // The buyer's buttons only when the step reaches the buyer: a silent bank is a call to the banker.
-  const toBuyer = !!hero?.action.channel && hero.action.kind !== 'bank'
-
+  // The generic "No Update For N Days" is the pill already; only a specific reason adds words.
+  const blocker = hero ? headlineBlocker(hero.summary.stallReasons) : null
   return (
     <WidgetCard
       title="Do This Now"
-      meta={hero ? `1 of ${total}` : undefined}
+      meta={hero ? `${position} of ${total}` : undefined}
       index={0}
       role="region"
       aria-label="Do This Now"
       action={
-        hero ? (
-          <Popover open={snoozing} onOpenChange={(open) => !snooze.busy && setSnoozing(open)}>
-            <PopoverTrigger asChild>
-              <Button type="button" variant="ghost" size="sm">
-                Snooze
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent align="end" className="w-auto border-0 bg-transparent p-0 shadow-none">
-              <SnoozePanel
-                name={hero.booking.buyer.name}
-                today={today}
-                busy={snooze.busy}
-                error={snooze.error}
-                onCancel={() => setSnoozing(false)}
-                onSnooze={(reason, dueOn) => {
-                  setSnooze({ busy: true, error: null })
-                  onSnooze(hero, reason, dueOn)
-                    .then(() => {
-                      setSnooze({ busy: false, error: null })
-                      setSnoozing(false)
-                    })
-                    .catch((e: unknown) =>
-                      setSnooze({
-                        busy: false,
-                        error: e instanceof Error ? e.message : 'Could Not Snooze The Case. Try Again.'
-                      })
-                    )
-                }}
-              />
-            </PopoverContent>
-          </Popover>
+        total > 1 ? (
+          <Button type="button" variant="ghost" size="sm" onClick={onNotNow}>
+            Not Now
+          </Button>
         ) : undefined
       }
       className="gap-3"
     >
       {hero ? (
-        // The bento card has a fixed height on a large screen: the sentence and the line to say clamp there,
-        // and Call and WhatsApp stay on the phone, where the card grows; on a large screen the hero opens the case.
-        <div className="flex h-full min-h-0 flex-col gap-2 overflow-hidden *:shrink-0">
-          <p className="flex flex-wrap items-center gap-2">
-            <Chips action={hero.action} first />
+        <div className="flex h-full min-h-0 flex-col justify-center gap-2">
+          <p className="text-[19px] leading-[27px] tracking-[-0.01em] [overflow-wrap:anywhere]">
+            <span className="font-medium">{documentStepLabel(hero.step.label, hero.step.document)}</span> for{' '}
+            {hero.booking.buyer.name}
           </p>
-          <p
-            title={hero.action.sentence}
-            className="text-[17px] font-medium leading-6 tracking-[-0.01em] [overflow-wrap:anywhere] lg:line-clamp-2 lg:[@media(max-height:799px)]:line-clamp-1"
-          >
-            {hero.action.sentence}
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] leading-[18px] text-v2-text-secondary">
+            <AgePill days={hero.summary.daysSinceEvidence} />
+            <span className="min-w-0 [overflow-wrap:anywhere]">
+              <span className="font-v2-mono text-v2-text">{hero.booking.unit}</span>
+              {blocker && !blocker.generic ? <> · {blocker.text}</> : null}
+            </span>
           </p>
-          {say ? (
-            <div className="rounded-v2-md bg-v2-surface-muted px-3 py-2 lg:flex lg:items-baseline lg:gap-3 lg:py-1.5">
-              <p className="flex shrink-0 items-center justify-between gap-3 text-[12px] font-medium leading-4 text-v2-text-secondary lg:order-last">
-                <span className="lg:sr-only">What to say</span>
-                {aiSay ? <span className="text-v2-link">Mortar AI wrote this</span> : null}
-              </p>
-              <q
-                title={say}
-                className="mt-1 block min-w-0 text-[14px] leading-5 text-v2-text lg:mt-0 lg:flex-1 lg:truncate"
-              >
-                {say}
-              </q>
-            </div>
-          ) : null}
-          {toBuyer || hero.step.learned ? (
-            <div className="flex flex-wrap items-center gap-2">
-              {toBuyer ? (
-                <div className="contents lg:hidden">
-                  <Button asChild variant="secondary" size="sm">
-                    <a
-                      href={`/api/bookings/${encodeURIComponent(hero.booking.id)}/call`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Call {callName(hero.booking.buyer.name)}
-                    </a>
-                  </Button>
-                  <Button asChild variant="secondary" size="sm">
-                    <a
-                      href={`/api/bookings/${encodeURIComponent(hero.booking.id)}/whatsapp?kind=say`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      WhatsApp {callName(hero.booking.buyer.name)}
-                    </a>
-                  </Button>
-                </div>
-              ) : null}
-              {hero.step.learned ? <LearnedByMortar /> : null}
-            </div>
-          ) : null}
+          {hero.step.learned ? <LearnedByMortar /> : null}
         </div>
       ) : (
         <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
-          <p className="text-[17px] font-medium">Nothing To Act On Today</p>
+          <p className="text-[17px] font-medium">Nothing Is Stalling</p>
           <p className="v2-body text-v2-text-secondary">Every case on your desk has a next step in hand.</p>
         </div>
       )}
@@ -287,7 +162,7 @@ function NextUp({ rest, total }: { rest: { row: TodayRow; rank: number }[]; tota
       className="gap-3 outline-none focus-visible:ring-2 focus-visible:ring-v2-focus [@media(max-height:679px)]:p-3"
     >
       {rest.length === 0 ? (
-        <p className="v2-body text-v2-text-secondary">No other case to act on.</p>
+        <p className="v2-body text-v2-text-secondary">No other case is stalling.</p>
       ) : (
         <div className="flex h-full min-h-0 flex-col">
           <div ref={fit} className="min-h-0 flex-1 overflow-hidden">
@@ -304,13 +179,12 @@ function NextUp({ rest, total }: { rest: { row: TodayRow; rank: number }[]; tota
 }
 
 function QueueRow({ row, rank }: { row: TodayRow; rank: number }) {
-  const { booking, action } = row
+  const { booking, summary, step } = row
   return (
     <li>
       <Link
         to={`/bookings/${booking.id}`}
         data-testid={`today-row-${booking.id}`}
-        title={action.sentence}
         className={cn(
           'grid min-h-14 grid-cols-[24px_minmax(0,1fr)_auto_16px] items-center gap-3 rounded-v2-sm px-1 py-2 outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-v2-focus focus-visible:ring-inset',
           'sm:grid-cols-[24px_88px_minmax(0,1fr)_auto_16px]'
@@ -319,7 +193,7 @@ function QueueRow({ row, rank }: { row: TodayRow; rank: number }) {
         <span className="text-[13px] font-medium text-v2-text-muted tabular-nums">
           <span aria-hidden="true">{rank}</span>
           <span className="sr-only">
-            Rank {rank}, unit {booking.unit}.{' '}
+            Rank {rank}, unit {booking.unit}
           </span>
         </span>
         <span aria-hidden="true" className="hidden font-v2-mono text-[13px] text-v2-text-secondary sm:block">
@@ -327,11 +201,11 @@ function QueueRow({ row, rank }: { row: TodayRow; rank: number }) {
         </span>
         <span className="min-w-0">
           <span className="block truncate text-[14px] font-medium leading-5">{booking.buyer.name}</span>
-          <span className="block truncate text-[13px] leading-[18px] text-v2-text-secondary">{action.sentence}</span>
+          <span className="block truncate text-[13px] leading-[18px] text-v2-text-secondary">
+            {documentStepLabel(step.label, step.document)}
+          </span>
         </span>
-        <StatusPill tone={WHY_TONE[action.whyKind]} className="hidden sm:inline-flex">
-          {action.why}
-        </StatusPill>
+        <AgePill days={summary.daysSinceEvidence} />
         <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-v2-text-muted" />
       </Link>
     </li>

@@ -35,7 +35,6 @@ vi.mock('@mortar/core', async (importOriginal) => {
 })
 
 vi.mock('@/lib/api', () => ({
-  fetchTellContext: vi.fn(async () => ({ offers: {}, bankers: {} })),
   fetchSnapshot: vi.fn(),
   fetchSignals: vi.fn(async () => null),
   fetchPlaybooks: vi.fn(async () => null),
@@ -115,17 +114,6 @@ function makeSnapshot(bookings: Booking[], events: CaseEvent[], applications: Lo
   }
 }
 
-/** The table row of a booking, found by its Select checkbox. */
-const rowOf = (id: string) =>
-  screen.getAllByRole('row').find((row) => within(row).queryByRole('checkbox', { name: `Select ${id}` }))!
-const findRow = (id: string) => waitFor(() => rowOf(id)).then(() => rowOf(id))
-/** Opens a row in place and returns its details (the alarm now lives in the fold). */
-const openDetails = (id: string) => {
-  const row = rowOf(id)
-  fireEvent.click(row)
-  return row.nextElementSibling as HTMLElement
-}
-
 function renderBookings() {
   return render(
     <MemoryRouter initialEntries={['/bookings']}>
@@ -171,8 +159,7 @@ describe('BookingsPage alarm and high-risk tint (T3)', () => {
     ]
 
     renderBookings()
-    await findRow('BK-9001')
-    const row = openDetails('BK-9001')
+    const row = await screen.findByRole('row', { name: /Open Booking BK-9001/ })
     const stuckBadge = within(row).getByText('Stuck')
     expect(stuckBadge.className).toMatch(/v2-danger/)
     expect(within(row).getByText('Application Undecided For 10 Working Days')).toBeTruthy()
@@ -209,13 +196,12 @@ describe('BookingsPage alarm and high-risk tint (T3)', () => {
     ]
 
     renderBookings()
-    await findRow('BK-9002')
-    const slowRow = openDetails('BK-9002')
+    const slowRow = await screen.findByRole('row', { name: /Open Booking BK-9002/ })
     const slowBadge = within(slowRow).getByText('Slow')
     expect(slowBadge.className).toMatch(/v2-warning/)
     expect(within(slowRow).queryByText('Stuck')).toBeNull()
 
-    const healthyRow = openDetails('BK-9003')
+    const healthyRow = screen.getByRole('row', { name: /Open Booking BK-9003/ })
     expect(within(healthyRow).queryByText('Stuck')).toBeNull()
     expect(within(healthyRow).queryByText('Slow')).toBeNull()
   })
@@ -241,8 +227,7 @@ describe('BookingsPage alarm and high-risk tint (T3)', () => {
     ]
 
     renderBookings()
-    await findRow('BK-9005')
-    const signedRow = openDetails('BK-9005')
+    const signedRow = await screen.findByRole('row', { name: /Open Booking BK-9005/ })
     expect(within(signedRow).queryByText('Stuck')).toBeNull()
     expect(within(signedRow).queryByText('Slow')).toBeNull()
     expect(within(signedRow).queryByText('Application Undecided For 10 Working Days')).toBeNull()
@@ -343,15 +328,15 @@ describe('BookingsPage alarm and high-risk tint (T3)', () => {
     vi.mocked(fetchSnapshot).mockResolvedValue(snap)
 
     renderBookings()
-    await findRow('BK-9001')
+    await screen.findByRole('row', { name: /Open Booking BK-9001/ })
 
     fireEvent.click(screen.getByRole('button', { name: /^Risk(?::|$)/ }))
     fireEvent.click(await screen.findByRole('checkbox', { name: 'High Risk' }))
-    await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Select BK-9002' })).toBeNull())
-    expect(rowOf('BK-9001')).toBeTruthy()
+    await waitFor(() => expect(screen.queryByRole('row', { name: /Open Booking BK-9002/ })).toBeNull())
+    expect(screen.getByRole('row', { name: /Open Booking BK-9001/ })).toBeTruthy()
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'All Risk Levels' }))
-    await waitFor(() => expect(rowOf('BK-9002')).toBeTruthy())
+    await waitFor(() => expect(screen.getByRole('row', { name: /Open Booking BK-9002/ })).toBeTruthy())
 
     const sortBtn = screen.getByRole('button', { name: 'Sort: Stalled Bookings First' })
     fireEvent.keyDown(sortBtn, { key: 'Enter' })
@@ -404,9 +389,9 @@ describe('BookingsPage alarm and high-risk tint (T3)', () => {
     vi.mocked(fetchSnapshot).mockResolvedValue(snap)
 
     renderBookings()
-    const highRow = await findRow('BK-9001')
-    const medRow = rowOf('BK-9002')
-    const lowRow = rowOf('BK-9003')
+    const highRow = await screen.findByRole('row', { name: /Open Booking BK-9001/ })
+    const medRow = screen.getByRole('row', { name: /Open Booking BK-9002/ })
+    const lowRow = screen.getByRole('row', { name: /Open Booking BK-9003/ })
 
     expect(highRow.className).toContain('bg-v2-high-risk-row')
     expect(medRow.className).not.toContain('bg-v2-high-risk-row')

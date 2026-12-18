@@ -35,7 +35,6 @@ vi.mock('@/components/sales-chart/SalesChartBuilding', () => {
 })
 
 vi.mock('@/lib/api', async () => ({
-  fetchTellContext: vi.fn(async () => ({ offers: {}, bankers: {} })),
   fetchSnapshot: vi.fn(async () => state.snapshot),
   fetchProjectSettings: vi.fn(async () => DEFAULT_PROJECT_SETTINGS),
   fetchSignals: vi.fn(async () => ({})),

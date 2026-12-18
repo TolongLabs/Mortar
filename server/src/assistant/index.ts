@@ -45,8 +45,6 @@ export interface AssistantOptions extends AiSettings {
    * loop shares one deadline rather than one per round.
    */
   timeoutMs?: number
-  /** The shared rate limiter; a fresh one when the caller does not pass one. */
-  limiter?: RateLimiter
   /** The server clock; defaults to the real one. */
   now?: () => Date
 }
@@ -69,7 +67,7 @@ export type AssistantStreamEvent =
 export function createAssistant(options: AssistantOptions) {
   /** `null` when no provider is configured: the route answers 503 and the panel falls back. */
   const target = modelTarget(options)
-  const limiter = options.limiter ?? new RateLimiter()
+  const limiter = new RateLimiter()
   const now = options.now ?? (() => new Date())
   const canAccess = async (bookingId: string, profile: StaffProfile): Promise<boolean> => {
     const booking = await options.db.getBooking(bookingId)

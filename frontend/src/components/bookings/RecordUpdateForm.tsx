@@ -27,7 +27,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { BANKS, MESSAGE_LOAN_KINDS } from '@mortar/core'
 import type {
-  OwnerRole,
   ApplicationStatus,
   Booking,
   CaseSummary,
@@ -36,8 +35,7 @@ import type {
   LoanApplication,
   Track
 } from '@mortar/core'
-import { ApiError, postApplication, postEvent, postTask, postUpdateAssist, type UpdateAssist } from '@/lib/api'
-import { UpdateAssistPanel } from './UpdateAssistPanel'
+import { ApiError, postApplication, postEvent } from '@/lib/api'
 import { notify } from '@/components/ui/toastConfig'
 import { Button } from '@/components/ui/button'
 import {
@@ -255,16 +253,6 @@ const CONFIRM: Partial<Record<UpdateKind, { title: string; description: string; 
   }
 }
 
-/** The next calendar day, as a date string. */
-const nextDay = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
-
-/** The server's limit on a note; the field stops here, so the AI is never asked about a note that cannot be saved. */
-const NOTE_MAX = 300
-
-/** A refusal's own words, unless they are a raw field message. */
-const plainRefusal = (message: string) =>
-  /^note must be/i.test(message) ? `Keep the note under ${NOTE_MAX} characters.` : message
-
 const EYEBROW = 'text-[11px] font-semibold uppercase tracking-[0.08em] text-v2-text-muted'
 
 /** Runs when a save stops partway through or leaves a target in doubt. */
@@ -291,7 +279,6 @@ export function RecordUpdateForm({
   isTargetEligible,
   collapsible = false,
   bare = false,
-  assist,
   className
 }: {
   booking: Booking
@@ -335,11 +322,6 @@ export function RecordUpdateForm({
   collapsible?: boolean
   /** Inside the case panel, whose title already names the form: no heading or divider of its own. */
   bare?: boolean
-  /**
-   * The case page turns Mortar AI's read on: pressing Record Update first shows a clearer note and a follow-up,
-   * and saves nothing until the person keeps one. `owner` is who a kept follow-up is for.
-   */
-  assist?: { owner: { role: OwnerRole; name: string }; nowSentence?: string }
   /** Sits on the caller's own separator, where the form is not the last block. */
   className?: string
 }) {
@@ -356,7 +338,6 @@ export function RecordUpdateForm({
   const [pickedOn, setPickedOn] = useState<string | null>(null)
   const occurredOn = pickedOn ?? referenceDate
   const [note, setNote] = useState('')
-  const [noteCut, setNoteCut] = useState(false)
   const [pending, setPending] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const cancelRef = useRef<HTMLButtonElement>(null)
@@ -366,9 +347,6 @@ export function RecordUpdateForm({
     onSavingChangeRef.current = onSavingChange
     isTargetEligibleRef.current = isTargetEligible
   })
-  const [read, setRead] = useState<{ note: string; result: UpdateAssist } | null>(null)
-  const [readSaved, setReadSaved] = useState(false)
-  const [followDone, setFollowDone] = useState(false)
   const busy = pending || saving
 
   const statusOf = new Map(summary.applications.map((a) => [a.id, a.status]))
@@ -422,7 +400,6 @@ export function RecordUpdateForm({
     setAppointmentOn('')
     setPickedOn(null)
     setNote('')
-    setNoteCut(false)
   }
 
   const targets = bookings ?? [booking]
@@ -478,16 +455,15 @@ export function RecordUpdateForm({
     })
   }
 
-  /** Saves the update; `hold` leaves the panel open (a follow-up still waits). Says whether the update was saved. */
-  const save = async (text?: string, hold = false): Promise<boolean> => {
+  const save = async () => {
     if (bulkUsesBank) {
       notify.error('This Update Must Be Recorded One Booking At A Time.')
-      return false
+      return
     }
-    if (kind === '' || missing || targets.length === 0) return false
+    if (kind === '' || missing || targets.length === 0) return
     setPending(true)
     onSavingChangeRef.current?.(true)
-    const extra = (text ?? note).trim()
+    const extra = note.trim()
     const savedIds: string[] = []
     try {
       for (const target of targets) {
@@ -505,7 +481,7 @@ export function RecordUpdateForm({
         } else {
           notify.error('This Booking Is No Longer In This Queue. It Was Not Saved.')
         }
-        return false
+        return
       }
       if (targets.length === 1) {
         const application = kind === 'loan_submitted' ? undefined : applications.find((a) => a.id === applicationId)
@@ -515,12 +491,8 @@ export function RecordUpdateForm({
         notify.success(`Recorded ${LABEL_OF[kind]} For ${targets.length} Bookings.`, { href: '/bookings' })
       }
       setConfirming(false)
-      // A follow-up still waits for Keep or Skip: the panel stays and closes when it has one.
-      if (hold) return true
       reset()
-      setRead(null)
       await onRecorded()
-      return true
     } catch (e) {
       setConfirming(false)
       if (isBulk) {
@@ -537,9 +509,8 @@ export function RecordUpdateForm({
         notify.error('The Last One May Or May Not Have Been Saved. Check It Before Trying Again.')
       } else {
         // The server's own words for a refusal it wants read (4xx); a plain sentence otherwise.
-        notify.error(e instanceof ApiError ? plainRefusal(e.message) : 'Could not record the update. Try again.')
+        notify.error(e instanceof ApiError ? e.message : 'Could not record the update. Try again.')
       }
-      return false
     } finally {
       setPending(false)
       onSavingChangeRef.current?.(false)
@@ -553,138 +524,11 @@ export function RecordUpdateForm({
     }
     if (missing || busy) return
     if (confirmation) setConfirming(true)
-    else void submit()
+    else void save()
   }
-
-  /** With Mortar AI on, the note is read first and nothing is saved; with it off or failing, the note is saved as typed. */
-  const submit = async () => {
-    const typed = note.trim()
-    if (assist && !isBulk && !messageId && typed) {
-      setPending(true)
-      setConfirming(false)
-      // The sheet holds open while Mortar AI reads, so closing it cannot leave a save running behind the person.
-      onSavingChangeRef.current?.(true)
-      const result = await postUpdateAssist(booking.id, typed).catch(() => null)
-      onSavingChangeRef.current?.(false)
-      if (!mountedRef.current) return
-      setPending(false)
-      if (result && (result.rewrite || result.followUp)) {
-        setRead({ note: typed, result })
-        setReadSaved(false)
-        setFollowDone(false)
-        return
-      }
-    }
-    await save()
-  }
-
-  const finishRead = async () => {
-    reset()
-    setRead(null)
-    await onRecorded()
-  }
-
-  /** Saves the update the panel is about, keeping the panel open; true when it is on record. */
-  const saveRead = async (text: string) => {
-    if (readSaved) return true
-    const saved = await save(text, true)
-    if (saved) setReadSaved(true)
-    return saved
-  }
-
-  /** Runs `work` with the busy flag held (and the sheet told to stay open) until it and the refresh after it are done. */
-  const whileBusy = async (work: () => Promise<void>) => {
-    setPending(true)
-    onSavingChangeRef.current?.(true)
-    try {
-      await work()
-    } finally {
-      onSavingChangeRef.current?.(false)
-      if (mountedRef.current) setPending(false)
-    }
-  }
-
-  /** Keep Rewrite, Keep Mine or Save Update: the note is recorded; the panel closes unless a follow-up still waits. */
-  const keepNote = async (text: string) => {
-    if (!(await saveRead(text))) return
-    if ((!read?.result.followUp || followDone) && mountedRef.current) await whileBusy(finishRead)
-  }
-
-  /** Keep on the follow-up records the note as typed (if no choice was made yet) and creates the task, then closes. */
-  const keepFollowUp = async (dueOn: string) => {
-    const followUp = read?.result.followUp
-    if (!read || !followUp || !assist) return
-    if (!(await saveRead(read.note))) return
-    await whileBusy(async () => {
-      try {
-        await postTask({
-          bookingId: booking.id,
-          action: followUp.action,
-          title: followUp.title,
-          ownerRole: assist.owner.role,
-          ownerName: assist.owner.name,
-          dueOn,
-          origin: 'staff'
-        })
-      } catch (e) {
-        notify.error(e instanceof ApiError ? plainRefusal(e.message) : 'Could not add the follow-up. Try again.')
-        return
-      }
-      notify.success('Follow-up added.', { href: `/bookings/${booking.id}` })
-      // A closed panel has already refreshed the case on its way out.
-      if (!mountedRef.current) return
-      setFollowDone(true)
-      await finishRead()
-    })
-  }
-  /** Skip records the note as typed (if no choice was made yet) with no follow-up, then closes. */
-  const skipFollowUp = async () => {
-    if (!read || !(await saveRead(read.note))) return
-    if (!mountedRef.current) return
-    setFollowDone(true)
-    await whileBusy(finishRead)
-  }
-
-  // Leaving the panel before any choice saves nothing, and the person is told so.
-  const unsavedRead = read !== null && !readSaved
-  // A note saved while its follow-up still waits has not refreshed the case yet: closing the panel does that.
-  const staleRead = read !== null && readSaved
-  const unsavedRef = useRef(false)
-  const staleRef = useRef(false)
-  const busyRef = useRef(false)
-  const mountedRef = useRef(true)
-  const onRecordedRef = useRef(onRecorded)
-  useEffect(() => {
-    unsavedRef.current = unsavedRead
-    staleRef.current = staleRead
-    busyRef.current = busy
-    onRecordedRef.current = onRecorded
-  })
-  useEffect(() => {
-    mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-      if (unsavedRef.current && !busyRef.current) notify.info('Nothing was saved. The update was not recorded.')
-      if (staleRef.current) void onRecordedRef.current()
-    }
-  }, [])
 
   // The form itself, unchanged: the toggle only decides whether it is on screen.
-  const form = read ? (
-    <UpdateAssistPanel
-      note={read.note}
-      assist={read.result}
-      nowSentence={assist?.nowSentence}
-      today={referenceDate}
-      tomorrow={nextDay(referenceDate)}
-      saved={readSaved}
-      followDone={followDone}
-      busy={busy}
-      onSave={(text) => void keepNote(text)}
-      onKeepFollowUp={(dueOn) => void keepFollowUp(dueOn)}
-      onSkipFollowUp={() => void skipFollowUp()}
-    />
-  ) : (
+  const form = (
     <>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
@@ -843,30 +687,13 @@ export function RecordUpdateForm({
 
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="record-update-note">Note</Label>
-        <textarea
+        <Input
           id="record-update-note"
-          rows={2}
           value={note}
-          onChange={(e) => {
-            // A paste over the limit is cut, and the person is told, not left to find the end missing.
-            setNoteCut(e.target.value.length > NOTE_MAX)
-            setNote(e.target.value.slice(0, NOTE_MAX))
-          }}
-          aria-describedby="record-update-note-left"
+          onChange={(e) => setNote(e.target.value)}
           placeholder="Optional: what the bank, buyer or solicitor said"
-          className="v2-body flex w-full resize-y rounded-v2-sm border border-v2-strong bg-v2-surface px-3 py-2 text-v2-text outline-none placeholder:text-v2-text-muted focus-visible:border-v2-focus focus-visible:shadow-[inset_0_0_0_1px_var(--v2-focus)]"
+          autoComplete="off"
         />
-        <p
-          id="record-update-note-left"
-          className={cn(
-            'text-[12px] leading-4 tabular-nums',
-            noteCut ? 'font-medium text-v2-danger-fg' : 'text-v2-text-muted'
-          )}
-        >
-          {noteCut
-            ? `Cut to ${NOTE_MAX} characters. The rest was not kept.`
-            : `${NOTE_MAX - note.length} of ${NOTE_MAX} characters left`}
-        </p>
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -899,7 +726,7 @@ export function RecordUpdateForm({
                   Cancel
                 </Button>
               </DialogClose>
-              <Button type="button" variant="destructive" disabled={busy} onClick={() => void submit()}>
+              <Button type="button" variant="destructive" disabled={busy} onClick={() => void save()}>
                 {busy ? 'Recording…' : confirmation.action}
               </Button>
             </DialogFooter>

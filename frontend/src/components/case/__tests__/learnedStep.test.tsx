@@ -31,9 +31,7 @@ vi.mock('@/lib/data', () => ({
 
 vi.mock('@/lib/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api')>()),
-  fetchProjectSettings: vi.fn(async () => ({ settings: DEFAULT_PROJECT_SETTINGS })),
-  fetchTellContext: vi.fn(async () => ({ offers: {}, bankers: {} })),
-  fetchSay: vi.fn(() => new Promise(() => {}))
+  fetchProjectSettings: vi.fn(async () => ({ settings: DEFAULT_PROJECT_SETTINGS }))
 }))
 Element.prototype.scrollIntoView = vi.fn()
 vi.stubGlobal(
@@ -120,11 +118,8 @@ async function stepOn(screenElement: ReactNode, path = '/', profile = 'sales-nur
     )
   )
   const learned = screen.queryAllByRole('link', { name: 'Learned By Mortar' }).map((link) => link.getAttribute('href'))
-  // The desk Today's strip carries the action sentence, not a step label: read its sentence paragraph.
-  const strip = screen.queryByRole('region', { name: 'Do This Now' })
-  const sentences = strip ? [...strip.querySelectorAll('p[title]')].map((node) => node.textContent) : []
   view.unmount()
-  return { found, learned, sentences }
+  return { found, learned }
 }
 
 async function everyScreen() {
@@ -140,8 +135,8 @@ async function everyScreen() {
     overview: await stepOn(<ChasePage />, '/chase'),
     allActions: await stepOn(<ChasePage />, '/chase?view=all'),
     bookings: await stepOn(<BookingsPage />, '/bookings', undefined, async () => {
-      fireEvent.click(screen.getByRole('button', { name: /^Details for / }))
-      await screen.findByText('Open Full Case')
+      fireEvent.click(screen.getByRole('button', { name: /^Quick View B-15-08/ }))
+      await screen.findByRole('dialog')
     }),
     case: await stepOn(<CaseCard summary={summary} />),
     salesChart: await stepOn(
@@ -152,29 +147,22 @@ async function everyScreen() {
   }
 }
 
-/** The rules' action sentence for BK-9004, whose buyer concern is confirmed: the same with or without a kept step. */
-const DOUBT_SENTENCE =
-  'Call Lim Wei Keat: a concern is waiting for an answer. Ask what worries them and what would help.'
-
-const everywhere = (step: string, learned: string[], sentence: string) => {
-  const card = { found: [step], learned, sentences: [] as string[] }
+const everywhere = (step: string, learned: string[]) => {
+  const card = { found: [step], learned }
   // A dense list row shows the step alone.
-  const listRow = { found: [step], learned: [], sentences: [] as string[] }
+  const listRow = { found: [step], learned: [] }
   return {
-    // The desk's Do This Now strip carries the action sentence and, for a kept step, its Learned By Mortar link.
-    overview: { found: [step], learned, sentences: [sentence] },
+    overview: card,
     allActions: listRow,
-    // Bookings shows the case, not a next step (#654): What To Do stays on Today.
-    bookings: { found: [], learned: [], sentences: [] as string[] },
-    // The case page shows one instruction (#653): no old step label and no learned mark.
-    case: { found: [], learned: [], sentences: [] as string[] },
+    bookings: card,
+    case: card,
     salesChart: card,
     managerOverview: card,
     managerQueue: listRow
   }
 }
-const USUAL = everywhere('Call The Buyer', [], DOUBT_SENTENCE)
-const LEARNED = everywhere('Compare Nearby Projects', ['/what-works'], DOUBT_SENTENCE)
+const USUAL = everywhere('Call The Buyer', [])
+const LEARNED = everywhere('Compare Nearby Projects', ['/what-works'])
 
 const step = (...events: CaseEvent[]) => {
   const { summary } = caseWith(...events)
@@ -203,16 +191,12 @@ describe('a step What Works kept', () => {
       const { snapshot, summary } = caseWith(event({}))
       data.snapshot = { ...snapshot, nextActions: [nextAction(booking.id, 'chase_banker', 'loan_admin')] }
       data.cases = [summary]
-      return stepOn(<ChasePage />, '/chase')
+      return (await stepOn(<ChasePage />, '/chase')).found
     }
-    // Do This Now shows the case's own action sentence; Mortar AI's step label stays in Suggested until a person confirms it.
-    const before = await overviewStep()
-    expect(before.sentences).toEqual([DOUBT_SENTENCE])
-    expect(before.found).toEqual(['Call The Banker'])
+    // Do This Now shows the case's own step; Mortar AI's stays in Suggested until a person confirms it.
+    expect(await overviewStep()).toEqual(['Call The Banker', 'Call The Buyer'])
     runSample(2, 1)
-    const after = await overviewStep()
-    expect(after.sentences).toEqual([DOUBT_SENTENCE])
-    expect(after.found).toEqual(['Compare Nearby Projects'])
+    expect(await overviewStep()).toEqual(['Compare Nearby Projects'])
   })
 
   it('names the comparison and the buyer in the task it raises', () => {

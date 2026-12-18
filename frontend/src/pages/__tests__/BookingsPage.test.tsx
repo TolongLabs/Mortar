@@ -19,9 +19,6 @@ import { SnapshotProvider } from '@/lib/data'
 import { deleteBooking, fetchSnapshot, importBookings, postTask } from '@/lib/api'
 import type { ClosedExportRow } from '@/components/bookings/closedExport'
 import { BookingsPage } from '@/pages/BookingsPage'
-import { BALL_HOLDER_LABELS } from '@/components/case/ball'
-import { STAGE_LABELS } from '@/components/case/StagePill'
-import { formatDays } from '@/components/case/format'
 
 const exportMocks = vi.hoisted(() => ({
   download: vi.fn<(rows: readonly ClosedExportRow[], date: string) => Promise<void>>(async () => {})
@@ -34,7 +31,6 @@ vi.mock('@/lib/api', async () => {
   const fixture = await import('@/components/bookings/__tests__/snapshotFixture')
   const snapshot = fixture.buildSnapshot()
   return {
-    fetchTellContext: vi.fn(async () => ({ offers: {}, bankers: {} })),
     fetchSnapshot: vi.fn(async () => snapshot),
     fetchSignals: vi.fn(async () => fixture.SIGNALS_9001),
     fetchPlaybooks: vi.fn(async () => fixture.RANKING_9001),
@@ -285,46 +281,22 @@ describe('BookingsPage', () => {
     expect(rows.map((row) => row.booking)).toEqual(['BK-9002', 'BK-9003'])
   })
 
-  it('defaults to Stalled Bookings First and keeps the other sorts as choices', async () => {
+  it('defaults to stalled bookings first and shows the waiting time', async () => {
     renderBookings()
     await screen.findByText('BK-9001')
 
-    expect(screen.getByRole('button', { name: 'Sort: Stalled Bookings First' })).toBeTruthy()
-    const idsNow = () =>
-      [...document.querySelectorAll('tbody tr')]
-        .map((row) =>
-          row.querySelector('[aria-label^="Select BK-"]')?.getAttribute('aria-label')?.replace('Select ', '')
-        )
-        .filter((id): id is string => !!id)
-    const { buildSnapshot } = await import('@/components/bookings/__tests__/snapshotFixture')
-    const snap = buildSnapshot()
-    const cases = summarizeCases(snap, snap.meta.referenceDate)
-    const shown = idsNow()
-    expect(shown.length).toBeGreaterThan(3)
-    // Stalled first, then the days since the case last moved (most first), then the booking id.
-    expect(shown[0]).toBe('BK-9007')
-    const stalled = (id: string) => cases.find((c) => c.bookingId === id)!.stallReasons.length > 0
-    const firstLive = shown.findIndex((id) => !stalled(id))
-    expect(shown.slice(0, firstLive === -1 ? shown.length : firstLive).every(stalled)).toBe(true)
-    expect(shown.slice(firstLive === -1 ? shown.length : firstLive).some(stalled)).toBe(false)
-
-    const choose = (name: string) => {
-      fireEvent.keyDown(screen.getByRole('button', { name: /^Sort: / }), { key: 'Enter' })
-      fireEvent.click(screen.getByRole('menuitemradio', { name }))
-    }
-    // The menu has no importance order and no extra "stalled" key.
-    fireEvent.keyDown(screen.getByRole('button', { name: /^Sort: / }), { key: 'Enter' })
-    expect(screen.queryByRole('menuitemradio', { name: 'Most Important First' })).toBeNull()
-    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
-    choose('Stalled Bookings First')
-    expect(screen.getByRole('button', { name: 'Sort: Stalled Bookings First' })).toBeTruthy()
-    expect(document.querySelector('tbody tr')!.textContent).toContain('BK-9007')
-    choose('Recent Bookings First')
+    const firstRow = document.querySelector('tbody tr')!
+    // Stalled booking BK-9007 sorts first
+    expect(firstRow.textContent).toContain('BK-9007')
+    expect(within(firstRow).getByText('Bank · 12 d')).toBeTruthy()
+    expect(firstRow.children[3].className).toContain('text-v2-text-secondary')
+    const sort = screen.getByRole('button', { name: 'Sort: Stalled Bookings First' })
+    fireEvent.keyDown(sort, { key: 'Enter' })
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Recent Bookings First' }))
     expect(screen.getByRole('button', { name: 'Sort: Recent Bookings First' })).toBeTruthy()
-    const ages = idsNow().map((id) => cases.find((c) => c.bookingId === id)!.bookingAgeDays)
-    expect(ages).toEqual([...ages].sort((x, y) => x - y))
-    choose('Stalled Bookings First')
-    expect(idsNow()).toEqual(shown)
+    expect(screen.getByRole('columnheader', { name: 'Age' }).getAttribute('aria-sort')).toBe('ascending')
+    const ages = [...document.querySelectorAll('tbody tr')].map((row) => parseInt(row.children[3].textContent ?? ''))
+    expect(ages).toEqual([...ages].sort((a, b) => a - b))
   })
 
   it('keeps only unknown cases when the renamed filter is on (issue #22)', async () => {
@@ -338,41 +310,24 @@ describe('BookingsPage', () => {
     expect(screen.getByText('BK-9007')).toBeTruthy()
   })
 
-  it('shows the case on each row: unit with its id, buyer, stage, waiting on, bank and days since it moved', async () => {
+  it('consolidates booking ID under unit and removed buyer responses column per streamlined design', async () => {
     renderBookings()
     await screen.findByText('BK-9001')
 
     // Booking ID is shown neatly under the unit name
     expect(screen.getByText('BK-9001')).toBeTruthy()
     expect(screen.queryByText('Buyer Response')).toBeNull()
-    expect(screen.queryByRole('columnheader', { name: 'What To Do Next' })).toBeNull()
     expect(screen.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
       '',
       'Unit',
       'Buyer',
+      'Age',
       'Stage',
       'Waiting On',
-      'Bank',
-      'Last Moved',
-      'Details'
+      'Alarm',
+      'Risk',
+      'Value'
     ])
-    const { buildSnapshot } = await import('@/components/bookings/__tests__/snapshotFixture')
-    const snap = buildSnapshot()
-    const summary = summarizeCases(snap, snap.meta.referenceDate).find((c) => c.bookingId === 'BK-9001')!
-    const booking = snap.bookings.find((b) => b.id === 'BK-9001')!
-    const row = screen.getByRole('checkbox', { name: 'Select BK-9001' }).closest('tr')!
-    const cells = [...row.children].map((cell) => cell.textContent)
-    const holder = ballInCourt(summary).holder
-    const banks = [...new Set(summary.applications.map((a) => a.bank))].join(', ') || 'None'
-    expect(cells[1]).toContain(booking.unit)
-    expect(cells[1]).toContain('BK-9001')
-    expect(cells[2]).toBe(booking.buyer.name)
-    expect(cells[3]).toBe(STAGE_LABELS[summary.stage])
-    expect(cells[4]).toBe(holder ? BALL_HOLDER_LABELS[holder] : 'None')
-    expect(cells[5]).toBe(banks)
-    expect(cells[6]).toBe(formatDays(summary.daysSinceEvidence))
-    // The old what-to-do wording is not on a Bookings row.
-    expect(row.textContent).not.toMatch(/offer ends|Nothing To Do/i)
   })
 
   it('keeps a closed booking off the Active list until Closed is selected (issue #23)', async () => {
@@ -469,42 +424,45 @@ describe('BookingsPage', () => {
     }
   })
 
-  it('expands the row in place when it is clicked, with no pop-up (Change 7)', async () => {
+  it('opens the quick view when a row is clicked (Change 7)', async () => {
     renderBookings()
     fireEvent.click(await screen.findByText('BK-9001'))
 
-    const toggle = screen.getByRole('button', { name: 'Details for Raymond Tan Wei Hong' })
-    expect(toggle.getAttribute('aria-expanded')).toBe('true')
-    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    const sheet = document.querySelector<HTMLElement>('[role="dialog"]')!
+    expect(sheet).toBeTruthy()
+    expect(within(sheet).getByText('Waiting On')).toBeTruthy()
     expect(screen.queryByTestId('location')).toBeNull()
   })
 
-  it('opens the details from the toggle button, stays on the table, and links on to the full case', async () => {
+  it('opens a quick view from the Waiting On cell and stays on the table', async () => {
     renderBookings()
     await screen.findByText('BK-9001')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Details for Raymond Tan Wei Hong' }))
+    // The sheet opens synchronously; a label query keeps the lookup cheap
+    // across the whole ledger, where a role query is slow under jsdom.
+    fireEvent.click(screen.getByLabelText(/^Quick View A-12-03: Waiting On/))
 
-    const toggle = screen.getByRole('button', { name: 'Details for Raymond Tan Wei Hong' })
-    const panel = document.getElementById(toggle.getAttribute('aria-controls')!)!
-    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    const sheet = document.querySelector<HTMLElement>('[role="dialog"]')!
+    expect(sheet).toBeTruthy()
     expect(screen.queryByTestId('location')).toBeNull()
-    expect(within(panel).getByText('Waiting on')).toBeTruthy()
-    expect(within(panel).getByText('Stage')).toBeTruthy()
-    expect(within(panel).getByText('Owner')).toBeTruthy()
+    expect(within(sheet).getByText('Waiting On')).toBeTruthy()
+    expect(within(sheet).getByText('Next Step')).toBeTruthy()
+    expect(within(sheet).getByRole('list', { name: 'Case Journey' })).toBeTruthy()
     expect(
-      within(panel)
+      within(sheet)
         .getByRole('link', { name: /Open Full Case/ })
         .getAttribute('href')
     ).toBe('/bookings/BK-9001')
   })
 
-  it('puts the next move on the task list from the selection island', async () => {
+  it('puts the next move on the task list from the quick view', async () => {
     renderBookings()
     await screen.findByText('BK-9001')
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-9001' }))
+    fireEvent.click(screen.getByLabelText(/^Quick View A-12-03: Waiting On/))
+
+    const sheet = document.querySelector<HTMLElement>('[role="dialog"]')!
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Create Tasks' }))
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Add Task' }))
     })
 
     expect(postTask).toHaveBeenCalledTimes(1)
@@ -528,10 +486,10 @@ describe('BookingsPage', () => {
 
     const table = document.querySelector('[data-slot="table"]')!
     expect(table.className).toContain('table-fixed')
-    expect(table.className).toContain('w-full')
+    expect(table.className).toMatch(/min-w-\[\d+px\]/)
     const cols = [...table.querySelectorAll('colgroup col')] as HTMLElement[]
     expect(cols).toHaveLength(document.querySelectorAll('thead th').length)
-    // What To Do Next takes the leftover width; every other column is set.
+    // Value takes the leftover width; every other column is set.
     expect(cols.filter((col) => !col.style.width)).toHaveLength(1)
   })
 
@@ -544,7 +502,7 @@ describe('BookingsPage', () => {
     expect(
       bodyButtons.every(
         (button) =>
-          /^Details for /.test(button.getAttribute('aria-label') ?? '') ||
+          /^(Quick View |Task Open: )/.test(button.getAttribute('aria-label') ?? '') ||
           /^(Medium|High|Low) Risk$/.test(button.textContent?.trim() ?? '')
       )
     ).toBe(true)
@@ -647,16 +605,16 @@ describe('BookingsPage', () => {
     expect(screen.getByRole('button', { name: /Filter by Buyer: 1/i })).toBeTruthy()
   })
 
-  it('shows the risk level in the details of an opened row', async () => {
+  it('renders Low Risk as a positive status pill', async () => {
     renderBookings()
     await screen.findByText('BK-9001')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Details for Raymond Tan Wei Hong' }))
-    const toggle = screen.getByRole('button', { name: 'Details for Raymond Tan Wei Hong' })
-    const panel = document.getElementById(toggle.getAttribute('aria-controls')!)!
-    const risk = within(panel).getByText('Risk')
-    expect(risk.tagName).toBe('DT')
-    expect(risk.nextElementSibling?.textContent).toMatch(/^(Low|Medium|High) Risk$/)
-    expect(screen.queryByRole('columnheader', { name: 'Risk' })).toBeNull()
+    // Find Low Risk cells
+    const lowRiskElements = screen.getAllByText('Low Risk')
+    expect(lowRiskElements.length).toBeGreaterThan(0)
+    for (const el of lowRiskElements) {
+      expect(el.className).toContain('text-v2-positive-fg')
+      expect(el.querySelector('[aria-hidden="true"]')).toBeTruthy()
+    }
   })
 })

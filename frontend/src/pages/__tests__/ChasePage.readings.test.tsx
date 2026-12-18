@@ -21,7 +21,6 @@ vi.mock('@/lib/data', () => ({
 }))
 vi.mock('@/lib/api', async (importOriginal) => ({
   ApiError: (await importOriginal<typeof import('@/lib/api')>()).ApiError,
-  fetchTellContext: vi.fn(async () => ({ offers: {}, bankers: {} })),
   postTask: vi.fn(),
   updateTask: vi.fn(),
   fetchNextAction: vi.fn(),

@@ -54,15 +54,12 @@ export async function wipeFlow(env: Env) {
   await env.sql`delete from tasks where booking_id like 'B4TEST-%'`
 }
 
-let caller = 0
 export async function send(env: Env, profile: string, method: string, path: string, body?: unknown) {
   // The test clock stands still; a second passes per change so "newest record wins" is never a tie.
   if (method !== 'GET') env.clock.now = new Date(env.clock.now.getTime() + 1000)
-  // A new caller each time: the Mortar AI per-minute limit is not under test here.
-  const from = { 'x-forwarded-for': `10.1.${Math.floor(++caller / 250) % 250}.${caller % 250}` }
   return env.call(profile, path, {
     method,
-    headers: body === undefined ? from : { ...from, 'content-type': 'application/json' },
+    headers: body === undefined ? undefined : { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body)
   })
 }

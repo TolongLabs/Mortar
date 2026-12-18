@@ -1,5 +1,5 @@
 /** #638: the desk personas' Today. Made-up data only. */
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CaseSummary, Snapshot } from '@mortar/core'
@@ -24,8 +24,6 @@ const mocks = vi.hoisted(() => ({
   postTask: vi.fn(),
   updateTask: vi.fn(),
   fetchNextAction: vi.fn(),
-  fetchTellContext: vi.fn(async () => ({ offers: {}, bankers: {} })),
-  fetchSay: vi.fn(() => new Promise(() => {})),
   postEvent: vi.fn(),
   postApplication: vi.fn()
 }))
@@ -42,8 +40,6 @@ vi.mock('@/lib/api', async (importOriginal) => ({
   postTask: mocks.postTask,
   updateTask: mocks.updateTask,
   fetchNextAction: mocks.fetchNextAction,
-  fetchTellContext: mocks.fetchTellContext,
-  fetchSay: mocks.fetchSay,
   postEvent: mocks.postEvent,
   postApplication: mocks.postApplication
 }))
@@ -61,7 +57,7 @@ import { ChasePage } from '@/pages/ChasePage'
 const NAMES = ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX']
 const DAYS = [30, 25, 20, 15, 12, 9]
 
-/** Six stalled cases with the bank deciding on each: a silent bank for as many working days, most days first. */
+/** Six stalled cases with the bank deciding on each: the step is "Call The Banker", most days without an update first. */
 function data(count = 6) {
   const ids = NAMES.slice(0, count).map((_, i) => `BK-000${i + 1}`)
   SNAP = snapshot({
@@ -77,7 +73,7 @@ function data(count = 6) {
     stalledCase(id, {
       daysSinceEvidence: DAYS[i],
       stallReasons: [`No Update For ${DAYS[i]} Days`],
-      applications: [{ id: `APP-${i}`, bank: 'Crestline Bank', status: 'submitted', pendingWorkDays: DAYS[i] }]
+      applications: [{ id: `APP-${i}`, bank: 'Crestline Bank', status: 'submitted' }]
     })
   )
 }
@@ -105,17 +101,6 @@ function page(path = '/chase') {
   )
 }
 const strip = () => screen.getByRole('region', { name: 'Do This Now' })
-
-/** The server keeps the snooze task; the refreshed snapshot carries it, due on the chosen day. */
-function keepSnoozeTask() {
-  mocks.postTask.mockImplementationOnce(async (payload: Snapshot['tasks'][number]) => {
-    SNAP = {
-      ...SNAP,
-      tasks: [{ ...payload, id: 'TASK-SNOOZE', status: 'open' }]
-    }
-    return payload
-  })
-}
 
 describe('the desk personas’ Today (#638)', () => {
   beforeEach(() => {
@@ -150,19 +135,10 @@ describe('the desk personas’ Today (#638)', () => {
     for (const row of screen.getAllByTestId(/^today-row-/))
       expect(strip().compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(strip().textContent).toContain('SAMPLE BUYER ONE')
+    expect(strip().textContent).toContain('A-01-01')
     expect(strip().textContent).toContain('1 of 6')
-    // Its sentence is the rules' action for the case, with the why chip that puts it first.
-    expect(
-      within(strip()).getByText(
-        "Call Crestline Bank: no answer for 30 working days on SAMPLE BUYER ONE's loan. Ask for a decision date."
-      )
-    ).toBeTruthy()
-    expect(within(strip()).getByText('Why first: Bank is silent')).toBeTruthy()
-    expect(
-      within(strip()).getByText(
-        "Hi, we are still waiting on SAMPLE BUYER ONE's loan. Could you give us a decision date?"
-      )
-    ).toBeTruthy()
+    // Its sentence is the case's own next step in plain words.
+    expect(within(strip()).getByText('Call The Banker')).toBeTruthy()
   })
 
   it('AC2: one coral button on the page, "Open The Case", which opens that case', () => {
@@ -177,7 +153,7 @@ describe('the desk personas’ Today (#638)', () => {
     expect(screen.getByTestId('where').textContent).toBe('/bookings/BK-0001')
   })
 
-  it('AC3: the next four cases are ranked rows with a why chip, and View All opens the rest', () => {
+  it('AC3: the next four cases are ranked rows with a days-stalled pill, and View All opens the rest', () => {
     renderToday()
     const rows = screen.getAllByTestId(/^today-row-/)
     expect(rows.map((r) => r.getAttribute('data-testid'))).toEqual([
@@ -189,10 +165,8 @@ describe('the desk personas’ Today (#638)', () => {
     // Each row shows its place in the whole queue.
     expect(rows.map((row) => row.querySelector('[aria-hidden="true"]')?.textContent)).toEqual(['2', '3', '4', '5'])
     expect(rows[0].textContent).toContain('SAMPLE BUYER TWO')
-    expect(rows[0].textContent).toContain('no answer for 25 working days')
-    expect(within(rows[0]).getByText('Bank is silent')).toBeTruthy()
-    expect(rows[3].textContent).toContain('no answer for 12 working days')
-    expect(within(rows[3]).getByText('Bank is silent')).toBeTruthy()
+    expect(rows[0].textContent).toMatch(/25 days/i)
+    expect(rows[3].textContent).toMatch(/12 days/i)
     expect(screen.queryByTestId('today-row-BK-0006')).toBeNull()
     // The Overview never scrolls, so the rest are one click away rather than folded on the page.
     fireEvent.click(screen.getByRole('link', { name: /View All 6/ }))
@@ -201,84 +175,55 @@ describe('the desk personas’ Today (#638)', () => {
 
   it('names the count and the value waiting', () => {
     renderToday()
-    expect(screen.getByText(/cases to act on today/)).toBeTruthy()
-    expect(document.body.textContent).toMatch(/6\s*cases to act on today\./)
+    expect(screen.getByText(/cases are stalling/)).toBeTruthy()
+    expect(document.body.textContent).toMatch(/6\s*cases are stalling/)
     // Six bookings at the fixture's RM 550,000 each.
     expect(document.body.textContent).toMatch(/RM 3\.3m is waiting on them/)
   })
 
-  it('Snooze opens a panel, writes nothing until confirmed, then the case leaves the strip', async () => {
-    keepSnoozeTask()
+  it('Not Now moves the strip to the next case for this visit only and writes nothing', () => {
     renderToday()
     const before = JSON.stringify({ ...window.localStorage })
-    fireEvent.click(within(strip()).getByRole('button', { name: 'Snooze' }))
-    const panel = screen.getByRole('region', { name: 'Snooze SAMPLE BUYER ONE' })
-    expect(panel).toBeTruthy()
-    // Opening the panel saves nothing anywhere.
+    fireEvent.click(within(strip()).getByRole('button', { name: 'Not Now' }))
+    expect(strip().textContent).toContain('SAMPLE BUYER TWO')
+    expect(strip().textContent).toContain('2 of 6')
+    // The skipped case drops into the rows; nothing is saved anywhere.
+    expect(screen.getByTestId('today-row-BK-0001')).toBeTruthy()
+    expect(JSON.stringify({ ...window.localStorage })).toBe(before)
     for (const write of [mocks.postTask, mocks.updateTask, mocks.postEvent, mocks.postApplication])
       expect(write).not.toHaveBeenCalled()
-    expect(JSON.stringify({ ...window.localStorage })).toBe(before)
-    // Confirming it raises the snooze task, due tomorrow, for the move Today showed.
-    fireEvent.click(within(panel).getByRole('button', { name: /^Snooze Until/ }))
-    await waitFor(() => expect(mocks.postTask).toHaveBeenCalledTimes(1))
-    expect(mocks.postTask).toHaveBeenCalledWith(
-      expect.objectContaining({
-        bookingId: 'BK-0001',
-        title: 'Snoozed: Tried, no answer',
-        dueOn: '2026-09-19',
-        action: 'chase_banker'
-      })
-    )
-    expect(JSON.stringify({ ...window.localStorage })).toBe(before)
-    // The refreshed queue leaves the snoozed case out: the next ranked case leads.
+    // A fresh visit starts at the top again.
     cleanup()
     renderToday()
-    expect(strip().textContent).toContain('SAMPLE BUYER TWO')
-    expect(strip().textContent).toContain('1 of 5')
-    expect(screen.queryByTestId('today-row-BK-0001')).toBeNull()
+    expect(strip().textContent).toContain('SAMPLE BUYER ONE')
   })
 
-  it('a snoozed case stays out when a refresh reorders the rest of the queue', async () => {
-    keepSnoozeTask()
+  it('keeps the same case on Do This Now when a refresh reorders the queue', () => {
     const view = renderToday()
-    fireEvent.click(within(strip()).getByRole('button', { name: 'Snooze' }))
-    fireEvent.click(
-      within(screen.getByRole('region', { name: /^Snooze/ })).getByRole('button', { name: /^Snooze Until/ })
-    )
-    await waitFor(() => expect(mocks.postTask).toHaveBeenCalledTimes(1))
-    // A refresh moves case two behind the rest; the snoozed case stays out and the next ranked case leads.
+    fireEvent.click(within(strip()).getByRole('button', { name: 'Not Now' }))
+    expect(strip().textContent).toContain('SAMPLE BUYER TWO')
+    // A refresh moves case two behind case five; the card stays on the case the person chose.
     CASES = CASES.map((c) =>
-      c.bookingId === 'BK-0002'
-        ? {
-            ...c,
-            daysSinceEvidence: 10,
-            stallReasons: ['No Update For 10 Days'],
-            applications: [{ id: 'APP-1', bank: 'Crestline Bank', status: 'submitted', pendingWorkDays: 10 }]
-          }
-        : c
+      c.bookingId === 'BK-0002' ? { ...c, daysSinceEvidence: 10, stallReasons: ['No Update For 10 Days'] } : c
     )
     view.rerender(page())
-    expect(strip().textContent).toContain('SAMPLE BUYER THREE')
-    expect(strip().textContent).toContain('1 of 5')
-    expect(screen.queryByTestId('today-row-BK-0001')).toBeNull()
+    expect(strip().textContent).toContain('SAMPLE BUYER TWO')
+    expect(strip().textContent).toContain('5 of 6')
   })
 
-  it('shows Snooze and no other row when only one case is to act on', () => {
+  it('shows no Not Now when only one case is stalling', () => {
     data(1)
     renderToday()
     expect(screen.getByRole('link', { name: 'Open The Case' })).toBeTruthy()
-    expect(screen.getByText(/1 case to act on today\./)).toBeTruthy()
-    expect(within(strip()).getByRole('button', { name: 'Snooze' })).toBeTruthy()
     expect(within(strip()).queryByRole('button', { name: 'Not Now' })).toBeNull()
     expect(screen.queryAllByTestId(/^today-row-/)).toHaveLength(0)
-    expect(screen.getByText('No other case to act on.')).toBeTruthy()
+    expect(screen.getByText('No other case is stalling.')).toBeTruthy()
   })
 
-  it('says "Nothing To Act On Today" when no case is to act on', () => {
+  it('says "Nothing is stalling" when no case is stalling', () => {
     CASES = CASES.map((c) => ({ ...c, stallReasons: [] }))
     renderToday()
-    expect(within(strip()).getByText('Nothing To Act On Today')).toBeTruthy()
-    expect(within(strip()).queryByRole('button', { name: 'Snooze' })).toBeNull()
+    expect(within(strip()).getByText('Nothing Is Stalling')).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Open The Case' })).toBeNull()
     // The hero keeps the Overview's own empty action as its one coral button.
     const coral = [...document.querySelectorAll('a, button')].filter((el) => el.classList.contains('bg-v2-accent'))
@@ -291,17 +236,14 @@ describe('the desk personas’ Today (#638)', () => {
     expect(screen.getByRole('heading', { name: 'All Actions' })).toBeTruthy()
   })
 
-  it('the strip sentence is the rules action for the case: a document owed reads as asking for it', () => {
+  it('the strip sentence stays the next step of the case: a document owed reads as asking for it', () => {
     CASES[0] = {
       ...CASES[0],
       applications: [{ id: 'APP-0', bank: 'Crestline Bank', status: 'documents_pending' }],
       outstandingDocuments: ['payslip']
     }
     renderToday()
-    expect(
-      within(strip()).getByText('WhatsApp SAMPLE BUYER ONE: the Payslip is missing. Ask them to send it today.')
-    ).toBeTruthy()
-    expect(within(strip()).getByText('Why first: Papers missing')).toBeTruthy()
+    expect(within(strip()).getByText('Ask For Payslip')).toBeTruthy()
   })
 
   describe('the Mortar AI block under the strip', () => {
@@ -384,12 +326,7 @@ describe('the desk personas’ Today (#638)', () => {
         applications: []
       }
       renderToday()
-      expect(
-        within(strip()).getByText(
-          'Call SAMPLE BUYER ONE: a concern is waiting for an answer. Ask what worries them and what would help.'
-        )
-      ).toBeTruthy()
-      expect(within(strip()).getByText('Why first: Buyer is doubting')).toBeTruthy()
+      expect(within(strip()).getByText('Compare Nearby Projects')).toBeTruthy()
       const link = within(strip()).getByRole('link', { name: 'Learned By Mortar' })
       expect(link.getAttribute('href')).toBe('/what-works')
     })
@@ -402,12 +339,7 @@ describe('the desk personas’ Today (#638)', () => {
         applications: []
       }
       renderToday()
-      expect(
-        within(strip()).getByText(
-          'Call SAMPLE BUYER ONE: a concern is waiting for an answer. Ask what worries them and what would help.'
-        )
-      ).toBeTruthy()
-      expect(within(strip()).queryByText(/Compare Nearby/)).toBeNull()
+      expect(within(strip()).queryByText('Compare Nearby Projects')).toBeNull()
       expect(screen.queryByRole('link', { name: 'Learned By Mortar' })).toBeNull()
     })
   })

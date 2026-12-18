@@ -181,8 +181,7 @@ describe('/api/mcp', () => {
       'get_case',
       'get_my_queue',
       'get_forecast_summary',
-      'search_playbooks',
-      'count_sales'
+      'search_playbooks'
     ])
     const app = makeApp(asProfile('manager'))
     const calls = {
@@ -402,7 +401,6 @@ test('OAuth access uses the current profile, audience, expiry and read scope alo
   })
   const list = () => rpc(app, 'tools/list', {}, 'synthetic')
   expect((await list()).body.result.tools.map((t: { name: string }) => t.name).sort()).toEqual([
-    'count_sales',
     'find_bookings',
     'get_case',
     'get_forecast_summary',

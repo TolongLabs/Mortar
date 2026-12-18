@@ -250,17 +250,15 @@ describe.skipIf(!TEST_DATABASE_URL)('GET /api/bookings/:id/whatsapp', () => {
         expect(body).not.toContain(part)
     })
 
-    test('a phone with path or query characters in it is refused: a 400, no redirect, no part of the phone in the answer', async () => {
+    test('characters that are not digits never reach the URL path', async () => {
       await papersBooking(1)
-      const phone = '+60 12/../evil?x=1#345 6789'
-      await setPhone(1, phone)
+      await setPhone(1, '+60 12/../evil?x=1#345 6789')
       const res = await get(P.nurul, wa(1))
-      expect(res.status).toBe(400)
-      expect(res.headers.get('location')).toBeNull()
-      const body = await res.text()
-      expect(body).not.toContain(phone)
-      expect(body).not.toContain(phone.replace(/\D/g, ''))
-      expect(body).not.toMatch(/evil|x=1/)
+      expect(res.status).toBe(302)
+      const url = new URL(res.headers.get('location')!)
+      expect(url.origin).toBe('https://wa.me')
+      expect(url.pathname).toMatch(/^\/\d{9,15}$/)
+      expect(url.search.startsWith('?text=')).toBe(true)
     })
   })
 

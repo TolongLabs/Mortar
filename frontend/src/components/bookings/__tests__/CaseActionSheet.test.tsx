@@ -26,11 +26,11 @@ describe('CaseActionSheet', () => {
   it('closes through its close button', () => {
     const onClose = vi.fn()
     render(
-      <CaseActionSheet action="record" booking={booking} onClose={onClose}>
-        <p>Record</p>
+      <CaseActionSheet action="guidance" booking={booking} onClose={onClose}>
+        <p>Guidance</p>
       </CaseActionSheet>
     )
-    expect(screen.getByRole('dialog', { name: 'Record An Update' })).toBeTruthy()
+    expect(screen.getByRole('dialog', { name: 'What To Do' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /Close/ }))
     expect(onClose).toHaveBeenCalled()
   })

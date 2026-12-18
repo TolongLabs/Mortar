@@ -80,7 +80,7 @@ async function open(
       </ThemeProvider>
     </MemoryRouter>
   )
-  await screen.findByRole('region', { name: 'Case Next Step' })
+  await screen.findByText('Next Step')
   // The buyer signals load after the page: wait for the read and let its result land before anything is judged.
   await waitFor(() => expect(fetchSignals).toHaveBeenCalled())
   await act(async () => {

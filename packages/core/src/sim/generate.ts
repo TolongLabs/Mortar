@@ -112,9 +112,7 @@ export function generateDataset(options: GeneratorOptions): Dataset {
       buyer,
       salesOwner,
       loanOwner: 'Tan Mei Ling',
-      legalFirm,
-      // Sample mark, a fixed 2 in 5; not drawn from the rng, so nothing else shifts.
-      bumiputera: i % 5 < 2
+      legalFirm
     })
 
     const plan: PlannedEvent[] = []

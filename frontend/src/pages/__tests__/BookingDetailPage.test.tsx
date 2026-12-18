@@ -38,9 +38,7 @@ vi.mock('@/lib/api', async () => {
     })),
     postEvent: vi.fn(async () => ({})),
     postApplication: vi.fn(async () => ({})),
-    updateTask: vi.fn(async () => ({})),
-    fetchSay: vi.fn(() => new Promise(() => {})),
-    postUpdateAssist: vi.fn(async () => ({ rewrite: null, followUp: null, nextSentence: null, source: 'rules' }))
+    updateTask: vi.fn(async () => ({}))
   }
 })
 
@@ -292,13 +290,12 @@ describe('BookingDetailPage', () => {
     expect(screen.queryByRole('menuitem', { name: 'Copy Message' })).toBeNull()
   })
 
-  it('no longer offers the What To Do playbook search: the plain action is inside Next Step', async () => {
+  it('ranks the missing-documents playbook first by Jev fit', async () => {
     renderDetail()
 
-    const card = await screen.findByRole('region', { name: 'Case Next Step' })
-    expect(screen.queryByRole('button', { name: 'What To Do' })).toBeNull()
-    expect(screen.queryByText(/Missing Income Documents/)).toBeNull()
-    expect(within(card).getByRole('button', { name: 'Record An Update' })).toBeTruthy()
+    fireEvent.click(await screen.findByRole('button', { name: 'What To Do' }))
+    expect(await screen.findByText(/Missing Income Documents/)).toBeTruthy()
+    expect(screen.getAllByText('Applies').length).toBeGreaterThan(0)
   })
 
   it('lists the open task and completes it', async () => {
@@ -333,47 +330,39 @@ describe('BookingDetailPage', () => {
     await waitFor(() => expect(screen.queryByText('Could Not Refresh. Showing The Last Loaded Data.')).toBeNull())
   })
 
-  describe('one instruction: the more confident one wins (#653)', () => {
-    async function withSuggestion(confidence: number) {
-      const fixture = await import('@/components/bookings/__tests__/snapshotFixture')
-      const base = fixture.buildSnapshot()
-      vi.mocked(fetchSnapshot).mockResolvedValueOnce({
-        ...base,
-        nextActions: [
-          {
-            bookingId: 'BK-9001',
-            // The rule says chase the banker; Jev says ring the buyer.
-            action: { value: 'call_buyer', probabilities: { call_buyer: confidence }, confidence },
-            owner: { value: 'sales', probabilities: { sales: 0.9 }, confidence: 0.9 },
-            urgency: { score: 2, confidence: 0.9 },
-            meta: { source: 'cache', stale: false, latencyMs: null }
-          }
-        ]
-      })
-      renderDetail('BK-9001')
-      expect(await screen.findByText('Waiting On')).toBeTruthy()
-      return screen.getByRole('region', { name: 'Case Next Step' })
-    }
-
-    it('shows the AI move alone when it is more sure than the rule, with no second card or button', async () => {
-      const card = await withSuggestion(0.95)
-      const todo = within(card).getByRole('region', { name: 'What To Do' })
-      // A full sentence naming the buyer, then one chip with how sure Mortar AI is. No second tag.
-      expect(within(todo).getByText(/^Call .+\.$/)).toBeTruthy()
-      expect(within(todo).getByText('Mortar AI is 95% sure of this')).toBeTruthy()
-      expect(within(todo).queryByText('Mortar AI sees this first')).toBeNull()
-      expect(within(card).queryByText('Mortar AI Suggests')).toBeNull()
-      expect(within(card).queryByRole('button', { name: 'Use This Action' })).toBeNull()
-      expect(within(card).queryByRole('group', { name: 'Secondary Actions' })).toBeNull()
-      expect(within(card).getByRole('button', { name: 'Add Task' })).toBeTruthy()
+  it('gives the suggestion its own card and button, apart from Add Task and What To Do', async () => {
+    // The page used to pass no suggestion, so "Jev Suggests" only ever
+    // appeared on Today. One cached answer, differing from the rule, must
+    // reach the panel here too.
+    const fixture = await import('@/components/bookings/__tests__/snapshotFixture')
+    const base = fixture.buildSnapshot()
+    vi.mocked(fetchSnapshot).mockResolvedValueOnce({
+      ...base,
+      nextActions: [
+        {
+          bookingId: 'BK-9001',
+          // The rule says chase the banker; Jev says ring the buyer.
+          action: { value: 'call_buyer', probabilities: { call_buyer: 0.9 }, confidence: 0.9 },
+          owner: { value: 'sales', probabilities: { sales: 0.9 }, confidence: 0.9 },
+          urgency: { score: 2, confidence: 0.9 },
+          meta: { source: 'cache', stale: false, latencyMs: null }
+        }
+      ]
     })
+    renderDetail('BK-9001')
 
-    it('keeps the rule when the AI is less sure, and says nothing about the AI', async () => {
-      const card = await withSuggestion(0.2)
-      expect(within(card).queryByText(/Mortar AI is \d+% sure of this/)).toBeNull()
-      expect(within(card).queryByText('Mortar AI Suggests')).toBeNull()
-      expect(within(card).queryByRole('button', { name: 'Use This Action' })).toBeNull()
-    })
+    expect(await screen.findByText('Waiting On')).toBeTruthy()
+    const card = screen.getByRole('region', { name: 'Case Next Step' })
+    const suggestion = within(card).getByText('Mortar AI Suggests').parentElement!
+    expect(suggestion.className).toContain('bg-v2-tint-lavender')
+    expect(within(suggestion).getByText('Call The Buyer')).toBeTruthy()
+    const use = within(suggestion).getByRole('button', { name: 'Use This Action' })
+    const secondary = within(card).getByRole('group', { name: 'Secondary Actions' })
+    expect(within(secondary).getByRole('button', { name: 'What To Do' })).toBeTruthy()
+    const primary = within(card)
+      .getAllByRole('button')
+      .filter((button) => !secondary.contains(button))
+    expect(primary).toEqual([use, within(card).getByRole('button', { name: 'Add Task' })])
   })
 
   it('draws one next-step card for every desk, and marks it Your Step only for the desk that owns it', async () => {
@@ -388,7 +377,7 @@ describe('BookingDetailPage', () => {
     const mine = await screen.findByRole('region', { name: 'Case Next Step' })
     expect(mine.className).toBe(shared)
     expect(within(mine).getByText('Your Step')).toBeTruthy()
-    expect(within(mine).getByRole('heading', { name: 'Owner' })).toBeTruthy()
+    expect(within(mine).getByRole('heading', { name: 'Next Step' })).toBeTruthy()
     window.localStorage.removeItem('mortar.profile')
   })
 
@@ -459,16 +448,13 @@ describe('BookingDetailPage', () => {
     expect(within(dialog).queryByRole('button', { name: 'Review It In Messages' })).toBeNull()
   })
 
-  it('keeps Next Step, with no What To Do, on a closed case', async () => {
+  it('keeps What To Do on a closed case', async () => {
     const snapshot = buildSnapshot()
     const closed = summarizeCases(snapshot, snapshot.meta.referenceDate).find(
       (c) => c.stage === 'cancelled' || c.stage === 'lapsed'
     )!
     renderDetail(closed.bookingId)
-    expect(await screen.findByRole('region', { name: 'Case Next Step' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'What To Do' })).toBeNull()
-    // Nothing to do on a closed case, so no What to say box either.
-    expect(screen.queryByText('What to say')).toBeNull()
+    expect(await screen.findByRole('button', { name: 'What To Do' })).toBeTruthy()
   })
 
   it('goes to the next step, not the timeline, once a reading is confirmed', async () => {

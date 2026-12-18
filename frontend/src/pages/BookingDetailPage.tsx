@@ -5,24 +5,22 @@ import {
   PERSONA_STAFF,
   usualPapers,
   followUpDraft,
+  offersComparison,
   type BuyerSignals,
-  nextAction,
-  pickOffer,
   type CaseSummary,
-  type IsoDate,
   type LoanApplication,
   type Snapshot
 } from '@mortar/core'
 import { useCases, useSnapshot } from '@/lib/data'
 import { usePersona } from '@/lib/persona'
-import { instructionFor } from '@/components/case-v2/chooseInstruction'
-import { fetchSignals, fetchTellContext, type TellContext } from '@/lib/api'
+import { fetchSignals } from '@/lib/api'
 import { AddMenu } from '@/components/layout/AddMenu'
 import { AddMessageForm } from '@/components/bookings/AddMessageForm'
 import { bookingJourney } from '@/components/bookings/bookingJourney'
 import { CaseActionSheet, type CaseAction } from '@/components/bookings/CaseActionSheet'
 import { CaseHistory, type HistoryTrack } from '@/components/bookings/CaseHistory'
 import { readingsToReview } from '@/components/bookings/MessagesPanel'
+import { PlaybooksPanel } from '@/components/bookings/PlaybooksPanel'
 import { RecordUpdateForm } from '@/components/bookings/RecordUpdateForm'
 import { useWaitingOnTask } from '@/components/bookings/WaitingOn'
 import { BALL_HOLDER_LABELS } from '@/components/case/ball'
@@ -51,13 +49,7 @@ const ROW = 'grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,2.07fr)_minmax(0,1fr)
 // Cards sit 32 px in from the content shell, as on every other page (the hero sits 8 px in).
 const BODY = 'space-y-4 px-4 pb-10 sm:px-8'
 const HERO =
-  'h-auto min-h-[200px] flex flex-col justify-between gap-6 px-7 py-6 ' +
-  // The two text rows sit in the flow, above the photo and its scrim, so the card grows with a long name.
-  '[&>div:nth-child(n+3)]:relative [&>div:nth-child(n+3)]:inset-auto [&>div:nth-child(n+3)]:z-10 [&>div:nth-child(3)]:h-auto ' +
-  'max-lg:[&_h1]:text-[42px] max-lg:[&_h1]:leading-[1.05] [&_h1]:flex-1 [&_h1]:overflow-visible [&_h1]:whitespace-normal [&_h1]:wrap-anywhere ' +
-  'max-sm:justify-end max-sm:gap-2 max-sm:px-4 max-sm:py-5 max-sm:[&>div:nth-child(3)]:order-2 max-sm:[&>div:nth-child(4)]:order-1 ' +
-  'max-sm:[&>div:last-child]:flex-col max-sm:[&>div:last-child]:items-start max-sm:[&>div:last-child]:gap-3 max-sm:[&_h1]:w-full max-sm:[&_h1]:text-[32px] ' +
-  'max-sm:[&>div:last-child>div]:flex-wrap max-sm:[&>div:last-child>div]:gap-2 max-sm:[&_dl]:gap-3 max-sm:[&_p]:whitespace-normal'
+  'max-lg:[&_h1]:text-[42px] max-lg:[&_h1]:leading-[1.05] max-sm:[&>div:last-child]:flex-col max-sm:[&>div:last-child]:items-start max-sm:[&>div:last-child]:gap-3 max-sm:[&_h1]:w-full max-sm:[&_h1]:whitespace-normal max-sm:[&_h1]:text-[32px] max-sm:[&>div]:inset-x-4 max-sm:[&>div:last-child>div]:flex-wrap max-sm:[&>div:last-child>div]:gap-2 max-sm:[&_dl]:gap-3'
 
 export function BookingDetailPage() {
   const { id } = useParams()
@@ -153,13 +145,8 @@ function CaseContent({
   const [asking, setAsking] = useState(false)
   const passTo = useRef<HTMLButtonElement>(null)
   const askOpener = useRef<HTMLElement | null>(null)
-  const [tell, setTell] = useState<TellContext | null>(null)
-  // The key whose offers and bankers have been read (or could not be); a new case or refresh is not ready until it settles.
-  const [tellSettled, setTellSettled] = useState('')
-  const [recordKind, setRecordKind] = useState<'buyer_contacted'>()
+  const [comparing, setComparing] = useState(false)
   const [panel, setPanel] = useState<CaseAction | null>(null)
-  // While Record An Update is saving or Mortar AI is reading its note, the panel refuses to close.
-  const [formSaving, setFormSaving] = useState(false)
   /** The message Record An Update was opened from, if any. */
   const [recordedFrom, setRecordedFrom] = useState<string>()
   const [reviewRequest, setReviewRequest] = useState(() => Number(params.get('view') === 'messages'))
@@ -207,39 +194,9 @@ function CaseContent({
   const liveBanks = summary.applications.filter(
     (entry) => entry.status === 'submitted' || entry.status === 'documents_pending'
   )
-  // The loan offer on the table and the bankers: what the summary does not hold. A failed read leaves them out.
-  useEffect(() => {
-    let current = true
-    Promise.resolve()
-      .then(() => fetchTellContext())
-      .then((result) => current && setTell(result))
-      .catch(() => undefined)
-      .finally(() => current && setTellSettled(`${id}:${refreshKey}`))
-    return () => {
-      current = false
-    }
-  }, [id, refreshKey])
-  const offer = pickOffer(tell?.offers[id] ?? [], referenceDate as IsoDate)
-  const facts = { offerAcceptBy: offer?.acceptBy ?? null, offerBank: offer?.bank ?? null, bankers: tell?.bankers?.[id] }
-  // What the person is told to do now, the same choice the card shows; the update panel's "Now" line reads it.
-  const nowInstruction = instructionFor(
-    task.next.waitingOnNobody ? null : nextAction(summary, booking, referenceDate as IsoDate, facts),
-    task.next.alternativeStep,
-    suggestion?.action.confidence,
-    booking,
-    summary
-  ).todo
-  // What the buyer actually said: the confirmed concern's note, else the message it came from.
-  const concernEvent = events
-    .filter((e) => e.status === 'confirmed' && e.kind === 'buyer_hesitant')
-    .sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt))[0]
-  const saidFull = (
-    summary.buyerConcernNote ??
-    concernEvent?.note ??
-    messages.find((m) => m.id === concernEvent?.messageId)?.body ??
-    ''
-  ).trim()
-  const said = saidFull.length > 200 ? `${saidFull.slice(0, 197).trimEnd()}...` : saidFull
+  // Once What Works keeps the comparison, opening it is the step itself, so it is the one coral button.
+  // Until then nothing is coral: Add Task would pull the reader past the comparison beside it.
+  const comparisonLeads = Boolean(task.next.defaultStep.learned) && offersComparison(summary)
   const holder = describeHolder(task.ball.holder, booking.legalFirm, liveBanks, applications)
 
   useEffect(() => {
@@ -260,17 +217,13 @@ function CaseContent({
 
   const openPanel = (action: CaseAction) => {
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    setFormSaving(false)
     setPanel(action)
   }
   const askPapers = () => {
     askOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setAsking(true)
   }
-  const closePanel = () => {
-    setFormSaving(false)
-    setPanel(null)
-  }
+  const closePanel = () => setPanel(null)
   const menuOpener = () => more.current ?? addUpdate.current
   const panelOpener = () => (opener.current?.isConnected ? opener.current : addUpdate.current)
   const addMessage = params.get('add') === 'message'
@@ -306,9 +259,8 @@ function CaseContent({
     showHistory(track)
   }
   const track = params.get('track')
-  const recordFrom = (messageId?: string, kind?: 'buyer_contacted') => {
+  const recordFrom = (messageId?: string) => {
     setRecordedFrom(messageId)
-    setRecordKind(kind)
     openPanel('record')
   }
   const record = canRecord ? () => recordFrom() : undefined
@@ -347,7 +299,11 @@ function CaseContent({
               ? undefined
               : hasReading
                 ? { label: 'Review Reading', onClick: () => setReviewRequest((request) => request + 1) }
-                : undefined
+                : comparisonLeads
+                  ? { label: 'Compare Nearby Projects', onClick: () => setComparing(true) }
+                  : !offersComparison(summary) && task.addDefault && task.adding === null
+                    ? { label: 'Add Task', onClick: task.addDefault }
+                    : undefined
           }
         />
         <div className="flex flex-wrap justify-end gap-2 px-4 pb-4 pt-2 sm:px-8">
@@ -400,19 +356,14 @@ function CaseContent({
           <NextStepCard
             ref={nextStep}
             readings={readingsToReview(messages, extractions, events)}
-            reviewing={reviewing}
-            said={said || undefined}
-            factsReady={tellSettled === `${id}:${refreshKey}`}
-            suggestionConfidence={suggestion?.action.confidence}
             signals={signals}
             booking={booking}
             summary={summary}
             task={task}
             holder={holder}
-            referenceDate={referenceDate}
-            facts={facts}
-            onRecordCall={canRecord ? () => recordFrom(undefined, 'buyer_contacted') : undefined}
-            onRecordUpdate={canRecord ? () => recordFrom() : undefined}
+            onGuidance={() => openPanel('guidance')}
+            comparing={comparing}
+            onComparingChange={setComparing}
           />
           <AssignedTeam booking={booking} />
         </div>
@@ -549,7 +500,6 @@ function CaseContent({
         action={action === 'record' && !canRecord ? null : action}
         booking={booking}
         onClose={closePanel}
-        closeBlocked={action === 'record' && formSaving}
         opener={panelOpener}
       >
         {action === 'record' && canRecord ? (
@@ -561,13 +511,7 @@ function CaseContent({
             referenceDate={referenceDate}
             reportedBy={reviewer}
             messageId={recordedFrom}
-            initialKind={recordKind}
-            assist={{
-              owner: { role: task.ownerRole, name: task.owner },
-              nowSentence: nowInstruction?.sentence
-            }}
             bare
-            onSavingChange={setFormSaving}
             onRecorded={async () => {
               await onChanged()
               closePanel()
@@ -583,6 +527,14 @@ function CaseContent({
             onRecord={canRecord ? recordFrom : undefined}
             applications={applications}
             reviewer={reviewer}
+          />
+        ) : action === 'guidance' ? (
+          <PlaybooksPanel
+            bookingId={id}
+            summary={summary}
+            playbooks={snapshot.playbooks}
+            refreshKey={refreshKey}
+            bare
           />
         ) : null}
       </CaseActionSheet>
