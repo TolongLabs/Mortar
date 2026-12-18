@@ -1262,13 +1262,14 @@ function QueueEmpty({
 }
 
 export function ChasePage() {
-  const { persona } = usePersona()
+  const { persona, profile } = usePersona()
   const [params] = useSearchParams()
   const all = params.get('view') === 'all'
   useLayoutEffect(() => {
     document.querySelector('[data-content-shell]')?.scrollTo?.({ top: 0, behavior: 'instant' })
   }, [all])
 
-  const key = all ? 'all' : 'overview'
+  // A desk switch starts Today afresh, so one desk's offers and bankers never lead another's.
+  const key = `${all ? 'all' : 'overview'}:${profile.id}`
   return persona === 'manager' ? <ManagerToday key={key} all={all} /> : <AdminToday key={key} all={all} />
 }

@@ -10,13 +10,20 @@ describe('the sold count and days to SPA stand on confirmed events only', () => 
   test.each([['provisional'], ['disputed'], ['superseded']] as const)(
     'a %s cancellation leaves the booking counted as sold',
     (status) => {
-      expect(soldBookings([booking], [event('cancelled', status)])).toHaveLength(1)
-      expect(soldBookings([booking], [event('lapsed', status)])).toHaveLength(1)
+      const signed = event('spa_signed', 'confirmed')
+      expect(soldBookings([booking], [signed, event('cancelled', status)])).toHaveLength(1)
+      expect(soldBookings([booking], [signed, event('lapsed', status)])).toHaveLength(1)
     }
   )
 
   test('a confirmed cancellation takes the booking out', () => {
-    expect(soldBookings([booking], [event('cancelled', 'confirmed')])).toHaveLength(0)
+    expect(soldBookings([booking], [event('spa_signed', 'confirmed'), event('cancelled', 'confirmed')])).toHaveLength(0)
+  })
+
+  test('booked is not sold: only a confirmed signing counts', () => {
+    expect(soldBookings([booking], [])).toHaveLength(0)
+    expect(soldBookings([booking], [event('spa_signed', 'provisional')])).toHaveLength(0)
+    expect(soldBookings([booking], [event('spa_signed', 'confirmed')])).toHaveLength(1)
   })
 
   test.each([['provisional'], ['disputed'], ['superseded']] as const)(

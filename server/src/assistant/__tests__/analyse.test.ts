@@ -100,15 +100,22 @@ describe.skipIf(!TEST_DATABASE_URL)('count_sales and analyse', () => {
   const analyse = (question: unknown, profile: string = P.manager) =>
     call(profile, '/api/assistant/analyse', { question })
 
-  /** Seeds `n` bookings from `from`, the first `bumi` of them Bumiputera; `cancelled` more that were cancelled. */
+  /**
+   * Seeds `n` signed bookings from `from` (booked is not sold), the first `bumi` of them Bumiputera; `cancelled`
+   * more that were signed and then cancelled, so only the cancellation takes them out.
+   */
   async function seed(from: number, total: number, bumi: number, cancelled = 0) {
     for (let i = 0; i < total; i++) {
-      await seedBooking(env, { n: from + i })
+      await seedBooking(env, { n: from + i, stage: 'spa_signed' })
       await env.sql`update bookings set bumiputera = ${i < bumi} where id = ${idOf(from + i)}`
     }
     for (let i = 0; i < cancelled; i++) {
-      await seedBooking(env, { n: from + total + i, stage: 'cancelled' })
-      await env.sql`update bookings set bumiputera = true where id = ${idOf(from + total + i)}`
+      const n = from + total + i
+      await seedBooking(env, { n, stage: 'cancelled' })
+      await env.sql`insert into events (id, booking_id, track, kind, occurred_at, recorded_at, reported_by, verified_by, status, source)
+        select ${`${idOf(n)}-SPA`}, booking_id, 'legal', 'spa_signed', occurred_at - interval '1 day', recorded_at - interval '1 day', reported_by, verified_by, 'confirmed', 'staff'
+        from events where booking_id = ${idOf(n)} and kind = 'cancelled'`
+      await env.sql`update bookings set bumiputera = true where id = ${idOf(n)}`
     }
   }
   const snapshot = () => env.db.snapshot()

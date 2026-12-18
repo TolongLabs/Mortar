@@ -209,7 +209,8 @@ export function TodayHome({
                   <Button asChild variant="accent" size="lg">
                     <Link to={`/bookings/${hero.booking.id}`}>Open The Case</Link>
                   </Button>
-                  {hero.action.channel ? (
+                  {/* The buyer's buttons only when the step reaches the buyer: a silent bank is a call to the banker. */}
+                  {hero.action.channel && hero.action.kind !== 'bank' ? (
                     <>
                       <Button asChild variant="secondary" size="lg">
                         <a

@@ -173,3 +173,20 @@ describe('claim 15: the Snooze panel has valid element ids', () => {
     for (const id of ids) expect(id).not.toMatch(/[\s,]/)
   })
 })
+
+describe('#663 review: a silent bank is a call to the banker', () => {
+  afterEach(cleanup)
+
+  it("offers no Call or WhatsApp to the buyer on the strip when the step is the bank's", () => {
+    show([row('BK-0011', { kind: 'bank', who: 'Sample Banker', whyKind: 'bank_silent', why: 'Bank is silent' })])
+    expect(within(strip()).queryByRole('link', { name: /^Call / })).toBeNull()
+    expect(within(strip()).queryByRole('link', { name: /^WhatsApp / })).toBeNull()
+    expect(within(strip()).getByRole('link', { name: 'Open The Case' })).toBeTruthy()
+  })
+
+  it('keeps them on a step that reaches the buyer', () => {
+    show([row('BK-0012')])
+    expect(within(strip()).getByRole('link', { name: /^Call / })).toBeTruthy()
+    expect(within(strip()).getByRole('link', { name: /^WhatsApp / })).toBeTruthy()
+  })
+})

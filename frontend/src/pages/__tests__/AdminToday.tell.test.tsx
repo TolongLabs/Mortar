@@ -2,9 +2,9 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { callName, type CaseSummary, type Snapshot, type Task } from '@mortar/core'
+import { callName, DEMO_PROFILES, type CaseSummary, type Snapshot, type Task } from '@mortar/core'
 import { ThemeProvider } from '@/hooks/useTheme'
-import { PersonaProvider } from '@/lib/persona'
+import { PersonaProvider, usePersona } from '@/lib/persona'
 import { nextAction as jevNextAction, booking, snapshot, stalledCase } from './mockSnapshot'
 
 Element.prototype.scrollIntoView = vi.fn()
@@ -474,5 +474,46 @@ describe('Today tells me what to do (#652)', () => {
   it('shows the whole queue to the Manager unchanged: no strip on Manager Today', () => {
     renderToday('manager')
     expect(screen.queryByRole('region', { name: 'Do This Now' })).toBeNull()
+  })
+})
+
+describe('#663 review: a desk switch starts Today afresh', () => {
+  beforeEach(() => {
+    cleanup()
+    window.localStorage.clear()
+    vi.clearAllMocks()
+    mocks.fetchSay.mockImplementation(() => new Promise(() => {}))
+    mocks.fetchTellContext.mockResolvedValue({ offers: {}, bankers: {} })
+    mocks.refresh.mockResolvedValue(undefined)
+    data()
+  })
+
+  function Switch() {
+    const { setProfile } = usePersona()
+    const farah = DEMO_PROFILES.find((p) => p.id === 'sales-farah-izzati')!
+    return (
+      <button type="button" onClick={() => setProfile(farah)}>
+        Switch Desk
+      </button>
+    )
+  }
+
+  it("reads the new desk's offers and bankers instead of keeping the last desk's", async () => {
+    window.localStorage.setItem('mortar.profile', 'sales-nurul-aina')
+    render(
+      <MemoryRouter initialEntries={['/chase']}>
+        <ThemeProvider>
+          <PersonaProvider>
+            <Switch />
+            <Routes>
+              <Route path="/chase" element={<ChasePage />} />
+            </Routes>
+          </PersonaProvider>
+        </ThemeProvider>
+      </MemoryRouter>
+    )
+    await waitFor(() => expect(mocks.fetchTellContext).toHaveBeenCalledTimes(1))
+    fireEvent.click(screen.getByRole('button', { name: 'Switch Desk' }))
+    await waitFor(() => expect(mocks.fetchTellContext).toHaveBeenCalledTimes(2))
   })
 })

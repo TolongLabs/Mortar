@@ -46,6 +46,8 @@ export function WhatToDo({
   const [ai, setAi] = useState<{ key: string; say: string } | null>(null)
   // One read per rule line: it is asked for once the facts are in, and again only when the rule line itself changes.
   const key = `${bookingId}:${action.say}`
+  // The buyer's buttons only when the step reaches the buyer: a silent bank is a call to the banker.
+  const toBuyer = action.channel !== null && action.kind !== 'bank'
   const wantsSay = action.say !== null && ready
   useEffect(() => {
     if (!wantsSay) return
@@ -99,7 +101,7 @@ export function WhatToDo({
               <Link to={`/bookings/${encodeURIComponent(bookingId)}/flow`}>Send Papers To Banks</Link>
             </Button>
           )}
-          {onRecordCall && action.channel === 'call' && (
+          {onRecordCall && toBuyer && action.channel === 'call' && (
             <Button
               type="button"
               variant={quiet ? 'secondary' : 'accent'}
@@ -109,7 +111,7 @@ export function WhatToDo({
               Record The Call
             </Button>
           )}
-          {action.channel && (
+          {toBuyer && (
             <>
               <Button asChild variant="secondary">
                 <a
@@ -120,21 +122,23 @@ export function WhatToDo({
                   Call {firstName}
                 </a>
               </Button>
-              <Button asChild variant="secondary">
-                <a
-                  href={`/api/bookings/${encodeURIComponent(bookingId)}/whatsapp?kind=say`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  WhatsApp {firstName}
-                </a>
-              </Button>
+              {action.kind !== 'ai' && (
+                <Button asChild variant="secondary">
+                  <a
+                    href={`/api/bookings/${encodeURIComponent(bookingId)}/whatsapp?kind=say`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    WhatsApp {firstName}
+                  </a>
+                </Button>
+              )}
             </>
           )}
           {onRecordUpdate && (
             <Button
               type="button"
-              variant={quiet || action.channel === 'call' || sendsPapers ? 'secondary' : 'accent'}
+              variant={quiet || (toBuyer && action.channel === 'call') || sendsPapers ? 'secondary' : 'accent'}
               onClick={onRecordUpdate}
               aria-haspopup="dialog"
             >

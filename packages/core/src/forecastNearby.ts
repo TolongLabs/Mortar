@@ -29,15 +29,18 @@ function median(values: number[]): number | null {
   return Math.round(sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2)
 }
 
-/** Bookings that still count as sold: none has been cancelled or has lapsed. */
+/** Bookings that count as sold: the SPA is signed (booked is not sold) and none has been cancelled or has lapsed. */
 export function soldBookings(bookings: Booking[], events: CaseEvent[]): Booking[] {
   // Only confirmed events count: a provisional, disputed or superseded one has not settled anything.
+  const signed = new Set(
+    events.filter((e) => e.status === 'confirmed' && e.kind === 'spa_signed').map((e) => e.bookingId)
+  )
   const exited = new Set(
     events
       .filter((e) => e.status === 'confirmed' && (e.kind === 'cancelled' || e.kind === 'lapsed'))
       .map((e) => e.bookingId)
   )
-  return bookings.filter((b) => !exited.has(b.id))
+  return bookings.filter((b) => signed.has(b.id) && !exited.has(b.id))
 }
 
 /** Our project first, then the nearby ones nearest first. */
