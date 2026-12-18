@@ -5,7 +5,7 @@ import { DOCUMENT_LABELS } from '@/components/bookings/labels'
 import { BringInList, type BringInItem } from '@/components/documents/BringInList'
 import { loadSample, SAMPLE_DOCUMENTS, UseSampleButton, type SampleFile } from '@/components/samples/samples'
 import { Button } from '@/components/ui/button'
-import { CARD, WidgetCard } from '@/components/v2/Card'
+import { CARD, StatusPill, WidgetCard } from '@/components/v2/Card'
 import { HeroCard } from '@/components/v2/HeroCard'
 import { uploadDocument, uploadText } from '@/lib/api'
 import { useCases, useSnapshot } from '@/lib/data'
@@ -283,18 +283,12 @@ export function UploadDocumentPage() {
             title="What Mortar Reads"
             className="gap-3 self-start p-5 @min-[55rem]:sticky @min-[55rem]:top-6 @min-[55rem]:p-6"
           >
-            <p className="-mt-1 mb-3 text-[13px] leading-[18px] text-v2-text-secondary">
-              Which paper moves a case to which step.
-            </p>
             <ol className="relative flex flex-col gap-3 before:absolute before:bottom-4 before:left-4 before:top-4 before:w-0.5 before:-translate-x-1/2 before:bg-v2-strong before:content-['']">
               {DOCUMENT_ROWS.map(({ name, record, check }, i) => (
                 <li key={name} className="relative grid grid-cols-[2rem_minmax(0,1fr)] items-start gap-3">
                   <span
                     aria-hidden="true"
-                    className={cn(
-                      'z-10 flex size-8 items-center justify-center rounded-full bg-v2-surface text-[13px] font-semibold tabular-nums ring-2 ring-inset',
-                      check ? 'text-v2-text-accent ring-v2-accent' : 'ring-v2-strong'
-                    )}
+                    className="z-10 flex size-8 items-center justify-center rounded-full bg-v2-surface text-[13px] font-semibold tabular-nums ring-2 ring-v2-strong ring-inset"
                   >
                     {i + 1}
                   </span>
@@ -307,9 +301,9 @@ export function UploadDocumentPage() {
                         <span className="text-[13px] text-v2-text-muted">Moves the case to</span>{' '}
                         <b className="font-medium text-v2-text">{record}</b>
                         {check ? (
-                          <span className="mt-1 block w-fit rounded-full bg-v2-data-lavender-soft px-2.5 py-0.5 text-[12px] font-medium leading-4 text-v2-text">
-                            Waits for your check
-                          </span>
+                          <StatusPill tone="info" className="mt-1 flex w-fit">
+                            Waits For Your Check
+                          </StatusPill>
                         ) : null}
                       </dd>
                     </div>
@@ -317,7 +311,7 @@ export function UploadDocumentPage() {
                 </li>
               ))}
             </ol>
-            <p className="mt-2 rounded-v2-md bg-v2-tint-lavender px-3.5 py-3 v2-body text-v2-text">
+            <p className="mt-2 v2-body text-v2-text">
               Clear matches update the booking. Loan approvals, signed SPAs and unclear papers wait for your check.
             </p>
           </WidgetCard>

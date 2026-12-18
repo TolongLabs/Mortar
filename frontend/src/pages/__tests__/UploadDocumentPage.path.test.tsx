@@ -2,7 +2,7 @@
  * #640: What Mortar Reads is a numbered path of five steps ("Moves the case to ..."), in the order a case moves,
  * with the two steps that wait for a person's check marked. Contract: one ordered list (`ol`) of five list items
  * after the "What Mortar Reads" heading; each item says `Moves the case to <step>`, names its papers, and the
- * loan approval and signed SPA items also say `Waits for your check` (no other item does).
+ * loan approval and signed SPA items also say `Waits For Your Check` (no other item does).
  */
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -98,9 +98,9 @@ describe('What Mortar Reads as a numbered path', () => {
     renderPage()
     const items = path()
     STEPS.forEach((s, i) => {
-      expect(/Waits for your check/i.test(items[i].textContent ?? '')).toBe(s.check)
+      expect(/Waits For Your Check/.test(items[i].textContent ?? '')).toBe(s.check)
     })
-    expect(screen.getAllByText(/Waits for your check/i)).toHaveLength(2)
+    expect(screen.getAllByText(/Waits For Your Check/)).toHaveLength(2)
   })
 
   it('numbers the steps 1 to 5', () => {
