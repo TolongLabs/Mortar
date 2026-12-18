@@ -41,6 +41,11 @@ function ev(kind: CaseEvent['kind'], day: string, patch: Partial<CaseEvent> = {}
     ...patch
   }
 }
+/** The six usual papers on file before the bank got the case, as the seeded demo has them (#642). */
+const usualPapers = (day: string) =>
+  (['payslip', 'epf_statement', 'bank_statement', 'ic_copy', 'employment_letter', 'tax_form'] as const).map(
+    (document) => ev('documents_received', day, { document })
+  )
 const app = (id: string, bank: string, banker = 'A Banker'): LoanApplication => ({
   id,
   bookingId: story.booking.id,
@@ -54,21 +59,16 @@ describe('bookingJourney', () => {
     expect(model.resolution).toBe('open')
     expect(model.ageDays).toBe(17)
     expect(stop(model, 'booked')).toMatchObject({ state: 'done', caption: '1 Sep 2026', current: false })
+    // No paper is on file (the story is not seeded), so papers come before the bank (#642).
     expect(stop(model, 'documents')).toMatchObject({
       state: 'record_missing',
-      caption: 'Receipt Not Recorded',
+      caption: 'Collecting Documents',
+      current: true,
+      stalled: true,
       confirmedAt: null
     })
     expect(stop(model, 'loan_submitted')).toMatchObject({ state: 'done', caption: '10 Sep 2026 · Resubmitted' })
-    const approved = stop(model, 'loan_approved')
-    expect(approved).toMatchObject({
-      state: 'upcoming',
-      current: true,
-      stalled: true,
-      caption: 'Awaiting Decision',
-      confirmedAt: null
-    })
-    expect(approved.duration).toEqual({ kind: 'elapsed', from: '2026-09-10', through: '2026-09-18', calendarDays: 8 })
+    expect(stop(model, 'loan_approved')).toMatchObject({ state: 'upcoming', current: false, caption: 'Upcoming' })
     expect(stop(model, 'spa_signed')).toMatchObject({ state: 'upcoming', current: false, caption: 'Upcoming' })
     expect(model.stops.filter((s) => s.current)).toHaveLength(1)
     expect(stop(model, 'booked').duration?.calendarDays).toBe(2)
@@ -80,6 +80,22 @@ describe('bookingJourney', () => {
       ['Crestline Bank', 'submitted', 8],
       ['Malayan Trust Bank', 'rejected', 5]
     ])
+    expect(model.routeThrough).toBe('loan_submitted')
+  })
+
+  it('reads BK-9002 with its papers on file as awaiting the bank decision', () => {
+    const model = journeyOf(story.booking, story.applications, [...story.events, ...usualPapers('2026-09-02')])
+    expect(stop(model, 'documents')).toMatchObject({ state: 'done', current: false })
+    const approved = stop(model, 'loan_approved')
+    expect(approved).toMatchObject({
+      state: 'upcoming',
+      current: true,
+      stalled: true,
+      caption: 'Awaiting Decision',
+      confirmedAt: null
+    })
+    expect(approved.duration).toEqual({ kind: 'elapsed', from: '2026-09-10', through: '2026-09-18', calendarDays: 8 })
+    expect(model.stops.filter((s) => s.current)).toHaveLength(1)
     expect(model.routeThrough).toBe('loan_approved')
   })
 
@@ -109,6 +125,7 @@ describe('bookingJourney', () => {
       events.filter((e) => e.kind !== 'documents_received')
     )
     expect(stop(noReceipt, 'documents').state).toBe('record_missing')
+    expect(stop(noReceipt, 'documents').caption).toBe('Receipt Not Recorded')
   })
 
   it('freezes a cancelled case at its cancellation', () => {
@@ -133,6 +150,7 @@ describe('bookingJourney', () => {
     const b = app('APP-2', 'Crestline Bank', 'Bea')
     const events = [
       ev('booked', '2026-09-01'),
+      ...usualPapers('2026-09-02'),
       ev('loan_submitted', '2026-09-03', { applicationId: a.id }),
       ev('loan_submitted', '2026-09-04', { applicationId: b.id })
     ]
@@ -149,6 +167,7 @@ describe('bookingJourney', () => {
     const c = app('APP-3', 'Crestline Bank')
     const events = [
       ev('booked', '2026-09-01'),
+      ...usualPapers('2026-09-01'),
       ev('loan_submitted', '2026-09-02', { applicationId: a.id }),
       ev('loan_rejected', '2026-09-04', { applicationId: a.id }),
       ev('loan_rejected', '2026-09-05', { applicationId: a.id }),
@@ -315,12 +334,22 @@ describe('bookingJourney', () => {
 
   it('marks unproven stops behind the awaited one as missing records, not upcoming', () => {
     const a = app('APP-1', 'Apex Bank')
+    // Approved with no submission or receipt on the log: the case waits at the
+    // SPA signing, so Documents and Loan Submitted sit behind it unproven.
     const model = journeyOf(
       story.booking,
       [a],
-      [ev('booked', '2026-09-01'), ev('loan_approved', '2026-09-10', { applicationId: a.id, status: 'provisional' })]
+      [ev('booked', '2026-09-01'), ev('loan_approved', '2026-09-10', { applicationId: a.id })]
     )
+    expect(stop(model, 'spa_signed')).toMatchObject({ current: true })
+    expect(stop(model, 'documents')).toMatchObject({ state: 'record_missing', current: false })
+    expect(stop(model, 'loan_submitted')).toMatchObject({ state: 'record_missing', current: false })
     const current = model.stops.findIndex((s) => s.current)
-    for (const s of model.stops.slice(1, current)) expect(s.state, s.id).not.toBe('upcoming')
+    let ran = 0
+    for (const s of model.stops.slice(1, current)) {
+      ran += 1
+      expect(s.state, s.id).not.toBe('upcoming')
+    }
+    expect(ran).toBeGreaterThan(0)
   })
 })

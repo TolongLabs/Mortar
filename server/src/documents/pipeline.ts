@@ -34,8 +34,12 @@ import { extractText } from './extract'
 import type { KnownValue } from './mask'
 import type { Pipeline, UploadResult } from './routes'
 import { newId } from '../util'
+import { recordOfferRow } from '../flow/offers'
 
 export { canUndo }
+
+/** The reason `decide` gives for an update the booking already holds. */
+const DUPLICATE_UPDATE = 'This update is already on the booking.'
 
 const UNDO_WINDOW_MS = 24 * 60 * 60 * 1000
 
@@ -101,7 +105,7 @@ function visibleFor(data: CaseData, profile: StaffProfile, today: IsoDate): Visi
 
 export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
   const { db } = deps
-  return async ({ doc, bytes, mime, profile, now: clockNow, kept }) => {
+  return async ({ doc, bytes, mime, profile, now: clockNow, kept, offerRow = true }) => {
     let text: string
     let method: string
     try {
@@ -141,6 +145,51 @@ export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
     const pasted = mime === 'text/plain' ? text : null
     const decision = decide(reading, visible, { persona: profile.persona, ai: usedAi, pasted, kept })
     await db.setDocumentRead(doc.id, usedAi ? `${method}+ai` : method, reading.docType?.value ?? null)
+    // A revised letter of offer repeats the update already on the booking, so the case refuses it; the flow page
+    // still takes it as a newer offer from that bank (the case itself stays as it is). Only the script's own
+    // reading may link here: an AI-assisted reading stays a no-match for a person to place by hand.
+    if (
+      decision.kind === 'no_match' &&
+      !usedAi &&
+      offerRow &&
+      reading.docType?.value === 'letter_of_offer' &&
+      decision.reasons.includes(DUPLICATE_UPDATE)
+    ) {
+      const ics = new Set(reading.ics.map((i) => i.value))
+      const found = visible.filter((v) => ics.has(v.booking.buyer.ic))
+      if (found.length === 1 && db.flow) {
+        const { booking, applications } = found[0]
+        // The application the decision matched is the one whose bank the reading named.
+        const squashBank = (s: string) => s.toLowerCase().replace(/\s+/g, '')
+        const matched = reading.bank
+          ? applications.filter((a) => squashBank(a.bank) === squashBank(reading.bank!.value))
+          : []
+        try {
+          await recordOfferRow(db, {
+            booking,
+            documentId: doc.id,
+            text,
+            reading,
+            banks: applications.map((a) => a.bank),
+            matchedBank: matched.length === 1 ? matched[0].bank : undefined,
+            source: 'upload',
+            createdBy: profile.name,
+            receivedAt: simNow(todayInMalaysia(clockNow), clockNow)
+          })
+          await db.flow.linkDocument(doc.id, booking.id)
+          return {
+            outcome: 'linked',
+            bookingId: booking.id,
+            eventId: null,
+            undoUntil: null,
+            message: `Read ${doc.fileName} as a newer offer. It is on the booking's flow page.`,
+            reasons: []
+          }
+        } catch {
+          console.error('flow: the offer could not be added to the flow page')
+        }
+      }
+    }
     if (decision.kind === 'no_match') {
       return noMatch('Mortar could not match this document to a booking. Pick the booking yourself.', decision.reasons)
     }
@@ -198,13 +247,55 @@ export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
       const fit = last.decision.kind === 'auto' || last.decision.kind === 'proposal'
       return fit ? buildEvent(last.decision as Extract<Decision, { kind: 'auto' | 'proposal' }>, now) : null
     }
-    const event = await db.attachDocumentEvent(
-      doc.id,
-      buildEvent(decision, visible),
-      decision.kind === 'auto' ? clockNow.toISOString() : null,
-      recheck
-    )
+    // A letter of offer also shows on the flow page as an offer to read and edit. Its row is written before
+    // the document and its event are linked, so a failed row leaves the document unlinked: the upload does
+    // not report success with the offer missing, and the same file can be tried again. When the locked
+    // recheck then refuses the attachment, the just-written row is removed again, so no offer row remains
+    // for a document that is not on the booking. A letter Mortar AI helped read never makes an offer on
+    // its own.
+    let writtenOfferId: string | null = null
+    if (offerRow && !usedAi && reading.docType?.value === 'letter_of_offer') {
+      const matchedBooking = visible.find((v) => v.booking.id === decision.bookingId)
+      if (matchedBooking) {
+        const wrote = await recordOfferRow(db, {
+          booking: matchedBooking.booking,
+          documentId: doc.id,
+          text,
+          reading,
+          banks: matchedBooking.applications.map((a) => a.bank),
+          matchedBank: matchedBooking.applications.find((a) => a.id === decision.event.applicationId)?.bank,
+          source: 'upload',
+          createdBy: profile.name,
+          receivedAt: simNow(todayInMalaysia(clockNow), clockNow)
+        })
+        if (wrote && db.flow) {
+          const rows = await db.flow.list(matchedBooking.booking.id)
+          writtenOfferId = rows.find((r) => r.kind === 'offer' && r.data.documentId === doc.id)?.id ?? null
+        }
+      }
+    }
+    let event: CaseEvent | null
+    // A refused attach drops the offer row this upload wrote, unless the letter ended up on the booking anyway
+    // (another pipeline attached the same file first): then the row is that letter's only offer and stays.
+    const dropOffer = async () => {
+      if (!writtenOfferId || !db.flow) return
+      const now = await db.getDocument(doc.id)
+      if (now?.bookingId && (now.linkEventId !== null || now.proposalEventId !== null)) return
+      await db.flow.removeOffer(writtenOfferId)
+    }
+    try {
+      event = await db.attachDocumentEvent(
+        doc.id,
+        buildEvent(decision, visible),
+        decision.kind === 'auto' ? clockNow.toISOString() : null,
+        recheck
+      )
+    } catch (e) {
+      await dropOffer()
+      throw e
+    }
     if (!event) {
+      await dropOffer()
       return noMatch(
         'Mortar could not match this document to a booking. Pick the booking yourself.',
         last.decision.kind === 'no_match' ? last.decision.reasons : []
