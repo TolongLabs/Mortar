@@ -62,6 +62,10 @@ const AWAITING_DOCUMENTS: CaseSummary = {
 const WITH_BANK: CaseSummary = {
   ...AWAITING_DOCUMENTS,
   applications: [{ id: 'APP-TEST-1', bank: 'Test Bank', status: 'submitted' }],
+  // The usual papers are on file (#642), so the bank is the next move.
+  papersOnFile: (
+    ['payslip', 'epf_statement', 'bank_statement', 'ic_copy', 'employment_letter', 'tax_form'] as const
+  ).map((document) => ({ document, receivedOn: '2026-09-01' })),
   outstandingDocuments: []
 }
 

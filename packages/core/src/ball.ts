@@ -118,6 +118,25 @@ export function ballInCourt(summary: CaseSummary): BallInCourt {
     }
   }
 
+  // The case's own usual papers come before chasing a bank that cannot decide without them. Only
+  // before a confirmed approval (after it the SPA is next), and never once every bank has declined.
+  // Papers on file stay apart from what a bank asked for (decision 0042): this reads `papersOnFile` only.
+  // shortcut: ball cannot see the financing type; a cash buyer has no bank application, so this
+  // rule never reaches one, and the IC-only rule for cash lives in the no-bank branch and usualPapers.
+  const approved = summary.applications.some((a) => a.status === 'approved')
+  if (summary.applications.length > 0 && !approved && !declined) {
+    const onFile = new Set((summary.papersOnFile ?? []).map((p) => p.document))
+    const missingPapers = USUAL_PAPERS.filter((k) => !onFile.has(k))
+    if (missingPapers.length > 0) {
+      return {
+        holder: 'buyer',
+        waitingFor: `${listOf(missingPapers.map((d) => DOCUMENT_LABELS[d]))} From The Buyer`,
+        nextMove: 'request_document',
+        stalled
+      }
+    }
+  }
+
   const withBank = summary.applications.filter((a) => a.status === 'submitted')
   if (withBank.length > 0) {
     return {
