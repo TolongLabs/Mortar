@@ -2,14 +2,17 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Booking, CaseSummary, TellAction } from '@mortar/core'
+import { DEMO_PROFILES, type Booking, type CaseSummary, type TellAction } from '@mortar/core'
 import { TodayHome, type TodayRow } from '@/components/chase/TodayHome'
 import { SnoozePanel } from '@/components/chase/SnoozePanel'
+import { ThemeProvider } from '@/hooks/useTheme'
 import { fetchSay } from '@/lib/api'
-import { booking as makeBooking, stalledCase } from '@/pages/__tests__/mockSnapshot'
+import { PersonaProvider } from '@/lib/persona'
+import { booking as makeBooking, snapshot as makeSnapshot, stalledCase } from '@/pages/__tests__/mockSnapshot'
 
 vi.mock('@/lib/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api')>()),
+  fetchTellContext: vi.fn(async () => ({ offers: {}, bankers: {} })),
   fetchSay: vi.fn()
 }))
 Element.prototype.scrollIntoView = vi.fn()
@@ -54,20 +57,32 @@ function show(
   onSnooze: (r: TodayRow, reason: string, dueOn: string) => Promise<void> = async () => {},
   factsReady = true
 ) {
+  const profile = DEMO_PROFILES.find((p) => p.id === 'sales-nurul-aina')!
   const ui = (rs: TodayRow[], ready: boolean = factsReady) => (
     <MemoryRouter>
-      <TodayHome
-        firstName="Nurul"
-        rows={rs}
-        today="2026-09-18"
-        loading={false}
-        failed={false}
-        refreshFailed={false}
-        onRetry={() => {}}
-        allActionsTo="/chase?view=all"
-        factsReady={ready}
-        onSnooze={onSnooze}
-      />
+      <ThemeProvider>
+        <PersonaProvider initialPersona="sales-admin">
+          <TodayHome
+            snapshot={makeSnapshot({ bookings: rs.map((r) => r.booking) })}
+            cases={rs.map((r) => r.summary)}
+            profile={profile}
+            stalled={rs.map((r) => r.summary)}
+            stalledValueRm={rs.reduce((sum, r) => sum + r.booking.priceRm, 0)}
+            deskCount={rs.length}
+            due={0}
+            actions={rs.length}
+            rows={rs}
+            suggested={() => null}
+            today="2026-09-18"
+            loading={false}
+            failed={false}
+            refreshFailed={false}
+            onRetry={() => {}}
+            factsReady={ready}
+            onSnooze={onSnooze}
+          />
+        </PersonaProvider>
+      </ThemeProvider>
     </MemoryRouter>
   )
   const view = render(ui(rows))
@@ -181,7 +196,8 @@ describe('#663 review: a silent bank is a call to the banker', () => {
     show([row('BK-0011', { kind: 'bank', who: 'Sample Banker', whyKind: 'bank_silent', why: 'Bank is silent' })])
     expect(within(strip()).queryByRole('link', { name: /^Call / })).toBeNull()
     expect(within(strip()).queryByRole('link', { name: /^WhatsApp / })).toBeNull()
-    expect(within(strip()).getByRole('link', { name: 'Open The Case' })).toBeTruthy()
+    // The hero's one Accent button still opens the case.
+    expect(screen.getByRole('link', { name: 'Open The Case' }).getAttribute('href')).toBe('/bookings/BK-0011')
   })
 
   it('keeps them on a step that reaches the buyer', () => {

@@ -68,7 +68,7 @@ export function WhatToDo({
   return (
     <section aria-label="What To Do" className="mt-1 grid gap-3 border-t border-v2-hairline pt-4">
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-        <h3 className="text-[11px] font-semibold tracking-[0.08em] text-v2-text-muted uppercase">What To Do</h3>
+        <p className="text-[11px] font-semibold tracking-[0.08em] text-v2-text-secondary uppercase">What To Do</p>
         <span className="rounded-full bg-v2-warning-bg px-2.5 py-0.5 text-[12px] leading-4 font-medium text-v2-warning-fg">
           {action.why}
         </span>

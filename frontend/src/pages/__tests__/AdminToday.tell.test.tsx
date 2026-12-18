@@ -172,14 +172,15 @@ describe('Today tells me what to do (#652)', () => {
     expect(within(strip()).getByText('Call')).toBeTruthy()
   })
 
-  it('AC1: the next cases follow in rankQueue order, each with sentence, why chip and channel chip', () => {
+  it('AC1: the next cases follow in rankQueue order, each with its sentence and why chip', () => {
     renderToday()
     expect(rowIds()).toEqual(['BK-0001', 'BK-0005', 'BK-0002', 'BK-0006'])
     const row = screen.getByTestId('today-row-BK-0005')
     expect(row.textContent).toContain('WhatsApp SAMPLE BUYER FIVE: papers missing.')
     expect(within(row).getByText('Papers missing')).toBeTruthy()
-    expect(within(row).getByText('WhatsApp')).toBeTruthy()
-    expect(screen.getByRole('button', { name: '1 More Case' })).toBeTruthy()
+    expect(row.getAttribute('title')).toContain('Ask what to do next.')
+    expect(screen.queryByRole('button', { name: '1 More Case' })).toBeNull()
+    expect(screen.getByRole('link', { name: /View All 6/ })).toBeTruthy()
   })
 
   it('has no Not Now: Snooze replaces it', () => {
@@ -192,24 +193,23 @@ describe('Today tells me what to do (#652)', () => {
     renderToday()
     const coral = [...document.querySelectorAll('a, button')].filter((el) => el.classList.contains('bg-v2-accent'))
     expect(coral).toHaveLength(1)
-    fireEvent.click(within(strip()).getByRole('link', { name: 'Open The Case' }))
+    const open = screen.getByRole('link', { name: 'Open The Case' })
+    expect(open.getAttribute('href')).toBe('/bookings/BK-0003')
+    fireEvent.click(open)
     expect(screen.getByText('case page')).toBeTruthy()
   })
 
-  it('explains the order in a fold that starts closed', () => {
+  it('opens the rest of the queue from View All, with no order fold to unfold', () => {
     renderToday()
-    const fold = screen.getByRole('button', { name: /How Mortar Chooses The Order/ })
-    expect(fold.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByRole('button', { name: /How Mortar Chooses The Order/ })).toBeNull()
     expect(screen.queryByText('A loan offer is about to end')).toBeNull()
-    fireEvent.click(fold)
-    for (const rule of [
-      'A loan offer is about to end',
-      'The buyer is doubting',
-      'Papers are missing',
-      'The bank has gone quiet',
-      'The unit is worth more'
-    ])
-      expect(screen.getByText(rule)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '1 More Case' })).toBeNull()
+    const viewAll = screen.getByRole('link', { name: /View All 6/ })
+    expect(viewAll.getAttribute('href')).toBe('/chase?view=all')
+    fireEvent.click(viewAll)
+    expect(screen.getByRole('heading', { name: 'All Actions' })).toBeTruthy()
+    expect(screen.getByTestId('chase-card-BK-0004')).toBeTruthy()
+    expect(screen.getAllByTestId(/chase-card-/)).toHaveLength(6)
   })
 
   describe('what to say (rules first, AI only when it answers)', () => {

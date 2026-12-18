@@ -25,7 +25,8 @@ export function match(pathname: string, pattern: string): Record<string, string>
       try {
         const value = decodeURIComponent(have[i])
         // A control character (a NUL byte, say) is in no id; it is an unknown id, not a database error.
-        if (/[\u0000-\u001f\u007f]/.test(value)) return null
+        // Other parts, such as a bank name, keep it so their own check answers 400.
+        if (want[i] === ':id' && /[\u0000-\u001f\u007f]/.test(value)) return null
         params[want[i].slice(1)] = value
       } catch {
         return null
