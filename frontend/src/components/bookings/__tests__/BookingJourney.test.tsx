@@ -5,8 +5,28 @@ import { bookingJourney } from '@/components/bookings/bookingJourney'
 import { BookingJourney } from '@/components/bookings/BookingJourney'
 
 const story = STORIES.find((s) => s.booking.id === 'BK-9002')!
+/** The usual papers on file before the bank got the case, as the seeded demo has them (#642). */
+const papers: CaseEvent[] = (
+  ['payslip', 'epf_statement', 'bank_statement', 'ic_copy', 'employment_letter', 'tax_form'] as const
+).map((document, i) => ({
+  id: `EV-PAPER-9002-${i}`,
+  bookingId: story.booking.id,
+  applicationId: null,
+  track: 'loan',
+  kind: 'documents_received',
+  occurredAt: '2026-09-02T10:00:00+08:00',
+  recordedAt: '2026-09-02T10:05:00+08:00',
+  reportedBy: 'Tan Mei Ling',
+  verifiedBy: 'Tan Mei Ling',
+  status: 'confirmed',
+  source: 'staff',
+  messageId: null,
+  document,
+  note: null
+}))
+const seededEvents = [...story.events, ...papers]
 
-function modelFor(events: CaseEvent[] = story.events) {
+function modelFor(events: CaseEvent[] = seededEvents) {
   const summary = summarizeCases(
     {
       bookings: [story.booking],
@@ -50,8 +70,8 @@ describe('BookingJourney', () => {
       /^Loan Approved\. Current milestone, Awaiting Decision, stalled/
     )
     expect(screen.getByText('You Are Here')).toBeTruthy()
-    expect(station(/^Documents\. Receipt Not Recorded/)).toBeTruthy()
-    expect(list.querySelectorAll('[data-checked="true"]')).toHaveLength(2)
+    expect(station(/^Documents\. Done/)).toBeTruthy()
+    expect(list.querySelectorAll('[data-checked="true"]')).toHaveLength(3)
   })
 
   it('shows a station’s facts on focus and hides them on Escape', async () => {

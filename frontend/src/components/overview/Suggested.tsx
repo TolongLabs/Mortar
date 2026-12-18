@@ -164,7 +164,7 @@ export function OverviewSuggested({
           reading.event.id,
           async () => {
             await reviewEvent(reading.event.id, { decision: 'dismiss', reviewer: profile.name })
-            notify.success(DECISION_TOASTS.dismiss)
+            notify.success(DECISION_TOASTS.dismiss, { href: `/bookings/${reading.event.bookingId}` })
             await onChanged()
           },
           'Could Not Dismiss The Reading.'

@@ -44,6 +44,8 @@ export interface PipelineInput {
   now: Date
   /** True when the paper was kept from an earlier upload: a person must check it. */
   kept?: boolean
+  /** Whether a filed letter of offer also writes an offer row for the flow page. Default true; the email route writes its own. */
+  offerRow?: boolean
 }
 export type Pipeline = (input: PipelineInput) => Promise<UploadResult>
 

@@ -1162,10 +1162,12 @@ describe('ChasePage', () => {
         nextActions: []
       })
       CASES = [
+        // No papers on file and no bank yet: the next step is to collect them, and a task already covers it.
         stalledCase('BK-9001', {
           daysSinceEvidence: 1,
           stallReasons: [],
-          applications: []
+          applications: [],
+          papersOnFile: []
         }),
         stalledCase('BK-0040', {
           daysSinceEvidence: 5,
