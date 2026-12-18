@@ -449,3 +449,18 @@ describe('pickOffer chooses the offer to chase', () => {
     expect(Object.keys(picked!).sort()).toEqual(['acceptBy', 'bank'])
   })
 })
+
+describe('a silent bank names its banker by call name', () => {
+  it('drops the patronym, as the buyer rules do', () => {
+    const a = nextAction(
+      summary({
+        applications: [{ id: 'A', bank: 'Perdana Commercial Bank', status: 'submitted', pendingWorkDays: 9 }]
+      }),
+      booking(),
+      TODAY,
+      { bankers: { 'Perdana Commercial Bank': 'Sample Banker bin Sample Father' } }
+    )
+    expect(a.sentence).toContain('Call Sample Banker at Perdana Commercial Bank')
+    expect(a.sentence).not.toContain('bin Sample Father')
+  })
+})

@@ -198,9 +198,9 @@ export function TodayHome({
                 </h2>
                 {say ? (
                   <div className="rounded-v2-md bg-v2-surface-muted px-4 py-3">
-                    <p className="flex items-center justify-between gap-3 text-[12px] font-medium leading-4 text-v2-text-muted">
+                    <p className="flex items-center justify-between gap-3 text-[12px] font-medium leading-4 text-v2-text-secondary">
                       <span>What to say</span>
-                      {aiSay ? <span>Mortar AI wrote this</span> : null}
+                      {aiSay ? <span className="text-v2-link">Mortar AI wrote this</span> : null}
                     </p>
                     <q className="mt-1 block text-[15px] leading-6 text-v2-text">{say}</q>
                   </div>
@@ -288,7 +288,7 @@ export function TodayHome({
                     <h2 id="next-up-heading" className="text-[20px] font-medium leading-7 tracking-[-0.01em]">
                       Next Up
                     </h2>
-                    <span className="text-[14px] text-v2-text-muted">In the order Mortar suggests</span>
+                    <span className="text-[14px] text-v2-text-secondary">In the order Mortar suggests</span>
                   </div>
                   <ol className="flex flex-col gap-2">
                     {shown.map(({ row, rank }) => (

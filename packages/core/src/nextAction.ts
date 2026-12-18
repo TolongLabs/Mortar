@@ -196,7 +196,8 @@ export function nextAction(
     .filter((a) => a.status === 'submitted' && (a.pendingWorkDays ?? 0) >= SILENT_WORK_DAYS)
     .sort((a, b) => (b.pendingWorkDays ?? 0) - (a.pendingWorkDays ?? 0))[0]
   if (silent && !approved) {
-    const banker = facts.bankers?.[silent.bank] ?? ''
+    // The banker by the name a caller uses, as the buyer rules do: a full name with its patronym runs long.
+    const banker = callName(facts.bankers?.[silent.bank] ?? '')
     const days = silent.pendingWorkDays ?? SILENT_WORK_DAYS
     const target = banker ? `${banker} at ${silent.bank}` : silent.bank
     return make(

@@ -87,7 +87,7 @@ export function WhatToDo({
       )}
       {say && (
         <figure className="grid gap-1 rounded-v2-md bg-v2-surface-muted p-3">
-          <figcaption className="flex flex-wrap items-center justify-between gap-2 text-[12px] leading-4 text-v2-text-muted">
+          <figcaption className="flex flex-wrap items-center justify-between gap-2 text-[12px] leading-4 text-v2-text-secondary">
             <span>What to say</span>
             {aiSay && <span className={cn('font-medium text-v2-link')}>Mortar AI wrote this</span>}
           </figcaption>

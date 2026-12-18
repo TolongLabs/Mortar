@@ -10,6 +10,7 @@ import { fetchTellContext } from '@/lib/api'
 import { BALL_HOLDER_LABELS } from '@/components/case/ball'
 import { STAGE_LABELS } from '@/components/case/StagePill'
 import { formatDays } from '@/components/case/format'
+import { alarmLevel } from '@/components/bookings/StuckAlarm'
 
 Element.prototype.scrollIntoView = vi.fn()
 
@@ -197,6 +198,19 @@ describe('Bookings shows the case on every row (#654)', () => {
     expect(screen.getByRole('button', { name: new RegExp(`^Stage: ${STAGE_LABELS[stage]}`) })).toBeTruthy()
     fireEvent.click(screen.getByRole('checkbox', { name: 'All Stages' }))
     await waitFor(() => expect(bodyRows().map(idOf)).toEqual(before))
+  })
+
+  it('on a phone a stuck row still says Stuck in its unit cell, not only by its tint', async () => {
+    phone(true)
+    renderBookings()
+    await screen.findByText('BK-9001')
+    const { summaries } = await cases()
+    const rows = bodyRows()
+    const stuck = rows.filter((r) => alarmLevel(summaries.find((s) => s.bookingId === idOf(r))!) === 'stuck')
+    expect(stuck.length).toBeGreaterThan(0)
+    for (const r of stuck) expect(r.children[1].textContent).toContain('Stuck')
+    const calm = rows.filter((r) => alarmLevel(summaries.find((s) => s.bookingId === idOf(r))!) === null)
+    for (const r of calm) expect(r.children[1].textContent).not.toContain('Stuck')
   })
 
   it('AC4: on a phone only Unit (with the buyer under it), Stage and Waiting On show, plus the checkbox and the details button', async () => {

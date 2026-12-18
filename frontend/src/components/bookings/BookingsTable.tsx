@@ -11,6 +11,7 @@ import { STAGE_LABELS } from '@/components/case/StagePill'
 import { BALL_HOLDER_LABELS } from '@/components/case/ball'
 import { formatDays } from '@/components/case/format'
 import { StatusPill, type V2Tone } from '@/components/v2/Card'
+import { StuckAlarm } from '@/components/bookings/StuckAlarm'
 import { BookingRowDetails } from '@/components/bookings/BookingRowDetails'
 import { type SortState } from '@/components/ui/SortHeader'
 import { Table } from '@/components/ui/table'
@@ -147,6 +148,8 @@ export function BookingsTable({
                   <span className="block text-[13px] font-medium leading-[18px]">{booking.unit}</span>
                   <span className="block text-[12px] leading-4 text-v2-text-muted">{booking.id}</span>
                   {isPhone && <span className="mt-1 block font-v2-sans text-[13px]">{booking.buyer.name}</span>}
+                  {/* On a phone the row's tint is not enough: the pill says why it is stuck, as before #654. */}
+                  {isPhone && <StuckAlarm summary={summary} compact className="mt-1 font-v2-sans" />}
                 </td>
                 {!isPhone && <td className="align-top">{booking.buyer.name}</td>}
                 <td className="align-top">
