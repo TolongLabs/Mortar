@@ -101,7 +101,7 @@ export interface ActionRecord extends ActionScope {
 }
 
 export type IntakeSender = { address: string; name: string; role: Message['senderRole'] }
-export type IntakeReason = 'no_booking' | 'unknown_sender' | 'too_large'
+export type IntakeReason = 'no_booking' | 'unknown_sender' | 'too_large' | 'not_read'
 
 export type IntakeHold = { bookingId: string; fromName: string; body: string }
 

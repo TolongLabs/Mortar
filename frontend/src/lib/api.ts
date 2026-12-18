@@ -180,7 +180,7 @@ export type EmailSettings = {
     bookingId?: string | null
     fromName?: string | null
     subject: string
-    reason: 'too_large' | 'unknown_sender' | 'no_booking'
+    reason: 'too_large' | 'unknown_sender' | 'no_booking' | 'not_read'
   }[]
 }
 

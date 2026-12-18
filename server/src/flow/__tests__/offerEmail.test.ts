@@ -241,6 +241,41 @@ describe.skipIf(!TEST_DATABASE_URL)('offer by email', () => {
     expect(await docsOf(32)).toBe(1)
   })
 
+  test('the same PDF in two different deliveries at once gives one offer row and one document', async () => {
+    await seed(33)
+    const pdf = { name: 'offer.pdf', bytes: pdfOf(33, TERMS) }
+    await Promise.all([
+      deliver(cloudMail(33, { text: '', pdfs: [pdf], id: `<two-a-${RUN}@bank.example>` })),
+      deliver(cloudMail(33, { text: '', pdfs: [pdf], id: `<two-b-${RUN}@bank.example>` }))
+    ])
+    await until(
+      () => offerRows(33),
+      (c) => c > 0
+    )
+    await Bun.sleep(800)
+    expect(await offerRows(33)).toBe(1)
+    expect(await docsOf(33)).toBe(1)
+  })
+
+  test('a PDF-only mail that gives no offer is kept as PDF Not Read, so it does not vanish', async () => {
+    await seed(34)
+    const subject = `Unread PDF ${RUN}`
+    await deliver(
+      cloudMail(34, {
+        text: '',
+        subject,
+        pdfs: [{ name: 'slip.pdf', bytes: makePdf(['PAYSLIP', `Name: ${NAME(34)}`, `NRIC No.: ${IC(34)}`]) }]
+      })
+    )
+    await until(
+      async () => (await env.sql`select reason from intake_rejects where subject = ${subject}`).length,
+      (c) => c > 0
+    )
+    const [row] = await env.sql`select reason from intake_rejects where subject = ${subject}`
+    expect(row.reason).toBe('not_read')
+    expect(await offerRows(34)).toBe(0)
+  })
+
   test('the Postmark shape works too', async () => {
     await seed(3)
     const bytes = pdfOf(3, TERMS)

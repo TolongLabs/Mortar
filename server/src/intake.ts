@@ -179,9 +179,9 @@ export function createIntake(
     booking: Booking,
     sender: { name: string },
     mail: { subject: string; text: string; pdf: { name: string; bytes: Uint8Array } | null }
-  ) {
+  ): Promise<boolean> {
     const flow = db.flow
-    if (!flow) return
+    if (!flow) return false
     const banks = (await db.caseData()).applications.filter((a) => a.bookingId === booking.id).map((a) => a.bank)
     let source: { text: string; stored: Uint8Array | null } | null = null
     if (mail.pdf) {
@@ -194,7 +194,7 @@ export function createIntake(
       const labelled = [
         ...text.matchAll(/\b(?:NRIC|IC)\s*(?:No\.?|Number)?\s*[:\-]?\s*([0-9X*][0-9X*.\- ]{7,})/gi)
       ].map((m) => flat(m[1]))
-      if (ics.some((i) => i !== booking.buyer.ic) || labelled.some((i) => i !== flat(booking.buyer.ic))) return
+      if (ics.some((i) => i !== booking.buyer.ic) || labelled.some((i) => i !== flat(booking.buyer.ic))) return false
       if (
         text.trim() &&
         (reading.docType?.value === 'letter_of_offer' || looksLikeOffer(text, offerTerms(text, banks)))
@@ -208,11 +208,14 @@ export function createIntake(
       if (mail.text && looksLikeOffer(text, terms) && (terms.amountRm !== null || terms.ratePct !== null))
         source = { text, stored: null }
     }
-    if (!source) return
+    if (!source) return false
     const at = now()
     let documentId: string | null = null
     if (source.stored && mail.pdf) {
       const sha256 = new Bun.CryptoHasher('sha256').update(source.stored).digest('hex')
+      // One read per PDF per booking, even from two different deliveries at once: the claim is one insert
+      // that only the first wins, so a second copy never stores a second document or offer.
+      if (!(await store!.claim(`offer-pdf:${booking.id}:${sha256}`))) return true
       const same = (await db.linkedDocumentsBySha(sha256)).find((d) => d.bookingId === booking.id)
       documentId = same?.id ?? newId('DOC')
       if (!same) {
@@ -235,7 +238,7 @@ export function createIntake(
     }
     const receivedAt = simNow(todayInMalaysia(at), at)
     if (documentId && (await flow.list(booking.id)).some((r) => r.kind === 'offer' && r.data.documentId === documentId))
-      return
+      return true
     const offer = offerFromText({
       booking,
       documentId,
@@ -274,6 +277,7 @@ export function createIntake(
         sender.name
       )
     )
+    return true
   }
 
   async function receive(req: Request) {
@@ -327,7 +331,14 @@ export function createIntake(
     // one insert that only the first copy wins. A PDF-only mail has no message to claim, so this is its guard.
     if (banker && (await store.claim(`offer:${id}`)))
       setTimeout(() => {
-        void readOffer(booking, sender, { subject, text, pdf }).catch(() => console.error('email intake: offer failed'))
+        void readOffer(booking, sender, { subject, text, pdf })
+          .catch(() => {
+            console.error('email intake: offer failed')
+            return false
+          })
+          // A PDF-only mail that gave no offer would leave nothing behind, so a Manager sees it in Settings.
+          .then((read) => (!read && !text ? store.reject(id, address, subject.slice(0, 200), 'not_read') : undefined))
+          .catch(() => console.error('email intake: offer failed'))
       }, 0)
     if (!text) return json({ ok: true })
     return record(

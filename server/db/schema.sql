@@ -362,6 +362,17 @@ create table if not exists intake_rejects (
   reason text not null check (reason in ('unknown_sender', 'no_booking', 'too_large'))
 );
 
+-- A banker's PDF-only mail that gave no offer is kept as a reject too ('not_read').
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'intake_rejects_reason_check'
+      and conrelid = 'intake_rejects'::regclass and pg_get_constraintdef(oid) like '%not_read%') then
+    alter table intake_rejects drop constraint if exists intake_rejects_reason_check;
+    alter table intake_rejects add constraint intake_rejects_reason_check
+      check (reason in ('unknown_sender', 'no_booking', 'too_large', 'not_read'));
+  end if;
+end $$;
+
 alter table intake_rejects
   add column if not exists booking_id text,
   add column if not exists from_name text,
