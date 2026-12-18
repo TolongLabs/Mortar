@@ -80,8 +80,11 @@ export function OverviewSuggested({
   suggestions,
   profile,
   onCreate,
-  onChanged
+  onChanged,
+  learnedLinkOn = null
 }: {
+  /** The booking whose Learned By Mortar link is already on the page, so this card does not repeat it. */
+  learnedLinkOn?: string | null
   snapshot: Snapshot | null
   cases: readonly CaseSummary[]
   steps: ReadonlyMap<string, CaseNextStep>
@@ -210,7 +213,7 @@ export function OverviewSuggested({
       ) : suggestion ? (
         <SuggestionCard
           suggestion={`${documentStepLabel(suggestion.step.label, suggestion.step.document)} for ${suggestion.booking.unit}, ${suggestion.booking.buyer.name}.`}
-          reason={suggestion.step.learned && <LearnedByMortar />}
+          reason={suggestion.step.learned && suggestion.booking.id !== learnedLinkOn && <LearnedByMortar />}
           actions={
             <>
               <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={confirmSuggestion}>

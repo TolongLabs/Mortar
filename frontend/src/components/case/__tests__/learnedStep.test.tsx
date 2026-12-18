@@ -193,7 +193,8 @@ describe('a step What Works kept', () => {
       data.cases = [summary]
       return (await stepOn(<ChasePage />, '/chase')).found
     }
-    expect(await overviewStep()).toEqual(['Call The Banker'])
+    // Do This Now shows the case's own step; Mortar AI's stays in Suggested until a person confirms it.
+    expect(await overviewStep()).toEqual(['Call The Banker', 'Call The Buyer'])
     runSample(2, 1)
     expect(await overviewStep()).toEqual(['Compare Nearby Projects'])
   })

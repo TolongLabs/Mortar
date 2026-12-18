@@ -54,6 +54,7 @@ import {
   ViewHeader,
   YourTasks
 } from '@/components/chase/TodayRail'
+import { TodayHome } from '@/components/chase/TodayHome'
 import { Worklist } from '@/components/chase/worklist'
 import {
   assignedTasksFor,
@@ -72,7 +73,7 @@ import { PERSONA_DESK_ROLE, usePageNumeral, usePersona } from '@/lib/persona'
 import { HeroCard } from '@/components/v2/HeroCard'
 import { RoleOverview } from '@/components/overview/RoleOverview'
 import { ManagerSuggested, OverviewSuggested } from '@/components/overview/Suggested'
-import { decisionItem, myQueueItems, queueRows } from '@/components/overview/queue'
+import { decisionItem, queueRows } from '@/components/overview/queue'
 
 const RISK_OPTIONS: { value: 'all' | RiskLevel; label: string }[] = [
   { value: 'all', label: 'All Risk' },
@@ -150,10 +151,6 @@ function AdminToday({ all }: { all: boolean }) {
   } = useMemo(
     () => queueRows({ snapshot, cases, suggestions, riskFilter, ownerFilter }),
     [snapshot, cases, suggestions, riskFilter, ownerFilter]
-  )
-  const items = useMemo(
-    () => (all ? [] : myQueueItems({ snapshot, cases, profile, suggestions })),
-    [all, snapshot, cases, profile, suggestions]
   )
   const allStalled = useMemo(() => cases.filter((c) => c.stallReasons.length > 0), [cases])
   const assignedTasks = useMemo(() => assignedTasksFor(openTasks, profile), [openTasks, profile])
@@ -431,45 +428,48 @@ function AdminToday({ all }: { all: boolean }) {
     />
   )
   if (!all) {
+    // The desk personas' Today is the stalled queue, most urgent first, in the Overview shell with no forecast.
     return (
-      <>
-        <RoleOverview
-          snapshot={snapshot}
-          cases={cases}
-          profile={profile}
-          items={items}
-          stalled={allStalled}
-          stalledValueRm={valueAtRisk}
-          deskCount={headline.count}
-          due={dueToday}
-          actions={queueCount}
-          onInspect={setInspecting}
-          loading={!snapshot && (loading || !error)}
-          failed={!!error && !snapshot}
-          refreshFailed={!!error && !!snapshot}
-          onRetry={() => void refresh()}
-          suggested={
-            <OverviewSuggested
-              snapshot={snapshot}
-              cases={cases}
-              steps={steps}
-              readings={readings}
-              suggestions={suggestions}
-              profile={profile}
-              onChanged={refresh}
-              onCreate={async (booking, step) => {
-                if (!snapshot || openTasks.some((task) => matchesSuggestedTask(task, booking, step))) return
-                await postTask(
-                  stepToTask(step, booking, snapshot.meta.referenceDate, { daysUntilDue: 0, origin: 'jev' })
-                )
-                notify.success(`Task created for ${booking.id}: ${step.label}`, { href: `/bookings/${booking.id}` })
-                await refresh()
-              }}
-            />
-          }
-        />
-        {quickView}
-      </>
+      <TodayHome
+        snapshot={snapshot}
+        cases={cases}
+        profile={profile}
+        stalled={allStalled}
+        stalledValueRm={valueAtRisk}
+        deskCount={headline.count}
+        due={dueToday}
+        actions={queueCount}
+        rows={recommended.flatMap((summary) => {
+          const booking = bookings.get(summary.bookingId)
+          const next = steps.get(summary.bookingId)
+          if (!booking || !next) return []
+          // The case's own next step, as the case page shows it: a kept step is part of it, Mortar AI's stays in Suggested.
+          const step = next.defaultStep
+          return [{ booking, summary, step }]
+        })}
+        loading={!snapshot && (loading || !error)}
+        failed={!!error && !snapshot}
+        refreshFailed={!!error && !!snapshot}
+        onRetry={() => void refresh()}
+        suggested={(heroBookingId) => (
+          <OverviewSuggested
+            learnedLinkOn={heroBookingId}
+            snapshot={snapshot}
+            cases={cases}
+            steps={steps}
+            readings={readings}
+            suggestions={suggestions}
+            profile={profile}
+            onChanged={refresh}
+            onCreate={async (booking, step) => {
+              if (!snapshot || openTasks.some((task) => matchesSuggestedTask(task, booking, step))) return
+              await postTask(stepToTask(step, booking, snapshot.meta.referenceDate, { daysUntilDue: 0, origin: 'jev' }))
+              notify.success(`Task created for ${booking.id}: ${step.label}`, { href: `/bookings/${booking.id}` })
+              await refresh()
+            }}
+          />
+        )}
+      />
     )
   }
 
