@@ -2579,6 +2579,9 @@ describe('provider email intake', () => {
           db.deliveries.add(key)
           return true
         },
+        async release(key: string) {
+          db.deliveries.delete(key)
+        },
         async sender(address: string) {
           return senders.get(address) ?? null
         },

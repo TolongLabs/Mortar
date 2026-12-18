@@ -303,6 +303,26 @@ describe.skipIf(!TEST_DATABASE_URL)('offer by email', () => {
     expect(await docsOf(33)).toBe(1)
   })
 
+  test('when storing the PDF fails, a resend of the same PDF still makes the offer', async () => {
+    await seed(42)
+    const pdf = { name: 'offer.pdf', bytes: pdfOf(42, TERMS) }
+    const original = env.db.insertDocument
+    env.db.insertDocument = async () => {
+      throw new Error('disk full')
+    }
+    await deliver(cloudMail(42, { text: '', pdfs: [pdf] }))
+    await Bun.sleep(1500)
+    env.db.insertDocument = original
+    expect(await offerRows(42)).toBe(0)
+    await deliver(cloudMail(42, { text: '', pdfs: [pdf] }))
+    await until(
+      () => offerRows(42),
+      (c) => c > 0
+    )
+    expect(await offerRows(42)).toBe(1)
+    expect(await docsOf(42)).toBe(1)
+  })
+
   test('a PDF-only mail that gives no offer is kept as PDF Not Read, so it does not vanish', async () => {
     await seed(34)
     const subject = `Unread PDF ${RUN}`

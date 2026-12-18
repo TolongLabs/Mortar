@@ -131,6 +131,10 @@ function intakeStore(sql: SQL) {
       const rows = await sql`insert into intake_deliveries values (${key}) on conflict do nothing returning message_id`
       return rows.length > 0
     },
+    /** Gives a claimed key back, so work that failed after claiming can run again. */
+    async release(key: string): Promise<void> {
+      await sql`delete from intake_deliveries where message_id = ${key}`
+    },
     async sender(address: string): Promise<IntakeSender | null> {
       const rows = await sql`select address, name, role from intake_senders where address = ${address}`
       return rows[0] ?? null

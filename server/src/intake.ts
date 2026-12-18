@@ -175,11 +175,28 @@ export function createIntake(
    * could attach a wrongly sent letter to another buyer's booking). A PDF whose IC is not this buyer's is not
    * stored at all. Logs say nothing about the buyer or the mail.
    */
+  /** Reads one offer; when the work fails after the PDF's claim, the claim is given back so a resend reads it. */
   async function readOffer(
     booking: Booking,
     sender: { name: string },
     mail: { subject: string; text: string; pdf: { name: string; bytes: Uint8Array } | null },
     claimedAt: Date
+  ): Promise<boolean> {
+    const claimed: { key: string | null } = { key: null }
+    try {
+      return await readOfferOnce(booking, sender, mail, claimedAt, claimed)
+    } catch (e) {
+      if (claimed.key) await store!.release(claimed.key)
+      throw e
+    }
+  }
+
+  async function readOfferOnce(
+    booking: Booking,
+    sender: { name: string },
+    mail: { subject: string; text: string; pdf: { name: string; bytes: Uint8Array } | null },
+    claimedAt: Date,
+    claimed: { key: string | null }
   ): Promise<boolean> {
     const flow = db.flow
     if (!flow) return false
@@ -219,7 +236,9 @@ export function createIntake(
       const sha256 = new Bun.CryptoHasher('sha256').update(source.stored).digest('hex')
       // One read per PDF per booking, even from two different deliveries at once: the claim is one insert
       // that only the first wins, so a second copy never stores a second document or offer.
-      if (!(await store!.claim(`offer-pdf:${booking.id}:${sha256}`))) return true
+      const key = `offer-pdf:${booking.id}:${sha256}`
+      if (!(await store!.claim(key))) return true
+      claimed.key = key
       const same = (await db.linkedDocumentsBySha(sha256)).find((d) => d.bookingId === booking.id)
       documentId = same?.id ?? newId('DOC')
       if (!same) {
