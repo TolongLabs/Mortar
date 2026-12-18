@@ -569,11 +569,11 @@ Five stages from booking to signed SPA. Each stage needs its own confirmed evide
 
 ### Overlay Scrims
 
-| Scrim            | Under                                         | Effect                                                                                                                                                                                                  |
-| ---------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `v2/Modal Scrim` | Ask Mortar AI, Sales Chart fullscreen, Dialog | Everything below dims 35% (`overlay/modal`, 55% in dark) and blurs 6 px.                                                                                                                                |
-| `v2/Focus Scrim` | Add menu, profile menu, Notifications         | The page dims 8% (`overlay/focus`, 24% in dark) and blurs 10 px, except a rounded hole around the button that opened it, so the button and its menu stay sharp together. A click outside or Esc closes. |
-| None             | Other menus, tooltips                         | Other popovers dim nothing.                                                                                                                                                                             |
+| Scrim            | Under                                         | Effect                                                                                                                                                                                                                                |
+| ---------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `v2/Modal Scrim` | Ask Mortar AI, Sales Chart fullscreen, Dialog | Everything below dims 35% (`overlay/modal`, 55% in dark) and blurs 6 px.                                                                                                                                                              |
+| `v2/Focus Scrim` | Add menu, profile menu, Notifications         | The page dims 8% (`overlay/focus`, 24% in dark) and blurs 10 px, except the button that opened it, cut out along its own edge and corners with no gap, so the button and its menu stay sharp together. A click outside or Esc closes. |
+| None             | Other menus, tooltips                         | Other popovers dim nothing.                                                                                                                                                                                                           |
 
 ### Ask Mortar AI
 

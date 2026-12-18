@@ -4,18 +4,18 @@ import { render, waitFor } from '@testing-library/react'
 import { FocusScrim, holePath } from '@/components/layout/FocusScrim'
 
 describe('FocusScrim', () => {
-  it('cuts a rounded hole 4 px around the trigger out of the whole viewport', () => {
+  it('cuts exactly the trigger, corners included, out of the whole viewport', () => {
     const rect = { left: 20, top: 100, width: 80, height: 32 } as DOMRect
     const path = holePath(rect, 8, 1440, 900)
     expect(path.startsWith('path(evenodd, "M0 0H1440V900H0Z ')).toBe(true)
-    // The hole runs from (16, 96) to (104, 136), with a 12 px corner.
-    expect(path).toContain('M28 96H92A12 12 0 0 1 104 108V124')
-    expect(path).toContain('A12 12 0 0 1 16 124V108A12 12 0 0 1 28 96Z')
+    // The hole is exactly the trigger, (20, 100) to (100, 132), with its 8 px corner.
+    expect(path).toContain('M28 100H92A8 8 0 0 1 100 108V124')
+    expect(path).toContain('A8 8 0 0 1 20 124V108A8 8 0 0 1 28 100Z')
   })
 
   it('keeps the corner no rounder than half the hole', () => {
     const rect = { left: 0, top: 0, width: 10, height: 10 } as DOMRect
-    expect(holePath(rect, 100, 100, 100)).toContain('M5 -4H5A9 9 0 0 1 14 5')
+    expect(holePath(rect, 100, 100, 100)).toContain('M5 0H5A5 5 0 0 1 10 5')
   })
 
   it('looks for its trigger while open, and not while closed', async () => {
