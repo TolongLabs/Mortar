@@ -6,7 +6,7 @@
 import { nameUnitCheck, offerTerms } from '@mortar/core'
 import type { Booking, FlowOffer, Reading } from '@mortar/core'
 import type { Database } from '../../db/index'
-import { flowId, toStored } from './records'
+import { flowId, sameBank, toStored } from './records'
 
 export interface OfferRowInput {
   booking: Booking
@@ -16,6 +16,12 @@ export interface OfferRowInput {
   reading: Pick<Reading, 'bank' | 'name' | 'unit'>
   /** Banks this booking has applied to, for matching the letter's bank. */
   banks: string[]
+  /**
+   * The bank of the application the document decision matched, when the caller knows it. When the
+   * readings (the letter's first named bank, the labelled bank and this bank) disagree, the offer's
+   * bank stays empty so a person is asked, instead of guessing.
+   */
+  matchedBank?: string
   source: FlowOffer['source']
   createdBy: string
   receivedAt: string
@@ -24,8 +30,17 @@ export interface OfferRowInput {
 /** The terms and checks for one offer, ready to store; the id is given by the caller. */
 export function offerFromText(i: OfferRowInput): Omit<FlowOffer, 'id'> {
   const terms = offerTerms(i.text, i.banks)
+  const readings = [terms.bank, i.reading.bank?.value ?? null, i.matchedBank ?? null]
+    .map((v) => v?.trim())
+    .filter((v): v is string => !!v)
+  const first = readings[0]
+  const agree = first !== undefined && readings.every((v) => sameBank(v, first))
   return {
-    bank: terms.bank ?? i.reading.bank?.value ?? (i.banks.length === 1 ? i.banks[0] : ''),
+    bank: agree
+      ? i.matchedBank?.trim() || first || ''
+      : readings.length === 0 && i.banks.length === 1
+        ? i.banks[0]
+        : '',
     amountRm: terms.amountRm,
     ratePct: terms.ratePct,
     monthlyRm: terms.monthlyRm,

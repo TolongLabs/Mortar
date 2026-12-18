@@ -41,6 +41,10 @@ export interface FlowFacts {
   /** Ids of offers that a later edit replaced. */
   replaced: Set<string>
   papersOnFile: DocumentKind[]
+  /** Papers with a stored, eligible document: linked to this booking and covered by a confirmed receipt. */
+  papersWithFile: DocumentKind[]
+  /** Documents still linked to this booking (not dismissed, removed or moved away); an offer's paper must be among them. */
+  linkedDocumentIds: string[]
   today: IsoDate
 }
 
@@ -91,7 +95,12 @@ export function spaDraftFor(f: FlowFacts): FlowView['spaDraft'] {
     receivedAt: `${f.today}T00:00:00+08:00`
   }
   const { fields, problems } = spaChecks({ booking: f.booking, offer })
-  return { fields, problems }
+  const acceptedOffer = named?.kind === 'offer' ? named.offer : null
+  return {
+    fields,
+    problems,
+    accepted: acceptedOffer ? { nameUnit: acceptedOffer.nameUnit, documentId: acceptedOffer.documentId } : null
+  }
 }
 
 const OFFER_CARDS: FlowCard['id'][] = [
@@ -124,7 +133,7 @@ const extras = (card: FlowCard, first: string): [FlowActionId, string][] => {
   }
   if (id === 'all_answered') out.push(['better_rate', 'Ask For A Better Rate'], ['says_no', `${first} Says No`])
   // A letter of offer can be dropped at any step where an offer may arrive.
-  if (OFFER_CARDS.includes(id)) out.push(['drop_papers', 'Drop The Offer Letter'])
+  if (OFFER_CARDS.includes(id)) out.push(['drop_papers', 'Choose The Offer Letter'])
   if (id === 'spa_review') out.push(['send_back', 'Send Back'])
   return out
 }
@@ -176,7 +185,12 @@ function didThis(f: FlowFacts) {
 
 export function buildView(f: FlowFacts, persona: Persona): FlowView {
   // An edited offer replaces the row it was made from; the old row stays stored.
-  const records = f.records.filter((r) => !(r.kind === 'offer' && f.replaced.has(r.offer.id)))
+  const replacedFree = f.records.filter((r) => !(r.kind === 'offer' && f.replaced.has(r.offer.id)))
+  // An offer whose letter was dismissed, removed or moved to another booking is no longer selectable.
+  const linked = new Set(f.linkedDocumentIds)
+  const records = replacedFree.filter(
+    (r) => r.kind !== 'offer' || !r.offer.documentId || linked.has(r.offer.documentId)
+  )
   const card = nextCard({ ...f, records, persona })
   const first = f.booking.buyer.name.split(/\s+/)[0] ?? 'The buyer'
   const actions: FlowActionView[] = []
@@ -195,6 +209,7 @@ export function buildView(f: FlowFacts, persona: Persona): FlowView {
     if (allowed) actions.push({ id, label, main: false })
   }
   const onFile = new Set(f.papersOnFile)
+  const withFile = new Set(f.papersWithFile)
   const drafts = new Map<string, { bank: string; banker: string; bankerEmail: string | null }>()
   for (const r of f.records)
     if (r.kind === 'bank_draft')
@@ -237,7 +252,8 @@ export function buildView(f: FlowFacts, persona: Persona): FlowView {
     papers: requiredPapers(isCash(f.booking)).map((document) => ({
       document,
       label: LABELS[document],
-      onFile: onFile.has(document)
+      onFile: onFile.has(document),
+      hasFile: withFile.has(document)
     })),
     ...(spaDraftFor(f) ? { spaDraft: spaDraftFor(f) } : {})
   }

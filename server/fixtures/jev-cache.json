@@ -2787,48 +2787,6 @@
   },
   {
     "kind": "next_action",
-    "subjectId": "BK-0003",
-    "inputHash": "20c369e2ebdf69b9960e489a1ee570144cb0e80bae54effc8ac2c0507bc6390a",
-    "answer": {
-      "bookingId": "BK-0003",
-      "action": {
-        "value": "request_document",
-        "probabilities": {
-          "request_document": 0.88,
-          "chase_banker": 0.1,
-          "submit_another_bank": 0.02,
-          "call_buyer": 0,
-          "schedule_spa": 0,
-          "escalate_legal": 0,
-          "review_release": 0,
-          "wait": 0
-        },
-        "confidence": 0.86
-      },
-      "owner": {
-        "value": "loan_admin",
-        "probabilities": {
-          "sales": 0.29,
-          "sales_admin": 0.06,
-          "loan_admin": 0.65,
-          "legal": 0
-        },
-        "confidence": 0.53
-      },
-      "urgency": {
-        "score": 1.94,
-        "confidence": 0.92
-      },
-      "meta": {
-        "source": "live",
-        "stale": false,
-        "latencyMs": 213
-      }
-    },
-    "latencyMs": 213
-  },
-  {
-    "kind": "next_action",
     "subjectId": "BK-0005",
     "inputHash": "59e7c604f4bda490be6e1a8783ee199a9a16df4f6c5937ed42d5391a2615d4c2",
     "answer": {
@@ -2872,44 +2830,44 @@
   {
     "kind": "next_action",
     "subjectId": "BK-0014",
-    "inputHash": "f7e91d68d0c1616955ca4def1373c2c9c5b80379122e9c3fc084cf6d690d3932",
+    "inputHash": "a8cf784c343158d9bd168baa98acb98d3628655bbef36fec3c1107acabd10a7f",
     "answer": {
       "bookingId": "BK-0014",
       "action": {
-        "value": "request_document",
+        "value": "chase_banker",
         "probabilities": {
-          "request_document": 0.86,
-          "chase_banker": 0.11,
-          "submit_another_bank": 0.03,
-          "call_buyer": 0,
+          "request_document": 0.01,
+          "chase_banker": 0.6,
+          "submit_another_bank": 0.38,
+          "call_buyer": 0.01,
           "schedule_spa": 0,
           "escalate_legal": 0,
           "review_release": 0,
           "wait": 0
         },
-        "confidence": 0.84
+        "confidence": 0.54
       },
       "owner": {
         "value": "loan_admin",
         "probabilities": {
-          "sales": 0.41,
-          "sales_admin": 0.07,
-          "loan_admin": 0.52,
+          "sales": 0.22,
+          "sales_admin": 0.03,
+          "loan_admin": 0.75,
           "legal": 0
         },
-        "confidence": 0.36
+        "confidence": 0.67
       },
       "urgency": {
-        "score": 1.98,
-        "confidence": 0.97
+        "score": 1.95,
+        "confidence": 0.94
       },
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 208
+        "latencyMs": 266
       }
     },
-    "latencyMs": 208
+    "latencyMs": 266
   },
   {
     "kind": "next_action",
@@ -3208,44 +3166,44 @@
   {
     "kind": "next_action",
     "subjectId": "BK-0043",
-    "inputHash": "6ef98b559475d1779a22f326eb2454b31dc6efb31cb5232a107e3a4772a34c8e",
+    "inputHash": "751124950a91ca17ddf43a7b1534f4c765fddb2538494130c6d0e4f97d0d4bdc",
     "answer": {
       "bookingId": "BK-0043",
       "action": {
-        "value": "request_document",
+        "value": "chase_banker",
         "probabilities": {
-          "request_document": 0.86,
-          "chase_banker": 0.11,
-          "submit_another_bank": 0.03,
-          "call_buyer": 0,
+          "request_document": 0.01,
+          "chase_banker": 0.78,
+          "submit_another_bank": 0.2,
+          "call_buyer": 0.01,
           "schedule_spa": 0,
           "escalate_legal": 0,
           "review_release": 0,
           "wait": 0
         },
-        "confidence": 0.84
+        "confidence": 0.75
       },
       "owner": {
         "value": "loan_admin",
         "probabilities": {
-          "sales": 0.37,
-          "sales_admin": 0.04,
-          "loan_admin": 0.59,
+          "sales": 0.18,
+          "sales_admin": 0.03,
+          "loan_admin": 0.79,
           "legal": 0
         },
-        "confidence": 0.45
+        "confidence": 0.72
       },
       "urgency": {
         "score": 1.98,
-        "confidence": 0.98
+        "confidence": 0.97
       },
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 253
+        "latencyMs": 225
       }
     },
-    "latencyMs": 253
+    "latencyMs": 225
   },
   {
     "kind": "next_action",
@@ -3417,16 +3375,16 @@
   },
   {
     "kind": "next_action",
-    "subjectId": "BK-0067",
-    "inputHash": "e5683afc8664a8885608188975106612966018677ab977a39524aa57d453f097",
+    "subjectId": "BK-0070",
+    "inputHash": "e289d3db23f4fb03cb7ee65b67a811f7b927265ced7bca7ea0d14438dc26d11f",
     "answer": {
-      "bookingId": "BK-0067",
+      "bookingId": "BK-0070",
       "action": {
-        "value": "request_document",
+        "value": "chase_banker",
         "probabilities": {
-          "request_document": 0.98,
-          "chase_banker": 0.02,
-          "submit_another_bank": 0,
+          "request_document": 0,
+          "chase_banker": 0.98,
+          "submit_another_bank": 0.02,
           "call_buyer": 0,
           "schedule_spa": 0,
           "escalate_legal": 0,
@@ -3436,68 +3394,26 @@
         "confidence": 0.98
       },
       "owner": {
-        "value": "sales",
-        "probabilities": {
-          "sales": 0.65,
-          "sales_admin": 0.11,
-          "loan_admin": 0.24,
-          "legal": 0
-        },
-        "confidence": 0.53
-      },
-      "urgency": {
-        "score": 1.54,
-        "confidence": 0.31
-      },
-      "meta": {
-        "source": "live",
-        "stale": false,
-        "latencyMs": 202
-      }
-    },
-    "latencyMs": 202
-  },
-  {
-    "kind": "next_action",
-    "subjectId": "BK-0070",
-    "inputHash": "ab4cb152a5b7545a815787498d622ca8b64d83e91ad8d58e2a31eb25cea8e730",
-    "answer": {
-      "bookingId": "BK-0070",
-      "action": {
-        "value": "request_document",
-        "probabilities": {
-          "request_document": 0.8,
-          "chase_banker": 0.2,
-          "submit_another_bank": 0,
-          "call_buyer": 0,
-          "schedule_spa": 0,
-          "escalate_legal": 0,
-          "review_release": 0,
-          "wait": 0
-        },
-        "confidence": 0.77
-      },
-      "owner": {
         "value": "loan_admin",
         "probabilities": {
-          "sales": 0.36,
-          "sales_admin": 0.07,
-          "loan_admin": 0.57,
+          "sales": 0.12,
+          "sales_admin": 0.03,
+          "loan_admin": 0.85,
           "legal": 0
         },
-        "confidence": 0.43
+        "confidence": 0.8
       },
       "urgency": {
-        "score": 1.74,
-        "confidence": 0.61
+        "score": 1.63,
+        "confidence": 0.44
       },
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 231
+        "latencyMs": 264
       }
     },
-    "latencyMs": 231
+    "latencyMs": 264
   },
   {
     "kind": "next_action",
@@ -3544,44 +3460,44 @@
   {
     "kind": "next_action",
     "subjectId": "BK-0094",
-    "inputHash": "544781d20c24c57c9365f4a3b5b9d39877ff47512ed321a892ba723813eb996c",
+    "inputHash": "d7482a02fd50e23d7bceaecf555a0c318c05283c07e2fe542663290e36a1e81a",
     "answer": {
       "bookingId": "BK-0094",
       "action": {
-        "value": "request_document",
+        "value": "chase_banker",
         "probabilities": {
-          "request_document": 0.77,
-          "chase_banker": 0.2,
-          "submit_another_bank": 0.02,
-          "call_buyer": 0.01,
-          "schedule_spa": 0,
+          "request_document": 0.01,
+          "chase_banker": 0.76,
+          "submit_another_bank": 0.18,
+          "call_buyer": 0.03,
+          "schedule_spa": 0.01,
           "escalate_legal": 0,
-          "review_release": 0,
+          "review_release": 0.01,
           "wait": 0
         },
-        "confidence": 0.74
+        "confidence": 0.73
       },
       "owner": {
         "value": "loan_admin",
         "probabilities": {
-          "sales": 0.34,
-          "sales_admin": 0.06,
-          "loan_admin": 0.6,
-          "legal": 0
+          "sales": 0.14,
+          "sales_admin": 0.04,
+          "loan_admin": 0.81,
+          "legal": 0.01
         },
-        "confidence": 0.47
+        "confidence": 0.75
       },
       "urgency": {
-        "score": 1.95,
-        "confidence": 0.94
+        "score": 1.97,
+        "confidence": 0.97
       },
       "meta": {
         "source": "live",
         "stale": false,
-        "latencyMs": 200
+        "latencyMs": 302
       }
     },
-    "latencyMs": 200
+    "latencyMs": 302
   },
   {
     "kind": "next_action",
@@ -3670,36 +3586,36 @@
   {
     "kind": "next_action",
     "subjectId": "BK-0111",
-    "inputHash": "5dee3034c5a56ce4a91b5ad54041051347ba28eed80dbaa138e373f46f4f9bda",
+    "inputHash": "932fcba9609323effc28e1970ef093a2b74984e4029ba87f88da7b424aa1cc50",
     "answer": {
       "bookingId": "BK-0111",
       "action": {
-        "value": "request_document",
+        "value": "chase_banker",
         "probabilities": {
-          "request_document": 0.78,
-          "chase_banker": 0.1,
-          "submit_another_bank": 0.06,
-          "call_buyer": 0.01,
-          "schedule_spa": 0.01,
+          "request_document": 0.01,
+          "chase_banker": 0.57,
+          "submit_another_bank": 0.25,
+          "call_buyer": 0.06,
+          "schedule_spa": 0.02,
           "escalate_legal": 0.01,
-          "review_release": 0.02,
-          "wait": 0.01
+          "review_release": 0.05,
+          "wait": 0.03
         },
-        "confidence": 0.75
+        "confidence": 0.51
       },
       "owner": {
         "value": "loan_admin",
         "probabilities": {
-          "sales": 0.18,
-          "sales_admin": 0.07,
-          "loan_admin": 0.74,
-          "legal": 0.01
+          "sales": 0.17,
+          "sales_admin": 0.05,
+          "loan_admin": 0.76,
+          "legal": 0.02
         },
-        "confidence": 0.65
+        "confidence": 0.68
       },
       "urgency": {
-        "score": 1.87,
-        "confidence": 0.8
+        "score": 1.93,
+        "confidence": 0.9
       },
       "meta": {
         "source": "live",

@@ -104,6 +104,17 @@ describe.skipIf(!TEST_DATABASE_URL)('flow eSPA details, review, signing date', (
     expect((await json(res)).fields).toMatchObject({ bookingId: idOf(5), buyerName: nameOf(5) })
   })
 
+  test('the draft names the accepted offer, and null for a cash buyer', async () => {
+    const o = (await bookingWithOffers(env, 20, ['Apex Bank']))['Apex Bank']
+    expect((await sayYes(env, 20, o.id)).status).toBe(200)
+    const accepted = { nameUnit: 'match', documentId: o.documentId }
+    expect((await json(await draft(20))).accepted).toEqual(accepted)
+    expect((await view(env, P.nurul, 20)).body.spaDraft.accepted).toEqual(accepted)
+    await seedBooking(env, { n: 21 })
+    await setCash(env, 21)
+    expect((await json(await draft(21))).accepted).toBeNull()
+  })
+
   test('Legal approves: the card asks for the signing date', async () => {
     await approvedBooking(6)
     expect(await cardId(env, P.legal, 6)).toBe('spa_review')
@@ -212,5 +223,25 @@ describe.skipIf(!TEST_DATABASE_URL)('flow eSPA details, review, signing date', (
   test('filing papers still works through the existing upload route on a flow booking', async () => {
     await seedBooking(env, { n: 16, banks: ['Apex Bank'] })
     expect((await filePapers(env, 16)).length).toBe(3)
+  })
+
+  test('Approve and Send Back at once land one review row; the other is a 409', async () => {
+    await approvedBooking(18)
+    const [a, b] = await Promise.all([
+      review(18, { decision: 'approve' }),
+      review(18, { decision: 'send_back', note: 'The unit is wrong' })
+    ])
+    expect([a.status, b.status].sort()).toEqual([200, 409])
+    expect(
+      await env.sql`select 1 from flow_records where booking_id = ${idOf(18)} and kind = 'spa_draft_review'`
+    ).toHaveLength(1)
+  })
+
+  test('the same signing date twice at once records one confirmed appointment', async () => {
+    await approvedBooking(19)
+    await review(19, { decision: 'approve' })
+    const [a, b] = await Promise.all([date(19, '2026-09-30'), date(19, '2026-09-30')])
+    expect([a.status, b.status].sort()).toEqual([200, 409])
+    expect(await confirmed(env, 19, 'spa_appointment_set')).toHaveLength(1)
   })
 })

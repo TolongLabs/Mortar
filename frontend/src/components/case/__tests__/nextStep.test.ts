@@ -56,7 +56,13 @@ function summary(overrides: Partial<CaseSummary> = {}): CaseSummary {
 }
 
 /** A bank is holding the application, so the rule engine says `chase_banker`. */
-const WITH_BANK = summary({ applications: [{ id: 'APP-1', bank: 'Crestline Bank', status: 'submitted' }] })
+const WITH_BANK = summary({
+  applications: [{ id: 'APP-1', bank: 'Crestline Bank', status: 'submitted' }],
+  // The usual papers are on file (#642), so the bank is the next move.
+  papersOnFile: (
+    ['payslip', 'epf_statement', 'bank_statement', 'ic_copy', 'employment_letter', 'tax_form'] as const
+  ).map((document) => ({ document, receivedOn: '2026-08-02' }))
+})
 
 function suggestion(action: NextAction, owner = 'sales'): NextActionSuggestion {
   return {

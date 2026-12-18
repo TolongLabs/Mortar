@@ -259,7 +259,10 @@ describe('offers', () => {
     }
   })
   it('offer_unclear when the bank is not known', () => {
-    expect(card({ ...two, records: [offer('')] }).id).toBe('offer_unclear')
+    const c = card({ ...two, records: [offer('')] })
+    expect(c.id).toBe('offer_unclear')
+    expect(c.button?.label).toBe('Pick The Bank')
+    expect(c.button?.action as string).toBe('edit_offer')
   })
   it('the latest offer per bank wins and older rows are ignored', () => {
     const old = offer('Apex Bank', { amountRm: null }, '2026-12-11T10:00:00+08:00')
@@ -298,6 +301,23 @@ describe('the client decides', () => {
       const c = wait(day)
       expect(c.id).toBe('wait_ask_again')
       expect(c.button?.action).toBe('decide_offer')
+    }
+  })
+  it('only a button labelled with the buyer first name Says Yes records the yes', () => {
+    const ready = card({ ...one, records: [offer('Apex Bank')] })
+    expect(ready.id).toBe('offer_ready')
+    expect(ready.button?.label).toBe('SAMPLE Says Yes')
+    const allAnswered = card({ ...one, records: [offer('Apex Bank'), offer('Bumi Bank'), decision('wait', waitAt)] })
+    expect(allAnswered.id).toBe('all_answered')
+    expect(allAnswered.button?.label).toBe('SAMPLE Says Yes')
+    const o = offer('Apex Bank')
+    const betterRate = card({ ...one, records: [o, decision('better_rate', waitAt, { offerId: o.id })] })
+    expect(betterRate.id).toBe('better_rate_waiting')
+    expect(betterRate.button?.label).toBe('SAMPLE Says Yes')
+    for (const day of ['2026-12-24', '2026-12-28']) {
+      const again = wait(day)
+      expect(again.id).toBe('wait_ask_again')
+      expect(again.button?.label).toBe('SAMPLE Says Yes')
     }
   })
   it('wait with no accept-by asks for a date', () => {
