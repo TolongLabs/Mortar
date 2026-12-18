@@ -98,6 +98,15 @@ describe('demoPaperEvents for the canonical demo dataset', () => {
     expect(late).toEqual([])
   })
 
+  it('dates each paper on or after the booking date', () => {
+    const early: string[] = []
+    for (const s of open()) {
+      const bookedOn = data.bookings.find((b) => b.id === s.bookingId)!.bookingDate
+      for (const p of s.papersOnFile ?? []) if (p.receivedOn < bookedOn) early.push(`${s.bookingId} ${p.document}`)
+    }
+    expect(early).toEqual([])
+  })
+
   it('tells nobody to chase the banker while a usual paper is missing', () => {
     const wrong = open()
       .filter((s) => ballInCourt(s).nextMove === 'chase_banker')

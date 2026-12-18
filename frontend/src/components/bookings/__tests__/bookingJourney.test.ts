@@ -124,6 +124,7 @@ describe('bookingJourney', () => {
       events.filter((e) => e.kind !== 'documents_received')
     )
     expect(stop(noReceipt, 'documents').state).toBe('record_missing')
+    expect(stop(noReceipt, 'documents').caption).toBe('Receipt Not Recorded')
   })
 
   it('freezes a cancelled case at its cancellation', () => {
