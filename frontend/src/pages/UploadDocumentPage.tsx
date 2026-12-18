@@ -254,8 +254,8 @@ export function UploadDocumentPage() {
               ) : null}
               <Button
                 type="button"
-                variant="ghost"
-                className="self-start rounded-full bg-v2-accent text-v2-on-accent hover:bg-v2-accent-hover disabled:bg-v2-surface-muted disabled:text-v2-text-muted"
+                variant="secondary"
+                className="self-start rounded-full disabled:bg-v2-surface-muted disabled:text-v2-text-muted"
                 disabled={!text.trim()}
                 onClick={sendText}
               >
@@ -281,7 +281,7 @@ export function UploadDocumentPage() {
 
           <WidgetCard
             title="What Mortar Reads"
-            className="gap-3 self-start p-5 @min-[55rem]:sticky @min-[55rem]:top-6 @min-[55rem]:p-6"
+            className="gap-3 self-start p-5 @min-[55rem]:sticky @min-[55rem]:top-20 @min-[55rem]:p-6"
           >
             <ol className="relative flex flex-col gap-3 before:absolute before:bottom-4 before:left-4 before:top-4 before:w-0.5 before:-translate-x-1/2 before:bg-v2-strong before:content-['']">
               {DOCUMENT_ROWS.map(({ name, record, check }, i) => (
@@ -298,10 +298,10 @@ export function UploadDocumentPage() {
                         <span>{name}</span>
                       </dt>
                       <dd className="order-1 text-[14px] leading-5 text-v2-text-secondary">
-                        <span className="text-[13px] text-v2-text-muted">Moves the case to</span>{' '}
+                        <span className="text-[13px]">Moves the case to</span>{' '}
                         <b className="font-medium text-v2-text">{record}</b>
                         {check ? (
-                          <StatusPill tone="info" className="mt-1 flex w-fit">
+                          <StatusPill tone="warning" className="mt-1 flex w-fit">
                             Waits For Your Check
                           </StatusPill>
                         ) : null}

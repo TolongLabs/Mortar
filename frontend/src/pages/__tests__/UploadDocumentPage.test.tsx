@@ -4,7 +4,7 @@
  * `/documents/upload`, using `uploadDocument`, `undoDocument`, `reviewEvent`, `linkDocument` from `@/lib/api`
  * and the snapshot's bookings (already limited to what the profile may see) for the booking picker.
  */
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, isInaccessible, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PersonaProvider } from '@/lib/persona'
@@ -513,5 +513,90 @@ describe('attaching a document by hand: what is it?', () => {
     confirm()
     expect(await screen.findByText(/takes no more updates/)).toBeTruthy()
     expect(screen.getAllByRole('button', { name: /^(Attach|Link|Record|Save)/i }).length).toBeGreaterThan(0)
+  })
+})
+
+describe('What Mortar Reads path (#640)', () => {
+  const STEPS = [
+    {
+      step: 'Documents Received',
+      papers: [/Payslip/, /EPF Statement/, /Employment Letter/, /Bank Statement/, /IC Copy/, /Tax Form/],
+      check: false
+    },
+    { step: 'Loan Approved', papers: [/Bank Approval Letter/, /Letter Of Offer/], check: true },
+    { step: 'SPA Appointment Set', papers: [/SPA Appointment Letter/], check: false },
+    { step: 'SPA Signed', papers: [/Signed SPA/], check: true },
+    { step: 'Loan Agreement Signed', papers: [/Signed Loan Agreement/], check: false }
+  ]
+
+  function path() {
+    const heading = screen.getByRole('heading', { name: 'What Mortar Reads' })
+    const lists = screen
+      .getAllByRole('list')
+      .filter((l) => within(l).queryAllByRole('listitem').length === 5 && /Moves the case to/.test(l.textContent ?? ''))
+    expect(lists).toHaveLength(1)
+    const list = lists[0]!
+    expect(list.tagName).toBe('OL')
+    expect(heading.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    return within(list).getAllByRole('listitem')
+  }
+
+  it('shows the five steps in order, each with Moves the case to its step', () => {
+    renderPage()
+    const items = path()
+    STEPS.forEach((s, i) => {
+      expect(items[i]!.textContent).toMatch(new RegExp(`Moves the case to\\s*${s.step}`))
+    })
+  })
+
+  it('names the papers on each step', () => {
+    renderPage()
+    const items = path()
+    STEPS.forEach((s, i) => {
+      for (const paper of s.papers) expect(items[i]!.textContent).toMatch(paper)
+    })
+  })
+
+  it('marks exactly the loan approval and the signed SPA as waiting for your check', () => {
+    renderPage()
+    const items = path()
+    STEPS.forEach((s, i) => {
+      const marker = within(items[i]!).queryByText('Waits For Your Check')
+      if (s.check) {
+        expect(marker).toBeTruthy()
+        expect(isInaccessible(marker!)).toBe(false)
+      } else {
+        expect(marker).toBeNull()
+      }
+    })
+    expect(screen.getAllByText('Waits For Your Check')).toHaveLength(2)
+  })
+
+  it('numbers the steps 1 to 5', () => {
+    renderPage()
+    const items = path()
+    items.forEach((item, i) => {
+      expect(within(item).getByText(String(i + 1))).toBeTruthy()
+    })
+  })
+
+  it('keeps the same actions: one choose-files button, no second primary button in the path', () => {
+    renderPage()
+    expect(screen.getAllByRole('button', { name: /Choose Files/i })).toHaveLength(1)
+    const items = path()
+    for (const item of items) expect(within(item).queryAllByRole('button')).toHaveLength(0)
+  })
+
+  it('shows Choose Files, Use Sample and Read This Message, with Choose Files the only accent button', () => {
+    renderPage()
+    expect(screen.getByRole('button', { name: 'Choose Files' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Use Sample' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Read This Message' })).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Message To Read'), {
+      target: { value: 'Please call me about my booking.' }
+    })
+    const accent = [...document.querySelectorAll('a, button')].filter((el) => el.classList.contains('bg-v2-accent'))
+    expect(accent).toHaveLength(1)
+    expect(accent[0]!.textContent?.trim()).toBe('Choose Files')
   })
 })
