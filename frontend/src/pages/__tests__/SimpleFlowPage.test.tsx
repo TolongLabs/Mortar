@@ -213,8 +213,8 @@ const STATES: Record<Id, FlowView> = {
     step: 'offer',
     offers: [offer(), offer({ id: 'OF-2', bank: 'Nusantara Bank' })],
     offerIds: ['OF-1', 'OF-2'],
-    main: M('decide_offer', 'SAMPLE BUYER Takes This Offer'),
-    others: [Q('pick_wait_date', 'He Still Wants To Wait')]
+    main: M('decide_offer', 'SAMPLE Says Yes'),
+    others: [Q('wait', 'Keep Waiting')]
   }),
   pick_wait_date: build('pick_wait_date', { step: 'offer', main: M('pick_wait_date', 'Set The Reminder') }),
   all_answered: build('all_answered', {
@@ -913,6 +913,67 @@ describe('#634 page findings', () => {
     expect(h.decideFlow.mock.calls[0]).toEqual(['BK-9001', expect.objectContaining({ choice: 'wait', until: iso })])
   })
 
+  it('15: with one offer expiring tomorrow and one far away, Wait opens the picker and posts nothing yet', async () => {
+    mount(
+      build('offer_ready', {
+        step: 'offer',
+        offers: [
+          offer({ acceptBy: '2026-09-19' }),
+          offer({ id: 'OF-2', bank: 'Nusantara Bank', acceptBy: '2026-12-31' })
+        ],
+        offerIds: ['OF-1', 'OF-2'],
+        main: M('decide_offer', 'SAMPLE Says Yes'),
+        others: [Q('wait', 'SAMPLE Wants To Wait For All Offers')]
+      })
+    )
+    const c = await card()
+    await user.click(c.getByRole('button', { name: 'SAMPLE Wants To Wait For All Offers' }))
+    expect(await c.findByRole('button', { name: /Check Again On/ })).toBeTruthy()
+    expect(h.decideFlow).not.toHaveBeenCalled()
+  })
+
+  it('4: on the ask again card Says Yes records the yes and Keep Waiting picks a date and posts wait', async () => {
+    const [y, m, d] = REFERENCE_DATE.split('-').map(Number)
+    const target = new Date(Date.UTC(y, m - 1, d + 7))
+    const iso = target.toISOString().slice(0, 10)
+    const day = target.getUTCDate()
+    const ordinal =
+      day +
+      (day % 10 === 1 && day !== 11
+        ? 'st'
+        : day % 10 === 2 && day !== 12
+          ? 'nd'
+          : day % 10 === 3 && day !== 13
+            ? 'rd'
+            : 'th')
+    const label = `${target.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })}, ${target.toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' })} ${ordinal}, ${target.getUTCFullYear()}`
+    mount(
+      build('wait_ask_again', {
+        step: 'offer',
+        sentence: 'Ask SAMPLE whether to take this offer or keep waiting.',
+        offers: [offer()],
+        offerIds: ['OF-1'],
+        main: M('decide_offer', 'SAMPLE Says Yes'),
+        others: [Q('wait', 'Keep Waiting')]
+      })
+    )
+    const c = await card()
+    await user.click(c.getByRole('button', { name: 'SAMPLE Says Yes' }))
+    await waitFor(() => expect(h.decideFlow).toHaveBeenCalledTimes(1))
+    expect(h.decideFlow.mock.calls[0]).toEqual(['BK-9001', { offerId: 'OF-1', choice: 'says_yes' }])
+
+    h.decideFlow.mockClear()
+    await user.click(c.getByRole('button', { name: 'Keep Waiting' }))
+    expect(h.decideFlow).not.toHaveBeenCalled()
+    await user.click(c.getByRole('button', { name: /Check Again On/ }))
+    await user.click(await screen.findByLabelText(label))
+    const keepWaiting = c.getByRole('button', { name: 'Keep Waiting' }) as HTMLButtonElement
+    await waitFor(() => expect(keepWaiting.disabled).toBe(false))
+    await user.click(keepWaiting)
+    await waitFor(() => expect(h.decideFlow).toHaveBeenCalledTimes(1))
+    expect(h.decideFlow.mock.calls[0]).toEqual(['BK-9001', { offerId: 'OF-1', choice: 'wait', until: iso }])
+  })
+
   it('16: a cancelled release records nothing; closing the case records release after', async () => {
     mount(STATES.says_no_manager, 'sales-nurul-aina')
     const c = await card()
@@ -945,22 +1006,6 @@ describe('#634 page findings', () => {
     const c = await card()
     expect(c.queryByText('Name and unit match the papers')).toBeNull()
     expect(c.getByText(/not checked/i)).toBeTruthy()
-  })
-
-  it('22: the banker note label is Title Case', async () => {
-    mount(
-      build('offer_ready', {
-        step: 'offer',
-        offers: [offer()],
-        offerIds: ['OF-1'],
-        main: M('decide_offer', 'SAMPLE Says Yes'),
-        others: [Q('record_rate_call', 'Record The Call')]
-      })
-    )
-    const c = await card()
-    await user.click(c.getByRole('button', { name: 'Record The Call' }))
-    expect(await c.findByLabelText('What Did The Banker Say?')).toBeTruthy()
-    expect(h.decideFlow).not.toHaveBeenCalled()
   })
 
   it('23: the instruction line uses the v2-lead token', async () => {

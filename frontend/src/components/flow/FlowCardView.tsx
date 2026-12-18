@@ -6,7 +6,7 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, Copy, Download, Upload } from 'lucide-react'
-import { missingMessage, reminderDay, type Booking, type CaseSummary } from '@mortar/core'
+import { earliestReminderDay, missingMessage, type Booking, type CaseSummary } from '@mortar/core'
 import { formatRm } from '@/components/case/format'
 import { DateField } from '@/components/bookings/DateField'
 import { Button } from '@/components/ui/button'
@@ -94,9 +94,11 @@ export function FlowCardView({
     }))
   const needsDate = has('pick_wait_date') || has('pick_signing_date')
   const dateFirst = card.id === 'pick_wait_date' || card.id === 'pick_signing_date'
-  const waitNeedsDate = has('wait') && reminderDay(chosen?.acceptBy ?? null, today) === null
+  // On the ask-again card the person picking Keep Waiting chooses the next check date; elsewhere a date is
+  // needed only when the server could not work one out from the current offers.
+  const waitNeedsDate = has('wait') && (card.id === 'wait_ask_again' || earliestReminderDay(cardOffers, today) === null)
   const pickerShown = (needsDate && (dateFirst || asking === 'date')) || (asking === 'date' && waitNeedsDate)
-  const needsNote = has('send_back') || has('record_rate_call')
+  const needsNote = has('send_back')
   // At most one coral button, whatever the server lists.
   const mainEntry = actions.find((entry) => entry.main)
   const mainId = mainEntry?.id
@@ -150,8 +152,6 @@ export function FlowCardView({
         return choose('better_rate')
       case 'says_no':
         return choose('says_no')
-      case 'record_rate_call':
-        return note.trim() === '' ? setAsking('note') : choose('better_rate', { note: note.trim() })
       case 'release_or_keep':
         awaitingRelease.current = true
         return void setClosing(true)
@@ -191,7 +191,7 @@ export function FlowCardView({
     if (entry.id === 'review_drafts') return banks.length === 0 || banks.some((bank) => bank.banker.trim() === '')
     if (entry.id === 'wait') return waitNeedsDate && pickerShown && date === ''
     if (entry.id === 'pick_wait_date' || entry.id === 'pick_signing_date') return pickerShown && date === ''
-    if (entry.id === 'send_back' || entry.id === 'record_rate_call') return asking === 'note' && note.trim() === ''
+    if (entry.id === 'send_back') return asking === 'note' && note.trim() === ''
     return false
   }
 
@@ -493,9 +493,7 @@ export function FlowCardView({
 
           {needsNote && asking === 'note' && (
             <div className="space-y-1">
-              <Label htmlFor="flow-note">
-                {has('send_back') ? 'What Should Sales Fix?' : 'What Did The Banker Say?'}
-              </Label>
+              <Label htmlFor="flow-note">What Should Sales Fix?</Label>
               <Input id="flow-note" value={note} onChange={(event) => setNote(event.target.value)} maxLength={300} />
             </div>
           )}

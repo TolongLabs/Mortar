@@ -249,13 +249,15 @@ export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
     }
     // A letter of offer also shows on the flow page as an offer to read and edit. Its row is written before
     // the document and its event are linked, so a failed row leaves the document unlinked: the upload does
-    // not report success with the offer missing, and the same file can be tried again. A letter Mortar AI
-    // helped read never makes an offer on its own. An offer row whose link then fails points at a document
-    // that is not on the booking, so the flow view leaves it out.
+    // not report success with the offer missing, and the same file can be tried again. When the locked
+    // recheck then refuses the attachment, the just-written row is removed again, so no offer row remains
+    // for a document that is not on the booking. A letter Mortar AI helped read never makes an offer on
+    // its own.
+    let writtenOfferId: string | null = null
     if (offerRow && !usedAi && reading.docType?.value === 'letter_of_offer') {
       const matchedBooking = visible.find((v) => v.booking.id === decision.bookingId)
       if (matchedBooking) {
-        await recordOfferRow(db, {
+        const wrote = await recordOfferRow(db, {
           booking: matchedBooking.booking,
           documentId: doc.id,
           text,
@@ -266,15 +268,34 @@ export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
           createdBy: profile.name,
           receivedAt: simNow(todayInMalaysia(clockNow), clockNow)
         })
+        if (wrote && db.flow) {
+          const rows = await db.flow.list(matchedBooking.booking.id)
+          writtenOfferId = rows.find((r) => r.kind === 'offer' && r.data.documentId === doc.id)?.id ?? null
+        }
       }
     }
-    const event = await db.attachDocumentEvent(
-      doc.id,
-      buildEvent(decision, visible),
-      decision.kind === 'auto' ? clockNow.toISOString() : null,
-      recheck
-    )
+    let event: CaseEvent | null
+    // A refused attach drops the offer row this upload wrote, unless the letter ended up on the booking anyway
+    // (another pipeline attached the same file first): then the row is that letter's only offer and stays.
+    const dropOffer = async () => {
+      if (!writtenOfferId || !db.flow) return
+      const now = await db.getDocument(doc.id)
+      if (now?.bookingId && (now.linkEventId !== null || now.proposalEventId !== null)) return
+      await db.flow.removeOffer(writtenOfferId)
+    }
+    try {
+      event = await db.attachDocumentEvent(
+        doc.id,
+        buildEvent(decision, visible),
+        decision.kind === 'auto' ? clockNow.toISOString() : null,
+        recheck
+      )
+    } catch (e) {
+      await dropOffer()
+      throw e
+    }
     if (!event) {
+      await dropOffer()
       return noMatch(
         'Mortar could not match this document to a booking. Pick the booking yourself.',
         last.decision.kind === 'no_match' ? last.decision.reasons : []
