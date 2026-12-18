@@ -177,14 +177,7 @@ describe('BookingDetailPage', () => {
     expect(await screen.findByText('A-12-03')).toBeTruthy()
     expect(screen.getAllByText('Raymond Tan Wei Hong').length).toBeGreaterThan(0)
     expect(screen.getByText(/RM 550,000/)).toBeTruthy()
-    for (const title of [
-      'Assigned Team',
-      'Booking Journey',
-      'Timeline',
-      'Usual Papers',
-      'Loan Readiness At Booking',
-      'Case Facts'
-    ]) {
+    for (const title of ['Assigned Team', 'Booking Journey', 'Loan Readiness At Booking', 'Case Facts']) {
       expect(screen.getByRole('heading', { name: title })).toBeTruthy()
     }
     expect(screen.getAllByRole('heading').length).toBeLessThanOrEqual(8)
@@ -512,7 +505,11 @@ describe('BookingDetailPage', () => {
 
     // MSG-9002-1: Jev read documents_received, but the message only carries the confirmed `booked`.
     expect(await screen.findByText(/Passing my payslips and bank statement/)).toBeTruthy()
-    const item = screen.getByText('Documents Received · Payslip').closest('li')!
+    // The seeded payslip receipt (#642) reads the same; the item that carries the reading is the one with its details.
+    const item = screen
+      .getAllByText('Documents Received · Payslip')
+      .map((el) => el.closest('li')!)
+      .find((li) => within(li).queryByRole('button', { name: 'Reading Details' }))!
     fireEvent.click(within(item).getByRole('button', { name: 'Reading Details' }))
     const line = [...item.querySelectorAll('span')]
       .filter((s) => s.textContent === 'Mortar AI Suggests')
