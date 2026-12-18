@@ -1,4 +1,4 @@
-import { useMemo, type ComponentProps } from 'react'
+import { useMemo, type ComponentProps, type ReactNode } from 'react'
 import {
   cohortResult,
   forecastInsights,
@@ -19,7 +19,7 @@ type LayoutProps = Pick<
   ComponentProps<typeof Overview>,
   'loading' | 'failed' | 'refreshFailed' | 'onRetry' | 'suggested'
 >
-type QueueProps = Pick<ComponentProps<typeof OverviewQueue>, 'onInspect' | 'onFollowUp' | 'busy'>
+type QueueProps = Partial<Pick<ComponentProps<typeof OverviewQueue>, 'onInspect' | 'onFollowUp' | 'busy'>>
 
 const SIGNING_COUNTS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine']
 
@@ -39,6 +39,10 @@ export function RoleOverview({
   onInspect,
   onFollowUp,
   busy,
+  detail: deskDetail,
+  heroAction,
+  doNow,
+  queue,
   ...layout
 }: LayoutProps &
   QueueProps & {
@@ -54,6 +58,12 @@ export function RoleOverview({
     team?: TeamSummary | null
     awaiting?: number
     overdue?: number
+    /** The desk personas' Today: the hero's line after the greeting, its one Accent action, and the
+     * Do This Now and Next Up cards that take the forecast widgets' and My Queue's places. */
+    detail?: string
+    heroAction?: { label: string; to: string }
+    doNow?: ReactNode
+    queue?: ReactNode
   }) {
   const { persona } = profile
   const manager = persona === 'manager'
@@ -135,7 +145,14 @@ export function RoleOverview({
               value: insights?.waiting.groups.find((group) => group.holder === 'bank')?.count ?? 0,
               tooltip: `Of ${insights?.open.count ?? 0} unsigned bookings.`
             },
-            expected
+            ...(doNow
+              ? [
+                  {
+                    label: 'No Update 10+ Days',
+                    value: stalled.filter((summary) => summary.daysSinceEvidence >= 10).length
+                  }
+                ]
+              : [expected])
           ]
         : [
             { label: 'Stalled Bookings', value: deskCount },
@@ -170,6 +187,8 @@ export function RoleOverview({
     detail = `${items.length} ${items.length === 1 ? 'case waits' : 'cases wait'} on a decision from you today.`
   } else if (legal) {
     detail = `${SIGNING_COUNTS[deskCount] ?? deskCount} SPA ${deskCount === 1 ? 'signing needs' : 'signings need'} a move from you today.`
+  } else if (deskDetail) {
+    detail = deskDetail
   } else if (oldest) {
     detail = `One booking has waited ${oldest.since} ${oldest.since === 1 ? 'day' : 'days'} for a decision.`
   }
@@ -182,28 +201,43 @@ export function RoleOverview({
       stats={stats}
       cells={cells}
       empty={items.length === 0}
+      action={heroAction}
+      today={!!doNow}
       widgets={
-        insights &&
-        (manager && cohort && team ? (
+        doNow ? (
           <>
-            <SpaRate result={cohort} />
-            <TeamLoad team={team} />
-            <PanelLoad firms={firms} count={legalRows.length} manager />
-          </>
-        ) : legal ? (
-          <>
-            <PanelLoad firms={firms} count={legalRows.length} />
-            <SigningWeeks insights={insights} legal />
+            {doNow}
+            {insights &&
+              (legal ? <PanelLoad firms={firms} count={legalRows.length} /> : <BookingHolders cases={cases} />)}
           </>
         ) : (
-          <>
-            <SigningWeeks insights={insights} compact={loan} />
-            <BookingHolders cases={cases} />
-            {loan && <ExpectedByStage insights={insights} />}
-          </>
+          insights &&
+          (manager && cohort && team ? (
+            <>
+              <SpaRate result={cohort} />
+              <TeamLoad team={team} />
+              <PanelLoad firms={firms} count={legalRows.length} manager />
+            </>
+          ) : legal ? (
+            <>
+              <PanelLoad firms={firms} count={legalRows.length} />
+              <SigningWeeks insights={insights} legal />
+            </>
+          ) : (
+            <>
+              <SigningWeeks insights={insights} compact={loan} />
+              <BookingHolders cases={cases} />
+              {loan && <ExpectedByStage insights={insights} />}
+            </>
+          ))
+        )
+      }
+      queue={
+        queue ??
+        (onInspect && (
+          <OverviewQueue items={items} onInspect={onInspect} onFollowUp={onFollowUp} busy={busy} loan={loan} />
         ))
       }
-      queue={<OverviewQueue items={items} onInspect={onInspect} onFollowUp={onFollowUp} busy={busy} loan={loan} />}
     />
   )
 }

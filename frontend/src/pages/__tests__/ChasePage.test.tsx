@@ -234,7 +234,7 @@ describe('ChasePage', () => {
       </MemoryRouter>
     )
 
-    expect(screen.getByText('Good morning, Nurul.')).toBeTruthy()
+    expect(screen.getByText(/^Good morning, Nurul\./)).toBeTruthy()
     const strip = screen.getByRole('region', { name: 'Do This Now' })
     expect(strip.textContent).toContain('A-01-04')
     expect(within(strip).getByText('Call The Banker')).toBeTruthy()
@@ -262,7 +262,7 @@ describe('ChasePage', () => {
     expect(strip.textContent).not.toMatch(/No Update For 28 Days/)
   })
 
-  it('opens the full queue from the All Actions link', () => {
+  it('opens the full queue from Next Up’s View All', () => {
     window.localStorage.setItem(PERSONA_STORAGE_KEY, 'sales-nurul-aina')
     SNAP = snapshot({
       bookings: [booking('BK-TASK', { unit: 'A-01-02' })],
@@ -271,17 +271,17 @@ describe('ChasePage', () => {
     CASES = [stalledCase('BK-TASK', { stallReasons: [], daysSinceEvidence: 8 })]
     renderPage('/chase')
     expect(screen.queryByRole('heading', { name: 'All Actions' })).toBeNull()
-    fireEvent.click(screen.getByRole('link', { name: 'All Actions' }))
+    fireEvent.click(screen.getByRole('link', { name: 'View All' }))
     expect(screen.getByRole('heading', { name: 'All Actions' })).toBeTruthy()
   })
 
-  it('opens the full action table from All Actions and exposes bulk task creation', async () => {
+  it('opens the full action table from View All and exposes bulk task creation', async () => {
     mocks.postTask.mockResolvedValueOnce({})
     mocks.refresh.mockResolvedValueOnce(undefined)
     renderPage('/chase')
     expect(screen.queryByRole('combobox', { name: 'Filter by desk' })).toBeNull()
 
-    fireEvent.click(screen.getByRole('link', { name: 'All Actions' }))
+    fireEvent.click(screen.getByRole('link', { name: /^View All/ }))
     expect(screen.getByRole('heading', { name: 'All Actions' })).toBeTruthy()
     expect(screen.getByRole('combobox', { name: 'Filter by desk' })).toBeTruthy()
     expect(screen.getByRole('combobox', { name: 'Filter by risk' })).toBeTruthy()
@@ -330,12 +330,12 @@ describe('ChasePage', () => {
     )
   })
 
-  it('shows no Mortar AI Suggests block on Today when nothing waits, the stalling count equals the queue, and a covered step leaves it', () => {
+  it('says nothing needs a decision on Today when nothing waits, the stalling count equals the queue, and a covered step leaves it', () => {
     window.localStorage.setItem(PERSONA_STORAGE_KEY, 'sales-nurul-aina')
     // Nothing waits for a person: no reading to review and no suggestion from Mortar AI.
     SNAP = snapshot({ bookings: SNAP.bookings, nextActions: [], events: [] })
     renderPage('/chase')
-    expect(screen.queryByText(/Mortar AI Suggests/)).toBeNull()
+    expect(screen.getByText('Nothing needs a decision today.')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull()
     expect(screen.getByText(/cases are stalling/)).toBeTruthy()
     expect(document.body.textContent).toMatch(/2\s*cases are stalling/)

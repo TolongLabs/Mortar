@@ -71,7 +71,6 @@ import { formatRm, formatRmCompact } from '@/components/case'
 import { nextStepFor, stepToTask, type NextStep } from '@/components/case/nextStep'
 import { PERSONA_DESK_ROLE, usePageNumeral, usePersona } from '@/lib/persona'
 import { HeroCard } from '@/components/v2/HeroCard'
-import { ALL_ACTIONS } from '@/components/overview/Overview'
 import { RoleOverview } from '@/components/overview/RoleOverview'
 import { ManagerSuggested, OverviewSuggested } from '@/components/overview/Suggested'
 import { decisionItem, queueRows } from '@/components/overview/queue'
@@ -429,10 +428,17 @@ function AdminToday({ all }: { all: boolean }) {
     />
   )
   if (!all) {
-    // The desk personas' Today is the stalled queue, most urgent first, with no forecast.
+    // The desk personas' Today is the stalled queue, most urgent first, in the Overview shell with no forecast.
     return (
       <TodayHome
-        firstName={profile.callName ?? profile.name.split(' ')[0] ?? profile.name}
+        snapshot={snapshot}
+        cases={cases}
+        profile={profile}
+        stalled={allStalled}
+        stalledValueRm={valueAtRisk}
+        deskCount={headline.count}
+        due={dueToday}
+        actions={queueCount}
         rows={recommended.flatMap((summary) => {
           const booking = bookings.get(summary.bookingId)
           const next = steps.get(summary.bookingId)
@@ -448,11 +454,8 @@ function AdminToday({ all }: { all: boolean }) {
         failed={!!error && !snapshot}
         refreshFailed={!!error && !!snapshot}
         onRetry={() => void refresh()}
-        allActionsTo={ALL_ACTIONS}
         suggested={(heroBookingId) => (
           <OverviewSuggested
-            hideWhenEmpty
-            slim
             learnedLinkOn={heroBookingId}
             snapshot={snapshot}
             cases={cases}

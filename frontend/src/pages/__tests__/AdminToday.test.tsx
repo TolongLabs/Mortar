@@ -124,8 +124,9 @@ describe('the desk personas’ Today (#638)', () => {
   it('AC2: the first item is the Do This Now strip for the most urgent stalled case', () => {
     renderToday()
     expect(strip()).toBeTruthy()
-    // The page opens with the queue: the strip is the first region, and it comes before Next Up and every row.
-    expect(screen.getAllByRole('region')[0]).toBe(strip())
+    // Inside the Overview shell the strip is the first card after the hero and the figures, before Next Up and every row.
+    const regions = screen.getAllByRole('region').map((region) => region.getAttribute('aria-label'))
+    expect(regions.slice(0, 3)).toEqual(['Overview', 'Overview figures', 'Do This Now'])
     const nextUp = screen.getByRole('heading', { name: 'Next Up' })
     expect(strip().compareDocumentPosition(nextUp) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     for (const row of screen.getAllByTestId(/^today-row-/))
@@ -142,11 +143,14 @@ describe('the desk personas’ Today (#638)', () => {
     const coral = [...document.querySelectorAll('a, button')].filter((el) => el.classList.contains('bg-v2-accent'))
     expect(coral).toHaveLength(1)
     expect(coral[0].textContent).toBe('Open The Case')
-    fireEvent.click(within(strip()).getByRole('link', { name: 'Open The Case' }))
+    // The hero carries it, for the case Do This Now shows.
+    fireEvent.click(
+      within(screen.getByRole('region', { name: 'Overview' })).getByRole('link', { name: 'Open The Case' })
+    )
     expect(screen.getByTestId('where').textContent).toBe('/bookings/BK-0001')
   })
 
-  it('AC3: the next four cases are ranked rows with a days-stalled pill, the rest fold', () => {
+  it('AC3: the next four cases are ranked rows with a days-stalled pill, and View All opens the rest', () => {
     renderToday()
     const rows = screen.getAllByTestId(/^today-row-/)
     expect(rows.map((r) => r.getAttribute('data-testid'))).toEqual([
@@ -159,10 +163,8 @@ describe('the desk personas’ Today (#638)', () => {
     expect(rows[0].textContent).toMatch(/25 days/i)
     expect(rows[3].textContent).toMatch(/12 days/i)
     expect(screen.queryByTestId('today-row-BK-0006')).toBeNull()
-    const fold = screen.getByRole('button', { name: '1 More Stalling Case' })
-    expect(fold.getAttribute('aria-expanded')).toBe('false')
-    fireEvent.click(fold)
-    expect(screen.getByTestId('today-row-BK-0006')).toBeTruthy()
+    // The Overview never scrolls, so the rest are one click away rather than folded on the page.
+    expect(screen.getByRole('link', { name: /View All 6/ }).getAttribute('href')).toBe('/chase?view=all')
   })
 
   it('names the count and the value waiting', () => {
@@ -192,25 +194,25 @@ describe('the desk personas’ Today (#638)', () => {
   it('shows no Not Now when only one case is stalling', () => {
     data(1)
     renderToday()
-    expect(within(strip()).getByRole('link', { name: 'Open The Case' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Open The Case' })).toBeTruthy()
     expect(within(strip()).queryByRole('button', { name: 'Not Now' })).toBeNull()
     expect(screen.queryAllByTestId(/^today-row-/)).toHaveLength(0)
-    expect(screen.queryByRole('button', { name: /More Stalling/ })).toBeNull()
+    expect(screen.getByText('No other case is stalling.')).toBeTruthy()
   })
 
   it('says "Nothing is stalling" when no case is stalling', () => {
     CASES = CASES.map((c) => ({ ...c, stallReasons: [] }))
     renderToday()
-    expect(screen.getByText('Nothing is stalling.')).toBeTruthy()
+    expect(within(strip()).getByText('Nothing Is Stalling')).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Open The Case' })).toBeNull()
-    expect(
-      [...document.querySelectorAll('a, button')].filter((el) => el.classList.contains('bg-v2-accent'))
-    ).toHaveLength(0)
+    // The hero keeps the Overview's own empty action as its one coral button.
+    const coral = [...document.querySelectorAll('a, button')].filter((el) => el.classList.contains('bg-v2-accent'))
+    expect(coral.map((el) => el.textContent)).toEqual(['Open Bookings'])
   })
 
   it('keeps the whole queue one click away', () => {
     renderToday()
-    fireEvent.click(screen.getByRole('link', { name: 'All Actions' }))
+    fireEvent.click(screen.getByRole('link', { name: /View All 6/ }))
     expect(screen.getByRole('heading', { name: 'All Actions' })).toBeTruthy()
   })
 
@@ -263,7 +265,7 @@ describe('the desk personas’ Today (#638)', () => {
 
     it('is absent when nothing waits for a person', () => {
       renderToday()
-      expect(screen.queryByText('Mortar AI Suggests')).toBeNull()
+      expect(screen.getByText('Nothing needs a decision today.')).toBeTruthy()
       expect(screen.queryByRole('link', { name: 'Review Reading' })).toBeNull()
       expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull()
     })

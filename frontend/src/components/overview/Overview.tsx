@@ -40,6 +40,8 @@ export function Overview({
   failed,
   refreshFailed,
   empty,
+  action,
+  today = false,
   onRetry
 }: {
   persona: Persona
@@ -53,20 +55,26 @@ export function Overview({
   failed: boolean
   refreshFailed: boolean
   empty: boolean
+  /** Replaces the hero's Accent action. */
+  action?: { label: string; to: string }
+  /** The desk personas' Today: Do This Now and Next Up in place of the forecast and My Queue. */
+  today?: boolean
   onRetry: () => void
 }) {
   const numeral = usePageNumeral('/chase')
   const titles =
     persona === 'manager'
       ? ['30-Day SPA Rate', 'Team Load', 'Legal Panel Load']
-      : persona === 'legal-admin'
-        ? ['Panel Load', 'Signing Outlook']
-        : [
-            'Expected Signings By Week',
-            'Who Holds Each Booking',
-            ...(persona === 'loan-admin' ? ['Expected By Stage'] : [])
-          ]
-  const queueTitle = persona === 'manager' ? 'Decisions For You' : 'My Queue'
+      : today
+        ? ['Do This Now', persona === 'legal-admin' ? 'Panel Load' : 'Who Holds Each Booking']
+        : persona === 'legal-admin'
+          ? ['Panel Load', 'Signing Outlook']
+          : [
+              'Expected Signings By Week',
+              'Who Holds Each Booking',
+              ...(persona === 'loan-admin' ? ['Expected By Stage'] : [])
+            ]
+  const queueTitle = persona === 'manager' ? 'Decisions For You' : today ? 'Next Up' : 'My Queue'
   return (
     <div className="flex min-w-0 flex-col gap-4 p-2 lg:h-full lg:gap-8 lg:overflow-hidden lg:[@media(max-height:859px)]:gap-3">
       <div data-tour="today-header" className="shrink-0">
@@ -80,9 +88,11 @@ export function Overview({
           action={
             loading || failed
               ? undefined
-              : empty
-                ? { label: 'Open Bookings', to: '/bookings' }
-                : { label: 'Open My Queue', to: ALL_ACTIONS }
+              : action
+                ? action
+                : empty
+                  ? { label: 'Open Bookings', to: '/bookings' }
+                  : { label: 'Open My Queue', to: ALL_ACTIONS }
           }
         />
       </div>

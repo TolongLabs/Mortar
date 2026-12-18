@@ -1,34 +1,52 @@
 /**
- * Today for the desk personas (Sales, Loan and Legal Admin): the stalled queue
- * first, with no forecast. The most urgent case is a compact Do This Now strip
- * with one coral button; the next cases follow as ranked rows with a
- * days-stalled pill, and the rest fold under one button.
+ * Today for the desk personas (Sales, Loan and Legal Admin), inside the Overview
+ * shell: the Hero Card and the bento stay, the forecast widgets go. The most
+ * urgent stalled case is the Do This Now card, opened by the hero's one Accent
+ * button; the next cases follow in Next Up as ranked rows with a days-stalled
+ * pill, as many as the card holds, and View All opens the rest.
  *
- * `rows` arrive in the queue's own urgency order. Not Now only moves the strip
+ * `rows` arrive in the queue's own urgency order. Not Now only moves Do This Now
  * on for this visit: it writes nothing and a reload starts again at the top.
  */
 
-import { useState, type ReactNode } from 'react'
-import { ChevronDown, ChevronRight } from 'lucide-react'
+import { useState, type ComponentProps, type ReactNode } from 'react'
+import { ChevronRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { Booking, CaseSummary } from '@mortar/core'
 import { formatRmCompact } from '@/components/case'
 import type { NextStep } from '@/components/case/nextStep'
 import { LearnedByMortar } from '@/components/case/LearnedByMortar'
+import { ALL_ACTIONS, WidgetLink } from '@/components/overview/Overview'
 import { OVERDUE_DAYS } from '@/components/overview/queue'
+import { RoleOverview } from '@/components/overview/RoleOverview'
+import { useFitRows } from '@/components/overview/useFitRows'
 import { Button } from '@/components/ui/button'
-import { RefreshErrorBanner } from '@/components/ui/RefreshErrorBanner'
-import { Skeleton } from '@/components/ui/skeleton'
-import { CARD, StatusPill } from '@/components/v2/Card'
+import { StatusPill, WidgetCard } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
 import { documentStepLabel } from './chase'
 import { headlineBlocker } from './today'
 import { daysTitle } from './worklist'
 
+/** Rows Next Up shows at most. */
+const NEXT_UP = 4
+
 export type TodayRow = { booking: Booking; summary: CaseSummary; step: NextStep }
 
-/** Rows shown before the fold. */
-const NEXT_UP = 4
+type OverviewProps = Pick<
+  ComponentProps<typeof RoleOverview>,
+  | 'snapshot'
+  | 'cases'
+  | 'profile'
+  | 'stalled'
+  | 'stalledValueRm'
+  | 'deskCount'
+  | 'due'
+  | 'actions'
+  | 'loading'
+  | 'failed'
+  | 'refreshFailed'
+  | 'onRetry'
+>
 
 function AgePill({ days, className }: { days: number; className?: string }) {
   return (
@@ -39,177 +57,124 @@ function AgePill({ days, className }: { days: number; className?: string }) {
 }
 
 export function TodayHome({
-  firstName,
   rows,
-  loading,
-  failed,
-  refreshFailed,
-  onRetry,
-  allActionsTo,
-  suggested
-}: {
-  firstName: string
+  suggested,
+  ...overview
+}: OverviewProps & {
   rows: TodayRow[]
-  loading: boolean
-  failed: boolean
-  refreshFailed: boolean
-  onRetry: () => void
-  /** Where the full worklist lives. */
-  allActionsTo: string
-  /** Mortar AI's reading or suggestion; renders nothing when none waits. */
-  suggested?: (heroBookingId: string | null) => ReactNode
+  /** Mortar AI's reading or suggestion, told which case Do This Now shows. */
+  suggested: (heroBookingId: string | null) => ReactNode
 }) {
-  const [skipped, setSkipped] = useState(0)
-  const [more, setMore] = useState(false)
+  // Skipped by booking, so a refresh that reorders the queue never moves the card to a case nobody chose.
+  const [skipped, setSkipped] = useState<string[]>([])
+  const left = rows.filter((row) => !skipped.includes(row.booking.id))
+  const hero = left[0] ?? rows[0]
+  const position = hero ? rows.indexOf(hero) + 1 : 0
   const valueRm = rows.reduce((sum, row) => sum + row.booking.priceRm, 0)
-  // Not Now walks down the queue and wraps round after the last case.
-  const current = rows.length > 0 ? skipped % rows.length : 0
-  const hero = rows[current]
-  // The generic "No Update For N Days" is the pill already; only a specific reason adds words.
-  const blocker = hero ? headlineBlocker(hero.summary.stallReasons) : null
-  const rest = rows.map((row, index) => ({ row, rank: index + 1 })).filter((_, index) => index !== current)
-  const shown = rest.slice(0, NEXT_UP)
-  const folded = rest.slice(NEXT_UP)
+  const rest = rows.map((row, index) => ({ row, rank: index + 1 })).filter(({ row }) => row !== hero)
+  // Not Now walks down the queue and starts again at the top after the last case.
+  const notNow = () => setSkipped((all) => (left.length <= 1 ? [] : [...all, hero!.booking.id]))
+  const count = `${rows.length} ${rows.length === 1 ? 'case is' : 'cases are'} stalling.`
 
   return (
-    <div className="mx-auto flex w-full max-w-[1100px] flex-col gap-4 px-2 pt-2 pb-12 font-v2-sans text-v2-text lg:px-6">
-      <div data-tour="today-header" className="mt-2 flex flex-wrap items-baseline justify-between gap-x-4">
-        <div>
-          <h1 className="text-[32px] font-medium leading-10 tracking-[-0.02em]">Today</h1>
-          <p className="text-[15px] leading-6 text-v2-text-secondary">Good morning, {firstName}.</p>
-        </div>
-        <Button asChild variant="link" size="sm">
-          <Link to={allActionsTo}>All Actions</Link>
-        </Button>
-      </div>
+    <RoleOverview
+      {...overview}
+      items={[]}
+      detail={
+        rows.length > 0
+          ? `${count} ${formatRmCompact(valueRm)} is waiting on ${rows.length === 1 ? 'it' : 'them'}.`
+          : undefined
+      }
+      heroAction={hero ? { label: 'Open The Case', to: `/bookings/${hero.booking.id}` } : undefined}
+      doNow={<DoThisNow hero={hero} position={position} total={rows.length} onNotNow={notNow} />}
+      queue={<NextUp rest={rest} total={rows.length} />}
+      suggested={suggested(hero?.booking.id ?? null)}
+    />
+  )
+}
 
-      {failed ? (
-        <div role="alert" className={cn(CARD, 'flex flex-col items-start gap-3 p-5')}>
-          <p className="text-[15px]">Could not load your bookings. Try again.</p>
-          <Button type="button" variant="secondary" onClick={onRetry}>
-            Try Again
+function DoThisNow({
+  hero,
+  position,
+  total,
+  onNotNow
+}: {
+  hero: TodayRow | undefined
+  position: number
+  total: number
+  onNotNow: () => void
+}) {
+  // The generic "No Update For N Days" is the pill already; only a specific reason adds words.
+  const blocker = hero ? headlineBlocker(hero.summary.stallReasons) : null
+  return (
+    <WidgetCard
+      title="Do This Now"
+      meta={hero ? `${position} of ${total}` : undefined}
+      index={0}
+      role="region"
+      aria-label="Do This Now"
+      action={
+        total > 1 ? (
+          <Button type="button" variant="ghost" size="sm" onClick={onNotNow}>
+            Not Now
           </Button>
-        </div>
-      ) : loading ? (
-        <div aria-label="Loading your queue" className="flex flex-col gap-3">
-          <Skeleton className="h-24" />
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-16" />
-          ))}
+        ) : undefined
+      }
+      className="gap-3"
+    >
+      {hero ? (
+        <div className="flex h-full min-h-0 flex-col justify-center gap-2">
+          <p className="text-[19px] leading-[27px] tracking-[-0.01em] [overflow-wrap:anywhere]">
+            <span className="font-medium">{documentStepLabel(hero.step.label, hero.step.document)}</span> for{' '}
+            {hero.booking.buyer.name}
+          </p>
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] leading-[18px] text-v2-text-secondary">
+            <AgePill days={hero.summary.daysSinceEvidence} />
+            <span className="min-w-0 [overflow-wrap:anywhere]">
+              <span className="font-v2-mono text-v2-text">{hero.booking.unit}</span>
+              {blocker && !blocker.generic ? <> · {blocker.text}</> : null}
+            </span>
+          </p>
+          {hero.step.learned ? <LearnedByMortar /> : null}
         </div>
       ) : (
-        <>
-          {refreshFailed ? <RefreshErrorBanner onRetry={onRetry} /> : null}
-          {!hero ? (
-            <>
-              <section aria-label="Do This Now" className={cn(CARD, 'p-5')}>
-                <p className="text-[17px] font-medium leading-6">Nothing is stalling.</p>
-                <p className="mt-1 text-[14px] text-v2-text-muted">Every case on your desk has a next step in hand.</p>
-              </section>
-              <div data-tour="overview-suggested" className="empty:hidden">
-                {suggested?.(null)}
-              </div>
-            </>
-          ) : (
-            <>
-              <p className="flex flex-wrap gap-x-5 text-[15px] text-v2-text-secondary">
-                <span>
-                  <b className="font-semibold text-v2-text tabular-nums">{rows.length}</b>{' '}
-                  {rows.length === 1 ? 'case is' : 'cases are'} stalling
-                </span>
-                <span>
-                  <b className="font-semibold text-v2-text">{formatRmCompact(valueRm)}</b> is waiting on{' '}
-                  {rows.length === 1 ? 'it' : 'them'}
-                </span>
-              </p>
-              <section
-                aria-label="Do This Now"
-                className={cn(
-                  CARD,
-                  'relative grid grid-cols-1 gap-x-5 gap-y-2 overflow-hidden py-4 pr-5 pl-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center',
-                  'before:absolute before:inset-y-0 before:left-0 before:w-1.5 before:bg-v2-accent'
-                )}
-              >
-                <p className="text-[12px] font-medium uppercase leading-4 tracking-[0.04em] text-v2-text-muted sm:col-span-2">
-                  Do This Now · {current + 1} of {rows.length} stalling
-                </p>
-                <div className="min-w-0">
-                  <h2 className="text-[21px] font-semibold leading-[1.25] tracking-[-0.015em] [overflow-wrap:anywhere]">
-                    <span>{documentStepLabel(hero.step.label, hero.step.document)}</span> for {hero.booking.buyer.name}
-                  </h2>
-                  {hero.step.learned ? <LearnedByMortar /> : null}
-                  <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] text-v2-text-secondary">
-                    <AgePill days={hero.summary.daysSinceEvidence} />
-                    <span className="min-w-0 [overflow-wrap:anywhere]">
-                      <span className="font-v2-mono text-[14px]">{hero.booking.unit}</span>
-                      {blocker && !blocker.generic ? <> · {blocker.text}</> : null}
-                    </span>
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-                  <Button asChild variant="accent" size="lg">
-                    <Link to={`/bookings/${hero.booking.id}`}>Open The Case</Link>
-                  </Button>
-                  {rows.length > 1 ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="lg"
-                      className="px-2 text-v2-text-secondary underline underline-offset-4 hover:bg-transparent hover:text-v2-text"
-                      onClick={() => setSkipped((n) => n + 1)}
-                    >
-                      Not Now
-                    </Button>
-                  ) : null}
-                </div>
-              </section>
-
-              <div data-tour="overview-suggested" className="empty:hidden">
-                {suggested?.(hero.booking.id)}
-              </div>
-
-              {shown.length > 0 ? (
-                <section aria-labelledby="next-up-heading" className="flex flex-col gap-2">
-                  <div className="mt-4 flex items-baseline justify-between px-1">
-                    <h2 id="next-up-heading" className="text-[20px] font-medium leading-7 tracking-[-0.01em]">
-                      Next Up
-                    </h2>
-                    <span className="text-[14px] text-v2-text-muted">Most urgent first</span>
-                  </div>
-                  <ol className="flex flex-col gap-2">
-                    {shown.map(({ row, rank }) => (
-                      <QueueRow key={row.booking.id} row={row} rank={rank} />
-                    ))}
-                  </ol>
-                  {folded.length > 0 ? (
-                    <>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        className="w-fit"
-                        aria-expanded={more}
-                        aria-controls="more-stalling"
-                        onClick={() => setMore((v) => !v)}
-                      >
-                        {more ? <ChevronDown aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}
-                        {folded.length} More Stalling {folded.length === 1 ? 'Case' : 'Cases'}
-                      </Button>
-                      {more ? (
-                        <ol id="more-stalling" className="flex flex-col gap-2">
-                          {folded.map(({ row, rank }) => (
-                            <QueueRow key={row.booking.id} row={row} rank={rank} />
-                          ))}
-                        </ol>
-                      ) : null}
-                    </>
-                  ) : null}
-                </section>
-              ) : null}
-            </>
-          )}
-        </>
+        <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
+          <p className="text-[17px] font-medium">Nothing Is Stalling</p>
+          <p className="v2-body text-v2-text-secondary">Every case on your desk has a next step in hand.</p>
+        </div>
       )}
-    </div>
+    </WidgetCard>
+  )
+}
+
+function NextUp({ rest, total }: { rest: { row: TodayRow; rank: number }[]; total: number }) {
+  // Up to four rows, and only as many as the card holds: the Overview never scrolls, and View All opens the rest.
+  const [fit, shown] = useFitRows(Math.min(rest.length, NEXT_UP), 56, 0)
+  return (
+    <WidgetCard
+      id="overview-queue"
+      tabIndex={-1}
+      title="Next Up"
+      meta={rest.length}
+      index={3}
+      action={<WidgetLink to={ALL_ACTIONS}>View All{total > 0 ? ` ${total}` : ''}</WidgetLink>}
+      data-tour="open-tasks"
+      className="gap-3 outline-none focus-visible:ring-2 focus-visible:ring-v2-focus [@media(max-height:679px)]:p-3"
+    >
+      {rest.length === 0 ? (
+        <p className="v2-body text-v2-text-secondary">No other case is stalling.</p>
+      ) : (
+        <div className="flex h-full min-h-0 flex-col">
+          <div ref={fit} className="min-h-0 flex-1 overflow-hidden">
+            <ol className="divide-y divide-v2-hairline">
+              {rest.slice(0, shown).map(({ row, rank }) => (
+                <QueueRow key={row.booking.id} row={row} rank={rank} />
+              ))}
+            </ol>
+          </div>
+        </div>
+      )}
+    </WidgetCard>
   )
 }
 
@@ -221,29 +186,24 @@ function QueueRow({ row, rank }: { row: TodayRow; rank: number }) {
         to={`/bookings/${booking.id}`}
         data-testid={`today-row-${booking.id}`}
         className={cn(
-          CARD,
-          'flex min-h-16 items-center gap-3 px-3 py-3 outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-v2-focus grid-cols-1 sm:grid sm:grid-cols-[28px_92px_minmax(0,1fr)_auto_16px] sm:px-4'
+          'grid min-h-14 grid-cols-[24px_minmax(0,1fr)_auto_16px] items-center gap-3 rounded-v2-sm px-1 py-2 outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-v2-focus focus-visible:ring-offset-2',
+          'sm:grid-cols-[24px_88px_minmax(0,1fr)_auto_16px]'
         )}
       >
-        <span
-          aria-hidden="true"
-          className="flex size-7 shrink-0 items-center justify-center self-start rounded-full bg-v2-surface-muted text-[13px] font-semibold text-v2-text-secondary sm:self-center"
-        >
+        <span aria-hidden="true" className="text-[13px] font-medium text-v2-text-muted tabular-nums">
           {rank}
         </span>
-        <span className="min-w-0 flex-1 sm:contents">
-          <span className="block font-v2-mono text-[13px] text-v2-text-secondary sm:text-[14px]">
-            <span className="sr-only">Rank {rank}, unit </span>
-            {booking.unit}
-          </span>
-          <span className="block min-w-0">
-            <b className="block truncate font-semibold">{booking.buyer.name}</b>
-            <span className="block text-[14px] text-v2-text-secondary">
-              {documentStepLabel(step.label, step.document)}
-            </span>
+        <span className="hidden font-v2-mono text-[13px] text-v2-text-secondary sm:block">
+          <span className="sr-only">Rank {rank}, unit </span>
+          {booking.unit}
+        </span>
+        <span className="min-w-0">
+          <span className="block truncate text-[14px] font-medium leading-5">{booking.buyer.name}</span>
+          <span className="block truncate text-[13px] leading-[18px] text-v2-text-secondary">
+            {documentStepLabel(step.label, step.document)}
           </span>
         </span>
-        <AgePill days={summary.daysSinceEvidence} className="self-start sm:self-center" />
+        <AgePill days={summary.daysSinceEvidence} />
         <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-v2-text-muted" />
       </Link>
     </li>

@@ -614,11 +614,13 @@ Overview (`/chase`) is every role's home and the first sidebar item. It is a ben
 
 Below a set height the lowest-priority widget hides first, then lists show fewer rows with a View All link.
 
-| Role                    | Widgets                                                                                                                   |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Sales Admin, Loan Admin | KPI strip, My Queue, Suggested, Expected Signings By Week, Who Holds Each Booking. Loan Admin also has Expected By Stage. |
-| Legal Admin             | My Queue, Suggested, Panel Load, Signing Outlook.                                                                         |
-| Manager                 | 30-Day SPA Rate (Warm), Team Load, Legal Panel Load, Decisions For You, Suggested.                                        |
+| Role                    | Widgets                                                                                          |
+| ----------------------- | ------------------------------------------------------------------------------------------------ |
+| Sales Admin, Loan Admin | KPI strip, Do This Now, Who Holds Each Booking, Next Up, Suggested. No forecast figure or chart. |
+| Legal Admin             | KPI strip, Do This Now, Panel Load, Next Up, Suggested. No forecast figure or chart.             |
+| Manager                 | 30-Day SPA Rate (Warm), Team Load, Legal Panel Load, Decisions For You, Suggested.               |
+
+For the desk roles, Do This Now holds the most urgent stalled case: its next step and buyer, a days-stalled pill, the unit and any specific blocker, and `Not Now` as a Ghost button in its header, which moves to the next case for this visit only and saves nothing. The hero's Accent action is `Open The Case`, for that case. Next Up lists the next cases in urgency order, ranked, each with a days-stalled pill, as many as fit and at most four, and `View All` opens the rest in All Actions.
 
 Suggested always sits inside a [Suggestion Card](#suggestion-card). For every persona but the Manager, a reading to review leads, from the booking that has gone longest without an update, and a Status Pill says how long: `No Update For 10 Days`.
 
