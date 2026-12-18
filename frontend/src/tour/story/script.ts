@@ -95,7 +95,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     route: '/chase',
     target: tour('overview-suggested'),
     title: 'The Quiet One Comes First',
-    body: 'Lim’s booking, BK-9004, has not moved for days, and he has just sent a worried message. In a spreadsheet, that is easy to miss. Here it is the first thing Mortar asks Nurul to look at.',
+    body: 'Lim’s booking, BK-9004, has not moved for days, and he has just sent a worried message. In a spreadsheet, that is easy to miss. Here it is what Mortar AI flags for Nurul.',
     press: { target: tour('overview-review-reading'), does: 'Review Reading' }
   },
   {

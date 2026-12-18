@@ -1,7 +1,11 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NotificationPopover } from '@/components/ui/NotificationPopover'
 import { notificationStore } from '@/lib/notificationStore'
+
+/** The popover follows a notification's link with the router, so it needs one around it. */
+const renderInRouter = (ui: React.ReactElement) => render(<MemoryRouter>{ui}</MemoryRouter>)
 
 describe('NotificationPopover', () => {
   beforeEach(() => {
@@ -13,7 +17,7 @@ describe('NotificationPopover', () => {
 
   it('names the icon-only buttons', async () => {
     notificationStore.push('Success', 'Proposal confirmed.')
-    render(<NotificationPopover />)
+    renderInRouter(<NotificationPopover />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Notifications' }))
 
@@ -25,7 +29,7 @@ describe('NotificationPopover', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-09-18T04:00:00Z'))
     notificationStore.push('Success', 'Proposal confirmed.')
-    render(<NotificationPopover />)
+    renderInRouter(<NotificationPopover />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Notifications' }))
 
@@ -36,7 +40,7 @@ describe('NotificationPopover', () => {
 
   it('renders the panel in a portal outside the sidebar', async () => {
     notificationStore.push('Success', 'Proposal confirmed.')
-    render(
+    renderInRouter(
       <div data-testid="sidebar">
         <NotificationPopover />
       </div>
@@ -51,7 +55,7 @@ describe('NotificationPopover', () => {
   })
 
   it('shows a focus scrim while the panel is open and removes it on close', async () => {
-    render(<NotificationPopover />)
+    renderInRouter(<NotificationPopover />)
     const bell = screen.getByRole('button', { name: 'Notifications' })
 
     fireEvent.click(bell)
@@ -65,7 +69,7 @@ describe('NotificationPopover', () => {
 
   it('closes on Escape and returns focus to the bell', async () => {
     notificationStore.push('Success', 'Proposal confirmed.')
-    render(<NotificationPopover />)
+    renderInRouter(<NotificationPopover />)
     const bell = screen.getByRole('button', { name: 'Notifications' })
     bell.focus()
 
@@ -80,7 +84,7 @@ describe('NotificationPopover', () => {
 
   it('lets Tab reach Clear All and each row inside the panel', async () => {
     notificationStore.push('Success', 'Proposal confirmed.')
-    render(<NotificationPopover />)
+    renderInRouter(<NotificationPopover />)
     fireEvent.click(screen.getByRole('button', { name: 'Notifications' }))
     const panel = await screen.findByRole('dialog', { name: 'Notifications' })
     const clearAll = within(panel).getByRole('button', { name: 'Clear All' })

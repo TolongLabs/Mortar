@@ -356,7 +356,8 @@ export function YourTasks({
           notify.success(
             closeOut.followUpOn
               ? `Completed: ${closed.title}. Follow-up due ${formatDate(closeOut.followUpOn)}.`
-              : `Completed: ${closed.title}`
+              : `Completed: ${closed.title}`,
+            { href: `/bookings/${closed.bookingId}` }
           )
         } else {
           notify.success(`Closed ${done.length} tasks.`)
@@ -833,7 +834,7 @@ export function FollowUpsSent({
       if (doneIds.length > 0 || unknown) await onSent()
       if (!failed) {
         const count = doneIds.length
-        notify.success(`Follow-up sent for ${count} ${count === 1 ? 'case' : 'cases'}.`)
+        notify.success(`Follow-up sent for ${count} ${count === 1 ? 'case' : 'cases'}.`, { href: '/chase' })
         pendingFocusRef.current = { orderedIds: pageIdsBefore, removedIds: doneIds }
       } else {
         const reason = failure instanceof Error ? failure.message : 'Could not send the follow-up. Try again.'
