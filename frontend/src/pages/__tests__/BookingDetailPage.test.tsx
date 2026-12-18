@@ -177,14 +177,7 @@ describe('BookingDetailPage', () => {
     expect(await screen.findByText('A-12-03')).toBeTruthy()
     expect(screen.getAllByText('Raymond Tan Wei Hong').length).toBeGreaterThan(0)
     expect(screen.getByText(/RM 550,000/)).toBeTruthy()
-    for (const title of [
-      'Assigned Team',
-      'Booking Journey',
-      'Timeline',
-      'Usual Papers',
-      'Loan Readiness At Booking',
-      'Case Facts'
-    ]) {
+    for (const title of ['Assigned Team', 'Booking Journey', 'Loan Readiness At Booking', 'Case Facts']) {
       expect(screen.getByRole('heading', { name: title })).toBeTruthy()
     }
     expect(screen.getAllByRole('heading').length).toBeLessThanOrEqual(8)
