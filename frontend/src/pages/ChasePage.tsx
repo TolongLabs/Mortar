@@ -274,7 +274,7 @@ function AdminToday({ all }: { all: boolean }) {
           origin: suggestions.get(bookingId)?.action.value === step.action ? 'jev' : 'staff'
         })
       )
-      notify.success(`Task created for ${bookingId}: ${step.label}`)
+      notify.success(`Task created for ${bookingId}: ${step.label}`, { href: `/bookings/${bookingId}` })
       await refresh()
       focusNextCheckboxOrHeading(actionsSectionRef.current, pageIdsBefore, [bookingId], 'today-queue-heading')
     } catch (e) {
@@ -341,7 +341,7 @@ function AdminToday({ all }: { all: boolean }) {
       if (doneIds.length > 0) toggleAll(doneIds, false)
       if (doneIds.length > 0 || unknown) await refresh()
       if (!failed) {
-        notify.success(`Created ${doneIds.length} ${doneIds.length === 1 ? 'task' : 'tasks'}.`)
+        notify.success(`Created ${doneIds.length} ${doneIds.length === 1 ? 'task' : 'tasks'}.`, { href: '/chase' })
         pendingFocusRef.current = { orderedIds: pageIdsBefore, removedIds: doneIds }
       } else {
         const reason = failure instanceof Error ? failure.message : 'Could Not Create The Task. Try Again.'
@@ -462,7 +462,7 @@ function AdminToday({ all }: { all: boolean }) {
                 await postTask(
                   stepToTask(step, booking, snapshot.meta.referenceDate, { daysUntilDue: 0, origin: 'jev' })
                 )
-                notify.success(`Task created for ${booking.id}: ${step.label}`)
+                notify.success(`Task created for ${booking.id}: ${step.label}`, { href: `/bookings/${booking.id}` })
                 await refresh()
               }}
             />
@@ -791,7 +791,7 @@ function ManagerToday({ all }: { all: boolean }) {
       if (doneIds.length > 0 || unknown) await refresh()
       if (!failed) {
         const count = doneIds.length
-        notify.success(`Follow-up sent for ${count} ${count === 1 ? 'case' : 'cases'}.`)
+        notify.success(`Follow-up sent for ${count} ${count === 1 ? 'case' : 'cases'}.`, { href: '/chase' })
         if (all) pendingFocusRef.current = { orderedIds: pageIdsBefore, removedIds: doneIds }
       } else {
         const reason = failure instanceof Error ? failure.message : 'Could not send the follow-up. Try again.'

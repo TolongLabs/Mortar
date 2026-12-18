@@ -447,4 +447,31 @@ describe('RecordUpdateForm', () => {
     expect(postApplication).not.toHaveBeenCalled()
     errorSpy.mockRestore()
   })
+
+  it('links the bulk "Recorded ... For N Bookings" success to the bookings list', async () => {
+    const success = vi.spyOn(notify, 'success')
+    const second: Booking = { ...BOOKING, id: 'BK-9002', unit: 'A-12-04' }
+    render(
+      <RecordUpdateForm
+        booking={BOOKING}
+        bookings={[BOOKING, second]}
+        applications={[]}
+        summary={summary([])}
+        referenceDate="2026-09-18"
+        reportedBy="Tan Mei Ling"
+        onRecorded={vi.fn(async () => {})}
+      />
+    )
+
+    await choose('What Happened', 'Buyer Contacted')
+    fireEvent.click(recordButton())
+    const confirm = screen.queryByRole('button', { name: /^Confirm|^Yes|Record 2/i })
+    if (confirm) fireEvent.click(confirm)
+
+    await waitFor(() => expect(vi.mocked(postEvent)).toHaveBeenCalledTimes(2))
+    await waitFor(() =>
+      expect(success).toHaveBeenCalledWith('Recorded Buyer Contacted For 2 Bookings.', { href: '/bookings' })
+    )
+    success.mockRestore()
+  })
 })
