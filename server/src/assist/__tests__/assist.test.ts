@@ -123,6 +123,18 @@ describe.skipIf(!TEST_DATABASE_URL)('update-assist and say', () => {
       expect(body.followUp).toMatchObject({ action: 'chase_banker', dueOn: '2026-09-25' })
     })
 
+    test('a rewrite longer than an event note takes is never offered, so Keep Rewrite cannot fail', async () => {
+      await seedBooking(env, { n: 6, banks: ['Apex Bank'] })
+      env.ai.answer = {
+        rewrite: `Waiting for the bank. ${'Still waiting. '.repeat(20)}`.trim(),
+        followUpKind: 'none',
+        days: 1
+      }
+      const body = await json(await assist(6, 'Waiting for the bank to reply'))
+      expect(body.source).toBe('rules')
+      expect(body.rewrite).toBeNull()
+    })
+
     test('a note that needs no follow-up gives a rewrite and no follow-up', async () => {
       await seedBooking(env, { n: 5, banks: ['Apex Bank'] })
       env.ai.answer = { rewrite: 'The buyer is happy to wait.', followUpKind: 'none', days: 1 }

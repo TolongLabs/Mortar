@@ -7,7 +7,8 @@ import { maskForAi, type KnownValue } from '../documents/mask'
 import { FOLLOW_UP_KINDS, type FollowUpKind } from './rules'
 
 const AI_TIMEOUT_MS = 15_000
-const MAX_REWRITE = 400
+/** The longest note an event takes (MAX_NAME in app.ts): a longer rewrite could never be kept. */
+const MAX_REWRITE = 300
 const MAX_SAY = 300
 const PLACEHOLDER = /\[[A-Z]+_\d+\]/g
 /** An IC (with or without dashes), a phone number or an account number: a run of 8 or more digits, spaces and dashes. */
@@ -86,7 +87,8 @@ export async function askUpdateAssist(
   if (followUpKind !== 'none' && !(typeof days === 'number' && Number.isInteger(days) && days >= 1 && days <= 10))
     return null
   const real = restore(rewrite.trim(), placeholders)
-  if (real === null) return null
+  // Checked again after the names go back in, which can make it longer.
+  if (real === null || real.length > MAX_REWRITE) return null
   return { rewrite: real, kind: followUpKind as UpdateAnswer['kind'], days: typeof days === 'number' ? days : 0 }
 }
 
