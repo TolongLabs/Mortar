@@ -207,7 +207,9 @@ describe('BookingDetailPage', () => {
   it("shows the banker's message with Jev's proposal and confirms it", async () => {
     renderDetail()
 
-    expect(await screen.findByText(/Still need latest 3 months slip gaji/)).toBeTruthy()
+    // The message body is not on the page: only what moved the case is (#641).
+    await screen.findByRole('region', { name: 'Raymond Tan Wei Hong' })
+    expect(screen.queryByText(/Still need latest 3 months slip gaji/)).toBeNull()
     fireEvent.click(
       within(screen.getByRole('region', { name: 'Raymond Tan Wei Hong' })).getByRole('button', {
         name: 'Review Reading'
@@ -322,7 +324,7 @@ describe('BookingDetailPage', () => {
     expect(await screen.findByText('Could Not Refresh. Showing The Last Loaded Data.')).toBeTruthy()
     // The case stays on screen; it does not vanish behind a blocking error.
     expect(screen.getByText('A-12-03')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'View History' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'See All Messages And Updates' })).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Try Again' }))
     await waitFor(() => expect(screen.queryByText('Could Not Refresh. Showing The Last Loaded Data.')).toBeNull())
@@ -417,7 +419,9 @@ describe('BookingDetailPage', () => {
     renderDetail()
     const hero = await screen.findByRole('region', { name: 'Raymond Tan Wei Hong' })
     fireEvent.click(within(hero).getByRole('button', { name: 'Review Reading' }))
-    expect(within(screen.getByRole('list', { name: 'Timeline' })).getByRole('button', { name: 'Confirm' })).toBeTruthy()
+    expect(
+      within(screen.getByRole('region', { name: 'Needs Your Check' })).getByRole('button', { name: 'Confirm' })
+    ).toBeTruthy()
   })
 
   it('returns focus to the button that opened the case panel', async () => {
@@ -504,33 +508,39 @@ describe('BookingDetailPage', () => {
     renderDetail('BK-9002')
 
     // MSG-9002-1: Jev read documents_received, but the message only carries the confirmed `booked`.
-    expect(await screen.findByText(/Passing my payslips and bank statement/)).toBeTruthy()
-    // The seeded payslip receipt (#642) reads the same; the item that carries the reading is the one with its details.
-    const item = screen
-      .getAllByText('Documents Received · Payslip')
-      .map((el) => el.closest('li')!)
-      .find((li) => within(li).queryByRole('button', { name: 'Reading Details' }))!
-    fireEvent.click(within(item).getByRole('button', { name: 'Reading Details' }))
-    const line = [...item.querySelectorAll('span')]
-      .filter((s) => s.textContent === 'Mortar AI Suggests')
-      .map((s) => [...s.parentElement!.children].map((c) => c.textContent))
-      .map(([, reading, reason]) => `Mortar AI Suggests: ${reading} · ${reason}`)[0]
-    expect(line).toContain('Documents Received')
-    expect(line).toContain('Payslip')
-    expect(within(item).queryByText('Confirmed')).toBeNull()
-    expect(within(item).queryByRole('button', { name: 'Confirm' })).toBeNull()
+    // Neither the message nor an unconfirmed suggestion is listed among the key events (#641).
+    const events = await screen.findByRole('list', { name: 'Key Events' })
+    expect(screen.queryByText(/Passing my payslips and bank statement/)).toBeNull()
+    expect(within(events).queryByText('Mortar AI Suggests')).toBeNull()
+    expect(within(events).queryByText('Confirmed')).toBeNull()
+    expect(within(events).queryByRole('button', { name: 'Confirm' })).toBeNull()
   })
 
   it('shows no status pill for a no_update read beside a confirmed event', async () => {
     renderDetail('BK-9001')
 
     // MSG-9001-3: the linked buyer_contacted is confirmed, but Jev read no update.
-    const body = await screen.findByText(/Very keen to sign once the loan is approved/)
-    const item = body.closest('li')!
-    expect(within(item).getByText('No Case Update In This Message.')).toBeTruthy()
-    // The no-update read collapses to one muted line: no proposal panel.
-    expect(within(item).queryByText('Mortar AI Suggests')).toBeNull()
-    expect(within(item).queryByText('Confirmed')).toBeNull()
+    expect(await screen.findByRole('list', { name: 'Key Events' })).toBeTruthy()
+    // A message with no case update leaves the timeline altogether (#641).
+    expect(screen.queryByText(/Very keen to sign once the loan is approved/)).toBeNull()
+    expect(screen.queryByText('No Case Update In This Message.')).toBeNull()
+    expect(screen.queryByText('Mortar AI Suggests')).toBeNull()
+  })
+
+  it('keeps every message, what it led to and Ask Mortar AI in Case History (#641)', async () => {
+    renderDetail('BK-9001')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'See All Messages And Updates' }))
+    const history = screen.getByRole('dialog', { name: 'Case History' })
+    const message = within(history)
+      .getByText(/Very keen to sign once the loan is approved/)
+      .closest('li')!
+    expect(within(message).getByText(/^Recorded As Buyer Contacted/)).toBeTruthy()
+    expect(within(message).getByRole('button', { name: 'Ask Mortar AI Again' })).toBeTruthy()
+    // The updates are still there beneath the messages.
+    expect(
+      within(within(history).getByRole('region', { name: 'History' })).getAllByText(/Booked/).length
+    ).toBeGreaterThan(0)
   })
 
   it('asks Jev for signals once the buyer has messaged', async () => {

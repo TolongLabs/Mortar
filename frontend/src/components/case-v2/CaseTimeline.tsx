@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  byOccurred,
   noBankReason,
   proposalFromExtraction,
   type CaseEvent,
@@ -12,75 +11,51 @@ import {
 import { Check, FileText, Sparkles } from 'lucide-react'
 import {
   currentProposal,
-  displayNote,
   isLoanReading,
   isPaperToReview,
   NoBankLine,
   ProposalBlock,
   useMessageReview
 } from '@/components/bookings/MessagesPanel'
-import {
-  DOCUMENT_LABELS,
-  EVENT_KIND_LABELS,
-  EXTRACTED_EVENT_LABELS,
-  SENDER_ROLE_LABELS
-} from '@/components/bookings/labels'
+import { DOCUMENT_LABELS, EVENT_KIND_LABELS, EXTRACTED_EVENT_LABELS } from '@/components/bookings/labels'
 import { formatDate } from '@/components/case/format'
 import { Button } from '@/components/ui/button'
 import { StatusPill, WidgetCard } from '@/components/v2/Card'
-import { cn } from '@/lib/utils'
+import { KeyEvents, keyItems } from './KeyEvents'
 
-type MessageEntry = {
+type ReadingEntry = {
   id: string
   at: string
+  kind: 'Mortar AI'
   message: Message
-  extraction: Extraction | null
+  extraction: Extraction
   proposal: CaseEvent | null
-  hasReading: boolean
-  /** An update that still stands came from this message. */
-  recorded: boolean
+  noBank: boolean
 }
-type Entry =
-  | (MessageEntry & { kind: 'Message' | 'Mortar AI' })
-  | { id: string; at: string; kind: 'Update'; event: CaseEvent }
-  | { id: string; at: string; kind: 'Paper'; event: CaseEvent }
+type Entry = ReadingEntry | { id: string; at: string; kind: 'Paper'; event: CaseEvent }
 
-function TimelineEntry({
-  at,
-  who,
-  kind,
-  tour,
-  children
-}: {
-  at: string
-  who: string
-  kind: 'Message' | 'Update' | 'Mortar AI'
-  tour?: string
-  children: ReactNode
-}) {
+function TimelineEntry({ at, who, tour, children }: { at: string; who: string; tour?: string; children: ReactNode }) {
   return (
-    <li
-      data-tour={tour}
-      className="group grid grid-cols-[65px_8px_minmax(0,1fr)] gap-x-2.5 sm:grid-cols-[minmax(84px,23%)_8px_minmax(0,1fr)] sm:gap-x-4"
-    >
-      <time dateTime={at} className="pt-0.5 text-[12px] leading-4 text-v2-text-muted tabular-nums">
-        {formatDate(at.slice(0, 10))}
+    <li data-tour={tour} className="group grid grid-cols-[var(--dc,0px)_32px_minmax(0,1fr)] sm:[--dc:104px]">
+      <time
+        dateTime={at}
+        className="col-start-1 row-span-2 row-start-1 hidden pr-3 pt-0.5 text-[12px] leading-4 text-v2-text-muted tabular-nums sm:block"
+      >
+        <b className="block text-[14px] leading-5 font-semibold text-v2-text">{formatDate(at.slice(0, 10))}</b>
         <span className="block">{at.slice(11, 16)}</span>
       </time>
-      <span aria-hidden="true" className="relative mt-1.5 flex justify-center">
+      <span aria-hidden="true" className="relative col-start-2 row-span-2 row-start-1 mt-1.5 flex justify-center">
         <span className="absolute top-1 bottom-[-6px] w-px bg-v2-hairline group-last:bottom-0" />
-        <span
-          className={cn(
-            'relative size-2 rounded-full',
-            kind === 'Mortar AI' ? 'bg-v2-data-purple' : 'bg-v2-data-lavender'
-          )}
-        />
+        <span className="relative size-2 rounded-full bg-v2-data-purple" />
       </span>
-      <div className="min-w-0 space-y-1 pb-6 text-sm leading-5">
+      <div className="col-start-3 row-span-2 row-start-1 min-w-0 space-y-1 pb-6 pl-3 text-sm leading-5">
+        <time dateTime={at} className="block text-[12px] leading-4 text-v2-text-muted tabular-nums sm:hidden">
+          {formatDate(at.slice(0, 10))} · {at.slice(11, 16)}
+        </time>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] leading-[18px]">
-          {kind === 'Mortar AI' && <Sparkles aria-hidden="true" className="size-4 text-v2-link" />}
+          <Sparkles aria-hidden="true" className="size-4 text-v2-link" />
           <span className="font-medium">{who}</span>
-          <span className="text-v2-text-muted">{kind === 'Mortar AI' ? 'Suggestion' : kind}</span>
+          <span className="text-v2-text-muted">Suggestion</span>
         </div>
         {children}
       </div>
@@ -98,38 +73,17 @@ type ReviewProps = {
   onConfirmed?: (eventId: string) => void
 }
 
-function MessageRow({ entry, review }: { entry: MessageEntry; review: ReviewProps }) {
-  const { message, extraction } = entry
-  const { pending, asking, askAgain } = useMessageReview(message.id, review.reviewer, review.onChanged)
-  return (
-    <TimelineEntry
-      at={entry.at}
-      who={`${message.senderName} · ${SENDER_ROLE_LABELS[message.senderRole]}${message.channel === 'email' ? ' · Email' : ''}`}
-      kind="Message"
-    >
-      <p className="wrap-anywhere whitespace-pre-wrap">{message.body}</p>
-      <div className="flex flex-wrap items-center gap-x-2 text-[12px] text-v2-text-muted">
-        {extraction?.event.value === 'no_update' && <span>No Case Update In This Message.</span>}
-        {!extraction && <span>Mortar AI Has Not Checked This Message Yet.</span>}
-        {!entry.hasReading && (
-          <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={askAgain}>
-            {asking ? 'Asking Mortar AI…' : extraction ? 'Ask Mortar AI Again' : 'Ask Mortar AI'}
-          </Button>
-        )}
-      </div>
-    </TimelineEntry>
-  )
-}
-
 function ReadingRow({
   entry,
+  noBank,
   review,
   open,
   onToggle,
   onRecord
 }: {
   onRecord?: (messageId?: string) => void
-  entry: MessageEntry
+  entry: ReadingEntry
+  noBank: boolean
   review: ReviewProps
   open: boolean
   onToggle: () => void
@@ -142,17 +96,10 @@ function ReadingRow({
     review.onConfirmed
   )
   const readingId = `case-reading-${message.id}`
-  // Read, but it goes to no bank as the case stands now. A message with any update on record was dealt with.
-  const noBank =
-    !entry.recorded &&
-    !!extraction &&
-    isLoanReading(extraction) &&
-    proposalFromExtraction(extraction, message, review.summary, review.applications) === null
   const canReview = proposal?.status === 'provisional' || proposal?.status === 'disputed'
 
-  if (!extraction) return null
   return (
-    <TimelineEntry at={entry.at} who="Mortar AI" kind="Mortar AI">
+    <TimelineEntry at={entry.at} who="Mortar AI">
       <p className="v2-body">
         {EXTRACTED_EVENT_LABELS[extraction.event.value]}
         {extraction.document.value !== 'none' ? ` · ${DOCUMENT_LABELS[extraction.document.value]}` : ''}
@@ -167,7 +114,7 @@ function ReadingRow({
         type="button"
         id={readingId}
         data-tour={canReview ? 'case-review-reading' : undefined}
-        variant="ghost"
+        variant="secondary"
         size="sm"
         aria-expanded={open}
         aria-controls={`${readingId}-detail`}
@@ -209,7 +156,7 @@ function PaperRow({ event, review }: { event: CaseEvent; review: ReviewProps }) 
   const file = /^Read from (.+?)\.?$/.exec(event.note ?? '')?.[1] ?? 'An Uploaded File'
   const bank = review.applications.find((a) => a.id === event.applicationId)?.bank
   return (
-    <TimelineEntry at={event.recordedAt} who="Mortar AI" kind="Mortar AI" tour="case-paper">
+    <TimelineEntry at={event.recordedAt} who="Mortar AI" tour="case-paper">
       <p className="flex items-center gap-1.5 wrap-anywhere">
         <FileText aria-hidden="true" className="size-4 shrink-0 text-v2-text-muted" />
         <span>{file}</span>
@@ -246,6 +193,7 @@ function PaperRow({ event, review }: { event: CaseEvent; review: ReviewProps }) 
 }
 
 export function CaseTimeline({
+  bookingId,
   messages,
   events,
   extractions,
@@ -258,6 +206,7 @@ export function CaseTimeline({
   unavailable = false,
   onRetry
 }: {
+  bookingId: string
   messages: Message[]
   events: CaseEvent[]
   extractions: Map<string, Extraction>
@@ -273,34 +222,37 @@ export function CaseTimeline({
 }) {
   const [selected, setSelected] = useState<string | null>(null)
   const timeline = useRef<HTMLElement>(null)
+  // Only what still waits for a person is listed beside the key events: a paper to check or a reading to review.
+  // Messages and settled suggestions stay in the full history.
   const entries: Entry[] = messages.flatMap((message): Entry[] => {
     const extraction = extractions.get(message.id) ?? null
     const proposal = currentProposal(events, message.id, extraction)
-    const hasReading = !!extraction && extraction.event.value !== 'no_update' && proposal?.status !== 'confirmed'
-    const original = {
-      id: message.id,
-      message,
-      extraction,
-      proposal,
-      hasReading,
-      recorded: events.some((e) => e.messageId === message.id && e.status !== 'superseded'),
-      kind: 'Message' as const,
-      at: message.sentAt
-    }
-    if (!hasReading) return [original]
-    return [original, { ...original, kind: 'Mortar AI', at: proposal?.recordedAt ?? message.sentAt }]
+    const waits = proposal?.status === 'provisional' || proposal?.status === 'disputed'
+    const recorded = events.some((e) => e.messageId === message.id && e.status !== 'superseded')
+    // A loan reading that goes to no bank still offers Record An Update, so it stays until someone deals with it.
+    const noBank =
+      !recorded &&
+      !!extraction &&
+      isLoanReading(extraction) &&
+      proposalFromExtraction(extraction, message, review.summary, review.applications) === null
+    if (!extraction || extraction.event.value === 'no_update') return []
+    if (proposal?.status === 'confirmed' || (!waits && !noBank)) return []
+    return [
+      {
+        id: message.id,
+        message,
+        extraction,
+        proposal,
+        noBank,
+        kind: 'Mortar AI' as const,
+        at: proposal?.recordedAt ?? message.sentAt
+      }
+    ]
   })
-  for (const event of events) {
-    if (event.status === 'confirmed') entries.push({ id: event.id, kind: 'Update', at: event.occurredAt, event })
-    else if (isPaperToReview(event)) entries.push({ id: event.id, kind: 'Paper', at: event.recordedAt, event })
-  }
-  entries.sort(
-    (a, b) =>
-      Date.parse(b.at) - Date.parse(a.at) ||
-      ('event' in a && 'event' in b
-        ? byOccurred(b.event, a.event)
-        : Number(a.kind === 'Mortar AI') - Number(b.kind === 'Mortar AI') || b.id.localeCompare(a.id))
-  )
+  for (const event of events)
+    if (isPaperToReview(event)) entries.push({ id: event.id, kind: 'Paper', at: event.recordedAt, event })
+  entries.sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || b.id.localeCompare(a.id))
+  const items = keyItems(events)
   const waiting = entries.find(
     (entry) =>
       entry.kind === 'Paper' ||
@@ -338,55 +290,50 @@ export function CaseTimeline({
       tabIndex={-1}
       className="min-w-0 outline-none"
     >
-      <WidgetCard
-        title="Timeline"
-        meta={unavailable ? undefined : entries.length}
-        index={3}
-        action={
-          events.length > 0 && (
-            <Button type="button" variant="ghost" size="sm" onClick={onHistory} aria-haspopup="dialog">
-              View History
-            </Button>
-          )
-        }
-      >
-        {entries.length > 0 ? (
-          <ol aria-label="Timeline">
-            {entries.map((entry) => {
-              if (entry.kind === 'Paper') return <PaperRow key={entry.id} event={entry.event} review={review} />
-              if (entry.kind === 'Update') {
-                const event = entry.event
-                const bank = review.applications.find((application) => application.id === event.applicationId)?.bank
-                const who = event.verifiedBy ?? (event.reportedBy === 'Jev' ? 'Mortar AI' : event.reportedBy)
-                return (
-                  <TimelineEntry key={entry.id} at={entry.at} who={who} kind="Update">
-                    <p>
-                      {[EVENT_KIND_LABELS[event.kind], bank, event.document && DOCUMENT_LABELS[event.document]]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </p>
-                    {event.note && (
-                      <p className="wrap-anywhere whitespace-pre-wrap text-v2-text-secondary">
-                        {displayNote(event.note)}
-                      </p>
-                    )}
-                  </TimelineEntry>
-                )
-              }
-              return entry.kind === 'Message' ? (
-                <MessageRow key={entry.id} entry={entry} review={review} />
-              ) : (
-                <ReadingRow
-                  key={`reading-${entry.id}`}
-                  entry={entry}
-                  review={review}
-                  onRecord={onRecord}
-                  open={selected === entry.id}
-                  onToggle={() => setSelected(selected === entry.id ? null : entry.id)}
-                />
-              )
-            })}
-          </ol>
+      <WidgetCard title="Key Events" meta={unavailable ? undefined : items.length} index={3}>
+        {items.length > 0 || entries.length > 0 || messages.length > 0 || events.length > 0 ? (
+          <div className="grid gap-5">
+            {entries.length > 0 && (
+              <section aria-label="Needs Your Check">
+                <p className="mb-2 text-[13px] font-medium text-v2-text-secondary">Needs Your Check</p>
+                <ol>
+                  {entries.map((entry) =>
+                    entry.kind === 'Paper' ? (
+                      <PaperRow key={entry.id} event={entry.event} review={review} />
+                    ) : (
+                      <ReadingRow
+                        key={`reading-${entry.id}`}
+                        entry={entry}
+                        noBank={entry.noBank}
+                        review={review}
+                        onRecord={onRecord}
+                        open={selected === entry.id}
+                        onToggle={() => setSelected(selected === entry.id ? null : entry.id)}
+                      />
+                    )
+                  )}
+                </ol>
+              </section>
+            )}
+            {items.length === 0 && entries.length === 0 && (
+              <p className="v2-body text-v2-text-secondary">No key events yet.</p>
+            )}
+            {items.length > 0 && <KeyEvents bookingId={bookingId} items={items} applications={review.applications} />}
+            {(events.length > 0 || messages.length > 0) && (
+              <div className="border-t border-v2-hairline pt-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={onHistory}
+                  aria-haspopup="dialog"
+                  data-tour="case-see-all"
+                >
+                  See All Messages And Updates
+                </Button>
+              </div>
+            )}
+          </div>
         ) : (
           <div className="flex min-h-56 flex-col items-center justify-center gap-3 rounded-v2-lg text-center">
             {unavailable ? (

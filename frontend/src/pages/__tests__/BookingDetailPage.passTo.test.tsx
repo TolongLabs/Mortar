@@ -130,7 +130,7 @@ describe('BookingDetailPage Pass To', () => {
     await waitFor(() => expect(vi.mocked(fetchSnapshot).mock.calls.length).toBeGreaterThanOrEqual(2))
   })
 
-  it('renders a confirmed passed_to event in the timeline', async () => {
+  it('keeps a passed_to hand-off out of Key Events: it is not a step that moved the case', async () => {
     const base = buildSnapshot()
     const withPass = {
       ...base,
@@ -157,7 +157,7 @@ describe('BookingDetailPage Pass To', () => {
     vi.mocked(fetchSnapshot).mockResolvedValue(withPass)
 
     renderDetail('BK-9001')
-    const timeline = await screen.findByRole('list', { name: 'Timeline' })
-    expect(within(timeline).getByText('Sales Admin passed this to Loan Admin: Please review DSR')).toBeTruthy()
+    await screen.findByRole('list', { name: 'Key Events' })
+    expect(screen.queryByText('Sales Admin passed this to Loan Admin: Please review DSR')).toBeNull()
   })
 })
