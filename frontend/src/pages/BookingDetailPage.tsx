@@ -219,7 +219,7 @@ function CaseContent({
     }
   }, [id, refreshKey])
   const offer = pickOffer(tell?.offers[id] ?? [], referenceDate as IsoDate)
-  const facts = { offerAcceptBy: offer?.acceptBy ?? null, offerBank: offer?.bank ?? null, bankers: tell?.bankers }
+  const facts = { offerAcceptBy: offer?.acceptBy ?? null, offerBank: offer?.bank ?? null, bankers: tell?.bankers?.[id] }
   // What the person is told to do now, the same choice the card shows; the update panel's "Now" line reads it.
   const nowInstruction = instructionFor(
     task.next.waitingOnNobody ? null : nextAction(summary, booking, referenceDate as IsoDate, facts),

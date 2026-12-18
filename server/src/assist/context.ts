@@ -9,8 +9,8 @@ import type { Database } from '../../db/index'
 export interface TellContext {
   /** Per booking: the latest offer of each bank that a later edit has not replaced; none once the buyer's yes is recorded. */
   offers: Record<string, { bank: string; acceptBy: IsoDate | null }[]>
-  /** The banker last used for each bank, from the visible applications. */
-  bankers: Record<string, string>
+  /** Per booking: the banker on its own application to each bank, never one from another case. */
+  bankers: Record<string, Record<string, string>>
 }
 
 const key = (bank: string) => bank.trim().toLowerCase()
@@ -36,22 +36,31 @@ export async function tellContext(db: Database, profile: StaffProfile, today: Is
   }
   const offers = Object.fromEntries([...latest].map(([id, banks]) => [id, [...banks.values()]]))
 
-  // The most recent submission to each bank names its banker.
+  // Each case names the banker on its own application; a second application to one bank goes by its latest submission.
   const sentAt = new Map(
     data.events.filter((e) => e.kind === 'loan_submitted').map((e) => [e.applicationId, e.occurredAt])
   )
-  const best = new Map<string, { banker: string; at: string; bank: string }>()
+  const best = new Map<string, Map<string, { banker: string; at: string; bank: string }>>()
   for (const a of data.applications) {
     if (!visible.has(a.bookingId) || !a.banker.trim()) continue
     const at = sentAt.get(a.id) ?? ''
-    const cur = best.get(key(a.bank))
-    if (!cur || at >= cur.at) best.set(key(a.bank), { banker: a.banker, at, bank: a.bank })
+    const perBooking = best.get(a.bookingId) ?? new Map()
+    const cur = perBooking.get(key(a.bank))
+    if (!cur || at >= cur.at) perBooking.set(key(a.bank), { banker: a.banker, at, bank: a.bank })
+    best.set(a.bookingId, perBooking)
   }
-  return { offers, bankers: Object.fromEntries([...best.values()].map((b) => [b.bank, b.banker])) }
+  const bankers = Object.fromEntries(
+    [...best].map(([id, banks]) => [id, Object.fromEntries([...banks.values()].map((b) => [b.bank, b.banker]))])
+  )
+  return { offers, bankers }
 }
 
-/** The facts for one booking: its open offer to act on (core's pick), and the bankers. */
+/** The facts for one booking: its open offer to act on (core's pick), and its own bankers. */
 export function factsFor(context: TellContext, bookingId: string, today: IsoDate): NextActionFacts {
   const open = pickOffer(context.offers[bookingId] ?? [], today)
-  return { offerAcceptBy: open?.acceptBy ?? null, offerBank: open?.bank ?? null, bankers: context.bankers }
+  return {
+    offerAcceptBy: open?.acceptBy ?? null,
+    offerBank: open?.bank ?? null,
+    bankers: context.bankers[bookingId] ?? {}
+  }
 }

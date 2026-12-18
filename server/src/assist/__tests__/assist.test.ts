@@ -417,7 +417,16 @@ describe.skipIf(!TEST_DATABASE_URL)('update-assist and say', () => {
       await bookingWithOffers(env, 40, ['Apex Bank'])
       const body = await json(await ctx())
       expect(body.offers[idOf(40)]).toEqual([{ bank: 'Apex Bank', acceptBy: '2026-12-31' }])
-      expect(body.bankers['Apex Bank']).toBe('Kelvin Teo')
+      expect(body.bankers[idOf(40)]['Apex Bank']).toBe('Kelvin Teo')
+    })
+
+    test("names each case's own banker, never one from another case at the same bank", async () => {
+      await seedBooking(env, { n: 43, banks: ['Apex Bank'] })
+      await seedBooking(env, { n: 44, banks: ['Apex Bank'] })
+      await env.sql`update loan_applications set banker = 'Sample Banker Two' where booking_id = ${idOf(44)}`
+      const body = await json(await ctx())
+      expect(body.bankers[idOf(43)]['Apex Bank']).toBe('Kelvin Teo')
+      expect(body.bankers[idOf(44)]['Apex Bank']).toBe('Sample Banker Two')
     })
 
     test('another desk never sees a booking it cannot open', async () => {

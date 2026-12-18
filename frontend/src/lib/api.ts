@@ -666,6 +666,7 @@ export const postUpdateAssist = (bookingId: string, note: string) =>
 /** The loan offers (with their accept-by day) and bankers the plain next action reads; only bookings this person can open. */
 export interface TellContext {
   offers: Record<string, { bank: string; acceptBy: IsoDate | null }[]>
-  bankers: Record<string, string>
+  /** Per booking: the banker on its own application to each bank. */
+  bankers: Record<string, Record<string, string>>
 }
 export const fetchTellContext = () => request<TellContext>('/api/tell-context')

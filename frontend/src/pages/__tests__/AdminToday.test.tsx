@@ -32,7 +32,7 @@ const mocks = vi.hoisted(() => ({
 const tell = vi.hoisted(() => ({
   ctx: { offers: {}, bankers: {} } as {
     offers: Record<string, { bank: string; acceptBy: string | null }[]>
-    bankers: Record<string, string>
+    bankers: Record<string, Record<string, string>>
   }
 }))
 
