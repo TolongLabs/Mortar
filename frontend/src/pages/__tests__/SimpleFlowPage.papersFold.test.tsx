@@ -118,6 +118,15 @@ describe('flow page Papers card (#639)', () => {
     expect(within(region).queryByRole('button', { name: /^Show/ })).toBeNull()
   })
 
+  it('leaves Copy Message to the Do This Now card when that card already offers it', async () => {
+    await open(scenarioSnapshot(mixedEvents()), {
+      ...allOnFile(),
+      actions: [{ id: 'copy_message', label: 'Copy Message', main: false }]
+    } as FlowView)
+    const region = screen.getByRole('region', { name: 'Papers' })
+    expect(within(region).queryByRole('button', { name: /^Copy Message/ })).toBeNull()
+  })
+
   it('offers Copy Message inside the card while a paper is needed, and it copies', async () => {
     const region = await open(scenarioSnapshot(mixedEvents()))
     fireEvent.click(within(region).getByRole('button', { name: /^Copy Message To Ask / }))

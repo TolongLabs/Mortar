@@ -81,27 +81,26 @@ export function PapersStatusBar({
             <i key={paper.document} className={cn('h-1.5 rounded-full', SEGMENT[paper.state])} />
           ))}
         </div>
-        {shown && (
-          <div id={id} className="space-y-4">
-            <ul aria-label="Papers on file" className="space-y-2 text-sm">
-              {papers.map((paper) => {
-                const [tone, label] = PILL[paper.state]
-                return (
-                  <li key={paper.document} className="flex items-center justify-between gap-3">
-                    <span className="min-w-0">
-                      {paper.label}
-                      {paper.note && (
-                        <span className="block text-[13px] leading-[18px] text-v2-text-muted">{paper.note}</span>
-                      )}
-                    </span>
-                    <StatusPill tone={tone}>{label}</StatusPill>
-                  </li>
-                )
-              })}
-            </ul>
-            {needed && footer}
-          </div>
-        )}
+        {/* Always in the page, so the toggle's aria-controls names a real element; hidden while folded. */}
+        <div id={id} hidden={!shown} className="space-y-4">
+          <ul aria-label="Papers on file" className="space-y-2 text-sm">
+            {papers.map((paper) => {
+              const [tone, label] = PILL[paper.state]
+              return (
+                <li key={paper.document} className="flex items-center justify-between gap-3">
+                  <span className="min-w-0">
+                    {paper.label}
+                    {paper.note && (
+                      <span className="block text-[13px] leading-[18px] text-v2-text-muted">{paper.note}</span>
+                    )}
+                  </span>
+                  <StatusPill tone={tone}>{label}</StatusPill>
+                </li>
+              )
+            })}
+          </ul>
+          {needed && footer}
+        </div>
       </div>
     </WidgetCard>
   )

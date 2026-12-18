@@ -177,10 +177,13 @@ function FlowPage({ id }: { id: string }) {
             className="xl:col-start-2"
             papers={paperItems(papers)}
             footer={
-              <CopyMissing
-                booking={booking}
-                missing={papers.filter((paper) => paper.state === 'needed').map((paper) => paper.document)}
-              />
+              // The Do This Now card already offers Copy Message while the papers are missing: one button, not two.
+              !view.actions.some((entry) => entry.id === 'copy_message') && (
+                <CopyMissing
+                  booking={booking}
+                  missing={papers.filter((paper) => paper.state === 'needed').map((paper) => paper.document)}
+                />
+              )
             }
           />
         </div>
