@@ -1,5 +1,27 @@
 # Changelog
 
+## [1.2.0](https://github.com/TolongLabs/Mortar/compare/v1.1.0...v1.2.0) (2026-12-18)
+
+
+### Features
+
+* **case:** a folded papers status bar on the case and flow pages ([#639](https://github.com/TolongLabs/Mortar/issues/639)) ([#644](https://github.com/TolongLabs/Mortar/issues/644)) ([1fbf3a2](https://github.com/TolongLabs/Mortar/commit/1fbf3a24862bf545d4945a63f1f2c5cf55768c88))
+* **case:** a Key Events timeline with only the steps that moved the case ([#641](https://github.com/TolongLabs/Mortar/issues/641)) ([#646](https://github.com/TolongLabs/Mortar/issues/646)) ([45c34c1](https://github.com/TolongLabs/Mortar/commit/45c34c1a841dbb7b9ce66b7cddb20ebd25c5d26c))
+* **flow:** a simple flow page from papers to the signed SPA ([#627](https://github.com/TolongLabs/Mortar/issues/627)) ([#634](https://github.com/TolongLabs/Mortar/issues/634)) ([9540583](https://github.com/TolongLabs/Mortar/commit/954058351287fa47609c8ba717a4eb2ac777537c))
+* **frontend:** open the booking or page a notification is about ([#633](https://github.com/TolongLabs/Mortar/issues/633)) ([#636](https://github.com/TolongLabs/Mortar/issues/636)) ([e008c78](https://github.com/TolongLabs/Mortar/commit/e008c78e168a5195032e1c163a71689b6535d2f9))
+* **server:** a banker's offer email fills in the offer on the flow page ([#628](https://github.com/TolongLabs/Mortar/issues/628)) ([#635](https://github.com/TolongLabs/Mortar/issues/635)) ([3e66dab](https://github.com/TolongLabs/Mortar/commit/3e66daba5971bf02a31cf2f297e5709f1b9d79c8))
+* tell me what to do, on every screen ([#649](https://github.com/TolongLabs/Mortar/issues/649)) ([#663](https://github.com/TolongLabs/Mortar/issues/663)) ([03427ab](https://github.com/TolongLabs/Mortar/commit/03427ab38b9ec38648cbdb60bc2922838c8019c2))
+* **today:** a Do This Now strip and the stalled queue first for the admin desks ([#638](https://github.com/TolongLabs/Mortar/issues/638)) ([#643](https://github.com/TolongLabs/Mortar/issues/643)) ([799921d](https://github.com/TolongLabs/Mortar/commit/799921d1f4254d6548e4ace6aacf99c61be8e415))
+* **upload:** use the full width and show what each paper moves ([#640](https://github.com/TolongLabs/Mortar/issues/640)) ([#645](https://github.com/TolongLabs/Mortar/issues/645)) ([d73dc7b](https://github.com/TolongLabs/Mortar/commit/d73dc7b8f28440d8c04534774ac5114cea423c99))
+
+
+### Bug Fixes
+
+* **core:** ask for missing papers before chasing the banker, and fix the demo papers ([#642](https://github.com/TolongLabs/Mortar/issues/642)) ([#647](https://github.com/TolongLabs/Mortar/issues/647)) ([003ad7b](https://github.com/TolongLabs/Mortar/commit/003ad7bee9b4c5414d5cfcec28004d4132cc09ca))
+* **core:** suggest sending the papers to a bank when all six are on file ([#629](https://github.com/TolongLabs/Mortar/issues/629)) ([#637](https://github.com/TolongLabs/Mortar/issues/637)) ([99fb1aa](https://github.com/TolongLabs/Mortar/commit/99fb1aa25c13585aedee60a24d3d4fd53ae64415))
+* **ui:** keep the menu button sharp, space the chart islands, share the page shell ([#665](https://github.com/TolongLabs/Mortar/issues/665)) ([#666](https://github.com/TolongLabs/Mortar/issues/666)) ([68afb9f](https://github.com/TolongLabs/Mortar/commit/68afb9f2cda0ade726e44fb9453327c878901eb7))
+* **ui:** share the shell on forecast and team, drop the scrim ring, match heroes ([#670](https://github.com/TolongLabs/Mortar/issues/670)) ([#671](https://github.com/TolongLabs/Mortar/issues/671)) ([dbc5068](https://github.com/TolongLabs/Mortar/commit/dbc506888f3ab6ec887f6045dcb0a8c8388c91ac))
+
 ## [1.1.0](https://github.com/TolongLabs/Mortar/compare/v1.0.0...v1.1.0) (2026-12-17)
 
 
