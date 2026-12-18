@@ -15,6 +15,7 @@ import { SiteShell } from './components/layout/SiteShell'
 import { usePersona } from './lib/persona'
 import { BookingsPage } from './pages/BookingsPage'
 import { BookingDetailPage } from './pages/BookingDetailPage'
+import { SimpleFlowPage } from './pages/SimpleFlowPage'
 import { UploadDocumentPage } from './pages/UploadDocumentPage'
 import { ChasePage } from './pages/ChasePage'
 import { FaqPage } from './pages/FaqPage'
@@ -51,6 +52,7 @@ export function App() {
       <Route element={<AppShell />}>
         {/* Open to every role: a case can be handed to any of them. */}
         <Route path="/bookings/:id" element={<BookingDetailPage />} />
+        <Route path="/bookings/:id/flow" element={<SimpleFlowPage />} />
         {/* Persona-scoped: the sidebar and the guard read one map. */}
         <Route
           path="*"
