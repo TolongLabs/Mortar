@@ -1,22 +1,24 @@
-/** #639: the flow page's Papers fold. The server's view.papers drives it. Made-up data only. */
+/** #639: the flow page's Papers card reads the case page's usual papers. Made-up data only. */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import type { Snapshot } from '@mortar/core'
 import { ThemeProvider } from '@/hooks/useTheme'
 import { PersonaProvider } from '@/lib/persona'
 import { SnapshotProvider } from '@/lib/data'
 import { SimpleFlowPage } from '@/pages/SimpleFlowPage'
 import type { FlowView } from '@/lib/api'
+import { BOOKING_ID, PROFILES, calmEvents, mixedEvents, received, scenarioSnapshot } from './pageScenario'
 
-const h = vi.hoisted(() => ({ view: null as unknown }))
+const h = vi.hoisted(() => ({ view: null as unknown, snapshot: null as unknown }))
 
 vi.mock('@/lib/api', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/lib/api')>()
-  const fixture = await import('@/components/bookings/__tests__/snapshotFixture')
-  const snapshot = fixture.buildSnapshot()
-  const booking = snapshot.bookings.find((b) => b.id === 'BK-9001')!
-  booking.buyer = { ...booking.buyer, name: 'SAMPLE BUYER', ic: '000000-00-XXXX', phone: '+60 00-000 XXXX' }
-  return { ...original, fetchSnapshot: vi.fn(async () => snapshot), fetchFlowView: vi.fn(async () => h.view) }
+  return {
+    ...original,
+    fetchSnapshot: vi.fn(async () => h.snapshot),
+    fetchFlowView: vi.fn(async () => h.view)
+  }
 })
 vi.mock('@/components/ui/popover', () => import('@/components/bookings/__tests__/inlinePopover'))
 vi.mock('@/components/ui/toastConfig', () => ({
@@ -66,12 +68,16 @@ function view(papers: FlowView['papers']): FlowView {
   } as FlowView
 }
 
-function open(v: FlowView) {
+/** The server's list says every paper is on file, so a card that read it would never say Needed or To Send. */
+const allOnFile = () => view(DOCS.map(([document, label]) => ({ document, label, onFile: true })))
+
+function open(snapshot: Snapshot, v: FlowView = allOnFile()) {
   h.view = v
+  h.snapshot = snapshot
   window.localStorage.clear()
-  window.localStorage.setItem('mortar.profile', 'loan-tan-mei-ling')
+  window.localStorage.setItem('mortar.profile', PROFILES.loan)
   render(
-    <MemoryRouter initialEntries={['/bookings/BK-9001/flow']}>
+    <MemoryRouter initialEntries={[`/bookings/${BOOKING_ID}/flow`]}>
       <ThemeProvider>
         <PersonaProvider>
           <SnapshotProvider>
@@ -94,35 +100,46 @@ describe('flow page Papers card (#639)', () => {
     })
   })
 
-  it('stays open with the count while a paper is needed', async () => {
-    const region = await open(
-      view(DOCS.map(([document, label]) => ({ document, label, onFile: !['payslip', 'tax_form'].includes(document) })))
-    )
-    expect(region.textContent).toContain('4 of 6')
-    expect(within(region).getAllByRole('listitem')).toHaveLength(6)
-    expect(within(region).getAllByText('Needed')).toHaveLength(2)
+  it('shows the case page papers, in its order, whatever the flow view lists', async () => {
+    const region = await open(scenarioSnapshot(mixedEvents()))
+    expect(region.textContent).toContain('2 of 6')
+    expect(
+      within(region)
+        .getAllByRole('listitem')
+        .map((row) => row.textContent)
+    ).toEqual([
+      'EPF StatementNeeded',
+      'Bank StatementNeeded',
+      'Employment LetterNeeded',
+      'Tax FormNeeded',
+      'PayslipApex BankTo Send',
+      'IC CopyOn File'
+    ])
     expect(within(region).queryByRole('button', { name: /^Show/ })).toBeNull()
   })
 
   it('offers Copy Message inside the card while a paper is needed, and it copies', async () => {
-    const region = await open(
-      view(DOCS.map(([document, label]) => ({ document, label, onFile: document !== 'payslip' })))
-    )
-    const copy = within(region).getByRole('button', { name: /^Copy Message To Ask SAMPLE BUYER/ })
-    fireEvent.click(copy)
+    const region = await open(scenarioSnapshot(mixedEvents()))
+    fireEvent.click(within(region).getByRole('button', { name: /^Copy Message To Ask / }))
     await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledTimes(1))
   })
 
-  it('a cash buyer shows 1 of 1 and no Copy Message when the paper is on file', async () => {
-    const region = await open(view([{ document: 'ic_copy', label: 'IC Copy', onFile: true }]))
+  it('a cash buyer with no bank shows 1 of 1, the IC copy, and no Copy Message once it is on file', async () => {
+    const snapshot = scenarioSnapshot([received('ic_copy')], [])
+    snapshot.bookings = snapshot.bookings.map((b) => (b.id === BOOKING_ID ? { ...b, financing: 'cash' } : b))
+    const region = await open(snapshot, view([{ document: 'ic_copy', label: 'IC Copy', onFile: true }]))
     expect(region.textContent).toContain('1 of 1')
     fireEvent.click(within(region).getByRole('button', { name: /^Show/ }))
-    expect(within(region).getAllByRole('listitem')).toHaveLength(1)
+    expect(
+      within(region)
+        .getAllByRole('listitem')
+        .map((row) => row.textContent)
+    ).toEqual(['IC CopyOn File'])
     expect(within(region).queryByRole('button', { name: /^Copy Message/ })).toBeNull()
   })
 
   it('reads 6 of 6 and folds when every paper is in', async () => {
-    const region = await open(view(DOCS.map(([document, label]) => ({ document, label, onFile: true }))))
+    const region = await open(scenarioSnapshot(calmEvents()))
     expect(region.textContent).toContain('6 of 6')
     expect(within(region).getByRole('button', { name: /^Show/ }).getAttribute('aria-expanded')).toBe('false')
     expect(within(region).queryAllByRole('listitem')).toHaveLength(0)
@@ -130,11 +147,9 @@ describe('flow page Papers card (#639)', () => {
 
   it('says Could Not Copy, and does not throw, when the browser has no clipboard', async () => {
     Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })
-    const region = await open(
-      view(DOCS.map(([document, label]) => ({ document, label, onFile: document !== 'payslip' })))
-    )
-    fireEvent.click(within(region).getByRole('button', { name: /^Copy Message To Ask SAMPLE BUYER/ }))
+    const region = await open(scenarioSnapshot(mixedEvents()))
+    fireEvent.click(within(region).getByRole('button', { name: /^Copy Message To Ask / }))
     expect(await within(region).findByText(/Could Not Copy/)).toBeTruthy()
-    expect(within(region).getByRole('button', { name: /^Copy Message To Ask SAMPLE BUYER/ })).toBeTruthy()
+    expect(within(region).getByRole('button', { name: /^Copy Message To Ask / })).toBeTruthy()
   })
 })

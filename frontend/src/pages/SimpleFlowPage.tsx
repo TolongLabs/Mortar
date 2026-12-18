@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { formatRm } from '@/components/case/format'
 import { PapersStatusBar } from '@/components/case-v2/PapersStatusBar'
+import { paperItems } from '@/components/case-v2/UsualPapersCard'
 import { CopyMissing } from '@/components/flow/CopyMissing'
 import { FlowCardView } from '@/components/flow/FlowCardView'
 import { MortarDidThis } from '@/components/flow/MortarDidThis'
@@ -20,7 +21,7 @@ import { RefreshErrorBanner } from '@/components/ui/RefreshErrorBanner'
 import { Skeleton } from '@/components/ui/skeleton'
 import { fetchFlowView, type FlowView } from '@/lib/api'
 import { useCases, useSnapshot } from '@/lib/data'
-import { PERSONA_STAFF } from '@mortar/core'
+import { PERSONA_STAFF, usualPapers, type UsualPaper } from '@mortar/core'
 import { usePersona } from '@/lib/persona'
 
 // The case page's shell: the hero 8 px in, cards 32 px in, two columns from xl.
@@ -105,6 +106,19 @@ function FlowPage({ id }: { id: string }) {
   }
 
   const reviewer = profile?.name ?? PERSONA_STAFF[persona].name
+  const summary = cases.find((entry) => entry.bookingId === id)
+  // The case page's usual papers, so a paper reads the same on both pages. A cash buyer with no bank needs only
+  // the IC copy, which that rule leaves out, so the flow view's own list stands for that buyer.
+  const cashOnly = booking.financing === 'cash' && !snapshot.applications.some((entry) => entry.bookingId === id)
+  const papers: UsualPaper[] = cashOnly
+    ? view.papers.map((entry) => ({ document: entry.document, state: entry.onFile ? 'on_file' : 'needed', banks: [] }))
+    : summary
+      ? usualPapers(
+          booking,
+          summary,
+          snapshot.events.filter((entry) => entry.bookingId === id)
+        )
+      : []
   return (
     <>
       {/* `contents`: the hero's sticky bar must stick within the page, not this header. */}
@@ -142,7 +156,7 @@ function FlowPage({ id }: { id: string }) {
             emails={emails}
             setEmails={setEmails}
             run={run}
-            summary={cases.find((entry) => entry.bookingId === id)}
+            summary={summary}
             onError={(caught) => setError(plain(caught))}
           />
           <WidgetCard title="Banks" meta={view.banks.length || undefined} index={1}>
@@ -161,15 +175,11 @@ function FlowPage({ id }: { id: string }) {
             title="Papers"
             index={4}
             className="xl:col-start-2"
-            papers={view.papers.map((entry) => ({
-              document: entry.document,
-              label: entry.label,
-              state: entry.onFile ? 'on_file' : 'needed'
-            }))}
+            papers={paperItems(papers)}
             footer={
               <CopyMissing
                 booking={booking}
-                missing={view.papers.filter((entry) => !entry.onFile).map((entry) => entry.document)}
+                missing={papers.filter((paper) => paper.state === 'needed').map((paper) => paper.document)}
               />
             }
           />
