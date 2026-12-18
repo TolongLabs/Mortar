@@ -211,7 +211,8 @@ export function ImportPage() {
       setCells(null)
       setZoneKey((k) => k + 1)
       notify.success(
-        `${result.bookings.length.toLocaleString()} ${result.bookings.length === 1 ? 'booking' : 'bookings'} imported.`
+        `${result.bookings.length.toLocaleString()} ${result.bookings.length === 1 ? 'booking' : 'bookings'} imported.`,
+        { href: '/bookings' }
       )
       await refresh()
     } catch (e) {

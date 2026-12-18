@@ -1,6 +1,5 @@
 import {
   DEMO_PROFILES,
-  HORIZON_DAYS,
   type CaseSummary,
   type CohortResult,
   type ForecastInsights,
@@ -8,8 +7,7 @@ import {
 } from '@mortar/core'
 import { Link } from 'react-router-dom'
 import { countBookingHolders } from '@/components/bookings/bookingHolders'
-import { formatDate, formatRm, formatRmCompact, STAGE_LABELS } from '@/components/case'
-import { addDays } from '@/components/forecast/forecast'
+import { formatDate, formatRm, formatRmCompact } from '@/components/case'
 import type { FirmLoad } from '@/components/legal/legal'
 import { AvatarPhoto } from '@/components/people/StaffIdentity'
 import { STALLED_VALUE_DEFINITION } from '@/components/chase/TodayRail'
@@ -30,66 +28,6 @@ function viewAll(to: string, shown: number, total: number) {
 
 export function expectedFigure({ forecast }: ForecastInsights) {
   return forecast.support === 'supported' ? Math.round(forecast.expectedSignings) : EMPTY_FIGURE
-}
-
-export function SigningWeeks({
-  insights,
-  legal = false,
-  compact = false
-}: {
-  insights: ForecastInsights
-  legal?: boolean
-  compact?: boolean
-}) {
-  const { asOf, outlook } = insights
-  const weeks = [0, 7, 14, 21, HORIZON_DAYS].map((day) => ({ date: addDays(asOf, day), expected: 0 }))
-  for (const row of outlook) {
-    if (row.probability === null) continue
-    const week = weeks.find((week) => row.deadline <= week.date)
-    if (week) week.expected += row.probability
-  }
-  const peak = Math.max(...weeks.map((week) => week.expected))
-  const total = expectedFigure(insights)
-  return (
-    <WidgetCard
-      title={legal ? 'Signing Outlook' : 'Expected Signings By Week'}
-      meta={`${outlook.length === 0 ? 0 : total}${compact ? '' : ' By Day 30'}`}
-      index={legal ? 1 : 0}
-      className="gap-2"
-    >
-      {outlook.length === 0 ? (
-        <WidgetNote>No signings are expected before day 30.</WidgetNote>
-      ) : insights.forecast.support !== 'supported' ? (
-        <WidgetNote>There aren’t enough past signings for an estimate.</WidgetNote>
-      ) : (
-        <ul className="@container/chart flex h-full min-h-0 items-stretch justify-around gap-2 text-center text-[12px] tabular-nums">
-          {weeks.map(({ date, expected }, index) => (
-            <li key={date} className="flex min-w-0 flex-1 flex-col items-center gap-1">
-              <span className="font-medium">{expected.toFixed(1)}</span>
-              <div className="flex min-h-0 flex-1 items-end" aria-hidden="true">
-                <div
-                  className={cn(
-                    'min-h-0.5 w-[clamp(20px,3.4vw,48px)] rounded-v2-xs',
-                    expected > 0 && expected === peak ? 'bg-v2-data-coral' : 'bg-v2-data-lavender'
-                  )}
-                  style={{ height: peak ? `${(expected / peak) * 100}%` : 0 }}
-                />
-              </div>
-              <span
-                // A narrow chart labels every other week, so the dates never run into each other.
-                className={cn(
-                  'whitespace-nowrap text-v2-text-muted',
-                  index % 2 === 1 && '@max-[320px]/chart:invisible'
-                )}
-              >
-                {shortDate(date)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </WidgetCard>
-  )
 }
 
 export function BookingHolders({ cases }: { cases: readonly CaseSummary[] }) {
@@ -124,48 +62,6 @@ export function BookingHolders({ cases }: { cases: readonly CaseSummary[] }) {
             ))}
           </ul>
         </>
-      )}
-    </WidgetCard>
-  )
-}
-
-export function ExpectedByStage({ insights }: { insights: ForecastInsights }) {
-  const byStage = new Map<ForecastInsights['outlook'][number]['stage'], number>()
-  for (const row of insights.outlook) {
-    if (row.probability !== null) byStage.set(row.stage, (byStage.get(row.stage) ?? 0) + row.probability)
-  }
-  const rows = [...byStage].sort((a, b) => b[1] - a[1])
-  const peak = rows[0]?.[1] ?? 0
-  const [fit, shown] = useFitRows(Math.min(rows.length, 4), 16, 6)
-  return (
-    <WidgetCard
-      title="Expected By Stage"
-      meta={expectedFigure(insights)}
-      index={2}
-      action={viewAll('/forecast', shown, rows.length)}
-      className="gap-2"
-    >
-      {rows.length ? (
-        <div ref={fit} className="h-full min-h-0 overflow-hidden">
-          <ul className="space-y-1.5 text-[12px]">
-            {rows.slice(0, shown).map(([stage, expected], index) => (
-              <li key={stage} className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_2.25rem] items-center gap-2">
-                <span className="truncate">
-                  {STAGE_LABELS[stage]} · {insights.waiting.rows.filter((row) => row.stage === stage).length}
-                </span>
-                <Bar
-                  value={expected}
-                  max={peak}
-                  highlight={index === 0}
-                  tip={`${STAGE_LABELS[stage]}: ${expected.toFixed(1)} expected to sign`}
-                />
-                <span className="text-right tabular-nums">{expected.toFixed(1)}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : (
-        <WidgetNote>No signing estimate is available by stage.</WidgetNote>
       )}
     </WidgetCard>
   )

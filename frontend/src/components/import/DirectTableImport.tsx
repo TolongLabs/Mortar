@@ -146,7 +146,9 @@ export function DirectTableImport({
         ...(entry.preApproval ? { preApproval: entry.preApproval } : {})
       }))
       const result = await importBookings({ bookings, reportedBy: profile.name, source: 'Direct Entry' })
-      notify.success(`${result.bookings.length} ${result.bookings.length === 1 ? 'Booking' : 'Bookings'} Added.`)
+      notify.success(`${result.bookings.length} ${result.bookings.length === 1 ? 'Booking' : 'Bookings'} Added.`, {
+        href: result.bookings.length === 1 ? `/bookings/${result.bookings[0]!.id}` : '/bookings'
+      })
       onImported(result)
       setEntryDraft([newEntry(settings, defaultSalesOwner)])
       setEntryBlocks({})

@@ -43,6 +43,8 @@ Who can open it: Sales Admin, Manager (`/import` in `frontend/src/App.tsx`).
 
 Who can open it: every persona (`/chase` in `frontend/src/App.tsx`). Sales Admin and Manager see the whole chase; Loan Admin and Legal Admin open on their own desk.
 
+Sales, Loan and Legal Admin open on Overview with no forecast. `Do This Now` names the most urgent stalled case and its next step; `Open The Case` in the header opens it, and `Not Now` moves to the next case for this visit only. `Next Up` ranks the cases after it, and `View All` opens the full `All Actions` list below (`frontend/src/components/chase/TodayHome.tsx`).
+
 1. Read the figures strip first: stalled counts and `Stalled Booking Value` (full booking prices of stalled bookings, not a loss estimate or collected revenue), plus your tasks due today.
 2. Work the `Actions` view (`Recommended Actions`). Each card names the booking, what blocks it, and the next step; `Create Task` raises that step as a task, and the unit and buyer name open the same case panel the ledger uses.
 3. Where Mortar AI disagrees with the rule-based step, the card shows the alternative as one muted line starting `Mortar AI Suggests`. Select the ask control (`Ask Mortar AI again`) to re-check one booking; if Mortar AI cannot be reached the card keeps the usual step and warns once.

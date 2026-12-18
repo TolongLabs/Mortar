@@ -102,7 +102,12 @@ export function CloseCaseDialog({
         note: written.join(' · '),
         reportedBy
       })
-      notify.success(releasing ? `Closed ${booking.unit}. The unit can be booked again.` : 'Recorded: Buyer Withdrew.')
+      notify.success(
+        releasing ? `Closed ${booking.unit}. The unit can be booked again.` : 'Recorded: Buyer Withdrew.',
+        {
+          href: `/bookings/${booking.id}`
+        }
+      )
       reset()
       onOpenChange(false)
       await onClosed()
