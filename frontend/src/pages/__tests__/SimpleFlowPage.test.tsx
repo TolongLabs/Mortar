@@ -309,9 +309,15 @@ describe('AC1: one card, at most one main button, at every state', () => {
     await screen.findByTestId('flow-card')
     expect(screen.getAllByTestId('flow-card')).toHaveLength(1)
     expect(document.querySelectorAll('[data-flow-main]').length).toBe(view.actions.some((a) => a.main) ? 1 : 0)
+    // The coral Accent variant itself, with or without the test hook: never more than one on the page.
+    const coral = [...document.querySelectorAll('button, a')].filter((el) =>
+      /(^|\s)bg-v2-accent(\s|$)/.test(el.className)
+    )
+    expect(coral.length).toBeLessThanOrEqual(1)
     expect(screen.getByText(view.card.sentence)).toBeTruthy()
+    // A closed booking has no next step, so it shows no progress line.
     const current = document.querySelectorAll('[aria-current="step"]')
-    expect(current).toHaveLength(1)
+    expect(current).toHaveLength(id === 'closed' ? 0 : 1)
   })
 
   it('draws only one coral button even if the server marks two as main', async () => {
@@ -335,8 +341,8 @@ describe('AC1: one card, at most one main button, at every state', () => {
       'Papers',
       'Banks',
       'Offer',
-      'Client Says Yes',
-      'SPA Draft',
+      'Buyer Says Yes',
+      'eSPA Check',
       'Signing Date',
       'Signed'
     ])
@@ -352,7 +358,7 @@ describe('AC1: one card, at most one main button, at every state', () => {
     }
   })
 
-  it('shows the buyer, unit, a link to the full page, the three folds and the last things Mortar did', async () => {
+  it('shows the buyer, unit, a link to the full page, the papers and banks cards and the last things Mortar did', async () => {
     mount(
       build('waiting_for_banks', {
         step: 'banks',
@@ -362,7 +368,9 @@ describe('AC1: one card, at most one main button, at every state', () => {
     )
     expect(await screen.findByRole('heading', { name: 'SAMPLE BUYER' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Open Full Booking Page' }).getAttribute('href')).toBe('/bookings/BK-9001')
-    for (const t of ['Papers', 'Banks', 'History']) expect(screen.getByRole('button', { name: t })).toBeTruthy()
+    for (const t of ['Papers', 'Banks', 'Mortar Did This'])
+      expect(screen.getByRole('heading', { name: t })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'History' })).toBeNull()
     expect(screen.getByText('Marked the 3 applications as sent')).toBeTruthy()
   })
 
@@ -519,7 +527,7 @@ describe('AC4, AC6, AC7: the offer card', () => {
     mount(STATES.pick_wait_date)
     const c = await card()
     expect((c.getByRole('button', { name: 'Set The Reminder' }) as HTMLButtonElement).disabled).toBe(true)
-    expect(c.getByRole('button', { name: /Check again on/ })).toBeTruthy()
+    expect(c.getByRole('button', { name: /Check Again On/ })).toBeTruthy()
     expect(document.querySelector('input[type="date"]')).toBeNull()
   })
 
@@ -545,7 +553,7 @@ describe('AC9, AC10, role rule: the SPA draft, signing and signed', () => {
   it('shows the checks, approves, and needs a note to send back', async () => {
     mount(STATES.spa_review, 'legal-admin')
     const c = await card()
-    expect(c.getByRole('list', { name: 'SPA checks' }).textContent).toContain('match')
+    expect(c.getByRole('list', { name: 'eSPA checks' }).textContent).toContain('match')
     await user.click(c.getByRole('button', { name: 'Send Back' }))
     const note = await c.findByLabelText(/What should sales fix/)
     expect(h.reviewFlowSpa).not.toHaveBeenCalled()
@@ -600,7 +608,7 @@ describe('AC9, AC10, role rule: the SPA draft, signing and signed', () => {
     mount(STATES.pick_signing_date, 'sales-nurul-aina')
     const c = await card()
     expect((c.getByRole('button', { name: 'Confirm Date' }) as HTMLButtonElement).disabled).toBe(true)
-    expect(c.getByRole('button', { name: /Signing date/ })).toBeTruthy()
+    expect(c.getByRole('button', { name: /Signing Date/ })).toBeTruthy()
     expect(h.setFlowSigningDate).not.toHaveBeenCalled()
   })
 
@@ -704,7 +712,7 @@ describe('final review: drafts, notes, drop zone, dates, checks, failed saves, b
     const label = `${target.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })}, ${target.toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' })} ${ordinal}, ${target.getUTCFullYear()}`
     mount(STATES.pick_wait_date)
     const c = await card()
-    await user.click(c.getByRole('button', { name: /Check again on/ }))
+    await user.click(c.getByRole('button', { name: /Check Again On/ }))
     await user.click(await screen.findByLabelText(label))
     const set = c.getByRole('button', { name: 'Set The Reminder' }) as HTMLButtonElement
     await waitFor(() => expect(set.disabled).toBe(false))

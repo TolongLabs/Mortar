@@ -21,11 +21,12 @@ Mortar adds a page at `/bookings/:id/flow` beside the case page. It stores its o
 - Mark As Sent reuses the existing application route, which locks per booking and refuses a second open application for the same bank, so a double click gives one record per bank.
 - The buyer's yes is one transaction under the booking lock: it dismisses a waiting proposal and records one confirmed loan approval, and a second yes for another offer is refused with 409.
 - A person still confirms every loan approval and every SPA signing (decision 0042), and Mortar still sends no email or WhatsApp (decision 0005).
-- The SPA draft route answers 404 until a loan approval is confirmed, while a cash buyer sees it at once.
+- The eSPA details route answers 404 until a loan approval is confirmed, while a cash buyer sees it at once. Mortar checks these details before the ministry's portal makes the eSPA, and never drafts the SPA.
 - The banks offered before submitting are the booking's own bank and the five most used across all bookings, with the banker last used. These are company contacts, not buyer data.
 - Reminders are rows in the existing `tasks` table.
 - Every route answers 404 for another desk and 403 for a wrong role.
 - A newer offer from the same bank replaces the older one on the card, while older rows stay.
+- The page uses the case page's shell: the Hero Card, then the next-step card with the Papers, Banks and Mortar Did This cards beside it.
 
 ## Alternatives
 

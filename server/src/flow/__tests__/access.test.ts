@@ -106,7 +106,7 @@ describe.skipIf(!TEST_DATABASE_URL)('flow routes: desk and role', () => {
     }
   })
 
-  test('the sales admin and the loan admin cannot review the SPA draft (403)', async () => {
+  test('the sales admin and the loan admin cannot check the eSPA details (403)', async () => {
     await seedBooking(env, { n: 4, banks: ['Apex Bank'] })
     await giveAccess(env, 4, 'loan')
     for (const profile of [P.nurul, P.loan]) {

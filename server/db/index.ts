@@ -1225,6 +1225,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
             or exists (select 1 from messages m where m.booking_id = b.id)
             or exists (select 1 from tasks t where t.booking_id = b.id)
             or exists (select 1 from loan_applications a where a.booking_id = b.id)
+            or exists (select 1 from flow_records f where f.booking_id = b.id)
           ) order by b.id`
         if (moved.length > 0) throw new ImportMovedOnError(moved.map((r: Record<string, unknown>) => String(r.id)))
         // A retention snapshot of what is being removed (docs/TRD.md, Data Retention):
@@ -1266,6 +1267,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
           or exists (select 1 from jev_answers j where j.subject_id = b.id and not j.demo_seed)
           or exists (select 1 from events e join event_reviews r on r.event_id = e.id where e.booking_id = b.id)
           or exists (select 1 from documents d where d.booking_id = b.id)
+          or exists (select 1 from flow_records f where f.booking_id = b.id)
         )`
         if (activity.length > 0) throw new BookingMovedOnError(id)
         const booking = rows[0]

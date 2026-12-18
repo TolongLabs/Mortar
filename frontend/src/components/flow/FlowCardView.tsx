@@ -65,6 +65,8 @@ export function FlowCardView({
 }) {
   const { card, actions, offers } = view
   const files = useRef<HTMLInputElement>(null)
+  // The button that opened Close Case is gone once the view reloads, so focus comes back to the card.
+  const cardRef = useRef<HTMLElement>(null)
   const [ticked, setTicked] = useState<Record<string, boolean>>({})
   const [offerId, setOfferId] = useState<string | null>(null)
   const [note, setNote] = useState('')
@@ -244,6 +246,7 @@ export function FlowCardView({
   const emailScreen = emails
   const spa = view.spaDraft
   const showSpa = Boolean(spa) && ['spa_review', 'spa_with_legal', 'sent_back'].includes(card.id)
+  const amountKnown = (spa?.fields.loanAmountRm ?? 0) > 0
   const acceptedOffer = showSpa ? [...offers].reverse().find((o) => o.bank === spa?.fields.bank) : undefined
   const uncheckedOnly = acceptedOffer?.nameUnit === 'unverified' ? acceptedOffer : undefined
   const offerCard = card.step === 'banks' || card.step === 'offer'
@@ -251,11 +254,13 @@ export function FlowCardView({
 
   return (
     <section
+      ref={cardRef}
+      tabIndex={-1}
       data-testid="flow-card"
       aria-label="Do This Now"
-      className={`${CARD} space-y-5 p-6 font-v2-sans text-v2-text`}
+      className={`${CARD} space-y-5 p-6 font-v2-sans text-v2-text outline-none`}
     >
-      <p className="text-[13px] font-medium uppercase tracking-[0.07em] text-v2-text-accent">Do This Now</p>
+      <p className="text-[13px] leading-[18px] text-v2-text-muted">Do This Now</p>
       {emailScreen ? (
         <>
           <p className="text-[20px] font-medium leading-7">
@@ -309,7 +314,7 @@ export function FlowCardView({
             >
               {reading
                 ? 'Reading the files...'
-                : `${offerCard ? "Drop the files here, including the bank's offer letter. " : 'Drop the files here. '}PDF, JPG, PNG Or Word (.docx). Up to 15 MB each.`}
+                : `${offerCard ? "Drop the files here, including the bank's offer letter. " : 'Drop the files here. '}PDF, JPG, PNG or Word (.docx). Up to 15 MB each.`}
             </div>
           )}
           <input
@@ -379,21 +384,6 @@ export function FlowCardView({
             </div>
           )}
 
-          {['waiting_for_banks', 'bank_wants_more', 'bank_slow', 'drafts_saved'].includes(card.id) &&
-            view.banks.length > 0 && (
-              <ul className="space-y-1" aria-label="Banks">
-                {view.banks.map((entry) => (
-                  <li
-                    key={entry.bank}
-                    className="flex items-center justify-between gap-3 border-b border-v2-hairline py-2 text-[14px]"
-                  >
-                    {entry.bank}
-                    <span className="text-v2-text-secondary">{entry.status}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-
           {cardOffers.length > 0 && (
             <OfferPanel
               offers={cardOffers}
@@ -414,11 +404,11 @@ export function FlowCardView({
               <p className="text-[15px]" aria-label="Loan amount">
                 {spa.fields.bank === 'Cash'
                   ? 'Cash purchase, no loan'
-                  : spa.fields.loanAmountRm > 0
-                    ? `${spa.fields.bank}: loan ${formatRm(spa.fields.loanAmountRm)}`
+                  : amountKnown
+                    ? `${spa.fields.bank}: loan ${formatRm(spa.fields.loanAmountRm ?? 0)}`
                     : `${spa.fields.bank}: loan amount not read from the offer, check it`}
               </p>
-              <ul className="space-y-2" aria-label="SPA checks">
+              <ul className="space-y-2" aria-label="eSPA checks">
                 {[
                   {
                     ok: !spa.problems.includes('name_unit'),
@@ -432,6 +422,8 @@ export function FlowCardView({
                   }
                 ]
                   .filter((row) => !(uncheckedOnly && row.good.startsWith('Name and unit')))
+                  // An unread amount proves nothing about the price, so it earns no tick.
+                  .filter((row) => amountKnown || spa.fields.bank === 'Cash' || !row.good.startsWith('The loan'))
                   .map((row) => (
                     <li
                       key={row.good}
@@ -469,7 +461,7 @@ export function FlowCardView({
           {pickerShown && (
             <DateField
               id="flow-date"
-              label={has('pick_signing_date') ? 'Signing date' : 'Check again on'}
+              label={has('pick_signing_date') ? 'Signing Date' : 'Check Again On'}
               value={date}
               onChange={setDate}
               min={today}
@@ -511,6 +503,7 @@ export function FlowCardView({
           summary={summary}
           referenceDate={today}
           reportedBy={reviewer}
+          returnFocusTo={() => cardRef.current}
           onClosed={async () => {
             await run(async () => undefined)
           }}

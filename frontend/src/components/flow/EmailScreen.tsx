@@ -159,7 +159,7 @@ export function EmailScreen({
             aria-expanded={showMail}
             onClick={() => setShowMail(!showMail)}
           >
-            {showMail ? 'Hide the email' : 'See the email'}
+            {showMail ? 'Hide The Email' : 'See The Email'}
           </Button>
           <div
             className={cn(

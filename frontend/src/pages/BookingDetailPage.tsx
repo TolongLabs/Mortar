@@ -306,6 +306,10 @@ function CaseContent({
           }
         />
         <div className="flex flex-wrap justify-end gap-2 px-4 pb-4 pt-2 sm:px-8">
+          {/* First, so More and Pass To stay side by side. */}
+          <Button asChild variant="secondary" size="sm">
+            <Link to={`/bookings/${id}/flow`}>Open Simple View</Link>
+          </Button>
           {(canClose || canCopy) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -333,9 +337,6 @@ function CaseContent({
               </DropdownMenuContent>
             </DropdownMenu>
           )}
-          <Button asChild variant="secondary" size="sm">
-            <Link to={`/bookings/${id}/flow`}>Open Simple View</Link>
-          </Button>
           {canClose && (
             <Button ref={passTo} type="button" variant="secondary" size="sm" onClick={() => setPassing(true)}>
               <Send aria-hidden="true" className="size-4" /> Pass To

@@ -1,4 +1,4 @@
-/** AC4, AC9, AC10 and the whole walk: SPA draft gate, Legal's review, signing date, signed. */
+/** AC4, AC9, AC10 and the whole walk: eSPA details gate, Legal's review, signing date, signed. */
 import { afterAll, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from 'bun:test'
 import {
   P,
@@ -34,7 +34,7 @@ import {
 
 setDefaultTimeout(60_000)
 
-describe.skipIf(!TEST_DATABASE_URL)('flow SPA draft, review, signing date', () => {
+describe.skipIf(!TEST_DATABASE_URL)('flow eSPA details, review, signing date', () => {
   let env: Env
   beforeAll(async () => {
     env = await makeEnv()
@@ -144,6 +144,15 @@ describe.skipIf(!TEST_DATABASE_URL)('flow SPA draft, review, signing date', () =
   test('unknown decisions are a plain 400', async () => {
     await approvedBooking(10)
     for (const body of [{ decision: 'maybe' }, {}, 'approve']) expect((await review(10, body)).status).toBe(400)
+  })
+
+  test('a note that is not a string is a plain 400 and records nothing', async () => {
+    await approvedBooking(17)
+    const res = await review(17, { decision: 'approve', note: 5 })
+    expect(res.status).toBe(400)
+    expect(
+      await env.sql`select 1 from flow_records where booking_id = ${idOf(17)} and kind = 'spa_draft_review'`
+    ).toHaveLength(0)
   })
 
   test('the signing date records the appointment and a reminder the working day before', async () => {

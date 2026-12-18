@@ -1,6 +1,6 @@
 /**
  * The simple booking page (`/bookings/:id/flow`): one Do This Now card from papers to a signed SPA, a progress line,
- * the last three things Mortar did, and the old detail folded away. It sits beside the current booking page, which is
+ * the papers, the banks and the last three things Mortar did, in the case page's shell. It sits beside the current booking page, which is
  * unchanged. The server decides the card and the actions this person may take.
  */
 import { useCallback, useEffect, useState } from 'react'
@@ -8,8 +8,11 @@ import { Link, useParams } from 'react-router-dom'
 import { formatRm } from '@/components/case/format'
 import { FlowCardView } from '@/components/flow/FlowCardView'
 import { MortarDidThis } from '@/components/flow/MortarDidThis'
+import { BankList } from '@/components/flow/BankList'
 import { ProgressLine } from '@/components/flow/ProgressLine'
-import { Disclosure } from '@/components/ui/Disclosure'
+import { Button } from '@/components/ui/button'
+import { StatusPill, WidgetCard } from '@/components/v2/Card'
+import { HeroCard } from '@/components/v2/HeroCard'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { RefreshErrorBanner } from '@/components/ui/RefreshErrorBanner'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -17,6 +20,12 @@ import { fetchFlowView, type FlowView } from '@/lib/api'
 import { useCases, useSnapshot } from '@/lib/data'
 import { PERSONA_STAFF } from '@mortar/core'
 import { usePersona } from '@/lib/persona'
+
+// The case page's shell: the hero 8 px in, cards 32 px in, two columns from xl.
+const ROW = 'grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,2.07fr)_minmax(0,1fr)]'
+const BODY = 'space-y-4 px-4 pb-10 sm:px-8'
+const HERO =
+  'max-lg:[&_h1]:text-[42px] max-lg:[&_h1]:leading-[1.05] max-sm:[&>div:last-child]:flex-col max-sm:[&>div:last-child]:items-start max-sm:[&>div:last-child]:gap-3 max-sm:[&_h1]:w-full max-sm:[&_h1]:whitespace-normal max-sm:[&_h1]:text-[32px] max-sm:[&>div]:inset-x-4 max-sm:[&>div:last-child>div]:flex-wrap max-sm:[&>div:last-child>div]:gap-2 max-sm:[&_dl]:gap-3'
 
 const plain = (error: unknown) => (error instanceof Error ? error.message : 'Something Went Wrong. Try Again.')
 
@@ -95,67 +104,76 @@ function FlowPage({ id }: { id: string }) {
 
   const reviewer = profile?.name ?? PERSONA_STAFF[persona].name
   return (
-    <div className="mx-auto max-w-[1100px] space-y-6 px-4 pb-24 pt-6 sm:pb-10 font-v2-sans sm:px-8">
-      <header className="space-y-1">
-        <h1 className="text-[28px] font-medium leading-9 text-v2-text">{booking.buyer.name}</h1>
-        <p className="text-[14px] text-v2-text-secondary">
-          {booking.unit} · {booking.project} · {formatRm(booking.priceRm)}
-        </p>
-        <Link className="text-[13px] text-v2-link underline-offset-4 hover:underline" to={`/bookings/${booking.id}`}>
-          Open Full Booking Page
-        </Link>
+    <>
+      {/* `contents`: the hero's sticky bar must stick within the page, not this header. */}
+      <header className="contents">
+        <HeroCard
+          image="case"
+          numeral="00"
+          className={`${HERO} mx-2 mt-2`}
+          title={booking.buyer.name}
+          meta={
+            <>
+              <span>{booking.unit}</span> · {booking.project} · {formatRm(booking.priceRm)}
+            </>
+          }
+        />
+        <div className="flex flex-wrap justify-end gap-2 px-4 pb-4 pt-2 sm:px-8">
+          <Button asChild variant="secondary" size="sm">
+            <Link to={`/bookings/${booking.id}`}>Open Full Booking Page</Link>
+          </Button>
+        </div>
       </header>
-      {error && <RefreshErrorBanner message={error} onRetry={() => void load()} />}
-      <FlowCardView
-        booking={booking}
-        view={view}
-        today={snapshot.meta.referenceDate}
-        reviewer={reviewer}
-        senderName={reviewer}
-        signedProposalId={
-          snapshot.events.find((e) => e.bookingId === id && e.kind === 'spa_signed' && e.status === 'provisional')?.id
-        }
-        emails={emails}
-        setEmails={setEmails}
-        run={run}
-        summary={cases.find((entry) => entry.bookingId === id)}
-        onError={(caught) => setError(plain(caught))}
-      />
-      <ProgressLine step={emails ? 'banks' : view.progressStep} />
-      <MortarDidThis items={view.didThis} />
-      <div className="space-y-3">
-        <Disclosure title="Papers">
-          <ul className="space-y-1 text-[14px]">
-            {view.papers.map((entry) => (
-              <li key={entry.document}>
-                {entry.label}: {entry.onFile ? 'On file' : 'Missing'}
-              </li>
-            ))}
-          </ul>
-        </Disclosure>
-        <Disclosure title="Banks">
-          {view.banks.length === 0 ? (
-            <p className="text-[14px] text-v2-text-secondary">No bank yet.</p>
-          ) : (
-            <ul className="space-y-1 text-[14px]">
-              {view.banks.map((entry) => (
-                <li key={entry.bank}>
-                  {entry.bank}: {entry.status}
+      <div className={BODY}>
+        {error && <RefreshErrorBanner message={error} onRetry={() => void load()} />}
+        <div className={ROW}>
+          <FlowCardView
+            booking={booking}
+            view={view}
+            today={snapshot.meta.referenceDate}
+            reviewer={reviewer}
+            senderName={reviewer}
+            signedProposalId={
+              snapshot.events.find((e) => e.bookingId === id && e.kind === 'spa_signed' && e.status === 'provisional')
+                ?.id
+            }
+            emails={emails}
+            setEmails={setEmails}
+            run={run}
+            summary={cases.find((entry) => entry.bookingId === id)}
+            onError={(caught) => setError(plain(caught))}
+          />
+          <WidgetCard title="Banks" meta={view.banks.length || undefined} index={1}>
+            <BankList banks={view.banks} />
+          </WidgetCard>
+        </div>
+        {/* Full width, as the Booking Journey sits on the case page. A closed booking has no next step. */}
+        {view.card.id !== 'closed' && (
+          <WidgetCard title="Progress" index={2} className="gap-1.5 px-4 py-2 sm:px-6">
+            <ProgressLine step={emails ? 'banks' : view.progressStep} />
+          </WidgetCard>
+        )}
+        <div className={ROW}>
+          <MortarDidThis items={view.didThis} />
+          <WidgetCard
+            title="Papers"
+            meta={`${view.papers.filter((entry) => entry.onFile).length} of ${view.papers.length}`}
+            index={4}
+            className="xl:col-start-2"
+          >
+            <ul aria-label="Papers on file" className="space-y-2 text-[14px]">
+              {view.papers.map((entry) => (
+                <li key={entry.document} className="flex items-center justify-between gap-3">
+                  {entry.label}
+                  <StatusPill tone={entry.onFile ? 'positive' : 'warning'}>
+                    {entry.onFile ? 'On File' : 'Needed'}
+                  </StatusPill>
                 </li>
               ))}
             </ul>
-          )}
-        </Disclosure>
-        <Disclosure title="History">
-          <p className="text-[14px] text-v2-text-secondary">
-            The full history is on the{' '}
-            <Link className="text-v2-link underline-offset-4 hover:underline" to={`/bookings/${booking.id}`}>
-              full booking page
-            </Link>
-            .
-          </p>
-        </Disclosure>
+          </WidgetCard>
+        </div>
       </div>
-    </div>
+    </>
   )
 }

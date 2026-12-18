@@ -97,6 +97,13 @@ describe.skipIf(!TEST_DATABASE_URL)('flow view', () => {
     for (const d of body.didThis) expect(d.text.length).toBeGreaterThan(3)
   })
 
+  test('Mortar Did This names the paper it filed', async () => {
+    await seedBooking(env, { n: 6 })
+    expect(await filePapers(env, 6, ['payslip'])).toHaveLength(1)
+    const { body } = await view(env, P.nurul, 6)
+    expect(body.didThis.map((d: { text: string }) => d.text)).toContain('Filed the Payslip')
+  })
+
   test('no response holds the IC or phone, and the buyer name only where the booking shows it', async () => {
     const o = await bookingWithOffers(env, 6, ['Apex Bank'])
     await sayYes(env, 6, o['Apex Bank'].id)

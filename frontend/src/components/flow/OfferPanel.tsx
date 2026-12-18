@@ -15,8 +15,8 @@ type Field = 'amountRm' | 'ratePct' | 'monthlyRm' | 'acceptBy'
 const FIELDS: { id: Field; label: string; show: (o: FlowOffer) => string }[] = [
   { id: 'amountRm', label: 'Loan', show: (o) => formatRm(o.amountRm) },
   { id: 'ratePct', label: 'Interest', show: (o) => `${o.ratePct}% a year` },
-  { id: 'monthlyRm', label: 'A month', show: (o) => formatRm(o.monthlyRm) },
-  { id: 'acceptBy', label: 'Accept by', show: (o) => formatDate(o.acceptBy) }
+  { id: 'monthlyRm', label: 'Monthly', show: (o) => formatRm(o.monthlyRm) },
+  { id: 'acceptBy', label: 'Accept By', show: (o) => formatDate(o.acceptBy) }
 ]
 
 /** True when Says Yes may be pressed: the bank and the loan amount are filled in. */
