@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import type { CaseEvent, CaseSummary, EventKind, Extraction, LoanApplication, Message } from '@mortar/core'
 import { CaseTimeline } from '@/components/case-v2/CaseTimeline'
 import { EXTRACTION_9001 } from '@/components/bookings/__tests__/snapshotFixture'
-import { fetchBookingDocuments } from '@/lib/api'
+import { fetchBookingDocuments, type BookingDocument } from '@/lib/api'
 
 vi.mock('@/lib/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api')>()),
@@ -57,6 +57,20 @@ const noUpdate = (messageId: string): Extraction => ({
   ...EXTRACTION_9001,
   messageId,
   event: { value: 'no_update', probabilities: { no_update: 0.95 }, confidence: 0.95 }
+})
+const letterDoc = (id: string, eventId: string): BookingDocument => ({
+  id,
+  fileName: `${id}.pdf`,
+  mime: 'application/pdf',
+  size: 1,
+  docType: 'letter_of_offer',
+  uploadedBy: 'Nurul Aina',
+  uploadedAt: '2026-09-09T10:00:00+08:00',
+  outcome: 'linked',
+  eventId,
+  undoUntil: null,
+  undoneAt: null,
+  canOpen: true
 })
 
 function show(events: CaseEvent[], messages: Message[] = [], extractions = new Map<string, Extraction>()) {
@@ -113,6 +127,39 @@ describe('Key Events (#641)', () => {
     expect(titles()).toEqual(['Booked'])
   })
 
+  it('AC1: a settled reading does not appear in Needs Your Check', () => {
+    const confirmedExtraction: Extraction = { ...EXTRACTION_9001, messageId: 'MSG-CONFIRMED' }
+    const differentExtraction: Extraction = {
+      ...EXTRACTION_9001,
+      messageId: 'MSG-DIFF',
+      event: { value: 'documents_received', probabilities: { documents_received: 0.98 }, confidence: 0.98 }
+    }
+    show(
+      [
+        ev('booked', '2026-09-02T09:00:00+08:00', { messageId: 'MSG-DIFF' }),
+        ev('documents_requested', '2026-09-10T10:00:00+08:00', {
+          messageId: 'MSG-CONFIRMED',
+          document: 'payslip',
+          status: 'confirmed',
+          source: 'jev'
+        })
+      ],
+      [
+        message('MSG-CONFIRMED', 'Please send the latest payslip for Apex Bank.'),
+        message('MSG-DIFF', 'The payslip has arrived for Apex Bank.')
+      ],
+      new Map([
+        ['MSG-CONFIRMED', confirmedExtraction],
+        ['MSG-DIFF', differentExtraction]
+      ])
+    )
+    expect(screen.queryByText('Needs Your Check')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Reading Details' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Review Reading' })).toBeNull()
+    expect(screen.queryByText('Documents Requested · Payslip')).toBeNull()
+    expect(screen.queryByText('Documents Received · Payslip')).toBeNull()
+  })
+
   it('lists only confirmed key events, each with its title and a tone word, newest first', () => {
     show([
       ev('booked', '2026-09-02T09:00:00+08:00'),
@@ -151,10 +198,32 @@ describe('Key Events (#641)', () => {
       'Documents Received': 'Papers',
       Booked: 'Booked'
     }
-    expect(Object.keys(WORD)).toHaveLength(8)
+    const TONE_BG: Record<string, string> = {
+      'Case Closed': 'bg-v2-neutral-bg',
+      'SPA Signed': 'bg-v2-signed-bg',
+      'SPA Appointment Set': 'bg-v2-info-bg',
+      'Loan Approved': 'bg-v2-positive-bg',
+      'Loan Rejected': 'bg-v2-danger-bg',
+      'Loan Application Sent To Bank': 'bg-v2-info-bg',
+      'Documents Received': 'bg-v2-info-bg',
+      Booked: 'bg-v2-neutral-bg'
+    }
+    const TONE_TEXT: Record<string, string> = {
+      'Case Closed': 'text-v2-neutral-fg',
+      'SPA Signed': 'text-v2-signed-fg',
+      'SPA Appointment Set': 'text-v2-info-fg',
+      'Loan Approved': 'text-v2-positive-fg',
+      'Loan Rejected': 'text-v2-danger-fg',
+      'Loan Application Sent To Bank': 'text-v2-info-fg',
+      'Documents Received': 'text-v2-info-fg',
+      Booked: 'text-v2-neutral-fg'
+    }
     for (const li of rows()) {
       const title = li.querySelector('strong')!.textContent!
       expect(li.querySelector(':scope > div .sr-only, .sr-only')?.textContent).toBe(WORD[title])
+      const circle = li.querySelector('span.rounded-full')
+      expect(circle?.className).toContain(TONE_BG[title])
+      expect(circle?.className).toContain(TONE_TEXT[title])
     }
     const key = within(screen.getByRole('list', { name: 'Key' }))
     for (const word of Object.values(WORD)) expect(key.getByText(word)).toBeTruthy()
@@ -166,6 +235,15 @@ describe('Key Events (#641)', () => {
       ev('loan_approved', '2026-09-10T10:00:00+08:00', { applicationId: 'APP-2' })
     ])
     expect(titles()).toEqual(['Loan Approved', 'Loan Approved'])
+  })
+
+  it('at the same time, the later stored event is listed first', () => {
+    const at = '2026-09-10T12:00:00+08:00'
+    show([
+      ev('loan_submitted', at, { id: 'EV-Z', seq: 1, applicationId: 'APP-1' }),
+      ev('loan_approved', at, { id: 'EV-A', seq: 2, recordedAt: at, applicationId: 'APP-1' })
+    ])
+    expect(titles()).toEqual(['Loan Approved', 'Loan Application Sent To Bank'])
   })
 
   it('a case with only Booked shows one row', () => {
@@ -189,7 +267,7 @@ describe('Key Events (#641)', () => {
   it('Documents Received folds open to which papers and when', () => {
     show([
       ev('documents_received', '2026-09-05T10:00:00+08:00', { document: 'payslip' }),
-      ev('documents_received', '2026-09-05T10:01:00+08:00', { document: 'ic_copy' })
+      ev('documents_received', '2026-09-07T10:01:00+08:00', { document: 'ic_copy' })
     ])
     const row = rows()[0]
     const fold = row.querySelector('details') as HTMLDetailsElement
@@ -198,15 +276,27 @@ describe('Key Events (#641)', () => {
     expect(fold.open).toBe(true)
     expect(within(fold).getByText('Payslip')).toBeTruthy()
     expect(within(fold).getByText('IC Copy')).toBeTruthy()
-    expect(fold.textContent).toMatch(/5 Sep 2026/)
+    const paperRows = [...fold.querySelectorAll('li')]
+    const payslipRow = paperRows.find((li) => li.textContent?.includes('Payslip'))
+    const icRow = paperRows.find((li) => li.textContent?.includes('IC Copy'))
+    expect(payslipRow?.textContent).toContain('5 Sep 2026')
+    expect(payslipRow?.textContent).not.toContain('7 Sep 2026')
+    expect(icRow?.textContent).toContain('7 Sep 2026')
+    expect(icRow?.textContent).not.toContain('5 Sep 2026')
   })
 
-  it('Loan Approved folds open to the bank', () => {
-    show([ev('loan_approved', '2026-09-09T10:00:00+08:00', { applicationId: 'APP-2' })])
+  it('Loan Approved folds open to the bank, date and note', () => {
+    show([ev('loan_approved', '2026-09-09T10:00:00+08:00', { applicationId: 'APP-2', note: 'Offer letter received.' })])
     const fold = rows()[0].querySelector('details') as HTMLDetailsElement
     fireEvent.click(fold.querySelector('summary')!)
     expect(fold.open).toBe(true)
-    expect(within(fold).getAllByText('Crestline Bank').length).toBeGreaterThan(0)
+    const details = fold.querySelector('dl')!
+    expect(within(details).getByText('Bank')).toBeTruthy()
+    expect(within(details).getByText('Crestline Bank')).toBeTruthy()
+    expect(within(details).getByText('Approved')).toBeTruthy()
+    expect(within(details).getByText('9 Sep 2026')).toBeTruthy()
+    expect(within(details).getByText('Note')).toBeTruthy()
+    expect(within(details).getByText('Offer letter received.')).toBeTruthy()
   })
 
   it('AC3: View Document opens the offer letter linked to the approval, and is absent without one', async () => {
@@ -232,6 +322,30 @@ describe('Key Events (#641)', () => {
     show([approved])
     const link = await screen.findByRole('link', { name: 'View Document' })
     expect(link.getAttribute('href')).toBe('/api/documents/DOC-1/file')
+  })
+
+  it('AC3: each approval opens its own offer letter', async () => {
+    const apexApproved = ev('loan_approved', '2026-09-09T10:00:00+08:00', { applicationId: 'APP-1' })
+    const crestApproved = ev('loan_approved', '2026-09-10T10:00:00+08:00', { applicationId: 'APP-2' })
+    vi.mocked(fetchBookingDocuments).mockResolvedValue({
+      documents: [letterDoc('DOC-APEX', apexApproved.id), letterDoc('DOC-CREST', crestApproved.id)]
+    })
+    show([apexApproved, crestApproved])
+    await waitFor(() => expect(fetchBookingDocuments).toHaveBeenCalledWith('BK-9001'))
+    // Newest first: Crestline, then Apex. The letters arrived in the reverse order.
+    const [crestRow, apexRow] = rows()
+    const crestFold = crestRow.querySelector('details') as HTMLDetailsElement
+    fireEvent.click(crestFold.querySelector('summary')!)
+    expect(crestFold.open).toBe(true)
+    expect((await within(crestRow).findByRole('link', { name: 'View Document' })).getAttribute('href')).toBe(
+      '/api/documents/DOC-CREST/file'
+    )
+    const apexFold = apexRow.querySelector('details') as HTMLDetailsElement
+    fireEvent.click(apexFold.querySelector('summary')!)
+    expect(apexFold.open).toBe(true)
+    expect((await within(apexRow).findByRole('link', { name: 'View Document' })).getAttribute('href')).toBe(
+      '/api/documents/DOC-APEX/file'
+    )
   })
 
   it('a paper with no file shows no View Document link, and a document that cannot be opened is not linked', async () => {
@@ -263,6 +377,21 @@ describe('Key Events (#641)', () => {
     vi.mocked(fetchBookingDocuments).mockRejectedValue(new Error('down'))
     show([ev('loan_approved', '2026-09-09T10:00:00+08:00', { applicationId: 'APP-1' })])
     await waitFor(() => expect(fetchBookingDocuments).toHaveBeenCalled())
+    expect(titles()).toEqual(['Loan Approved'])
+  })
+
+  it('a failed document read offers Try Again inside the fold', async () => {
+    vi.mocked(fetchBookingDocuments).mockRejectedValue(new Error('down'))
+    show([ev('loan_approved', '2026-09-09T10:00:00+08:00', { applicationId: 'APP-1' })])
+    expect(titles()).toEqual(['Loan Approved'])
+    const row = rows()[0]
+    const fold = row.querySelector('details') as HTMLDetailsElement
+    fireEvent.click(fold.querySelector('summary')!)
+    expect(fold.open).toBe(true)
+    const tryAgain = await within(row).findByRole('button', { name: 'Try Again' })
+    expect(within(row).getByText('Could Not Load The Document.')).toBeTruthy()
+    fireEvent.click(tryAgain)
+    await waitFor(() => expect(fetchBookingDocuments).toHaveBeenCalledTimes(2))
     expect(titles()).toEqual(['Loan Approved'])
   })
 

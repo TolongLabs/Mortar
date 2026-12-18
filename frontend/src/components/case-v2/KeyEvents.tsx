@@ -5,6 +5,7 @@ import { displayNote } from '@/components/bookings/MessagesPanel'
 import { DOCUMENT_LABELS } from '@/components/bookings/labels'
 import { formatDate } from '@/components/case/format'
 import { documentFileUrl, fetchBookingDocuments, type BookingDocument } from '@/lib/api'
+import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 /** The steps that moved a case. Everything else stays in the full history. */
@@ -64,8 +65,8 @@ const KEY: Record<KeyKind, { title: string; word: string; text: string; bg: stri
   spa_signed: {
     title: 'SPA Signed',
     word: 'SPA Signed',
-    text: 'text-v2-positive-fg',
-    bg: 'bg-v2-positive-bg',
+    text: 'text-v2-signed-fg',
+    bg: 'bg-v2-signed-bg',
     Icon: PenLine
   },
   closed: {
@@ -104,9 +105,9 @@ export function keyItems(events: CaseEvent[]): Item[] {
   }
   if (papers.length > 0) {
     const sorted = [...papers].sort((a, b) => byOccurred(b, a))
-    items.push({ id: sorted[0].id, kind: 'documents_received', at: sorted[0].occurredAt, events: sorted })
+    items.push({ id: 'papers', kind: 'documents_received', at: sorted[0].occurredAt, events: sorted })
   }
-  return items.sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || b.id.localeCompare(a.id))
+  return items.sort((a, b) => byOccurred(b.events[0], a.events[0]))
 }
 
 function KeyRow({ children }: { children: ReactNode }) {
@@ -146,11 +147,15 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
 function Row({
   item,
   applications,
-  documents
+  documents,
+  documentsFailed,
+  onRetryDocuments
 }: {
   item: Item
   applications: LoanApplication[]
   documents: BookingDocument[]
+  documentsFailed: boolean
+  onRetryDocuments: () => void
 }) {
   const { title, word, bg, text, Icon } = KEY[item.kind]
   const event = item.events[0]
@@ -198,7 +203,7 @@ function Row({
         </time>
         {fold ? (
           <details className="group/fold">
-            <summary className="flex min-h-8 cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+            <summary className="flex min-h-8 cursor-pointer list-none items-center justify-between gap-2 rounded-v2-sm outline-none focus-visible:ring-2 focus-visible:ring-v2-focus [&::-webkit-details-marker]:hidden">
               <span className="min-w-0">{summary}</span>
               <span
                 aria-hidden="true"
@@ -224,7 +229,7 @@ function Row({
                   {note && <Detail label="Note">{note}</Detail>}
                 </dl>
               )}
-              {letter && (
+              {letter ? (
                 <a
                   href={documentFileUrl(letter.id)}
                   target="_blank"
@@ -233,7 +238,14 @@ function Row({
                 >
                   View Document
                 </a>
-              )}
+              ) : item.kind === 'loan_approved' && documentsFailed ? (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <p className="text-sm text-v2-text-secondary">Could Not Load The Document.</p>
+                  <Button type="button" variant="ghost" size="sm" onClick={onRetryDocuments}>
+                    Try Again
+                  </Button>
+                </div>
+              ) : null}
             </div>
           </details>
         ) : (
@@ -253,25 +265,45 @@ export function KeyEvents({
   items: Item[]
   applications: LoanApplication[]
 }) {
-  const [loaded, setLoaded] = useState<{ id: string; documents: BookingDocument[] } | null>(null)
-  const wants = items.some((i) => i.kind === 'loan_approved')
+  const [loaded, setLoaded] = useState<{ key: string; documents: BookingDocument[] } | null>(null)
+  const [failedKey, setFailedKey] = useState<string | null>(null)
+  const [retry, setRetry] = useState(0)
+  const approvalIds = items
+    .filter((item) => item.kind === 'loan_approved')
+    .flatMap((item) => item.events.map((event) => event.id))
+    .join(',')
+  const documentKey = `${bookingId}|${approvalIds}`
   useEffect(() => {
-    if (!wants) return
+    if (!approvalIds) return
     let current = true
     fetchBookingDocuments(bookingId)
-      .then((r) => current && setLoaded({ id: bookingId, documents: r.documents }))
-      .catch(() => undefined)
+      .then((r) => {
+        if (!current) return
+        setLoaded({ key: `${bookingId}|${approvalIds}`, documents: r.documents })
+        setFailedKey(null)
+      })
+      .catch(() => {
+        if (current) setFailedKey(`${bookingId}|${approvalIds}`)
+      })
     return () => {
       current = false
     }
-  }, [bookingId, wants, items.length])
-  const documents = loaded?.id === bookingId ? loaded.documents : []
+  }, [bookingId, approvalIds, retry])
+  const documents = loaded?.key === documentKey ? loaded.documents : []
+  const documentsFailed = failedKey === documentKey
   return (
     <div className="grid gap-4">
       <Legend items={items} />
       <ol aria-label="Key Events">
         {items.map((item) => (
-          <Row key={item.id} item={item} applications={applications} documents={documents} />
+          <Row
+            key={item.id}
+            item={item}
+            applications={applications}
+            documents={documents}
+            documentsFailed={documentsFailed}
+            onRetryDocuments={() => setRetry((value) => value + 1)}
+          />
         ))}
       </ol>
     </div>

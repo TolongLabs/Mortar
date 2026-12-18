@@ -527,6 +527,22 @@ describe('BookingDetailPage', () => {
     expect(screen.queryByText('Mortar AI Suggests')).toBeNull()
   })
 
+  it('keeps every message, what it led to and Ask Mortar AI in Case History (#641)', async () => {
+    renderDetail('BK-9001')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'See All Messages And Updates' }))
+    const history = screen.getByRole('dialog', { name: 'Case History' })
+    const message = within(history)
+      .getByText(/Very keen to sign once the loan is approved/)
+      .closest('li')!
+    expect(within(message).getByText(/^Recorded As Buyer Contacted/)).toBeTruthy()
+    expect(within(message).getByRole('button', { name: 'Ask Mortar AI Again' })).toBeTruthy()
+    // The updates are still there beneath the messages.
+    expect(
+      within(within(history).getByRole('region', { name: 'History' })).getAllByText(/Booked/).length
+    ).toBeGreaterThan(0)
+  })
+
   it('asks Jev for signals once the buyer has messaged', async () => {
     renderDetail('BK-9001')
 

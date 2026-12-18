@@ -21,37 +21,20 @@ import { DOCUMENT_LABELS, EVENT_KIND_LABELS, EXTRACTED_EVENT_LABELS } from '@/co
 import { formatDate } from '@/components/case/format'
 import { Button } from '@/components/ui/button'
 import { StatusPill, WidgetCard } from '@/components/v2/Card'
-import { cn } from '@/lib/utils'
 import { KeyEvents, keyItems } from './KeyEvents'
 
-type MessageEntry = {
+type ReadingEntry = {
   id: string
   at: string
+  kind: 'Mortar AI'
   message: Message
-  extraction: Extraction | null
+  extraction: Extraction
   proposal: CaseEvent | null
-  hasReading: boolean
-  /** An update that still stands came from this message. */
-  recorded: boolean
+  noBank: boolean
 }
-type Entry =
-  | (MessageEntry & { kind: 'Message' | 'Mortar AI' })
-  | { id: string; at: string; kind: 'Update'; event: CaseEvent }
-  | { id: string; at: string; kind: 'Paper'; event: CaseEvent }
+type Entry = ReadingEntry | { id: string; at: string; kind: 'Paper'; event: CaseEvent }
 
-function TimelineEntry({
-  at,
-  who,
-  kind,
-  tour,
-  children
-}: {
-  at: string
-  who: string
-  kind: 'Message' | 'Update' | 'Mortar AI'
-  tour?: string
-  children: ReactNode
-}) {
+function TimelineEntry({ at, who, tour, children }: { at: string; who: string; tour?: string; children: ReactNode }) {
   return (
     <li data-tour={tour} className="group grid grid-cols-[var(--dc,0px)_32px_minmax(0,1fr)] sm:[--dc:104px]">
       <time
@@ -63,21 +46,16 @@ function TimelineEntry({
       </time>
       <span aria-hidden="true" className="relative col-start-2 row-span-2 row-start-1 mt-1.5 flex justify-center">
         <span className="absolute top-1 bottom-[-6px] w-px bg-v2-hairline group-last:bottom-0" />
-        <span
-          className={cn(
-            'relative size-2 rounded-full',
-            kind === 'Mortar AI' ? 'bg-v2-data-purple' : 'bg-v2-data-lavender'
-          )}
-        />
+        <span className="relative size-2 rounded-full bg-v2-data-purple" />
       </span>
       <div className="col-start-3 row-span-2 row-start-1 min-w-0 space-y-1 pb-6 pl-3 text-sm leading-5">
         <time dateTime={at} className="block text-[12px] leading-4 text-v2-text-muted tabular-nums sm:hidden">
           {formatDate(at.slice(0, 10))} · {at.slice(11, 16)}
         </time>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] leading-[18px]">
-          {kind === 'Mortar AI' && <Sparkles aria-hidden="true" className="size-4 text-v2-link" />}
+          <Sparkles aria-hidden="true" className="size-4 text-v2-link" />
           <span className="font-medium">{who}</span>
-          <span className="text-v2-text-muted">{kind === 'Mortar AI' ? 'Suggestion' : kind}</span>
+          <span className="text-v2-text-muted">Suggestion</span>
         </div>
         {children}
       </div>
@@ -97,13 +75,15 @@ type ReviewProps = {
 
 function ReadingRow({
   entry,
+  noBank,
   review,
   open,
   onToggle,
   onRecord
 }: {
   onRecord?: (messageId?: string) => void
-  entry: MessageEntry
+  entry: ReadingEntry
+  noBank: boolean
   review: ReviewProps
   open: boolean
   onToggle: () => void
@@ -116,17 +96,10 @@ function ReadingRow({
     review.onConfirmed
   )
   const readingId = `case-reading-${message.id}`
-  // Read, but it goes to no bank as the case stands now. A message with any update on record was dealt with.
-  const noBank =
-    !entry.recorded &&
-    !!extraction &&
-    isLoanReading(extraction) &&
-    proposalFromExtraction(extraction, message, review.summary, review.applications) === null
   const canReview = proposal?.status === 'provisional' || proposal?.status === 'disputed'
 
-  if (!extraction) return null
   return (
-    <TimelineEntry at={entry.at} who="Mortar AI" kind="Mortar AI">
+    <TimelineEntry at={entry.at} who="Mortar AI">
       <p className="v2-body">
         {EXTRACTED_EVENT_LABELS[extraction.event.value]}
         {extraction.document.value !== 'none' ? ` · ${DOCUMENT_LABELS[extraction.document.value]}` : ''}
@@ -183,7 +156,7 @@ function PaperRow({ event, review }: { event: CaseEvent; review: ReviewProps }) 
   const file = /^Read from (.+?)\.?$/.exec(event.note ?? '')?.[1] ?? 'An Uploaded File'
   const bank = review.applications.find((a) => a.id === event.applicationId)?.bank
   return (
-    <TimelineEntry at={event.recordedAt} who="Mortar AI" kind="Mortar AI" tour="case-paper">
+    <TimelineEntry at={event.recordedAt} who="Mortar AI" tour="case-paper">
       <p className="flex items-center gap-1.5 wrap-anywhere">
         <FileText aria-hidden="true" className="size-4 shrink-0 text-v2-text-muted" />
         <span>{file}</span>
@@ -254,7 +227,6 @@ export function CaseTimeline({
   const entries: Entry[] = messages.flatMap((message): Entry[] => {
     const extraction = extractions.get(message.id) ?? null
     const proposal = currentProposal(events, message.id, extraction)
-    const hasReading = !!extraction && extraction.event.value !== 'no_update' && proposal?.status !== 'confirmed'
     const waits = proposal?.status === 'provisional' || proposal?.status === 'disputed'
     const recorded = events.some((e) => e.messageId === message.id && e.status !== 'superseded')
     // A loan reading that goes to no bank still offers Record An Update, so it stays until someone deals with it.
@@ -263,15 +235,15 @@ export function CaseTimeline({
       !!extraction &&
       isLoanReading(extraction) &&
       proposalFromExtraction(extraction, message, review.summary, review.applications) === null
-    if (!hasReading || (!waits && !noBank)) return []
+    if (!extraction || extraction.event.value === 'no_update') return []
+    if (proposal?.status === 'confirmed' || (!waits && !noBank)) return []
     return [
       {
         id: message.id,
         message,
         extraction,
         proposal,
-        hasReading,
-        recorded,
+        noBank,
         kind: 'Mortar AI' as const,
         at: proposal?.recordedAt ?? message.sentAt
       }
@@ -328,16 +300,17 @@ export function CaseTimeline({
                   {entries.map((entry) =>
                     entry.kind === 'Paper' ? (
                       <PaperRow key={entry.id} event={entry.event} review={review} />
-                    ) : entry.kind === 'Mortar AI' ? (
+                    ) : (
                       <ReadingRow
                         key={`reading-${entry.id}`}
                         entry={entry}
+                        noBank={entry.noBank}
                         review={review}
                         onRecord={onRecord}
                         open={selected === entry.id}
                         onToggle={() => setSelected(selected === entry.id ? null : entry.id)}
                       />
-                    ) : null
+                    )
                   )}
                 </ol>
               </section>
@@ -348,7 +321,14 @@ export function CaseTimeline({
             {items.length > 0 && <KeyEvents bookingId={bookingId} items={items} applications={review.applications} />}
             {(events.length > 0 || messages.length > 0) && (
               <div className="border-t border-v2-hairline pt-2">
-                <Button type="button" variant="ghost" size="sm" onClick={onHistory} aria-haspopup="dialog">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={onHistory}
+                  aria-haspopup="dialog"
+                  data-tour="case-see-all"
+                >
                   See All Messages And Updates
                 </Button>
               </div>

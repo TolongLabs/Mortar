@@ -4,6 +4,7 @@
  * bank detour opens it on Loan.
  */
 
+import type { ReactNode } from 'react'
 import type { CaseEvent, CaseSummary, Track } from '@mortar/core'
 import { EvidenceLog } from './EvidenceLog'
 import { Button } from '@/components/ui/button'
@@ -21,13 +22,17 @@ export function CaseHistory({
   events,
   applications,
   track,
-  onTrackChange
+  onTrackChange,
+  messages
 }: {
   events: CaseEvent[]
   applications?: CaseSummary['applications']
   track: HistoryTrack
   onTrackChange: (track: HistoryTrack) => void
+  /** Every message on the case, shown with All Tracks above the updates. */
+  messages?: ReactNode
 }) {
+  const withMessages = track === 'all' && !!messages
   const count = (value: HistoryTrack) =>
     value === 'all' ? events.length : events.filter((e) => e.track === value).length
   const shown = track === 'all' ? events : events.filter((e) => e.track === track)
@@ -49,7 +54,7 @@ export function CaseHistory({
           </Button>
         ))}
       </div>
-      {shown.length === 0 ? (
+      {shown.length === 0 && !withMessages ? (
         <p className="text-sm text-v2-text-muted">{track === 'all' ? 'No Updates Yet.' : `No ${label} Updates Yet.`}</p>
       ) : (
         <div
@@ -59,7 +64,8 @@ export function CaseHistory({
           tabIndex={0}
           className="min-h-0 overflow-y-auto rounded-v2-xs outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
         >
-          <EvidenceLog events={shown} applications={applications} embedded />
+          {withMessages && <div className="mb-6">{messages}</div>}
+          {shown.length > 0 && <EvidenceLog events={shown} applications={applications} embedded />}
         </div>
       )}
     </div>

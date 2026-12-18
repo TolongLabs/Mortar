@@ -133,7 +133,9 @@ export const TOUR_STEPS: readonly TourStep[] = [
     who: NURUL,
     beat: 'lim-stays',
     route: CASE,
-    target: `${tour('case-timeline')} ol > li:nth-child(-n+2)`,
+    // Key Events lists only the steps that moved the case, so the call and the reply are in Case History.
+    stage: [{ click: tour('case-see-all') }],
+    target: `${tour('case-messages')} li:first-child`,
     title: 'Lim Stays',
     body: 'Nurul called, and Lim does not want to wait two more years. The call and his reply stay on the booking, so nobody has to ask her what happened.'
   },
