@@ -101,9 +101,32 @@ describe('the tour tells the truth about the practice copy', () => {
 
   it('keeps every other booking exactly as the demo seeds it, moved only to the story’s day', () => {
     const others = (snapshot: Snapshot) => snapshot.events.filter((event) => event.bookingId !== STORY_BOOKING)
-    const seeded = [...project.dataset.events, ...project.papers, ...project.others.flatMap((story) => story.events)]
+    // Lim's own papers belong to his story (the practice copy writes them, #642), so only the others are compared.
+    const seeded = [
+      ...project.dataset.events,
+      ...project.papers,
+      ...project.others.flatMap((story) => story.events)
+    ].filter((event) => event.bookingId !== STORY_BOOKING)
     expect(others(at('payslip-in'))).toEqual(seeded)
     expect(others(at('next-morning'))).toEqual(shiftDates(seeded, dayOf('next-morning') - dayOf('payslip-in')))
     expect(at('quiet').bookings).toHaveLength(at('next-morning').bookings.length)
+  })
+
+  it('keeps every seeded receipt for Lim before his first submission, at two different todays', () => {
+    for (const today of ['2026-12-17', '2026-10-19']) {
+      for (const beat of ['bank-asks', 'next-morning'] as const) {
+        const snapshot = practiceSnapshot(practiceProject(today), beat)
+        const limEvents = snapshot.events.filter((event) => event.bookingId === STORY_BOOKING)
+        const sent = limEvents
+          .filter((event) => event.kind === 'loan_submitted' && event.status === 'confirmed')
+          .map((event) => event.occurredAt)
+          .sort()[0]!
+        expect(sent, `${today} ${beat}`).toBeDefined()
+        // The seeded papers only: the payslip the story files on day 5 is newer by design.
+        const receipts = limEvents.filter((event) => event.kind === 'documents_received' && event.id.startsWith('EV-P'))
+        expect(receipts, `${today} ${beat}`).toHaveLength(6)
+        for (const receipt of receipts) expect(receipt.occurredAt < sent, `${today} ${beat} ${receipt.id}`).toBe(true)
+      }
+    }
   })
 })

@@ -42,6 +42,10 @@ function booking(overrides: Partial<Booking> = {}): Booking {
   }
 }
 
+const SIX_PAPERS = (
+  ['payslip', 'epf_statement', 'bank_statement', 'ic_copy', 'employment_letter', 'tax_form'] as const
+).map((document) => ({ document, receivedOn: '2026-09-01' }))
+
 function summary(overrides: Partial<CaseSummary> = {}): CaseSummary {
   return {
     bookingId: 'BK-9001',
@@ -53,6 +57,8 @@ function summary(overrides: Partial<CaseSummary> = {}): CaseSummary {
     daysSinceLoIssued: null,
     daysSinceSpaSet: null,
     applications: [{ id: 'APP-1', bank: 'Crestline Bank', status: 'submitted' }],
+    // The usual papers are on file (#642), so the bank is the next move.
+    papersOnFile: SIX_PAPERS,
     outstandingDocuments: [],
     buyerWithdrew: false,
     buyerConcern: false,

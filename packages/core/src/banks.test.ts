@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Booking, CaseEvent, CaseSummary, EventKind, LoanApplication } from './types'
+import type { Booking, CaseEvent, CaseSummary, DocumentKind, EventKind, LoanApplication } from './types'
 import { REFERENCE_DATE, summarizeCases } from './sim'
 import { deriveCase } from './sim/cases'
 import { ballInCourt } from './ball'
@@ -64,6 +64,12 @@ const requested = (app: LoanApplication | null, document: CaseEvent['document'],
 const received = (app: LoanApplication | null, document: CaseEvent['document'], on: string) =>
   ev('documents_received', on, { applicationId: app?.id ?? null, document })
 
+/** The six usual papers, on file the day after booking: a case at the bank has them (#642), so tests about the bank keep to the bank. */
+const paperEvents = (except: DocumentKind[] = []) =>
+  (['payslip', 'epf_statement', 'bank_statement', 'ic_copy', 'employment_letter', 'tax_form'] as const)
+    .filter((document) => !except.includes(document))
+    .map((document) => ev('documents_received', '2026-08-26', { document }))
+
 function summarize(apps: LoanApplication[], events: CaseEvent[]): CaseSummary {
   return summarizeCases({ bookings: [b], applications: apps, events, tasks: [] }, REFERENCE_DATE)[0]
 }
@@ -94,7 +100,7 @@ describe('a buyer who withdrew', () => {
   it('takes a bank submitted after the withdrawal as the buyer coming back', () => {
     const s = summarize(
       [A, B],
-      [booked, submitted(A, '2026-08-27'), withdrew('2026-09-01'), submitted(B, '2026-09-03')]
+      [booked, ...paperEvents(), submitted(A, '2026-08-27'), withdrew('2026-09-01'), submitted(B, '2026-09-03')]
     )
     expect(statuses(s)).toEqual(['Apex Bank: withdrawn', 'Bumi Bank: submitted'])
     expect(s.buyerWithdrew).toBe(false)
@@ -209,7 +215,9 @@ describe('a case once a bank has approved', () => {
 
 describe('a bank that declined', () => {
   it('no longer holds the case up with a document it asked for', () => {
-    const s = summarize(
+    // No payslip is on file and none arrives after the rejection, so only the
+    // rejected bank filter in outstandingDocs can drop Apex's request.
+    const rejectedOnly = summarize(
       [A, B],
       [
         booked,
@@ -219,8 +227,22 @@ describe('a bank that declined', () => {
         submitted(B, '2026-09-14')
       ]
     )
-    expect(s.outstandingDocuments).toEqual([])
-    expect(ballInCourt(s)).toMatchObject({ holder: 'bank', waitingFor: 'Bumi Bank To Decide On The Loan' })
+    expect(rejectedOnly.outstandingDocuments).toEqual([])
+    // With every usual paper on file, the papers-first rule is satisfied, so
+    // the case waits on Bumi Bank deciding, not on papers or Apex's request.
+    const withPapers = summarize(
+      [A, B],
+      [
+        booked,
+        ...paperEvents(),
+        submitted(A, '2026-08-27'),
+        requested(A, 'payslip', '2026-08-28'),
+        rejected(A, '2026-09-03'),
+        submitted(B, '2026-09-14')
+      ]
+    )
+    expect(withPapers.outstandingDocuments).toEqual([])
+    expect(ballInCourt(withPapers)).toMatchObject({ holder: 'bank', waitingFor: 'Bumi Bank To Decide On The Loan' })
   })
 })
 
@@ -245,13 +267,13 @@ describe('a financing problem or a buyer concern', () => {
   it('raises no financing review while another bank is still deciding, or once one is submitted', () => {
     const parallel = summarize(
       [A, B],
-      [booked, submitted(A, '2026-08-27'), submitted(B, '2026-09-10'), rejected(A, '2026-09-18')]
+      [booked, ...paperEvents(), submitted(A, '2026-08-27'), submitted(B, '2026-09-10'), rejected(A, '2026-09-18')]
     )
     expect(parallel.stallReasons).toEqual([])
     expect(ballInCourt(parallel).nextMove).toBe('chase_banker')
     const resubmitted = summarize(
       [A, B],
-      [booked, submitted(A, '2026-08-27'), rejected(A, '2026-09-17'), submitted(B, '2026-09-18')]
+      [booked, ...paperEvents(), submitted(A, '2026-08-27'), rejected(A, '2026-09-17'), submitted(B, '2026-09-18')]
     )
     expect(resubmitted.stallReasons).toEqual([])
     expect(ballInCourt(resubmitted).holder).toBe('bank')
@@ -282,7 +304,7 @@ describe('a financing problem or a buyer concern', () => {
 
   it('makes Call The Buyer the step for a confirmed concern, on the sales desk, until the call is recorded', () => {
     const hesitant = ev('buyer_hesitant', '2026-09-18', { track: 'sales' })
-    const s = summarize([A], [booked, submitted(A, '2026-09-14'), hesitant])
+    const s = summarize([A], [booked, ...paperEvents(), submitted(A, '2026-09-14'), hesitant])
     expect(s.buyerConcern).toBe(true)
     expect(s.stallReasons).toEqual(['Buyer Raised A Concern'])
     expect(ballInCourt(s)).toMatchObject({ holder: 'buyer', nextMove: 'call_buyer' })
@@ -292,7 +314,13 @@ describe('a financing problem or a buyer concern', () => {
 
     const called = summarize(
       [A],
-      [booked, submitted(A, '2026-09-14'), hesitant, ev('buyer_contacted', '2026-09-18', { track: 'sales' })]
+      [
+        booked,
+        ...paperEvents(),
+        submitted(A, '2026-09-14'),
+        hesitant,
+        ev('buyer_contacted', '2026-09-18', { track: 'sales' })
+      ]
     )
     expect(called.buyerConcern).toBe(false)
     expect(called.stallReasons).toEqual([])
@@ -301,7 +329,7 @@ describe('a financing problem or a buyer concern', () => {
 
   it('ignores a concern that is only proposed or disputed', () => {
     const proposed = ev('buyer_hesitant', '2026-09-18', { track: 'sales', status: 'provisional' })
-    const s = summarize([A], [booked, submitted(A, '2026-09-14'), proposed])
+    const s = summarize([A], [booked, ...paperEvents(), submitted(A, '2026-09-14'), proposed])
     expect(s.buyerConcern).toBe(false)
     expect(ballInCourt(s).nextMove).toBe('chase_banker')
   })
@@ -374,6 +402,7 @@ describe('one document ledger for the case and each bank', () => {
   it('clears the one deciding bank’s request with a receipt not for one bank, restarting its clock', () => {
     const events = [
       booked,
+      ...paperEvents(['payslip']),
       submitted(A, '2026-08-27'),
       requested(A, 'payslip', '2026-08-28'),
       received(null, 'payslip', '2026-09-16')

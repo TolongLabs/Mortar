@@ -203,6 +203,12 @@ describe('forecastInsights evidence and visible scope', () => {
   })
 })
 
+/** The six usual papers on file for a booking at the bank, so these tests keep to who holds the case (#642). */
+const usualPapersOn = (bookingId: string, date: string) =>
+  (['payslip', 'epf_statement', 'bank_statement', 'ic_copy', 'employment_letter', 'tax_form'] as const).map(
+    (document) => event(`EV-PAPER-${bookingId}-${document}`, bookingId, 'documents_received', date, { document })
+  )
+
 describe('forecastInsights open booking queues', () => {
   it('keeps old and withdrawn bookings open and recognizes withdrawal re-entry', () => {
     const withdrawn = booking('BK-WITHDRAWN', '2026-09-01', 700000)
@@ -222,6 +228,7 @@ describe('forecastInsights open booking queues', () => {
           event('EV-WITHDRAW', withdrawn.id, 'buyer_withdrew', '2026-09-10'),
           bookingEvidence(reentered.id, reentered.bookingDate),
           event('EV-REENTER-WITHDRAW', reentered.id, 'buyer_withdrew', '2026-09-10'),
+          ...usualPapersOn(reentered.id, '2026-09-02'),
           event('EV-REENTRY', reentered.id, 'loan_submitted', '2026-09-12', { applicationId: 'APP-REENTERED' })
         ]
       ),
@@ -254,6 +261,7 @@ describe('forecastInsights open booking queues', () => {
         [application('APP-OLDER', older.id, 'Apex Bank')],
         [
           bookingEvidence(older.id, older.bookingDate),
+          ...usualPapersOn(older.id, '2026-09-16'),
           event('EV-SUBMIT-OLD', older.id, 'loan_submitted', '2026-09-16', { applicationId: 'APP-OLDER' }),
           bookingEvidence(newer.id, newer.bookingDate)
         ]
