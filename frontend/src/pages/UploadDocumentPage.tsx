@@ -164,7 +164,7 @@ export function UploadDocumentPage() {
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-8 p-2 font-v2-sans text-v2-text">
+    <div className="mx-auto flex w-full min-w-0 max-w-[1600px] flex-col gap-8 px-2 pt-2 pb-12 font-v2-sans text-v2-text">
       <HeroCard
         image="intake"
         numeral={numeral}
@@ -174,7 +174,7 @@ export function UploadDocumentPage() {
       />
 
       <div className="@container px-2 pb-10 lg:px-6">
-        <div className="mx-auto grid max-w-[80rem] grid-cols-1 items-stretch gap-4 @min-[55rem]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 items-stretch gap-4 @min-[55rem]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
           <div className="flex min-w-0 flex-col gap-4">
             <section
               data-tour="upload-drop"

@@ -1677,11 +1677,12 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
         Building View Of {props.projectName ?? 'The Project'}. Use The Grid View To Move Between Units By Keyboard.
       </p>
       <div className="relative min-h-0 flex-1 w-full overflow-hidden">
+        {/* The block island sits 12 px clear of the Building and Grid picker, and its islands 12 px apart, as the picker is. */}
         {!inside &&
           (props.expanded ? (
             props.toolbarPresets && createPortal(presets, props.toolbarPresets)
           ) : (
-            <div className="absolute inset-x-4 top-14 z-[4] flex flex-wrap gap-2 @[530px]:left-[148px] @[530px]:right-24 @[530px]:top-4">
+            <div className="absolute inset-x-4 top-[62px] z-[4] flex flex-wrap gap-3 @[530px]:left-[167px] @[530px]:right-24 @[530px]:top-4">
               {presets}
             </div>
           ))}

@@ -39,7 +39,7 @@ export function WhatWorksPage() {
   return (
     <div className="flex min-w-0 flex-col gap-6 p-2 font-v2-sans text-v2-text">
       <HeroCard
-        image="forecast"
+        image="what-works"
         numeral={numeral}
         title="What Works"
         meta="Mortar tests which next steps get more SPAs signed."

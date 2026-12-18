@@ -18,7 +18,17 @@ import { cn } from '@/lib/utils'
 
 /** The hero image files in `frontend/public/heroes/`. */
 export type HeroImage =
-  'overview' | 'bookings' | 'sales-chart' | 'case' | 'legal' | 'forecast' | 'team' | 'intake' | 'settings'
+  | 'overview'
+  | 'bookings'
+  | 'sales-chart'
+  | 'case'
+  | 'legal'
+  | 'forecast'
+  | 'what-works'
+  | 'team'
+  | 'intake'
+  | 'add-bookings'
+  | 'settings'
 
 export type HeroStat = { value: ReactNode; label: string }
 

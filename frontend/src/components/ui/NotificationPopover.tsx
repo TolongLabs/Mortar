@@ -36,6 +36,9 @@ export type Notification = {
   href?: string
 }
 
+/** The trigger the Focus Scrim leaves in focus. */
+const bellTrigger = () => document.querySelector('[data-tour="notifications"]')
+
 /**
  * Bell button + notifications panel. Shows the unread count as a badge on
  * the bell. The panel is a v2 overlay surface (docs/DESIGN.md, Menus And
@@ -147,7 +150,7 @@ export function NotificationPopover() {
           </div>
         )}
       </PopoverContent>
-      <FocusScrim open={open} />
+      <FocusScrim open={open} around={bellTrigger} />
     </Popover>
   )
 }
