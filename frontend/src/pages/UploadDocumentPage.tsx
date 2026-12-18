@@ -302,7 +302,7 @@ export function UploadDocumentPage() {
                         <b className="font-medium text-v2-text">{record}</b>
                         {check ? (
                           <StatusPill tone="warning" className="mt-1 flex w-fit">
-                            Waits For Your Check
+                            Needs Your Check
                           </StatusPill>
                         ) : null}
                       </dd>

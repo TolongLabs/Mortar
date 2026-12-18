@@ -561,7 +561,7 @@ describe('What Mortar Reads path (#640)', () => {
     renderPage()
     const items = path()
     STEPS.forEach((s, i) => {
-      const marker = within(items[i]!).queryByText('Waits For Your Check')
+      const marker = within(items[i]!).queryByText('Needs Your Check')
       if (s.check) {
         expect(marker).toBeTruthy()
         expect(isInaccessible(marker!)).toBe(false)
@@ -569,7 +569,7 @@ describe('What Mortar Reads path (#640)', () => {
         expect(marker).toBeNull()
       }
     })
-    expect(screen.getAllByText('Waits For Your Check')).toHaveLength(2)
+    expect(screen.getAllByText('Needs Your Check')).toHaveLength(2)
   })
 
   it('numbers the steps 1 to 5', () => {
