@@ -62,7 +62,7 @@ function approval(f: FlowFacts) {
   return event ? { event, bank: bank ?? '' } : null
 }
 
-/** The SPA draft is shown only after a confirmed approval, or at once for a cash buyer. */
+/** The eSPA details are shown only after a confirmed approval, or at once for a cash buyer. */
 export function spaDraftFor(f: FlowFacts): FlowView['spaDraft'] {
   const accepted = approval(f)
   if (!accepted && !isCash(f.booking)) return undefined
@@ -137,8 +137,8 @@ const BANK_STATUS: Record<string, string> = {
   withdrawn: 'Withdrawn'
 }
 
-const EVENT_TEXT: Partial<Record<CaseEvent['kind'], (bank: string) => string>> = {
-  documents_received: () => 'Filed a paper',
+const EVENT_TEXT: Partial<Record<CaseEvent['kind'], (bank: string, e: CaseEvent) => string>> = {
+  documents_received: (_bank, e) => (e.document ? `Filed the ${LABELS[e.document]}` : 'Filed a paper'),
   loan_submitted: (b) => `Recorded the papers sent to ${b}`,
   loan_approved: (b) => `Recorded ${b}'s approval`,
   loan_rejected: (b) => `Recorded ${b}'s answer: no`,
@@ -151,7 +151,7 @@ function didThis(f: FlowFacts) {
   const bankOf = (e: CaseEvent) => f.summary.applications.find((a) => a.id === e.applicationId)?.bank ?? 'the bank'
   const rows: { at: string; text: string }[] = []
   for (const e of f.events) {
-    const text = e.status === 'confirmed' ? EVENT_TEXT[e.kind]?.(bankOf(e)) : undefined
+    const text = e.status === 'confirmed' ? EVENT_TEXT[e.kind]?.(bankOf(e), e) : undefined
     if (text) rows.push({ at: e.recordedAt, text })
   }
   for (const r of f.records) {
@@ -161,9 +161,9 @@ function didThis(f: FlowFacts) {
       rows.push({
         at: r.createdAt,
         text: {
-          approved: 'Legal approved the SPA draft',
-          sent_back: 'Legal sent the SPA draft back',
-          resent: 'Sent the SPA draft to Legal again'
+          approved: 'Legal checked the eSPA details',
+          sent_back: 'Legal sent the eSPA details back',
+          resent: 'Sent the eSPA details to Legal again'
         }[r.verdict]
       })
     }

@@ -73,9 +73,9 @@ const CHOICES: readonly OfferChoice[] = [
   'release'
 ]
 
-const money = (v: unknown, max: number) =>
-  v === null || (typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= max)
 const sen = (v: number | null) => (v === null ? null : Math.round(v * 100) / 100)
+const money = (v: unknown, max: number) =>
+  v === null || (typeof v === 'number' && Number.isFinite(v) && v > 0 && sen(v)! > 0 && v <= max)
 
 /** The 5 banks most used across all applications, with the banker of the latest submission to each. */
 function topBanks(apps: { id: string; bank: string; banker: string }[], events: CaseEvent[]) {
@@ -346,6 +346,8 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
         if (!b) return error(400, 'Send the offer fields to change.')
         const old = l.facts.records.find((r) => r.kind === 'offer' && r.offer.id === params.offerId)
         if (!old || old.kind !== 'offer') return error(404, 'That offer was not found.')
+        if (!['bank', 'amountRm', 'ratePct', 'monthlyRm', 'acceptBy'].some((f) => f in b))
+          return error(400, 'Send the offer fields to change.')
         const next: FlowOffer = { ...old.offer }
         const touched: (typeof next.aiRead)[number][] = []
         if ('bank' in b) {
@@ -499,7 +501,7 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
         const l = await load(params.id, profile)
         if (l instanceof Response) return l
         const draft = spaDraftFor(l.facts)
-        if (!draft) return error(404, 'The SPA draft is not ready yet.')
+        if (!draft) return error(404, 'The eSPA details are not ready yet.')
         return json(draft satisfies SpaDraftResponse)
       }
     ],
@@ -510,18 +512,19 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
       async ({ req, params, profile }) => {
         const l = await load(params.id, profile)
         if (l instanceof Response) return l
-        if (!LEGAL_PERSONAS.includes(profile.persona)) return forbidden('review the SPA draft')
+        if (!LEGAL_PERSONAS.includes(profile.persona)) return forbidden('check the eSPA details')
         const b = await body(req)
         if (!b || !isOneOf(b.decision, ['approve', 'send_back'] as const))
           return error(400, 'Choose Approve or Send Back.')
+        if (b.note != null && typeof b.note !== 'string') return error(400, 'Write the note as text.')
         const note = typeof b.note === 'string' ? b.note.trim() : ''
         if (note.length > MAX_NOTE || note.includes('\0'))
           return error(400, `A note can be up to ${MAX_NOTE} characters.`)
-        if (b.decision === 'send_back' && !note) return error(400, 'Say what to fix when you send the draft back.')
-        if (!spaDraftFor(l.facts)) return error(409, 'The SPA draft is not ready yet.')
+        if (b.decision === 'send_back' && !note) return error(400, 'Say what to fix when you send the details back.')
+        if (!spaDraftFor(l.facts)) return error(409, 'The eSPA details are not ready yet.')
         const last = [...l.facts.records].reverse().find((r) => r.kind === 'spa_draft_review')
         const verdict = last && last.kind === 'spa_draft_review' ? last.verdict : null
-        if (verdict === 'approved') return error(409, 'The SPA draft is already approved.')
+        if (verdict === 'approved') return error(409, 'The eSPA details are already checked.')
         if (verdict === 'sent_back')
           return error(409, 'The draft was sent back. Sales has to send it to Legal again first.')
         await record(l, profile, {
@@ -563,7 +566,7 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
         if (date < l.facts.today) return error(400, 'Pick a signing date from today on.')
         const last = [...l.facts.records].reverse().find((r) => r.kind === 'spa_draft_review')
         const approved = last?.kind === 'spa_draft_review' && last.verdict === 'approved'
-        if (!approved) return error(409, 'Legal has to approve the SPA draft before a signing date is set.')
+        if (!approved) return error(409, 'Legal has to check the eSPA details before a signing date is set.')
         const refused = deps.caseRuleProblem(l.summary, 'spa_appointment_set', null)
         if (refused) return error(409, refused)
         const at = deps.stamp()

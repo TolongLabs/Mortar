@@ -154,6 +154,11 @@ describe('spaChecks', () => {
     const r = spaChecks({ booking, offer: offer({ nameUnit: 'mismatch', amountRm: 600000 }) })
     expect([...r.problems].sort()).toEqual(['amount_over_price', 'name_unit'])
   })
+  it('a missing loan amount stays null, so nothing reports it within the price', () => {
+    const r = spaChecks({ booking, offer: offer({ amountRm: null }) })
+    expect(r.fields.loanAmountRm).toBeNull()
+    expect(r.problems).not.toContain('amount_over_price')
+  })
   it('the fields carry no IC or phone', () => {
     expect(JSON.stringify(spaChecks({ booking, offer: offer() }))).not.toMatch(/000000-00|\+60/)
   })

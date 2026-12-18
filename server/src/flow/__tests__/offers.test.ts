@@ -150,6 +150,7 @@ describe.skipIf(!TEST_DATABASE_URL)('flow offers from a dropped letter', () => {
     await seedBooking(env, { n: 11, banks: ['Apex Bank'] })
     for (const body of [
       { amountRm: -5 },
+      { amountRm: 0.001 },
       { amountRm: 6_000_000 },
       { ratePct: 25 },
       { acceptBy: 'soon' },
@@ -170,5 +171,14 @@ describe.skipIf(!TEST_DATABASE_URL)('flow offers from a dropped letter', () => {
     const before = (await env.db.eventsForBooking(idOf(12))).map((e) => `${e.id}:${e.status}`)
     await send(env, P.nurul, 'PUT', `${base(12)}/offers/${o.id}`, { amountRm: 400000 })
     expect((await env.db.eventsForBooking(idOf(12))).map((e) => `${e.id}:${e.status}`)).toEqual(before)
+  })
+
+  test('an empty edit is refused and writes no row', async () => {
+    const o = (await bookingWithOffers(env, 13, ['Apex Bank']))['Apex Bank']
+    for (const body of [{}, { somethingElse: true }]) {
+      expect((await send(env, P.nurul, 'PUT', `${base(13)}/offers/${o.id}`, body)).status).toBe(400)
+    }
+    expect(await env.sql`select 1 from flow_records where booking_id = ${idOf(13)} and kind = 'offer'`).toHaveLength(1)
+    expect((await offers(env, 13))[0].amountRm).toBe(450000)
   })
 })

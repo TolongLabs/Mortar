@@ -42,7 +42,7 @@ describe.skipIf(!TEST_DATABASE_URL)('flow review fixes', () => {
     (await view(env, profile, n)).body.actions.map((a: { id: string }) => a.id)
   const decide = (n: number, body: unknown) => send(env, P.nurul, 'POST', `${base(n)}/decision`, body)
 
-  test('the SPA draft keeps the accepted offer amount after a later edit or a revised letter', async () => {
+  test('the eSPA details keep the accepted offer amount after a later edit or a revised letter', async () => {
     const o = (await bookingWithOffers(env, 1, ['Apex Bank']))['Apex Bank']
     expect((await sayYes(env, 1, o.id)).status).toBe(200)
     await send(env, P.nurul, 'PUT', `${base(1)}/offers/${o.id}`, { amountRm: 300000 })

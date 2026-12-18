@@ -112,4 +112,15 @@ describe.skipIf(!TEST_DATABASE_URL)('DELETE /api/bookings/:id on an imported boo
     expect(del?.status).toBe(409)
     expect(await db.getBooking(id)).not.toBeNull()
   })
+
+  test('an imported booking whose only activity is a flow record still refuses with 409', async () => {
+    const id = await importOne('b-01-03')
+    await sql`insert into flow_records (id, booking_id, kind, data, created_at, created_by)
+      values ('FL-A23TEST-1', ${id}, 'bank_draft',
+        ${JSON.stringify({ bank: 'Apex Bank', banker: 'Kelvin Teo', bankerEmail: null })}::text::jsonb,
+        '2026-09-18T12:00:00+08:00', 'Nurul Aina')`
+    const del = await call(`/api/bookings/${id}`, json('DELETE', { reportedBy: 'Nurul Aina' }))
+    expect(del?.status).toBe(409)
+    expect(await db.getBooking(id)).not.toBeNull()
+  })
 })

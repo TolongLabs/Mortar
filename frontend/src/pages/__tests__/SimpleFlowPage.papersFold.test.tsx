@@ -86,7 +86,7 @@ function open(v: FlowView) {
   return screen.findByRole('region', { name: 'Papers' })
 }
 
-describe('flow page Papers fold (#639)', () => {
+describe('flow page Papers card (#639)', () => {
   beforeEach(() => {
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText: vi.fn(async () => undefined) },
@@ -94,24 +94,20 @@ describe('flow page Papers fold (#639)', () => {
     })
   })
 
-  it('is closed by default with the N of M chip', async () => {
+  it('stays open with the count while a paper is needed', async () => {
     const region = await open(
       view(DOCS.map(([document, label]) => ({ document, label, onFile: !['payslip', 'tax_form'].includes(document) })))
     )
-    const toggle = within(region).getByRole('button', { name: /^Papers/ })
-    expect(toggle.getAttribute('aria-expanded')).toBe('false')
-    expect(toggle.textContent).toContain('4 of 6')
-    expect(within(region).queryAllByRole('listitem')).toHaveLength(0)
+    expect(region.textContent).toContain('4 of 6')
+    expect(within(region).getAllByRole('listitem')).toHaveLength(6)
+    expect(within(region).getAllByText('Needed')).toHaveLength(2)
+    expect(within(region).queryByRole('button', { name: /^Show/ })).toBeNull()
   })
 
-  it('open shows a pill per paper and Copy Message inside the fold only', async () => {
+  it('offers Copy Message inside the card while a paper is needed, and it copies', async () => {
     const region = await open(
       view(DOCS.map(([document, label]) => ({ document, label, onFile: document !== 'payslip' })))
     )
-    expect(screen.queryByRole('button', { name: /^Copy Message To Ask/ })).toBeNull()
-    fireEvent.click(within(region).getByRole('button', { name: /^Papers/ }))
-    expect(within(region).getAllByRole('listitem')).toHaveLength(6)
-    expect(within(region).getAllByText('Missing')).toHaveLength(1)
     const copy = within(region).getByRole('button', { name: /^Copy Message To Ask SAMPLE BUYER/ })
     fireEvent.click(copy)
     await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledTimes(1))
@@ -119,15 +115,17 @@ describe('flow page Papers fold (#639)', () => {
 
   it('a cash buyer shows 1 of 1 and no Copy Message when the paper is on file', async () => {
     const region = await open(view([{ document: 'ic_copy', label: 'IC Copy', onFile: true }]))
-    const toggle = within(region).getByRole('button', { name: /^Papers/ })
-    expect(toggle.textContent).toContain('1 of 1')
-    fireEvent.click(toggle)
+    expect(region.textContent).toContain('1 of 1')
+    fireEvent.click(within(region).getByRole('button', { name: /^Show/ }))
+    expect(within(region).getAllByRole('listitem')).toHaveLength(1)
     expect(within(region).queryByRole('button', { name: /^Copy Message/ })).toBeNull()
   })
 
-  it('reads 6 of 6 when every paper is in', async () => {
+  it('reads 6 of 6 and folds when every paper is in', async () => {
     const region = await open(view(DOCS.map(([document, label]) => ({ document, label, onFile: true }))))
-    expect(within(region).getByRole('button', { name: /^Papers/ }).textContent).toContain('6 of 6')
+    expect(region.textContent).toContain('6 of 6')
+    expect(within(region).getByRole('button', { name: /^Show/ }).getAttribute('aria-expanded')).toBe('false')
+    expect(within(region).queryAllByRole('listitem')).toHaveLength(0)
   })
 
   it('says Could Not Copy, and does not throw, when the browser has no clipboard', async () => {
@@ -135,7 +133,6 @@ describe('flow page Papers fold (#639)', () => {
     const region = await open(
       view(DOCS.map(([document, label]) => ({ document, label, onFile: document !== 'payslip' })))
     )
-    fireEvent.click(within(region).getByRole('button', { name: /^Papers/ }))
     fireEvent.click(within(region).getByRole('button', { name: /^Copy Message To Ask SAMPLE BUYER/ }))
     expect(await within(region).findByText(/Could Not Copy/)).toBeTruthy()
     expect(within(region).getByRole('button', { name: /^Copy Message To Ask SAMPLE BUYER/ })).toBeTruthy()

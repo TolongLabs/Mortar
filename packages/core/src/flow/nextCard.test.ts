@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { nextCard, requiredPapers, summarizeCases, USUAL_PAPERS } from '../index'
 import type { FlowInput, FlowOffer, FlowRecord, OfferChoice } from '../index'
-import type { Booking, CaseEvent, DocumentKind, EventKind, LoanApplication, Persona, Task } from '../types'
+import type {
+  ApplicationStatus,
+  Booking,
+  CaseEvent,
+  DocumentKind,
+  EventKind,
+  LoanApplication,
+  Persona,
+  Task
+} from '../types'
 
 // The meanings of every card are pinned by .agent-team card-table.md; one test per row.
 const TODAY = '2026-12-17'
@@ -206,6 +215,32 @@ describe('banks', () => {
     const c = card({ apps: [A, B], events: [submitted(A), submitted(B, '2026-12-16'), rejected(A)] })
     expect(c.id).toBe('waiting_for_banks')
   })
+  const withStatuses = (statuses: ApplicationStatus[]) => {
+    const i = input({ apps: [A, B], events: [submitted(A, '2026-12-16'), submitted(B, '2026-12-16')] })
+    return nextCard({
+      ...i,
+      summary: {
+        ...i.summary,
+        applications: i.summary.applications.map((a, idx) => ({ ...a, status: statuses[idx]! }))
+      }
+    })
+  }
+  it('one bank withdrawn and one rejected is all_rejected', () => {
+    const c = withStatuses(['rejected', 'withdrawn'])
+    expect(c.id).toBe('all_rejected')
+    expect(c.button?.action).toBe('review_financing')
+  })
+  it('waiting lists only the bank still open, not the rejected one', () => {
+    const c = withStatuses(['rejected', 'submitted'])
+    expect(c.id).toBe('waiting_for_banks')
+    expect(c.sentence).toContain('Bumi Bank')
+    expect(c.sentence).not.toContain('Apex Bank')
+  })
+  it('every bank withdrawn gives check_case, not a waiting sentence with no banks', () => {
+    const c = withStatuses(['withdrawn', 'withdrawn'])
+    expect(c.id).toBe('check_case')
+    expect(c.button).toBeNull()
+  })
 })
 
 describe('offers', () => {
@@ -328,7 +363,7 @@ describe('the client decides', () => {
   })
 })
 
-describe('SPA draft, signing date and signed', () => {
+describe('eSPA details, signing date and signed', () => {
   const yes = { apps: [A], events: [submitted(A), approved(A)] }
   it('before Legal approves: Legal and the Manager review, everyone else waits', () => {
     for (const persona of ['legal-admin', 'manager'] as Persona[]) {
