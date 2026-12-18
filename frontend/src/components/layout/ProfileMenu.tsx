@@ -62,6 +62,9 @@ function who(profile: StaffProfile) {
   return `${profile.name}, ${DESK_LABELS[DESK_OF_PERSONA[profile.persona]]}`
 }
 
+/** The trigger the Focus Scrim leaves in focus. */
+const profileTrigger = () => document.querySelector('[data-tour="profile-menu"]')
+
 export function ProfileMenu({ compact = false }: { compact?: boolean }) {
   const { profile, setProfile, persona } = usePersona()
   const navigate = useNavigate()
@@ -202,7 +205,7 @@ export function ProfileMenu({ compact = false }: { compact?: boolean }) {
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
-      <FocusScrim open={open} />
+      <FocusScrim open={open} around={profileTrigger} />
     </>
   )
 }

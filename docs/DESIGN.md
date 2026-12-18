@@ -85,7 +85,7 @@ Contents:
 | Materials       | A plain canvas. Two opaque porcelain shells (sidebar and content) with `radius/xl`. Opaque white cards with `v2/Shadow/Card` and no outline. Glass only for things that float over content. Menus, dialogs and the Ask Mortar AI modal stay opaque. |
 | Window          | Only the content shell scrolls in the app. The landing and FAQ scroll in document flow.                                                                                                                                                             |
 | Pages           | Desk pages open with a Hero Card. Overview is every role's home and fits its bento to the window.                                                                                                                                                   |
-| Overlays        | Modals dim 35% and blur 6 px. The Add menu and profile menu dim 8% and blur 10 px, like an iOS long-press menu. Other popovers have no scrim.                                                                                                       |
+| Overlays        | Modals dim 35% and blur 6 px. The Add menu, profile menu and Notifications dim 8% and blur 10 px, like an iOS long-press menu, and leave the button that opened them sharp. Other popovers have no scrim.                                           |
 | Native controls | None. Select, date picker, menu, tooltip, file drop, checkbox and scrollbar are Mortar components (Radix/shadcn restyled). No alert, confirm or prompt.                                                                                             |
 | Modes           | Light and dark from one token set (the `v2 Color` collection has Light and Dark modes).                                                                                                                                                             |
 | Icons           | Lucide (`lucide-react`), 20 px frame, stroke 2 at 24, coloured like adjacent text.                                                                                                                                                                  |
@@ -297,17 +297,19 @@ The focus ring is 2 px solid `border/focus` with a 2 px offset, shown on keyboar
 
 Each desk's Hero Card carries a generated soft-focus image of one simple object on a plain colour field, with a small localised halftone dot patch. Nine images exist in a Light set and a Dark set, on the Design System page's Imagery section.
 
-| Page                 | Light                                     | Dark                                           |
-| -------------------- | ----------------------------------------- | ---------------------------------------------- |
-| Overview             | `frontend/public/heroes/overview.webp`    | `frontend/public/heroes/overview-dark.webp`    |
-| Bookings             | `frontend/public/heroes/bookings.webp`    | `frontend/public/heroes/bookings-dark.webp`    |
-| Sales Chart          | `frontend/public/heroes/sales-chart.webp` | `frontend/public/heroes/sales-chart-dark.webp` |
-| Case                 | `frontend/public/heroes/case.webp`        | `frontend/public/heroes/case-dark.webp`        |
-| Legal                | `frontend/public/heroes/legal.webp`       | `frontend/public/heroes/legal-dark.webp`       |
-| Forecast, What Works | `frontend/public/heroes/forecast.webp`    | `frontend/public/heroes/forecast-dark.webp`    |
-| Team                 | `frontend/public/heroes/team.webp`        | `frontend/public/heroes/team-dark.webp`        |
-| Upload, Add Bookings | `frontend/public/heroes/intake.webp`      | `frontend/public/heroes/intake-dark.webp`      |
-| Settings             | `frontend/public/heroes/settings.webp`    | `frontend/public/heroes/settings-dark.webp`    |
+| Page         | Light                                      | Dark                                            |
+| ------------ | ------------------------------------------ | ----------------------------------------------- |
+| Overview     | `frontend/public/heroes/overview.webp`     | `frontend/public/heroes/overview-dark.webp`     |
+| Bookings     | `frontend/public/heroes/bookings.webp`     | `frontend/public/heroes/bookings-dark.webp`     |
+| Sales Chart  | `frontend/public/heroes/sales-chart.webp`  | `frontend/public/heroes/sales-chart-dark.webp`  |
+| Case         | `frontend/public/heroes/case.webp`         | `frontend/public/heroes/case-dark.webp`         |
+| Legal        | `frontend/public/heroes/legal.webp`        | `frontend/public/heroes/legal-dark.webp`        |
+| Forecast     | `frontend/public/heroes/forecast.webp`     | `frontend/public/heroes/forecast-dark.webp`     |
+| What Works   | `frontend/public/heroes/what-works.webp`   | `frontend/public/heroes/what-works-dark.webp`   |
+| Team         | `frontend/public/heroes/team.webp`         | `frontend/public/heroes/team-dark.webp`         |
+| Upload       | `frontend/public/heroes/intake.webp`       | `frontend/public/heroes/intake-dark.webp`       |
+| Add Bookings | `frontend/public/heroes/add-bookings.webp` | `frontend/public/heroes/add-bookings-dark.webp` |
+| Settings     | `frontend/public/heroes/settings.webp`     | `frontend/public/heroes/settings-dark.webp`     |
 
 Each file is 1536 by 1024 WebP; the Hero Card crops it to fill. The page follows the theme: the dark file in Dark mode.
 
@@ -362,7 +364,7 @@ Motion is short, functional and interruptible. Durations are the `v2 Motion` col
 | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Buttons, nav links, rows, chips           | Colour on hover, press scales to 98%, `motion/fast`.                                                                                                                                                                                                                                                                       |
 | Checkbox, toggle, segmented control, tabs | The tick draws, the knob slides, the active pill slides, `motion/fast`.                                                                                                                                                                                                                                                    |
-| Add menu and profile menu                 | The Focus Scrim fades in (dim 0 to 8%, blur 0 to 10 px) with the menu, which fades and scales from 96% out of its trigger, `motion/base` ease-out. They close together, `motion/fast` ease-in.                                                                                                                             |
+| Add menu, profile menu and Notifications  | The Focus Scrim fades in (dim 0 to 8%, blur 0 to 10 px) with the menu, which fades and scales from 96% out of its trigger, `motion/base` ease-out. They close together, `motion/fast` ease-in.                                                                                                                             |
 | Notifications, menus, tooltips            | Fade and scale from 98%. The Add menu, the profile menu and the notification panel dim and blur the page behind them with the Focus Scrim; a tooltip has no scrim and opens after a 300 ms hover delay.                                                                                                                    |
 | Modals                                    | The Modal Scrim dims 0 to 35% and blurs 0 to 6 px over the open. The panel rises 8 px, scales from 98% and fades in, `motion/slow` ease-out, landing 40 ms before the scrim finishes. On close the panel leaves first (0 to 120 ms) and the scrim clears 40 to 200 ms, ease-in. Focus moves in and returns to the trigger. |
 | Drawers                                   | Slide from their edge, `motion/slow`.                                                                                                                                                                                                                                                                                      |
@@ -567,11 +569,11 @@ Five stages from booking to signed SPA. Each stage needs its own confirmed evide
 
 ### Overlay Scrims
 
-| Scrim            | Under                                         | Effect                                                                                          |
-| ---------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `v2/Modal Scrim` | Ask Mortar AI, Sales Chart fullscreen, Dialog | Everything below dims 35% (`overlay/modal`, 55% in dark) and blurs 6 px.                        |
-| `v2/Focus Scrim` | Add menu, profile menu                        | The page dims 8% (`overlay/focus`, 24% in dark) and blurs 10 px. A click outside or Esc closes. |
-| None             | Notifications, menus, tooltips                | Other popovers dim nothing.                                                                     |
+| Scrim            | Under                                         | Effect                                                                                                                                                                                                  |
+| ---------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `v2/Modal Scrim` | Ask Mortar AI, Sales Chart fullscreen, Dialog | Everything below dims 35% (`overlay/modal`, 55% in dark) and blurs 6 px.                                                                                                                                |
+| `v2/Focus Scrim` | Add menu, profile menu, Notifications         | The page dims 8% (`overlay/focus`, 24% in dark) and blurs 10 px, except a rounded hole around the button that opened it, so the button and its menu stay sharp together. A click outside or Esc closes. |
+| None             | Other menus, tooltips                         | Other popovers dim nothing.                                                                                                                                                                             |
 
 ### Ask Mortar AI
 

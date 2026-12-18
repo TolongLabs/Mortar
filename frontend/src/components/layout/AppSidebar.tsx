@@ -44,12 +44,12 @@ const THUMBNAILS: Record<string, string> = {
   '/chase': 'overview',
   '/team': 'team',
   '/forecast': 'forecast',
-  '/what-works': 'forecast',
+  '/what-works': 'what-works',
   '/legal': 'legal',
   '/sales-chart': 'sales-chart',
   '/bookings': 'bookings',
   '/documents/upload': 'intake',
-  '/import': 'intake',
+  '/import': 'add-bookings',
   '/settings': 'settings'
 }
 

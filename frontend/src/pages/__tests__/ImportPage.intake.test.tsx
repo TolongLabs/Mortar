@@ -147,7 +147,7 @@ describe('ImportPage intake redesign (#497)', () => {
     const hero = document.querySelector('[data-tour="import-header"]')
     expect(hero).toBeTruthy()
     expect(hero?.textContent).toContain('Bring existing bookings in from a sheet, or type them in.')
-    expect(document.querySelector('img[src*="/heroes/intake"]')).not.toBeNull()
+    expect(document.querySelector('img[src*="/heroes/add-bookings"]')).not.toBeNull()
     expect(within(hero as HTMLElement).getByText('06')).toBeTruthy()
   })
 
@@ -210,7 +210,7 @@ describe('ImportPage intake redesign (#497)', () => {
         .getAllByRole('definition')
         .map((value) => value.textContent)
     ).not.toContain('0')
-    expect(document.querySelector('img[src*="/heroes/intake"]')).not.toBeNull()
+    expect(document.querySelector('img[src*="/heroes/add-bookings"]')).not.toBeNull()
     expect(screen.getByRole('button', { name: /Import A Sheet/i })).toBeTruthy()
     expect(screen.queryByText(/NaN|undefined/)).toBeNull()
   })

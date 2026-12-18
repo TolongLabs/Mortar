@@ -10,7 +10,7 @@
  * the file to its booking itself.
  */
 
-import { useRef, useState, type ReactNode } from 'react'
+import { useCallback, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { LucideIcon } from 'lucide-react'
 import { ClipboardPaste, FilePlus, FileSpreadsheet, SquarePen, Upload } from 'lucide-react'
@@ -44,6 +44,7 @@ export function AddMenu({
   const [open, setOpen] = useState(false)
   const [asking, setAsking] = useState(false)
   const trigger = useRef<HTMLSpanElement>(null)
+  const findTrigger = useCallback(() => trigger.current?.querySelector('button'), [])
   // The pages this persona reaches from here, from the same map the guard reads.
   const pages = pagesForPersona(persona, 'add').map((page) => page.to)
 
@@ -89,7 +90,7 @@ export function AddMenu({
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-      <FocusScrim open={open} />
+      <FocusScrim open={open} around={findTrigger} />
       <FindBooking
         open={asking}
         onOpenChange={setAsking}
