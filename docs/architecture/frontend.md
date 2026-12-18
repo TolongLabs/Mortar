@@ -76,7 +76,7 @@ Each page lists the personas that may open it and, in `sidebar`, its slot in eac
 
 Choose A Desk (`frontend/src/pages/SignInPage.tsx`) presents the five named profiles as one labelled radio group, preselects the stored profile and opens Overview (`/chase`) for the selected persona on submit.
 
-`frontend/src/lib/session.ts` persists the selected profile ID from `DEMO_PROFILES` (`packages/core/src/profiles.ts`) in `localStorage` under `mortar.profile` (wrapped in `try/catch` for private-mode browsers) and migrates legacy `mortar.persona` values (mapping `'finance'` to `'legal-admin'`). `ensureSession()` serializes `POST /api/session` calls so concurrent profile switches never apply a stale cookie, and `signOut()` calls `DELETE /api/session`. `notificationStore` (`frontend/src/lib/notificationStore.ts`) stores notifications in separate `localStorage` namespaces per profile ID.
+`frontend/src/lib/session.ts` persists the selected profile ID from `DEMO_PROFILES` (`packages/core/src/profiles.ts`) in `localStorage` under `mortar.profile` (wrapped in `try/catch` for private-mode browsers) and migrates legacy `mortar.persona` values (mapping `'finance'` to `'legal-admin'`). `ensureSession()` serializes `POST /api/session` calls so concurrent profile switches never apply a stale cookie, and `signOut()` calls `DELETE /api/session`. `notificationStore` (`frontend/src/lib/notificationStore.ts`) stores notifications in separate `localStorage` namespaces per profile ID. A success about one booking or page keeps that app path as `href`, checked by `isAppPath`, and clicking it in the bell marks it read, closes the panel and opens the path with the router.
 
 ## The What Works store
 

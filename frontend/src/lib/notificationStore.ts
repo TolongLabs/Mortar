@@ -88,7 +88,7 @@ export const notificationStore = {
         description: `${task.managerFlaggedBy}: ${task.title} (${task.bookingId})`,
         timestamp: task.createdAt,
         read: false,
-        href: `/bookings/${task.bookingId}`
+        ...(isAppPath(`/bookings/${task.bookingId}`) ? { href: `/bookings/${task.bookingId}` } : {})
       },
       ...notifications
     ].slice(0, 50)
