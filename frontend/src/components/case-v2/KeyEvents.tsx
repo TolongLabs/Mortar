@@ -36,8 +36,8 @@ const KEY: Record<KeyKind, { title: string; word: string; text: string; bg: stri
   loan_submitted: {
     title: 'Loan Application Sent To Bank',
     word: 'Sent To Bank',
-    text: 'text-v2-link',
-    bg: 'bg-v2-tint-lavender',
+    text: 'text-v2-info-fg',
+    bg: 'bg-v2-info-bg',
     Icon: Send
   },
   loan_approved: {
@@ -115,11 +115,11 @@ function KeyRow({ children }: { children: ReactNode }) {
   )
 }
 
-/** The key: one quiet row of small icon and word pairs, no box. */
-function Legend() {
+/** The key: one quiet row of small icon and word pairs, no box, for the kinds this case has. */
+function Legend({ items }: { items: Item[] }) {
   return (
     <ul aria-label="Key" className="flex flex-wrap gap-x-4 gap-y-1.5">
-      {KEY_ORDER.map((kind) => {
+      {KEY_ORDER.filter((kind) => items.some((item) => item.kind === kind)).map((kind) => {
         const { word, text, Icon } = KEY[kind]
         return (
           <li key={kind}>
@@ -268,7 +268,7 @@ export function KeyEvents({
   const documents = loaded?.id === bookingId ? loaded.documents : []
   return (
     <div className="grid gap-4">
-      <Legend />
+      <Legend items={items} />
       <ol aria-label="Key Events">
         {items.map((item) => (
           <Row key={item.id} item={item} applications={applications} documents={documents} />

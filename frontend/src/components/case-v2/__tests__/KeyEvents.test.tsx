@@ -173,6 +173,19 @@ describe('Key Events (#641)', () => {
     expect(rows()).toHaveLength(1)
   })
 
+  it('the key lists only the kinds this case has', () => {
+    show([
+      ev('booked', '2026-09-02T09:00:00+08:00'),
+      ev('loan_submitted', '2026-09-06T10:00:00+08:00', { applicationId: 'APP-1' })
+    ])
+    const key = screen.getByRole('list', { name: 'Key' })
+    expect(
+      within(key)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent)
+    ).toEqual(['Booked', 'Sent To Bank'])
+  })
+
   it('Documents Received folds open to which papers and when', () => {
     show([
       ev('documents_received', '2026-09-05T10:00:00+08:00', { document: 'payslip' }),
