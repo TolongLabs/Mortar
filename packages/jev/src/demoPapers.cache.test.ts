@@ -53,15 +53,17 @@ describe('demo papers and the Jev cache', () => {
     expect(lacking(stories)).toEqual([])
   })
 
-  it('dates each of those papers on or before the first submission', () => {
+  it('dates each seeded paper before the first confirmed submission', () => {
+    const seeded = extra.filter((e) => e.kind === 'documents_received')
+    expect(seeded.length).toBeGreaterThan(0)
     const late: string[] = []
-    for (const s of summaries) {
+    for (const paper of seeded) {
       const sent = data.events
-        .filter((e) => e.bookingId === s.bookingId && e.kind === 'loan_submitted')
-        .map((e) => e.occurredAt.slice(0, 10))
+        .filter((e) => e.bookingId === paper.bookingId && e.kind === 'loan_submitted' && e.status === 'confirmed')
+        .map((e) => e.occurredAt)
         .sort()[0]
-      if (!sent) continue
-      for (const p of s.papersOnFile ?? []) if (p.receivedOn > sent) late.push(`${s.bookingId} ${p.document}`)
+      if (!sent || paper.occurredAt >= sent)
+        late.push(`${paper.bookingId} ${paper.document} ${paper.occurredAt} !< ${sent}`)
     }
     expect(late).toEqual([])
   })

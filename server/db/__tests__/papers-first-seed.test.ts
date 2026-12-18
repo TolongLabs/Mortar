@@ -1,6 +1,6 @@
 /**
- * #642 AC3, AC4, AC5: in the seeded demo, every booking that reached a bank holds its usual papers, dated on or
- * before its first submission, and nobody is told to chase a banker while a usual paper is missing. Real database,
+ * #642 AC3, AC4, AC5: in the seeded demo, every booking that reached a bank holds its usual papers, dated before
+ * its first submission, and nobody is told to chase a banker while a usual paper is missing. Real database,
  * the same Add Demo Data as `bun run db:reset`.
  */
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
@@ -47,7 +47,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the seeded demo puts papers before the bank
   const firstSubmission = (id: string) =>
     events
       .filter((e) => e.bookingId === id && e.kind === 'loan_submitted' && e.status === 'confirmed')
-      .map((e) => e.occurredAt.slice(0, 10))
+      .map((e) => e.occurredAt)
       .sort()[0]
   const reachedBank = () =>
     summaries.filter(
@@ -69,12 +69,16 @@ describe.skipIf(!TEST_DATABASE_URL)('the seeded demo puts papers before the bank
     expect(lacking).toEqual([])
   })
 
-  test('AC5: each seeded paper is dated on or before the booking first submission', () => {
+  test('AC5: each seeded paper is before the first confirmed submission', () => {
+    const seeded = events.filter(
+      (e) => e.id.startsWith('EV-P') && e.kind === 'documents_received' && e.status === 'confirmed'
+    )
+    expect(seeded.length).toBeGreaterThan(0)
     const late: string[] = []
-    for (const s of reachedBank()) {
-      const sent = firstSubmission(s.bookingId)!
-      for (const p of s.papersOnFile ?? [])
-        if (p.receivedOn > sent) late.push(`${s.bookingId} ${p.document} ${p.receivedOn} > ${sent}`)
+    for (const paper of seeded) {
+      const sent = firstSubmission(paper.bookingId)
+      if (!sent || paper.occurredAt >= sent)
+        late.push(`${paper.bookingId} ${paper.document} ${paper.occurredAt} !< ${sent}`)
     }
     expect(late).toEqual([])
   })

@@ -151,7 +151,6 @@ describe('a case once a bank has approved', () => {
       [A, B],
       [
         booked,
-        ...paperEvents(),
         submitted(A, '2026-08-27'),
         requested(A, 'payslip', '2026-08-28'),
         rejected(A, '2026-09-03'),
@@ -216,20 +215,34 @@ describe('a case once a bank has approved', () => {
 
 describe('a bank that declined', () => {
   it('no longer holds the case up with a document it asked for', () => {
-    const s = summarize(
+    // No payslip is on file and none arrives after the rejection, so only the
+    // rejected bank filter in outstandingDocs can drop Apex's request.
+    const rejectedOnly = summarize(
       [A, B],
       [
         booked,
-        ...paperEvents(['payslip']),
         submitted(A, '2026-08-27'),
         requested(A, 'payslip', '2026-08-28'),
         rejected(A, '2026-09-03'),
-        received(null, 'payslip', '2026-09-10'),
         submitted(B, '2026-09-14')
       ]
     )
-    expect(s.outstandingDocuments).toEqual([])
-    expect(ballInCourt(s)).toMatchObject({ holder: 'bank', waitingFor: 'Bumi Bank To Decide On The Loan' })
+    expect(rejectedOnly.outstandingDocuments).toEqual([])
+    // With every usual paper on file, the papers-first rule is satisfied, so
+    // the case waits on Bumi Bank deciding, not on papers or Apex's request.
+    const withPapers = summarize(
+      [A, B],
+      [
+        booked,
+        ...paperEvents(),
+        submitted(A, '2026-08-27'),
+        requested(A, 'payslip', '2026-08-28'),
+        rejected(A, '2026-09-03'),
+        submitted(B, '2026-09-14')
+      ]
+    )
+    expect(withPapers.outstandingDocuments).toEqual([])
+    expect(ballInCourt(withPapers)).toMatchObject({ holder: 'bank', waitingFor: 'Bumi Bank To Decide On The Loan' })
   })
 })
 

@@ -284,9 +284,12 @@ export function practiceSnapshot(project: PracticeProject, beat: Beat): Snapshot
   const wantsNewPayslip =
     upTo >= BEATS.findIndex((entry) => entry.id === 'ask-confirmed') &&
     upTo < BEATS.findIndex((entry) => entry.id === 'payslip-in')
-  const shownPapers = papers.filter(
-    (event) => !(wantsNewPayslip && event.bookingId === STORY_BOOKING && event.document === 'payslip')
-  )
+  // Lim's seeded papers move with his own history, so they stay before his submission at every beat.
+  const limPapers = shiftDates(
+    papers.filter((event) => event.bookingId === STORY_BOOKING),
+    1 - now
+  ).filter((event) => !(wantsNewPayslip && event.document === 'payslip'))
+  const shownPapers = [...papers.filter((event) => event.bookingId !== STORY_BOOKING), ...limPapers]
   const snapshot: Snapshot = {
     meta: { seed: DEFAULT_SEED, referenceDate: today, demoDatedTo: today, resetAt: null },
     projectSettings: DEFAULT_PROJECT_SETTINGS,
