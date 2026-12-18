@@ -7,7 +7,12 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ACTIONS, CardShell, Code, ConfirmDialog, Copy, NOTE, ROW, ROWS, Section } from './parts'
 
-const reasons = { too_large: 'Over 1 MB', unknown_sender: 'Unknown Sender', no_booking: 'No Matching Booking' }
+const reasons = {
+  too_large: 'Over 1 MB',
+  unknown_sender: 'Unknown Sender',
+  no_booking: 'No Matching Booking',
+  not_read: 'PDF Not Read'
+}
 
 function SenderForm({
   item,
