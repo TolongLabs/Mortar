@@ -296,6 +296,29 @@ describe('ChasePage', () => {
     )
   })
 
+  it('offers no Mortar AI suggestion on Today from an answer given for an earlier state of the case', () => {
+    SNAP = { ...SNAP, nextActions: SNAP.nextActions.map((a) => ({ ...a, meta: { ...a.meta, stale: true } })) }
+    renderPage('/chase')
+    expect(screen.getByText('Nothing needs a decision today.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull()
+  })
+
+  it('only saves a suggested task on Today after explicit confirmation and makes a failed save retryable', async () => {
+    mocks.postTask.mockRejectedValueOnce(new ApiError('Please try again.', 409)).mockResolvedValueOnce({})
+    mocks.refresh.mockResolvedValueOnce(undefined)
+    renderPage('/chase')
+    expect(screen.getByText('Mortar AI Suggests')).toBeTruthy()
+    expect(mocks.postTask).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+    const toast = await screen.findByRole('alert')
+    expect(within(toast).getByText('Could Not Save The Task.')).toBeTruthy()
+    fireEvent.click(within(toast).getByRole('button', { name: 'Try Again' }))
+    await waitFor(() => expect(mocks.postTask).toHaveBeenCalledTimes(2))
+    expect(mocks.postTask).toHaveBeenLastCalledWith(
+      expect.objectContaining({ bookingId: 'BK-9001', action: 'request_document', origin: 'jev' })
+    )
+  })
+
   it('offers no Mortar AI suggestion from an answer given for an earlier state of the case', () => {
     SNAP = { ...SNAP, nextActions: SNAP.nextActions.map((a) => ({ ...a, meta: { ...a.meta, stale: true } })) }
     renderPage('/chase?view=all')

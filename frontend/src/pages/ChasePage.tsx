@@ -443,11 +443,8 @@ function AdminToday({ all }: { all: boolean }) {
           const booking = bookings.get(summary.bookingId)
           const next = steps.get(summary.bookingId)
           if (!booking || !next) return []
-          // The step leads as it does on the Mortar AI card: a kept step first, else a usable suggestion's.
-          const ai = suggestions.get(summary.bookingId)
-          const usable = ai && ai.meta.source !== 'unavailable' && !ai.meta.stale
-          const step =
-            next.defaultStep.learned || !usable ? next.defaultStep : (next.alternativeStep ?? next.defaultStep)
+          // The case's own next step, as the case page shows it: a kept step is part of it, Mortar AI's stays in Suggested.
+          const step = next.defaultStep
           return [{ booking, summary, step }]
         })}
         loading={!snapshot && (loading || !error)}

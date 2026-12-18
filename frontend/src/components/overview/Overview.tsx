@@ -41,7 +41,6 @@ export function Overview({
   refreshFailed,
   empty,
   action,
-  today = false,
   onRetry
 }: {
   persona: Persona
@@ -57,24 +56,15 @@ export function Overview({
   empty: boolean
   /** Replaces the hero's Accent action. */
   action?: { label: string; to: string }
-  /** The desk personas' Today: Do This Now and Next Up in place of the forecast and My Queue. */
-  today?: boolean
   onRetry: () => void
 }) {
   const numeral = usePageNumeral('/chase')
+  // The desk roles see no forecast: Do This Now and Next Up stand where the chart and My Queue were.
   const titles =
     persona === 'manager'
       ? ['30-Day SPA Rate', 'Team Load', 'Legal Panel Load']
-      : today
-        ? ['Do This Now', persona === 'legal-admin' ? 'Panel Load' : 'Who Holds Each Booking']
-        : persona === 'legal-admin'
-          ? ['Panel Load', 'Signing Outlook']
-          : [
-              'Expected Signings By Week',
-              'Who Holds Each Booking',
-              ...(persona === 'loan-admin' ? ['Expected By Stage'] : [])
-            ]
-  const queueTitle = persona === 'manager' ? 'Decisions For You' : today ? 'Next Up' : 'My Queue'
+      : ['Do This Now', persona === 'legal-admin' ? 'Panel Load' : 'Who Holds Each Booking']
+  const queueTitle = persona === 'manager' ? 'Decisions For You' : 'Next Up'
   return (
     <div className="flex min-w-0 flex-col gap-4 p-2 lg:h-full lg:gap-8 lg:overflow-hidden lg:[@media(max-height:859px)]:gap-3">
       <div data-tour="today-header" className="shrink-0">
@@ -133,7 +123,7 @@ export function Overview({
                   className={persona === 'manager' && i === 0 ? 'bg-v2-tint-lavender' : undefined}
                 >
                   {loading ? (
-                    <WidgetPlaceholder chart={title.includes('Outlook') || title.includes('By Week')} />
+                    <WidgetPlaceholder />
                   ) : (
                     <LoadFailure detail={`${title} did not arrive.`} onRetry={onRetry} />
                   )}
@@ -199,14 +189,8 @@ function Placeholder({ className }: { className: string }) {
   )
 }
 
-function WidgetPlaceholder({ chart = false }: { chart?: boolean }) {
-  return chart ? (
-    <div className="flex h-full items-end justify-around gap-4 pb-3">
-      {['h-5', 'h-9', 'h-12', 'h-16', 'h-7'].map((height) => (
-        <Placeholder key={height} className={cn('w-10', height)} />
-      ))}
-    </div>
-  ) : (
+function WidgetPlaceholder() {
+  return (
     <div className="space-y-4">
       <Placeholder className="h-3 w-full" />
       <Placeholder className="h-3 w-2/3" />

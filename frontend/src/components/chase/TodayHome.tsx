@@ -65,15 +65,15 @@ export function TodayHome({
   /** Mortar AI's reading or suggestion, told which case Do This Now shows. */
   suggested: (heroBookingId: string | null) => ReactNode
 }) {
-  // Skipped by booking, so a refresh that reorders the queue never moves the card to a case nobody chose.
-  const [skipped, setSkipped] = useState<string[]>([])
-  const left = rows.filter((row) => !skipped.includes(row.booking.id))
-  const hero = left[0] ?? rows[0]
+  // The case on the card is held by booking, so a refresh that reorders the queue never swaps it for another;
+  // once it leaves the queue the card goes back to the top.
+  const [currentId, setCurrentId] = useState<string | null>(null)
+  const hero = rows.find((row) => row.booking.id === currentId) ?? rows[0]
   const position = hero ? rows.indexOf(hero) + 1 : 0
   const valueRm = rows.reduce((sum, row) => sum + row.booking.priceRm, 0)
   const rest = rows.map((row, index) => ({ row, rank: index + 1 })).filter(({ row }) => row !== hero)
   // Not Now walks down the queue and starts again at the top after the last case.
-  const notNow = () => setSkipped((all) => (left.length <= 1 ? [] : [...all, hero!.booking.id]))
+  const notNow = () => setCurrentId(rows[position % rows.length].booking.id)
   const count = `${rows.length} ${rows.length === 1 ? 'case is' : 'cases are'} stalling.`
 
   return (
@@ -186,15 +186,17 @@ function QueueRow({ row, rank }: { row: TodayRow; rank: number }) {
         to={`/bookings/${booking.id}`}
         data-testid={`today-row-${booking.id}`}
         className={cn(
-          'grid min-h-14 grid-cols-[24px_minmax(0,1fr)_auto_16px] items-center gap-3 rounded-v2-sm px-1 py-2 outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-v2-focus focus-visible:ring-offset-2',
+          'grid min-h-14 grid-cols-[24px_minmax(0,1fr)_auto_16px] items-center gap-3 rounded-v2-sm px-1 py-2 outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-v2-focus focus-visible:ring-inset',
           'sm:grid-cols-[24px_88px_minmax(0,1fr)_auto_16px]'
         )}
       >
-        <span aria-hidden="true" className="text-[13px] font-medium text-v2-text-muted tabular-nums">
-          {rank}
+        <span className="text-[13px] font-medium text-v2-text-muted tabular-nums">
+          <span aria-hidden="true">{rank}</span>
+          <span className="sr-only">
+            Rank {rank}, unit {booking.unit}
+          </span>
         </span>
-        <span className="hidden font-v2-mono text-[13px] text-v2-text-secondary sm:block">
-          <span className="sr-only">Rank {rank}, unit </span>
+        <span aria-hidden="true" className="hidden font-v2-mono text-[13px] text-v2-text-secondary sm:block">
           {booking.unit}
         </span>
         <span className="min-w-0">

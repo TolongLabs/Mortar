@@ -12,7 +12,7 @@ import { STALLED_VALUE_DEFINITION } from '@/components/chase/TodayRail'
 import { datasetFor, defaultCohortDates } from '@/components/forecast/forecast'
 import { firmLoad, isLegalStall, legalQueue } from '@/components/legal/legal'
 import { Overview, OverviewQueue } from './Overview'
-import { BookingHolders, ExpectedByStage, PanelLoad, SigningWeeks, SpaRate, TeamLoad, expectedFigure } from './Widgets'
+import { BookingHolders, PanelLoad, SpaRate, TeamLoad, expectedFigure } from './Widgets'
 import type { QueueItem } from './queue'
 
 type LayoutProps = Pick<
@@ -145,14 +145,7 @@ export function RoleOverview({
               value: insights?.waiting.groups.find((group) => group.holder === 'bank')?.count ?? 0,
               tooltip: `Of ${insights?.open.count ?? 0} unsigned bookings.`
             },
-            ...(doNow
-              ? [
-                  {
-                    label: 'No Update 10+ Days',
-                    value: stalled.filter((summary) => summary.daysSinceEvidence >= 10).length
-                  }
-                ]
-              : [expected])
+            { label: 'No Update 10+ Days', value: stalled.filter((summary) => summary.daysSinceEvidence >= 10).length }
           ]
         : [
             { label: 'Stalled Bookings', value: deskCount },
@@ -202,35 +195,24 @@ export function RoleOverview({
       cells={cells}
       empty={items.length === 0}
       action={heroAction}
-      today={!!doNow}
       widgets={
-        doNow ? (
-          <>
-            {doNow}
-            {insights &&
-              (legal ? <PanelLoad firms={firms} count={legalRows.length} /> : <BookingHolders cases={cases} />)}
-          </>
-        ) : (
-          insights &&
-          (manager && cohort && team ? (
+        insights &&
+        (manager ? (
+          cohort &&
+          team && (
             <>
               <SpaRate result={cohort} />
               <TeamLoad team={team} />
               <PanelLoad firms={firms} count={legalRows.length} manager />
             </>
-          ) : legal ? (
-            <>
-              <PanelLoad firms={firms} count={legalRows.length} />
-              <SigningWeeks insights={insights} legal />
-            </>
-          ) : (
-            <>
-              <SigningWeeks insights={insights} compact={loan} />
-              <BookingHolders cases={cases} />
-              {loan && <ExpectedByStage insights={insights} />}
-            </>
-          ))
-        )
+          )
+        ) : (
+          // The desk roles see no forecast: Do This Now takes the chart's place.
+          <>
+            {doNow}
+            {legal ? <PanelLoad firms={firms} count={legalRows.length} /> : <BookingHolders cases={cases} />}
+          </>
+        ))
       }
       queue={
         queue ??

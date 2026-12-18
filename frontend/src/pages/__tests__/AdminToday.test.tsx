@@ -83,7 +83,10 @@ function Where() {
 }
 function renderToday(profile = 'sales-nurul-aina', path = '/chase') {
   window.localStorage.setItem('mortar.profile', profile)
-  return render(
+  return render(page(path))
+}
+function page(path = '/chase') {
+  return (
     <MemoryRouter initialEntries={[path]}>
       <ThemeProvider>
         <PersonaProvider>
@@ -125,8 +128,8 @@ describe('the desk personas’ Today (#638)', () => {
     renderToday()
     expect(strip()).toBeTruthy()
     // Inside the Overview shell the strip is the first card after the hero and the figures, before Next Up and every row.
-    const regions = screen.getAllByRole('region').map((region) => region.getAttribute('aria-label'))
-    expect(regions.slice(0, 3)).toEqual(['Overview', 'Overview figures', 'Do This Now'])
+    const cards = [...document.querySelectorAll('section > header h2')].map((title) => title.textContent)
+    expect(cards).toEqual(['Do This Now', 'Who Holds Each Booking', 'Next Up', 'Suggested'])
     const nextUp = screen.getByRole('heading', { name: 'Next Up' })
     expect(strip().compareDocumentPosition(nextUp) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     for (const row of screen.getAllByTestId(/^today-row-/))
@@ -159,19 +162,23 @@ describe('the desk personas’ Today (#638)', () => {
       'today-row-BK-0004',
       'today-row-BK-0005'
     ])
+    // Each row shows its place in the whole queue.
+    expect(rows.map((row) => row.querySelector('[aria-hidden="true"]')?.textContent)).toEqual(['2', '3', '4', '5'])
     expect(rows[0].textContent).toContain('SAMPLE BUYER TWO')
     expect(rows[0].textContent).toMatch(/25 days/i)
     expect(rows[3].textContent).toMatch(/12 days/i)
     expect(screen.queryByTestId('today-row-BK-0006')).toBeNull()
     // The Overview never scrolls, so the rest are one click away rather than folded on the page.
-    expect(screen.getByRole('link', { name: /View All 6/ }).getAttribute('href')).toBe('/chase?view=all')
+    fireEvent.click(screen.getByRole('link', { name: /View All 6/ }))
+    expect(screen.getByTestId('chase-card-BK-0006')).toBeTruthy()
   })
 
   it('names the count and the value waiting', () => {
     renderToday()
     expect(screen.getByText(/cases are stalling/)).toBeTruthy()
     expect(document.body.textContent).toMatch(/6\s*cases are stalling/)
-    expect(document.body.textContent).toMatch(/RM [\d.,]+[mk]? is waiting on them/i)
+    // Six bookings at the fixture's RM 550,000 each.
+    expect(document.body.textContent).toMatch(/RM 3\.3m is waiting on them/)
   })
 
   it('Not Now moves the strip to the next case for this visit only and writes nothing', () => {
@@ -189,6 +196,19 @@ describe('the desk personas’ Today (#638)', () => {
     cleanup()
     renderToday()
     expect(strip().textContent).toContain('SAMPLE BUYER ONE')
+  })
+
+  it('keeps the same case on Do This Now when a refresh reorders the queue', () => {
+    const view = renderToday()
+    fireEvent.click(within(strip()).getByRole('button', { name: 'Not Now' }))
+    expect(strip().textContent).toContain('SAMPLE BUYER TWO')
+    // A refresh moves case two behind case five; the card stays on the case the person chose.
+    CASES = CASES.map((c) =>
+      c.bookingId === 'BK-0002' ? { ...c, daysSinceEvidence: 10, stallReasons: ['No Update For 10 Days'] } : c
+    )
+    view.rerender(page())
+    expect(strip().textContent).toContain('SAMPLE BUYER TWO')
+    expect(strip().textContent).toContain('5 of 6')
   })
 
   it('shows no Not Now when only one case is stalling', () => {
