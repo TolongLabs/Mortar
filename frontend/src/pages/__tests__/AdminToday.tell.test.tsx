@@ -1,5 +1,5 @@
 /** #652: Today tells a lay user what to do. The action wording and order come from @mortar/core (C1); the page draws them. */
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { callName, type CaseSummary, type Snapshot, type Task } from '@mortar/core'
@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => ({
   postTask: vi.fn(),
   updateTask: vi.fn(),
   fetchNextAction: vi.fn(),
+  fetchTellContext: vi.fn(),
   fetchSay: vi.fn(),
   postEvent: vi.fn(),
   postApplication: vi.fn()
@@ -40,7 +41,7 @@ vi.mock('@/lib/data', () => ({
 }))
 vi.mock('@/lib/api', async (importOriginal) => ({
   ApiError: (await importOriginal<typeof import('@/lib/api')>()).ApiError,
-  fetchTellContext: vi.fn(async () => ({ offers: {}, bankers: {} })),
+  fetchTellContext: mocks.fetchTellContext,
   postTask: mocks.postTask,
   updateTask: mocks.updateTask,
   fetchNextAction: mocks.fetchNextAction,
@@ -157,6 +158,7 @@ describe('Today tells me what to do (#652)', () => {
     window.localStorage.clear()
     vi.clearAllMocks()
     mocks.fetchSay.mockImplementation(() => new Promise(() => {}))
+    mocks.fetchTellContext.mockResolvedValue({ offers: {}, bankers: {} })
     mocks.refresh.mockResolvedValue(undefined)
     data()
   })
@@ -211,12 +213,12 @@ describe('Today tells me what to do (#652)', () => {
   })
 
   describe('what to say (rules first, AI only when it answers)', () => {
-    it('shows the rule line at once, with no AI mark, while the AI line is awaited', () => {
+    it('shows the rule line at once, with no AI mark, while the AI line is awaited', async () => {
       renderToday()
       expect(within(strip()).getByText('What to say')).toBeTruthy()
       expect(within(strip()).getByText('Hi SAMPLE BUYER THREE, rule line for BK-0003.')).toBeTruthy()
       expect(screen.queryByText('Mortar AI wrote this')).toBeNull()
-      expect(mocks.fetchSay).toHaveBeenCalledWith('BK-0003')
+      await waitFor(() => expect(mocks.fetchSay).toHaveBeenCalledWith('BK-0003'))
     })
 
     it('swaps in the AI line with the mark only when the source is ai', async () => {
@@ -242,6 +244,41 @@ describe('Today tells me what to do (#652)', () => {
       expect(within(strip()).getByText('Hi SAMPLE BUYER THREE, rule line for BK-0003.')).toBeTruthy()
       expect(screen.queryByText('Mortar AI wrote this')).toBeNull()
       expect(screen.queryByText(/AI is down/)).toBeNull()
+      expect(screen.queryByRole('alert')).toBeNull()
+    })
+
+    it('does not fetch the AI line until the tell facts have loaded, then fetches it', async () => {
+      let loadTell: (context: { offers: Record<string, never>; bankers: Record<string, never> }) => void = () => {}
+      mocks.fetchTellContext.mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            loadTell = resolve
+          })
+      )
+      renderToday()
+      // The rule line shows, but Mortar AI's line must wait for the page's own facts.
+      expect(within(strip()).getByText('Hi SAMPLE BUYER THREE, rule line for BK-0003.')).toBeTruthy()
+      await act(async () => {
+        await Promise.resolve()
+      })
+      expect(mocks.fetchSay).not.toHaveBeenCalled()
+
+      await act(async () => {
+        loadTell({ offers: {}, bankers: {} })
+      })
+      await waitFor(() => expect(mocks.fetchSay).toHaveBeenCalledWith('BK-0003'))
+    })
+
+    it('keeps the rule line and never fetches the AI line when the tell facts cannot be read', async () => {
+      mocks.fetchTellContext.mockRejectedValue(new Error('tell facts are down'))
+      renderToday()
+      expect(within(strip()).getByText('Hi SAMPLE BUYER THREE, rule line for BK-0003.')).toBeTruthy()
+      await act(async () => {
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      expect(mocks.fetchSay).not.toHaveBeenCalled()
+      expect(screen.queryByText('Mortar AI wrote this')).toBeNull()
       expect(screen.queryByRole('alert')).toBeNull()
     })
 

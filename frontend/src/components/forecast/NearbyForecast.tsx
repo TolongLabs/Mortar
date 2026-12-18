@@ -19,7 +19,7 @@ export function NearbyForecast({ dataset }: { dataset: Dataset }) {
             <SampleBadge />
             <Button
               type="button"
-              variant="accent"
+              variant="secondary"
               disabled={ask.state?.busy}
               onClick={() => void ask.ask(ANALYSE_QUESTION)}
             >
@@ -42,7 +42,9 @@ export function NearbyForecast({ dataset }: { dataset: Dataset }) {
             >
               <span className="col-span-2 @3xl:col-span-1">
                 <b className="block text-[16px]">{r.name}</b>
-                <small className="text-[12.5px] text-v2-text-secondary">{r.distanceKm ?? 0} km away</small>
+                {r.distanceKm === null ? null : (
+                  <small className="text-[12.5px] text-v2-text-secondary">{r.distanceKm} km away</small>
+                )}
               </span>
               <Figure label="Price a sq ft" value={r.perSqftRm === null ? 'No Data' : `RM ${r.perSqftRm}`} />
               <Figure label="Sold" value={r.soldPct === null ? 'No Data' : `${r.soldPct}%`} bar={r.soldPct} />

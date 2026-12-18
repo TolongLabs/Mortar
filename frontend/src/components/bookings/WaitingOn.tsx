@@ -194,9 +194,13 @@ export function useWaitingOnTask(
   const added = addedTaskKey === taskKey
   const addingDefault = adding === 'default'
   const addingAlternative = adding === 'alternative'
+  // The alternative's own added state, keyed on its task like the default's: adding it must not leave its button live.
+  const alternativeAdded =
+    alternativeTask !== null && addedTaskKey === `${alternativeTask.action}:${alternativeTask.title}`
 
   const addTask = async (payload: typeof defaultTask, which: 'default' | 'alternative') => {
     if (adding !== null) return
+    if (addedTaskKey === `${payload.action}:${payload.title}`) return
     setAdding(which)
     try {
       await postTask(payload)
@@ -221,7 +225,10 @@ export function useWaitingOnTask(
     added,
     addingDefault,
     addingAlternative,
+    alternativeAdded,
     primaryLabel: added ? 'Task Added' : addingDefault ? 'Adding…' : flagTo ? 'Request Follow-Up' : 'Add Task',
+    // The alternative is never a Manager flag, so its label never reads Request Follow-Up.
+    alternativeLabel: alternativeAdded ? 'Task Added' : addingAlternative ? 'Adding…' : 'Add Task',
     addDefault: next.waitingOnNobody || added ? undefined : () => void addTask(flaggedTask, 'default'),
     addAlternative: alternativeTask ? () => void addTask(alternativeTask, 'alternative') : undefined
   }
@@ -253,8 +260,19 @@ export function WaitingOnPanel({
   holderDetail?: { title: string; detail: string }
   className?: string
 }) {
-  const { ball, next, owner, ownerRole, added, adding, addingAlternative, primaryLabel, addDefault, addAlternative } =
-    useWaitingOnTask(booking, summary, referenceDate, onChanged, suggestion)
+  const {
+    ball,
+    next,
+    owner,
+    ownerRole,
+    added,
+    adding,
+    addingAlternative,
+    alternativeAdded,
+    primaryLabel,
+    addDefault,
+    addAlternative
+  } = useWaitingOnTask(booking, summary, referenceDate, onChanged, suggestion)
 
   if (ball.holder === null || ball.nextMove === null) {
     return (
@@ -336,9 +354,9 @@ export function WaitingOnPanel({
               size="sm"
               className="h-8 px-3 text-[13px]"
               onClick={addAlternative}
-              disabled={adding !== null}
+              disabled={adding !== null || alternativeAdded}
             >
-              {addingAlternative ? 'Adding…' : 'Use This Action'}
+              {alternativeAdded ? 'Task Added' : addingAlternative ? 'Adding…' : 'Use This Action'}
             </Button>
           ) : null}
           {onWhatToDo ? (

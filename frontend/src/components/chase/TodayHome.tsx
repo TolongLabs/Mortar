@@ -73,6 +73,7 @@ export function TodayHome({
   onRetry,
   allActionsTo,
   suggested,
+  factsReady = false,
   onSnooze
 }: {
   firstName: string
@@ -87,6 +88,8 @@ export function TodayHome({
   allActionsTo: string
   /** Mortar AI's reading or suggestion; renders nothing when none waits. */
   suggested?: (heroBookingId: string | null) => ReactNode
+  /** The offers and bankers have been read, so Mortar AI's line may replace the rule line; until then the rule line stays. */
+  factsReady?: boolean
   /** Raises the "Snoozed: <reason>" task due on the chosen day. Rejects when it could not save. */
   onSnooze: (row: TodayRow, reason: string, dueOn: string) => Promise<void>
 }) {
@@ -109,7 +112,7 @@ export function TodayHome({
   const sayKey = hero ? `${hero.booking.id}|${hero.action.sentence}|${hero.action.say ?? ''}` : ''
   const [said, setSaid] = useState<{ key: string; say: string; source: 'ai' | 'rules' } | null>(null)
   useEffect(() => {
-    if (!heroId || !hasLine) return
+    if (!heroId || !hasLine || !factsReady) return
     let live = true
     fetchSay(heroId)
       .then((result) => {
@@ -121,8 +124,8 @@ export function TodayHome({
     return () => {
       live = false
     }
-  }, [heroId, hasLine, sayKey])
-  const aiSay = hasLine && said && said.key === sayKey && said.source === 'ai' ? said.say : null
+  }, [heroId, hasLine, sayKey, factsReady])
+  const aiSay = factsReady && hasLine && said && said.key === sayKey && said.source === 'ai' ? said.say : null
   const say = aiSay ?? hero?.action.say ?? null
 
   return (
@@ -157,7 +160,7 @@ export function TodayHome({
           {!hero ? (
             <>
               <section aria-label="Do This Now" className={cn(CARD, 'p-5')}>
-                <p className="text-[17px] font-medium leading-6">Nothing is stalling.</p>
+                <p className="text-[17px] font-medium leading-6">Nothing to act on today.</p>
                 <p className="mt-1 text-[14px] text-v2-text-muted">Every case on your desk has a next step in hand.</p>
               </section>
               <div data-tour="overview-suggested" className="empty:hidden">
@@ -169,7 +172,7 @@ export function TodayHome({
               <p className="flex flex-wrap gap-x-5 text-[15px] text-v2-text-secondary">
                 <span>
                   <b className="font-semibold text-v2-text tabular-nums">{rows.length}</b>{' '}
-                  {rows.length === 1 ? 'case is' : 'cases are'} stalling
+                  {rows.length === 1 ? 'case' : 'cases'} to act on today
                 </span>
                 <span>
                   <b className="font-semibold text-v2-text">{formatRmCompact(valueRm)}</b> is waiting on{' '}

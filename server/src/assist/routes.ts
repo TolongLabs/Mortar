@@ -6,6 +6,7 @@
 import type { Booking, CaseSummary, IsoDate, StaffProfile } from '@mortar/core'
 import type { Database } from '../../db/index'
 import type { AiSettings } from '../assistant/model'
+import { clientIp, RateLimiter } from '../assistant/guardrails'
 import { body, error, json } from '../util'
 import { buyerDigits } from './phone'
 import { say, updateAssist } from './assist'
@@ -16,6 +17,8 @@ type Handler = (ctx: { req: Request; params: Record<string, string>; profile: St
 export interface AssistDeps {
   db: Database
   assistant: AiSettings | undefined
+  /** The shared Mortar AI limiter; a fresh one when the caller does not pass one. */
+  limiter?: RateLimiter
   today(): IsoDate
   canAccess(booking: Booking, profile: StaffProfile): Promise<boolean>
   summaryFor(bookingId: string): Promise<CaseSummary | null>
@@ -24,6 +27,7 @@ export interface AssistDeps {
 const MAX_NOTE = 1000
 
 export function assistRoutes(deps: AssistDeps): [string, string, Handler][] {
+  const limiter = deps.limiter ?? new RateLimiter()
   return [
     [
       'GET',
@@ -69,20 +73,34 @@ export function assistRoutes(deps: AssistDeps): [string, string, Handler][] {
         if (note.length > MAX_NOTE) return error(400, `A note can be up to ${MAX_NOTE} characters.`)
         const summary = await deps.summaryFor(booking.id)
         if (!summary) return error(404, `booking ${params.id} not found`)
-        return json(await updateAssist({ note, booking, summary, today: deps.today(), assistant: deps.assistant }))
+        // Over the limit the model is skipped and the rules answer, exactly as with no model configured.
+        const limited = limiter.check(clientIp(req))
+        return json(
+          await updateAssist({
+            note,
+            booking,
+            summary,
+            today: deps.today(),
+            assistant: limited ? undefined : deps.assistant
+          })
+        )
       }
     ],
     [
       'POST',
       '/api/bookings/:id/say',
-      async ({ params, profile }) => {
+      async ({ req, params, profile }) => {
         const booking = await deps.db.getBooking(params.id)
         if (!booking || !(await deps.canAccess(booking, profile))) return error(404, `booking ${params.id} not found`)
         const summary = await deps.summaryFor(booking.id)
         if (!summary) return error(404, `booking ${params.id} not found`)
         // What the summary does not hold: this booking's earliest open offer and the bankers.
         const facts = factsFor(await tellContext(deps.db, profile, deps.today()), booking.id, deps.today())
-        return json(await say({ booking, summary, today: deps.today(), facts, assistant: deps.assistant }))
+        // Over the limit the model is skipped and the rules answer, exactly as with no model configured.
+        const limited = limiter.check(clientIp(req))
+        return json(
+          await say({ booking, summary, today: deps.today(), facts, assistant: limited ? undefined : deps.assistant })
+        )
       }
     ]
   ]

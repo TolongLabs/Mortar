@@ -56,19 +56,19 @@ describe.skipIf(!TEST_DATABASE_URL)('call and WhatsApp say links', () => {
   describe('call', () => {
     test('redirects to a tel: link with the buyer number, and the page is not kept or passed on', async () => {
       await seedBooking(env, { n: 1 })
-      await phoneOf(1, '012-345 6789')
+      await phoneOf(1, '+60 00-000 6789')
       const res = await call(1)
       expect(res.status).toBe(302)
-      expect(res.headers.get('location')).toBe('tel:+60123456789')
+      expect(res.headers.get('location')).toBe('tel:+60000006789')
       expect(res.headers.get('cache-control')).toMatch(/no-store/)
       expect(res.headers.get('referrer-policy')).toBe('no-referrer')
     })
 
     test.each([
-      ['+60 12-345 6789', 'tel:+60123456789'],
-      ['0060123456789', 'tel:+60123456789'],
-      ['60123456789', 'tel:+60123456789'],
-      ['03-1234 5678', 'tel:+60312345678']
+      ['+60 00-000 6789', 'tel:+60000006789'],
+      ['0060000006789', 'tel:+60000006789'],
+      ['60000006789', 'tel:+60000006789'],
+      ['03-0000 5678', 'tel:+60300005678']
     ])('reads the number %p as %p', async (phone, location) => {
       await seedBooking(env, { n: 2 })
       await phoneOf(2, phone)
@@ -120,7 +120,7 @@ describe.skipIf(!TEST_DATABASE_URL)('call and WhatsApp say links', () => {
       )
       try {
         await seedBooking(env, { n: 7 })
-        await phoneOf(7, '012-345 6789')
+        await phoneOf(7, '+60 00-000 6789')
         await call(7)
         await call(7, P.farah)
         await phoneOf(7, 'bad')
@@ -128,7 +128,7 @@ describe.skipIf(!TEST_DATABASE_URL)('call and WhatsApp say links', () => {
       } finally {
         for (const s of spies) s.mockRestore()
       }
-      expect(seen.join('\n')).not.toMatch(/0123456789|012-345|60123456789/)
+      expect(seen.join('\n')).not.toMatch(/60000006789|00-000 6789/)
     })
 
     test('a call changes nothing in the case', async () => {
@@ -159,11 +159,11 @@ describe.skipIf(!TEST_DATABASE_URL)('call and WhatsApp say links', () => {
 
     test('redirects to WhatsApp with exactly the case say line and nothing else in the text', async () => {
       await seedBooking(env, { n: 10, banks: ['Apex Bank'] })
-      await phoneOf(10, '012-345 6789')
+      await phoneOf(10, '+60 00-000 6789')
       const res = await say(10)
       expect(res.status).toBe(302)
       const location = res.headers.get('location')!
-      expect(location.startsWith('https://wa.me/60123456789?text=')).toBe(true)
+      expect(location.startsWith('https://wa.me/60000006789?text=')).toBe(true)
       const want = await expectedLine(10)
       expect(want).toBeTruthy()
       expect(textOf(location)).toBe(want!)
@@ -175,10 +175,10 @@ describe.skipIf(!TEST_DATABASE_URL)('call and WhatsApp say links', () => {
     test('holds no IC and no other buyer data', async () => {
       await seedBooking(env, { n: 11, banks: ['Apex Bank'] })
       await seedBooking(env, { n: 12, banks: ['Apex Bank'] })
-      await phoneOf(12, '011-999 8877')
+      await phoneOf(12, '+60 00-000 8877')
       const location = (await say(11)).headers.get('location')!
       const all = `${location}\n${textOf(location)}`
-      for (const secret of [icOf(11), nameOf(12), 'Number12', icOf(12), '0119998877', '60119998877'])
+      for (const secret of [icOf(11), nameOf(12), 'Number12', icOf(12), '60000008877', '00-000 8877'])
         expect(all, `must not hold ${secret}`).not.toContain(secret)
       expect(all).not.toMatch(/\d{9,}.*text=.*\d{9,}/) // only the one number, in the path
     })
@@ -201,7 +201,7 @@ describe.skipIf(!TEST_DATABASE_URL)('call and WhatsApp say links', () => {
 
     test('a case with nothing to say to the buyer is a plain 400', async () => {
       await seedBooking(env, { n: 15, stage: 'spa_signed' })
-      await phoneOf(15, '012-345 6789')
+      await phoneOf(15, '+60 00-000 6789')
       const res = await say(15, P.manager)
       expect(res.status).toBe(400)
       expect(res.headers.get('location')).toBeNull()
@@ -257,13 +257,13 @@ describe.skipIf(!TEST_DATABASE_URL)('call and WhatsApp say links', () => {
       )
       try {
         await seedBooking(env, { n: 19, banks: ['Apex Bank'] })
-        await phoneOf(19, '012-345 6789')
+        await phoneOf(19, '+60 00-000 6789')
         await say(19)
         await say(19, P.farah)
       } finally {
         for (const s of spies) s.mockRestore()
       }
-      expect(seen.join('\n')).not.toMatch(/0123456789|012-345|60123456789/)
+      expect(seen.join('\n')).not.toMatch(/60000006789|00-000 6789/)
     })
   })
 })

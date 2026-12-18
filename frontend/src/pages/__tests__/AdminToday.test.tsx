@@ -184,8 +184,8 @@ describe('the desk personas’ Today (#638)', () => {
 
   it('names the count and the value waiting', () => {
     renderToday()
-    expect(screen.getByText(/cases are stalling/)).toBeTruthy()
-    expect(document.body.textContent).toMatch(/6\s*cases are stalling/)
+    expect(screen.getByText(/cases to act on today/)).toBeTruthy()
+    expect(document.body.textContent).toMatch(/6\s*cases to act on today/)
     expect(document.body.textContent).toMatch(/RM [\d.,]+[mk]? is waiting on them/i)
   })
 
@@ -220,7 +220,7 @@ describe('the desk personas’ Today (#638)', () => {
   it('says "Nothing is stalling" when no case is stalling', () => {
     CASES = CASES.map((c) => ({ ...c, stallReasons: [] }))
     renderToday()
-    expect(screen.getByText('Nothing is stalling.')).toBeTruthy()
+    expect(screen.getByText('Nothing to act on today.')).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Open The Case' })).toBeNull()
     expect(
       [...document.querySelectorAll('a, button')].filter((el) => el.classList.contains('bg-v2-accent'))

@@ -88,6 +88,7 @@ import { isoDateTime, withMaskedContact } from '../db/mappers'
 import { DemoUnitConflictError } from '../db/reset'
 import { cacheBodies } from '../db/snapshot-cache'
 import { createAssistant } from './assistant/index'
+import { RateLimiter } from './assistant/guardrails'
 import { createAnalyse } from './assistant/analyse'
 import { createActions } from './assistant/actions'
 import { isPendingProposal, NEXT_ACTIONS, OWNER_ROLES, TOOL_DECLARATIONS } from './assistant/tools'
@@ -767,10 +768,11 @@ export function createApp(options: AppOptions): App {
     const req = new Request(url.href, { method, body: JSON.stringify(data) })
     return route[2]({ req, url, params: { id }, profile })
   })
+  const aiLimiter = new RateLimiter()
   const assistant = options.assistant
-    ? createAssistant({ db, actions, now, ...options.assistant })
-    : createAssistant({ db, apiKey: null, now })
-  const analyse = createAnalyse({ db, apiKey: null, ...options.assistant })
+    ? createAssistant({ db, actions, now, ...options.assistant, limiter: aiLimiter })
+    : createAssistant({ db, apiKey: null, now, limiter: aiLimiter })
+  const analyse = createAnalyse({ db, apiKey: null, ...options.assistant, limiter: aiLimiter })
   const oauth = publicRoutes(db.oauth, options.issuer || null, now)
   const mcp = createMcpRoute(db, connections.resolveMcp, options.issuer)
   const slack = createSlackRoute(
@@ -1009,6 +1011,7 @@ export function createApp(options: AppOptions): App {
     ...connections.routes,
     ...intake.routes,
     ['GET', '/api/snapshot/version', async () => json({ version: db.snapshotVersion?.() })],
+    // Page loads ask for the say line, so these routes keep their own limit and never use up Ask Mortar AI's.
     ...assistRoutes({ db, assistant: options.assistant, today, canAccess, summaryFor }),
     ...flowRoutes({
       db,

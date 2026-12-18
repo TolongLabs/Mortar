@@ -3,6 +3,10 @@
  * is readable. Mortar AI only proposes: nothing is written, nothing personal leaves, a bad answer falls back to rules.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from 'bun:test'
+import { profileFor, type Booking, type CaseSummary } from '@mortar/core'
+import type { Database } from '../../../db/index'
+import type { RateLimiter } from '../../assistant/guardrails'
+import { assistRoutes } from '../routes'
 import {
   P,
   PAST_THE_DEADLINE,
@@ -307,7 +311,7 @@ describe.skipIf(!TEST_DATABASE_URL)('update-assist and say', () => {
       ['a say of the wrong type', { say: 7 }],
       ['a say that is far too long', { say: 'x'.repeat(400) }],
       ['a say that holds an IC', { say: 'Please confirm 000000-00-4701 today' }],
-      ['a say that holds a phone number', { say: 'Call +60 12-345 6789 now' }],
+      ['a say that holds a phone number', { say: 'Call +60 00-000 6789 now' }],
       ['a say that holds an account number', { say: 'Pay into 1234567890123' }]
     ])('%s leaves the rule line, never an error', async (_name, how) => {
       await silent(23)
@@ -319,7 +323,7 @@ describe.skipIf(!TEST_DATABASE_URL)('update-assist and say', () => {
       const body = await json(res)
       expect(body.source).toBe('rules')
       expect(typeof body.say).toBe('string')
-      expect(body.say).not.toMatch(/000000-00|\+60 12|1234567890123|x{50}/)
+      expect(body.say).not.toMatch(/000000-00|\+60 00|1234567890123|x{50}/)
       expect(body.say).not.toContain(icOf(23))
     })
 
@@ -396,13 +400,13 @@ describe.skipIf(!TEST_DATABASE_URL)('update-assist and say', () => {
   describe('say refuses numbers that look personal', () => {
     test.each([
       ['an 8 digit run', 'Please quote reference 12345678 when you call'],
-      ['a spaced 10 digit run', 'Call 012 345 6789 now']
+      ['a spaced run of digits', 'Call +60 00-000 6789 now']
     ])('%s leaves the rule line', async (_name, line) => {
       await seedBooking(env, { n: 34, banks: ['Apex Bank'] })
       env.ai.answer = { say: line }
       const body = await json(await say(34))
       expect(body.source).toBe('rules')
-      expect(body.say).not.toMatch(/12345678|345 6789/)
+      expect(body.say).not.toMatch(/12345678|000 6789/)
     })
   })
 
@@ -464,5 +468,156 @@ describe.skipIf(!TEST_DATABASE_URL)('update-assist and say', () => {
       await seedBooking(env, { n: 46, banks: ['Apex Bank'] })
       expect((await json(await ctx())).offers[idOf(46)]).toBeUndefined()
     })
+  })
+})
+
+describe('assist routes rate limit', () => {
+  const booking: Booking = {
+    id: 'BK-9001',
+    project: 'Aster Heights',
+    unit: 'A-12-03',
+    priceRm: 550000,
+    bookingDate: '2026-09-02',
+    buyer: {
+      name: 'Raymond Tan Wei Hong',
+      ic: '000000-00-9001',
+      phone: '+60 00-000 9001',
+      age: 31,
+      grossMonthlyIncomeRm: 9500,
+      monthlyCommitmentsRm: 600,
+      propertiesOwned: 0
+    },
+    salesOwner: 'Nurul Aina',
+    loanOwner: 'Tan Mei Ling',
+    legalFirm: 'Khor & Associates'
+  }
+  // A buyer concern waiting for a call: the rules have a say line for this case.
+  const summary = {
+    bookingId: booking.id,
+    stage: 'booked',
+    spaSigned: false,
+    unknown: false,
+    bookingAgeDays: 16,
+    daysSinceEvidence: 1,
+    daysSinceLoIssued: null,
+    daysSinceSpaSet: null,
+    applications: [],
+    outstandingDocuments: [],
+    buyerWithdrew: false,
+    buyerConcern: true,
+    buyerConcernNote: null,
+    valuationShortfall: false,
+    risk: 'low',
+    stallReasons: [],
+    openTasks: 0
+  } as unknown as CaseSummary
+  const profile = profileFor('manager')!
+
+  const makeRoutes = (refuse: boolean, answer: unknown) => {
+    const calls: string[] = []
+    const checked: string[] = []
+    const fetchImpl = (async (_url: string | URL | Request, init?: RequestInit) => {
+      calls.push(String(init?.body ?? ''))
+      return new Response(
+        JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(answer) }] } }] }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      )
+    }) as typeof fetch
+    const limiter = {
+      check: (ip: string) => {
+        checked.push(ip)
+        return refuse ? new Response(JSON.stringify({ error: 'limited' }), { status: 429 }) : null
+      }
+    } as unknown as RateLimiter
+    const db = {
+      getBooking: async () => booking,
+      caseData: async () => ({ bookings: [booking], applications: [], events: [], tasks: [] })
+    } as unknown as Database
+    const routes = assistRoutes({
+      db,
+      assistant: { apiKey: 'test-key', fetchImpl },
+      today: () => '2026-09-18',
+      canAccess: async () => true,
+      summaryFor: async () => summary,
+      limiter
+    })
+    const handlerFor = (pattern: string) => routes.find(([method, path]) => method === 'POST' && path === pattern)![2]
+    return { calls, checked, handlerFor }
+  }
+  const post = (path: string, body?: unknown) =>
+    new Request(`http://test${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.9' },
+      body: body === undefined ? undefined : JSON.stringify(body)
+    })
+
+  test('update-assist checks the limiter, and a refusal gives the rules answer with no model call', async () => {
+    const { calls, checked, handlerFor } = makeRoutes(true, {
+      rewrite: 'Called [NAME_1], no answer.',
+      followUpKind: 'call_buyer',
+      days: 3
+    })
+    const res = await handlerFor('/api/bookings/:id/update-assist')({
+      req: post(`/api/bookings/${booking.id}/update-assist`, { note: 'Called Raymond Tan Wei Hong, no answer' }),
+      params: { id: booking.id },
+      profile
+    })
+    expect(res.status).toBe(200)
+    expect(checked).toEqual(['203.0.113.9'])
+    expect(calls).toHaveLength(0)
+    const body = await json(res)
+    expect(body.source).toBe('rules')
+    expect(body.rewrite).toBeNull()
+    expect(body.followUp).toMatchObject({ action: 'call_buyer', dueOn: '2026-09-23' })
+  })
+
+  test('update-assist uses the model when the limiter allows it', async () => {
+    const { calls, checked, handlerFor } = makeRoutes(false, {
+      rewrite: 'Called [NAME_1], no answer.',
+      followUpKind: 'call_buyer',
+      days: 3
+    })
+    const res = await handlerFor('/api/bookings/:id/update-assist')({
+      req: post(`/api/bookings/${booking.id}/update-assist`, { note: 'Called Raymond Tan Wei Hong, no answer' }),
+      params: { id: booking.id },
+      profile
+    })
+    expect(res.status).toBe(200)
+    expect(checked).toEqual(['203.0.113.9'])
+    expect(calls).toHaveLength(1)
+    const body = await json(res)
+    expect(body.source).toBe('ai')
+    expect(body.rewrite).toBe('Called Raymond Tan Wei Hong, no answer.')
+  })
+
+  test('say checks the limiter, and a refusal gives the rules answer with no model call', async () => {
+    const { calls, checked, handlerFor } = makeRoutes(true, { say: 'Hi [NAME_1], any news on your loan?' })
+    const res = await handlerFor('/api/bookings/:id/say')({
+      req: post(`/api/bookings/${booking.id}/say`),
+      params: { id: booking.id },
+      profile
+    })
+    expect(res.status).toBe(200)
+    expect(checked).toEqual(['203.0.113.9'])
+    expect(calls).toHaveLength(0)
+    const body = await json(res)
+    expect(body.source).toBe('rules')
+    expect(body.say).toContain('thank you for telling us about your concern')
+    expect(body.say).not.toContain('any news on your loan')
+  })
+
+  test('say uses the model when the limiter allows it', async () => {
+    const { calls, checked, handlerFor } = makeRoutes(false, { say: 'Hi [NAME_1], any news on your loan?' })
+    const res = await handlerFor('/api/bookings/:id/say')({
+      req: post(`/api/bookings/${booking.id}/say`),
+      params: { id: booking.id },
+      profile
+    })
+    expect(res.status).toBe(200)
+    expect(checked).toEqual(['203.0.113.9'])
+    expect(calls).toHaveLength(1)
+    const body = await json(res)
+    expect(body.source).toBe('ai')
+    expect(body.say).toBe('Hi Raymond Tan Wei Hong, any news on your loan?')
   })
 })

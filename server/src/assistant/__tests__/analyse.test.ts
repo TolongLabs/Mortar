@@ -5,7 +5,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from 'bun:test'
 import { NEARBY_PROJECTS as NEARBY, profileFor, scopeSnapshot } from '@mortar/core'
 import { createApp, type App } from '../../app'
-import { plainTakeaway } from '../analyse'
+import type { Database } from '../../../db/index'
+import type { RateLimiter } from '../guardrails'
+import { createAnalyse, plainTakeaway } from '../analyse'
 import { countSales, type SalesRow } from '../tools'
 import {
   P,
@@ -241,20 +243,22 @@ describe.skipIf(!TEST_DATABASE_URL)('count_sales and analyse', () => {
       expect(body.chart.length).toBe(body.table.rows.length)
     })
 
-    test('the rows-built lead always comes first; the model sentence follows as a second line only when its numbers match the rows', async () => {
+    test('the rows-built lead always comes first; the model sentence follows only when it holds no digit', async () => {
       const mer = NEARBY_PROJECTS.find((p) => p.name === 'Meranti Row')!
-      const good = `Meranti Row has sold ${mer.bumiputeraSold} Bumiputera units, more than we have.`
+      const good = 'Meranti Row has sold the most Bumiputera units.'
       script = { reply: { groupBy: ['bumiputera'], withinKm: 5, takeaway: good } }
       const kept = await json(await analyse('Compare Bumiputera sales'))
       const [lead, second, ...rest] = kept.takeaway.split('\n')
       expect(lead).toMatch(/\d+ of \d+ sold units are Bumiputera \(\d+%\)/)
       expect(second).toBe(good)
       expect(rest).toEqual([])
-      const bad = `Meranti Row has sold ${mer.bumiputeraSold} Bumiputera units and Kelisa Walk sold 777.`
+      // Even a number that is in the rows is refused: the takeaway must hold no numbers.
+      const bad = `Meranti Row has sold ${mer.bumiputeraSold} Bumiputera units.`
       script = { reply: { groupBy: ['bumiputera'], withinKm: 5, takeaway: bad } }
       const dropped = await json(await analyse('Compare Bumiputera sales'))
       expect(dropped.takeaway.split('\n')).toEqual([lead])
-      expect(dropped.takeaway).not.toMatch(/\b777\b|Kelisa Walk sold/)
+      expect(dropped.takeaway).not.toContain(bad)
+      expect(dropped.takeaway).not.toMatch(new RegExp(`\\b${mer.bumiputeraSold}\\b`))
       expect(dropped.table.rows.length).toBeGreaterThan(0)
     })
 
@@ -553,5 +557,130 @@ describe.skipIf(!TEST_DATABASE_URL)('count_sales and analyse', () => {
       expect(line).not.toContain('Type B')
       expect(line).toContain('10 of 17')
     })
+  })
+})
+
+describe('analyse takeaway and limiter (no database)', () => {
+  const profile = profileFor('manager')!
+  const booking = (n: number, name: string) => ({
+    id: `BK-900${n}`,
+    project: 'Aster Heights',
+    unit: `A-12-0${n}`,
+    priceRm: 550000,
+    bookingDate: '2026-09-02',
+    buyer: {
+      name,
+      ic: `000000-00-900${n}`,
+      phone: `+60 00-000 900${n}`,
+      age: 31,
+      grossMonthlyIncomeRm: 9500,
+      monthlyCommitmentsRm: 600,
+      propertiesOwned: 0
+    },
+    salesOwner: 'Nurul Aina',
+    loanOwner: 'Tan Mei Ling',
+    legalFirm: 'Khor & Associates'
+  })
+  const bookings = [
+    booking(1, 'Raymond Tan Wei Hong'),
+    booking(2, 'Testbuyer Number2 Syn'),
+    booking(3, 'Testbuyer Number3 Syn'),
+    booking(4, 'Testbuyer Number4 Syn')
+  ]
+  const db = {
+    snapshot: async () => ({
+      meta: { seed: 20260918, referenceDate: '2026-09-18', resetAt: null, resetAtWall: null },
+      bookings,
+      applications: [],
+      events: [],
+      tasks: [],
+      messages: [],
+      playbooks: [],
+      extractions: [],
+      signals: [],
+      nextActions: []
+    })
+  } as unknown as Database
+
+  let reply: Record<string, unknown> = { groupBy: ['project'], takeaway: 'Short and plain.' }
+  const makeAnalyse = (refuse: boolean) => {
+    const calls: string[] = []
+    const checked: string[] = []
+    const fetchImpl = (async (_url: string | URL | Request, init?: RequestInit) => {
+      calls.push(String(init?.body ?? ''))
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(reply) }] } }] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' }
+      })
+    }) as typeof fetch
+    const limiter = {
+      check: (ip: string) => {
+        checked.push(ip)
+        return refuse ? new Response(JSON.stringify({ error: 'limited' }), { status: 429 }) : null
+      }
+    } as unknown as RateLimiter
+    return { calls, checked, analyse: createAnalyse({ db, apiKey: 'test-key', fetchImpl, limiter }) }
+  }
+  const ask = (analyse: ReturnType<typeof createAnalyse>, question: string) =>
+    analyse({
+      req: new Request('http://test/api/assistant/analyse', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.9' },
+        body: JSON.stringify({ question })
+      }),
+      profile
+    })
+
+  test('the limiter is checked, and a refusal answers 429 with no model call', async () => {
+    reply = { groupBy: ['project'], takeaway: 'Short and plain.' }
+    const { calls, checked, analyse } = makeAnalyse(true)
+    const res = await ask(analyse, 'Who sold most?')
+    expect(res.status).toBe(429)
+    expect(checked).toEqual(['203.0.113.9'])
+    expect(calls).toHaveLength(0)
+  })
+
+  test('a takeaway with a digit is refused even when the digit is in the rows', async () => {
+    reply = { groupBy: ['project'], takeaway: 'Meranti Row has sold only 4 units.' }
+    const { calls, analyse } = makeAnalyse(false)
+    const res = await ask(analyse, 'Who sold most?')
+    expect(res.status).toBe(200)
+    const body = await json(res)
+    expect(body.takeaway.split('\n')).toHaveLength(1)
+    expect(body.takeaway).not.toContain('only 4 units')
+    expect(calls).toHaveLength(1)
+  })
+
+  test('a takeaway with a placeholder that was not issued is refused', async () => {
+    reply = { groupBy: ['project'], takeaway: '[NAME_9] sold the most.' }
+    const { analyse } = makeAnalyse(false)
+    const body = await json(await ask(analyse, 'How did Raymond Tan Wei Hong compare?'))
+    expect(body.takeaway.split('\n')).toHaveLength(1)
+    expect(body.takeaway).not.toContain('[NAME_9]')
+  })
+
+  test('a takeaway with the literal [NUMBER] is refused', async () => {
+    reply = { groupBy: ['project'], takeaway: 'Compared with [NUMBER] only.' }
+    const { analyse } = makeAnalyse(false)
+    const body = await json(await ask(analyse, 'Who sold most?'))
+    expect(body.takeaway.split('\n')).toHaveLength(1)
+    expect(body.takeaway).not.toContain('[NUMBER]')
+  })
+
+  test('a takeaway with an issued name placeholder is kept and put back', async () => {
+    reply = { groupBy: ['project'], takeaway: '[NAME_1] is compared with the nearby projects.' }
+    const { analyse } = makeAnalyse(false)
+    const body = await json(await ask(analyse, 'How did Raymond Tan Wei Hong compare?'))
+    expect(body.takeaway.split('\n')).toHaveLength(2)
+    expect(body.takeaway.split('\n')[1]).toBe('Raymond Tan Wei Hong is compared with the nearby projects.')
+  })
+
+  test('a question with a NUL byte is a plain 400 and calls no model', async () => {
+    reply = { groupBy: ['project'], takeaway: 'Short and plain.' }
+    const { calls, analyse } = makeAnalyse(false)
+    const res = await ask(analyse, 'compare\0sales')
+    expect(res.status).toBe(400)
+    expect(typeof (await json(res)).error).toBe('string')
+    expect(calls).toHaveLength(0)
   })
 })

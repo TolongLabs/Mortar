@@ -258,7 +258,7 @@ describe('the say line names no personal number (AC3)', () => {
   })
   it('holds no sixteen-digit or twelve-digit number whatever the notes say', () => {
     const a = nextAction(
-      { ...loaded, buyerConcernNote: 'card 4111 1111 1111 1111 and 990101-14-5678' },
+      { ...loaded, buyerConcernNote: 'card 4111 1111 1111 1111 and 000000-00-5678' },
       booking('BK-T001', 500000, buyer),
       TODAY
     )

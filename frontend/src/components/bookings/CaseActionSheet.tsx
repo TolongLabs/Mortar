@@ -20,22 +20,34 @@ export function CaseActionSheet({
   action,
   booking,
   onClose,
+  closeBlocked = false,
   opener,
   children
 }: {
   action: CaseAction | null
   booking: Booking
   onClose: () => void
+  /** While the form inside is saving or being read, every close request is refused. */
+  closeBlocked?: boolean
   /** The button that opened the panel; focus returns there on close (there is no Sheet trigger). */
   opener?: () => HTMLElement | null
   children: ReactNode
 }) {
   return (
-    <Sheet open={action !== null} onOpenChange={(open) => (open ? undefined : onClose())}>
+    <Sheet open={action !== null} onOpenChange={(open) => (open || closeBlocked ? undefined : onClose())}>
       {action ? (
         <SheetContent
           side="floating"
           className="gap-5 p-4 md:p-6"
+          onEscapeKeyDown={(event) => {
+            if (closeBlocked) event.preventDefault()
+          }}
+          onPointerDownOutside={(event) => {
+            if (closeBlocked) event.preventDefault()
+          }}
+          onInteractOutside={(event) => {
+            if (closeBlocked) event.preventDefault()
+          }}
           onCloseAutoFocus={(event) => {
             const target = opener?.()
             if (!target) return

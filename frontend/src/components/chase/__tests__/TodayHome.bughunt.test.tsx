@@ -1,5 +1,5 @@
 /** Bug hunt (#652): claims 5, 13 and 15 of the Gemini review, each with a failing test on the unfixed code. Made-up data only. */
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Booking, CaseSummary, TellAction } from '@mortar/core'
@@ -51,9 +51,10 @@ const row = (id: string, over: Partial<TellAction> = {}): TodayRow => {
 
 function show(
   rows: TodayRow[],
-  onSnooze: (r: TodayRow, reason: string, dueOn: string) => Promise<void> = async () => {}
+  onSnooze: (r: TodayRow, reason: string, dueOn: string) => Promise<void> = async () => {},
+  factsReady = true
 ) {
-  const ui = (rs: TodayRow[]) => (
+  const ui = (rs: TodayRow[], ready: boolean = factsReady) => (
     <MemoryRouter>
       <TodayHome
         firstName="Nurul"
@@ -64,12 +65,13 @@ function show(
         refreshFailed={false}
         onRetry={() => {}}
         allActionsTo="/chase?view=all"
+        factsReady={ready}
         onSnooze={onSnooze}
       />
     </MemoryRouter>
   )
   const view = render(ui(rows))
-  return { rerender: (rs: TodayRow[]) => view.rerender(ui(rs)) }
+  return { rerender: (rs: TodayRow[], ready?: boolean) => view.rerender(ui(rs, ready)) }
 }
 const strip = () => screen.getByRole('region', { name: 'Do This Now' })
 
@@ -109,6 +111,28 @@ describe('claim 5: the AI line follows the case, not only its id (TodayHome half
     // The old AI line was written for the doubt, so it must not stay under the offer sentence.
     expect(screen.queryByText('Hi, the AI line for the doubt.')).toBeNull()
     await waitFor(() => expect(vi.mocked(fetchSay).mock.calls.length).toBeGreaterThanOrEqual(2))
+  })
+})
+
+describe('the AI line waits for the tell facts', () => {
+  beforeEach(() => {
+    vi.mocked(fetchSay).mockClear()
+    vi.mocked(fetchSay).mockResolvedValue({ say: 'Hi, the AI line.', source: 'ai' })
+  })
+  afterEach(cleanup)
+
+  it('keeps the rule line and does not fetch the AI line while the facts are not ready', async () => {
+    const { rerender } = show([row('BK-0001')], async () => {}, false)
+    expect(within(strip()).getByText('Hi SAMPLE, the rule line for BK-0001.')).toBeTruthy()
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(fetchSay).not.toHaveBeenCalled()
+
+    rerender([row('BK-0001')], true)
+
+    expect(await within(strip()).findByText('Hi, the AI line.')).toBeTruthy()
+    expect(fetchSay).toHaveBeenCalledWith('BK-0001')
   })
 })
 

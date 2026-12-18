@@ -361,8 +361,8 @@ describe('ChasePage', () => {
     renderPage('/chase')
     expect(screen.queryByText(/Mortar AI Suggests/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull()
-    expect(screen.getByText(/cases are stalling/)).toBeTruthy()
-    expect(document.body.textContent).toMatch(/2\s*cases are stalling/)
+    expect(screen.getByText(/cases to act on today/)).toBeTruthy()
+    expect(document.body.textContent).toMatch(/2\s*cases to act on today/)
     cleanup()
     // A task due after today (a snooze) takes the case out of the queue and out of the count.
     SNAP = snapshot({
@@ -371,7 +371,7 @@ describe('ChasePage', () => {
       tasks: [task('BK-9001', { title: 'Snoozed: Other', dueOn: '2026-09-25' })]
     })
     renderPage('/chase')
-    expect(document.body.textContent).toMatch(/1\s*case is stalling/)
+    expect(document.body.textContent).toMatch(/1\s*case to act on today/)
     expect(screen.getByRole('region', { name: 'Do This Now' }).textContent).toContain('1 of 1')
     expect(
       within(screen.getByRole('region', { name: 'Do This Now' }))

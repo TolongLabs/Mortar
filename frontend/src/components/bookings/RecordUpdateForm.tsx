@@ -651,18 +651,20 @@ export function RecordUpdateForm({
   const staleRead = read !== null && readSaved
   const unsavedRef = useRef(false)
   const staleRef = useRef(false)
+  const busyRef = useRef(false)
   const mountedRef = useRef(true)
   const onRecordedRef = useRef(onRecorded)
   useEffect(() => {
     unsavedRef.current = unsavedRead
     staleRef.current = staleRead
+    busyRef.current = busy
     onRecordedRef.current = onRecorded
   })
   useEffect(() => {
     mountedRef.current = true
     return () => {
       mountedRef.current = false
-      if (unsavedRef.current) notify.info('Nothing was saved. The update was not recorded.')
+      if (unsavedRef.current && !busyRef.current) notify.info('Nothing was saved. The update was not recorded.')
       if (staleRef.current) void onRecordedRef.current()
     }
   }, [])

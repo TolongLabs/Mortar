@@ -91,13 +91,13 @@ describe.skipIf(!TEST_DATABASE_URL)('bug hunt: odd ids, finished cases, a second
   })
 
   // BUG 4 (round 2): a phone field with text or an extension after the number has its stray digits joined onto the
-  // number, so the link dials a different number. "+60 12-345 6789 ext 5" became tel:+601234567895.
+  // number, so the link dials a different number. "+60 00-000 6789 ext 5" became tel:+600000067895.
   test.each([
-    ['+60 12-345 6789 ext 5'],
-    ['+60 12-345 6789 x5'],
-    ['012-3456789 (office) 2'],
-    ['call 012-3456789 after 5'],
-    ['+60 12-345 6789\r\nSet-Cookie: x=1']
+    ['+60 00-000 6789 ext 5'],
+    ['+60 00-000 6789 x5'],
+    ['+60 00-000 6789 (office) 2'],
+    ['call +60 00-000 6789 after 5'],
+    ['+60 00-000 6789\r\nSet-Cookie: x=1']
   ])('a phone with extra text (%j) is refused, not dialled as a different number', async (phone) => {
     await seedBooking(env, { n: 3, banks: ['Apex Bank'] })
     await env.sql`update bookings set buyer = buyer || jsonb_build_object('phone', ${phone}::text) where id = ${idOf(3)}`
@@ -145,7 +145,7 @@ describe.skipIf(!TEST_DATABASE_URL)('bug hunt: odd ids, finished cases, a second
   })
 
   // BUG 5 (round 3): a phone of only zeros, or "+0 ..." (a plus with a local zero), is dialled.
-  test.each([['000000000000'], ['+0 12 3456789'], ['+00 12 3456789'], ['0000000000']])(
+  test.each([['000000000000'], ['+0 00 000 6789'], ['+00 00 000 6789'], ['0000000000']])(
     'the phone %j is refused',
     async (phone) => {
       await seedBooking(env, { n: 5, banks: ['Apex Bank'] })
@@ -165,8 +165,8 @@ describe.skipIf(!TEST_DATABASE_URL)('bug hunt: odd ids, finished cases, a second
   test.each([
     ['missing', `buyer - 'phone'`],
     ['null', `buyer || '{"phone":null}'::jsonb`],
-    ['a number', `buyer || '{"phone":60123456789}'::jsonb`],
-    ['a list', `buyer || '{"phone":["+60123456789"]}'::jsonb`]
+    ['a number', `buyer || '{"phone":60000006789}'::jsonb`],
+    ['a list', `buyer || '{"phone":["+60000006789"]}'::jsonb`]
   ])('a stored phone that is %s is a 400, not a 500', async (_name, expr) => {
     await seedBooking(env, { n: 6, banks: ['Apex Bank'] })
     await env.sql.unsafe(`update bookings set buyer = ${expr} where id = '${idOf(6)}'`)

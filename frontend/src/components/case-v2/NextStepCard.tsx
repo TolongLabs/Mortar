@@ -100,6 +100,9 @@ export function NextStepCard({
   const rule = !next.waitingOnNobody ? nextAction(summary, booking, referenceDate as IsoDate, facts) : null
   // One instruction: the rule's, unless Mortar AI names a different move with more confidence.
   const { todo, aiWins } = instructionFor(rule, alternative, suggestionConfidence, booking, summary)
+  // The one button adds whichever task won, so its label and added state follow that task.
+  const buttonAdded = aiWins ? task.alternativeAdded : task.added
+  const buttonLabel = aiWins ? task.alternativeLabel : task.primaryLabel
   const actions = !next.waitingOnNobody && (
     <div className="flex flex-wrap items-center gap-2">
       <Button
@@ -107,9 +110,9 @@ export function NextStepCard({
         variant="secondary"
         size="sm"
         onClick={aiWins ? task.addAlternative : task.addDefault}
-        disabled={task.added || task.adding !== null || (aiWins && !task.addAlternative)}
+        disabled={buttonAdded || task.adding !== null || (aiWins && !task.addAlternative)}
       >
-        {task.primaryLabel}
+        {buttonLabel}
       </Button>
     </div>
   )

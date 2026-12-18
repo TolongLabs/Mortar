@@ -45,6 +45,9 @@ describe('Nearby Projects (AC2)', () => {
     expect(within(section).getAllByText('Time to SPA').length).toBeGreaterThanOrEqual(NEARBY_PROJECTS.length)
     for (const p of NEARBY_PROJECTS) expect(within(section).getByText(`${p.soldPct}%`)).toBeTruthy()
     for (const p of NEARBY_PROJECTS) expect(within(section).getByText(`${p.daysToSpa} days`)).toBeTruthy()
+    // Our own project has no distance: no distance line, and never a made-up 0 km.
+    expect(within(section).queryByText('0 km away')).toBeNull()
+    expect(within(section).getByText('0.4 km away')).toBeTruthy()
   })
   it('says what it means, and labels the figures as sample data', () => {
     renderIt()
@@ -52,9 +55,12 @@ describe('Nearby Projects (AC2)', () => {
     expect(within(section).getByText('What this means')).toBeTruthy()
     expect(within(section).getByText('Sample data, not real figures')).toBeTruthy()
   })
-  it('offers Analyse With Mortar AI and the Ask box beneath it', () => {
+  it('offers Analyse With Mortar AI as a secondary button, and the Ask box beneath it', () => {
     renderIt()
-    expect(screen.getByRole('button', { name: 'Analyse With Mortar AI' })).toBeTruthy()
+    const analyse = screen.getByRole('button', { name: 'Analyse With Mortar AI' })
+    expect(analyse).toBeTruthy()
+    expect(analyse.classList.contains('bg-v2-accent')).toBe(false)
+    expect(analyse.classList.contains('bg-v2-surface')).toBe(true)
     expect(screen.getByRole('region', { name: 'Ask Mortar AI' })).toBeTruthy()
     expect(screen.getByRole('textbox', { name: 'Your question' })).toBeTruthy()
   })

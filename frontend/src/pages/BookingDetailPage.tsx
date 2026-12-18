@@ -157,6 +157,8 @@ function CaseContent({
   const [tellSettled, setTellSettled] = useState('')
   const [recordKind, setRecordKind] = useState<'buyer_contacted'>()
   const [panel, setPanel] = useState<CaseAction | null>(null)
+  // While Record An Update is saving or Mortar AI is reading its note, the panel refuses to close.
+  const [formSaving, setFormSaving] = useState(false)
   /** The message Record An Update was opened from, if any. */
   const [recordedFrom, setRecordedFrom] = useState<string>()
   const [reviewRequest, setReviewRequest] = useState(() => Number(params.get('view') === 'messages'))
@@ -257,13 +259,17 @@ function CaseContent({
 
   const openPanel = (action: CaseAction) => {
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setFormSaving(false)
     setPanel(action)
   }
   const askPapers = () => {
     askOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setAsking(true)
   }
-  const closePanel = () => setPanel(null)
+  const closePanel = () => {
+    setFormSaving(false)
+    setPanel(null)
+  }
   const menuOpener = () => more.current ?? addUpdate.current
   const panelOpener = () => (opener.current?.isConnected ? opener.current : addUpdate.current)
   const addMessage = params.get('add') === 'message'
@@ -533,6 +539,7 @@ function CaseContent({
         action={action === 'record' && !canRecord ? null : action}
         booking={booking}
         onClose={closePanel}
+        closeBlocked={action === 'record' && formSaving}
         opener={panelOpener}
       >
         {action === 'record' && canRecord ? (
@@ -550,6 +557,7 @@ function CaseContent({
               nowSentence: nowInstruction?.sentence
             }}
             bare
+            onSavingChange={setFormSaving}
             onRecorded={async () => {
               await onChanged()
               closePanel()

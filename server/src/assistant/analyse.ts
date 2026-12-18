@@ -15,7 +15,6 @@ import { countSales, SALES_GROUPS, type SalesGroup, type SalesRow } from './tool
 
 const MAX_QUESTION = 300
 const MAX_TAKEAWAY = 400
-const PLACEHOLDER = /\[[A-Z]+_\d+\]/g
 const COULD_NOT = 'Mortar AI could not answer that one. Try asking it another way.'
 
 /** The model's JSON, or null when any part of it is missing or the wrong kind. */
@@ -124,32 +123,26 @@ export function plainTakeaway(rows: SalesRow[], groups: ReadonlySet<SalesGroup>)
   return `${head} Nearby projects average ${avg}${unit}; ${high.project} is highest at ${figure(high)}${unit}.`
 }
 
-/** True when every number in the sentence is a count, a distance or a rounded share taken from the rows. */
-export function numbersMatch(rawText: string, rows: SalesRow[], withinKm?: number): boolean {
-  // A placeholder's own digit (the 1 in [NAME_1]) is not a figure.
-  const text = rawText.replace(PLACEHOLDER, '')
-  const allowed = new Set<number>(withinKm === undefined ? [] : [withinKm])
-  for (const r of rows) {
-    allowed.add(r.sold)
-    allowed.add(r.total)
-    if (r.distanceKm !== null) allowed.add(r.distanceKm)
-    if (r.total > 0) allowed.add(pct(r.sold, r.total))
-  }
-  return (text.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).every((n) => allowed.has(Number(n.replace(/,/g, ''))))
+/**
+ * The model's sentence is shown only when it holds no digit and no bracketed
+ * placeholder but an issued name one: the prompt already asks for no numbers,
+ * so one here is the model writing figures it was never given.
+ */
+const keepable = (text: string, placeholders: Record<string, string>) => {
+  const tokens = text.match(/\[[^\]]*\]/g) ?? []
+  if (tokens.some((token) => !/^\[NAME_\d+\]$/.test(token) || !(token in placeholders))) return false
+  const rest = text.replace(/\[NAME_\d+\]/g, '')
+  return !/\d/.test(rest) && !/[\[\]]/.test(rest)
 }
 
-/** The model's sentence is shown only if its numbers match and it holds no placeholder for anything but a name. */
-const keepable = (text: string, rows: SalesRow[], withinKm?: number) =>
-  !/\[(?!NAME_)[A-Z]+_\d+\]/.test(text) && numbersMatch(text, rows, withinKm)
-
-export function createAnalyse(options: AiSettings & { db: Database; timeoutMs?: number }) {
+export function createAnalyse(options: AiSettings & { db: Database; timeoutMs?: number; limiter?: RateLimiter }) {
   const target = modelTarget(options)
-  const limiter = new RateLimiter()
+  const limiter = options.limiter ?? new RateLimiter()
 
   return async function analyse({ req, profile }: { req: Request; profile: StaffProfile }): Promise<Response> {
     const data = await body(req)
     const question = typeof data?.question === 'string' ? data.question.trim() : ''
-    if (question.length === 0 || question.length > MAX_QUESTION) {
+    if (question.length === 0 || question.length > MAX_QUESTION || question.includes('\0')) {
       return error(400, `Ask a question of 1 to ${MAX_QUESTION} characters.`)
     }
     if (!target) return json({ fallback: true }, 503)
@@ -194,7 +187,7 @@ export function createAnalyse(options: AiSettings & { db: Database; timeoutMs?: 
       const result: Analysis = {
         takeaway: [
           plainTakeaway(counted.rows, groups),
-          ...(keepable(parsed.takeaway, counted.rows, parsed.withinKm) ? [unmask(parsed.takeaway)] : [])
+          ...(keepable(parsed.takeaway, placeholders) ? [unmask(parsed.takeaway)] : [])
         ].join('\n'),
         table,
         chart,

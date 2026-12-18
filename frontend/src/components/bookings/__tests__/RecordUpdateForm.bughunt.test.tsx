@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { Booking, CaseSummary, LoanApplication } from '@mortar/core'
 import { RecordUpdateForm } from '@/components/bookings/RecordUpdateForm'
+import { notify } from '@/components/ui/toastConfig'
 import { postEvent, postUpdateAssist, type UpdateAssist } from '@/lib/api'
 
 vi.mock('@/lib/api', async (importOriginal) => ({
@@ -117,7 +118,7 @@ const panel = () => screen.findByLabelText('Mortar AI read of this update')
 describe('claim 2: the form says it is busy while Mortar AI reads the note', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('holds the sheet open (saving flag) or saves nothing if the form is closed before the read answers', async () => {
+  it('tells the sheet to stay open while Mortar AI reads, and saves nothing when closed early', async () => {
     let answer: (value: UpdateAssist | null) => void = () => {}
     vi.mocked(postUpdateAssist).mockImplementation(
       () =>
@@ -130,12 +131,29 @@ describe('claim 2: the form says it is busy while Mortar AI reads the note', () 
     await waitFor(() => expect(postUpdateAssist).toHaveBeenCalledTimes(1))
     const held = onSavingChange.mock.calls.some(([saving]) => saving === true)
 
+    expect(held).toBe(true)
+    expect(onSavingChange).toHaveBeenCalledWith(true)
+
     view.unmount()
     answer(null)
     await new Promise((resolve) => setTimeout(resolve, 20))
 
-    // Either the sheet was told to stay open while the read ran, or the closed form did not save behind the person's back.
-    expect(held || vi.mocked(postEvent).mock.calls.length === 0).toBe(true)
+    expect(vi.mocked(postEvent)).not.toHaveBeenCalled()
+  })
+
+  it('does not say nothing was saved while a Keep save is still in flight', async () => {
+    vi.mocked(postUpdateAssist).mockResolvedValue(ASSIST)
+    vi.mocked(postEvent).mockImplementationOnce(() => new Promise(() => {}))
+    const { view } = renderForm()
+    await writeAndRecord()
+    fireEvent.click(within(await panel()).getByRole('button', { name: 'Keep Mine' }))
+    await waitFor(() => expect(postEvent).toHaveBeenCalledTimes(1))
+
+    view.unmount()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    expect(vi.mocked(notify.info)).not.toHaveBeenCalledWith('Nothing was saved. The update was not recorded.')
+    expect(vi.mocked(notify.info)).not.toHaveBeenCalled()
   })
 })
 

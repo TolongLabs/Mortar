@@ -1,13 +1,13 @@
 /** Bug hunt (#653): claim 10, the coral button follows the channel. Made-up data only. */
 import { describe, expect, it, vi } from 'vitest'
-import { act, configure, render, screen, waitFor, within } from '@testing-library/react'
+import { act, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { type CaseEvent, type Snapshot } from '@mortar/core'
 import { ThemeProvider } from '@/hooks/useTheme'
 import { PersonaProvider } from '@/lib/persona'
 import { SnapshotProvider } from '@/lib/data'
 import { BookingDetailPage } from '@/pages/BookingDetailPage'
-import { fetchSignals } from '@/lib/api'
+import { fetchSignals, postEvent, postUpdateAssist, type UpdateAssist } from '@/lib/api'
 import { BOOKING_ID, PROFILES, ev, mixedEvents, scenarioSnapshot, signalsWith } from './pageScenario'
 
 const state = vi.hoisted(() => ({ snapshot: null as unknown, signals: null as unknown }))
@@ -95,5 +95,52 @@ describe('claim 10: the main button follows the channel', () => {
     ])
     expect(within(card).getByRole('button', { name: 'Record The Call' })).toBeTruthy()
     expect(coral(card)).toEqual(['Record The Call'])
+  })
+})
+
+describe('claim 2: the update sheet stays open while Mortar AI reads the note', () => {
+  it('stays open while Mortar AI reads, then shows the read', async () => {
+    let answer: (value: UpdateAssist | null) => void = () => {}
+    vi.mocked(postUpdateAssist).mockImplementationOnce(
+      () =>
+        new Promise<UpdateAssist | null>((resolve) => {
+          answer = resolve
+        })
+    )
+    const card = await open(mixedEvents())
+    fireEvent.click(within(card).getByRole('button', { name: 'Record An Update' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Record An Update' })
+    fireEvent.click(within(dialog).getByRole('combobox', { name: 'What Happened' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Buyer Contacted' }))
+    const note = 'Called the buyer at 3pm, no answer.'
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /Note/ }), { target: { value: note } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Record Update' }))
+    await waitFor(() => expect(postUpdateAssist).toHaveBeenCalledTimes(1))
+    expect(vi.mocked(postEvent)).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(dialog, { key: 'Escape' })
+    fireEvent.click(within(dialog).getByRole('button', { name: /Close/ }))
+    fireEvent.pointerDown(document.body)
+
+    expect(screen.getByRole('dialog', { name: 'Record An Update' })).toBeTruthy()
+    expect(within(dialog).getByRole('button', { name: 'Recording…' })).toBeTruthy()
+
+    await act(async () => {
+      answer({
+        rewrite: 'Called the buyer, no answer. Will try again.',
+        followUp: {
+          title: 'Call the buyer again',
+          action: 'call_buyer',
+          dueOn: '2026-09-21',
+          reason: '3 days on, skipping the weekend.'
+        },
+        nextSentence: 'Call the buyer again on Mon 21 Sep.',
+        source: 'ai'
+      })
+    })
+
+    const panel = await screen.findByLabelText('Mortar AI read of this update')
+    expect(panel.textContent).toContain(note)
+    expect(screen.getByRole('dialog', { name: 'Record An Update' })).toBeTruthy()
   })
 })

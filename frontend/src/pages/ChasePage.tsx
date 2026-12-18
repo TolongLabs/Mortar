@@ -128,18 +128,24 @@ function AdminToday({ all }: { all: boolean }) {
   const [live, setLive] = useState<Record<string, NextActionSuggestion>>({})
   // Offers and bankers, so "the loan offer ends" can lead. Without them the other rules still work.
   const [tell, setTell] = useState<TellContext | null>(null)
+  // Mortar AI's line waits until the offers and bankers for the current bookings have been read; a failed read keeps the rule line.
+  const [tellReady, setTellReady] = useState(false)
   useEffect(() => {
     if (all) return
     let current = true
     fetchTellContext()
-      .then((context) => current && setTell(context))
+      .then((context) => {
+        if (!current) return
+        setTell(context)
+        setTellReady(true)
+      })
       .catch(() => {
         /* Today carries on with no offer facts. */
       })
     return () => {
       current = false
     }
-  }, [all])
+  }, [all, snapshot])
   const [creating, setCreating] = useState<ReadonlySet<string>>(new Set())
   const [completing, setCompleting] = useState<ReadonlySet<string>>(new Set())
   const [sendingTasks, setSendingTasks] = useState(false)
@@ -484,6 +490,7 @@ function AdminToday({ all }: { all: boolean }) {
         refreshFailed={!!error && !!snapshot}
         onRetry={() => void refresh()}
         allActionsTo={ALL_ACTIONS}
+        factsReady={tellReady}
         suggested={(heroBookingId) => (
           <OverviewSuggested
             hideWhenEmpty
