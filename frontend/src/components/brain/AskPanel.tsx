@@ -477,7 +477,7 @@ export function AskPanel({
         }
       }
       setWorking(false)
-      if (done === todo.length) notify.success(`${done} Added To Today.`)
+      if (done === todo.length) notify.success(`${done} Added To Today.`, { href: '/chase' })
       else if (done > 0) notify.warning(`${done} of ${todo.length} Added. Try The Rest Again.`)
       else notify.error('Could Not Add Those To Today.')
       if (done > 0) await refresh()
