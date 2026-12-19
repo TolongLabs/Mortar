@@ -19,7 +19,7 @@ import { addDemoData, applySchema, deleteDemoData } from '../db/reset'
 import { publicOrigin } from './oauth/public'
 import { createApp, serveWith, withSecurityHeaders } from './app'
 import { modelTarget, readAiBaseUrl, readAiProvider, type AiSettings } from './assistant/model'
-import { DbJevCache } from './jev'
+import { DbJevCache, jevMasking } from './jev'
 import { readMcpOptions } from './mcp'
 import { staticHandler } from './static'
 import { readChannelWebhookUrl } from './summary'
@@ -63,7 +63,7 @@ let jevLastError: string | null = null
 let jev: JevService
 let jevAvailable: boolean
 if (typesafeKey) {
-  jev = createJevService({ apiKey: typesafeKey, cache: new DbJevCache(db) })
+  jev = createJevService({ apiKey: typesafeKey, cache: new DbJevCache(db), ...jevMasking(db) })
   jevAvailable = true
   console.log('jev: TypeSafe API mode')
 } else if (jevProxyUrl) {
@@ -88,11 +88,11 @@ if (typesafeKey) {
     }
   }) as SystemOne
   const client: typeof proxyClient = { systemOne: trackedSystemOne }
-  jev = createJevService({ cache: new DbJevCache(db), client })
+  jev = createJevService({ cache: new DbJevCache(db), client, ...jevMasking(db) })
   jevAvailable = true
   console.log(`jev: local proxy mode (model ${jevProxyModel})`)
 } else {
-  jev = createJevService({ cache: new DbJevCache(db) })
+  jev = createJevService({ cache: new DbJevCache(db), ...jevMasking(db) })
   jevAvailable = false
   console.log('jev: cache-only mode (no TYPESAFE_API_KEY or JEV_PROXY_URL set)')
 }

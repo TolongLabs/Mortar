@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { TypeSafeClient } from '@typesafe-ai/sdk'
 import type { CaseSummary, JevCache, JevKind, Message, Playbook } from '@mortar/core'
 import { QUESTION_VERSION, createJevService, extractJob, jevInputHash, playbooksJob } from './index'
+import { maskForAi } from '../../../server/src/documents/mask'
 
 type JevClient = Pick<TypeSafeClient, 'systemOne'>
 
@@ -125,7 +126,7 @@ describe('extract', () => {
   it('fans out one request and maps the answers', async () => {
     const { client, calls } = fakeClient(extractAnswers)
     const cache = new MemoryCache()
-    const jev = createJevService({ client, cache })
+    const jev = createJevService({ mask: maskForAi, client, cache })
 
     const extraction = await jev.extract({ message: message(), summary: summary() })
 
@@ -149,7 +150,7 @@ describe('extract', () => {
 
   it('builds the full question set with described options and a no-match outcome', async () => {
     const { client, calls } = fakeClient(extractAnswers)
-    const jev = createJevService({ client, cache: new MemoryCache() })
+    const jev = createJevService({ mask: maskForAi, client, cache: new MemoryCache() })
 
     await jev.extract({ message: message(), summary: summary() })
 
@@ -178,7 +179,7 @@ describe('extract', () => {
       answer: cachedExtraction(),
       latencyMs: 10
     })
-    const jev = createJevService({ client, cache })
+    const jev = createJevService({ mask: maskForAi, client, cache })
 
     const extraction = await jev.extract({ message: message(), summary: summary() })
     expect(extraction.meta).toEqual({ source: 'cache', stale: false, latencyMs: null })
@@ -195,7 +196,7 @@ describe('extract', () => {
       answer: cachedExtraction({ event: { value: 'documents_requested', probabilities: {}, confidence: 0.7 } }),
       latencyMs: 10
     })
-    const jev = createJevService({ client, cache })
+    const jev = createJevService({ mask: maskForAi, client, cache })
 
     const extraction = await jev.extract({ message: message(), summary: summary() })
     expect(extraction.meta.source).toBe('cache')
@@ -205,7 +206,7 @@ describe('extract', () => {
 
   it('answers neutrally when live fails and nothing is cached', async () => {
     const { client } = failingClient()
-    const jev = createJevService({ client, cache: new MemoryCache() })
+    const jev = createJevService({ mask: maskForAi, client, cache: new MemoryCache() })
 
     const extraction = await jev.extract({ message: message(), summary: summary() })
     expect(extraction.meta.source).toBe('unavailable')
@@ -216,7 +217,7 @@ describe('extract', () => {
   })
 
   it('runs cache-only when no key and no client are configured', async () => {
-    const jev = createJevService({ cache: new MemoryCache() })
+    const jev = createJevService({ mask: maskForAi, cache: new MemoryCache() })
     const extraction = await jev.extract({ message: message(), summary: summary() })
     expect(extraction.meta.source).toBe('unavailable')
   })
@@ -242,7 +243,7 @@ describe('nextAction', () => {
 
   it('maps action, owner and urgency and keeps only the last three messages in state', async () => {
     const { client, calls } = fakeClient(answers)
-    const jev = createJevService({ client, cache: new MemoryCache() })
+    const jev = createJevService({ mask: maskForAi, client, cache: new MemoryCache() })
     const messages = ['m1', 'm2', 'm3', 'm4'].map((id, i) =>
       message({ id, body: `body ${id}`, sentAt: `2026-09-1${i}T10:00:00+08:00` })
     )
@@ -273,7 +274,7 @@ describe('rankPlaybooks', () => {
 
   it('asks one fit Score per candidate and maps them back', async () => {
     const { client, calls } = fakeClient(answers)
-    const jev = createJevService({ client, cache: new MemoryCache() })
+    const jev = createJevService({ mask: maskForAi, client, cache: new MemoryCache() })
 
     const ranking = await jev.rankPlaybooks(input())
 
@@ -301,7 +302,7 @@ describe('rankPlaybooks', () => {
       },
       latencyMs: 300
     })
-    const jev = createJevService({ client, cache })
+    const jev = createJevService({ mask: maskForAi, client, cache })
 
     const ranking = await jev.rankPlaybooks(input())
     expect(calls).toHaveLength(0)
@@ -324,7 +325,7 @@ describe('rankPlaybooks', () => {
       },
       latencyMs: 300
     })
-    const jev = createJevService({ client, cache })
+    const jev = createJevService({ mask: maskForAi, client, cache })
 
     const ranking = await jev.rankPlaybooks(input())
     expect(calls).toHaveLength(1)
@@ -348,7 +349,7 @@ describe('rankPlaybooks', () => {
       },
       latencyMs: 300
     })
-    const jev = createJevService({ client, cache })
+    const jev = createJevService({ mask: maskForAi, client, cache })
 
     const ranking = await jev.rankPlaybooks(input())
     expect(calls).toHaveLength(1)
@@ -359,7 +360,7 @@ describe('rankPlaybooks', () => {
 
   it('returns null fits when nothing is available', async () => {
     const { client } = failingClient()
-    const jev = createJevService({ client, cache: new MemoryCache() })
+    const jev = createJevService({ mask: maskForAi, client, cache: new MemoryCache() })
     const ranking = await jev.rankPlaybooks(input())
     expect(ranking.meta.source).toBe('unavailable')
     expect(ranking.results.every((r) => r.fit === null)).toBe(true)
@@ -373,7 +374,7 @@ describe('signals', () => {
       hesitation: { type: 'score', score: 0.2, confidence: 0.9, legend: {}, probabilities: { '0': 0.9 } }
     }
     const { client, calls } = fakeClient(answers)
-    const jev = createJevService({ client, cache: new MemoryCache() })
+    const jev = createJevService({ mask: maskForAi, client, cache: new MemoryCache() })
     const messages = [
       message({ id: 'B1', senderRole: 'banker', sentAt: '2026-09-15T10:00:00+08:00' }),
       message({ id: 'B2', senderRole: 'buyer', sentAt: '2026-09-15T12:00:00+08:00', body: 'ok noted' }),
@@ -409,7 +410,7 @@ describe('signals', () => {
       },
       latencyMs: 200
     })
-    const jev = createJevService({ client, cache })
+    const jev = createJevService({ mask: maskForAi, client, cache })
 
     const signals = await jev.signals({ bookingId: 'BK-9001', messages: [message()] })
     expect(calls).toHaveLength(1)
@@ -425,5 +426,48 @@ describe('jevInputHash', () => {
     expect(a).toBe(b)
     expect(jevInputHash('extract', { x: 2 }, 1)).not.toBe(a)
     expect(jevInputHash('extract', { x: 1 }, 2)).not.toBe(a)
+  })
+})
+
+const REAL = ['Zulkifli Hakimi Ramli', 'Zulkifli', '900101-14-5678', '012-345 6789', '0123456789', 'Farah Nadia Aziz']
+const personal = {
+  senderName: 'Farah Nadia Aziz',
+  body: 'Encik Zulkifli Hakimi Ramli (IC 900101-14-5678, tel 012-345 6789) minta Farah Nadia Aziz hantar slip gaji.'
+}
+const knownFor = () => [
+  { kind: 'name' as const, value: 'Zulkifli Hakimi Ramli' },
+  { kind: 'ic' as const, value: '900101-14-5678' },
+  { kind: 'phone' as const, value: '012-345 6789' }
+]
+
+describe('masking before the model call', () => {
+  it('sends no name, IC or phone to the TypeSafe client for any job', async () => {
+    const { client, calls } = fakeClient(() => ({}))
+    const jev = createJevService({ mask: maskForAi, knownFor, client, cache: new MemoryCache() })
+    const m = message(personal)
+    await jev.extract({ message: m, summary: summary() })
+    await jev.nextAction({ summary: summary(), recentMessages: [m] })
+    await jev.signals({ bookingId: 'BK-9001', messages: [message({ ...personal, senderRole: 'buyer' })] })
+    await jev.rankPlaybooks({
+      summary: summary(),
+      query: 'call Zulkifli Hakimi Ramli on 012-345 6789',
+      candidates: [{ playbook: playbook({}), keywordScore: 1 }]
+    })
+    expect(calls).toHaveLength(4)
+    for (const call of calls) {
+      const sent = JSON.stringify(call)
+      for (const real of REAL) expect(sent).not.toContain(real)
+    }
+  })
+
+  it('keeps the cache key on the real state, so existing cache entries still hit', async () => {
+    const { client, calls } = fakeClient(extractAnswers)
+    const cache = new MemoryCache()
+    const m = message(personal)
+    const hash = jevInputHash('extract', extractJob({ message: m, summary: summary() }).state, QUESTION_VERSION.extract)
+    const jev = createJevService({ mask: maskForAi, knownFor, client, cache })
+    await jev.extract({ message: m, summary: summary() })
+    expect(cache.entries[0].inputHash).toBe(hash)
+    expect(calls).toHaveLength(1)
   })
 })

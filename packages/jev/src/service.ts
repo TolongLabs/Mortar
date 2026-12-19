@@ -20,6 +20,8 @@ import type {
 } from '@mortar/core'
 import { reviewBeforeMoreBanks } from '@mortar/core'
 import { jevInputHash } from './hash'
+import { maskJevState } from './mask'
+import type { KnownValue, MaskText } from './mask'
 import { QUESTION_VERSION, extractJob, nextActionJob, playbooksJob, signalsJob } from './jobs'
 
 const JEV_MODEL = 'jev-latest'
@@ -30,6 +32,14 @@ export interface JevServiceOptions {
   apiKey?: string
   cache: JevCache
   timeoutMs?: number
+  /**
+   * Masks personal values in message bodies before any model call, on both the
+   * TypeSafe and the proxy path. Required so no caller can leak by omission;
+   * the server passes `maskForAi`.
+   */
+  mask: MaskText
+  /** The booking's own buyer values (name, IC, phone) to mask on top of the patterns. Default none. */
+  knownFor?: (bookingId: string) => Promise<KnownValue[]> | KnownValue[]
   /** Injectable client for tests and the precompute script's usage metering. */
   client?: Pick<TypeSafeClient, 'systemOne'>
 }
@@ -83,6 +93,7 @@ export function createJevService(options: JevServiceOptions): JevService {
   async function run<Q extends Questions, A extends { meta: JevMeta }>(job: {
     kind: JevKind
     subjectId: string
+    bookingId: string
     cacheFirst: boolean
     state: NonNullable<EntryType>
     questions: Q
@@ -101,7 +112,10 @@ export function createJevService(options: JevServiceOptions): JevService {
     if (client) {
       try {
         const startedAt = Date.now()
-        const result = await client.systemOne({ model: JEV_MODEL, state: job.state, questions: job.questions })
+        // The cache key above hashes the real state; only what leaves the process is masked.
+        const known = (await options.knownFor?.(job.bookingId)) ?? []
+        const state = maskJevState(job.state, options.mask, known)
+        const result = await client.systemOne({ model: JEV_MODEL, state, questions: job.questions })
         const latencyMs = Date.now() - startedAt
         const answer = job.map(result.answers, { source: 'live', stale: false, latencyMs })
         try {
@@ -128,6 +142,7 @@ export function createJevService(options: JevServiceOptions): JevService {
       return run({
         kind: 'extract',
         subjectId: input.message.id,
+        bookingId: input.message.bookingId,
         cacheFirst: false,
         state: job.state,
         questions: job.questions,
@@ -169,6 +184,7 @@ export function createJevService(options: JevServiceOptions): JevService {
       const suggestion = await run({
         kind: 'next_action',
         subjectId: input.summary.bookingId,
+        bookingId: input.summary.bookingId,
         cacheFirst: false,
         state: job.state,
         questions: job.questions,
@@ -203,6 +219,7 @@ export function createJevService(options: JevServiceOptions): JevService {
       return run({
         kind: 'playbooks',
         subjectId: input.summary.bookingId,
+        bookingId: input.summary.bookingId,
         cacheFirst: true,
         state: job.state,
         questions: job.questions,
@@ -234,6 +251,7 @@ export function createJevService(options: JevServiceOptions): JevService {
       return run({
         kind: 'signals',
         subjectId: input.bookingId,
+        bookingId: input.bookingId,
         cacheFirst: true,
         state: job.state,
         questions: job.questions,
