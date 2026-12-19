@@ -35,7 +35,7 @@ hariharan karthik krishna krishnan kannan murugan mohan manoj naveen nathan prak
 santhosh saravanan selvam selvaraj shankar subramaniam sundram thevan vasu venkat vishnu yogesh kavitha kavita devi deepa divya
 gayathri geetha indra kalai kamala kanchana latha lakshmi malar meena mala nalini nirmala padma priya priyanka radha rani
 rekha revathi sangeetha saraswathy selvi shanti sharmila sumathi sunita usha uma vani vasanthi vimala
-jason jack john james kevin brian eric alex andrew michael david steven stephen peter paul jessica jennifer michelle jenny
+leong jason jack john james kevin brian eric alex andrew michael david steven stephen peter paul jessica jennifer michelle jenny
 `)
 
 /** Names that are also everyday words. Matched only with a capital first letter, or after a cue word. */
@@ -58,8 +58,14 @@ encik puan cik mr mrs ms miss dr tuan dato datuk datin haji hajjah pak tengku tu
 /** Contact, greeting and role words. The next word is masked only when it is capitalised or a known given name. */
 export const CUE = words(`
 with to from by cc attn attention call ask tell inform contact email text whatsapp wa hubungi tanya dari kepada dengan oleh
-hi hello hey hai thanks thank thx tq kasih sorry regards salam boss colleague partner client tenant landlord owner agent
+hi hello hey hai thanks thank thx tq noted ok okay morning kasih sorry regards salam boss colleague partner client tenant landlord owner agent
 lawyer peguam banker officer admin manager buyer seller
+`)
+
+/** Greetings, thanks and contact verbs: a lowercase name after one counts when a comma or a verb follows it. */
+export const GREET = words(`
+thanks thank thx tq noted ok okay hi hello hey hai salam morning regards sorry cc attn attention call ask tell inform contact
+email text whatsapp wa hubungi tanya cakap
 `)
 
 /** Words that may sit between a family word and the name: "wife's name is Hui Min". */
@@ -83,5 +89,6 @@ tinggal duduk dengan dan atau tetapi tapi kalau jika bila sebab kerana untuk pad
 sana saya aku kami kita kamu awak dia mereka nya lah kah pun juga lagi sangat amat sekali semua setiap satu dua tiga hari
 esok semalam tadi nanti kemudian dulu lepas selepas sama lain hanya cuma sahaja saja punya milik orang pasal tentang macam
 seperti merupakan tengah masuk keluar tukar tolong sila jangan janganlah
-today tomorrow tonight yesterday morning evening afternoon night week days
+sure great good nice fine understood alright welcome guys everyone team bye cool done received message messages reply update note
+request transfer today tomorrow tonight yesterday morning evening afternoon night week days
 `)

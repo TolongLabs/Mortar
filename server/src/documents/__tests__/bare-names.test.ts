@@ -1,6 +1,7 @@
 /** #674: names with no title, label or known value. Measured on the set in bare-names.fixture.ts. */
 import { describe, expect, test } from 'bun:test'
 import { maskForAi } from '../mask'
+import { UNSEEN_LINES } from './bare-names.fixture'
 import { measure } from './bare-names.measure'
 
 describe('bare names', () => {
@@ -35,9 +36,46 @@ describe('bare names', () => {
     expect(Object.values(placeholders)).toEqual([])
   })
 
-  test('the 105-line set leaks at most 5% of its names', () => {
+  test('a multi-word name is masked whole, even when one word is also a bank word', () => {
+    const { masked } = maskForAi('can you whatsapp Wong Kar Leong')
+    expect(masked).not.toMatch(/Wong|Kar|Leong/)
+    expect(maskForAi('loan from Hong Leong Bank').masked).toBe('loan from Hong Leong Bank')
+  })
+
+  test('a lowercase name after thanks, ok, hi or salam is masked when a comma or verb follows', () => {
+    expect(maskForAi('ok noted, haziq will bring the IC').masked).toBe('ok noted, [NAME_1] will bring the IC')
+    expect(maskForAi('thanks yusri, received the payslip').masked).toBe('thanks [NAME_1], received the payslip')
+    expect(maskForAi('salam hamdan, boleh hantar dokumen?').masked).toBe('salam [NAME_1], boleh hantar dokumen?')
+  })
+
+  test('a capitalised word at the start of a sentence before from, says, will or nak is a name', () => {
+    expect(maskForAi('Jasmine from Maybank says the valuation is done').masked).toBe(
+      '[NAME_1] from Maybank says the valuation is done'
+    )
+    expect(maskForAi('Karthikeyan nak ambil unit sebelah').masked).toBe('[NAME_1] nak ambil unit sebelah')
+  })
+
+  test('plain chat with the same cue words stays readable', () => {
+    for (const t of [
+      'ok noted, thanks',
+      'ok done, will send tomorrow',
+      'thanks guys, received',
+      'Payment will be made on Friday',
+      'Booking will lapse next week',
+      'Message from Maybank received'
+    ])
+      expect(maskForAi(t).masked).toBe(t)
+  })
+
+  test('the main set leaks at most 5% of its names and masks no plain line', () => {
     const r = measure()
     expect(r.total).toBeGreaterThanOrEqual(120)
     expect(r.leaked / r.total).toBeLessThanOrEqual(0.05)
+    expect(r.plainMasked).toBe(0)
+  })
+
+  test('fresh names the lists were not built from leak at most 20%', () => {
+    const r = measure(UNSEEN_LINES)
+    expect(r.leaked / r.total).toBeLessThanOrEqual(0.2)
   })
 })
