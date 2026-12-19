@@ -1,0 +1,11 @@
+{
+  "groups": {
+    "000000000000000000@g.us": {
+      "bookingId": "BK-9009",
+      "senders": {
+        "60000000001@s.whatsapp.net": "buyer",
+        "100000000000001@lid": "agent"
+      }
+    }
+  }
+}

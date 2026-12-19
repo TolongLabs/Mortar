@@ -102,3 +102,6 @@ dist/
 # Python bytecode
 __pycache__/
 *.py[cod]
+
+# WhatsApp agent local config (real group and sender IDs)
+packages/wa-agent/config.json
