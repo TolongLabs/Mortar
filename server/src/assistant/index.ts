@@ -22,6 +22,7 @@ import {
   type ModelContent,
   type ModelTarget
 } from './model'
+import { createTurnMask } from './mask-turn'
 import { systemPrompt } from './prompt'
 import type { createActions, WriteContext, ActionTurn, AssistantAction } from './actions'
 import { WRITE_DECLARATIONS, runTool, TOOL_DECLARATIONS, type ToolInput } from './tools'
@@ -109,9 +110,26 @@ export function createAssistant(options: AssistantOptions) {
       turn?.actions.length ? { ...answer, actions: turn.actions } : answer
     try {
       if (context?.actor) turn = await options.actions?.begin(context)
-      allowedBookingIds = new Set(
-        scopeSnapshot(await options.db.snapshot(), profile!).bookings.map((booking) => booking.id)
-      )
+      const scoped = scopeSnapshot(await options.db.snapshot(), profile!)
+      allowedBookingIds = new Set(scoped.bookings.map((booking) => booking.id))
+      // Nothing the model reads or writes is real: see mask-turn.ts. Only bookings this person may see are ever taught.
+      const mask = createTurnMask([
+        ...scoped.bookings.flatMap((b) => [b.project, b.legalFirm]),
+        ...scoped.applications.map((a) => a.bank)
+      ])
+      const taught = new Set<string>()
+      const teach = (text: string) => {
+        for (const id of text.match(BOOKING_ID) ?? []) {
+          const booking = taught.has(id) ? undefined : scoped.bookings.find((b) => b.id === id)
+          if (!booking) continue
+          taught.add(id)
+          mask.learnBooking(
+            booking,
+            scoped.messages.filter((m) => m.bookingId === id),
+            scoped.applications.filter((a) => a.bookingId === id)
+          )
+        }
+      }
       if (input.bookingId && allowedBookingIds.has(input.bookingId)) known.add(input.bookingId)
       const page = input.page
       if (page?.bookingId) {
@@ -119,12 +137,17 @@ export function createAssistant(options: AssistantOptions) {
         if (allowedBookingIds.has(page.bookingId)) known.add(page.bookingId)
         else page.bookingId = null
       }
+      // The booking the person is looking at, and any the question or history names, are known before the first call.
+      teach([...known, input.question, ...input.history.flatMap((t) => [t.question, t.answer])].join(' '))
       const contents: ModelContent[] = [
         ...input.history.flatMap((turn) => [
-          { role: 'user' as const, parts: [{ text: turn.question }] },
-          { role: 'model' as const, parts: [{ text: turn.answer }] }
+          { role: 'user' as const, parts: [{ text: mask.mask(turn.question) }] },
+          { role: 'model' as const, parts: [{ text: mask.mask(turn.answer) }] }
         ]),
-        { role: 'user' as const, parts: userParts(input) }
+        {
+          role: 'user' as const,
+          parts: userParts(input).map((p) => (p.text === undefined ? p : { ...p, text: mask.mask(p.text) }))
+        }
       ]
 
       for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
@@ -148,7 +171,7 @@ export function createAssistant(options: AssistantOptions) {
         if (calls.length === 0) {
           const shaped = shape(
             parts
-              .map((p) => p.text ?? '')
+              .map((p) => mask.unmask(p.text ?? ''))
               .join(' ')
               .trim(),
             known
@@ -164,8 +187,9 @@ export function createAssistant(options: AssistantOptions) {
         const results: { name: string; text: string }[] = []
         for (const call of calls) {
           const name = call.name ?? ''
+          const args = mask.unmaskDeep(call.args ?? {})
           if (turn && name.startsWith('propose_')) {
-            const action = await turn.propose(name, call.args ?? {})
+            const action = await turn.propose(name, args)
             if (typeof action !== 'string') {
               if (allowedBookingIds.has(action.bookingId)) known.add(action.bookingId)
               emit?.({ type: 'action', action })
@@ -184,8 +208,9 @@ export function createAssistant(options: AssistantOptions) {
             usedTools.add(name)
             emit?.({ type: 'tool_call', label })
           }
-          const text = await runTool(name, (call.args ?? {}) as ToolInput, profile!, options.db, Boolean(turn))
+          const text = await runTool(name, args as ToolInput, profile!, options.db, Boolean(turn))
           for (const id of text.match(BOOKING_ID) ?? []) if (allowedBookingIds.has(id)) known.add(id)
+          teach(text)
           results.push({ name, text })
           if (label) emit?.({ type: 'tool_result', label })
         }
@@ -193,7 +218,7 @@ export function createAssistant(options: AssistantOptions) {
         contents.push({
           role: 'user',
           parts: results.map((r) => ({
-            functionResponse: { name: r.name, response: { result: r.text } }
+            functionResponse: { name: r.name, response: { result: mask.mask(r.text) } }
           }))
         })
       }
@@ -372,6 +397,7 @@ function userParts(input: AssistantRequest): { text?: string; inlineData?: { mim
   const image = input.image
     ? {
         text: `The person attached this image with the question. Read it, and say what it says about the booking.${onCase}`,
+        // shortcut: an image goes to the model as it is and cannot be masked; waits for the user's decision in #679.
         inlineData: { mimeType: input.image.mimeType, data: input.image.data }
       }
     : null
