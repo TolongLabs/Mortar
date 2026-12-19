@@ -3,11 +3,14 @@
  * personal value swapped for an indexed placeholder; the map back to the real
  * values never leaves this process.
  *
- * shortcut: a name with no label, no title word, no bin/binti-style connector
- * and no match in `known` cannot be found by pattern and will leak. The
- * fail-safe is the 4,000 character cap and that nothing but text is sent;
- * upgrade to a name-entity model only if that ever proves not enough.
+ * shortcut: a name with no label, title word, bin/binti-style connector or match in `known` is found only
+ * by the cue and list rules (step 8b): the word after a family word (wife, mak, abang...), a capitalised word
+ * after a contact cue (call, with, from, hi...), a capitalised word in mid-sentence, or a word in the given-name list. A name outside that list,
+ * written in lowercase with no cue, still leaks; a word that is also a common word (Iman, Jaya) is masked only
+ * with a capital letter or after a cue. Upgrade to a name-entity model when real messages show such leaks.
+ * Other fail-safes: the 4,000 character cap, and that nothing but text is sent.
  */
+import { AMBIG, CUE, FAMILY, GIVEN, LINK, STOP } from './given-names'
 
 export type MaskKind = 'IC' | 'NAME' | 'PHONE' | 'ADDR' | 'AMOUNT' | 'ACCOUNT' | 'EMAIL' | 'REF'
 export interface KnownValue {
@@ -63,7 +66,8 @@ const VOCAB = new Set(
   gross net tax balance deposit withdrawal credit debit account akaun branch page of signed signature witness dated the dan bagi untuk yang
   di ke surat tawaran perjanjian jual beli cukai pendapatan penyata gaji slip pinjaman rumah hartanah pembeli penjual pemaju bulan kumpulan
   wang simpanan pekerja approved approval status reference confirmation notice receipt invoice schedule clause part annexure appendix
-  encik puan cik mr mrs ms miss dr datuk datin sri tuan haji hajjah financing housing mortgage legal fees stamp duty insurance valuation title strata completion delivery vacant possession`.split(
+  encik puan cik mr mrs ms miss dr datuk datin sri tuan haji hajjah financing housing mortgage legal fees stamp duty insurance valuation title strata completion delivery vacant possession
+  monday tuesday wednesday thursday friday saturday sunday isnin selasa rabu khamis jumaat sabtu ahad kl pj sunway gamuda ecoworld ioi uoa`.split(
     /\s+/
   )
 )
@@ -277,6 +281,33 @@ export function maskForAi(text: string, knownValues: KnownValue[] = []): Masked 
       i = j
     }
     return parts.join(' ')
+  })
+  // 8b. a name with no title or label: the word after a family word, a capitalised word after a contact cue, or any
+  // word in the given-name list. Placeholders like [NAME_1] are skipped (their letters follow a bracket).
+  let state: 'family' | 'cue' | 'chain' | null = null
+  let last = 0
+  out = out.replace(/(?<![\p{L}\p{N}_[])\p{L}[\p{L}'’]*/gu, (tok: string, at: number, whole: string) => {
+    if (!/^[\s,:;]*$/.test(whole.slice(last, at))) state = null
+    last = at + tok.length
+    const base = tok.replace(/['’]s?$/i, '')
+    const lc = base.toLowerCase()
+    const next = FAMILY.has(lc) ? 'family' : CUE.has(lc) ? 'cue' : LINK.has(lc) ? state : null
+    const cap = /^\p{Lu}/u.test(base)
+    const listed = GIVEN.has(lc) && (cap || !AMBIG.has(lc) || state === 'chain')
+    // "Mei" and "Jun" are months too: a name when a name word follows ("Mei Ling").
+    const monthName = cap && (lc === 'mei' || lc === 'jun') && /^[ \t]+(?:\[NAME_\d+\]|\p{L}+)/u.test(whole.slice(last))
+    const skip = next !== null || STOP.has(lc) || (vocabWord(base) && !monthName) || base.length < 2
+    // A capitalised word inside a sentence that is not a known plain word is a name more often than not.
+    const mid =
+      cap &&
+      base.length >= 3 &&
+      base !== base.toUpperCase() &&
+      !COMMON.has(lc) &&
+      !new RegExp(`^${CONN}$`, 'i').test(base) &&
+      !/(?:^|[.!?:;\n•*-])\s*$/.test(whole.slice(0, at))
+    const hit = !skip && (listed || monthName || mid || state === 'family' || (state === 'cue' && cap))
+    state = hit ? 'chain' : next
+    return hit ? put('NAME', nameKey(base), base) + tok.slice(base.length) : tok
   })
   // 8. any other run of 5+ digits that is not a date (units like A-12-03 have none)
   sub(/(?<![\d\[])\d{3,}(?:[- ]\d{2,}){2,}(?!\d)|(?<![\d\[])\d{5,}(?!\d)/g, (m) =>
