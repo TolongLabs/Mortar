@@ -3,11 +3,14 @@
  * personal value swapped for an indexed placeholder; the map back to the real
  * values never leaves this process.
  *
- * shortcut: a name with no label, no title word, no bin/binti-style connector
- * and no match in `known` cannot be found by pattern and will leak. The
- * fail-safe is the 4,000 character cap and that nothing but text is sent;
- * upgrade to a name-entity model only if that ever proves not enough.
+ * shortcut: a name with no label, title word, bin/binti-style connector or match in `known` is found only
+ * by the cue and list rules (step 8b): the word after a family word (wife, mak, abang...), a capitalised word
+ * after a contact cue (call, with, from, hi...), a capitalised word in mid-sentence, or a word in the given-name list. A name outside that list,
+ * written in lowercase with no cue, still leaks; a word that is also a common word (Iman, Jaya) is masked only
+ * with a capital letter or after a cue. Upgrade to a name-entity model when real messages show such leaks.
+ * Other fail-safes: the 4,000 character cap, and that nothing but text is sent.
  */
+import { AMBIG, CUE, FAMILY, GIVEN, GREET, LINK, STOP } from './given-names'
 
 export type MaskKind = 'IC' | 'NAME' | 'PHONE' | 'ADDR' | 'AMOUNT' | 'ACCOUNT' | 'EMAIL' | 'REF'
 export interface KnownValue {
@@ -45,6 +48,8 @@ const TITLE_RE = [...TITLES, ...TITLES.map((t) => t.toUpperCase())]
   .map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
   .join('|')
 const CONN = '(?:binti|bin|bte|bt|b\\.|a\\/l|a\\/p|s\\/o|d\\/o|BINTI|BIN|BTE|BT|A\\/L|A\\/P|S\\/O|D\\/O)'
+/** What follows a bare name in chat: a verb a person does ("haziq will", "Jasmine from Maybank"), or a comma. */
+const NAME_VERB = /^[ \t]+(?:from|says?|said|called|wants?|will|nak|akan|asked|told|replied|wrote)\b/i
 const WORD = "[A-Z][A-Za-z'’@.-]*"
 // Same, but a word glued to digits (a unit like A-12-03) is not a word.
 const WORD_NOD = "[A-Z][A-Za-z'’@.]*(?:-[A-Za-z]+)*(?![A-Za-z0-9-])"
@@ -63,7 +68,9 @@ const VOCAB = new Set(
   gross net tax balance deposit withdrawal credit debit account akaun branch page of signed signature witness dated the dan bagi untuk yang
   di ke surat tawaran perjanjian jual beli cukai pendapatan penyata gaji slip pinjaman rumah hartanah pembeli penjual pemaju bulan kumpulan
   wang simpanan pekerja approved approval status reference confirmation notice receipt invoice schedule clause part annexure appendix
-  encik puan cik mr mrs ms miss dr datuk datin sri tuan haji hajjah financing housing mortgage legal fees stamp duty insurance valuation title strata completion delivery vacant possession`.split(
+  encik puan cik mr mrs ms miss dr datuk datin sri tuan haji hajjah financing housing mortgage legal fees stamp duty insurance valuation title strata completion delivery vacant possession
+  booking bookings payment payments document documents reminder application submission cheque transfer fee fees commission
+  monday tuesday wednesday thursday friday saturday sunday isnin selasa rabu khamis jumaat sabtu ahad kl pj sunway gamuda ecoworld ioi uoa`.split(
     /\s+/
   )
 )
@@ -277,6 +284,51 @@ export function maskForAi(text: string, knownValues: KnownValue[] = []): Masked 
       i = j
     }
     return parts.join(' ')
+  })
+  // 8b. a name with no title or label: the word after a family word, a capitalised word after a contact cue, or any
+  // word in the given-name list. Placeholders like [NAME_1] are skipped (their letters follow a bracket).
+  let state: 'family' | 'cue' | 'greet' | 'chain' | null = null
+  let last = 0
+  out = out.replace(/(?<![\p{L}\p{N}_[])\p{L}[\p{L}'’]*/gu, (tok: string, at: number, whole: string) => {
+    if (!/^[\s,:;]*$/.test(whole.slice(last, at))) state = null
+    last = at + tok.length
+    const base = tok.replace(/['’]s?$/i, '')
+    const lc = base.toLowerCase()
+    const next = FAMILY.has(lc) ? 'family' : GREET.has(lc) ? 'greet' : CUE.has(lc) ? 'cue' : LINK.has(lc) ? state : null
+    const cap = /^\p{Lu}/u.test(base)
+    const listed = GIVEN.has(lc) && (cap || !AMBIG.has(lc) || state === 'chain')
+    const rest = whole.slice(last)
+    // A vocabulary word that is also a name ("Mei", "Jun", "Leong") is a name next to another name word.
+    const nameNext = /^[ \t]+(?:\[NAME_\d+\]|(\p{L}+))/u.exec(rest)
+    const nearName =
+      /\[NAME_\d+\][ \t]*$/.test(whole.slice(0, at)) ||
+      (nameNext !== null && (nameNext[1] === undefined || GIVEN.has(nameNext[1].toLowerCase())))
+    const vocabName = cap && vocabWord(base) && (lc === 'mei' || lc === 'jun' || GIVEN.has(lc)) && nearName
+    const skip = next !== null || STOP.has(lc) || (vocabWord(base) && !vocabName) || base.length < 2
+    // A bare word before a comma or a speaking verb ("thanks yusri, ok", "haziq will bring", "Jasmine from Maybank").
+    const verbNext = NAME_VERB.test(rest)
+    const speaks = verbNext || /^[ \t]*[,:;]/.test(rest)
+    const lowerAfterCue = state === 'greet' && !cap && speaks
+    const subject = cap && verbNext && !COMMON.has(lc) && !new RegExp(`^${CONN}$`, 'i').test(base)
+    // A capitalised word inside a sentence that is not a known plain word is a name more often than not.
+    const mid =
+      cap &&
+      base.length >= 3 &&
+      base !== base.toUpperCase() &&
+      !COMMON.has(lc) &&
+      !new RegExp(`^${CONN}$`, 'i').test(base) &&
+      !/(?:^|[.!?:;\n•*-])\s*$/.test(whole.slice(0, at))
+    const hit =
+      !skip &&
+      (listed ||
+        vocabName ||
+        lowerAfterCue ||
+        subject ||
+        mid ||
+        state === 'family' ||
+        ((state === 'cue' || state === 'greet') && cap))
+    state = hit ? 'chain' : next
+    return hit ? put('NAME', nameKey(base), base) + tok.slice(base.length) : tok
   })
   // 8. any other run of 5+ digits that is not a date (units like A-12-03 have none)
   sub(/(?<![\d\[])\d{3,}(?:[- ]\d{2,}){2,}(?!\d)|(?<![\d\[])\d{5,}(?!\d)/g, (m) =>
