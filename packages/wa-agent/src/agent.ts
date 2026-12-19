@@ -4,6 +4,7 @@ import { checkToolCall } from './gates'
 import { resolveIdentity } from './identity'
 import { filterReply, maskText } from './outputFilter'
 import { cleanText, detectInjection, fenceData, newMarker, quarantine, systemRules } from './quarantine'
+import { renderReplies, TEMPLATE_GUIDE } from './replies'
 import { createSandbox } from './sandbox'
 import {
   MAX_CONCURRENT,
@@ -121,7 +122,7 @@ async function answerInner(msg: IncomingMessage, deps: AgentDeps, opts: AnswerOp
     }
 
     const messages: ChatMessage[] = [
-      { role: 'system', content: systemRules(marker) },
+      { role: 'system', content: `${systemRules(marker)}\n${TEMPLATE_GUIDE}` },
       { role: 'user', content: `The sender is this booking's ${identity.role}.\n${q.block}` }
     ]
     let final = ''
@@ -166,7 +167,13 @@ async function answerInner(msg: IncomingMessage, deps: AgentDeps, opts: AnswerOp
         messages.push({ role: 'tool', content: reply, toolCallId: call.id })
       }
     }
-    const filtered = filterReply(final, raw.known)
+    // The model's text is only ever JSON naming templates; code writes the sentence from checked facts.
+    const rendered = renderReplies(final, swapped, { editRecorded: stats.edits > 0 })
+    if (rendered === null) {
+      verdict = 'bad_template'
+      return null
+    }
+    const filtered = filterReply(rendered, raw.known)
     if (filtered.blocked || !filtered.text.trim()) {
       verdict = filtered.blocked ? 'blocked' : 'empty'
       return null
