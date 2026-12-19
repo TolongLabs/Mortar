@@ -89,3 +89,4 @@ Every record follows [`template.md`](template.md).
 | [0044](0044-open-whatsapp-link-from-the-server.md) | The Open WhatsApp link is a server redirect that holds the phone number and the message                                                            | Security     |
 | [0045](0045-guided-tour-one-story.md)              | The Guided Tour tells one booking's story across all four desks, on a practice copy in the browser                                                 | Frontend     |
 | [0046](0046-simple-booking-flow.md)                | The simple booking flow is a separate page that stores its own notes and never sends mail                                                          | Architecture |
+| [0047](0047-whatsapp-agent-safeguards.md)          | The WhatsApp agent answers only through four safeguard stages, and a script decides whose booking it reads                                         | Security     |

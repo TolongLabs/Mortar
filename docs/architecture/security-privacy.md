@@ -10,6 +10,7 @@ Contents:
 1.  [Statutory compliance: PDPA](#statutory-compliance-pdpa)
 1.  [Profile sessions and shared configuration](#profile-sessions-and-shared-configuration)
 1.  [Data retention](#data-retention)
+1.  [WhatsApp agent](#whatsapp-agent)
 
 ## Where each rule is enforced
 
@@ -99,3 +100,16 @@ What the code enforces versus what depends on operator policy:
 - **7-year retention and backups (policy only):** The application enforces no 7-year timer or automated archival, and the database host keeps days of point-in-time history rather than years. Fulfilling the 7-year rule requires regular external database backups retained for 7 years by operators.
 
 This summary is engineering documentation, not legal advice; confirm statutory retention obligations with legal counsel.
+
+## WhatsApp agent
+
+`packages/wa-agent` answers a WhatsApp group message through four stages, and any failure returns nothing ([0047](/docs/decisions/0047-whatsapp-agent-safeguards.md)).
+
+| Stage                           | Enforced in code                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Identity by script              | `resolveIdentity` and `loadConfig` (`packages/wa-agent/src/identity.ts`): only a configured group and sender give a booking; the model's tools take no booking, phone or group argument.                                                                                                                                                                             |
+| Client words are data           | `quarantine`, `detectInjection` and `systemRules` (`packages/wa-agent/src/quarantine.ts`): the message, the case text and every tool output are fenced, and a flag on any of them stops automatic edits.                                                                                                                                                             |
+| Sandbox and gates               | `createSandbox` (`packages/wa-agent/src/sandbox.ts`): bubblewrap with every namespace unshared, inside a systemd scope capping memory, tasks, CPU and wall time, deleted per question. `checkToolCall` (`packages/wa-agent/src/gates.ts`): read gate, edit gate, the RM50 rule and one edit per question.                                                            |
+| Fixed replies and output filter | `renderReplies` (`packages/wa-agent/src/replies.ts`): the model returns only template IDs and values, each checked against Mortar's own case text, and code writes the sentence. `maskText` and `filterReply` (`packages/wa-agent/src/outputFilter.ts`) then mask IC, phone, long numbers, emails and known names, and block links, stray digits and odd characters. |
+
+Edits reach an `EditSink` as records for a person; nothing in the package writes to Mortar. The log holds times, booking IDs, counts and verdicts only.
