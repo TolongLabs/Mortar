@@ -100,6 +100,15 @@
         "vitest": "^4.1.12",
       },
     },
+    "packages/wa-agent": {
+      "name": "@mortar/wa-agent",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@types/node": "^24.3.1",
+        "typescript": "^5.8.3",
+        "vitest": "^4.1.12",
+      },
+    },
     "server": {
       "name": "server",
       "dependencies": {
@@ -409,6 +418,8 @@
     "@mortar/core": ["@mortar/core@workspace:packages/core"],
 
     "@mortar/jev": ["@mortar/jev@workspace:packages/jev"],
+
+    "@mortar/wa-agent": ["@mortar/wa-agent@workspace:packages/wa-agent"],
 
     "@napi-rs/canvas": ["@napi-rs/canvas@1.2.1", "", { "optionalDependencies": { "@napi-rs/canvas-android-arm64": "1.2.1", "@napi-rs/canvas-darwin-arm64": "1.2.1", "@napi-rs/canvas-darwin-x64": "1.2.1", "@napi-rs/canvas-linux-arm-gnueabihf": "1.2.1", "@napi-rs/canvas-linux-arm64-gnu": "1.2.1", "@napi-rs/canvas-linux-arm64-musl": "1.2.1", "@napi-rs/canvas-linux-riscv64-gnu": "1.2.1", "@napi-rs/canvas-linux-x64-gnu": "1.2.1", "@napi-rs/canvas-linux-x64-musl": "1.2.1", "@napi-rs/canvas-win32-arm64-msvc": "1.2.1", "@napi-rs/canvas-win32-x64-msvc": "1.2.1" } }, "sha512-dTFJYKi4eE9Yr9FlLi7hN/Q+15VVmpnA1HrKkTzGQuWiVw5MWBL2reLXAaXUMENmzKxtlqYCtCp1NIeQqx+uEA=="],
 
