@@ -65,6 +65,7 @@ export function NotificationPopover() {
           {unreadCount > 0 && (
             <span
               aria-hidden="true"
+              data-scrim-keep
               className="pointer-events-none absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-v2-accent px-1 text-[10px] font-medium leading-4 text-v2-on-accent tabular-nums"
             >
               {unreadCount}
