@@ -95,8 +95,8 @@ describe('the page', () => {
     expect(screen.getByRole('heading', { name: 'What Mortar Reads' })).toBeTruthy()
     for (const [name, record] of [
       [/Bank Approval Letter/, 'Loan Approved'],
-      [/SPA Appointment Letter/, 'SPA Appointment Set'],
-      [/Signed SPA/, 'SPA Signed'],
+      [/eSPA Signing Notice/, 'Sent For Signing'],
+      [/Signed eSPA/, 'SPA Signed'],
       [/Signed Loan Agreement/, 'Loan Agreement Signed'],
       [/Payslip, EPF Statement, Employment Letter, Bank Statement, IC Copy Or Tax Form/, 'Documents Received']
     ] as const) {
@@ -106,7 +106,7 @@ describe('the page', () => {
     }
     expect(
       screen.getByText(
-        'Clear matches update the booking. Loan approvals, signed SPAs and unclear papers wait for your check.'
+        'Clear matches update the booking. Loan approvals, signed eSPAs and unclear papers wait for your check.'
       )
     ).toBeTruthy()
   })
@@ -442,18 +442,18 @@ describe('attaching a document by hand: what is it?', () => {
     fireEvent.click(screen.getAllByRole('combobox')[0]!)
     const options = within(await screen.findByRole('listbox'))
     for (const label of [
-      'Signed SPA',
+      'Signed eSPA',
       'Letter Of Offer',
       'Buyer Document',
       'Loan Agreement Signed',
-      'SPA Appointment Letter'
+      'Sent For Signing'
     ]) {
       expect(options.getByRole('option', { name: label })).toBeTruthy()
     }
   })
 
   it.each([
-    ['Signed SPA', 'spa_signed'],
+    ['Signed eSPA', 'spa_signed'],
     ['Loan Agreement Signed', 'loan_agreement_signed']
   ])('%s -> linkDocument with kind %s and the chosen booking', async (label, kind) => {
     await open()
@@ -492,7 +492,7 @@ describe('attaching a document by hand: what is it?', () => {
 
   it('SPA Appointment Letter needs a date and sends it as occurredOn', async () => {
     await open()
-    await choose('SPA Appointment Letter')
+    await choose('Sent For Signing')
     confirm()
     expect(api.linkDocument).not.toHaveBeenCalled() // no date yet
     await pickDay('Friday, September 25th, 2026')
@@ -509,7 +509,7 @@ describe('attaching a document by hand: what is it?', () => {
     api.linkDocument.mockRejectedValue(
       Object.assign(new Error('This booking is cancelled, so it takes no more updates.'), { status: 400 })
     )
-    await choose('Signed SPA')
+    await choose('Signed eSPA')
     confirm()
     expect(await screen.findByText(/takes no more updates/)).toBeTruthy()
     expect(screen.getAllByRole('button', { name: /^(Attach|Link|Record|Save)/i }).length).toBeGreaterThan(0)
@@ -524,8 +524,8 @@ describe('What Mortar Reads path (#640)', () => {
       check: false
     },
     { step: 'Loan Approved', papers: [/Bank Approval Letter/, /Letter Of Offer/], check: true },
-    { step: 'SPA Appointment Set', papers: [/SPA Appointment Letter/], check: false },
-    { step: 'SPA Signed', papers: [/Signed SPA/], check: true },
+    { step: 'Sent For Signing', papers: [/eSPA Signing Notice/], check: false },
+    { step: 'SPA Signed', papers: [/Signed eSPA/], check: true },
     { step: 'Loan Agreement Signed', papers: [/Signed Loan Agreement/], check: false }
   ]
 

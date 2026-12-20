@@ -79,7 +79,7 @@ describe('FaqPage', () => {
 
   it('answers that the forecast counts signed SPAs, not bookings', () => {
     renderPage()
-    expect(screen.getByText(/it counts signed spas, not bookings/i)).toBeTruthy()
+    expect(screen.getByText(/it counts signed espas, not bookings/i)).toBeTruthy()
     expect(screen.getByText(/expected signings within 30 days of booking/i)).toBeTruthy()
   })
 

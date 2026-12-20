@@ -105,7 +105,12 @@ export function ballInCourt(summary: CaseSummary): BallInCourt {
   if (summary.stage === 'lo_issued' && summary.daysSinceLoIssued !== null) {
     return summary.daysSinceSpaSet !== null
       ? { holder: 'solicitor', waitingFor: 'The Solicitor To Get The SPA Signed', nextMove: 'escalate_legal', stalled }
-      : { holder: 'solicitor', waitingFor: 'The Solicitor To Schedule The SPA', nextMove: 'schedule_spa', stalled }
+      : {
+          holder: 'solicitor',
+          waitingFor: 'The Solicitor To Send The eSPA For Signing',
+          nextMove: 'schedule_spa',
+          stalled
+        }
   }
 
   const awaitingDocuments = summary.applications.find((a) => a.status === 'documents_pending')

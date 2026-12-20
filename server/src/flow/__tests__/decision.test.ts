@@ -59,7 +59,7 @@ describe.skipIf(!TEST_DATABASE_URL)('flow decisions', () => {
       expect(yes.source).toBe('staff')
       expect(yes.applicationId).toBe(proposals[0].applicationId)
       expect(yes.note ?? '').toMatch(/450,?000/)
-      expect(['spa_review', 'spa_with_legal']).toContain((await json(res)).card.id)
+      expect(['espa_details_missing', 'spa_review', 'spa_with_legal']).toContain((await json(res)).card.id)
     })
 
     test('records the decision and does not touch the offers', async () => {

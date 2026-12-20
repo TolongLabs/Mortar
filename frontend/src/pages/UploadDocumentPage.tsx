@@ -36,8 +36,8 @@ const DOCUMENT_ROWS = [
     check: false
   },
   { name: 'Bank Approval Letter (Letter Of Offer)', record: 'Loan Approved', check: true },
-  { name: 'SPA Appointment Letter', record: 'SPA Appointment Set', check: false },
-  { name: 'Signed SPA', record: 'SPA Signed', check: true },
+  { name: 'eSPA Signing Notice', record: 'Sent For Signing', check: false },
+  { name: 'Signed eSPA', record: 'SPA Signed', check: true },
   { name: 'Signed Loan Agreement', record: 'Loan Agreement Signed', check: false }
 ]
 
@@ -312,7 +312,7 @@ export function UploadDocumentPage() {
               ))}
             </ol>
             <p className="mt-2 v2-body text-v2-text">
-              Clear matches update the booking. Loan approvals, signed SPAs and unclear papers wait for your check.
+              Clear matches update the booking. Loan approvals, signed eSPAs and unclear papers wait for your check.
             </p>
           </WidgetCard>
         </div>

@@ -14,13 +14,13 @@ const BUYER_DOCS: Partial<Record<DocType, DocumentKind>> = {
 const squash = (s: string) => s.toLowerCase().replace(/\s+/g, '')
 const unitKey = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '')
 
-/** Open for an event on `track`: not cancelled or lapsed; a signed SPA closes sales and legal events but not loan ones. */
+/** Open for an event on `track`: not cancelled or lapsed; a signed eSPA closes sales and legal events but not loan ones. */
 const isOpen = (v: VisibleBooking, track: Track) => !isClosed(v.summary) && (track === 'loan' || !v.summary.spaSigned)
 
 const noMatch = (...reasons: string[]): Decision => ({ kind: 'no_match', reasons })
 
-/** What a paper that needs a signed SPA waits for; saved with the document and shown to staff. */
-export const WAITS_FOR_SPA = 'the signed SPA'
+/** What a paper that needs a signed eSPA waits for; saved with the document and shown to staff. */
+export const WAITS_FOR_SPA = 'the signed eSPA'
 
 /** Wording that asks for a paper, English and Malay: the message names it because it has not come. */
 const ASKS_FOR =
@@ -53,9 +53,8 @@ function draftFor(
       return { ...base, kind: 'loan_agreement_signed', track: 'loan' }
     case 'spa_appointment_letter': {
       const d = reading.appointmentDate
-      if (!d) return 'The file does not say when the SPA appointment is.'
-      if (d.confidence !== 'high')
-        return 'The file shows more than one appointment date, so Mortar cannot tell which is right.'
+      if (!d) return 'The file does not say when it was sent for signing.'
+      if (d.confidence !== 'high') return 'The file shows more than one date, so Mortar cannot tell which is right.'
       return { ...base, kind: 'spa_appointment_set', track: 'legal', occurredOn: d.value }
     }
     case 'letter_of_offer': {
@@ -109,7 +108,7 @@ export function decide(
   const refused = caseRuleProblem(v.summary, draft.kind, draft.applicationId)
   if (refused) return noMatch(refused)
   if (signedSpaProblem(draft.kind, v.booking.id, v.events)) {
-    if (ctx.ai) return noMatch('This booking has no signed SPA on record yet, so this update cannot be recorded.')
+    if (ctx.ai) return noMatch('This booking has no signed eSPA on record yet, so this update cannot be recorded.')
     return { kind: 'waiting', bookingId: v.booking.id, waitingFor: WAITS_FOR_SPA }
   }
 

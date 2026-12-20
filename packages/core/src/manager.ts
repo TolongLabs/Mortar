@@ -57,7 +57,7 @@ export function managerSuggestions(
         } else if (!facts.buyerWithdrew && facts.outstandingDocuments.length === 0)
           add('Signing Still Outstanding', diffDays(facts.spaAppointmentSetOn, today), 'spaSigningStallDays')
       } else if (!facts.buyerWithdrew && facts.outstandingDocuments.length === 0)
-        add('Signing Appointment Needed', diffDays(facts.loIssuedOn, today), 'spaSchedulingStallDays')
+        add('Sending For Signing Needed', diffDays(facts.loIssuedOn, today), 'spaSchedulingStallDays')
     } else {
       for (const application of facts.applications) {
         if (application.pendingSince !== null)

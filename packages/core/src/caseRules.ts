@@ -13,7 +13,7 @@ export function isClosed(summary: CaseSummary): boolean {
 }
 
 /** A booking holds one confirmed signing. */
-export const SPA_ON_RECORD = 'The signed SPA is already on record.'
+export const SPA_ON_RECORD = 'The signed eSPA is already on record.'
 
 /**
  * Why the case as it stands refuses a `kind` update on `applicationId`, or
@@ -42,5 +42,5 @@ export function caseRuleProblem(summary: CaseSummary, kind: EventKind, applicati
 export function signedSpaProblem(kind: EventKind, bookingId: string, events: CaseEvent[]): string | null {
   if (kind !== 'loan_agreement_signed' && kind !== 'disbursed') return null
   const signed = events.some((e) => e.bookingId === bookingId && e.kind === 'spa_signed' && e.status === 'confirmed')
-  return signed ? null : `${kind} needs a signed SPA: record spa_signed on ${bookingId} first`
+  return signed ? null : `${kind} needs a signed eSPA: record spa_signed on ${bookingId} first`
 }

@@ -409,8 +409,8 @@ create table if not exists oauth_tokens (
 );
 
 -- The simple booking flow's own notes, one row each: a saved bank draft, an offer, a decision about an
--- offer, a Legal review of the SPA draft. `data` holds ids, numbers, dates, enums and short staff notes
--- only (never draft text, IC or contact details). Read through the flow routes, never the snapshot.
+-- offer, a Legal review of the SPA draft, the signing steps. `data` holds ids, numbers, dates, enums and short staff notes
+-- (an `espa_details` row also holds the buyer's and witness's personal details; never draft text). Read through the flow routes, never the snapshot.
 create table if not exists flow_records (
   id text primary key,
   booking_id text not null references bookings (id) on delete cascade,
@@ -423,5 +423,16 @@ create table if not exists flow_records (
 -- Equal times keep the order the rows were stored in, so the newest offer of a bank is always the last one.
 alter table flow_records add column if not exists seq bigint generated always as identity;
 create index if not exists flow_records_booking_idx on flow_records (booking_id, kind, created_at);
+-- The four eSPA signing kinds join once, on databases made before them. `espa_details` holds personal data.
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'flow_records_kind_check'
+      and conrelid = 'flow_records'::regclass and pg_get_constraintdef(oid) like '%espa_details%') then
+    alter table flow_records drop constraint if exists flow_records_kind_check;
+    alter table flow_records add constraint flow_records_kind_check
+      check (kind in ('bank_draft', 'offer', 'offer_decision', 'spa_draft_review',
+        'espa_details', 'buyer_ready', 'signer_signed', 'signer_unticked'));
+  end if;
+end $$;
 -- One edit of an offer row only: a second edit made from the same current row cannot also land.
 create unique index if not exists flow_records_replaces_idx on flow_records ((data->>'replaces')) where kind = 'offer' and data ? 'replaces';

@@ -7,7 +7,8 @@
 import type { StaffProfile } from '@mortar/core'
 import { scopeSnapshot } from '@mortar/core'
 import type { Database } from '../../db/index'
-import { maskForAi } from '../documents/mask'
+import { maskForAi, type KnownValue } from '../documents/mask'
+import { espaKnownValues } from '../flow/espaKnown'
 import { body, error, json } from '../util'
 import { clientIp, RateLimiter } from './guardrails'
 import { ASSISTANT_TIMEOUT_MS, callModel, isAbort, modelErrorResponse, modelTarget, type AiSettings } from './model'
@@ -155,11 +156,13 @@ export function createAnalyse(options: AiSettings & { db: Database; timeoutMs?: 
     try {
       const snapshot = scopeSnapshot(await options.db.snapshot(), profile)
       // A buyer's name or number typed into the question is masked too, not only what looks like one.
-      const known = snapshot.bookings.flatMap((b) => [
+      const known: KnownValue[] = snapshot.bookings.flatMap((b) => [
         { kind: 'name' as const, value: b.buyer.name },
         { kind: 'ic' as const, value: b.buyer.ic },
         { kind: 'phone' as const, value: b.buyer.phone }
       ])
+      // Saved eSPA details of the bookings in scope are known values too.
+      known.push(...espaKnownValues((await options.db.flow?.listEspaDetails(snapshot.bookings.map((b) => b.id))) ?? []))
       const masked_ = maskForAi(question, known)
       // shortcut: any run of 8 or more digits, spaces and dashes goes, whatever the mask missed; a count of units is never that long.
       const masked = masked_.masked.replace(/\+?\d[\d\s-]{6,}\d/g, '[NUMBER]')

@@ -129,7 +129,7 @@ describe('nameUnitCheck', () => {
 
 describe('spaChecks', () => {
   it('takes the fields only from the booking and the accepted offer', () => {
-    const r = spaChecks({ booking, offer: offer() })
+    const r = spaChecks({ booking, offer: offer(), records: [] })
     expect(r.fields).toEqual({
       bookingId: 'BK-FLOW1',
       buyerName: 'SAMPLE BUYER',
@@ -141,25 +141,28 @@ describe('spaChecks', () => {
     expect(r.problems).toEqual([])
   })
   it('flags a name or unit mismatch', () => {
-    expect(spaChecks({ booking, offer: offer({ nameUnit: 'mismatch' }) }).problems).toEqual(['name_unit'])
+    expect(spaChecks({ booking, offer: offer({ nameUnit: 'mismatch' }), records: [] }).problems).toEqual(['name_unit'])
   })
   it('does not flag an unverified name or unit', () => {
-    expect(spaChecks({ booking, offer: offer({ nameUnit: 'unverified' }) }).problems).toEqual([])
+    expect(spaChecks({ booking, offer: offer({ nameUnit: 'unverified' }), records: [] }).problems).toEqual([])
   })
   it('flags a loan above the price but not one equal to it', () => {
-    expect(spaChecks({ booking, offer: offer({ amountRm: 500001 }) }).problems).toEqual(['amount_over_price'])
-    expect(spaChecks({ booking, offer: offer({ amountRm: 500000 }) }).problems).toEqual([])
+    expect(spaChecks({ booking, offer: offer({ amountRm: 500001 }), records: [] }).problems).toEqual([
+      'amount_over_price'
+    ])
+    expect(spaChecks({ booking, offer: offer({ amountRm: 500000 }), records: [] }).problems).toEqual([])
   })
   it('reports both problems together', () => {
-    const r = spaChecks({ booking, offer: offer({ nameUnit: 'mismatch', amountRm: 600000 }) })
+    const r = spaChecks({ booking, offer: offer({ nameUnit: 'mismatch', amountRm: 600000 }), records: [] })
     expect([...r.problems].sort()).toEqual(['amount_over_price', 'name_unit'])
   })
   it('a missing loan amount stays null, so nothing reports it within the price', () => {
-    const r = spaChecks({ booking, offer: offer({ amountRm: null }) })
+    const r = spaChecks({ booking, offer: offer({ amountRm: null }), records: [] })
     expect(r.fields.loanAmountRm).toBeNull()
     expect(r.problems).not.toContain('amount_over_price')
   })
   it('the fields carry no IC or phone', () => {
-    expect(JSON.stringify(spaChecks({ booking, offer: offer() }))).not.toMatch(/000000-00|\+60/)
+    // the groups hold the buyer's IC and phone on purpose (HIMS needs them to copy); the six fields never do
+    expect(JSON.stringify(spaChecks({ booking, offer: offer(), records: [] }).fields)).not.toMatch(/000000-00|\+60/)
   })
 })

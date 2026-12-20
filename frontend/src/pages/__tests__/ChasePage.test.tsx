@@ -159,7 +159,7 @@ describe('ChasePage', () => {
 
     // The Sales Administration Executive coordinates every booking to a
     // signed SPA, so their home is the whole queue, not one desk of it.
-    expect(screen.getByText('Move Bookings Towards A Signed SPA')).toBeTruthy()
+    expect(screen.getByText('Move Bookings Towards A Signed eSPA')).toBeTruthy()
     const figures = screen.getByRole('region', { name: "Today's figures" })
     expect(within(figures).getByText('Stalled Bookings')).toBeTruthy()
     expect(within(figures).getByText('2')).toBeTruthy()

@@ -54,7 +54,7 @@ export function NearbyForecast({ dataset }: { dataset: Dataset }) {
         </ol>
         <p className="text-[13px] text-v2-text-secondary">
           Price a sq ft is the average asking price. Sold is the share of units sold. Time to SPA is the median from
-          booking to signed SPA.
+          booking to signed eSPA.
         </p>
       </section>
       <AskMortarPanel {...ask} />

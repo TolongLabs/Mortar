@@ -10,9 +10,11 @@ import type {
   FlowOffer,
   FlowRecord,
   IsoDate,
+  IsoDateTime,
   Persona,
   Task
 } from '@mortar/core'
+import { maskDigits, withMaskedContact } from '../../db/mappers'
 import { latestOffers, sameBank } from './records'
 import type { FlowActionId, FlowActionView, FlowView } from './types'
 
@@ -46,6 +48,8 @@ export interface FlowFacts {
   /** Documents still linked to this booking (not dismissed, removed or moved away); an offer's paper must be among them. */
   linkedDocumentIds: string[]
   today: IsoDate
+  /** The moment of this reading; only the 24-hour untick window needs it. Falls back to midday today. */
+  now?: IsoDateTime
 }
 
 /** Who may take a card's main button; the others see the card without it. */
@@ -67,7 +71,7 @@ function approval(f: FlowFacts) {
 }
 
 /** The eSPA details are shown only after a confirmed approval, or at once for a cash buyer. */
-export function spaDraftFor(f: FlowFacts): FlowView['spaDraft'] {
+function spaPack(f: FlowFacts) {
   const accepted = approval(f)
   if (!accepted && !isCash(f.booking)) return undefined
   // The offer the buyer said yes to stands, even if a later row of that bank arrives or edits it.
@@ -94,14 +98,45 @@ export function spaDraftFor(f: FlowFacts): FlowView['spaDraft'] {
     source: 'staff',
     receivedAt: `${f.today}T00:00:00+08:00`
   }
-  const { fields, problems } = spaChecks({ booking: f.booking, offer })
+  // The booking's IC and phone go out masked, as everywhere else; staff read the full values on the case page.
+  const { fields, problems, groups, missing } = spaChecks({
+    booking: withMaskedContact(f.booking),
+    offer,
+    records: f.records
+  })
   const acceptedOffer = named?.kind === 'offer' ? named.offer : null
+  // The witness's IC and mobile go out masked like the buyer's; the full values stay stored.
+  const hide = (v: string | null) => (v === null ? null : maskDigits(v))
   return {
     fields,
     problems,
+    groups: {
+      ...groups,
+      witness: { ...groups.witness, ic: hide(groups.witness.ic), mobile: hide(groups.witness.mobile) }
+    },
+    missing,
     accepted: acceptedOffer ? { nameUnit: acceptedOffer.nameUnit, documentId: acceptedOffer.documentId } : null
   }
 }
+
+export function spaDraftFor(f: FlowFacts): FlowView['spaDraft'] {
+  const p = spaPack(f)
+  return p && { fields: p.fields, problems: p.problems, accepted: p.accepted }
+}
+
+export function espaDetailsFor(f: FlowFacts): FlowView['espaDetails'] {
+  const p = spaPack(f)
+  return p && { groups: p.groups, missing: p.missing }
+}
+
+/** Whether any stored Buyer or Witness detail is missing, for the given `espa_details` records only. */
+export const espaDetailsMissing = (f: FlowFacts, details: FlowRecord[]) => {
+  const p = spaPack({ ...f, records: details })
+  return (p?.missing.length ?? 1) > 0
+}
+
+const IDSAYA_REMINDER = (first: string) =>
+  `Hi ${first}, before you can sign your eSPA, please set up the iDsaya app and verify your identity. HIMS will then email you a link to sign. Thank you.`
 
 const OFFER_CARDS: FlowCard['id'][] = [
   'waiting_for_banks',
@@ -135,6 +170,7 @@ const extras = (card: FlowCard, first: string): [FlowActionId, string][] => {
   // A letter of offer can be dropped at any step where an offer may arrive.
   if (OFFER_CARDS.includes(id)) out.push(['drop_papers', 'Choose The Offer Letter'])
   if (id === 'spa_review') out.push(['send_back', 'Send Back'])
+  if (id === 'buyer_not_ready') out.push(['copy_message', 'Copy Message'])
   return out
 }
 
@@ -151,8 +187,8 @@ const EVENT_TEXT: Partial<Record<CaseEvent['kind'], (bank: string, e: CaseEvent)
   loan_submitted: (b) => `Recorded the papers sent to ${b}`,
   loan_approved: (b) => `Recorded ${b}'s approval`,
   loan_rejected: (b) => `Recorded ${b}'s answer: no`,
-  spa_appointment_set: () => 'Recorded the signing date',
-  spa_signed: () => 'Recorded the signed SPA'
+  spa_appointment_set: () => 'Sent the eSPA for signing',
+  spa_signed: () => 'Recorded the signed eSPA'
 }
 
 /** The last three real things: confirmed case updates and flow notes, newest first. */
@@ -176,6 +212,7 @@ function didThis(f: FlowFacts) {
         }[r.verdict]
       })
     }
+    if (r.kind === 'buyer_ready') rows.push({ at: r.createdAt, text: 'Recorded that the buyer set up iDsaya' })
   }
   return rows
     .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0))
@@ -207,6 +244,22 @@ export function buildView(f: FlowFacts, persona: Persona): FlowView {
             ? LEGAL_PERSONAS.includes(persona)
             : WORK_PERSONAS.includes(persona)
     if (allowed) actions.push({ id, label, main: false })
+  }
+  const now = f.now ?? (`${f.today}T12:00:00+08:00` as IsoDateTime)
+  const signedFileOnRecord = f.events.some((e) => e.kind === 'spa_signed')
+  const signers = card.signers?.map((x) => ({
+    ...x,
+    canUntick:
+      WORK_PERSONAS.includes(persona) &&
+      !signedFileOnRecord &&
+      x.signedOn !== null &&
+      x.tickedAt !== null &&
+      Date.parse(now) - Date.parse(x.tickedAt) < 24 * 3_600_000
+  }))
+  if (signers && WORK_PERSONAS.includes(persona)) {
+    if (!signedFileOnRecord && signers.some((x) => x.signedOn === null))
+      actions.push({ id: 'tick_signer', label: 'Tick Who Signed', main: false })
+    if (signers.some((x) => x.canUntick)) actions.push({ id: 'untick_signer', label: 'Take A Tick Back', main: false })
   }
   const onFile = new Set(f.papersOnFile)
   const withFile = new Set(f.papersWithFile)
@@ -255,6 +308,8 @@ export function buildView(f: FlowFacts, persona: Persona): FlowView {
       onFile: onFile.has(document),
       hasFile: withFile.has(document)
     })),
-    ...(spaDraftFor(f) ? { spaDraft: spaDraftFor(f) } : {})
+    ...(spaDraftFor(f) ? { spaDraft: spaDraftFor(f), espaDetails: espaDetailsFor(f) } : {}),
+    ...(signers ? { signers } : {}),
+    ...(card.id === 'buyer_not_ready' ? { message: IDSAYA_REMINDER(first) } : {})
   }
 }

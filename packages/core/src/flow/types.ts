@@ -1,10 +1,47 @@
 import type { Booking, CaseEvent, CaseSummary, DocumentKind, IsoDate, IsoDateTime, Persona, Task } from '../types'
 
 /** The progress line on the flow page, in order. The bank drafts screen and the drafts-saved card are on `banks`. */
-export type FlowStep = 'papers' | 'banks' | 'offer' | 'client_yes' | 'spa_draft' | 'signing_date' | 'signed'
-export type FlowRecordKind = 'bank_draft' | 'offer' | 'offer_decision' | 'spa_draft_review'
+export type FlowStep = 'papers' | 'banks' | 'offer' | 'client_yes' | 'spa_draft' | 'buyer_ready' | 'signing' | 'signed'
+export type FlowRecordKind =
+  | 'bank_draft'
+  | 'offer'
+  | 'offer_decision'
+  | 'spa_draft_review'
+  | 'espa_details'
+  | 'buyer_ready'
+  | 'signer_signed'
+  | 'signer_unticked'
+export type Signer = 'buyer' | 'buyer_witness' | 'developer'
 export type NameUnitCheck = 'match' | 'mismatch' | 'unverified'
 export type OfferField = 'amountRm' | 'ratePct' | 'monthlyRm' | 'acceptBy'
+
+export interface EspaBuyerDetails {
+  address: string | null
+  postcode: string | null
+  city: string | null
+  state: string | null
+  country: string | null
+  citizenship: string | null
+  race: string | null
+}
+
+export interface EspaWitnessDetails {
+  name: string | null
+  ic: string | null
+  mobile: string | null
+  email: string | null
+}
+
+export type EspaDetailKey = `buyer.${keyof EspaBuyerDetails}` | `witness.${keyof EspaWitnessDetails}`
+
+export interface EspaGroups {
+  buyer: { name: string; phone: string; ic: string } & EspaBuyerDetails
+  witness: EspaWitnessDetails
+  sale: { firstNamedBuyer: string; financing: 'loan' | 'cash'; priceRm: number }
+  unit: { unit: string; project: string }
+  /** Shown as "From your project records": sale.spaDate, sale.developerDiscount, sale.pricePerSqm, and the unit's schedules. */
+  fromProjectRecords: ('spaDate' | 'developerDiscount' | 'pricePerSqm' | 'schedules')[]
+}
 
 export interface FlowOffer {
   id: string
@@ -42,6 +79,18 @@ export type FlowRecord =
       verdict: 'approved' | 'sent_back' | 'resent'
       note?: string
     }
+  | { kind: 'espa_details'; id: string; createdAt: IsoDateTime; buyer: EspaBuyerDetails; witness: EspaWitnessDetails }
+  | { kind: 'buyer_ready'; id: string; createdAt: IsoDateTime; by: string }
+  | {
+      kind: 'signer_signed'
+      id: string
+      createdAt: IsoDateTime
+      who: Signer
+      on: IsoDate
+      source: 'ticked'
+      by: string
+    }
+  | { kind: 'signer_unticked'; id: string; createdAt: IsoDateTime; who: Signer; by: string }
 
 export type FlowCardId =
   | 'papers_missing'
@@ -60,12 +109,14 @@ export type FlowCardId =
   | 'says_no_manager'
   | 'says_no_waiting'
   | 'all_rejected'
+  | 'espa_details_missing'
   | 'spa_review'
   | 'spa_with_legal'
   | 'sent_back'
-  | 'pick_signing_date'
-  | 'awaiting_signed_spa'
-  | 'confirm_signed'
+  | 'key_into_hims'
+  | 'buyer_not_ready'
+  | 'signing_waiting'
+  | 'signed_check'
   | 'signed'
   | 'closed'
   | 'check_case'
@@ -82,9 +133,11 @@ export type FlowAction =
   | 'record_rate_call'
   | 'release_or_keep'
   | 'review_financing'
+  | 'save_espa_details'
   | 'review_spa'
   | 'resend_to_legal'
-  | 'pick_signing_date'
+  | 'key_into_hims'
+  | 'buyer_ready'
   | 'drop_signed_spa'
   | 'confirm_signed'
   | 'open_case'
@@ -100,6 +153,8 @@ export interface FlowCard {
   waitingFor: Persona | null
   /** Only `sent_back` sets it: Legal's note from the latest review. */
   note?: string
+  missingDetails?: EspaDetailKey[]
+  signers?: { who: Signer; signedOn: IsoDate | null; tickedAt: IsoDateTime | null; nudge: boolean }[]
 }
 
 export interface FlowInput {

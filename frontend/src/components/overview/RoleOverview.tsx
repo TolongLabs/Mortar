@@ -118,12 +118,12 @@ export function RoleOverview({
           {
             label: 'Awaiting SPA',
             value: legalRows.length,
-            tooltip: `${legalRows.filter(({ summary }) => summary.daysSinceSpaSet === null).length} with no appointment yet.`
+            tooltip: `${legalRows.filter(({ summary }) => summary.daysSinceSpaSet === null).length} not sent for signing yet.`
           },
           {
             label: 'Past The Threshold',
             value: legalRows.filter(({ summary }) => summary.stallReasons.some(isLegalStall)).length,
-            tooltip: `${insights?.appointments.overdue.length ?? 0} signing appointments missed.`
+            tooltip: `${insights?.appointments.overdue.length ?? 0} signings overdue.`
           },
           {
             label: 'Longest Wait',

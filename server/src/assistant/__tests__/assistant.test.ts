@@ -863,7 +863,7 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
 
     const prompt = provider.system(gemini.seen[0].body)
     expect(prompt).toContain('Legal Admin')
-    expect(prompt).toContain('asking a solicitor for a date')
+    expect(prompt).toContain('getting the eSPA sent in HIMS')
     expect(provider.key(gemini.seen[0].headers)).toBe(KEY)
     expect(JSON.stringify(gemini.seen[0].body)).not.toContain(KEY)
     // The key travels in the header and reaches nothing else.

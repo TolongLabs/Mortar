@@ -371,7 +371,7 @@ describe('RecordUpdateForm', () => {
     )
 
     expect(screen.queryByRole('combobox', { name: 'What Happened' })).toBeNull()
-    expect(screen.getByText('SPA Appointment Set')).toBeTruthy()
+    expect(screen.getByText('Sent For Signing')).toBeTruthy()
 
     rerender(
       <RecordUpdateForm
@@ -385,7 +385,7 @@ describe('RecordUpdateForm', () => {
       />
     )
 
-    expect(screen.getByRole('combobox', { name: 'What Happened' }).textContent).toContain('SPA Appointment Set')
+    expect(screen.getByRole('combobox', { name: 'What Happened' }).textContent).toContain('Sent For Signing')
   })
 
   it('opened from a message, offers only what a message about a loan can say, and ties it to that message', async () => {

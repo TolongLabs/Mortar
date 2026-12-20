@@ -339,7 +339,7 @@ export function bookingJourney({
           : id === 'loan_submitted'
             ? 'Another Bank Needed'
             : ball.nextMove === 'schedule_spa'
-              ? 'Awaiting Appointment'
+              ? 'Not Sent For Signing'
               : 'Awaiting Signing'
       : state === 'done'
         ? `${formatDate(dateOf(hit!.occurredAt))}${id === 'loan_submitted' && resubmitted ? ' · Resubmitted' : ''}`

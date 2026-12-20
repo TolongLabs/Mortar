@@ -621,8 +621,8 @@ export async function runTool(
               `Historical rates updated ${snapshot.forecastModel.refreshedAt.slice(0, 10)}; next refresh ${snapshot.forecastModel.nextRefreshAt.slice(0, 10)}. Current bookings stay live.`
             ]
           : []),
-        `Approved, awaiting SPA: ${insights.approved.count} booking${insights.approved.count === 1 ? '' : 's'}, ${rm(insights.approved.valueRm)} booked value; ${insights.approved.withoutAppointmentCount} without a recorded appointment. Loan approval does not verify legal readiness or an LO signature.`,
-        `Recorded appointments from ${day(insights.appointments.from)} through ${day(insights.appointments.to)}: ${insights.appointments.upcoming.length} upcoming, ${insights.appointments.overdue.length} overdue, ${insights.appointments.undatedCount} with a missing date.`,
+        `Approved, awaiting eSPA: ${insights.approved.count} booking${insights.approved.count === 1 ? '' : 's'}, ${rm(insights.approved.valueRm)} booked value; ${insights.approved.withoutAppointmentCount} not yet sent for signing. Loan approval does not verify legal readiness or an LO signature.`,
+        `Sent for signing from ${day(insights.appointments.from)} through ${day(insights.appointments.to)}: ${insights.appointments.upcoming.length} upcoming, ${insights.appointments.overdue.length} overdue, ${insights.appointments.undatedCount} with a missing date.`,
         `Unsigned waiting queue: ${insights.open.count} bookings, ${rm(insights.open.valueRm)} booked value; ${insights.open.olderCount} at least 30 days old. Waiting groups: ${insights.waiting.groups.map((group) => `${group.holder} ${group.count} (${rm(group.valueRm)})`).join('; ') || 'none'}.`,
         `Conversion history: ${insights.history.resolved} resolved bookings, ${insights.history.signed} signed by booking day 30. Among bookings that reached each stage and have a known 30-day outcome, the rate shows how many signed by day 30. It is not the chance of reaching the next stage. Signed by booking day 30 (signed/known outcomes): ${rates || 'no stage sample'}. Median booking-to-SPA: ${turnaround(insights.turnaround.bookingToSigning.medianDays, insights.turnaround.bookingToSigning.sample)}; approval-to-SPA: ${turnaround(insights.turnaround.approvalToSigning.medianDays, insights.turnaround.approvalToSigning.sample)}.`,
         `Recorded exits: ${insights.exits.cancelledCount} cancellations, ${insights.exits.lapsedCount} lapses, ${insights.exits.count} exited bookings, ${rm(insights.exits.valueRm)} booked value; this is not recognized revenue lost or permanent stock loss.`,
@@ -712,7 +712,7 @@ export const WRITE_DECLARATIONS = [
   {
     name: 'propose_review_update',
     description:
-      'Propose reviewing a pending update by its event ID from get_case. Include appointmentOn (YYYY-MM-DD) to confirm an SPA appointment.',
+      'Propose reviewing a pending update by its event ID from get_case. Include appointmentOn (YYYY-MM-DD) to confirm sent for signing.',
     parameters: {
       type: 'object',
       properties: {

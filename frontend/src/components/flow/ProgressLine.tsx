@@ -1,5 +1,5 @@
 /**
- * The seven-step progress line of the simple booking flow. The current step carries `aria-current="step"`;
+ * The eight-step progress line of the simple booking flow. The current step carries `aria-current="step"`;
  * earlier steps read as done. It draws the Booking Journey's bars.
  */
 import type { FlowStep } from '@mortar/core'
@@ -11,7 +11,8 @@ export const FLOW_STEPS: { id: FlowStep; label: string }[] = [
   { id: 'offer', label: 'Offer' },
   { id: 'client_yes', label: 'Buyer Says Yes' },
   { id: 'spa_draft', label: 'eSPA Check' },
-  { id: 'signing_date', label: 'Signing Date' },
+  { id: 'buyer_ready', label: 'Buyer Ready' },
+  { id: 'signing', label: 'Signing' },
   { id: 'signed', label: 'Signed' }
 ]
 
@@ -22,7 +23,7 @@ export function ProgressLine({ step }: { step: FlowStep }) {
       <p className="font-v2-sans text-[14px] text-v2-text-secondary sm:hidden">
         Step {at + 1} of {FLOW_STEPS.length}: {FLOW_STEPS[at]?.label}
       </p>
-      <ol aria-label="Progress" className="hidden grid-cols-7 gap-2 font-v2-sans sm:grid">
+      <ol aria-label="Progress" className="hidden grid-cols-8 gap-1.5 font-v2-sans sm:grid">
         {FLOW_STEPS.map((entry, index) => {
           const done = index < at
           const current = index === at
@@ -43,7 +44,7 @@ export function ProgressLine({ step }: { step: FlowStep }) {
                   current ? 'bg-v2-data-coral' : done ? 'bg-v2-inverse' : 'bg-v2-surface-muted'
                 )}
               />
-              <span>
+              <span className="wrap-break-word">
                 <span className="sr-only">{done ? 'Done: ' : current ? 'Now: ' : 'Later: '}</span>
                 {entry.label}
               </span>

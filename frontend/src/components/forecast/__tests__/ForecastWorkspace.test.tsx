@@ -211,7 +211,7 @@ describe('Forecast workspace', () => {
   it('resets the bookings tab when returning from another report', () => {
     renderWorkspace()
     const outlook = within(pane('Signing Outlook'))
-    const appointments = outlook.getByRole('tab', { name: /Appointments/ })
+    const appointments = outlook.getByRole('tab', { name: /Sent For Signing/ })
     fireEvent.mouseDown(appointments)
     expect(appointments.getAttribute('aria-selected')).toBe('true')
     expect(outlook.getByRole('columnheader', { name: 'Assigned To' })).toBeTruthy()

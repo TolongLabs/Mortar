@@ -81,7 +81,7 @@ const renderPage = () =>
     </MemoryRouter>
   )
 
-/** Booking ids in the Appointment Set, Not Signed section, top to bottom. */
+/** Booking ids in the Sent For Signing, Not Signed section, top to bottom. */
 const signedSectionIds = () => {
   const section = document.querySelector('[data-tour="legal-appointment-set"]')!
   return within(section as HTMLElement)
@@ -94,7 +94,7 @@ describe('LegalPage missed appointments (A37)', () => {
 
   it('lists missed appointments first, oldest missed date first, then upcoming by longest wait', () => {
     renderPage()
-    expect(screen.getByText('4 Bookings With A Signing Date. 2 Dates Have Already Passed.')).toBeTruthy()
+    expect(screen.getByText('4 Bookings Sent For Signing. 2 Signings Are Overdue.')).toBeTruthy()
     expect(signedSectionIds()).toEqual(['BK-MISSOLD', 'BK-MISSNEW', 'BK-UPLONG', 'BK-TODAY'])
   })
 
@@ -119,7 +119,7 @@ describe('LegalPage missed appointments (A37)', () => {
     for (const id of ['BK-MISSOLD', 'BK-MISSNEW', 'BK-UPLONG', 'BK-TODAY'] as const) {
       fireEvent.click(screen.getByRole('checkbox', { name: `Select ${id}` }))
       const island = screen.getByRole('region', { name: 'Selected bookings actions' })
-      const reschedule = within(island).getByRole('button', { name: 'Reschedule' }) as HTMLButtonElement
+      const reschedule = within(island).getByRole('button', { name: 'Update Date' }) as HTMLButtonElement
       const signing = within(island).getByRole('button', { name: 'Record Signing' }) as HTMLButtonElement
       expect(reschedule.disabled).toBe(false)
       expect(signing.disabled).toBe(false)
@@ -141,23 +141,23 @@ describe('LegalPage missed appointments (A37)', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-MISSOLD' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-UPLONG' }))
     const island = screen.getByRole('region', { name: 'Selected bookings actions' })
-    expect((within(island).getByRole('button', { name: 'Reschedule' }) as HTMLButtonElement).disabled).toBe(false)
+    expect((within(island).getByRole('button', { name: 'Update Date' }) as HTMLButtonElement).disabled).toBe(false)
     expect((within(island).getByRole('button', { name: 'Record Signing' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
-  it('opens Reschedule preset to SPA Appointment Set from the island and posts an appointment, never a signing', async () => {
+  it('opens Reschedule preset to Sent For Signing from the island and posts an appointment, never a signing', async () => {
     renderPage()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-MISSOLD' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Reschedule' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Update Date' }))
 
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText('Reschedule The SPA Appointment')).toBeTruthy()
+    expect(within(dialog).getByText('Update Sent For Signing Date')).toBeTruthy()
     expect(within(dialog).getByText('BK-MISSOLD · A-01-03 · Raymond Tan Wei Hong')).toBeTruthy()
     // The Legal dialog locks the update to the action chosen: it is shown, never a chooser.
     expect(within(dialog).queryByRole('combobox', { name: 'What Happened' })).toBeNull()
-    expect(within(dialog).getByText('SPA Appointment Set')).toBeTruthy()
+    expect(within(dialog).getByText('Sent For Signing')).toBeTruthy()
 
-    fireEvent.click(within(dialog).getByLabelText('Appointment Date', { selector: 'button' }))
+    fireEvent.click(within(dialog).getByLabelText('Sent For Signing Date', { selector: 'button' }))
     fireEvent.click(await within(dialog).findByLabelText('Monday, September 21st, 2026'))
     fireEvent.click(within(dialog).getByRole('button', { name: 'Record Update' }))
 
@@ -172,9 +172,9 @@ describe('LegalPage missed appointments (A37)', () => {
   it('switches the dialog preset when Record Signing follows Reschedule on the same booking', async () => {
     renderPage()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-MISSOLD' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Reschedule' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Update Date' }))
     let dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText('Reschedule The SPA Appointment')).toBeTruthy()
+    expect(within(dialog).getByText('Update Sent For Signing Date')).toBeTruthy()
     fireEvent.keyDown(dialog, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 

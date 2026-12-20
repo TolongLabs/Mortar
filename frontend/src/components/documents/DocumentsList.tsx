@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { fetchBookingDocuments, documentFileUrl, undoDocument, type BookingDocument } from '@/lib/api'
 
 export const DOC_TYPE_LABELS: Record<string, string> = {
-  signed_spa: 'Signed SPA',
+  signed_spa: 'Signed eSPA',
   letter_of_offer: 'Letter Of Offer',
   payslip: 'Payslip',
   epf_statement: 'EPF Statement',
@@ -19,7 +19,7 @@ export const DOC_TYPE_LABELS: Record<string, string> = {
   employment_letter: 'Employment Letter',
   tax_form: 'Tax Form',
   loan_agreement_signed: 'Signed Loan Agreement',
-  spa_appointment_letter: 'SPA Appointment Letter'
+  spa_appointment_letter: 'eSPA Signing Notice'
 }
 
 const day = (iso: string) =>

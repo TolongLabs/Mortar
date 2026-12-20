@@ -179,7 +179,7 @@ describe('Key Events (#641)', () => {
     expect(titles()).toEqual([
       'Case Closed',
       'SPA Signed',
-      'SPA Appointment Set',
+      'Sent For Signing',
       'Loan Approved',
       'Loan Rejected',
       'Loan Application Sent To Bank',
@@ -191,7 +191,7 @@ describe('Key Events (#641)', () => {
     const WORD: Record<string, string> = {
       'Case Closed': 'Closed',
       'SPA Signed': 'SPA Signed',
-      'SPA Appointment Set': 'SPA Appointment',
+      'Sent For Signing': 'Sent For Signing',
       'Loan Approved': 'Approved',
       'Loan Rejected': 'Rejected',
       'Loan Application Sent To Bank': 'Sent To Bank',
@@ -201,7 +201,7 @@ describe('Key Events (#641)', () => {
     const TONE_BG: Record<string, string> = {
       'Case Closed': 'bg-v2-neutral-bg',
       'SPA Signed': 'bg-v2-signed-bg',
-      'SPA Appointment Set': 'bg-v2-info-bg',
+      'Sent For Signing': 'bg-v2-info-bg',
       'Loan Approved': 'bg-v2-positive-bg',
       'Loan Rejected': 'bg-v2-danger-bg',
       'Loan Application Sent To Bank': 'bg-v2-info-bg',
@@ -211,7 +211,7 @@ describe('Key Events (#641)', () => {
     const TONE_TEXT: Record<string, string> = {
       'Case Closed': 'text-v2-neutral-fg',
       'SPA Signed': 'text-v2-signed-fg',
-      'SPA Appointment Set': 'text-v2-info-fg',
+      'Sent For Signing': 'text-v2-info-fg',
       'Loan Approved': 'text-v2-positive-fg',
       'Loan Rejected': 'text-v2-danger-fg',
       'Loan Application Sent To Bank': 'text-v2-info-fg',

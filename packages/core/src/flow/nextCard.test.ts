@@ -101,6 +101,44 @@ const review = (verdict: 'approved' | 'sent_back' | 'resent', at = '2026-12-14T1
   createdAt: at,
   verdict
 })
+const FULL = {
+  buyer: {
+    address: '1 Lorong Syntest 9',
+    postcode: '00123',
+    city: 'Synville',
+    state: 'Synstate',
+    country: 'Synland',
+    citizenship: 'Syncitizen',
+    race: 'Synrace'
+  },
+  witness: { name: 'Testwitness Syn', ic: '000000-00-4901', mobile: '+60 00-000 4902', email: 'w@example.com' }
+}
+const details = (over: Partial<typeof FULL> = {}, at = '2026-12-13T10:00:00+08:00'): FlowRecord => ({
+  kind: 'espa_details',
+  id: `ESPA-${at}`,
+  createdAt: at,
+  ...FULL,
+  ...over
+})
+const ready = (at = '2026-12-16T09:00:00+08:00'): FlowRecord => ({
+  kind: 'buyer_ready',
+  id: `RDY-${at}`,
+  createdAt: at,
+  by: 'Test Agent'
+})
+const signer = (who: string, at: string, on = '2026-12-16'): FlowRecord =>
+  ({
+    kind: 'signer_signed',
+    id: `SIG-${who}-${at}`,
+    createdAt: at,
+    who,
+    on,
+    source: 'ticked',
+    by: 'Test Agent'
+  }) as FlowRecord
+const unsigner = (who: string, at: string): FlowRecord =>
+  ({ kind: 'signer_unticked', id: `UNS-${who}-${at}`, createdAt: at, who, by: 'Test Agent' }) as FlowRecord
+const keyedOn = (on: string) => ev('spa_appointment_set', on, { applicationId: null, track: 'legal' })
 const draft = (bank: string): FlowRecord => ({
   kind: 'bank_draft',
   id: `DR-${bank}`,
@@ -167,8 +205,11 @@ describe('papers', () => {
   })
   it('a cash buyer with the IC copy skips every bank card and goes to the SPA', () => {
     const c = card({ b: cashBooking, papers: ['ic_copy'] })
-    expect(['spa_review', 'spa_with_legal']).toContain(c.id)
+    expect(['espa_details_missing', 'spa_review', 'spa_with_legal']).toContain(c.id)
     expect(c.step).toBe('spa_draft')
+    expect(['spa_review', 'spa_with_legal']).toContain(
+      card({ b: cashBooking, papers: ['ic_copy'], records: [details()] }).id
+    )
   })
 })
 
@@ -383,68 +424,274 @@ describe('the client decides', () => {
   })
 })
 
-describe('eSPA details, signing date and signed', () => {
+describe('eSPA details, keyed into HIMS, buyer ready, signers and signed', () => {
   const yes = { apps: [A], events: [submitted(A), approved(A)] }
-  it('before Legal approves: Legal and the Manager review, everyone else waits', () => {
+  const keyed = { ...yes, events: [...yes.events, keyedOn('2026-12-14')] }
+  const approvedRecs = [details(), review('approved')]
+
+  it('before Legal approves, with every detail saved: Legal and the Manager review, everyone else waits', () => {
     for (const persona of ['legal-admin', 'manager'] as Persona[]) {
-      const c = card({ ...yes, persona })
+      const c = card({ ...yes, persona, records: [details()] })
       expect(c.id).toBe('spa_review')
       expect(c.step).toBe('spa_draft')
       expect(c.button?.action).toBe('review_spa')
     }
     for (const persona of ['sales-admin', 'loan-admin', undefined] as (Persona | undefined)[]) {
-      const c = card({ ...yes, persona })
+      const c = card({ ...yes, persona, records: [details()] })
       expect(c.id).toBe('spa_with_legal')
       expect(c.button).toBeNull()
       expect(c.waitingFor).toBe('legal-admin')
     }
   })
-  it('sent back returns the case to sales admin with a resend button', () => {
+  it('with any stored detail missing, every desk gets the missing-details card with a save button', () => {
+    for (const persona of ['legal-admin', 'manager', 'sales-admin', 'loan-admin', undefined] as (
+      Persona | undefined
+    )[]) {
+      const c = card({ ...yes, persona })
+      expect(c.id).toBe('espa_details_missing')
+      expect(c.step).toBe('spa_draft')
+      expect(c.button?.action).toBe('save_espa_details')
+      expect(c.missingDetails).toHaveLength(11)
+      expect(c.askWho).toBe('SAMPLE')
+    }
+  })
+  it('the card lists exactly what is missing, and a blank or null value counts as missing', () => {
+    const partial = details({ buyer: { ...FULL.buyer, postcode: null, race: '   ' } as never })
+    const c = card({ ...yes, records: [partial] })
+    expect(c.id).toBe('espa_details_missing')
+    expect([...c.missingDetails!].sort()).toEqual(['buyer.postcode', 'buyer.race'])
+  })
+  it('the latest saved details count, not an earlier complete set', () => {
+    const later = details({ witness: { ...FULL.witness, ic: null } as never }, '2026-12-14T10:00:00+08:00')
+    expect(card({ ...yes, records: [details(), later] }).missingDetails).toEqual(['witness.ic'])
+    expect(
+      card({ ...yes, persona: 'legal-admin', records: [later, details({}, '2026-12-15T10:00:00+08:00')] }).id
+    ).toBe('spa_review')
+  })
+  it('a details record with no buyer or witness object reads as everything missing, without throwing', () => {
+    const broken = { kind: 'espa_details', id: 'x', createdAt: '2026-12-14T10:00:00+08:00' } as unknown as FlowRecord
+    const c = card({ ...yes, records: [broken] })
+    expect(c.id).toBe('espa_details_missing')
+    expect(c.missingDetails).toHaveLength(11)
+  })
+  it('a cash buyer with the IC copy gets the details check at once', () => {
+    const c = card({ b: cashBooking, papers: ['ic_copy'] })
+    expect(c.id).toBe('espa_details_missing')
+    expect(card({ b: cashBooking, papers: ['ic_copy'], persona: 'legal-admin', records: [details()] }).id).toBe(
+      'spa_review'
+    )
+  })
+  it('sent back returns the case to sales admin with a resend button, even with details missing', () => {
     const c = card({ ...yes, persona: 'sales-admin', records: [review('sent_back')] })
     expect(c.id).toBe('sent_back')
     expect(c.button?.action).toBe('resend_to_legal')
   })
-  it('resent puts it back with Legal', () => {
+  it('resent puts it back with Legal, or asks for the missing details first', () => {
     const recs = [review('sent_back'), review('resent', '2026-12-15T10:00:00+08:00')]
-    expect(card({ ...yes, persona: 'legal-admin', records: recs }).id).toBe('spa_review')
+    expect(card({ ...yes, persona: 'legal-admin', records: [details(), ...recs] }).id).toBe('spa_review')
+    expect(card({ ...yes, persona: 'legal-admin', records: recs }).id).toBe('espa_details_missing')
   })
-  it('send back, resend, approve ends at the signing date', () => {
+  it('send back, resend, approve ends at keying the eSPA into HIMS', () => {
     const recs = [
+      details(),
       review('sent_back'),
       review('resent', '2026-12-15T10:00:00+08:00'),
       review('approved', '2026-12-16T10:00:00+08:00')
     ]
-    expect(card({ ...yes, records: recs }).id).toBe('pick_signing_date')
+    expect(card({ ...yes, records: recs }).id).toBe('key_into_hims')
   })
-  it('approved without a date asks for one', () => {
-    const c = card({ ...yes, records: [review('approved')] })
-    expect(c.id).toBe('pick_signing_date')
-    expect(c.step).toBe('signing_date')
-    expect(c.button?.action).toBe('pick_signing_date')
+  it('approved and not keyed asks for it to be keyed into HIMS', () => {
+    const c = card({ ...yes, records: approvedRecs })
+    expect(c.id).toBe('key_into_hims')
+    expect(c.step).toBe('spa_draft')
+    expect(c.button?.action).toBe('key_into_hims')
   })
-  it('with a signing date set it waits for the signed SPA', () => {
-    const set = ev('spa_appointment_set', '2026-12-15', { applicationId: null, track: 'legal' })
-    const c = card({ ...yes, events: [...yes.events, set], records: [review('approved')] })
-    expect(c.id).toBe('awaiting_signed_spa')
+  it('once approved, missing details no longer block the key card', () => {
+    expect(card({ ...yes, records: [review('approved')] }).id).toBe('key_into_hims')
+  })
+  it('keyed and the buyer not ready: the buyer-not-ready card, with the ready button', () => {
+    const c = card({ ...keyed, records: approvedRecs })
+    expect(c.id).toBe('buyer_not_ready')
+    expect(c.step).toBe('buyer_ready')
+    expect(c.button?.action).toBe('buyer_ready')
+  })
+  it('a booking keyed the old way skips details, review and keying whatever its records say', () => {
+    for (const records of [[], [review('sent_back')], [review('resent')], [review('approved')], [details()]]) {
+      for (const persona of ['sales-admin', 'legal-admin', 'manager'] as Persona[]) {
+        expect(card({ ...keyed, persona, records }).id).toBe('buyer_not_ready')
+      }
+    }
+  })
+  it('a booking the summary says was keyed (days since set) with no event also skips ahead', () => {
+    const i = input({ ...yes, records: [] })
+    const c = nextCard({ ...i, summary: { ...i.summary, daysSinceSpaSet: 3 } })
+    expect(c.id).toBe('buyer_not_ready')
+  })
+  it('keyed and ready: waiting for the signers, three of them, none signed, no button', () => {
+    const c = card({ ...keyed, records: [...approvedRecs, ready()] })
+    expect(c.id).toBe('signing_waiting')
+    expect(c.step).toBe('signing')
+    expect(c.button).toBeNull()
+    expect(c.signers!.map((x) => x.who).sort()).toEqual(['buyer', 'buyer_witness', 'developer'])
+    expect(c.signers!.every((x) => x.signedOn === null && x.tickedAt === null)).toBe(true)
+  })
+  it('a ticked signer shows the day and the tick time; the others stay waiting', () => {
+    const recs = [...approvedRecs, ready(), signer('buyer', '2026-12-16T11:00:00+08:00', '2026-12-15')]
+    const c = card({ ...keyed, records: recs })
+    expect(c.id).toBe('signing_waiting')
+    const buyer = c.signers!.find((x) => x.who === 'buyer')!
+    expect(buyer.signedOn).toBe('2026-12-15')
+    expect(buyer.tickedAt).toBe('2026-12-16T11:00:00+08:00')
+    expect(c.signers!.filter((x) => x.signedOn === null)).toHaveLength(2)
+  })
+  it('an untick returns the signer to waiting; a later tick signs again; an untick with no tick changes nothing', () => {
+    const t1 = signer('buyer', '2026-12-16T11:00:00+08:00')
+    const u1 = unsigner('buyer', '2026-12-16T12:00:00+08:00')
+    const t2 = signer('buyer', '2026-12-16T13:00:00+08:00')
+    const base = [...approvedRecs, ready()]
+    expect(card({ ...keyed, records: [...base, t1, u1] }).signers!.find((x) => x.who === 'buyer')!.signedOn).toBeNull()
+    expect(card({ ...keyed, records: [...base, t1, u1, t2] }).signers!.find((x) => x.who === 'buyer')!.signedOn).toBe(
+      '2026-12-16'
+    )
+    const lone = card({ ...keyed, records: [...base, unsigner('developer', '2026-12-16T12:00:00+08:00')] })
+    expect(lone.id).toBe('signing_waiting')
+    expect(lone.signers!.every((x) => x.signedOn === null)).toBe(true)
+  })
+  it('all three signed: the signed-check card asks for the signed eSPA file', () => {
+    const recs = [
+      ...approvedRecs,
+      ready(),
+      signer('buyer', '2026-12-16T11:00:00+08:00'),
+      signer('buyer_witness', '2026-12-16T11:01:00+08:00'),
+      signer('developer', '2026-12-16T11:02:00+08:00')
+    ]
+    const c = card({ ...keyed, records: recs })
+    expect(c.id).toBe('signed_check')
+    expect(c.step).toBe('signed')
     expect(c.button?.action).toBe('drop_signed_spa')
+    expect(c.signers).toHaveLength(3)
   })
-  it('a signed SPA found in a document waits for a person to confirm it', () => {
+  it('a signed eSPA found in a document waits for a person to confirm it', () => {
     const proposal = ev('spa_signed', '2026-12-16', {
       track: 'legal',
       status: 'provisional',
       source: 'document',
       verifiedBy: null
     })
-    const c = card({ ...yes, events: [...yes.events, proposal], records: [review('approved')] })
-    expect(c.id).toBe('confirm_signed')
-    expect(c.button?.action).toBe('confirm_signed')
+    for (const x of [yes, keyed]) {
+      const c = card({ ...x, events: [...x.events, proposal], records: approvedRecs })
+      expect(c.id).toBe('signed_check')
+      expect(c.step).toBe('signed')
+      expect(c.button?.action).toBe('confirm_signed')
+    }
   })
   it('signed has no button', () => {
     const signed = ev('spa_signed', '2026-12-16', { track: 'legal' })
-    const c = card({ ...yes, events: [...yes.events, signed], records: [review('approved')] })
+    const c = card({ ...yes, events: [...yes.events, signed], records: approvedRecs })
     expect(c.id).toBe('signed')
     expect(c.step).toBe('signed')
     expect(c.button).toBeNull()
+  })
+  it('buyer-ready and signer records are ignored until the eSPA is keyed', () => {
+    const early = [...approvedRecs, ready(), signer('buyer', '2026-12-16T11:00:00+08:00')]
+    expect(card({ ...yes, records: early }).id).toBe('key_into_hims')
+  })
+  describe('the nudge: 3 working days after the keyed day, only for who has not signed', () => {
+    const waiting = (today: string, extra: FlowRecord[] = [], keyedAt = '2026-12-14') =>
+      card({
+        apps: [A],
+        events: [submitted(A), approved(A), keyedOn(keyedAt)],
+        today,
+        records: [...approvedRecs, ready('2026-12-14T15:00:00+08:00'), ...extra]
+      })
+    const nudges = (c: ReturnType<typeof waiting>) => Object.fromEntries(c.signers!.map((x) => [x.who, x.nudge]))
+    it('Mon 14 Dec keyed: Wed 16 Dec has none, Thu 17 Dec has it', () => {
+      expect(Object.values(nudges(waiting('2026-12-16'))).some(Boolean)).toBe(false)
+      expect(Object.values(nudges(waiting('2026-12-17'))).every(Boolean)).toBe(true)
+    })
+    it('a signed signer never has the nudge', () => {
+      const c = waiting('2026-12-17', [signer('buyer', '2026-12-16T11:00:00+08:00')])
+      expect(nudges(c)).toEqual({ buyer: false, buyer_witness: true, developer: true })
+    })
+    it('weekends do not count: keyed Fri 11 Dec, Tue 15 Dec is 2 working days, Wed 16 Dec is 3', () => {
+      expect(Object.values(nudges(waiting('2026-12-15', [], '2026-12-11'))).some(Boolean)).toBe(false)
+      expect(Object.values(nudges(waiting('2026-12-16', [], '2026-12-11'))).every(Boolean)).toBe(true)
+    })
+    it('the keyed day is the Malaysia date: 17:00 UTC on Sun 13 Dec is Mon 14 Dec', () => {
+      const utc = ev('spa_appointment_set', '2026-12-13', {
+        applicationId: null,
+        track: 'legal',
+        occurredAt: '2026-12-13T17:00:00Z'
+      })
+      const c = card({
+        apps: [A],
+        events: [submitted(A), approved(A), utc],
+        today: '2026-12-17',
+        records: [...approvedRecs, ready('2026-12-14T15:00:00+08:00')]
+      })
+      expect(c.signers!.every((x) => x.nudge)).toBe(true)
+      const earlier = card({
+        apps: [A],
+        events: [submitted(A), approved(A), utc],
+        today: '2026-12-16',
+        records: [...approvedRecs, ready('2026-12-14T15:00:00+08:00')]
+      })
+      expect(earlier.signers!.some((x) => x.nudge)).toBe(false)
+    })
+    it('the same instant written with an offset gives the same keyed day', () => {
+      const off = ev('spa_appointment_set', '2026-12-14', {
+        applicationId: null,
+        track: 'legal',
+        occurredAt: '2026-12-14T01:00:00+08:00'
+      })
+      const c = card({
+        apps: [A],
+        events: [submitted(A), approved(A), off],
+        today: '2026-12-16',
+        records: [...approvedRecs, ready('2026-12-14T15:00:00+08:00')]
+      })
+      expect(c.signers!.some((x) => x.nudge)).toBe(false)
+    })
+  })
+
+  describe('total and pure', () => {
+    it('an unknown signer in a ready booking is Check the case', () => {
+      const c = card({ ...keyed, records: [...approvedRecs, ready(), signer('nobody', '2026-12-16T11:00:00+08:00')] })
+      expect(c.id).toBe('check_case')
+      expect(c.button).toBeNull()
+    })
+    it('never throws on junk new records and always answers a known card', () => {
+      const junkRecs: unknown[][] = [
+        [{ kind: 'buyer_ready' }],
+        [{ kind: 'signer_signed', who: 7, createdAt: null }],
+        [{ kind: 'signer_unticked', createdAt: 5 }],
+        [{ kind: 'espa_details', buyer: 'x', witness: [] }],
+        [{ kind: 'espa_details', buyer: { postcode: 5 }, witness: null, createdAt: 'later' }],
+        [null, undefined, 3, 'record']
+      ]
+      for (const x of [yes, keyed]) {
+        for (const extra of junkRecs) {
+          const i = input({ ...x, records: [] })
+          let c: ReturnType<typeof nextCard> | undefined
+          expect(
+            () => (c = nextCard({ ...i, records: [...approvedRecs, ready(), ...(extra as FlowRecord[])] }))
+          ).not.toThrow()
+          expect(typeof c!.id).toBe('string')
+          expect(c!.sentence.length).toBeGreaterThan(0)
+        }
+      }
+    })
+    it('the same input twice gives the same card and the input is not changed', () => {
+      const i = input({ ...keyed, records: [...approvedRecs, ready(), signer('buyer', '2026-12-16T11:00:00+08:00')] })
+      const before = JSON.stringify(i)
+      expect(nextCard(i)).toEqual(nextCard(i))
+      expect(JSON.stringify(i)).toBe(before)
+    })
+    it('a closed booking stays closed whatever the new records say', () => {
+      const cancel = ev('cancelled', '2026-12-15', { track: 'sales' })
+      const c = card({ ...keyed, events: [...keyed.events, cancel], records: [...approvedRecs, ready()] })
+      expect(c.id).toBe('closed')
+    })
   })
 })
 
@@ -566,7 +813,32 @@ describe('every card reads well', () => {
       { apps: [A], events: [submitted(A)] },
       { ...one, records: [offer('Apex Bank')] },
       { ...one, records: [offer('Apex Bank'), decision('says_no', '2026-12-17T10:00:00+08:00')], persona: 'manager' },
-      { apps: [A], events: [submitted(A), approved(A)], persona: 'legal-admin' }
+      { apps: [A], events: [submitted(A), approved(A)], persona: 'legal-admin' },
+      { apps: [A], events: [submitted(A), approved(A)], persona: 'legal-admin', records: [details()] },
+      { apps: [A], events: [submitted(A), approved(A)], records: [details(), review('approved')] },
+      {
+        apps: [A],
+        events: [submitted(A), approved(A), keyedOn('2026-12-14')],
+        records: [details(), review('approved')]
+      },
+      {
+        apps: [A],
+        events: [submitted(A), approved(A), keyedOn('2026-12-14')],
+        records: [details(), review('approved'), ready()],
+        today: '2026-12-17'
+      },
+      {
+        apps: [A],
+        events: [submitted(A), approved(A), keyedOn('2026-12-14')],
+        records: [
+          details(),
+          review('approved'),
+          ready(),
+          signer('buyer', '2026-12-16T11:00:00+08:00'),
+          signer('buyer_witness', '2026-12-16T11:01:00+08:00'),
+          signer('developer', '2026-12-16T11:02:00+08:00')
+        ]
+      }
     ]
     for (const s of cases) {
       const c = card(s)

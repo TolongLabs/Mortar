@@ -91,14 +91,14 @@ export function nextStepFor(
     }
   }
 
-  // shortcut: a missed SPA appointment is the one legal case that names its own recovery move.
+  // shortcut: an overdue eSPA signing is the one legal case that names its own recovery move.
   const missed =
     ball.nextMove === 'escalate_legal' && summary.stallReasons.some((r) => r.startsWith(SPA_APPOINTMENT_MISSED))
   const learned = ball.nextMove === 'call_buyer' && offersComparison(summary) && keptStep() === 'compare_nearby'
   const defaultStep = {
     ...stepFor(
       ball.nextMove,
-      missed ? 'Reschedule Missed SPA Signing' : learned ? 'Compare Nearby Projects' : labels[ball.nextMove],
+      missed ? 'Chase Overdue eSPA Signing' : learned ? 'Compare Nearby Projects' : labels[ball.nextMove],
       defaultOwnerRole(booking, summary, ball.nextMove),
       document
     ),

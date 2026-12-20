@@ -31,6 +31,7 @@ import type { Database } from '../../db/index'
 import { isoDateTime } from '../../db/mappers'
 import { askDocumentAi } from './ai'
 import { extractText } from './extract'
+import { espaKnownValues } from '../flow/espaKnown'
 import type { KnownValue } from './mask'
 import type { Pipeline, UploadResult } from './routes'
 import { newId } from '../util'
@@ -133,6 +134,8 @@ export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
         { kind: 'ic' as const, value: buyer.ic },
         { kind: 'phone' as const, value: buyer.phone }
       ])
+      // The eSPA details saved on those bookings are known values too, so a scanned copy of one is masked.
+      known.push(...espaKnownValues((await db.flow?.listEspaDetails(visible.map(({ booking }) => booking.id))) ?? []))
       const ai = await askDocumentAi({ text, known, assistant: deps.assistant })
       if (ai) {
         const claimsSigned = ai.docType?.value === 'signed_spa' || ai.docType?.value === 'loan_agreement_signed'
@@ -209,7 +212,7 @@ export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
     const buildEvent = (d: Extract<Decision, { kind: 'auto' | 'proposal' }>, onRecord: VisibleBooking[]): CaseEvent => {
       const auto = d.kind === 'auto'
       const appointment =
-        d.event.kind === 'spa_appointment_set' && d.event.occurredOn ? ` Appointment On ${d.event.occurredOn}` : ''
+        d.event.kind === 'spa_appointment_set' && d.event.occurredOn ? ` Sent For Signing On ${d.event.occurredOn}` : ''
       const now = simNow(todayInMalaysia(clockNow), clockNow)
       return {
         id: newId('EV'),

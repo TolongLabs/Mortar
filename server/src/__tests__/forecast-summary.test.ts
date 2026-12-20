@@ -93,9 +93,9 @@ describe('get_forecast_summary', () => {
     expect(result).toContain('Booking-day-30 outlook: unavailable')
     expect(result).toContain('13 eligible bookings')
     expect(result).toContain(
-      'Recorded appointments from 11 Oct 2026 through 10 Nov 2026: 0 upcoming, 0 overdue, 0 with a missing date.'
+      'Sent for signing from 11 Oct 2026 through 10 Nov 2026: 0 upcoming, 0 overdue, 0 with a missing date.'
     )
-    expect(result).toContain('Approved, awaiting SPA: 1 booking')
+    expect(result).toContain('Approved, awaiting eSPA: 1 booking')
     expect(result).toContain('Unsigned waiting queue: 13 bookings')
     expect(result).toContain('Conversion history: 0 resolved bookings')
     expect(result).toContain('Recorded exits: 0 cancellations, 0 lapses')

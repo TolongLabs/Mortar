@@ -14,7 +14,7 @@ import type { SortDir, SortState } from '@/components/ui/SortHeader'
 export interface LegalRow {
   booking: Booking
   summary: CaseSummary
-  /** The note the latest appointment event carried, e.g. `Appointment On 2026-08-20`. Display only. */
+  /** The note the latest sent-for-signing event carried, e.g. `Sent For Signing On 2026-08-20`. Display only. */
   appointmentNote: string | null
 }
 
@@ -55,7 +55,7 @@ export function legalQueue(bookings: Booking[], cases: CaseSummary[], events: Ca
 }
 
 /**
- * Appointment Set rows with the missed ones first, oldest missed date first.
+ * Sent For Signing rows with the overdue ones first, oldest overdue date first.
  * "Missed" is strictly before the reference date; the rest keep their order
  * (longest wait first), since the sort is stable.
  */

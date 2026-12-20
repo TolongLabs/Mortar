@@ -70,7 +70,7 @@ export function AppFooter() {
             Mortar
           </Link>
           <p>© {year} Mortar</p>
-          <p className="max-w-[40ch]">A booking is a promise. The signed SPA is the sale.</p>
+          <p className="max-w-[40ch]">A booking is a promise. The signed eSPA is the sale.</p>
         </div>
         {LINK_COLUMNS.map((column) => (
           <nav key={column.heading} aria-label={column.heading} className="min-w-0">

@@ -107,7 +107,7 @@ export const DEFAULT_ASSUMPTIONS: Assumption[] = [
   a('valuationDelayMaxDays', 'Shortfall Renegotiation Delay', 6, 'days', 'assumption', 'Assumptions panel', 1, 30, 1),
   a(
     'spaAppointmentMinDays',
-    'SPA Appointment Lead, Fastest',
+    'Sent For Signing Lead, Fastest',
     1,
     'days',
     'anecdotal',
@@ -116,11 +116,11 @@ export const DEFAULT_ASSUMPTIONS: Assumption[] = [
     14,
     1
   ),
-  a('spaAppointmentMaxDays', 'SPA Appointment Lead, Slowest', 5, 'days', 'anecdotal', 'Buyer guides', 2, 21, 1),
+  a('spaAppointmentMaxDays', 'Sent For Signing Lead, Slowest', 5, 'days', 'anecdotal', 'Buyer guides', 2, 21, 1),
   a('slowSpaRate', 'SPA Scheduling Running Long', 18, '%', 'assumption', 'Assumptions panel', 0, 60, 5),
   a('slowSpaExtraDays', 'Slow SPA Extra Wait', 16, 'days', 'assumption', 'Assumptions panel', 4, 30, 1),
-  a('signingLagMinDays', 'Appointment To Signing, Fastest', 2, 'days', 'anecdotal', 'Buyer guides', 1, 14, 1),
-  a('signingLagMaxDays', 'Appointment To Signing, Slowest', 7, 'days', 'anecdotal', 'Buyer guides', 3, 30, 1),
+  a('signingLagMinDays', 'Sent To Signed, Fastest', 2, 'days', 'anecdotal', 'Buyer guides', 1, 14, 1),
+  a('signingLagMaxDays', 'Sent To Signed, Slowest', 7, 'days', 'anecdotal', 'Buyer guides', 3, 30, 1),
   a('loanAgreementLagMaxDays', 'Loan Agreement After SPA', 10, 'days', 'assumption', 'Assumptions panel', 2, 30, 1),
   a('disbursementMinDays', 'Disbursement, Fastest', 15, 'days', 'assumption', 'Assumptions panel', 5, 45, 1),
   a('disbursementMaxDays', 'Disbursement, Slowest', 45, 'days', 'assumption', 'Assumptions panel', 15, 120, 5),

@@ -1,6 +1,6 @@
 /**
  * Record a legal update from the queue's action island: the two things a legal
- * admin does all day, an appointment set and an SPA signed, without opening
+ * admin does all day, sent for signing and an eSPA signed, without opening
  * the case page at all.
  *
  * The form is preset to the update the button names and opens straight away
@@ -16,7 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 
 /** The two legal updates a queue can offer, in the wording the button uses. */
 export const LEGAL_UPDATES = {
-  spa_appointment_set: { label: 'Record Appointment', title: 'Record The SPA Appointment' },
+  spa_appointment_set: { label: 'Record Sent For Signing', title: 'Record Sent For Signing' },
   spa_signed: { label: 'Record Signing', title: 'Record The SPA Signing' }
 } as const
 
@@ -82,7 +82,7 @@ export function RecordLegalUpdateDialog({
         }}
       >
         <DialogHeader>
-          <DialogTitle>{reschedule ? 'Reschedule The SPA Appointment' : copy.title}</DialogTitle>
+          <DialogTitle>{reschedule ? 'Update Sent For Signing Date' : copy.title}</DialogTitle>
           <DialogDescription>
             {bookings.length === 1
               ? `${primary.id} · ${primary.unit} · ${primary.buyer.name}`

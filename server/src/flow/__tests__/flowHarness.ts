@@ -4,6 +4,7 @@
  * the readers for the `.eml` and the stored zip the routes return.
  */
 import { inflateRawSync } from 'node:zlib'
+import { expect } from 'bun:test'
 import {
   PROFILES,
   idOf,
@@ -281,4 +282,47 @@ export async function filePapers(
     if (body.result?.bookingId === idOf(n)) filed.push({ name, bytes })
   }
   return filed
+}
+
+// ----- eSPA details and the signing steps (made-up values only) -----
+
+/** Every eSPA detail, made up. Words are invented so no real name, address or country is implied. */
+export const DETAILS = {
+  buyer: {
+    address: '12 Lorong Syntest 99',
+    postcode: '00123',
+    city: 'Synville',
+    state: 'Synstate',
+    country: 'Synland',
+    citizenship: 'Syncitizen',
+    race: 'Synrace'
+  },
+  witness: {
+    name: 'Testwitness Number Syn',
+    ic: '000000-00-4901',
+    mobile: '+60 00-000 4902',
+    email: 'witness4903@example.com'
+  }
+}
+export const saveDetails = (env: Env, n: number, body: unknown = DETAILS, profile: string = PROFILES.nurul) =>
+  send(env, profile, 'POST', `${base(n)}/espa-details`, body)
+/** Saves every detail, then Legal approves. Returns the review answer. */
+export async function approveSpa(env: Env, n: number) {
+  await saveDetails(env, n)
+  return send(env, PROFILES.legal, 'POST', `${base(n)}/spa-review`, { decision: 'approve' })
+}
+export const keyIt = (env: Env, n: number, profile: string = PROFILES.nurul) =>
+  send(env, profile, 'POST', `${base(n)}/keyed-into-hims`)
+export const readyIt = (env: Env, n: number, profile: string = PROFILES.nurul) =>
+  send(env, profile, 'POST', `${base(n)}/buyer-ready`)
+export const tick = (env: Env, n: number, who: string, on?: string, profile: string = PROFILES.nurul) =>
+  send(env, profile, 'POST', `${base(n)}/signers`, on ? { who, on } : { who })
+export const untick = (env: Env, n: number, who: string, profile: string = PROFILES.nurul) =>
+  send(env, profile, 'POST', `${base(n)}/signers/untick`, { who })
+/** A loan booking whose buyer said yes, Legal has access, details saved and approved. */
+export async function approvedBooking(env: Env, n: number) {
+  const o = (await bookingWithOffers(env, n, ['Apex Bank']))['Apex Bank']
+  expect((await sayYes(env, n, o.id)).status).toBe(200)
+  await giveAccess(env, n, 'legal')
+  return o
 }

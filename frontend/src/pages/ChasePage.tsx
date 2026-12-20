@@ -519,7 +519,7 @@ function AdminToday({ all }: { all: boolean }) {
 
   return (
     <TodayLayout
-      lead="Move Bookings Towards A Signed SPA"
+      lead="Move Bookings Towards A Signed eSPA"
       loading={loading && !snapshot}
       failed={error && !snapshot ? error : null}
       refreshFailed={!!error && !!snapshot}
@@ -572,7 +572,7 @@ function AdminToday({ all }: { all: boolean }) {
                 title="Recommended Actions"
                 headingId="today-queue-heading"
                 detail={queueDetail}
-                info="Missed SPA appointments first, then updates awaiting review, then longest without an update, booking value and age."
+                info="Overdue eSPA signings first, then updates awaiting review, then longest without an update, booking value and age."
               >
                 <Filters tour="all-actions-filters">
                   <FilterSelect

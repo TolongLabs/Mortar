@@ -395,11 +395,11 @@ const BUYER_DOCS = Object.keys(DOCUMENT_LABELS) as DocumentKind[]
 
 type Record_ = 'spa_signed' | 'loan_approved' | 'documents_received' | 'loan_agreement_signed' | 'spa_appointment_set'
 const RECORDS: { kind: Record_; label: string }[] = [
-  { kind: 'spa_signed', label: 'Signed SPA' },
+  { kind: 'spa_signed', label: 'Signed eSPA' },
   { kind: 'loan_approved', label: 'Letter Of Offer' },
   { kind: 'documents_received', label: 'Buyer Document' },
   { kind: 'loan_agreement_signed', label: 'Loan Agreement Signed' },
-  { kind: 'spa_appointment_set', label: 'SPA Appointment Letter' }
+  { kind: 'spa_appointment_set', label: 'Sent For Signing' }
 ]
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 
@@ -564,8 +564,14 @@ function AttachPicker({
         : null}
       {kind === 'spa_appointment_set' ? (
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="appointment-date">Appointment Date</Label>
-          <DateField id="appointment-date" label="Appointment Date" value={date} onChange={setDate} today={today} />
+          <Label htmlFor="appointment-date">Sent For Signing Date</Label>
+          <DateField
+            id="appointment-date"
+            label="Sent For Signing Date"
+            value={date}
+            onChange={setDate}
+            today={today}
+          />
         </div>
       ) : null}
       {error ? <p className="text-[13px] text-v2-danger-fg">{error}</p> : null}

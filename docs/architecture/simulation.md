@@ -77,7 +77,7 @@ Rules governing summary derivation:
   - `"Buyer Raised A Concern"`, `"Loan Rejected, No Bank Still Deciding"` and `"Valuation Shortfall Confirmed"` on the day confirmed, unless `buyerWithdrew`.
   - `"<Document> Still Outstanding After N Days"` when `sinceDays >= 5` (`documentStallDays`).
   - `"<Bank> Has Not Decided After N Working Days"` while no loan is approved and `pendingWorkDays >= 9` (`undecidedStallWorkDays`).
-  - Legal wait when `stage === 'lo_issued'`: `"SPA Appointment Missed N Day(s) Ago"` once working days since the appointment date reach `SPA_MISSED_AFTER_WORK_DAYS` (1 working day in `packages/core/src/sim/constants.ts`), `"SPA Set N Days Ago, Still Unsigned"` after 14 days (`spaSigningStallDays`) if the appointment note names no valid date on or after `bookingDate`, or `"SPA Not Scheduled N Days After LO"` after 10 days (`spaSchedulingStallDays`) when no appointment is recorded.
+  - Legal wait when `stage === 'lo_issued'`: `"SPA Appointment Missed N Day(s) Ago"` once working days since the Sent For Signing date reach `SPA_MISSED_AFTER_WORK_DAYS` (1 working day in `packages/core/src/sim/constants.ts`), `"SPA Set N Days Ago, Still Unsigned"` after 14 days (`spaSigningStallDays`) if the Sent For Signing note names no valid date on or after `bookingDate`, or `"SPA Not Scheduled N Days After LO"` after 10 days (`spaSchedulingStallDays`) when nothing is sent for signing.
   - `"Disputed Evidence Awaits Review"` when `disputedCount > 0`.
 
 ## Demo papers

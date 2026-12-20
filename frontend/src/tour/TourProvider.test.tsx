@@ -495,6 +495,6 @@ describe('the practice copy', () => {
     const signing = practiceSnapshot(project, 'signed').events.find(
       (event) => event.kind === 'spa_signed' && event.bookingId === STORY_BOOKING
     )
-    expect(appointment?.note).toBe(`Appointment On ${signing?.occurredAt.slice(0, 10)}`)
+    expect(appointment?.note).toBe(`Sent For Signing On ${signing?.occurredAt.slice(0, 10)}`)
   })
 })

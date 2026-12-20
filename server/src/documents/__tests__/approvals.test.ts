@@ -141,7 +141,7 @@ describe.skipIf(!TEST_DATABASE_URL)('approvals and kept papers', () => {
       expect((await byHand(13)).status).toBe(200)
       const refused = await review(up.result.eventId, 'confirm')
       expect(refused.status).toBe(409)
-      expect(((await refused.json()) as { error: string }).error).toBe('The signed SPA is already on record.')
+      expect(((await refused.json()) as { error: string }).error).toBe('The signed eSPA is already on record.')
       expect(await signings(13)).toHaveLength(1)
       expect((await review(up.result.eventId, 'dismiss')).status).toBe(200)
     })

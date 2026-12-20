@@ -193,7 +193,7 @@ const BEATS = [
       story.events.push(
         update('date', 'spa_appointment_set', at(10, '11:30'), ARVIND, {
           track: 'legal',
-          note: `Appointment On ${at(15, '10:00').slice(0, 10)}`
+          note: `Sent For Signing On ${at(15, '10:00').slice(0, 10)}`
         })
       )
     }

@@ -1,6 +1,10 @@
 /** What `GET /api/bookings/:id/flow` returns, and the bodies of the flow routes. The page renders `actions`; it never decides them. */
 import type {
   DocumentKind,
+  EspaBuyerDetails,
+  EspaDetailKey,
+  EspaGroups,
+  EspaWitnessDetails,
   FlowAction,
   FlowCard,
   FlowOffer,
@@ -8,6 +12,7 @@ import type {
   IsoDate,
   IsoDateTime,
   OfferChoice,
+  Signer,
   SpaFields
 } from '@mortar/core'
 
@@ -21,12 +26,23 @@ export type FlowActionId =
   | 'says_no'
   | 'wait'
   | 'send_back'
+  | 'tick_signer'
+  | 'untick_signer'
 
 export interface FlowActionView {
   id: FlowActionId
   label: string
   /** The one main button of the card; at most one action is main. */
   main: boolean
+}
+
+export interface SignerView {
+  who: Signer
+  signedOn: IsoDate | null
+  tickedAt: IsoDateTime | null
+  nudge: boolean
+  /** Within 24 hours of the tick, no signed eSPA recorded, and this person may take a tick back. */
+  canUntick: boolean
 }
 
 export interface FlowView {
@@ -50,6 +66,12 @@ export interface FlowView {
     /** The offer the buyer said yes to, or null when no offer was accepted. */
     accepted: { nameUnit: FlowOffer['nameUnit']; documentId: string | null } | null
   }
+  /** Same visibility as `spaDraft`: the eSPA details by group, and which stored Buyer or Witness details are missing. */
+  espaDetails?: { groups: EspaGroups; missing: EspaDetailKey[] }
+  /** Only when the card has signers (`signing_waiting`, `signed_check`). */
+  signers?: SignerView[]
+  /** Only on `buyer_not_ready`: the iDsaya reminder the person copies and sends; Mortar sends nothing. */
+  message?: string
 }
 
 export interface DraftBankInput {
@@ -99,6 +121,12 @@ export interface SpaReviewRequest {
   decision: 'approve' | 'send_back'
   note?: string
 }
-export interface SigningDateRequest {
-  date: IsoDate
+export interface EspaDetailsRequest {
+  buyer: EspaBuyerDetails
+  witness: EspaWitnessDetails
+}
+export interface SignerRequest {
+  who: Signer
+  /** Tick only: the day they signed; today when left out, never in the future. */
+  on?: IsoDate
 }

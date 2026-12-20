@@ -11,9 +11,9 @@
  * - A bank's decision names the application it decides, so the right bank
  *   shows approved or rejected. Documents Received not for one bank puts the
  *   paper on file for every bank; naming a bank says it was sent there.
- * - SPA Appointment Set writes its note as `Appointment On YYYY-MM-DD`, the
- *   form the Legal desk and the SPA stall rule read the appointment date from.
- * - Loan Agreement Signed and Disbursed are offered only once the SPA is
+ * - Sent For Signing writes its note as `Sent For Signing On YYYY-MM-DD`, the
+ *   form the Legal desk and the SPA stall rule read the date from.
+ * - Loan Agreement Signed and Disbursed are offered only once the eSPA is
  *   signed; neither can come before it.
  * - Closing the case (Cancelled, Lapsed) or recording a withdrawal asks first
  *   in a dialog, Cancel focused.
@@ -201,7 +201,7 @@ const GROUPS: { track: Track; label: string; kinds: [UpdateKind, string][] }[] =
     track: 'legal',
     label: 'Legal',
     kinds: [
-      ['spa_appointment_set', 'SPA Appointment Set'],
+      ['spa_appointment_set', 'Sent For Signing'],
       ['spa_signed', 'SPA Signed']
     ]
   }
@@ -217,7 +217,7 @@ const LABEL_OF = Object.fromEntries(GROUPS.flatMap((g) => g.kinds)) as Record<Up
 const BANK_REQUIRED: ReadonlySet<UpdateKind> = new Set(['loan_approved', 'loan_rejected', 'valuation_shortfall'])
 /** Updates that may say which bank: a document can be asked for before any submission. */
 const BANK_OPTIONAL: ReadonlySet<UpdateKind> = new Set(['documents_requested', 'documents_received'])
-/** Updates that stand on a signed SPA: offered only once one is on the case, and refused by the server before. */
+/** Updates that stand on a signed eSPA: offered only once one is on the case, and refused by the server before. */
 const AFTER_SPA: ReadonlySet<UpdateKind> = new Set(['loan_agreement_signed', 'disbursed'])
 /**
  * A bank decides an application once; a second decision on it would change
@@ -464,7 +464,7 @@ export function RecordUpdateForm({
       return
     }
     const application = isBulk ? undefined : applications.find((a) => a.id === applicationId)
-    const written = kind === 'spa_appointment_set' ? [`Appointment On ${appointmentOn}`, extra] : [extra]
+    const written = kind === 'spa_appointment_set' ? [`Sent For Signing On ${appointmentOn}`, extra] : [extra]
     await postEvent({
       bookingId: targetBookingId,
       track: TRACK_OF[kind],
@@ -828,10 +828,10 @@ export function RecordUpdateForm({
       {kind === 'spa_appointment_set' && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="record-update-appointment">Appointment Date</Label>
+            <Label htmlFor="record-update-appointment">Sent For Signing Date</Label>
             <DateField
               id="record-update-appointment"
-              label="Appointment Date"
+              label="Sent For Signing Date"
               value={appointmentOn}
               onChange={setAppointmentOn}
               min={minBookingDate}

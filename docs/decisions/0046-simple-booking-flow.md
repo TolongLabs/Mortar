@@ -1,5 +1,7 @@
 # 0046. The simple booking flow is a separate page that stores its own notes and never sends mail
 
+Superseded in part by [ADR 0048](/docs/decisions/0048-espa-signing-end.md).
+
 Contents:
 
 1.  [Context](#context)
