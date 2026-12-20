@@ -323,6 +323,8 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
       async ({ params, profile }) => {
         const l = await load(params.id, profile)
         if (l instanceof Response) return l
+        // The papers go to the banks, so only the desks that send them may download the bundle.
+        if (!WORK_PERSONAS.includes(profile.persona)) return forbidden('download the papers')
         const papers = await papersFor(l)
         if (!papers) return error(413, 'The papers are too big to download together.')
         if (papers.length === 0) return error(404, 'No papers are on file yet.')
