@@ -84,6 +84,26 @@ describe('readIdAddress (AC1)', () => {
     }
   )
 
+  it('reads "Wilayah Persekutuan Kuala Lumpur" and "W. P. Kuala Lumpur" on the postcode line, city and state both right', () => {
+    for (const printed of [
+      'WILAYAH PERSEKUTUAN KUALA LUMPUR',
+      'W. P. KUALA LUMPUR',
+      'Wilayah Persekutuan Kuala Lumpur'
+    ]) {
+      const r = readIdAddress(`12 Jalan Syn 1\n50470 ${printed}`)
+      expect([printed, r.postcode, r.state, r.country]).toEqual([
+        printed,
+        '50470',
+        'Wilayah Persekutuan Kuala Lumpur',
+        'Malaysia'
+      ])
+      expect(lc(r.city)).toContain('kuala lumpur')
+    }
+    const split = readIdAddress('12 Jalan Syn 1\n50470 CHERAS, W. P. KUALA LUMPUR')
+    expect(lc(split.city)).toBe('cheras')
+    expect(split.state).toBe('Wilayah Persekutuan Kuala Lumpur')
+  })
+
   it('K11: the holder name never enters the address, and card label lines are dropped', () => {
     const r = readIdAddress(
       [

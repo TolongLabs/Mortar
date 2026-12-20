@@ -247,7 +247,7 @@ describe.skipIf(!TEST_DATABASE_URL)('eSPA checklist routes and view', () => {
   })
 
   // ----- G2: approved details are frozen -----
-  test('every item write is 409 while Legal stands approved, and a send-back reopens them', async () => {
+  test('every item write is 409 while Legal stands approved; after a send-back the writes work again, and a new approval freezes them again', async () => {
     await yes(12)
     expect((await approveSpa(env, 12)).status).toBe(200)
     for (const a of ['tick', 'untick', 'undo', 'request', 'value']) {
@@ -255,6 +255,25 @@ describe.skipIf(!TEST_DATABASE_URL)('eSPA checklist routes and view', () => {
     }
     expect((await saveDetails(env, 12, DETAILS)).status).toBe(409)
     expect((await item(12, 'buyer.address')).value).toBe(DETAILS.buyer.address)
+    // an approved review cannot be sent back (Legal already checked); the plain path is a send-back before approval
+    expect(
+      (await send(env, P.legal, 'POST', `${base(12)}/spa-review`, { decision: 'send_back', note: 'x' })).status
+    ).toBe(409)
+
+    await yes(34)
+    await saveDetails(env, 34)
+    expect(
+      (await send(env, P.legal, 'POST', `${base(34)}/spa-review`, { decision: 'send_back', note: 'Fix the city' }))
+        .status
+    ).toBe(200)
+    expect((await act(34, 'buyer.city', 'untick')).status).toBe(200)
+    expect((await act(34, 'buyer.city', 'value', P.nurul, { value: 'Newville' })).status).toBe(200)
+    expect((await item(34, 'buyer.city')).value).toBe('Newville')
+    expect((await act(34, 'buyer.address', 'request')).status).toBe(200)
+    expect((await act(34, 'buyer.address', 'undo')).status).toBe(200)
+    expect((await send(env, P.nurul, 'POST', `${base(34)}/spa-resend`)).status).toBe(200)
+    expect((await send(env, P.legal, 'POST', `${base(34)}/spa-review`, { decision: 'approve' })).status).toBe(200)
+    expect((await act(34, 'buyer.city', 'untick')).status).toBe(409)
   })
 
   // ----- undo (F4, G5, H1, H2, K4) -----
@@ -284,10 +303,33 @@ describe.skipIf(!TEST_DATABASE_URL)('eSPA checklist routes and view', () => {
   test('undo of a Mortar-first tick (value came with it) gives not_found; undo of a first hand entry gives not_found', async () => {
     await yes(15)
     await seedMortar(15, { address: DETAILS.buyer.address })
+    expect(await item(15, 'buyer.address')).toMatchObject({ state: 'ticked', by: 'mortar', documentId: 'DOC-IC-1' })
+    // undo the Mortar tick itself: the value came with it, so the key goes back to not_found
+    expect((await act(15, 'buyer.address', 'undo')).status).toBe(200)
+    expect(await item(15, 'buyer.address')).toMatchObject({ value: null, state: 'not_found' })
     // hand entry on an empty key, then undo
     await act(15, 'buyer.city', 'value', P.nurul, { value: 'Synville' })
     expect((await act(15, 'buyer.city', 'undo')).status).toBe(200)
     expect(await item(15, 'buyer.city')).toMatchObject({ value: null, state: 'not_found' })
+  })
+
+  test('a requested item has no document and its undo restores the value and its document', async () => {
+    await yes(33)
+    await seedMortar(33, { address: DETAILS.buyer.address })
+    expect((await act(33, 'buyer.address', 'request')).status).toBe(200)
+    expect(await item(33, 'buyer.address')).toMatchObject({
+      value: null,
+      state: 'requested',
+      documentId: null,
+      documentName: null
+    })
+    expect((await act(33, 'buyer.address', 'undo')).status).toBe(200)
+    expect(await item(33, 'buyer.address')).toMatchObject({
+      value: DETAILS.buyer.address,
+      state: 'ticked',
+      by: 'mortar',
+      documentId: 'DOC-IC-1'
+    })
   })
 
   test('undo works within 24 hours and is 409 after', async () => {
@@ -299,6 +341,21 @@ describe.skipIf(!TEST_DATABASE_URL)('eSPA checklist routes and view', () => {
     advance(25 * HOUR)
     expect((await act(16, 'buyer.race', 'undo')).status).toBe(409)
     expect((await item(16, 'buyer.race')).state).toBe('todo')
+  })
+
+  test('the missing-details card says how many eSPA details are not ticked yet, with the right singular, and no longer says to ask and save', async () => {
+    await yes(35)
+    const none = (await view(env, P.nurul, 35)).body.card
+    expect(none.id).toBe('espa_details_missing')
+    expect(none.sentence).toBe('11 eSPA details are not ticked yet.')
+    await saveDetails(env, 35)
+    expect((await act(35, 'buyer.city', 'untick')).status).toBe(200)
+    const one = (await view(env, P.nurul, 35)).body.card
+    expect(one.id).toBe('espa_details_missing')
+    expect(one.sentence).toBe('1 eSPA detail is not ticked yet.')
+    for (const c of [none, one]) expect(c.sentence).not.toMatch(/missing|save them|\bAsk\b/)
+    await act(35, 'buyer.city', 'tick')
+    expect((await view(env, P.nurul, 35)).body.card.id).not.toBe('espa_details_missing')
   })
 
   // ----- K8 / K10: the view's flags -----

@@ -156,6 +156,40 @@ describe.skipIf(!TEST_DATABASE_URL)('Mortar fills the eSPA checklist from an IC 
     expect((await rows(7, 'espa_tick')).length).toBe(0)
   })
 
+  test('does nothing when two bookings share the IC on the copy (never guesses which one)', async () => {
+    await seedBooking(env, { n: 11, ic: icOf(11) })
+    await seedBooking(env, { n: 12, ic: icOf(11) })
+    expect((await upload(icCopy(11))).status).toBe(201)
+    expect((await rows(11, 'espa_tick')).length).toBe(0)
+    expect((await rows(12, 'espa_tick')).length).toBe(0)
+    expect((await rows(11, 'espa_details')).length + (await rows(12, 'espa_details')).length).toBe(0)
+  })
+
+  test('a refused fill (details stand approved) leaves the uploaded paper unlinked from the checklist', async () => {
+    await seedBooking(env, { n: 13 })
+    await env.sql`insert into flow_records (id, booking_id, kind, data, created_at, created_by) values
+      ('PRE-D-13', ${idOf(13)}, 'spa_draft_review', ${JSON.stringify({ verdict: 'approved' })}::jsonb, ${env.clock.now.toISOString()}, 'Legal')`
+    env.clock.now = new Date(env.clock.now.getTime() + 5000)
+    const res = await upload(icCopy(13))
+    expect(res.status).toBe(201)
+    const id = ((await res.json()) as { document: { id: string } }).document.id
+    expect((await rows(13, 'espa_tick')).length).toBe(0)
+    // nothing the fill wrote: no checklist row points at this paper
+    const pointing =
+      await env.sql`select 1 from flow_records where booking_id = ${idOf(13)} and data->>'documentId' = ${id}`
+    expect(pointing.length).toBe(0)
+  })
+
+  test('an IC copy that is only a proposal (another IC is on the file) ticks nothing', async () => {
+    await seedBooking(env, { n: 14 })
+    // a second person's IC on the same file: decide keeps it a proposal for a person to confirm
+    const res = await upload([...icCopy(14), icOf(88)])
+    expect(res.status).toBe(201)
+    expect(((await res.json()) as { result: { outcome: string } }).result.outcome).toBe('proposal')
+    expect((await rows(14, 'espa_tick')).length).toBe(0)
+    expect((await rows(14, 'espa_details')).length).toBe(0)
+  })
+
   test('a text with no address ticks nothing and still stores the upload', async () => {
     await seedBooking(env, { n: 9 })
     const res = await upload(['MYKAD', icOf(9), nameOf(9), 'WARGANEGARA'])
