@@ -301,7 +301,7 @@ export function readIdAddress(text: string): IdAddress {
     const parts = rest.split(/\s*,\s*/).filter(Boolean)
     // "Cheras Kuala Lumpur" or "Petaling Jaya, Selangor" or the state on the next line.
     const words = rest.replace(/,/g, ' ').split(/\s+/).filter(Boolean)
-    for (let n = Math.min(3, words.length); n >= 1 && !state; n--) {
+    for (let n = Math.min(4, words.length); n >= 1 && !state; n--) {
       const hit = stateOf(words.slice(-n).join(' '))
       if (hit) {
         state = hit

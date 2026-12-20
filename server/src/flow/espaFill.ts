@@ -23,13 +23,14 @@ export async function fillEspaFromIdCopy(
   if (a.state) found['buyer.state'] = a.state
   if (a.country) found['buyer.country'] = a.country
   if (Object.keys(found).length === 0) return
-  // The paper must sit on this booking, or the eye button would open nothing: link it only when it is not on one yet.
+  // The paper must end on this booking, or the eye button would open nothing; another booking's paper is left alone.
   const stored = await db.getDocument(i.documentId)
   if (!stored || (stored.bookingId && stored.bookingId !== i.bookingId)) return
-  if (!stored.bookingId) await flow.linkDocument(i.documentId, i.bookingId)
   try {
     await flow.saveEspaItems({
       bookingId: i.bookingId,
+      // The link is part of the same locked write, so a refused or empty fill leaves the paper where it was.
+      linkDocumentId: i.documentId,
       // Refused while Legal's approval stands: the upload still succeeds and nothing is written.
       make: (rows) =>
         mortarFill({ records: rows.map(toFlowRecord), now: i.now, id: flowId }, found, i.documentId)?.map((r) =>

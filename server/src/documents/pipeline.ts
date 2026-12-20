@@ -305,8 +305,8 @@ export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
         last.decision.kind === 'no_match' ? last.decision.reasons : []
       )
     }
-    // An IC copy the script alone read ticks the buyer's address details on its booking (never AI, never fails the upload).
-    if (!usedAi && reading.docType?.value === 'ic_copy' && event.bookingId) {
+    // An IC copy the script alone read ticks the buyer's address details on its booking once the script has confirmed it (a proposal never fills; never AI, never fails the upload).
+    if (!usedAi && event.status === 'confirmed' && reading.docType?.value === 'ic_copy' && event.bookingId) {
       const ics = new Set(reading.ics.map((f) => f.value))
       const owners = visible.filter((v) => ics.has(v.booking.buyer.ic))
       if (owners.length === 1 && owners[0].booking.id === event.bookingId) {

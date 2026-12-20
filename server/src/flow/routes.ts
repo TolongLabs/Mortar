@@ -902,13 +902,21 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
         const l = await load(params.id, profile)
         if (l instanceof Response) return l
         if (!ESPA_TYPE_PERSONAS.includes(profile.persona)) return forbidden('save the eSPA details')
+        const b = await body(req)
+        // What the person sent for the witness IC and mobile, before a masked value is read as "unchanged".
+        const sent = { ...(b?.witness && typeof b.witness === 'object' ? (b.witness as Record<string, unknown>) : {}) }
         const latest = [...l.facts.records].reverse().find((r) => r.kind === 'espa_details')
-        const checked = checkEspaDetails(await body(req), latest?.kind === 'espa_details' ? latest.witness : null)
+        const checked = checkEspaDetails(b, latest?.kind === 'espa_details' ? latest.witness : null)
         if (checked instanceof Response) return checked
-        // A blank or missing detail keeps what is stored; only typed details are set, and ticked.
+        // A blank or missing detail keeps what is stored; only typed details are set, and ticked. A masked
+        // witness IC or mobile means "unchanged", judged here, never against the pre-lock copy: the stored
+        // values are re-read inside the lock by `make`.
         const changes: Partial<Record<EspaDetailKey, string>> = {}
         for (const g of ['buyer', 'witness'] as const)
-          for (const [k, v] of Object.entries(checked[g])) if (v !== null) changes[`${g}.${k}` as EspaDetailKey] = v
+          for (const [k, v] of Object.entries(checked[g])) {
+            const masked = g === 'witness' && typeof sent[k] === 'string' && (sent[k] as string).trim() !== v
+            if (v !== null && !masked) changes[`${g}.${k}` as EspaDetailKey] = v
+          }
         return espaWrite(l, profile, (c) => valuesItems(c, changes), 'saveEspaDetails')
       }
     ],

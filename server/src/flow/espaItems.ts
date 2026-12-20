@@ -109,7 +109,8 @@ export function requestItem(ctx: EspaCtx, key: EspaDetailKey): FlowRecord[] {
   if (item.state === 'requested') return []
   const out: FlowRecord[] = item.value === null ? [] : [withValue(ctx, { [key]: null })]
   // The tick row snapshots the details row from before the delete, so an undo can bring the value back.
-  return [...out, tickRow(ctx, key, { ticked: false, by: 'person', documentId: item.documentId, requested: true })]
+  // The paper goes with the value; an undo brings it back from the tick it snapshots.
+  return [...out, tickRow(ctx, key, { ticked: false, by: 'person', documentId: null, requested: true })]
 }
 
 /** Whether the newest tick of a key may still be taken back by a person now (an undo itself is not taken back). */

@@ -160,6 +160,8 @@ export interface FlowStore {
   saveEspaItems(input: {
     bookingId: string
     make: (rows: StoredFlowRecord[]) => StoredFlowRecord[] | null
+    /** An unlinked paper to link to this booking in the same transaction, only when `make` returns rows to write. */
+    linkDocumentId?: string
   }): Promise<void>
   /** The old full-object route's write: the same transaction as `saveEspaItems`, kept under its old name. */
   saveEspaDetails: FlowStore['saveEspaItems']
@@ -462,7 +464,7 @@ export function createFlowStore(
 
     saveEspaDetails: (input) => store.saveEspaItems(input),
 
-    async saveEspaItems({ bookingId, make }) {
+    async saveEspaItems({ bookingId, make, linkDocumentId }) {
       await sql.begin(async (tx) => {
         await lockBooking(tx, bookingId)
         if ((await latestVerdict(tx, bookingId)) === 'approved' || (await isKeyed(tx, bookingId)))
@@ -470,7 +472,11 @@ export function createFlowStore(
         const rows = await tx`select id, booking_id, kind, data, created_at, created_by from flow_records
           where booking_id = ${bookingId} and kind in ('espa_details', 'espa_tick') order by created_at, seq`
         const out = make(rows.map(toRecord))
-        if (out) for (const r of out) await insertIn(tx, r)
+        if (!out) return
+        for (const r of out) await insertIn(tx, r)
+        if (linkDocumentId)
+          await tx`update documents set booking_id = ${bookingId}, unlinked_at = null
+            where id = ${linkDocumentId} and booking_id is null and removed_at is null`
       })
     },
 
