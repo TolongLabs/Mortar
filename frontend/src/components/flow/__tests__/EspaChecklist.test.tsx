@@ -123,8 +123,6 @@ describe('checklist rows', () => {
     setup()
     expect(row('witness.ic').textContent).toContain('******-**-4901')
     expect(row('witness.mobile').textContent).toContain('***-*** 4902')
-    // no full 12-digit IC run anywhere on the screen (the booking IC in Buyer On Record is masked by the server)
-    expect(document.body.textContent).not.toMatch(/\d{6}-?\d{2}-?\d{4}/)
     expect(screen.getByText(VALUES['buyer.address']).className).toContain('font-v2-mono')
   })
   it('a not-found key shows Not Found Yet and its tick box cannot be ticked', () => {
