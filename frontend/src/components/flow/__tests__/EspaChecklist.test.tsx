@@ -259,3 +259,37 @@ describe('roles and states', () => {
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
   })
 })
+
+describe('Copy on the checklist rows (K12)', () => {
+  const COPY_KEYS = KEYS.filter((k) => k !== 'witness.ic' && k !== 'witness.mobile')
+  const clip = () => {
+    const writeText = vi.fn(async () => undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    return writeText
+  }
+  const copyBtn = (key: string) =>
+    within(row(key))
+      .queryAllByRole('button')
+      .find((b) => /copy/i.test(`${b.textContent} ${b.getAttribute('aria-label') ?? ''}`))
+
+  it('every unmasked value has a Copy that copies exactly that value; witness IC and mobile have none', async () => {
+    const writeText = clip()
+    setup()
+    for (const key of COPY_KEYS) {
+      const b = copyBtn(key)
+      expect([key, b !== undefined]).toEqual([key, true])
+      writeText.mockClear()
+      fireEvent.click(b!)
+      await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1))
+      expect([key, writeText.mock.calls[0]![0]]).toEqual([key, VALUES[key]])
+    }
+    expect(copyBtn('witness.ic')).toBeUndefined()
+    expect(copyBtn('witness.mobile')).toBeUndefined()
+  })
+
+  it('a row with no value has no Copy', () => {
+    clip()
+    setup({ 'buyer.race': { state: 'not_found', value: null } })
+    expect(copyBtn('buyer.race')).toBeUndefined()
+  })
+})

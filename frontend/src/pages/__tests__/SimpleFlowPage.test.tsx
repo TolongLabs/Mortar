@@ -1307,8 +1307,15 @@ describe('the eSPA end of the flow (AC1, AC2, AC4, AC8, AC9)', () => {
     // the checklist rows show the values (witness IC and mobile as the server masked them, never copied)
     for (const value of [GROUPS.buyer.address, GROUPS.witness.name])
       expect(screen.getAllByText(value).length).toBeGreaterThan(0)
-    for (const value of [GROUPS.buyer.name, GROUPS.unit.unit]) {
-      const el = (await screen.findAllByText(value, { exact: false }))[0]!
+    // Scoped to the folded Buyer On Record and Unit groups (the checklist rows have their own Copy buttons).
+    for (const [group, value] of [
+      ['Buyer On Record', GROUPS.buyer.name],
+      ['Unit', GROUPS.unit.unit]
+    ] as const) {
+      const fold = [...document.querySelectorAll('details')].find((d) =>
+        d.querySelector('summary')?.textContent?.includes(group)
+      )!
+      const el = within(fold).getAllByText(value, { exact: false })[0]!
       const copy = copyIn(el)
       expect({ value, hasCopy: copy !== null }).toEqual({ value, hasCopy: true })
       writeText.mockClear()
