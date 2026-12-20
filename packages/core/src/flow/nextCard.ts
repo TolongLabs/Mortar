@@ -416,7 +416,7 @@ function spaPart(input: FlowInput): FlowCard | null {
     return card(
       'espa_details_missing',
       'spa_draft',
-      `${missingDetails.length} eSPA ${missingDetails.length === 1 ? 'detail is' : 'details are'} missing. Ask ${first}, then save them.`,
+      `${missingDetails.length} eSPA ${missingDetails.length === 1 ? 'detail is' : 'details are'} not ticked yet.`,
       { label: 'Save eSPA Details', action: 'save_espa_details' },
       { askWho: first, missingDetails }
     )
