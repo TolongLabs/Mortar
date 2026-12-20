@@ -91,3 +91,4 @@ Every record follows [`template.md`](template.md).
 | [0046](0046-simple-booking-flow.md)                | The simple booking flow is a separate page that stores its own notes and never sends mail                                                              | Architecture |
 | [0048](0048-espa-signing-end.md)                   | The booking flow ends with HIMS eSPA signing, keeping the existing event kind and storing eSPA details as flow records                                 | Architecture |
 | [0049](0049-option-to-purchase-step.md)            | The booking flow starts with an optional Option To Purchase step checked in whole sen, read without AI, confirmed by a person, and stored as snapshots | Architecture |
+| [0050](0050-espa-details-checklist.md)             | eSPA details are a checklist that Mortar's document reader ticks and a person can untick, while Legal approval and signing stay with a person          | Product      |
