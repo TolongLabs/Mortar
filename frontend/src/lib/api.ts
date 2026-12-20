@@ -20,6 +20,7 @@ import type {
   EspaBuyerDetails,
   EspaDetailKey,
   EspaGroups,
+  EspaItem,
   EspaWitnessDetails,
   FlowAction,
   FlowCard,
@@ -611,6 +612,14 @@ export interface SignerView {
   canUntick: boolean
 }
 
+/** One eSPA detail on the checklist; witness IC and mobile arrive masked to the last 4. Mirrors `server/src/flow/types.ts`. */
+export interface EspaItemView extends EspaItem {
+  documentName: string | null
+  requestable: boolean
+  undoable: boolean
+  wanted: string | null
+}
+
 export interface FlowView {
   card: FlowCard
   actions: FlowActionView[]
@@ -626,7 +635,14 @@ export interface FlowView {
     problems: string[]
     accepted: { nameUnit: 'match' | 'mismatch' | 'unverified'; documentId: string | null } | null
   }
-  espaDetails?: { groups: EspaGroups; missing: EspaDetailKey[] }
+  espaDetails?: {
+    groups: EspaGroups
+    missing: EspaDetailKey[]
+    items: EspaItemView[]
+    approved: boolean
+    canType: boolean
+    todoMessage: string | null
+  }
   signers?: SignerView[]
   /** Only once an option record exists. */
   option?: OptionView
@@ -746,3 +762,17 @@ export interface TellContext {
   bankers: Record<string, Record<string, string>>
 }
 export const fetchTellContext = () => request<TellContext>('/api/tell-context')
+
+// --- eSPA checklist calls (T2) ---
+const espaItemPath = (bookingId: string, key: EspaDetailKey, action: string) =>
+  flowPath(bookingId, `/espa-items/${encodeURIComponent(key)}/${action}`)
+export const tickEspaItem = (bookingId: string, key: EspaDetailKey) =>
+  post<FlowView>(espaItemPath(bookingId, key, 'tick'), {})
+export const untickEspaItem = (bookingId: string, key: EspaDetailKey) =>
+  post<FlowView>(espaItemPath(bookingId, key, 'untick'), {})
+export const undoEspaItem = (bookingId: string, key: EspaDetailKey) =>
+  post<FlowView>(espaItemPath(bookingId, key, 'undo'), {})
+export const requestEspaItem = (bookingId: string, key: EspaDetailKey) =>
+  post<FlowView>(espaItemPath(bookingId, key, 'request'), {})
+export const setEspaItemValue = (bookingId: string, key: EspaDetailKey, value: string) =>
+  post<FlowView>(espaItemPath(bookingId, key, 'value'), { value })

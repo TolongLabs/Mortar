@@ -423,15 +423,15 @@ create table if not exists flow_records (
 -- Equal times keep the order the rows were stored in, so the newest offer of a bank is always the last one.
 alter table flow_records add column if not exists seq bigint generated always as identity;
 create index if not exists flow_records_booking_idx on flow_records (booking_id, kind, created_at);
--- The eSPA signing kinds and the two option kinds join once, on databases made before them. `espa_details` holds personal data.
+-- The eSPA signing kinds, the two option kinds and the eSPA tick join once, on databases made before them. `espa_details` holds personal data.
 do $$
 begin
   if not exists (select 1 from pg_constraint where conname = 'flow_records_kind_check'
-      and conrelid = 'flow_records'::regclass and pg_get_constraintdef(oid) like '%option_confirmed%') then
+      and conrelid = 'flow_records'::regclass and pg_get_constraintdef(oid) like '%espa_tick%') then
     alter table flow_records drop constraint if exists flow_records_kind_check;
     alter table flow_records add constraint flow_records_kind_check
       check (kind in ('bank_draft', 'offer', 'offer_decision', 'spa_draft_review',
-        'espa_details', 'buyer_ready', 'signer_signed', 'signer_unticked', 'option', 'option_confirmed'));
+        'espa_details', 'buyer_ready', 'signer_signed', 'signer_unticked', 'option', 'option_confirmed', 'espa_tick'));
   end if;
 end $$;
 -- One edit of an offer row only: a second edit made from the same current row cannot also land.

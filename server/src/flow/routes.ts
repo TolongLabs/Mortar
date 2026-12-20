@@ -17,7 +17,8 @@ import {
   optionLimitSen,
   overOptionLimit,
   readSlip,
-  USUAL_PAPERS
+  USUAL_PAPERS,
+  ESPA_KEYS
 } from '@mortar/core'
 import type {
   Booking,
@@ -25,6 +26,7 @@ import type {
   CaseSummary,
   DocumentKind,
   EspaBuyerDetails,
+  EspaDetailKey,
   EspaWitnessDetails,
   FlowOffer,
   FlowRecord,
@@ -62,7 +64,18 @@ import type {
   OfferEditRequest,
   SpaDraftResponse
 } from './types'
-import { buildView, espaDetailsMissing, LEGAL_PERSONAS, spaDraftFor, WORK_PERSONAS, type FlowFacts } from './view'
+import {
+  buildView,
+  ESPA_PERSONAS,
+  ESPA_REQUEST_PERSONAS,
+  ESPA_TYPE_PERSONAS,
+  espaDetailsMissing,
+  LEGAL_PERSONAS,
+  spaDraftFor,
+  WORK_PERSONAS,
+  type FlowFacts
+} from './view'
+import { HAND_ONLY, requestItem, tickItem, undoItem, untickItem, valuesItems, type EspaCtx } from './espaItems'
 import { zipStored } from './zip'
 
 type Handler = (ctx: {
@@ -117,6 +130,18 @@ const detail = (v: unknown): string | null | undefined => {
   if (typeof v !== 'string') return undefined
   const t = v.trim()
   return t.length > MAX_DETAIL || t.includes('\0') || LONE_SURROGATE.test(t) ? undefined : t || null
+}
+
+/** The shape checks of one typed detail, by key; text for a fixed-wording 400, or null when it is fine. */
+function espaValueProblem(key: EspaDetailKey, v: string): string | null {
+  // The page shows some values masked; masked text is never stored.
+  if (/[*•]/.test(v)) return 'Type the full value.'
+  if (key === 'buyer.postcode' && !POSTCODE.test(v)) return 'The postcode must be 5 digits.'
+  if (key === 'witness.mobile' && !MOBILE.test(v)) return 'The witness mobile number does not look right.'
+  if (key === 'witness.email' && !EMAIL.test(v)) return 'The witness email address does not look right.'
+  if (key === 'witness.ic' && !WITNESS_IC.test(v))
+    return 'The witness IC looks like 000000-00-0000, or give a passport number.'
+  return null
 }
 
 /**
@@ -318,6 +343,7 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
       papersOnFile: [...papers],
       papersWithFile,
       linkedDocumentIds: live.map((d) => d.id),
+      documentNames: Object.fromEntries(live.map((d) => [d.id, d.fileName])),
       today: deps.today(),
       now: deps.stamp()
     }
@@ -351,6 +377,28 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
   const forbidden = (what: string) => error(403, `Your role cannot ${what}.`)
   const record = (l: Loaded, profile: StaffProfile, r: FlowRecord) =>
     db.flow!.insert(toStored(l.booking.id, r, profile.name))
+  /** One checklist write: the records are built from the rows re-read inside the booking lock, in one transaction. */
+  const espaWrite = async (
+    l: Loaded,
+    profile: StaffProfile,
+    build: (c: EspaCtx) => FlowRecord[],
+    via: 'saveEspaItems' | 'saveEspaDetails' = 'saveEspaItems'
+  ) => {
+    try {
+      await db.flow![via]({
+        bookingId: l.booking.id,
+        make: (rows) => {
+          const out = build({ records: rows.map(toFlowRecord), now: deps.stamp(), id: flowId })
+          return out.length === 0 ? null : out.map((r) => toStored(l.booking.id, r, profile.name))
+        }
+      })
+    } catch (e) {
+      const refused = refusal(e)
+      if (refused) return refused
+      throw e
+    }
+    return reload(l.booking.id, profile)
+  }
 
   /**
    * The booking's papers as attachments: linked, not removed, of a usual kind, covered by a confirmed
@@ -809,7 +857,7 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
             detailsMissing: (rows) =>
               espaDetailsMissing(
                 l.facts,
-                rows.map(toFlowRecord).filter((r) => r.kind === 'espa_details')
+                rows.map(toFlowRecord).filter((r) => r.kind === 'espa_details' || r.kind === 'espa_tick')
               ),
             record: toStored(
               l.booking.id,
@@ -853,25 +901,54 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
       async ({ req, params, profile }) => {
         const l = await load(params.id, profile)
         if (l instanceof Response) return l
-        if (!WORK_PERSONAS.includes(profile.persona)) return forbidden('save the eSPA details')
+        if (!ESPA_TYPE_PERSONAS.includes(profile.persona)) return forbidden('save the eSPA details')
+        const b = await body(req)
+        // What the person sent for the witness IC and mobile, before a masked value is read as "unchanged".
+        const sent = { ...(b?.witness && typeof b.witness === 'object' ? (b.witness as Record<string, unknown>) : {}) }
         const latest = [...l.facts.records].reverse().find((r) => r.kind === 'espa_details')
-        const checked = checkEspaDetails(await body(req), latest?.kind === 'espa_details' ? latest.witness : null)
+        const checked = checkEspaDetails(b, latest?.kind === 'espa_details' ? latest.witness : null)
         if (checked instanceof Response) return checked
-        try {
-          await db.flow!.saveEspaDetails({
-            bookingId: l.booking.id,
-            record: toStored(
-              l.booking.id,
-              { kind: 'espa_details', id: flowId(), createdAt: deps.stamp(), ...checked },
-              profile.name
-            )
-          })
-        } catch (e) {
-          const refused = refusal(e)
-          if (refused) return refused
-          throw e
+        // A blank or missing detail keeps what is stored; only typed details are set, and ticked. A masked
+        // witness IC or mobile means "unchanged", judged here, never against the pre-lock copy: the stored
+        // values are re-read inside the lock by `make`.
+        const changes: Partial<Record<EspaDetailKey, string>> = {}
+        for (const g of ['buyer', 'witness'] as const)
+          for (const [k, v] of Object.entries(checked[g])) {
+            const masked = g === 'witness' && (k === 'ic' || k === 'mobile') && /[*\u2022]/.test(String(sent[k] ?? ''))
+            if (v !== null && !masked) changes[`${g}.${k}` as EspaDetailKey] = v
+          }
+        return espaWrite(l, profile, (c) => valuesItems(c, changes), 'saveEspaDetails')
+      }
+    ],
+
+    [
+      'POST',
+      '/api/bookings/:id/flow/espa-items/:key/:op',
+      async ({ req, params, profile }) => {
+        const l = await load(params.id, profile)
+        if (l instanceof Response) return l
+        const op = params.op
+        if (!['tick', 'untick', 'undo', 'request', 'value'].includes(op)) return error(404, 'Not found')
+        const allowed = op === 'request' ? ESPA_REQUEST_PERSONAS : op === 'value' ? ESPA_TYPE_PERSONAS : ESPA_PERSONAS
+        if (!allowed.includes(profile.persona))
+          return forbidden(op === 'request' ? 'ask for a new document' : 'change the eSPA details')
+        const key = params.key as EspaDetailKey
+        if (!ESPA_KEYS.includes(key)) return error(400, 'That is not an eSPA detail.')
+        if (op === 'request' && HAND_ONLY.includes(key))
+          return error(400, 'That detail has no document to ask for. Type it in.')
+        if (op === 'value') {
+          const b = await body(req)
+          const v = detail(b?.value)
+          if (v === undefined || v === null)
+            return error(400, `Each eSPA detail is text of up to ${MAX_DETAIL} characters.`)
+          const bad = espaValueProblem(key, v)
+          if (bad) return error(400, bad)
+          return espaWrite(l, profile, (c) => valuesItems(c, { [key]: v }))
         }
-        return reload(l.booking.id, profile)
+        const build = { tick: tickItem, untick: untickItem, undo: undoItem, request: requestItem }[
+          op as 'tick' | 'untick' | 'undo' | 'request'
+        ]
+        return espaWrite(l, profile, (c) => build(c, key))
       }
     ],
 

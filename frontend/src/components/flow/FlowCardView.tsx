@@ -26,7 +26,11 @@ import {
   reviewEvent,
   resendFlowSpa,
   reviewFlowSpa,
-  saveEspaDetails,
+  setEspaItemValue,
+  tickEspaItem,
+  untickEspaItem,
+  undoEspaItem,
+  requestEspaItem,
   tickSigner,
   untickSigner,
   uploadDocument,
@@ -285,7 +289,6 @@ function FlowCardBody({
   const showEspaDetails =
     Boolean(view.espaDetails) &&
     ['espa_details_missing', 'spa_review', 'spa_with_legal', 'sent_back', 'key_into_hims'].includes(card.id)
-  const canEditEspa = has('save_espa_details') || (card.id === 'sent_back' && has('resend_to_legal'))
   const showSigners = Boolean(view.signers) && (card.id === 'signing_waiting' || card.id === 'signed_check')
   const amountKnown = (spa?.fields.loanAmountRm ?? 0) > 0
   const accepted = showSpa ? (spa?.accepted ?? null) : null
@@ -534,11 +537,12 @@ function FlowCardBody({
           {showEspaDetails && view.espaDetails && (
             <EspaDetailsGroups
               espaDetails={view.espaDetails}
-              askWho={card.askWho}
-              canEdit={canEditEspa}
-              saveMain={mainId === 'save_espa_details'}
-              onSave={async (details) => {
-                await run(() => saveEspaDetails(booking.id, details))
+              actions={{
+                tick: (key) => run(() => tickEspaItem(booking.id, key)),
+                untick: (key) => run(() => untickEspaItem(booking.id, key)),
+                value: (key, value) => run(() => setEspaItemValue(booking.id, key, value)),
+                request: (key) => run(() => requestEspaItem(booking.id, key)),
+                undo: (key) => run(() => undoEspaItem(booking.id, key))
               }}
               onError={onError}
             />
@@ -588,7 +592,7 @@ function FlowCardBody({
               .filter(
                 (entry) =>
                   entry.id !== 'save_drafts' &&
-                  !(showEspaDetails && canEditEspa && entry.id === 'save_espa_details') &&
+                  !(showEspaDetails && entry.id === 'save_espa_details') &&
                   !(
                     showSigners &&
                     (entry.id === 'tick_signer' || entry.id === 'untick_signer' || entry.id === 'copy_message')
