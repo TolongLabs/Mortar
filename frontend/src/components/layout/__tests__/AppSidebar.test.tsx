@@ -143,11 +143,12 @@ describe('AppSidebar', () => {
     }
   )
 
-  it("orders the Manager's Work links Overview, Sales Chart, Bookings, Legal, and Plan links Team, Forecast", () => {
+  it("orders the Manager's Work links Overview, Mortar Needs, Sales Chart, Bookings, Legal, and Plan links Team, Forecast", () => {
     signInAs('manager')
     renderSidebar()
     expect(hrefsIn(pagesNav().getByRole('group', { name: 'Work' }))).toEqual([
       '/chase',
+      '/needs',
       '/sales-chart',
       '/bookings',
       '/legal'

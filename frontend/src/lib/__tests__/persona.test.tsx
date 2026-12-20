@@ -59,11 +59,27 @@ describe('persona context', () => {
 
 describe('persona pages', () => {
   it('gives each persona a short sidebar with Overview first', () => {
-    expect(pagesForPersona('sales-admin').map((p) => p.label)).toEqual(['Overview', 'Bookings', 'Sales Chart'])
-    expect(pagesForPersona('loan-admin').map((p) => p.label)).toEqual(['Overview', 'Bookings', 'Sales Chart'])
-    expect(pagesForPersona('legal-admin').map((p) => p.label)).toEqual(['Overview', 'Legal', 'Bookings'])
+    expect(pagesForPersona('sales-admin').map((p) => p.label)).toEqual([
+      'Overview',
+      'Mortar Needs',
+      'Bookings',
+      'Sales Chart'
+    ])
+    expect(pagesForPersona('loan-admin').map((p) => p.label)).toEqual([
+      'Overview',
+      'Mortar Needs',
+      'Bookings',
+      'Sales Chart'
+    ])
+    expect(pagesForPersona('legal-admin').map((p) => p.label)).toEqual([
+      'Overview',
+      'Mortar Needs',
+      'Legal',
+      'Bookings'
+    ])
     expect(pagesForPersona('manager').map((p) => p.label)).toEqual([
       'Overview',
+      'Mortar Needs',
       'Team',
       'Forecast',
       'Sales Chart',
@@ -109,13 +125,23 @@ describe('persona pages', () => {
         '/documents/upload',
         '/forecast',
         '/import',
+        '/needs',
         '/sales-chart',
         '/settings',
         '/what-works'
       ].sort()
     )
     expect(open('loan-admin').sort()).toEqual(
-      ['/bookings', '/chase', '/documents/upload', '/forecast', '/sales-chart', '/settings', '/what-works'].sort()
+      [
+        '/bookings',
+        '/chase',
+        '/documents/upload',
+        '/forecast',
+        '/needs',
+        '/sales-chart',
+        '/settings',
+        '/what-works'
+      ].sort()
     )
     expect(open('legal-admin').sort()).toEqual(
       [
@@ -124,12 +150,13 @@ describe('persona pages', () => {
         '/documents/upload',
         '/forecast',
         '/legal',
+        '/needs',
         '/sales-chart',
         '/settings',
         '/what-works'
       ].sort()
     )
-    expect(open('manager')).toHaveLength(10)
+    expect(open('manager')).toHaveLength(11)
   })
 
   it('answers the guard from the same map the sidebar reads', () => {
@@ -151,12 +178,13 @@ describe('persona pages', () => {
 describe('sidebar groups and the profile menu', () => {
   it('groups each role under Work, Bring In and Plan, and leaves Settings to the profile menu', () => {
     expect(sidebarGroupsFor('sales-admin').map((g) => [g.id, g.pages.map((p) => p.to)])).toEqual([
-      ['work', ['/chase', '/bookings', '/sales-chart']],
+      ['work', ['/chase', '/needs', '/bookings', '/sales-chart']],
       ['bringIn', ['/documents/upload', '/import']],
       ['plan', ['/forecast', '/what-works']]
     ])
     expect(sidebarGroupsFor('legal-admin')[0]!.pages.map((p) => p.to)).toEqual([
       '/chase',
+      '/needs',
       '/legal',
       '/bookings',
       '/sales-chart'

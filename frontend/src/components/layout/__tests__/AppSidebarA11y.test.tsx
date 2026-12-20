@@ -118,6 +118,7 @@ describe('AppSidebar keyboard and drawer accessibility', () => {
     const links = within(screen.getByRole('navigation', { name: 'Pages' })).getAllByRole('link')
     expect(links.map((link) => link.textContent?.replace(/\d/g, '').trim())).toEqual([
       'Overview',
+      'Mortar Needs',
       'Bookings',
       'Sales Chart',
       'Upload Document',

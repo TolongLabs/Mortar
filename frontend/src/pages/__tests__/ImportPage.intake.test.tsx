@@ -148,7 +148,7 @@ describe('ImportPage intake redesign (#497)', () => {
     expect(hero).toBeTruthy()
     expect(hero?.textContent).toContain('Bring existing bookings in from a sheet, or type them in.')
     expect(document.querySelector('img[src*="/heroes/add-bookings"]')).not.toBeNull()
-    expect(within(hero as HTMLElement).getByText('06')).toBeTruthy()
+    expect(within(hero as HTMLElement).getByText('07')).toBeTruthy()
   })
 
   it('AC2: shows the three intake figures from snapshot.meta.referenceDate as hero stats, with no strip of cards', async () => {
