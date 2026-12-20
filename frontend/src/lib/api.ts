@@ -762,3 +762,17 @@ export interface TellContext {
   bankers: Record<string, Record<string, string>>
 }
 export const fetchTellContext = () => request<TellContext>('/api/tell-context')
+
+// --- eSPA checklist calls (T2) ---
+const espaItemPath = (bookingId: string, key: EspaDetailKey, action: string) =>
+  flowPath(bookingId, `/espa-items/${encodeURIComponent(key)}/${action}`)
+export const tickEspaItem = (bookingId: string, key: EspaDetailKey) =>
+  post<FlowView>(espaItemPath(bookingId, key, 'tick'), {})
+export const untickEspaItem = (bookingId: string, key: EspaDetailKey) =>
+  post<FlowView>(espaItemPath(bookingId, key, 'untick'), {})
+export const undoEspaItem = (bookingId: string, key: EspaDetailKey) =>
+  post<FlowView>(espaItemPath(bookingId, key, 'undo'), {})
+export const requestEspaItem = (bookingId: string, key: EspaDetailKey) =>
+  post<FlowView>(espaItemPath(bookingId, key, 'request'), {})
+export const setEspaItemValue = (bookingId: string, key: EspaDetailKey, value: string) =>
+  post<FlowView>(espaItemPath(bookingId, key, 'value'), { value })

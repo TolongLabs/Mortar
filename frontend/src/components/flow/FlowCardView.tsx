@@ -26,7 +26,11 @@ import {
   reviewEvent,
   resendFlowSpa,
   reviewFlowSpa,
-  saveEspaDetails,
+  setEspaItemValue,
+  tickEspaItem,
+  untickEspaItem,
+  undoEspaItem,
+  requestEspaItem,
   tickSigner,
   untickSigner,
   uploadDocument,
@@ -218,6 +222,7 @@ function FlowCardBody({
     if (entry.id === 'review_drafts') return banks.length === 0 || banks.some((bank) => bank.banker.trim() === '')
     if (entry.id === 'wait') return waitNeedsDate && pickerShown && date === ''
     if (entry.id === 'pick_wait_date') return pickerShown && date === ''
+    if (entry.id === 'review_spa') return (view.espaDetails?.missing.length ?? 0) > 0
     if (entry.id === 'send_back') return asking === 'note' && note.trim() === ''
     return false
   }
@@ -534,11 +539,12 @@ function FlowCardBody({
           {showEspaDetails && view.espaDetails && (
             <EspaDetailsGroups
               espaDetails={view.espaDetails}
-              askWho={card.askWho}
-              canEdit={canEditEspa}
-              saveMain={mainId === 'save_espa_details'}
-              onSave={async (details) => {
-                await run(() => saveEspaDetails(booking.id, details))
+              actions={{
+                tick: (key) => run(() => tickEspaItem(booking.id, key)),
+                untick: (key) => run(() => untickEspaItem(booking.id, key)),
+                value: (key, value) => run(() => setEspaItemValue(booking.id, key, value)),
+                request: (key) => run(() => requestEspaItem(booking.id, key)),
+                undo: (key) => run(() => undoEspaItem(booking.id, key))
               }}
               onError={onError}
             />

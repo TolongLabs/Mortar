@@ -21,6 +21,11 @@ const h = vi.hoisted(() => ({
   keyedIntoHims: vi.fn(),
   buyerReady: vi.fn(),
   saveEspaDetails: vi.fn(),
+  tickEspaItem: vi.fn(),
+  untickEspaItem: vi.fn(),
+  undoEspaItem: vi.fn(),
+  requestEspaItem: vi.fn(),
+  setEspaItemValue: vi.fn(),
   tickSigner: vi.fn(),
   untickSigner: vi.fn(),
   uploadOptionSlip: vi.fn(),
@@ -60,6 +65,11 @@ vi.mock('@/lib/api', async (importOriginal) => {
     keyedIntoHims: (...a: unknown[]) => h.keyedIntoHims(...a),
     buyerReady: (...a: unknown[]) => h.buyerReady(...a),
     saveEspaDetails: (...a: unknown[]) => h.saveEspaDetails(...a),
+    tickEspaItem: (...a: unknown[]) => h.tickEspaItem(...a),
+    untickEspaItem: (...a: unknown[]) => h.untickEspaItem(...a),
+    undoEspaItem: (...a: unknown[]) => h.undoEspaItem(...a),
+    requestEspaItem: (...a: unknown[]) => h.requestEspaItem(...a),
+    setEspaItemValue: (...a: unknown[]) => h.setEspaItemValue(...a),
     tickSigner: (...a: unknown[]) => h.tickSigner(...a),
     untickSigner: (...a: unknown[]) => h.untickSigner(...a),
     uploadOptionSlip: (...a: unknown[]) => h.uploadOptionSlip(...a),
@@ -205,6 +215,61 @@ const GROUPS_MISSING = {
   buyer: { ...GROUPS.buyer, postcode: null },
   witness: { ...GROUPS.witness, ic: null }
 }
+
+/** The checklist view the server sends (decision 0050): the 11 items, who may type, whether Legal approved. */
+const ESPA_KEYS = [
+  'buyer.address',
+  'buyer.postcode',
+  'buyer.city',
+  'buyer.state',
+  'buyer.country',
+  'buyer.citizenship',
+  'buyer.race',
+  'witness.name',
+  'witness.ic',
+  'witness.mobile',
+  'witness.email'
+] as const
+const HAND_ONLY_KEYS = ['buyer.citizenship', 'buyer.race', 'witness.mobile', 'witness.email']
+const espaItemsFor = (g: typeof GROUPS, gone: string[] = [], requested: string[] = []) =>
+  ESPA_KEYS.map((key) => {
+    const [grp, f] = key.split('.') as ['buyer' | 'witness', string]
+    const value = (g[grp] as Record<string, string | null>)[f] ?? null
+    const missing = gone.includes(key) || value === null
+    return {
+      key,
+      label: ESPA_DETAIL_LABELS[key],
+      value: missing ? null : value,
+      state: requested.includes(key) ? 'requested' : missing ? 'not_found' : 'ticked',
+      by: missing ? null : 'person',
+      documentId: null,
+      documentName: null,
+      requestable: !HAND_ONLY_KEYS.includes(key),
+      undoable: true,
+      wanted:
+        key.startsWith('buyer.') && !HAND_ONLY_KEYS.includes(key)
+          ? 'IC Copy'
+          : key === 'witness.name' || key === 'witness.ic'
+            ? 'Witness IC Copy'
+            : null
+    }
+  })
+const ESPA_MISSING_VIEW = {
+  groups: GROUPS_MISSING,
+  missing: ['buyer.postcode', 'witness.ic'],
+  items: espaItemsFor(GROUPS_MISSING as never),
+  approved: false,
+  canType: true,
+  todoMessage: null
+} as never
+const ESPA_DONE_VIEW = {
+  groups: GROUPS,
+  missing: [],
+  items: espaItemsFor(GROUPS),
+  approved: false,
+  canType: true,
+  todoMessage: null
+} as never
 const MESSAGE = 'Hi SAMPLE, set up iDsaya first. Thank you. (test message)'
 const SIGNERS: NonNullable<FlowView['signers']> = [
   { who: 'buyer', signedOn: '2026-12-16', tickedAt: '2026-12-16T10:00:00+08:00', nudge: false, canUntick: true },
@@ -338,12 +403,12 @@ const STATES: Record<Id, FlowView> = {
     step: 'spa_draft',
     sentence: '2 eSPA details are missing. Ask SAMPLE, then save them.',
     card: { missingDetails: ['buyer.postcode', 'witness.ic'] } as never,
-    espaDetails: { groups: GROUPS_MISSING, missing: ['buyer.postcode', 'witness.ic'] },
+    espaDetails: ESPA_MISSING_VIEW,
     main: M('save_espa_details', 'Save eSPA Details')
   }),
   key_into_hims: build('key_into_hims', {
     step: 'spa_draft',
-    espaDetails: { groups: GROUPS, missing: [] },
+    espaDetails: ESPA_DONE_VIEW,
     main: M('key_into_hims', 'Keyed Into HIMS')
   }),
   buyer_not_ready: build('buyer_not_ready', {
@@ -418,6 +483,11 @@ beforeEach(() => {
     h.keyedIntoHims,
     h.buyerReady,
     h.saveEspaDetails,
+    h.tickEspaItem,
+    h.untickEspaItem,
+    h.undoEspaItem,
+    h.requestEspaItem,
+    h.setEspaItemValue,
     h.tickSigner,
     h.untickSigner,
     h.uploadOptionSlip,
@@ -447,7 +517,9 @@ describe('AC1: one card, at most one main button, at every state', () => {
     mount(view)
     await screen.findByTestId('flow-card')
     expect(screen.getAllByTestId('flow-card')).toHaveLength(1)
-    expect(document.querySelectorAll('[data-flow-main]').length).toBe(view.actions.some((a) => a.main) ? 1 : 0)
+    // The checklist replaces the old Save eSPA Details button (decision 0050): that card has no coral button of its own.
+    const wantMain = id === 'espa_details_missing' ? 0 : view.actions.some((a) => a.main) ? 1 : 0
+    expect(document.querySelectorAll('[data-flow-main]').length).toBe(wantMain)
     // The coral Accent variant itself, with or without the test hook: never more than one on the page.
     const coral = [...document.querySelectorAll('button, a')].filter((el) =>
       /(^|\s)bg-v2-accent(\s|$)/.test(el.className)
@@ -1205,35 +1277,45 @@ describe('the eSPA end of the flow (AC1, AC2, AC4, AC8, AC9)', () => {
     expect(await screen.findByRole('button', { name: 'Save All 3 As Drafts' })).toBeTruthy()
   })
 
-  it('AC4: the missing details are listed in the open, each with its plain label, and saving sends what was typed', async () => {
+  it('AC4: the missing details are listed in the open, each with its plain label, and typing one sends that one value', async () => {
     mount(STATES.espa_details_missing, 'sales-nurul-aina')
-    const c = await card()
+    await card()
     for (const key of ['buyer.postcode', 'witness.ic'] as const) {
       const label = ESPA_DETAIL_LABELS[key]
       const hit = (await screen.findAllByText(new RegExp(label, 'i')))[0]!
       expect(hit.closest('details:not([open])')).toBeNull()
       expect(hit.closest('[aria-hidden="true"]')).toBeNull()
+      expect(hit.closest('li')?.getAttribute('data-state')).toBe('not_found')
     }
-    const postcode = (await screen.findAllByLabelText(/postcode/i))[0] as HTMLInputElement
-    await user.type(postcode, '00456')
-    await user.click(c.getByRole('button', { name: 'Save eSPA Details' }))
-    await waitFor(() => expect(h.saveEspaDetails).toHaveBeenCalledTimes(1))
-    const call = h.saveEspaDetails.mock.calls[0]!
-    expect(call[0]).toBe('BK-9001')
-    expect(JSON.stringify(call[1])).toContain('00456')
-    expect(call[1]).toEqual({ buyer: expect.any(Object), witness: expect.any(Object) })
+    const row = (await screen.findAllByText(ESPA_DETAIL_LABELS['buyer.postcode'], { selector: 'p' }))[0]!.closest('li')!
+    await user.click(within(row).getByRole('button', { name: 'Type It In' }))
+    await user.type(within(row).getByRole('textbox'), '00456')
+    await user.click(within(row).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(h.setEspaItemValue).toHaveBeenCalledTimes(1))
+    expect(h.setEspaItemValue).toHaveBeenCalledWith('BK-9001', 'buyer.postcode', '00456')
+    expect(h.saveEspaDetails).not.toHaveBeenCalled()
   })
 
-  it('the eSPA details show in four groups with a Copy beside each value that copies exactly that value', async () => {
+  it("the eSPA details show the Buyer and Buyer's Witness checklists, then Sale and Unit with a Copy beside each value that copies exactly that value", async () => {
     const writeText = copyTo()
     mount(STATES.key_into_hims, 'sales-nurul-aina')
     await screen.findByTestId('flow-card')
-    for (const heading of [/^buyer$/i, /witness/i, /^sale$/i, /^unit$/i]) {
-      expect(screen.getAllByText(heading).length).toBeGreaterThan(0)
-    }
+    expect(screen.getByRole('region', { name: 'Buyer' })).toBeTruthy()
+    expect(screen.getByRole('region', { name: "Buyer's Witness" })).toBeTruthy()
+    for (const heading of [/^sale$/i, /^unit$/i]) expect(screen.getAllByText(heading).length).toBeGreaterThan(0)
     expect(screen.getAllByText(/from your project records/i).length).toBeGreaterThan(0)
-    for (const value of [GROUPS.buyer.address, GROUPS.witness.name, GROUPS.witness.mobile, GROUPS.unit.unit]) {
-      const el = (await screen.findAllByText(value, { exact: false }))[0]!
+    // the checklist rows show the values (witness IC and mobile as the server masked them, never copied)
+    for (const value of [GROUPS.buyer.address, GROUPS.witness.name])
+      expect(screen.getAllByText(value).length).toBeGreaterThan(0)
+    // Scoped to the folded Buyer On Record and Unit groups (the checklist rows have their own Copy buttons).
+    for (const [group, value] of [
+      ['Buyer On Record', GROUPS.buyer.name],
+      ['Unit', GROUPS.unit.unit]
+    ] as const) {
+      const fold = [...document.querySelectorAll('details')].find((d) =>
+        d.querySelector('summary')?.textContent?.includes(group)
+      )!
+      const el = within(fold).getAllByText(value, { exact: false })[0]!
       const copy = copyIn(el)
       expect({ value, hasCopy: copy !== null }).toEqual({ value, hasCopy: true })
       writeText.mockClear()
@@ -1278,19 +1360,28 @@ describe('the eSPA end of the flow (AC1, AC2, AC4, AC8, AC9)', () => {
     expect(JSON.stringify(h.untickSigner.mock.calls[0])).toContain('"buyer"')
   })
 
-  it('the missing-details screen says who to ask, taken from the card and not from the sentence', async () => {
+  it('the missing-details screen says who to ask (the server sentence) and puts the ready message for a requested document in a Copy Message', async () => {
+    const writeText = copyTo()
     mount(
       build('espa_details_missing', {
         step: 'spa_draft',
-        sentence: 'Some details are missing.',
+        sentence: 'Some details are missing. Ask Zara.',
         card: { missingDetails: ['buyer.postcode'], askWho: 'Zara' } as never,
-        espaDetails: { groups: GROUPS_MISSING, missing: ['buyer.postcode'] },
+        espaDetails: {
+          ...(ESPA_MISSING_VIEW as object),
+          items: espaItemsFor(GROUPS_MISSING as never, [], ['buyer.postcode']),
+          todoMessage: 'Hi Zara, please send a clear photo of the IC Copy. Thank you.'
+        } as never,
         main: M('save_espa_details', 'Save eSPA Details')
       }),
       'sales-nurul-aina'
     )
     const c = await card()
     expect(c.getAllByText(/Zara/).length).toBeGreaterThan(0)
+    await user.click(c.getByRole('button', { name: /copy message/i }))
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith('Hi Zara, please send a clear photo of the IC Copy. Thank you.')
+    )
   })
 
   it.each([
