@@ -539,8 +539,6 @@ function FlowCardBody({
           {showEspaDetails && view.espaDetails && (
             <EspaDetailsGroups
               espaDetails={view.espaDetails}
-              canEdit={canEditEspa || has('review_spa')}
-              canType={has('save_espa_details')}
               actions={{
                 tick: (key) => run(() => tickEspaItem(booking.id, key)),
                 untick: (key) => run(() => untickEspaItem(booking.id, key)),

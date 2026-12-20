@@ -17,5 +17,6 @@ export interface EspaItemView {
 export interface EspaDetailsView {
   items: EspaItemView[]
   approved: boolean
+  canType: boolean
   todoMessage: string | null
 }

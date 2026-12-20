@@ -132,21 +132,17 @@ export type EspaItemActions = {
 /** Displays the eSPA checklist (Buyer, Buyer's Witness) and the folded Sale and Unit groups. */
 export function EspaDetailsGroups({
   espaDetails,
-  canEdit = true,
-  canType = false,
   actions,
   onError
 }: {
   espaDetails: NonNullable<FlowView['espaDetails']> & Partial<EspaDetailsView>
-  canEdit?: boolean
-  /** Type It In and Delete And Request: Sales Admin and Manager only, never Legal Admin. */
-  canType?: boolean
   actions: EspaItemActions
   onError?: (error: unknown) => void
 }) {
   const { groups } = espaDetails
   const items = espaDetails.items ?? []
   const approved = espaDetails.approved ?? false
+  const canType = espaDetails.canType ?? false
   const todoMessage = espaDetails.todoMessage ?? null
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -221,8 +217,8 @@ export function EspaDetailsGroups({
           <EspaRow
             key={item.key}
             item={item}
-            canEdit={canEdit && !approved}
-            canType={canType && !approved}
+            canEdit={!approved}
+            canType={canType}
             busy={busy}
             onTick={() => void change(item, `${item.label} Ticked.`, () => actions.tick(item.key))}
             onUntick={() => void change(item, `${item.label} Unticked.`, () => actions.untick(item.key))}
