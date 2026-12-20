@@ -321,3 +321,31 @@ describe('Delete And Request and Type It In edges', () => {
     expect(box.value).toBe('Synrace')
   })
 })
+
+describe('chips and the Undo bar placement (item 6)', () => {
+  const chip = (key: string, text: string) => [...row(key).querySelectorAll('span')].find((s) => s.textContent === text)
+
+  it('"Ticked By Mortar" is its own chip and the document name sits beside it, not inside it', () => {
+    setup(mortar('buyer.address'))
+    const c = chip('buyer.address', 'Ticked By Mortar')
+    expect(c).toBeTruthy()
+    expect(c!.textContent).not.toContain('ic-copy.pdf')
+    expect(chip('buyer.address', 'ic-copy.pdf')).toBeTruthy()
+  })
+  it('a person tick on a row that has a document says "Checked By Staff"; without one it says "Hand Entry"', () => {
+    setup({ 'buyer.city': { by: 'person', documentId: 'DOC-1', documentName: 'ic-copy.pdf' } })
+    expect(chip('buyer.city', 'Checked By Staff')).toBeTruthy()
+    expect(chip('buyer.city', 'Hand Entry')).toBeUndefined()
+    expect(chip('buyer.postcode', 'Hand Entry')).toBeTruthy()
+    expect(chip('buyer.postcode', 'Checked By Staff')).toBeUndefined()
+    expect(chip('buyer.city', 'Ticked By Mortar')).toBeUndefined()
+  })
+  it('the Undo bar is rendered inside the changed row, and only that row', async () => {
+    setup(mortar('buyer.city'))
+    fireEvent.click(within(row('buyer.city')).getByRole('checkbox'))
+    const bar = await screen.findByRole('status')
+    expect(row('buyer.city').contains(bar)).toBe(true)
+    expect(document.querySelectorAll('[role="status"]')).toHaveLength(1)
+    expect(row('buyer.postcode').contains(bar)).toBe(false)
+  })
+})

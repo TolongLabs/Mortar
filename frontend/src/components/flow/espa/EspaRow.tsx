@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Copy, Eye } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -19,7 +19,8 @@ export function EspaRow({
   onAskDelete,
   copied,
   onCopy,
-  onEye
+  onEye,
+  footer
 }: {
   item: EspaItemView
   canEdit: boolean
@@ -32,6 +33,8 @@ export function EspaRow({
   copied: boolean
   onCopy: () => void
   onEye: () => void
+  /** The Undo bar, shown inside this row right after a change. */
+  footer?: ReactNode
 }) {
   const [typing, setTyping] = useState(false)
   const [draft, setDraft] = useState('')
@@ -147,6 +150,7 @@ export function EspaRow({
           </Button>
         )}
       </div>
+      {footer && <div className="col-span-full -mx-3.5 -mb-3 mt-1">{footer}</div>}
     </li>
   )
 }

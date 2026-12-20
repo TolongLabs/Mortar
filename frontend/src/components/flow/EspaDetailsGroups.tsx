@@ -2,7 +2,7 @@
  * eSPA details checklist: Buyer and Buyer's Witness items with tick boxes, an eye view of the backing
  * document, Undo, and the hand-entry and Delete And Request paths; Sale and Unit stay folded below.
  */
-import { Fragment, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { ChevronRight, Copy } from 'lucide-react'
 import { type EspaDetailKey } from '@mortar/core'
 import { formatRm } from '@/components/case/format'
@@ -194,7 +194,7 @@ export function EspaDetailsGroups({
   }
 
   const undoBar = (entry: { key: EspaDetailKey; text: string }) => (
-    <li
+    <div
       role="status"
       className="flex flex-wrap items-center justify-between gap-2 bg-v2-inverse px-3.5 py-2 text-[14px] text-v2-on-primary"
     >
@@ -204,7 +204,7 @@ export function EspaDetailsGroups({
           Undo
         </Button>
       )}
-    </li>
+    </div>
   )
 
   const checklist = (title: string, list: EspaItemView[]) => (
@@ -227,22 +227,21 @@ export function EspaDetailsGroups({
       </div>
       <ul className="divide-y divide-v2-hairline">
         {list.map((item) => (
-          <Fragment key={item.key}>
-            <EspaRow
-              item={item}
-              canEdit={!approved}
-              canType={canType}
-              busy={busy}
-              onTick={() => void change(item, `${item.label} Ticked.`, () => actions.tick(item.key))}
-              onUntick={() => void change(item, `${item.label} Unticked.`, () => actions.untick(item.key))}
-              onValue={(value) => change(item, `${item.label} Saved.`, () => actions.value(item.key, value))}
-              onAskDelete={() => setDeleting(item)}
-              copied={copiedKey === item.key}
-              onCopy={() => void copyValue(item.key, item.value)}
-              onEye={() => setEye(item)}
-            />
-            {undo?.key === item.key && undoBar(undo)}
-          </Fragment>
+          <EspaRow
+            key={item.key}
+            item={item}
+            canEdit={!approved}
+            canType={canType}
+            busy={busy}
+            onTick={() => void change(item, `${item.label} Ticked.`, () => actions.tick(item.key))}
+            onUntick={() => void change(item, `${item.label} Unticked.`, () => actions.untick(item.key))}
+            onValue={(value) => change(item, `${item.label} Saved.`, () => actions.value(item.key, value))}
+            onAskDelete={() => setDeleting(item)}
+            copied={copiedKey === item.key}
+            onCopy={() => void copyValue(item.key, item.value)}
+            onEye={() => setEye(item)}
+            footer={undo?.key === item.key ? undoBar(undo) : undefined}
+          />
         ))}
       </ul>
     </section>
