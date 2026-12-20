@@ -61,15 +61,26 @@ export function EspaRow({
         <p className="min-w-0 wrap-anywhere font-v2-mono text-[13px] text-v2-text">
           {hasValue ? item.value : <span className="font-v2-sans text-v2-text-muted">Not Found Yet</span>}
         </p>
-        <p className="flex flex-wrap items-center gap-1.5">
+        <p className="flex min-w-0 items-center gap-1.5">
           {item.state === 'requested' ? (
             <span className={cn(chipClass, 'bg-v2-warning-bg text-v2-warning-fg')}>New Document Requested</span>
-          ) : ticked && item.by === 'mortar' ? (
-            <span className={cn(chipClass, 'bg-v2-tint-lavender text-v2-text')}>
-              Ticked By Mortar{item.documentName ? ` · ${item.documentName}` : ''}
-            </span>
           ) : ticked ? (
-            <span className={cn(chipClass, 'bg-v2-surface-muted text-v2-text-secondary')}>Hand Entry</span>
+            <>
+              <span
+                className={cn(
+                  chipClass,
+                  'shrink-0 whitespace-nowrap',
+                  item.by === 'mortar'
+                    ? 'bg-v2-tint-lavender text-v2-text'
+                    : 'bg-v2-surface-muted text-v2-text-secondary'
+                )}
+              >
+                {item.by === 'mortar' ? 'Ticked By Mortar' : item.documentId ? 'Checked By Staff' : 'Hand Entry'}
+              </span>
+              {item.documentName && (
+                <span className="min-w-0 truncate text-[12px] leading-4 text-v2-text-muted">{item.documentName}</span>
+              )}
+            </>
           ) : (
             <span className={cn(chipClass, 'bg-v2-warning-bg text-v2-warning-fg')}>To Do</span>
           )}

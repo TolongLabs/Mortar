@@ -222,7 +222,6 @@ function FlowCardBody({
     if (entry.id === 'review_drafts') return banks.length === 0 || banks.some((bank) => bank.banker.trim() === '')
     if (entry.id === 'wait') return waitNeedsDate && pickerShown && date === ''
     if (entry.id === 'pick_wait_date') return pickerShown && date === ''
-    if (entry.id === 'review_spa') return (view.espaDetails?.missing.length ?? 0) > 0
     if (entry.id === 'send_back') return asking === 'note' && note.trim() === ''
     return false
   }
@@ -290,7 +289,6 @@ function FlowCardBody({
   const showEspaDetails =
     Boolean(view.espaDetails) &&
     ['espa_details_missing', 'spa_review', 'spa_with_legal', 'sent_back', 'key_into_hims'].includes(card.id)
-  const canEditEspa = has('save_espa_details') || (card.id === 'sent_back' && has('resend_to_legal'))
   const showSigners = Boolean(view.signers) && (card.id === 'signing_waiting' || card.id === 'signed_check')
   const amountKnown = (spa?.fields.loanAmountRm ?? 0) > 0
   const accepted = showSpa ? (spa?.accepted ?? null) : null
@@ -594,7 +592,7 @@ function FlowCardBody({
               .filter(
                 (entry) =>
                   entry.id !== 'save_drafts' &&
-                  !(showEspaDetails && canEditEspa && entry.id === 'save_espa_details') &&
+                  !(showEspaDetails && entry.id === 'save_espa_details') &&
                   !(
                     showSigners &&
                     (entry.id === 'tick_signer' || entry.id === 'untick_signer' || entry.id === 'copy_message')
