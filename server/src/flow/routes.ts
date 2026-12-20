@@ -914,7 +914,7 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
         const changes: Partial<Record<EspaDetailKey, string>> = {}
         for (const g of ['buyer', 'witness'] as const)
           for (const [k, v] of Object.entries(checked[g])) {
-            const masked = g === 'witness' && typeof sent[k] === 'string' && (sent[k] as string).trim() !== v
+            const masked = g === 'witness' && (k === 'ic' || k === 'mobile') && /[*\u2022]/.test(String(sent[k] ?? ''))
             if (v !== null && !masked) changes[`${g}.${k}` as EspaDetailKey] = v
           }
         return espaWrite(l, profile, (c) => valuesItems(c, changes), 'saveEspaDetails')
