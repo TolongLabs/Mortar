@@ -378,9 +378,14 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
   const record = (l: Loaded, profile: StaffProfile, r: FlowRecord) =>
     db.flow!.insert(toStored(l.booking.id, r, profile.name))
   /** One checklist write: the records are built from the rows re-read inside the booking lock, in one transaction. */
-  const espaWrite = async (l: Loaded, profile: StaffProfile, build: (c: EspaCtx) => FlowRecord[]) => {
+  const espaWrite = async (
+    l: Loaded,
+    profile: StaffProfile,
+    build: (c: EspaCtx) => FlowRecord[],
+    via: 'saveEspaItems' | 'saveEspaDetails' = 'saveEspaItems'
+  ) => {
     try {
-      await db.flow!.saveEspaItems({
+      await db.flow![via]({
         bookingId: l.booking.id,
         make: (rows) => {
           const out = build({ records: rows.map(toFlowRecord), now: deps.stamp(), id: flowId })
@@ -904,7 +909,7 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
         const changes: Partial<Record<EspaDetailKey, string>> = {}
         for (const g of ['buyer', 'witness'] as const)
           for (const [k, v] of Object.entries(checked[g])) if (v !== null) changes[`${g}.${k}` as EspaDetailKey] = v
-        return espaWrite(l, profile, (c) => valuesItems(c, changes))
+        return espaWrite(l, profile, (c) => valuesItems(c, changes), 'saveEspaDetails')
       }
     ],
 

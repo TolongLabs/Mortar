@@ -161,6 +161,8 @@ export interface FlowStore {
     bookingId: string
     make: (rows: StoredFlowRecord[]) => StoredFlowRecord[] | null
   }): Promise<void>
+  /** The old full-object route's write: the same transaction as `saveEspaItems`, kept under its old name. */
+  saveEspaDetails: FlowStore['saveEspaItems']
   /** "The buyer has set up iDsaya"; refused unless keyed, or when already recorded. */
   buyerReady(input: { bookingId: string; record: StoredFlowRecord }): Promise<void>
   /** One signer's hand tick; refused unless the buyer is ready, or when that signer is already signed. */
@@ -345,7 +347,7 @@ export function createFlowStore(
     return latest.id === offerId
   }
 
-  return {
+  const store: FlowStore = {
     async list(bookingId) {
       const rows = await sql`select id, booking_id, kind, data, created_at, created_by from flow_records
         where booking_id = ${bookingId} order by created_at, seq`
@@ -458,6 +460,8 @@ export function createFlowStore(
       })
     },
 
+    saveEspaDetails: (input) => store.saveEspaItems(input),
+
     async saveEspaItems({ bookingId, make }) {
       await sql.begin(async (tx) => {
         await lockBooking(tx, bookingId)
@@ -566,4 +570,5 @@ export function createFlowStore(
       })
     }
   }
+  return store
 }
