@@ -1,6 +1,7 @@
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
-import { documentFileUrl, type EspaItemView } from '@/lib/api'
+import { documentFileUrl } from '@/lib/api'
+import type { EspaItemView } from './types'
 
 export function EyeSheet({ item, onClose }: { item: EspaItemView | null; onClose: () => void }) {
   return (

@@ -7,7 +7,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog'
-import type { EspaItemView } from '@/lib/api'
+import type { EspaItemView } from './types'
 
 export function DeleteRequestDialog({
   item,

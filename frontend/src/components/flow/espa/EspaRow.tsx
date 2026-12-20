@@ -3,16 +3,15 @@ import { Eye } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
-import type { EspaItemView } from '@/lib/api'
+import type { EspaItemView } from './types'
 import { cn } from '@/lib/utils'
-import { HAND_ONLY_KEYS } from './keys'
 
 const chipClass = 'inline-flex max-w-full items-center rounded-full px-2 py-0.5 text-[12px] font-medium leading-4'
 
 export function EspaRow({
   item,
   canEdit,
-  canRequest,
+  canType,
   busy,
   onTick,
   onUntick,
@@ -22,7 +21,7 @@ export function EspaRow({
 }: {
   item: EspaItemView
   canEdit: boolean
-  canRequest: boolean
+  canType: boolean
   busy: boolean
   onTick: () => void
   onUntick: () => void
@@ -34,7 +33,7 @@ export function EspaRow({
   const [draft, setDraft] = useState('')
   const ticked = item.state === 'ticked'
   const hasValue = item.value !== null && item.value.trim() !== ''
-  const showDelete = canRequest && !HAND_ONLY_KEYS.has(item.key) && item.documentId !== null && hasValue
+  const showDelete = canType && item.requestable && hasValue
 
   return (
     <li
@@ -96,16 +95,18 @@ export function EspaRow({
             </Button>
           </form>
         )}
-        {!ticked && canEdit && !typing && (
+        {!ticked && !typing && (canEdit || canType) && (
           <div className="flex flex-wrap gap-2 pt-1">
-            {hasValue && (
+            {hasValue && canEdit && (
               <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={onTick}>
                 Check And Tick
               </Button>
             )}
-            <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => setTyping(true)}>
-              Type It In
-            </Button>
+            {canType && (
+              <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => setTyping(true)}>
+                Type It In
+              </Button>
+            )}
             {showDelete && (
               <Button type="button" size="sm" variant="destructive" disabled={busy} onClick={onAskDelete}>
                 Delete And Request A New Document

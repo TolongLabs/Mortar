@@ -7,8 +7,9 @@ import { ChevronRight, Copy } from 'lucide-react'
 import { type EspaDetailKey } from '@mortar/core'
 import { formatRm } from '@/components/case/format'
 import { Button } from '@/components/ui/button'
-import type { EspaItemView, FlowView } from '@/lib/api'
+import type { FlowView } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import type { EspaDetailsView, EspaItemView } from './espa/types'
 import { DeleteRequestDialog } from './espa/DeleteRequestDialog'
 import { EspaRow } from './espa/EspaRow'
 import { EyeSheet } from './espa/EyeSheet'
@@ -132,19 +133,21 @@ export type EspaItemActions = {
 export function EspaDetailsGroups({
   espaDetails,
   canEdit = true,
-  canRequest = false,
+  canType = false,
   actions,
   onError
 }: {
-  espaDetails: NonNullable<FlowView['espaDetails']> & { items?: EspaItemView[] }
+  espaDetails: NonNullable<FlowView['espaDetails']> & Partial<EspaDetailsView>
   canEdit?: boolean
-  /** Sales Admin and Manager only; never Legal Admin. */
-  canRequest?: boolean
+  /** Type It In and Delete And Request: Sales Admin and Manager only, never Legal Admin. */
+  canType?: boolean
   actions: EspaItemActions
   onError?: (error: unknown) => void
 }) {
   const { groups } = espaDetails
   const items = espaDetails.items ?? []
+  const approved = espaDetails.approved ?? false
+  const todoMessage = espaDetails.todoMessage ?? null
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [undo, setUndo] = useState<{ key: EspaDetailKey; text: string } | null>(null)
@@ -218,8 +221,8 @@ export function EspaDetailsGroups({
           <EspaRow
             key={item.key}
             item={item}
-            canEdit={canEdit}
-            canRequest={canRequest}
+            canEdit={canEdit && !approved}
+            canType={canType && !approved}
             busy={busy}
             onTick={() => void change(item, `${item.label} Ticked.`, () => actions.tick(item.key))}
             onUntick={() => void change(item, `${item.label} Unticked.`, () => actions.untick(item.key))}
@@ -263,8 +266,19 @@ export function EspaDetailsGroups({
           className="flex flex-wrap items-center justify-between gap-2 rounded-v2-md bg-v2-inverse px-3.5 py-2 text-[14px] text-v2-on-primary"
         >
           <span>{undo.text}</span>
-          <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => void undoLast()}>
-            Undo
+          {itemOf(undo.key)?.undoable !== false && (
+            <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => void undoLast()}>
+              Undo
+            </Button>
+          )}
+        </div>
+      )}
+
+      {todoMessage && (
+        <div className="space-y-2 rounded-v2-md bg-v2-warning-bg p-3 text-[14px] text-v2-warning-fg">
+          <p className="whitespace-pre-wrap">{todoMessage}</p>
+          <Button type="button" size="sm" variant="secondary" onClick={() => void copyValue('todo', todoMessage)}>
+            <Copy aria-hidden="true" /> {copiedKey === 'todo' ? 'Copied' : 'Copy Message'}
           </Button>
         </div>
       )}

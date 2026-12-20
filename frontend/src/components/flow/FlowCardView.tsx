@@ -26,7 +26,7 @@ import {
   reviewEvent,
   resendFlowSpa,
   reviewFlowSpa,
-  saveEspaItemValue,
+  setEspaItemValue,
   tickEspaItem,
   untickEspaItem,
   undoEspaItem,
@@ -540,11 +540,11 @@ function FlowCardBody({
             <EspaDetailsGroups
               espaDetails={view.espaDetails}
               canEdit={canEditEspa || has('review_spa')}
-              canRequest={has('save_espa_details')}
+              canType={has('save_espa_details')}
               actions={{
                 tick: (key) => run(() => tickEspaItem(booking.id, key)),
                 untick: (key) => run(() => untickEspaItem(booking.id, key)),
-                value: (key, value) => run(() => saveEspaItemValue(booking.id, key, value)),
+                value: (key, value) => run(() => setEspaItemValue(booking.id, key, value)),
                 request: (key) => run(() => requestEspaItem(booking.id, key)),
                 undo: (key) => run(() => undoEspaItem(booking.id, key))
               }}
