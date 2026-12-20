@@ -9,6 +9,7 @@ import type {
   FlowCard,
   FlowOffer,
   FlowStep,
+  Need,
   IsoDate,
   IsoDateTime,
   OfferChoice,
@@ -52,6 +53,8 @@ export interface FlowView {
   progressStep: FlowStep
   /** The last three real things that happened, newest first. */
   didThis: { at: IsoDateTime; text: string }[]
+  /** How many real things Mortar did: the length of the whole list `didThis` takes its first three from. */
+  didCount: number
   offers: FlowOffer[]
   /**
    * On a ready-to-submit or drafts-saved card: the candidate banks (this booking's `bankApplied` first, then the 5 most used
@@ -86,6 +89,23 @@ export interface FlowView {
   }
   /** Only on `buyer_not_ready`: the iDsaya reminder the person copies and sends; Mortar sends nothing. */
   message?: string
+}
+
+/** One booking on the Mortar Needs page: only bookings with at least one need this person may act on. */
+export interface NeedsBooking {
+  bookingId: string
+  buyerFirstName: string
+  unit: string
+  card: FlowCard
+  actions: FlowActionView[]
+  needs: Need[]
+  espaMissing: EspaDetailKey[]
+  option?: { paidSen: number | null; limitSen: number }
+}
+/** What `GET /api/flow/needs` returns; bookings that need nothing from this person are only counted. */
+export interface NeedsResponse {
+  bookings: NeedsBooking[]
+  nothingCount: number
 }
 
 export interface DraftBankInput {

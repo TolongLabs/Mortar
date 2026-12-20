@@ -200,8 +200,8 @@ const EVENT_TEXT: Partial<Record<CaseEvent['kind'], (bank: string, e: CaseEvent)
   spa_signed: () => 'Recorded the signed eSPA'
 }
 
-/** The last three real things: confirmed case updates and flow notes, newest first. */
-function didThis(f: FlowFacts) {
+/** Every real thing Mortar did: confirmed case updates and flow notes, newest first. */
+function didAll(f: FlowFacts) {
   const bankOf = (e: CaseEvent) => f.summary.applications.find((a) => a.id === e.applicationId)?.bank ?? 'the bank'
   const rows: { at: string; text: string }[] = []
   for (const e of f.events) {
@@ -225,7 +225,6 @@ function didThis(f: FlowFacts) {
   }
   return rows
     .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0))
-    .slice(0, 3)
     .map((r) => ({ at: r.at as FlowView['didThis'][number]['at'], text: r.text }))
 }
 
@@ -304,11 +303,13 @@ export function buildView(f: FlowFacts, persona: Persona): FlowView {
       if (d) Object.assign(b, { status: 'draft_saved', bankerEmail: d.bankerEmail })
     }
   }
+  const did = didAll(f)
   return {
     card,
     actions,
     progressStep: card.step,
-    didThis: didThis(f),
+    didThis: did.slice(0, 3),
+    didCount: did.length,
     offers: latestOffers(records),
     banks,
     papers: requiredPapers(isCash(f.booking)).map((document) => ({

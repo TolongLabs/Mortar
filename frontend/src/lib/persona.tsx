@@ -72,6 +72,14 @@ export const PERSONA_PAGES: readonly PersonaPage[] = [
     personas: EVERYONE,
     sidebar: { 'sales-admin': 0, 'loan-admin': 0, 'legal-admin': 0, manager: 0 }
   },
+  {
+    to: '/needs',
+    label: 'Mortar Needs',
+    group: 'account',
+    navGroup: 'work',
+    personas: EVERYONE,
+    sidebar: { 'sales-admin': 1, 'loan-admin': 1, 'legal-admin': 1, manager: 1 }
+  },
   { to: '/team', label: 'Team', group: 'account', navGroup: 'plan', personas: ['manager'], sidebar: { manager: 1 } },
   {
     to: '/forecast',
@@ -88,7 +96,7 @@ export const PERSONA_PAGES: readonly PersonaPage[] = [
     group: 'account',
     navGroup: 'work',
     personas: ['legal-admin', 'manager'],
-    sidebar: { 'legal-admin': 1, manager: 5 }
+    sidebar: { 'legal-admin': 2, manager: 5 }
   },
   {
     to: '/sales-chart',
@@ -96,7 +104,7 @@ export const PERSONA_PAGES: readonly PersonaPage[] = [
     group: 'account',
     navGroup: 'work',
     personas: EVERYONE,
-    sidebar: { 'sales-admin': 2, 'loan-admin': 2, manager: 3 }
+    sidebar: { 'sales-admin': 3, 'loan-admin': 3, manager: 3 }
   },
   {
     to: '/bookings',
@@ -104,7 +112,7 @@ export const PERSONA_PAGES: readonly PersonaPage[] = [
     group: 'account',
     navGroup: 'work',
     personas: EVERYONE,
-    sidebar: { 'sales-admin': 1, 'loan-admin': 1, 'legal-admin': 2, manager: 4 }
+    sidebar: { 'sales-admin': 2, 'loan-admin': 2, 'legal-admin': 3, manager: 4 }
   },
   { to: '/documents/upload', label: 'Upload Document', group: 'add', navGroup: 'bringIn', personas: EVERYONE },
   { to: '/import', label: 'Add Bookings', group: 'add', navGroup: 'bringIn', personas: ['sales-admin', 'manager'] },

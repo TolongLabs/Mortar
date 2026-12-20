@@ -8,6 +8,8 @@ Contents:
 1.  [Add Bookings](#add-bookings)
 1.  [Today](#today)
 1.  [Bookings and the case page](#bookings-and-the-case-page)
+1.  [Booking Flow](#booking-flow)
+1.  [Mortar Needs](#mortar-needs)
 1.  [Upload A Document](#upload-a-document)
 1.  [Sales Chart](#sales-chart)
 1.  [Legal](#legal)
@@ -89,6 +91,20 @@ Who can open it: anyone who can open the booking, at `/bookings/:id/flow`, or wi
 13. Once all three signers are ticked, drop the signed eSPA file, then a person chooses Confirm Signed eSPA to mark the booking Signed.
 
 **Notes:** Movable public holidays (Hari Raya, Deepavali, Chinese New Year) are not counted yet. Mortar sends no email or WhatsApp. Race and citizenship are stored for eSPA details only, never sent to any AI and never logged. Bank slip text is read without AI and never stored or logged, and runs of six or more digits in a slip reference are masked before storing. Sales Admin, Loan Admin, and Manager can upload deposit slips, enter deposit details by hand, set or update `Option Ends`, save eSPA details, mark Keyed Into HIMS, tick Buyer Ready, and tick or untick signers; Sales Admin and Manager confirm the Option Deposit; Legal Admin and Manager approve eSPA details and confirm the signed eSPA; only a Manager releases a unit.
+
+## Mortar Needs
+
+Who can open it: every persona (`/needs` in `frontend/src/App.tsx`), listed in the `Work` sidebar group directly after `Overview`. `Overview` (`/chase`) stays the home page for every persona. The per-booking needs page (`/bookings/:id/needs`) is open to anyone who can open that booking.
+
+1. Open `Mortar Needs` (`/needs`) to see one row per item a booking needs from your role (`needsFrom` and `filterNeeds` in `packages/core/src/flow/needs.ts`). The header counts the answers and bookings waiting on you.
+2. Answer yes prompts (such as `Confirm Deposit Received`, `Keyed Into HIMS`, `Has Set It Up`, or `Confirm Signed eSPA` when a signed eSPA reading is waiting) and the `Option Deposit` amount in ringgit directly in the row.
+3. Missing eSPA details (`Add Details`) and missing papers or files (`Add Papers`) link to the booking needs page (`/bookings/:id/needs`), with a booking's missing Buyer and Witness eSPA details grouped into one entry. Items that need a full step screen (such as submitting to banks, recording a buyer decision, reviewing eSPA details, or ticking signers) link to `/bookings/:id/flow` (`Open Booking`).
+4. Bookings you can open that need nothing from your role are counted below the list (`N bookings need nothing from you`) instead of taking up rows. When nothing needs your role, the page shows `Mortar Needs Nothing From You`.
+5. On `/bookings/:id/needs`, the heading reads `Mortar needs N things` (or `Mortar needs 1 yes` for a single yes prompt), with at most one coral main button on the first need group and every input (yes buttons, deposit amount, file upload, or missing eSPA fields) answered on the page through the same endpoints as the flow page.
+6. Select `Do It By Hand` on `/bookings/:id/needs` to open `/bookings/:id/flow`. When a booking needs nothing from your role right now, the card reads `Nothing Needed.` alongside what Mortar is waiting for.
+7. Below the card, a folded line (`Mortar Did N Things`) shows the total count of confirmed events and flow records Mortar recorded (`FlowView.didCount`) and expands to show the three most recent items.
+
+**Notes:** `Mortar Needs` adds no second rule engine and no new write path; it reads the same flow card and role actions as `/bookings/:id/flow`, and Mortar sends no email or WhatsApp.
 
 ## Upload A Document
 

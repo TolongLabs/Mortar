@@ -616,6 +616,8 @@ export interface FlowView {
   actions: FlowActionView[]
   progressStep: FlowStep
   didThis: { at: IsoDateTime; text: string }[]
+  /** How many things Mortar did on this booking (the uncapped count behind `didThis`). */
+  didCount?: number
   offers: FlowOffer[]
   banks: { bank: string; banker: string; status: string; bankerEmail?: string | null }[]
   papers: { document: DocumentKind; label: string; onFile: boolean; hasFile: boolean }[]
@@ -697,6 +699,16 @@ export const confirmDeposit = (bookingId: string, seen: { optionId: string; paid
 /** The Bookings list row: the deposit, for each booking that has an option record. */
 export const fetchFlowOptions = () =>
   request<{ options: Record<string, { paidSen: number | null; limitSen: number }> }>('/api/flow/options')
+/** Mortar Needs: one entry per booking the viewer may open that needs something from them (the server drops the rest into `nothingCount`). */
+export interface NeedsBooking {
+  bookingId: string
+  buyerFirstName: string
+  unit: string
+  card: FlowCard
+  actions: FlowActionView[]
+  option?: { paidSen: number | null; limitSen: number }
+}
+export const fetchNeeds = () => request<{ bookings: NeedsBooking[]; nothingCount: number }>('/api/flow/needs')
 /** Plain links: the browser sends the session cookie with them. */
 export const flowDraftEmlUrl = (bookingId: string, bank: string) =>
   flowPath(bookingId, `/drafts/${encodeURIComponent(bank)}/eml`)

@@ -8,7 +8,11 @@ import { SQL } from 'bun'
 import {
   addWorkingDays,
   bankDraft,
+  canAccessBooking,
+  createAssignmentAccessContext,
   earliestReminderDay,
+  filterNeeds,
+  needsFrom,
   optionConfirmed,
   optionLimitSen,
   overOptionLimit,
@@ -54,6 +58,7 @@ import type {
   DraftsResponse,
   EspaDetailsRequest,
   MarkSentResponse,
+  NeedsResponse,
   OfferEditRequest,
   SpaDraftResponse
 } from './types'
@@ -284,14 +289,16 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
     docs: Awaited<ReturnType<Database['documentsForBooking']>>
   }
 
-  /** Steps 1 and 2 of the check order: the booking, then its desk. Returns the facts, or the 404. */
-  async function load(id: string, profile: StaffProfile): Promise<Loaded | Response> {
-    const booking = await db.getBooking(id)
-    if (!booking || !(await deps.canAccess(booking, profile))) return error(404, `booking ${id} not found`)
-    if (!db.flow) return error(503, 'The booking flow is not available on this server.')
-    const summary = await deps.summaryFor(id)
-    if (!summary) return error(404, `booking ${id} not found`)
-    const [data, stored, docs] = await Promise.all([db.caseData(), db.flow.list(id), db.documentsForBooking(id)])
+  /** The facts of one booking from data already read; the one place both the flow page and the needs list build them. */
+  function factsFor(
+    booking: Booking,
+    summary: CaseSummary,
+    data: Awaited<ReturnType<Database['caseData']>>,
+    stored: Awaited<ReturnType<NonNullable<Database['flow']>['list']>>,
+    docs: Loaded['docs'],
+    candidates = topBanks(data.applications, data.events)
+  ) {
+    const id = booking.id
     const events = data.events.filter((e) => e.bookingId === id)
     const live = docs.filter((d) => d.bookingId === id && !d.removedAt && !d.undoneAt && !d.dismissedAt)
     const papersWithFile = live.filter(confirmedPaper).map((d) => d.docType as DocumentKind)
@@ -303,7 +310,7 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
       booking,
       summary,
       applications: data.applications.filter((a) => a.bookingId === id),
-      candidates: topBanks(data.applications, data.events),
+      candidates,
       events,
       tasks: data.tasks.filter((t) => t.bookingId === id),
       records: stored.map(toFlowRecord),
@@ -314,6 +321,18 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
       today: deps.today(),
       now: deps.stamp()
     }
+    return { facts, live }
+  }
+
+  /** Steps 1 and 2 of the check order: the booking, then its desk. Returns the facts, or the 404. */
+  async function load(id: string, profile: StaffProfile): Promise<Loaded | Response> {
+    const booking = await db.getBooking(id)
+    if (!booking || !(await deps.canAccess(booking, profile))) return error(404, `booking ${id} not found`)
+    if (!db.flow) return error(503, 'The booking flow is not available on this server.')
+    const summary = await deps.summaryFor(id)
+    if (!summary) return error(404, `booking ${id} not found`)
+    const [data, stored, docs] = await Promise.all([db.caseData(), db.flow.list(id), db.documentsForBooking(id)])
+    const { facts, live } = factsFor(booking, summary, data, stored, docs)
     return { booking, summary, facts, docs: live }
   }
 
@@ -378,6 +397,47 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
       async ({ params, profile }) => {
         const l = await load(params.id, profile)
         return l instanceof Response ? l : json(view(l, profile))
+      }
+    ],
+
+    [
+      'GET',
+      '/api/flow/needs',
+      async ({ profile }) => {
+        if (!db.flow) return error(503, 'The booking flow is not available on this server.')
+        // Fixed reads: the case data (4), then the records and documents of all scoped bookings (2). Cards are built in memory.
+        const data = await db.caseData()
+        const context = createAssignmentAccessContext(data, deps.today())
+        // The same rule every flow route applies through `canAccess`, evaluated once over one context.
+        const scoped = data.bookings.filter((b) => canAccessBooking(b, profile, context))
+        const ids = scoped.map((b) => b.id)
+        const [stored, docs] = await Promise.all([db.flow.listForBookings(ids), db.flow.documentsForBookings(ids)])
+        const summaries = new Map(context.summaries.map((x) => [x.bookingId, x]))
+        const candidates = topBanks(data.applications, data.events)
+        const out: NeedsResponse = { bookings: [], nothingCount: 0 }
+        for (const booking of scoped) {
+          const summary = summaries.get(booking.id)
+          if (!summary) continue
+          const mine = (r: { bookingId: string | null }) => r.bookingId === booking.id
+          const { facts } = factsFor(booking, summary, data, stored.filter(mine), docs.filter(mine), candidates)
+          const v = buildView(facts, profile.persona)
+          const needs = filterNeeds(needsFrom(v.card), v.actions)
+          if (needs.length === 0) {
+            out.nothingCount++
+            continue
+          }
+          out.bookings.push({
+            bookingId: booking.id,
+            buyerFirstName: booking.buyer.name.split(/\s+/)[0] ?? '',
+            unit: booking.unit,
+            card: v.card,
+            actions: v.actions,
+            needs,
+            espaMissing: v.espaDetails?.missing ?? [],
+            ...(v.option ? { option: { paidSen: v.option.paidSen, limitSen: v.option.limitSen } } : {})
+          })
+        }
+        return noStore(json(out))
       }
     ],
 

@@ -25,6 +25,8 @@ import { managerQueue } from '@/components/manager/managerQueue'
 import { isActiveBooking } from '@/components/bookings/bookingHolders'
 import { myQueueItems } from '@/components/overview/queue'
 import { useTheme } from '@/hooks/useTheme'
+import { needRows } from '@/components/needs/needRows'
+import { fetchNeeds } from '@/lib/api'
 import { useCases, useSnapshot } from '@/lib/data'
 import { sidebarGroupsFor, usePersona, type PersonaPage } from '@/lib/persona'
 import { cn } from '@/lib/utils'
@@ -42,6 +44,7 @@ const EASE_IN_OUT = [0.4, 0, 0.2, 1] as const
 /** The hero image each page's link shows as its thumbnail. */
 const THUMBNAILS: Record<string, string> = {
   '/chase': 'overview',
+  '/needs': 'case',
   '/team': 'team',
   '/forecast': 'forecast',
   '/what-works': 'what-works',
@@ -94,12 +97,20 @@ function useNavCounts(): Record<string, number | undefined> {
     const suggestions = new Map(snapshot.nextActions.map((s) => [s.bookingId, s]))
     return myQueueItems({ snapshot, cases, profile, suggestions }).length
   }, [snapshot, cases, profile])
+  const [needs, setNeeds] = useState<number>()
+  useEffect(() => {
+    // The count follows the data: a new snapshot (after any answer) asks again. A failure just hides the count.
+    Promise.resolve()
+      .then(() => fetchNeeds())
+      .then((next) => setNeeds(needRows(next.bookings).length || undefined))
+      .catch(() => setNeeds(undefined))
+  }, [snapshot])
   const bookings = useMemo(() => {
     if (!snapshot) return undefined
     const active = cases.filter(isActiveBooking).length
     return active > 0 ? active : undefined
   }, [snapshot, cases])
-  return { '/chase': queue, '/bookings': bookings }
+  return { '/chase': queue, '/needs': needs, '/bookings': bookings }
 }
 
 /** Fades a label in from 4 px left, `index` steps of 40 ms after the width starts to open. */

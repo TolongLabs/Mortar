@@ -5,6 +5,7 @@
  */
 import type { SQL } from 'bun'
 import type { CaseEvent, EvidenceStatus, IsoDateTime, Task } from '@mortar/core'
+import { columns, rowToDocument, type StoredDocument } from './documents'
 import { isoDateTime } from './mappers'
 
 export type FlowKind =
@@ -115,6 +116,10 @@ export interface FlowStore {
   /** A booking's records, oldest first. */
   list(bookingId: string): Promise<StoredFlowRecord[]>
   insert(record: StoredFlowRecord): Promise<void>
+  /** The records of all these bookings in one read, oldest first; the Mortar Needs page builds many cards at once. */
+  listForBookings(bookingIds: string[]): Promise<StoredFlowRecord[]>
+  /** The documents of all these bookings in one read (metadata only, never bytes), oldest first. */
+  documentsForBookings(bookingIds: string[]): Promise<StoredDocument[]>
   /** Every booking's offer rows, oldest first: what the Today queue and the Bookings list read dates from. */
   listOffers(): Promise<StoredFlowRecord[]>
   /**
@@ -336,6 +341,20 @@ export function createFlowStore(
       const rows = await sql`select id, booking_id, kind, data, created_at, created_by from flow_records
         where booking_id = ${bookingId} order by created_at, seq`
       return rows.map(toRecord)
+    },
+
+    async listForBookings(bookingIds) {
+      if (bookingIds.length === 0) return []
+      const rows = await sql`select id, booking_id, kind, data, created_at, created_by from flow_records
+        where booking_id in ${sql(bookingIds)} order by created_at, seq`
+      return rows.map(toRecord)
+    },
+
+    async documentsForBookings(bookingIds) {
+      if (bookingIds.length === 0) return []
+      const rows = await sql`select ${columns(sql)} from documents d
+        where d.booking_id in ${sql(bookingIds)} order by d.uploaded_at, d.id`
+      return rows.map(rowToDocument)
     },
 
     async listOffers() {

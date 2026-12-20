@@ -16,6 +16,8 @@ import { usePersona } from './lib/persona'
 import { BookingsPage } from './pages/BookingsPage'
 import { BookingDetailPage } from './pages/BookingDetailPage'
 import { SimpleFlowPage } from './pages/SimpleFlowPage'
+import { BookingNeedsPage } from './pages/BookingNeedsPage'
+import { NeedsPage } from './pages/NeedsPage'
 import { UploadDocumentPage } from './pages/UploadDocumentPage'
 import { ChasePage } from './pages/ChasePage'
 import { FaqPage } from './pages/FaqPage'
@@ -53,6 +55,7 @@ export function App() {
         {/* Open to every role: a case can be handed to any of them. */}
         <Route path="/bookings/:id" element={<BookingDetailPage />} />
         <Route path="/bookings/:id/flow" element={<SimpleFlowPage />} />
+        <Route path="/bookings/:id/needs" element={<BookingNeedsPage />} />
         {/* Persona-scoped: the sidebar and the guard read one map. */}
         <Route
           path="*"
@@ -66,6 +69,7 @@ export function App() {
                 <Route path="/bookings" element={<BookingsPage />} />
                 <Route path="/documents/upload" element={<UploadDocumentPage />} />
                 <Route path="/chase" element={<ChasePage />} />
+                <Route path="/needs" element={<NeedsPage />} />
                 <Route path="/legal" element={<LegalPage />} />
                 <Route path="/forecast" element={<ForecastPage />} />
                 <Route path="/what-works" element={<WhatWorksPage />} />
