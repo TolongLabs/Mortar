@@ -115,14 +115,24 @@ function decide(input: FlowInput): FlowCard | null {
     })
   }
 
-  const wantsMore = (summary.papersToSend ?? [])
-    .map((p) => p.bank)
-    .concat(apps.filter((a) => (a.outstandingDocuments ?? []).length > 0).map((a) => a.bank))
-  if (wantsMore.length > 0) {
-    return card('bank_wants_more', 'banks', `${listOf([...new Set(wantsMore)])} wants more papers. Send them.`, {
-      label: 'Choose Files',
-      action: 'send_more_papers'
-    })
+  // Each bank with the documents it asked for, named, so staff know exactly what to send.
+  const asked = new Map<string, Set<DocumentKind>>()
+  const ask = (bank: string, document: DocumentKind) => asked.set(bank, (asked.get(bank) ?? new Set()).add(document))
+  for (const p of summary.papersToSend ?? []) ask(p.bank, p.document)
+  for (const a of apps) for (const d of a.outstandingDocuments ?? []) ask(a.bank, d)
+  if (asked.size > 0) {
+    const lines = [...asked].map(
+      ([bank, docs]) => `${bank} asked for the ${listOf([...docs].map((d) => DOCUMENT_LABELS[d]))}.`
+    )
+    return card(
+      'bank_wants_more',
+      'banks',
+      `${lines.join(' ')} Send ${asked.size === 1 && [...asked.values()][0]!.size === 1 ? 'it' : 'them'}.`,
+      {
+        label: 'Choose Files',
+        action: 'send_more_papers'
+      }
+    )
   }
 
   // The latest offer per bank, in the order the banks first sent one.
