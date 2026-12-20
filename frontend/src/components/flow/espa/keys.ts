@@ -15,11 +15,3 @@ export const WITNESS_ITEM_KEYS: readonly EspaDetailKey[] = [
   'witness.mobile',
   'witness.email'
 ]
-
-/** No document carries these, so Delete And Request is never offered (plan F5, G4). */
-export const HAND_ONLY_KEYS: ReadonlySet<EspaDetailKey> = new Set([
-  'buyer.citizenship',
-  'buyer.race',
-  'witness.mobile',
-  'witness.email'
-])

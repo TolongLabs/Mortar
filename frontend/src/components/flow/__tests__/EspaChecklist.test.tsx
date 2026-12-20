@@ -61,7 +61,7 @@ const mk = (key: string, over: Loose = {}): Loose => ({
   ...over
 })
 const groups = {
-  buyer: { name: 'SAMPLE BUYER', phone: '+60 00-000 4001', ic: '000000-00-4001', ...VALUES },
+  buyer: { name: 'SAMPLE BUYER', phone: '+•• ••-••• 4001', ic: '••••••-••-4001', ...VALUES },
   witness: {
     name: 'Testwitness Syn',
     ic: VALUES['witness.ic'],
@@ -123,7 +123,8 @@ describe('checklist rows', () => {
     setup()
     expect(row('witness.ic').textContent).toContain('******-**-4901')
     expect(row('witness.mobile').textContent).toContain('***-*** 4902')
-    expect(document.body.textContent).not.toContain('000000-00-4901')
+    // no full 12-digit IC run anywhere on the screen (the booking IC in Buyer On Record is masked by the server)
+    expect(document.body.textContent).not.toMatch(/\d{6}-?\d{2}-?\d{4}/)
     expect(screen.getByText(VALUES['buyer.address']).className).toContain('font-v2-mono')
   })
   it('a not-found key shows Not Found Yet and its tick box cannot be ticked', () => {
@@ -236,8 +237,6 @@ describe('roles and states', () => {
     expect(screen.queryByRole('button', { name: 'Check And Tick' })).toBeNull()
   })
   it('says approval opens only when every item is ticked, and shows a different line once all are', () => {
-    const { unmount } = render(<div />)
-    unmount()
     setup({ 'buyer.city': { state: 'todo' } })
     expect(document.body.textContent).toMatch(/Approval Opens When Every Item Is Ticked/)
     cleanup()
@@ -291,5 +290,34 @@ describe('Copy on the checklist rows (K12)', () => {
     clip()
     setup({ 'buyer.race': { state: 'not_found', value: null } })
     expect(copyBtn('buyer.race')).toBeUndefined()
+  })
+})
+
+describe('Delete And Request and Type It In edges', () => {
+  it('Delete And Request is offered on a not_found requestable item, hidden for a hand-only key, a requested item and once approved', () => {
+    const del = (k: string) => within(row(k)).queryByRole('button', { name: 'Delete And Request A New Document' })
+    setup({
+      'buyer.city': { state: 'not_found', value: null },
+      'buyer.race': { state: 'not_found', value: null, requestable: false },
+      'buyer.state': { state: 'requested', value: null }
+    })
+    expect(del('buyer.city')).not.toBeNull()
+    expect(del('buyer.race')).toBeNull()
+    expect(del('buyer.state')).toBeNull()
+    cleanup()
+    setup({ 'buyer.city': { state: 'not_found', value: null } }, { approved: true })
+    expect(del('buyer.city')).toBeNull()
+    expect(within(row('buyer.city')).queryByRole('button', { name: 'Type It In' })).toBeNull()
+  })
+  it('Type It In keeps the typed text and the open field when the save is rejected, and reports the error', async () => {
+    const a = actions()
+    a.value.mockRejectedValue(new Error('refused'))
+    const { onError } = setup({ 'buyer.race': { state: 'not_found', value: null } }, {}, a)
+    fireEvent.click(within(row('buyer.race')).getByRole('button', { name: 'Type It In' }))
+    fireEvent.change(within(row('buyer.race')).getByRole('textbox'), { target: { value: 'Synrace' } })
+    fireEvent.click(within(row('buyer.race')).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onError).toHaveBeenCalled())
+    const box = within(row('buyer.race')).getByRole('textbox') as HTMLInputElement
+    expect(box.value).toBe('Synrace')
   })
 })

@@ -27,7 +27,7 @@ export function EspaRow({
   busy: boolean
   onTick: () => void
   onUntick: () => void
-  onValue: (value: string) => void
+  onValue: (value: string) => Promise<boolean>
   onAskDelete: () => void
   copied: boolean
   onCopy: () => void
@@ -39,7 +39,7 @@ export function EspaRow({
   const hasValue = item.value !== null && item.value.trim() !== ''
   // Witness IC and mobile arrive masked to the last 4, so there is nothing true to copy.
   const masked = /[*•]/.test(item.value ?? '')
-  const showDelete = canType && item.requestable && hasValue
+  const showDelete = canType && item.requestable && item.state !== 'requested'
 
   return (
     <li
@@ -80,9 +80,12 @@ export function EspaRow({
             onSubmit={(event) => {
               event.preventDefault()
               if (draft.trim() === '') return
-              onValue(draft.trim())
-              setTyping(false)
-              setDraft('')
+              // Keep the box and the text open until the save works, so a refusal loses nothing.
+              void onValue(draft.trim()).then((saved) => {
+                if (!saved) return
+                setTyping(false)
+                setDraft('')
+              })
             }}
           >
             <Input

@@ -7,7 +7,6 @@ import { ChevronRight, Copy } from 'lucide-react'
 import { type EspaDetailKey } from '@mortar/core'
 import { formatRm } from '@/components/case/format'
 import { Button } from '@/components/ui/button'
-import type { FlowView } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import type { EspaDetailsView, EspaItemView } from './espa/types'
 import { DeleteRequestDialog } from './espa/DeleteRequestDialog'
@@ -135,15 +134,13 @@ export function EspaDetailsGroups({
   actions,
   onError
 }: {
-  espaDetails: NonNullable<FlowView['espaDetails']> & Partial<EspaDetailsView>
+  espaDetails: EspaDetailsView
   actions: EspaItemActions
   onError?: (error: unknown) => void
 }) {
   const { groups } = espaDetails
-  const items = espaDetails.items ?? []
-  const approved = espaDetails.approved ?? false
-  const canType = espaDetails.canType ?? false
-  const todoMessage = espaDetails.todoMessage ?? null
+  const { items, approved, todoMessage } = espaDetails
+  const canType = espaDetails.canType && !approved
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [undo, setUndo] = useState<{ key: EspaDetailKey; text: string } | null>(null)
@@ -157,13 +154,15 @@ export function EspaDetailsGroups({
   const tickedOf = (list: EspaItemView[]) => list.filter((entry) => entry.state === 'ticked').length
   const allTicked = items.length > 0 && items.every((entry) => entry.state === 'ticked')
 
-  const change = async (item: EspaItemView, text: string, send: () => Promise<unknown>) => {
+  const change = async (item: EspaItemView, text: string, send: () => Promise<unknown>): Promise<boolean> => {
     setBusy(true)
     try {
       await send()
       setUndo({ key: item.key, text })
+      return true
     } catch (error) {
       onError?.(error)
+      return false
     } finally {
       setBusy(false)
     }
@@ -222,7 +221,7 @@ export function EspaDetailsGroups({
             busy={busy}
             onTick={() => void change(item, `${item.label} Ticked.`, () => actions.tick(item.key))}
             onUntick={() => void change(item, `${item.label} Unticked.`, () => actions.untick(item.key))}
-            onValue={(value) => void change(item, `${item.label} Saved.`, () => actions.value(item.key, value))}
+            onValue={(value) => change(item, `${item.label} Saved.`, () => actions.value(item.key, value))}
             onAskDelete={() => setDeleting(item)}
             copied={copiedKey === item.key}
             onCopy={() => void copyValue(item.key, item.value)}
