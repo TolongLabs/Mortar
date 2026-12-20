@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Eye } from 'lucide-react'
+import { Copy, Eye } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -17,6 +17,8 @@ export function EspaRow({
   onUntick,
   onValue,
   onAskDelete,
+  copied,
+  onCopy,
   onEye
 }: {
   item: EspaItemView
@@ -27,12 +29,16 @@ export function EspaRow({
   onUntick: () => void
   onValue: (value: string) => void
   onAskDelete: () => void
+  copied: boolean
+  onCopy: () => void
   onEye: () => void
 }) {
   const [typing, setTyping] = useState(false)
   const [draft, setDraft] = useState('')
   const ticked = item.state === 'ticked'
   const hasValue = item.value !== null && item.value.trim() !== ''
+  // Witness IC and mobile arrive masked to the last 4, so there is nothing true to copy.
+  const masked = /[*•]/.test(item.value ?? '')
   const showDelete = canType && item.requestable && hasValue
 
   return (
@@ -115,13 +121,18 @@ export function EspaRow({
           </div>
         )}
       </div>
-      {item.documentId ? (
-        <Button type="button" size="icon-sm" variant="ghost" aria-label={`Inspect ${item.label}`} onClick={onEye}>
-          <Eye aria-hidden="true" />
-        </Button>
-      ) : (
-        <span />
-      )}
+      <div className="flex flex-wrap items-center justify-end gap-1">
+        {hasValue && !masked && (
+          <Button type="button" size="sm" variant="secondary" onClick={onCopy}>
+            <Copy aria-hidden="true" /> {copied ? 'Copied' : 'Copy'}
+          </Button>
+        )}
+        {item.documentId && (
+          <Button type="button" size="icon-sm" variant="ghost" aria-label={`Inspect ${item.label}`} onClick={onEye}>
+            <Eye aria-hidden="true" />
+          </Button>
+        )}
+      </div>
     </li>
   )
 }

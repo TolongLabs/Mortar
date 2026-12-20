@@ -224,6 +224,8 @@ export function EspaDetailsGroups({
             onUntick={() => void change(item, `${item.label} Unticked.`, () => actions.untick(item.key))}
             onValue={(value) => void change(item, `${item.label} Saved.`, () => actions.value(item.key, value))}
             onAskDelete={() => setDeleting(item)}
+            copied={copiedKey === item.key}
+            onCopy={() => void copyValue(item.key, item.value)}
             onEye={() => setEye(item)}
           />
         ))}
