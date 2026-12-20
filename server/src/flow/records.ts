@@ -41,6 +41,12 @@ interface StoredData {
   by?: string
   who: Signer
   on: IsoDate
+  paidSen?: number | null
+  slipDocumentIds?: string[]
+  slipDate?: IsoDate | null
+  reference?: string | null
+  endsOn?: IsoDate | null
+  optionId?: string
 }
 
 const str = (v: unknown) => (typeof v === 'string' ? v : null)
@@ -105,6 +111,25 @@ export function toFlowRecord(row: StoredFlowRecord): FlowRecord {
       return { ...base, kind: 'signer_signed', who: d.who, on: d.on, source: 'ticked', by: d.by ?? '' }
     case 'signer_unticked':
       return { ...base, kind: 'signer_unticked', who: d.who, by: d.by ?? '' }
+    case 'option':
+      return {
+        ...base,
+        kind: 'option',
+        paidSen: typeof d.paidSen === 'number' ? d.paidSen : null,
+        slipDocumentIds: Array.isArray(d.slipDocumentIds) ? d.slipDocumentIds.filter((x) => typeof x === 'string') : [],
+        slipDate: (str(d.slipDate) as IsoDate | null) ?? null,
+        reference: str(d.reference),
+        endsOn: (str(d.endsOn) as IsoDate | null) ?? null,
+        by: d.by ?? ''
+      }
+    case 'option_confirmed':
+      return {
+        ...base,
+        kind: 'option_confirmed',
+        optionId: String(d.optionId ?? ''),
+        paidSen: Number(d.paidSen ?? 0),
+        by: d.by ?? ''
+      }
   }
 }
 
@@ -136,6 +161,19 @@ export function toStored(bookingId: string, record: FlowRecord, createdBy: strin
       break
     case 'signer_unticked':
       data = { who: record.who, by: record.by }
+      break
+    case 'option':
+      data = {
+        paidSen: record.paidSen,
+        slipDocumentIds: record.slipDocumentIds,
+        slipDate: record.slipDate,
+        reference: record.reference,
+        endsOn: record.endsOn,
+        by: record.by
+      }
+      break
+    case 'option_confirmed':
+      data = { optionId: record.optionId, paidSen: record.paidSen, by: record.by }
       break
   }
   return { id: record.id, bookingId, kind: record.kind, data, createdAt: record.createdAt, createdBy }

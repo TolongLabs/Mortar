@@ -1,10 +1,11 @@
 /**
- * The eight-step progress line of the simple booking flow. The current step carries `aria-current="step"`;
+ * The progress line (eight steps, nine with Option) of the simple booking flow. The current step carries `aria-current="step"`;
  * earlier steps read as done. It draws the Booking Journey's bars.
  */
 import type { FlowStep } from '@mortar/core'
 import { cn } from '@/lib/utils'
 
+const OPTION_STEP: { id: FlowStep; label: string } = { id: 'option', label: 'Option' }
 export const FLOW_STEPS: { id: FlowStep; label: string }[] = [
   { id: 'papers', label: 'Papers' },
   { id: 'banks', label: 'Banks' },
@@ -16,15 +17,21 @@ export const FLOW_STEPS: { id: FlowStep; label: string }[] = [
   { id: 'signed', label: 'Signed' }
 ]
 
-export function ProgressLine({ step }: { step: FlowStep }) {
-  const at = FLOW_STEPS.findIndex((entry) => entry.id === step)
+/** `withOption`: an option record exists, so Option is the first step (nine columns, not eight). */
+export function ProgressLine({ step, withOption = false }: { step: FlowStep; withOption?: boolean }) {
+  const steps = withOption ? [OPTION_STEP, ...FLOW_STEPS] : FLOW_STEPS
+  const at = steps.findIndex((entry) => entry.id === step)
   return (
     <>
       <p className="font-v2-sans text-[14px] text-v2-text-secondary sm:hidden">
-        Step {at + 1} of {FLOW_STEPS.length}: {FLOW_STEPS[at]?.label}
+        Step {at + 1} of {steps.length}: {steps[at]?.label}
       </p>
-      <ol aria-label="Progress" className="hidden grid-cols-8 gap-1.5 font-v2-sans sm:grid">
-        {FLOW_STEPS.map((entry, index) => {
+      <ol
+        aria-label="Progress"
+        style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}
+        className="hidden gap-1.5 font-v2-sans sm:grid"
+      >
+        {steps.map((entry, index) => {
           const done = index < at
           const current = index === at
           // The Booking Journey's bars: ink when done, the coral selected bar now, muted later.

@@ -16,8 +16,10 @@ import { BookingRowDetails } from '@/components/bookings/BookingRowDetails'
 import { type SortState } from '@/components/ui/SortHeader'
 import { Table } from '@/components/ui/table'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Fragment, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { ChevronDown, ChevronRight } from 'lucide-react'
+import { formatSen } from '@mortar/core'
+import { fetchFlowOptions } from '@/lib/api'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { cn } from '@/lib/utils'
 
@@ -70,6 +72,17 @@ export function BookingsTable({
 }) {
   const isPhone = useMediaQuery('(max-width: 639px)')
   const [openId, setOpenId] = useState<string | null>(null)
+  const [options, setOptions] = useState<Record<string, { paidSen: number | null; limitSen: number }>>({})
+  useEffect(() => {
+    // The deposit line is a quiet extra: a failed read leaves the row as it was.
+    try {
+      void fetchFlowOptions()
+        .then((answer) => setOptions(answer.options))
+        .catch(() => undefined)
+    } catch {
+      /* no deposit line */
+    }
+  }, [])
   const selectedCount = rows.filter(({ booking }) => selectedIds.includes(booking.id)).length
   const toggleRow = (bookingId: string) => {
     const next = openId === bookingId ? null : bookingId
@@ -155,7 +168,16 @@ export function BookingsTable({
                 <td className="align-top">
                   <StatusPill tone={STAGE_TONES[summary.stage]}>{STAGE_LABELS[summary.stage]}</StatusPill>
                 </td>
-                <td className="align-top text-[13px] text-v2-text-secondary">{holderLabel ? holderLabel : 'None'}</td>
+                <td className="align-top text-[13px] text-v2-text-secondary">
+                  {holderLabel ? holderLabel : 'None'}
+                  {options[booking.id] && (
+                    <span className="mt-1 block text-[12px] leading-4 text-v2-text-muted">
+                      {options[booking.id]!.paidSen === null
+                        ? 'Deposit Amount Needed'
+                        : `Deposit ${formatSen(options[booking.id]!.paidSen!)} of ${formatSen(options[booking.id]!.limitSen)}`}
+                    </span>
+                  )}
+                </td>
                 {!isPhone && <td className="align-top text-[13px]">{banksOf(summary)}</td>}
                 {!isPhone && (
                   <td className="align-top text-[13px] text-v2-text-secondary tabular-nums">

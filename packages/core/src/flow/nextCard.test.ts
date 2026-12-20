@@ -802,6 +802,142 @@ describe('closed and unknown', () => {
   })
 })
 
+describe('the option deposit (PR B)', () => {
+  const opt = (
+    paidSen: number | null,
+    at = '2026-12-16T10:00:00+08:00',
+    extra: Record<string, unknown> = {}
+  ): FlowRecord =>
+    ({
+      kind: 'option',
+      id: `OPT-${at}`,
+      createdAt: at,
+      paidSen,
+      slipDocumentIds: [],
+      slipDate: null,
+      reference: null,
+      endsOn: null,
+      by: 'Test Agent',
+      ...extra
+    }) as FlowRecord
+  const confirmedFor = (o: FlowRecord, at = '2026-12-16T11:00:00+08:00'): FlowRecord =>
+    ({
+      kind: 'option_confirmed',
+      id: `OC-${at}`,
+      createdAt: at,
+      optionId: (o as { id: string }).id,
+      paidSen: (o as { paidSen: number }).paidSen,
+      by: 'Test Agent'
+    }) as FlowRecord
+
+  it('B1: a booking with no option record is exactly as before: the usual first card, nothing about an option', () => {
+    const c = card()
+    expect(c.id).toBe('ready_to_submit')
+    expect(c.step).toBe('banks')
+    expect(JSON.stringify(c)).not.toMatch(/option/i)
+    expect(card({ papers: [] }).id).toBe('papers_missing')
+  })
+
+  it('an unconfirmed deposit shows the waiting card with the confirm button, before every other card', () => {
+    for (const papers of [[], undefined]) {
+      const c = card({ papers, records: [opt(1_200_000)] })
+      expect(c.id).toBe('option_waiting')
+      expect(c.step).toBe('option')
+      expect(c.button?.action).toBe('confirm_deposit')
+      expect(c.sentence).toContain('SAMPLE')
+      expect(c.sentence).toContain('RM 12,000')
+      expect(c.sentence).toContain('RM 25,000')
+      expect(c.waitingFor).toBeNull()
+    }
+  })
+
+  it('the 5% rule: RM 25,000.00 on RM 500,000 is waiting, RM 25,000.01 is over the limit with no button', () => {
+    expect(card({ records: [opt(2_500_000)] }).id).toBe('option_waiting')
+    const over = card({ records: [opt(2_500_001)] })
+    expect(over.id).toBe('option_over_limit')
+    expect(over.step).toBe('option')
+    expect(over.button).toBeNull()
+  })
+
+  it('an unreadable amount asks for it by hand', () => {
+    const c = card({ records: [opt(null)] })
+    expect(c.id).toBe('option_needs_amount')
+    expect(c.step).toBe('option')
+    expect(c.button?.action).toBe('record_option')
+  })
+
+  it('a confirmed deposit shows no option card: the flow goes on as before', () => {
+    const o = opt(1_200_000)
+    expect(card({ records: [o, confirmedFor(o)] }).id).toBe('ready_to_submit')
+    expect(card({ papers: [], records: [o, confirmedFor(o)] }).id).toBe('papers_missing')
+  })
+
+  it('a later snapshot that only changes the end date stays confirmed; a changed amount needs confirming again', () => {
+    const o = opt(1_200_000)
+    const later = opt(1_200_000, '2026-12-17T10:00:00+08:00', { id: 'OPT-2', endsOn: '2026-12-30' })
+    expect(card({ records: [o, confirmedFor(o), later] }).id).toBe('ready_to_submit')
+    const changed = opt(1_300_000, '2026-12-17T10:00:00+08:00', { id: 'OPT-3' })
+    expect(card({ records: [o, confirmedFor(o), changed] }).id).toBe('option_waiting')
+  })
+
+  it('the confirmation must name the newest total: a confirmation of an older total confirms nothing', () => {
+    const first = opt(1_000_000, '2026-12-15T10:00:00+08:00', { id: 'OPT-A' })
+    const second = opt(1_100_000, '2026-12-16T10:00:00+08:00', { id: 'OPT-B' })
+    expect(card({ records: [first, confirmedFor(first, '2026-12-15T11:00:00+08:00'), second] }).id).toBe(
+      'option_waiting'
+    )
+  })
+
+  it('closed, signed and the confirm-signed card outrank the option cards', () => {
+    const o = opt(1_200_000)
+    const yes = { apps: [A], events: [submitted(A), approved(A)] }
+    expect(card({ events: [ev('cancelled', '2026-12-15', { track: 'sales' })], records: [o] }).id).toBe('closed')
+    const signed = ev('spa_signed', '2026-12-16', { track: 'legal' })
+    expect(card({ ...yes, events: [...yes.events, signed], records: [o] }).id).toBe('signed')
+    const proposal = ev('spa_signed', '2026-12-16', {
+      track: 'legal',
+      status: 'provisional',
+      source: 'document',
+      verifiedBy: null
+    })
+    const c = card({ ...yes, events: [...yes.events, proposal], records: [o] })
+    expect(c.id).toBe('signed_check')
+    expect(c.button?.action).toBe('confirm_signed')
+  })
+
+  it('a cash buyer and a loan buyer both get the option cards', () => {
+    expect(card({ b: cashBooking, papers: ['ic_copy'], records: [opt(1_200_000)] }).id).toBe('option_waiting')
+    expect(card({ apps: [A], events: [submitted(A)], records: [opt(1_200_000)] }).id).toBe('option_waiting')
+  })
+
+  it('stays total: junk option records never throw and always answer a card', () => {
+    const junk: unknown[][] = [
+      [{ kind: 'option' }],
+      [{ kind: 'option', id: 'x', createdAt: 'later', paidSen: 'lots', slipDocumentIds: null }],
+      [{ kind: 'option_confirmed', paidSen: null }],
+      [opt(-5)],
+      [opt(Number.NaN)],
+      [null, undefined, 7, 'x']
+    ]
+    for (const records of junk) {
+      let c: ReturnType<typeof nextCard> | undefined
+      expect(() => (c = nextCard({ ...input(), records: records as FlowRecord[] }))).not.toThrow()
+      expect(typeof c!.id).toBe('string')
+      expect(c!.sentence.length).toBeGreaterThan(0)
+    }
+  })
+
+  it('the option cards read well: short, no personal numbers, no money word that is not allowed', () => {
+    for (const paid of [1_200_000, 2_500_001, null]) {
+      const c = card({ records: [opt(paid)] })
+      expect(c.sentence.length).toBeGreaterThan(5)
+      expect(c.sentence.length).toBeLessThan(160)
+      expect(c.sentence).not.toMatch(/000000-00|\+60|\u2014|booking fee/i)
+      expect(c.sentence).not.toMatch(/\p{Extended_Pictographic}/u)
+    }
+  })
+})
+
 describe('every card reads well', () => {
   it('has a short plain sentence, no personal numbers, and a button only where one is due', () => {
     const one = { apps: [A, B], events: [submitted(A), submitted(B)] }

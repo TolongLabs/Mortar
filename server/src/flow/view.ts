@@ -1,5 +1,13 @@
 /** Builds the card page's answer: the core card for this person, and what they may do now. Pure over what the routes gathered. */
-import { nextCard, requiredPapers, spaChecks } from '@mortar/core'
+import {
+  latestOption,
+  nextCard,
+  optionConfirmed,
+  optionDaysLeft,
+  optionLimitSen,
+  requiredPapers,
+  spaChecks
+} from '@mortar/core'
 import type {
   Booking,
   CaseEvent,
@@ -57,7 +65,8 @@ const MAIN_ROLES: Partial<Record<string, readonly Persona[]>> = {
   review_spa: LEGAL_PERSONAS,
   release_or_keep: ['manager'],
   drop_papers: ['sales-admin', 'loan-admin', 'legal-admin', 'manager'],
-  open_case: ['sales-admin', 'loan-admin', 'legal-admin', 'manager']
+  open_case: ['sales-admin', 'loan-admin', 'legal-admin', 'manager'],
+  confirm_deposit: ['sales-admin', 'manager']
 }
 const mayDo = (persona: Persona, action: string) => (MAIN_ROLES[action] ?? WORK_PERSONAS).includes(persona)
 
@@ -310,6 +319,30 @@ export function buildView(f: FlowFacts, persona: Persona): FlowView {
     })),
     ...(spaDraftFor(f) ? { spaDraft: spaDraftFor(f), espaDetails: espaDetailsFor(f) } : {}),
     ...(signers ? { signers } : {}),
+    ...optionViewOf(f),
     ...(card.id === 'buyer_not_ready' ? { message: IDSAYA_REMINDER(first) } : {})
+  }
+}
+
+/** The option record as the page reads it; nothing here when no slip or amount was ever saved (B1). */
+function optionViewOf(f: FlowFacts): Pick<FlowView, 'option'> {
+  const o = latestOption(f.records)
+  if (!o) return {}
+  const confirmed = optionConfirmed(f.records)
+  const c = [...f.records].reverse().find((r) => r.kind === 'option_confirmed')
+  return {
+    option: {
+      id: o.id,
+      paidSen: o.paidSen,
+      limitSen: optionLimitSen(f.booking.priceRm),
+      slipDocumentIds: o.slipDocumentIds,
+      slipDate: o.slipDate,
+      reference: o.reference,
+      endsOn: o.endsOn,
+      daysLeft: optionDaysLeft(o.endsOn, f.today),
+      confirmedBy: confirmed && c?.kind === 'option_confirmed' ? c.by : null,
+      confirmedAt: confirmed && c ? c.createdAt : null,
+      confirmed
+    }
   }
 }

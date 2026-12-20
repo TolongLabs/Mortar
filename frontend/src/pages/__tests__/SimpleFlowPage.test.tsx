@@ -23,6 +23,9 @@ const h = vi.hoisted(() => ({
   saveEspaDetails: vi.fn(),
   tickSigner: vi.fn(),
   untickSigner: vi.fn(),
+  uploadOptionSlip: vi.fn(),
+  saveOption: vi.fn(),
+  confirmDeposit: vi.fn(),
   uploadDocument: vi.fn(),
   postEvent: vi.fn(),
   reviewEvent: vi.fn()
@@ -59,6 +62,9 @@ vi.mock('@/lib/api', async (importOriginal) => {
     saveEspaDetails: (...a: unknown[]) => h.saveEspaDetails(...a),
     tickSigner: (...a: unknown[]) => h.tickSigner(...a),
     untickSigner: (...a: unknown[]) => h.untickSigner(...a),
+    uploadOptionSlip: (...a: unknown[]) => h.uploadOptionSlip(...a),
+    saveOption: (...a: unknown[]) => h.saveOption(...a),
+    confirmDeposit: (...a: unknown[]) => h.confirmDeposit(...a),
     uploadDocument: (...a: unknown[]) => h.uploadDocument(...a),
     postEvent: (...a: unknown[]) => h.postEvent(...a),
     reviewEvent: (...a: unknown[]) => h.reviewEvent(...a)
@@ -167,7 +173,8 @@ function build(
     spaDraft: over.spaDraft,
     ...(over.espaDetails ? { espaDetails: over.espaDetails } : {}),
     ...(over.signers ? { signers: over.signers } : {}),
-    ...(over.message ? { message: over.message } : {})
+    ...(over.message ? { message: over.message } : {}),
+    ...(over.option ? { option: over.option } : {})
   }
 }
 const M = (id: Act['id'], label: string): Act => ({ id, label, main: true })
@@ -211,6 +218,21 @@ const SIGNERS_DONE: NonNullable<FlowView['signers']> = SIGNERS.map((x) => ({
   nudge: false,
   canUntick: false
 }))
+
+const OPTION = (over: Partial<NonNullable<FlowView['option']>> = {}): NonNullable<FlowView['option']> => ({
+  id: 'OPT-1',
+  paidSen: 1_200_000,
+  limitSen: 2_500_000,
+  slipDocumentIds: ['DOC-1'],
+  slipDate: '2026-12-18',
+  reference: 'SYN-REF-1',
+  endsOn: null,
+  daysLeft: null,
+  confirmedBy: null,
+  confirmedAt: null,
+  confirmed: false,
+  ...over
+})
 
 // One view per card id the contract lists, each with the server's own sentence and actions.
 const STATES: Record<Id, FlowView> = {
@@ -341,16 +363,33 @@ const STATES: Record<Id, FlowView> = {
     main: M('drop_signed_spa', 'Choose Files')
   }),
   signed: build('signed', { step: 'signed', sentence: 'Done. The SPA is signed.' }),
+  option_waiting: build('option_waiting', {
+    step: 'option',
+    sentence: 'SAMPLE paid RM 12,000 of the RM 25,000 deposit.',
+    option: OPTION(),
+    main: M('confirm_deposit', 'Confirm Deposit Received')
+  }),
+  option_over_limit: build('option_over_limit', {
+    step: 'option',
+    sentence: 'This is over the 5% limit. Check before accepting.',
+    option: OPTION({ paidSen: 2_500_001 })
+  }),
+  option_needs_amount: build('option_needs_amount', {
+    step: 'option',
+    sentence: 'Mortar could not read the amount on the slip. Enter it by hand.',
+    option: OPTION({ paidSen: null }),
+    main: M('record_option', 'Enter Amount By Hand')
+  }),
   closed: build('closed', { step: 'papers', sentence: 'This booking is closed.' }),
   check_case: build('check_case', { step: 'papers', main: M('open_case', 'Open The Booking') })
 }
 
-function mount(view: FlowView, profile = 'loan-tan-mei-ling') {
+function mount(view: FlowView, profile = 'loan-tan-mei-ling', path = '/bookings/BK-9001/flow') {
   h.view = view
   window.localStorage.clear()
   window.localStorage.setItem('mortar.profile', profile)
   return render(
-    <MemoryRouter initialEntries={['/bookings/BK-9001/flow']}>
+    <MemoryRouter initialEntries={[path]}>
       <ThemeProvider>
         <PersonaProvider>
           <SnapshotProvider>
@@ -381,6 +420,9 @@ beforeEach(() => {
     h.saveEspaDetails,
     h.tickSigner,
     h.untickSigner,
+    h.uploadOptionSlip,
+    h.saveOption,
+    h.confirmDeposit,
     h.uploadDocument,
     h.postEvent,
     h.reviewEvent
@@ -1340,6 +1382,192 @@ describe('the eSPA end of the flow (AC1, AC2, AC4, AC8, AC9)', () => {
     mount(STATES.key_into_hims, 'sales-nurul-aina')
     await user.click(await screen.findByRole('button', { name: 'Keyed Into HIMS' }))
     expect(await screen.findByText(/Legal Has To Check/)).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/\b409\b/)
+  })
+})
+
+/** PR B: the Option To Purchase deposit. Money lines the plan fixes are pinned; nothing else is. */
+describe('the option deposit (PR B)', () => {
+  const HDA = "The deposit goes into the developer's Housing Development Account. Mortar never moves or holds money."
+  const steps = () => within(screen.getByRole('list', { name: 'Progress' })).getAllByRole('listitem')
+  const typeAmount = async (c: ReturnType<typeof within>, text: string) => {
+    await user.click(c.getByRole('button', { name: 'Enter Amount By Hand' }))
+    await user.type(await c.findByLabelText(/amount/i), text)
+    await user.click(c.getByRole('button', { name: /^Save/ }))
+  }
+
+  it('B1 walk guard: with no option record the page has eight steps and nothing about an option or a deposit', async () => {
+    for (const id of ['papers_missing', 'ready_to_submit', 'spa_review', 'signed'] as Id[]) {
+      const { unmount } = mount(STATES[id], 'sales-nurul-aina')
+      await screen.findByTestId('flow-card')
+      expect(steps()).toHaveLength(8)
+      expect(document.body.textContent).not.toMatch(/Option Deposit|Housing Development|\bDeposit\b|Record Option/)
+      unmount()
+    }
+  })
+
+  it('with an option record the progress line gains a ninth step, Option first, and narrow screens count nine', async () => {
+    mount(STATES.option_waiting, 'sales-nurul-aina')
+    await screen.findByTestId('flow-card')
+    expect(steps()).toHaveLength(9)
+    expect(steps()[0]!.textContent).toContain('Option')
+    expect(document.querySelector('[aria-current="step"]')?.textContent).toContain('Option')
+    expect(document.body.textContent).toContain('of 9')
+  })
+
+  it('the waiting card shows the paid and limit amounts, the Housing Development Account line, and no Pay button or booking fee', async () => {
+    mount(STATES.option_waiting, 'sales-nurul-aina')
+    const c = await card()
+    expect(c.getAllByText(/RM 12,000/).length).toBeGreaterThan(0)
+    expect(c.getAllByText(/RM 25,000/).length).toBeGreaterThan(0)
+    expect(c.getByText(HDA)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /\bpay\b/i })).toBeNull()
+    expect(document.body.textContent).not.toMatch(/booking fee/i)
+    expect(document.querySelector('form')).toBeNull()
+  })
+
+  it('Confirm Deposit Received confirms exactly what the page showed, once', async () => {
+    mount(STATES.option_waiting, 'sales-nurul-aina')
+    const c = await card()
+    await user.click(c.getByRole('button', { name: 'Confirm Deposit Received' }))
+    await waitFor(() => expect(h.confirmDeposit).toHaveBeenCalledTimes(1))
+    expect(h.confirmDeposit.mock.calls[0]).toEqual(['BK-9001', { optionId: 'OPT-1', paidSen: 1_200_000 }])
+  })
+
+  it('a desk the server gave no confirm button sees Waiting For Confirmation and cannot confirm', async () => {
+    mount(build('option_waiting', { step: 'option', option: OPTION() }), 'loan-tan-mei-ling')
+    const c = await card()
+    expect(c.getAllByText('Waiting For Confirmation').length).toBeGreaterThan(0)
+    expect(c.queryByRole('button', { name: /confirm deposit/i })).toBeNull()
+    expect(mains().length).toBe(0)
+  })
+
+  it('over the limit: the server sentence, both amounts, and no enabled confirm button for anyone (a disabled one may show)', async () => {
+    mount(STATES.option_over_limit, 'sales-nurul-aina')
+    const c = await card()
+    expect(c.getByText(STATES.option_over_limit.card.sentence)).toBeTruthy()
+    expect(c.getAllByText(/RM 25,000\.01/).length).toBeGreaterThan(0)
+    const confirm = c.queryAllByRole('button', { name: /confirm deposit/i })
+    for (const b of confirm) {
+      expect((b as HTMLButtonElement).disabled).toBe(true)
+      fireEvent.click(b)
+    }
+    expect(h.confirmDeposit).not.toHaveBeenCalled()
+  })
+
+  it('an unreadable amount: Enter Amount By Hand takes ringgit and sends whole sen', async () => {
+    for (const [typed, sen] of [
+      ['25000.01', 2_500_001],
+      ['12,000.50', 1_200_050],
+      ['12000', 1_200_000],
+      ['RM 8,000', 800_000],
+      ['0.1', 10]
+    ] as const) {
+      h.saveOption.mockClear()
+      const { unmount } = mount(STATES.option_needs_amount, 'sales-nurul-aina')
+      const c = await card()
+      await typeAmount(c, typed)
+      await waitFor(() => expect(h.saveOption).toHaveBeenCalledTimes(1))
+      expect(h.saveOption.mock.calls[0]).toEqual(['BK-9001', { paidSen: sen }])
+      unmount()
+    }
+  })
+
+  it('an amount that is not above zero is refused on the page and nothing is sent', async () => {
+    for (const typed of ['0', 'abc', '-5', '1.234', '']) {
+      const { unmount } = mount(STATES.option_needs_amount, 'sales-nurul-aina')
+      const c = await card()
+      await typeAmount(c, typed)
+      expect(h.saveOption).not.toHaveBeenCalled()
+      unmount()
+    }
+  })
+
+  it('Option Ends shows the typed date with its days left; a date in the past does not say days left', async () => {
+    mount(
+      build('option_waiting', {
+        step: 'option',
+        option: OPTION({ endsOn: '2026-12-28', daysLeft: 10 }),
+        main: M('confirm_deposit', 'Confirm Deposit Received')
+      }),
+      'sales-nurul-aina'
+    )
+    let c = await card()
+    expect(c.getByText(/Option Ends/).parentElement?.textContent).toMatch(/2026-12-28|28 Dec/)
+    expect(c.getByText(/Option Ends/).parentElement?.textContent).toMatch(/10/)
+    expect(c.getByText(/Option Ends/).parentElement?.textContent).toMatch(/left/)
+    document.body.innerHTML = ''
+    mount(
+      build('option_waiting', {
+        step: 'option',
+        option: OPTION({ endsOn: '2026-12-15', daysLeft: -3 }),
+        main: M('confirm_deposit', 'Confirm Deposit Received')
+      }),
+      'sales-nurul-aina'
+    )
+    c = await card()
+    expect(c.getByText(/Option Ends/).parentElement?.textContent).not.toMatch(/left/)
+  })
+
+  it('Record Option Deposit opens the flow page with no record: a slip drop zone and Enter Amount By Hand, nothing written', async () => {
+    mount(STATES.papers_missing, 'sales-nurul-aina', '/bookings/BK-9001/flow?option=new')
+    const c = await card()
+    expect(c.getByRole('button', { name: 'Enter Amount By Hand' })).toBeTruthy()
+    expect(document.querySelector('input[type="file"]')).toBeTruthy()
+    expect(c.getByText(HDA)).toBeTruthy()
+    expect(h.saveOption).not.toHaveBeenCalled()
+    expect(h.uploadOptionSlip).not.toHaveBeenCalled()
+    const file = new File([new Uint8Array([1, 2, 3])], 'slip.pdf', { type: 'application/pdf' })
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement
+    fireEvent.change(input, { target: { files: [file] } })
+    await waitFor(() => expect(h.uploadOptionSlip).toHaveBeenCalledTimes(1))
+    expect(h.uploadOptionSlip.mock.calls[0]![0]).toBe('BK-9001')
+    expect(h.uploadOptionSlip.mock.calls[0]![1]).toBe(file)
+  })
+
+  it('?option=new does nothing once a record exists, and a plain flow page has no empty Option card', async () => {
+    const { unmount } = mount(STATES.option_waiting, 'sales-nurul-aina', '/bookings/BK-9001/flow?option=new')
+    await card()
+    expect(screen.queryAllByTestId('flow-card')).toHaveLength(1)
+    unmount()
+    mount(STATES.papers_missing, 'sales-nurul-aina')
+    const c = await card()
+    expect(c.queryByRole('button', { name: 'Enter Amount By Hand' })).toBeNull()
+  })
+
+  it('once the deposit is confirmed the usual card returns, with an Option Deposit panel that says who confirmed, and a header line', async () => {
+    const view = build('papers_missing', {
+      missing: [{ document: 'payslip', label: 'Payslip' }],
+      main: M('drop_papers', 'Choose Files'),
+      option: OPTION({
+        confirmed: true,
+        confirmedBy: 'Nurul Aina',
+        confirmedAt: '2026-12-18T10:00:00+08:00',
+        endsOn: '2026-12-28',
+        daysLeft: 10
+      })
+    })
+    mount(view, 'sales-nurul-aina')
+    await screen.findByTestId('flow-card')
+    expect(screen.getByText('Option Deposit')).toBeTruthy()
+    expect(screen.getAllByText(/Nurul Aina/).length).toBeGreaterThan(0)
+    expect(document.body.textContent).toContain('Deposit RM 12,000 of RM 25,000')
+    expect(steps()).toHaveLength(9)
+    expect(document.querySelector('[aria-current="step"]')?.textContent).toContain('Papers')
+  })
+
+  it('an unreadable amount shows Deposit Amount Needed in the header', async () => {
+    mount(STATES.option_needs_amount, 'sales-nurul-aina')
+    await screen.findByTestId('flow-card')
+    expect(document.body.textContent).toContain('Deposit Amount Needed')
+  })
+
+  it('a refusal while confirming shows the server sentence, no status code', async () => {
+    h.confirmDeposit.mockRejectedValue(new Error('The Deposit Changed. Check It Again.'))
+    mount(STATES.option_waiting, 'sales-nurul-aina')
+    const c = await card()
+    await user.click(c.getByRole('button', { name: 'Confirm Deposit Received' }))
+    expect(await screen.findByText(/The Deposit Changed/)).toBeTruthy()
     expect(document.body.textContent).not.toMatch(/\b409\b/)
   })
 })

@@ -4,7 +4,7 @@
  * unchanged. The server decides the card and the actions this person may take.
  */
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { formatRm } from '@/components/case/format'
 import { PapersStatusBar } from '@/components/case-v2/PapersStatusBar'
 import { paperItems } from '@/components/case-v2/UsualPapersCard'
@@ -12,6 +12,8 @@ import { CopyMissing } from '@/components/flow/CopyMissing'
 import { FlowCardView } from '@/components/flow/FlowCardView'
 import { MortarDidThis } from '@/components/flow/MortarDidThis'
 import { BankList } from '@/components/flow/BankList'
+import { OptionCard } from '@/components/flow/OptionCard'
+import { OptionPanel } from '@/components/flow/OptionPanel'
 import { ProgressLine } from '@/components/flow/ProgressLine'
 import { Button } from '@/components/ui/button'
 import { WidgetCard } from '@/components/v2/Card'
@@ -21,7 +23,7 @@ import { RefreshErrorBanner } from '@/components/ui/RefreshErrorBanner'
 import { Skeleton } from '@/components/ui/skeleton'
 import { fetchFlowView, type FlowView } from '@/lib/api'
 import { useCases, useSnapshot } from '@/lib/data'
-import { PERSONA_STAFF, usualPapers, type UsualPaper } from '@mortar/core'
+import { formatSen, PERSONA_STAFF, usualPapers, type UsualPaper } from '@mortar/core'
 import { usePersona } from '@/lib/persona'
 
 // The case page's shell: the hero 8 px in, cards 32 px in, two columns from xl.
@@ -30,6 +32,8 @@ const BODY = 'space-y-4 px-4 pb-10 sm:px-8'
 const HERO =
   'max-lg:[&_h1]:text-[42px] max-lg:[&_h1]:leading-[1.05] max-sm:[&>div:last-child]:flex-col max-sm:[&>div:last-child]:items-start max-sm:[&>div:last-child]:gap-3 max-sm:[&_h1]:w-full max-sm:[&_h1]:whitespace-normal max-sm:[&_h1]:text-[32px] max-sm:[&>div]:inset-x-4 max-sm:[&>div:last-child>div]:flex-wrap max-sm:[&>div:last-child>div]:gap-2 max-sm:[&_dl]:gap-3'
 
+// A refusal no retry can fix: the server's own sentence, with no Try Again.
+const ALREADY_ADDED = 'That slip is already added.'
 const plain = (error: unknown) => (error instanceof Error ? error.message : 'Something Went Wrong. Try Again.')
 
 /** One page per booking: a new id starts with a clean view, error and forms. */
@@ -46,6 +50,8 @@ function FlowPage({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [emails, setEmails] = useState(false)
+  const [search] = useSearchParams()
+  const newOption = !view?.option && search.get('option') === 'new'
 
   const load = useCallback(async () => {
     try {
@@ -131,6 +137,13 @@ function FlowPage({ id }: { id: string }) {
           meta={
             <>
               <span>{booking.unit}</span> · {booking.project} · {formatRm(booking.priceRm)}
+              {view.option && (
+                <span className="block">
+                  {view.option.paidSen === null
+                    ? 'Deposit Amount Needed'
+                    : `Deposit ${formatSen(view.option.paidSen)} of ${formatSen(view.option.limitSen)}`}
+                </span>
+              )}
             </>
           }
         />
@@ -141,32 +154,51 @@ function FlowPage({ id }: { id: string }) {
         </div>
       </header>
       <div className={BODY}>
-        {error && <RefreshErrorBanner message={error} onRetry={() => void load()} />}
+        {error &&
+          (error === ALREADY_ADDED ? (
+            <p role="alert" className="mt-4 rounded-v2-md bg-v2-danger-bg px-4 py-3 text-[13px] text-v2-danger-fg">
+              {error}
+            </p>
+          ) : (
+            <RefreshErrorBanner message={error} onRetry={() => void load()} />
+          ))}
         <div className={ROW}>
-          <FlowCardView
-            booking={booking}
-            view={view}
-            today={snapshot.meta.referenceDate}
-            reviewer={reviewer}
-            senderName={reviewer}
-            signedProposalId={
-              snapshot.events.find((e) => e.bookingId === id && e.kind === 'spa_signed' && e.status === 'provisional')
-                ?.id
-            }
-            emails={emails}
-            setEmails={setEmails}
-            run={run}
-            summary={summary}
-            onError={(caught) => setError(plain(caught))}
-          />
-          <WidgetCard title="Banks" meta={view.banks.length || undefined} index={1}>
-            <BankList banks={view.banks} />
-          </WidgetCard>
+          {newOption ? (
+            <OptionCard booking={booking} view={view} today={snapshot.meta.referenceDate} run={run} />
+          ) : (
+            <FlowCardView
+              booking={booking}
+              view={view}
+              today={snapshot.meta.referenceDate}
+              reviewer={reviewer}
+              senderName={reviewer}
+              signedProposalId={
+                snapshot.events.find((e) => e.bookingId === id && e.kind === 'spa_signed' && e.status === 'provisional')
+                  ?.id
+              }
+              emails={emails}
+              setEmails={setEmails}
+              run={run}
+              summary={summary}
+              onError={(caught) => setError(plain(caught))}
+            />
+          )}
+          <div className="space-y-4">
+            <WidgetCard title="Banks" meta={view.banks.length || undefined} index={1}>
+              <BankList banks={view.banks} />
+            </WidgetCard>
+            {view.option && (
+              <OptionPanel bookingId={id} option={view.option} today={snapshot.meta.referenceDate} run={run} />
+            )}
+          </div>
         </div>
         {/* Full width, as the Booking Journey sits on the case page. A closed booking has no next step. */}
         {view.card.id !== 'closed' && (
           <WidgetCard title="Progress" index={2} className="gap-1.5 px-4 py-2 sm:px-6">
-            <ProgressLine step={emails ? 'banks' : view.progressStep} />
+            <ProgressLine
+              step={emails ? 'banks' : newOption ? 'option' : view.progressStep}
+              withOption={Boolean(view.option) || newOption}
+            />
           </WidgetCard>
         )}
         <div className={ROW}>

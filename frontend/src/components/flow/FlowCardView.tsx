@@ -36,11 +36,20 @@ import {
 import { EmailScreen } from './EmailScreen'
 import { EspaDetailsGroups } from './EspaDetailsGroups'
 import { OfferPanel, offerIsComplete } from './OfferPanel'
+import { OptionCard, OPTION_CARD_IDS } from './OptionCard'
 import { SignerList } from './SignerList'
 
 type Item = FlowView['actions'][number]
 
-export function FlowCardView({
+/** The Option card has its own screen; every other card is drawn below. */
+type FlowCardViewProps = Parameters<typeof FlowCardBody>[0]
+export function FlowCardView(props: FlowCardViewProps) {
+  if (OPTION_CARD_IDS.includes(props.view.card.id))
+    return <OptionCard booking={props.booking} view={props.view} today={props.today} run={props.run} />
+  return <FlowCardBody {...props} />
+}
+
+function FlowCardBody({
   booking,
   view,
   today,

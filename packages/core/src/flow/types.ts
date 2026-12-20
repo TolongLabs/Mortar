@@ -1,7 +1,8 @@
 import type { Booking, CaseEvent, CaseSummary, DocumentKind, IsoDate, IsoDateTime, Persona, Task } from '../types'
 
 /** The progress line on the flow page, in order. The bank drafts screen and the drafts-saved card are on `banks`. */
-export type FlowStep = 'papers' | 'banks' | 'offer' | 'client_yes' | 'spa_draft' | 'buyer_ready' | 'signing' | 'signed'
+export type FlowStep =
+  'option' | 'papers' | 'banks' | 'offer' | 'client_yes' | 'spa_draft' | 'buyer_ready' | 'signing' | 'signed'
 export type FlowRecordKind =
   | 'bank_draft'
   | 'offer'
@@ -11,6 +12,8 @@ export type FlowRecordKind =
   | 'buyer_ready'
   | 'signer_signed'
   | 'signer_unticked'
+  | 'option'
+  | 'option_confirmed'
 export type Signer = 'buyer' | 'buyer_witness' | 'developer'
 export type NameUnitCheck = 'match' | 'mismatch' | 'unverified'
 export type OfferField = 'amountRm' | 'ratePct' | 'monthlyRm' | 'acceptBy'
@@ -91,6 +94,18 @@ export type FlowRecord =
       by: string
     }
   | { kind: 'signer_unticked'; id: string; createdAt: IsoDateTime; who: Signer; by: string }
+  | {
+      kind: 'option'
+      id: string
+      createdAt: IsoDateTime
+      paidSen: number | null
+      slipDocumentIds: string[]
+      slipDate: IsoDate | null
+      reference: string | null
+      endsOn: IsoDate | null
+      by: string
+    }
+  | { kind: 'option_confirmed'; id: string; createdAt: IsoDateTime; optionId: string; paidSen: number; by: string }
 
 export type FlowCardId =
   | 'papers_missing'
@@ -118,6 +133,9 @@ export type FlowCardId =
   | 'signing_waiting'
   | 'signed_check'
   | 'signed'
+  | 'option_needs_amount'
+  | 'option_waiting'
+  | 'option_over_limit'
   | 'closed'
   | 'check_case'
 
@@ -140,6 +158,8 @@ export type FlowAction =
   | 'buyer_ready'
   | 'drop_signed_spa'
   | 'confirm_signed'
+  | 'record_option'
+  | 'confirm_deposit'
   | 'open_case'
 
 export interface FlowCard {

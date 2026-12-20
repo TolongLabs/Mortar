@@ -16,6 +16,8 @@ export type FlowKind =
   | 'buyer_ready'
   | 'signer_signed'
   | 'signer_unticked'
+  | 'option'
+  | 'option_confirmed'
 
 export interface StoredFlowRecord {
   id: string
@@ -96,6 +98,19 @@ export interface YesInput {
   at: IsoDateTime
 }
 
+/** What an option write sees inside the lock. */
+export interface OptionState {
+  /** The newest `option` row, or null. */
+  latest: StoredFlowRecord | null
+  /** The newest `option_confirmed` row, or null. */
+  confirmedRow: StoredFlowRecord | null
+  /** A confirmed `spa_signed` event or a signed record exists. */
+  signed: boolean
+  priceRm: number
+  /** The file hashes of the latest option's slips, so the same slip cannot be added twice. */
+  slipShas: string[]
+}
+
 export interface FlowStore {
   /** A booking's records, oldest first. */
   list(bookingId: string): Promise<StoredFlowRecord[]>
@@ -138,6 +153,18 @@ export interface FlowStore {
   tickSigner(input: { bookingId: string; record: StoredFlowRecord }): Promise<void>
   /** Takes a tick back; refused when any `spa_signed` event exists, the signer is not signed, or the tick is older than 24 hours before `now`. */
   untickSigner(input: { bookingId: string; record: StoredFlowRecord; now: IsoDateTime }): Promise<void>
+  /**
+   * One option write (a slip, a hand edit, an end date or the confirmation), in one transaction under the
+   * booking's lock. `make` sees the state re-read inside the lock and returns the record to append (it
+   * refuses with `FlowRefusedError`); a slip document is linked to the booking in the same transaction.
+   */
+  writeOption(input: {
+    bookingId: string
+    linkDocumentId?: string
+    make: (state: OptionState) => StoredFlowRecord
+  }): Promise<void>
+  /** The newest `option` row of every booking that has one (the Bookings list reads the deposit from these). */
+  latestOptions(): Promise<StoredFlowRecord[]>
   /** Every `espa_details` row of these bookings, only to build the masking lists for AI text; nothing else reads them this way. */
   listEspaDetails(bookingIds: string[]): Promise<StoredFlowRecord[]>
   /**
@@ -451,6 +478,44 @@ export function createFlowStore(
         if (!state.fresh) throw new FlowRefusedError('A tick can only be taken back within 24 hours.')
         await insertIn(tx, record)
       })
+    },
+
+    async writeOption({ bookingId, linkDocumentId, make }) {
+      await sql.begin(async (tx) => {
+        await lockBooking(tx, bookingId)
+        const rows = await tx`select id, booking_id, kind, data, created_at, created_by from flow_records
+          where booking_id = ${bookingId} and kind in ('option', 'option_confirmed') order by created_at desc, seq desc`
+        const all: StoredFlowRecord[] = rows.map((r: Record<string, unknown>) => toRecord(r))
+        const latest = all.find((r) => r.kind === 'option') ?? null
+        const confirmedRow = all.find((r) => r.kind === 'option_confirmed') ?? null
+        const signed =
+          (await tx`select 1 from events where booking_id = ${bookingId} and kind = 'spa_signed' limit 1`).length > 0
+        const price = await tx`select price_rm from bookings where id = ${bookingId}`
+        const ids = Array.isArray(latest?.data.slipDocumentIds) ? (latest!.data.slipDocumentIds as string[]) : []
+        const shas = ids.length === 0 ? [] : await tx`select sha256 from documents where id in ${tx(ids)}`
+        const record = make({
+          latest,
+          confirmedRow,
+          signed,
+          priceRm: Number(price[0]?.price_rm ?? 0),
+          slipShas: shas.map((x: Record<string, unknown>) => x.sha256 as string)
+        })
+        if (linkDocumentId) {
+          const linked = await tx`update documents set booking_id = ${bookingId}, unlinked_at = null
+            where id = ${linkDocumentId} and booking_id is null and removed_at is null`
+          if (linked.count === 0) throw new FlowRefusedError('The slip could not be added. Upload it again.')
+        }
+        // A write stamped before it waited for the lock must still sort after the record it was built from.
+        const newest = all[0]?.createdAt
+        if (newest && Date.parse(newest) > Date.parse(record.createdAt)) record.createdAt = newest
+        await insertIn(tx, record)
+      })
+    },
+
+    async latestOptions() {
+      const rows = await sql`select distinct on (booking_id) id, booking_id, kind, data, created_at, created_by
+        from flow_records where kind = 'option' order by booking_id, created_at desc, seq desc`
+      return rows.map(toRecord)
     },
 
     async listEspaDetails(bookingIds) {
