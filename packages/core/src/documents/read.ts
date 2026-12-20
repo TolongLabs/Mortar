@@ -1,3 +1,4 @@
+import type { IsoDate } from '../types'
 import type { DocType, Found, Reading } from './types'
 
 /** Plain keyword table: every pattern that matches adds its type. */
@@ -188,4 +189,34 @@ export function readDocument(text: string): Reading {
     apptValues.size === 0 ? null : { value: [...apptValues][0], confidence: apptValues.size === 1 ? 'high' : 'low' }
 
   return { ics: readIcs(text), name, names, unit, docType, bank, dates: uniq, appointmentDate }
+}
+
+export interface SlipReading {
+  amountSen: number | null
+  date: IsoDate | null
+  reference: string | null
+}
+
+const SLIP_SKIP = /fee|charge|caj|balance|baki/i
+
+/** Reads a bank slip: one amount (not a fee or balance line), the first date and a reference. */
+export function readSlip(text: string): SlipReading {
+  const amounts = new Set<number>()
+  for (const line of text.split(/\r?\n/)) {
+    if (SLIP_SKIP.test(line)) continue
+    for (const m of line.matchAll(/\b(?:RM|MYR)\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?/gi)) {
+      amounts.add(Number(m[1].replace(/,/g, '')) * 100 + Number((m[2] ?? '').padEnd(2, '0')))
+    }
+  }
+  const only = amounts.size === 1 ? [...amounts][0] : null
+  const first = readDates(text).sort((a, b) => a.index - b.index)[0]
+  const ref = /\b(?:Ref\s*No\.?\s*[:-]?|Reference\s*[:-]|Ref\s*[:-]|Rujukan\s*[:-])\s*(.+)/i
+    .exec(text)?.[1]
+    .trim()
+    .slice(0, 60)
+  return {
+    amountSen: only !== null && only > 0 ? only : null,
+    date: (first?.value as IsoDate | undefined) ?? null,
+    reference: ref || null
+  }
 }

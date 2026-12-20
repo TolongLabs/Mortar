@@ -109,6 +109,8 @@ export function createPracticeServer(snapshot: () => Snapshot): PracticeServer {
         return ANALYSIS
       case 'GET /api/tell-context':
         return { offers: {}, bankers: {} }
+      case 'GET /api/flow/options':
+        return { options: {} }
       case 'GET /api/health':
         return HEALTH
       case 'GET /api/settings':

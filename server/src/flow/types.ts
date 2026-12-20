@@ -70,6 +70,20 @@ export interface FlowView {
   espaDetails?: { groups: EspaGroups; missing: EspaDetailKey[] }
   /** Only when the card has signers (`signing_waiting`, `signed_check`). */
   signers?: SignerView[]
+  /** Only once an option record exists. */
+  option?: {
+    id: string
+    paidSen: number | null
+    limitSen: number
+    slipDocumentIds: string[]
+    slipDate: IsoDate | null
+    reference: string | null
+    endsOn: IsoDate | null
+    daysLeft: number | null
+    confirmedBy: string | null
+    confirmedAt: IsoDateTime | null
+    confirmed: boolean
+  }
   /** Only on `buyer_not_ready`: the iDsaya reminder the person copies and sends; Mortar sends nothing. */
   message?: string
 }

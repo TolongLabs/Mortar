@@ -183,16 +183,16 @@ Renovation packages configured by a Manager in Settings (`server/db/schema.sql`)
 
 The simple booking flow's own notes (`server/src/flow/routes.ts`, `server/db/flow.ts`), read through the flow routes and never the snapshot:
 
-| Column       | Type          | Meaning                                                                                                                                                        |
-| ------------ | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`         | `text`        | Primary key (`FL-*`).                                                                                                                                          |
-| `booking_id` | `text`        | `references bookings (id) on delete cascade`.                                                                                                                  |
-| `kind`       | `text`        | Constrained to `'bank_draft'`, `'offer'`, `'offer_decision'`, `'spa_draft_review'`, `'espa_details'`, `'buyer_ready'`, `'signer_signed'`, `'signer_unticked'`. |
-| `data`       | `jsonb`       | The record by kind (below); `not null default '{}'`.                                                                                                           |
-| `created_at` | `timestamptz` | When the record was made.                                                                                                                                      |
-| `created_by` | `text`        | Staff member who made it.                                                                                                                                      |
-| `demo_seed`  | `boolean`     | Copied from the booking on insert (`false` by default).                                                                                                        |
-| `seq`        | `bigint`      | Storage order (`generated always as identity`); equal times keep insert order.                                                                                 |
+| Column       | Type          | Meaning                                                                                                                                                                                          |
+| ------------ | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`         | `text`        | Primary key (`FL-*`).                                                                                                                                                                            |
+| `booking_id` | `text`        | `references bookings (id) on delete cascade`.                                                                                                                                                    |
+| `kind`       | `text`        | Constrained to `'bank_draft'`, `'offer'`, `'offer_decision'`, `'spa_draft_review'`, `'espa_details'`, `'buyer_ready'`, `'signer_signed'`, `'signer_unticked'`, `'option'`, `'option_confirmed'`. |
+| `data`       | `jsonb`       | The record by kind (below); `not null default '{}'`.                                                                                                                                             |
+| `created_at` | `timestamptz` | When the record was made.                                                                                                                                                                        |
+| `created_by` | `text`        | Staff member who made it.                                                                                                                                                                        |
+| `demo_seed`  | `boolean`     | Copied from the booking on insert (`false` by default).                                                                                                                                          |
+| `seq`        | `bigint`      | Storage order (`generated always as identity`); equal times keep insert order.                                                                                                                   |
 
 Indexed on `(booking_id, kind, created_at)` (`flow_records_booking_idx`). `data` holds, by kind:
 
@@ -204,8 +204,10 @@ Indexed on `(booking_id, kind, created_at)` (`flow_records_booking_idx`). `data`
 - `buyer_ready`: `by` (staff member who confirmed the buyer completed iDsaya setup).
 - `signer_signed`: `who` (`'buyer'`, `'buyer_witness'`, or `'developer'`), `on` (`IsoDate`), `source` (`'ticked'`), and `by`.
 - `signer_unticked`: `who` (`'buyer'`, `'buyer_witness'`, or `'developer'`) and `by`.
+- `option`: `paidSen` (integer or `null`), `slipDocumentIds` (`string[]`), `slipDate` (`IsoDate` or `null`), `reference` (string or `null`, with digit runs of 6 or more masked before storage), `endsOn` (`IsoDate` or `null`), and `by` (staff member who wrote the snapshot). Every write (slip upload, hand edit, or end-date update) appends a complete snapshot copied from the latest `option` record plus the change.
+- `option_confirmed`: `optionId` (the confirmed `option` record ID), `paidSen` (integer sen confirmed), and `by` (Sales Admin or Manager who confirmed). The deposit counts as confirmed while the latest `option_confirmed.paidSen` matches the latest `option` record's `paidSen`.
 
-Kinds other than `espa_details` hold only ids, numbers, dates, enums and short staff notes (never draft text or document text); `espa_details` alone holds buyer address, citizenship, race, and witness contact and identity details. Race and citizenship are never sent to any AI or logged, and sensitive `espa_details` values (`address`, `postcode`, `citizenship`, `race`, `witness.name`, `witness.ic`, `witness.mobile`, `witness.email`) are added as known values across AI masking paths and omitted from server errors and logs. Insert copies the booking's `demo_seed`, so Delete Demo Data removes a demo booking's flow rows with the booking, visitor work on a demo booking included. A flow row counts as activity for a booking delete: `deleteBooking` and `undoImport` (`server/db/index.ts`) refuse while one exists for the booking.
+Kinds other than `espa_details` and `option` hold only ids, numbers, dates, enums and short staff notes (never draft text or document text); `espa_details` holds buyer address, citizenship, race, and witness contact and identity details, and `option` holds masked `reference` strings (treated as potential personal data, never logged or returned in errors). Race and citizenship are never sent to any AI or logged, and sensitive `espa_details` values (`address`, `postcode`, `citizenship`, `race`, `witness.name`, `witness.ic`, `witness.mobile`, `witness.email`) are added as known values across AI masking paths and omitted from server errors and logs. Insert copies the booking's `demo_seed`, so Delete Demo Data removes a demo booking's flow rows with the booking, visitor work on a demo booking included. A flow row counts as activity for a booking delete: `deleteBooking` and `undoImport` (`server/db/index.ts`) refuse while one exists for the booking.
 
 ### OAuth tables
 

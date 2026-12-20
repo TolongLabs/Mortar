@@ -2,6 +2,7 @@ import { DOCUMENT_LABELS } from '../sim/cases'
 import { USUAL_PAPERS } from '../usualPapers'
 import type { CaseEvent, DocumentKind, IsoDate, Persona } from '../types'
 import { earliestReminderDay, workingDaysBetween } from './reminderDay'
+import { formatSen, latestOption, optionConfirmed, optionLimitSen, overOptionLimit } from './option'
 import { espaMissing } from './spaChecks'
 import type { FlowAction, FlowCard, FlowCardId, FlowInput, FlowOffer, FlowRecord, FlowStep, Signer } from './types'
 
@@ -74,6 +75,25 @@ function decide(input: FlowInput): FlowCard | null {
       'Check the eSPA and confirm.',
       { label: 'Confirm Signed eSPA', action: 'confirm_signed' },
       { signers }
+    )
+  }
+
+  const opt = latestOption(records)
+  if (opt && !optionConfirmed(records)) {
+    if (opt.paidSen === null) {
+      return card('option_needs_amount', 'option', 'Mortar could not read the amount on the slip. Enter it by hand.', {
+        label: 'Enter Amount By Hand',
+        action: 'record_option'
+      })
+    }
+    if (overOptionLimit(opt.paidSen, booking.priceRm)) {
+      return card('option_over_limit', 'option', 'This is over the 5% limit. Check before accepting.', null)
+    }
+    return card(
+      'option_waiting',
+      'option',
+      `${first} paid ${formatSen(opt.paidSen)} of the ${formatSen(optionLimitSen(booking.priceRm))} deposit.`,
+      { label: 'Confirm Deposit Received', action: 'confirm_deposit' }
     )
   }
 

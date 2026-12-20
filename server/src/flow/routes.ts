@@ -5,7 +5,16 @@
  * Errors are plain English and never carry a name, IC, phone, email body or document text.
  */
 import { SQL } from 'bun'
-import { addWorkingDays, bankDraft, earliestReminderDay, USUAL_PAPERS } from '@mortar/core'
+import {
+  addWorkingDays,
+  bankDraft,
+  earliestReminderDay,
+  optionConfirmed,
+  optionLimitSen,
+  overOptionLimit,
+  readSlip,
+  USUAL_PAPERS
+} from '@mortar/core'
 import type {
   Booking,
   CaseEvent,
@@ -29,11 +38,14 @@ import {
   CaseClosedError,
   FlowRefusedError,
   OfferChangedError,
+  type OptionState,
   SigningDateTakenError,
   SpaNotApprovedError,
   SpaReviewTakenError,
   YesTakenError
 } from '../../db/flow'
+import { extractText } from '../documents/extract'
+import { MAX_FILE_BYTES, safeFileName, sniff } from '../documents/routes'
 import { body, error, isIsoDate, isOneOf, isString, json, newId } from '../util'
 import { buildEml, paperName, safeName } from './eml'
 import { flowId, latestOffers, sameBank, toFlowRecord, toStored } from './records'
@@ -82,6 +94,8 @@ const SIGNING_TITLE = 'Check who has signed'
 const MAX_PAPERS_BYTES = 40 * 1024 * 1024
 const MAX_BANKS = 8
 const MAX_NOTE = 300
+/** The largest deposit a person may type, in sen (RM 100,000,000), so a typo cannot store an absurd figure. */
+const MAX_PAID_SEN = 10_000_000_000
 const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/
 const KINDS = new Set<string>(USUAL_PAPERS)
 const SIGNERS: readonly Signer[] = ['buyer', 'buyer_witness', 'developer']
@@ -138,6 +152,50 @@ function checkEspaDetails(
     return error(400, 'The witness IC looks like 000000-00-0000, or give a passport number.')
   return { buyer: buyer as unknown as EspaBuyerDetails, witness: witness as unknown as EspaWitnessDetails }
 }
+
+const SLIP_MIME = {
+  pdf: 'application/pdf',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+} as const
+const SLIP_EXT: Record<keyof typeof SLIP_MIME, string[]> = {
+  pdf: ['pdf'],
+  jpeg: ['jpg', 'jpeg'],
+  png: ['png'],
+  docx: ['docx']
+}
+const SLIP_TYPES = 'Upload a JPG, PNG, PDF or Word file.'
+
+type OptionRecord = Extract<FlowRecord, { kind: 'option' }>
+const optionOf = (state: OptionState): OptionRecord | null =>
+  state.latest ? (toFlowRecord(state.latest) as OptionRecord) : null
+/** The deposit is confirmed while the newest confirmation names the newest total. */
+const confirmedIn = (state: OptionState) =>
+  optionConfirmed([state.confirmedRow, state.latest].filter((r) => r !== null).map(toFlowRecord))
+/** Every option write is a full snapshot: the latest record plus the change. */
+const snapshot = (
+  latest: OptionRecord | null,
+  change: Partial<OptionRecord>,
+  by: string,
+  at: IsoDateTime
+): OptionRecord => ({
+  kind: 'option',
+  id: flowId(),
+  createdAt: at,
+  paidSen: latest?.paidSen ?? null,
+  slipDocumentIds: latest?.slipDocumentIds ?? [],
+  slipDate: latest?.slipDate ?? null,
+  reference: latest?.reference ?? null,
+  endsOn: latest?.endsOn ?? null,
+  ...change,
+  by
+})
+/** Any run of 6 or more digits (spaces and dashes inside allowed) is IC or phone shaped: stored masked, last 4 kept. */
+const maskReference = (ref: string | null) =>
+  ref === null ? null : ref.replace(/\d(?:[ -]?\d){5,}/g, (run) => maskDigits(run))
+const REFUSE_SIGNED = 'The signed eSPA is already recorded.'
+const REFUSE_CONFIRMED = 'The deposit is already confirmed.'
 
 /** A signing-step write refused by the state the database re-read under its lock. */
 const refusal = (e: unknown) =>
@@ -263,6 +321,13 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
   const reload = async (id: string, profile: StaffProfile) => {
     const l = await load(id, profile)
     return l instanceof Response ? l : json(view(l, profile))
+  }
+  /** The cheap 409s of every option route, before anything is stored; the database repeats them inside the lock. */
+  const optionBlocked = (l: Loaded) => {
+    if (l.facts.events.some((e) => (e.kind === 'cancelled' || e.kind === 'lapsed') && e.status === 'confirmed'))
+      return error(409, 'This booking is closed.')
+    if (l.facts.events.some((e) => e.kind === 'spa_signed')) return error(409, 'The signed eSPA is already recorded.')
+    return null
   }
   const forbidden = (what: string) => error(403, `Your role cannot ${what}.`)
   const record = (l: Loaded, profile: StaffProfile, r: FlowRecord) =>
@@ -888,6 +953,235 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
           throw e
         }
         return reload(l.booking.id, profile)
+      }
+    ],
+
+    [
+      'POST',
+      '/api/bookings/:id/flow/option/slip',
+      async ({ req, params, profile }) => {
+        const l = await load(params.id, profile)
+        if (l instanceof Response) return l
+        if (!WORK_PERSONAS.includes(profile.persona)) return forbidden('add a deposit slip')
+        const blocked = optionBlocked(l)
+        if (blocked) return blocked
+        if (optionConfirmed(l.facts.records)) return error(409, REFUSE_CONFIRMED)
+        const length = Number(req.headers.get('content-length'))
+        if (Number.isFinite(length) && length > MAX_FILE_BYTES + 64 * 1024)
+          return error(413, 'That file is too big. Upload a file of 15 MB or less.')
+        if (!(req.headers.get('content-type') ?? '').startsWith('multipart/form-data'))
+          return error(400, 'Send the slip as a file upload.')
+        let form: Awaited<ReturnType<Request['formData']>>
+        try {
+          form = await req.formData()
+        } catch {
+          return error(400, 'Could not read the upload. Choose the file again.')
+        }
+        const parts = form.getAll('file')
+        if (parts.length !== 1 || typeof parts[0] === 'string') return error(400, 'Upload exactly one file.')
+        const file = parts[0] as File
+        if (file.size > MAX_FILE_BYTES) return error(413, 'That file is too big. Upload a file of 15 MB or less.')
+        if (file.size === 0) return error(400, 'That file is empty.')
+        const bytes = new Uint8Array(await file.arrayBuffer())
+        const kind = sniff(bytes)
+        if (!kind) return error(415, SLIP_TYPES)
+        const fileName = safeFileName(file.name)
+        const ext = fileName.includes('.') ? fileName.split('.').pop()!.toLowerCase() : null
+        if (ext !== null && !SLIP_EXT[kind].includes(ext))
+          return error(415, `The file name ends in .${ext} but the file is not that kind. ${SLIP_TYPES}`)
+        // Plain text extraction only (OCR is not AI). The text is read here and dropped: never logged, stored or sent anywhere.
+        let reading: ReturnType<typeof readSlip>
+        try {
+          reading = readSlip((await extractText(bytes, SLIP_MIME[kind])).text)
+        } catch {
+          reading = { amountSen: null, date: null, reference: null }
+        }
+        const sha256 = new Bun.CryptoHasher('sha256').update(bytes).digest('hex')
+        const at = deps.stamp()
+        const documentId = newId('DOC')
+        await db.insertDocument(
+          {
+            id: documentId,
+            fileName,
+            mime: SLIP_MIME[kind],
+            size: bytes.length,
+            sha256,
+            uploadedBy: profile.name,
+            uploadedById: profile.id,
+            uploadedAt: at
+          },
+          bytes
+        )
+        try {
+          await db.flow!.writeOption({
+            bookingId: l.booking.id,
+            linkDocumentId: documentId,
+            make: (state) => {
+              if (state.signed) throw new FlowRefusedError(REFUSE_SIGNED)
+              if (confirmedIn(state)) throw new FlowRefusedError(REFUSE_CONFIRMED)
+              if (state.slipShas.includes(sha256)) throw new FlowRefusedError('That slip is already added.')
+              const latest = optionOf(state)
+              // A total with an unreadable part is unknown: staff type the true total (R11).
+              const paidSen =
+                latest === null
+                  ? reading.amountSen
+                  : latest.paidSen === null || reading.amountSen === null
+                    ? null
+                    : latest.paidSen + reading.amountSen
+              return toStored(
+                l.booking.id,
+                snapshot(
+                  latest,
+                  {
+                    paidSen,
+                    slipDocumentIds: [...(latest?.slipDocumentIds ?? []), documentId],
+                    slipDate: (reading.date as IsoDate | null) ?? latest?.slipDate ?? null,
+                    reference: maskReference(reading.reference) ?? latest?.reference ?? null
+                  },
+                  profile.name,
+                  at
+                ),
+                profile.name
+              )
+            }
+          })
+        } catch (e) {
+          // No orphan slip: the document was never linked, so dismissing it deletes its bytes.
+          // Retry once; a failure leaves the bytes to the 72-hour purge and says so (fixed line, no text).
+          for (let tries = 0; tries < 2; tries++) {
+            try {
+              await db.dismissDocument(documentId, at)
+              break
+            } catch {
+              if (tries === 1) console.error('option slip: refused slip could not be removed, the purge will take it')
+            }
+          }
+          const refused = refusal(e)
+          if (refused) return refused
+          throw e
+        }
+        return reload(l.booking.id, profile)
+      }
+    ],
+
+    [
+      'POST',
+      '/api/bookings/:id/flow/option',
+      async ({ req, params, profile }) => {
+        const l = await load(params.id, profile)
+        if (l instanceof Response) return l
+        if (!WORK_PERSONAS.includes(profile.persona)) return forbidden('save the option deposit')
+        const b = await body(req)
+        if (!b) return error(400, 'Send the deposit details.')
+        const has = (k: string) => b[k] !== undefined
+        if (
+          has('paidSen') &&
+          !(Number.isInteger(b.paidSen) && (b.paidSen as number) > 0 && (b.paidSen as number) <= MAX_PAID_SEN)
+        )
+          return error(400, 'The amount paid must be a whole number of sen above zero.')
+        if (has('slipDate') && !isIsoDate(b.slipDate)) return error(400, 'The slip date must look like 2026-12-31.')
+        if (has('endsOn') && !isIsoDate(b.endsOn)) return error(400, 'The option end date must look like 2026-12-31.')
+        // The reference may be personal data: its text is never echoed back.
+        if (
+          has('reference') &&
+          !(typeof b.reference === 'string' && b.reference.length <= 60 && !b.reference.includes('\0'))
+        )
+          return error(400, 'The reference is text of up to 60 characters.')
+        if (!['paidSen', 'slipDate', 'reference', 'endsOn'].some(has)) return error(400, 'Send at least one detail.')
+        const blocked = optionBlocked(l)
+        if (blocked) return blocked
+        const at = deps.stamp()
+        try {
+          await db.flow!.writeOption({
+            bookingId: l.booking.id,
+            make: (state) => {
+              if (state.signed) throw new FlowRefusedError(REFUSE_SIGNED)
+              if (confirmedIn(state) && (has('paidSen') || has('slipDate') || has('reference')))
+                throw new FlowRefusedError(REFUSE_CONFIRMED)
+              if (!state.latest && !has('paidSen') && !has('slipDate') && !has('reference'))
+                throw new FlowRefusedError('Add the slip or the amount paid before the option end date.')
+              const change: Partial<OptionRecord> = {}
+              if (has('paidSen')) change.paidSen = b.paidSen as number
+              if (has('slipDate')) change.slipDate = b.slipDate as IsoDate
+              if (has('reference')) change.reference = maskReference((b.reference as string).trim() || null)
+              if (has('endsOn')) change.endsOn = b.endsOn as IsoDate
+              return toStored(l.booking.id, snapshot(optionOf(state), change, profile.name, at), profile.name)
+            }
+          })
+        } catch (e) {
+          const refused = refusal(e)
+          if (refused) return refused
+          throw e
+        }
+        return reload(l.booking.id, profile)
+      }
+    ],
+
+    [
+      'POST',
+      '/api/bookings/:id/flow/option/confirm',
+      async ({ req, params, profile }) => {
+        const l = await load(params.id, profile)
+        if (l instanceof Response) return l
+        if (profile.persona !== 'sales-admin' && profile.persona !== 'manager') return forbidden('confirm the deposit')
+        const b = await body(req)
+        if (!b || typeof b.optionId !== 'string' || !Number.isInteger(b.paidSen))
+          return error(400, 'Send the deposit you checked.')
+        const blocked = optionBlocked(l)
+        if (blocked) return blocked
+        const seen = { optionId: b.optionId, paidSen: b.paidSen as number }
+        const at = deps.stamp()
+        try {
+          await db.flow!.writeOption({
+            bookingId: l.booking.id,
+            make: (state) => {
+              if (state.signed) throw new FlowRefusedError(REFUSE_SIGNED)
+              const latest = optionOf(state)
+              if (!latest) throw new FlowRefusedError('There is no deposit to confirm.')
+              if (latest.id !== seen.optionId || latest.paidSen !== seen.paidSen)
+                throw new FlowRefusedError('The deposit changed. Check it again.')
+              if (latest.paidSen === null || latest.paidSen <= 0)
+                throw new FlowRefusedError('Enter the amount paid before confirming.')
+              if (confirmedIn(state)) throw new FlowRefusedError(REFUSE_CONFIRMED)
+              if (overOptionLimit(latest.paidSen, state.priceRm))
+                throw new FlowRefusedError('This is over the 5% limit. Check before accepting.')
+              return toStored(
+                l.booking.id,
+                {
+                  kind: 'option_confirmed',
+                  id: flowId(),
+                  createdAt: at,
+                  optionId: latest.id,
+                  paidSen: latest.paidSen,
+                  by: profile.name
+                },
+                profile.name
+              )
+            }
+          })
+        } catch (e) {
+          const refused = refusal(e)
+          if (refused) return refused
+          throw e
+        }
+        return reload(l.booking.id, profile)
+      }
+    ],
+
+    [
+      'GET',
+      '/api/flow/options',
+      async ({ profile }) => {
+        if (!db.flow) return json({ options: {} })
+        const [rows, data] = await Promise.all([db.flow.latestOptions(), db.caseData()])
+        const options: Record<string, { paidSen: number | null; limitSen: number }> = {}
+        for (const row of rows) {
+          const booking = data.bookings.find((x) => x.id === row.bookingId)
+          if (!booking || !(await deps.canAccess(booking, profile))) continue
+          const o = toFlowRecord(row) as OptionRecord
+          options[row.bookingId] = { paidSen: o.paidSen, limitSen: optionLimitSen(booking.priceRm) }
+        }
+        return json({ options })
       }
     ]
   ]

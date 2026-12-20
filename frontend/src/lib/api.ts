@@ -626,7 +626,23 @@ export interface FlowView {
   }
   espaDetails?: { groups: EspaGroups; missing: EspaDetailKey[] }
   signers?: SignerView[]
+  /** Only once an option record exists. */
+  option?: OptionView
   message?: string
+}
+
+export interface OptionView {
+  id: string
+  paidSen: number | null
+  limitSen: number
+  slipDocumentIds: string[]
+  slipDate: IsoDate | null
+  reference: string | null
+  endsOn: IsoDate | null
+  daysLeft: number | null
+  confirmedBy: string | null
+  confirmedAt: IsoDateTime | null
+  confirmed: boolean
 }
 
 export interface FlowDraft {
@@ -667,6 +683,20 @@ export const tickSigner = (bookingId: string, who: Signer, on?: IsoDate) =>
   post<FlowView>(flowPath(bookingId, '/signers'), on !== undefined ? { who, on } : { who })
 export const untickSigner = (bookingId: string, who: Signer) =>
   post<FlowView>(flowPath(bookingId, '/signers/untick'), { who })
+export const uploadOptionSlip = (bookingId: string, file: File) => {
+  const body = new FormData()
+  body.append('file', file)
+  return request<FlowView>(flowPath(bookingId, '/option/slip'), { method: 'POST', body }, JEV_TIMEOUT_MS)
+}
+export const saveOption = (
+  bookingId: string,
+  fields: { paidSen?: number; slipDate?: IsoDate; reference?: string; endsOn?: IsoDate }
+) => post<FlowView>(flowPath(bookingId, '/option'), fields)
+export const confirmDeposit = (bookingId: string, seen: { optionId: string; paidSen: number }) =>
+  post<FlowView>(flowPath(bookingId, '/option/confirm'), seen)
+/** The Bookings list row: the deposit, for each booking that has an option record. */
+export const fetchFlowOptions = () =>
+  request<{ options: Record<string, { paidSen: number | null; limitSen: number }> }>('/api/flow/options')
 /** Plain links: the browser sends the session cookie with them. */
 export const flowDraftEmlUrl = (bookingId: string, bank: string) =>
   flowPath(bookingId, `/drafts/${encodeURIComponent(bank)}/eml`)
