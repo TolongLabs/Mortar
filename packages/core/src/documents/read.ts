@@ -220,3 +220,110 @@ export function readSlip(text: string): SlipReading {
     reference: ref || null
   }
 }
+
+export interface IdAddress {
+  address: string | null
+  postcode: string | null
+  city: string | null
+  state: string | null
+  country: string | null
+}
+
+/** Usual name of each state or federal territory, by every spelling a MyKad scan tends to print. */
+const STATES: [string, RegExp][] = [
+  ['Johor', /^(?:johor|johore)$/],
+  ['Kedah', /^kedah$/],
+  ['Kelantan', /^kelantan$/],
+  ['Melaka', /^(?:melaka|malacca)$/],
+  ['Negeri Sembilan', /^(?:negeri sembilan|n\.? ?sembilan)$/],
+  ['Pahang', /^pahang$/],
+  ['Perak', /^perak$/],
+  ['Perlis', /^perlis$/],
+  ['Pulau Pinang', /^(?:pulau pinang|p\.? ?pinang|penang)$/],
+  ['Sabah', /^sabah$/],
+  ['Sarawak', /^sarawak$/],
+  ['Selangor', /^selangor(?: darul ehsan)?$/],
+  ['Terengganu', /^(?:terengganu|trengganu)$/],
+  ['Wilayah Persekutuan Kuala Lumpur', /^(?:(?:w\.? ?p\.?|wilayah persekutuan) ?)?(?:kuala lumpur|k\.? ?lumpur|kl)$/],
+  ['Wilayah Persekutuan Labuan', /^(?:(?:w\.? ?p\.?|wilayah persekutuan) ?)?labuan$/],
+  ['Wilayah Persekutuan Putrajaya', /^(?:(?:w\.? ?p\.?|wilayah persekutuan) ?)?putrajaya$/]
+]
+const stateOf = (s: string): string | null => {
+  const t = s
+    .trim()
+    .replace(/[.,]+$/, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+  return STATES.find(([, re]) => re.test(t))?.[0] ?? null
+}
+// Lines that sit around the address on a MyKad but are not part of it.
+// Lines that are only card labels.
+const CARD_LABEL = /^(?:mykad|kad pengenalan|identity card|warganegara)$/i
+const NOT_ADDRESS =
+  /mykad|kad pengenalan|identity card|warganegara|lelaki|perempuan|islam|\d{6}-?\d{2}-?\d{4}|malaysia$/i
+
+/** Reads the address block of a MyKad-style copy from its extracted text. Pure script, never AI; each field is null when not found. */
+export function readIdAddress(text: string): IdAddress {
+  const none: IdAddress = { address: null, postcode: null, city: null, state: null, country: null }
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+  const at = lines.findIndex((l) => /(?:^|\s)\d{5}(?:\s|,|$)/.test(l) && !/\d{6}-?\d{2}-?\d{4}/.test(l))
+  const icAt = lines.findIndex((l) => /\d{6}-?\d{2}-?\d{4}/.test(l))
+  const street: string[] = []
+  if (at > 0) {
+    if (icAt >= 0 && icAt < at) {
+      // On a MyKad the line after the IC number is the holder's name; the street runs from the line after it.
+      for (const l of lines.slice(icAt + 2, at))
+        if (!CARD_LABEL.test(l) && !NOT_ADDRESS.test(l)) street.push(l.replace(/[,\s]+$/, ''))
+    } else {
+      for (let i = at - 1; i >= 0 && street.length < 3; i--) {
+        if (CARD_LABEL.test(lines[i])) continue
+        if (NOT_ADDRESS.test(lines[i])) break
+        street.unshift(lines[i].replace(/[,\s]+$/, ''))
+      }
+      // A name often sits just above the street: the street starts at the first line with a house number.
+      const first = street.findIndex((l) => /^(?:no\b|lot\b|unit\b|blok\b|block\b|\d)/i.test(l))
+      if (first > 0) street.splice(0, first)
+    }
+  }
+  let postcode: string | null = null
+  let city: string | null = null
+  let state: string | null = null
+  if (at >= 0) {
+    const m = /^(.*?)(?:^|\s)(\d{5})(?:\s|,)*(.*)$/.exec(lines[at])
+    postcode = m?.[2] ?? null
+    // Anything on the postcode line before the number is the end of the street.
+    const before = m?.[1].replace(/[,\s]+$/, '')
+    if (before) street.push(before)
+    const rest = (m?.[3] ?? '').replace(/[,\s]+$/, '')
+    const parts = rest.split(/\s*,\s*/).filter(Boolean)
+    // "Cheras Kuala Lumpur" or "Petaling Jaya, Selangor" or the state on the next line.
+    const words = rest.replace(/,/g, ' ').split(/\s+/).filter(Boolean)
+    for (let n = Math.min(3, words.length); n >= 1 && !state; n--) {
+      const hit = stateOf(words.slice(-n).join(' '))
+      if (hit) {
+        state = hit
+        // A line holding only the state ('50470 KUALA LUMPUR') names the city too.
+        city = words.slice(0, -n).join(' ') || (state === 'Wilayah Persekutuan Kuala Lumpur' ? words.join(' ') : null)
+      }
+    }
+    if (!state) {
+      city = parts.length > 0 && parts.length === 1 ? rest : (parts[0] ?? null)
+      const next = lines[at + 1] && stateOf(lines[at + 1])
+      if (next) state = next
+      else if (parts[1]) state = stateOf(parts[1])
+    }
+    if (city === '') city = null
+  } else {
+    return none
+  }
+  return {
+    address: street.length > 0 ? street.join(', ') : null,
+    postcode,
+    city,
+    state,
+    country: state ? 'Malaysia' : null
+  }
+}

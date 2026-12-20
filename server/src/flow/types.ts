@@ -4,6 +4,7 @@ import type {
   EspaBuyerDetails,
   EspaDetailKey,
   EspaGroups,
+  EspaItem,
   EspaWitnessDetails,
   FlowAction,
   FlowCard,
@@ -29,6 +30,17 @@ export type FlowActionId =
   | 'send_back'
   | 'tick_signer'
   | 'untick_signer'
+
+/** One eSPA detail as the checklist shows it. Witness IC and mobile are masked to the last 4; the address is shown in full. */
+export interface EspaItemView extends EspaItem {
+  documentName: string | null
+  /** Delete And Request is offered: a detail with a paper to ask for, and a person who may ask. */
+  requestable: boolean
+  /** The newest tick can still be taken back by this person (under 24 hours, details not approved). */
+  undoable: boolean
+  /** The paper to ask for ('IC Copy' or 'Witness IC Copy'), or null for hand-only details. */
+  wanted: string | null
+}
 
 export interface FlowActionView {
   id: FlowActionId
@@ -70,7 +82,17 @@ export interface FlowView {
     accepted: { nameUnit: FlowOffer['nameUnit']; documentId: string | null } | null
   }
   /** Same visibility as `spaDraft`: the eSPA details by group, and which stored Buyer or Witness details are missing. */
-  espaDetails?: { groups: EspaGroups; missing: EspaDetailKey[] }
+  espaDetails?: {
+    groups: EspaGroups
+    missing: EspaDetailKey[]
+    items: EspaItemView[]
+    /** Legal approved the details and no send-back followed: every checklist write is then refused. */
+    approved: boolean
+    /** This person may type a value (Sales Admin and Manager) and the details are not approved. */
+    canType: boolean
+    /** The ready-to-copy message for the requested papers (names the papers only); null when nothing is requested. */
+    todoMessage: string | null
+  }
   /** Only when the card has signers (`signing_waiting`, `signed_check`). */
   signers?: SignerView[]
   /** Only once an option record exists. */

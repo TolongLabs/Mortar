@@ -20,6 +20,7 @@ import type {
   EspaBuyerDetails,
   EspaDetailKey,
   EspaGroups,
+  EspaItem,
   EspaWitnessDetails,
   FlowAction,
   FlowCard,
@@ -611,6 +612,14 @@ export interface SignerView {
   canUntick: boolean
 }
 
+/** One eSPA detail on the checklist; witness IC and mobile arrive masked to the last 4. Mirrors `server/src/flow/types.ts`. */
+export interface EspaItemView extends EspaItem {
+  documentName: string | null
+  requestable: boolean
+  undoable: boolean
+  wanted: string | null
+}
+
 export interface FlowView {
   card: FlowCard
   actions: FlowActionView[]
@@ -626,7 +635,14 @@ export interface FlowView {
     problems: string[]
     accepted: { nameUnit: 'match' | 'mismatch' | 'unverified'; documentId: string | null } | null
   }
-  espaDetails?: { groups: EspaGroups; missing: EspaDetailKey[] }
+  espaDetails?: {
+    groups: EspaGroups
+    missing: EspaDetailKey[]
+    items: EspaItemView[]
+    approved: boolean
+    canType: boolean
+    todoMessage: string | null
+  }
   signers?: SignerView[]
   /** Only once an option record exists. */
   option?: OptionView

@@ -1,5 +1,5 @@
 export type * from './types'
-export { readDocument, readSlip, normaliseIc, saysNotSigned } from './read'
-export type { SlipReading } from './read'
+export { readDocument, readSlip, readIdAddress, normaliseIc, saysNotSigned } from './read'
+export type { SlipReading, IdAddress } from './read'
 export { decide, WAITS_FOR_SPA } from './decide'
 export { canUndo } from './undo'

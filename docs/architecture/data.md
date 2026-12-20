@@ -183,16 +183,16 @@ Renovation packages configured by a Manager in Settings (`server/db/schema.sql`)
 
 The simple booking flow's own notes (`server/src/flow/routes.ts`, `server/db/flow.ts`), read through the flow routes and never the snapshot:
 
-| Column       | Type          | Meaning                                                                                                                                                                                          |
-| ------------ | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `id`         | `text`        | Primary key (`FL-*`).                                                                                                                                                                            |
-| `booking_id` | `text`        | `references bookings (id) on delete cascade`.                                                                                                                                                    |
-| `kind`       | `text`        | Constrained to `'bank_draft'`, `'offer'`, `'offer_decision'`, `'spa_draft_review'`, `'espa_details'`, `'buyer_ready'`, `'signer_signed'`, `'signer_unticked'`, `'option'`, `'option_confirmed'`. |
-| `data`       | `jsonb`       | The record by kind (below); `not null default '{}'`.                                                                                                                                             |
-| `created_at` | `timestamptz` | When the record was made.                                                                                                                                                                        |
-| `created_by` | `text`        | Staff member who made it.                                                                                                                                                                        |
-| `demo_seed`  | `boolean`     | Copied from the booking on insert (`false` by default).                                                                                                                                          |
-| `seq`        | `bigint`      | Storage order (`generated always as identity`); equal times keep insert order.                                                                                                                   |
+| Column       | Type          | Meaning                                                                                                                                                                                                         |
+| ------------ | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`         | `text`        | Primary key (`FL-*`).                                                                                                                                                                                           |
+| `booking_id` | `text`        | `references bookings (id) on delete cascade`.                                                                                                                                                                   |
+| `kind`       | `text`        | Constrained to `'bank_draft'`, `'offer'`, `'offer_decision'`, `'spa_draft_review'`, `'espa_details'`, `'espa_tick'`, `'buyer_ready'`, `'signer_signed'`, `'signer_unticked'`, `'option'`, `'option_confirmed'`. |
+| `data`       | `jsonb`       | The record by kind (below); `not null default '{}'`.                                                                                                                                                            |
+| `created_at` | `timestamptz` | When the record was made.                                                                                                                                                                                       |
+| `created_by` | `text`        | Staff member who made it.                                                                                                                                                                                       |
+| `demo_seed`  | `boolean`     | Copied from the booking on insert (`false` by default).                                                                                                                                                         |
+| `seq`        | `bigint`      | Storage order (`generated always as identity`); equal times keep insert order.                                                                                                                                  |
 
 Indexed on `(booking_id, kind, created_at)` (`flow_records_booking_idx`). `data` holds, by kind:
 
@@ -200,6 +200,7 @@ Indexed on `(booking_id, kind, created_at)` (`flow_records_booking_idx`). `data`
 - `offer`: `bank`, `amountRm`, `ratePct`, `monthlyRm`, `acceptBy`, `nameUnit`, `documentId`, `aiRead`, `source` and `receivedAt` for a `FlowOffer`; a staff edit is a new row whose `data` also carries `replaces` with the older offer id, and the older row stays stored.
 - `offer_decision`: `offerId`, `choice`, `until` and `note`.
 - `spa_draft_review`: `verdict` (`approved`, `sent_back` or `resent`) and `note`.
+- `espa_tick`: `key` (one of the 11 detail keys), `ticked`, `by` (`mortar` or `person`), `documentId`, `requested`, `prev` (the key's tick state before this write, or null), `prevDetailsId` (the `espa_details` row that held the value before) and, on an undo, `isUndo`. It never holds a value. The newest tick of a key decides its state: no value is `not_found` (or `requested`), a value with a tick or no tick is `ticked`, a value with `ticked: false` is `todo`. Undo reads the earlier value from `prevDetailsId`.
 - `espa_details`: `buyer` (`address`, `postcode`, `city`, `state`, `country`, `citizenship`, `race`) and `witness` (`name`, `ic`, `mobile`, `email`).
 - `buyer_ready`: `by` (staff member who confirmed the buyer completed iDsaya setup).
 - `signer_signed`: `who` (`'buyer'`, `'buyer_witness'`, or `'developer'`), `on` (`IsoDate`), `source` (`'ticked'`), and `by`.

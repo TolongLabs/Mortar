@@ -6,6 +6,8 @@
  */
 import type {
   EspaBuyerDetails,
+  EspaDetailKey,
+  EspaTickState,
   EspaWitnessDetails,
   FlowOffer,
   FlowRecord,
@@ -39,6 +41,12 @@ interface StoredData {
   buyer?: Partial<EspaBuyerDetails>
   witness?: Partial<EspaWitnessDetails>
   by?: string
+  key?: EspaDetailKey
+  ticked?: boolean
+  requested?: boolean
+  prev?: Partial<EspaTickState> | null
+  prevDetailsId?: string | null
+  isUndo?: boolean
   who: Signer
   on: IsoDate
   paidSen?: number | null
@@ -65,6 +73,13 @@ const witnessOf = (o: Partial<EspaWitnessDetails> | undefined): EspaWitnessDetai
   ic: str(o?.ic),
   mobile: str(o?.mobile),
   email: str(o?.email)
+})
+
+const tickStateOf = (o: Partial<EspaTickState>): EspaTickState => ({
+  ticked: o.ticked === true,
+  by: o.by === 'mortar' ? 'mortar' : 'person',
+  documentId: str(o.documentId),
+  requested: o.requested === true
 })
 
 export function toFlowRecord(row: StoredFlowRecord): FlowRecord {
@@ -105,6 +120,19 @@ export function toFlowRecord(row: StoredFlowRecord): FlowRecord {
       return { ...base, kind: 'spa_draft_review', verdict: d.verdict, ...(d.note ? { note: d.note } : {}) }
     case 'espa_details':
       return { ...base, kind: 'espa_details', buyer: buyerOf(d.buyer), witness: witnessOf(d.witness) }
+    case 'espa_tick':
+      return {
+        ...base,
+        kind: 'espa_tick',
+        key: d.key as EspaDetailKey,
+        ticked: d.ticked === true,
+        by: d.by === 'mortar' ? 'mortar' : 'person',
+        documentId: str(d.documentId),
+        requested: d.requested === true,
+        prev: d.prev ? tickStateOf(d.prev) : null,
+        prevDetailsId: str(d.prevDetailsId),
+        ...(d.isUndo ? { isUndo: true } : {})
+      }
     case 'buyer_ready':
       return { ...base, kind: 'buyer_ready', by: d.by ?? '' }
     case 'signer_signed':
@@ -152,6 +180,18 @@ export function toStored(bookingId: string, record: FlowRecord, createdBy: strin
       break
     case 'espa_details':
       data = { buyer: record.buyer, witness: record.witness }
+      break
+    case 'espa_tick':
+      data = {
+        key: record.key,
+        ticked: record.ticked,
+        by: record.by,
+        documentId: record.documentId,
+        requested: record.requested,
+        prev: record.prev,
+        prevDetailsId: record.prevDetailsId,
+        ...(record.isUndo ? { isUndo: true } : {})
+      }
       break
     case 'buyer_ready':
       data = { by: record.by }

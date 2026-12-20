@@ -9,6 +9,7 @@ export type FlowRecordKind =
   | 'offer_decision'
   | 'spa_draft_review'
   | 'espa_details'
+  | 'espa_tick'
   | 'buyer_ready'
   | 'signer_signed'
   | 'signer_unticked'
@@ -36,6 +37,27 @@ export interface EspaWitnessDetails {
 }
 
 export type EspaDetailKey = `buyer.${keyof EspaBuyerDetails}` | `witness.${keyof EspaWitnessDetails}`
+
+export type EspaItemState = 'ticked' | 'todo' | 'not_found' | 'requested'
+
+/** One tick state of one detail, as an `espa_tick` row held it. Never carries a value. */
+export interface EspaTickState {
+  ticked: boolean
+  by: 'mortar' | 'person'
+  documentId: string | null
+  requested: boolean
+}
+
+export interface EspaItem {
+  key: EspaDetailKey
+  label: string
+  value: string | null
+  state: EspaItemState
+  /** Who ticked or last handled it; null while nothing was found or requested. */
+  by: 'mortar' | 'person' | null
+  /** The document that backs the value. */
+  documentId: string | null
+}
 
 export interface EspaGroups {
   buyer: { name: string; phone: string; ic: string } & EspaBuyerDetails
@@ -83,6 +105,17 @@ export type FlowRecord =
       note?: string
     }
   | { kind: 'espa_details'; id: string; createdAt: IsoDateTime; buyer: EspaBuyerDetails; witness: EspaWitnessDetails }
+  | ({
+      kind: 'espa_tick'
+      id: string
+      createdAt: IsoDateTime
+      key: EspaDetailKey
+      /** The tick state before this write (null when the key had no tick), and the `espa_details` row that held the value then. */
+      prev: EspaTickState | null
+      prevDetailsId: string | null
+      /** Written by an undo: it is not taken back again. */
+      isUndo?: boolean
+    } & EspaTickState)
   | { kind: 'buyer_ready'; id: string; createdAt: IsoDateTime; by: string }
   | {
       kind: 'signer_signed'

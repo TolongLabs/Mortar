@@ -14,6 +14,7 @@ export type FlowKind =
   | 'offer_decision'
   | 'spa_draft_review'
   | 'espa_details'
+  | 'espa_tick'
   | 'buyer_ready'
   | 'signer_signed'
   | 'signer_unticked'
@@ -138,7 +139,7 @@ export interface FlowStore {
   spaReview(input: {
     bookingId: string
     record: StoredFlowRecord
-    /** Given the booking's stored `espa_details` rows, oldest first, says whether any Buyer or Witness detail is missing. */
+    /** Given the booking's stored `espa_details` and `espa_tick` rows, oldest first, says whether any Buyer or Witness detail is missing. */
     detailsMissing: (details: StoredFlowRecord[]) => boolean
   }): Promise<void>
   /**
@@ -150,8 +151,16 @@ export interface FlowStore {
    * only the reminder recorded on the approved review, and its task id is recorded there in turn.
    */
   setSigningDate(input: { bookingId: string; event: CaseEvent; task: Task; at: IsoDateTime }): Promise<void>
-  /** The buyer's and witness's eSPA details; refused (`FlowRefusedError`) once Legal approved or the booking is keyed. */
-  saveEspaDetails(input: { bookingId: string; record: StoredFlowRecord }): Promise<void>
+  /**
+   * Every write to the eSPA details checklist (an `espa_details` row, `espa_tick` rows, or both), in one
+   * transaction under the booking's lock. Refused (`FlowRefusedError`) once Legal approved or the booking is
+   * keyed. `make` sees every stored row of the booking, oldest first, re-read inside the lock, and returns the
+   * rows to insert in order, or null to write nothing (it throws `FlowRefusedError` to refuse).
+   */
+  saveEspaItems(input: {
+    bookingId: string
+    make: (rows: StoredFlowRecord[]) => StoredFlowRecord[] | null
+  }): Promise<void>
   /** "The buyer has set up iDsaya"; refused unless keyed, or when already recorded. */
   buyerReady(input: { bookingId: string; record: StoredFlowRecord }): Promise<void>
   /** One signer's hand tick; refused unless the buyer is ready, or when that signer is already signed. */
@@ -424,7 +433,7 @@ export function createFlowStore(
         // The details are re-read here, so one saved a moment ago counts and a gap cannot slip through an approval.
         if (record.data.verdict === 'approved') {
           const rows = await tx`select id, booking_id, kind, data, created_at, created_by from flow_records
-            where booking_id = ${bookingId} and kind = 'espa_details' order by created_at, seq`
+            where booking_id = ${bookingId} and kind in ('espa_details', 'espa_tick') order by created_at, seq`
           if (detailsMissing(rows.map(toRecord))) throw new FlowRefusedError('Some eSPA details are missing.')
         }
         await insertIn(tx, record)
@@ -449,12 +458,15 @@ export function createFlowStore(
       })
     },
 
-    async saveEspaDetails({ bookingId, record }) {
+    async saveEspaItems({ bookingId, make }) {
       await sql.begin(async (tx) => {
         await lockBooking(tx, bookingId)
         if ((await latestVerdict(tx, bookingId)) === 'approved' || (await isKeyed(tx, bookingId)))
           throw new FlowRefusedError('Legal already checked the eSPA details, so they cannot be changed here.')
-        await insertIn(tx, record)
+        const rows = await tx`select id, booking_id, kind, data, created_at, created_by from flow_records
+          where booking_id = ${bookingId} and kind in ('espa_details', 'espa_tick') order by created_at, seq`
+        const out = make(rows.map(toRecord))
+        if (out) for (const r of out) await insertIn(tx, r)
       })
     },
 

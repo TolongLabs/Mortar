@@ -10,6 +10,7 @@ import {
 } from '@mortar/core'
 import type {
   Booking,
+  EspaDetailKey,
   CaseEvent,
   CaseSummary,
   LoanApplication,
@@ -23,11 +24,17 @@ import type {
   Task
 } from '@mortar/core'
 import { maskDigits, withMaskedContact } from '../../db/mappers'
+import { canUndo } from './espaItems'
 import { latestOffers, sameBank } from './records'
-import type { FlowActionId, FlowActionView, FlowView } from './types'
+import type { EspaItemView, FlowActionId, FlowActionView, FlowView } from './types'
 
 export const WORK_PERSONAS: readonly Persona[] = ['sales-admin', 'loan-admin', 'manager']
 export const LEGAL_PERSONAS: readonly Persona[] = ['legal-admin', 'manager']
+/** Who sees and may tick the eSPA details checklist (Loan Admin does not), and who may delete a value and ask for a new paper. */
+export const ESPA_PERSONAS: readonly Persona[] = ['sales-admin', 'legal-admin', 'manager']
+/** Who may type a value or delete one: Legal checks, it does not edit. */
+export const ESPA_TYPE_PERSONAS: readonly Persona[] = ['sales-admin', 'manager']
+export const ESPA_REQUEST_PERSONAS: readonly Persona[] = ['sales-admin', 'manager']
 
 const LABELS: Record<DocumentKind, string> = {
   payslip: 'Payslip',
@@ -55,6 +62,8 @@ export interface FlowFacts {
   papersWithFile: DocumentKind[]
   /** Documents still linked to this booking (not dismissed, removed or moved away); an offer's paper must be among them. */
   linkedDocumentIds: string[]
+  /** File names of the booking's linked documents, by id; the eye sheet names the paper with it. */
+  documentNames?: Record<string, string>
   today: IsoDate
   /** The moment of this reading; only the 24-hour untick window needs it. Falls back to midday today. */
   now?: IsoDateTime
@@ -108,7 +117,7 @@ function spaPack(f: FlowFacts) {
     receivedAt: `${f.today}T00:00:00+08:00`
   }
   // The booking's IC and phone go out masked, as everywhere else; staff read the full values on the case page.
-  const { fields, problems, groups, missing } = spaChecks({
+  const { fields, problems, groups, missing, items } = spaChecks({
     booking: withMaskedContact(f.booking),
     offer,
     records: f.records
@@ -124,6 +133,7 @@ function spaPack(f: FlowFacts) {
       witness: { ...groups.witness, ic: hide(groups.witness.ic), mobile: hide(groups.witness.mobile) }
     },
     missing,
+    items,
     accepted: acceptedOffer ? { nameUnit: acceptedOffer.nameUnit, documentId: acceptedOffer.documentId } : null
   }
 }
@@ -133,9 +143,46 @@ export function spaDraftFor(f: FlowFacts): FlowView['spaDraft'] {
   return p && { fields: p.fields, problems: p.problems, accepted: p.accepted }
 }
 
-export function espaDetailsFor(f: FlowFacts): FlowView['espaDetails'] {
+/** The paper to ask the buyer for, by detail; the hand-only details have none. */
+const WANTED: Partial<Record<EspaDetailKey, string>> = {
+  'buyer.address': 'IC Copy',
+  'buyer.postcode': 'IC Copy',
+  'buyer.city': 'IC Copy',
+  'buyer.state': 'IC Copy',
+  'buyer.country': 'IC Copy',
+  'witness.name': 'Witness IC Copy',
+  'witness.ic': 'Witness IC Copy'
+}
+const MASKED: readonly EspaDetailKey[] = ['witness.ic', 'witness.mobile']
+
+/** Only for the roles that may see the checklist; the values of witness IC and mobile are masked, nothing else is. */
+export function espaDetailsFor(f: FlowFacts, persona: Persona): FlowView['espaDetails'] {
   const p = spaPack(f)
-  return p && { groups: p.groups, missing: p.missing }
+  if (!p || !ESPA_PERSONAS.includes(persona)) return undefined
+  const last = [...f.records].reverse().find((r) => r.kind === 'spa_draft_review')
+  const approved = last?.kind === 'spa_draft_review' && last.verdict === 'approved'
+  const now = f.now ?? (`${f.today}T12:00:00+08:00` as IsoDateTime)
+  const items: EspaItemView[] = p.items.map((i) => ({
+    ...i,
+    value: i.value !== null && MASKED.includes(i.key) ? maskDigits(i.value) : i.value,
+    documentName: (i.documentId && f.documentNames?.[i.documentId]) || null,
+    requestable: !approved && WANTED[i.key] !== undefined && ESPA_REQUEST_PERSONAS.includes(persona),
+    undoable: !approved && canUndo(f.records, i.key, now),
+    wanted: WANTED[i.key] ?? null
+  }))
+  const papers = [...new Set(items.filter((i) => i.state === 'requested' && i.wanted).map((i) => i.wanted!))]
+  // The message names the papers only; no buyer value goes into it.
+  const todoMessage = papers.length
+    ? `Hi, to finish your eSPA details, please send us a clear copy of ${papers.map((w) => (w === 'IC Copy' ? 'your IC' : "your witness's IC")).join(' and ')}. Thank you.`
+    : null
+  return {
+    groups: p.groups,
+    missing: p.missing,
+    items,
+    approved,
+    canType: !approved && ESPA_TYPE_PERSONAS.includes(persona),
+    todoMessage
+  }
 }
 
 /** Whether any stored Buyer or Witness detail is missing, for the given `espa_details` records only. */
@@ -304,6 +351,7 @@ export function buildView(f: FlowFacts, persona: Persona): FlowView {
     }
   }
   const did = didAll(f)
+  const espa = espaDetailsFor(f, persona)
   return {
     card,
     actions,
@@ -318,7 +366,7 @@ export function buildView(f: FlowFacts, persona: Persona): FlowView {
       onFile: onFile.has(document),
       hasFile: withFile.has(document)
     })),
-    ...(spaDraftFor(f) ? { spaDraft: spaDraftFor(f), espaDetails: espaDetailsFor(f) } : {}),
+    ...(spaDraftFor(f) ? { spaDraft: spaDraftFor(f), ...(espa ? { espaDetails: espa } : {}) } : {}),
     ...(signers ? { signers } : {}),
     ...optionViewOf(f),
     ...(card.id === 'buyer_not_ready' ? { message: IDSAYA_REMINDER(first) } : {})

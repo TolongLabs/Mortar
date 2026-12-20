@@ -35,6 +35,7 @@ import { espaKnownValues } from '../flow/espaKnown'
 import type { KnownValue } from './mask'
 import type { Pipeline, UploadResult } from './routes'
 import { newId } from '../util'
+import { fillEspaFromIdCopy } from '../flow/espaFill'
 import { recordOfferRow } from '../flow/offers'
 
 export { canUndo }
@@ -303,6 +304,24 @@ export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
         'Mortar could not match this document to a booking. Pick the booking yourself.',
         last.decision.kind === 'no_match' ? last.decision.reasons : []
       )
+    }
+    // An IC copy the script alone read ticks the buyer's address details on its booking (never AI, never fails the upload).
+    if (!usedAi && reading.docType?.value === 'ic_copy' && event.bookingId) {
+      const ics = new Set(reading.ics.map((f) => f.value))
+      const owners = visible.filter((v) => ics.has(v.booking.buyer.ic))
+      if (owners.length === 1 && owners[0].booking.id === event.bookingId) {
+        try {
+          await fillEspaFromIdCopy(db, {
+            bookingId: event.bookingId,
+            documentId: doc.id,
+            text,
+            now: simNow(todayInMalaysia(clockNow), clockNow) as IsoDateTime,
+            by: profile.name
+          })
+        } catch {
+          console.error('flow: the eSPA details could not be read from the upload')
+        }
+      }
     }
     const auto = event.status === 'confirmed'
     const stored = auto ? await db.getDocument(doc.id) : null
