@@ -42,8 +42,10 @@ describe('createTurnMask', () => {
   test('a known phone or IC is found however its digits are spaced', () => {
     const m = createTurnMask()
     m.learnBooking(BOOKING, [], [])
-    for (const typed of ['+60.00.000.9001', '(00) 000/9001', '60 (00) 000-9001', '000000.00.9001', '000000/00/9001'])
-      expect(m.mask(`call ${typed} now`)).toMatch(/^call \(?\[(PHONE|IC)_\d\] now$/)
+    for (const typed of ['+60.00.000.9001', '(00) 000/9001', '60 (00) 000-9001'])
+      expect(m.mask(`call ${typed} now`)).toMatch(/^call \(?\[PHONE_\d\] now$/)
+    for (const typed of ['000000.00.9001', '000000/00/9001'])
+      expect(m.mask(`call ${typed} now`)).toMatch(/^call \[IC_\d\] now$/)
   })
 
   test('a very long line hides a number or a name wherever it falls, and loses nothing', () => {
@@ -55,9 +57,9 @@ describe('createTurnMask', () => {
       ['Tan Mei Ling', /Mei|Ling/]
     ] as const) {
       for (let pad = 2980; pad <= 3002; pad++) {
-        const masked = m.mask(`${'ok '.repeat(1001).slice(0, pad)} ${typed} called${' ok'.repeat(600)}`)
+        const masked = m.mask(`${'ok '.repeat(1001).slice(0, pad)} ${typed} called${' ok'.repeat(600)} last`)
         expect(masked).not.toMatch(seen)
-        expect(masked.length).toBeGreaterThan(4500)
+        expect(masked).toEndWith(`called${' ok'.repeat(600)} last`)
       }
     }
   })
