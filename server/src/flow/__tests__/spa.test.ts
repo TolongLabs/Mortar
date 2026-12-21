@@ -1,4 +1,4 @@
-/** AC4, AC9, AC10 and the whole walk: eSPA details gate, Legal's review, signing date, signed. */
+/** The whole walk: eSPA details gate, Legal's review, keyed into HIMS, buyer ready, signers, signed. */
 import { afterAll, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from 'bun:test'
 import type { CaseEvent, Task } from '@mortar/core'
 import {
@@ -30,12 +30,16 @@ import {
   makeDocx,
   MIME,
   filePapers,
+  keyIt,
+  readyIt,
+  saveDetails,
+  tick,
   type Env
 } from './flowHarness'
 
 setDefaultTimeout(60_000)
 
-describe.skipIf(!TEST_DATABASE_URL)('flow eSPA details, review, signing date', () => {
+describe.skipIf(!TEST_DATABASE_URL)('flow eSPA details, review, keyed, signed', () => {
   let env: Env
   beforeAll(async () => {
     env = await makeEnv()
@@ -49,11 +53,13 @@ describe.skipIf(!TEST_DATABASE_URL)('flow eSPA details, review, signing date', (
     await wipeFlow(env)
   })
   const draft = (n: number, profile: string = P.nurul) => send(env, profile, 'GET', `${base(n)}/spa-draft`)
-  const review = (n: number, body: unknown, profile: string = P.legal) =>
-    send(env, profile, 'POST', `${base(n)}/spa-review`, body)
+  /** An approve saves every detail first (an approval is refused while any is missing); other bodies go as they are. */
+  const review = async (n: number, body: unknown, profile: string = P.legal) => {
+    if ((body as { decision?: string } | null)?.decision === 'approve') await saveDetails(env, n)
+    return send(env, profile, 'POST', `${base(n)}/spa-review`, body)
+  }
   const resend = (n: number) => send(env, P.nurul, 'POST', `${base(n)}/spa-resend`, {})
-  const date = (n: number, d: string, profile: string = P.nurul) =>
-    send(env, profile, 'POST', `${base(n)}/signing-date`, { date: d })
+  const keyed = (n: number, profile: string = P.nurul) => keyIt(env, n, profile)
   /** A booking whose buyer has said yes to Apex Bank; Legal can open it. */
   const approvedBooking = async (n: number, terms: string[] = TERMS, name?: string) => {
     await seedBooking(env, { n, banks: ['Apex Bank'] })
@@ -116,18 +122,20 @@ describe.skipIf(!TEST_DATABASE_URL)('flow eSPA details, review, signing date', (
     expect((await json(await draft(21))).accepted).toBeNull()
   })
 
-  test('Legal approves: the card asks for the signing date', async () => {
+  test('Legal approves: the card asks for the eSPA to be keyed into HIMS', async () => {
     await approvedBooking(6)
+    await saveDetails(env, 6)
     expect(await cardId(env, P.legal, 6)).toBe('spa_review')
     expect(await cardId(env, P.nurul, 6)).toBe('spa_with_legal')
     const res = await review(6, { decision: 'approve' })
     expect(res.status).toBe(200)
-    expect((await json(res)).card.id).toBe('pick_signing_date')
-    expect(await cardId(env, P.nurul, 6)).toBe('pick_signing_date')
+    expect((await json(res)).card.id).toBe('key_into_hims')
+    expect(await cardId(env, P.nurul, 6)).toBe('key_into_hims')
   })
 
   test('send back needs a note, returns the case to sales admin, and resend puts it back with Legal', async () => {
     await approvedBooking(7)
+    await saveDetails(env, 7)
     expect((await review(7, { decision: 'send_back' })).status).toBe(400)
     expect((await review(7, { decision: 'send_back', note: '   ' })).status).toBe(400)
     expect((await review(7, { decision: 'send_back', note: 'The unit is wrong' })).status).toBe(200)
@@ -135,7 +143,7 @@ describe.skipIf(!TEST_DATABASE_URL)('flow eSPA details, review, signing date', (
     expect((await resend(7)).status).toBe(200)
     expect(await cardId(env, P.legal, 7)).toBe('spa_review')
     expect((await review(7, { decision: 'approve' })).status).toBe(200)
-    expect(await cardId(env, P.nurul, 7)).toBe('pick_signing_date')
+    expect(await cardId(env, P.nurul, 7)).toBe('key_into_hims')
   })
 
   test('resend before a send back is refused', async () => {
@@ -167,43 +175,57 @@ describe.skipIf(!TEST_DATABASE_URL)('flow eSPA details, review, signing date', (
     ).toHaveLength(0)
   })
 
-  test('the signing date records the appointment and a reminder the working day before', async () => {
+  test('keyed into HIMS records the confirmed event dated today and a check-who-signed task 3 working days on', async () => {
     await approvedBooking(11)
     await review(11, { decision: 'approve' })
-    const res = await date(11, '2026-09-30')
+    const res = await keyed(11)
     expect(res.status).toBe(200)
-    expect(await confirmed(env, 11, 'spa_appointment_set')).toHaveLength(1)
+    const events = await confirmed(env, 11, 'spa_appointment_set')
+    expect(events).toHaveLength(1)
+    expect(events[0]!.note).toContain('2026-09-18')
     const t = (await tasksOf(env, 11)).filter((x) => x.action === 'schedule_spa')
     expect(t).toHaveLength(1)
-    expect(t[0]).toMatchObject({ due_on: '2026-09-29', status: 'open' })
-    expect((await json(res)).card.id).toBe('awaiting_signed_spa')
+    // Friday 18 Sep 2026 plus Mon, Tue, Wed
+    expect(t[0]).toMatchObject({ due_on: '2026-09-23', status: 'open' })
+    expect((await json(res)).card.id).toBe('buyer_not_ready')
   })
 
-  test('a signing date the next day is reminded today, never in the past', async () => {
+  test('the reminder task is never due in the past', async () => {
     await approvedBooking(12)
     await review(12, { decision: 'approve' })
-    expect((await date(12, '2026-09-19')).status).toBe(200)
-    expect((await tasksOf(env, 12)).find((x) => x.action === 'schedule_spa')!.due_on).toBe('2026-09-18')
+    expect((await keyed(12)).status).toBe(200)
+    expect((await tasksOf(env, 12)).find((x) => x.action === 'schedule_spa')!.due_on > '2026-09-18').toBe(true)
   })
 
-  test('the signing date is refused before Legal approves, in the past, or not a date', async () => {
+  test('keyed into HIMS is refused before Legal approves, and the removed signing-date route writes nothing', async () => {
     await approvedBooking(13)
-    expect((await date(13, '2026-09-30')).status).toBe(409)
+    expect((await keyed(13)).status).toBe(409)
     await review(13, { decision: 'approve' })
-    for (const d of ['2026-09-01', 'soon', '2026-02-30', ''])
-      expect({ d, status: (await date(13, d)).status }).toEqual({ d, status: 400 })
+    const old = await send(env, P.nurul, 'POST', `${base(13)}/signing-date`, { date: '2026-09-30' })
+    expect([404, 405]).toContain(old.status)
     expect(await confirmed(env, 13, 'spa_appointment_set')).toHaveLength(0)
   })
 
-  test('the whole walk: yes, Legal approves, signing date, signed SPA dropped and confirmed by a person', async () => {
+  test('the whole walk: yes, details, Legal approves, keyed, buyer ready, three ticks, signed eSPA dropped and confirmed by a person', async () => {
     await approvedBooking(14)
+    expect(await cardId(env, P.nurul, 14)).toBe('espa_details_missing')
     await review(14, { decision: 'approve' })
-    await date(14, '2026-09-30')
+    expect(await cardId(env, P.nurul, 14)).toBe('key_into_hims')
+    await keyed(14)
+    expect(await cardId(env, P.nurul, 14)).toBe('buyer_not_ready')
+    await readyIt(env, 14)
+    expect(await cardId(env, P.nurul, 14)).toBe('signing_waiting')
+    for (const who of ['buyer', 'buyer_witness']) expect((await tick(env, 14, who)).status).toBe(200)
+    expect(await cardId(env, P.nurul, 14)).toBe('signing_waiting')
+    expect((await tick(env, 14, 'developer')).status).toBe(200)
+    expect(await cardId(env, P.nurul, 14)).toBe('signed_check')
     const up = await env.upload(P.nurul, 'signed.docx', makeDocx(textFor('signed_spa', 14)), MIME.docx)
     const body = await json(up)
     expect(body.result.outcome).toBe('proposal')
     expect(await confirmed(env, 14, 'spa_signed')).toHaveLength(0)
-    expect(await cardId(env, P.nurul, 14)).toBe('confirm_signed')
+    const confirmCard = (await view(env, P.nurul, 14)).body.card
+    expect(confirmCard.id).toBe('signed_check')
+    expect(confirmCard.button.action).toBe('confirm_signed')
     const ok = await send(env, P.nurul, 'POST', `/api/events/${body.result.eventId}/review`, {
       decision: 'confirm',
       reviewer: 'Nurul Aina'
@@ -238,15 +260,16 @@ describe.skipIf(!TEST_DATABASE_URL)('flow eSPA details, review, signing date', (
     ).toHaveLength(1)
   })
 
-  test('the same signing date twice at once records one confirmed appointment', async () => {
+  test('Keyed Into HIMS twice at once records one confirmed event and one task (AC5)', async () => {
     await approvedBooking(19)
     await review(19, { decision: 'approve' })
-    const [a, b] = await Promise.all([date(19, '2026-09-30'), date(19, '2026-09-30')])
+    const [a, b] = await Promise.all([keyed(19), keyed(19)])
     expect([a.status, b.status].sort()).toEqual([200, 409])
     expect(await confirmed(env, 19, 'spa_appointment_set')).toHaveLength(1)
+    expect((await tasksOf(env, 19)).filter((t) => t.action === 'schedule_spa')).toHaveLength(1)
   })
 
-  test('the store refuses a signing date under the lock once the booking has closed', async () => {
+  test('the store refuses keying under the lock once the booking has closed', async () => {
     await approvedBooking(20)
     await review(20, { decision: 'approve' })
     await env.db.insertEvent({
@@ -280,16 +303,16 @@ describe.skipIf(!TEST_DATABASE_URL)('flow eSPA details, review, signing date', (
       source: 'staff',
       messageId: null,
       document: null,
-      note: 'Appointment On 2026-09-30'
+      note: 'Sent For Signing On 2026-09-18'
     }
     const task: Task = {
       id: 'B4TEST-TASK-20-SIGN',
       bookingId: idOf(20),
       action: 'schedule_spa',
-      title: 'Get ready for the signing day',
+      title: 'Check who has signed',
       ownerRole: 'sales_admin',
       ownerName: 'Nurul Aina',
-      dueOn: '2026-09-29',
+      dueOn: '2026-09-23',
       status: 'open',
       origin: 'staff',
       createdAt: at,

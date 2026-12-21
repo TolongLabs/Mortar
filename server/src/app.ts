@@ -1359,7 +1359,7 @@ export function createApp(options: AppOptions): App {
           if (!isIsoDate(b.appointmentOn)) return error(400, 'appointmentOn must be a YYYY-MM-DD date')
           if (b.appointmentOn < booking.bookingDate)
             return error(400, `appointmentOn cannot be before the booking date (${booking.bookingDate})`)
-          note = [`Appointment On ${b.appointmentOn}`, current.note].filter(Boolean).join(' · ')
+          note = [`Sent For Signing On ${b.appointmentOn}`, current.note].filter(Boolean).join(' · ')
         }
         if (status === 'confirmed' && isPendingProposal(current)) {
           // Confirming writes the proposal into the case, so the case rules apply

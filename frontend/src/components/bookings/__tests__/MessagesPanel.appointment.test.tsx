@@ -81,7 +81,7 @@ describe('MessagesPanel SPA appointment proposal (A25)', () => {
 
   it('pre-fills the day the message names and confirms with it', async () => {
     renderPanel(DATED)
-    expect(screen.getByRole('button', { name: 'Appointment Date, 25 Sep 2026' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Sent For Signing Date, 25 Sep 2026' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
     await waitFor(() =>
       expect(reviewEvent).toHaveBeenCalledWith('EV-9006-3', {
@@ -94,7 +94,7 @@ describe('MessagesPanel SPA appointment proposal (A25)', () => {
 
   it('shows an empty required date when the message names no day, and Confirm sends nothing', async () => {
     renderPanel(UNDATED)
-    expect(screen.getByRole('button', { name: 'Appointment Date, not set' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Sent For Signing Date, not set' })).toBeTruthy()
     const confirm = screen.getByRole('button', { name: 'Confirm' })
     fireEvent.click(confirm)
     // Give a wrongly sent request time to show up.
@@ -124,7 +124,7 @@ describe('MessagesPanel SPA appointment proposal (A25)', () => {
         onChanged={vi.fn(async () => {})}
       />
     )
-    expect(screen.queryByText(/Appointment Date/)).toBeNull()
-    expect(screen.queryByRole('button', { name: /Appointment Date/ })).toBeNull()
+    expect(screen.queryByText(/Sent For Signing Date/)).toBeNull()
+    expect(screen.queryByRole('button', { name: /Sent For Signing Date/ })).toBeNull()
   })
 })

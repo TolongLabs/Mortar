@@ -77,10 +77,10 @@ describe('legal next-step wording', () => {
     expect(s.label).toBe('Follow Up On SPA Signing')
   })
 
-  it('says Reschedule Missed SPA Signing when the appointment was missed', () => {
+  it('says Chase Overdue eSPA Signing when the appointment was missed', () => {
     const s = step(summary({ daysSinceSpaSet: 6, stallReasons: [`${SPA_APPOINTMENT_MISSED} 2 Days Ago`] }))
     expect(s.action).toBe('escalate_legal')
-    expect(s.label).toBe('Reschedule Missed SPA Signing')
+    expect(s.label).toBe('Chase Overdue eSPA Signing')
   })
 
   it('does not call another stall on a set appointment a miss', () => {

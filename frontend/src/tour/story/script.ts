@@ -1,6 +1,6 @@
 /**
  * The Guided Tour's script: one booking, Lim Wei Keat's B-15-08, followed from a
- * quiet morning to a signed SPA across all four desks, told for someone who has
+ * quiet morning to a signed eSPA across all four desks, told for someone who has
  * never seen Mortar or bought a home.
  *
  * Rules the tests hold: a title and at most 45 words a step, no jargon before it
@@ -67,7 +67,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     beat: 'quiet',
     route: '/chase',
     title: 'One Signature Makes It Real',
-    body: 'It becomes a sale when Lim signs the SPA, the Sale and Purchase Agreement. Before that, his papers must be ready, a bank must lend him the money, and lawyers must set a date. Bookings get lost in between.'
+    body: 'It becomes a sale when Lim signs the eSPA, the electronic SPA (the Sale and Purchase Agreement). Before that, his papers must be ready, a bank must lend him the money, and the eSPA must be sent through HIMS. Bookings get lost in between.'
   },
   {
     chapter: 'The Booking',
@@ -205,7 +205,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     beat: 'at-legal',
     route: '/legal',
     title: 'Meet Arvind, Legal',
-    body: 'Arvind gets buyers and lawyers into one room to sign. He can only start once he knows the loan is approved, and people forget to tell him.'
+    body: 'Arvind gets the eSPA signed online through HIMS. He can only start once he knows the loan is approved, and people forget to tell him.'
   },
   {
     chapter: 'Legal',
@@ -214,7 +214,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     route: '/legal',
     target: `${tour('legal-no-appointment')} tr[aria-label="Open Booking ${STORY_BOOKING}"]`,
     title: 'Nobody Had To Tell Him',
-    body: 'The moment the loan was confirmed, Lim’s booking moved to Arvind’s list by itself. It needs a signing date, and Mortar is already counting the days.'
+    body: 'The moment the loan was confirmed, Lim’s booking moved to Arvind’s list by itself. It needs to be sent for signing, and Mortar is already counting the days.'
   },
   {
     chapter: 'Legal',
@@ -222,8 +222,8 @@ export const TOUR_STEPS: readonly TourStep[] = [
     beat: 'date-set',
     route: '/legal',
     target: `${tour('legal-appointment-set')} tr[aria-label="Open Booking ${STORY_BOOKING}"]`,
-    title: 'A Date For The Signing',
-    body: 'Arvind agrees a date with the law firm and records it. If that day passes with no signature, Lim comes back to the top of this list, marked as missed.'
+    title: 'Sent For Signing',
+    body: 'Arvind records that the eSPA was sent for signing through HIMS. If signing goes overdue, Lim comes back to the top of this list.'
   },
   {
     chapter: 'Legal',
@@ -232,7 +232,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     route: CASE,
     target: tour('case-paper'),
     title: 'The Signature',
-    body: 'Lim has signed, and the lawyers send the SPA back. This is the moment a booking becomes a sale, so a person checks the paper first and presses Confirm.',
+    body: 'Lim has signed, and the signed eSPA is in. This is the moment a booking becomes a sale, so a person checks the paper first and presses Confirm.',
     press: CONFIRM
   },
   {

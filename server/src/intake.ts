@@ -4,6 +4,7 @@ import type { Booking, FlowOffer, Message, SenderRole, StaffProfile } from '@mor
 import type { AiSettings } from './assistant/model'
 import type { Database, IntakeReason } from '../db/index'
 import { extractText } from './documents/extract'
+import { espaKnownValues } from './flow/espaKnown'
 import { askOfferAi, OFFER_FIELDS } from './flow/offerIntakeAi'
 import { offerFromText } from './flow/offers'
 import { flowId, toStored } from './flow/records'
@@ -279,7 +280,8 @@ export function createIntake(
         known: [
           { kind: 'name', value: b.name },
           { kind: 'ic', value: b.ic },
-          { kind: 'phone', value: b.phone }
+          { kind: 'phone', value: b.phone },
+          ...espaKnownValues(await flow.listEspaDetails([booking.id]))
         ],
         unit: booking.unit,
         assistant: offers?.assistant

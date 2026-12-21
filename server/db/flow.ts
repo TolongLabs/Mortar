@@ -7,7 +7,15 @@ import type { SQL } from 'bun'
 import type { CaseEvent, EvidenceStatus, IsoDateTime, Task } from '@mortar/core'
 import { isoDateTime } from './mappers'
 
-export type FlowKind = 'bank_draft' | 'offer' | 'offer_decision' | 'spa_draft_review'
+export type FlowKind =
+  | 'bank_draft'
+  | 'offer'
+  | 'offer_decision'
+  | 'spa_draft_review'
+  | 'espa_details'
+  | 'buyer_ready'
+  | 'signer_signed'
+  | 'signer_unticked'
 
 export interface StoredFlowRecord {
   id: string
@@ -57,19 +65,22 @@ export class SpaReviewTakenError extends Error {
   }
 }
 
-/** Legal has not approved the eSPA draft, so no signing date can be set yet. */
+/** Legal has not approved the eSPA draft, so it cannot be keyed into HIMS yet. */
 export class SpaNotApprovedError extends Error {
   constructor() {
-    super('Legal has to check the eSPA details before a signing date is set.')
+    super('Legal has to check the eSPA details before they are keyed into HIMS.')
   }
 }
 
-/** A confirmed signing appointment is already on the booking, so a second one changes nothing. */
+/** The booking is already marked as keyed into HIMS (a confirmed `spa_appointment_set`), so a second click changes nothing. */
 export class SigningDateTakenError extends Error {
   constructor() {
-    super('A signing date is already set for this booking.')
+    super('This booking is already keyed into HIMS.')
   }
 }
+
+/** A signing-step write that the booking's state, re-read inside the lock, no longer allows. The message is fixed text, never a typed value. */
+export class FlowRefusedError extends Error {}
 
 export interface YesInput {
   bookingId: string
@@ -104,16 +115,31 @@ export interface FlowStore {
    * latest verdict is re-read inside the lock and refuses with `SpaReviewTakenError` when it is already
    * `approved` or `sent_back`, so two reviews at once cannot both land.
    */
-  spaReview(input: { bookingId: string; record: StoredFlowRecord }): Promise<void>
+  spaReview(input: {
+    bookingId: string
+    record: StoredFlowRecord
+    /** Given the booking's stored `espa_details` rows, oldest first, says whether any Buyer or Witness detail is missing. */
+    detailsMissing: (details: StoredFlowRecord[]) => boolean
+  }): Promise<void>
   /**
-   * The confirmed signing appointment, in one transaction under the booking's applications lock: refuses
-   * with `SigningDateTakenError` when a confirmed `spa_appointment_set` already exists (re-read inside
-   * the lock), with `CaseClosedError` when the booking has a confirmed cancellation or lapse (also
-   * re-read inside the lock) and with `SpaNotApprovedError` when Legal has not approved the draft, so a
-   * double click records one appointment. The reminder is written in the same transaction, cancelling
-   * only the signing reminder recorded on the approved review, and its task id is recorded there in turn.
+   * Keyed into HIMS (the confirmed `spa_appointment_set`, whose kind keeps its old name), in one transaction
+   * under the booking's applications lock: refuses with `SigningDateTakenError` when a confirmed one already
+   * exists (re-read inside the lock), with `CaseClosedError` when the booking has a confirmed cancellation or
+   * lapse (also re-read inside the lock) and with `SpaNotApprovedError` when Legal has not approved the
+   * draft, so a double click records one event. The reminder is written in the same transaction, cancelling
+   * only the reminder recorded on the approved review, and its task id is recorded there in turn.
    */
   setSigningDate(input: { bookingId: string; event: CaseEvent; task: Task; at: IsoDateTime }): Promise<void>
+  /** The buyer's and witness's eSPA details; refused (`FlowRefusedError`) once Legal approved or the booking is keyed. */
+  saveEspaDetails(input: { bookingId: string; record: StoredFlowRecord }): Promise<void>
+  /** "The buyer has set up iDsaya"; refused unless keyed, or when already recorded. */
+  buyerReady(input: { bookingId: string; record: StoredFlowRecord }): Promise<void>
+  /** One signer's hand tick; refused unless the buyer is ready, or when that signer is already signed. */
+  tickSigner(input: { bookingId: string; record: StoredFlowRecord }): Promise<void>
+  /** Takes a tick back; refused when any `spa_signed` event exists, the signer is not signed, or the tick is older than 24 hours before `now`. */
+  untickSigner(input: { bookingId: string; record: StoredFlowRecord; now: IsoDateTime }): Promise<void>
+  /** Every `espa_details` row of these bookings, only to build the masking lists for AI text; nothing else reads them this way. */
+  listEspaDetails(bookingIds: string[]): Promise<StoredFlowRecord[]>
   /**
    * The wait reminder, in one transaction under the booking's applications lock: cancels only the reminder
    * tasks recorded on earlier offer decisions (only while open), writes this reminder as its own task, and
@@ -162,6 +188,33 @@ export function createFlowStore(
     tx`insert into flow_records (id, booking_id, kind, data, created_at, created_by, demo_seed)
       select ${r.id}, b.id, ${r.kind}, ${JSON.stringify(r.data)}::text::jsonb, ${r.createdAt}, ${r.createdBy}, b.demo_seed
       from bookings b where b.id = ${r.bookingId}`
+
+  /**
+   * Every signing-step write starts here: the booking's applications lock, its row, then the closed check,
+   * re-read under the lock because the case can have closed while the page was open.
+   */
+  const lockBooking = async (tx: SQL, bookingId: string) => {
+    await tx`select pg_advisory_xact_lock(${deps.lock}::int, hashtext(${bookingId}))`
+    await tx`select id from bookings where id = ${bookingId} for update`
+    const closed = await tx`select 1 from events
+      where booking_id = ${bookingId} and kind in ('cancelled', 'lapsed') and status = 'confirmed' limit 1`
+    if (closed.length > 0) throw new CaseClosedError()
+  }
+
+  /** Keyed into HIMS: a confirmed `spa_appointment_set` exists. */
+  const isKeyed = async (tx: SQL, bookingId: string) =>
+    (
+      await tx`select 1 from events
+      where booking_id = ${bookingId} and kind = 'spa_appointment_set' and status = 'confirmed' limit 1`
+    ).length > 0
+
+  /** A signer's current state: its latest tick or untick, and whether that tick is under 24 hours old at `now`. */
+  const signerState = async (tx: SQL, bookingId: string, who: string, now: string) => {
+    const rows = await tx`select kind, created_at > ${now}::timestamptz - interval '24 hours' as fresh from flow_records
+      where booking_id = ${bookingId} and kind in ('signer_signed', 'signer_unticked') and data->>'who' = ${who}
+      order by created_at desc, seq desc limit 1`
+    return { signed: rows[0]?.kind === 'signer_signed', fresh: rows[0]?.fresh === true }
+  }
 
   /** The newest eSPA review verdict on the booking, read inside the caller's transaction. */
   const latestVerdict = async (tx: SQL, bookingId: string): Promise<string | null> => {
@@ -317,39 +370,94 @@ export function createFlowStore(
       })
     },
 
-    async spaReview({ bookingId, record }) {
+    async spaReview({ bookingId, record, detailsMissing }) {
       await sql.begin(async (tx) => {
-        await tx`select pg_advisory_xact_lock(${deps.lock}::int, hashtext(${bookingId}))`
-        await tx`select id from bookings where id = ${bookingId} for update`
+        await lockBooking(tx, bookingId)
         const verdict = await latestVerdict(tx, bookingId)
         if (verdict === 'approved' || verdict === 'sent_back') throw new SpaReviewTakenError(verdict)
+        // The details are re-read here, so one saved a moment ago counts and a gap cannot slip through an approval.
+        if (record.data.verdict === 'approved') {
+          const rows = await tx`select id, booking_id, kind, data, created_at, created_by from flow_records
+            where booking_id = ${bookingId} and kind = 'espa_details' order by created_at, seq`
+          if (detailsMissing(rows.map(toRecord))) throw new FlowRefusedError('Some eSPA details are missing.')
+        }
         await insertIn(tx, record)
       })
     },
 
     async setSigningDate({ bookingId, event, task, at }) {
       await sql.begin(async (tx) => {
-        await tx`select pg_advisory_xact_lock(${deps.lock}::int, hashtext(${bookingId}))`
-        await tx`select id from bookings where id = ${bookingId} for update`
-        // The case can have closed while the page was open: re-read it here, under the lock.
-        const closed = await tx`select 1 from events
-          where booking_id = ${bookingId} and kind in ('cancelled', 'lapsed') and status = 'confirmed' limit 1`
-        if (closed.length > 0) throw new CaseClosedError()
-        const taken = await tx`select 1 from events
-          where booking_id = ${bookingId} and kind = 'spa_appointment_set' and status = 'confirmed' limit 1`
-        if (taken.length > 0) throw new SigningDateTakenError()
+        await lockBooking(tx, bookingId)
+        if (await isKeyed(tx, bookingId)) throw new SigningDateTakenError()
         const verdict = await latestVerdict(tx, bookingId)
         if (verdict === 'sent_back') throw new SpaReviewTakenError(verdict)
         if (verdict !== 'approved') throw new SpaNotApprovedError()
         await tx`insert into events ${tx(deps.eventRow(event))}`
-        // The reminder lands in the same transaction as the appointment, replacing only an earlier
-        // signing reminder by its recorded task id, never a task another desk happens to share a title with.
+        // The reminder lands in the same transaction as the event, replacing only an earlier
+        // reminder by its recorded task id, never a task another desk happens to share a title with.
         await cancelRecorded(tx, bookingId, 'spa_draft_review', 'signingReminderTaskId', at)
         await insertTaskIn(tx, task)
         await tx`update flow_records set data = data || ${JSON.stringify({ signingReminderTaskId: task.id })}::text::jsonb
           where id = (select id from flow_records
             where booking_id = ${bookingId} and kind = 'spa_draft_review' order by created_at desc, seq desc limit 1)`
       })
+    },
+
+    async saveEspaDetails({ bookingId, record }) {
+      await sql.begin(async (tx) => {
+        await lockBooking(tx, bookingId)
+        if ((await latestVerdict(tx, bookingId)) === 'approved' || (await isKeyed(tx, bookingId)))
+          throw new FlowRefusedError('Legal already checked the eSPA details, so they cannot be changed here.')
+        await insertIn(tx, record)
+      })
+    },
+
+    async buyerReady({ bookingId, record }) {
+      await sql.begin(async (tx) => {
+        await lockBooking(tx, bookingId)
+        if (!(await isKeyed(tx, bookingId))) throw new FlowRefusedError('The eSPA details are not keyed into HIMS yet.')
+        const done =
+          await tx`select 1 from flow_records where booking_id = ${bookingId} and kind = 'buyer_ready' limit 1`
+        if (done.length > 0) throw new FlowRefusedError('The buyer is already marked as ready.')
+        await insertIn(tx, record)
+      })
+    },
+
+    async tickSigner({ bookingId, record }) {
+      await sql.begin(async (tx) => {
+        await lockBooking(tx, bookingId)
+        const ready =
+          await tx`select 1 from flow_records where booking_id = ${bookingId} and kind = 'buyer_ready' limit 1`
+        if (ready.length === 0) throw new FlowRefusedError('The buyer is not ready to sign yet.')
+        const signedFile =
+          await tx`select 1 from events where booking_id = ${bookingId} and kind = 'spa_signed' limit 1`
+        if (signedFile.length > 0)
+          throw new FlowRefusedError('The signed eSPA is already recorded, so nobody can be ticked.')
+        const state = await signerState(tx, bookingId, String(record.data.who), record.createdAt)
+        if (state.signed) throw new FlowRefusedError('That signer is already ticked.')
+        await insertIn(tx, record)
+      })
+    },
+
+    async untickSigner({ bookingId, record, now }) {
+      await sql.begin(async (tx) => {
+        await lockBooking(tx, bookingId)
+        const signedFile =
+          await tx`select 1 from events where booking_id = ${bookingId} and kind = 'spa_signed' limit 1`
+        if (signedFile.length > 0)
+          throw new FlowRefusedError('The signed eSPA is already recorded, so a tick cannot be taken back.')
+        const state = await signerState(tx, bookingId, String(record.data.who), now)
+        if (!state.signed) throw new FlowRefusedError('That signer is not ticked.')
+        if (!state.fresh) throw new FlowRefusedError('A tick can only be taken back within 24 hours.')
+        await insertIn(tx, record)
+      })
+    },
+
+    async listEspaDetails(bookingIds) {
+      if (bookingIds.length === 0) return []
+      const rows = await sql`select id, booking_id, kind, data, created_at, created_by from flow_records
+        where kind = 'espa_details' and booking_id in ${sql(bookingIds)} order by created_at, seq`
+      return rows.map(toRecord)
     },
 
     async setWaitReminder({ bookingId, record, task, at }) {

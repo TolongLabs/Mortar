@@ -58,7 +58,7 @@ export function ForecastReports({
       title: 'Approved, Awaiting SPA',
       summary: 'Approved loans still waiting for an SPA, longest wait first.',
       value: formatRmCompact(approved.valueRm),
-      caption: `${approved.count} Bookings · ${approved.withoutAppointmentCount} No Appointment`
+      caption: `${approved.count} Bookings · ${approved.withoutAppointmentCount} Not Sent For Signing`
     },
     waiting: {
       title: 'Where Bookings Are Waiting',

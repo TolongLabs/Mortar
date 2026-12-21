@@ -2,7 +2,7 @@
   "schema_version": 2,
   "diagram_type": "workflow",
   "meta": {
-    "title": "A Booking From Deposit To Signed SPA",
+    "title": "A Booking From Deposit To Signed eSPA",
     "quality_profile": "showcase",
     "legend": {
       "entries": {
@@ -42,7 +42,7 @@
       "label": "Legal Admin"
     }
   ],
-  "mainPath": ["booked", "applied", "decision", "lo", "appointment", "signed"],
+  "mainPath": ["booked", "applied", "decision", "lo", "sent", "ready", "signing", "signed"],
   "nodes": [
     {
       "id": "booked",
@@ -90,31 +90,49 @@
       "width": 150
     },
     {
-      "id": "appointment",
+      "id": "sent",
       "lane": "legal",
       "col": 3,
       "type": "security",
-      "label": "SPA Appointment",
-      "sublabel": "date set",
+      "label": "Sent For Signing",
+      "sublabel": "keyed into HIMS",
+      "width": 155
+    },
+    {
+      "id": "ready",
+      "lane": "outside",
+      "col": 4,
+      "type": "cloud",
+      "label": "Buyer Ready",
+      "sublabel": "iDsaya verified",
       "width": 150
+    },
+    {
+      "id": "signing",
+      "lane": "legal",
+      "col": 4,
+      "type": "security",
+      "label": "Signing",
+      "sublabel": "three HIMS signers",
+      "width": 155
     },
     {
       "id": "signed",
       "lane": "legal",
-      "col": 4,
+      "col": 5,
       "type": "security",
-      "label": "SPA Signed",
+      "label": "Signed eSPA",
       "sublabel": "the sale is real",
       "width": 150
     },
     {
       "id": "after",
       "lane": "loan",
-      "col": 5,
+      "col": 6,
       "type": "database",
       "label": "Loan Agreement",
       "sublabel": "then disbursement",
-      "width": 150
+      "width": 155
     }
   ],
   "edges": [
@@ -144,16 +162,28 @@
       "label": "approved"
     },
     {
-      "id": "lo-appointment",
+      "id": "lo-sent",
       "from": "lo",
-      "to": "appointment",
+      "to": "sent",
       "label": "to legal"
     },
     {
-      "id": "appointment-signed",
-      "from": "appointment",
+      "id": "sent-ready",
+      "from": "sent",
+      "to": "ready",
+      "label": "HIMS link"
+    },
+    {
+      "id": "ready-signing",
+      "from": "ready",
+      "to": "signing",
+      "label": "three sign"
+    },
+    {
+      "id": "signing-signed",
+      "from": "signing",
       "to": "signed",
-      "label": "buyer signs"
+      "label": "confirmed"
     },
     {
       "id": "signed-after",

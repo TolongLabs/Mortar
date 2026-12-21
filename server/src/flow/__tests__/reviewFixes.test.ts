@@ -18,6 +18,7 @@ import {
   seedBooking,
   send,
   tasksOf,
+  saveDetails,
   view,
   wipeFlow,
   type Env
@@ -133,6 +134,9 @@ describe.skipIf(!TEST_DATABASE_URL)('flow review fixes', () => {
   test('the drop zone is not offered once the buyer has said yes to a loan with Legal', async () => {
     const o = (await bookingWithOffers(env, 7, ['Apex Bank']))['Apex Bank']
     await sayYes(env, 7, o.id)
+    expect((await view(env, P.nurul, 7)).body.card.id).toBe('espa_details_missing')
+    expect(await actionIds(7)).not.toContain('drop_papers')
+    await saveDetails(env, 7)
     expect((await view(env, P.nurul, 7)).body.card.id).toBe('spa_with_legal')
     expect(await actionIds(7)).not.toContain('drop_papers')
   })

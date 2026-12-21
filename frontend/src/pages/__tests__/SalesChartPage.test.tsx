@@ -131,7 +131,7 @@ describe('SalesChartPage', () => {
     expect(screen.queryByText(/Bookings Under 30 Days Old/)).toBeNull()
 
     const filters = screen.getByRole('group', { name: 'Filter units' })
-    const chip = within(filters).getByRole('button', { name: /Loan Approved, No SPA Appointment/ })
+    const chip = within(filters).getByRole('button', { name: /Loan Approved, Not Sent For Signing/ })
     fireEvent.click(chip)
     expect(chip.getAttribute('aria-pressed')).toBe('true')
     expect(document.querySelectorAll('[data-lit="true"]').length).toBeGreaterThan(0)

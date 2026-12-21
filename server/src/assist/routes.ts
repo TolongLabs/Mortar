@@ -9,6 +9,7 @@ import type { AiSettings } from '../assistant/model'
 import { clientIp, RateLimiter } from '../assistant/guardrails'
 import { body, error, json } from '../util'
 import { buyerDigits } from './phone'
+import { espaKnownValues } from '../flow/espaKnown'
 import { say, updateAssist } from './assist'
 import { factsFor, tellContext } from './context'
 
@@ -28,6 +29,8 @@ const MAX_NOTE = 1000
 
 export function assistRoutes(deps: AssistDeps): [string, string, Handler][] {
   const limiter = deps.limiter ?? new RateLimiter()
+  const espaKnown = async (bookingId: string) =>
+    espaKnownValues((await deps.db.flow?.listEspaDetails([bookingId])) ?? [])
   return [
     [
       'GET',
@@ -81,7 +84,8 @@ export function assistRoutes(deps: AssistDeps): [string, string, Handler][] {
             booking,
             summary,
             today: deps.today(),
-            assistant: limited ? undefined : deps.assistant
+            assistant: limited ? undefined : deps.assistant,
+            extraKnown: await espaKnown(booking.id)
           })
         )
       }
@@ -99,7 +103,14 @@ export function assistRoutes(deps: AssistDeps): [string, string, Handler][] {
         // Over the limit the model is skipped and the rules answer, exactly as with no model configured.
         const limited = limiter.check(clientIp(req))
         return json(
-          await say({ booking, summary, today: deps.today(), facts, assistant: limited ? undefined : deps.assistant })
+          await say({
+            booking,
+            summary,
+            today: deps.today(),
+            facts,
+            assistant: limited ? undefined : deps.assistant,
+            extraKnown: await espaKnown(booking.id)
+          })
         )
       }
     ]

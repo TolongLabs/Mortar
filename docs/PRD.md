@@ -75,7 +75,7 @@ Mortar serves four distinct internal operational personas within a Malaysian pro
 
 **Job To Be Done 1 (Seeing What Has Stopped):** When a loan has been approved but no SPA has been signed, I want the elapsed time on that case and the firm holding it, so that a case cannot sit quietly past the point where the booking was worth holding.
 
-**Job To Be Done 2 (Closing Out Appointments):** When an SPA appointment has been put on the log and no signing has followed it, I want that gap surfaced as its own condition, so that a booked appointment is not mistaken for a completed one.
+**Job To Be Done 2 (Closing Out Sent For Signing Cases):** When a booking has been Sent For Signing (`spa_appointment_set`) and no signed eSPA has followed it, I want that gap surfaced as its own condition, so that keying into HIMS is not mistaken for a completed signing.
 
 ### Manager
 
@@ -89,7 +89,7 @@ Mortar serves four distinct internal operational personas within a Malaysian pro
 
 ### Today (`/chase`)
 
-- **US-1 (View Stalled Bookings):** As a staff member on Today, I want one figures strip (stalled / Need A Move From You, Stalled Booking Value, and my due tasks), missed SPA appointments then evidence-awaiting bookings listed first, and rows stating each blocker in words.
+- **US-1 (View Stalled Bookings):** As a staff member on Today, I want one figures strip (stalled / Need A Move From You, Stalled Booking Value, and my due tasks), overdue eSPA signings then evidence-awaiting bookings listed first, and rows stating each blocker in words.
 - **US-2 (Actionable Next Step And Create Task):** As a staff member, I want each row to display one rule-based next step and owner as the default, with Mortar AI's suggestion shown as an alternative when it differs, and a Create Task button that creates the selected step.
 - **US-3 (Quick View And Complete Lists):** As a staff member, I want every recommended action listed, and click a row's unit code to open the `CaseQuickView` case panel without leaving the screen.
 - **US-4 (Desk Views):** As a Sales Admin, I want to see every desk's bookings and tasks by default; as a Loan Admin or Legal Admin, I want to start on my own desk and my own tasks ("Mine").
@@ -113,16 +113,16 @@ Mortar serves four distinct internal operational personas within a Malaysian pro
 
 ### Forecast (`/forecast`)
 
-- **US-14 (Signing Outlook):** As a user on any desk, I want estimated signings by each booking's day-30 deadline, an estimated range, the eligible cases and their deadlines, and separate recorded appointment counts. How This Is Counted carries the accuracy check: the same method run 30 days before the report date, what it expected against what happened, and each chance band with its booking count, labelled simulated history. It runs on the Manager's whole view and on a Sales Admin's own bookings ("on your bookings"); a Loan or Legal view, which drops a booking as it signs, says it is not shown there.
+- **US-14 (Signing Outlook):** As a user on any desk, I want estimated signings by each booking's day-30 deadline, an estimated range, the eligible cases and their deadlines, and separate recorded Sent For Signing counts. How This Is Counted carries the accuracy check: the same method run 30 days before the report date, what it expected against what happened, and each chance band with its booking count, labelled simulated history. It runs on the Manager's whole view and on a Sales Admin's own bookings ("on your bookings"); a Loan or Legal view, which drops a booking as it signs, says it is not shown there.
 - **US-15 (Conversion And Turnaround):** As a user on any desk, I want a Cohort Result for an intake's booking dates ("N of M signed by booking day 30 (X%)", with signed-later, exited and still-unsigned counts, exits kept in the denominator and the estimate kept out), then observed stage-to-signing rates and completed signing durations with sample sizes, evidence dates and access scope. Cohort Result follows the accuracy check's reach: "of your bookings" for a Sales Admin, and not shown on a Loan or Legal view.
-- **US-16 (Approved, Awaiting SPA):** As a user on any desk, I want approved but unsigned bookings ordered by approval wait, with their appointment evidence, responsible staff and booked value, without implying verified legal readiness.
+- **US-16 (Approved, Awaiting SPA):** As a user on any desk, I want approved but unsigned bookings ordered by approval wait, with their Sent For Signing evidence, responsible staff and booked value, without implying verified legal readiness.
 - **US-17 (Where Bookings Are Waiting):** As a user on any desk, I want to see who holds the next move and how long bookings have waited, including open bookings older than the forecast's 30-day window.
 - **US-18 (Lost Bookings):** As a user on any desk, I want recorded exits, observed second-bank outcomes and actionable financing reviews, without hypothetical recovery amounts or alternate generated booking datasets.
 
 ### Legal (`/legal`)
 
-- **US-24 (Two-Section SPA Execution Queue):** As a Legal Admin, I want two clear sections: "No Appointment Yet" and "Appointment Set, Not Signed", ordered by days since loan approval.
-- **US-25 (Appointment And Signing Records):** As a Legal Admin, I want the action island to offer Record Appointment, Record Signing and Reschedule for the selected rows rather than inline on each row, opening Record An Update preset in a dialog, with passed appointments marked "Was On <date>" in red.
+- **US-24 (Two-Section SPA Execution Queue):** As a Legal Admin, I want two clear sections: "Not Sent For Signing" and "Sent For Signing, Not Signed", ordered by days since loan approval.
+- **US-25 (Sent For Signing And Signing Records):** As a Legal Admin, I want the action island to offer Record Sent For Signing and Record Signing for the selected rows rather than inline on each row, opening Record An Update preset in a dialog, with overdue Sent For Signing cases marked in red.
 - **US-26 (Panel Load):** As a Legal Admin, I want the count, median wait and value sitting with each panel firm, stated as panel load rather than firm performance.
 
 ### Settings And Administration (`/settings`)
@@ -151,7 +151,7 @@ The system must generate a deterministic, synthetic property booking dataset usi
 - **AC-1.6:** Each booking must feature one to three bank applications. Per-bank approval probability must default to 0.62 (calibrated between the REHDA 2H2025 survey band of 55% to 69% and the historical 74% approval rate).
 - **AC-1.7:** Complete document bank assessments must take 2 to 9 working days; rejections must take 1 to 2 working days (Association of Banks in Malaysia, Oct 2017).
 - **AC-1.8:** Approximately 35% of submissions must initiate with a document missing, triggering a `documents_requested` and `documents_received` loop.
-- **AC-1.9:** The generator must calibrate so approximately 50% of resolved bookings convert to signed SPAs within 30 days of booking.
+- **AC-1.9:** The generator must calibrate so approximately 50% of resolved bookings convert to signed eSPAs within 30 days of booking.
 - **AC-1.10:** All names must be synthetic Malay, Chinese, and Indian names. All ICs (`000000-00-0001` format) and phone numbers (`+60 00-000 0001` format) must be obviously fake.
 - **AC-1.11:** The system must export `PERSONA_STAFF` defining Sales Admin Nurul Aina (`sales_admin`), Loan Admin Tan Mei Ling (`loan_admin`), Legal Admin Arvind Raj (`legal`), and Manager Robert Khoo (`manager`).
 
@@ -169,9 +169,9 @@ The system must derive operational case summaries from the confirmed event log w
   2. A required document outstanding for 5 or more calendar days.
   3. A bank application undecided after 9 working days.
   4. An unresolved disputed event.
-  5. A loan approved 10 or more calendar days ago with no SPA appointment on the log.
-  6. An SPA appointment whose own date has passed with no signing, from the next working day ("SPA Appointment Missed N Days Ago"), unless the buyer withdrew. A routine note does not reset it. An appointment whose note names no date, or a date before the booking, falls back to 14 calendar days after it was recorded ("SPA Set N Days Ago, Still Unsigned").
-  7. The same day it is confirmed, with the buyer not withdrawn: an unanswered buyer concern (`buyer_hesitant` with no later `buyer_contacted`, withdrawal or SPA appointment: "Buyer Raised A Concern"); a rejection that leaves no bank deciding or approved ("Loan Rejected, No Bank Still Deciding"); or a valuation shortfall not yet settled by a new submission, any approval or that bank's own rejection ("Valuation Shortfall Confirmed"). A shortfall is refused on an application its bank has already decided.
+  5. A loan approved 10 or more calendar days ago with no `spa_appointment_set` (Sent For Signing) event on the log.
+  6. A confirmed `spa_appointment_set` event (Sent For Signing) whose deadline has passed with no signing, unless the buyer withdrew. A routine note does not reset it. An event whose note names no date, or a date before the booking, falls back to 14 calendar days after it was recorded.
+  7. The same day it is confirmed, with the buyer not withdrawn: an unanswered buyer concern (`buyer_hesitant` with no later `buyer_contacted`, withdrawal or `spa_appointment_set`: "Buyer Raised A Concern"); a rejection that leaves no bank deciding or approved ("Loan Rejected, No Bank Still Deciding"); or a valuation shortfall not yet settled by a new submission, any approval or that bank's own rejection ("Valuation Shortfall Confirmed"). A shortfall is refused on an application its bank has already decided.
 - **AC-2.7:** Stall detection must apply to every booking that is unsigned and not exited, with no upper bound on booking age. The 30-day horizon governs what the forecast counts, not what the desks are shown; gating stall reasons on it hides the longest-running failures, which are the ones worth chasing. Any derived answer that reads stall reasons must apply the same rule.
 
 ### FR-3: Deterministic Financing Risk Calculation
@@ -202,7 +202,7 @@ The system must record all case events in a timestamped, auditable log and provi
 The system must present stalled live bookings in an actionable queue on Today (`/chase`) and support task assignment and completion.
 
 - **AC-5.1:** The Today screen (`/chase`) must title Today with one lead phrase and one figures strip: stalled bookings (or "Need A Move From You"), Stalled Booking Value (full booking prices, not a loss estimate), and Your Tasks' "N Tasks Due Or Overdue" shortcut. Named views follow: Actions, Your Tasks and Recent Bookings.
-- **AC-5.2:** Bookings with a missed SPA appointment must come first, then bookings with evidence awaiting review, followed by bookings longest without evidence. Every recommended action is listed; nothing folds behind a Show More.
+- **AC-5.2:** Bookings with an overdue Sent For Signing step must come first, then bookings with evidence awaiting review, followed by bookings longest without evidence. Every recommended action is listed; nothing folds behind a Show More.
 - **AC-5.3:** Each worklist row must state the first specific blocker, one next step and its owner desk, the Overdue pill when past due (else `Task Open`), and an outline Create Task button, with every fact under Details. Clicking a row's unit code must open the `CaseQuickView` case panel.
 - **AC-5.4:** Sales Admin sees every desk's bookings by default. Every persona's Your Tasks starts on their own tasks ("Mine"), with the ability to switch to Everyone. Loan Admin and Legal Admin start on their own desk.
 - **AC-5.5:** Next steps must derive from `nextStep.ts`, making the rule-based move from `ballInCourt` the default everywhere. When Jev's cached suggestion differs, the card displays "Jev Suggests: <Step> Instead" with an alternate action button.
@@ -260,7 +260,7 @@ The Forecast page must turn the existing authorized records into five useful rep
 
 - **AC-10.1:** The reports are Signing Outlook; Approved, Awaiting SPA; Where Bookings Are Waiting; Conversion And Turnaround; and Lost Bookings. The rail, each report and both assistant paths must use the same calculations.
 - **AC-10.2:** Each report must show its date and scope, distinguish estimates from recorded facts, preserve unavailable values, and link contributing cases only within the active profile's access.
-- **AC-10.3:** Operational queues must retain older open bookings. Appointments require confirmed scheduling evidence; second-bank outcomes require a later confirmed submission to a distinct bank. Application rows alone do not prove a retry, and current queue age does not measure completed turnaround.
+- **AC-10.3:** Operational queues must retain older open bookings. Sent For Signing counts require confirmed `spa_appointment_set` evidence; second-bank outcomes require a later confirmed submission to a distinct bank. Application rows alone do not prove a retry, and current queue age does not measure completed turnaround.
 - **AC-10.4:** Monetary totals must describe booking value, not collected cash, recognized revenue or guaranteed recovery. The page must not regenerate bookings or display placeholder simulation parameters.
 
 ### FR-11: Database Persistence And Demo Data Management
@@ -323,12 +323,12 @@ The system must state where bookings are lost, in order of size, from the event 
 
 ### FR-15: SPA Execution Desk
 
-The system must surface the stretch between loan approval and a signed SPA, which is otherwise measured nowhere.
+The system must surface the stretch between loan approval and a signed eSPA, which is otherwise measured nowhere.
 
-- **AC-15.1:** `/legal` must organize cases into two distinct sections: "No Appointment Yet" and "Appointment Set, Not Signed". Each section lists every booking at stage `loan_approved` (formerly `lo_issued`), ordered by days since loan approval descending, breaking ties on booking value.
-- **AC-15.2:** Rows must carry no inline action buttons; selecting rows must raise the action island with Record Appointment, Record Signing and Reschedule (disabling actions that do not fit every selected row and explaining why). Clicking an action opens Record An Update in a dialog preset to SPA Appointment Set or SPA Signed for the selected rows, allowing Legal Admin to record updates without visiting the case page.
-- **AC-15.3:** An appointment date that has passed without signing must display "Was On <date>" in red within the appointment column.
-- **AC-15.4:** Rows tripping a legal stall reason (AC-2.6 conditions 5 and 6, including SPA Appointment Missed) must be visually distinguished on the days-since-approval figure alone. No other column may carry a pill, per the Chip Economy rule in `docs/DESIGN.md`.
+- **AC-15.1:** `/legal` must organize cases into two distinct sections: "Not Sent For Signing" and "Sent For Signing, Not Signed". Each section lists every booking at stage `loan_approved` (formerly `lo_issued`), ordered by days since loan approval descending, breaking ties on booking value.
+- **AC-15.2:** Rows must carry no inline action buttons; selecting rows must raise the action island with Record Sent For Signing and Record Signing (disabling actions that do not fit every selected row and explaining why). Clicking an action opens Record An Update in a dialog preset to Sent For Signing or SPA Signed for the selected rows, allowing Legal Admin to record updates without visiting the case page.
+- **AC-15.3:** A Sent For Signing deadline that has passed without signing must be marked in red within the Sent For Signing column.
+- **AC-15.4:** Rows tripping a legal stall reason (AC-2.6 conditions 5 and 6) must be visually distinguished on the days-since-approval figure alone. No other column may carry a pill, per the Chip Economy rule in `docs/DESIGN.md`.
 - **AC-15.5:** The page must report awaiting count, the number past a stall threshold, the longest wait in days, and total value held. Panel load must group the queue by `legalFirm` with count, median wait, and value, stating on screen that it reports load rather than firm performance, because firms are assigned by a uniform draw in the seeded data and any difference between rows is the luck of the seed.
 - **AC-15.6:** `CaseSummary` must carry `daysSinceLoanApproved` and `daysSinceSpaSet`, both nullable, so the desk and Today read one derivation rather than two.
 
@@ -336,16 +336,16 @@ The system must surface the stretch between loan approval and a signed SPA, whic
 
 The system must name who is holding up each open case, what they owe, and the next move, on the bookings ledger and on the case page alike.
 
-- **AC-17.1:** Every open case must identify the party currently waited on (buyer, bank, solicitor, signed, or us), what that party owes, and the next move with its owner desk. Next action verbs must follow `nextStep.ts`: Ask For Payslip, Call The Banker, Submit To Another Bank, Hold A Financing Review, Call The Buyer, Book The SPA Signing, Follow Up On SPA Signing (or Reschedule Missed SPA Signing when the appointment was missed), Decide Whether To Release The Unit, or Wait For The Bank.
-- **AC-17.2:** `/bookings` must feature two metric tiles: Stalled and No Update 10+ Days. A "Who Holds Each Booking" filter strip must display segment counts: Buyer, Bank, Solicitor, Signed, and Us. The strip starts collapsed; opening it shows clickable holders. Clicking an item filters the ledger; a second click clears it. The holder selection is preset by persona: none for Sales Admin, who coordinates every booking, so a search finds a unit wherever it waits; Bank for Loan Admin; Solicitor for Legal Admin. Signed counts cases with a signed SPA, summing across the strip to match the Active tab total.
+- **AC-17.1:** Every open case must identify the party currently waited on (buyer, bank, solicitor, signed, or us), what that party owes, and the next move with its owner desk. Next action verbs must follow `nextStep.ts`: Ask For Payslip, Call The Banker, Submit To Another Bank, Hold A Financing Review, Call The Buyer, Book The SPA Signing, Follow Up On SPA Signing (or Reschedule Missed SPA Signing when Sent For Signing is overdue), Decide Whether To Release The Unit, or Wait For The Bank.
+- **AC-17.2:** `/bookings` must feature two metric tiles: Stalled and No Update 10+ Days. A "Who Holds Each Booking" filter strip must display segment counts: Buyer, Bank, Solicitor, Signed, and Us. The strip starts collapsed; opening it shows clickable holders. Clicking an item filters the ledger; a second click clears it. The holder selection is preset by persona: none for Sales Admin, who coordinates every booking, so a search finds a unit wherever it waits; Bank for Loan Admin; Solicitor for Legal Admin. Signed counts cases with a signed eSPA, summing across the strip to match the Active tab total.
 - **AC-17.3:** The ledger must provide one filter menu for Active and Closed, Stage, Risk, No Update 10+ Days and Stalled Only, plus search by unit, buyer, booking ID, bank and solicitor. Row selection opens a bulk action island for task creation, export, safe delete and clearing the selection.
 - **AC-17.4:** Clicking any row in Bookings or a card's unit code on Today must open the unified `CaseQuickView` case panel. The panel shows who the case waits on, the recommended next step with Add Task, Record An Update, and an Open Full Case link, preserving table filter and scroll state.
 - **AC-17.5:** `/bookings/:id` must display the same waiting party and next step under the case header. The party and next move must follow case rules:
-  1. A signed SPA means nobody is waited on (Signed).
-  2. A case with an SPA appointment but without an approved bank continues to wait on the bank; the solicitor is named only after loan approval.
+  1. A signed eSPA means nobody is waited on (Signed).
+  2. A case marked Sent For Signing (`spa_appointment_set`) without an approved bank continues to wait on the bank; the solicitor is named only after loan approval.
   3. A buyer withdrawal waits on the developer (Us) for a release decision; submitting to a new bank re-engages the case and clears that wait.
   4. Once a bank approves, only that bank's outstanding requirements drive the wait, and while one is open the case waits on the buyer for it ("Payslip From The Buyer"), not on the solicitor.
-  5. An unanswered buyer concern waits on the buyer, with Call The Buyer as the Sales Admin's step, until a later Buyer Contacted records the call's outcome or the buyer agrees an SPA appointment; the banks and the solicitor keep processing alongside, and the desk doing that work keeps the case.
+  5. An unanswered buyer concern waits on the buyer, with Call The Buyer as the Sales Admin's step, until a later Buyer Contacted records the call's outcome or the case moves to Sent For Signing; the banks and the solicitor keep processing alongside, and the desk doing that work keeps the case.
   6. A rejection that leaves no bank deciding, or an unsettled valuation shortfall, waits on a Financing Review by the Loan Admin, never straight on another bank, and ahead of any document still requested. A Release Review case with two rejections opens on it.
 
 ### FR-18: Jev Through A Local Model Proxy
@@ -366,11 +366,11 @@ Staff can record what happened on a booking by hand from the case page, the case
 
 **Status:** Built.
 
-- **AC-19.1:** Record An Update, opened from the case page, the `CaseQuickView` case panel, or inline on `/legal`, must let staff choose an update from a list grouped by track (Sales: Buyer Contacted, Buyer Hesitant, Buyer Withdrew, Cancelled, Lapsed; Loan: Submitted To A Bank, Documents Requested, Documents Received, Valuation Shortfall, Loan Approved, Loan Rejected, Loan Agreement Signed, Disbursed; Legal: SPA Appointment Set, SPA Signed), a date bounded between the booking date and the reference date, an optional note, and, where relevant, which bank application and which document. Loan Agreement Signed and Disbursed must be offered only once a confirmed `spa_signed` event is on the booking log.
+- **AC-19.1:** Record An Update, opened from the case page, the `CaseQuickView` case panel, or inline on `/legal`, must let staff choose an update from a list grouped by track (Sales: Buyer Contacted, Buyer Hesitant, Buyer Withdrew, Cancelled, Lapsed; Loan: Submitted To A Bank, Documents Requested, Documents Received, Valuation Shortfall, Loan Approved, Loan Rejected, Loan Agreement Signed, Disbursed; Legal: Sent For Signing, SPA Signed), a date bounded between the booking date and the reference date, an optional note, and, where relevant, which bank application and which document. Loan Agreement Signed and Disbursed must be offered only once a confirmed `spa_signed` event is on the booking log.
 - **AC-19.2:** Selecting Submitted To A Bank must post to `POST /api/applications` with `bookingId`, `bank`, `banker`, `occurredOn`, `reportedBy`, and an optional `note`, creating the loan application and its submission event together.
 - **AC-19.3:** Every other update must post one event to `POST /api/events`, which accepts an optional `applicationId` (must name an application belonging to the same booking) and an optional `occurredOn` date; the server must reject an `occurredOn` before the booking date or after the reference date.
 - **AC-19.4:** A bank decision (Loan Approved, Loan Rejected, Valuation Shortfall) must name the application it decides. The server must refuse (400) a Loan Agreement Signed or Disbursed event that arrives before a confirmed `spa_signed` event is on the same booking's log.
-- **AC-19.5:** SPA Appointment Set must write its note as `Appointment On YYYY-MM-DD`, the form the Legal desk reads the appointment date from. Inline buttons on `/legal` open Record An Update pre-set to SPA Appointment Set or SPA Signed.
+- **AC-19.5:** Sent For Signing (`spa_appointment_set`) must record its date text in `note`. Inline buttons on `/legal` open Record An Update pre-set to Sent For Signing or SPA Signed.
 - **AC-19.6:** Recording Cancelled, Lapsed, or Buyer Withdrew must ask for confirmation in a dialog, Cancel focused by default, before it is saved.
 - **AC-19.7:** A saved update must be written with `status: 'confirmed'`, `source: 'staff'`, and the reporting staff name as both `reportedBy` and `verifiedBy`, matching AC-4.2.
 
@@ -430,7 +430,7 @@ The system must provide Ask MortarAI, the panel where staff question MortarAI's 
 
 ### FR-24: Guided Tour
 
-Every signed-in page offers a help button that starts one Guided Tour: the story of one booking, Lim Wei Keat's B-15-08, from a quiet morning to a signed SPA, through the Sales, Loans, Legal and Manager desks.
+Every signed-in page offers a help button that starts one Guided Tour: the story of one booking, Lim Wei Keat's B-15-08, from a quiet morning to a signed eSPA, through the Sales, Loans, Legal and Manager desks.
 
 - **AC-24.1:** The tour has no role to pick. It starts the same story for every profile and changes desks by itself, showing each step as the person whose screen it is, without signing in as them.
 - **AC-24.2:** The tour runs on a practice copy made in the browser. From start to end it makes no call to Mortar's API and changes no booking, profile, setting or saved What Works result. Ending it, or reloading, throws the copy away and returns the app to the page and profile it was on.
@@ -440,17 +440,28 @@ Every signed-in page offers a help button that starts one Guided Tour: the story
 
 ### FR-25: Sales Chart
 
-The system must show every unit of the project by how far its booking has got towards a signed SPA, on one page at `/sales-chart`.
+The system must show every unit of the project by how far its booking has got towards a signed eSPA, on one page at `/sales-chart`.
 
 - **AC-25.1:** The canonical demo project must render 936 units with no duplicate unit codes, and every story fixture must keep its unit code.
 - **AC-25.2:** A unit with no live or signed booking must read Available. Any other unit must take the first matching state in the order SPA Signed, Release Review, Needs Action, Loan Approved, In Progress. Core tests must cover every state and every Release Review trigger.
 - **AC-25.3:** A Sales Admin must see the whole tower. A booking ID must appear only for her own bookings, and her figures must count only her own bookings.
-- **AC-25.4:** Each filter's count must equal the number of units it lights. The Loan Approved, No SPA Appointment count must equal the Legal desk's No Appointment Yet count for the same viewer.
+- **AC-25.4:** Each filter's count must equal the number of units it lights. The Loan Approved, Not Sent For Signing count must equal the Legal desk's Not Sent For Signing count for the same viewer.
 - **AC-25.5:** Clicking a unit must show the unit card inside the viewport with its code, state, location, buyer with booking ID, Booking Price and next step, and Open Case on an openable unit must open `CaseQuickView` for its booking. Recording an update there must change the unit's state without a page reload. The Release Review filter's hint states its basis and that its prices are full booking prices.
 - **AC-25.6:** The grid must work by keyboard: one tab stop, arrow keys between cells, and Enter to select.
 - **AC-25.7:** Every state must carry a word in the legend, the readout and each cell's accessible name.
 - **AC-25.8:** The Building view must load in its own chunk, render on demand, raise the unit island on click (never on a drag), whose Open Case opens the same case panel, and fall back to the Grid, with the reason shown, where the browser cannot draw WebGL.
 - **AC-25.9:** The picker that lights one recorded owner's units is labelled Booking Owner, with the hint "Highlights units; the figures keep their current scope." It makes no sales-result or agency-conversion claim.
+
+### FR-26: Simple Booking Flow eSPA Signing End
+
+The simple booking flow (`/bookings/:id/flow`) must follow the HIMS eSPA signing process across eight progress steps: Papers, Banks, Offer, Buyer Says Yes, eSPA Check, Buyer Ready, Signing, and Signed.
+
+- **AC-26.1:** Before Legal approves, missing stored Buyer details (`address`, `postcode`, `city`, `state`, `country`, `citizenship`, `race`) or Witness details (`name`, `ic`, `mobile`, `email`) must show the `espa_details_missing` card (never folded, listing what is missing and who to ask) with Save eSPA Details posting to `POST /api/bookings/:id/flow/espa-details` (`409` once approved or keyed). `POST /api/bookings/:id/flow/spa-review` with `approve` must return `409` while any of the eleven fields is missing.
+- **AC-26.2:** Race and citizenship must be stored only in `flow_records` (`espa_details`), never placed into any AI input, and never logged. All identifying or sensitive `espa_details` values (`address`, `postcode`, `citizenship`, `race`, `witness.name`, `witness.ic`, `witness.mobile`, `witness.email`) must be masked across AI paths and omitted from server errors and logs.
+- **AC-26.3:** `POST /api/bookings/:id/flow/keyed-into-hims` must record the confirmed `spa_appointment_set` event (`Sent For Signing On <today>`) and create one `Check who has signed` task due 3 working days later (`409` unless approved). Any booking that already has a confirmed `spa_appointment_set` event skips eSPA details, review, and Keyed Into HIMS and opens on Buyer Ready or later.
+- **AC-26.4:** `POST /api/bookings/:id/flow/buyer-ready` must record `buyer_ready` (`409` unless keyed or if already ready), moving from Buyer Ready (with Copy Message for the iDsaya reminder text) to Signing.
+- **AC-26.5:** `POST /api/bookings/:id/flow/signers` must record `signer_signed` (`source: 'ticked'`) for `buyer`, `buyer_witness`, or `developer` (`409` unless ready or if already signed); unsigned signers are nudged 3 working days after the keyed date. `POST /api/bookings/:id/flow/signers/untick` must record `signer_unticked` only within 24 hours of that signer's tick, only by Sales Admin, Loan Admin, or Manager, and never once any `spa_signed` event exists (`409`).
+- **AC-26.6:** Once all three signers are ticked, the Signed step must collect the signed eSPA file (`drop_signed_spa`) and require human confirmation (`Confirm Signed eSPA`) by Legal Admin or Manager before marking the booking Signed.
 
 ## Non-Functional Requirements
 
@@ -505,7 +516,7 @@ The prototype build is accepted when the live deployed application executes the 
     - The user switches persona to Legal Admin, which navigates to Legal (`/legal`), then opens `/forecast`.
     - The headline shows estimated signings by booking day 30, the estimated count range and "Bookings In The Estimate". Older open bookings remain available in the operational reports.
     - The five document covers show calculated findings. Opening a document reveals contributing cases, dates, booked values and sample support.
-    - Approval waits, recorded appointments and completed turnaround use their own evidence; the page does not imply legal readiness or cash collection.
+    - Approval waits, recorded Sent For Signing timestamps and completed turnaround use their own evidence; the page does not imply legal readiness or cash collection.
     - Moving between documents shuffles the sheets. Reduced motion uses a fade; closing a document restores focus. Ask MortarAI answers from the same profile-restricted calculations, including without an external AI key.
 6.  **Settings Reset:**
     - The user opens `/settings` and can add the canonical demo dataset.
@@ -561,7 +572,7 @@ Every rate and threshold used across the simulation, financing-risk evaluation, 
 ### Statutory And Legal Constraints
 
 - **Booking Fee Prohibition:** In Peninsular Malaysia, Regulation 11(2) of the Housing Development (Control and Licensing) Regulations 1989 (amended 2015) prohibits collecting any payment the contract of sale does not provide for. Fees are still collected in practice, usually 2 to 3%.
-- **Late-Delivery Damages Clock:** The Federal Court held in _PJD Regency Sdn Bhd v Tribunal Tuntutan Pembeli Rumah_ (19 January 2021) that liquidated ascertained damages (LAD) for late delivery run from the date the booking fee is paid, not the SPA signing date. Unresolved stalled bookings directly increase developer legal liability.
+- **Late-Delivery Damages Clock:** The Federal Court held in _PJD Regency Sdn Bhd v Tribunal Tuntutan Pembeli Rumah_ (19 January 2021) that liquidated ascertained damages (LAD) for late delivery run from the date the booking fee is paid, not the date the SPA is signed. Unresolved stalled bookings directly increase developer legal liability.
 - **Statutory Post-SPA Termination:** Under Schedule H Clause 5(3) (2002 text), a buyer who proves income ineligibility after SPA execution owes 1% of the purchase price, and the developer refunds the rest within 21 days.
 - **Data Protection Mandates:** The Personal Data Protection (Amendment) Act 2024 took effect in phases through 2025, adding breach notification to the Commissioner within 72 hours, a mandatory data protection officer, data portability, and a cross-border transfer test. PDPC guidelines issued in May 2026 cover impact assessments, privacy by design, and automated decision-making; they will apply once the forecast scores real buyers. The prototype holds only synthetic data, so these duties are not triggered.
 - **Record Retention:** Bookings that became transactions are kept for 7 years under the Companies Act 2016 s245(3) and the Income Tax Act 1967 s82(1)(a). The rule, and what Mortar does to honour it, are in the TRD's [Data Retention](TRD.md#data-retention) section.

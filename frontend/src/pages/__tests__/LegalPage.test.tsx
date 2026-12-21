@@ -181,19 +181,19 @@ describe('LegalPage', () => {
     expect(parseInt(table.style.minWidth, 10)).toBeLessThanOrEqual(886)
   })
 
-  it('splits the queue into No Appointment Yet and Appointment Set, Not Signed sections', () => {
+  it('splits the queue into Not Sent For Signing and Sent For Signing, Not Signed sections', () => {
     renderPage()
-    const unscheduled = screen.getByRole('region', { name: 'No Appointment Yet' })
-    const scheduled = screen.getByRole('region', { name: 'Appointment Set, Not Signed' })
-    expect(within(unscheduled).getByText(/2 Bookings With An Approved Loan And No Signing Date/)).toBeTruthy()
-    expect(within(scheduled).getByText('2 Bookings With A Signing Date. 1 Date Has Already Passed.')).toBeTruthy()
+    const unscheduled = screen.getByRole('region', { name: 'Not Sent For Signing' })
+    const scheduled = screen.getByRole('region', { name: 'Sent For Signing, Not Signed' })
+    expect(within(unscheduled).getByText(/2 Bookings With An Approved Loan And Not Sent For Signing/)).toBeTruthy()
+    expect(within(scheduled).getByText('2 Bookings Sent For Signing. 1 Signing Is Overdue.')).toBeTruthy()
   })
 
   it('puts each queue table on a solid card surface', () => {
     renderPage()
     const sections = [
-      screen.getByRole('heading', { name: 'No Appointment Yet' }).closest('section'),
-      screen.getByRole('heading', { name: 'Appointment Set, Not Signed' }).closest('section')
+      screen.getByRole('heading', { name: 'Not Sent For Signing' }).closest('section'),
+      screen.getByRole('heading', { name: 'Sent For Signing, Not Signed' }).closest('section')
     ]
     for (const section of sections) {
       const table = section?.querySelector('table')
@@ -262,14 +262,14 @@ describe('LegalPage', () => {
       }
     }
 
-    // Selecting a No Appointment Yet row enables Record Appointment and disables signing/reschedule.
+    // Selecting a Not Sent For Signing row enables Record Sent For Signing and disables signing/reschedule.
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-0500' }))
     const island = screen.getByRole('region', { name: 'Selected bookings actions' })
     const buttons = within(island).getAllByRole('button')
     expect(buttons.map((b) => b.textContent?.trim())).toEqual([
-      'Record Appointment',
+      'Record Sent For Signing',
       'Record Signing',
-      'Reschedule',
+      'Update Date',
       'Export To Excel',
       ''
     ])
@@ -277,44 +277,38 @@ describe('LegalPage', () => {
       expect(button.className).toContain('text-v2-on-primary')
       expect(button.classList.contains('bg-v2-primary')).toBe(false)
     }
-    expect((within(island).getByRole('button', { name: 'Record Appointment' }) as HTMLButtonElement).disabled).toBe(
-      false
-    )
+    expect(
+      (within(island).getByRole('button', { name: 'Record Sent For Signing' }) as HTMLButtonElement).disabled
+    ).toBe(false)
     const signingBtn = within(island).getByRole('button', { name: 'Record Signing' }) as HTMLButtonElement
     expect(signingBtn.getAttribute('aria-disabled')).toBe('true')
-    const rescheduleBtn = within(island).getByRole('button', { name: 'Reschedule' })
+    const rescheduleBtn = within(island).getByRole('button', { name: 'Update Date' })
     expect(rescheduleBtn.getAttribute('aria-disabled')).toBe('true')
     fireEvent.click(signingBtn)
     fireEvent.click(rescheduleBtn)
     expect(screen.queryByRole('dialog')).toBeNull()
 
     fireEvent.focus(signingBtn)
-    expect(await screen.findByRole('tooltip')).toHaveProperty(
-      'textContent',
-      'Only For Bookings With An Appointment Set'
-    )
+    expect(await screen.findByRole('tooltip')).toHaveProperty('textContent', 'Only For Bookings Sent For Signing')
 
     // Switching to an Appointment Set row flips which actions are enabled.
     fireEvent.click(screen.getByRole('button', { name: 'Clear Selection' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-0024' }))
     const updatedIsland = screen.getByRole('region', { name: 'Selected bookings actions' })
-    const apptBtn = within(updatedIsland).getByRole('button', { name: 'Record Appointment' }) as HTMLButtonElement
+    const apptBtn = within(updatedIsland).getByRole('button', { name: 'Record Sent For Signing' }) as HTMLButtonElement
     expect(apptBtn.getAttribute('aria-disabled')).toBe('true')
     expect((within(updatedIsland).getByRole('button', { name: 'Record Signing' }) as HTMLButtonElement).disabled).toBe(
       false
     )
-    expect((within(updatedIsland).getByRole('button', { name: 'Reschedule' }) as HTMLButtonElement).disabled).toBe(
+    expect((within(updatedIsland).getByRole('button', { name: 'Update Date' }) as HTMLButtonElement).disabled).toBe(
       false
     )
 
     fireEvent.focus(apptBtn)
-    expect(await screen.findByRole('tooltip')).toHaveProperty(
-      'textContent',
-      'Only For Bookings With No Appointment Yet'
-    )
+    expect(await screen.findByRole('tooltip')).toHaveProperty('textContent', 'Only For Bookings Not Sent For Signing')
   })
 
-  it('disables Record Signing with its reason when a No Appointment Yet row is in the selection', async () => {
+  it('disables Record Signing with its reason when a Not Sent For Signing row is in the selection', async () => {
     renderPage()
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-0500' }))
@@ -324,36 +318,33 @@ describe('LegalPage', () => {
     const signingBtn = within(island).getByRole('button', { name: 'Record Signing' }) as HTMLButtonElement
     expect(signingBtn.getAttribute('aria-disabled')).toBe('true')
     fireEvent.focus(signingBtn)
-    expect(await screen.findByRole('tooltip')).toHaveProperty(
-      'textContent',
-      'Only For Bookings With An Appointment Set'
-    )
+    expect(await screen.findByRole('tooltip')).toHaveProperty('textContent', 'Only For Bookings Sent For Signing')
   })
 
   it('records an SPA appointment from the island, preset, without opening the case', async () => {
     renderPage()
 
     const scroll = vi.spyOn(Element.prototype, 'scrollIntoView')
-    fireEvent.click(screen.getByRole('button', { name: 'Book An SPA Signing' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Send For Signing' }))
 
     const first = screen.getByRole('checkbox', { name: 'Select BK-0500' })
     expect(scroll).toHaveBeenCalledWith({ block: 'start', behavior: 'instant' })
-    expect(scroll.mock.contexts[0]).toBe(screen.getByRole('region', { name: 'No Appointment Yet' }))
+    expect(scroll.mock.contexts[0]).toBe(screen.getByRole('region', { name: 'Not Sent For Signing' }))
     expect(document.activeElement).toBe(first)
     expect(first.getAttribute('aria-checked')).toBe('false')
     scroll.mockRestore()
     fireEvent.click(first)
-    fireEvent.click(screen.getByRole('button', { name: 'Record Appointment' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Record Sent For Signing' }))
 
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText('Record The SPA Appointment')).toBeTruthy()
+    expect(within(dialog).getByText('Record Sent For Signing')).toBeTruthy()
     expect(within(dialog).getByText('BK-0500 · C-08-02 · Raymond Tan Wei Hong')).toBeTruthy()
     // Locked preset, so the reader writes down the call they already took without changing the event kind.
     expect(within(dialog).queryByRole('combobox', { name: 'What Happened' })).toBeNull()
-    expect(within(dialog).getByText('SPA Appointment Set')).toBeTruthy()
+    expect(within(dialog).getByText('Sent For Signing')).toBeTruthy()
 
     // The form needs the appointment date before it will save.
-    fireEvent.click(within(dialog).getByLabelText('Appointment Date', { selector: 'button' }))
+    fireEvent.click(within(dialog).getByLabelText('Sent For Signing Date', { selector: 'button' }))
     fireEvent.click(await within(dialog).findByLabelText('Monday, September 21st, 2026'))
     fireEvent.click(within(dialog).getByRole('button', { name: 'Record Update' }))
 
@@ -405,13 +396,13 @@ describe('LegalPage', () => {
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-0600' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-0500' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Record Appointment' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Record Sent For Signing' }))
 
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText('Record The SPA Appointment')).toBeTruthy()
+    expect(within(dialog).getByText('Record Sent For Signing')).toBeTruthy()
     expect(within(dialog).getByText('2 Bookings')).toBeTruthy()
 
-    fireEvent.click(within(dialog).getByLabelText('Appointment Date', { selector: 'button' }))
+    fireEvent.click(within(dialog).getByLabelText('Sent For Signing Date', { selector: 'button' }))
     fireEvent.click(await within(dialog).findByLabelText('Monday, September 21st, 2026'))
     fireEvent.click(within(dialog).getByRole('button', { name: 'Record Update' }))
 
@@ -428,7 +419,7 @@ describe('LegalPage', () => {
         applicationId: undefined,
         document: undefined,
         occurredOn: '2026-09-18',
-        note: 'Appointment On 2026-09-21',
+        note: 'Sent For Signing On 2026-09-21',
         reportedBy: 'Arvind Raj'
       },
       {
@@ -438,7 +429,7 @@ describe('LegalPage', () => {
         applicationId: undefined,
         document: undefined,
         occurredOn: '2026-09-18',
-        note: 'Appointment On 2026-09-21',
+        note: 'Sent For Signing On 2026-09-21',
         reportedBy: 'Arvind Raj'
       }
     ])
@@ -470,10 +461,10 @@ describe('LegalPage', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-0500' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-0600' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-0700' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Record Appointment' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Record Sent For Signing' }))
 
     const dialog = await screen.findByRole('dialog')
-    fireEvent.click(within(dialog).getByLabelText('Appointment Date', { selector: 'button' }))
+    fireEvent.click(within(dialog).getByLabelText('Sent For Signing Date', { selector: 'button' }))
     fireEvent.click(await within(dialog).findByLabelText('Monday, September 21st, 2026'))
     fireEvent.click(within(dialog).getByRole('button', { name: 'Record Update' }))
 
@@ -503,10 +494,10 @@ describe('LegalPage', () => {
     renderPage()
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-0500' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Record Appointment' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Record Sent For Signing' }))
 
     const dialog = await screen.findByRole('dialog')
-    fireEvent.click(within(dialog).getByLabelText('Appointment Date', { selector: 'button' }))
+    fireEvent.click(within(dialog).getByLabelText('Sent For Signing Date', { selector: 'button' }))
     fireEvent.click(await within(dialog).findByLabelText('Monday, September 21st, 2026'))
     fireEvent.click(within(dialog).getByRole('button', { name: 'Record Update' }))
 
@@ -519,7 +510,8 @@ describe('LegalPage', () => {
 
     const island = screen.getByRole('region', { name: 'Selected bookings actions', hidden: true })
     expect(
-      (within(island).getByRole('button', { name: 'Record Appointment', hidden: true }) as HTMLButtonElement).disabled
+      (within(island).getByRole('button', { name: 'Record Sent For Signing', hidden: true }) as HTMLButtonElement)
+        .disabled
     ).toBe(true)
     expect(
       (within(island).getByRole('button', { name: 'Export To Excel', hidden: true }) as HTMLButtonElement).disabled
@@ -542,11 +534,11 @@ describe('LegalPage', () => {
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-0500' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-0600' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Record Appointment' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Record Sent For Signing' }))
 
     expect(await screen.findByRole('dialog')).toBeTruthy()
 
-    // BK-0500 now has an appointment set, so it moves to Appointment Set, Not Signed.
+    // BK-0500 now has an appointment set, so it moves to Sent For Signing, Not Signed.
     currentCases = CASES.map((c) => (c.bookingId === 'BK-0500' ? { ...c, daysSinceSpaSet: 0 } : c))
     view.rerender(
       <MemoryRouter>
@@ -576,16 +568,16 @@ describe('LegalPage', () => {
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-0500' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-0600' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Record Appointment' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Record Sent For Signing' }))
 
     const dialog = await screen.findByRole('dialog')
-    fireEvent.click(within(dialog).getByLabelText('Appointment Date', { selector: 'button' }))
+    fireEvent.click(within(dialog).getByLabelText('Sent For Signing Date', { selector: 'button' }))
     fireEvent.click(await within(dialog).findByLabelText('Monday, September 21st, 2026'))
     fireEvent.click(within(dialog).getByRole('button', { name: 'Record Update' }))
 
     await waitFor(() => expect(vi.mocked(postEvent)).toHaveBeenCalledTimes(1))
 
-    // Before the second post starts, BK-0600 leaves No Appointment Yet.
+    // Before the second post starts, BK-0600 leaves Not Sent For Signing.
     currentCases = CASES.map((c) => (c.bookingId === 'BK-0600' ? { ...c, daysSinceSpaSet: 0 } : c))
     view.rerender(
       <MemoryRouter>
@@ -618,7 +610,7 @@ describe('LegalPage', () => {
       .mockResolvedValueOnce({} as never)
       .mockRejectedValueOnce(new ApiError('Took Too Long, Try Again.', null))
 
-    // Simulate that BK-0600 actually committed before timing out, so refresh moves it out of No Appointment Yet.
+    // Simulate that BK-0600 actually committed before timing out, so refresh moves it out of Not Sent For Signing.
     refreshMock.mockImplementationOnce(async () => {
       currentCases = currentCases.map((c) =>
         c.bookingId === 'BK-0500' || c.bookingId === 'BK-0600' ? { ...c, daysSinceSpaSet: 0 } : c
@@ -630,10 +622,10 @@ describe('LegalPage', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-0500' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-0600' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select BK-0700' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Record Appointment' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Record Sent For Signing' }))
 
     const dialog = await screen.findByRole('dialog')
-    fireEvent.click(within(dialog).getByLabelText('Appointment Date', { selector: 'button' }))
+    fireEvent.click(within(dialog).getByLabelText('Sent For Signing Date', { selector: 'button' }))
     fireEvent.click(await within(dialog).findByLabelText('Monday, September 21st, 2026'))
     fireEvent.click(within(dialog).getByRole('button', { name: 'Record Update' }))
 

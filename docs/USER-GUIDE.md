@@ -1,6 +1,6 @@
 # User Guide
 
-What each persona sees and does in Mortar, in the order a booking travels from intake to signed SPA. All data in the app is synthetic; identity numbers use `000000-00-XXXX` and phone numbers use `+60 00-000 XXXX` (`packages/core/src/sim/names.ts`).
+What each persona sees and does in Mortar, in the order a booking travels from intake to signed eSPA. All data in the app is synthetic; identity numbers use `000000-00-XXXX` and phone numbers use `+60 00-000 XXXX` (`packages/core/src/sim/names.ts`).
 
 Contents:
 
@@ -52,7 +52,7 @@ Sales, Loan and Legal Admin open on Overview with no forecast. `Do This Now` nam
 5. Managers see a different desk: `Decisions` (overdue cases still waiting on a follow-up, with `Request Follow-Up`) and `Follow-Ups` (open follow-ups and cases with `No Update Yet`), under `Overdue Cases`, `Stalled Booking Value` and the busiest desk (`frontend/src/pages/ChasePage.tsx`).
 6. Filter with `Risk` (`All Risk`, `Low Risk`, `Medium Risk`, `High Risk`) and `Desk` (`All Desks`, `Sales`, `Sales Admin`, `Loan Admin`, `Legal Admin`).
 
-**Notes:** The queue ranks missed SPA appointments first, then updates awaiting review, then longest time without an update, booking value and age. A recommendation with an open task already covering it leaves the queue. Every list is complete; nothing folds behind a Show More.
+**Notes:** The queue ranks overdue eSPA signings first, then updates awaiting review, then longest time without an update, booking value and age. A recommendation with an open task already covering it leaves the queue. Every list is complete; nothing folds behind a Show More.
 
 ## Bookings and the case page
 
@@ -74,23 +74,26 @@ Who can open the ledger: every persona (`/bookings`). The case page (`/bookings/
 
 Who can open it: anyone who can open the booking, at `/bookings/:id/flow`, or with Open Simple View on the case page. Open Full Booking Page goes back.
 
-1. The page opens with the booking's Hero Card. One card says the next thing to do with at most one main button, and the Papers, Banks and Mortar Did This cards sit beside it. The progress line is Papers, Banks, Offer, Buyer Says Yes, eSPA Check, Signing Date, and Signed. A closed booking shows no progress line.
+1. The page opens with the booking's Hero Card. One card says the next thing to do with at most one main button, and the Papers, Banks and Mortar Did This cards sit beside it. The progress line is Papers, Banks, Offer, Buyer Says Yes, eSPA Check, Buyer Ready, Signing, and Signed. A closed booking shows no progress line.
 2. Drop the buyer's papers on the page so Mortar reads and files them, while the card names what is missing and who to ask. Copy Message copies a plain list, and a cash buyer needs only the IC copy.
 3. Submit opens a screen with the banks on the left and the email on the right, and Save Drafts saves them. Each bank offers Download Draft (an `.eml` file that opens as an unsent draft), Copy Email, and Download Papers; Mortar sends nothing, so you press Send in your mail app. Only papers Mortar has read as one of the six usual papers go in the draft and the download; a paper it could not read stays out.
 4. Mark As Sent records one application per bank. Pressing it twice changes nothing.
 5. An offer appears from a dropped letter of offer with bank, loan amount, rate, monthly payment, and accept-by date. Fields Mortar could not read say "Not found, type it in" and can be edited.
 6. Says Yes records the loan approval, needs the bank and loan amount filled in, and accepts only one yes per booking. Better Rate records a call, while Says No asks a Manager to release the unit or keep trying.
 7. Wants To Wait For All Offers sets a reminder 4 days before the first offer ends, moved back past weekends and fixed public holidays. Still Wait takes a date you pick.
-8. The eSPA details show only after the yes, though a cash buyer sees them at once. The ministry's portal makes the eSPA, and Mortar only checks the details before it: the name and unit against the papers, and the loan against the price. An unread loan amount gets no tick. Legal chooses Approve eSPA Details or Send Back with a note, and Send Back returns it to Sales, who press Resend To Legal.
-9. After Approve, pick the signing date and Mortar sets a reminder for the working day before. Then drop the signed SPA, and a person confirms it.
+8. The eSPA details show only after the yes, though a cash buyer sees them at once. HIMS makes, signs, and stamps the eSPA, and Mortar checks the details before it: Buyer details (name, phone, IC, address, postcode, city, state, country, citizenship, race), Buyer's Witness details (name, IC or passport, mobile, email), Sale details, and Unit details, plus the loan against the price. An unread loan amount gets no tick. Missing Buyer or Witness fields appear in an un-folded list with who to ask and block Legal approval (`409`); staff collect them and choose Save eSPA Details. Once complete, Legal chooses Approve eSPA Details or Send Back with a note, and Send Back returns it to Sales, who choose Resend To Legal.
+9. After Legal approves, staff enter the details into HIMS and choose Keyed Into HIMS. Mortar records the Sent For Signing event (`spa_appointment_set`) and adds a Check Who Has Signed task due three working days later.
+10. Next, Buyer Ready shows that the buyer must set up the iDsaya app and verify their identity (with Copy Message for the iDsaya reminder text); staff choose Has Set It Up once done.
+11. In Signing, staff tick each of the three signers (buyer, buyer's witness, and developer) by hand as they sign in HIMS, and can untick a signer within 24 hours before any signed eSPA event is recorded. Any unsigned signer is nudged after three working days from the keyed date.
+12. Once all three signers are ticked, drop the signed eSPA file, then a person chooses Confirm Signed eSPA to mark the booking Signed.
 
-**Notes:** Movable public holidays (Hari Raya, Deepavali, Chinese New Year) are not counted yet. Mortar sends no email or WhatsApp. Sales Admin, Loan Admin, and Manager can act, Legal Admin and Manager check the eSPA details, and only a Manager releases a unit.
+**Notes:** Movable public holidays (Hari Raya, Deepavali, Chinese New Year) are not counted yet. Mortar sends no email or WhatsApp. Race and citizenship are stored for eSPA details only, never sent to any AI and never logged. Sales Admin, Loan Admin, and Manager can save eSPA details, mark Keyed Into HIMS, tick Buyer Ready, and tick or untick signers; Legal Admin and Manager approve eSPA details and confirm the signed eSPA; only a Manager releases a unit.
 
 ## Upload A Document
 
 Who can open it: every persona (`/documents/upload` in `frontend/src/App.tsx`).
 
-1. Open `Upload Document`. The page states that Mortar reads the file and, when the match is clear, updates the booking for you (a loan approval and a signed SPA always wait for your check); matching only searches bookings you can open.
+1. Open `Upload Document`. The page states that Mortar reads the file and, when the match is clear, updates the booking for you (a loan approval and a signed eSPA always wait for your check); matching only searches bookings you can open.
 2. Drop a file onto `Drop A File Here, Or Pick One` or pick one with the file control. Accepted types are PDF, JPG, PNG or Word (`.docx`), up to 15 MB; anything else is refused in the browser with `Upload a JPG, PNG, PDF or Word file` and nothing is sent. `Use Sample` sends two bundled synthetic scans, a payslip and a letter of offer, through the same upload, and each result row carries an eye button that opens that file in a new tab.
 3. If a paper arrives before the step it depends on (a bank's offer before its loan application, a loan agreement before the SPA), Mortar keeps it on the booking and says `Saved for up to 90 days, or 72 hours after the booking closes. Mortar will bring up <file> for your check once <step> is recorded.` When the step is recorded, the paper shows under `Needs Your Check` in the booking's Key Events as a row with the file name, what it would record, `Confirm` and `Dismiss`. It never changes the booking until a person confirms, and a kept paper counts in the readings to review on the header and the Next Step card. `Dismiss` unlinks the file again and restarts its 72-hour purge clock.
 4. Read the result card: `Updated Automatically` (clear match, applied with `Undo` available for 24 hours), `Needs Your Check` (matched but uncertain, with `Confirm`, `Pick Another Booking` or `Dismiss`), or `Could Not Match` (with `Choose Another File`, `Attach To A Booking` and `Remove File`).
@@ -104,7 +107,7 @@ Who can open it: every persona (`/sales-chart` in `frontend/src/App.tsx`).
 
 1. Open `Sales Chart`. Four figures summarize the project, then the legend, the chart, and a readout of the unit under the pointer.
 2. Switch `Building` and `Grid` views. `Building` needs WebGL; when the browser cannot draw 3D the page says so and the grid shows the same units.
-3. Filter by `Booking Owner`, case filter (`Needs Action`, `Loan Approved, No SPA Appointment`, `Release Review`) and unit state (`frontend/src/components/sales-chart/salesChart.ts`).
+3. Filter by `Booking Owner`, case filter (`Needs Action`, `Loan Approved, Not Sent For Signing`, `Release Review`) and unit state (`frontend/src/components/sales-chart/salesChart.ts`).
 4. Select a unit to raise its island with its overview; `Open Case` brings up the same case panel Today and Bookings use.
 
 **Notes:** The grid and the building read the same unit answers, so the counts match. The scene renders on demand.
@@ -113,11 +116,11 @@ Who can open it: every persona (`/sales-chart` in `frontend/src/App.tsx`).
 
 Who can open it: Legal Admin and Manager (`/legal` in `frontend/src/App.tsx`). Legal Admin reaches it from the sidebar.
 
-1. Read the figures: `Awaiting SPA` (approved loan, no signed SPA), `Past The Threshold` (bookings that tripped a legal stall rule), `Longest Wait` (days since approval on the oldest case) and `Value Held` (full prices, not a loss).
-2. Work the two queue tables (`No Appointment Yet`, sorted longest wait first, and `Appointment Set, Not Signed`, sorted missed appointments first then longest wait) to see how long each case has sat, which panel firm holds it and what it is holding up.
+1. Read the figures: `Awaiting eSPA` (approved loan, no signed eSPA), `Past The Threshold` (bookings that tripped a legal stall rule), `Longest Wait` (days since approval on the oldest case) and `Value Held` (full prices, not a loss).
+2. Work the two queue tables (`Not Sent For Signing`, sorted longest wait first, and `Sent For Signing, Not Signed`, sorted overdue signings first then longest wait) to see how long each case has sat, which panel firm holds it and what it is holding up.
 3. Read `Panel Load` for how the waiting cases split across panel firms (`frontend/src/components/legal/FirmLoadCard.tsx`).
 
-**Notes:** This desk exists because the stretch between `lo_issued` and a signed SPA had no clock on it; the forecast's 30-day horizon hides the longest-sitting cases.
+**Notes:** This desk exists because the stretch between `lo_issued` and a signed eSPA had no clock on it; the forecast's 30-day horizon hides the longest-sitting cases.
 
 ## Forecast
 

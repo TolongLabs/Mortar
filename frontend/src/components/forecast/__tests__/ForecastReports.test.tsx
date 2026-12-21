@@ -252,7 +252,7 @@ describe('ForecastReports', () => {
     renderReports()
     const expected = [
       ['Signing Outlook', '4', 'SPAs By Day 30 · 3 To 5'],
-      ['Approved, Awaiting SPA', 'RM 950.0k', '3 Bookings · 1 No Appointment'],
+      ['Approved, Awaiting SPA', 'RM 950.0k', '3 Bookings · 1 Not Sent For Signing'],
       ['Where Bookings Are Waiting', '3', 'Unsigned · 2 With The Bank'],
       ['Conversion And Turnaround', '15 d', 'Median Booking To SPA'],
       ['Lost Bookings', '2', 'Exits · RM 1.1m']
@@ -315,7 +315,7 @@ describe('ForecastReports', () => {
     const bookings = content.getAllByRole('row')
     expect(bookings[1]?.textContent).toContain('BK-O-8')
     expect(bookings.at(-1)?.textContent).toContain('BK-O-9')
-    fireEvent.mouseDown(content.getByRole('tab', { name: 'Appointments 3' }))
+    fireEvent.mouseDown(content.getByRole('tab', { name: 'Sent For Signing 3' }))
     const appointments = content.getAllByRole('row')
     expect(appointments[1]?.textContent).toContain('9 Oct 2026Overdue')
     expect(appointments[2]?.textContent).toContain('19 Oct 2026')
@@ -328,20 +328,20 @@ describe('ForecastReports', () => {
 
     expectFigure(pane, 'Approved, No SPA Yet', '3')
     expectFigure(pane, 'Booking Value', 'RM 950.0k')
-    expectFigure(pane, 'No Appointment Recorded', '1')
+    expectFigure(pane, 'Not Sent For Signing', '1')
     expectFigure(pane, 'Longest Wait', '26 d')
     expect(
-      content.getByRole('img', { name: /Time Since Approval:.*15–30 d 3, 2 Appointment Recorded, 1 Not Recorded/ })
+      content.getByRole('img', { name: /Time Since Approval:.*15–30 d 3, 2 Sent For Signing, 1 Not Recorded/ })
     ).toBeTruthy()
     expect(
-      content.getByRole('img', { name: 'Appointments: Next 30 Days 1, Date Passed, Still Unsigned 0' })
+      content.getByRole('img', { name: 'Sent For Signing: Next 30 Days 1, Date Passed, Still Unsigned 0' })
     ).toBeTruthy()
     expect(content.getByRole('tab', { name: 'All 3' }).getAttribute('aria-selected')).toBe('true')
     expect(content.getByText('Longest Wait First')).toBeTruthy()
     expect(content.getByText('Recorded, Date Missing')).toBeTruthy()
     const undated = content.getByRole('link', { name: 'B-01-01' })
     expect(undated.getAttribute('href')).toBe('/bookings/BK-A-DATED')
-    fireEvent.mouseDown(content.getByRole('tab', { name: 'No Appointment 1' }))
+    fireEvent.mouseDown(content.getByRole('tab', { name: 'Not Sent For Signing 1' }))
     expect(content.queryByRole('link', { name: 'B-01-01' })).toBeNull()
     expect(within(content.getByRole('table')).getByText('Not Recorded')).toBeTruthy()
 
@@ -460,7 +460,7 @@ describe('ForecastReports', () => {
       renderReports()
       const folded = [
         ['Signing Outlook', /^Expected By Stage:/],
-        ['Approved, Awaiting SPA', /Appointments: Next 30 Days/],
+        ['Approved, Awaiting SPA', /Sent For Signing: Next 30 Days/],
         ['Where Bookings Are Waiting', /Longest In Stage: Bank/],
         ['Conversion And Turnaround', /Signed By Day 30, By Stage: Booked/],
         ['Lost Bookings', /Held Off The Market: Unit-Days/]
@@ -496,8 +496,8 @@ describe('ForecastReports', () => {
     expect(outlook.getByRole('status').textContent).toMatch(/needs more resolved booking history/i)
     expect(outlook.getAllByText('\u2014')).toHaveLength(2)
     expect(outlook.queryByRole('img', { name: /Expected SPAs grouped by the week/ })).toBeNull()
-    fireEvent.mouseDown(outlook.getByRole('tab', { name: 'Appointments 0' }))
-    expect(outlook.getByText(/no confirmed SPA appointment dates fall within/i)).toBeTruthy()
+    fireEvent.mouseDown(outlook.getByRole('tab', { name: 'Sent For Signing 0' }))
+    expect(outlook.getByText(/no confirmed sent-for-signing dates fall within/i)).toBeTruthy()
     expect(outlook.getByText(/11 Oct 2026 Through 10 Nov 2026/)).toBeTruthy()
 
     const lost = selectReport('Lost Bookings')

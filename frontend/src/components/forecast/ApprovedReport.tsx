@@ -30,7 +30,7 @@ function ApprovedTable({ rows, empty }: { rows: ApprovedRow[]; empty: string }) 
         unitColumn,
         { label: 'Waiting', numeric: true, cell: ({ daysSinceApproval }) => formatDays(daysSinceApproval) },
         {
-          label: 'Appointment',
+          label: 'Sent For Signing',
           cell: ({ appointmentRecorded, appointmentOn }) => {
             if (!appointmentRecorded) return <StatusPill tone="warning">Not Recorded</StatusPill>
             return appointmentOn ? formatDate(appointmentOn) : 'Recorded, Date Missing'
@@ -50,7 +50,7 @@ export function ApprovedReport({ title, summary, insights, scope }: ReportProps)
   const shortWindow = useMediaQuery('(max-height: 899px)')
   const appointmentTotals = (
     <ValueRows
-      title="Appointments"
+      title="Sent For Signing"
       rows={[
         {
           label: 'Next 30 Days',
@@ -75,7 +75,7 @@ export function ApprovedReport({ title, summary, insights, scope }: ReportProps)
           <p>Time is counted from the recorded loan approval.</p>
           <p>
             {count} approved booking{count === 1 ? '' : 's'} awaiting an SPA, with {formatRm(valueRm)} in booked value.{' '}
-            {withoutAppointmentCount} {withoutAppointmentCount === 1 ? 'has' : 'have'} no recorded appointment. Loan
+            {withoutAppointmentCount} {withoutAppointmentCount === 1 ? 'has' : 'have'} not been sent for signing. Loan
             approval does not verify legal readiness or an LO signature.
           </p>
           {scope}
@@ -88,7 +88,7 @@ export function ApprovedReport({ title, summary, insights, scope }: ReportProps)
           { label: 'Approved, No SPA Yet', value: count },
           { label: 'Booking Value', value: formatRmCompact(valueRm) },
           {
-            label: 'No Appointment Recorded',
+            label: 'Not Sent For Signing',
             value: withoutAppointmentCount,
             tone: withoutAppointmentCount > 0 ? 'warning' : undefined
           },
@@ -104,7 +104,7 @@ export function ApprovedReport({ title, summary, insights, scope }: ReportProps)
             <StackedVerticalBars
               title="Time Since Approval"
               segments={[
-                { label: 'Appointment Recorded', fill: 'foreground' },
+                { label: 'Sent For Signing', fill: 'foreground' },
                 { label: 'Not Recorded', fill: 'warning' }
               ]}
               rows={approvalBuckets(rows)}
@@ -124,13 +124,13 @@ export function ApprovedReport({ title, summary, insights, scope }: ReportProps)
             },
             {
               id: 'no-appointment',
-              label: 'No Appointment',
+              label: 'Not Sent For Signing',
               count: withoutAppointmentCount,
               sort: 'Longest Wait First',
               content: (
                 <ApprovedTable
                   rows={rows.filter((row) => !row.appointmentRecorded)}
-                  empty="No approved bookings are missing an appointment record."
+                  empty="No approved bookings are waiting to be sent for signing."
                 />
               )
             }

@@ -17,6 +17,10 @@ import type {
   BookingDraft,
   BuyerSignals,
   CaseEvent,
+  EspaBuyerDetails,
+  EspaDetailKey,
+  EspaGroups,
+  EspaWitnessDetails,
   FlowAction,
   FlowCard,
   FlowOffer,
@@ -24,6 +28,7 @@ import type {
   IsoDate,
   IsoDateTime,
   OfferChoice,
+  Signer,
   SpaFields,
   DocumentKind,
   PassDesk,
@@ -589,10 +594,26 @@ export type FlowActionId =
   | 'says_no'
   | 'wait'
   | 'send_back'
+  | 'tick_signer'
+  | 'untick_signer'
+
+export interface FlowActionView {
+  id: FlowActionId
+  label: string
+  main: boolean
+}
+
+export interface SignerView {
+  who: Signer
+  signedOn: IsoDate | null
+  tickedAt: IsoDateTime | null
+  nudge: boolean
+  canUntick: boolean
+}
 
 export interface FlowView {
   card: FlowCard
-  actions: { id: FlowActionId; label: string; main: boolean }[]
+  actions: FlowActionView[]
   progressStep: FlowStep
   didThis: { at: IsoDateTime; text: string }[]
   offers: FlowOffer[]
@@ -603,6 +624,9 @@ export interface FlowView {
     problems: string[]
     accepted: { nameUnit: 'match' | 'mismatch' | 'unverified'; documentId: string | null } | null
   }
+  espaDetails?: { groups: EspaGroups; missing: EspaDetailKey[] }
+  signers?: SignerView[]
+  message?: string
 }
 
 export interface FlowDraft {
@@ -635,8 +659,14 @@ export const decideFlow = (
 export const reviewFlowSpa = (bookingId: string, body: { decision: 'approve' | 'send_back'; note?: string }) =>
   post<FlowView>(flowPath(bookingId, '/spa-review'), body)
 export const resendFlowSpa = (bookingId: string) => post<FlowView>(flowPath(bookingId, '/spa-resend'), {})
-export const setFlowSigningDate = (bookingId: string, date: IsoDate) =>
-  post<FlowView>(flowPath(bookingId, '/signing-date'), { date })
+export const saveEspaDetails = (bookingId: string, details: { buyer: EspaBuyerDetails; witness: EspaWitnessDetails }) =>
+  post<FlowView>(flowPath(bookingId, '/espa-details'), details)
+export const keyedIntoHims = (bookingId: string) => post<FlowView>(flowPath(bookingId, '/keyed-into-hims'))
+export const buyerReady = (bookingId: string) => post<FlowView>(flowPath(bookingId, '/buyer-ready'))
+export const tickSigner = (bookingId: string, who: Signer, on?: IsoDate) =>
+  post<FlowView>(flowPath(bookingId, '/signers'), on !== undefined ? { who, on } : { who })
+export const untickSigner = (bookingId: string, who: Signer) =>
+  post<FlowView>(flowPath(bookingId, '/signers/untick'), { who })
 /** Plain links: the browser sends the session cookie with them. */
 export const flowDraftEmlUrl = (bookingId: string, bank: string) =>
   flowPath(bookingId, `/drafts/${encodeURIComponent(bank)}/eml`)

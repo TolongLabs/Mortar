@@ -78,7 +78,7 @@ describe('a loan agreement or disbursement with no signed SPA', () => {
     expect(out.daysSinceLoIssued).toBe(17)
     expect(ballInCourt(out)).toMatchObject({
       holder: 'solicitor',
-      waitingFor: 'The Solicitor To Schedule The SPA',
+      waitingFor: 'The Solicitor To Send The eSPA For Signing',
       nextMove: 'schedule_spa'
     })
     expect(legalReasons(out.stallReasons)).toEqual(['SPA Not Scheduled 17 Days After LO'])

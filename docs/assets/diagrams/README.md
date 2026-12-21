@@ -14,7 +14,7 @@ Contents:
 | File                        | Shows                                                    | Used in                                                                   |
 | --------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------- |
 | `system-overview-*.svg`     | The browser, the Bun server, its access gates and models | `README.md`, `docs/architecture/README.md`, `docs/architecture/system.md` |
-| `booking-journey-*.svg`     | A booking from deposit to signed SPA, by desk            | `README.md`                                                               |
+| `booking-journey-*.svg`     | A booking from deposit to signed eSPA, by desk           | `README.md`                                                               |
 | `mortar-ai-*.svg`           | What Mortar AI reads, proposes and leaves to a person    | `docs/architecture/mortar-ai.md`                                          |
 | `jev-fan-out-*.svg`         | One message as one Jev request with typed questions      | `docs/architecture/mortar-ai.md`                                          |
 | `message-triage-*.svg`      | A pasted message becoming a confirmed update             | `docs/PRODUCT.md`                                                         |

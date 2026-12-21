@@ -160,7 +160,7 @@ function OutlookTables({ outlook, appointments }: Pick<ForecastInsights, 'outloo
         },
         {
           id: 'appointments',
-          label: 'Appointments',
+          label: 'Sent For Signing',
           count: appointmentRows.length,
           sort: 'Overdue First',
           content: (
@@ -170,7 +170,7 @@ function OutlookTables({ outlook, appointments }: Pick<ForecastInsights, 'outloo
                 unitColumn,
                 stageColumn,
                 {
-                  label: 'Appointment',
+                  label: 'Sent For Signing',
                   cell: ({ appointmentOn, overdue }) => (
                     <span className="inline-flex items-center gap-2 tabular-nums">
                       {formatDate(appointmentOn)}
@@ -180,7 +180,7 @@ function OutlookTables({ outlook, appointments }: Pick<ForecastInsights, 'outloo
                 },
                 assignedToColumn
               ]}
-              empty={`No confirmed SPA appointment dates fall within ${formatDate(appointments.from)} Through ${formatDate(appointments.to)}.`}
+              empty={`No confirmed sent-for-signing dates fall within ${formatDate(appointments.from)} Through ${formatDate(appointments.to)}.`}
             />
           )
         }
@@ -234,10 +234,10 @@ function OutlookMethod({
         uncertainty.
       </p>
       <p>
-        Upcoming appointments run from {formatDate(appointments.from)} through {formatDate(appointments.to)}. Overdue
-        dates belong to unsigned bookings. The record does not say whether an appointment was missed.
+        Sent-for-signing dates run from {formatDate(appointments.from)} through {formatDate(appointments.to)}. Overdue
+        dates belong to unsigned bookings. The record does not say why a signing is still open.
         {appointments.undatedCount > 0
-          ? ` ${appointments.undatedCount} recorded appointment${appointments.undatedCount === 1 ? ' has' : 's have'} a missing date.`
+          ? ` ${appointments.undatedCount} sent-for-signing record${appointments.undatedCount === 1 ? ' has' : 's have'} a missing date.`
           : ''}
       </p>
       <AccuracyCheck accuracy={accuracy} reach={reach} />
@@ -309,7 +309,7 @@ export function OutlookReport({
           },
           { label: 'Bookings In The Estimate', value: forecast.liveBookings },
           {
-            label: 'Appointments, Next 30 Days',
+            label: 'Sent For Signing, Next 30 Days',
             value: appointments.upcoming.length,
             pill:
               appointments.overdue.length > 0 ? (

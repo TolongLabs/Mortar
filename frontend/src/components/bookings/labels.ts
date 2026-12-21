@@ -22,7 +22,7 @@ export const EVENT_KIND_LABELS: Record<EventKind, string> = {
   loan_rejected: 'Loan Rejected',
   loan_agreement_signed: 'Loan Agreement Signed',
   disbursed: 'Disbursed',
-  spa_appointment_set: 'SPA Appointment Set',
+  spa_appointment_set: 'Sent For Signing',
   spa_signed: 'SPA Signed',
   passed_to: 'Passed To'
 }
@@ -35,7 +35,7 @@ export const EXTRACTED_EVENT_LABELS: Record<ExtractedEvent, string> = {
   valuation_shortfall: 'Valuation Shortfall',
   buyer_hesitant: 'Buyer Hesitant',
   buyer_withdrawing: 'Buyer Withdrawing',
-  spa_appointment: 'SPA Appointment',
+  spa_appointment: 'Sent For Signing',
   spa_signed: 'SPA Signed',
   no_update: 'No Update'
 }
@@ -64,7 +64,7 @@ export const NEXT_ACTION_LABELS: Record<NextAction, string> = {
   submit_another_bank: 'Submit Another Bank',
   review_financing: 'Financing Review',
   call_buyer: 'Call Buyer',
-  schedule_spa: 'Schedule SPA',
+  schedule_spa: 'Send For Signing',
   escalate_legal: 'Escalate Legal',
   review_release: 'Review Release',
   wait: 'Wait'

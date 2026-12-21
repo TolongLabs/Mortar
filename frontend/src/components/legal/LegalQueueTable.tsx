@@ -17,7 +17,7 @@ const COLUMNS = [
   { key: 'buyer', label: 'Buyer' },
   { key: 'firm', label: 'Firm', width: 164, wideWidth: '@min-[1050px]:w-[186px]!' },
   { key: 'days', label: 'Days Waiting', width: 108, numeric: true },
-  { key: 'appointment', label: 'SPA Appointment', width: 168, wideWidth: '@min-[1050px]:w-[240px]!' },
+  { key: 'appointment', label: 'Sent For Signing', width: 168, wideWidth: '@min-[1050px]:w-[240px]!' },
   { key: 'value', label: 'Value', width: 136, numeric: true }
 ] as const satisfies ReadonlyArray<{
   key: LegalSortKey

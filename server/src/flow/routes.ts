@@ -5,24 +5,29 @@
  * Errors are plain English and never carry a name, IC, phone, email body or document text.
  */
 import { SQL } from 'bun'
-import { bankDraft, earliestReminderDay, USUAL_PAPERS, workingDayBefore } from '@mortar/core'
+import { addWorkingDays, bankDraft, earliestReminderDay, USUAL_PAPERS } from '@mortar/core'
 import type {
   Booking,
   CaseEvent,
   CaseSummary,
   DocumentKind,
+  EspaBuyerDetails,
+  EspaWitnessDetails,
   FlowOffer,
   FlowRecord,
   IsoDate,
   IsoDateTime,
   OfferChoice,
+  Signer,
   StaffProfile,
   Task
 } from '@mortar/core'
+import { maskDigits } from '../../db/mappers'
 import { OpenApplicationError, type Database } from '../../db/index'
 import {
   ApplicationNotOpenError,
   CaseClosedError,
+  FlowRefusedError,
   OfferChangedError,
   SigningDateTakenError,
   SpaNotApprovedError,
@@ -32,8 +37,15 @@ import {
 import { body, error, isIsoDate, isOneOf, isString, json, newId } from '../util'
 import { buildEml, paperName, safeName } from './eml'
 import { flowId, latestOffers, sameBank, toFlowRecord, toStored } from './records'
-import type { DecisionRequest, DraftsResponse, MarkSentResponse, OfferEditRequest, SpaDraftResponse } from './types'
-import { buildView, LEGAL_PERSONAS, spaDraftFor, WORK_PERSONAS, type FlowFacts } from './view'
+import type {
+  DecisionRequest,
+  DraftsResponse,
+  EspaDetailsRequest,
+  MarkSentResponse,
+  OfferEditRequest,
+  SpaDraftResponse
+} from './types'
+import { buildView, espaDetailsMissing, LEGAL_PERSONAS, spaDraftFor, WORK_PERSONAS, type FlowFacts } from './view'
 import { zipStored } from './zip'
 
 type Handler = (ctx: {
@@ -64,14 +76,78 @@ export interface FlowRouteDeps {
   useWaitingPapers(bookingId: string): Promise<unknown>
 }
 
-/** The wait reminder and the signing reminder titles. Tasks are found again by recorded id, never by these. */
+/** The wait reminder and the signed-check reminder titles. Tasks are found again by recorded id, never by these. */
 const WAIT_TITLE = 'Ask whether the buyer is still waiting for the other offers'
-const SIGNING_TITLE = 'Get ready for the signing day'
+const SIGNING_TITLE = 'Check who has signed'
 const MAX_PAPERS_BYTES = 40 * 1024 * 1024
 const MAX_BANKS = 8
 const MAX_NOTE = 300
 const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/
 const KINDS = new Set<string>(USUAL_PAPERS)
+const SIGNERS: readonly Signer[] = ['buyer', 'buyer_witness', 'developer']
+const MAX_DETAIL = 200
+// A half of a surrogate pair is not well-formed text and would break the database write.
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/
+const POSTCODE = /^\d{5}$/
+const MOBILE = /^\+?[\d\s-]{8,20}$/
+const WITNESS_IC = /^(?:\d{6}-\d{2}-\d{4}|[A-Za-z0-9]{6,20})$/
+
+/** One typed eSPA detail: trimmed, blank is `null`; `undefined` when it is not text, too long or holds a NUL. */
+const detail = (v: unknown): string | null | undefined => {
+  if (v == null) return null
+  if (typeof v !== 'string') return undefined
+  const t = v.trim()
+  return t.length > MAX_DETAIL || t.includes('\0') || LONE_SURROGATE.test(t) ? undefined : t || null
+}
+
+/**
+ * The espa-details body, checked. The answer is the clean details or a fixed-text 400; no message ever
+ * carries what was typed. Fields of the wrong kind or shape are refused, not guessed at.
+ */
+function checkEspaDetails(
+  b: Record<string, unknown> | null,
+  stored: EspaWitnessDetails | null
+): EspaDetailsRequest | Response {
+  // The page only ever sees the witness IC and mobile masked, so a masked value coming back means "unchanged".
+  const w = b?.witness
+  if (stored && w && typeof w === 'object' && !Array.isArray(w)) {
+    const o = w as Record<string, unknown>
+    for (const k of ['ic', 'mobile'] as const) {
+      const was = stored[k]
+      if (was && typeof o[k] === 'string' && (o[k] as string).trim() === maskDigits(was)) o[k] = was
+    }
+  }
+  const part = (o: unknown, keys: string[]) => {
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return null
+    const out: Record<string, string | null> = {}
+    for (const k of keys) {
+      const v = detail((o as Record<string, unknown>)[k])
+      if (v === undefined) return null
+      out[k] = v
+    }
+    return out
+  }
+  const buyer = part(b?.buyer, ['address', 'postcode', 'city', 'state', 'country', 'citizenship', 'race'])
+  const witness = part(b?.witness, ['name', 'ic', 'mobile', 'email'])
+  if (!buyer || !witness) return error(400, `Each eSPA detail is text of up to ${MAX_DETAIL} characters.`)
+  if (buyer.postcode && !POSTCODE.test(buyer.postcode)) return error(400, 'The postcode must be 5 digits.')
+  if (witness.mobile && !MOBILE.test(witness.mobile))
+    return error(400, 'The witness mobile number does not look right.')
+  if (witness.email && !EMAIL.test(witness.email)) return error(400, 'The witness email address does not look right.')
+  if (witness.ic && !WITNESS_IC.test(witness.ic))
+    return error(400, 'The witness IC looks like 000000-00-0000, or give a passport number.')
+  return { buyer: buyer as unknown as EspaBuyerDetails, witness: witness as unknown as EspaWitnessDetails }
+}
+
+/** A signing-step write refused by the state the database re-read under its lock. */
+const refusal = (e: unknown) =>
+  e instanceof FlowRefusedError ||
+  e instanceof CaseClosedError ||
+  e instanceof SigningDateTakenError ||
+  e instanceof SpaReviewTakenError ||
+  e instanceof SpaNotApprovedError
+    ? error(409, e.message)
+    : null
 /** An attachment is named from its paper kind, never from the file name a person gave it. */
 const PAPER_LABELS: Record<DocumentKind, string> = {
   payslip: 'Payslip',
@@ -177,7 +253,8 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
       papersOnFile: [...papers],
       papersWithFile,
       linkedDocumentIds: live.map((d) => d.id),
-      today: deps.today()
+      today: deps.today(),
+      now: deps.stamp()
     }
     return { booking, summary, facts, docs: live }
   }
@@ -599,10 +676,16 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
         if (verdict === 'sent_back')
           return error(409, 'The draft was sent back. Sales has to send it to Legal again first.')
         // The check and the write are one step under the booking lock, so a second review at the same
-        // moment meets the first one's verdict, re-read inside the lock, and changes nothing.
+        // moment meets the first one's verdict, re-read inside the lock, and changes nothing. An approval
+        // also meets the eSPA details saved by then, re-read there: a gap refuses it.
         try {
           await db.flow!.spaReview({
             bookingId: l.booking.id,
+            detailsMissing: (rows) =>
+              espaDetailsMissing(
+                l.facts,
+                rows.map(toFlowRecord).filter((r) => r.kind === 'espa_details')
+              ),
             record: toStored(
               l.booking.id,
               {
@@ -616,7 +699,8 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
             )
           })
         } catch (e) {
-          if (e instanceof SpaReviewTakenError) return error(409, e.message)
+          const refused = refusal(e)
+          if (refused) return refused
           throw e
         }
         return reload(l.booking.id, profile)
@@ -640,26 +724,50 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
 
     [
       'POST',
-      '/api/bookings/:id/flow/signing-date',
+      '/api/bookings/:id/flow/espa-details',
       async ({ req, params, profile }) => {
         const l = await load(params.id, profile)
         if (l instanceof Response) return l
-        if (!WORK_PERSONAS.includes(profile.persona)) return forbidden('set the signing date')
-        const b = await body(req)
-        if (!b || !isIsoDate(b.date)) return error(400, 'The signing date must look like 2026-12-31.')
-        const date = b.date as IsoDate
-        if (date < l.facts.today) return error(400, 'Pick a signing date from today on.')
-        const last = [...l.facts.records].reverse().find((r) => r.kind === 'spa_draft_review')
-        const approved = last?.kind === 'spa_draft_review' && last.verdict === 'approved'
-        if (!approved) return error(409, 'Legal has to check the eSPA details before a signing date is set.')
+        if (!WORK_PERSONAS.includes(profile.persona)) return forbidden('save the eSPA details')
+        const latest = [...l.facts.records].reverse().find((r) => r.kind === 'espa_details')
+        const checked = checkEspaDetails(await body(req), latest?.kind === 'espa_details' ? latest.witness : null)
+        if (checked instanceof Response) return checked
+        try {
+          await db.flow!.saveEspaDetails({
+            bookingId: l.booking.id,
+            record: toStored(
+              l.booking.id,
+              { kind: 'espa_details', id: flowId(), createdAt: deps.stamp(), ...checked },
+              profile.name
+            )
+          })
+        } catch (e) {
+          const refused = refusal(e)
+          if (refused) return refused
+          throw e
+        }
+        return reload(l.booking.id, profile)
+      }
+    ],
+
+    [
+      'POST',
+      '/api/bookings/:id/flow/keyed-into-hims',
+      async ({ params, profile }) => {
+        const l = await load(params.id, profile)
+        if (l instanceof Response) return l
+        if (!WORK_PERSONAS.includes(profile.persona)) return forbidden('mark the eSPA as keyed into HIMS')
+        // The summary's case rules are not re-read by the database; approval and "already keyed" are.
         const refused = deps.caseRuleProblem(l.summary, 'spa_appointment_set', null)
         if (refused) return error(409, refused)
         const at = deps.stamp()
+        const today = l.facts.today
         const event: CaseEvent = {
           id: newId('EV'),
           bookingId: l.booking.id,
           applicationId: null,
           track: 'legal',
+          // shortcut: the kind keeps its old name; rename it with a migration only if a second meaning ever appears
           kind: 'spa_appointment_set',
           occurredAt: deps.occurredAtFor(null, at, l.facts.events),
           recordedAt: at,
@@ -669,30 +777,116 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
           source: 'staff',
           messageId: null,
           document: null,
-          note: `Appointment On ${date}`
+          note: `Sent For Signing On ${today}`
         }
-        // The appointment check and the write are one step under the booking lock, so a second click at
-        // the same moment meets the first one's confirmed appointment, re-read inside the lock, and
-        // records nothing.
+        // The checks and the write are one step under the booking lock, so a second click at the same
+        // moment meets the first one's confirmed event, re-read inside the lock, and records nothing.
         try {
           await db.flow!.setSigningDate({
             bookingId: l.booking.id,
             event,
-            task: makeTask(l, 'schedule_spa', SIGNING_TITLE, workingDayBefore(date, l.facts.today)),
+            task: makeTask(l, 'schedule_spa', SIGNING_TITLE, addWorkingDays(today, 3)),
             at
           })
         } catch (e) {
-          if (
-            e instanceof SigningDateTakenError ||
-            e instanceof SpaReviewTakenError ||
-            e instanceof SpaNotApprovedError ||
-            e instanceof CaseClosedError
-          )
-            return error(409, e.message)
+          const bad = refusal(e)
+          if (bad) return bad
           throw e
         }
-        // The appointment wrote an event outside the cached snapshot's own methods.
+        // The event was written outside the cached snapshot's own methods.
         db.forgetSnapshot()
+        return reload(l.booking.id, profile)
+      }
+    ],
+
+    [
+      'POST',
+      '/api/bookings/:id/flow/buyer-ready',
+      async ({ params, profile }) => {
+        const l = await load(params.id, profile)
+        if (l instanceof Response) return l
+        if (!WORK_PERSONAS.includes(profile.persona)) return forbidden('mark the buyer as ready')
+        try {
+          await db.flow!.buyerReady({
+            bookingId: l.booking.id,
+            record: toStored(
+              l.booking.id,
+              { kind: 'buyer_ready', id: flowId(), createdAt: deps.stamp(), by: profile.name },
+              profile.name
+            )
+          })
+        } catch (e) {
+          const refused = refusal(e)
+          if (refused) return refused
+          throw e
+        }
+        return reload(l.booking.id, profile)
+      }
+    ],
+
+    [
+      'POST',
+      '/api/bookings/:id/flow/signers',
+      async ({ req, params, profile }) => {
+        const l = await load(params.id, profile)
+        if (l instanceof Response) return l
+        if (!WORK_PERSONAS.includes(profile.persona)) return forbidden('tick who signed')
+        const b = await body(req)
+        if (!b || !isOneOf(b.who, SIGNERS)) return error(400, 'Choose who signed.')
+        if (b.on != null && !isIsoDate(b.on)) return error(400, 'The day must look like 2026-12-31.')
+        const on = (b.on ?? l.facts.today) as IsoDate
+        if (on > l.facts.today) return error(400, 'The day cannot be in the future.')
+        try {
+          await db.flow!.tickSigner({
+            bookingId: l.booking.id,
+            record: toStored(
+              l.booking.id,
+              {
+                kind: 'signer_signed',
+                id: flowId(),
+                createdAt: deps.stamp(),
+                who: b.who,
+                on,
+                source: 'ticked',
+                by: profile.name
+              },
+              profile.name
+            )
+          })
+        } catch (e) {
+          const refused = refusal(e)
+          if (refused) return refused
+          throw e
+        }
+        return reload(l.booking.id, profile)
+      }
+    ],
+
+    [
+      'POST',
+      '/api/bookings/:id/flow/signers/untick',
+      async ({ req, params, profile }) => {
+        const l = await load(params.id, profile)
+        if (l instanceof Response) return l
+        if (!WORK_PERSONAS.includes(profile.persona)) return forbidden('take a tick back')
+        const b = await body(req)
+        if (!b || !isOneOf(b.who, SIGNERS)) return error(400, 'Choose who to take the tick back for.')
+        const at = deps.stamp()
+        try {
+          await db.flow!.untickSigner({
+            bookingId: l.booking.id,
+            now: at,
+            record: toStored(
+              l.booking.id,
+              { kind: 'signer_unticked', id: flowId(), createdAt: at, who: b.who, by: profile.name },
+              profile.name
+            )
+          })
+        } catch (e) {
+          const refused = refusal(e)
+          if (refused) return refused
+          throw e
+        }
         return reload(l.booking.id, profile)
       }
     ]

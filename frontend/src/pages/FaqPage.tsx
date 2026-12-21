@@ -24,7 +24,7 @@ const FAQS: { question: string; answer: string[] }[] = [
   {
     question: 'When Does A Booking Land On Today?',
     answer: [
-      'When it stalls. Mortar states the reason in plain words: no confirmed evidence for seven days, a requested document outstanding for five, an application undecided past the industry’s two-to-nine-working-day decision window (Association of Banks in Malaysia, 2017), or a disputed event still awaiting review. Some cannot wait a week: a confirmed buyer concern, a rejection that leaves no bank deciding and a confirmed valuation shortfall land the same day, and an SPA appointment that passes unsigned lands the next working day.',
+      'When it stalls. Mortar states the reason in plain words: no confirmed evidence for seven days, a requested document outstanding for five, an application undecided past the industry’s two-to-nine-working-day decision window (Association of Banks in Malaysia, 2017), or a disputed event still awaiting review. Some cannot wait a week: a confirmed buyer concern, a rejection that leaves no bank deciding and a confirmed valuation shortfall land the same day, and an eSPA sent for signing that goes overdue lands the next working day.',
       'The limits are defaults listed on the forecast page’s assumptions panel: placeholders to calibrate on company data. Mortar AI suggests the next action and owner for each stalled booking.'
     ]
   },
@@ -32,7 +32,7 @@ const FAQS: { question: string; answer: string[] }[] = [
     question: 'What Is The Sales Chart?',
     answer: [
       'Every unit of the project on one page, coloured by how far its booking has got: Available, In Progress, Loan Approved, Needs Action, Release Review or SPA Signed. It is the floor-by-unit chart a sales gallery keeps, joined to the loan and legal evidence Mortar holds. The figures above it read Units Booked beside SPA Signed, because booked is not sold.',
-      'The Building view stands the blocks up in 3D; the Grid lays them out flat and works by keyboard. Loan Approved, No SPA Appointment lights the bookings with a recorded loan approval and no appointment; Legal checks what still blocks signing. Clicking a unit shows its overview, and Open Case opens a unit on your own desk; a unit on another desk names whose desk to ask. Release Review is a flag for a person: Mortar never cancels a booking.'
+      'The Building view stands the blocks up in 3D; the Grid lays them out flat and works by keyboard. Loan Approved, Not Sent For Signing lights the bookings with a recorded loan approval not yet sent for signing; Legal checks what still blocks signing. Clicking a unit shows its overview, and Open Case opens a unit on your own desk; a unit on another desk names whose desk to ask. Release Review is a flag for a person: Mortar never cancels a booking.'
     ]
   },
   {
@@ -53,7 +53,7 @@ const FAQS: { question: string; answer: string[] }[] = [
   {
     question: 'How Does The Forecast Work?',
     answer: [
-      'It counts signed SPAs, not bookings. A booking is a promise; only a signed SPA, with 10% of the price due on signing, makes the unit sold. The headline is expected signings within 30 days of booking, with a range around it.',
+      'It counts signed eSPAs, not bookings. A booking is a promise; only a signed eSPA, with 10% of the price due on signing, makes the unit sold. The headline is expected signings within 30 days of booking, with a range around it.',
       'Each live booking gets a chance of signing from how resolved bookings at the same stage actually converted, and the chances add up to the headline. The accuracy check under How This Is Counted runs the same method 30 days back and sets what it expected beside what happened, including where it was over-confident. It has not been measured on real bookings, so it tests the method, not how the business behaves.'
     ]
   },

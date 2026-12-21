@@ -56,9 +56,24 @@ describe.skipIf(!TEST_DATABASE_URL)('flow routes: desk and role', () => {
     { name: 'spa draft', method: 'GET', path: '/spa-draft' },
     { name: 'spa review', method: 'POST', path: '/spa-review', body: { decision: 'approve' } },
     { name: 'spa resend', method: 'POST', path: '/spa-resend', body: {} },
-    { name: 'signing date', method: 'POST', path: '/signing-date', body: { date: '2026-09-30' } }
+    { name: 'espa details', method: 'POST', path: '/espa-details', body: { buyer: {}, witness: {} } },
+    { name: 'keyed into hims', method: 'POST', path: '/keyed-into-hims', body: {} },
+    { name: 'buyer ready', method: 'POST', path: '/buyer-ready', body: {} },
+    { name: 'tick signer', method: 'POST', path: '/signers', body: { who: 'buyer' } },
+    { name: 'untick signer', method: 'POST', path: '/signers/untick', body: { who: 'buyer' } }
   ]
-  const WORK = ['save drafts', 'mark sent', 'edit offer', 'decision', 'spa resend', 'signing date']
+  const WORK = [
+    'save drafts',
+    'mark sent',
+    'edit offer',
+    'decision',
+    'spa resend',
+    'espa details',
+    'keyed into hims',
+    'buyer ready',
+    'tick signer',
+    'untick signer'
+  ]
   const LEGAL = ['spa review']
 
   test('another desk gets 404 on every route, even with a bad body', async () => {
@@ -151,7 +166,8 @@ describe.skipIf(!TEST_DATABASE_URL)('flow routes: desk and role', () => {
     const bad = [
       await send(env, P.nurul, 'PUT', base(7) + '/drafts', { banks: [] }),
       await send(env, P.nurul, 'POST', base(7) + '/decision', { offerId: o['Apex Bank'].id, choice: 'dance' }),
-      await send(env, P.nurul, 'POST', base(7) + '/signing-date', { date: 'tomorrow' }),
+      await send(env, P.nurul, 'POST', base(7) + '/signers', { who: 'tomorrow' }),
+      await send(env, P.nurul, 'POST', base(7) + '/espa-details', { buyer: { postcode: 'Testbuyer' }, witness: {} }),
       await send(env, P.legal, 'POST', base(7) + '/mark-sent', {}),
       await send(env, P.farah, 'GET', base(7))
     ]

@@ -19,14 +19,16 @@ const NAME_SKIP =
   /^(?:dr|mr|mrs|ms|miss|encik|en|puan|pn|cik|dato'?|datuk|datin|tuan|haji|hajjah|bin|binti|bte|bt|b\.|a\/l|a\/p|s\/o|d\/o)\.?$/i
 
 /** The buyer's own values, so the mask finds them even where no label or title gives them away. */
-export const knownFor = (booking: Booking): KnownValue[] => {
+/** `extra` holds the eSPA details saved on the booking (`espaKnownValues`), loaded by the caller. */
+export const knownFor = (booking: Booking, extra: KnownValue[] = []): KnownValue[] => {
   const full = booking.buyer.name.trim()
   const words = full.split(/\s+/).filter((w) => w.length >= 2 && !NAME_SKIP.test(w))
   const names = [...new Set([full, callName(full), ...words].filter(Boolean))]
   return [
     ...names.map((value) => ({ kind: 'name' as const, value })),
     { kind: 'ic', value: booking.buyer.ic },
-    { kind: 'phone', value: booking.buyer.phone }
+    { kind: 'phone', value: booking.buyer.phone },
+    ...extra
   ]
 }
 
@@ -36,10 +38,12 @@ export async function updateAssist(i: {
   summary: CaseSummary
   today: IsoDate
   assistant: AiSettings | undefined
+  /** The booking's saved eSPA details as known values, so the mask finds them in the note. */
+  extraKnown?: KnownValue[]
 }): Promise<UpdateAssistAnswer> {
   // A signed or closed case has nothing left to follow up: the note is still tidied, no follow-up is proposed.
   const finished = i.summary.spaSigned || isClosed(i.summary)
-  const ai = await askUpdateAssist(i.assistant, i.note, knownFor(i.booking))
+  const ai = await askUpdateAssist(i.assistant, i.note, knownFor(i.booking, i.extraKnown))
   if (ai) {
     const followUp = ai.kind === 'none' || finished ? null : followUpFor(ai.kind, ai.days, i.booking, i.today)
     return { rewrite: ai.rewrite, followUp, nextSentence: followUp ? nextSentence(followUp) : null, source: 'ai' }
@@ -51,7 +55,7 @@ export async function updateAssist(i: {
   return { rewrite: null, followUp, nextSentence: followUp ? nextSentence(followUp) : null, source: 'rules' }
 }
 
-/** The rule's say line when the next action is for the buyer (a call, a message, papers or a signing date), else null. */
+/** The rule's say line when the next action is for the buyer (a call, a message, papers or the signing step), else null. */
 export function ruleSayForBuyer(i: {
   booking: Booking
   summary: CaseSummary
@@ -77,6 +81,7 @@ export async function say(i: {
   today: IsoDate
   facts: NextActionFacts
   assistant: AiSettings | undefined
+  extraKnown?: KnownValue[]
 }): Promise<SayAnswer> {
   const line = nextAction(i.summary, i.booking, i.today, i.facts).say
   if (!line) return { say: null, source: 'rules' }
@@ -89,7 +94,8 @@ export async function say(i: {
   const known: KnownValue[] = [
     { kind: 'name', value: first },
     ...bankers.map((value) => ({ kind: 'name' as const, value })),
-    ...knownFor(i.booking).filter((k) => k.kind !== 'name')
+    ...knownFor(i.booking, i.extraKnown).filter((k) => k.kind !== 'name'),
+    ...(i.extraKnown ?? []).filter((k) => k.kind === 'name')
   ]
   const worded = await askSay(i.assistant, line, known)
   return worded ? { say: worded, source: 'ai' } : { say: line, source: 'rules' }

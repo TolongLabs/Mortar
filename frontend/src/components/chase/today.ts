@@ -72,7 +72,7 @@ export function dueOrOverduePhrase(count: number): string {
 
 const GENERIC_STALL = /^No Update For \d+ Days?$/
 
-/** A stall reason saying an SPA appointment passed unsigned: Today leads with these. */
+/** A stall reason saying an eSPA signing is overdue: Today leads with these. */
 export function missedAppointment(reasons: readonly string[]): boolean {
   return reasons.some((reason) => reason.startsWith(SPA_APPOINTMENT_MISSED))
 }

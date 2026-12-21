@@ -33,7 +33,7 @@ A buyer's bank mortgage application may be rejected, incomplete documentation ma
 
 In Peninsular Malaysia, the legal risk of extended booking stalls was cemented by the Federal Court in _PJD Regency Sdn Bhd v Tribunal Tuntutan Pembeli Rumah_ (2021). The court ruled that statutory liquidated ascertained damages (LAD) for late delivery run from the date the booking fee is collected, not the date the SPA is signed. In that case, booking to SPA took about 64 days, so every stalled week counts against the delivery clock.
 
-No public figure exists for Malaysian booking-to-SPA conversion. In our practitioner survey, half of respondents (4 of 8) said only 0 to 2 of every 10 bookings reach a signed SPA, another said 3 to 4, two said 5 to 8, and one was unsure: the leakage is real, and its size is exactly what nobody can currently see.
+No public figure exists for Malaysian booking-to-SPA conversion. In our practitioner survey, half of respondents (4 of 8) said only 0 to 2 of every 10 bookings reach a signed eSPA, another said 3 to 4, two said 5 to 8, and one was unsure: the leakage is real, and its size is exactly what nobody can currently see.
 
 This dynamic creates an acute organizational tension between departments. Sales fears that stricter buyer pre-qualification will dampen booking velocity and kill launch momentum. Finance knows that unweighted bookings are not cash, warning that counting them at face value distorts treasury planning.
 
@@ -57,7 +57,7 @@ Four internal roles use Mortar every working day. Each is described in full unde
 | ----------- | ----------------------------------- | ---------------------------------------------------------------------- |
 | Sales Admin | Booking to complete buyer documents | Work the Today queue of stuck bookings                                 |
 | Loan Admin  | Bank submission to Letter of Offer  | See which bank applications are late or incomplete                     |
-| Legal Admin | Letter of Offer to signed SPA       | See which approved cases have not been signed                          |
+| Legal Admin | Letter of Offer to signed eSPA      | See which approved cases have not been signed                          |
 | Manager     | Cross-department escalations        | Review overdue bookings across all desks and flag follow-ups for staff |
 
 ### Beneficiaries Who Do Not Log In Daily
@@ -76,7 +76,7 @@ These traits come from the practitioner survey and the challenge brief. They dec
 - **Not Technical:** their current tools are spreadsheets, email and WhatsApp, so every screen must be clear at a glance with no training.
 - **Interrupt-Driven:** their day is a stream of buyer, banker and solicitor messages, so Mortar must show the next action first and the detail on demand.
 - **Multilingual:** updates arrive in English, Malay, Chinese and Manglish, so staff paste messages as they are instead of retyping them.
-- **Accountable For Outcomes They Do Not Control:** banks decide credit and solicitors set appointments, so Mortar puts a clock on each wait and names who holds the case, rather than judging the outside party.
+- **Accountable For Outcomes They Do Not Control:** banks decide credit and buyers, witnesses, and solicitors coordinate HIMS signing, so Mortar puts a clock on each wait and names who holds the case, rather than judging the outside party.
 
 ## Who Uses Mortar
 
@@ -90,7 +90,7 @@ Sales administrators act as the primary operational engine for stalled bookings.
 - **Actionable Blockers:** Inspects plain-language blocker descriptions (for example, an income document overdue for five days or a banker waiting on clarification).
 - **Task Assignment:** Reviews the rule-based next step and Jev's suggestion, creating an assigned follow-up task with one click.
 - **Buyer Outreach:** Uses staff playbooks, illustrative until a named reviewer validates them, to draft targeted buyer requests via existing WhatsApp communication channels.
-- **Sales Chart:** Opens the Sales Chart (`/sales-chart`) to see each unit in the tower by its booking's state. The filters count only her own bookings, so Loan Approved, No SPA Appointment gives her the approved buyers with no signing date on record. Whether each is ready to sign is for her to check.
+- **Sales Chart:** Opens the Sales Chart (`/sales-chart`) to see each unit in the tower by its booking's state. The filters count only her own bookings, so Loan Approved, Not Sent For Signing gives her the approved buyers not yet sent for signing in HIMS. Whether each is ready to sign is for her to check.
 
 ### Loan Administration
 
@@ -105,9 +105,9 @@ Credit and loan administration executives monitor mortgage progress across panel
 
 Legal administration owns the stretch from an accepted Letter of Offer to an executed agreement, working through a panel of external law firms it does not manage directly. Legal Admin Arvind Raj anchors his workflow on the Legal desk (`/legal`).
 
-- **Execution Queue:** Lists every booking with an approved loan and no signed SPA, oldest wait first.
-- **Elapsed Time As The Unit:** Reports days since approval and days since an appointment was recorded, rather than a stage label that stops moving.
-- **Appointment Close-Out:** Separates cases never scheduled from cases scheduled and never signed, because they are chased differently.
+- **Execution Queue:** Lists every booking with an approved loan and no signed eSPA, oldest wait first.
+- **Elapsed Time As The Unit:** Reports days since approval and days since Sent For Signing was recorded, rather than a stage label that stops moving.
+- **Signing Close-Out:** Separates cases not yet Sent For Signing from cases Sent For Signing and not yet signed, because they are chased differently.
 - **Panel Load:** Shows the count, median wait and value sitting with each firm, stated as load rather than as firm performance.
 
 ### Project Management
@@ -117,7 +117,7 @@ Managers oversee conversion health and cross-department bottlenecks. In Mortar, 
 - **Decisions For You:** The Today queue holds the overdue cases not yet followed up, each as an ordinary Today card naming the blocker, who it waits on, and the elapsed overdue days.
 - **Desk Health:** `/team` reports the state of each desk in one table, with a row per staff profile opening the bookings waiting on that person.
 - **Department Escalation:** Opens a case or requests a direct follow-up from the assigned sales, loan, or legal owner with one click.
-- **Sales Chart:** Opens `/sales-chart` to see every unit by its booking's state, then clicks a unit to open its case. The Loan Approved, No SPA Appointment filter lists the approved bookings with no signing date on record.
+- **Sales Chart:** Opens `/sales-chart` to see every unit by its booking's state, then clicks a unit to open its case. The Loan Approved, Not Sent For Signing filter lists the approved bookings not yet sent for signing in HIMS.
 - **Company-Wide Scoping:** Maintains unrestricted access to every booking, while individual staff desks remain scoped to assigned cases.
 
 ### Persona Comparison
@@ -156,7 +156,7 @@ The Sales Chart shows every unit in the project on one page, laid out by floor a
 Three filters light the units that need a decision:
 
 - **Needs Action:** units whose booking the stall rule flagged, release reviews aside.
-- **Loan Approved, No SPA Appointment:** the closing list. The loan is through and no signing date is on record. It uses the same split as the Legal desk's No Appointment Yet section.
+- **Loan Approved, Not Sent For Signing:** the closing list. The loan is through and the case has not been keyed into HIMS yet. It uses the same split as the Legal desk's Not Sent For Signing section.
 - **Release Review:** units for a person to decide on: the buyer withdrew, or no loan is live after two rejections or 30 days. Two rejections do not prove recovery is exhausted, so a rejected case opens on its financing review.
 
 Release Review is advisory. A person decides whether to cancel and re-release the unit, and Mortar never cancels. Clicking a unit raises its overview in the unit island, and Open Case opens the shared case panel for its booking.
@@ -208,7 +208,7 @@ To understand Mortar in practice, consider the lifecycle of booking `BK-9001`, s
 5.  **Today Queue Activation:** The bank application passes nine working days without a decision, so Mortar's stall rule flags the case. It surfaces at the top of Today (`/chase`). The rule-based next step leads, Ask For Payslip, owner Loan Admin, due today, with Jev's suggestion displayed alongside if it differs. Loan Admin Tan Mei Ling clicks Create Task; Sales Admin Nurul Aina coordinates the booking.
 6.  **Playbook Guidance:** Mei Ling queries the playbooks panel for "slip gaji". Mortar returns the "Missing Income Documents" playbook. Once a named reviewer has validated it, it advises asking the buyer for the exact missing month's payslip through the company HR portal and alerting the banker on receipt; until then it reads Illustrative, Not Yet Reviewed.
 7.  **Live Resolution:** The buyer responds in Malay: "Salam, saya dah emailkan slip gaji 3 bulan terkini kepada banker semalam." Mei Ling pastes the text into the case message box. Jev analyzes the Malay text live in under three seconds, returning `documents_received` for `payslip`. Mei Ling confirms the extraction, which names the bank it updates. The outstanding requirement clears, and the stall flag is removed.
-8.  **Execution And Forecast:** The bank issues its Letter of Offer, the panel solicitor sets the SPA appointment, and the buyer signs the SPA, paying the 10% sum due on signing less the booking fee. Each milestone lands in the log as a confirmed event, and the resolved case feeds the stage conversion rates on `/forecast`.
+8.  **Execution And Forecast:** The bank issues its Letter of Offer, Legal approves the eSPA details, staff key the case into HIMS (Sent For Signing), the buyer sets up iDsaya (Buyer Ready), and the buyer, buyer's witness, and developer sign in HIMS before a person confirms the signed eSPA, paying the 10% sum due on signing less the booking fee. Each milestone lands in the log as a confirmed event, and the resolved case feeds the stage conversion rates on `/forecast`.
 
 ## Where AI Helps And Where People Decide
 
@@ -283,7 +283,7 @@ Ranked Causes Of Booking Leakage (n = 8):
 The survey established four critical operational realities:
 
 - **The Primary Bottleneck:** 7 of 8 respondents cited loan rejection or insufficient financing as the single largest cause of leakage (8 of 8 ranked it in their top three). 5 of 8 identified bank credit assessment as the specific stage where cases stall.
-- **Conversion Reality:** Half of practitioners (4 of 8) estimated that only 0 to 2 out of every 10 bookings reach a signed SPA; one reported 3 to 4, two reported 5 to 8, and one was unsure.
+- **Conversion Reality:** Half of practitioners (4 of 8) estimated that only 0 to 2 out of every 10 bookings reach a signed eSPA; one reported 3 to 4, two reported 5 to 8, and one was unsure.
 - **Dwell Durations:** The typical time from booking to SPA ran 3 to 4 weeks (4 of 8), 7 to 8 weeks (1 of 8), or more than 8 weeks (2 of 8, with 1 unsure). A failed booking's unit took up to 2 weeks (2 of 8), 3 to 4 weeks (2 of 8), 5 to 6 weeks (1 of 8), 9 to 12 weeks (1 of 8), or more than 12 weeks (1 of 8) to release.
 - **Support For Automation:** Suggesting next actions based on stage (4 of 8), checking documents for missing items (3 of 8), and summarising WhatsApp or banker updates (3 of 8) were identified as safe areas for AI assistance. Only 1 of 8 supported using AI to estimate conversion risk, validating Mortar's reliance on statistical forecasting over generative LLM predictions.
 
@@ -317,7 +317,7 @@ The governing North Star for Mortar is:
 
 This metric delivers three distinct operational advantages:
 
-1.  **Definitive Commercial Value:** A signed SPA, with the 10% payment due on signing, represents an executed legal contract of sale. It is the conversion the brief asks us to measure, though cash still depends on payment milestones.
+1.  **Definitive Commercial Value:** A signed eSPA, with the 10% payment due on signing, represents an executed legal contract of sale. It is the conversion the brief asks us to measure, though cash still depends on payment milestones.
 2.  **Quarterly Evaluation Window:** A 30-day tracking window allows a developer to enroll an intake cohort between day 15 and day 44 of a quarter, conclude all observation by day 74, and reconcile legal audits by day 84.
 3.  **Halts Inventory Holding Drag:** Anecdotal buyer guides cite 14 to 21 days for smooth conversions, while two of eight surveyed practitioners put booking to SPA at more than eight weeks (and three of eight put it at seven weeks or more). Enforcing a 30-day horizon forces early unblocking or prompt unit release.
 
@@ -379,7 +379,7 @@ Weeks 9–12: Audit & Rollout  ◄── Weeks 5–8: Live Intervention
 - **Weeks 1–2 (Intake And Baseline):** Connect existing booking spreadsheet exports. Reconcile a sample of closed cases, identify the largest evidenced operational gap, and deploy the case ledger and action queue for one active project and one Sales Administration Executive. Capture a few reviewed staff playbooks.
 - **Weeks 3–4 (Assisted Queue Operation):** Run the daily chase queue with one administrator. Introduce Jev message extraction where it removes a demonstrated burden. Reconcile imported records and correct matching errors without altering existing external workflows.
 - **Weeks 5–8 (Live Intervention Cohort):** Enroll bookings made between day 15 and day 44, applying Jev-suggested next actions and playbook guidance while a comparable group stays on ordinary follow-up. Review failed and successful cases together and record actions and outcomes.
-- **Weeks 9–12 (Verification And Evaluation):** Close the 30-day observation window for all enrolled cohort bookings. Work with Legal to audit verified, executed SPAs. Compare the assisted group against ordinary follow-up and quantify additional executed agreements and inventory days released, without converting signed SPAs into cash, which needs payment amounts and dates, to decide whether broader rollout is justified.
+- **Weeks 9–12 (Verification And Evaluation):** Close the 30-day observation window for all enrolled cohort bookings. Work with Legal to audit verified, executed SPAs. Compare the assisted group against ordinary follow-up and quantify additional executed agreements and inventory days released, without converting signed eSPAs into cash, which needs payment amounts and dates, to decide whether broader rollout is justified.
 
 ## See Also
 

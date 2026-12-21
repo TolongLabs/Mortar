@@ -1,7 +1,7 @@
 /**
  * Merge review findings on the yes and the reminders: a stale offer id, a yes after the case closed, a yes
  * that hands the case to another desk, reminders found by recorded task id rather than title or reuse, the
- * signing reminder in the appointment transaction, and flow stamps in Malaysia time like event stamps.
+ * check-who-signed reminder in the keying transaction, and flow stamps in Malaysia time like event stamps.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from 'bun:test'
 import type { CaseEvent, Task } from '@mortar/core'
@@ -27,13 +27,15 @@ import {
   tasksOf,
   view,
   wipeFlow,
+  approveSpa,
+  keyIt,
   type Env
 } from './flowHarness'
 
 setDefaultTimeout(60_000)
 
 const WAIT_TITLE = 'Ask whether the buyer is still waiting for the other offers'
-const SIGNING_TITLE = 'Get ready for the signing day'
+const SIGNING_TITLE = 'Check who has signed'
 
 describe.skipIf(!TEST_DATABASE_URL)('flow yes and reminders after review', () => {
   let env: Env
@@ -233,11 +235,11 @@ describe.skipIf(!TEST_DATABASE_URL)('flow yes and reminders after review', () =>
     expect(calls.filter((t) => t.status === 'open')).toHaveLength(2)
   })
 
-  test('the signing reminder is made in the appointment transaction and a same-titled legal task stays open', async () => {
+  test('the check-who-signed reminder is made in the keying transaction and a same-titled legal task stays open', async () => {
     const o = (await bookingWithOffers(env, 8, ['Apex Bank']))['Apex Bank']
     expect((await sayYes(env, 8, o.id)).status).toBe(200)
     await giveAccess(env, 8, 'legal')
-    expect((await send(env, P.legal, 'POST', `${base(8)}/spa-review`, { decision: 'approve' })).status).toBe(200)
+    expect((await approveSpa(env, 8)).status).toBe(200)
     await addTask(8, {
       id: 'B4TEST-TASK-8-LEGAL',
       action: 'schedule_spa',
@@ -247,7 +249,7 @@ describe.skipIf(!TEST_DATABASE_URL)('flow yes and reminders after review', () =>
       dueOn: '2026-09-25'
     })
 
-    const res = await send(env, P.nurul, 'POST', `${base(8)}/signing-date`, { date: '2026-09-30' })
+    const res = await keyIt(env, 8)
     expect(res.status).toBe(200)
 
     const tasks = await tasksOf(env, 8)
@@ -257,7 +259,7 @@ describe.skipIf(!TEST_DATABASE_URL)('flow yes and reminders after review', () =>
     })
     const signing = tasks.filter((t) => t.action === 'schedule_spa' && t.owner_name === 'Nurul Aina')
     expect(signing).toHaveLength(1)
-    expect(signing[0]).toMatchObject({ title: SIGNING_TITLE, due_on: '2026-09-29', status: 'open' })
+    expect(signing[0]).toMatchObject({ title: SIGNING_TITLE, due_on: '2026-09-23', status: 'open' })
     const [reviewRow] = await env.sql`select data->>'signingReminderTaskId' as task_id from flow_records
       where booking_id = ${idOf(8)} and kind = 'spa_draft_review'`
     const [open] = await env.sql`select id from tasks
@@ -265,12 +267,12 @@ describe.skipIf(!TEST_DATABASE_URL)('flow yes and reminders after review', () =>
     expect(reviewRow.task_id).toBe(open.id)
   })
 
-  test('the same signing date twice at once records one appointment and one reminder', async () => {
+  test('keyed into HIMS twice at once records one event and one reminder', async () => {
     const o = (await bookingWithOffers(env, 9, ['Apex Bank']))['Apex Bank']
     expect((await sayYes(env, 9, o.id)).status).toBe(200)
     await giveAccess(env, 9, 'legal')
-    expect((await send(env, P.legal, 'POST', `${base(9)}/spa-review`, { decision: 'approve' })).status).toBe(200)
-    const sign = () => send(env, P.nurul, 'POST', `${base(9)}/signing-date`, { date: '2026-09-30' })
+    expect((await approveSpa(env, 9)).status).toBe(200)
+    const sign = () => keyIt(env, 9)
     const answers = await Promise.all([sign(), sign()])
     expect(answers.map((a) => a.status).sort()).toEqual([200, 409])
     expect(await confirmed(env, 9, 'spa_appointment_set')).toHaveLength(1)

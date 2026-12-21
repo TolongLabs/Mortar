@@ -373,20 +373,20 @@ export const ASK_QUESTIONS: AskQuestion[] = [
   },
   {
     id: 'ASK-011',
-    question: 'Which SPA Appointments Were Set But Never Signed?',
-    tags: ['appointment never signed', 'spa appointment', 'booked but not signed', 'temujanji', 'appointment passed'],
+    question: 'Which eSPAs Were Sent For Signing But Never Signed?',
+    tags: ['sent for signing', 'never signed', 'booked but not signed', 'hims', 'unsigned espa'],
     desk: 'legal-admin',
     predicate: (ctx, id) => ctx.cases.some((c) => c.bookingId === id && spaSetUnsigned(c)),
     answer: (ctx) => {
       const cases = matching(ctx, spaSetUnsigned)
-      if (cases.length === 0) return nothing('Every SPA appointment on the log has been signed.')
+      if (cases.length === 0) return nothing('Every eSPA sent for signing has been signed.')
       const total = sumBy(cases, (c) => priceOf(ctx, c.bookingId))
       const firms = tally(cases, (c) => firmOf(ctx, c.bookingId))
       const longest = cases.reduce((a, b) => ((b.daysSinceSpaSet ?? 0) > (a.daysSinceSpaSet ?? 0) ? b : a))
       return {
         text:
-          `${count(cases.length, 'booking')} worth ${rmCompact(total)} had an SPA appointment put on the log ` +
-          `and still have no signing against them, across ${count(firms.size, 'firm')}. The oldest was set ` +
+          `${count(cases.length, 'booking')} worth ${rmCompact(total)} were sent for signing ` +
+          `and still have no signature, across ${count(firms.size, 'firm')}. The oldest was sent ` +
           `${days(longest.daysSinceSpaSet ?? 0)} ago on ${unitOf(ctx, longest.bookingId)}.`,
         citations: cite(ctx, cases)
       }

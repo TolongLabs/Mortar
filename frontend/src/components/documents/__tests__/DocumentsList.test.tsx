@@ -45,7 +45,7 @@ describe('DocumentsList', () => {
     renderList()
     expect(await screen.findByText('SPA-A1203-signed.pdf')).toBeTruthy()
     expect(screen.getByText('Payslip-Mar.pdf')).toBeTruthy()
-    expect(screen.getByText(/Signed SPA/)).toBeTruthy()
+    expect(screen.getByText(/Signed eSPA/)).toBeTruthy()
     expect(screen.getAllByText(/Payslip/).length).toBeGreaterThan(0)
     const open = screen.getAllByRole('link', { name: /Open/ })
     expect(open[0]!.getAttribute('href')).toBe('/api/documents/D1/file')

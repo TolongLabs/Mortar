@@ -44,8 +44,8 @@ export const CHART_FILTERS: readonly { id: ChartFilter; label: string; info: str
   },
   {
     id: 'awaiting_appointment',
-    label: 'Loan Approved, No SPA Appointment',
-    info: 'The Loan Is Through And No Signing Date Is On Record.'
+    label: 'Loan Approved, Not Sent For Signing',
+    info: 'The Loan Is Through And Not Sent For Signing.'
   },
   {
     id: 'release_review',

@@ -1,8 +1,9 @@
 import { DOCUMENT_LABELS } from '../sim/cases'
 import { USUAL_PAPERS } from '../usualPapers'
-import type { DocumentKind, IsoDate, Persona } from '../types'
-import { earliestReminderDay } from './reminderDay'
-import type { FlowAction, FlowCard, FlowCardId, FlowInput, FlowOffer, FlowRecord, FlowStep } from './types'
+import type { CaseEvent, DocumentKind, IsoDate, Persona } from '../types'
+import { earliestReminderDay, workingDaysBetween } from './reminderDay'
+import { espaMissing } from './spaChecks'
+import type { FlowAction, FlowCard, FlowCardId, FlowInput, FlowOffer, FlowRecord, FlowStep, Signer } from './types'
 
 /** Papers a booking needs before the banks: a cash buyer needs only the IC copy. */
 export function requiredPapers(cash: boolean): DocumentKind[] {
@@ -29,12 +30,16 @@ function listOf(items: string[]): string {
   return items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`
 }
 
+const firstName = (name: string) => name.trim().split(/\s+/)[0] || 'The buyer'
+
 function card(
   id: FlowCardId,
   step: FlowStep,
   sentence: string,
   button: { label: string; action: FlowAction } | null,
-  extra: Partial<Pick<FlowCard, 'missing' | 'askWho' | 'offerIds' | 'waitingFor' | 'note'>> = {}
+  extra: Partial<
+    Pick<FlowCard, 'missing' | 'askWho' | 'offerIds' | 'waitingFor' | 'note' | 'missingDetails' | 'signers'>
+  > = {}
 ): FlowCard {
   return { id, step, sentence, button, missing: [], askWho: null, offerIds: [], waitingFor: null, ...extra }
 }
@@ -53,17 +58,23 @@ const checkCase = () => card('check_case', 'papers', 'Check the case. Mortar can
 function decide(input: FlowInput): FlowCard | null {
   const { booking, summary, events, records, papersOnFile, today } = input
   if (!booking || !summary || summary.bookingId !== booking.id) return null
-  const first = booking.buyer.name.trim().split(/\s+/)[0] || 'The buyer'
+  const first = firstName(booking.buyer.name)
 
-  if (summary.spaSigned) return card('signed', 'signed', 'The SPA is signed. Nothing more to do.', null)
+  if (summary.spaSigned) return card('signed', 'signed', 'The eSPA is signed. Nothing more to do.', null)
   if (summary.buyerWithdrew || summary.stage === 'cancelled' || summary.stage === 'lapsed') {
     return card('closed', 'papers', 'This booking is closed.', null)
   }
   if (events.some((e) => e.kind === 'spa_signed' && e.status === 'provisional')) {
-    return card('confirm_signed', 'signed', 'A signed SPA is in. Check it and confirm.', {
-      label: 'Confirm Signed SPA',
-      action: 'confirm_signed'
-    })
+    const { keyedDate } = keyedInfo(events, summary.daysSinceSpaSet, today)
+    const signers = signerStates(records, keyedDate, today)
+    if (signers === null) return null
+    return card(
+      'signed_check',
+      'signed',
+      'Check the eSPA and confirm.',
+      { label: 'Confirm Signed eSPA', action: 'confirm_signed' },
+      { signers }
+    )
   }
 
   const apps = summary.applications
@@ -268,14 +279,100 @@ function decide(input: FlowInput): FlowCard | null {
   )
 }
 
+const SIGNERS: readonly Signer[] = ['buyer', 'buyer_witness', 'developer']
+const isSigner = (who: unknown): who is Signer =>
+  typeof who === 'string' && (SIGNERS as readonly string[]).includes(who)
+const MYT_OFFSET_MS = 8 * 3_600_000
+
+function malaysiaDate(occurredAt: string): IsoDate | null {
+  const ms = new Date(occurredAt).getTime()
+  if (Number.isNaN(ms)) return null
+  return new Date(ms + MYT_OFFSET_MS).toISOString().slice(0, 10)
+}
+
+function subtractDays(date: IsoDate, days: number): IsoDate | null {
+  const ms = Date.parse(`${date}T00:00:00Z`)
+  if (Number.isNaN(ms) || !Number.isFinite(days)) return null
+  return new Date(ms - days * 86_400_000).toISOString().slice(0, 10)
+}
+
+function keyedInfo(
+  events: CaseEvent[],
+  daysSinceSpaSet: number | null,
+  today: IsoDate
+): { keyed: boolean; keyedDate: IsoDate | null } {
+  // shortcut: the kind keeps its old name; rename it with a migration only if a second meaning ever appears
+  const event = events.reduce<CaseEvent | undefined>(
+    (a, e) =>
+      e.kind === 'spa_appointment_set' &&
+      e.status === 'confirmed' &&
+      (a === undefined || Date.parse(e.occurredAt) >= Date.parse(a.occurredAt))
+        ? e
+        : a,
+    undefined
+  )
+  const keyed = event !== undefined || daysSinceSpaSet !== null
+  if (!keyed) return { keyed: false, keyedDate: null }
+  const fromEvent = event ? malaysiaDate(event.occurredAt) : null
+  const keyedDate = fromEvent ?? (daysSinceSpaSet !== null ? subtractDays(today, daysSinceSpaSet) : null)
+  return { keyed: true, keyedDate }
+}
+
+type SignerRow = NonNullable<FlowCard['signers']>[number]
+type SignerRecord = Of<'signer_signed'> | Of<'signer_unticked'>
+
+function signerStates(records: FlowRecord[], keyedDate: IsoDate | null, today: IsoDate): SignerRow[] | null {
+  const signerRecs = records.filter(
+    (r): r is SignerRecord => r.kind === 'signer_signed' || r.kind === 'signer_unticked'
+  )
+  if (signerRecs.some((r) => !isSigner(r.who))) return null
+  const nudgeUnsigned = keyedDate !== null && workingDaysBetween(keyedDate, today) >= 3
+  return SIGNERS.map((who) => {
+    const last = latest(signerRecs.filter((r) => r.who === who))
+    if (last?.kind === 'signer_signed') {
+      return { who, signedOn: last.on, tickedAt: last.createdAt, nudge: false }
+    }
+    return { who, signedOn: null, tickedAt: null, nudge: nudgeUnsigned }
+  })
+}
+
+function signerName(who: Signer, first: string): string {
+  if (who === 'buyer') return first
+  return who === 'buyer_witness' ? "the buyer's witness" : 'the developer'
+}
+
 /** The SPA part: an approved loan, or a cash buyer with the IC copy on file. */
 function spaPart(input: FlowInput): FlowCard | null {
-  const { events, records, summary, persona } = input
+  const { booking, events, records, summary, today, persona } = input
+  const first = firstName(booking.buyer.name)
+  const { keyed, keyedDate } = keyedInfo(events, summary.daysSinceSpaSet, today)
+  const signers = signerStates(records, keyedDate, today)
+  if (signers === null) return null
+
+  if (keyed) {
+    if (!records.some((r) => r.kind === 'buyer_ready')) {
+      return card('buyer_not_ready', 'buyer_ready', `${first} has to set up iDsaya before signing.`, {
+        label: `${first} Has Set It Up`,
+        action: 'buyer_ready'
+      })
+    }
+    const unsigned = signers.filter((s) => s.signedOn === null)
+    if (unsigned.length > 0) {
+      const names = unsigned.map((s) => signerName(s.who, first))
+      return card('signing_waiting', 'signing', `Waiting for ${listOf(names)} to sign in HIMS.`, null, { signers })
+    }
+    return card(
+      'signed_check',
+      'signed',
+      'Everyone has signed. Drop the signed eSPA here.',
+      { label: 'Choose Files', action: 'drop_signed_spa' },
+      { signers }
+    )
+  }
+
   const review = latest(records.filter((r): r is Of<'spa_draft_review'> => r.kind === 'spa_draft_review'))
   const verdict = review?.verdict
   if (verdict !== undefined && !['approved', 'sent_back', 'resent'].includes(verdict)) return null
-  const appointment =
-    events.some((e) => e.kind === 'spa_appointment_set' && e.status === 'confirmed') || summary.daysSinceSpaSet !== null
   if (verdict === 'sent_back') {
     return card(
       'sent_back',
@@ -289,15 +386,20 @@ function spaPart(input: FlowInput): FlowCard | null {
     )
   }
   if (verdict === 'approved') {
-    return appointment
-      ? card('awaiting_signed_spa', 'signing_date', 'Waiting for the signed SPA. Drop it here when it is back.', {
-          label: 'Choose Files',
-          action: 'drop_signed_spa'
-        })
-      : card('pick_signing_date', 'signing_date', 'Legal checked the eSPA details. Pick the signing date.', {
-          label: 'Pick Signing Date',
-          action: 'pick_signing_date'
-        })
+    return card('key_into_hims', 'spa_draft', 'Legal checked the eSPA details. Key them into HIMS.', {
+      label: 'Keyed Into HIMS',
+      action: 'key_into_hims'
+    })
+  }
+  const missingDetails = espaMissing(records)
+  if (missingDetails.length > 0) {
+    return card(
+      'espa_details_missing',
+      'spa_draft',
+      `${missingDetails.length} eSPA ${missingDetails.length === 1 ? 'detail is' : 'details are'} missing. Ask ${first}, then save them.`,
+      { label: 'Save eSPA Details', action: 'save_espa_details' },
+      { askWho: first, missingDetails }
+    )
   }
   return persona === 'legal-admin' || persona === 'manager'
     ? card('spa_review', 'spa_draft', 'The eSPA details are ready. Check them or send them back.', {

@@ -1,5 +1,5 @@
 /**
- * The simple booking page (`/bookings/:id/flow`): one Do This Now card from papers to a signed SPA, a progress line,
+ * The simple booking page (`/bookings/:id/flow`): one Do This Now card from papers to a signed eSPA, a progress line,
  * the papers, the banks and the last three things Mortar did, in the case page's shell. It sits beside the current booking page, which is
  * unchanged. The server decides the card and the actions this person may take.
  */

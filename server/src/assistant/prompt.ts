@@ -25,8 +25,8 @@ const DESKS: Record<Persona, { label: string; owns: string; moves: string }> = {
   },
   'legal-admin': {
     label: 'Legal Admin',
-    owns: 'the law firms and the Sale and Purchase Agreement: getting an appointment set and the SPA signed',
-    moves: 'asking a solicitor for a date and chasing a signed SPA'
+    owns: 'the law firms and the Sale and Purchase Agreement: getting the eSPA sent for signing in HIMS and signed',
+    moves: 'getting the eSPA sent in HIMS and chasing a signed eSPA'
   },
   manager: {
     label: 'Manager',

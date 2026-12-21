@@ -57,7 +57,7 @@ function snapshot(today: string, apps: LoanApplication[], extra: CaseEvent[]): S
 const assumptions = DEFAULT_ASSUMPTIONS.map((a) => (a.key === 'staleEvidenceDays' ? { ...a, value: 100 } : a))
 const suggest = (data: Snapshot) => managerSuggestions(data, assumptions)
 const reasons = (data: Snapshot) => suggest(data).map((s) => s.reason)
-const SIGNING = ['Signing Appointment Needed', 'Signing Still Outstanding']
+const SIGNING = ['Sending For Signing Needed', 'Signing Still Outstanding']
 
 const approved = [loan('loan_submitted', '2026-09-02', 'APP-1'), loan('loan_approved', '2026-09-03', 'APP-1')]
 
@@ -105,11 +105,11 @@ describe('manager overdue: post-LO documents', () => {
   it('returns to the signing clock once the documents are received', () => {
     const received = loan('documents_received', '2026-09-15', 'APP-1', { document: 'payslip' })
     const data = snapshot('2026-09-20', [APP1], [...approved, request, received])
-    expect(suggest(data)[0]).toMatchObject({ reason: 'Signing Appointment Needed', elapsed: 17, expected: 10 })
+    expect(suggest(data)[0]).toMatchObject({ reason: 'Sending For Signing Needed', elapsed: 17, expected: 10 })
   })
-  it('regression: an approved case with nothing outstanding still raises Signing Appointment Needed', () => {
+  it('regression: an approved case with nothing outstanding still raises Sending For Signing Needed', () => {
     expect(suggest(snapshot('2026-09-20', [APP1], approved))[0]).toMatchObject({
-      reason: 'Signing Appointment Needed',
+      reason: 'Sending For Signing Needed',
       elapsed: 17,
       expected: 10,
       unit: 'days'

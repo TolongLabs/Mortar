@@ -56,8 +56,8 @@ const KEY: Record<KeyKind, { title: string; word: string; text: string; bg: stri
     Icon: XCircle
   },
   spa_appointment_set: {
-    title: 'SPA Appointment Set',
-    word: 'SPA Appointment',
+    title: 'Sent For Signing',
+    word: 'Sent For Signing',
     text: 'text-v2-info-fg',
     bg: 'bg-v2-info-bg',
     Icon: CalendarDays

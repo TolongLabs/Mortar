@@ -50,3 +50,27 @@ export function workingDayBefore(date: IsoDate, today: IsoDate): IsoDate {
   while (!working(day)) day -= DAY
   return iso(day) < today ? today : iso(day)
 }
+
+/** Number of working days `d` with `from < d <= to`; 0 when `to <= from` or either date is invalid. */
+export function workingDaysBetween(from: IsoDate, to: IsoDate): number {
+  const start = parse(from)
+  const end = parse(to)
+  if (start === null || end === null || end <= start) return 0
+  let count = 0
+  for (let t = start + DAY; t <= end; t += DAY) {
+    if (isWorkingDay(iso(t))) count += 1
+  }
+  return count
+}
+
+/** The date reached after `n` working days past `date`. */
+export function addWorkingDays(date: IsoDate, n: number): IsoDate {
+  let t = parse(date)
+  if (t === null || !Number.isFinite(n) || n <= 0) return date
+  let left = Math.floor(n)
+  while (left > 0) {
+    t += DAY
+    if (working(t)) left -= 1
+  }
+  return iso(t)
+}

@@ -188,7 +188,7 @@ export function needsAction(summary: CaseSummary): boolean {
 const loanApproved = (s: CaseSummary) =>
   liveUnsigned(s) && s.stage === 'lo_issued' && s.daysSinceLoIssued !== null && !s.buyerWithdrew
 
-/** Loan through, no SPA appointment on record: the Legal desk's No Appointment Yet rows. */
+/** Loan through, not sent for signing yet: the Legal desk's Not Sent For Signing rows. */
 export function awaitingSpaAppointment(summary: CaseSummary): boolean {
   return loanApproved(summary) && summary.daysSinceSpaSet === null
 }

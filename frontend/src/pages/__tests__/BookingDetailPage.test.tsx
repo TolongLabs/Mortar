@@ -611,11 +611,11 @@ describe('BookingDetailPage', () => {
       renderDetail()
       await openRecordUpdate()
 
-      await choose('What Happened', 'SPA Appointment Set')
+      await choose('What Happened', 'Sent For Signing')
       // The appointment day is required.
       const record = screen.getByRole('button', { name: 'Record Update' }) as HTMLButtonElement
       expect(record.disabled).toBe(true)
-      await pickDay('Appointment Date', 'Friday, September 25th, 2026')
+      await pickDay('Sent For Signing Date', 'Friday, September 25th, 2026')
       fireEvent.click(record)
 
       await waitFor(() =>
@@ -624,7 +624,7 @@ describe('BookingDetailPage', () => {
           track: 'legal',
           kind: 'spa_appointment_set',
           occurredOn: '2026-09-18',
-          note: 'Appointment On 2026-09-25',
+          note: 'Sent For Signing On 2026-09-25',
           reportedBy: 'Nurul Aina'
         })
       )

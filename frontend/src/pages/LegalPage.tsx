@@ -1,6 +1,6 @@
 /**
  * Legal page: the Legal Admin home desk. Everything sitting between loan
- * approval and a signed SPA: how long it has sat, which panel firm has it, and
+ * approval and a signed eSPA: how long it has sat, which panel firm has it, and
  * what it is holding up.
  *
  * This desk exists because the stretch it covers was measured nowhere. The
@@ -232,7 +232,7 @@ export function LegalPage() {
           image="legal"
           numeral={numeral}
           title="Legal"
-          meta="What Is Sitting Between An Approved Loan And A Signed SPA, With Whom, And For How Long."
+          meta="What Is Sitting Between An Approved Loan And A Signed eSPA, With Whom, And For How Long."
           stickyMeta={
             referenceDate && (
               <span className="hidden min-[440px]:inline">
@@ -244,7 +244,7 @@ export function LegalPage() {
             { value: initialError || initialLoading ? '·' : rows.length, label: 'awaiting SPA' },
             { value: initialError || initialLoading ? '·' : flagged, label: 'past the threshold' }
           ]}
-          action={initialError || initialLoading ? undefined : { label: 'Book An SPA Signing', onClick: bookSigning }}
+          action={initialError || initialLoading ? undefined : { label: 'Send For Signing', onClick: bookSigning }}
           className="max-sm:[&>div:last-child]:flex-col max-sm:[&>div:last-child]:items-start max-sm:[&>div:last-child]:gap-2 max-sm:[&>div:last-child>div]:max-w-full max-sm:[&>div:last-child>div]:flex-wrap"
         />
       </div>
@@ -271,21 +271,21 @@ export function LegalPage() {
           >
             <SectionHeading
               id="legal-no-appointment-title"
-              title="No Appointment Yet"
-              description={`${noAppointmentCount} ${noAppointmentCount === 1 ? 'Booking' : 'Bookings'} With An Approved Loan And No Signing Date. Days Count From Loan Approval.`}
+              title="Not Sent For Signing"
+              description={`${noAppointmentCount} ${noAppointmentCount === 1 ? 'Booking' : 'Bookings'} With An Approved Loan And Not Sent For Signing. Days Count From Loan Approval.`}
             />
             {rows.length === 0 ? (
               <WidgetCard title="Nothing Waiting On The Lawyers">
                 <div className="flex items-center gap-3">
                   <CalendarClock aria-hidden="true" className="size-5 shrink-0 text-v2-text-muted" />
                   <p className="text-[19px] leading-[27px]">
-                    No Booking Is Sitting Between Loan Approval And A Signed SPA.
+                    No Booking Is Sitting Between Loan Approval And A Signed eSPA.
                   </p>
                 </div>
               </WidgetCard>
             ) : noAppointmentCount === 0 ? (
               <p className={cn(CARD, 'p-6 text-[15px] text-v2-text-secondary')}>
-                No Cases Waiting For An SPA Appointment To Be Scheduled.
+                No Cases Waiting To Be Sent For Signing.
               </p>
             ) : (
               <LegalQueueTable
@@ -307,15 +307,15 @@ export function LegalPage() {
               >
                 <SectionHeading
                   id="legal-appointment-set-title"
-                  title="Appointment Set, Not Signed"
+                  title="Sent For Signing, Not Signed"
                   description={
-                    `${appointmentSetCount} ${appointmentSetCount === 1 ? 'Booking' : 'Bookings'} With A Signing Date. ` +
-                    (missedCount === 1 ? '1 Date Has Already Passed.' : `${missedCount} Dates Have Already Passed.`)
+                    `${appointmentSetCount} ${appointmentSetCount === 1 ? 'Booking' : 'Bookings'} Sent For Signing. ` +
+                    (missedCount === 1 ? '1 Signing Is Overdue.' : `${missedCount} Signings Are Overdue.`)
                   }
                 />
                 {appointmentSetCount === 0 ? (
                   <p className={cn(CARD, 'p-6 text-[15px] text-v2-text-secondary')}>
-                    No Cases With Scheduled Appointments Awaiting Signing.
+                    No Cases Sent For Signing And Awaiting A Signature.
                   </p>
                 ) : (
                   <LegalQueueTable
@@ -372,7 +372,7 @@ export function LegalPage() {
           >
             <IslandAction
               disabled={exporting || saving}
-              disabledReason={allNoAppointment ? undefined : 'Only For Bookings With No Appointment Yet'}
+              disabledReason={allNoAppointment ? undefined : 'Only For Bookings Not Sent For Signing'}
               onClick={() =>
                 setRecording({
                   kind: 'spa_appointment_set',
@@ -385,7 +385,7 @@ export function LegalPage() {
             </IslandAction>
             <IslandAction
               disabled={exporting || saving}
-              disabledReason={allAppointmentSet ? undefined : 'Only For Bookings With An Appointment Set'}
+              disabledReason={allAppointmentSet ? undefined : 'Only For Bookings Sent For Signing'}
               onClick={() =>
                 setRecording({
                   kind: 'spa_signed',
@@ -398,7 +398,7 @@ export function LegalPage() {
             </IslandAction>
             <IslandAction
               disabled={exporting || saving}
-              disabledReason={allAppointmentSet ? undefined : 'Only For Bookings With An Appointment Set'}
+              disabledReason={allAppointmentSet ? undefined : 'Only For Bookings Sent For Signing'}
               onClick={() =>
                 setRecording({
                   kind: 'spa_appointment_set',
@@ -407,7 +407,7 @@ export function LegalPage() {
                 })
               }
             >
-              Reschedule
+              Update Date
             </IslandAction>
             <Button
               type="button"

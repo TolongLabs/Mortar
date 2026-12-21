@@ -123,14 +123,14 @@ describe.skipIf(!TEST_DATABASE_URL)('review of an SPA appointment proposal (A25)
     await sql.end()
   })
 
-  test('confirming with appointmentOn writes Appointment On YYYY-MM-DD into the note', async () => {
+  test('confirming with appointmentOn writes Sent For Signing On YYYY-MM-DD into the note', async () => {
     const ev = await proposal()
     const res = await review(ev.id, { decision: 'confirm', appointmentOn: '2026-09-25' })
     expect(res?.status).toBe(200)
     const confirmed = (await res!.json()) as CaseEvent
     expect(confirmed.status).toBe('confirmed')
-    expect(confirmed.note).toContain('Appointment On 2026-09-25')
-    expect((await stored(ev.id))?.note).toContain('Appointment On 2026-09-25')
+    expect(confirmed.note).toContain('Sent For Signing On 2026-09-25')
+    expect((await stored(ev.id))?.note).toContain('Sent For Signing On 2026-09-25')
   })
 
   test('the confirmed date is the one the case rules read: a miss shows once the day has passed', async () => {
@@ -166,7 +166,7 @@ describe.skipIf(!TEST_DATABASE_URL)('review of an SPA appointment proposal (A25)
     const ev = await proposal()
     const res = await review(ev.id, { decision: 'confirm', appointmentOn: BOOKING_DATE })
     expect(res?.status).toBe(200)
-    expect(((await res!.json()) as CaseEvent).note).toContain(`Appointment On ${BOOKING_DATE}`)
+    expect(((await res!.json()) as CaseEvent).note).toContain(`Sent For Signing On ${BOOKING_DATE}`)
   })
 
   test.each([

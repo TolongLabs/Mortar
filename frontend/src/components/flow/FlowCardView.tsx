@@ -16,21 +16,27 @@ import { Label } from '@/components/ui/label'
 import { CloseCaseDialog } from '@/components/case-v2/CloseCaseDialog'
 import { CARD } from '@/components/v2/Card'
 import {
+  buyerReady,
   decideFlow,
   documentFileUrl,
   editFlowOffer,
   flowPapersZipUrl,
+  keyedIntoHims,
   markFlowSent,
   reviewEvent,
   resendFlowSpa,
   reviewFlowSpa,
-  setFlowSigningDate,
+  saveEspaDetails,
+  tickSigner,
+  untickSigner,
   uploadDocument,
   type FlowActionId,
   type FlowView
 } from '@/lib/api'
 import { EmailScreen } from './EmailScreen'
+import { EspaDetailsGroups } from './EspaDetailsGroups'
 import { OfferPanel, offerIsComplete } from './OfferPanel'
+import { SignerList } from './SignerList'
 
 type Item = FlowView['actions'][number]
 
@@ -78,8 +84,10 @@ export function FlowCardView({
   const [newBank, setNewBank] = useState('')
   const [closing, setClosing] = useState(false)
   const awaitingRelease = useRef(false)
-  const [copied, setCopied] = useState(false)
+  const [copiedKey, setCopiedKey] = useState<string | null>(null)
   const [reading, setReading] = useState(false)
+  const copyScope = `${card.id}:${view.message ?? ''}`
+  const copied = copiedKey === copyScope
 
   const cardOffers = offers.filter((offer) => card.offerIds.includes(offer.id))
   const chosen = cardOffers.find((offer) => offer.id === offerId) ?? cardOffers[0]
@@ -92,8 +100,8 @@ export function FlowCardView({
       banker: bankerOf[entry.bank]?.trim() || entry.banker,
       bankerEmail: emailOf[entry.bank]?.trim() || entry.bankerEmail || undefined
     }))
-  const needsDate = has('pick_wait_date') || has('pick_signing_date')
-  const dateFirst = card.id === 'pick_wait_date' || card.id === 'pick_signing_date'
+  const needsDate = has('pick_wait_date')
+  const dateFirst = card.id === 'pick_wait_date'
   // On the ask-again card the person picking Keep Waiting chooses the next check date; elsewhere a date is
   // needed only when the server could not work one out from the current offers.
   const waitNeedsDate = has('wait') && (card.id === 'wait_ask_again' || earliestReminderDay(cardOffers, today) === null)
@@ -112,10 +120,15 @@ export function FlowCardView({
   }
 
   const copyMessage = async () => {
-    const list = card.missing.map((entry) => entry.document)
+    const text =
+      view.message ??
+      missingMessage(
+        booking,
+        card.missing.map((entry) => entry.document)
+      )
     try {
-      await navigator.clipboard.writeText(missingMessage(booking, list))
-      setCopied(true)
+      await navigator.clipboard.writeText(text)
+      setCopiedKey(copyScope)
     } catch {
       onError(new Error('Could Not Copy. Select The Text And Copy It.'))
     }
@@ -165,8 +178,10 @@ export function FlowCardView({
         return run(() => reviewFlowSpa(booking.id, { decision: 'approve' }))
       case 'resend_to_legal':
         return run(() => resendFlowSpa(booking.id))
-      case 'pick_signing_date':
-        return date === '' ? setAsking('date') : run(() => setFlowSigningDate(booking.id, date))
+      case 'key_into_hims':
+        return run(() => keyedIntoHims(booking.id))
+      case 'buyer_ready':
+        return run(() => buyerReady(booking.id))
       case 'confirm_signed':
         return signedProposalId
           ? run(() => reviewEvent(signedProposalId, { decision: 'confirm', reviewer }))
@@ -176,6 +191,9 @@ export function FlowCardView({
       case 'edit_offer':
         cardRef.current?.querySelector<HTMLInputElement>('[aria-label^="Bank:"]')?.focus()
         return
+      case 'save_espa_details':
+      case 'tick_signer':
+      case 'untick_signer':
       case 'download_papers':
       case 'save_drafts':
       case 'call_banker':
@@ -190,7 +208,7 @@ export function FlowCardView({
     if (entry.id === 'decide_offer' || entry.id === 'pick_bank') return !offerIsComplete(chosen)
     if (entry.id === 'review_drafts') return banks.length === 0 || banks.some((bank) => bank.banker.trim() === '')
     if (entry.id === 'wait') return waitNeedsDate && pickerShown && date === ''
-    if (entry.id === 'pick_wait_date' || entry.id === 'pick_signing_date') return pickerShown && date === ''
+    if (entry.id === 'pick_wait_date') return pickerShown && date === ''
     if (entry.id === 'send_back') return asking === 'note' && note.trim() === ''
     return false
   }
@@ -255,6 +273,11 @@ export function FlowCardView({
   const emailScreen = emails
   const spa = view.spaDraft
   const showSpa = Boolean(spa) && ['spa_review', 'spa_with_legal', 'sent_back'].includes(card.id)
+  const showEspaDetails =
+    Boolean(view.espaDetails) &&
+    ['espa_details_missing', 'spa_review', 'spa_with_legal', 'sent_back', 'key_into_hims'].includes(card.id)
+  const canEditEspa = has('save_espa_details') || (card.id === 'sent_back' && has('resend_to_legal'))
+  const showSigners = Boolean(view.signers) && (card.id === 'signing_waiting' || card.id === 'signed_check')
   const amountKnown = (spa?.fields.loanAmountRm ?? 0) > 0
   const accepted = showSpa ? (spa?.accepted ?? null) : null
   const uncheckedOnly =
@@ -297,6 +320,9 @@ export function FlowCardView({
       ) : (
         <>
           <p className="v2-lead font-medium">{card.sentence}</p>
+          {card.button && !mainEntry && (
+            <p className="text-[14px] text-v2-text-secondary">Sales Admin, Loan Admin or a Manager does this step.</p>
+          )}
           {card.note && <p className="rounded-v2-md bg-v2-surface-muted p-3 text-[14px]">Legal's note: {card.note}</p>}
 
           {['bank_slow', 'better_rate_waiting'].includes(card.id) && view.banks.some((entry) => entry.banker) && (
@@ -316,6 +342,20 @@ export function FlowCardView({
             </ul>
           )}
 
+          {showSigners && view.signers && (
+            <SignerList
+              signers={view.signers}
+              buyerName={booking.buyer.name}
+              canTick={has('tick_signer')}
+              onTick={async (who) => {
+                await run(() => tickSigner(booking.id, who))
+              }}
+              onUntick={async (who) => {
+                await run(() => untickSigner(booking.id, who))
+              }}
+            />
+          )}
+
           {uploads && (
             <div
               className="rounded-v2-md border border-dashed border-v2-strong p-5 text-center text-[14px] text-v2-text-secondary"
@@ -327,7 +367,9 @@ export function FlowCardView({
             >
               {reading
                 ? 'Reading the files...'
-                : `${offerCard ? "Drop the files here, including the bank's offer letter. " : 'Drop the files here. '}PDF, JPG, PNG or Word (.docx). Up to 15\u00a0MB each.`}
+                : card.id === 'signed_check'
+                  ? 'Drop the signed eSPA here. PDF, JPG, PNG or Word (.docx). Up to 15\u00a0MB each.'
+                  : `${offerCard ? "Drop the files here, including the bank's offer letter. " : 'Drop the files here. '}PDF, JPG, PNG or Word (.docx). Up to 15\u00a0MB each.`}
             </div>
           )}
           <input
@@ -480,10 +522,44 @@ export function FlowCardView({
             </div>
           )}
 
+          {showEspaDetails && view.espaDetails && (
+            <EspaDetailsGroups
+              espaDetails={view.espaDetails}
+              askWho={card.askWho}
+              canEdit={canEditEspa}
+              saveMain={mainId === 'save_espa_details'}
+              onSave={async (details) => {
+                await run(() => saveEspaDetails(booking.id, details))
+              }}
+              onError={onError}
+            />
+          )}
+
+          {card.id === 'key_into_hims' && (
+            <div className="rounded-v2-md bg-v2-surface-muted p-3.5 text-[14px] text-v2-text">
+              <p className="font-medium">Then, In HIMS</p>
+              <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-v2-text-secondary">
+                <li>Add Schedules 1, 2, 4 and 5.</li>
+                <li>Choose the language and the developer&apos;s signatory.</li>
+                <li>Press Preview and check the eSPA PDF.</li>
+                <li>Generate the eSPA.</li>
+              </ol>
+            </div>
+          )}
+
+          {card.id === 'buyer_not_ready' && view.message && (
+            <div className="rounded-v2-md bg-v2-tint-lavender p-3.5 text-[15px] text-v2-text">
+              <p className="text-[13px] font-medium text-v2-text-secondary">
+                Message To {booking.buyer.name.trim().split(/\s+/)[0] || 'Buyer'}
+              </p>
+              <p className="mt-1">{view.message}</p>
+            </div>
+          )}
+
           {pickerShown && (
             <DateField
               id="flow-date"
-              label={has('pick_signing_date') ? 'Signing Date' : 'Check Again On'}
+              label="Check Again On"
               value={date}
               onChange={setDate}
               min={today}
@@ -500,7 +576,16 @@ export function FlowCardView({
 
           <div className="flex flex-wrap gap-2">
             {actions
-              .filter((entry) => entry.id !== 'save_drafts' && (entry.id !== 'edit_offer' || entry === mainEntry))
+              .filter(
+                (entry) =>
+                  entry.id !== 'save_drafts' &&
+                  !(showEspaDetails && canEditEspa && entry.id === 'save_espa_details') &&
+                  !(
+                    showSigners &&
+                    (entry.id === 'tick_signer' || entry.id === 'untick_signer' || entry.id === 'copy_message')
+                  ) &&
+                  (entry.id !== 'edit_offer' || entry === mainEntry)
+              )
               .map((entry) => button(entry, entry.id === mainId))}
             {card.id === 'says_no_manager' && has('release_or_keep') && (
               <Button

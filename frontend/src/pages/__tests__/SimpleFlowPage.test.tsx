@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
-import { bankDraft, REFERENCE_DATE, type FlowCard, type FlowOffer } from '@mortar/core'
+import { bankDraft, ESPA_DETAIL_LABELS, REFERENCE_DATE, type FlowCard, type FlowOffer } from '@mortar/core'
 import { ThemeProvider } from '@/hooks/useTheme'
 import { PersonaProvider } from '@/lib/persona'
 import { SnapshotProvider } from '@/lib/data'
@@ -18,7 +18,11 @@ const h = vi.hoisted(() => ({
   decideFlow: vi.fn(),
   reviewFlowSpa: vi.fn(),
   resendFlowSpa: vi.fn(),
-  setFlowSigningDate: vi.fn(),
+  keyedIntoHims: vi.fn(),
+  buyerReady: vi.fn(),
+  saveEspaDetails: vi.fn(),
+  tickSigner: vi.fn(),
+  untickSigner: vi.fn(),
   uploadDocument: vi.fn(),
   postEvent: vi.fn(),
   reviewEvent: vi.fn()
@@ -50,7 +54,11 @@ vi.mock('@/lib/api', async (importOriginal) => {
     decideFlow: (...a: unknown[]) => h.decideFlow(...a),
     reviewFlowSpa: (...a: unknown[]) => h.reviewFlowSpa(...a),
     resendFlowSpa: (...a: unknown[]) => h.resendFlowSpa(...a),
-    setFlowSigningDate: (...a: unknown[]) => h.setFlowSigningDate(...a),
+    keyedIntoHims: (...a: unknown[]) => h.keyedIntoHims(...a),
+    buyerReady: (...a: unknown[]) => h.buyerReady(...a),
+    saveEspaDetails: (...a: unknown[]) => h.saveEspaDetails(...a),
+    tickSigner: (...a: unknown[]) => h.tickSigner(...a),
+    untickSigner: (...a: unknown[]) => h.untickSigner(...a),
     uploadDocument: (...a: unknown[]) => h.uploadDocument(...a),
     postEvent: (...a: unknown[]) => h.postEvent(...a),
     reviewEvent: (...a: unknown[]) => h.reviewEvent(...a)
@@ -135,9 +143,20 @@ function build(
       sentence: over.sentence ?? `Sentence for ${id}.`,
       button: main ? { label: main.label, action: main.id as never } : null,
       missing: over.missing ?? [],
-      askWho: null,
+      askWho: (over.card as { askWho?: string } | undefined)?.askWho ?? null,
       offerIds: over.offerIds ?? [],
-      waitingFor: null
+      waitingFor: null,
+      ...(over.card?.missingDetails ? { missingDetails: over.card.missingDetails } : {}),
+      ...(over.signers
+        ? {
+            signers: over.signers.map((x) => ({
+              who: x.who,
+              signedOn: x.signedOn,
+              tickedAt: x.tickedAt,
+              nudge: x.nudge
+            }))
+          }
+        : {})
     },
     actions,
     progressStep: over.step ?? 'papers',
@@ -145,11 +164,53 @@ function build(
     offers: over.offers ?? [],
     banks: over.banks ?? [],
     papers: over.papers ?? DOCS.map(([document, label]) => ({ document, label, onFile: true, hasFile: true })),
-    spaDraft: over.spaDraft
+    spaDraft: over.spaDraft,
+    ...(over.espaDetails ? { espaDetails: over.espaDetails } : {}),
+    ...(over.signers ? { signers: over.signers } : {}),
+    ...(over.message ? { message: over.message } : {})
   }
 }
 const M = (id: Act['id'], label: string): Act => ({ id, label, main: true })
 const Q = (id: Act['id'], label: string): Act => ({ id, label, main: false })
+
+const GROUPS = {
+  buyer: {
+    name: 'SAMPLE BUYER',
+    phone: '+60 00-000 XXXX',
+    ic: '000000-00-XXXX',
+    address: '1 Lorong Syntest 9',
+    postcode: '00123',
+    city: 'Synville',
+    state: 'Synstate',
+    country: 'Synland',
+    citizenship: 'Syncitizen',
+    race: 'Synrace'
+  },
+  witness: { name: 'Testwitness Syn', ic: '000000-00-4901', mobile: '+60 00-000 4902', email: 'witness@example.com' },
+  sale: { firstNamedBuyer: 'SAMPLE BUYER', financing: 'loan' as const, priceRm: 750000 },
+  unit: { unit: 'B-15-08', project: 'Sample Project' },
+  fromProjectRecords: ['spaDate', 'developerDiscount', 'pricePerSqm'] as (
+    'spaDate' | 'developerDiscount' | 'pricePerSqm'
+  )[]
+}
+const GROUPS_MISSING = {
+  ...GROUPS,
+  buyer: { ...GROUPS.buyer, postcode: null },
+  witness: { ...GROUPS.witness, ic: null }
+}
+const MESSAGE = 'Hi SAMPLE, set up iDsaya first. Thank you. (test message)'
+const SIGNERS: NonNullable<FlowView['signers']> = [
+  { who: 'buyer', signedOn: '2026-12-16', tickedAt: '2026-12-16T10:00:00+08:00', nudge: false, canUntick: true },
+  { who: 'buyer_witness', signedOn: null, tickedAt: null, nudge: true, canUntick: false },
+  { who: 'developer', signedOn: null, tickedAt: null, nudge: false, canUntick: false }
+]
+const SIGNERS_DONE: NonNullable<FlowView['signers']> = SIGNERS.map((x) => ({
+  ...x,
+  signedOn: '2026-12-16',
+  tickedAt: '2026-12-16T10:00:00+08:00',
+  nudge: false,
+  canUntick: false
+}))
 
 // One view per card id the contract lists, each with the server's own sentence and actions.
 const STATES: Record<Id, FlowView> = {
@@ -251,9 +312,34 @@ const STATES: Record<Id, FlowView> = {
   }),
   spa_with_legal: build('spa_with_legal', { step: 'spa_draft', sentence: 'The SPA draft is with Legal.' }),
   sent_back: build('sent_back', { step: 'spa_draft', main: M('resend_to_legal', 'Resend To Legal') }),
-  pick_signing_date: build('pick_signing_date', { step: 'signing_date', main: M('pick_signing_date', 'Confirm Date') }),
-  awaiting_signed_spa: build('awaiting_signed_spa', { step: 'signed', main: M('drop_signed_spa', 'Choose File') }),
-  confirm_signed: build('confirm_signed', { step: 'signed', main: M('confirm_signed', 'Yes, It Is Signed') }),
+  espa_details_missing: build('espa_details_missing', {
+    step: 'spa_draft',
+    sentence: '2 eSPA details are missing. Ask SAMPLE, then save them.',
+    card: { missingDetails: ['buyer.postcode', 'witness.ic'] } as never,
+    espaDetails: { groups: GROUPS_MISSING, missing: ['buyer.postcode', 'witness.ic'] },
+    main: M('save_espa_details', 'Save eSPA Details')
+  }),
+  key_into_hims: build('key_into_hims', {
+    step: 'spa_draft',
+    espaDetails: { groups: GROUPS, missing: [] },
+    main: M('key_into_hims', 'Keyed Into HIMS')
+  }),
+  buyer_not_ready: build('buyer_not_ready', {
+    step: 'buyer_ready',
+    message: MESSAGE,
+    main: M('buyer_ready', 'SAMPLE Has Set It Up'),
+    others: [Q('copy_message', 'Copy Message')]
+  }),
+  signing_waiting: build('signing_waiting', {
+    step: 'signing',
+    signers: SIGNERS,
+    others: [Q('tick_signer', 'Tick Who Signed'), Q('untick_signer', 'Take A Tick Back')]
+  }),
+  signed_check: build('signed_check', {
+    step: 'signed',
+    signers: SIGNERS_DONE,
+    main: M('drop_signed_spa', 'Choose Files')
+  }),
   signed: build('signed', { step: 'signed', sentence: 'Done. The SPA is signed.' }),
   closed: build('closed', { step: 'papers', sentence: 'This booking is closed.' }),
   check_case: build('check_case', { step: 'papers', main: M('open_case', 'Open The Booking') })
@@ -290,7 +376,11 @@ beforeEach(() => {
     h.decideFlow,
     h.reviewFlowSpa,
     h.resendFlowSpa,
-    h.setFlowSigningDate,
+    h.keyedIntoHims,
+    h.buyerReady,
+    h.saveEspaDetails,
+    h.tickSigner,
+    h.untickSigner,
     h.uploadDocument,
     h.postEvent,
     h.reviewEvent
@@ -340,8 +430,8 @@ describe('AC1: one card, at most one main button, at every state', () => {
     expect(mains().length).toBe(1)
   })
 
-  it('marks the current progress step from the server and names all seven steps', async () => {
-    mount(STATES.confirm_signed)
+  it('marks the current progress step from the server and names all eight steps', async () => {
+    mount(STATES.signed_check)
     await screen.findByTestId('flow-card')
     const steps = within(screen.getByRole('list', { name: 'Progress' })).getAllByRole('listitem')
     expect(steps.map((s) => s.textContent?.replace(/^(Done|Now|Later): /, ''))).toEqual([
@@ -350,7 +440,8 @@ describe('AC1: one card, at most one main button, at every state', () => {
       'Offer',
       'Buyer Says Yes',
       'eSPA Check',
-      'Signing Date',
+      'Buyer Ready',
+      'Signing',
       'Signed'
     ])
     expect(document.querySelector('[aria-current="step"]')?.textContent).toContain('Signed')
@@ -611,17 +702,9 @@ describe('AC9, AC10, role rule: the SPA draft, signing and signed', () => {
     await waitFor(() => expect(h.resendFlowSpa).toHaveBeenCalledWith('BK-9001'))
   })
 
-  it('asks for a signing date before confirming it', async () => {
-    mount(STATES.pick_signing_date, 'sales-nurul-aina')
-    const c = await card()
-    expect((c.getByRole('button', { name: 'Confirm Date' }) as HTMLButtonElement).disabled).toBe(true)
-    expect(c.getByRole('button', { name: /Signing Date/ })).toBeTruthy()
-    expect(h.setFlowSigningDate).not.toHaveBeenCalled()
-  })
-
-  it('confirms the signed SPA through the waiting proposal review, never by writing a new event (decision 0042)', async () => {
-    mount(STATES.confirm_signed, 'legal-admin')
-    await user.click(await screen.findByRole('button', { name: 'Yes, It Is Signed' }))
+  it('confirms the signed eSPA through the waiting proposal review, never by writing a new event (decision 0042)', async () => {
+    mount(build('signed_check', { step: 'signed', main: M('confirm_signed', 'Confirm Signed eSPA') }), 'legal-admin')
+    await user.click(await screen.findByRole('button', { name: 'Confirm Signed eSPA' }))
     await waitFor(() => expect(h.reviewEvent).toHaveBeenCalledTimes(1))
     expect(h.reviewEvent.mock.calls[0]).toEqual(['EV-9001-SIGNED', expect.objectContaining({ decision: 'confirm' })])
     expect(h.postEvent).not.toHaveBeenCalled()
@@ -1012,5 +1095,251 @@ describe('#634 page findings', () => {
     mount(STATES.waiting_for_banks)
     const c = await card()
     expect(c.getByText(STATES.waiting_for_banks.card.sentence).className).toContain('v2-lead')
+  })
+})
+
+/** PR A: the end of the flow follows the eSPA process. No test here pins a sentence or a label the server or the page words. */
+describe('the eSPA end of the flow (AC1, AC2, AC4, AC8, AC9)', () => {
+  const NEW_STATES = [
+    'espa_details_missing',
+    'key_into_hims',
+    'buyer_not_ready',
+    'signing_waiting',
+    'signed_check'
+  ] as const
+  const copyTo = () => {
+    const writeText = vi.fn(async () => undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    return writeText
+  }
+  const buttons = () => screen.getAllByRole('button')
+  const named = (re: RegExp, not?: RegExp) =>
+    buttons().filter((b) => {
+      const n = b.textContent ?? ''
+      return re.test(n) && !(not && not.test(n))
+    })
+  /** The nearest ancestor of `el` that holds a Copy button, at most 5 levels up. */
+  const copyIn = (el: Element) => {
+    let node: Element | null = el
+    for (let i = 0; i < 5 && node; i++, node = node.parentElement) {
+      const b = [...node.querySelectorAll('button')].find(
+        (x) => /copy/i.test(x.textContent ?? '') || /copy/i.test(x.getAttribute('aria-label') ?? '')
+      )
+      if (b) return b as HTMLButtonElement
+    }
+    return null
+  }
+
+  it('AC2: no card, button, label or note of the new end of the flow says signing date or appointment', async () => {
+    for (const id of NEW_STATES) {
+      const { unmount } = mount(STATES[id], 'sales-nurul-aina')
+      await screen.findByTestId('flow-card')
+      expect(`${id}: ${document.body.textContent}`).not.toMatch(/signing date|appointment/i)
+      unmount()
+    }
+  })
+
+  it('AC1: the walk screens still show four papers missing, then one, then Submit To Banks opens the email screen', async () => {
+    const four = build('papers_missing', {
+      missing: DOCS.slice(0, 4).map(([document, label]) => ({ document, label })),
+      papers: DOCS.map(([document, label], i) => ({ document, label, onFile: i >= 4, hasFile: i >= 4 })),
+      main: M('drop_papers', 'Choose Files')
+    })
+    const first = mount(four, 'sales-nurul-aina')
+    const c1 = await card()
+    expect(c1.getByRole('list', { name: 'Missing papers' }).querySelectorAll('li')).toHaveLength(4)
+    expect(document.querySelector('[aria-current="step"]')?.textContent).toContain('Papers')
+    first.unmount()
+    const one = build('papers_missing', {
+      missing: [{ document: 'tax_form', label: 'Tax Form' }],
+      papers: DOCS.map(([document, label], i) => ({ document, label, onFile: i !== 5, hasFile: i !== 5 })),
+      main: M('drop_papers', 'Choose Files')
+    })
+    const second = mount(one, 'sales-nurul-aina')
+    expect((await card()).getByRole('list', { name: 'Missing papers' }).querySelectorAll('li')).toHaveLength(1)
+    second.unmount()
+    mount(STATES.ready_to_submit, 'sales-nurul-aina')
+    await user.click(await screen.findByRole('button', { name: 'Submit To 3 Banks' }))
+    expect(await screen.findByRole('button', { name: 'Save All 3 As Drafts' })).toBeTruthy()
+  })
+
+  it('AC4: the missing details are listed in the open, each with its plain label, and saving sends what was typed', async () => {
+    mount(STATES.espa_details_missing, 'sales-nurul-aina')
+    const c = await card()
+    for (const key of ['buyer.postcode', 'witness.ic'] as const) {
+      const label = ESPA_DETAIL_LABELS[key]
+      const hit = (await screen.findAllByText(new RegExp(label, 'i')))[0]!
+      expect(hit.closest('details:not([open])')).toBeNull()
+      expect(hit.closest('[aria-hidden="true"]')).toBeNull()
+    }
+    const postcode = (await screen.findAllByLabelText(/postcode/i))[0] as HTMLInputElement
+    await user.type(postcode, '00456')
+    await user.click(c.getByRole('button', { name: 'Save eSPA Details' }))
+    await waitFor(() => expect(h.saveEspaDetails).toHaveBeenCalledTimes(1))
+    const call = h.saveEspaDetails.mock.calls[0]!
+    expect(call[0]).toBe('BK-9001')
+    expect(JSON.stringify(call[1])).toContain('00456')
+    expect(call[1]).toEqual({ buyer: expect.any(Object), witness: expect.any(Object) })
+  })
+
+  it('the eSPA details show in four groups with a Copy beside each value that copies exactly that value', async () => {
+    const writeText = copyTo()
+    mount(STATES.key_into_hims, 'sales-nurul-aina')
+    await screen.findByTestId('flow-card')
+    for (const heading of [/^buyer$/i, /witness/i, /^sale$/i, /^unit$/i]) {
+      expect(screen.getAllByText(heading).length).toBeGreaterThan(0)
+    }
+    expect(screen.getAllByText(/from your project records/i).length).toBeGreaterThan(0)
+    for (const value of [GROUPS.buyer.address, GROUPS.witness.name, GROUPS.witness.mobile, GROUPS.unit.unit]) {
+      const el = (await screen.findAllByText(value, { exact: false }))[0]!
+      const copy = copyIn(el)
+      expect({ value, hasCopy: copy !== null }).toEqual({ value, hasCopy: true })
+      writeText.mockClear()
+      await user.click(copy!)
+      await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1))
+      expect(String(writeText.mock.calls[0]![0])).toBe(value)
+    }
+  })
+
+  it('the Keyed Into HIMS button records it once, and a refusal shows the server sentence', async () => {
+    mount(STATES.key_into_hims, 'sales-nurul-aina')
+    await user.click(await screen.findByRole('button', { name: 'Keyed Into HIMS' }))
+    await waitFor(() => expect(h.keyedIntoHims).toHaveBeenCalledWith('BK-9001'))
+    expect(h.keyedIntoHims).toHaveBeenCalledTimes(1)
+  })
+
+  it('the buyer-not-ready card ticks the buyer ready, and Copy Message copies the server text as it is', async () => {
+    const writeText = copyTo()
+    mount(STATES.buyer_not_ready, 'sales-nurul-aina')
+    const c = await card()
+    await user.click(c.getByRole('button', { name: 'Copy Message' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(MESSAGE))
+    await user.click(c.getByRole('button', { name: 'SAMPLE Has Set It Up' }))
+    await waitFor(() => expect(h.buyerReady).toHaveBeenCalledWith('BK-9001'))
+  })
+
+  it('AC8: the signers are three rows; a tick goes to the right signer; an untick shows only where the server allows it', async () => {
+    mount(STATES.signing_waiting, 'sales-nurul-aina')
+    const c = await card()
+    const rows = c.getAllByRole('listitem')
+    expect(rows.length).toBeGreaterThanOrEqual(3)
+    const ticks = named(/tick/i, /back|undo|remove|take/i)
+    expect(ticks).toHaveLength(2) // the two who have not signed
+    await user.click(ticks[0]!)
+    await waitFor(() => expect(h.tickSigner).toHaveBeenCalledTimes(1))
+    expect(JSON.stringify(h.tickSigner.mock.calls[0])).toContain('buyer_witness')
+    expect(h.tickSigner.mock.calls[0]![0]).toBe('BK-9001')
+    const untick = named(/tick/i).filter((b) => /back|undo|remove|take/i.test(b.textContent ?? ''))
+    expect(untick).toHaveLength(1) // only the buyer's tick is inside the 24 hours
+    await user.click(untick[0]!)
+    await waitFor(() => expect(h.untickSigner).toHaveBeenCalledTimes(1))
+    expect(JSON.stringify(h.untickSigner.mock.calls[0])).toContain('"buyer"')
+  })
+
+  it('the missing-details screen says who to ask, taken from the card and not from the sentence', async () => {
+    mount(
+      build('espa_details_missing', {
+        step: 'spa_draft',
+        sentence: 'Some details are missing.',
+        card: { missingDetails: ['buyer.postcode'], askWho: 'Zara' } as never,
+        espaDetails: { groups: GROUPS_MISSING, missing: ['buyer.postcode'] },
+        main: M('save_espa_details', 'Save eSPA Details')
+      }),
+      'sales-nurul-aina'
+    )
+    const c = await card()
+    expect(c.getAllByText(/Zara/).length).toBeGreaterThan(0)
+  })
+
+  it.each([
+    [
+      'signing_waiting',
+      [
+        { who: 'buyer', signedOn: null, tickedAt: null, nudge: false, canUntick: false },
+        {
+          who: 'buyer_witness',
+          signedOn: '2026-12-16',
+          tickedAt: '2026-12-16T10:00:00+08:00',
+          nudge: false,
+          canUntick: true
+        },
+        { who: 'developer', signedOn: null, tickedAt: null, nudge: false, canUntick: false }
+      ]
+    ],
+    [
+      'signed_check',
+      [
+        { who: 'buyer', signedOn: '2026-12-16', tickedAt: '2026-12-16T10:00:00+08:00', nudge: false, canUntick: false },
+        {
+          who: 'buyer_witness',
+          signedOn: '2026-12-16',
+          tickedAt: '2026-12-16T10:01:00+08:00',
+          nudge: false,
+          canUntick: true
+        },
+        {
+          who: 'developer',
+          signedOn: '2026-12-16',
+          tickedAt: '2026-12-16T10:02:00+08:00',
+          nudge: false,
+          canUntick: false
+        }
+      ]
+    ]
+  ] as const)('Take Tick Back on the second signer on %s calls untickSigner with that signer', async (id, signers) => {
+    mount(
+      build(id, {
+        step: id === 'signed_check' ? 'signed' : 'signing',
+        signers: signers as never,
+        others: [Q('untick_signer', 'Take A Tick Back'), Q('tick_signer', 'Tick Who Signed')],
+        ...(id === 'signed_check' ? { main: M('drop_signed_spa', 'Choose Files') } : {})
+      }),
+      'sales-nurul-aina'
+    )
+    await card()
+    const untick = named(/tick/i).filter((b) => /back|undo|remove|take/i.test(b.textContent ?? ''))
+    expect(untick).toHaveLength(1)
+    await user.click(untick[0]!)
+    await waitFor(() => expect(h.untickSigner).toHaveBeenCalledTimes(1))
+    expect(h.untickSigner.mock.calls[0]![0]).toBe('BK-9001')
+    expect(JSON.stringify(h.untickSigner.mock.calls[0])).toContain('buyer_witness')
+    expect(h.tickSigner).not.toHaveBeenCalled()
+  })
+
+  it('a desk the server gave no tick action sees no tick buttons', async () => {
+    mount(
+      build('signing_waiting', { step: 'signing', signers: SIGNERS.map((x) => ({ ...x, canUntick: false })) }),
+      'legal-admin'
+    )
+    await card()
+    expect(named(/tick/i)).toHaveLength(0)
+  })
+
+  it('the nudge adds a line for who is late and nothing for who signed', async () => {
+    const quiet = mount(
+      build('signing_waiting', { step: 'signing', signers: SIGNERS.map((x) => ({ ...x, nudge: false })) })
+    )
+    const before = (await card()).getByRole('list', { name: /signer/i }).textContent ?? ''
+    quiet.unmount()
+    mount(STATES.signing_waiting)
+    const after = (await card()).getByRole('list', { name: /signer/i }).textContent ?? ''
+    expect(after.length).toBeGreaterThan(before.length)
+  })
+
+  it('once all three signed, the drop zone is the one main button and no tick is offered', async () => {
+    mount(STATES.signed_check, 'sales-nurul-aina')
+    const c = await card()
+    expect(c.getByRole('button', { name: 'Choose Files' })).toBeTruthy()
+    expect(document.querySelector('input[type="file"]')).toBeTruthy()
+    expect(named(/tick/i, /back|undo|remove|take/i)).toHaveLength(0)
+    expect(mains().length).toBe(1)
+  })
+
+  it('a refused step shows the server sentence with no status code', async () => {
+    h.keyedIntoHims.mockRejectedValue(new Error('Legal Has To Check The eSPA Details First.'))
+    mount(STATES.key_into_hims, 'sales-nurul-aina')
+    await user.click(await screen.findByRole('button', { name: 'Keyed Into HIMS' }))
+    expect(await screen.findByText(/Legal Has To Check/)).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/\b409\b/)
   })
 })

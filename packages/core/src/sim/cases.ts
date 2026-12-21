@@ -67,8 +67,8 @@ const KIND_RANK: Record<EventKind, number | null> = {
   spa_signed: 3
 }
 
-/** The day an appointment is for, as its note carries it: `Appointment On 2026-09-25`. */
-const APPOINTMENT_ON = /Appointment On (\d{4}-\d{2}-\d{2})/
+/** The day sent for signing is dated, as its note carries it: `Sent For Signing On 2026-09-25`. */
+const APPOINTMENT_ON = /(?:Sent For Signing|Appointment) On (\d{4}-\d{2}-\d{2})/
 
 /** The day the note names, or `null` when it names none or no real calendar day (`2026-13-45`). */
 function appointmentDay(note: string | null): IsoDate | null {
@@ -90,7 +90,7 @@ const INCOME_DOCUMENTS: DocumentKind[] = ['payslip', 'epf_statement', 'bank_stat
 /** An application a bank is still deciding, or one it approved. */
 export const LIVE_OR_APPROVED: ReadonlySet<ApplicationStatus> = new Set(['submitted', 'documents_pending', 'approved'])
 
-/** How a missed-appointment stall reason begins, so a queue can lead with it. */
+/** How an overdue-signing stall reason begins, so a queue can lead with it. */
 export const SPA_APPOINTMENT_MISSED = 'SPA Appointment Missed'
 
 /**

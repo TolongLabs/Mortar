@@ -267,7 +267,7 @@ export function ProposalBlock({
                 <div className="w-44">
                   <DateField
                     id={`appointment-${proposal.id}`}
-                    label="Appointment Date"
+                    label="Sent For Signing Date"
                     value={appointmentOn}
                     onChange={setAppointmentOn}
                     min={bookingDate}

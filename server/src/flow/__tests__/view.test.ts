@@ -15,6 +15,12 @@ import {
   sayYes,
   seedBooking,
   send,
+  saveDetails,
+  approveSpa,
+  keyIt,
+  readyIt,
+  tick,
+  DETAILS,
   view,
   wipeFlow,
   json,
@@ -91,13 +97,18 @@ describe.skipIf(!TEST_DATABASE_URL)('flow view', () => {
       'says_no',
       'wait',
       'resend_to_legal',
-      'pick_signing_date'
+      'save_espa_details',
+      'key_into_hims',
+      'buyer_ready',
+      'tick_signer',
+      'untick_signer'
     ]
     const sales = (await view(env, P.nurul, 3)).body.actions.map((a: { id: string }) => a.id)
     const legal = (await view(env, P.legal, 3)).body.actions.map((a: { id: string }) => a.id)
     expect(sales).toContain('edit_offer')
     for (const id of work) expect(legal).not.toContain(id)
     await sayYes(env, 3, o['Apex Bank'].id)
+    await saveDetails(env, 3)
     expect((await view(env, P.legal, 3)).body.actions.map((a: { id: string }) => a.id)).toContain('review_spa')
     expect((await view(env, P.nurul, 3)).body.actions.map((a: { id: string }) => a.id)).not.toContain('review_spa')
   })
@@ -132,12 +143,36 @@ describe.skipIf(!TEST_DATABASE_URL)('flow view', () => {
     await sayYes(env, 6, o['Apex Bank'].id)
     await giveAccess(env, 6, 'legal')
     for (const profile of [P.nurul, P.legal, P.manager]) {
+      // Including the eSPA details groups: the IC and phone go out masked, as everywhere else.
       const text = JSON.stringify((await view(env, profile, 6)).body)
       expect(text).not.toContain(icOf(6))
       expect(text).not.toContain('+60 00-000')
     }
     const draft = await send(env, P.legal, 'GET', `${base(6)}/spa-draft`)
     expect(JSON.stringify(await json(draft))).not.toContain(icOf(6))
+  })
+
+  test('no flow response holds the witness IC or mobile, or the buyer IC or phone, once every detail is saved (GET and each write)', async () => {
+    const o = await bookingWithOffers(env, 8, ['Apex Bank'])
+    await sayYes(env, 8, o['Apex Bank'].id)
+    await giveAccess(env, 8, 'legal')
+    const digits = (v: string) => v.replace(/\D/g, '')
+    const secrets = [DETAILS.witness.ic, DETAILS.witness.mobile, icOf(8), '+60 00-000']
+    const seen: string[] = []
+    const keep = async (res: Response) => {
+      expect(res.status).toBeLessThan(300)
+      seen.push(JSON.stringify(await res.clone().json()))
+    }
+    await keep(await saveDetails(env, 8))
+    for (const profile of [P.nurul, P.legal, P.manager]) seen.push(JSON.stringify((await view(env, profile, 8)).body))
+    await keep(await approveSpa(env, 8))
+    await keep(await keyIt(env, 8))
+    await keep(await readyIt(env, 8))
+    await keep(await tick(env, 8, 'buyer'))
+    for (const profile of [P.nurul, P.legal, P.manager]) seen.push(JSON.stringify((await view(env, profile, 8)).body))
+    const all = seen.join('\n')
+    for (const secret of secrets) expect({ secret, leaked: all.includes(secret) }).toEqual({ secret, leaked: false })
+    expect(all.replace(/\D/g, '')).not.toContain(digits(DETAILS.witness.mobile))
   })
 
   test('nothing about a buyer is written to the console during a whole walk', async () => {

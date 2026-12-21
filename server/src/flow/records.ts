@@ -1,8 +1,19 @@
 /**
  * Stored flow rows <-> the core `FlowRecord`. `data` keeps ids, numbers, dates, enums and short staff
- * notes only; nothing here ever holds draft text, an IC, a phone number or document text.
+ * notes; nothing here ever holds draft text or document text. The one exception is `espa_details`, which
+ * holds the buyer's and the witness's personal details (address, citizenship, race, witness IC and contact):
+ * never log it, never put it in an error, and every value in it is a known value for AI masking.
  */
-import type { FlowOffer, FlowRecord, IsoDate, IsoDateTime, OfferChoice } from '@mortar/core'
+import type {
+  EspaBuyerDetails,
+  EspaWitnessDetails,
+  FlowOffer,
+  FlowRecord,
+  IsoDate,
+  IsoDateTime,
+  OfferChoice,
+  Signer
+} from '@mortar/core'
 import type { StoredFlowRecord } from '../../db/flow'
 import { newId } from '../util'
 
@@ -25,7 +36,30 @@ interface StoredData {
   until?: IsoDate | null
   note?: string | null
   verdict: 'approved' | 'sent_back' | 'resent'
+  buyer?: Partial<EspaBuyerDetails>
+  witness?: Partial<EspaWitnessDetails>
+  by?: string
+  who: Signer
+  on: IsoDate
 }
+
+const str = (v: unknown) => (typeof v === 'string' ? v : null)
+// A stored detail that is not text reads as missing.
+const buyerOf = (o: Partial<EspaBuyerDetails> | undefined): EspaBuyerDetails => ({
+  address: str(o?.address),
+  postcode: str(o?.postcode),
+  city: str(o?.city),
+  state: str(o?.state),
+  country: str(o?.country),
+  citizenship: str(o?.citizenship),
+  race: str(o?.race)
+})
+const witnessOf = (o: Partial<EspaWitnessDetails> | undefined): EspaWitnessDetails => ({
+  name: str(o?.name),
+  ic: str(o?.ic),
+  mobile: str(o?.mobile),
+  email: str(o?.email)
+})
 
 export function toFlowRecord(row: StoredFlowRecord): FlowRecord {
   // The row's `data` was checked when written; a field missing from an older row reads as not found.
@@ -63,6 +97,14 @@ export function toFlowRecord(row: StoredFlowRecord): FlowRecord {
       }
     case 'spa_draft_review':
       return { ...base, kind: 'spa_draft_review', verdict: d.verdict, ...(d.note ? { note: d.note } : {}) }
+    case 'espa_details':
+      return { ...base, kind: 'espa_details', buyer: buyerOf(d.buyer), witness: witnessOf(d.witness) }
+    case 'buyer_ready':
+      return { ...base, kind: 'buyer_ready', by: d.by ?? '' }
+    case 'signer_signed':
+      return { ...base, kind: 'signer_signed', who: d.who, on: d.on, source: 'ticked', by: d.by ?? '' }
+    case 'signer_unticked':
+      return { ...base, kind: 'signer_unticked', who: d.who, by: d.by ?? '' }
   }
 }
 
@@ -82,6 +124,18 @@ export function toStored(bookingId: string, record: FlowRecord, createdBy: strin
       break
     case 'spa_draft_review':
       data = { verdict: record.verdict, note: record.note ?? null }
+      break
+    case 'espa_details':
+      data = { buyer: record.buyer, witness: record.witness }
+      break
+    case 'buyer_ready':
+      data = { by: record.by }
+      break
+    case 'signer_signed':
+      data = { who: record.who, on: record.on, source: record.source, by: record.by }
+      break
+    case 'signer_unticked':
+      data = { who: record.who, by: record.by }
       break
   }
   return { id: record.id, bookingId, kind: record.kind, data, createdAt: record.createdAt, createdBy }
