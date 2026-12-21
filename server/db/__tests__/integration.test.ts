@@ -430,14 +430,25 @@ describe.skipIf(!TEST_DATABASE_URL)('database integration', () => {
   test('deleting demo data twice is safe, and Add Demo Data restores the whole dataset', async () => {
     const seeded = async () => (await sql`select count(*)::int as n from bookings where demo_seed`)[0]?.n
     const before = await seeded()
-    expect(before).toBe(148)
+    expect(before).toBe(149)
+    // BK-9009's two seeded papers are stored files, and leave with the demo data.
+    const papers = async () =>
+      (
+        await sql`select count(*)::int as n from documents d join document_files f on f.document_id = d.id
+        where d.id in ('DOC-9009-2', 'DOC-9009-3') and d.demo_seed`
+      )[0]?.n
+    expect(await papers()).toBe(2)
 
     await deleteDemoData(sql)
     await deleteDemoData(sql)
     expect(await seeded()).toBe(0)
+    expect(await papers()).toBe(0)
+    expect(
+      (await sql`select count(*)::int as n from document_files where document_id in ('DOC-9009-2', 'DOC-9009-3')`)[0]?.n
+    ).toBe(0)
 
     await addDemoData(sql)
-    expect(await seeded()).toBe(148)
+    expect(await seeded()).toBe(149)
     expect(await sql`select id from events where demo_seed`).not.toHaveLength(0)
     expect(
       await sql`select key from meta where key in ('seed', 'referenceDate', 'resetAt', 'resetAtWall')`
@@ -445,7 +456,7 @@ describe.skipIf(!TEST_DATABASE_URL)('database integration', () => {
 
     // Adding again while the dataset is in place changes nothing.
     await addDemoData(sql)
-    expect(await seeded()).toBe(148)
+    expect(await seeded()).toBe(149)
   })
 
   test('booking insert maps jsonb and dates back to the contract', async () => {

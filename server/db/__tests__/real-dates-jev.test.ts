@@ -1,7 +1,7 @@
 /**
  * PR 3 AC7 (decision: re-match at seed). Jev's saved answers are matched by a hash of what they were
  * asked about, and that includes dates. Seeding the demo on another day recomputes the hash of each
- * saved story answer on the moved data, so the 16 story answers (8 buyer signals and 8 next steps)
+ * saved story answer on the moved data, so the 18 story answers (9 buyer signals and 9 next steps)
  * are not marked stale and read exactly as written. Seeding on 2026-09-18 changes nothing. No AI call
  * is made. Real test database. Skipped without `TEST_DATABASE_URL`.
  */
@@ -50,12 +50,12 @@ describe.skipIf(!TEST_DATABASE_URL)('real dates: saved story Jev answers still m
 
   const story = (kind: string) => saved.filter((e) => e.kind === kind && storyIds.has(e.subjectId))
 
-  test('there are 16 saved story answers to check', () => {
-    expect(story('signals')).toHaveLength(8)
-    expect(story('next_action')).toHaveLength(8)
+  test('there are 18 saved story answers to check', () => {
+    expect(story('signals')).toHaveLength(9)
+    expect(story('next_action')).toHaveLength(9)
   })
 
-  test('seeded on 2026-12-16 the 16 story answers are fresh and their text is unchanged', async () => {
+  test('seeded on 2026-12-16 the 18 story answers are fresh and their text is unchanged', async () => {
     await deleteDemoData(sql)
     await addDemoData(sql, '2026-12-16')
     const snap = await createDatabase(sql, () => clock.now).snapshot()
@@ -113,7 +113,12 @@ describe.skipIf(!TEST_DATABASE_URL)('real dates: saved story Jev answers still m
     await deleteDemoData(sql)
     await addDemoData(sql, '2026-12-16')
     const moved = await stored()
-    for (const e of [...story('signals'), ...story('next_action')]) {
+    // Both answers carry dates only through the story's messages, so a story with none (BK-9009) has no date to move.
+    const dated = [...story('signals'), ...story('next_action')].filter(
+      (e) => STORIES.find((s) => s.booking.id === e.subjectId)!.messages.length > 0
+    )
+    expect(dated.length).toBeGreaterThan(0)
+    for (const e of dated) {
       expect(moved.get(`${e.kind}|${e.subjectId}`), `${e.kind} ${e.subjectId}`).not.toBe(e.inputHash)
     }
     await deleteDemoData(sql)

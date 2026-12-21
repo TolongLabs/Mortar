@@ -93,7 +93,7 @@ describe('generate', () => {
   it('splits the canonical seed’s sales ownership between the two sales admins', () => {
     const owned = (owner: string) =>
       [...data.bookings, ...STORIES.map((s) => s.booking)].filter((b) => b.salesOwner === owner).length
-    expect(owned('Nurul Aina')).toBe(77)
+    expect(owned('Nurul Aina')).toBe(78)
     expect(owned('Farah Izzati')).toBe(71)
   })
 

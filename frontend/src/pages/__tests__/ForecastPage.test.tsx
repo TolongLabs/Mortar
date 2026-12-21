@@ -276,7 +276,7 @@ describe('ForecastPage', () => {
     })
     renderPage('manager')
     expect(screen.getByText('Records To 18 Sep 2026')).toBeTruthy()
-    expect(within(screen.getByRole('region', { name: 'Booked Value' })).getByText('RM 28.8m')).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Booked Value' })).getByText('RM 29.2m')).toBeTruthy()
     expect(
       within(screen.getByRole('table', { name: 'Eligible Now' })).getByRole('link', { name: /BK-0016/ })
     ).toBeTruthy()

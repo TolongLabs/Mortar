@@ -169,14 +169,14 @@ describe('BookingsPage', () => {
     expect(screen.getByText('A-12-03')).toBeTruthy()
     expect(screen.getByText('Raymond Tan Wei Hong')).toBeTruthy()
 
-    // 28 bookings in fixture: 20 Active / 8 Closed
+    // 29 bookings in fixture: 21 Active / 8 Closed
     ensureFiltersOpen()
-    expect(screen.getByRole('checkbox', { name: 'Active (20)' })).toBeTruthy()
+    expect(screen.getByRole('checkbox', { name: 'Active (21)' })).toBeTruthy()
     expect(screen.getByRole('checkbox', { name: 'Closed (8)' })).toBeTruthy()
     ensureFiltersOpen()
 
     // Under Loan Admin preset (Bank), 11 of 20 bookings match
-    expect(screen.getByText('11 Of 20 Bookings')).toBeTruthy()
+    expect(screen.getByText('11 Of 21 Bookings')).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'New Booking' })).toBeNull()
   })
 
@@ -203,7 +203,7 @@ describe('BookingsPage', () => {
     const clear = await screen.findByRole('button', { name: 'Clear' })
     expect(screen.getAllByText('Tan Mei Ling').length).toBeGreaterThan(0)
     expect(held.length).toBeGreaterThan(0)
-    expect(screen.getByText(`${held.length} Of 20 Bookings`)).toBeTruthy()
+    expect(screen.getByText(`${held.length} Of 21 Bookings`)).toBeTruthy()
 
     fireEvent.click(clear)
     expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull()
@@ -587,18 +587,18 @@ describe('BookingsPage', () => {
     await screen.findByText('BK-9001')
 
     // Starts preset on Bank for Loan Admin (11 bookings; BK-0001's buyer raised a concern, so it waits on the buyer)
-    expect(screen.getByText('11 Of 20 Bookings')).toBeTruthy()
+    expect(screen.getByText('11 Of 21 Bookings')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /Who Holds Each Booking/i }))
 
     // Second click on Bank clears the filter back to all 20 active bookings
     const bankStep = screen.getByRole('button', { name: /Filter by Bank/i })
     fireEvent.click(bankStep)
-    expect(await screen.findByText('20 Bookings')).toBeTruthy()
+    expect(await screen.findByText('21 Bookings')).toBeTruthy()
 
     // Clicking Buyer filters to Buyer cases (1 booking)
     const buyerStep = screen.getByRole('button', { name: /Filter by Buyer/i })
     fireEvent.click(buyerStep)
-    expect(await screen.findByText('1 Of 20 Bookings')).toBeTruthy()
+    expect(await screen.findByText('1 Of 21 Bookings')).toBeTruthy()
     expect(screen.getByText('BK-0001')).toBeTruthy()
     expect(screen.queryByText('BK-9001')).toBeNull()
   })
@@ -606,14 +606,14 @@ describe('BookingsPage', () => {
   // Issue #75: Sales Admin's ledger opens on every holder, so a search finds a unit wherever it waits.
   it('opens Sales Admin on every holder and presets Solicitor for Legal Admin (Change 6)', async () => {
     const { unmount } = renderBookings('sales-admin')
-    expect(await screen.findByText('20 Bookings')).toBeTruthy()
+    expect(await screen.findByText('21 Bookings')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /Who Holds Each Booking/i }))
     for (const holder of [/Filter by Buyer/i, /Filter by Bank/i, /Filter by Solicitor/i])
       expect(screen.getByRole('button', { name: holder }).getAttribute('aria-pressed')).toBe('false')
     unmount()
 
     renderBookings('legal-admin')
-    expect(await screen.findByText('1 Of 20 Bookings')).toBeTruthy()
+    expect(await screen.findByText('1 Of 21 Bookings')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /Who Holds Each Booking/i }))
     expect(screen.getByRole('button', { name: /Filter by Solicitor/i }).getAttribute('aria-pressed')).toBe('true')
   })
@@ -636,13 +636,13 @@ describe('BookingsPage', () => {
     renderBookings()
     await screen.findByText('BK-9001')
 
-    // The collapsed strip displays the five holder counts: Buyer (1), Bank (11), Solicitor (1), Signed (1), Us (6)
-    // 1 + 11 + 1 + 1 + 6 = 20, exactly matching Active (20)
+    // The collapsed strip displays the five holder counts: Buyer (1), Bank (11), Solicitor (1), Signed (1), Us (7)
+    // 1 + 11 + 1 + 1 + 7 = 21, exactly matching Active (21)
     expect(screen.getByLabelText('Buyer: 1')).toBeTruthy()
     expect(screen.getByLabelText('Bank: 11')).toBeTruthy()
     expect(screen.getByLabelText('Solicitor: 1')).toBeTruthy()
     expect(screen.getByLabelText('Signed: 1')).toBeTruthy()
-    expect(screen.getByLabelText('Us: 6')).toBeTruthy()
+    expect(screen.getByLabelText('Us: 7')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /Who Holds Each Booking/i }))
     expect(screen.getByRole('button', { name: /Filter by Buyer: 1/i })).toBeTruthy()
   })

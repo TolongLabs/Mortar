@@ -74,7 +74,7 @@ describe.skipIf(!TEST_DATABASE_URL)('Add Demo Data and visitor units', () => {
       expect((await openOnUnit(wanted.project, wanted.unit)).map((r) => r.id)).toEqual(['W2TEST-DU-1'])
       expect(await openDuplicates()).toEqual(baseline)
       // The whole dataset still arrives: nothing is dropped to make room.
-      expect((await sql`select count(*)::int as n from bookings where demo_seed`)[0]?.n).toBe(148)
+      expect((await sql`select count(*)::int as n from bookings where demo_seed`)[0]?.n).toBe(149)
       const moved = await sql`select unit from bookings where id = ${wanted.id}`
       expect(moved).toHaveLength(1)
       expect(moved[0]?.unit).not.toBe(wanted.unit)
@@ -118,7 +118,7 @@ describe.skipIf(!TEST_DATABASE_URL)('Add Demo Data and visitor units', () => {
         // A refusal leaves nothing half-inserted.
         expect((await sql`select count(*)::int as n from bookings where demo_seed`)[0]?.n).toBe(0)
       } else {
-        expect((await sql`select count(*)::int as n from bookings where demo_seed`)[0]?.n).toBe(148)
+        expect((await sql`select count(*)::int as n from bookings where demo_seed`)[0]?.n).toBe(149)
       }
       expect(await openOnUnit(story.project, story.unit)).toHaveLength(1)
     } finally {

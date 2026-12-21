@@ -885,6 +885,80 @@ export const STORIES: StoryFixture[] = [
         note: 'Submitted to Malayan Trust Bank under 70% MOF cap'
       }
     ]
+  },
+  {
+    booking: {
+      id: 'BK-9009',
+      project: 'Aster Heights',
+      unit: 'A-09-06',
+      priceRm: 480000,
+      bookingDate: '2026-09-15',
+      buyer: {
+        name: 'Gin Tan Jia Yi',
+        ic: '000000-00-9019',
+        phone: '+60 00-000 9019',
+        age: 29,
+        grossMonthlyIncomeRm: 8200,
+        monthlyCommitmentsRm: 500,
+        propertiesOwned: 0
+      },
+      financing: 'bank_loan',
+      salesOwner: 'Nurul Aina',
+      loanOwner: 'Tan Mei Ling',
+      legalFirm: 'Khor & Associates'
+    },
+    applications: [],
+    messages: [],
+    events: [
+      {
+        id: 'EV-9009-1',
+        bookingId: 'BK-9009',
+        applicationId: null,
+        track: 'sales',
+        kind: 'booked',
+        occurredAt: '2026-09-15T10:00:00+08:00',
+        recordedAt: '2026-09-15T10:05:00+08:00',
+        reportedBy: 'Nurul Aina',
+        verifiedBy: 'Nurul Aina',
+        status: 'confirmed',
+        source: 'story',
+        messageId: null,
+        document: null,
+        note: 'Booking form signed and fee received'
+      },
+      {
+        id: 'EV-9009-2',
+        bookingId: 'BK-9009',
+        applicationId: null,
+        track: 'loan',
+        kind: 'documents_received',
+        occurredAt: '2026-09-15T11:00:00+08:00',
+        recordedAt: '2026-09-15T11:05:00+08:00',
+        reportedBy: 'Tan Mei Ling',
+        verifiedBy: 'Tan Mei Ling',
+        status: 'confirmed',
+        source: 'staff',
+        messageId: null,
+        document: 'ic_copy',
+        note: null
+      },
+      {
+        id: 'EV-9009-3',
+        bookingId: 'BK-9009',
+        applicationId: null,
+        track: 'loan',
+        kind: 'documents_received',
+        occurredAt: '2026-09-15T11:10:00+08:00',
+        recordedAt: '2026-09-15T11:15:00+08:00',
+        reportedBy: 'Tan Mei Ling',
+        verifiedBy: 'Tan Mei Ling',
+        status: 'confirmed',
+        source: 'staff',
+        messageId: null,
+        document: 'bank_statement',
+        note: null
+      }
+    ]
   }
 ]
 

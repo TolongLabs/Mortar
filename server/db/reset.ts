@@ -8,6 +8,7 @@ import { SQL } from 'bun'
 import {
   DEFAULT_PROJECT_SETTINGS,
   DEFAULT_SEED,
+  DEMO_PROFILES,
   PLAYBOOKS,
   STORIES,
   seededLoanReadiness,
@@ -235,6 +236,34 @@ export async function addDemoData(sql: SQL, seedDay?: IsoDate, at: Date = new Da
       }))
     )) {
       await tx`insert into events ${tx(chunk)}`
+    }
+    const uploaderId = (name: string) => {
+      const profile = DEMO_PROFILES.find((p) => p.name === name)
+      if (!profile) throw new Error(`story paper reported by ${name}, who is not a demo profile`)
+      return profile.id
+    }
+    // A story paper a person uploaded (source 'staff') is a stored made-up PDF (scripts/make-document-fixtures.mjs), kept the way an upload
+    // keeps it (documents + document_files), so the flow attaches it to the bank email.
+    for (const e of stories.flatMap((st) => st.events).filter((ev) => ev.source === 'staff' && ev.document)) {
+      const bytes = new Uint8Array(
+        await Bun.file(new URL(`../fixtures/whatsapp/${e.document}.typed.pdf`, import.meta.url)).arrayBuffer()
+      )
+      const id = `DOC-${e.id.slice(3)}`
+      await tx`insert into documents ${tx({
+        id,
+        booking_id: e.bookingId,
+        file_name: `${e.document}.pdf`,
+        mime: 'application/pdf',
+        size: bytes.length,
+        sha256: new Bun.CryptoHasher('sha256').update(bytes).digest('hex'),
+        uploaded_by: e.reportedBy,
+        uploaded_by_id: uploaderId(e.reportedBy),
+        uploaded_at: e.occurredAt,
+        doc_type: e.document,
+        demo_seed: true
+      })}`
+      await tx`insert into document_files (document_id, bytes) values (${id}, ${bytes})`
+      await tx`update events set source_document_id = ${id} where id = ${e.id}`
     }
     for (const chunk of chunks(
       PLAYBOOKS.map((p) => ({
