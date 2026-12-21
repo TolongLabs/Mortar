@@ -26,7 +26,7 @@ import type {
 import { ASK_QUESTIONS, PLAYBOOKS, QUEUE_QUESTION } from '@mortar/core'
 import { createApp, type App } from '../../app'
 import { createAssistant, MAX_TOOL_ROUNDS } from '../index'
-import { runTool } from '../tools'
+import { runTool, TOOL_DECLARATIONS } from '../tools'
 import { clientIp, RateLimiter } from '../guardrails'
 import type { JevAnswerRow, StoredMeta } from '../../../db/mappers'
 
@@ -884,11 +884,13 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
     })
 
     test("every question Mortar offers reaches the model as written, and a typed one's names do not", async () => {
-      const sentFor = async (question: string, history: { question: string; answer: string }[] = []) => {
-        const gemini = scriptedFetch([
-          { call: { name: 'get_case', args: { bookingId: 'BK-9001' } } },
-          { text: 'BK-9001 waits on a payslip.' }
-        ])
+      const sentFor = async (
+        question: string,
+        history: { question: string; answer: string }[] = [],
+        name = 'get_case',
+        text = 'BK-9001 waits on a payslip.'
+      ) => {
+        const gemini = scriptedFetch([{ call: { name, args: { bookingId: 'BK-9001', query: 'bank' } } }, { text }])
         const app = makeApp(new FakeDb(), gemini.impl)
         const request = new Request('http://test/api/assistant/stream', {
           method: 'POST',
@@ -899,8 +901,11 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
         const offered = /"type":"follow_ups","questions":(\[.*?\])/.exec(events)
         return { sent: JSON.stringify(gemini.seen[0]!.body), offered: JSON.parse(offered![1]!) as string[] }
       }
-      const { offered } = await sentFor(QUEUE_QUESTION.question)
+      const offered = new Set((await sentFor(QUEUE_QUESTION.question)).offered)
       expect(offered).toContain('What Is Blocking BK-9001?')
+      for (const { name } of TOOL_DECLARATIONS)
+        for (const question of (await sentFor(QUEUE_QUESTION.question, [], name, 'Done.')).offered)
+          offered.add(question)
       for (const question of [QUEUE_QUESTION.question, ...ASK_QUESTIONS.map((q) => q.question), ...offered]) {
         expect((await sentFor(question)).sent).toContain(question)
         expect((await sentFor('And then?', [{ question, answer: 'Yes.' }])).sent).toContain(question)
