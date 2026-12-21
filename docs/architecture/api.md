@@ -124,7 +124,7 @@ The two request routes return `404` when sign-in is off or the request is expire
 | `GET`  | `/api/bookings/:id/flow`                  | Booking access                     | None                                                    | Flow view for this persona (next card, banks, papers) |
 | `PUT`  | `/api/bookings/:id/flow/drafts`           | Sales Admin, Loan Admin or Manager | `{ banks: [{ bank, banker, bankerEmail? }] }`           | `{ drafts }`; nothing is sent                         |
 | `GET`  | `/api/bookings/:id/flow/drafts/:bank/eml` | Booking access                     | None                                                    | Unsent `.eml` with papers attached                    |
-| `GET`  | `/api/bookings/:id/flow/papers.zip`       | Booking access                     | None                                                    | Zip of papers on file; `404` if none                  |
+| `GET`  | `/api/bookings/:id/flow/papers.zip`       | Sales Admin, Loan Admin or Manager | None                                                    | Zip of papers on file; `404` if none                  |
 | `POST` | `/api/bookings/:id/flow/mark-sent`        | Sales Admin, Loan Admin or Manager | `{ banks: [{ bank, banker }] }`                         | `{ results }` per bank; repeat is `already_open`      |
 | `PUT`  | `/api/bookings/:id/flow/offers/:offerId`  | Sales Admin, Loan Admin or Manager | `{ bank?, amountRm?, ratePct?, monthlyRm?, acceptBy? }` | Edited `FlowOffer` (new row replaces old)             |
 | `POST` | `/api/bookings/:id/flow/decision`         | Sales Admin, Loan Admin or Manager | `{ offerId?, choice, until?, note? }`                   | Refreshed view; `says_yes` records approval           |
