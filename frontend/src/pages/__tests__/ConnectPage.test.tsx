@@ -24,7 +24,7 @@ function open(path = '/connect?request=abc') {
     <MemoryRouter initialEntries={[path]}>
       <PersonaProvider>
         <Routes>
-          <Route path="/chase" element={<p>Home</p>} />
+          <Route path="/ai" element={<p>Home</p>} />
           <Route path="/connect" element={<ConnectPage />} />
           <Route path="/sign-in" element={<SignInPage />} />
         </Routes>
@@ -112,5 +112,5 @@ it.each(['Allow', 'Deny'])('submits %s and returns to the app', async (label) =>
 it('uses the persona home for an unsafe destination', async () => {
   open('/sign-in?next=%2F%2Fexample.org')
   fireEvent.click(screen.getByText(/Continue As/))
-  expect(await screen.findByText('/chase')).toBeTruthy()
+  expect(await screen.findByText('/ai')).toBeTruthy()
 })

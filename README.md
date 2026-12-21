@@ -93,7 +93,7 @@ The running app on the seeded demo dataset. The data is simulated.
   </picture>
 </p>
 
-| Persona     | Lands on | Job                                           |
+| Persona     | Works on | Job                                           |
 | ----------- | -------- | --------------------------------------------- |
 | Sales Admin | `/chase` | Works the Today queue of stuck bookings       |
 | Loan Admin  | `/chase` | Tracks loan and banker status                 |
@@ -105,6 +105,7 @@ The running app on the seeded demo dataset. The data is simulated.
 - **Forecast** counts each booking at the conversion rate of its stage, never at face value.
 - **Email intake** records a client's email on its booking by itself, from known senders only, and Mortar AI proposes the update.
 - **Mortar AI** reads each message and proposes an update. Nothing is recorded until a person confirms it.
+- **Mortar AI** is where each person lands after sign-in: their queue, a chat and past chats. One switch opens the dashboard.
 - **Ask Mortar AI** answers from the case data and can propose a change, such as a task. It runs only when the person who asked clicks Approve.
 - **Slack** has a Mortar bot that answers the team's questions, and asks for the same approval before any change.
 - **AI agents** such as Claude Code connect through a read-only MCP door: copy one line, sign in to Mortar, click Allow. The agent sees what that person sees.

@@ -62,7 +62,7 @@ describe('FaqPage', () => {
     const roles = screen.getByRole('heading', { level: 2, name: 'Who Uses Mortar, And Where Does Each Role Start?' })
     const answer = roles.parentElement?.textContent ?? ''
     expect(answer.match(/Sales Chart/g)?.length).toBeGreaterThanOrEqual(4)
-    expect(answer).toContain('Manager: Today (home), Team, Sales Chart')
+    expect(answer).toContain('Manager: Today, Team, Sales Chart')
   })
 
   it('makes no claim that the data is simulated', () => {
@@ -92,14 +92,12 @@ describe('FaqPage', () => {
   it('details persona pages, Today list, Ask MortarAI, and stage labels', () => {
     renderPage()
     expect(
-      screen.getByText(/Sales Admin: Today \(home\), Sales Chart, Bookings, Add Bookings, Forecast, Settings/i)
+      screen.getByText(/Sales Admin: Today, Sales Chart, Bookings, Add Bookings, Forecast, Settings/i)
     ).toBeTruthy()
-    expect(screen.getByText(/Loan Admin: Bookings \(home\), Today, Sales Chart, Forecast, Settings/i)).toBeTruthy()
+    expect(screen.getByText(/Loan Admin: Bookings, Today, Sales Chart, Forecast, Settings/i)).toBeTruthy()
+    expect(screen.getByText(/Legal Admin: Legal, Today, Sales Chart, Bookings, Forecast, Settings/i)).toBeTruthy()
     expect(
-      screen.getByText(/Legal Admin: Legal \(home\), Today, Sales Chart, Bookings, Forecast, Settings/i)
-    ).toBeTruthy()
-    expect(
-      screen.getByText(/Manager: Today \(home\), Team, Sales Chart, Bookings, Legal, Add Bookings, Forecast, Settings/i)
+      screen.getByText(/Manager: Today, Team, Sales Chart, Bookings, Legal, Add Bookings, Forecast, Settings/i)
     ).toBeTruthy()
     expect(
       screen.getByText(

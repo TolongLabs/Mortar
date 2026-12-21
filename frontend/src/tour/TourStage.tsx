@@ -9,6 +9,7 @@ import { createPortal } from 'react-dom'
 import { MemoryRouter, parsePath, useNavigate } from 'react-router-dom'
 import { todayInMalaysia } from '@mortar/core'
 import { App } from '@/App'
+import { ChatProvider } from '@/components/brain/ChatProvider'
 import { ScrollToTop } from '@/components/layout/ScrollToTop'
 import { PracticeSnapshot } from '@/lib/data'
 import { PracticePersona } from '@/lib/persona'
@@ -112,13 +113,16 @@ export default function TourStage({
   return (
     <>
       <PracticePersona profile={step.who}>
-        <PracticeSnapshot snapshot={snapshot}>
-          <MemoryRouter key={scene} initialEntries={[placeOf(step)]}>
-            <ScrollToTop />
-            <StageRoute step={step} />
-            <App />
-          </MemoryRouter>
-        </PracticeSnapshot>
+        {/* The tour's own chats: nothing asked on the stage joins the person's. */}
+        <ChatProvider>
+          <PracticeSnapshot snapshot={snapshot}>
+            <MemoryRouter key={scene} initialEntries={[placeOf(step)]}>
+              <ScrollToTop />
+              <StageRoute step={step} />
+              <App />
+            </MemoryRouter>
+          </PracticeSnapshot>
+        </ChatProvider>
       </PracticePersona>
       {createPortal(
         <>

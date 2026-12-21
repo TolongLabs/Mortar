@@ -102,6 +102,9 @@ function rejectionRates(ctx: AskContext) {
       .sort((a, b) => b.rejected / b.total - a.rejected / a.total)
   )
 }
+/** Offered first on the Mortar AI page. The person's own queue answers it, so no scripted answer does. */
+export const QUEUE_QUESTION = { id: 'ASK-MINE', question: 'What Needs Me Today?' }
+
 export const ASK_QUESTIONS: AskQuestion[] = [
   {
     id: 'ASK-001',

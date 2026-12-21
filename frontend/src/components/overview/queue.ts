@@ -1,6 +1,9 @@
 import {
   ballInCourt,
   currentCaseAssignee,
+  inQueue,
+  nextAction,
+  rankQueue,
   type Booking,
   type CaseSummary,
   type NextActionSuggestion,
@@ -11,6 +14,8 @@ import {
   type Task
 } from '@mortar/core'
 import { readingsByBooking } from '@/components/bookings/MessagesPanel'
+import { tellFacts } from '@/lib/tellFacts'
+import type { TellContext } from '@/lib/api'
 import { nextStepFor, type CaseNextStep } from '@/components/case/nextStep'
 import { NEXT_ACTION_LABELS } from '@/components/chase/chase'
 import {
@@ -275,4 +280,25 @@ export function myQueueItems({
     profile,
     referenceDate: snapshot?.meta.referenceDate ?? ''
   })
+}
+
+/** Today's rules actions for a desk, in `rankQueue` order: the stalled cases still in the queue. */
+export function todayActions(
+  {
+    stalled,
+    bookings,
+    openTasksByBooking
+  }: Pick<ReturnType<typeof queueRows>, 'stalled' | 'bookings' | 'openTasksByBooking'>,
+  today: string,
+  tell: TellContext | null
+) {
+  return rankQueue(
+    stalled.flatMap((summary) => {
+      const booking = bookings.get(summary.bookingId)
+      if (!booking || !inQueue(summary, openTasksByBooking.get(summary.bookingId) ?? [], today)) return []
+      const action = nextAction(summary, booking, today, tellFacts(tell, summary.bookingId, today))
+      // "none" means nothing to do now: it is not a row.
+      return action.kind === 'none' ? [] : [action]
+    })
+  )
 }

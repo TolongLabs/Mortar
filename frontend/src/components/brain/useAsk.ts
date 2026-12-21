@@ -1,0 +1,96 @@
+/** Asking a question: the composer's draft and photo, and the send that both surfaces share. */
+import { useCallback, useMemo, useRef, useState } from 'react'
+import { buildAskContext, suggestedQuestions } from '@mortar/core'
+import { useSnapshot } from '@/lib/data'
+import { usePersona } from '@/lib/persona'
+import type { AssistantImage, AssistantPage } from '@/lib/api'
+import type { Chat, ChatSessions } from './chatSessions'
+
+/** Questions offered before anything is typed, and again after one misses. */
+export const CHIP_LIMIT = 4
+
+/** A photographed bank letter. Matched on the declared type and re-checked against the bytes. */
+const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024
+export const ACCEPT = 'image/png,image/jpeg,image/webp'
+
+function readableSize(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+export function useAsk(
+  sessions: ChatSessions,
+  chat: Chat,
+  { bookingId, page }: { bookingId?: string; page?: AssistantPage } = {}
+) {
+  const { snapshot } = useSnapshot()
+  const { persona } = usePersona()
+  const [draft, setDraft] = useState('')
+  const [image, setImage] = useState<{ name: string; preview: string; data: AssistantImage } | null>(null)
+  const [imageError, setImageError] = useState<string | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const fieldRef = useRef<HTMLInputElement & HTMLTextAreaElement>(null)
+
+  // The shared calculated context is built once per snapshot.
+  const context = useMemo(() => (snapshot ? buildAskContext(snapshot) : null), [snapshot])
+  const chips = useMemo(() => suggestedQuestions(persona).slice(0, CHIP_LIMIT), [persona])
+
+  const attach = useCallback((file: File | null) => {
+    if (!file) return
+    const mime = IMAGE_TYPES.find((type) => type === file.type)
+    if (!mime) {
+      setImageError('That File Is Not An Image. Attach A Photo Or A Scan.')
+      return
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      setImageError(`That Image Is ${readableSize(file.size)}. The Limit Is 4 MB.`)
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => {
+      const data = String(reader.result ?? '').split(',')[1] ?? ''
+      if (data.length === 0) {
+        setImageError('That Image Could Not Be Read. Try Another One.')
+        return
+      }
+      setImageError(null)
+      // The data URL the reader already produced previews the image, so nothing
+      // is held in an object URL that has to be revoked.
+      setImage({ name: file.name, preview: reader.result as string, data: { mimeType: mime, data } })
+    }
+    reader.onerror = () => setImageError('That Image Could Not Be Read. Try Another One.')
+    reader.readAsDataURL(file)
+  }, [])
+
+  const dropImage = useCallback(() => {
+    setImage(null)
+    setImageError(null)
+    if (fileRef.current) fileRef.current.value = ''
+  }, [])
+
+  const { send } = sessions
+  const ask = useCallback(
+    async (question: string) => {
+      if (!question.trim() || !context || chat.pending) return
+      setDraft('')
+      // The next question is typed where this one was.
+      fieldRef.current?.focus()
+      const sent = await send(chat, {
+        question,
+        context,
+        persona,
+        bookingId,
+        page,
+        image: image?.data,
+        fallbackFollowUps: chips.map((chip) => chip.question)
+      })
+      if (sent && image) dropImage()
+    },
+    [send, chat, context, persona, bookingId, page, image, dropImage, chips]
+  )
+
+  return { draft, setDraft, image, imageError, attach, dropImage, fileRef, fieldRef, context, chips, ask }
+}
+
+export type Ask = ReturnType<typeof useAsk>

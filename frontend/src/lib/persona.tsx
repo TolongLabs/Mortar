@@ -20,12 +20,12 @@ export type PersonaMeta = {
   home: string
 }
 
-/** Every persona the app supports, in dropdown display order. Overview is everyone's home. */
+/** Every persona the app supports, in dropdown display order. Mortar AI is everyone's home. */
 export const PERSONAS: PersonaMeta[] = [
-  { id: 'sales-admin', label: 'Sales Admin', home: '/chase' },
-  { id: 'loan-admin', label: 'Loan Admin', home: '/chase' },
-  { id: 'legal-admin', label: 'Legal Admin', home: '/chase' },
-  { id: 'manager', label: 'Manager', home: '/chase' }
+  { id: 'sales-admin', label: 'Sales Admin', home: '/ai' },
+  { id: 'loan-admin', label: 'Loan Admin', home: '/ai' },
+  { id: 'legal-admin', label: 'Legal Admin', home: '/ai' },
+  { id: 'manager', label: 'Manager', home: '/ai' }
 ]
 
 /** Persona used before the user expresses a preference. */

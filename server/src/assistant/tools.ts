@@ -697,11 +697,14 @@ export const WRITE_DECLARATIONS = [
         bookingId: stringField,
         title: stringField,
         action: { type: 'string', enum: NEXT_ACTIONS },
-        ownerRole: { type: 'string', enum: OWNER_ROLES },
-        ownerName: stringField,
+        ownerRole: {
+          type: 'string',
+          enum: OWNER_ROLES,
+          description: 'The desk that does the task: the desk of the person asking, unless they name another.'
+        },
         dueOn: stringField
       },
-      required: ['bookingId', 'title', 'action', 'ownerRole', 'ownerName', 'dueOn']
+      required: ['bookingId', 'title', 'action', 'ownerRole', 'dueOn']
     }
   },
   {

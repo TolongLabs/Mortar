@@ -44,6 +44,7 @@ Contents:
     1.  [Menus And Overlays](#menus-and-overlays)
     1.  [Overlay Scrims](#overlay-scrims)
     1.  [Ask Mortar AI](#ask-mortar-ai)
+1.  [Mortar AI Page](#mortar-ai-page)
 1.  [App Shell](#app-shell)
     1.  [Window And Shells](#window-and-shells)
     1.  [Hero Card](#hero-card)
@@ -84,7 +85,7 @@ Contents:
 | Type            | Inter for the interface, for what Mortar AI says and for one-line lead sentences, Geist Mono for unit codes and booking IDs. No serif and no third family in the app.                                                                               |
 | Materials       | A plain canvas. Two opaque porcelain shells (sidebar and content) with `radius/xl`. Opaque white cards with `v2/Shadow/Card` and no outline. Glass only for things that float over content. Menus, dialogs and the Ask Mortar AI modal stay opaque. |
 | Window          | Only the content shell scrolls in the app. The landing and FAQ scroll in document flow.                                                                                                                                                             |
-| Pages           | Desk pages open with a Hero Card. Overview is every role's home and fits its bento to the window.                                                                                                                                                   |
+| Pages           | Desk pages open with a Hero Card. Mortar AI is every role's home. Overview fits its bento to the window.                                                                                                                                            |
 | Overlays        | Modals dim 35% and blur 6 px. The Add menu, profile menu and Notifications dim 8% and blur 10 px, like an iOS long-press menu, and leave the button that opened them sharp. Other popovers have no scrim.                                           |
 | Native controls | None. Select, date picker, menu, tooltip, file drop, checkbox and scrollbar are Mortar components (Radix/shadcn restyled). No alert, confirm or prompt.                                                                                             |
 | Modes           | Light and dark from one token set (the `v2 Color` collection has Light and Dark modes).                                                                                                                                                             |
@@ -586,7 +587,21 @@ Five stages from booking to signed SPA. Each stage needs its own confirmed evide
 - **Thinking:** three pulsing dots and live check lines.
 - **Composer:** one rounded field with Attach on the left and a round Accent send button on the right. Opened from a case, it shows a context chip (`About BK-9001 · ...`). Hints read `Enter to send · Shift+Enter for a new line · Esc to close`.
 - **Unavailable:** a calm banner, and the suggestions still work.
-- **Behaviour:** it opens from the sidebar Ask AI button and from Ask buttons with the question prefilled. Focus starts in the field and returns to the trigger. The chat lives until the page closes. On phones it fills the screen less 16 px. Answers never change once given, and when nothing matches the modal says so and re-offers the suggestions rather than guessing.
+- **Behaviour:** it opens from the sidebar Ask AI button and from Ask buttons with the question prefilled. Focus starts in the field and returns to the trigger. The modal's chat lives until it closes. A proposal is the [Proposal Card](#mortar-ai-page). On phones it fills the screen less 16 px. Answers never change once given, and when nothing matches the modal says so and re-offers the suggestions rather than guessing.
+
+## Mortar AI Page
+
+Mortar AI (`/ai`) is every role's home, in its own shell with no Hero Card.
+
+- **Layout:** a 232 px rail (brand row, the switch, New Chat, past chats, the profile trigger, the theme toggle), a centred 720 px thread and the composer pinned to the bottom. Below `lg` the rail opens from the menu button in the top bar, and the switch sits in that bar.
+- **Switch:** `Mortar AI` and `Dashboard`, under the brand row in the rail and the sidebar, and in the top bar below `lg`. The collapsed sidebar shows one Mortar AI tile. Dashboard returns to the page the person left.
+- **Queue:** the thread opens on `What Needs You Today`: compact booking cards from Today's own selectors, then the person's open tasks, four of each at most with View All. With neither, it reads `Nothing to act on today.`
+- **Suggestions:** an empty chat shows four suggested questions under the queue, the first `What Needs Me Today?`, with no icons.
+- **Turn:** as in [Ask Mortar AI](#ask-mortar-ai), with each cited booking as a booking card.
+- **Proposal Card:** shared with the modal: what will change, the booking, Approve and Dismiss, then `Approved`, `Dismissed`, `Expired` or `Failed` with the reason.
+- **Past chats:** titled by their first question, kept in memory, and cleared on sign-out and on a profile switch. A dot marks a chat with a waiting proposal.
+- **Composer:** Enter sends and Shift+Enter adds a line. Focus stays in the field.
+- **Screen readers:** the thread is a named `log`, busy while an answer is written, with a hidden heading on each turn.
 
 ## App Shell
 
@@ -612,7 +627,7 @@ Below the hero come sections. A section opens with a header row: the big title l
 
 ### Overview
 
-Overview (`/chase`) is every role's home and the first sidebar item. It is a bento of widgets that never scrolls: a KPI strip, then rows of `v2/Widget Card` that share the shell height (CSS grid with `fr` rows and `minmax`). One Warm card per page at most.
+Overview (`/chase`) is the first sidebar item. It is a bento of widgets that never scrolls: a KPI strip, then rows of `v2/Widget Card` that share the shell height (CSS grid with `fr` rows and `minmax`). One Warm card per page at most.
 
 Below a set height the lowest-priority widget hides first, then lists show fewer rows with a View All link.
 
@@ -634,7 +649,7 @@ Figures and money rules that carry over:
 
 ### Navigation
 
-The sidebar is the only navigation. Every role's first item is Overview. A page that leaves the sidebar keeps its route and its guard.
+The sidebar is the dashboard's only page navigation. Every role's first item is Overview. A page that leaves the sidebar keeps its route and its guard.
 
 | Role        | Work                                   | Bring In                      | Plan                       |
 | ----------- | -------------------------------------- | ----------------------------- | -------------------------- |
@@ -654,6 +669,7 @@ The sidebar is the only navigation. Every role's first item is Overview. A page 
 **Expanded** (232 wide, `size/sidebar`), top to bottom:
 
 1.  The brand row: the Mortar mark and the wordmark `Mortar` in `v2/Brand`, no project name, with the notification bell at the right end. The collapse toggle is hidden and appears on hover in exactly the same tile as the logo.
+1.  The [Mortar AI and Dashboard switch](#mortar-ai-page).
 1.  Slash search.
 1.  The Add and Ask AI buttons.
 1.  The page links in three groups, Work, Bring In and Plan, each under a `v2/Nav Group Label`: 12 px muted text with no icon, description, card or fold, so every link shows. A `v2/Nav Link` is a 22 px thumbnail of the page's hero image, the label and a count. Active is a white pill (`bg/nav-active`) with a coral icon.
@@ -669,7 +685,7 @@ The sidebar is the only navigation. Every role's first item is Overview. A page 
 1.  Switch Profile: the five demo profiles with Avatar Photos and Role Badges. The current one has a grey row and no tick.
 1.  More: Settings, then Sign Out.
 
-Picking a profile opens that role's home, Overview. Esc closes the menu and returns focus to the trigger.
+Picking a profile opens that role's home, Mortar AI. Esc closes the menu and returns focus to the trigger.
 
 ### Add Menu
 
@@ -797,7 +813,7 @@ Every main page has designed states, on the Website v2 page:
 
 ## Public Pages
 
-Landing (`/`), FAQ (`/faq`) and sign-in (`/sign-in`) use the Soft Ledger tokens and typefaces. `SiteShell` wraps the landing and FAQ, which scroll in document flow. Sign-in is standalone. `/app` redirects to Overview (`/chase`).
+Landing (`/`), FAQ (`/faq`) and sign-in (`/sign-in`) use the Soft Ledger tokens and typefaces. `SiteShell` wraps the landing and FAQ, which scroll in document flow. Sign-in is standalone. `/app` redirects to Mortar AI (`/ai`).
 
 ### Landing
 
@@ -820,7 +836,7 @@ The landing follows one example booking from deposit to signature in six rooms. 
 - **Brand:** the 28 px mark and `v2/Brand` wordmark link home, immediately followed by the current-year copyright and the tagline in `v2/Body/S` with `text/secondary`.
 - **Links:** `v2/Label/M` titles label the groups. Links use `v2/Body/S` with `text/secondary` and `text/primary` on hover or focus. Each row has a 24 px target.
   - **Product** holds Chase List (`/chase`), Bookings (`/bookings`), Legal (`/legal`) and Forecast (`/forecast`).
-  - **Company** holds FAQ (`/faq`), Dashboard (`/app`) and Design (Figma, new tab).
+  - **Company** holds FAQ (`/faq`), Dashboard (`/chase`) and Design (Figma, new tab).
   - **Code** holds GitHub (new tab).
 
 ### Sign-In
@@ -830,7 +846,7 @@ The landing follows one example booking from deposit to signature in six rooms. 
 - **Header:** a 20 px Mortar mark and home link sit above Choose A Desk and “Demo profiles with sample data. No password needed.”
 - **Profiles:** a labelled Radix radio group lists Nurul Aina, Farah Izzati, Tan Mei Ling, Arvind Raj and Robert Khoo. Each surface card holds an avatar, name, role and a desk description. The stored profile is preselected. The selected card has `v2/Shadow/Raised` and an ink check. The scope line reads “Access to your assigned cases only.” or “Access to all cases.” for the Manager.
 - **Keyboard:** Tab reaches the home link, the radio group and Continue in order. Arrow keys move and select within the group. Enter submits. Each radio is named by its profile and role and described by its desk line.
-- **Continue:** the full-width Primary button reads Continue As {Name}. It saves the selected profile and opens Overview (`/chase`) for every role, where workspace requests use the signed demo session. The profile persists under `mortar.profile`, with the persona under `mortar.persona`.
+- **Continue:** the full-width Primary button reads Continue As {Name}. It saves the selected profile and opens Mortar AI (`/ai`) for every role, where workspace requests use the signed demo session. The profile persists under `mortar.profile`, with the persona under `mortar.persona`.
 - **Tower:** the decorative pane is hidden from assistive technology. The hovered or selected profile highlights illustrative cells; a radio that takes focus is selected. Sales Admin lights owned units, Loan Admin bank cases, Legal Admin booked units and Manager Watch and At Risk units. The rest dim over `motion/base`.
 
 ### FAQ

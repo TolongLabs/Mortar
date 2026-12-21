@@ -138,7 +138,7 @@ describe('AskPanel', () => {
     const fallback = failure === 'dropped' ? /are waiting on a document/ : /do not hold the answer to that/
     expect(await screen.findByText(fallback)).toBeTruthy()
     expect(screen.getAllByText('Approve')).toHaveLength(2)
-    fireEvent.click(screen.getAllByText('Cancel')[1])
+    fireEvent.click(screen.getAllByText('Dismiss')[1])
     await waitFor(() => expect(mocks.decideAssistantAction).toHaveBeenCalledWith('second', 'cancel'))
   })
 
@@ -147,13 +147,13 @@ describe('AskPanel', () => {
     const buttons = await screen.findAllByText('Approve')
     expect(buttons).toHaveLength(2)
     fireEvent.click(buttons[0])
-    expect(await screen.findByText(/Done/)).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'BK-9001' }).getAttribute('href')).toBe('/bookings/BK-9001')
+    expect(await screen.findByText('Approved')).toBeTruthy()
+    expect(screen.getAllByRole('link', { name: 'BK-9001' })[0]!.getAttribute('href')).toBe('/bookings/BK-9001')
     expect(mocks.decideAssistantAction).toHaveBeenCalledWith('first', 'approve')
-    fireEvent.click(screen.getByText('Cancel'))
-    expect(await screen.findByText('Cancelled')).toBeTruthy()
+    fireEvent.click(screen.getByText('Dismiss'))
+    expect(await screen.findByText('Dismissed')).toBeTruthy()
     expect(mocks.decideAssistantAction).toHaveBeenCalledWith('second', 'cancel')
-    expect(mocks.refresh).toHaveBeenCalledTimes(1)
+    expect(mocks.refresh).toHaveBeenCalledTimes(2)
   })
 
   it('keeps a route refusal visible and expires the other card on the next question', async () => {
@@ -360,7 +360,7 @@ describe('AskPanel', () => {
     expect(links.map((a) => a.textContent)).toEqual(['BK-0001', 'BK-0002'])
     expect(links[0].getAttribute('href')).toBe('/bookings/BK-0001')
     expect(screen.getAllByRole('button').filter((button) => button.textContent?.includes('?'))).toHaveLength(4)
-    fireEvent.click(screen.getByRole('button', { name: /checks completed/i }))
+    fireEvent.click(screen.getByRole('button', { name: /1 check completed/i }))
     expect(screen.getByText('Looking Up Bookings')).toBeTruthy()
   })
 
@@ -448,6 +448,38 @@ describe('AskPanel', () => {
       expect(mocks.askAssistantStream.mock.calls[0][0].image).toEqual({ mimeType: 'image/jpeg', data: '/9j/4AAQ' })
       // Sent with the question, and cleared afterwards so it is not sent twice.
       await waitFor(() => expect(screen.queryByText('bank-letter.jpg')).toBeNull())
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('keeps an attached photo when New Chat stops the question it went with', async () => {
+    mocks.askAssistantStream.mockImplementation(
+      (_input, _onEvent, signal: AbortSignal) =>
+        new Promise<void>((_resolve, reject) => signal.addEventListener('abort', () => reject(new Error('Aborted'))))
+    )
+    class StubReader {
+      onload: ((e: ProgressEvent) => void) | null = null
+      result: string | null = null
+      readAsDataURL() {
+        this.result = 'data:image/jpeg;base64,/9j/4AAQ'
+        this.onload?.(new ProgressEvent('load'))
+      }
+    }
+    vi.stubGlobal('FileReader', StubReader)
+    try {
+      renderPanel()
+      const jpeg = new File([new Uint8Array([0xff, 0xd8])], 'bank-letter.jpg', { type: 'image/jpeg' })
+      fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [jpeg] } })
+      await screen.findByText('bank-letter.jpg')
+      ask('what does this letter say?')
+      submit()
+      await waitFor(() => expect(mocks.askAssistantStream).toHaveBeenCalled())
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'New Chat' }))
+      })
+      expect(screen.getByText('bank-letter.jpg')).toBeTruthy()
+      expect(screen.queryByText('what does this letter say?')).toBeNull()
     } finally {
       vi.unstubAllGlobals()
     }

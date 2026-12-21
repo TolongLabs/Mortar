@@ -39,6 +39,7 @@ import { useTodayFigures } from '@/components/chase/today'
 import { notificationStore, useNotifications } from '@/lib/notificationStore'
 import { PERSONAS, profileMenuPagesFor, usePersona } from '@/lib/persona'
 import { signOut } from '@/lib/session'
+import { useChatStore } from '@/components/brain/chatStore'
 import { cn } from '@/lib/utils'
 import { FocusScrim } from './FocusScrim'
 
@@ -68,6 +69,7 @@ const profileTrigger = () => document.querySelector('[data-tour="profile-menu"]'
 export function ProfileMenu({ compact = false }: { compact?: boolean }) {
   const { profile, setProfile, persona } = usePersona()
   const navigate = useNavigate()
+  const chats = useChatStore()
   const figures = useTodayFigures()
   const [open, setOpen] = useState(false)
   const hasUnread = useNotifications().some((notification) => !notification.read)
@@ -196,7 +198,10 @@ export function ProfileMenu({ compact = false }: { compact?: boolean }) {
               )
             })}
             <DropdownMenuItem
-              onSelect={() => void signOut().finally(() => navigate('/sign-in'))}
+              onSelect={() => {
+                chats?.clear()
+                void signOut().finally(() => navigate('/sign-in'))
+              }}
               className={cn(ITEM, 'text-v2-danger-fg focus:text-v2-danger-fg')}
             >
               <LogOut aria-hidden="true" className="size-5 shrink-0" />
