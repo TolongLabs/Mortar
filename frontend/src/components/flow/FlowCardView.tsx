@@ -286,6 +286,7 @@ export function FlowCardView({
             papers={view.papers}
             senderName={senderName}
             mainLabel={`Save All ${banks.length} As Drafts`}
+            canDownloadPapers={has('download_papers')}
             onSaved={async () => {
               await run(async () => undefined)
               setEmails(false)
