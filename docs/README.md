@@ -41,20 +41,21 @@ Contents:
 
 ## Product and design
 
-| I want to know                                          | Open                                                                                                                                              |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| What problem Mortar solves, and for whom                | [PRODUCT.md](PRODUCT.md)                                                                                                                          |
-| What Mortar must do, screen by screen                   | [PRD.md](PRD.md)                                                                                                                                  |
-| What each persona sees and clicks, screen by screen     | [USER-GUIDE.md](USER-GUIDE.md)                                                                                                                    |
-| Which technical document holds what                     | [TRD.md](TRD.md)                                                                                                                                  |
-| How every screen looks                                  | [DESIGN.md](DESIGN.md)                                                                                                                            |
-| Design references: icons, motion, the video pipeline    | [research/design/](/docs/research/design/README.md)                                                                                               |
-| The three posts the v2 design was drawn from            | [research/source/design-references/](/docs/research/source/design-references/README.md)                                                           |
-| The competition brief and what the sponsor asked for    | [research/source/brief.md](/docs/research/source/brief.md)                                                                                        |
-| What practitioners told us                              | [research/source/interview.md](/docs/research/source/interview.md), [research/practitioner-survey/](/docs/research/practitioner-survey/README.md) |
-| The research behind a screen or a feature               | [research/](/docs/research/)                                                                                                                      |
-| The finals pitch, script and demo run sheet (team only) | Private repo [TolongLabs/mortar-presentation](https://github.com/TolongLabs/mortar-presentation)                                                  |
-| How to draw a floor plan the 3D unit view can read      | [cad/README.md](/docs/cad/README.md)                                                                                                              |
+| I want to know                                             | Open                                                                                                                                              |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What problem Mortar solves, and for whom                   | [PRODUCT.md](PRODUCT.md)                                                                                                                          |
+| What Mortar must do, screen by screen                      | [PRD.md](PRD.md)                                                                                                                                  |
+| What each persona sees and clicks, screen by screen        | [USER-GUIDE.md](USER-GUIDE.md)                                                                                                                    |
+| Which technical document holds what                        | [TRD.md](TRD.md)                                                                                                                                  |
+| How every screen looks                                     | [DESIGN.md](DESIGN.md)                                                                                                                            |
+| Design references: icons, motion, the video pipeline       | [research/design/](/docs/research/design/README.md)                                                                                               |
+| The three posts the v2 design was drawn from               | [research/source/design-references/](/docs/research/source/design-references/README.md)                                                           |
+| The competition brief and what the sponsor asked for       | [research/source/brief.md](/docs/research/source/brief.md)                                                                                        |
+| What practitioners told us                                 | [research/source/interview.md](/docs/research/source/interview.md), [research/practitioner-survey/](/docs/research/practitioner-survey/README.md) |
+| What chat-centric agent apps do, before the Mortar AI page | [research/mortar-ai-chat/](/docs/research/mortar-ai-chat/README.md)                                                                               |
+| The research behind a screen or a feature                  | [research/](/docs/research/)                                                                                                                      |
+| The finals pitch, script and demo run sheet (team only)    | Private repo [TolongLabs/mortar-presentation](https://github.com/TolongLabs/mortar-presentation)                                                  |
+| How to draw a floor plan the 3D unit view can read         | [cad/README.md](/docs/cad/README.md)                                                                                                              |
 
 ## Layout
 
