@@ -387,15 +387,22 @@ describe('createJevService over the proxy client', () => {
   })
 })
 
-const REAL = ['Zulkifli Hakimi Ramli', 'Zulkifli', '900101-14-5678', '012-345 6789', '0123456789', 'Farah Nadia Aziz']
+const REAL = [
+  'Zulkifli Hakimi Ramli',
+  'Zulkifli',
+  '000000-00-5678',
+  '+60 00-000 6789',
+  '60000006789',
+  'Farah Nadia Aziz'
+]
 const personal = {
   senderName: 'Farah Nadia Aziz',
-  body: 'Encik Zulkifli Hakimi Ramli (IC 900101-14-5678, tel 012-345 6789) minta Farah Nadia Aziz hantar slip gaji.'
+  body: 'Encik Zulkifli Hakimi Ramli (IC 000000-00-5678, tel +60 00-000 6789) minta Farah Nadia Aziz hantar slip gaji.'
 }
 const knownFor = () => [
   { kind: 'name' as const, value: 'Zulkifli Hakimi Ramli' },
-  { kind: 'ic' as const, value: '900101-14-5678' },
-  { kind: 'phone' as const, value: '012-345 6789' }
+  { kind: 'ic' as const, value: '000000-00-5678' },
+  { kind: 'phone' as const, value: '+60 00-000 6789' }
 ]
 
 describe('createJevService over the proxy: masking', () => {

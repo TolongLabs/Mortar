@@ -66,19 +66,19 @@ test('the HTTP request to TypeSafe carries no name, IC or phone from a message b
     mask: maskForAi,
     knownFor: () => [
       { kind: 'name', value: 'Zulkifli Hakimi Ramli' },
-      { kind: 'ic', value: '900101-14-5678' },
-      { kind: 'phone', value: '012-345 6789' }
+      { kind: 'ic', value: '000000-00-5678' },
+      { kind: 'phone', value: '+60 00-000 6789' }
     ]
   })
   const story = STORIES[0]
   const buyerMessage = {
     ...story.messages.find((m) => m.senderRole === 'buyer')!,
-    body: 'Saya Zulkifli Hakimi Ramli, IC 900101-14-5678, tel 012-345 6789.'
+    body: 'Saya Zulkifli Hakimi Ramli, IC 000000-00-5678, tel +60 00-000 6789.'
   }
   bodies.length = 0
 
   await jev.signals({ bookingId: story.booking.id, messages: [buyerMessage] })
 
   expect(bodies).toHaveLength(1)
-  for (const real of ['Zulkifli', '900101-14-5678', '345 6789']) expect(bodies[0]).not.toContain(real)
+  for (const real of ['Zulkifli', '000000-00-5678', '000 6789']) expect(bodies[0]).not.toContain(real)
 })
