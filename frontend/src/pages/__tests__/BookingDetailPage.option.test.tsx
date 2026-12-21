@@ -61,7 +61,7 @@ function open(profile: string) {
 }
 
 describe('the full booking page, Option Deposit entry', () => {
-  it.each(['sales-nurul-aina', 'loan-tan-mei-ling', 'manager'])(
+  it.each(['sales-nurul-aina', 'manager'])(
     '%s is offered it, and it opens the flow page with ?option=new',
     async (profile) => {
       const { unmount } = open(profile)
@@ -71,9 +71,10 @@ describe('the full booking page, Option Deposit entry', () => {
     }
   )
 
-  it('Legal Admin is not offered it', async () => {
-    open('legal-admin')
+  it.each(['legal-admin', 'loan-tan-mei-ling'])('%s is not offered it', async (profile) => {
+    const { unmount } = open(profile)
     await screen.findByRole('link', { name: 'Open Simple View' })
     expect(screen.queryByRole('link', { name: 'Record Option Deposit' })).toBeNull()
+    unmount()
   })
 })

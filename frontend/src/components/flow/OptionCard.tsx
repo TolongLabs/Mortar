@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { CARD, StatusPill } from '@/components/v2/Card'
 import { confirmDeposit, saveOption, uploadOptionSlip, type FlowView } from '@/lib/api'
+import { usePersona } from '@/lib/persona'
 import { OptionEnds } from './OptionPanel'
 
 export const OPTION_CARD_IDS = ['option_needs_amount', 'option_waiting', 'option_over_limit']
@@ -36,6 +37,9 @@ export function OptionCard({
   run: <T>(change: () => Promise<T>) => Promise<T | undefined>
 }) {
   const { card, option } = view
+  // Only the desks the server lets record a deposit get the slip drop and hand entry.
+  const { persona } = usePersona()
+  const mayRecord = persona === 'sales-admin' || persona === 'manager'
   const files = useRef<HTMLInputElement>(null)
   const [reading, setReading] = useState(false)
   const [typing, setTyping] = useState(false)
@@ -124,7 +128,7 @@ export function OptionCard({
 
       {option && <OptionEnds bookingId={booking.id} option={option} today={today} run={run} />}
 
-      {!option && (
+      {!option && mayRecord && (
         <div
           className="rounded-v2-md border border-dashed border-v2-strong p-5 text-center text-[14px] text-v2-text-secondary"
           onDragOver={(event) => event.preventDefault()}
@@ -139,7 +143,7 @@ export function OptionCard({
         </div>
       )}
 
-      {typing && (
+      {typing && mayRecord && (
         <div className="space-y-2">
           <Label htmlFor="option-amount">Amount In RM</Label>
           <div className="flex flex-wrap gap-2">
@@ -184,17 +188,21 @@ export function OptionCard({
             Confirm Deposit Received
           </Button>
         )}
-        <Button type="button" variant="secondary" disabled={reading} onClick={() => files.current?.click()}>
-          <Upload aria-hidden="true" /> Choose Files
-        </Button>
-        <Button
-          type="button"
-          variant={byHandMain ? 'accent' : 'secondary'}
-          {...(byHandMain ? { 'data-flow-main': '' } : {})}
-          onClick={() => setTyping(true)}
-        >
-          Enter Amount By Hand
-        </Button>
+        {mayRecord && (
+          <>
+            <Button type="button" variant="secondary" disabled={reading} onClick={() => files.current?.click()}>
+              <Upload aria-hidden="true" /> Choose Files
+            </Button>
+            <Button
+              type="button"
+              variant={byHandMain ? 'accent' : 'secondary'}
+              {...(byHandMain ? { 'data-flow-main': '' } : {})}
+              onClick={() => setTyping(true)}
+            >
+              Enter Amount By Hand
+            </Button>
+          </>
+        )}
       </div>
       <input
         ref={files}

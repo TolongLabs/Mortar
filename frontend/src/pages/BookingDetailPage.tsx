@@ -355,7 +355,7 @@ function CaseContent({
           <Button asChild variant="secondary" size="sm">
             <Link to={`/bookings/${id}/flow`}>Open Simple View</Link>
           </Button>
-          {persona !== 'legal-admin' && (
+          {(persona === 'sales-admin' || persona === 'manager') && (
             <Button asChild variant="secondary" size="sm">
               <Link to={`/bookings/${id}/flow?option=new`}>Record Option Deposit</Link>
             </Button>

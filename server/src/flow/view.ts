@@ -35,6 +35,8 @@ export const ESPA_PERSONAS: readonly Persona[] = ['sales-admin', 'legal-admin', 
 /** Who may type a value or delete one: Legal checks, it does not edit. */
 export const ESPA_TYPE_PERSONAS: readonly Persona[] = ['sales-admin', 'manager']
 export const ESPA_REQUEST_PERSONAS: readonly Persona[] = ['sales-admin', 'manager']
+/** Who sees and records the option deposit: its amount, slips, reference and end date. */
+export const OPTION_PERSONAS: readonly Persona[] = ['sales-admin', 'manager']
 
 const LABELS: Record<DocumentKind, string> = {
   payslip: 'Payslip',
@@ -75,7 +77,8 @@ const MAIN_ROLES: Partial<Record<string, readonly Persona[]>> = {
   release_or_keep: ['manager'],
   drop_papers: ['sales-admin', 'loan-admin', 'legal-admin', 'manager'],
   open_case: ['sales-admin', 'loan-admin', 'legal-admin', 'manager'],
-  confirm_deposit: ['sales-admin', 'manager']
+  confirm_deposit: OPTION_PERSONAS,
+  record_option: OPTION_PERSONAS
 }
 const mayDo = (persona: Persona, action: string) => (MAIN_ROLES[action] ?? WORK_PERSONAS).includes(persona)
 
@@ -88,21 +91,25 @@ function approval(f: FlowFacts) {
   return event ? { event, bank: bank ?? '' } : null
 }
 
+/** The offer the buyer said yes to; it stands even if a later row of that bank arrives or edits it. */
+function saidYesTo(records: FlowRecord[]): FlowOffer | undefined {
+  const yes = [...records].reverse().find((r) => r.kind === 'offer_decision' && r.choice === 'says_yes')
+  if (yes?.kind !== 'offer_decision') return undefined
+  const named = records.find((r) => r.kind === 'offer' && r.offer.id === yes.offerId)
+  return named?.kind === 'offer' ? named.offer : undefined
+}
+
 /** The eSPA details are shown only after a confirmed approval, or at once for a cash buyer. */
 function spaPack(f: FlowFacts) {
   const accepted = approval(f)
   if (!accepted && !isCash(f.booking)) return undefined
-  // The offer the buyer said yes to stands, even if a later row of that bank arrives or edits it.
-  const yes = [...f.records].reverse().find((r) => r.kind === 'offer_decision' && r.choice === 'says_yes')
-  const named =
-    yes?.kind === 'offer_decision' ? f.records.find((r) => r.kind === 'offer' && r.offer.id === yes.offerId) : undefined
+  const named = saidYesTo(f.records)
   const found =
-    named?.kind === 'offer'
-      ? named.offer
-      : accepted &&
-        latestOffers(f.records.filter((x) => !(x.kind === 'offer' && f.replaced.has(x.offer.id)))).find((o) =>
-          sameBank(o.bank, accepted.bank)
-        )
+    named ??
+    (accepted &&
+      latestOffers(f.records.filter((x) => !(x.kind === 'offer' && f.replaced.has(x.offer.id)))).find((o) =>
+        sameBank(o.bank, accepted.bank)
+      ))
   const offer: FlowOffer = found ?? {
     id: '',
     bank: accepted?.bank ?? 'Cash',
@@ -122,7 +129,7 @@ function spaPack(f: FlowFacts) {
     offer,
     records: f.records
   })
-  const acceptedOffer = named?.kind === 'offer' ? named.offer : null
+  const acceptedOffer = named ?? null
   // The witness's IC and mobile go out masked like the buyer's; the full values stay stored.
   const hide = (v: string | null) => (v === null ? null : maskDigits(v))
   return {
@@ -297,7 +304,9 @@ export function buildView(f: FlowFacts, persona: Persona): FlowView {
           ? mayDo(persona, 'drop_papers')
           : id === 'send_back'
             ? LEGAL_PERSONAS.includes(persona)
-            : WORK_PERSONAS.includes(persona)
+            : id === 'record_option'
+              ? OPTION_PERSONAS.includes(persona)
+              : WORK_PERSONAS.includes(persona)
     if (allowed) actions.push({ id, label, main: false })
   }
   const now = f.now ?? (`${f.today}T12:00:00+08:00` as IsoDateTime)
@@ -358,7 +367,8 @@ export function buildView(f: FlowFacts, persona: Persona): FlowView {
     progressStep: card.step,
     didThis: did.slice(0, 3),
     didCount: did.length,
-    offers: latestOffers(records),
+    // Legal checks the SPA against the one offer the buyer took, never the other banks' terms.
+    offers: persona === 'legal-admin' ? [saidYesTo(f.records)].filter((o) => o !== undefined) : latestOffers(records),
     banks,
     papers: requiredPapers(isCash(f.booking)).map((document) => ({
       document,
@@ -368,7 +378,7 @@ export function buildView(f: FlowFacts, persona: Persona): FlowView {
     })),
     ...(spaDraftFor(f) ? { spaDraft: spaDraftFor(f), ...(espa ? { espaDetails: espa } : {}) } : {}),
     ...(signers ? { signers } : {}),
-    ...optionViewOf(f),
+    ...(OPTION_PERSONAS.includes(persona) ? optionViewOf(f) : {}),
     ...(card.id === 'buyer_not_ready' ? { message: IDSAYA_REMINDER(first) } : {})
   }
 }
