@@ -144,7 +144,7 @@ Mortar serves four distinct internal operational personas within a Malaysian pro
 The system must generate a deterministic, synthetic property booking dataset using a seeded pseudo-random number generator (`sfc32` or `mulberry32`).
 
 - **AC-1.1:** The generator must accept `DEFAULT_SEED` (`20260918`), `REFERENCE_DATE` (`2026-09-18`), and a booking count of 140.
-- **AC-1.2:** The output must contain exactly 140 generated bookings (`BK-0001` to `BK-0140`) plus eight pre-written story fixture bookings (`BK-9001` to `BK-9008`), yielding 148 total bookings.
+- **AC-1.2:** The output must contain exactly 140 generated bookings (`BK-0001` to `BK-0140`) plus nine pre-written story fixture bookings (`BK-9001` to `BK-9009`), yielding 149 total bookings.
 - **AC-1.3:** Booking dates must be distributed across the 120 calendar days preceding the reference date. No event shall have a timestamp after the reference date.
 - **AC-1.4:** Unit prices must range between RM 350,000 and RM 900,000 within a single fictional development project.
 - **AC-1.5:** Stage transitions must be generated via Monte Carlo simulation across separate sales, loan, and legal tracks. Exactly one `booked` event must exist per booking.
@@ -458,11 +458,11 @@ The system must show every unit of the project by how far its booking has got to
 
 - **NFR-1 (Initial Load Time):** The application shell and initial snapshot payload (`GET /api/snapshot`) must render the full case ledger promptly on a standard broadband connection. Page loads must never wait on a live Jev call.
 - **NFR-2 (Jev SLA And Timeout):** Live Jev API requests must complete within 3,000ms. Calls exceeding 3,000ms must abort and fall back to cache immediately.
-- **NFR-3 (Client Derivation Latency):** Derivation of 148 case summaries and forecast computation must execute fast enough to keep page transitions responsive on the client.
+- **NFR-3 (Client Derivation Latency):** Derivation of 149 case summaries and forecast computation must execute fast enough to keep page transitions responsive on the client.
 
 ### Reliability And Resilience
 
-- **NFR-4 (Zero Demo Failure):** The precomputed offline cache (`server/fixtures/jev-cache.json`) must cover an extraction for every fixture message; signals, next action and default-query playbooks for each story booking (`BK-9001` to `BK-9008`); and next actions for up to 25 stalled generated bookings, ensuring a seamless demonstration even during complete network disconnection.
+- **NFR-4 (Zero Demo Failure):** The precomputed offline cache (`server/fixtures/jev-cache.json`) must cover an extraction for every fixture message; signals, next action and default-query playbooks for each story booking (`BK-9001` to `BK-9009`); and next actions for up to 25 stalled generated bookings, ensuring a seamless demonstration even during complete network disconnection.
 - **NFR-5 (Database Reconnection):** The server must handle Neon serverless PostgreSQL cold starts (about a second after idle) gracefully without dropping requests.
 
 ### Data Integrity And Determinism
