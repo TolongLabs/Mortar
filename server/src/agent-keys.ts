@@ -104,7 +104,7 @@ function getPapers(snapshot: Snapshot, profile: StaffProfile, rawId: unknown): s
   const scoped = owner ? scopeSnapshot(snapshot, { ...profile, name: owner }) : null
   const booking = scoped?.bookings.find((b) => b.id === id)
   const summary = booking && casesFor(scoped!).find((c) => c.bookingId === id)
-  if (!summary) return `${id || 'That booking'} is not in Mortar.`
+  if (!summary) return `${BOOKING_ID.test(id) ? id : 'That booking'} is not in Mortar.`
   // `usualPapers` reads every event it is given, so it gets this booking's only.
   const events = scoped!.events.filter((e) => e.bookingId === id)
   const rows = usualPapers(booking, summary, events)
@@ -144,8 +144,8 @@ export async function runFor(
     ...scoped.bookings.flatMap((b) => [b.project, b.legalFirm]),
     ...scoped.applications.map((a) => a.bank)
   ])
-  // Learn the bookings the answer names, then write it again with their free text masked.
-  const named = new Set((await read(snapshot)).match(/\bBK-\d{3,6}\b/g))
+  // Learn the bookings the answer is about, then write it again with their free text masked.
+  const named = bookings ?? new Set((await read(snapshot)).match(/\bBK-\d{3,6}\b/g))
   for (const booking of scoped.bookings.filter((b) => named.has(b.id))) {
     mask.learnBooking(
       booking,

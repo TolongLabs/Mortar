@@ -13,6 +13,10 @@ import type { Booking, Message, LoanApplication } from '@mortar/core'
 import { maskForAi, type KnownValue } from '../documents/mask'
 
 const TOKEN = /\[([A-Z]+)_\d+\]/g
+/** Never readable, even when a project, bank or law firm field holds one. */
+const ALWAYS_HIDDEN = new Set(['IC', 'PHONE', 'EMAIL', 'ACCOUNT'])
+/** The first private-use character: stands in for a token while the masker reads the text around it. */
+const HELD = 0xe000
 /** `maskForAi` cuts its output at 4,000 characters, so a long tool result is masked in pieces. */
 const PIECE = 3000
 
@@ -71,12 +75,15 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
     mask(text: string, caseNamesOnly = false): string {
       return pieces(text)
         .map((piece) => {
-          const { masked, placeholders } = maskForAi(piece, known)
-          return masked.replace(TOKEN, (t, kind: string) => {
+          // A token already issued stands aside, or this call's own [NAME_1] would be read as it.
+          const issued: string[] = []
+          const held = piece.replace(TOKEN, (t) => (toReal.has(t) ? String.fromCharCode(HELD + issued.push(t) - 1) : t))
+          const { masked, placeholders } = maskForAi(held, known)
+          const fresh = masked.replace(TOKEN, (t, kind: string) => {
             const real = placeholders[t]
             if (real === undefined) return t
             // Amounts are not personal and the model compares them, so they stay readable.
-            if (kind === 'AMOUNT' || safe.has(real.toLowerCase())) return real
+            if (kind === 'AMOUNT' || (safe.has(real.toLowerCase()) && !ALWAYS_HIDDEN.has(kind))) return real
             if (caseNamesOnly && kind === 'NAME' && !isCaseName(real)) return real
             const key = `${kind}\0${real}`
             let token = toToken.get(key)
@@ -88,6 +95,7 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
             }
             return token
           })
+          return fresh.replace(/[\ue000-\uf8ff]/g, (c) => issued[c.charCodeAt(0) - HELD] ?? c)
         })
         .join('\n')
     },

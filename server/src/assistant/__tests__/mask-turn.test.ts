@@ -30,6 +30,22 @@ describe('createTurnMask', () => {
     expect(out).not.toContain('Raymond')
   })
 
+  test('a phone or an IC typed into a firm or bank field is still hidden', () => {
+    const m = createTurnMask(['+60 00-000 9001', '000000-00-9001'])
+    m.learnBooking(BOOKING, [], [])
+    const out = m.mask('Firm: +60 00-000 9001. Bank: 000000-00-9001.')
+    expect(out).not.toContain('9001')
+  })
+
+  test('masking a text twice never swaps one person for another', () => {
+    const m = createTurnMask()
+    m.learnBooking(BOOKING, [], [])
+    const once = m.mask('Nurul Aina will meet Raymond Tan Wei Hong')
+    expect(m.unmask(m.mask(`${once} and Tan Mei Ling`))).toBe(
+      'Nurul Aina will meet Raymond Tan Wei Hong and Tan Mei Ling'
+    )
+  })
+
   test('a token the request never issued is left as written', () => {
     expect(createTurnMask().unmask('[NAME_7] and [IC_1]')).toBe('[NAME_7] and [IC_1]')
   })

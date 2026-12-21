@@ -562,6 +562,8 @@ describe('agent keys', () => {
     const papers = { name: 'get_papers', arguments: { bookingId: 'BK-9001' } }
     for (let i = 0; i < 8; i += 1) expect((await rpc(app, 'tools/call', papers, EXTERNAL)).status).toBe(200)
     expect((await rpc(app, 'tools/call', papers, EXTERNAL)).status).toBe(429)
+    for (let i = 0; i < 60; i += 1) await rpc(app, 'tools/list', {}, EXTERNAL)
+    expect((await rpc(app, 'tools/list', {}, EXTERNAL)).status).toBe(429)
     const queue = { name: 'get_my_queue', arguments: {} }
     expect((await rpc(app, 'tools/call', queue, INTERNAL)).status).toBe(200)
   })
@@ -581,6 +583,14 @@ describe('agent keys', () => {
     for (const bookingId of ['BK-9002', 'BK-9999', 'BK-9404']) {
       expect(await call(app, EXTERNAL, 'get_papers', { bookingId })).toBe(`${bookingId} is not in Mortar.`)
     }
+  })
+
+  test('the external key cannot test a guess at a name', async () => {
+    const app = agentApp()
+    const answers = await Promise.all(
+      ['Zulaikha', 'Zebedee', ''].map((bookingId) => call(app, EXTERNAL, 'get_papers', { bookingId }))
+    )
+    expect(new Set(answers).size).toBe(1)
   })
 
   test('the internal key reads its own desk only', async () => {

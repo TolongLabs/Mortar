@@ -184,6 +184,7 @@ export function createMcpRoute(
       }
     })
   const limiter = new RateLimiter()
+  const agentLimiters = { external: new RateLimiter(), internal: new RateLimiter(), staff: limiter }
   const requestHits = new Map<string, number[]>()
   return async (req) => {
     const options = await resolve()
@@ -192,24 +193,25 @@ export function createMcpRoute(
       if (gate && /^Bearer mat_/i.test(req.headers.get('authorization') ?? '')) return error(401, 'unauthorized')
       return error(404, `no route ${req.method} ${new URL(req.url).pathname}`)
     }
-    const ip = clientIp(req)
+    const agent = agentKeys.find((key) => hasToken(req, key.digest))?.credential
+    // Both agent keys come from one address, so each has its own budgets: a busy group silences no one else.
+    const caller = agent ? `agent:${agent.kind}` : clientIp(req)
     const now = performance.now()
     const cutoff = now - MINUTE_MS
     for (const [address, times] of requestHits) {
       if (times[times.length - 1]! > cutoff) break
       requestHits.delete(address)
     }
-    const recent = (requestHits.get(ip) ?? []).filter((at) => at > cutoff)
+    const recent = (requestHits.get(caller) ?? []).filter((at) => at > cutoff)
     if (recent.length >= MCP_REQUESTS_PER_MINUTE) {
       return error(429, 'Too Many Questions At Once. Wait A Moment And Try Again.')
     }
     recent.push(now)
     // Move this address to the end so expiry can stop at the first active address.
-    requestHits.delete(ip)
-    requestHits.set(ip, recent)
+    requestHits.delete(caller)
+    requestHits.set(caller, recent)
     if (requestHits.size > MAX_MCP_TRACKED_IPS) requestHits.delete(requestHits.keys().next().value!)
 
-    const agent = agentKeys.find((key) => hasToken(req, key.digest))?.credential
     let profile = options && hasToken(req, options.tokenDigest) ? profileFor(options.profile.id) : null
     if (!agent && !profile && gate && signIn) {
       const auth = await gate(req)
@@ -236,10 +238,8 @@ export function createMcpRoute(
     const origin = req.headers.get('origin')
     if (origin && originHost(origin) !== new URL(req.url).host) return error(403, 'origin not allowed')
     const calls = await countToolCalls(req)
-    // Both agent keys come from one address, so each has its own budget: a busy group cannot silence the other.
-    const bucket = agent ? `agent:${agent.kind}` : ip
     for (let i = 0; i < calls; i += 1) {
-      const limited = limiter.check(bucket)
+      const limited = (agent ? agentLimiters[agent.kind] : limiter).check(caller)
       if (limited) return limited
     }
     // The handler reads the body under this bound itself, chunked bodies included.
