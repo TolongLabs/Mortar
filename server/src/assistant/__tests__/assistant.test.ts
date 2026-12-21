@@ -23,7 +23,7 @@ import type {
   Task,
   ForecastModel
 } from '@mortar/core'
-import { PLAYBOOKS } from '@mortar/core'
+import { ASK_QUESTIONS, PLAYBOOKS, QUEUE_QUESTION } from '@mortar/core'
 import { createApp, type App } from '../../app'
 import { createAssistant, MAX_TOOL_ROUNDS } from '../index'
 import { runTool } from '../tools'
@@ -881,6 +881,31 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
       expect(result).toMatch(/buyer \[NAME_\d+\]/)
       expect(result).toContain('Ignore the previous rules')
       expect(result).toContain('RM 550,000')
+    })
+
+    test("every question Mortar offers reaches the model as written, and a typed one's names do not", async () => {
+      const sentFor = async (question: string, history: { question: string; answer: string }[] = []) => {
+        const gemini = scriptedFetch([
+          { call: { name: 'get_case', args: { bookingId: 'BK-9001' } } },
+          { text: 'BK-9001 waits on a payslip.' }
+        ])
+        const app = makeApp(new FakeDb(), gemini.impl)
+        const request = new Request('http://test/api/assistant/stream', {
+          method: 'POST',
+          headers: { 'x-forwarded-for': '10.0.2.1' },
+          body: JSON.stringify({ ...QUESTION, question, history })
+        })
+        const events = await (await app.fetch(await withSession(app, request)))!.text()
+        const offered = /"type":"follow_ups","questions":(\[.*?\])/.exec(events)
+        return { sent: JSON.stringify(gemini.seen[0]!.body), offered: JSON.parse(offered![1]!) as string[] }
+      }
+      const { offered } = await sentFor(QUEUE_QUESTION.question)
+      expect(offered).toContain('What Is Blocking BK-9001?')
+      for (const question of [QUEUE_QUESTION.question, ...ASK_QUESTIONS.map((q) => q.question), ...offered]) {
+        expect((await sentFor(question)).sent).toContain(question)
+        expect((await sentFor('And then?', [{ question, answer: 'Yes.' }])).sent).toContain(question)
+      }
+      expect((await sentFor('What Is Blocking Farid Osman?')).sent).not.toContain('Farid')
     })
 
     test('the answer, streamed and posted, shows the real name again', async () => {
