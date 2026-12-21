@@ -2504,7 +2504,7 @@ describe('Ask Mortar AI approvals', () => {
       const { app, rounds } = setup([[{ text: 'Noted.' }]])
       await (await call(app, '/api/assistant/stream', post({ question, conversation: 'chat' })))!.text()
       const { contents } = JSON.parse(rounds[0]!) as { contents: { parts: { text: string }[] }[] }
-      return contents.at(-1)!.parts[0]!.text
+      return contents[contents.length - 1]!.parts[0]!.text
     }
     expect((await said('Add a task to call the buyer')).length).toBeGreaterThan('Add a task to call the buyer'.length)
     expect(await said('Which tasks should I add?')).toBe('Which tasks should I add?')
