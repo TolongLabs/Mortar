@@ -54,7 +54,13 @@ function MessageRow({
   events: CaseEvent[]
   review: Review
 }) {
-  const { pending, asking, askAgain } = useMessageReview(message.id, review.reviewer, review.onChanged)
+  const { pending, asking, askAgain } = useMessageReview(
+    message.id,
+    review.reviewer,
+    review.onChanged,
+    undefined,
+    message.bookingId
+  )
   const proposal = currentProposal(events, message.id, extraction)
   // A reading still waiting for a person is reviewed in Key Events, so it offers no second ask here.
   const waiting = !!extraction && extraction.event.value !== 'no_update' && proposal?.status !== 'confirmed'

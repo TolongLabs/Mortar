@@ -91,7 +91,7 @@ export function ProjectSettingsCard({
       await updateSettings(normalized)
       setDraftChanges(null)
       setBlocksText(null)
-      notify.success('Project Settings Saved.')
+      notify.success('Project Settings Saved.', { href: '/settings' })
       await onSaved?.()
     } catch (cause) {
       notify.error(cause instanceof Error ? cause.message : 'Project Settings Could Not Be Saved.')

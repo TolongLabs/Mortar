@@ -93,7 +93,8 @@ function ReadingRow({
     message.id,
     review.reviewer,
     review.onChanged,
-    review.onConfirmed
+    review.onConfirmed,
+    message.bookingId
   )
   const readingId = `case-reading-${message.id}`
   const canReview = proposal?.status === 'provisional' || proposal?.status === 'disputed'
@@ -152,7 +153,13 @@ function ReadingRow({
 
 /** A paper kept from earlier or read from an upload: shows the file and what it would record, for Confirm or Dismiss. */
 function PaperRow({ event, review }: { event: CaseEvent; review: ReviewProps }) {
-  const { pending, onReview } = useMessageReview(event.id, review.reviewer, review.onChanged)
+  const { pending, onReview } = useMessageReview(
+    event.id,
+    review.reviewer,
+    review.onChanged,
+    undefined,
+    event.bookingId
+  )
   const file = /^Read from (.+?)\.?$/.exec(event.note ?? '')?.[1] ?? 'An Uploaded File'
   const bank = review.applications.find((a) => a.id === event.applicationId)?.bank
   return (
