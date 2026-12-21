@@ -637,7 +637,7 @@ describe('BookingsPage', () => {
     await screen.findByText('BK-9001')
 
     // The collapsed strip displays the five holder counts: Buyer (1), Bank (11), Solicitor (1), Signed (1), Us (7)
-    // 1 + 11 + 1 + 1 + 6 = 20, exactly matching Active (21)
+    // 1 + 11 + 1 + 1 + 7 = 21, exactly matching Active (21)
     expect(screen.getByLabelText('Buyer: 1')).toBeTruthy()
     expect(screen.getByLabelText('Bank: 11')).toBeTruthy()
     expect(screen.getByLabelText('Solicitor: 1')).toBeTruthy()

@@ -1,7 +1,7 @@
 /**
  * PR 3 AC7 (decision: re-match at seed). Jev's saved answers are matched by a hash of what they were
  * asked about, and that includes dates. Seeding the demo on another day recomputes the hash of each
- * saved story answer on the moved data, so the 18 story answers (8 buyer signals and 8 next steps)
+ * saved story answer on the moved data, so the 18 story answers (9 buyer signals and 9 next steps)
  * are not marked stale and read exactly as written. Seeding on 2026-09-18 changes nothing. No AI call
  * is made. Real test database. Skipped without `TEST_DATABASE_URL`.
  */
