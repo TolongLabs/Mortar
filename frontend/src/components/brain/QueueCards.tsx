@@ -8,6 +8,7 @@ import { formatDate } from '@/components/case/format'
 import { assignedTasksFor, defaultOwnerFilter } from '@/components/chase/today'
 import { managerQueue } from '@/components/manager/managerQueue'
 import { decisionItem, queueRows, todayActions } from '@/components/overview/queue'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { BookingCard } from './BookingCard'
 
@@ -59,9 +60,9 @@ export function QueueCards() {
     return error ? (
       <div className="flex flex-wrap items-center gap-3 text-[14px]">
         <p className="text-v2-danger-fg">Could not load your bookings.</p>
-        <button type="button" className="text-v2-link underline" onClick={() => void refresh()}>
+        <Button type="button" size="sm" variant="outline" onClick={() => void refresh()}>
           Try Again
-        </button>
+        </Button>
       </div>
     ) : (
       <Skeleton className="h-40 shrink-0 rounded-v2-lg bg-v2-hover" />

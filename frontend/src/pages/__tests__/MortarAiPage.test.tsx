@@ -16,20 +16,21 @@ const mocks = vi.hoisted(() => ({
   decide: vi.fn(),
   refresh: vi.fn(),
   signOut: vi.fn(),
-  snapshot: { current: null as unknown }
+  snapshot: { current: null as unknown },
+  error: { current: null as string | null }
 }))
 
 vi.mock('@/lib/data', () => ({
   useSnapshot: () => ({
     snapshot: mocks.snapshot.current,
     loading: false,
-    error: null,
+    error: mocks.error.current,
     refresh: mocks.refresh,
     refreshQuietly: mocks.refresh
   }),
   useCases: () => {
     const s = mocks.snapshot.current as Snapshot
-    return summarizeCases(s, s.meta.referenceDate)
+    return s ? summarizeCases(s, s.meta.referenceDate) : []
   }
 }))
 vi.mock('@/lib/api', async (actual) => ({
@@ -128,6 +129,7 @@ beforeEach(() => {
     removeEventListener: () => {}
   }) as unknown as typeof window.matchMedia
   mocks.snapshot.current = base
+  mocks.error.current = null
   mocks.ask.mockReset().mockImplementation(answers('Here it is.'))
   mocks.decide.mockReset().mockResolvedValue({})
   mocks.refresh.mockReset().mockResolvedValue(undefined)
@@ -194,6 +196,30 @@ describe('Mortar AI queue', () => {
     mocks.snapshot.current = { ...base, bookings: [], applications: [], events: [], messages: [] }
     open()
     expect(screen.getByText('Nothing to act on today.')).toBeTruthy()
+  })
+})
+
+describe('Mortar AI on a phone and without data', () => {
+  it('offers another try when the bookings do not load', () => {
+    mocks.snapshot.current = null
+    mocks.error.current = 'offline'
+    open()
+    mocks.refresh.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }))
+    expect(mocks.refresh).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the chats behind a menu button, which closes on New Chat', async () => {
+    window.matchMedia = vi.fn().mockReturnValue({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    }) as unknown as typeof window.matchMedia
+    open()
+    expect(screen.queryByRole('button', { name: 'New Chat' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Open chats' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'New Chat' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'New Chat' })).toBeNull())
   })
 })
 
@@ -328,6 +354,8 @@ describe('Mortar AI proposals', () => {
     expect(mocks.decide).toHaveBeenCalledTimes(1)
     expect(mocks.decide).toHaveBeenCalledWith('a', 'approve')
     expect(screen.getByText('Approved')).toBeTruthy()
+    // The button is gone, so the keyboard stays with the card.
+    expect(document.activeElement?.textContent).toContain('Approved')
     expect(mocks.refresh).toHaveBeenCalledTimes(1)
   })
 

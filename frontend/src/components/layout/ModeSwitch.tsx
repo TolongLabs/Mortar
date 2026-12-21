@@ -35,7 +35,7 @@ export function ModeSwitch({ compact = false }: { compact?: boolean }) {
   const segment = (active: boolean) =>
     cn(
       'flex flex-1 items-center justify-center whitespace-nowrap rounded-v2-xs px-2 text-[12px] font-medium leading-4 no-underline outline-none transition-colors duration-[var(--motion-fast)] focus-visible:ring-2 focus-visible:ring-v2-focus',
-      active ? 'bg-v2-surface text-v2-text shadow-v2-raised' : 'text-v2-text-muted hover:text-v2-text'
+      active ? 'bg-v2-surface text-v2-text shadow-v2-raised' : 'text-v2-text-secondary hover:text-v2-text'
     )
   return (
     <nav aria-label="Switch view" className="flex h-9 shrink-0 gap-1 rounded-v2-sm bg-v2-hover p-1">
