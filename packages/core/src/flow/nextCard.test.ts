@@ -205,6 +205,9 @@ describe('banks', () => {
     })
     expect(c.id).toBe('bank_wants_more')
     expect(c.button?.action).toBe('send_more_papers')
+    // The card names the bank and the document it asked for, so staff know what to send.
+    expect(c.sentence).toContain(A.bank)
+    expect(c.sentence).toContain('Payslip')
   })
   it('all_rejected when every bank said no', () => {
     const c = card({ apps: [A, B], events: [submitted(A), submitted(B), rejected(A), rejected(B)] })
