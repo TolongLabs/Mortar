@@ -457,6 +457,22 @@ describe('get_my_queue', () => {
   const manager = { id: 'manager', name: 'Robert Khoo', persona: 'manager' as const }
   const sales = { id: 'sales-nurul-aina', name: 'Nurul Aina', persona: 'sales-admin' as const }
 
+  test('a full name finds its own booking, not every booking that shares one of its words', async () => {
+    const db = {
+      snapshot: async () => ({
+        ...(await new FakeDb().snapshot()),
+        bookings: STORIES.map((s) => s.booking),
+        applications: STORIES.flatMap((s) => s.applications),
+        events: STORIES.flatMap((s) => s.events)
+      })
+    }
+    const find = async (text: string) =>
+      new Set((await runTool('find_bookings', { text }, manager, db as never)).match(/BK-\d+/g))
+    expect(await find('Gin Tan Jia Yi')).toEqual(new Set(['BK-9009']))
+    // One shared word still finds everyone who has it.
+    expect((await find('Tan')).size).toBeGreaterThan(1)
+  })
+
   test('a case lists the same papers as still needed as its case page does', async () => {
     const story = STORIES.find((s) => s.booking.id === 'BK-9009')!
     const { booking, applications, events } = story
@@ -900,6 +916,35 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
       expect(result).toMatch(/buyer \[NAME_\d+\]/)
       expect(result).toContain('Ignore the previous rules')
       expect(result).toContain('RM 550,000')
+    })
+
+    test('a buyer named in part is the same person in the search that finds them', async () => {
+      const gemini = scriptedFetch([
+        { call: { name: 'find_bookings', args: { text: '[NAME_1]' } } },
+        { text: 'BK-9001 is waiting on a payslip.' }
+      ])
+      const app = makeApp(new FakeDb(), gemini.impl)
+      await app.fetch(await withSession(app, ask({ ...QUESTION, question: 'What is Raymond waiting for?' })))
+      const typed = /What is (\[NAME_\d+\]) waiting/.exec(everything(gemini.seen))?.[1]
+      expect(typed).toBeDefined()
+      expect(provider.toolResults(gemini.seen[1]!.body)).toContain(typed!)
+    })
+
+    test("the model is told a named buyer's bookings, and left to search for a surname many share", async () => {
+      const told = async (count: number) => {
+        const db = new FakeDb()
+        db.bookings = Array.from({ length: count }, (_, n) => ({
+          ...BOOKING,
+          id: `BK-800${n}`,
+          buyer: { ...BOOKING.buyer, name: `Buyer${n} Tan` }
+        }))
+        const gemini = scriptedFetch([{ text: 'Which one?' }])
+        const app = makeApp(db, gemini.impl)
+        await app.fetch(await withSession(app, ask({ ...QUESTION, question: 'What is Tan waiting for?' }), 'manager'))
+        return new Set(everything(gemini.seen).match(/BK-800\d/g))
+      }
+      expect(await told(2)).toEqual(new Set(['BK-8000', 'BK-8001']))
+      expect(await told(6)).toEqual(new Set())
     })
 
     test("every question Mortar offers reaches the model as written, and a typed one's names do not", async () => {

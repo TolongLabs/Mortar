@@ -9,7 +9,7 @@
  * have to be trusted to remember it.
  */
 import type { Database } from '../../db/index'
-import type { StaffProfile } from '@mortar/core'
+import type { Booking, StaffProfile } from '@mortar/core'
 import {
   ASK_QUESTIONS,
   canAccessBooking,
@@ -144,7 +144,11 @@ export function createAssistant(options: AssistantOptions) {
         else page.bookingId = null
       }
       // The booking the person is looking at, and any the question or history names, are known before the first call.
-      teach([...known, input.question, ...input.history.flatMap((t) => [t.question, t.answer])].join(' '))
+      // So are the buyers they name: "Gin" and the search's "Gin Tan Jia Yi" must be one person to the model.
+      const said = [input.question, ...input.history.flatMap((t) => [t.question, t.answer])].join(' ')
+      const asked = buyersNamed(input.question, scoped.bookings)
+      for (const id of asked) known.add(id)
+      teach([...known, said, ...buyersNamed(said, scoped.bookings)].join(' '))
       const contents: ModelContent[] = [
         ...input.history.flatMap((turn) => [
           { role: 'user' as const, parts: [{ text: mask.mask(turn.question, isOwnQuestion(turn.question)) }] },
@@ -152,7 +156,9 @@ export function createAssistant(options: AssistantOptions) {
         ]),
         {
           role: 'user' as const,
-          parts: userParts(input).map((p) => ({ text: mask.mask(p.text, isOwnQuestion(input.question)) }))
+          parts: userParts(input, asked, Boolean(turn)).map((p) => ({
+            text: mask.mask(p.text, isOwnQuestion(input.question))
+          }))
         }
       ]
 
@@ -392,17 +398,38 @@ const OWN_QUESTIONS = new Set([
   ...GENERAL_FOLLOW_UPS
 ])
 
+const wordsIn = (text: string) =>
+  new Set(
+    text
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter((w) => w.length > 2)
+  )
+
+/** More bookings than this share a surname, not a person, so the model searches instead. */
+const NAMED_LIMIT = 5
+
+/** The bookings whose buyer's name shares the most words with `text`. */
+function buyersNamed(text: string, bookings: readonly Booking[]): string[] {
+  const words = wordsIn(text)
+  const shared = bookings.map((b) => [...wordsIn(b.buyer.name)].filter((w) => words.has(w)).length)
+  const best = Math.max(0, ...shared)
+  const named = best === 0 ? [] : bookings.filter((_, i) => shared[i] === best)
+  return named.length > NAMED_LIMIT ? [] : named.map((b) => b.id)
+}
+
 /** Title Case reads as names to the masker, so Mortar's own buttons hide only people taught from a case. */
 const isOwnQuestion = (question: string) => OWN_QUESTIONS.has(question.trim().replace(/\bBK-\d+\b/, 'BK-0'))
 
 /** What the panel shows when the model gave no answer to ground. */
 const WHICH_BOOKING = 'Which booking? Name it by its id, in the form BK-0042, and ask again.'
 
+const asksChange = (question: string) => /\b(add|create|mark|complete|close|confirm|dismiss)\b/i.test(question)
+
 /** A change asked for with no booking to put it on: say what is missing, not that the data lacks it. */
 function noAnswer(input: AssistantRequest, canPropose: boolean): string {
-  const asksChange = /\b(add|create|mark|complete|close|confirm|dismiss)\b/i.test(input.question)
   const named = input.bookingId || input.page?.bookingId || /\bBK-\d+/i.test(input.question)
-  return canPropose && asksChange && !named ? WHICH_BOOKING : NO_ANSWER
+  return canPropose && asksChange(input.question) && !named ? WHICH_BOOKING : NO_ANSWER
 }
 
 const NO_ANSWER = "Mortar's data does not hold the answer to that. Try asking which bookings it is waiting on."
@@ -411,12 +438,18 @@ const NO_ANSWER = "Mortar's data does not hold the answer to that. Try asking wh
  * The question itself. An attached image stays on the server: it cannot be
  * masked, so it is not sent until #679 decides how images may reach the model.
  */
-function userParts(input: AssistantRequest): { text: string }[] {
+function userParts(input: AssistantRequest, named: readonly string[], canPropose: boolean): { text: string }[] {
+  const buyer = named.length > 0 ? ` That buyer is on ${named.join(', ')}.` : ''
+  // Said beside the request, or the model asks "Shall I?" in words and the person never gets a card to approve.
+  const change =
+    canPropose && asksChange(input.question) && !input.question.trim().endsWith('?')
+      ? ' If one booking fits, propose this now without asking first: the person decides on the card.'
+      : ''
   const onCase = input.bookingId ? ` The person is looking at booking ${input.bookingId} on screen.` : ''
   const held = input.image
     ? ' The person attached an image, but images are not sent to you. Say you could not read it.'
     : ''
-  return [{ text: `${input.question}${onCase}${held}` }]
+  return [{ text: `${input.question}${buyer}${onCase}${held}${change}` }]
 }
 
 /**
