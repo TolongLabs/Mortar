@@ -11,6 +11,11 @@ describe('bare names', () => {
     expect(placeholders['[NAME_1]']).toBe('Siti')
   })
 
+  test('a known name that is also a weekday is still masked alone', () => {
+    const known = [{ kind: 'name' as const, value: 'Khamis bin Ahmad' }]
+    expect(maskForAi('call Khamis tomorrow', known).masked).not.toContain('Khamis')
+  })
+
   test('a lowercase name after a contact cue is masked', () => {
     expect(maskForAi('pls check with ahmad tomorrow').masked).toBe('pls check with [NAME_1] tomorrow')
   })

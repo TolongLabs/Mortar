@@ -68,8 +68,14 @@ const VOCAB = new Set(
   gross net tax balance deposit withdrawal credit debit account akaun branch page of signed signature witness dated the dan bagi untuk yang
   di ke surat tawaran perjanjian jual beli cukai pendapatan penyata gaji slip pinjaman rumah hartanah pembeli penjual pemaju bulan kumpulan
   wang simpanan pekerja approved approval status reference confirmation notice receipt invoice schedule clause part annexure appendix
-  encik puan cik mr mrs ms miss dr datuk datin sri tuan haji hajjah financing housing mortgage legal fees stamp duty insurance valuation title strata completion delivery vacant possession
-  booking bookings payment payments document documents reminder application submission cheque transfer fee fees commission
+  encik puan cik mr mrs ms miss dr datuk datin sri tuan haji hajjah financing housing mortgage legal fees stamp duty insurance valuation title strata completion delivery vacant possession`.split(
+    /\s+/
+  )
+)
+// Chat words step 8b reads as vocabulary. Kept out of VOCAB, because some are also names (Khamis, Ahad) that a known
+// buyer's name must still mask.
+const CHAT_VOCAB = new Set(
+  `booking bookings payment payments document documents reminder application submission cheque transfer fee fees commission
   monday tuesday wednesday thursday friday saturday sunday isnin selasa rabu khamis jumaat sabtu ahad kl pj sunway gamuda ecoworld ioi uoa`.split(
     /\s+/
   )
@@ -79,6 +85,7 @@ const VOCAB = new Set(
 const COMMON = new Set(['tank', 'recycle', 'bin', 'officer', 'customer', 'in'])
 const stripWord = (w: string) => w.toLowerCase().replace(/^[^a-z]+|[^a-z]+$/g, '')
 const vocabWord = (w: string) => VOCAB.has(stripWord(w))
+const chatVocabWord = (w: string) => vocabWord(w) || CHAT_VOCAB.has(stripWord(w))
 
 const OCR_DIGIT: Record<string, string> = { O: '0', o: '0', I: '1', l: '1' }
 const ocrDigits = (s: string) => s.replace(/[OoIl]/g, (c) => OCR_DIGIT[c] ?? c)
@@ -303,8 +310,8 @@ export function maskForAi(text: string, knownValues: KnownValue[] = []): Masked 
     const nearName =
       /\[NAME_\d+\][ \t]*$/.test(whole.slice(0, at)) ||
       (nameNext !== null && (nameNext[1] === undefined || GIVEN.has(nameNext[1].toLowerCase())))
-    const vocabName = cap && vocabWord(base) && (lc === 'mei' || lc === 'jun' || GIVEN.has(lc)) && nearName
-    const skip = next !== null || STOP.has(lc) || (vocabWord(base) && !vocabName) || base.length < 2
+    const vocabName = cap && chatVocabWord(base) && (lc === 'mei' || lc === 'jun' || GIVEN.has(lc)) && nearName
+    const skip = next !== null || STOP.has(lc) || (chatVocabWord(base) && !vocabName) || base.length < 2
     // A bare word before a comma or a speaking verb ("thanks yusri, ok", "haziq will bring", "Jasmine from Maybank").
     const verbNext = NAME_VERB.test(rest)
     const speaks = verbNext || /^[ \t]*[,:;]/.test(rest)
