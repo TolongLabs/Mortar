@@ -11,8 +11,9 @@ export function BookingCard({ id, booking, line }: { id: string; booking?: Booki
       <span className="flex min-w-0 flex-wrap gap-x-2">
         <span className="font-v2-mono text-[13px] font-medium">{id}</span>
         {booking && (
-          <span className="min-w-0 truncate">
-            {booking.buyer.name} · {booking.unit}
+          <span className="flex min-w-0 gap-x-1">
+            <span className="truncate">{booking.buyer.name}</span>
+            <span className="shrink-0">· {booking.unit}</span>
           </span>
         )}
       </span>
