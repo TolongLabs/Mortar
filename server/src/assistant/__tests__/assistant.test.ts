@@ -928,20 +928,23 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
       const typed = /What is (\[NAME_\d+\]) waiting/.exec(everything(gemini.seen))?.[1]
       expect(typed).toBeDefined()
       expect(provider.toolResults(gemini.seen[1]!.body)).toContain(typed!)
-      expect(JSON.stringify(gemini.seen[0]!.body)).toContain('That buyer is on BK-9001, BK-9002.')
     })
 
-    test('a surname many buyers share is left for the model to search', async () => {
-      const db = new FakeDb()
-      db.bookings = [1, 2, 3, 4, 5, 6].map((n) => ({
-        ...BOOKING,
-        id: `BK-800${n}`,
-        buyer: { ...BOOKING.buyer, name: `Buyer${n} Tan` }
-      }))
-      const gemini = scriptedFetch([{ text: 'Which one?' }])
-      const app = makeApp(db, gemini.impl)
-      await app.fetch(await withSession(app, ask({ ...QUESTION, question: 'What is Tan waiting for?' })))
-      expect(JSON.stringify(gemini.seen[0]!.body)).not.toContain('That buyer is on')
+    test("the model is told a named buyer's bookings, and left to search for a surname many share", async () => {
+      const told = async (count: number) => {
+        const db = new FakeDb()
+        db.bookings = Array.from({ length: count }, (_, n) => ({
+          ...BOOKING,
+          id: `BK-800${n}`,
+          buyer: { ...BOOKING.buyer, name: `Buyer${n} Tan` }
+        }))
+        const gemini = scriptedFetch([{ text: 'Which one?' }])
+        const app = makeApp(db, gemini.impl)
+        await app.fetch(await withSession(app, ask({ ...QUESTION, question: 'What is Tan waiting for?' }), 'manager'))
+        return new Set(everything(gemini.seen).match(/BK-800\d/g))
+      }
+      expect(await told(2)).toEqual(new Set(['BK-8000', 'BK-8001']))
+      expect(await told(6)).toEqual(new Set())
     })
 
     test("every question Mortar offers reaches the model as written, and a typed one's names do not", async () => {

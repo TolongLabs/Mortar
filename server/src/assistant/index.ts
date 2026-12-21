@@ -156,7 +156,9 @@ export function createAssistant(options: AssistantOptions) {
         ]),
         {
           role: 'user' as const,
-          parts: userParts(input, asked).map((p) => ({ text: mask.mask(p.text, isOwnQuestion(input.question)) }))
+          parts: userParts(input, asked, Boolean(turn)).map((p) => ({
+            text: mask.mask(p.text, isOwnQuestion(input.question))
+          }))
         }
       ]
 
@@ -422,11 +424,12 @@ const isOwnQuestion = (question: string) => OWN_QUESTIONS.has(question.trim().re
 /** What the panel shows when the model gave no answer to ground. */
 const WHICH_BOOKING = 'Which booking? Name it by its id, in the form BK-0042, and ask again.'
 
+const asksChange = (question: string) => /\b(add|create|mark|complete|close|confirm|dismiss)\b/i.test(question)
+
 /** A change asked for with no booking to put it on: say what is missing, not that the data lacks it. */
 function noAnswer(input: AssistantRequest, canPropose: boolean): string {
-  const asksChange = /\b(add|create|mark|complete|close|confirm|dismiss)\b/i.test(input.question)
   const named = input.bookingId || input.page?.bookingId || /\bBK-\d+/i.test(input.question)
-  return canPropose && asksChange && !named ? WHICH_BOOKING : NO_ANSWER
+  return canPropose && asksChange(input.question) && !named ? WHICH_BOOKING : NO_ANSWER
 }
 
 const NO_ANSWER = "Mortar's data does not hold the answer to that. Try asking which bookings it is waiting on."
@@ -435,13 +438,18 @@ const NO_ANSWER = "Mortar's data does not hold the answer to that. Try asking wh
  * The question itself. An attached image stays on the server: it cannot be
  * masked, so it is not sent until #679 decides how images may reach the model.
  */
-function userParts(input: AssistantRequest, named: readonly string[]): { text: string }[] {
+function userParts(input: AssistantRequest, named: readonly string[], canPropose: boolean): { text: string }[] {
   const buyer = named.length > 0 ? ` That buyer is on ${named.join(', ')}.` : ''
+  // Said beside the request, or the model asks "Shall I?" in words and the person never gets a card to approve.
+  const change =
+    canPropose && asksChange(input.question) && !input.question.trim().endsWith('?')
+      ? ' If one booking fits, propose this now without asking first: the person decides on the card.'
+      : ''
   const onCase = input.bookingId ? ` The person is looking at booking ${input.bookingId} on screen.` : ''
   const held = input.image
     ? ' The person attached an image, but images are not sent to you. Say you could not read it.'
     : ''
-  return [{ text: `${input.question}${buyer}${onCase}${held}` }]
+  return [{ text: `${input.question}${buyer}${onCase}${held}${change}` }]
 }
 
 /**
