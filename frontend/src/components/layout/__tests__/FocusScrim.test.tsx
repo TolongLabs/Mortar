@@ -47,6 +47,8 @@ describe('FocusScrim', () => {
     })
     expect(mask).toContain('x="20" y="100" width="80" height="32"')
     expect(mask).toContain('x="94" y="96" width="16" height="16"')
+    // White dims and black cuts only when the mask reads luminance; alpha would keep both rectangles opaque.
+    expect(scrim.style.getPropertyValue('mask-mode')).toBe('luminance')
     trigger.remove()
   })
 })
