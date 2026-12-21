@@ -20,7 +20,11 @@ function row(
   )
 }
 
-const PROVIDER_NAMES = { gemini: 'Gemini', 'openai-compatible': 'OpenAI-compatible endpoint' } as const
+const PROVIDER_NAMES = {
+  gemini: 'Gemini',
+  anthropic: 'Anthropic',
+  'openai-compatible': 'OpenAI-compatible endpoint'
+} as const
 
 /** Which provider and model answers, when the server names one. */
 function assistantNote(health: Health | null): string {

@@ -53,6 +53,7 @@ Production environment variables are configured in the Render dashboard under th
 | `DATABASE_URL`      | Required Postgres connection string for the Neon production branch                          |
 | `TYPESAFE_API_KEY`  | Optional TypeSafe API key for live Jev classification                                       |
 | `GEMINI_API_KEY`    | Optional Google Gemini API key for Ask Mortar AI (`POST /api/assistant`)                    |
+| `ANTHROPIC_API_KEY` | Optional Claude API key for Ask Mortar AI, read with `AI_PROVIDER=anthropic`                |
 | `GEMINI_MODEL`      | Optional Gemini model override (defaults to `gemini-3.5-flash-lite`)                        |
 | `MORTAR_DEMO_RESET` | Optional switch; set to `off`, `false`, `0`, or `no` to disable demo data mutations (`403`) |
 | `PORT`              | Port exposed by the container (`8080` in `Dockerfile`)                                      |
@@ -76,7 +77,7 @@ Production environment variables are configured in the Render dashboard under th
 
 - `ok` and `db` report whether `db.ping()` succeeded against Postgres (`jevAnswers` is `null` when the ping fails).
 - `jev` reports whether a live Jev service (`TYPESAFE_API_KEY` or `JEV_PROXY_URL`) is configured, not whether the last call succeeded.
-- `assistant` reports whether `GEMINI_API_KEY` is configured.
+- `assistant` reports whether a chat model is configured.
 - `jevLastError` surfaces the last live Jev error when using `JEV_PROXY_URL` (`null` in TypeSafe API-key mode).
 - `commit` reports `RENDER_GIT_COMMIT` (or `null` locally) so you can verify which commit is live.
 

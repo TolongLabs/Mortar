@@ -120,24 +120,24 @@ Render auto-deploys `main` only after `.github/workflows/ci.yml` passes, so a re
 
 ## Mortar AI keys missing or rate-limited
 
-Mortar AI has two independent engines (`server/src/index.ts`): **Jev** (`TYPESAFE_API_KEY`) for message classification and **Gemini** (`GEMINI_API_KEY`) for Ask Mortar AI. Every desk and booking workflow continues operating when either engine is unavailable.
+Mortar AI has two independent engines (`server/src/index.ts`): **Jev** (`TYPESAFE_API_KEY`) for message classification and the **chat model** `AI_PROVIDER` picks (Gemini on `GEMINI_API_KEY`, or Claude on `ANTHROPIC_API_KEY`) for Ask Mortar AI. Every desk and booking workflow continues operating when either engine is unavailable.
 
 **Confirm.**
 
 1. Call `/api/health`:
    - `"jev":false` means `TYPESAFE_API_KEY` (and `JEV_PROXY_URL`) is missing on the server.
-   - `"assistant":false` means `GEMINI_API_KEY` is missing on the server.
-2. Check Render logs for `ask mortar:` errors (for Gemini upstream failures, `429` rate limits, or 30-second timeouts in `server/src/assistant/index.ts`).
+   - `"assistant":false` means the chosen provider's key is missing on the server.
+2. Check Render logs for `ask mortar:` errors (for upstream failures, `429` rate limits, or 30-second timeouts in `server/src/assistant/index.ts`).
 
 **What fallback applies.**
 
 - **Jev (`TYPESAFE_API_KEY` missing, timed out after 3,000 ms, or rate-limited):** `createJevService` (`packages/jev/src/service.ts`) follows the fallback ladder: exact input-hash cache hit in `jev_answers`, then latest saved answer for the subject (`stale: true`), then neutral unavailable defaults (`no_update` with `0` confidence for extractions, `wait` for next actions). `GET /api/snapshot` serves cached answers only and never waits on a live Jev call.
-- **Ask Mortar AI (`GEMINI_API_KEY` missing or upstream error/timeout):** `POST /api/assistant` returns `503` `{ fallback: true }` when the key is missing or `503` on upstream error/timeout (`server/src/assistant/gemini.ts`), and `AskPanel` (`frontend/src/components/brain/AskPanel.tsx`) falls back to scripted `askBrain` answers (`packages/core/src/brain/`) using the same scoped snapshot.
+- **Ask Mortar AI (key missing or upstream error/timeout):** `POST /api/assistant` returns `503` `{ fallback: true }` when the key is missing or `503` on upstream error/timeout (`server/src/assistant/model.ts`), and `AskPanel` (`frontend/src/components/brain/AskPanel.tsx`) falls back to scripted `askBrain` answers (`packages/core/src/brain/`) using the same scoped snapshot.
 - **Ask Mortar AI rate limits (`429`):** `RateLimiter` (`server/src/assistant/guardrails.ts`) enforces 8 requests per minute per `CF-Connecting-IP` and 300 requests per day per server instance, returning `429` until the window resets or the server restarts.
 
 **Do.**
 
-1. For a missing or revoked key, set or update `TYPESAFE_API_KEY` or `GEMINI_API_KEY` in the Render Environment tab and trigger a restart or deploy.
+1. For a missing or revoked key, set or update `TYPESAFE_API_KEY`, `GEMINI_API_KEY` or `ANTHROPIC_API_KEY` in the Render Environment tab and trigger a restart or deploy.
 2. For Gemini free-tier quota exhaustion (`429`), wait for the quota window to reset or switch to a paid Gemini key in Render; scripted `askBrain` answers continue serving users meanwhile.
 3. Confirm `/api/health` shows `"jev":true` and `"assistant":true`, then verify one message extraction or one Ask Mortar AI question on the live demo.
 

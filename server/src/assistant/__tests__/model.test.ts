@@ -5,7 +5,19 @@
  */
 import { afterAll, describe, expect, test } from 'bun:test'
 import { askDocumentAi } from '../../documents/ai'
-import { callModel, DEFAULT_GEMINI_MODEL, modelTarget, readAiBaseUrl, readAiProvider } from '../model'
+import { askSay, askUpdateAssist } from '../../assist/ai'
+import { askOfferAi } from '../../flow/offerIntakeAi'
+import {
+  callModel,
+  DEFAULT_ANTHROPIC_MODEL,
+  DEFAULT_GEMINI_MODEL,
+  modelTarget,
+  readAiBaseUrl,
+  readAiProvider,
+  readAiSettings,
+  type AiSettings,
+  type ModelContent
+} from '../model'
 
 describe('modelTarget', () => {
   test('an unset provider is Gemini, with the default model, when a key is set', () => {
@@ -22,6 +34,16 @@ describe('modelTarget', () => {
     expect(modelTarget(undefined)).toBeNull()
   })
 
+  test('Anthropic runs its default model on a key, and is no model without one', () => {
+    expect(modelTarget({ provider: 'anthropic', apiKey: 'k' })).toEqual({
+      provider: 'anthropic',
+      model: DEFAULT_ANTHROPIC_MODEL,
+      apiKey: 'k',
+      baseUrl: null
+    })
+    expect(modelTarget({ provider: 'anthropic', apiKey: null })).toBeNull()
+  })
+
   test('an OpenAI-compatible endpoint needs an address and a model, and no key', () => {
     expect(
       modelTarget({ provider: 'openai-compatible', apiKey: null, model: 'm', baseUrl: 'http://localhost:1/v1' })
@@ -36,7 +58,21 @@ describe('boot checks', () => {
     expect(readAiProvider(undefined)).toBe('gemini')
     expect(readAiProvider('')).toBe('gemini')
     expect(readAiProvider('openai-compatible')).toBe('openai-compatible')
-    expect(() => readAiProvider('anthropic')).toThrow('AI_PROVIDER must be one of gemini, openai-compatible')
+    expect(readAiProvider('anthropic')).toBe('anthropic')
+    expect(() => readAiProvider('claude')).toThrow('AI_PROVIDER must be one of gemini, anthropic, openai-compatible')
+  })
+
+  test('each provider reads its own key, so no key is sent to another provider', () => {
+    const env = { AI_API_KEY: 'ai', GEMINI_API_KEY: 'g', GEMINI_MODEL: 'gemini-x', ANTHROPIC_API_KEY: 'a' }
+    expect(readAiSettings({ ...env, AI_PROVIDER: 'anthropic' })).toEqual({
+      provider: 'anthropic',
+      apiKey: 'a',
+      model: undefined
+    })
+    expect(readAiSettings({ ...env, AI_PROVIDER: 'anthropic', ANTHROPIC_API_KEY: '' }).apiKey).toBeNull()
+    expect(readAiSettings({ ...env, AI_PROVIDER: 'anthropic', AI_MODEL: 'claude-x' }).model).toBe('claude-x')
+    expect(readAiSettings({ ...env, AI_PROVIDER: '' })).toEqual({ provider: 'gemini', apiKey: 'ai', model: 'gemini-x' })
+    expect(readAiSettings({ GEMINI_API_KEY: 'g', AI_API_KEY: '' }).apiKey).toBe('g')
   })
 
   test('AI_BASE_URL takes https anywhere and http on localhost only', () => {
@@ -278,5 +314,192 @@ describe('OpenAI-compatible adapter over HTTP', () => {
     // Masking runs before the text leaves: neither value reaches the model.
     expect(JSON.stringify(body)).not.toContain('000000-00-9001')
     expect(JSON.stringify(body)).not.toContain('Raymond Tan Wei Hong')
+  })
+})
+
+describe('Anthropic adapter against a Messages API stub', () => {
+  interface Schema {
+    type?: string
+    anyOf?: Schema[]
+    items?: Schema
+    properties?: Record<string, Schema>
+    required?: string[]
+    additionalProperties?: boolean
+  }
+  interface Sent {
+    url: string
+    headers: Headers
+    body: {
+      max_tokens: number
+      messages: { role: string; content: { type: string; text?: string; [key: string]: unknown }[] }[]
+      tools?: unknown[]
+      output_config?: { format: { type: string; schema: Schema } }
+    }
+  }
+  /** Refuses what the real API refuses for this model, so a bad request fails here first. */
+  function stub(...replies: { content?: unknown[]; stop_reason: string }[]) {
+    const sent: Sent[] = []
+    const fetchImpl = (async (url: string | URL | Request, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as Sent['body']
+      sent.push({ url: String(url), headers: new Headers(init?.headers), body })
+      const blocks = body.messages.flatMap((m) => m.content)
+      const refused =
+        'temperature' in body ||
+        body.max_tokens < 2048 ||
+        body.messages[body.messages.length - 1]?.role !== 'user' ||
+        body.messages.some((m) => m.content.length === 0) ||
+        blocks.some((b) => b.type === 'text' && !b.text?.trim()) ||
+        (body.output_config && !strict(body.output_config.format.schema))
+      if (refused) return Response.json({ type: 'error', error: { message: 'Test Buyer 9001' } }, { status: 400 })
+      return Response.json(replies.shift())
+    }) as typeof fetch
+    return { sent, fetchImpl }
+  }
+  /** Every object lists all its keys and closes itself, as structured output requires. */
+  function strict(schema: Schema): boolean {
+    if (schema.anyOf) return schema.anyOf.every(strict)
+    if (schema.type === 'array') return strict(schema.items!)
+    if (schema.type !== 'object') return true
+    const keys = Object.keys(schema.properties!)
+    return (
+      schema.additionalProperties === false &&
+      keys.every((key) => schema.required?.includes(key)) &&
+      Object.values(schema.properties!).every(strict)
+    )
+  }
+  const target = modelTarget({ provider: 'anthropic', apiKey: 'test-key' })!
+  const contents: ModelContent[] = [{ role: 'user', parts: [{ text: 'What is BK-9001 waiting on?' }] }]
+  const call = { systemInstruction: 'You are Mortar.', contents, tools: [], signal: AbortSignal.timeout(5_000) }
+  const text = (value: unknown) => ({
+    content: [{ type: 'text', text: JSON.stringify(value) }],
+    stop_reason: 'end_turn'
+  })
+
+  test('tool calls, their results paired by id, and the answer', async () => {
+    const { sent, fetchImpl } = stub(
+      {
+        content: [
+          { type: 'thinking', thinking: '', signature: 's' },
+          { type: 'text', text: 'Looking.' },
+          { type: 'tool_use', id: 'toolu_a', name: 'get_case', input: { bookingId: 'BK-9001' } },
+          { type: 'tool_use', id: 'toolu_b', name: 'get_my_queue', input: {} }
+        ],
+        stop_reason: 'tool_use'
+      },
+      { content: [{ type: 'text', text: 'BK-9001 waits on a payslip.' }], stop_reason: 'end_turn' }
+    )
+    const parameters = { type: 'object', properties: {} }
+    const tools = [{ name: 'get_case', description: 'One booking', parameters }]
+    const first = await callModel(target, { ...call, tools, fetchImpl })
+    const parts = first.candidates![0].content!.parts!
+    expect(parts).toEqual([
+      { text: 'Looking.' },
+      { functionCall: { id: 'toolu_a', name: 'get_case', args: { bookingId: 'BK-9001' } } },
+      { functionCall: { id: 'toolu_b', name: 'get_my_queue', args: {} } }
+    ])
+    const second = await callModel(target, {
+      ...call,
+      tools,
+      fetchImpl,
+      contents: [
+        ...contents,
+        { role: 'model', parts },
+        {
+          role: 'user',
+          parts: [
+            { functionResponse: { name: 'get_case', response: { result: 'payslip missing' } } },
+            { functionResponse: { name: 'get_my_queue', response: { result: 'queue: 1 case' } } }
+          ]
+        }
+      ]
+    })
+    expect(second.candidates![0].content!.parts).toEqual([{ text: 'BK-9001 waits on a payslip.' }])
+
+    expect(sent[0].url).toBe('https://api.anthropic.com/v1/messages')
+    expect(sent[0].headers.get('x-api-key')).toBe('test-key')
+    expect(sent[0].headers.get('anthropic-version')).toBeTruthy()
+    expect(sent[0].body).toMatchObject({
+      model: 'claude-haiku-5-5',
+      thinking: { type: 'disabled' },
+      system: 'You are Mortar.',
+      tools: [{ name: 'get_case', description: 'One booking', input_schema: parameters }]
+    })
+    expect(sent[1].body.messages.slice(1)).toEqual([
+      {
+        role: 'assistant',
+        content: [
+          { type: 'text', text: 'Looking.' },
+          { type: 'tool_use', id: 'toolu_a', name: 'get_case', input: { bookingId: 'BK-9001' } },
+          { type: 'tool_use', id: 'toolu_b', name: 'get_my_queue', input: {} }
+        ]
+      },
+      {
+        role: 'user',
+        content: [
+          { type: 'tool_result', tool_use_id: 'toolu_a', content: 'payslip missing' },
+          { type: 'tool_result', tool_use_id: 'toolu_b', content: 'queue: 1 case' }
+        ]
+      }
+    ])
+  })
+
+  test('an image travels as a base64 block beside the question', async () => {
+    const { sent, fetchImpl } = stub(text('A payslip.'))
+    const parts = [{ inlineData: { mimeType: 'image/png', data: 'AAAA' } }, { text: 'What is it?' }]
+    await callModel(target, { ...call, contents: [{ role: 'user', parts }], fetchImpl })
+    expect(sent[0].body.messages[0].content).toEqual([
+      { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'AAAA' } },
+      { type: 'text', text: 'What is it?' }
+    ])
+  })
+
+  test('a refusal is no answer, and a call cut off by the token cap never runs', async () => {
+    const { fetchImpl } = stub(
+      { content: [{ type: 'text', text: 'partial' }], stop_reason: 'refusal' },
+      { content: [{ type: 'tool_use', id: 't', name: 'propose_add_task', input: {} }], stop_reason: 'max_tokens' }
+    )
+    expect(await callModel(target, { ...call, fetchImpl })).toEqual({ promptFeedback: { blockReason: 'refusal' } })
+    expect(await callModel(target, { ...call, fetchImpl })).toEqual({})
+  })
+
+  test('a failure carries the status and nothing the API quoted back', async () => {
+    const { fetchImpl } = stub()
+    const empty: ModelContent[] = [{ role: 'user', parts: [] }]
+    expect(await callModel(target, { ...call, contents: empty, fetchImpl }).catch((e: Error) => e.message)).toBe(
+      'anthropic 400'
+    )
+  })
+
+  test('every JSON caller sends a schema the API takes, masked text and no tools, and reads the answer', async () => {
+    const known = [{ kind: 'name' as const, value: 'Raymond Tan Wei Hong' }]
+    const { sent, fetchImpl } = stub(
+      text({
+        docType: 'payslip',
+        ics: [],
+        name: '[NAME_1]',
+        unit: null,
+        bank: null,
+        dates: [],
+        appointmentDate: null
+      }),
+      text({ rewrite: '[NAME_1] will send a payslip.', followUpKind: 'none', days: 1 }),
+      text({ say: 'Hello [NAME_1].' }),
+      text({ ratePct: 4.1, acceptBy: null })
+    )
+    const assistant: AiSettings = { provider: 'anthropic', apiKey: 'test-key', fetchImpl }
+    const line = 'Raymond Tan Wei Hong will send a payslip'
+    expect((await askDocumentAi({ text: line, known, assistant }))?.name).toEqual({
+      value: 'Raymond Tan Wei Hong',
+      confidence: 'low'
+    })
+    expect((await askUpdateAssist(assistant, line, known))?.rewrite).toBe('Raymond Tan Wei Hong will send a payslip.')
+    expect(await askSay(assistant, line, known)).toBe('Hello Raymond Tan Wei Hong.')
+    expect(await askOfferAi({ text: line, known, unit: '', assistant })).toEqual({ ratePct: 4.1, acceptBy: null })
+    expect(sent).toHaveLength(4)
+    for (const { body } of sent) {
+      expect(body.output_config?.format.type).toBe('json_schema')
+      expect(body.tools).toBeUndefined()
+      expect(JSON.stringify(body)).not.toContain('Raymond')
+    }
   })
 })
