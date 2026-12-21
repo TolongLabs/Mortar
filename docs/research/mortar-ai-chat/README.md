@@ -11,8 +11,8 @@ Contents:
 1.  [3. Actions That Need A Person's Approval](#3-actions-that-need-a-persons-approval)
 1.  [4. Chat-First Home For Queue-Driven Staff](#4-chat-first-home-for-queue-driven-staff)
 1.  [5. Phone Width, Keyboard And Screen Readers](#5-phone-width-keyboard-and-screen-readers)
-1.  [What W6 Takes](#what-w6-takes)
 1.  [Sources](#sources)
+1.  [What W6 Takes](#what-w6-takes)
 
 ## Questions
 
@@ -26,7 +26,7 @@ Contents:
 
 Each question has 2 or more primary sources, or is marked unknown. A primary source is the maker's own documentation, release notes, blog post, changelog, source code or a standard such as WCAG and WAI-ARIA. A press article or a third-party review is not one. A finding with one primary source says so.
 
-Every question passes. Findings below that rest on one source, or on none, are marked. Sources were read and images captured on 22 December 2026. Each image is a crop of the cited public page, with no account shown.
+Findings below that rest on one source, or on none, are marked. Each image is a crop of the cited public page, with no account shown.
 
 ## 1. Antigravity's Interface
 
@@ -70,7 +70,7 @@ _Codex threads by project. Source: [S6], captured 22 December 2026._
 | Claude Cowork  | "Claude pauses until you choose Allow once or decline." Ctrl or Cmd+Enter allows once and Esc declines. A scheduled run's unanswered request "is declined after two hours"                                                             | [S27], [S17], [S19], [S21] |
 | ChatGPT        | "If an action needs your approval, review and approve or decline it using the on-screen controls." The retired agent asked before purchases and emails                                                                                 | [S22], [S28], [S29]        |
 
-The common pattern is a card inline in the thread, one request at a time, where the work was asked for. A request that needs a person also surfaces outside the thread: the Codex bell lists chats waiting for a response [S14], [S10], and Claude's agent view groups sessions under "Needs input" [S30] (one source). A queue or batch approval of pending requests is unknown for all three. Codex's exact button labels, and where ChatGPT web puts its controls, are unknown.
+In Codex and Claude, the request and its decision sit inline in the thread, one at a time, where the work was asked for [S24], [S26], [S27]. A request that needs a person also surfaces outside the thread: the Codex bell lists chats waiting for a response [S14], [S10], and Claude's agent view groups sessions under "Needs input" [S30] (one source). A queue or batch approval of pending requests is unknown for all three. Codex's exact button labels, and where ChatGPT web puts its controls, are unknown.
 
 What Mortar can take: the inline card fits Mortar's rule that a person approves every write one by one, in the chat where it was proposed. "Always allow" and "Approve for me" do not fit: they let a later write run with no click, which `docs/agents/invariants.md` rules out. The two-hour decline is the same idea as Mortar's Expired state.
 
@@ -116,7 +116,7 @@ _ChatGPT's phone sidebar sits behind the menu icon. Source: [S31], captured at 3
 - Enter sends and Shift+Enter adds a line in Claude's products [S43], [S44]. The same rule for ChatGPT and claude.ai chat: unknown.
 - Do not move focus to a finished reply. A status message reaches assistive technology "without receiving focus" [S45], [S46].
 - Where focus lands after Send in ChatGPT or claude.ai: unknown. Claude's VS Code panel offers a command to jump to the newest message or a waiting permission prompt [S47] (one source).
-- Single-character shortcuts must be possible to turn off or remap [S48] (one source).
+- Single-character shortcuts must be possible to turn off or remap, or work only while their control has focus [S48] (one source).
 
 **Screen readers.**
 
@@ -130,19 +130,6 @@ _ChatGPT's phone sidebar sits behind the menu icon. Source: [S31], captured at 3
 ![WCAG technique ARIA23: a chat history region marked role="log" so new messages are announced](images/wcag-role-log-chat.webp)
 
 _WCAG's chat example uses `role="log"`. Source: [S51], captured 22 December 2026._
-
-## What W6 Takes
-
-1.  Open on the person's queue from Today's selectors, with the composer below it, never on an empty chat ([4](#4-chat-first-home-for-queue-driven-staff)).
-1.  Keep the dashboard one click away, as Antigravity kept the editor beside the agent app ([1](#1-antigravitys-interface)).
-1.  Lay out a left rail of chats with New Chat, a centred thread and the composer pinned to the bottom ([2](#2-how-a-task-is-laid-out)).
-1.  Show each proposal as a card inline in the thread, one at a time, with no "always allow" and no approve-for-me ([3](#3-actions-that-need-a-persons-approval)).
-1.  Show the card's outcome in the thread: Approved, Dismissed, Expired or Failed ([3](#3-actions-that-need-a-persons-approval)).
-1.  Mark a past chat that holds a waiting proposal in the rail ([3](#3-actions-that-need-a-persons-approval)).
-1.  At phone width, put the rail behind a menu button and keep the composer clear of the focused control ([5](#5-phone-width-keyboard-and-screen-readers)).
-1.  Enter sends, Shift+Enter adds a line, and focus stays in the composer after Send ([5](#5-phone-width-keyboard-and-screen-readers)).
-1.  Mark the thread `role="log"` with a name, set `aria-busy` while streaming, and announce each finished answer once ([5](#5-phone-width-keyboard-and-screen-readers)).
-1.  Give each turn a hidden heading so screen reader users can jump between answers ([5](#5-phone-width-keyboard-and-screen-readers)).
 
 ## Sources
 
@@ -202,3 +189,16 @@ _WCAG's chat example uses `role="log"`. Source: [S51], captured 22 December 2026
 - [S54] [aria-busy](https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-busy), MDN
 - [S55] [Accessibility](https://code.claude.com/docs/en/accessibility), Claude Code docs
 - [S56] [Anthropic Trust Center updates](https://trust.anthropic.com/updates), Anthropic
+
+## What W6 Takes
+
+1.  Open on the person's queue from Today's selectors, with the composer below it, never on an empty chat ([4](#4-chat-first-home-for-queue-driven-staff)).
+1.  Keep the dashboard one click away, as Antigravity kept the editor beside the agent app ([1](#1-antigravitys-interface)).
+1.  Lay out a left rail of chats with New Chat, a centred thread and the composer pinned to the bottom ([2](#2-how-a-task-is-laid-out)).
+1.  Show each proposal as a card inline in the thread, one at a time, with no "always allow" and no approve-for-me ([3](#3-actions-that-need-a-persons-approval)).
+1.  Show the card's outcome in the thread: Approved, Dismissed, Expired or Failed ([3](#3-actions-that-need-a-persons-approval)).
+1.  Mark a past chat that holds a waiting proposal in the rail ([3](#3-actions-that-need-a-persons-approval)).
+1.  At phone width, put the rail behind a menu button and keep the composer clear of the focused control ([5](#5-phone-width-keyboard-and-screen-readers)).
+1.  Enter sends, Shift+Enter adds a line, and focus stays in the composer after Send ([5](#5-phone-width-keyboard-and-screen-readers)).
+1.  Mark the thread `role="log"` with a name, set `aria-busy` while streaming, and announce each finished answer once ([5](#5-phone-width-keyboard-and-screen-readers)).
+1.  Give each turn a hidden heading so screen reader users can jump between answers ([5](#5-phone-width-keyboard-and-screen-readers)).
