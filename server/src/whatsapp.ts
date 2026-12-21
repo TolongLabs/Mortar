@@ -124,7 +124,7 @@ export function createWhatsappIntake(deps: WhatsappDeps) {
     let total = 0
     for (const [name, value] of form.entries()) {
       if (typeof value === 'string') {
-        total += value.length
+        total += Buffer.byteLength(value)
         continue
       }
       if (parts.size >= MAX_FILES) return error(400, 'bad request')
@@ -145,11 +145,12 @@ export function createWhatsappIntake(deps: WhatsappDeps) {
     if (isClosed(summary) || summary.spaSigned || summary.buyerWithdrew) return json(empty())
 
     for (const [id, saved] of answers) if (time - saved.at > REMEMBER_MS) answers.delete(id)
+    // One booking's batch: the same message IDs sent for another booking are a different batch.
     const batch = digest(
-      messages
+      `${booking.id}:${messages
         .map((m) => m.id)
         .sort()
-        .join(',')
+        .join(',')}`
     ).toString('hex')
     // A retry that arrives while its batch is still being read waits for the same answer.
     const running = pending.get(batch)
@@ -236,8 +237,8 @@ export function createWhatsappIntake(deps: WhatsappDeps) {
         refused,
         needed,
         allReceived: papers.length === USUAL_PAPERS.length && papers.every((p) => p.state !== 'needed'),
-        mention: messages.some((m) => m.mention),
-        text: messages.some((m) => m.role === 'buyer' && Boolean(m.text?.trim())),
+        mention: fresh.some((m) => m.mention),
+        text: fresh.some((m) => m.role === 'buyer' && Boolean(m.text?.trim())),
         closed: false
       })
       const answer: Answer = {

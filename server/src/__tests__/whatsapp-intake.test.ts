@@ -437,6 +437,13 @@ describe.skipIf(!TEST_DATABASE_URL)('POST /api/intake/whatsapp', () => {
       expect(answer.reply).toContain('Payslip')
     })
 
+    test('a mention already answered is not answered again beside new text', async () => {
+      await seedGin()
+      const mention = { id: fresh(), role: 'agent' as const, mention: true }
+      expect((await send([mention])).reply).not.toBeNull()
+      expect((await send([mention, { id: fresh(), text: 'Thanks, sending soon.' }])).reply).toBeNull()
+    })
+
     test('the signals route leaves WhatsApp messages out', async () => {
       await seedGin()
       await send([{ id: fresh(), text: 'Thank you, sending the rest tomorrow.' }])
