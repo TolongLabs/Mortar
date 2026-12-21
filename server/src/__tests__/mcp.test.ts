@@ -506,7 +506,7 @@ describe('agent keys', () => {
   }
   /** One answer with the asked id taken out, so two bookings' answers can be compared. */
   const refusal = async (app: App, key: string, name: string, bookingId: string) =>
-    (await call(app, key, name, { bookingId })).replaceAll(bookingId, 'ID')
+    (await call(app, key, name, { bookingId })).split(bookingId).join('ID')
   const names = async (app: App, key: string) =>
     ((await rpc(app, 'tools/list', {}, key)).body.result.tools as { name: string }[]).map((t) => t.name)
 
