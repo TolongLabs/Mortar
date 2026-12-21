@@ -12,7 +12,7 @@ Contents:
 
 ## Authentication and access
 
-Every `/api/*` route except `/api/session`, `GET /api/health`, `/api/mcp`, `POST /api/slack/events`, `POST /api/slack/interactions` and `POST /api/intake/email` requires a valid `mortar_session` cookie signed with HMAC-SHA256 (`Max-Age=43200`, `HttpOnly`, `SameSite=Lax`, plus `Secure` when `x-forwarded-proto` or URL protocol is HTTPS). Missing or invalid cookies return `401`. If the browser sends an `X-Mortar-Profile` header that differs from the cookie's profile ID, the server returns `409` so another tab's role switch cannot widen or alter the request's scope.
+Every `/api/*` route except `/api/session`, `GET /api/health`, `/api/mcp`, `POST /api/slack/events`, `POST /api/slack/interactions`, `POST /api/intake/email` and `POST /api/intake/whatsapp` requires a valid `mortar_session` cookie signed with HMAC-SHA256 (`Max-Age=43200`, `HttpOnly`, `SameSite=Lax`, plus `Secure` when `x-forwarded-proto` or URL protocol is HTTPS). Missing or invalid cookies return `401`. If the browser sends an `X-Mortar-Profile` header that differs from the cookie's profile ID, the server returns `409` so another tab's role switch cannot widen or alter the request's scope.
 
 `/api/mcp` exists only with an environment token, a key from Settings or MCP sign-in turned on (otherwise `404`). It takes `Authorization: Bearer <key or access token>` (`401` when missing or wrong; with sign-in on, the `401` carries `WWW-Authenticate: Bearer resource_metadata="...", scope="mortar:read"`). A key runs every call as the configured profile and a sign-in token as the profile of the person who allowed it ([ADR 0033](/docs/decisions/0033-mcp-agent-access.md), [ADR 0037](/docs/decisions/0037-connections-from-settings.md), [ADR 0040](/docs/decisions/0040-mcp-sign-in.md)). No other route accepts either.
 
@@ -21,6 +21,8 @@ Every `/api/*` route except `/api/session`, `GET /api/health`, `/api/mcp`, `POST
 `POST /api/slack/interactions` exists only when Slack is set up in the same way (otherwise `404`). It requires the same Slack signature and timestamp checks (`401` when missing, wrong or stale, `413` over 64 KiB), answers Slack at once, and posts the result to the payload's `response_url` afterwards. Only the linked requester who asked for an action can approve or cancel it; any other click is answered ephemerally and leaves the shared card unchanged.
 
 The tested connection is Claude Code with a key, added with `claude mcp add --transport http mortar https://<host>/api/mcp --header "Authorization: Bearer <token>"`.
+
+`POST /api/intake/whatsapp` exists only when `WHATSAPP_INTAKE_KEY` (32 characters or more) is set (otherwise `404`). It takes `Authorization: Bearer <key>`, compared with `timingSafeEqual` (`401` when missing or wrong), and touches only the bookings in `WHATSAPP_BOOKINGS` (`404` for any other). It runs as the booking's sales owner, so existing access decides who sees a held file ([ADR 0047](/docs/decisions/0047-whatsapp-group-intake.md)).
 
 Booking-scoped endpoints evaluate `canAccessBooking` (`packages/core/src/profiles.ts`) against the signed session profile and return `404` when a booking is hidden from that profile.
 
@@ -117,6 +119,20 @@ The two request routes return `404` when sign-in is off or the request is expire
 | `POST` | `/api/documents/:id/dismiss`  | Uploader or Manager (unlinked only)         | None                                                          | `{ document }` stub                                                                                          |
 | `POST` | `/api/documents/:id/link`     | Uploader/Manager + target booking access    | `{ bookingId, kind, document?, applicationId?, occurredOn? }` | `201 { document, event }`                                                                                    |
 
+### WhatsApp intake
+
+| Method | Path                   | Who may call              | Request                                                           | Response               |
+| ------ | ---------------------- | ------------------------- | ----------------------------------------------------------------- | ---------------------- |
+| `POST` | `/api/intake/whatsapp` | The gateway, with its key | `multipart/form-data`: one `payload` JSON field and up to 6 files | `200 { reply, facts }` |
+
+`payload` is `{ bookingId, messages }`. Each message has `id` (the SHA-256 of the WhatsApp message ID, 64 hex characters), `sentAt`, `role` (`buyer` or `agent`), and one of `file` (the name of its form part), `text` or `mention: true`. Limits: 5 MB a file, 15 MB a request, 20 messages, 60 requests a minute.
+
+- **Papers.** Each file is read as an upload is, narrowed to the group's booking: a file with another buyer's IC matches nothing and waits for staff. Only the six usual papers record themselves. A bank offer, a signed SPA or a signed loan agreement is left for a person, and no offer row is written. The document shows the buyer (or the agent) through WhatsApp as its sender.
+- **Text.** A buyer's text is stored as a message with the `whatsapp` channel under the booking's own buyer name, and Mortar AI's reading of it waits for a person. An agent's text is not stored. `GET /api/bookings/:id/signals` leaves `whatsapp` messages out.
+- **Repeats.** Each message ID is claimed once in `intake_deliveries`, and given back when its write fails. A repeated batch gets its first answer for 5 minutes, then `{ reply: null }`.
+- **Answer.** `facts` is `{ filed, alreadyOnFile, held, refused, needed }`: paper names and counts only. `reply` is the ready sentence from `whatsappReply` (`packages/core/src/whatsappReply.ts`), or `null` for silence (text with no mention, a closed booking, a batch already answered). The answer never holds a name, an IC, an amount, a file name or why a file was held.
+- **Errors.** `400` bad request, `401` wrong key, `404` route off or booking not allowed, `413` over a limit, `429` over 60 a minute. No error or log holds the key, a message or a file name.
+
 ### Booking flow
 
 | Method | Path                                      | Who may call                       | Request                                                 | Response                                              |
@@ -210,9 +226,9 @@ All JSON errors return `{ "error": "<message>" }` (`error()` in `server/src/util
 | `403`  | Role restriction (`manager`, `sales-admin`), task ownership check, or `MORTAR_DEMO_RESET=off`                       |
 | `404`  | Unknown route, unknown ID, hidden booking/document, or booking with no buyer messages (`signals`)                   |
 | `409`  | Tab profile mismatch, case-rule refusal, duplicate unit/application, settled review, closed task, or SQLSTATE `23*` |
-| `413`  | Document upload exceeds 15 MiB                                                                                      |
+| `413`  | Document upload exceeds 15 MiB, or a WhatsApp intake request is over its file, size or message limit                |
 | `415`  | Unsupported upload type (`.dwg` for layouts, or file bytes/extension not JPG/PNG/PDF/DOCX)                          |
-| `429`  | Assistant per-minute or per-day rate limit exceeded                                                                 |
+| `429`  | Assistant per-minute or per-day rate limit exceeded, or more than 60 WhatsApp intake requests a minute              |
 | `500`  | Unhandled server or Postgres error (logged server-side, never returned raw)                                         |
 | `503`  | Missing `GEMINI_API_KEY` (`fallback: true`), Gemini timeout/error, or unconfigured optional store                   |
 

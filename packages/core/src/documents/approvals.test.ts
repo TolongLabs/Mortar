@@ -99,3 +99,26 @@ describe('AC3: a kept paper waits for a person', () => {
     if (d.kind === 'proposal') expect(d.reasons).toEqual(expect.arrayContaining([APPROVAL, KEPT]))
   })
 })
+
+describe('a paper that came by WhatsApp', () => {
+  const WHATSAPP = 'This came by WhatsApp, so a person must check it.'
+  const by = { ...ctx, whatsapp: true }
+  test('a usual paper still records itself', () => {
+    expect(decide(payslip(), [visible], by).kind).toBe('auto')
+  })
+  test('a letter of offer is left for a person with the WhatsApp reason', () => {
+    const d = decide(offer(), [visible], by)
+    expect(d).toEqual({ kind: 'no_match', reasons: [WHATSAPP] })
+  })
+  test('a signed SPA and a signed loan agreement are left for a person too', () => {
+    for (const type of ['signed_spa', 'loan_agreement_signed'] as const) {
+      expect(decide(read({ value: type, confidence: 'high' }), [visible], by)).toEqual({
+        kind: 'no_match',
+        reasons: [WHATSAPP]
+      })
+    }
+  })
+  test('an upload keeps its own rules', () => {
+    expect(decide(offer(), [visible], ctx).kind).toBe('proposal')
+  })
+})

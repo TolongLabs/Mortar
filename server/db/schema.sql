@@ -345,7 +345,18 @@ create index if not exists assistant_actions_pending_idx
   on assistant_actions (channel, conversation, requested_by) where status = 'pending';
 
 alter table messages add column if not exists channel text not null default 'manual'
-  check (channel in ('manual', 'email'));
+  check (channel in ('manual', 'email', 'whatsapp'));
+
+-- A database made before the WhatsApp channel carries the older check.
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'messages_channel_check'
+      and conrelid = 'messages'::regclass and pg_get_constraintdef(oid) like '%whatsapp%') then
+    alter table messages drop constraint if exists messages_channel_check;
+    alter table messages add constraint messages_channel_check
+      check (channel in ('manual', 'email', 'whatsapp'));
+  end if;
+end $$;
 
 create table if not exists intake_senders (
   address text primary key,

@@ -27,7 +27,7 @@ export async function readWaitingPapers(
       const bytes = profile && (await db.getDocumentBytes(doc.id))
       if (!profile || !bytes) continue
       try {
-        await pipeline({ doc, bytes, mime: doc.mime, profile, now: now(), kept: true })
+        await pipeline({ doc, bytes, mime: doc.mime, profile, now: now(), kept: true, bookingId })
       } catch (e) {
         // One paper that fails, or passes its limit while being read, does not hold back the rest.
         console.error('waiting papers', e)

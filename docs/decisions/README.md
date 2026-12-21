@@ -48,7 +48,7 @@ Every record follows [`template.md`](template.md).
 | [0002](0002-single-developer-deployment.md)        | Each Mortar deployment serves one property developer instance                                                                                      | Product      |
 | [0003](0003-advisory-financing-risk.md)            | Financing risk stays advisory and does not gate bookings                                                                                           | Product      |
 | [0004](0004-spreadsheet-booking-intake.md)         | Booking intake imports spreadsheets beside existing systems and dates new bookings to today in Malaysia                                            | Product      |
-| [0005](0005-existing-outreach-channels.md)         | Staff keep external outreach in existing buyer, banker and solicitor channels                                                                      | Product      |
+| [0005](0005-existing-outreach-channels.md)         | Staff keep external outreach in existing buyer, banker and solicitor channels, and Mortar answers only in a linked WhatsApp group                  | Product      |
 | [0006](0006-single-bun-server.md)                  | One Bun server process serves both the API and the compiled frontend                                                                               | Server       |
 | [0007](0007-shared-domain-core.md)                 | The browser and server share pure domain rules in `@mortar/core`                                                                                   | Server       |
 | [0008](0008-signed-profile-sessions.md)            | Signed server sessions enforce profile data access, booking imports and task status changes                                                        | Server       |
@@ -89,3 +89,4 @@ Every record follows [`template.md`](template.md).
 | [0044](0044-open-whatsapp-link-from-the-server.md) | The Open WhatsApp link is a server redirect that holds the phone number and the message                                                            | Security     |
 | [0045](0045-guided-tour-one-story.md)              | The Guided Tour tells one booking's story across all four desks, on a practice copy in the browser                                                 | Frontend     |
 | [0046](0046-simple-booking-flow.md)                | The simple booking flow is a separate page that stores its own notes and never sends mail                                                          | Architecture |
+| [0047](0047-whatsapp-group-intake.md)              | Mortar answers in linked WhatsApp groups: its rules own the facts, and a model outside Mortar words them                                           | Security     |

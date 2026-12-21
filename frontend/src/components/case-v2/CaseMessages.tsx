@@ -70,7 +70,7 @@ function MessageRow({
       <p className="flex flex-wrap items-baseline gap-x-2 text-[13px] leading-[18px]">
         <span className="font-medium">
           {message.senderName} · {SENDER_ROLE_LABELS[message.senderRole]}
-          {message.channel === 'email' ? ' · Email' : ''}
+          {message.channel === 'email' ? ' · Email' : message.channel === 'whatsapp' ? ' · WhatsApp' : ''}
         </span>
         <time dateTime={message.sentAt} className="text-v2-text-muted tabular-nums">
           {formatDate(message.sentAt.slice(0, 10))} {message.sentAt.slice(11, 16)}

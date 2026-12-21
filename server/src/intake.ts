@@ -17,7 +17,10 @@ type Route = [string, string, (ctx: Context) => Promise<Response>]
 export interface OfferIntake {
   assistant?: AiSettings
 }
-export type MessageInput = Pick<Message, 'senderName' | 'senderRole' | 'body'> & { sentAt?: string }
+export type MessageInput = Pick<Message, 'senderName' | 'senderRole' | 'body'> & {
+  sentAt?: string
+  channel?: 'whatsapp'
+}
 
 function validAddress(value: unknown): value is string {
   return isString(value) && value.length <= 254 && /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(value)

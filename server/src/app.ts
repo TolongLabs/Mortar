@@ -97,7 +97,8 @@ import { sessionRoutes as oauthSessions } from './oauth/session'
 import { createMcpRoute, digestMcpToken, type McpOptions } from './mcp'
 import { modelTarget, type AiSettings } from './assistant/model'
 import { createSlackRoute, testSlack, type SlackFetch, type SlackOptions } from './slack'
-import { documentRoutes } from './documents/routes'
+import { documentIntake, documentRoutes } from './documents/routes'
+import { createWhatsappIntake } from './whatsapp'
 import { flowRoutes } from './flow/routes'
 import { assistRoutes } from './assist/routes'
 import { ruleSayForBuyer } from './assist/assist'
@@ -128,6 +129,9 @@ import {
 
 export interface AppOptions {
   emailIntakeKey?: string
+  /** 32 characters or more turns `POST /api/intake/whatsapp` on; `whatsappBookings` lists the booking IDs it may touch. */
+  whatsappIntakeKey?: string
+  whatsappBookings?: string
   db: Database
   jev: JevService
   addDemoData?: () => Promise<SimulationMeta>
@@ -966,7 +970,7 @@ export function createApp(options: AppOptions): App {
       language: detectLanguage(b.body),
       sentAt,
       body: b.body.trim(),
-      channel: deliveryId ? 'email' : 'manual',
+      channel: b.channel ?? (deliveryId ? 'email' : 'manual'),
       origin: 'live'
     }
     if ((await db.insertMessage(message, deliveryId)) === false) {
@@ -1007,6 +1011,16 @@ export function createApp(options: AppOptions): App {
     options.emailIntakeKey,
     { assistant: options.assistant }
   )
+  const whatsapp = createWhatsappIntake({
+    db,
+    now,
+    intake: documentIntake({ db, now, canAccess, pipeline }).intake,
+    summaryFor,
+    record: recordMessage,
+    maxBody: MAX_MESSAGE_BODY,
+    key: options.whatsappIntakeKey,
+    bookings: options.whatsappBookings
+  })
   const routes: [string, string, Handler][] = [
     ...connections.routes,
     ...intake.routes,
@@ -1486,7 +1500,8 @@ export function createApp(options: AppOptions): App {
       async ({ params, profile }) => {
         const booking = await db.getBooking(params.id)
         if (!booking || !(await canAccess(booking, profile))) return error(404, `booking ${params.id} not found`)
-        const messages = await db.messagesForBooking(params.id)
+        // A WhatsApp message is the buyer's own words but never a reading of them.
+        const messages = (await db.messagesForBooking(params.id)).filter((m) => m.channel !== 'whatsapp')
         // Signals read the buyer's messages only; an empty history is not a
         // Jev job, so the route 404s instead of scoring silence as unresponsive.
         if (!messages.some((m) => m.senderRole === 'buyer')) {
@@ -1972,6 +1987,7 @@ export function createApp(options: AppOptions): App {
     // The agent door has a token and no cookie, so it is answered before the
     // session check, and only here: no other route accepts the token.
     if (req.method === 'POST' && url.pathname === '/api/intake/email') return intake.receive(req)
+    if (req.method === 'POST' && url.pathname === '/api/intake/whatsapp') return whatsapp.receive(req)
     if (url.pathname === '/api/mcp') {
       try {
         return await mcp(req)

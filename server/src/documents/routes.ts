@@ -46,6 +46,10 @@ export interface PipelineInput {
   kept?: boolean
   /** Whether a filed letter of offer also writes an offer row for the flow page. Default true; the email route writes its own. */
   offerRow?: boolean
+  /** Only this booking may match: a file with any other buyer's IC matches nothing. */
+  bookingId?: string
+  /** True for a paper that came by WhatsApp: only the six usual papers may record themselves. */
+  whatsapp?: boolean
 }
 export type Pipeline = (input: PipelineInput) => Promise<UploadResult>
 
@@ -97,7 +101,7 @@ const TEXT_TOO_LONG = 'That message is too long. Paste 20,000 characters or fewe
 const REFUSED_TYPE = 'Upload a JPG, PNG, PDF or Word file.'
 
 type Sniffed = 'pdf' | 'jpeg' | 'png' | 'docx'
-const MIME: Record<Sniffed, string> = {
+export const MIME: Record<Sniffed, string> = {
   pdf: 'application/pdf',
   jpeg: 'image/jpeg',
   png: 'image/png',
@@ -189,10 +193,21 @@ class LinkRefusal extends Error {
   }
 }
 
-export function documentRoutes(deps: DocumentRouteDeps): [string, string, Handler][] {
-  const { db, rules } = deps
-  const notFound = () => error(404, 'document not found')
+/** What storing and reading one document produced; `existing` when the same file was already on a booking. */
+export interface Taken {
+  document: Pick<StoredDocument, 'id' | 'fileName' | 'mime' | 'size' | 'bookingId' | 'uploadedBy' | 'uploadedAt'>
+  result: UploadResult
+  existing: boolean
+}
 
+export type IntakeOptions = Pick<PipelineInput, 'bookingId' | 'offerRow' | 'whatsapp'> & {
+  /** The name the document shows as its sender, when it is not the profile the file is read as. */
+  uploadedBy?: string
+}
+
+/** The store-and-read step the upload routes and the WhatsApp route share. */
+export function documentIntake(deps: Pick<DocumentRouteDeps, 'db' | 'now' | 'canAccess' | 'pipeline'>) {
+  const { db } = deps
   const publicDoc = (d: StoredDocument) => ({
     id: d.id,
     fileName: d.fileName,
@@ -207,6 +222,100 @@ export function documentRoutes(deps: DocumentRouteDeps): [string, string, Handle
     d.autoEventId && d.autoAppliedAt && !d.undoneAt
       ? isoDateTime(new Date(Date.parse(d.autoAppliedAt) + UNDO_WINDOW_MS))
       : null
+
+  /** The one access rule for a stored document. */
+  const mayOpen = async (d: StoredDocument, profile: StaffProfile): Promise<boolean> => {
+    if (d.bookingId) {
+      const booking = await db.getBooking(d.bookingId)
+      return booking !== null && (await deps.canAccess(booking, profile))
+    }
+    return profile.persona === 'manager' || d.uploadedById === profile.id
+  }
+
+  const purge = async () => {
+    try {
+      await db.purgeUnlinkedDocuments(deps.now().toISOString())
+    } catch (e) {
+      console.error('document purge failed', e)
+    }
+  }
+
+  /** Stores one document's bytes and runs the pipeline: shared by the file and the pasted-text routes. */
+  const intake = async (
+    bytes: Uint8Array,
+    mime: string,
+    fileName: string,
+    profile: StaffProfile,
+    { uploadedBy, ...only }: IntakeOptions = {}
+  ): Promise<Taken> => {
+    await purge()
+    const now = deps.now()
+    const sha256 = new Bun.CryptoHasher('sha256').update(bytes).digest('hex')
+    // The same file already on a booking this person may open: answer with that one, write nothing.
+    for (const earlier of await db.linkedDocumentsBySha(sha256)) {
+      // An undone update is read afresh: the person wants it applied again.
+      if (earlier.undoneAt || !(await mayOpen(earlier, profile))) continue
+      if (only.bookingId !== undefined && earlier.bookingId !== only.bookingId) continue
+      const live = earlier.autoEventId !== null
+      // `proposalEventId` only names a provisional or disputed event (see `columns` in server/db/documents.ts).
+      const outcome: UploadResult['outcome'] = live
+        ? 'auto'
+        : earlier.proposalEventId
+          ? 'proposal'
+          : earlier.bookingId
+            ? 'linked'
+            : 'no_match'
+      const result: UploadResult = {
+        outcome,
+        bookingId: earlier.bookingId,
+        eventId: earlier.autoEventId ?? earlier.proposalEventId ?? earlier.linkEventId,
+        undoUntil: live ? undoUntil(earlier) : null,
+        message: `Already uploaded: ${earlier.fileName} is already on this booking, so nothing changed.`,
+        reasons: []
+      }
+      return { document: publicDoc(earlier), result, existing: true }
+    }
+    const stored = {
+      id: newId('DOC'),
+      fileName,
+      mime,
+      size: bytes.length,
+      sha256,
+      uploadedBy: uploadedBy ?? profile.name,
+      uploadedById: profile.id,
+      uploadedAt: now.toISOString()
+    }
+    await db.insertDocument(stored, bytes)
+    let result: UploadResult
+    try {
+      const doc = (await db.getDocument(stored.id))!
+      result = await deps.pipeline({ doc, bytes, mime, profile, now, ...only })
+    } catch (e) {
+      // The error's name only: its message can echo a file name or text from the document.
+      console.error('document pipeline failed:', e instanceof Error ? e.name : 'unknown error')
+      result = {
+        outcome: 'no_match',
+        bookingId: null,
+        eventId: null,
+        undoUntil: null,
+        message: 'Mortar could not read this document. Pick the booking yourself.',
+        reasons: ['The document could not be read.']
+      }
+    }
+    if (result.outcome === 'auto' && result.bookingId) {
+      await readWaitingPapers(db, deps.pipeline, result.bookingId, deps.now)
+    }
+    const saved = (await db.getDocument(stored.id)) ?? (stored as unknown as StoredDocument)
+    return { document: publicDoc(saved), result, existing: false }
+  }
+
+  return { publicDoc, undoUntil, mayOpen, purge, intake }
+}
+
+export function documentRoutes(deps: DocumentRouteDeps): [string, string, Handler][] {
+  const { db, rules } = deps
+  const notFound = () => error(404, 'document not found')
+  const { publicDoc, undoUntil, mayOpen, purge, intake } = documentIntake(deps)
 
   const listItem = (d: StoredDocument) => ({
     id: d.id,
@@ -229,15 +338,6 @@ export function documentRoutes(deps: DocumentRouteDeps): [string, string, Handle
     canOpen: d.removedAt === null
   })
 
-  /** The one access rule for a stored document. */
-  const mayOpen = async (d: StoredDocument, profile: StaffProfile): Promise<boolean> => {
-    if (d.bookingId) {
-      const booking = await db.getBooking(d.bookingId)
-      return booking !== null && (await deps.canAccess(booking, profile))
-    }
-    return profile.persona === 'manager' || d.uploadedById === profile.id
-  }
-
   /** The document for `id` when `profile` may open it; `null` is answered as 404 either way. */
   const visibleDoc = async (id: string, profile: StaffProfile): Promise<StoredDocument | null> => {
     const d = await db.getDocument(id)
@@ -246,74 +346,7 @@ export function documentRoutes(deps: DocumentRouteDeps): [string, string, Handle
     return d && (await mayOpen(d, profile)) ? d : null
   }
 
-  const purge = async () => {
-    try {
-      await db.purgeUnlinkedDocuments(deps.now().toISOString())
-    } catch (e) {
-      console.error('document purge failed', e)
-    }
-  }
-
-  /** Stores one document's bytes and runs the pipeline: shared by the file and the pasted-text routes. */
-  const intake = async (bytes: Uint8Array, mime: string, fileName: string, profile: StaffProfile) => {
-    await purge()
-    const now = deps.now()
-    const sha256 = new Bun.CryptoHasher('sha256').update(bytes).digest('hex')
-    // The same file already on a booking this person may open: answer with that one, write nothing.
-    for (const earlier of await db.linkedDocumentsBySha(sha256)) {
-      // An undone update is read afresh: the person wants it applied again.
-      if (earlier.undoneAt || !(await mayOpen(earlier, profile))) continue
-      const live = earlier.autoEventId !== null
-      // `proposalEventId` only names a provisional or disputed event (see `columns` in server/db/documents.ts).
-      const outcome: UploadResult['outcome'] = live
-        ? 'auto'
-        : earlier.proposalEventId
-          ? 'proposal'
-          : earlier.bookingId
-            ? 'linked'
-            : 'no_match'
-      const result: UploadResult = {
-        outcome,
-        bookingId: earlier.bookingId,
-        eventId: earlier.autoEventId ?? earlier.proposalEventId ?? earlier.linkEventId,
-        undoUntil: live ? undoUntil(earlier) : null,
-        message: `Already uploaded: ${earlier.fileName} is already on this booking, so nothing changed.`,
-        reasons: []
-      }
-      return json({ document: publicDoc(earlier), result }, 201)
-    }
-    const stored = {
-      id: newId('DOC'),
-      fileName,
-      mime,
-      size: bytes.length,
-      sha256,
-      uploadedBy: profile.name,
-      uploadedById: profile.id,
-      uploadedAt: now.toISOString()
-    }
-    await db.insertDocument(stored, bytes)
-    let result: UploadResult
-    try {
-      const doc = (await db.getDocument(stored.id))!
-      result = await deps.pipeline({ doc, bytes, mime, profile, now })
-    } catch (e) {
-      console.error('document pipeline failed', e)
-      result = {
-        outcome: 'no_match',
-        bookingId: null,
-        eventId: null,
-        undoUntil: null,
-        message: 'Mortar could not read this document. Pick the booking yourself.',
-        reasons: ['The document could not be read.']
-      }
-    }
-    if (result.outcome === 'auto' && result.bookingId) {
-      await readWaitingPapers(db, deps.pipeline, result.bookingId, deps.now)
-    }
-    const saved = (await db.getDocument(stored.id)) ?? (stored as unknown as StoredDocument)
-    return json({ document: publicDoc(saved), result }, 201)
-  }
+  const created = ({ document, result }: Taken) => json({ document, result }, 201)
 
   return [
     [
@@ -346,7 +379,7 @@ export function documentRoutes(deps: DocumentRouteDeps): [string, string, Handle
         if (extension !== null && !EXTENSIONS[kind].includes(extension)) {
           return error(415, `The file name ends in .${extension} but the file is not that kind. ${REFUSED_TYPE}`)
         }
-        return intake(bytes, MIME[kind], fileName, profile)
+        return created(await intake(bytes, MIME[kind], fileName, profile))
       }
     ],
     [
@@ -360,7 +393,9 @@ export function documentRoutes(deps: DocumentRouteDeps): [string, string, Handle
         if (typeof text !== 'string' || !text.trim()) return error(400, 'Paste a message first.')
         if (text.length > MAX_TEXT_CHARS) return error(413, TEXT_TOO_LONG)
         const stamp = deps.now().toISOString().slice(0, 16).replace('T', ' ')
-        return intake(new TextEncoder().encode(text), 'text/plain', `Pasted Message ${stamp}.txt`, profile)
+        return created(
+          await intake(new TextEncoder().encode(text), 'text/plain', `Pasted Message ${stamp}.txt`, profile)
+        )
       }
     ],
     [

@@ -123,7 +123,7 @@ export type Language = 'en' | 'ms' | 'zh' | 'mixed'
 
 export interface Message {
   /** Legacy fixtures omit the default manual channel. */
-  channel?: 'manual' | 'email'
+  channel?: 'manual' | 'email' | 'whatsapp'
   id: string
   bookingId: string
   senderRole: SenderRole

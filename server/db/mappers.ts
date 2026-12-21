@@ -101,7 +101,7 @@ export function rowToMessage(row: Row): Message {
   return {
     id: String(row.id),
     bookingId: String(row.booking_id),
-    channel: row.channel === 'email' ? 'email' : 'manual',
+    channel: row.channel === 'email' || row.channel === 'whatsapp' ? row.channel : 'manual',
     senderRole: row.sender_role as Message['senderRole'],
     senderName: String(row.sender_name),
     language: row.language as Message['language'],
