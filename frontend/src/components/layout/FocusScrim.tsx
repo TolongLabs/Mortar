@@ -6,35 +6,39 @@
  *
  * `around` finds the trigger that opened it; pass a stable function. The scrim leaves a rounded hole over
  * that trigger, so the trigger and its menu stay in focus and only the rest of
- * the page dims and blurs.
+ * the page dims and blurs. Any `[data-scrim-keep]` element inside the trigger
+ * (a badge that overhangs it) gets its own hole, with no padding.
  */
 
 import { useLayoutEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 
-/** An even-odd clip path: the whole viewport, less the trigger's own rounded rectangle `r`. */
-export function holePath(r: DOMRect, radius: number, width: number, height: number): string {
-  const { left: x, top: y, width: w, height: h } = r
-  const k = Math.min(radius, w / 2, h / 2)
-  return (
-    `path(evenodd, "M0 0H${width}V${height}H0Z ` +
-    `M${x + k} ${y}H${x + w - k}A${k} ${k} 0 0 1 ${x + w} ${y + k}V${y + h - k}` +
-    `A${k} ${k} 0 0 1 ${x + w - k} ${y + h}H${x + k}A${k} ${k} 0 0 1 ${x} ${y + h - k}` +
-    `V${y + k}A${k} ${k} 0 0 1 ${x + k} ${y}Z")`
-  )
+/** One rounded rectangle, as a black SVG shape, for the scrim mask. */
+export function holeShape(r: DOMRect, radius: number): string {
+  const k = Math.min(radius, r.width / 2, r.height / 2)
+  return `<rect x="${r.left}" y="${r.top}" width="${r.width}" height="${r.height}" rx="${k}" fill="#000"/>`
+}
+
+/** A CSS mask: white (dimmed and blurred) across the viewport, black where each hole is. Black holes union, so overlaps stay sharp. */
+export function scrimMask(width: number, height: number, holes: string[]): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="#fff"/>${holes.join('')}</svg>`
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
 }
 
 export function FocusScrim({ open, around }: { open: boolean; around?: () => Element | null | undefined }) {
   const reduce = useReducedMotion()
-  const [clip, setClip] = useState<string | undefined>(undefined)
+  const [mask, setMask] = useState<string | undefined>(undefined)
   useLayoutEffect(() => {
     if (!open || !around) return
     const measure = () => {
       const el = around()
-      if (!el) return setClip(undefined)
-      const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0
-      setClip(holePath(el.getBoundingClientRect(), radius, window.innerWidth, window.innerHeight))
+      if (!el) return setMask(undefined)
+      const nodes = [el, ...el.querySelectorAll('[data-scrim-keep]')]
+      const holes = nodes.map((node) =>
+        holeShape(node.getBoundingClientRect(), parseFloat(getComputedStyle(node).borderTopLeftRadius) || 0)
+      )
+      setMask(scrimMask(window.innerWidth, window.innerHeight, holes))
     }
     // The first measure waits a frame, as the menu lays out; the scrim fades in far slower than that.
     const frame = requestAnimationFrame(measure)
@@ -55,7 +59,7 @@ export function FocusScrim({ open, around }: { open: boolean; around?: () => Ele
           initial={{ opacity: 0 }}
           animate={{ opacity: 1, transition: { duration: reduce ? 0.12 : 0.2, ease: [0.2, 0.7, 0.3, 1] } }}
           exit={{ opacity: 0, transition: { duration: 0.12, ease: [0.4, 0, 1, 1] } }}
-          style={clip && around ? { clipPath: clip } : undefined}
+          style={mask && around ? { maskImage: mask, WebkitMaskImage: mask, maskMode: 'luminance' } : undefined}
           className="pointer-events-none fixed inset-0 z-[79] bg-v2-overlay-focus backdrop-blur-[10px]"
         />
       )}
