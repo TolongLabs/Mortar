@@ -76,7 +76,7 @@ function CopyMessageForm({ booking, summary, applications, papers }: FollowUpInp
   async function copy() {
     try {
       await navigator.clipboard.writeText(text)
-      notify.success('Message copied.')
+      notify.success('Message copied.', { href: `/bookings/${booking.id}` })
     } catch {
       notify.error('Could not copy the message. Try again.')
     }

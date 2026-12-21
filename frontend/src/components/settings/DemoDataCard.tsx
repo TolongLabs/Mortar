@@ -42,7 +42,7 @@ export function DemoDataCard({
     setBusy(true)
     try {
       await (action === 'add' ? addDemoData() : deleteDemoData())
-      notify.success(action === 'add' ? 'Demo Data Added.' : 'Demo Data Deleted.')
+      notify.success(action === 'add' ? 'Demo Data Added.' : 'Demo Data Deleted.', { href: '/settings' })
       setConfirmDelete(false)
       await onChange()
     } catch (error) {

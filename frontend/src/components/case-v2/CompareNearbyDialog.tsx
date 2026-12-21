@@ -81,7 +81,7 @@ export function CompareNearbyDialog({
   async function copy() {
     try {
       await navigator.clipboard.writeText(message)
-      notify.success('Message copied.')
+      notify.success('Message copied.', { href: `/bookings/${booking.id}` })
     } catch {
       notify.error('Could not copy the message. Try again.')
     }

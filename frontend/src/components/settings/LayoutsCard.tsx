@@ -111,7 +111,7 @@ export function LayoutsCard() {
         setSiteResult(`Site plan found ${r.found} units.${r.kept ? ` ${r.kept} already set here and kept.` : ''}`)
       } else {
         await uploadLayoutPlan(to, file)
-        notify.success(`Layout ${to} Plan Saved.`)
+        notify.success(`Layout ${to} Plan Saved.`, { href: '/settings' })
       }
       clearUnitLayoutCache()
       await load(true)
@@ -131,7 +131,7 @@ export function LayoutsCard() {
     setBusy(true)
     try {
       await saveLayoutRules(rules)
-      notify.success('Unit Ranges Saved.')
+      notify.success('Unit Ranges Saved.', { href: '/settings' })
       clearUnitLayoutCache()
       await load()
     } catch (cause) {
