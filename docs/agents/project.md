@@ -14,10 +14,10 @@ The app is used as one of four personas, switched in the header. Five named demo
 
 | Persona     | Home route |
 | ----------- | ---------- |
-| Sales Admin | `/chase`   |
-| Loan Admin  | `/chase`   |
-| Legal Admin | `/chase`   |
-| Manager     | `/chase`   |
+| Sales Admin | `/ai`      |
+| Loan Admin  | `/ai`      |
+| Legal Admin | `/ai`      |
+| Manager     | `/ai`      |
 
 Routes (`frontend/src/App.tsx`):
 
@@ -27,6 +27,7 @@ Routes (`frontend/src/App.tsx`):
 | `/faq`              | Public (`SiteShell`) | FAQ                                                              |
 | `/sign-in`          | Public               | Named demo profiles and a signed server session, no password     |
 | `/app`              | Signed-in            | Redirects to the active persona's home                           |
+| `/ai`               | Every persona        | Mortar AI chat page, every persona's home                        |
 | `/bookings/:id`     | Every persona        | Case detail                                                      |
 | `/chase`            | Every persona        | Today queue                                                      |
 | `/team`             | Manager only         | Team load view (`/manager` redirects here)                       |

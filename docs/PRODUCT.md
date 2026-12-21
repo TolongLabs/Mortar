@@ -84,7 +84,7 @@ Mortar provides a single operational environment tailored for four distinct inte
 
 ### Sales Administration
 
-Sales administrators act as the primary operational engine for stalled bookings. In Mortar, Sales Admin Nurul Aina starts her working day on Today (`/chase`).
+Sales administrators act as the primary operational engine for stalled bookings. In Mortar, Sales Admin Nurul Aina starts her working day on Mortar AI (`/ai`), with Today (`/chase`) one switch away.
 
 - **Morning Routine:** Opens Today to review stalled bookings filtered by urgency and financing risk.
 - **Actionable Blockers:** Inspects plain-language blocker descriptions (for example, an income document overdue for five days or a banker waiting on clarification).
@@ -112,7 +112,7 @@ Legal administration owns the stretch from an accepted Letter of Offer to an exe
 
 ### Project Management
 
-Managers oversee conversion health and cross-department bottlenecks. In Mortar, Manager Robert Khoo works from Today (`/chase`) like every other persona, with the team view at `/team`.
+Managers oversee conversion health and cross-department bottlenecks. In Mortar, Manager Robert Khoo works from Today (`/chase`) on the dashboard, with the team view at `/team`.
 
 - **Decisions For You:** The Today queue holds the overdue cases not yet followed up, each as an ordinary Today card naming the blocker, who it waits on, and the elapsed overdue days.
 - **Desk Health:** `/team` reports the state of each desk in one table, with a row per staff profile opening the bookings waiting on that person.
@@ -122,7 +122,7 @@ Managers oversee conversion health and cross-department bottlenecks. In Mortar, 
 
 ### Persona Comparison
 
-| Persona     | Representative Staff | Home Route  | Core Responsibility                       | Primary Value Delivered                                         |
+| Persona     | Representative Staff | Main Screen | Core Responsibility                       | Primary Value Delivered                                         |
 | ----------- | -------------------- | ----------- | ----------------------------------------- | --------------------------------------------------------------- |
 | Sales Admin | Nurul Aina           | `/chase`    | Works the Today queue of stuck bookings   | Surfaces each stall reason with an actionable next step         |
 | Loan Admin  | Tan Mei Ling         | `/bookings` | Oversees multi-bank mortgage applications | Flags applications undecided past the bank guideline window     |

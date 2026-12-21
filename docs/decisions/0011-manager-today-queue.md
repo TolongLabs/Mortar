@@ -14,11 +14,11 @@ Early Manager views separated manager escalations into a separate `/manager` pag
 
 ## Decision
 
-The Manager lands on Today (`/chase`) and works one queue titled Decisions For You (`frontend/src/pages/ChasePage.tsx`, `packages/core/src/manager.ts`), listing open cases whose elapsed wait reaches at least 150% of expected duration or a missed SPA appointment (`SPA_MISSED_AFTER_WORK_DAYS = 1`). No percentages or Jev confidence scores appear on Today, while `/team` (with `/manager` redirecting to it) summarizes per-staff stalled booking value and overdue counts.
+The Manager's dashboard opens on Today (`/chase`), with one queue titled Decisions For You (`frontend/src/pages/ChasePage.tsx`, `packages/core/src/manager.ts`), listing open cases whose elapsed wait reaches at least 150% of expected duration or a missed SPA appointment (`SPA_MISSED_AFTER_WORK_DAYS = 1`). No percentages or Jev confidence scores appear on Today, while `/team` (with `/manager` redirecting to it) summarizes per-staff stalled booking value and overdue counts.
 
 ## Consequences
 
-- Every persona opens Today (`/chase` for Manager and Sales Admin) rather than maintaining parallel escalation dashboards.
+- Every persona's dashboard opens on Today (`/chase`) rather than maintaining parallel escalation dashboards.
 - Overdue thresholds share the same confirmed-event clocks and `DEFAULT_ASSUMPTIONS` as the core stall rules.
 - Staff and Manager see plain-language blockers, overdue days and Follow-Up Owner accountability instead of raw scores.
 

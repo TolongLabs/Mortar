@@ -16,6 +16,7 @@ import { usePersona } from './lib/persona'
 import { BookingsPage } from './pages/BookingsPage'
 import { BookingDetailPage } from './pages/BookingDetailPage'
 import { SimpleFlowPage } from './pages/SimpleFlowPage'
+import { MortarAiPage } from './pages/MortarAiPage'
 import { UploadDocumentPage } from './pages/UploadDocumentPage'
 import { ChasePage } from './pages/ChasePage'
 import { FaqPage } from './pages/FaqPage'
@@ -49,6 +50,8 @@ export function App() {
         <Route path="/faq" element={<FaqPage />} />
       </Route>
       <Route path="/app" element={<HomeRedirect />} />
+      {/* Mortar AI has its own shell, and every persona may open it. */}
+      <Route path="/ai" element={<MortarAiPage />} />
       <Route element={<AppShell />}>
         {/* Open to every role: a case can be handed to any of them. */}
         <Route path="/bookings/:id" element={<BookingDetailPage />} />

@@ -9,7 +9,7 @@ const FAQS: { question: string; answer: string[] }[] = [
   {
     question: 'Who Uses Mortar, And Where Does Each Role Start?',
     answer: [
-      'Four staff roles, chosen as named demo profiles on the sign-in page or switched in the header. Each persona sees only its own pages. Sales Admin: Today (home), Sales Chart, Bookings, Add Bookings, Forecast, Settings. Loan Admin: Bookings (home), Today, Sales Chart, Forecast, Settings. Legal Admin: Legal (home), Today, Sales Chart, Bookings, Forecast, Settings. Manager: Today (home), Team, Sales Chart, Bookings, Legal, Add Bookings, Forecast, Settings. Switching persona in the top bar opens that persona’s home.',
+      'Four staff roles, chosen as named demo profiles on the sign-in page or switched in the header. Every persona starts on Mortar AI and sees only its own dashboard pages. Sales Admin: Today, Sales Chart, Bookings, Add Bookings, Forecast, Settings. Loan Admin: Bookings, Today, Sales Chart, Forecast, Settings. Legal Admin: Legal, Today, Sales Chart, Bookings, Forecast, Settings. Manager: Today, Team, Sales Chart, Bookings, Legal, Add Bookings, Forecast, Settings. Switching persona in the top bar opens Mortar AI for that persona.',
       'Today lists stalled bookings, with the ones awaiting a person’s review first; each card names the blocker, the one next step and who owns it. A sales admin sees only the bookings they took; loan and legal admins see only cases currently assigned to them or with an open task assigned to them; and the Manager sees everything.',
       'The Bookings page’s strip, Who Holds Each Booking, filters the table by Buyer, Bank, Solicitor, Signed or Us. Clicking any booking opens a case panel where you can record what happened.'
     ]
@@ -60,7 +60,7 @@ const FAQS: { question: string; answer: string[] }[] = [
   {
     question: 'Why Is There No Real Sign-In?',
     answer: [
-      "Because this is a prototype. The sign-in page lists named demo profiles with sample data: choose a desk and Mortar opens that role's home with a signed server session. Real accounts and single sign-on are on the production roadmap."
+      'Because this is a prototype. The sign-in page lists named demo profiles with sample data: choose a desk and Mortar opens Mortar AI for that role with a signed server session. Real accounts and single sign-on are on the production roadmap.'
     ]
   }
 ]

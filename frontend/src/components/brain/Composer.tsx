@@ -1,0 +1,152 @@
+/** The question field, with Attach and Send, pinned under a thread. */
+import { motion, useReducedMotion } from 'framer-motion'
+import { ArrowUp, Paperclip, X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { cn } from '@/lib/utils'
+import { ACCEPT, type Ask } from './useAsk'
+
+export function Composer({
+  composer,
+  busy,
+  pageLabel,
+  hint,
+  multiline = false
+}: {
+  composer: Ask
+  busy: boolean
+  pageLabel?: string
+  hint?: string
+  /** The page's field grows with Shift+Enter. */
+  multiline?: boolean
+}) {
+  const { draft, setDraft, image, imageError, attach, dropImage, fileRef, fieldRef, context, ask } = composer
+  const reduceMotion = useReducedMotion()
+  return (
+    <form
+      className="shrink-0 px-6 pb-4 pt-3"
+      onSubmit={(e) => {
+        e.preventDefault()
+        void ask(draft)
+      }}
+    >
+      <div className={cn('mx-auto flex w-full flex-col gap-2', multiline ? 'max-w-[720px]' : 'max-w-[640px]')}>
+        {image && (
+          <div className="flex items-center gap-3 rounded-v2-md border border-v2-hairline bg-v2-surface p-2">
+            <img src={image.preview} alt="" className="size-10 shrink-0 rounded-v2-xs object-cover" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[13px] font-medium leading-[18px] text-v2-text">{image.name}</p>
+              <p className="text-[13px] leading-[18px] text-v2-text-muted">Ready To Send With The Next Question</p>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={dropImage}
+              aria-label={`Remove ${image.name}`}
+              className="shrink-0 rounded-full text-v2-text hover:bg-v2-hover"
+            >
+              <X aria-hidden="true" />
+              Remove
+            </Button>
+          </div>
+        )}
+
+        {pageLabel && (
+          <motion.span
+            key={pageLabel}
+            initial={reduceMotion === false ? { opacity: 0 } : false}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.12 }}
+            className="self-start rounded-full bg-v2-surface-muted px-2.5 py-1 font-v2-sans text-[12px] font-medium leading-4 text-v2-text-secondary"
+          >
+            {pageLabel}
+          </motion.span>
+        )}
+        <div className="flex min-h-[72px] items-center gap-2 rounded-v2-lg border border-v2-hairline bg-v2-surface p-3 has-[input:focus-visible]:border-v2-focus has-[textarea:focus-visible]:border-v2-focus">
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => fileRef.current?.click()}
+                  disabled={!context}
+                  aria-label="Attach A Photo Or A Scan"
+                  className="size-9 shrink-0 rounded-full text-v2-text-secondary hover:bg-v2-hover hover:text-v2-text"
+                >
+                  <Paperclip aria-hidden="true" className="size-5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Attach A Photo Or A Scan</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+          {multiline ? (
+            <textarea
+              ref={fieldRef}
+              rows={1}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
+                e.preventDefault()
+                void ask(draft)
+              }}
+              enterKeyHint="send"
+              placeholder="Ask about your bookings"
+              aria-label="Ask about your bookings"
+              disabled={!context}
+              className="max-h-40 min-w-0 flex-1 resize-none self-center bg-transparent px-1 text-[15px] leading-[22px] text-v2-text outline-none [field-sizing:content] placeholder:text-v2-text-muted"
+            />
+          ) : (
+            <Input
+              ref={fieldRef}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder="Ask about your bookings"
+              aria-label="Ask about your bookings"
+              disabled={!context}
+              className="h-auto min-w-0 flex-1 border-0 bg-transparent px-1 text-[15px] leading-[22px] text-v2-text shadow-none placeholder:text-v2-text-muted focus:border-transparent focus:ring-0 focus-visible:shadow-none"
+            />
+          )}
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="submit"
+                  size="icon"
+                  disabled={!context || busy || draft.trim().length === 0}
+                  aria-label="Ask"
+                  className="size-9 shrink-0 rounded-full bg-v2-accent text-v2-on-accent hover:bg-v2-accent-hover disabled:opacity-100 disabled:bg-v2-accent disabled:text-v2-on-accent"
+                >
+                  <ArrowUp aria-hidden="true" className="size-5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Ask</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        </div>
+        {/* The browser cannot open a file picker without one; it is the mechanism
+            the Attach button triggers, never a control in its own right. */}
+        <input
+          ref={fileRef}
+          type="file"
+          accept={ACCEPT}
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden="true"
+          onChange={(e) => attach(e.target.files?.[0] ?? null)}
+        />
+
+        {imageError && <p className="text-[13px] leading-[18px] text-v2-danger-fg">{imageError}</p>}
+        {hint && (
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[12px] leading-4 text-v2-text-muted">
+            <p>{hint}</p>
+          </div>
+        )}
+      </div>
+    </form>
+  )
+}

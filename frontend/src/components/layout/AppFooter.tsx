@@ -22,7 +22,7 @@ const LINK_COLUMNS: { heading: string; links: FooterLink[] }[] = [
     heading: 'Company',
     links: [
       { label: 'FAQ', to: '/faq' },
-      { label: 'Dashboard', to: '/app' },
+      { label: 'Dashboard', to: '/chase' },
       { label: 'Design', to: FIGMA_URL, external: true }
     ]
   },

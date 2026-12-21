@@ -22,17 +22,17 @@ describe('persona context', () => {
     window.localStorage.clear()
   })
 
-  it('defaults to Sales Admin with the chase list as home', () => {
+  it('defaults to Sales Admin with Mortar AI as home', () => {
     const { result } = renderHook(() => usePersona(), { wrapper })
     expect(result.current.persona).toBe('sales-admin')
-    expect(result.current.home).toBe('/chase')
+    expect(result.current.home).toBe('/ai')
   })
 
   it('persists a persona switch to localStorage', () => {
     const { result } = renderHook(() => usePersona(), { wrapper })
     act(() => result.current.setPersona('legal-admin'))
     expect(result.current.persona).toBe('legal-admin')
-    expect(result.current.home).toBe('/chase')
+    expect(result.current.home).toBe('/ai')
     expect(window.localStorage.getItem(PERSONA_STORAGE_KEY)).toBe('legal-admin')
   })
 
@@ -40,14 +40,14 @@ describe('persona context', () => {
     window.localStorage.setItem(PERSONA_STORAGE_KEY, 'loan-admin')
     const { result } = renderHook(() => usePersona(), { wrapper })
     expect(result.current.persona).toBe('loan-admin')
-    expect(result.current.home).toBe('/chase')
+    expect(result.current.home).toBe('/ai')
   })
 
   it('migrates the retired finance id to legal-admin', () => {
     window.localStorage.setItem(PERSONA_STORAGE_KEY, 'finance')
     const { result } = renderHook(() => usePersona(), { wrapper })
     expect(result.current.persona).toBe('legal-admin')
-    expect(result.current.home).toBe('/chase')
+    expect(result.current.home).toBe('/ai')
   })
 
   it('falls back to the default when storage holds an unknown value', () => {
@@ -72,7 +72,7 @@ describe('persona pages', () => {
     ])
   })
 
-  it('makes Overview every persona’s home', () => {
+  it('puts Overview first in every persona’s sidebar', () => {
     expect(pagesForPersona('legal-admin')[0].to).toBe('/chase')
     expect(pagesForPersona('loan-admin')[0].to).toBe('/chase')
   })

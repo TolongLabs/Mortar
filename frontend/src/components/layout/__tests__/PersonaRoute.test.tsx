@@ -58,16 +58,16 @@ describe('PersonaRoute', () => {
   it('sends Sales Admin from the Legal desk to their own home and says why', () => {
     renderGuarded('/legal', 'sales-admin')
 
-    // Sales Admin's own home is Today, which they are allowed to open, so the
+    // Sales Admin's own home is Mortar AI, which they are allowed to open, so the
     // redirect lands there rather than on a dead route.
-    expect(screen.getByTestId('location').textContent).toBe('/chase')
+    expect(screen.getByTestId('location').textContent).toBe('/ai')
     expect(mocks.warning).toHaveBeenCalledWith('Legal Is On The Sales Admin Desk')
   })
 
   it('keeps Add Bookings to Sales Admin', () => {
     renderGuarded('/import', 'loan-admin')
 
-    expect(screen.getByTestId('location').textContent).toBe('/chase')
+    expect(screen.getByTestId('location').textContent).toBe('/ai')
     expect(mocks.warning).toHaveBeenCalledWith('Add Bookings Is On The Loan Admin Desk')
   })
 
