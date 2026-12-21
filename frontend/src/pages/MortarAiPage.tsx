@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Menu } from 'lucide-react'
+import { QUEUE_QUESTION } from '@mortar/core'
 import { ChatThread } from '@/components/brain/ChatThread'
 import { Composer } from '@/components/brain/Composer'
 import { QueueCards } from '@/components/brain/QueueCards'
@@ -24,8 +25,6 @@ import { Button } from '@/components/ui/button'
 import { NotificationPopover } from '@/components/ui/NotificationPopover'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { cn } from '@/lib/utils'
-
-const MY_QUEUE = { id: 'ASK-MINE', question: 'What Needs Me Today?' }
 
 /** A past chat, marked while one of its proposals still waits for an answer. */
 function ChatLink({ chat, active, onOpen }: { chat: Chat; active: boolean; onOpen: () => void }) {
@@ -69,7 +68,7 @@ export function MortarAiPage() {
   const empty = chat.turns.length === 0 && !thinking
   const last = chat.turns[chat.turns.length - 1]
   const missed = !thinking && !!last && !last.answer && !last.reply
-  const suggestions = [MY_QUEUE, ...chips].slice(0, CHIP_LIMIT)
+  const suggestions = [QUEUE_QUESTION, ...chips].slice(0, CHIP_LIMIT)
   const past = sessions.chats.filter((c) => c.turns.length > 0 || c.pending)
 
   // The newest exchange comes into view; an empty chat starts at its queue.
