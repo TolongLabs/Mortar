@@ -58,6 +58,17 @@ describe('DocumentsList', () => {
     expect(await screen.findByText(/Auto/)).toBeTruthy()
   })
 
+  it('says a paper came by WhatsApp, recorded or waiting', async () => {
+    const uploadedBy = 'Sales agent through WhatsApp'
+    api.fetchBookingDocuments.mockResolvedValue({
+      documents: [item({ uploadedBy }), item({ id: 'D2', uploadedBy, outcome: 'proposal' }), item({ id: 'D3' })]
+    })
+    renderList()
+    expect(await screen.findByText(/Auto · WhatsApp$/)).toBeTruthy()
+    expect(screen.getByText(/Pending your check · WhatsApp$/)).toBeTruthy()
+    expect(screen.getAllByText(/WhatsApp/)).toHaveLength(2)
+  })
+
   it('a removed or unopenable file shows no Open link', async () => {
     api.fetchBookingDocuments.mockResolvedValue({ documents: [item({ outcome: 'removed', canOpen: false })] })
     renderList()
