@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { choice, noul, score } from '@typesafe-ai/sdk'
 import type { CaseSummary, JevCache, JevKind, Message } from '@mortar/core'
 import { createJevService } from './service'
+import { maskForAi } from '../../../server/src/documents/mask'
 import { createProxySystemOne } from './proxyClient'
 
 interface FetchCall {
@@ -338,7 +339,7 @@ describe('createJevService over the proxy client', () => {
       model: 'gemini-3-flash',
       fetch: fetchFn
     })
-    const jev = createJevService({ cache: new MemoryCache(), client: proxy })
+    const jev = createJevService({ mask: maskForAi, cache: new MemoryCache(), client: proxy })
 
     const suggestion = await jev.nextAction({ summary: summary(), recentMessages: [message()] })
 
@@ -377,11 +378,45 @@ describe('createJevService over the proxy client', () => {
       model: 'gemini-3-flash',
       fetch: fetchFn
     })
-    const jev = createJevService({ cache: new MemoryCache(), client: proxy })
+    const jev = createJevService({ mask: maskForAi, cache: new MemoryCache(), client: proxy })
 
     const extraction = await jev.extract({ message: message(), summary: summary() })
 
     expect(extraction.event.value).toBe('no_update')
     expect(extraction.meta.source).toBe('unavailable')
+  })
+})
+
+const REAL = [
+  'Zulkifli Hakimi Ramli',
+  'Zulkifli',
+  '000000-00-5678',
+  '+60 00-000 6789',
+  '60000006789',
+  'Farah Nadia Aziz'
+]
+const personal = {
+  senderName: 'Farah Nadia Aziz',
+  body: 'Encik Zulkifli Hakimi Ramli (IC 000000-00-5678, tel +60 00-000 6789) minta Farah Nadia Aziz hantar slip gaji.'
+}
+const knownFor = () => [
+  { kind: 'name' as const, value: 'Zulkifli Hakimi Ramli' },
+  { kind: 'ic' as const, value: '000000-00-5678' },
+  { kind: 'phone' as const, value: '+60 00-000 6789' }
+]
+
+describe('createJevService over the proxy: masking', () => {
+  it('puts no name, IC or phone in the HTTP request body', async () => {
+    const { fetchFn, calls } = fakeFetch(() => ({ body: anthropicText('{}') }))
+    const proxy = createProxySystemOne({ url: 'http://proxy.test', apiKey: 'k', model: 'm', fetch: fetchFn })
+    const jev = createJevService({ mask: maskForAi, knownFor, cache: new MemoryCache(), client: proxy })
+    await jev.extract({ message: message(personal), summary: summary() })
+    await jev.nextAction({ summary: summary(), recentMessages: [message(personal)] })
+    expect(calls).toHaveLength(2)
+    for (const call of calls) {
+      const sent = String(call.init.body)
+      for (const real of REAL) expect(sent).not.toContain(real)
+      expect(sent).toContain('<state>')
+    }
   })
 })

@@ -81,7 +81,7 @@ export function RenovationPackagesCard() {
     try {
       set(await saveRenovationPackages(rows))
       setEdited(null)
-      notify.success('Renovation Packages Saved.')
+      notify.success('Renovation Packages Saved.', { href: '/settings' })
     } catch (cause) {
       notify.error(cause instanceof Error ? cause.message : 'Renovation Packages Could Not Be Saved.')
     } finally {

@@ -22,9 +22,9 @@ describe('notify.success links (#633)', () => {
     })
   })
 
-  it('stores no link for a plain success, and ignores a link that is not an app path', () => {
+  it('stores no link when the caller says there is nothing to open, and ignores a link that is not an app path', () => {
     act(() => {
-      notify.success('Saved.')
+      notify.success('Saved.', { href: null })
       notify.success('Saved too.', { href: 'https://evil.example' })
     })
     expect(notificationStore.get()).toHaveLength(2)

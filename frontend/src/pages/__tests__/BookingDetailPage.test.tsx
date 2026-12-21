@@ -272,7 +272,7 @@ describe('BookingDetailPage', () => {
       fireEvent.change(message, { target: { value: 'Hai Kelvin, ada perkembangan daripada Apex Bank?' } })
       fireEvent.click(dialog.getByRole('button', { name: 'Copy', exact: true }))
       expect(writeText).toHaveBeenCalledWith('Hai Kelvin, ada perkembangan daripada Apex Bank?')
-      await waitFor(() => expect(toast).toHaveBeenCalledWith('Message copied.'))
+      await waitFor(() => expect(toast).toHaveBeenCalledWith('Message copied.', { href: '/bookings/BK-9001' }))
 
       fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
       expect(screen.queryByRole('dialog', { name: 'Copy Message' })).toBeNull()

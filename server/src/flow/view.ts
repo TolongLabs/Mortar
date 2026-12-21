@@ -199,7 +199,7 @@ export function buildView(f: FlowFacts, persona: Persona): FlowView {
   }
   for (const [id, label] of extras(card, first)) {
     const allowed =
-      id === 'copy_message' || id === 'download_papers'
+      id === 'copy_message'
         ? true
         : id === 'drop_papers'
           ? mayDo(persona, 'drop_papers')

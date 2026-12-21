@@ -38,72 +38,49 @@ describe('NotificationPopover links (#633)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Notifications' })).toBeNull())
   })
 
-  it('a notification without a link only marks it read: no navigation, the panel stays open', async () => {
+  it('a notification without a link is plain text, not a button, and is read once the panel opens', async () => {
     notificationStore.push('Success', 'Saved.')
     mount()
     open()
-    fireEvent.click(await screen.findByRole('button', { name: /Saved\./ }))
-
-    await waitFor(() => expect(notificationStore.get()[0].read).toBe(true))
+    expect(await screen.findByText('Saved.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Saved\./ })).toBeNull()
+    expect(notificationStore.get()[0].read).toBe(true)
     expect(where()).toBe('/chase')
-    expect(screen.getByRole('dialog', { name: 'Notifications' })).toBeTruthy()
   })
 
-  it('does not follow a tampered stored link that is not an app path', async () => {
+  it('shows a tampered stored link, or one with a control character, as plain text and never follows it', async () => {
+    const entry = (id: string, description: string, href: string) => ({
+      id,
+      title: 'Success',
+      description,
+      timestamp: '2026-09-18T10:00:00',
+      read: false,
+      href
+    })
     window.localStorage.setItem(
       'mortar.notifications.tamper',
       JSON.stringify([
-        {
-          id: 'x',
-          title: 'Success',
-          description: 'Odd.',
-          timestamp: '2026-09-18T10:00:00',
-          read: false,
-          href: 'https://evil.example/x'
-        }
+        entry('x', 'Odd.', 'https://evil.example/x'),
+        entry('c', 'Ctrl.', '/bookings/1\n'),
+        entry('z', 'Nul.', '/a\u0000b')
       ])
     )
     notificationStore.setProfile('tamper')
     mount()
     open()
-    fireEvent.click(await screen.findByRole('button', { name: /Odd\./ }))
-
-    await waitFor(() => expect(notificationStore.get()[0].read).toBe(true))
+    expect(await screen.findByText('Odd.')).toBeTruthy()
+    for (const text of [/Odd\./, /Ctrl\./, /Nul\./]) expect(screen.queryByRole('button', { name: text })).toBeNull()
     expect(where()).toBe('/chase')
     notificationStore.setProfile('sales-nurul-aina')
   })
 
-  it('does not follow a stored link that holds a control character', async () => {
-    window.localStorage.setItem(
-      'mortar.notifications.control',
-      JSON.stringify([
-        {
-          id: 'c',
-          title: 'Success',
-          description: 'Ctrl.',
-          timestamp: '2026-09-18T10:00:00',
-          read: false,
-          href: '/bookings/1\n'
-        },
-        {
-          id: 'z',
-          title: 'Success',
-          description: 'Nul.',
-          timestamp: '2026-09-18T10:00:00',
-          read: false,
-          href: '/a\u0000b'
-        }
-      ])
-    )
-    notificationStore.setProfile('control')
+  it('a click on the notification for the case already open closes the panel and stays there', async () => {
+    notificationStore.push('Success', 'Message added.', '/chase')
     mount()
     open()
-    fireEvent.click(await screen.findByRole('button', { name: /Ctrl\./ }))
-    fireEvent.click(await screen.findByRole('button', { name: /Nul\./ }))
-
-    await waitFor(() => expect(notificationStore.get().every((n) => n.read)).toBe(true))
+    fireEvent.click(await screen.findByRole('button', { name: /Message added/ }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Notifications' })).toBeNull())
     expect(where()).toBe('/chase')
-    notificationStore.setProfile('sales-nurul-aina')
   })
 
   it('keeps the row a real button so Enter follows the link, and keeps Dismiss and Clear All', async () => {

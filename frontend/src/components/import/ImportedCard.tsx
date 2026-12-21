@@ -56,7 +56,8 @@ export function ImportedCard({
     try {
       const { removed } = await undoImport(importId, profile?.name ?? PERSONA_STAFF[persona].name)
       notify.success(
-        `Import undone: ${removed.length.toLocaleString()} ${removed.length === 1 ? 'booking' : 'bookings'} removed.`
+        `Import undone: ${removed.length.toLocaleString()} ${removed.length === 1 ? 'booking' : 'bookings'} removed.`,
+        { href: '/bookings' }
       )
       setOpen(false)
       await onUndone()
