@@ -19,7 +19,8 @@ import {
   UserRound
 } from 'lucide-react'
 import type { Booking, DocumentKind, NextAction, NextActionSuggestion, OwnerRole } from '@mortar/core'
-import { profileForPersona } from '@mortar/core'
+
+export { ownerName } from '@mortar/core'
 import { OWNER_ROLE_LABELS } from '@/components/case'
 
 /**
@@ -80,20 +81,6 @@ export function urgencyFor(suggestion: NextActionSuggestion | undefined, daysSin
   if (daysSinceEvidence >= 10) return { label: `Overdue ${daysSinceEvidence} d`, tone: 'danger', score: -1 }
   if (daysSinceEvidence >= 7) return { label: `Overdue ${daysSinceEvidence} d`, tone: 'warning', score: -1 }
   return { label: 'In 2 Days', tone: 'neutral', score: -1 }
-}
-
-/** The staff name a suggested owner role resolves to on this booking. */
-export function ownerName(role: OwnerRole, booking: Booking): string {
-  switch (role) {
-    case 'sales':
-      return booking.salesOwner
-    case 'sales_admin':
-      return booking.salesOwner
-    case 'loan_admin':
-      return booking.loanOwner
-    case 'legal':
-      return profileForPersona('legal-admin').name
-  }
 }
 
 /** `YYYY-MM-DD` `days` after `isoDate`. */
