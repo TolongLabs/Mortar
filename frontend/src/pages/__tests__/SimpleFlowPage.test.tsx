@@ -514,7 +514,8 @@ const mains = () => document.querySelectorAll('[data-flow-main]')
 describe('AC1: one card, at most one main button, at every state', () => {
   it.each(Object.keys(STATES) as Id[])('%s shows one card and at most one coral button', async (id) => {
     const view = STATES[id]
-    mount(view)
+    // Only Sales Admin and Manager are sent the option and its buttons, so the option states open as Sales Admin.
+    mount(view, id.startsWith('option_') ? 'sales-nurul-aina' : undefined)
     await screen.findByTestId('flow-card')
     expect(screen.getAllByTestId('flow-card')).toHaveLength(1)
     // The checklist replaces the old Save eSPA Details button (decision 0050): that card has no coral button of its own.
@@ -1624,6 +1625,23 @@ describe('the option deposit (PR B)', () => {
     mount(STATES.papers_missing, 'sales-nurul-aina')
     const c = await card()
     expect(c.queryByRole('button', { name: 'Enter Amount By Hand' })).toBeNull()
+  })
+
+  it('Loan Admin on an option card gets no slip drop, Choose Files or hand entry: only Sales Admin and Manager record it', async () => {
+    const { unmount } = mount(
+      build('option_waiting', { step: 'option' }),
+      'loan-tan-mei-ling',
+      '/bookings/BK-9001/flow?option=new'
+    )
+    const c = await card()
+    expect(c.queryByRole('button', { name: 'Enter Amount By Hand' })).toBeNull()
+    expect(c.queryByRole('button', { name: /Choose Files/ })).toBeNull()
+    expect(c.queryByText(/Drop the bank slip here/)).toBeNull()
+    unmount()
+    mount(build('option_waiting', { step: 'option' }), 'sales-nurul-aina', '/bookings/BK-9001/flow?option=new')
+    const s = await card()
+    expect(s.getByRole('button', { name: 'Enter Amount By Hand' })).toBeTruthy()
+    expect(s.getByText(/Drop the bank slip here/)).toBeTruthy()
   })
 
   it('once the deposit is confirmed the usual card returns, with an Option Deposit panel that says who confirmed, and a header line', async () => {

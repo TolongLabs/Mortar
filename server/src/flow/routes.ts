@@ -73,6 +73,7 @@ import {
   LEGAL_PERSONAS,
   spaDraftFor,
   WORK_PERSONAS,
+  OPTION_PERSONAS,
   type FlowFacts
 } from './view'
 import { HAND_ONLY, requestItem, tickItem, undoItem, untickItem, valuesItems, type EspaCtx } from './espaItems'
@@ -1099,7 +1100,7 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
       async ({ req, params, profile }) => {
         const l = await load(params.id, profile)
         if (l instanceof Response) return l
-        if (!WORK_PERSONAS.includes(profile.persona)) return forbidden('add a deposit slip')
+        if (!OPTION_PERSONAS.includes(profile.persona)) return forbidden('add a deposit slip')
         const blocked = optionBlocked(l)
         if (blocked) return blocked
         if (optionConfirmed(l.facts.records)) return error(409, REFUSE_CONFIRMED)
@@ -1207,7 +1208,7 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
       async ({ req, params, profile }) => {
         const l = await load(params.id, profile)
         if (l instanceof Response) return l
-        if (!WORK_PERSONAS.includes(profile.persona)) return forbidden('save the option deposit')
+        if (!OPTION_PERSONAS.includes(profile.persona)) return forbidden('save the option deposit')
         const b = await body(req)
         if (!b) return error(400, 'Send the deposit details.')
         const has = (k: string) => b[k] !== undefined
@@ -1260,7 +1261,7 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
       async ({ req, params, profile }) => {
         const l = await load(params.id, profile)
         if (l instanceof Response) return l
-        if (profile.persona !== 'sales-admin' && profile.persona !== 'manager') return forbidden('confirm the deposit')
+        if (!OPTION_PERSONAS.includes(profile.persona)) return forbidden('confirm the deposit')
         const b = await body(req)
         if (!b || typeof b.optionId !== 'string' || !Number.isInteger(b.paidSen))
           return error(400, 'Send the deposit you checked.')
@@ -1309,7 +1310,7 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
       'GET',
       '/api/flow/options',
       async ({ profile }) => {
-        if (!db.flow) return json({ options: {} })
+        if (!db.flow || !OPTION_PERSONAS.includes(profile.persona)) return json({ options: {} })
         const [rows, data] = await Promise.all([db.flow.latestOptions(), db.caseData()])
         const options: Record<string, { paidSen: number | null; limitSen: number }> = {}
         for (const row of rows) {

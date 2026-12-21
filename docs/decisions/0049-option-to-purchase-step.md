@@ -14,7 +14,7 @@ From 1 January 2027, Option To Purchase deposits for regulated sales may be at m
 
 ## Decision
 
-When an option record exists or staff open `Record Option Deposit`, the booking flow starts with an Option step where staff upload a bank slip (read from extracted plain text by `readSlip` with no AI) or enter the amount by hand, and a fixed whole-sen rule (`optionLimitSen`, `overOptionLimit`) blocks confirmation above 5% of the price. Sales Admin or Manager confirms the exact `optionId` and `paidSen` they saw under the booking lock, while staff type and update the option end date by hand without Mortar computing it. Mortar stores each write as an append-only full `option` snapshot and each confirmation as an `option_confirmed` row in `flow_records`, masking runs of six or more digits in `reference` and leaving `Booking` unchanged.
+When an option record exists or staff open `Record Option Deposit`, the booking flow starts with an Option step where Sales Admin or Manager upload a bank slip (read from extracted plain text by `readSlip` with no AI) or enter the amount by hand, and a fixed whole-sen rule (`optionLimitSen`, `overOptionLimit`) blocks confirmation above 5% of the price. Sales Admin or Manager confirms the exact `optionId` and `paidSen` they saw under the booking lock, while they type and update the option end date by hand without Mortar computing it. Mortar stores each write as an append-only full `option` snapshot and each confirmation as an `option_confirmed` row in `flow_records`, masking runs of six or more digits in `reference` and leaving `Booking` unchanged. Only Sales Admin and Manager are sent the option record; Loan Admin and Legal Admin see the card's sentence and none of its amounts, slips, reference or dates.
 
 ## Consequences
 
