@@ -131,7 +131,7 @@ describe('ProfileMenu', () => {
     expect(mocks.signOut).toHaveBeenCalledTimes(1)
   })
 
-  it("switches profile and opens the new persona's home, Overview", () => {
+  it("switches profile and opens the new persona's home, Mortar AI", () => {
     renderMenu('/import')
     const menu = openMenu()
 
@@ -142,7 +142,7 @@ describe('ProfileMenu', () => {
     fireEvent.click(within(menu).getByRole('menuitem', { name: /Arvind Raj/ }))
     expect(window.localStorage.getItem('mortar.profile')).toBe('legal-admin')
     expect(window.localStorage.getItem(PERSONA_STORAGE_KEY)).toBe('legal-admin')
-    expect(screen.getByTestId('location').textContent).toBe('/chase')
+    expect(screen.getByTestId('location').textContent).toBe('/ai')
   })
 
   it('stays on the page when the active profile is picked again', () => {

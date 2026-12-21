@@ -21,7 +21,7 @@ Contents:
 
 1. Open `/sign-in` to **Choose A Desk**. Demo profiles use sample data and need no password.
 2. Pick **Nurul Aina** or **Farah Izzati** (Sales Admin), **Tan Mei Ling** (Loan Admin), **Arvind Raj** (Legal Admin), or **Robert Khoo** (Manager). The scope line says whether the profile can open assigned cases or all cases.
-3. Select **Continue As {Name}**. Every profile opens **Overview** (`/chase`). To work as Manager, pick **Robert Khoo** on **Choose A Desk** and select **Continue As Robert Khoo**.
+3. Select **Continue As {Name}**. Every profile opens **Mortar AI** (`/ai`). To work as Manager, pick **Robert Khoo** on **Choose A Desk** and select **Continue As Robert Khoo**.
 4. To change desks, open the profile menu in the sidebar and use **Switch Profile**. The chooser preselects the profile you last used on this browser.
 
 **Notes:** The sidebar lists only the pages the active persona can open, and the route guard enforces the same map (`PERSONA_PAGES` in `frontend/src/lib/persona.tsx`). The case page (`/bookings/:id`) is open to every persona.
@@ -176,12 +176,16 @@ Who can open it: every persona (`/settings`). Only a Manager profile can save or
 
 ## Ask Mortar AI
 
-Who can open it: every signed-in persona, from the top bar on any page.
+Who can open it: every signed-in persona.
 
-1. Select `Ask Mortar AI` in the top bar (or press its shortcut). The panel opens with the current case as context when opened from a case page.
+Mortar AI has two places: the **Mortar AI** page, where you land after sign-in, and the `Ask Mortar AI` panel on every dashboard page. The switch `Mortar AI` / `Dashboard` moves between the two views and keeps your open chat.
+
+On the page, your queue for today shows first, with suggested questions under it in an empty chat. `New Chat` starts another, and the left rail lists past chats, marking one where a change still waits for you. Each booking an answer names is a card that opens the case. Chats are cleared when you sign out or switch profile.
+
+1. On a dashboard page, select `Ask Mortar AI` in the top bar (or press its shortcut). The panel opens with the current case as context when opened from a case page.
 2. Type into `Ask about your bookings` and send. Suggested questions offer starting points; the conversation is grounded in the signed-in profile's scoped snapshot, so it answers only from bookings that profile can open.
-3. Ask to add or complete a task, or to confirm or dismiss a pending update. Review up to three cards per question. Select `Approve` on each change you want or `Cancel` to discard it.
-4. Only you can approve your cards. They expire after 10 minutes or when you ask another question in the same chat. After approval, follow the booking link beside `Done`. If the case changed, read the refusal and check the booking before asking again.
+3. Ask to add or complete a task, or to confirm or dismiss a pending update. Review up to three cards per question. Select `Approve` on each change you want or `Dismiss` to discard it.
+4. Only you can approve your cards. They expire after 10 minutes or when you ask another question in the same chat. The card then reads `Approved`, `Dismissed`, `Expired` or `Failed`, and names its booking. On `Failed`, read the reason and check the booking before asking again.
 5. When no chat model is configured, the endpoint answers `503` `{ fallback: true }`; when the engine fails, `POST /api/assistant` returns `503` `{ error }` and `POST /api/assistant/stream` emits an SSE `error` event. In all of those cases, the panel falls back to scripted `askBrain` answers over the same snapshot (`frontend/src/components/brain/AskPanel.tsx`).
 
 **Notes:** On Gemini's free tier, use it with simulated demo data only; real buyer data needs a paid tier or Vertex AI under a data processing agreement (`.env.example`).

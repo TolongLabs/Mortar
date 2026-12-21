@@ -8,6 +8,7 @@ import { Link, useLocation, useParams } from 'react-router-dom'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { NotificationPopover } from '@/components/ui/NotificationPopover'
 import { AskTrigger } from '@/components/brain/AskTrigger'
+import { ModeSwitch } from './ModeSwitch'
 import { usePersona } from '@/lib/persona'
 import { ChevronRight, Home, Menu } from 'lucide-react'
 
@@ -76,6 +77,7 @@ export function AppNav({ minimal, onMenuClick }: { minimal?: boolean; onMenuClic
               </Tooltip>
             </TooltipProvider>
           )}
+          {!minimal && onMenuClick && <ModeSwitch />}
           {!minimal && (
             <>
               {/* Full breadcrumbs at sm+ */}

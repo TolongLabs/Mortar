@@ -13,6 +13,7 @@ import { ThemeProvider } from './hooks/useTheme'
 import { PersonaProvider, usePersona } from './lib/persona'
 import { SnapshotProvider } from './lib/data'
 import { App } from './App'
+import { ChatProvider } from './components/brain/ChatProvider'
 import { TourProvider } from './tour/TourProvider'
 import './globals.css'
 
@@ -52,13 +53,16 @@ createRoot(document.getElementById('root')!).render(
     <AppErrorBoundary>
       <ThemeProvider>
         <PersonaProvider>
-          {/* Above the router: the Guided Tour takes the app's place while it runs, on a router of its own. */}
-          <TourProvider>
-            <BrowserRouter>
-              <ScrollToTop />
-              <ProfileWorkspace />
-            </BrowserRouter>
-          </TourProvider>
+          {/* Above both shells, so the chats outlive a switch, a page and the Guided Tour. */}
+          <ChatProvider>
+            {/* Above the router: the Guided Tour takes the app's place while it runs, on a router of its own. */}
+            <TourProvider>
+              <BrowserRouter>
+                <ScrollToTop />
+                <ProfileWorkspace />
+              </BrowserRouter>
+            </TourProvider>
+          </ChatProvider>
         </PersonaProvider>
       </ThemeProvider>
     </AppErrorBoundary>

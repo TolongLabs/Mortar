@@ -87,7 +87,7 @@ describe('SiteShell', () => {
     expect(href('Legal')).toBe('/legal')
     expect(href('Forecast')).toBe('/forecast')
     expect(href('FAQ')).toBe('/faq')
-    expect(href('Dashboard')).toBe('/app')
+    expect(href('Dashboard')).toBe('/chase')
     expect(href('Design')).toBe(FIGMA_URL)
     expect(href('GitHub')).toBe(GITHUB_URL)
 

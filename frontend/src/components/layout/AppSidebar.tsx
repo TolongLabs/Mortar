@@ -30,6 +30,7 @@ import { sidebarGroupsFor, usePersona, type PersonaPage } from '@/lib/persona'
 import { cn } from '@/lib/utils'
 import { AddMenu } from './AddMenu'
 import { FindBooking } from './FindBooking'
+import { ModeSwitch } from './ModeSwitch'
 import { ProfileMenu } from './ProfileMenu'
 import { SidebarGroup } from './SidebarGroup'
 import { ThemeToggle } from './ThemeToggle'
@@ -341,6 +342,12 @@ function SidebarBody({
           </TooltipProvider>
         )}
       </div>
+
+      {onToggle && (
+        <div className="flex w-full shrink-0 flex-col pt-1">
+          <ModeSwitch compact={!expanded} />
+        </div>
+      )}
 
       <Collapsible show={expanded}>
         <div className="flex flex-col gap-1 pt-2.5">

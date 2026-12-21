@@ -52,7 +52,7 @@ describe('SignInPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continue As Arvind Raj' }))
     expect(window.localStorage.getItem(PERSONA_STORAGE_KEY)).toBe('legal-admin')
     expect(window.localStorage.getItem('mortar.profile')).toBe('legal-admin')
-    expect(screen.getByTestId('location').textContent).toBe('/chase')
+    expect(screen.getByTestId('location').textContent).toBe('/ai')
   })
 
   it('signs in as the selected profile, not the one the pointer is resting on', () => {
@@ -68,7 +68,7 @@ describe('SignInPage', () => {
     fireEvent.click(screen.getByRole('radio', { name: /Farah Izzati/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Continue As Farah Izzati' }))
     expect(window.localStorage.getItem('mortar.profile')).toBe('sales-farah-izzati')
-    expect(screen.getByTestId('location').textContent).toBe('/chase')
+    expect(screen.getByTestId('location').textContent).toBe('/ai')
   })
 
   it('updates the continue button and access scope', () => {

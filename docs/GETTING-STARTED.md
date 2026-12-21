@@ -72,7 +72,7 @@ This starts the Bun API server on `http://localhost:8787` and the Vite frontend 
 ## 4. Sign in and load demo data
 
 1. Open `http://localhost:5173/sign-in` in your browser.
-2. Pick **Robert Khoo** on **Choose A Desk** and select **Continue As Robert Khoo**. Every profile opens **Overview** (`/chase`).
+2. Pick **Robert Khoo** on **Choose A Desk** and select **Continue As Robert Khoo**. Every profile opens **Mortar AI** (`/ai`).
 3. Open **Settings** (`/settings`) under **More** in the profile menu.
 4. Click **Add Demo Data** in the **Demo Data** card.
 

@@ -20,7 +20,7 @@ import {
   Users
 } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
-import { inQueue, nextAction, rankQueue, teamSummary } from '@mortar/core'
+import { teamSummary } from '@mortar/core'
 import type { EventKind, NextActionSuggestion, OwnerRole, RiskLevel, Task } from '@mortar/core'
 import { useCases, useSnapshot } from '@/lib/data'
 import { fetchNextAction, fetchTellContext, postTask, type TellContext, updateTask, type TaskCloseOut } from '@/lib/api'
@@ -69,14 +69,13 @@ import { managerQueue } from '@/components/manager/managerQueue'
 import { NEXT_ACTION_LABELS, ownerName as resolveOwnerName } from '@/components/chase/chase'
 import { formatRm, formatRmCompact } from '@/components/case'
 import { formatDate } from '@/components/case/format'
-import { tellFacts } from '@/lib/tellFacts'
 import { snoozeTask } from '@/components/chase/snoozeTask'
 import { nextStepFor, stepToTask, type NextStep } from '@/components/case/nextStep'
 import { PERSONA_DESK_ROLE, usePageNumeral, usePersona } from '@/lib/persona'
 import { HeroCard } from '@/components/v2/HeroCard'
 import { RoleOverview } from '@/components/overview/RoleOverview'
 import { ManagerSuggested, OverviewSuggested } from '@/components/overview/Suggested'
-import { decisionItem, queueRows } from '@/components/overview/queue'
+import { decisionItem, queueRows, todayActions } from '@/components/overview/queue'
 
 const RISK_OPTIONS: { value: 'all' | RiskLevel; label: string }[] = [
   { value: 'all', label: 'All Risk' },
@@ -453,15 +452,7 @@ function AdminToday({ all }: { all: boolean }) {
   if (!all) {
     // The desk personas' Today is the stalled queue in rankQueue order, in the Overview shell with no forecast.
     const today = snapshot?.meta.referenceDate ?? ''
-    const deskRows = rankQueue(
-      stalled.flatMap((summary) => {
-        const booking = bookings.get(summary.bookingId)
-        if (!booking || !inQueue(summary, openTasksByBooking.get(summary.bookingId) ?? [], today)) return []
-        const action = nextAction(summary, booking, today, tellFacts(tell, summary.bookingId, today))
-        // "none" means nothing to do now: it is not a row.
-        return action.kind === 'none' ? [] : [action]
-      })
-    ).flatMap((action) => {
+    const deskRows = todayActions({ stalled, bookings, openTasksByBooking }, today, tell).flatMap((action) => {
       const booking = bookings.get(action.bookingId)
       const summary = caseMap.get(action.bookingId)
       const next = steps.get(action.bookingId)

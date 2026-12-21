@@ -7,12 +7,12 @@
  */
 
 import { useEffect, useState, type ReactNode } from 'react'
-import { useSnapshot } from '@/lib/data'
-import { usePersona } from '@/lib/persona'
-import { notificationStore } from '@/lib/notificationStore'
+import { useLocation } from 'react-router-dom'
+import { useChatStore } from '@/components/brain/chatStore'
 import { AppNav } from './AppNav'
 import { AppSidebar, useIsDesktop } from './AppSidebar'
 import { TourButton } from '@/tour/TourButton'
+import { useWorkspaceSync } from './useWorkspaceSync'
 
 type AppLayoutProps = {
   children: ReactNode
@@ -25,28 +25,14 @@ type AppLayoutProps = {
  * Expects children for the active page and an optional minimal nav mode for focused screens.
  */
 export function AppLayout({ children, minimalNav }: AppLayoutProps) {
-  const { snapshot, refreshQuietly } = useSnapshot()
-  const { profile, persona } = usePersona()
+  useWorkspaceSync()
   const desktop = useIsDesktop()
+  // The dashboard page to come back to after a visit to Mortar AI.
+  const { pathname, search } = useLocation()
+  const remember = useChatStore()?.rememberDashboard
   useEffect(() => {
-    for (const task of snapshot?.tasks ?? []) {
-      const relevant =
-        persona === 'sales-admin'
-          ? task.ownerName === profile?.name && (task.ownerRole === 'sales_admin' || task.ownerRole === 'sales')
-          : persona === 'loan-admin'
-            ? task.ownerRole === 'loan_admin' && task.ownerName === profile.name
-            : persona === 'legal-admin'
-              ? task.ownerRole === 'legal' && task.ownerName === profile.name
-              : false
-      if (relevant && task.status === 'open' && task.managerFlaggedBy) notificationStore.managerTask(task)
-    }
-  }, [snapshot, persona, profile?.name])
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (document.visibilityState === 'visible') void refreshQuietly()
-    }, 5000)
-    return () => clearInterval(timer)
-  }, [refreshQuietly])
+    remember?.(pathname + search)
+  }, [remember, pathname, search])
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
 
   return (

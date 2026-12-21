@@ -44,9 +44,9 @@ Finally, the platform replaces speculative booking-face-value projections with a
 
 ## Personas And Jobs To Be Done
 
-Mortar serves four distinct internal operational personas within a Malaysian property development firm. Each persona operates from a dedicated home screen tailored to daily responsibilities, with case access scoped to the signed-in staff profile.
+Mortar serves four distinct internal operational personas within a Malaysian property development firm. Every persona lands on Mortar AI (`/ai`) and works from a dashboard screen tailored to daily responsibilities, with case access scoped to the signed-in staff profile.
 
-| Persona     | Persona Staff | Home Route  | Primary Focus                                                                   |
+| Persona     | Persona Staff | Main Screen | Primary Focus                                                                   |
 | ----------- | ------------- | ----------- | ------------------------------------------------------------------------------- |
 | Sales Admin | Nurul Aina    | `/chase`    | Daily stalled booking follow-ups, buyer communication, and task execution       |
 | Loan Admin  | Tan Mei Ling  | `/bookings` | Multi-bank application tracking, document completeness, and banker coordination |
@@ -300,12 +300,12 @@ The system must support intake of operational spreadsheets and manual entries.
 
 The system must enforce persona routing and adhere to visual design standards.
 
-- **AC-14.1:** The active profile must persist in `localStorage` under key `mortar.profile`, with its persona still written under `mortar.persona`. Navigating to `/app` or switching profile in the top bar's profile menu must navigate to the persona's designated home (`/chase` for Sales Admin and Manager, `/bookings` for Loan Admin, `/legal` for Legal Admin). A retired identifier `finance` must resolve to `legal-admin`.
+- **AC-14.1:** The active profile must persist in `localStorage` under key `mortar.profile`, with its persona still written under `mortar.persona`. Navigating to `/app` or switching profile in the top bar's profile menu must navigate to Mortar AI (`/ai`), every persona's home. A retired identifier `finance` must resolve to `legal-admin`.
 - **AC-14.2:** Page access must be defined centrally by `PERSONA_PAGES` in `frontend/src/lib/persona.tsx` and guarded by `PersonaRoute.tsx`. Each persona sees only its permitted pages in navigation:
-  - Sales Admin: Today (`/chase`, home), Sales Chart (`/sales-chart`), Bookings (`/bookings`), Add Bookings (`/import`), Forecast (`/forecast`), Settings (`/settings`).
-  - Loan Admin: Bookings (`/bookings`, home), Today (`/chase`), Sales Chart (`/sales-chart`), Forecast (`/forecast`), Settings (`/settings`).
-  - Legal Admin: Legal (`/legal`, home), Today (`/chase`), Sales Chart (`/sales-chart`), Bookings (`/bookings`), Forecast (`/forecast`), Settings (`/settings`).
-  - Manager: Today (`/chase`, home), Team (`/team`), Sales Chart (`/sales-chart`), Bookings (`/bookings`), Legal (`/legal`), Add Bookings (`/import`), Forecast (`/forecast`), Settings (`/settings`). `/manager` redirects to `/team`.
+  - Sales Admin: Today (`/chase`), Sales Chart (`/sales-chart`), Bookings (`/bookings`), Add Bookings (`/import`), Forecast (`/forecast`), Settings (`/settings`).
+  - Loan Admin: Bookings (`/bookings`), Today (`/chase`), Sales Chart (`/sales-chart`), Forecast (`/forecast`), Settings (`/settings`).
+  - Legal Admin: Legal (`/legal`), Today (`/chase`), Sales Chart (`/sales-chart`), Bookings (`/bookings`), Forecast (`/forecast`), Settings (`/settings`).
+  - Manager: Today (`/chase`), Team (`/team`), Sales Chart (`/sales-chart`), Bookings (`/bookings`), Legal (`/legal`), Add Bookings (`/import`), Forecast (`/forecast`), Settings (`/settings`). `/manager` redirects to `/team`.
 - **AC-14.3:** Navigating to an unpermitted route redirects to the persona's home route with a brief notice. Case detail (`/bookings/:id`), `/app`, `/faq`, and public routes (`/`, `/sign-in`) are never guarded.
 - **AC-14.4:** Persona sets workflow defaults (such as landing route and queue filters), while the signed-in profile determines data access. Sales Admin profiles see only their own bookings. Loan Admin and Legal Admin see only cases currently assigned to them or with an open task assigned to their internal identity. Previous responsibility alone does not retain access after handoff. Manager can open every desk and booking.
 - **AC-14.5:** `/settings` must display Demo Data first and fold unit layouts, stating plainly that data is simulated, with seed and reference date. `/forecast` distinguishes estimated signings from recorded outcomes, labels its eligible count "Bookings In The Estimate", and keeps its evidence date, profile scope and booking-day-30 horizon explicit.
@@ -486,7 +486,7 @@ The system must show every unit of the project by how far its booking has got to
 The prototype build is accepted when the live deployed application executes the following six-step pitch video script without error or manual intervention:
 
 1.  **Sales Admin Opens Today (`/chase`):**
-    - The Sales Admin lands on Today (`/chase`).
+    - The Sales Admin switches from Mortar AI to Today (`/chase`).
     - Stalled live bookings are listed with their blocker, owner desk and next step from `nextStep.ts`; a confirmed buyer concern reads Call The Buyer.
     - Create Task raises the selected step with one click. Clicking the unit code opens the `CaseQuickView` case panel.
 2.  **Loan Admin Opens Case `BK-9001`:**
