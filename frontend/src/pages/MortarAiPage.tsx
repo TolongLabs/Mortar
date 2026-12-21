@@ -11,7 +11,7 @@ import { ChatThread } from '@/components/brain/ChatThread'
 import { Composer } from '@/components/brain/Composer'
 import { QueueCards } from '@/components/brain/QueueCards'
 import { SuggestionChips } from '@/components/brain/SuggestionChips'
-import type { Chat } from '@/components/brain/chatSessions'
+import type { Chat, ChatSessions } from '@/components/brain/chatSessions'
 import { useChatStore } from '@/components/brain/chatStore'
 import { CHIP_LIMIT, useAsk } from '@/components/brain/useAsk'
 import { useExpired } from '@/components/brain/useExpired'
@@ -29,7 +29,10 @@ import { cn } from '@/lib/utils'
 /** A past chat, marked while one of its proposals still waits for an answer. */
 function ChatLink({ chat, active, onOpen }: { chat: Chat; active: boolean; onOpen: () => void }) {
   const last = chat.pending ? undefined : chat.turns[chat.turns.length - 1]
-  const open = last?.actions?.find((action) => !chat.decisions[action.id])
+  // The one that expires last keeps the mark until nothing is left to approve.
+  const open = last?.actions
+    ?.filter((action) => !chat.decisions[action.id])
+    .sort((a, b) => b.expiresAt.localeCompare(a.expiresAt))[0]
   const expired = useExpired(open?.expiresAt)
   const title = chat.turns[0]?.question ?? chat.pending?.question
   return (
@@ -54,22 +57,17 @@ function ChatLink({ chat, active, onOpen }: { chat: Chat; active: boolean; onOpe
   )
 }
 
-export function MortarAiPage() {
-  const sessions = useChatStore()!
-  const chat = sessions.active
+/** One chat: its thread, and the composer holding its own draft and photo. */
+function ChatPane({ chat, sessions }: { chat: Chat; sessions: ChatSessions }) {
   const composer = useAsk(sessions, chat)
   const { context, chips, ask } = composer
-  const desktop = useIsDesktop()
-  const [railOpen, setRailOpen] = useState(false)
   const thread = useRef<HTMLDivElement>(null)
-  useWorkspaceSync()
 
   const thinking = chat.pending !== null
   const empty = chat.turns.length === 0 && !thinking
   const last = chat.turns[chat.turns.length - 1]
   const missed = !thinking && !!last && !last.answer && !last.reply
   const suggestions = [QUEUE_QUESTION, ...chips].slice(0, CHIP_LIMIT)
-  const past = sessions.chats.filter((c) => c.turns.length > 0 || c.pending)
 
   // The newest exchange comes into view; an empty chat starts at its queue.
   useEffect(() => {
@@ -79,6 +77,29 @@ export function MortarAiPage() {
     // Only the thread scrolls: `scrollIntoView` would move the whole window too.
     if (box && newest) box.scrollTop += newest.getBoundingClientRect().top - box.getBoundingClientRect().top
   }, [chat.id, chat.turns.length, thinking])
+
+  return (
+    <>
+      <div ref={thread} className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-6">
+        <div className="mx-auto flex w-full max-w-[720px] flex-col gap-4 py-6">
+          <QueueCards />
+          <ChatThread chat={chat} sessions={sessions} context={context} onAsk={(q) => void ask(q)} bookingCards />
+          {(empty || missed) && <SuggestionChips questions={suggestions} onAsk={(q) => void ask(q)} icons={false} />}
+        </div>
+      </div>
+      <Composer composer={composer} busy={thinking} multiline />
+    </>
+  )
+}
+
+export function MortarAiPage() {
+  const sessions = useChatStore()!
+  const chat = sessions.active
+  const desktop = useIsDesktop()
+  const [railOpen, setRailOpen] = useState(false)
+  useWorkspaceSync()
+
+  const past = sessions.chats.filter((c) => c.turns.length > 0 || c.pending)
 
   const rail = (
     <div className="flex h-full flex-col gap-1 p-3">
@@ -175,21 +196,7 @@ export function MortarAiPage() {
       )}
       <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-v2-shell lg:rounded-v2-xl lg:shadow-v2-shell">
         <h1 className="sr-only">Mortar AI</h1>
-        <div ref={thread} className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-6">
-          <div className="mx-auto flex w-full max-w-[720px] flex-col gap-4 py-6">
-            <QueueCards />
-            <ChatThread
-              key={chat.id}
-              chat={chat}
-              sessions={sessions}
-              context={context}
-              onAsk={(q) => void ask(q)}
-              bookingCards
-            />
-            {(empty || missed) && <SuggestionChips questions={suggestions} onAsk={(q) => void ask(q)} icons={false} />}
-          </div>
-        </div>
-        <Composer composer={composer} busy={thinking} multiline />
+        <ChatPane key={chat.id} chat={chat} sessions={sessions} />
       </main>
     </div>
   )

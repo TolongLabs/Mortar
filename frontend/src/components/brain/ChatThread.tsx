@@ -210,10 +210,7 @@ export function ChatThread({
               {text && (
                 <>
                   {bookingCards ? (
-                    // A proposal card already links its own booking.
-                    citations
-                      .filter((id) => !turn.actions?.some((action) => action.bookingId === id))
-                      .map((id) => <BookingCard key={id} id={id} booking={bookings.get(id)} />)
+                    citations.map((id) => <BookingCard key={id} id={id} booking={bookings.get(id)} />)
                   ) : (
                     <Citations ids={citations} onNavigate={onNavigate} />
                   )}

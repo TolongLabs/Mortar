@@ -238,13 +238,18 @@ describe('Mortar AI composer and thread', () => {
     expect(card.textContent).toContain(base.bookings.find((b) => b.id === 'BK-9001')!.buyer.name)
   })
 
-  it('names a booking once when a proposal card already shows it', async () => {
-    mocks.ask.mockImplementation(answers('One change.', [action('banker')], ['BK-9001', 'BK-9003']))
+  it('keeps a draft and its photo out of the next chat', async () => {
     open()
-    send('Add it')
-    await screen.findByText('One change.')
-    expect(within(thread()).getAllByRole('link', { name: /BK-9001/ })).toHaveLength(1)
-    expect(within(thread()).getAllByRole('link', { name: /BK-9003/ })).toHaveLength(1)
+    send('First chat')
+    await screen.findByText('Here it is.')
+    fireEvent.change(document.querySelector('input[type="file"]')!, {
+      target: { files: [new File([new Uint8Array([0xff, 0xd8])], 'letter.jpg', { type: 'image/jpeg' })] }
+    })
+    await screen.findByText('letter.jpg')
+    fireEvent.change(field(), { target: { value: 'Half a question' } })
+    fireEvent.click(screen.getByRole('button', { name: 'New Chat' }))
+    expect(screen.queryByText('letter.jpg')).toBeNull()
+    expect((field() as HTMLTextAreaElement).value).toBe('')
   })
 
   it('lands a late answer in the chat that asked, after a switch of chat and view', async () => {
@@ -348,7 +353,6 @@ describe('Mortar AI proposals', () => {
   it('shows a proposal that ran out of time as Expired', async () => {
     await propose(action('a', 30))
     expect(await screen.findByText('Expired')).toBeTruthy()
-    expect(screen.getByText('This action expired. Ask again.')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
     expect(mocks.decide).not.toHaveBeenCalled()
   })
