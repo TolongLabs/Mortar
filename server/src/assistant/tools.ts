@@ -499,12 +499,20 @@ export async function runTool(
       const wantStalled = args.stalled === true || minDaysStalled !== undefined
       const wantStage = typeof args.stage === 'string' && args.stage.length > 0 ? args.stage : null
       const limit = cap(args.limit, RESULT_LIMIT, 6)
+      // A full name matches its own booking best, not every booking that shares a surname.
+      const matched = new Map(
+        cases.map((c) => {
+          const haystack = haystackFor(c.bookingId, snapshot)
+          return [c.bookingId, words.filter((w) => haystack.includes(w)).length]
+        })
+      )
+      const best = Math.max(0, ...matched.values())
       const hits = cases.filter((c) => {
         if (wantStalled && c.stallReasons.length === 0) return false
         if (minDaysStalled !== undefined && c.daysSinceEvidence <= minDaysStalled) return false
         if (wantStage && c.stage !== wantStage) return false
         if (party !== null && ballInCourt(c).holder !== party) return false
-        if (words.length > 0 && !words.some((w) => haystackFor(c.bookingId, snapshot).includes(w))) return false
+        if (words.length > 0 && (best === 0 || matched.get(c.bookingId) !== best)) return false
         return true
       })
       if (hits.length === 0) {
