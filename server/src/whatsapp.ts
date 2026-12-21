@@ -54,6 +54,7 @@ export function createWhatsappIntake(deps: WhatsappDeps) {
   const keyDigest = store && key && key.length >= MIN_KEY ? digest(key) : null
   const allowed = new Set((deps.bookings ?? '').split(',').map((b) => b.trim()))
   const answers = new Map<string, { at: number; answer: Answer }>()
+  const pending = new Map<string, Promise<Answer>>()
   let until = 0
   let count = 0
 
@@ -122,7 +123,10 @@ export function createWhatsappIntake(deps: WhatsappDeps) {
     const parts = new Map<string, File>()
     let total = 0
     for (const [name, value] of form.entries()) {
-      if (name === 'payload' || typeof value === 'string') continue
+      if (typeof value === 'string') {
+        total += value.length
+        continue
+      }
       if (parts.size >= MAX_FILES) return error(400, 'bad request')
       if (value.size > MAX_FILE) return error(413, 'request too large')
       total += value.size
@@ -147,91 +151,108 @@ export function createWhatsappIntake(deps: WhatsappDeps) {
         .sort()
         .join(',')
     ).toString('hex')
-    const fresh: Message[] = []
-    for (const m of messages) if (!(await store.delivered(`wa:${m.id}`))) fresh.push(m)
-    if (fresh.length === 0) return json(answers.get(batch)?.answer ?? empty())
+    // A retry that arrives while its batch is still being read waits for the same answer.
+    const running = pending.get(batch)
+    if (running) return json(await running)
+    const work = (async (): Promise<Answer> => {
+      const fresh: Message[] = []
+      for (const m of messages) if (!(await store.delivered(`wa:${m.id}`))) fresh.push(m)
+      if (fresh.length === 0) return answers.get(batch)?.answer ?? empty()
 
-    const filed: DocumentKind[] = []
-    const onFile: DocumentKind[] = []
-    const heldKinds: DocumentKind[] = []
-    let files = 0
-    let held = 0
-    let refused = 0
-    for (const m of fresh) {
-      const id = `wa:${m.id}`
-      if (m.file !== undefined) {
-        if (!(await store.claim(id))) continue
-        try {
-          const bytes = new Uint8Array(await parts.get(m.file)!.arrayBuffer())
-          const kind = sniff(bytes)
-          files++
-          if (!kind) {
-            refused++
-            continue
-          }
-          const name = safeFileName(parts.get(m.file)!.name)
-          const taken = await intake(bytes, MIME[kind], name, owner, {
-            uploadedBy: m.role === 'buyer' ? `${booking.buyer.name} through WhatsApp` : 'Sales agent through WhatsApp',
-            bookingId: booking.id,
-            offerRow: false,
-            whatsapp: true
-          })
-          const type = (await db.getDocument(taken.document.id))?.docType
-          const paper = isPaper(type) ? type : null
-          const { outcome, reasons } = taken.result
-          if (outcome === 'auto' && !taken.existing && paper) filed.push(paper)
-          else if (paper && ((taken.existing && outcome === 'auto') || reasons.includes(DUPLICATE_UPDATE)))
-            onFile.push(paper)
-          else {
-            held++
-            // A paper matched to this booking that waits for a check is not asked for again; a stranger's is.
-            if (paper && (outcome === 'proposal' || outcome === 'waiting')) heldKinds.push(paper)
-          }
-        } catch (e) {
-          await store.release(id)
-          throw e
-        }
-      } else if (m.role === 'buyer' && m.text?.trim()) {
-        await record(
+      const filed: DocumentKind[] = []
+      const onFile: DocumentKind[] = []
+      const heldKinds: DocumentKind[] = []
+      let files = 0
+      let held = 0
+      let refused = 0
+      /** Keeps the buyer's words under `deliveryId`; a text Mortar refuses is claimed so a retry does not repeat it. */
+      const keepText = async (m: Message, deliveryId: string) => {
+        const saved = await record(
           booking,
           {
             senderName: booking.buyer.name,
             senderRole: 'buyer',
-            body: m.text.slice(0, maxBody),
+            body: m.text!.slice(0, maxBody),
             sentAt: m.sentAt,
             channel: 'whatsapp'
           },
-          id
+          deliveryId
         )
-      } else await store.claim(id)
-    }
+        if (saved.status >= 500) throw new Error('message not stored')
+        if (saved.status >= 400) await store.claim(deliveryId)
+      }
+      for (const m of fresh) {
+        const id = `wa:${m.id}`
+        if (m.file !== undefined) {
+          // The file is stored first and claimed after, so a crash between the two reads it again as already on
+          // file on the retry, and never loses it.
+          const bytes = new Uint8Array(await parts.get(m.file)!.arrayBuffer())
+          const kind = sniff(bytes)
+          files++
+          if (!kind) refused++
+          else {
+            const name = safeFileName(parts.get(m.file)!.name)
+            const taken = await intake(bytes, MIME[kind], name, owner, {
+              uploadedBy:
+                m.role === 'buyer' ? `${booking.buyer.name} through WhatsApp` : 'Sales agent through WhatsApp',
+              bookingId: booking.id,
+              offerRow: false,
+              whatsapp: true
+            })
+            const type = (await db.getDocument(taken.document.id))?.docType
+            const paper = isPaper(type) ? type : null
+            const { outcome, reasons } = taken.result
+            if (outcome === 'auto' && !taken.existing && paper) filed.push(paper)
+            else if (paper && ((taken.existing && outcome === 'auto') || reasons.includes(DUPLICATE_UPDATE)))
+              onFile.push(paper)
+            else {
+              held++
+              // A paper matched to this booking that waits for a check is not asked for again; a stranger's is.
+              if (paper && (outcome === 'proposal' || outcome === 'waiting')) heldKinds.push(paper)
+            }
+          }
+          // A caption is the buyer's words too.
+          if (m.role === 'buyer' && m.text?.trim()) await keepText(m, `${id}:text`)
+          await store.claim(id)
+        } else if (m.role === 'buyer' && m.text?.trim()) await keepText(m, id)
+        else await store.claim(id)
+      }
 
-    const fresher = (await summaryFor(booking.id)) ?? summary
-    const events = await db.eventsForBooking(booking.id)
-    const papers = usualPapers(booking, fresher, events)
-    // A paper waiting for a person's check is not asked for again.
-    const waiting = new Set<DocumentKind>(heldKinds)
-    for (const e of events)
-      if (e.kind === 'documents_received' && e.status === 'provisional' && e.document) waiting.add(e.document)
-    const needed = papers.filter((p) => p.state === 'needed' && !waiting.has(p.document)).map((p) => p.document)
-    const reply = whatsappReply({
-      files,
-      filed,
-      alreadyOnFile: onFile,
-      held,
-      refused,
-      needed,
-      allReceived: papers.length === USUAL_PAPERS.length && papers.every((p) => p.state !== 'needed'),
-      mention: messages.some((m) => m.mention),
-      text: messages.some((m) => m.role === 'buyer' && Boolean(m.text?.trim())),
-      closed: false
-    })
-    const answer: Answer = {
-      reply,
-      facts: { filed: label(filed), alreadyOnFile: label(onFile), held, refused, needed: label(needed) }
+      const fresher = (await summaryFor(booking.id)) ?? summary
+      const events = await db.eventsForBooking(booking.id)
+      const papers = usualPapers(booking, fresher, events)
+      // A paper waiting for a person's check is not asked for again.
+      const waiting = new Set<DocumentKind>(heldKinds)
+      for (const e of events)
+        // Only a filed paper counts; a reading of chat text never decides what is still needed.
+        if (e.kind === 'documents_received' && e.status === 'provisional' && e.source === 'document' && e.document)
+          waiting.add(e.document)
+      const needed = papers.filter((p) => p.state === 'needed' && !waiting.has(p.document)).map((p) => p.document)
+      const reply = whatsappReply({
+        files,
+        filed,
+        alreadyOnFile: onFile,
+        held,
+        refused,
+        needed,
+        allReceived: papers.length === USUAL_PAPERS.length && papers.every((p) => p.state !== 'needed'),
+        mention: messages.some((m) => m.mention),
+        text: messages.some((m) => m.role === 'buyer' && Boolean(m.text?.trim())),
+        closed: false
+      })
+      const answer: Answer = {
+        reply,
+        facts: { filed: label(filed), alreadyOnFile: label(onFile), held, refused, needed: label(needed) }
+      }
+      answers.set(batch, { at: time, answer })
+      return answer
+    })()
+    pending.set(batch, work)
+    try {
+      return json(await work)
+    } finally {
+      pending.delete(batch)
     }
-    answers.set(batch, { at: time, answer })
-    return json(answer)
   }
 
   return {

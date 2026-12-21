@@ -291,7 +291,8 @@ export function documentIntake(deps: Pick<DocumentRouteDeps, 'db' | 'now' | 'can
       const doc = (await db.getDocument(stored.id))!
       result = await deps.pipeline({ doc, bytes, mime, profile, now, ...only })
     } catch (e) {
-      console.error('document pipeline failed', e)
+      // The error's name only: its message can echo a file name or text from the document.
+      console.error('document pipeline failed:', e instanceof Error ? e.name : 'unknown error')
       result = {
         outcome: 'no_match',
         bookingId: null,

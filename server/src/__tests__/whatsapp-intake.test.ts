@@ -391,6 +391,52 @@ describe.skipIf(!TEST_DATABASE_URL)('POST /api/intake/whatsapp', () => {
       expect(await messagesOf()).toHaveLength(0)
     })
 
+    test('a caption on a file is kept as the buyer text', async () => {
+      await seedGin()
+      const [m, files] = file(fresh(), 'payslip.pdf', await paper('payslip'))
+      await send([{ ...m, text: 'Here is my payslip' }], files)
+      const rows = await messagesOf()
+      expect(rows).toHaveLength(1)
+      expect(rows[0].body).toBe('Here is my payslip')
+      expect((await events()).map((e) => e.document)).toContain('payslip')
+    })
+
+    test('a retry that arrives while its batch is read gets the same answer', async () => {
+      await seedGin()
+      const id = fresh()
+      const bytes = await paper('payslip')
+      const twice = () =>
+        post(form(GIN, [{ id, file: 'file0' }], { file0: { bytes, name: 'payslip.pdf' } })).then(
+          async (r) => (await r.json()) as Answer
+        )
+      const [first, second] = await Promise.all([twice(), twice()])
+      expect(first.reply).toContain('Got your Payslip.')
+      expect(second).toEqual(first)
+      expect((await events()).filter((e) => e.document === 'payslip')).toHaveLength(1)
+    })
+
+    test("a reading of the buyer's chat text never stops a paper being asked for", async () => {
+      await seedGin()
+      await env.db.insertEvent({
+        id: `EV-B4TEST-JEV-${salt()}`,
+        bookingId: GIN,
+        applicationId: null,
+        track: 'loan',
+        kind: 'documents_received',
+        occurredAt: SENT,
+        recordedAt: SENT,
+        reportedBy: 'Jev',
+        verifiedBy: null,
+        status: 'provisional',
+        source: 'jev',
+        messageId: null,
+        document: 'payslip',
+        note: null
+      })
+      const answer = await send([{ id: fresh(), role: 'agent', mention: true }])
+      expect(answer.reply).toContain('Payslip')
+    })
+
     test('the signals route leaves WhatsApp messages out', async () => {
       await seedGin()
       await send([{ id: fresh(), text: 'Thank you, sending the rest tomorrow.' }])
