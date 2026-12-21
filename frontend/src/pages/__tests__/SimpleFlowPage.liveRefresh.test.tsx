@@ -106,6 +106,9 @@ async function mount() {
     </MemoryRouter>
   )
   await screen.findByText('First answer.')
+  // Its own load, then one more when the first snapshot lands; the tests count from here.
+  await waitFor(() => expect(h.fetchFlowView).toHaveBeenCalledTimes(2))
+  h.fetchFlowView.mockClear()
 }
 
 beforeEach(async () => {
@@ -120,7 +123,7 @@ describe('the flow page updates by itself', () => {
     h.fetchFlowView.mockResolvedValue(view('Second answer.'))
     await filePaper('BK-9001')
     expect(await screen.findByText('Second answer.')).toBeTruthy()
-    expect(h.fetchFlowView).toHaveBeenCalledTimes(2)
+    expect(h.fetchFlowView).toHaveBeenCalledTimes(1)
   })
 
   it('does not load again for another booking or an unchanged snapshot', async () => {
@@ -128,7 +131,7 @@ describe('the flow page updates by itself', () => {
     const other = (h.snapshot as Snapshot).bookings.find((b) => b.id !== 'BK-9001')!
     await filePaper(other.id)
     await act(() => h.refresh())
-    expect(h.fetchFlowView).toHaveBeenCalledTimes(1)
+    expect(h.fetchFlowView).toHaveBeenCalledTimes(0)
   })
 
   it('keeps a half-typed field and its focus', async () => {
@@ -150,9 +153,45 @@ describe('the flow page updates by itself', () => {
     const preview = screen.getByRole('group', { name: 'Email preview for Crestline Bank' })
     h.fetchFlowView.mockResolvedValue(waiting)
     await filePaper('BK-9001')
-    await waitFor(() => expect(h.fetchFlowView).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(h.fetchFlowView).toHaveBeenCalledTimes(1))
     expect(screen.getByRole('group', { name: 'Email preview for Crestline Bank' })).toBe(preview)
     expect(screen.getByRole('button', { name: 'Save All 1 As Drafts' })).toBeTruthy()
+  })
+
+  it('never moves a picked offer to another bank when the picked one is replaced', async () => {
+    const offer = (id: string, bank: string): FlowView['offers'][number] => ({
+      id,
+      bank,
+      amountRm: 468000,
+      ratePct: 4.1,
+      monthlyRm: 2100,
+      acceptBy: '2026-12-31',
+      nameUnit: 'match',
+      documentId: null,
+      aiRead: [],
+      source: 'upload',
+      receivedAt: '2026-12-10T10:00:00+08:00'
+    })
+    const offers = (...list: FlowView['offers']) =>
+      view('First answer.', {
+        card: { ...view('').card, id: 'all_answered', sentence: 'First answer.', offerIds: list.map((o) => o.id) },
+        actions: [
+          { id: 'pick_bank', label: 'Pick This Bank', main: true },
+          { id: 'says_no', label: 'Says No', main: false }
+        ],
+        offers: list
+      })
+    h.fetchFlowView.mockResolvedValue(offers(offer('A1', 'Crestline Bank'), offer('B1', 'Nusantara Bank')))
+    await mount()
+    fireEvent.click(screen.getByRole('radio', { name: 'Choose Nusantara Bank' }))
+    h.fetchFlowView.mockResolvedValue(offers(offer('A1', 'Crestline Bank'), offer('B2', 'Nusantara Bank')))
+    await filePaper('BK-9001')
+    const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name })
+    await waitFor(() => expect(button('Pick This Bank').disabled).toBe(true))
+    expect(button('Says No').disabled).toBe(true)
+    expect(screen.getByRole('radio', { name: 'Choose Crestline Bank' }).getAttribute('aria-checked')).toBe('false')
+    fireEvent.click(screen.getByRole('radio', { name: 'Choose Nusantara Bank' }))
+    expect(button('Pick This Bank').disabled).toBe(false)
   })
 
   it('ignores an older answer that arrives after a newer one', async () => {
@@ -172,8 +211,36 @@ describe('the flow page updates by itself', () => {
     await mount()
     h.fetchFlowView.mockRejectedValue(new Error('Server Is Away.'))
     await filePaper('BK-9001')
-    await waitFor(() => expect(h.fetchFlowView).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(h.fetchFlowView).toHaveBeenCalledTimes(1))
     expect(screen.getByText('First answer.')).toBeTruthy()
     expect(screen.queryByText(/Server Is Away/)).toBeNull()
+  })
+
+  it('tries a failed background load again, and shows the answer', async () => {
+    await mount()
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      h.fetchFlowView.mockRejectedValueOnce(new Error('Server Is Away.')).mockResolvedValue(view('Second answer.'))
+      await filePaper('BK-9001')
+      await act(() => vi.advanceTimersByTimeAsync(5000))
+      expect(screen.getByText('Second answer.')).toBeTruthy()
+      await act(() => vi.advanceTimersByTimeAsync(30000))
+      expect(h.fetchFlowView).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('stops after three more tries', async () => {
+    await mount()
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      h.fetchFlowView.mockRejectedValue(new Error('Server Is Away.'))
+      await filePaper('BK-9001')
+      for (let i = 0; i < 8; i++) await act(() => vi.advanceTimersByTimeAsync(5000))
+      expect(h.fetchFlowView).toHaveBeenCalledTimes(4)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

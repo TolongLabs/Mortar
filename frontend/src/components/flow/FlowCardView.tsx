@@ -34,6 +34,16 @@ import { OfferPanel, offerIsComplete } from './OfferPanel'
 
 type Item = FlowView['actions'][number]
 
+/** Actions that act on the picked offer. */
+const ON_THE_OFFER: ReadonlySet<FlowActionId> = new Set([
+  'decide_offer',
+  'pick_bank',
+  'wait',
+  'pick_wait_date',
+  'better_rate',
+  'says_no'
+])
+
 export function FlowCardView({
   booking,
   view,
@@ -84,7 +94,10 @@ export function FlowCardView({
   const [mailing, setMailing] = useState<FlowView['banks']>([])
 
   const cardOffers = offers.filter((offer) => card.offerIds.includes(offer.id))
-  const chosen = cardOffers.find((offer) => offer.id === offerId) ?? cardOffers[0]
+  const picked = cardOffers.find((offer) => offer.id === offerId)
+  // The offer this person picked was replaced while the page was open. Never move the pick to another bank by itself.
+  const pickAgain = offerId !== null && !picked && cardOffers.length > 1
+  const chosen = picked ?? (pickAgain ? undefined : cardOffers[0])
   const has = (id: FlowActionId) => actions.some((entry) => entry.id === id)
   const allBanks = [...view.banks, ...extra.filter((e) => !view.banks.some((b) => b.bank === e.bank))]
   const banks = allBanks
@@ -194,6 +207,7 @@ export function FlowCardView({
 
   const disabledFor = (entry: Item): boolean => {
     if (reading) return true
+    if (pickAgain && ON_THE_OFFER.has(entry.id)) return true
     if (entry.id === 'decide_offer' || entry.id === 'pick_bank') return !offerIsComplete(chosen)
     if (entry.id === 'review_drafts') return banks.length === 0 || banks.some((bank) => bank.banker.trim() === '')
     if (entry.id === 'wait') return waitNeedsDate && pickerShown && date === ''
@@ -414,6 +428,11 @@ export function FlowCardView({
             </div>
           )}
 
+          {pickAgain && (
+            <p role="status" className="text-[15px]">
+              That offer changed. Pick an offer again.
+            </p>
+          )}
           {cardOffers.length > 0 && (
             <OfferPanel
               offers={cardOffers}

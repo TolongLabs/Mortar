@@ -39,6 +39,9 @@ export function SimpleFlowPage() {
   return <FlowPage key={id} id={id} />
 }
 
+/** How long a failed background load waits before it tries again. */
+const RETRY_MS = 5000
+
 function FlowPage({ id }: { id: string }) {
   const { snapshot, refresh } = useSnapshot()
   const cases = useCases()
@@ -51,6 +54,8 @@ function FlowPage({ id }: { id: string }) {
   // Requests are numbered so that an answer older than the one on screen is dropped.
   const asked = useRef(0)
   const shown = useRef(0)
+  /** Background loads that failed in a row; each of the first three is tried again after a short wait. */
+  const [failures, setFailures] = useState(0)
   /** A quiet load is a background one: if it fails, the page stays as it was. */
   const load = useCallback(
     (quiet = false) => {
@@ -61,9 +66,11 @@ function FlowPage({ id }: { id: string }) {
           shown.current = mine
           setView(next)
           setLoaded(true)
+          setFailures(0)
         },
         (caught) => {
-          if (quiet || mine < shown.current) return
+          if (mine < shown.current) return
+          if (quiet) return setFailures((count) => count + 1)
           setError(plain(caught))
           setLoaded(true)
         }
@@ -74,6 +81,11 @@ function FlowPage({ id }: { id: string }) {
   useEffect(() => {
     void load()
   }, [load])
+  useEffect(() => {
+    if (failures === 0 || failures > 3) return
+    const timer = setTimeout(() => void load(true), RETRY_MS)
+    return () => clearTimeout(timer)
+  }, [failures, load])
 
   // What the snapshot holds about this booking. A filed paper arrives as a new event, so it changes this.
   const about = useMemo(
@@ -92,8 +104,8 @@ function FlowPage({ id }: { id: string }) {
   useEffect(() => {
     const before = seen.current
     seen.current = about
-    // The first snapshot is not a change: the page is already loading its view.
-    if (before !== undefined && before !== about) void load(true)
+    // The first snapshot counts too: it can hold a paper filed after the page asked for its view.
+    if (before !== about) void load(true)
   }, [about, load])
 
   const run = useCallback(
