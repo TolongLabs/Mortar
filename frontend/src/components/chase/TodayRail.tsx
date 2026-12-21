@@ -360,7 +360,10 @@ export function YourTasks({
             { href: `/bookings/${closed.bookingId}` }
           )
         } else {
-          notify.success(`Closed ${done.length} tasks.`, { href: '/chase' })
+          const bookings = [...new Set(done.map((t) => t.bookingId))]
+          notify.success(`Closed ${done.length} tasks.`, {
+            href: bookings.length === 1 ? `/bookings/${bookings[0]}` : '/bookings'
+          })
         }
         focusAfterCloseRef.current = () =>
           focusNextCheckboxOrHeading(sectionRef.current, pageIdsBefore, doneIds, 'today-tasks-heading')
