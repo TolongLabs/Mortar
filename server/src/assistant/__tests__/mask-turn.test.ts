@@ -46,11 +46,19 @@ describe('createTurnMask', () => {
       expect(m.mask(`call ${typed} now`)).toMatch(/^call \(?\[(PHONE|IC)_\d\] now$/)
   })
 
-  test('a very long line is never cut inside a number', () => {
-    for (let pad = 2980; pad <= 3000; pad++) {
-      const m = createTurnMask()
-      m.learnBooking(BOOKING, [], [])
-      expect(m.mask(`${'ok '.repeat(1000).slice(0, pad)} 000000 00 9001 thanks`)).not.toMatch(/9001/)
+  test('a very long line hides a number or a name wherever it falls, and loses nothing', () => {
+    const m = createTurnMask()
+    m.learnBooking(BOOKING, [], [])
+    for (const [typed, seen] of [
+      ['0000. 0000 9001', /9001/],
+      ['000000 00 9001', /9001/],
+      ['Tan Mei Ling', /Mei|Ling/]
+    ] as const) {
+      for (let pad = 2980; pad <= 3002; pad++) {
+        const masked = m.mask(`${'ok '.repeat(1001).slice(0, pad)} ${typed} called${' ok'.repeat(600)}`)
+        expect(masked).not.toMatch(seen)
+        expect(masked.length).toBeGreaterThan(4500)
+      }
     }
   })
 
