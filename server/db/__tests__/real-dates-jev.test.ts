@@ -113,7 +113,12 @@ describe.skipIf(!TEST_DATABASE_URL)('real dates: saved story Jev answers still m
     await deleteDemoData(sql)
     await addDemoData(sql, '2026-12-16')
     const moved = await stored()
-    for (const e of [...story('signals'), ...story('next_action')]) {
+    // Both answers carry dates only through the story's messages, so a story with none (BK-9009) has no date to move.
+    const dated = [...story('signals'), ...story('next_action')].filter(
+      (e) => STORIES.find((s) => s.booking.id === e.subjectId)!.messages.length > 0
+    )
+    expect(dated.length).toBeGreaterThan(0)
+    for (const e of dated) {
       expect(moved.get(`${e.kind}|${e.subjectId}`), `${e.kind} ${e.subjectId}`).not.toBe(e.inputHash)
     }
     await deleteDemoData(sql)
