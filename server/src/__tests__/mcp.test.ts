@@ -3,9 +3,10 @@
  * without a token, closed to a wrong one, the assistant's tools and only
  * those, one profile's scope, and no contact detail in what it returns.
  */
-import { describe, expect, mock, test } from 'bun:test'
+import { describe, expect, mock, spyOn, test } from 'bun:test'
 import type { Booking, CaseEvent, LoanApplication, Snapshot } from '@mortar/core'
 import { PLAYBOOKS, profileFor } from '@mortar/core'
+import { readAgentKeys } from '../agent-keys'
 import { createApp, type App } from '../app'
 import { TOOL_DECLARATIONS } from '../assistant/tools'
 import { MAX_MCP_TRACKED_IPS, readMcpOptions } from '../mcp'
@@ -424,4 +425,230 @@ test('OAuth access uses the current profile, audience, expiry and read scope alo
     row = { ...valid, ...change }
     expect((await list()).status).toBe(401)
   }
+})
+
+const EXTERNAL = 'test-agent-external-0123456789abcdef'
+const INTERNAL = 'test-agent-internal-0123456789abcdef'
+const AGENT_ENV = {
+  AGENT_EXTERNAL_KEY: EXTERNAL,
+  AGENT_EXTERNAL_BOOKINGS: 'BK-9001, BK-9003, BK-9404',
+  AGENT_INTERNAL_KEY: INTERNAL,
+  AGENT_INTERNAL_PROFILE: 'sales-nurul-aina'
+}
+
+describe('agent keys', () => {
+  const PLANTED_IC = '000000-00-7777'
+  /** BK-9001 and BK-9003 share a sales owner and both are listed; only BK-9003 has a paper in. */
+  const bookings = [...BOOKINGS, booking('BK-9003', 'Nurul Aina')].map((b) =>
+    b.id === 'BK-9001' ? { ...b, buyer: { ...b.buyer, name: 'Zulaikha Hamdan' } } : b
+  )
+  const buyerPhone = bookings[0]!.buyer.phone
+  const message = (bookingId: string) => ({
+    id: `MSG-${bookingId}`,
+    bookingId,
+    channel: 'whatsapp' as const,
+    senderRole: 'buyer' as const,
+    senderName: 'Zulaikha Hamdan',
+    sentAt: '2026-09-10T09:00:00+08:00',
+    body: `My IC is ${PLANTED_IC}, call ${bookings[0]!.buyer.phone}. My wife Sofia will come`,
+    language: 'en' as const,
+    origin: 'fixture' as const
+  })
+  const received: CaseEvent = {
+    ...EVENTS[0]!,
+    id: 'EV-PAPER',
+    bookingId: 'BK-9003',
+    kind: 'documents_received',
+    document: 'payslip'
+  }
+  const db = {
+    ...fakeDb,
+    async snapshot(): Promise<Snapshot> {
+      return {
+        ...(await fakeDb.snapshot()),
+        bookings,
+        events: [
+          ...EVENTS,
+          { ...EVENTS[0]!, id: 'EV-BK-9003', bookingId: 'BK-9003' },
+          received,
+          { ...EVENTS[0]!, id: 'EV-NOTE', note: `gave ${PLANTED_IC}, came with Sofia` }
+        ],
+        tasks: [
+          {
+            id: 'TASK-9001',
+            bookingId: 'BK-9001',
+            action: 'call_buyer',
+            title: 'Speak to the buyer and Sofia',
+            ownerRole: 'sales_admin',
+            ownerName: 'Nurul Aina',
+            dueOn: '2026-09-21',
+            status: 'open'
+          } as Snapshot['tasks'][number]
+        ],
+        messages: ['BK-9001', 'BK-9002'].map(message)
+      }
+    }
+  }
+  const agentApp = (env: Record<string, string> = AGENT_ENV, mcp: ReturnType<typeof readMcpOptions> = null): App =>
+    createApp({
+      db: db as unknown as Parameters<typeof createApp>[0]['db'],
+      jev: {} as Parameters<typeof createApp>[0]['jev'],
+      mcp,
+      agentKeys: readAgentKeys(env, profileFor)
+    })
+  const call = async (app: App, key: string, name: string, args: Record<string, unknown> = {}) => {
+    const { body } = await rpc(app, 'tools/call', { name, arguments: args }, key)
+    expect(body.result.isError).toBeUndefined()
+    return (body.result.content as { text: string }[]).map((c) => c.text).join('\n')
+  }
+  const names = async (app: App, key: string) =>
+    ((await rpc(app, 'tools/list', {}, key)).body.result.tools as { name: string }[]).map((t) => t.name)
+
+  test('each start-up mistake stops the server, without repeating a key', () => {
+    const refusals: [Record<string, string>, string][] = [
+      [{ AGENT_EXTERNAL_KEY: 'short-external' }, 'AGENT_EXTERNAL_KEY must be at least 32'],
+      [{ AGENT_INTERNAL_KEY: 'short-internal' }, 'AGENT_INTERNAL_KEY must be at least 32'],
+      [{ AGENT_INTERNAL_PROFILE: 'nobody' }, 'must be a sales-admin profile'],
+      [{ AGENT_INTERNAL_PROFILE: 'manager' }, 'must be a sales-admin profile'],
+      [{ AGENT_INTERNAL_PROFILE: '' }, 'must be a sales-admin profile'],
+      [{ AGENT_EXTERNAL_BOOKINGS: 'BK-9001,nine' }, 'AGENT_EXTERNAL_BOOKINGS must be booking ids'],
+      [{ AGENT_EXTERNAL_BOOKINGS: '' }, 'AGENT_EXTERNAL_BOOKINGS must be booking ids'],
+      [{ AGENT_INTERNAL_KEY: EXTERNAL }, 'must differ'],
+      [{ MORTAR_MCP_TOKEN: EXTERNAL }, 'AGENT_EXTERNAL_KEY must differ from MORTAR_MCP_TOKEN'],
+      [{ MORTAR_MCP_TOKEN: INTERNAL }, 'AGENT_INTERNAL_KEY must differ from MORTAR_MCP_TOKEN']
+    ]
+    for (const [change, expected] of refusals) {
+      const read = () => readAgentKeys({ ...AGENT_ENV, ...change }, profileFor)
+      expect(read).toThrow(expected)
+      expect(read).not.toThrow(/test-agent|short-(ex|in)ternal/)
+    }
+    expect(readAgentKeys({}, profileFor)).toEqual([])
+    expect(readAgentKeys(AGENT_ENV, profileFor)).toHaveLength(2)
+  })
+
+  test('the door exists for the agent keys alone and answers a wrong one with a bare 401', async () => {
+    const res = await rpc(agentApp(), 'tools/list', {}, 'wrong-token-0123456789abcdefghijklmn')
+    expect(res.status).toBe(401)
+    expect(res.text).toBe('{"error":"unauthorized"}')
+    expect((await rpc(agentApp({}), 'tools/list', {}, EXTERNAL)).status).toBe(404)
+  })
+
+  test('lists one tool to the external key and three to the internal key, and runs no other', async () => {
+    const app = agentApp()
+    expect(await names(app, EXTERNAL)).toEqual(['get_papers'])
+    expect(await names(app, INTERNAL)).toEqual(['find_bookings', 'get_case', 'get_my_queue'])
+    const all = [
+      ...TOOL_DECLARATIONS.map((t) => t.name),
+      'get_papers',
+      'propose_add_task',
+      'propose_complete_task',
+      'propose_review_update'
+    ]
+    for (const [key, own] of [
+      [EXTERNAL, await names(app, EXTERNAL)],
+      [INTERNAL, await names(app, INTERNAL)]
+    ] as const) {
+      for (const name of all.filter((n) => !own.includes(n))) {
+        // A fresh app each time: one key may only make eight tool calls a minute.
+        const { body } = await rpc(agentApp(), 'tools/call', { name, arguments: { bookingId: 'BK-9001' } }, key)
+        expect(body.error).toEqual({ code: -32602, message: `Tool ${name} not found` })
+      }
+    }
+    expect(fakeDb.actions.insert).not.toHaveBeenCalled()
+  })
+
+  test('one agent key at its limit does not stop the other', async () => {
+    const app = agentApp()
+    const papers = { name: 'get_papers', arguments: { bookingId: 'BK-9001' } }
+    for (let i = 0; i < 8; i += 1) expect((await rpc(app, 'tools/call', papers, EXTERNAL)).status).toBe(200)
+    expect((await rpc(app, 'tools/call', papers, EXTERNAL)).status).toBe(429)
+    const queue = { name: 'get_my_queue', arguments: {} }
+    expect((await rpc(app, 'tools/call', queue, INTERNAL)).status).toBe(200)
+  })
+
+  test('the external key reads the six papers of a listed booking and nothing else', async () => {
+    const text = await call(agentApp(), EXTERNAL, 'get_papers', { bookingId: 'BK-9001' })
+    // BK-9003's payslip must not show here as on file.
+    expect(text).toBe(
+      ['Payslip', 'EPF Statement', 'Bank Statement', 'IC Copy', 'Employment Letter', 'Tax Form']
+        .map((paper) => `${paper}: needed`)
+        .join('\n')
+    )
+  })
+
+  test('the external key hears the same of an unlisted booking as of one that does not exist', async () => {
+    const app = agentApp()
+    for (const bookingId of ['BK-9002', 'BK-9999', 'BK-9404']) {
+      expect(await call(app, EXTERNAL, 'get_papers', { bookingId })).toBe(`${bookingId} is not in Mortar.`)
+    }
+  })
+
+  test('the internal key reads its own desk only', async () => {
+    const app = agentApp()
+    const found = await call(app, INTERNAL, 'find_bookings')
+    expect(found).toContain('BK-9001')
+    expect(found).not.toContain('BK-9002')
+    for (const bookingId of ['BK-9002', 'BK-9999']) {
+      expect(await call(app, INTERNAL, 'get_case', { bookingId })).toBe(`${bookingId} is not in Mortar.`)
+    }
+    expect(await call(app, INTERNAL, 'get_my_queue', { desk: 'manager' })).not.toContain('BK-9002')
+  })
+
+  test('no agent answer carries an IC, a phone number or a name, planted ones included', async () => {
+    const app = agentApp()
+    const detail = await call(app, INTERNAL, 'get_case', { bookingId: 'BK-9001' })
+    // The message is there, with tokens in place of what it held; ids, dates and firm and paper names stay.
+    expect(detail).toContain('IC is [IC_')
+    expect(detail).toContain('call [PHONE_')
+    for (const kept of ['BK-9001:', 'booked 2 Sept 2026', 'Aster Heights', 'Khor & Associates']) {
+      expect(detail).toContain(kept)
+    }
+    const texts = [
+      detail,
+      await call(app, INTERNAL, 'find_bookings'),
+      await call(app, INTERNAL, 'get_my_queue'),
+      await call(app, INTERNAL, 'get_case', { bookingId: PLANTED_IC }),
+      await call(app, EXTERNAL, 'get_papers', { bookingId: 'BK-9001' })
+    ].join('\n')
+    for (const secret of [PLANTED_IC, buyerPhone, bookings[0]!.buyer.ic, 'Zulaikha', 'Hamdan', 'Sofia']) {
+      expect(texts).not.toContain(secret)
+      expect(texts).not.toContain(secret.toUpperCase())
+    }
+  })
+
+  test('the MCP token keeps its six tools beside the agent keys', async () => {
+    const app = agentApp(AGENT_ENV, asProfile('manager'))
+    expect(await names(app, TOKEN)).toEqual(TOOL_DECLARATIONS.map((t) => t.name))
+    expect(await call(app, TOKEN, 'get_case', { bookingId: 'BK-9001' })).toContain('Zulaikha Hamdan')
+  })
+
+  test('no key reaches an answer, an error, a log or health', async () => {
+    const logged: unknown[] = []
+    const spies = [spyOn(console, 'log'), spyOn(console, 'error')].map((spy) =>
+      spy.mockImplementation((...args: unknown[]) => void logged.push(...args))
+    )
+    const app = agentApp()
+    const failing = createApp({
+      db: {
+        ...fakeDb,
+        async snapshot(): Promise<Snapshot> {
+          throw new Error('read failed')
+        }
+      } as unknown as Parameters<typeof createApp>[0]['db'],
+      jev: {} as Parameters<typeof createApp>[0]['jev'],
+      agentKeys: readAgentKeys(AGENT_ENV, profileFor)
+    })
+    const texts = [
+      (await rpc(app, 'tools/list', {}, EXTERNAL)).text,
+      (await rpc(app, 'tools/call', { name: 'find_bookings', arguments: {} }, INTERNAL)).text,
+      (await rpc(app, 'tools/list', {}, `${INTERNAL}x`)).text,
+      (await rpc(failing, 'tools/call', { name: 'find_bookings', arguments: {} }, INTERNAL)).text,
+      await (await app.fetch(new Request('http://test/api/health')))!.text(),
+      ...logged.map(String)
+    ].join('\n')
+    for (const spy of spies) spy.mockRestore()
+    expect(texts).toContain('internal error')
+    expect(texts).not.toContain(EXTERNAL)
+    expect(texts).not.toContain(INTERNAL)
+  })
 })

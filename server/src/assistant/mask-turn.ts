@@ -45,6 +45,13 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
     return out
   }
 
+  /** Whether a guessed name shares a word with a person taught from a case. */
+  const isCaseName = (real: string) => {
+    const words = (v: string) => v.toLowerCase().split(/[^\p{L}\p{N}]+/u)
+    const taught = new Set(known.filter((k) => k.kind === 'name').flatMap((k) => words(k.value)))
+    return words(real).some((w) => w && taught.has(w))
+  }
+
   const unmask = (text: string) => text.replace(TOKEN, (t) => toReal.get(t) ?? t)
 
   return {
@@ -57,7 +64,11 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
       for (const m of messages) learn('name', m.senderName)
       for (const a of applications) learn('name', a.banker)
     },
-    mask(text: string): string {
+    /**
+     * `caseNamesOnly` is for lines Mortar wrote itself: a name guessed there is an ordinary word ("Sept",
+     * "The Loan"), so only people taught from a case get a token. ICs, phones and the rest are unchanged.
+     */
+    mask(text: string, caseNamesOnly = false): string {
       return pieces(text)
         .map((piece) => {
           const { masked, placeholders } = maskForAi(piece, known)
@@ -66,6 +77,7 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
             if (real === undefined) return t
             // Amounts are not personal and the model compares them, so they stay readable.
             if (kind === 'AMOUNT' || safe.has(real.toLowerCase())) return real
+            if (caseNamesOnly && kind === 'NAME' && !isCaseName(real)) return real
             const key = `${kind}\0${real}`
             let token = toToken.get(key)
             if (!token) {

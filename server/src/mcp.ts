@@ -1,11 +1,11 @@
 /**
  * `/api/mcp`: the second way into Mortar, for an agent client that speaks the
- * Model Context Protocol. It serves the read-only tools Ask Mortar AI uses
- * (`TOOL_DECLARATIONS` and `runTool` in `assistant/tools.ts`) and nothing
- * else, so an agent reads exactly what the assistant reads and can write
- * nothing.
+ * Model Context Protocol. It serves read-only tools and nothing else, so an
+ * agent can write nothing. `accessFor` in `agent-keys.ts` says which tools
+ * each credential gets: the assistant's for a staff credential, a shorter list
+ * for the two agent keys.
  *
- * Static keys and OAuth access tokens both resolve a profile on each request.
+ * Static keys and OAuth access tokens are both resolved on each request.
  */
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { hash, scope } from './oauth/public'
@@ -19,8 +19,9 @@ import {
 } from '@modelcontextprotocol/server'
 import { profileFor, type StaffProfile } from '@mortar/core'
 import type { Database } from '../db/index'
+import { accessFor, runFor, type AgentKey, type Credential } from './agent-keys'
 import { clientIp, RateLimiter } from './assistant/guardrails'
-import { runTool, TOOL_DECLARATIONS, type ToolInput } from './assistant/tools'
+import type { ToolInput } from './assistant/tools'
 import { error } from './util'
 
 /** The shortest token the server accepts: anything shorter stops the boot. */
@@ -82,9 +83,11 @@ export function readMcpOptions(
 }
 
 /** The tools, registered once per request on a fresh server, as the handler expects. */
-function serverFor(profile: StaffProfile, db: Database): McpServer {
+function serverFor(credential: Credential, db: Database): McpServer {
   const server = new McpServer({ name: 'mortar', version: '1.0.0' })
-  for (const declaration of TOOL_DECLARATIONS) {
+  const access = accessFor(credential)
+  // A tool that is not registered here cannot be called by name either.
+  for (const declaration of access.tools) {
     server.registerTool(
       declaration.name,
       {
@@ -94,7 +97,7 @@ function serverFor(profile: StaffProfile, db: Database): McpServer {
       },
       async (args) => {
         try {
-          const text = await runTool(declaration.name, (args ?? {}) as ToolInput, profile, db)
+          const text = await runFor(access, declaration.name, (args ?? {}) as ToolInput, db)
           return { content: [{ type: 'text', text }] }
         } catch (e) {
           // The SDK would hand the raw message (a Postgres error, say) to the
@@ -153,7 +156,8 @@ async function countToolCalls(req: Request): Promise<number> {
 export function createMcpRoute(
   db: Database,
   resolve: () => Promise<{ tokenDigest: Buffer; profile: StaffProfile } | null>,
-  issuer?: string | null
+  issuer?: string | null,
+  agentKeys: readonly AgentKey[] = []
 ): (req: Request) => Promise<Response> {
   const store = db.oauth
   const resourceMetadataUrl = issuer + '/.well-known/oauth-protected-resource/api/mcp'
@@ -184,7 +188,7 @@ export function createMcpRoute(
   return async (req) => {
     const options = await resolve()
     const signIn = gate && (await store?.enabled())
-    if (!options && !signIn) {
+    if (!options && !signIn && agentKeys.length === 0) {
       if (gate && /^Bearer mat_/i.test(req.headers.get('authorization') ?? '')) return error(401, 'unauthorized')
       return error(404, `no route ${req.method} ${new URL(req.url).pathname}`)
     }
@@ -205,8 +209,9 @@ export function createMcpRoute(
     requestHits.set(ip, recent)
     if (requestHits.size > MAX_MCP_TRACKED_IPS) requestHits.delete(requestHits.keys().next().value!)
 
+    const agent = agentKeys.find((key) => hasToken(req, key.digest))?.credential
     let profile = options && hasToken(req, options.tokenDigest) ? profileFor(options.profile.id) : null
-    if (!profile && gate && signIn) {
+    if (!agent && !profile && gate && signIn) {
       const auth = await gate(req)
       if (!(auth instanceof Response)) {
         profile = profileFor(String(auth.extra?.profileId))
@@ -223,19 +228,22 @@ export function createMcpRoute(
           }
         )
     }
-    if (!profile) {
+    const credential: Credential | null = agent ?? (profile ? { kind: 'staff', profile } : null)
+    if (!credential) {
       return Response.json({ error: 'unauthorized' }, { status: 401, headers: { 'www-authenticate': 'Bearer' } })
     }
     // A browser page on another site may not drive this endpoint, even with a token.
     const origin = req.headers.get('origin')
     if (origin && originHost(origin) !== new URL(req.url).host) return error(403, 'origin not allowed')
     const calls = await countToolCalls(req)
+    // Both agent keys come from one address, so each has its own budget: a busy group cannot silence the other.
+    const bucket = agent ? `agent:${agent.kind}` : ip
     for (let i = 0; i < calls; i += 1) {
-      const limited = limiter.check(ip)
+      const limited = limiter.check(bucket)
       if (limited) return limited
     }
     // The handler reads the body under this bound itself, chunked bodies included.
-    const handler = createMcpHandler(() => serverFor(profile, db), {
+    const handler = createMcpHandler(() => serverFor(credential, db), {
       maxRequestBodySize: MAX_MCP_BODY_BYTES,
       onerror: (e) => console.error('mcp:', e.message)
     })

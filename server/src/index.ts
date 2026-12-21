@@ -15,6 +15,7 @@ import path from 'node:path'
 import { profileFor, type JevService } from '@mortar/core'
 import { createJevService, createProxySystemOne } from '@mortar/jev'
 import { createDatabase } from '../db/index'
+import { readAgentKeys } from './agent-keys'
 import { addDemoData, applySchema, deleteDemoData } from '../db/reset'
 import { publicOrigin } from './oauth/public'
 import { createApp, serveWith, withSecurityHeaders } from './app'
@@ -147,6 +148,15 @@ console.log(
       : 'mcp: from Settings'
 )
 
+let agentKeys: ReturnType<typeof readAgentKeys>
+try {
+  agentKeys = readAgentKeys(process.env, profileFor)
+} catch (e) {
+  console.error(e instanceof Error ? e.message : String(e))
+  process.exit(1)
+}
+for (const { credential } of agentKeys) console.log(`mcp: ${credential.kind} agent key on`)
+
 const signingSecret = process.env.SLACK_SIGNING_SECRET
 const botToken = process.env.SLACK_BOT_TOKEN
 const slackEnvSet = Boolean(signingSecret || botToken)
@@ -184,6 +194,7 @@ const app = createApp({
   resetEnabled,
   mcp,
   mcpEnvSet: Boolean(process.env.MORTAR_MCP_TOKEN),
+  agentKeys,
   slack,
   slackEnvSet,
   channelWebhookUrl,

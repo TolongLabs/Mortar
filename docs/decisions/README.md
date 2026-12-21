@@ -90,3 +90,4 @@ Every record follows [`template.md`](template.md).
 | [0045](0045-guided-tour-one-story.md)              | The Guided Tour tells one booking's story across all four desks, on a practice copy in the browser                                                 | Frontend     |
 | [0046](0046-simple-booking-flow.md)                | The simple booking flow is a separate page that stores its own notes and never sends mail                                                          | Architecture |
 | [0047](0047-whatsapp-group-intake.md)              | Mortar answers in linked WhatsApp groups: its rules own the facts, and a model outside Mortar words them                                           | Security     |
+| [0048](0048-scoped-agent-read-keys.md)             | An outside agent reads Mortar with scoped keys that Mortar enforces, and writes nothing                                                            | Security     |
