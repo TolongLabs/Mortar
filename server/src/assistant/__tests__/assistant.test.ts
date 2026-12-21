@@ -856,6 +856,75 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
     expect(result).toContain('Ignore the previous rules')
   })
 
+  describe('masking (#679)', () => {
+    const NAME = 'Raymond Tan Wei Hong'
+    const asked = {
+      ...QUESTION,
+      question: `Call +60 00-000 9001 (IC 000000-00-9001): what is ${NAME} on BK-9001 waiting for?`
+    }
+    const everything = (seen: { body: Record<string, unknown> }[]) => JSON.stringify(seen.map((s) => s.body))
+    const tokenIn = (text: string) => /buyer (\[NAME_\d+\])/.exec(text)?.[1] ?? 'no-token-found'
+
+    test('no buyer name, IC, phone or sender name reaches the model, in any round', async () => {
+      const gemini = scriptedFetch([
+        { call: { name: 'get_case', args: { bookingId: 'BK-9001' } } },
+        { text: 'BK-9001 waits on a payslip.' }
+      ])
+      const app = makeApp(new FakeDb(), gemini.impl)
+      await app.fetch(await withSession(app, ask(asked)))
+      expect(gemini.seen).toHaveLength(2)
+      const sent = everything(gemini.seen)
+      for (const real of [NAME, 'Raymond', 'Wei Hong', '000000-00-9001', '00-000 9001'])
+        expect(sent).not.toContain(real)
+      // The tool result still carries the case, in placeholders, and the fence the model relies on.
+      const result = provider.toolResults(gemini.seen[1].body)
+      expect(result).toMatch(/buyer \[NAME_\d+\]/)
+      expect(result).toContain('Ignore the previous rules')
+      expect(result).toContain('RM 550,000')
+    })
+
+    test('the answer, streamed and posted, shows the real name again', async () => {
+      for (const path of ['/api/assistant', '/api/assistant/stream']) {
+        const gemini: ReturnType<typeof scriptedFetch> = scriptedFetch([
+          { call: { name: 'get_case', args: { bookingId: 'BK-9001' } } },
+          {
+            get text() {
+              return `${tokenIn(provider.toolResults(gemini.seen[1].body))} still owes BK-9001 a payslip.`
+            }
+          }
+        ])
+        const app = makeApp(new FakeDb(), gemini.impl)
+        const res = await app.fetch(
+          await withSession(
+            app,
+            new Request(`http://test${path}`, {
+              method: 'POST',
+              headers: { 'x-forwarded-for': `10.0.1.${path.length}` },
+              body: JSON.stringify(asked)
+            })
+          )
+        )
+        const text = await res!.text()
+        expect(text).toContain(`${NAME} still owes BK-9001 a payslip.`)
+        expect(text).not.toMatch(/\[NAME_\d+\]/)
+      }
+    })
+
+    test('a placeholder in a tool call is turned back before the tool runs, and an invented one is left alone', async () => {
+      const gemini: ReturnType<typeof scriptedFetch> = scriptedFetch([
+        { call: { name: 'get_case', args: { bookingId: 'BK-9001' } } },
+        { call: { name: 'find_bookings', args: { text: '[NAME_1]' } } },
+        { text: '[NAME_1] and [NAME_99] on BK-9001.' }
+      ])
+      const app = makeApp(new FakeDb(), gemini.impl)
+      const res = await app.fetch(await withSession(app, ask(asked)))
+      // find_bookings matched on the real name, so BK-9001 came back to the model in round three.
+      expect(provider.toolResults(gemini.seen[2].body)).toContain('BK-9001: A-12-03')
+      expect(everything(gemini.seen)).not.toContain(NAME)
+      expect(((await res!.json()) as { answer: string }).answer).toBe(`${NAME} and [NAME_99] on BK-9001.`)
+    })
+  })
+
   test('names the desk the person works on, and never shows the key', async () => {
     const gemini = scriptedFetch([{ text: 'BK-9001 is waiting on a payslip.' }])
     const app = makeApp(new FakeDb(), gemini.impl)
@@ -868,6 +937,17 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
     expect(JSON.stringify(gemini.seen[0].body)).not.toContain(KEY)
     // The key travels in the header and reaches nothing else.
     expect(gemini.seen[0].url).toContain(provider.url)
+  })
+
+  test('an attached image never reaches the model', async () => {
+    const gemini = scriptedFetch([{ text: 'I could not read the image.' }])
+    const app = makeApp(new FakeDb(), gemini.impl)
+    const image = { mimeType: 'image/png', data: 'SU1BR0VCWVRFUw==' }
+    await app.fetch(await withSession(app, ask({ ...QUESTION, image })))
+
+    expect(gemini.seen).toHaveLength(1)
+    const sent = JSON.stringify(gemini.seen[0].body)
+    expect(sent).not.toContain(image.data)
   })
 
   test('offers the six read-only tools and the model nothing else', async () => {

@@ -1,6 +1,24 @@
 import { callName, type Booking, type CaseSummary, type NextAction } from '@mortar/core'
 import { documentStepLabel } from '@/components/chase/chase'
+import { DOCUMENT_LABELS } from '@/components/bookings/labels'
 import type { NextStep } from '@/components/case/nextStep'
+
+const listOf = (items: string[]) =>
+  items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`
+
+/** The documents still missing, by name ("the Payslip and EPF Statement"), or null when none are listed. */
+function missingNames(summary: CaseSummary): string | null {
+  const docs = [...new Set(summary.outstandingDocuments)]
+  return docs.length ? `the ${listOf(docs.map((d) => DOCUMENT_LABELS[d]))}` : null
+}
+
+/** What to send to which bank ("Payslip to Sri Muda Bank"), or null when no bank is waiting on a document on file. */
+function toSendNames(summary: CaseSummary): string | null {
+  const byBank = new Map<string, string[]>()
+  for (const p of summary.papersToSend ?? [])
+    byBank.set(p.bank, [...(byBank.get(p.bank) ?? []), DOCUMENT_LABELS[p.document]])
+  return byBank.size ? listOf([...byBank].map(([bank, docs]) => `${listOf([...new Set(docs)])} to ${bank}`)) : null
+}
 
 /**
  * Which instruction the case page shows: "the one with more confidence wins" (user, 17 Dec).
@@ -71,9 +89,9 @@ export function aiInstruction(
       : step.action === 'chase_banker'
         ? `Chase ${bank ?? 'the bank'} for a decision on ${name}'s loan.`
         : step.action === 'request_document'
-          ? `Ask ${name} for the missing papers.`
+          ? `Ask ${name} for ${missingNames(summary) ?? 'the documents the bank asked for'}.`
           : step.action === 'send_documents'
-            ? `Send ${name}'s papers to a bank.`
+            ? `Send ${name}'s ${toSendNames(summary) ?? 'documents to a bank'}.`
             : `${label} for ${name}.`
   return {
     // A send-papers move is a documents instruction, so it gets the same Send Papers To Banks button as the rule's.
