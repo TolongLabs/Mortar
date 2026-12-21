@@ -73,8 +73,10 @@ function LoadingIcon() {
  * notification bell store.
  */
 export const notify = {
-  success: (message: string, options?: { href?: string }) => {
-    notificationStore.push('Success', message, options?.href)
+  // `href` is required so a caller must say where the notification opens: the case it is about,
+  // else the page it happened on, or `null` when there is nothing to open.
+  success: (message: string, options: { href: string | null }) => {
+    notificationStore.push('Success', message, options.href ?? undefined)
     return toast.success(renderMessage(message), {
       ...baseOptions,
       icon: <CircleCheck aria-hidden="true" className={ICON_CLASS} />

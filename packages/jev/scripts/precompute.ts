@@ -9,6 +9,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { JevCache, JevCacheEntry, JevKind } from '@mortar/core'
+import { maskForAi } from '../../../server/src/documents/mask'
 import { createJevService, createProxySystemOne } from '../src/index'
 import { precomputeSteps } from '../src/precomputePlan'
 
@@ -50,9 +51,10 @@ const cache = new CollectingCache()
 const jev = proxyUrl
   ? createJevService({
       cache,
+      mask: maskForAi,
       client: createProxySystemOne({ url: proxyUrl, apiKey: process.env.JEV_PROXY_KEY ?? '', model: proxyModel })
     })
-  : createJevService({ cache, apiKey, timeoutMs: LIVE_TIMEOUT_MS })
+  : createJevService({ cache, apiKey, timeoutMs: LIVE_TIMEOUT_MS, mask: maskForAi })
 
 const missed: string[] = []
 for (const step of precomputeSteps(jev)) {

@@ -58,7 +58,7 @@ describe.skipIf(!TEST_DATABASE_URL)('flow routes: desk and role', () => {
     { name: 'spa resend', method: 'POST', path: '/spa-resend', body: {} },
     { name: 'signing date', method: 'POST', path: '/signing-date', body: { date: '2026-09-30' } }
   ]
-  const WORK = ['save drafts', 'mark sent', 'edit offer', 'decision', 'spa resend', 'signing date']
+  const WORK = ['save drafts', 'zip', 'mark sent', 'edit offer', 'decision', 'spa resend', 'signing date']
   const LEGAL = ['spa review']
 
   test('another desk gets 404 on every route, even with a bad body', async () => {
@@ -89,7 +89,7 @@ describe.skipIf(!TEST_DATABASE_URL)('flow routes: desk and role', () => {
     expect(res?.status).toBe(401)
   })
 
-  test('the legal admin cannot do the work steps (403) but can view', async () => {
+  test('the legal admin cannot do the work steps or download the papers (403) but can view', async () => {
     const o = await bookingWithOffers(env, 3, ['Apex Bank'])
     await giveAccess(env, 3, 'legal')
     await filePapers(env, 3, ['payslip'])
@@ -98,12 +98,29 @@ describe.skipIf(!TEST_DATABASE_URL)('flow routes: desk and role', () => {
       expect({ route: r.name, status: res.status }).toEqual({ route: r.name, status: 403 })
     }
     await send(env, P.nurul, 'PUT', base(3) + '/drafts', { banks: [{ bank: 'Apex Bank', banker: 'Kelvin Teo' }] })
-    for (const name of ['view', 'zip', 'eml']) {
+    for (const name of ['view', 'eml']) {
       const r = routes('x').find((x) => x.name === name)!
       const res = await send(env, P.legal, r.method, base(3) + r.path)
       expect(res.status).not.toBe(403)
       expect(res.status).not.toBe(404)
     }
+  })
+
+  test('only the sending desks see Download Papers', async () => {
+    await seedBooking(env, { n: 10 })
+    await giveAccess(env, 10, 'legal')
+    await filePapers(env, 10, [
+      'payslip',
+      'epf_statement',
+      'bank_statement',
+      'ic_copy',
+      'employment_letter',
+      'tax_form'
+    ])
+    const ids = async (p: (typeof P)[keyof typeof P]) =>
+      ((await json(await send(env, p, 'GET', base(10)))).actions as { id: string }[]).map((a) => a.id)
+    expect(await ids(P.nurul)).toContain('download_papers')
+    expect(await ids(P.legal)).not.toContain('download_papers')
   })
 
   test('the sales admin and the loan admin cannot check the eSPA details (403)', async () => {

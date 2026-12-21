@@ -16,6 +16,7 @@ export function EmailScreen({
   papers,
   senderName,
   mainLabel,
+  canDownloadPapers,
   onSaved,
   onBack,
   onError
@@ -26,6 +27,8 @@ export function EmailScreen({
   papers: FlowView['papers']
   senderName: string
   mainLabel: string
+  /** The server offered this person `download_papers`; the zip route refuses everyone else. */
+  canDownloadPapers: boolean
   onSaved: () => Promise<void>
   onBack: () => void
   onError: (error: unknown) => void
@@ -212,11 +215,13 @@ export function EmailScreen({
             <Button type="button" variant="secondary" size="sm" onClick={() => void copyEmail()}>
               <Copy aria-hidden="true" /> {copied ? 'Copied' : 'Copy Email'}
             </Button>
-            <Button asChild variant="secondary" size="sm">
-              <a href={flowPapersZipUrl(booking.id)} download>
-                <Download aria-hidden="true" /> Download Papers
-              </a>
-            </Button>
+            {canDownloadPapers && (
+              <Button asChild variant="secondary" size="sm">
+                <a href={flowPapersZipUrl(booking.id)} download>
+                  <Download aria-hidden="true" /> Download Papers
+                </a>
+              </Button>
+            )}
           </div>
           <p className="text-[13px] text-v2-text-secondary">
             Mortar saves drafts only. You press Send in your mail app.
