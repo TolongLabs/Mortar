@@ -108,6 +108,25 @@ describe('each rule gives its action and its why (AC1)', () => {
     expect(a).toMatchObject({ kind: 'documents', channel: 'whatsapp', whyKind: 'papers_missing' })
     expect(a.sentence).toMatch(/Payslip|EPF|Bank Statement|Employment Letter/i)
   })
+  it('papers a bank asked for: name each one and the bank (#705)', () => {
+    const papersToSend = [
+      { applicationId: 'A', bank: 'Perdana Commercial Bank', document: 'payslip' as const },
+      { applicationId: 'A', bank: 'Perdana Commercial Bank', document: 'epf_statement' as const }
+    ]
+    const a = nextAction(summary({ papersToSend }), booking(), TODAY)
+    for (const part of ['Payslip', 'EPF Statement', 'Perdana Commercial Bank']) expect(a.sentence).toContain(part)
+  })
+
+  it('papers for two banks: each bank gets only its own papers (#705)', () => {
+    const papersToSend = [
+      { applicationId: 'A', bank: 'Bank A', document: 'payslip' as const },
+      { applicationId: 'B', bank: 'Bank B', document: 'tax_form' as const }
+    ]
+    const a = nextAction(summary({ papersToSend }), booking(), TODAY)
+    expect(a.sentence).toMatch(/Payslip to Bank A/)
+    expect(a.sentence).toMatch(/Tax Form to Bank B/)
+  })
+
   it('a bank silent for 9 working days: call the banker', () => {
     expect(cases.bank()).toMatchObject({ kind: 'bank', channel: 'call', whyKind: 'bank_silent' })
     expect(cases.bank().sentence).toContain('Perdana')

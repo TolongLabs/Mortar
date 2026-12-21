@@ -5,7 +5,26 @@
  * `source: 'unavailable'`, so routes and tests exercise the fallback path.
  */
 import type { JevCache, JevKind, JevMeta, JevService } from '@mortar/core'
+import type { KnownValue } from '@mortar/jev'
 import type { Database } from '../db/index'
+import { maskForAi } from './documents/mask'
+
+/** What every `createJevService` call gets, so no model request carries a real name, IC or phone. */
+export function jevMasking(db: Database) {
+  return {
+    mask: maskForAi,
+    knownFor: async (bookingId: string): Promise<KnownValue[]> => {
+      const buyer = (await db.getBooking(bookingId))?.buyer
+      return buyer
+        ? [
+            { kind: 'name', value: buyer.name },
+            { kind: 'ic', value: buyer.ic },
+            { kind: 'phone', value: buyer.phone }
+          ]
+        : []
+    }
+  }
+}
 
 export class DbJevCache implements JevCache {
   constructor(private db: Database) {}

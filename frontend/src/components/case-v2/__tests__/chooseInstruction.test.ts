@@ -90,10 +90,22 @@ describe('the AI instruction reads as a full sentence naming the buyer, with one
   it.each([
     ['call_buyer', 'Call SAMPLE BUYER ONE.'],
     ['chase_banker', "Chase Crestline Bank for a decision on SAMPLE BUYER ONE's loan."],
-    ['request_document', 'Ask SAMPLE BUYER ONE for the missing papers.'],
-    ['send_documents', "Send SAMPLE BUYER ONE's papers to a bank."]
+    ['request_document', 'Ask SAMPLE BUYER ONE for the documents the bank asked for.'],
+    ['send_documents', "Send SAMPLE BUYER ONE's documents to a bank."]
   ] as [NextAction, string][])('%s reads "%s"', (action, sentence) => {
     expect(of(action).sentence).toBe(sentence)
+  })
+
+  it('names the documents when Mortar knows which ones', () => {
+    const asked = stalledCase('BK-0001', {
+      applications: [{ id: 'APP-1', bank: 'Crestline Bank', status: 'submitted' }],
+      outstandingDocuments: ['payslip', 'epf_statement'],
+      papersToSend: [{ applicationId: 'APP-1', bank: 'Crestline Bank', document: 'tax_form' }]
+    })
+    expect(of('request_document', asked).sentence).toContain('Payslip')
+    expect(of('request_document', asked).sentence).toContain('EPF Statement')
+    expect(of('send_documents', asked).sentence).toContain('Tax Form')
+    expect(of('send_documents', asked).sentence).toContain('Crestline Bank')
   })
 
   it('chase with no live application names "the bank"', () => {

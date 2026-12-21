@@ -39,6 +39,24 @@ export type Notification = {
 /** The trigger the Focus Scrim leaves in focus. */
 const bellTrigger = () => document.querySelector('[data-tour="notifications"]')
 
+const ROW = 'min-w-0 flex-1 text-left'
+
+/** Title, date and second line of one notification. */
+const rowContent = (notification: Notification) => (
+  <>
+    <span className="flex items-baseline justify-between gap-3">
+      <span className="min-w-0 text-[15px] font-medium leading-[22px] tracking-[-0.005em] text-v2-text [overflow-wrap:anywhere]">
+        {!notification.read && <span className="sr-only">Unread · </span>}
+        {notification.title}
+      </span>
+      <span className="shrink-0 text-[12px] leading-4 text-v2-text-muted tabular-nums">
+        {formatDate(notification.timestamp)}
+      </span>
+    </span>
+    <span className="mt-0.5 block text-[13px] leading-[18px] text-v2-text-muted">{notification.description}</span>
+  </>
+)
+
 /**
  * Bell button + notifications panel. Shows the unread count as a badge on
  * the bell. The panel is a v2 overlay surface (docs/DESIGN.md, Menus And
@@ -51,9 +69,14 @@ export function NotificationPopover() {
   const navigate = useNavigate()
   const notifications = useNotifications()
   const unreadCount = notifications.filter((n) => !n.read).length
+  // An entry with no link cannot be clicked, so seeing it in the panel is what reads it.
+  const handleOpenChange = (next: boolean) => {
+    if (next) for (const n of notifications) if (!n.read && !isAppPath(n.href)) notificationStore.markAsRead(n.id)
+    setOpen(next)
+  }
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -115,29 +138,22 @@ export function NotificationPopover() {
                   aria-hidden="true"
                   className={cn('mt-[7px] size-2 shrink-0 rounded-full', !notification.read && 'bg-v2-accent')}
                 />
-                <button
-                  type="button"
-                  onClick={() => {
-                    notificationStore.markAsRead(notification.id)
-                    if (!isAppPath(notification.href)) return
-                    setOpen(false)
-                    navigate(notification.href)
-                  }}
-                  className="min-w-0 flex-1 rounded-v2-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-v2-focus"
-                >
-                  <span className="flex items-baseline justify-between gap-3">
-                    <span className="min-w-0 text-[15px] font-medium leading-[22px] tracking-[-0.005em] text-v2-text [overflow-wrap:anywhere]">
-                      {!notification.read && <span className="sr-only">Unread · </span>}
-                      {notification.title}
-                    </span>
-                    <span className="shrink-0 text-[12px] leading-4 text-v2-text-muted tabular-nums">
-                      {formatDate(notification.timestamp)}
-                    </span>
-                  </span>
-                  <span className="mt-0.5 block text-[13px] leading-[18px] text-v2-text-muted">
-                    {notification.description}
-                  </span>
-                </button>
+                {isAppPath(notification.href) ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      notificationStore.markAsRead(notification.id)
+                      setOpen(false)
+                      navigate(notification.href!)
+                    }}
+                    className={cn(ROW, 'rounded-v2-sm outline-none focus-visible:ring-2 focus-visible:ring-v2-focus')}
+                  >
+                    {rowContent(notification)}
+                  </button>
+                ) : (
+                  // An older entry with no link has nowhere to go, so it is plain text, not a button that does nothing.
+                  <div className={ROW}>{rowContent(notification)}</div>
+                )}
                 <button
                   type="button"
                   aria-label={`Dismiss ${notification.title}`}

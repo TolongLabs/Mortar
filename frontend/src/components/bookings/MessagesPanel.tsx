@@ -332,7 +332,7 @@ export function useMessageReview(
     setPendingAction(action)
     try {
       await work()
-      notify.success(toast, bookingId ? { href: `/bookings/${bookingId}` } : undefined)
+      notify.success(toast, { href: bookingId ? `/bookings/${bookingId}` : null })
       await onChanged()
       onDone?.()
     } catch (e) {
