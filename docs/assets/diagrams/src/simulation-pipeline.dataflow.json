@@ -36,8 +36,8 @@
     {
       "id": "story",
       "type": "backend",
-      "label": "8 Story Bookings",
-      "sublabel": "BK-9001 to BK-9008",
+      "label": "9 Story Bookings",
+      "sublabel": "BK-9001 to BK-9009",
       "stage": 1,
       "row": 1
     },

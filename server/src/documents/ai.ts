@@ -56,6 +56,22 @@ Reply with one JSON object only, no other text, with exactly these keys:
  "appointmentDate": "YYYY-MM-DD" or null}
 Use null or [] when unsure. Never guess.`
 
+const orNull = (schema: Record<string, unknown>) => ({ anyOf: [schema, { type: 'null' }] })
+const ANSWER = {
+  type: 'object',
+  properties: {
+    docType: orNull({ type: 'string', enum: DOC_TYPES }),
+    ics: { type: 'array', items: { type: 'string' } },
+    name: orNull({ type: 'string' }),
+    unit: orNull({ type: 'string' }),
+    bank: orNull({ type: 'string' }),
+    dates: { type: 'array', items: { type: 'string' } },
+    appointmentDate: orNull({ type: 'string' })
+  },
+  required: ['docType', 'ics', 'name', 'unit', 'bank', 'dates', 'appointmentDate'],
+  additionalProperties: false
+}
+
 const realDate = (s: unknown): s is string => {
   if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false
   const d = new Date(`${s}T00:00:00Z`)
@@ -78,7 +94,7 @@ export async function askDocumentAi({ text, known, assistant }: DocumentAiOption
       systemInstruction: SYSTEM,
       contents: [{ role: 'user', parts: [{ text: `<doc>\n${masked}\n</doc>` }] }],
       tools: [],
-      json: true,
+      json: ANSWER,
       signal: AbortSignal.timeout(assistant?.timeoutMs ?? AI_TIMEOUT_MS),
       fetchImpl: assistant?.fetchImpl
     })

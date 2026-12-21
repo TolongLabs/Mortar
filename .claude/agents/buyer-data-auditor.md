@@ -27,7 +27,7 @@ You audit the core promises Mortar cannot break: only synthetic buyer data enter
 
 **Server keys and browser boundary**
 
-- `GEMINI_API_KEY`, `TYPESAFE_API_KEY`, `JEV_PROXY_KEY` and `DATABASE_URL` are read by the Bun server only (`server/src/index.ts`). Any server key, database URL, or secret in `frontend/` or any `VITE_*` variable is a BLOCKER.
+- `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `TYPESAFE_API_KEY`, `JEV_PROXY_KEY` and `DATABASE_URL` are read by the Bun server only (`server/src/index.ts`). Any server key, database URL, or secret in `frontend/` or any `VITE_*` variable is a BLOCKER.
 
 **Session and confirmed-case access**
 
@@ -38,7 +38,7 @@ You audit the core promises Mortar cannot break: only synthetic buyer data enter
 
 - Mortar AI and Jev propose; a person confirms every status change and every proposal before it becomes a confirmed event.
 - Any path where Jev (`packages/jev/`, `POST /api/messages`, `POST /api/messages/:id/extract`), Ask MortarAI (`server/src/assistant/`), or document AI backup (`server/src/documents/ai.ts`) writes a confirmed event directly, bypasses `ai: true` in `decide()` (`packages/core/src/documents/decide.ts`), or sends unmasked text past `maskForAi` (`server/src/documents/mask.ts`) is a BLOCKER.
-- Ask MortarAI on Gemini's free tier processes simulated data only.
+- Ask MortarAI on Gemini's free tier processes simulated data only. The same holds on `ANTHROPIC_API_KEY` until its no-training terms are confirmed on #676.
 
 **Database safety and retention**
 
@@ -54,7 +54,7 @@ You audit the core promises Mortar cannot break: only synthetic buyer data enter
 
 ```bash
 grep -rn "VITE_" frontend server packages
-grep -rn "GEMINI_API_KEY\|TYPESAFE_API_KEY\|JEV_PROXY_KEY\|DATABASE_URL" frontend
+grep -rn "GEMINI_API_KEY\|ANTHROPIC_API_KEY\|TYPESAFE_API_KEY\|JEV_PROXY_KEY\|DATABASE_URL" frontend
 grep -rn "DATABASE_URL" server/src/__tests__ server/db/__tests__ server/src/documents/__tests__ packages
 grep -rn "console\.\(log\|info\|warn\|error\)" server/src server/db
 grep -n "ic\|phone" frontend/src/components/bookings/closedExport.ts
