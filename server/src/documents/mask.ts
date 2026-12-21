@@ -83,6 +83,8 @@ const CHAT_VOCAB = new Set(
 // Common words that are also name words. They are document vocabulary only when the run holds no other name candidate
 // (so "Dear Customer" stays, "Zhang Bin" is still masked), and the known-name lone-word loop never masks them.
 const COMMON = new Set(['tank', 'recycle', 'bin', 'officer', 'customer', 'in'])
+/** What may stand between the digits of a known IC or phone, however it was typed. */
+const DIGIT_GAP = '[\\s().\\/-]*'
 const stripWord = (w: string) => w.toLowerCase().replace(/^[^a-z]+|[^a-z]+$/g, '')
 const vocabWord = (w: string) => VOCAB.has(stripWord(w))
 const chatVocabWord = (w: string) => vocabWord(w) || CHAT_VOCAB.has(stripWord(w))
@@ -104,7 +106,8 @@ const nameKey = (s: string) =>
 const isDate = (s: string) => /^(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{4})$/.test(s.trim())
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-export function maskForAi(text: string, knownValues: KnownValue[] = []): Masked {
+/** `max` caps the masked text. Only a caller that bounds its own input may lift it. */
+export function maskForAi(text: string, knownValues: KnownValue[] = [], max = MAX_MASKED_CHARS): Masked {
   const counts: Record<string, number> = {}
   const tokens = new Map<string, string>()
   const placeholders: Record<string, string> = {}
@@ -129,52 +132,64 @@ export function maskForAi(text: string, knownValues: KnownValue[] = []): Masked 
     .replace(/[\u0000-\u0008\u000b-\u001f]/g, '')
 
   const scrubKnown = () => {
-    for (const k of knownValues) {
-      const v = k.value.trim()
-      if (!v) continue
-      if (k.kind === 'name') {
-        const words = v.split(/[\s,]+/).filter(Boolean)
-        // Whole words only, and the token is made only when something matched, so a short name never cuts into other words.
-        const re = (ws: string[]) =>
-          new RegExp(`(?<![\\p{L}\\p{N}])${ws.map(esc).join('[\\s,.]+')}(?![\\p{L}\\p{N}])`, 'giu')
-        const swap = (ws: string[]) => {
-          out = out.replace(re(ws), () => put('NAME', nameKey(v), v))
-        }
-        if (words.length > 1 || !VOCAB.has(words[0]!.toLowerCase())) swap(words)
-        for (let i = 0; words.length > 2 && i < words.length - 1; i++) {
-          const pair = words.slice(i, i + 2)
-          if (pair.every((w) => w.length >= 3 && !VOCAB.has(w.toLowerCase()) && !/^(?:bin|binti|bte)$/i.test(w)))
-            swap(pair)
-        }
-        // A lone word of a longer name (a surname in a scanned letter): only as stored, Title Case or ALL CAPS, so common
-        // words like "hope" or "long" stay readable in lowercase. Vocabulary, connectors and initials are skipped.
-        for (const w of words.length > 1 ? words : []) {
-          if (
-            w.length < 2 ||
-            VOCAB.has(w.toLowerCase()) ||
-            COMMON.has(w.toLowerCase()) ||
-            new RegExp(`^${CONN}$`, 'i').test(w)
-          )
-            continue
-          const title = w[0]!.toUpperCase() + w.slice(1).toLowerCase()
-          out = out.replace(
-            new RegExp(
-              `(?<![\\p{L}\\p{N}])(?:${[...new Set([title, w.toUpperCase(), w])].map(esc).join('|')})(?![\\p{L}\\p{N}])`,
-              'gu'
-            ),
-            () => put('NAME', nameKey(v), v)
-          )
-        }
-      } else if (k.kind === 'ic') {
+    const known = knownValues.map((k) => ({ kind: k.kind, v: k.value.trim() })).filter((k) => k.v)
+    // Whole words only, and the token is made only when something matched, so a short name never cuts into other words.
+    const swap = (v: string, ws: string[]) => {
+      const re = new RegExp(`(?<![\\p{L}\\p{N}])${ws.map(esc).join('[\\s,.]+')}(?![\\p{L}\\p{N}])`, 'giu')
+      out = out.replace(re, () => put('NAME', nameKey(v), v))
+    }
+    // Every whole name goes before any part of one: two people on a case can share a surname, and "Tan" from one
+    // must not break up "Tan Mei Ling". Longest first, so a short name never cuts into a longer one.
+    const names = known
+      .filter((k) => k.kind === 'name')
+      .map((k) => ({ v: k.v, words: k.v.split(/[\s,]+/).filter(Boolean) }))
+      .filter((n) => n.words.length > 0)
+      .sort((a, b) => b.words.length - a.words.length)
+    for (const { v, words } of names) {
+      if (words.length > 1 || !VOCAB.has(words[0]!.toLowerCase())) swap(v, words)
+    }
+    for (const { v, words } of names) {
+      for (let i = 0; words.length > 2 && i < words.length - 1; i++) {
+        const pair = words.slice(i, i + 2)
+        if (pair.every((w) => w.length >= 3 && !VOCAB.has(w.toLowerCase()) && !/^(?:bin|binti|bte)$/i.test(w)))
+          swap(v, pair)
+      }
+    }
+    // A lone word of a longer name (a surname in a scanned letter): only as stored, Title Case or ALL CAPS, so common
+    // words like "hope" or "long" stay readable in lowercase. Vocabulary, connectors and initials are skipped.
+    // A word two people share names neither of them, so it stands for itself.
+    const owners = (w: string) => names.filter((n) => n.words.some((x) => x.toLowerCase() === w.toLowerCase())).length
+    for (const { v, words } of names) {
+      for (const w of words.length > 1 ? words : []) {
+        if (
+          w.length < 2 ||
+          VOCAB.has(w.toLowerCase()) ||
+          COMMON.has(w.toLowerCase()) ||
+          new RegExp(`^${CONN}$`, 'i').test(w)
+        )
+          continue
+        const title = w[0]!.toUpperCase() + w.slice(1).toLowerCase()
+        out = out.replace(
+          new RegExp(
+            `(?<![\\p{L}\\p{N}])(?:${[...new Set([title, w.toUpperCase(), w])].map(esc).join('|')})(?![\\p{L}\\p{N}])`,
+            'gu'
+          ),
+          (m) => (owners(w) > 1 ? put('NAME', nameKey(m), m) : put('NAME', nameKey(v), v))
+        )
+      }
+    }
+    for (const { kind, v } of known) {
+      if (kind === 'name') continue
+      if (kind === 'ic') {
         const d = digitsOnly(v)
         if (d.length < 6) continue
         const t = put('IC', canonicalIc(v), canonicalIc(v))
-        out = out.replace(new RegExp(`(?<!\\d)${[...d].join('[\\s-]*')}(?!\\d)`, 'g'), t)
-      } else if (k.kind === 'phone') {
+        out = out.replace(new RegExp(`(?<!\\d)${[...d].join(DIGIT_GAP)}(?!\\d)`, 'g'), t)
+      } else if (kind === 'phone') {
         const d = phoneKey(v)
         if (d.length < 7) continue
         const t = put('PHONE', d, v)
-        out = out.replace(new RegExp(`(?<!\\d)(?:\\+?60|0)?[\\s-]*${[...d].join('[\\s-]*')}(?!\\d)`, 'g'), t)
+        out = out.replace(new RegExp(`(?<!\\d)(?:(?:\\+?60|0)${DIGIT_GAP})?${[...d].join(DIGIT_GAP)}(?!\\d)`, 'g'), t)
       } else {
         const t = put('ADDR', nameKey(v), v)
         out = out.replace(
@@ -345,8 +360,8 @@ export function maskForAi(text: string, knownValues: KnownValue[] = []): Masked 
   scrubKnown()
 
   let masked = out.replace(/\n{3,}/g, '\n\n').trim()
-  if (masked.length > MAX_MASKED_CHARS) {
-    masked = masked.slice(0, MAX_MASKED_CHARS)
+  if (masked.length > max) {
+    masked = masked.slice(0, max)
     const open = masked.lastIndexOf('[')
     if (open > masked.lastIndexOf(']')) masked = masked.slice(0, open)
   }

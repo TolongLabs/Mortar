@@ -13,7 +13,7 @@ import type { Booking, Message, LoanApplication } from '@mortar/core'
 import { maskForAi, type KnownValue } from '../documents/mask'
 
 const TOKEN = /\[([A-Z]+)_\d+\]/g
-/** `maskForAi` cuts its output at 4,000 characters, so a long tool result is masked in pieces. */
+/** A long tool result is masked a few lines at a time, for speed. A line is never cut, so no name or number is. */
 const PIECE = 3000
 
 export function createTurnMask(safeTerms: Iterable<string> = []) {
@@ -35,10 +35,9 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
   const pieces = (text: string): string[] => {
     const out: string[] = []
     for (let i = 0; i < text.length;) {
-      let end = Math.min(i + PIECE, text.length)
-      const cut = text.lastIndexOf('\n', end)
-      // shortcut: a line over 3,000 characters is cut mid-word, so a name on the cut can leak; upgrade if one ever appears.
-      if (end < text.length && cut > i) end = cut
+      const cut = text.lastIndexOf('\n', i + PIECE)
+      const next = text.indexOf('\n', i + PIECE)
+      const end = i + PIECE >= text.length ? text.length : cut > i ? cut : next === -1 ? text.length : next
       out.push(text.slice(i, end))
       i = end
     }
@@ -60,7 +59,7 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
     mask(text: string): string {
       return pieces(text)
         .map((piece) => {
-          const { masked, placeholders } = maskForAi(piece, known)
+          const { masked, placeholders } = maskForAi(piece, known, Infinity)
           return masked.replace(TOKEN, (t, kind: string) => {
             const real = placeholders[t]
             if (real === undefined) return t
