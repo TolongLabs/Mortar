@@ -471,7 +471,9 @@ describe('get_my_queue', () => {
       })
     }
     const text = await runTool('get_case', { bookingId: 'BK-9009' }, manager, db as never)
-    expect(text).toContain('documents still outstanding: payslip, EPF statement, employment letter, tax form\n')
+    const line = text.split('\n').find((l) => l.includes('outstanding'))
+    for (const paper of ['payslip', 'EPF statement', 'employment letter', 'tax form']) expect(line).toContain(paper)
+    for (const paper of ['bank statement', 'IC copy']) expect(line).not.toContain(paper)
   })
 
   test('get_case supplies pending event IDs only to turns that can propose reviews', async () => {

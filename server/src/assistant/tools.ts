@@ -361,13 +361,12 @@ function caseDetail(bookingId: string, summary: CaseSummary, snapshot: Snapshot,
 
   // The usual papers count as the case page counts them, asked for or not.
   const caseEvents = snapshot.events.filter((e) => e.bookingId === bookingId)
-  const usualNeeded = usualPapers(booking, summary, caseEvents).filter((p) => p.state === 'needed')
-  const needed = [...new Set([...summary.outstandingDocuments, ...usualNeeded.map((p) => p.document)])]
+  const needed = usualPapers(booking, summary, caseEvents).filter((p) => p.state === 'needed')
 
   const lines = [
     bookingLine(bookingId, summary, snapshot),
     `sales owner: ${booking.salesOwner}; loan owner: ${booking.loanOwner}; law firm: ${booking.legalFirm}`,
-    `documents still outstanding: ${needed.length > 0 ? needed.map((d) => DOCUMENT_NAMES[d]).join(', ') : 'none'}`,
+    `documents still outstanding: ${needed.length > 0 ? needed.map((p) => DOCUMENT_NAMES[p.document]).join(', ') : 'none'}`,
     `bank applications: ${
       summary.applications.length > 0
         ? summary.applications.map((a) => `${a.bank} (${a.status.replace(/_/g, ' ')})`).join('; ')
