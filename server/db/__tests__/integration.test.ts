@@ -430,14 +430,14 @@ describe.skipIf(!TEST_DATABASE_URL)('database integration', () => {
   test('deleting demo data twice is safe, and Add Demo Data restores the whole dataset', async () => {
     const seeded = async () => (await sql`select count(*)::int as n from bookings where demo_seed`)[0]?.n
     const before = await seeded()
-    expect(before).toBe(148)
+    expect(before).toBe(149)
 
     await deleteDemoData(sql)
     await deleteDemoData(sql)
     expect(await seeded()).toBe(0)
 
     await addDemoData(sql)
-    expect(await seeded()).toBe(148)
+    expect(await seeded()).toBe(149)
     expect(await sql`select id from events where demo_seed`).not.toHaveLength(0)
     expect(
       await sql`select key from meta where key in ('seed', 'referenceDate', 'resetAt', 'resetAtWall')`
@@ -445,7 +445,7 @@ describe.skipIf(!TEST_DATABASE_URL)('database integration', () => {
 
     // Adding again while the dataset is in place changes nothing.
     await addDemoData(sql)
-    expect(await seeded()).toBe(148)
+    expect(await seeded()).toBe(149)
   })
 
   test('booking insert maps jsonb and dates back to the contract', async () => {

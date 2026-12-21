@@ -3666,5 +3666,166 @@
       }
     },
     "latencyMs": 229
+  },
+  {
+    "kind": "signals",
+    "subjectId": "BK-9009",
+    "inputHash": "5037d704b3bd502d3e0f77b3858819f274fdab5bcb8fe2693f3d56b8ad9b7d6e",
+    "answer": {
+      "bookingId": "BK-9009",
+      "responsiveness": {
+        "score": 0.01,
+        "confidence": 1
+      },
+      "hesitation": {
+        "score": 0.06,
+        "confidence": 0.91
+      },
+      "meta": {
+        "source": "live",
+        "stale": false,
+        "latencyMs": 222
+      }
+    },
+    "latencyMs": 222
+  },
+  {
+    "kind": "next_action",
+    "subjectId": "BK-9009",
+    "inputHash": "0f72b2d0a92fc2d637d7b396efcfc3e61c34a15b17df27f0e674894faa90360f",
+    "answer": {
+      "bookingId": "BK-9009",
+      "action": {
+        "value": "schedule_spa",
+        "probabilities": {
+          "request_document": 0.01,
+          "chase_banker": 0.13,
+          "submit_another_bank": 0.14,
+          "call_buyer": 0.04,
+          "schedule_spa": 0.35,
+          "escalate_legal": 0.01,
+          "review_release": 0.04,
+          "wait": 0.28
+        },
+        "confidence": 0.26
+      },
+      "owner": {
+        "value": "loan_admin",
+        "probabilities": {
+          "sales": 0.24,
+          "sales_admin": 0.11,
+          "loan_admin": 0.64,
+          "legal": 0.01
+        },
+        "confidence": 0.52
+      },
+      "urgency": {
+        "score": 0.1,
+        "confidence": 0.84
+      },
+      "meta": {
+        "source": "live",
+        "stale": false,
+        "latencyMs": 234
+      }
+    },
+    "latencyMs": 234
+  },
+  {
+    "kind": "playbooks",
+    "subjectId": "BK-9009",
+    "inputHash": "db95c53a0356aea35d84045fbb120fd8c0c04e1744b92db80c536de71c59f0c5",
+    "answer": {
+      "bookingId": "BK-9009",
+      "query": "loan applied follow-up",
+      "results": [
+        {
+          "playbookId": "PB-007",
+          "keywordScore": 1,
+          "fit": {
+            "score": 0.03,
+            "confidence": 0.94
+          }
+        },
+        {
+          "playbookId": "PB-019",
+          "keywordScore": 0.526921720701202,
+          "fit": {
+            "score": 0.05,
+            "confidence": 0.92
+          }
+        },
+        {
+          "playbookId": "PB-018",
+          "keywordScore": 0.464673947295829,
+          "fit": {
+            "score": 0.07,
+            "confidence": 0.91
+          }
+        },
+        {
+          "playbookId": "PB-013",
+          "keywordScore": 0.40538474390363055,
+          "fit": {
+            "score": 0.03,
+            "confidence": 0.97
+          }
+        },
+        {
+          "playbookId": "PB-021",
+          "keywordScore": 0.3910077163964669,
+          "fit": {
+            "score": 0.41,
+            "confidence": 0.4
+          }
+        },
+        {
+          "playbookId": "PB-017",
+          "keywordScore": 0.3738456309943133,
+          "fit": {
+            "score": 0.06,
+            "confidence": 0.92
+          }
+        },
+        {
+          "playbookId": "PB-016",
+          "keywordScore": 0.12699377275732393,
+          "fit": {
+            "score": 0.04,
+            "confidence": 0.96
+          }
+        },
+        {
+          "playbookId": "PB-015",
+          "keywordScore": 0.1156179076783287,
+          "fit": {
+            "score": 0.03,
+            "confidence": 0.97
+          }
+        },
+        {
+          "playbookId": "PB-014",
+          "keywordScore": 0.06467941359168604,
+          "fit": {
+            "score": 0.03,
+            "confidence": 0.94
+          }
+        },
+        {
+          "playbookId": "PB-011",
+          "keywordScore": 0.06125183675374018,
+          "fit": {
+            "score": 0.11,
+            "confidence": 0.85
+          }
+        }
+      ],
+      "meta": {
+        "source": "live",
+        "stale": false,
+        "latencyMs": 261
+      }
+    },
+    "latencyMs": 261
   }
 ]

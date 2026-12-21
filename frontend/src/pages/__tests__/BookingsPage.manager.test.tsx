@@ -79,14 +79,14 @@ describe('BookingsPage for a Manager (A27)', () => {
   it('opens on every holder, so a unit held by the buyer, solicitor or developer is found', async () => {
     renderAt('/bookings', 'manager')
     await screen.findByText('BK-9001')
-    // The fixture has 20 active bookings paged at 15; the Bank default used to leave 12 of them.
+    // The fixture has 21 active bookings paged at 15; the Bank default used to leave 12 of them.
     const page1 = shownIds()
     expect(page1.length).toBe(15)
-    expect(screen.getByText('Showing 1 To 15 Of 20')).toBeTruthy()
+    expect(screen.getByText('Showing 1 To 15 Of 21')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Next Page' }))
-    await waitFor(() => expect(shownIds().length).toBe(5))
-    expect(screen.getByText('Showing 16 To 20 Of 20')).toBeTruthy()
-    expect(new Set([...page1, ...shownIds()]).size).toBe(20)
+    await waitFor(() => expect(shownIds().length).toBe(6))
+    expect(screen.getByText('Showing 16 To 21 Of 21')).toBeTruthy()
+    expect(new Set([...page1, ...shownIds()]).size).toBe(21)
   })
 
   it('?stalled=1 shows every stalled active booking across all holders', async () => {
@@ -96,7 +96,7 @@ describe('BookingsPage for a Manager (A27)', () => {
     await waitFor(() => expect(shownIds().length).toBeGreaterThan(0))
     const actual = await allPageIds()
     expect(expected.length).toBeGreaterThan(0)
-    expect(expected.length).toBeLessThan(20)
+    expect(expected.length).toBeLessThan(21)
     expect(actual.sort()).toEqual(expected.sort())
   })
 
@@ -108,9 +108,9 @@ describe('BookingsPage for a Manager (A27)', () => {
     expect(box.getAttribute('aria-checked') ?? (box as HTMLInputElement).checked.toString()).toMatch(/true/)
     fireEvent.click(box)
     await waitFor(() => expect(shownIds().length).toBe(15))
-    expect(screen.getByText('Showing 1 To 15 Of 20')).toBeTruthy()
+    expect(screen.getByText('Showing 1 To 15 Of 21')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Next Page' }))
-    await waitFor(() => expect(shownIds().length).toBe(5))
-    expect(screen.getByText('Showing 16 To 20 Of 20')).toBeTruthy()
+    await waitFor(() => expect(shownIds().length).toBe(6))
+    expect(screen.getByText('Showing 16 To 21 Of 21')).toBeTruthy()
   })
 })

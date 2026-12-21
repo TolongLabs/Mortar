@@ -38,7 +38,7 @@ describe('the canonical dataset Ask answers against', () => {
   // A loose anchor, so a generator change surfaces here once rather than as
   // nine confusing answer failures.
   it('has the shape every answer was written against', () => {
-    expect(ctx.snapshot.bookings).toHaveLength(148)
+    expect(ctx.snapshot.bookings).toHaveLength(149)
     expect(ctx.forecast.perBooking.length).toBeGreaterThan(20)
     expect(ctx.cases.filter((c) => c.stallReasons.length > 0).length).toBeGreaterThan(0)
   })

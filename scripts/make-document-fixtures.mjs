@@ -31,6 +31,11 @@ const SAMPLE_NOTE = 'SAMPLE DOCUMENT - MADE-UP DATA ONLY'
 // A4 at 300 dpi for the "scanned" and photo files. Glyph bitmaps come from make-document-fixtures-font.mjs.
 const RASTER = { w: 2480, h: 3508, margin: 192, lineH: 100, baseline: 40 }
 
+// BK-9009's papers in server/fixtures/whatsapp/: the four missing ones for the walk, and the two addDemoData seeds on file.
+const WHATSAPP_OUT = fileURLToPath(new URL('../server/fixtures/whatsapp', import.meta.url))
+const WHATSAPP_TYPES = ['payslip', 'epf_statement', 'employment_letter', 'tax_form', 'ic_copy', 'bank_statement']
+const WHATSAPP_BUYER = { name: 'GIN TAN JIA YI', ic: '000000-00-9019', unit: 'A-09-06' }
+
 const person = (i) => ({
   name: `DEMO BUYER ${NUMBERS[i]}`,
   ic: `000000-00-${9001 + i}`,
@@ -493,6 +498,13 @@ function main() {
       manifest.push({ file, docType, format, ic: who.ic, name: who.name })
     }
   })
+  if (!process.argv[2]) {
+    mkdirSync(WHATSAPP_OUT, { recursive: true })
+    for (const docType of WHATSAPP_TYPES) {
+      const lines = [...docLines(docType, WHATSAPP_BUYER), `Unit No.: ${WHATSAPP_BUYER.unit}`, SAMPLE_NOTE]
+      writeFileSync(path.join(WHATSAPP_OUT, `${docType}.typed.pdf`), typedPdf(lines))
+    }
+  }
   writeFileSync(path.join(outDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`)
   console.log(`wrote ${manifest.length} made-up documents to ${outDir}`)
 }
