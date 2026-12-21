@@ -245,7 +245,10 @@ export function nextAction(
     )
   }
   if (ball.nextMove === 'send_documents') {
-    return make('documents', null, booking.loanOwner, `Send ${call}'s papers to a bank.`, why, whyKind, null, 100)
+    const toSend = summary.papersToSend ?? []
+    const papers = listOf([...new Set(toSend.map((p) => DOCUMENT_LABELS[p.document]))])
+    const banks = listOf([...new Set(toSend.map((p) => p.bank))])
+    return make('documents', null, booking.loanOwner, `Send ${call}'s ${papers} to ${banks}.`, why, whyKind, null, 100)
   }
   return make(
     'none',

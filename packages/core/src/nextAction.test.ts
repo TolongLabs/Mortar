@@ -108,6 +108,15 @@ describe('each rule gives its action and its why (AC1)', () => {
     expect(a).toMatchObject({ kind: 'documents', channel: 'whatsapp', whyKind: 'papers_missing' })
     expect(a.sentence).toMatch(/Payslip|EPF|Bank Statement|Employment Letter/i)
   })
+  it('papers a bank asked for: name each one and the bank (#705)', () => {
+    const papersToSend = [
+      { applicationId: 'A', bank: 'Perdana Commercial Bank', document: 'payslip' as const },
+      { applicationId: 'A', bank: 'Perdana Commercial Bank', document: 'epf_statement' as const }
+    ]
+    const a = nextAction(summary({ papersToSend }), booking(), TODAY)
+    expect(a.sentence).toContain('Payslip and EPF Statement to Perdana Commercial Bank')
+  })
+
   it('a bank silent for 9 working days: call the banker', () => {
     expect(cases.bank()).toMatchObject({ kind: 'bank', channel: 'call', whyKind: 'bank_silent' })
     expect(cases.bank().sentence).toContain('Perdana')
