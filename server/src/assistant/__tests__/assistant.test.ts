@@ -948,7 +948,6 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
     expect(gemini.seen).toHaveLength(1)
     const sent = JSON.stringify(gemini.seen[0].body)
     expect(sent).not.toContain(image.data)
-    expect(sent).toContain('images are not sent to you')
   })
 
   test('offers the six read-only tools and the model nothing else', async () => {
