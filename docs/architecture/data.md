@@ -27,7 +27,7 @@ Key-value store (`key text primary key, value jsonb not null`). Stores simulatio
 
 | Column                  | Type          | Meaning                                                                                                            |
 | ----------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `id`                    | `text`        | Primary key (`BK-0001`..`BK-0140`, `BK-9001`..`BK-9008`, or imported `BK-0141`..`BK-8999`).                        |
+| `id`                    | `text`        | Primary key (`BK-0001`..`BK-0140`, `BK-9001`..`BK-9009`, or imported `BK-0141`..`BK-8999`).                        |
 | `project`               | `text`        | Development project name.                                                                                          |
 | `unit`                  | `text`        | Unit code (normalized by `layoutUnit` on import).                                                                  |
 | `price_rm`              | `integer`     | Purchase price in MYR.                                                                                             |

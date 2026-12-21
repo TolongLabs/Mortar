@@ -30,6 +30,16 @@ Reply with one JSON object only, with exactly these keys:
  "acceptBy": the date the offer must be accepted by as YYYY-MM-DD or null}
 Use null when the text does not say. Never guess.`
 
+const ANSWER = {
+  type: 'object',
+  properties: {
+    ratePct: { anyOf: [{ type: 'number' }, { type: 'null' }] },
+    acceptBy: { anyOf: [{ type: 'string' }, { type: 'null' }] }
+  },
+  required: ['ratePct', 'acceptBy'],
+  additionalProperties: false
+}
+
 function realDate(v: unknown): IsoDate | null {
   if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null
   const d = new Date(`${v}T00:00:00Z`)
@@ -59,7 +69,7 @@ export async function askOfferAi({ text, known, unit, assistant }: AiOfferInput)
       systemInstruction: SYSTEM,
       contents: [{ role: 'user', parts: [{ text: `<doc>\n${masked}\n</doc>` }] }],
       tools: [],
-      json: true,
+      json: ANSWER,
       signal: AbortSignal.timeout(assistant?.timeoutMs ?? TIMEOUT_MS),
       fetchImpl: assistant?.fetchImpl
     })

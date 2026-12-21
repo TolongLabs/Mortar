@@ -18,7 +18,7 @@ Contents:
 - Returns early without duplicating rows if any `bookings` row already has `demo_seed = true`.
 - Refuses with `409` (`DemoUnitConflictError`) if an open visitor booking (`demo_seed = false` with no confirmed `cancelled`, `lapsed`, or `spa_signed` event) already holds a story booking's unit.
 - Writes `project_settings` in `meta` to `DEFAULT_PROJECT_SETTINGS` (Aster Heights, blocks A to C, floors 3 to 28, 12 units per floor, `skip-four` numbering).
-- Inserts 140 generated bookings (`BK-0001` through `BK-0140`) plus 8 hand-written story bookings (`BK-9001` through `BK-9008`), their `loan_applications`, fixture `messages`, confirmed `events`, provisional Jev `events` derived from cached extractions, `playbooks`, and precomputed `jev_answers` from `server/fixtures/jev-cache.json`, all marked `demo_seed = true`.
+- Inserts 140 generated bookings (`BK-0001` through `BK-0140`) plus 9 hand-written story bookings (`BK-9001` through `BK-9009`), their `loan_applications`, fixture `messages`, confirmed `events`, provisional Jev `events` derived from cached extractions, `playbooks`, and precomputed `jev_answers` from `server/fixtures/jev-cache.json`, all marked `demo_seed = true`.
 - Writes `meta` keys `seed`, `referenceDate`, `resetAt`, and `resetAtWall`, clears `forecast_model_v1`, and calls `db.forgetSnapshot()`.
 
 ## Delete Demo Data
@@ -50,7 +50,7 @@ Any server holding real data must set `MORTAR_DEMO_RESET=off` (or `false`, `0`, 
 1. Open `/sign-in` on the live demo, pick **Robert Khoo** on **Choose A Desk** and select **Continue As Robert Khoo**. Every profile opens **Mortar AI** (`/ai`).
 2. Open **Settings** (`/settings`) under **More** in the profile menu.
 3. In the **Demo Data** card, click **Delete Demo Data** and confirm in the dialog. Wait for **Demo Data Deleted.** and the record counts to clear.
-4. Click **Add Demo Data** and wait for **Demo Data Added.** and the counts to repopulate (148 bookings, plus applications, events, messages, playbooks, and Mortar AI answers).
+4. Click **Add Demo Data** and wait for **Demo Data Added.** and the counts to repopulate (149 bookings, plus applications, events, messages, playbooks, and Mortar AI answers).
 
 Because `addDemoData` is idempotent and exits early when `demo_seed` rows already exist, always delete before adding when clearing edits made on demo bookings.
 

@@ -18,6 +18,17 @@ const MAX_TAKEAWAY = 400
 const COULD_NOT = 'Mortar AI could not answer that one. Try asking it another way.'
 
 /** The model's JSON, or null when any part of it is missing or the wrong kind. */
+const ANSWER = {
+  type: 'object',
+  properties: {
+    groupBy: { type: 'array', items: { type: 'string', enum: [...SALES_GROUPS] } },
+    withinKm: { anyOf: [{ type: 'number' }, { type: 'null' }] },
+    takeaway: { type: 'string' }
+  },
+  required: ['groupBy', 'withinKm', 'takeaway'],
+  additionalProperties: false
+}
+
 function parseReply(text: string): { groupBy: SalesGroup[]; withinKm?: number; takeaway: string } | null {
   try {
     const v = JSON.parse(text) as Record<string, unknown>
@@ -168,10 +179,10 @@ export function createAnalyse(options: AiSettings & { db: Database; timeoutMs?: 
       const reply = await callModel(target, {
         signal: controller.signal,
         fetchImpl: options.fetchImpl,
-        json: true,
+        json: ANSWER,
         systemInstruction:
           'You answer questions about unit sales for a property developer and its nearby projects. Reply as JSON: ' +
-          `{"groupBy": a list of "project", "bumiputera" or "unit_type" that answers the question, "withinKm": optional number, ` +
+          `{"groupBy": a list of "project", "bumiputera" or "unit_type" that answers the question, "withinKm": a number, or null when no distance is asked, ` +
           `"takeaway": one or two plain sentences, at most ${MAX_TAKEAWAY} characters}. ` +
           'The counts are looked up for you afterwards, so the takeaway must say what the table compares and hold no numbers.',
         contents: [{ role: 'user', parts: [{ text: masked }] }],
