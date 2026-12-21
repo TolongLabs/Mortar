@@ -322,6 +322,7 @@ describe('Anthropic adapter against a Messages API stub', () => {
     type?: string
     anyOf?: Schema[]
     items?: Schema
+    enum?: unknown[]
     properties?: Record<string, Schema>
     required?: string[]
     additionalProperties?: boolean
@@ -330,7 +331,7 @@ describe('Anthropic adapter against a Messages API stub', () => {
     url: string
     headers: Headers
     body: {
-      max_tokens: number
+      max_tokens?: number
       messages: { role: string; content: { type: string; text?: string; [key: string]: unknown }[] }[]
       tools?: unknown[]
       output_config?: { format: { type: string; schema: Schema } }
@@ -345,15 +346,35 @@ describe('Anthropic adapter against a Messages API stub', () => {
       const blocks = body.messages.flatMap((m) => m.content)
       const refused =
         'temperature' in body ||
-        body.max_tokens < 2048 ||
+        !(Number(body.max_tokens) >= 2048) ||
         body.messages[body.messages.length - 1]?.role !== 'user' ||
         body.messages.some((m) => m.content.length === 0) ||
         blocks.some((b) => b.type === 'text' && !b.text?.trim()) ||
         (body.output_config && !strict(body.output_config.format.schema))
       if (refused) return Response.json({ type: 'error', error: { message: 'Test Buyer 9001' } }, { status: 400 })
-      return Response.json(replies.shift())
+      const reply = replies.shift()
+      const schema = body.output_config?.format.schema
+      const answer = (reply?.content?.[0] as { text?: string } | undefined)?.text
+      // The real API holds the answer to the schema, so one that does not fit means the caller sent the wrong schema.
+      if (schema && !fits(schema, JSON.parse(answer!)))
+        return new Response('answer outside the schema', { status: 400 })
+      return Response.json(reply)
     }) as typeof fetch
     return { sent, fetchImpl }
+  }
+  function fits(schema: Schema, value: unknown): boolean {
+    if (schema.anyOf) return schema.anyOf.some((option) => fits(option, value))
+    if (schema.enum && !schema.enum.includes(value)) return false
+    if (schema.type === 'null') return value === null
+    if (schema.type === 'integer') return Number.isInteger(value)
+    if (schema.type === 'array') return Array.isArray(value) && value.every((item) => fits(schema.items!, item))
+    if (schema.type !== 'object') return typeof value === schema.type
+    if (!value || typeof value !== 'object') return false
+    const keys = Object.keys(schema.properties!)
+    return (
+      Object.keys(value).length === keys.length &&
+      keys.every((key) => key in value && fits(schema.properties![key], (value as Record<string, unknown>)[key]))
+    )
   }
   /** Every object lists all its keys and closes itself, as structured output requires. */
   function strict(schema: Schema): boolean {
@@ -463,11 +484,21 @@ describe('Anthropic adapter against a Messages API stub', () => {
   })
 
   test('a failure carries the status and nothing the API quoted back', async () => {
-    const { fetchImpl } = stub()
-    const empty: ModelContent[] = [{ role: 'user', parts: [] }]
-    expect(await callModel(target, { ...call, contents: empty, fetchImpl }).catch((e: Error) => e.message)).toBe(
-      'anthropic 400'
-    )
+    const fetchImpl = (async () => new Response('Test Buyer 9001', { status: 400 })) as unknown as typeof fetch
+    expect(await callModel(target, { ...call, fetchImpl }).catch((e: Error) => e.message)).toBe('anthropic 400')
+  })
+
+  test('a malformed key is never repeated in the error', async () => {
+    // The real `fetch` refuses this header before it opens a connection.
+    const broken = { ...target, apiKey: 'fake\u200bkey' }
+    expect(await callModel(broken, call).catch((e: Error) => e.message)).toBe('anthropic request failed')
+  })
+
+  test('a blank turn of history still makes a message the API takes', async () => {
+    const { sent, fetchImpl } = stub(text('ok'))
+    const blank: ModelContent = { role: 'model', parts: [{ text: ' ' }] }
+    await callModel(target, { ...call, contents: [...contents, blank, ...contents], fetchImpl })
+    expect(sent[0].body.messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user'])
   })
 
   test('every JSON caller sends a schema the API takes, masked text and no tools, and reads the answer', async () => {

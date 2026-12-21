@@ -34,13 +34,17 @@ interface MessagesResponse {
 
 /**
  * One model turn, inside the caller's deadline. What it throws is logged, so it
- * carries the status and never the reply, which may quote the request.
+ * names the failure and nothing else: never the reply, which may quote the
+ * request, and never the runtime's own message, which quotes a malformed key.
  */
 export async function callAnthropic(options: AnthropicOptions): Promise<ModelResponse> {
   const doFetch = options.fetchImpl ?? fetch
+  let res: Response
   try {
-    const res = await doFetch(ENDPOINT, {
+    res = await doFetch(ENDPOINT, {
       method: 'POST',
+      // A redirect would carry the key to another address.
+      redirect: 'error',
       headers: {
         'content-type': 'application/json',
         'x-api-key': options.apiKey,
@@ -65,11 +69,16 @@ export async function callAnthropic(options: AnthropicOptions): Promise<ModelRes
       }),
       signal: options.signal
     })
-    if (!res.ok) throw new Error(`anthropic ${res.status}`)
+  } catch (e) {
+    if (isAbort(e)) throw new Error(TOO_SLOW)
+    throw new Error('anthropic request failed')
+  }
+  if (!res.ok) throw new Error(`anthropic ${res.status}`)
+  try {
     return fromResponse((await res.json()) as MessagesResponse)
   } catch (e) {
     if (isAbort(e)) throw new Error(TOO_SLOW)
-    throw e
+    throw new Error('anthropic answer was not JSON')
   }
 }
 
@@ -101,6 +110,8 @@ function toMessages(contents: readonly ModelContent[]): Message[] {
       return out
     })
     pending = calls
+    // Nor does it take a message with no blocks, which a blank turn of history would be.
+    if (blocks.length === 0) blocks.push({ type: 'text', text: '(empty)' })
     return { role: content.role === 'model' ? 'assistant' : 'user', content: blocks }
   })
 }

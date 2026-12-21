@@ -182,7 +182,7 @@ export function createAnalyse(options: AiSettings & { db: Database; timeoutMs?: 
         json: ANSWER,
         systemInstruction:
           'You answer questions about unit sales for a property developer and its nearby projects. Reply as JSON: ' +
-          `{"groupBy": a list of "project", "bumiputera" or "unit_type" that answers the question, "withinKm": optional number, ` +
+          `{"groupBy": a list of "project", "bumiputera" or "unit_type" that answers the question, "withinKm": a number, or null when no distance is asked, ` +
           `"takeaway": one or two plain sentences, at most ${MAX_TAKEAWAY} characters}. ` +
           'The counts are looked up for you afterwards, so the takeaway must say what the table compares and hold no numbers.',
         contents: [{ role: 'user', parts: [{ text: masked }] }],

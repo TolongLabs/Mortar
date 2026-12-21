@@ -38,7 +38,7 @@ You audit the core promises Mortar cannot break: only synthetic buyer data enter
 
 - Mortar AI and Jev propose; a person confirms every status change and every proposal before it becomes a confirmed event.
 - Any path where Jev (`packages/jev/`, `POST /api/messages`, `POST /api/messages/:id/extract`), Ask MortarAI (`server/src/assistant/`), or document AI backup (`server/src/documents/ai.ts`) writes a confirmed event directly, bypasses `ai: true` in `decide()` (`packages/core/src/documents/decide.ts`), or sends unmasked text past `maskForAi` (`server/src/documents/mask.ts`) is a BLOCKER.
-- Ask MortarAI on Gemini's free tier processes simulated data only.
+- Ask MortarAI on Gemini's free tier processes simulated data only. The same holds on `ANTHROPIC_API_KEY` until its no-training terms are confirmed on #676.
 
 **Database safety and retention**
 

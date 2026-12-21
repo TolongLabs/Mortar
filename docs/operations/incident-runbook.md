@@ -126,7 +126,7 @@ Mortar AI has two independent engines (`server/src/index.ts`): **Jev** (`TYPESAF
 
 1. Call `/api/health`:
    - `"jev":false` means `TYPESAFE_API_KEY` (and `JEV_PROXY_URL`) is missing on the server.
-   - `"assistant":false` means the chosen provider's key is missing on the server.
+   - `"assistant":false` means no chat model is configured: the Gemini or Anthropic key is missing, or `openai-compatible` has no `AI_BASE_URL` or `AI_MODEL`.
 2. Check Render logs for `ask mortar:` errors (for upstream failures, `429` rate limits, or 30-second timeouts in `server/src/assistant/index.ts`).
 
 **What fallback applies.**
