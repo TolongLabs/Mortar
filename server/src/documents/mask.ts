@@ -106,7 +106,8 @@ const nameKey = (s: string) =>
 const isDate = (s: string) => /^(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{4})$/.test(s.trim())
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-export function maskForAi(text: string, knownValues: KnownValue[] = []): Masked {
+/** `max` caps the masked text. Only a caller that bounds its own input may lift it. */
+export function maskForAi(text: string, knownValues: KnownValue[] = [], max = MAX_MASKED_CHARS): Masked {
   const counts: Record<string, number> = {}
   const tokens = new Map<string, string>()
   const placeholders: Record<string, string> = {}
@@ -359,8 +360,8 @@ export function maskForAi(text: string, knownValues: KnownValue[] = []): Masked 
   scrubKnown()
 
   let masked = out.replace(/\n{3,}/g, '\n\n').trim()
-  if (masked.length > MAX_MASKED_CHARS) {
-    masked = masked.slice(0, MAX_MASKED_CHARS)
+  if (masked.length > max) {
+    masked = masked.slice(0, max)
     const open = masked.lastIndexOf('[')
     if (open > masked.lastIndexOf(']')) masked = masked.slice(0, open)
   }

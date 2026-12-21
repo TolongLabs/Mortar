@@ -17,7 +17,7 @@ const TOKEN = /\[([A-Z]+)_\d+\]/g
 const ALWAYS_HIDDEN = new Set(['IC', 'PHONE', 'EMAIL', 'ACCOUNT'])
 /** The first private-use character: stands in for a token while the masker reads the text around it. */
 const HELD = 0xe000
-/** `maskForAi` cuts its output at 4,000 characters, so a long tool result is masked in pieces. */
+/** A long tool result is masked a few lines at a time, for speed. A line is never cut, so no name or number is. */
 const PIECE = 3000
 
 export function createTurnMask(safeTerms: Iterable<string> = []) {
@@ -39,16 +39,9 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
   const pieces = (text: string): string[] => {
     const out: string[] = []
     for (let i = 0; i < text.length;) {
-      let end = Math.min(i + PIECE, text.length)
-      const cut = text.lastIndexOf('\n', end)
-      if (end < text.length && cut > i) end = cut
-      else if (end < text.length) {
-        // One very long line: cut after a full stop, or else between two words, never inside a number.
-        // shortcut: with no full stop, a name on the cut can lose its second half; upgrade if one ever appears.
-        const line = text.slice(i, end)
-        const stop = Math.max(line.lastIndexOf('. '), line.search(/\p{L} \p{L}+[^\p{L}]*$/u))
-        if (stop > 0) end = i + stop + 1
-      }
+      const cut = text.lastIndexOf('\n', i + PIECE)
+      const next = text.indexOf('\n', i + PIECE)
+      const end = i + PIECE >= text.length ? text.length : cut > i ? cut : next === -1 ? text.length : next
       out.push(text.slice(i, end))
       i = end
     }
@@ -86,7 +79,7 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
           // A token already issued stands aside, or this call's own [NAME_1] would be read as it.
           const issued: string[] = []
           const held = piece.replace(TOKEN, (t) => (toReal.has(t) ? String.fromCharCode(HELD + issued.push(t) - 1) : t))
-          const { masked, placeholders } = maskForAi(held, known)
+          const { masked, placeholders } = maskForAi(held, known, Infinity)
           const fresh = masked.replace(TOKEN, (t, kind: string) => {
             const real = placeholders[t]
             if (real === undefined) return t
