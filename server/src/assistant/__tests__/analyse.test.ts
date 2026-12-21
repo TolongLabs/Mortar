@@ -663,7 +663,11 @@ describe('analyse takeaway and limiter (no database)', () => {
     const { schema } = sent.output_config.format
     expect(schema.additionalProperties).toBe(false)
     expect(schema.required).toEqual(['groupBy', 'withinKm', 'takeaway'])
-    expect(Object.keys(schema.properties as object)).toEqual(['groupBy', 'withinKm', 'takeaway'])
+    expect(schema.properties).toEqual({
+      groupBy: { type: 'array', items: { type: 'string', enum: ['project', 'bumiputera', 'unit_type'] } },
+      withinKm: { anyOf: [{ type: 'number' }, { type: 'null' }] },
+      takeaway: { type: 'string' }
+    })
     expect(JSON.stringify(sent)).not.toContain('Raymond')
   })
 
