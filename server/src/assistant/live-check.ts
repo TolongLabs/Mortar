@@ -1,13 +1,15 @@
 /**
  * One live question through the real handler, for the report. Not a test: it
- * calls Gemini with the key in the environment and prints the answer.
+ * calls the provider the environment names, as the server would, and prints the
+ * answer. Exits non-zero unless the route answers 200.
  *
  *   cd server && bun --env-file=../.env run src/assistant/live-check.ts
  *
  * The key is read from the environment and never printed.
  */
-import { PLAYBOOKS, REFERENCE_DATE, STORIES, generate, type Snapshot } from '@mortar/core'
+import { DEMO_PROFILES, PLAYBOOKS, REFERENCE_DATE, STORIES, generate, type Snapshot } from '@mortar/core'
 import { createApp } from '../app'
+import { readAiSettings } from './model'
 import type { CaseData, SimulationMeta } from '@mortar/core'
 import type { JevAnswerRow, StoredMeta } from '../../db/mappers'
 import type { Database } from '../../db'
@@ -31,6 +33,7 @@ const noWrites = (name: string) => async () => {
 }
 
 const db = {
+  sessionSecret: async () => crypto.randomUUID(),
   ping: async () => {},
   hasBookings: async () => true,
   meta: async (): Promise<StoredMeta> => ({ ...SNAPSHOT.meta, resetAtWall: null }),
@@ -87,13 +90,25 @@ const app = createApp({
   db,
   jev,
   reset: async (): Promise<SimulationMeta> => SNAPSHOT.meta,
-  assistant: { apiKey: process.env.GEMINI_API_KEY || null, model: process.env.GEMINI_MODEL || undefined }
+  assistant: readAiSettings(process.env)
 })
+
+const profile = DEMO_PROFILES.find((p) => p.persona === persona)
+if (!profile) throw new Error(`live check: no demo profile for ${persona}`)
+const session = await app.fetch(
+  new Request('http://localhost/api/session', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ profileId: profile.id })
+  })
+)
+const cookie = session?.headers.get('set-cookie')?.split(';')[0]
+if (!cookie) throw new Error('live check: sign-in gave no session')
 
 const res = await app.fetch(
   new Request('http://localhost/api/assistant', {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-forwarded-for': '127.0.0.1' },
+    headers: { 'content-type': 'application/json', 'x-forwarded-for': '127.0.0.1', cookie },
     body: JSON.stringify({ question, persona })
   })
 )
@@ -102,6 +117,7 @@ const payload = (await res.json()) as { answer?: string; citations?: string[]; e
 console.log(`status: ${res.status}`)
 if (res.status !== 200) {
   console.log(`error:  ${payload.error ?? JSON.stringify(payload)}`)
+  process.exitCode = 1
 } else {
   console.log(`asked:  "${question}" as ${persona}`)
   console.log(`answer: ${payload.answer}`)

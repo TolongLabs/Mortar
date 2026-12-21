@@ -647,6 +647,30 @@ describe('analyse takeaway and limiter (no database)', () => {
     expect(calls).toHaveLength(0)
   })
 
+  test('on Anthropic it sends the answer schema, and reads a null distance as none asked', async () => {
+    let sent = {} as { output_config: { format: { schema: Record<string, unknown> } } }
+    const fetchImpl = (async (_url: string | URL | Request, init?: RequestInit) => {
+      sent = JSON.parse(String(init?.body))
+      const answer = JSON.stringify({ groupBy: ['project'], withinKm: null, takeaway: 'Short and plain.' })
+      return Response.json({ content: [{ type: 'text', text: answer }], stop_reason: 'end_turn' })
+    }) as typeof fetch
+    const res = await ask(
+      createAnalyse({ db, provider: 'anthropic', apiKey: 'test-key', fetchImpl }),
+      'How did Raymond Tan Wei Hong compare?'
+    )
+    expect(res.status).toBe(200)
+    expect((await json(res)).takeaway).toContain('Short and plain.')
+    const { schema } = sent.output_config.format
+    expect(schema.additionalProperties).toBe(false)
+    expect(schema.required).toEqual(['groupBy', 'withinKm', 'takeaway'])
+    expect(schema.properties).toEqual({
+      groupBy: { type: 'array', items: { type: 'string', enum: ['project', 'bumiputera', 'unit_type'] } },
+      withinKm: { anyOf: [{ type: 'number' }, { type: 'null' }] },
+      takeaway: { type: 'string' }
+    })
+    expect(JSON.stringify(sent)).not.toContain('Raymond')
+  })
+
   test('a takeaway with a digit is refused even when the digit is in the rows', async () => {
     reply = { groupBy: ['project'], takeaway: 'Meranti Row has sold only 4 units.' }
     const { calls, analyse } = makeAnalyse(false)

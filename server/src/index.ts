@@ -19,7 +19,7 @@ import { readAgentKeys } from './agent-keys'
 import { addDemoData, applySchema, deleteDemoData } from '../db/reset'
 import { publicOrigin } from './oauth/public'
 import { createApp, serveWith, withSecurityHeaders } from './app'
-import { modelTarget, readAiBaseUrl, readAiProvider, type AiSettings } from './assistant/model'
+import { modelTarget, readAiSettings, type AiSettings } from './assistant/model'
 import { DbJevCache, jevMasking } from './jev'
 import { readMcpOptions } from './mcp'
 import { staticHandler } from './static'
@@ -99,27 +99,13 @@ if (typesafeKey) {
 }
 
 // Ask Mortar AI and the document AI backup: Gemini unless `AI_PROVIDER` says
-// otherwise. `AI_*` wins over the older `GEMINI_*` names, which keep working.
-// The key and the address reach the model call and nothing else: not the
-// browser, not the log, not `/api/health`. `||`, not `??`, because
-// .env.example ships these empty. A bad provider name or an address that is
-// not https (or http on localhost) stops the server here, before it serves.
+// otherwise (`readAiSettings`). The key and the address reach the model call
+// and nothing else: not the browser, not the log, not `/api/health`. A bad
+// provider name or an address that is not https (or http on localhost) stops
+// the server here, before it serves.
 let ai: AiSettings
 try {
-  const provider = readAiProvider(process.env.AI_PROVIDER)
-  ai =
-    provider === 'openai-compatible'
-      ? {
-          provider,
-          apiKey: process.env.AI_API_KEY || null,
-          model: process.env.AI_MODEL || undefined,
-          baseUrl: process.env.AI_BASE_URL ? readAiBaseUrl(process.env.AI_BASE_URL) : undefined
-        }
-      : {
-          provider,
-          apiKey: process.env.AI_API_KEY || process.env.GEMINI_API_KEY || null,
-          model: process.env.AI_MODEL || process.env.GEMINI_MODEL || undefined
-        }
+  ai = readAiSettings(process.env)
 } catch (e) {
   console.error(e instanceof Error ? e.message : String(e))
   process.exit(1)

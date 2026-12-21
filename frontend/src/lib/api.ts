@@ -127,7 +127,7 @@ export interface Health {
   /** Whether Ask MortarAI and the document AI backup have a model configured. */
   assistant: boolean
   /** The configured AI provider and model, never its key or address; `null` when none is configured. */
-  aiProvider?: { name: 'gemini' | 'openai-compatible'; model: string } | null
+  aiProvider?: { name: 'gemini' | 'anthropic' | 'openai-compatible'; model: string } | null
   /** Stored `jev_answers` rows; `null` when the database is unreachable. */
   jevAnswers: number | null
   /** Whether a team channel is set up for Send Weekly Summary. */
