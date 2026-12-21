@@ -97,6 +97,11 @@ export function readAgentKeys(
   return keys
 }
 
+/** The name a file came with can hold the buyer's. */
+const FILE_NAME = /\b(Updated automatically from|Read from) (?:.*\.(?:pdf|png|jpe?g|docx)\b|.*)/i
+/** Who an event names when no person recorded it. */
+const NOT_A_PERSON = /^(?:Jev|Mortar)\b/
+
 /** One listed booking, read as its sales owner. Any other id is answered like one that does not exist. */
 function getPapers(snapshot: Snapshot, profile: StaffProfile, rawId: unknown): string {
   const id = typeof rawId === 'string' ? rawId.trim().toUpperCase() : ''
@@ -153,10 +158,17 @@ export async function runFor(
       scoped.applications.filter((a) => a.bookingId === booking.id)
     )
   }
+  for (const e of snapshot.events)
+    if (named.has(e.bookingId) && !NOT_A_PERSON.test(e.reportedBy)) mask.learnName(e.reportedBy)
+  for (const t of snapshot.tasks) if (named.has(t.bookingId)) mask.learnName(t.ownerName)
   const answer = await read({
     ...snapshot,
+    // A contact typed after the bank's name goes with its brackets.
+    applications: snapshot.applications.map((a) => ({ ...a, bank: a.bank.replace(/\s*\(.*$/, '') })),
     messages: snapshot.messages.map((m) => (named.has(m.bookingId) ? { ...m, body: mask.mask(m.body) } : m)),
-    events: snapshot.events.map((e) => (named.has(e.bookingId) && e.note ? { ...e, note: mask.mask(e.note) } : e)),
+    events: snapshot.events.map((e) =>
+      named.has(e.bookingId) && e.note ? { ...e, note: mask.mask(e.note.replace(FILE_NAME, '$1 a file')) } : e
+    ),
     tasks: snapshot.tasks.map((t) => (named.has(t.bookingId) ? { ...t, title: mask.mask(t.title) } : t))
   })
   return mask.mask(answer, true)

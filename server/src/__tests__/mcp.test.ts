@@ -471,8 +471,10 @@ describe('agent keys', () => {
           ...EVENTS,
           { ...EVENTS[0]!, id: 'EV-BK-9003', bookingId: 'BK-9003' },
           received,
-          { ...EVENTS[0]!, id: 'EV-NOTE', note: `gave ${PLANTED_IC}, came with Sofia` }
+          { ...EVENTS[0]!, id: 'EV-NOTE', note: `gave ${PLANTED_IC}, came with Sofia` },
+          { ...EVENTS[0]!, id: 'EV-FILE', reportedBy: 'Devi Raman', note: 'Read from zulaikha_h.payslip.pdf' }
         ],
+        applications: [{ id: 'APP-9001', bookingId: 'BK-9001', bank: 'Sri Muda Bank (Kavitha)', banker: 'Kelvin Teo' }],
         tasks: [
           {
             id: 'TASK-9001',
@@ -620,9 +622,12 @@ describe('agent keys', () => {
       await call(app, INTERNAL, 'get_case', { bookingId: PLANTED_IC }),
       await call(app, EXTERNAL, 'get_papers', { bookingId: 'BK-9001' })
     ].join('\n')
-    for (const secret of [PLANTED_IC, buyerPhone, bookings[0]!.buyer.ic, 'Zulaikha', 'Hamdan', 'Sofia']) {
-      expect(texts).not.toContain(secret)
-      expect(texts).not.toContain(secret.toUpperCase())
+    expect(detail).toContain('from a file')
+    expect(detail).toContain('Sri Muda Bank')
+    expect(detail).toContain('recorded by [NAME_')
+    const secrets = ['Zulaikha', 'Hamdan', 'Sofia', 'Devi', 'Raman', 'Kavitha', 'Nurul Aina']
+    for (const secret of [PLANTED_IC, buyerPhone, bookings[0]!.buyer.ic, ...secrets]) {
+      expect(texts.toLowerCase()).not.toContain(secret.toLowerCase())
     }
   })
 

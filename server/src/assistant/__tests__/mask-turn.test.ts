@@ -46,6 +46,30 @@ describe('createTurnMask', () => {
     )
   })
 
+  test('two people on a case who share a surname stay two people', () => {
+    const m = createTurnMask()
+    m.learnBooking({ ...BOOKING, buyer: { ...BOOKING.buyer, name: 'Gin Tan Jia Yi' } } as Booking, [], [])
+    const line = 'buyer Gin Tan Jia Yi, loan owner Tan Mei Ling. Ms Tan called Gin.'
+    const masked = m.mask(line)
+    expect(masked).not.toMatch(/Gin|Tan|Ling/)
+    expect(m.unmask(masked)).toBe('buyer Gin Tan Jia Yi, loan owner Tan Mei Ling. Ms Tan called Gin Tan Jia Yi.')
+  })
+
+  test('a known phone or IC is found however its digits are spaced', () => {
+    const m = createTurnMask()
+    m.learnBooking(BOOKING, [], [])
+    for (const typed of ['+60.00.000.9001', '(00) 000/9001', '60 (00) 000-9001', '000000.00.9001', '000000/00/9001'])
+      expect(m.mask(`call ${typed} now`)).toMatch(/^call \(?\[(PHONE|IC)_\d\] now$/)
+  })
+
+  test('a very long line is never cut inside a number', () => {
+    for (let pad = 2980; pad <= 3000; pad++) {
+      const m = createTurnMask()
+      m.learnBooking(BOOKING, [], [])
+      expect(m.mask(`${'ok '.repeat(1000).slice(0, pad)} 000000 00 9001 thanks`)).not.toMatch(/9001/)
+    }
+  })
+
   test('a token the request never issued is left as written', () => {
     expect(createTurnMask().unmask('[NAME_7] and [IC_1]')).toBe('[NAME_7] and [IC_1]')
   })
