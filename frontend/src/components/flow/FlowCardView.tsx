@@ -34,6 +34,16 @@ import { OfferPanel, offerIsComplete } from './OfferPanel'
 
 type Item = FlowView['actions'][number]
 
+/** Actions that act on the picked offer. */
+const ON_THE_OFFER: ReadonlySet<FlowActionId> = new Set([
+  'decide_offer',
+  'pick_bank',
+  'wait',
+  'pick_wait_date',
+  'better_rate',
+  'says_no'
+])
+
 export function FlowCardView({
   booking,
   view,
@@ -80,9 +90,14 @@ export function FlowCardView({
   const awaitingRelease = useRef(false)
   const [copied, setCopied] = useState(false)
   const [reading, setReading] = useState(false)
+  // The banks the email screen was opened with: a reload of the view must not change them under the person.
+  const [mailing, setMailing] = useState<FlowView['banks']>([])
 
   const cardOffers = offers.filter((offer) => card.offerIds.includes(offer.id))
-  const chosen = cardOffers.find((offer) => offer.id === offerId) ?? cardOffers[0]
+  const picked = cardOffers.find((offer) => offer.id === offerId)
+  // The offer this person picked was replaced while the page was open. Never move the pick to another bank by itself.
+  const pickAgain = offerId !== null && !picked && cardOffers.length > 1
+  const chosen = picked ?? (pickAgain ? undefined : cardOffers[0])
   const has = (id: FlowActionId) => actions.some((entry) => entry.id === id)
   const allBanks = [...view.banks, ...extra.filter((e) => !view.banks.some((b) => b.bank === e.bank))]
   const banks = allBanks
@@ -111,6 +126,11 @@ export function FlowCardView({
     setReading(false)
   }
 
+  const openEmails = () => {
+    setMailing(banks)
+    setEmails(true)
+  }
+
   const copyMessage = async () => {
     const list = card.missing.map((entry) => entry.document)
     try {
@@ -133,7 +153,7 @@ export function FlowCardView({
       case 'drop_signed_spa':
         return void files.current?.click()
       case 'review_drafts':
-        return void setEmails(true)
+        return openEmails()
       case 'mark_sent':
         return run(() =>
           markFlowSent(
@@ -187,6 +207,7 @@ export function FlowCardView({
 
   const disabledFor = (entry: Item): boolean => {
     if (reading) return true
+    if (pickAgain && ON_THE_OFFER.has(entry.id)) return true
     if (entry.id === 'decide_offer' || entry.id === 'pick_bank') return !offerIsComplete(chosen)
     if (entry.id === 'review_drafts') return banks.length === 0 || banks.some((bank) => bank.banker.trim() === '')
     if (entry.id === 'wait') return waitNeedsDate && pickerShown && date === ''
@@ -277,15 +298,15 @@ export function FlowCardView({
       {emailScreen ? (
         <>
           <p className="v2-lead font-medium">
-            Check the {banks.length} {banks.length === 1 ? 'email' : 'emails'}, then save{' '}
-            {banks.length === 1 ? 'it' : 'them'} as drafts.
+            Check the {mailing.length} {mailing.length === 1 ? 'email' : 'emails'}, then save{' '}
+            {mailing.length === 1 ? 'it' : 'them'} as drafts.
           </p>
           <EmailScreen
             booking={booking}
-            banks={banks}
+            banks={mailing}
             papers={view.papers}
             senderName={senderName}
-            mainLabel={`Save All ${banks.length} As Drafts`}
+            mainLabel={`Save All ${mailing.length} As Drafts`}
             canDownloadPapers={has('download_papers')}
             onSaved={async () => {
               await run(async () => undefined)
@@ -407,6 +428,11 @@ export function FlowCardView({
             </div>
           )}
 
+          {pickAgain && (
+            <p role="status" className="text-[15px]">
+              That offer changed. Pick an offer again.
+            </p>
+          )}
           {cardOffers.length > 0 && (
             <OfferPanel
               offers={cardOffers}
@@ -516,7 +542,7 @@ export function FlowCardView({
               </Button>
             )}
             {card.id === 'drafts_saved' && (
-              <Button type="button" variant="secondary" onClick={() => setEmails(true)}>
+              <Button type="button" variant="secondary" onClick={openEmails}>
                 Open Drafts Again
               </Button>
             )}
