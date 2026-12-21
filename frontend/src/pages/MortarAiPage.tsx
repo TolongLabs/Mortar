@@ -25,7 +25,7 @@ import { NotificationPopover } from '@/components/ui/NotificationPopover'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { cn } from '@/lib/utils'
 
-const MY_QUEUE = { id: 'ASK-MINE', question: 'What needs me today?' }
+const MY_QUEUE = { id: 'ASK-MINE', question: 'What Needs Me Today?' }
 
 /** A past chat, marked while one of its proposals still waits for an answer. */
 function ChatLink({ chat, active, onOpen }: { chat: Chat; active: boolean; onOpen: () => void }) {

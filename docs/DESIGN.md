@@ -596,7 +596,7 @@ Mortar AI (`/ai`) is every role's home, in its own shell with no Hero Card.
 - **Layout:** a 232 px rail (brand row, the switch, New Chat, past chats, the profile trigger, the theme toggle), a centred 720 px thread and the composer pinned to the bottom. Below `lg` the rail opens from the menu button in the top bar, and the switch sits in that bar.
 - **Switch:** `Mortar AI` and `Dashboard`, under the brand row in the rail and the sidebar, and in the top bar below `lg`. The collapsed sidebar shows one Mortar AI tile. Dashboard returns to the page the person left.
 - **Queue:** the thread opens on `What Needs You Today`: compact booking cards from Today's own selectors, then the person's open tasks, four of each at most with View All. With neither, it reads `Nothing to act on today.`
-- **Suggestions:** an empty chat shows four suggested questions under the queue, the first `What needs me today?`, with no icons.
+- **Suggestions:** an empty chat shows four suggested questions under the queue, the first `What Needs Me Today?`, with no icons.
 - **Turn:** as in [Ask Mortar AI](#ask-mortar-ai), with each cited booking as a booking card.
 - **Proposal Card:** shared with the modal: what will change, the booking, Approve and Dismiss, then `Approved`, `Dismissed`, `Expired` or `Failed` with the reason.
 - **Past chats:** titled by their first question, kept in memory, and cleared on sign-out and on a profile switch. A dot marks a chat with a waiting proposal.

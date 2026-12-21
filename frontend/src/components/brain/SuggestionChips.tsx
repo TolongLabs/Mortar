@@ -14,6 +14,7 @@ import {
   UserX,
   type LucideIcon
 } from 'lucide-react'
+import { cn } from '@/lib/utils'
 
 /** Each suggested question's icon, as the Start frame draws them; any other question takes the question mark. */
 const QUESTION_ICONS: Record<string, LucideIcon> = {
@@ -51,7 +52,11 @@ export function SuggestionChips({
               key={q.id}
               type="button"
               onClick={() => onAsk(q.question)}
-              className="flex min-h-[52px] w-full items-center gap-3 rounded-v2-md bg-v2-surface-muted p-3 text-left text-[14px] leading-5 text-v2-text outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-v2-focus active:scale-[0.98] motion-reduce:active:scale-100"
+              className={cn(
+                'flex min-h-[52px] w-full items-center gap-3 rounded-v2-md p-3 text-left text-[14px] leading-5 text-v2-text outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-v2-focus active:scale-[0.98] motion-reduce:active:scale-100',
+                // The muted fill disappears on the page's own shell.
+                icons ? 'bg-v2-surface-muted' : 'border border-v2-hairline'
+              )}
             >
               {icons && (
                 <span

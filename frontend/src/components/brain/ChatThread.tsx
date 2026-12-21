@@ -174,7 +174,7 @@ export function ChatThread({
                         ) : (
                           <ChevronRight className="size-3" />
                         )}
-                        {turn.tools.length} checks completed
+                        {turn.tools.length} {turn.tools.length === 1 ? 'check' : 'checks'} completed
                       </Button>
                       {expandedTools.has(turn.id) && (
                         <div className="flex flex-wrap gap-1.5">
@@ -210,7 +210,10 @@ export function ChatThread({
               {text && (
                 <>
                   {bookingCards ? (
-                    citations.map((id) => <BookingCard key={id} id={id} booking={bookings.get(id)} />)
+                    // A proposal card already links its own booking.
+                    citations
+                      .filter((id) => !turn.actions?.some((action) => action.bookingId === id))
+                      .map((id) => <BookingCard key={id} id={id} booking={bookings.get(id)} />)
                   ) : (
                     <Citations ids={citations} onNavigate={onNavigate} />
                   )}

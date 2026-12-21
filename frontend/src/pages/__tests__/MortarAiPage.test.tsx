@@ -186,8 +186,8 @@ describe('Mortar AI queue', () => {
         ?.getAttribute('href')
     ).toBe('/bookings/BK-9001')
     expect(screen.queryByText('Nothing to act on today.')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'What needs me today?' }))
-    expect(mocks.ask.mock.calls[0]![0]).toMatchObject({ question: 'What needs me today?' })
+    fireEvent.click(screen.getByRole('button', { name: 'What Needs Me Today?' }))
+    expect(mocks.ask.mock.calls[0]![0]).toMatchObject({ question: 'What Needs Me Today?' })
   })
 
   it('says calmly when there is nothing to do', () => {
@@ -236,6 +236,15 @@ describe('Mortar AI composer and thread', () => {
     const card = within(thread()).getByRole('link', { name: /BK-9001/ })
     expect(card.getAttribute('href')).toBe('/bookings/BK-9001')
     expect(card.textContent).toContain(base.bookings.find((b) => b.id === 'BK-9001')!.buyer.name)
+  })
+
+  it('names a booking once when a proposal card already shows it', async () => {
+    mocks.ask.mockImplementation(answers('One change.', [action('banker')], ['BK-9001', 'BK-9003']))
+    open()
+    send('Add it')
+    await screen.findByText('One change.')
+    expect(within(thread()).getAllByRole('link', { name: /BK-9001/ })).toHaveLength(1)
+    expect(within(thread()).getAllByRole('link', { name: /BK-9003/ })).toHaveLength(1)
   })
 
   it('lands a late answer in the chat that asked, after a switch of chat and view', async () => {

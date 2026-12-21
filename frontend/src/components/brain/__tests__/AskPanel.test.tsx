@@ -360,7 +360,7 @@ describe('AskPanel', () => {
     expect(links.map((a) => a.textContent)).toEqual(['BK-0001', 'BK-0002'])
     expect(links[0].getAttribute('href')).toBe('/bookings/BK-0001')
     expect(screen.getAllByRole('button').filter((button) => button.textContent?.includes('?'))).toHaveLength(4)
-    fireEvent.click(screen.getByRole('button', { name: /checks completed/i }))
+    fireEvent.click(screen.getByRole('button', { name: /1 check completed/i }))
     expect(screen.getByText('Looking Up Bookings')).toBeTruthy()
   })
 
