@@ -23,7 +23,7 @@ import type {
   Task,
   ForecastModel
 } from '@mortar/core'
-import { ASK_QUESTIONS, PLAYBOOKS, QUEUE_QUESTION } from '@mortar/core'
+import { ASK_QUESTIONS, PLAYBOOKS, QUEUE_QUESTION, STORIES } from '@mortar/core'
 import { createApp, type App } from '../../app'
 import { createAssistant, MAX_TOOL_ROUNDS } from '../index'
 import { runTool, TOOL_DECLARATIONS } from '../tools'
@@ -456,6 +456,25 @@ function dbWithProposals() {
 describe('get_my_queue', () => {
   const manager = { id: 'manager', name: 'Robert Khoo', persona: 'manager' as const }
   const sales = { id: 'sales-nurul-aina', name: 'Nurul Aina', persona: 'sales-admin' as const }
+
+  test('a case lists the same papers as still needed as its case page does', async () => {
+    const story = STORIES.find((s) => s.booking.id === 'BK-9009')!
+    const { booking, applications, events } = story
+    const db = {
+      snapshot: async () => ({
+        ...(await new FakeDb().snapshot()),
+        bookings: [booking],
+        applications,
+        events,
+        messages: [],
+        tasks: []
+      })
+    }
+    const text = await runTool('get_case', { bookingId: 'BK-9009' }, manager, db as never)
+    const line = text.split('\n').find((l) => l.includes('outstanding'))
+    for (const paper of ['payslip', 'EPF statement', 'employment letter', 'tax form']) expect(line).toContain(paper)
+    for (const paper of ['bank statement', 'IC copy']) expect(line).not.toContain(paper)
+  })
 
   test('get_case supplies pending event IDs only to turns that can propose reviews', async () => {
     const db = dbWithProposals()
