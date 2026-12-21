@@ -130,7 +130,12 @@ export async function runFor(
   const { profile, bookings } = principal
   if (!masked) return runTool(name, args, profile, db)
 
-  let snapshot = await db.snapshot()
+  const full = await db.snapshot()
+  let snapshot: Snapshot = {
+    ...full,
+    // A contact typed after the bank's name goes with its brackets, before any search can match it.
+    applications: full.applications.map((a) => ({ ...a, bank: a.bank.replace(/\s*\(.*$/, '') }))
+  }
   // The external key: everything below, the masker included, sees the listed bookings only.
   if (bookings) {
     snapshot = {
@@ -166,8 +171,6 @@ export async function runFor(
   for (const t of snapshot.tasks) if (named.has(t.bookingId)) mask.learnName(t.ownerName)
   const answer = await read({
     ...snapshot,
-    // A contact typed after the bank's name goes with its brackets.
-    applications: snapshot.applications.map((a) => ({ ...a, bank: a.bank.replace(/\s*\(.*$/, '') })),
     messages: snapshot.messages.map((m) => (named.has(m.bookingId) ? { ...m, body: mask.mask(m.body) } : m)),
     events: snapshot.events.map((e) =>
       named.has(e.bookingId) && e.note ? { ...e, note: mask.mask(e.note.replace(FILE_NAME, '$1 a file')) } : e

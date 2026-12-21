@@ -504,6 +504,9 @@ describe('agent keys', () => {
     expect(body.result.isError).toBeUndefined()
     return (body.result.content as { text: string }[]).map((c) => c.text).join('\n')
   }
+  /** One answer with the asked id taken out, so two bookings' answers can be compared. */
+  const refusal = async (app: App, key: string, name: string, bookingId: string) =>
+    (await call(app, key, name, { bookingId })).replaceAll(bookingId, 'ID')
   const names = async (app: App, key: string) =>
     ((await rpc(app, 'tools/list', {}, key)).body.result.tools as { name: string }[]).map((t) => t.name)
 
@@ -588,7 +591,9 @@ describe('agent keys', () => {
   test('the external key hears the same of an unlisted booking as of one that does not exist', async () => {
     const app = agentApp()
     for (const bookingId of ['BK-9002', 'BK-9999', 'BK-9404']) {
-      expect(await call(app, EXTERNAL, 'get_papers', { bookingId })).toBe(`${bookingId} is not in Mortar.`)
+      expect(await refusal(app, EXTERNAL, 'get_papers', bookingId)).toBe(
+        await refusal(app, EXTERNAL, 'get_papers', 'BK-9998')
+      )
     }
   })
 
@@ -605,9 +610,9 @@ describe('agent keys', () => {
     const found = await call(app, INTERNAL, 'find_bookings')
     expect(found).toContain('BK-9001')
     expect(found).not.toContain('BK-9002')
-    for (const bookingId of ['BK-9002', 'BK-9999']) {
-      expect(await call(app, INTERNAL, 'get_case', { bookingId })).toBe(`${bookingId} is not in Mortar.`)
-    }
+    expect(await refusal(app, INTERNAL, 'get_case', 'BK-9002')).toBe(
+      await refusal(app, INTERNAL, 'get_case', 'BK-9999')
+    )
     expect(await call(app, INTERNAL, 'get_my_queue', { desk: 'manager' })).not.toContain('BK-9002')
   })
 
@@ -616,6 +621,11 @@ describe('agent keys', () => {
     const guess = async (name: string) =>
       (await call(app, INTERNAL, 'get_case', { bookingId: `BK-9002 ${name}` })).toLowerCase().replace(name, '')
     expect(await guess('farid osman')).toBe(await guess('zebedee quill'))
+  })
+
+  test('a bank contact cannot be searched for', async () => {
+    const app = agentApp()
+    expect(await call(app, INTERNAL, 'find_bookings', { text: 'Kavitha', limit: 1 })).not.toContain('BK-9001')
   })
 
   test('no agent answer carries an IC, a phone number or a name, planted ones included', async () => {
