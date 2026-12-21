@@ -37,8 +37,14 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
     for (let i = 0; i < text.length;) {
       let end = Math.min(i + PIECE, text.length)
       const cut = text.lastIndexOf('\n', end)
-      // shortcut: a line over 3,000 characters is cut mid-word, so a name on the cut can leak; upgrade if one ever appears.
       if (end < text.length && cut > i) end = cut
+      else if (end < text.length) {
+        // One very long line: cut after a full stop, or else between two words, never inside a number.
+        // shortcut: with no full stop, a name on the cut can lose its second half; upgrade if one ever appears.
+        const line = text.slice(i, end)
+        const stop = Math.max(line.lastIndexOf('. '), line.search(/\p{L} \p{L}+[^\p{L}]*$/u))
+        if (stop > 0) end = i + stop + 1
+      }
       out.push(text.slice(i, end))
       i = end
     }
