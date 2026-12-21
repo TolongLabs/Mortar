@@ -55,6 +55,10 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
     return words(real).some((w) => w && taught.has(w))
   }
 
+  /** A person on the case stays hidden even when a project, bank or law firm has the same name. */
+  const isPerson = (real: string) =>
+    known.some((k) => k.kind === 'name' && k.value.toLowerCase() === real.trim().toLowerCase())
+
   const unmask = (text: string) => text.replace(TOKEN, (t) => toReal.get(t) ?? t)
 
   return {
@@ -84,7 +88,8 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
             const real = placeholders[t]
             if (real === undefined) return t
             // Amounts are not personal and the model compares them, so they stay readable.
-            if (kind === 'AMOUNT' || (safe.has(real.toLowerCase()) && !ALWAYS_HIDDEN.has(kind))) return real
+            if (kind === 'AMOUNT') return real
+            if (safe.has(real.toLowerCase()) && !ALWAYS_HIDDEN.has(kind) && !isPerson(real)) return real
             if (caseNamesOnly && kind === 'NAME' && !isCaseName(real)) return real
             const key = `${kind}\0${real}`
             let token = toToken.get(key)

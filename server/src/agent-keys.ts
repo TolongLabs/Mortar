@@ -149,9 +149,12 @@ export async function runFor(
     ...scoped.bookings.flatMap((b) => [b.project, b.legalFirm]),
     ...scoped.applications.map((a) => a.bank)
   ])
-  // Learn the bookings the answer is about, then write it again with their free text masked.
-  const named = bookings ?? new Set((await read(snapshot)).match(/\bBK-\d{3,6}\b/g))
-  for (const booking of scoped.bookings.filter((b) => named.has(b.id))) {
+  // Learn the bookings the answer is about, then write it again with their free text masked. An answer can repeat an
+  // id the caller typed, so only a booking the caller may read counts.
+  const mentioned = bookings ?? new Set((await read(snapshot)).match(/\bBK-\d{3,6}\b/g))
+  const about = scoped.bookings.filter((b) => mentioned.has(b.id))
+  const named = new Set(about.map((b) => b.id))
+  for (const booking of about) {
     mask.learnBooking(
       booking,
       scoped.messages.filter((m) => m.bookingId === booking.id),

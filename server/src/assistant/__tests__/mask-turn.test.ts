@@ -37,6 +37,13 @@ describe('createTurnMask', () => {
     expect(out).not.toContain('9001')
   })
 
+  test('a buyer who shares a name with a project is still hidden', () => {
+    const m = createTurnMask(['Raymond Tan Wei Hong', 'Aster Heights'])
+    m.learnBooking(BOOKING, [], [])
+    const out = m.mask('Buyer Raymond Tan Wei Hong at Aster Heights')
+    expect(out).toMatch(/^Buyer \[NAME_\d\] at Aster Heights$/)
+  })
+
   test('masking a text twice never swaps one person for another', () => {
     const m = createTurnMask()
     m.learnBooking(BOOKING, [], [])

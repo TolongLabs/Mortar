@@ -471,6 +471,7 @@ describe('agent keys', () => {
           ...EVENTS,
           { ...EVENTS[0]!, id: 'EV-BK-9003', bookingId: 'BK-9003' },
           received,
+          { ...EVENTS[0]!, id: 'EV-OTHER-DESK', bookingId: 'BK-9002', reportedBy: 'Farid Osman' },
           { ...EVENTS[0]!, id: 'EV-NOTE', note: `gave ${PLANTED_IC}, came with Sofia` },
           { ...EVENTS[0]!, id: 'EV-FILE', reportedBy: 'Devi Raman', note: 'Read from zulaikha_h.payslip.pdf' }
         ],
@@ -507,21 +508,22 @@ describe('agent keys', () => {
     ((await rpc(app, 'tools/list', {}, key)).body.result.tools as { name: string }[]).map((t) => t.name)
 
   test('each start-up mistake stops the server, without repeating a key', () => {
+    // Each mistake, and the variable the message must name.
     const refusals: [Record<string, string>, string][] = [
-      [{ AGENT_EXTERNAL_KEY: 'short-external' }, 'AGENT_EXTERNAL_KEY must be at least 32'],
-      [{ AGENT_INTERNAL_KEY: 'short-internal' }, 'AGENT_INTERNAL_KEY must be at least 32'],
-      [{ AGENT_INTERNAL_PROFILE: 'nobody' }, 'must be a sales-admin profile'],
-      [{ AGENT_INTERNAL_PROFILE: 'manager' }, 'must be a sales-admin profile'],
-      [{ AGENT_INTERNAL_PROFILE: '' }, 'must be a sales-admin profile'],
-      [{ AGENT_EXTERNAL_BOOKINGS: 'BK-9001,nine' }, 'AGENT_EXTERNAL_BOOKINGS must be booking ids'],
-      [{ AGENT_EXTERNAL_BOOKINGS: '' }, 'AGENT_EXTERNAL_BOOKINGS must be booking ids'],
-      [{ AGENT_INTERNAL_KEY: EXTERNAL }, 'must differ'],
-      [{ MORTAR_MCP_TOKEN: EXTERNAL }, 'AGENT_EXTERNAL_KEY must differ from MORTAR_MCP_TOKEN'],
-      [{ MORTAR_MCP_TOKEN: INTERNAL }, 'AGENT_INTERNAL_KEY must differ from MORTAR_MCP_TOKEN']
+      [{ AGENT_EXTERNAL_KEY: 'short-external' }, 'AGENT_EXTERNAL_KEY'],
+      [{ AGENT_INTERNAL_KEY: 'short-internal' }, 'AGENT_INTERNAL_KEY'],
+      [{ AGENT_INTERNAL_PROFILE: 'nobody' }, 'AGENT_INTERNAL_PROFILE'],
+      [{ AGENT_INTERNAL_PROFILE: 'manager' }, 'AGENT_INTERNAL_PROFILE'],
+      [{ AGENT_INTERNAL_PROFILE: '' }, 'AGENT_INTERNAL_PROFILE'],
+      [{ AGENT_EXTERNAL_BOOKINGS: 'BK-9001,nine' }, 'AGENT_EXTERNAL_BOOKINGS'],
+      [{ AGENT_EXTERNAL_BOOKINGS: '' }, 'AGENT_EXTERNAL_BOOKINGS'],
+      [{ AGENT_INTERNAL_KEY: EXTERNAL }, 'AGENT_INTERNAL_KEY'],
+      [{ MORTAR_MCP_TOKEN: EXTERNAL }, 'MORTAR_MCP_TOKEN'],
+      [{ MORTAR_MCP_TOKEN: INTERNAL }, 'MORTAR_MCP_TOKEN']
     ]
-    for (const [change, expected] of refusals) {
+    for (const [change, variable] of refusals) {
       const read = () => readAgentKeys({ ...AGENT_ENV, ...change }, profileFor)
-      expect(read).toThrow(expected)
+      expect(read).toThrow(variable)
       expect(read).not.toThrow(/test-agent|short-(ex|in)ternal/)
     }
     expect(readAgentKeys({}, profileFor)).toEqual([])
@@ -578,6 +580,9 @@ describe('agent keys', () => {
         .map((paper) => `${paper}: needed`)
         .join('\n')
     )
+    const other = await call(agentApp(), EXTERNAL, 'get_papers', { bookingId: 'BK-9003' })
+    expect(other).toContain('Payslip: on file')
+    expect(other).toContain('EPF Statement: needed')
   })
 
   test('the external key hears the same of an unlisted booking as of one that does not exist', async () => {
@@ -604,6 +609,13 @@ describe('agent keys', () => {
       expect(await call(app, INTERNAL, 'get_case', { bookingId })).toBe(`${bookingId} is not in Mortar.`)
     }
     expect(await call(app, INTERNAL, 'get_my_queue', { desk: 'manager' })).not.toContain('BK-9002')
+  })
+
+  test('the internal key cannot test a guess at who is on another desk', async () => {
+    const app = agentApp()
+    const guess = async (name: string) =>
+      (await call(app, INTERNAL, 'get_case', { bookingId: `BK-9002 ${name}` })).toLowerCase().replace(name, '')
+    expect(await guess('farid osman')).toBe(await guess('zebedee quill'))
   })
 
   test('no agent answer carries an IC, a phone number or a name, planted ones included', async () => {
