@@ -575,7 +575,7 @@ Every rate and threshold used across the simulation, financing-risk evaluation, 
 ## Out Of Scope
 
 1.  **Direct Core ERP Integration:** Live synchronization with IFCA Property Plus, SAP, or Salesforce is excluded from the prototype. Intake operates via spreadsheet upload and database seeding.
-2.  **Autonomous Communication:** The platform does not send automated WhatsApp messages, SMS notifications, or emails directly to purchasers, bankers, or solicitors.
+2.  **Autonomous Communication:** The platform does not send automated WhatsApp messages, SMS notifications, or emails directly to purchasers, bankers, or solicitors. The one exception is a linked WhatsApp group, where a gateway outside Mortar answers a file, a mention or a command with a sentence built from facts Mortar's rules return ([ADR 0047](decisions/0047-whatsapp-group-intake.md)).
 3.  **Document OCR And Computer Vision:** Optical character recognition of scanned paper titles, payslips, or identity cards is deferred to roadmap development.
 4.  **Automatic Credit Underwriting:** Mortar does not replace bank credit decisioning or approve loan eligibility.
 5.  **Multi-Tenant Architecture:** The prototype runs as a dedicated deployment for a single property developer instance.

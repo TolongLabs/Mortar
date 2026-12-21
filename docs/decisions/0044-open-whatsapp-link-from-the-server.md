@@ -26,11 +26,11 @@ The dialog links to `GET /api/bookings/:id/whatsapp`, and the server, behind the
 
 ## Alternatives
 
-| Option                                             | Why not                                                       |
-| -------------------------------------------------- | ------------------------------------------------------------- |
-| Build the `wa.me` link in the browser              | The raw phone and the text would sit in the page and its URL. |
-| Copy only, no link                                 | Safe, but one more step for staff on every message.           |
-| Send through the WhatsApp Business API from Mortar | Out of scope: Mortar sends nothing and reads no chats.        |
+| Option                                             | Why not                                                                                           |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Build the `wa.me` link in the browser              | The raw phone and the text would sit in the page and its URL.                                     |
+| Copy only, no link                                 | Safe, but one more step for staff on every message.                                               |
+| Send through the WhatsApp Business API from Mortar | Mortar sends nothing; a gateway answers in linked groups ([0047](0047-whatsapp-group-intake.md)). |
 
 ## References
 

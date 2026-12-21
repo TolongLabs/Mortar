@@ -39,7 +39,7 @@ import { recordOfferRow } from '../flow/offers'
 export { canUndo }
 
 /** The reason `decide` gives for an update the booking already holds. */
-const DUPLICATE_UPDATE = 'This update is already on the booking.'
+export const DUPLICATE_UPDATE = 'This update is already on the booking.'
 
 const UNDO_WINDOW_MS = 24 * 60 * 60 * 1000
 
@@ -83,10 +83,10 @@ export function withAi(script: Reading, ai: Reading): Reading {
 }
 
 /** The bookings `profile` may open, each with what the sure rule needs, by the rule every booking route uses. */
-function visibleFor(data: CaseData, profile: StaffProfile, today: IsoDate): VisibleBooking[] {
+function visibleFor(data: CaseData, profile: StaffProfile, today: IsoDate, only?: string): VisibleBooking[] {
   const access = createAssignmentAccessContext(data, today)
   return data.bookings
-    .filter((b) => canAccessBooking(b, profile, access))
+    .filter((b) => (only === undefined || b.id === only) && canAccessBooking(b, profile, access))
     .flatMap((booking) => {
       const summary = access.summaries.find((s) => s.bookingId === booking.id)
       if (!summary) return []
@@ -105,7 +105,7 @@ function visibleFor(data: CaseData, profile: StaffProfile, today: IsoDate): Visi
 
 export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
   const { db } = deps
-  return async ({ doc, bytes, mime, profile, now: clockNow, kept, offerRow = true }) => {
+  return async ({ doc, bytes, mime, profile, now: clockNow, kept, offerRow = true, bookingId, whatsapp }) => {
     let text: string
     let method: string
     try {
@@ -122,7 +122,7 @@ export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
     }
 
     // Only bookings this person may open take part, by the same rule every booking route uses.
-    const visible = visibleFor(await db.caseData(), profile, todayInMalaysia(clockNow))
+    const visible = visibleFor(await db.caseData(), profile, todayInMalaysia(clockNow), bookingId)
 
     let reading = readDocument(text)
     let usedAi = false
@@ -143,7 +143,7 @@ export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
 
     // A pasted message is never recorded automatically: `decide` caps it at a proposal.
     const pasted = mime === 'text/plain' ? text : null
-    const decision = decide(reading, visible, { persona: profile.persona, ai: usedAi, pasted, kept })
+    const decision = decide(reading, visible, { persona: profile.persona, ai: usedAi, pasted, kept, whatsapp })
     await db.setDocumentRead(doc.id, usedAi ? `${method}+ai` : method, reading.docType?.value ?? null)
     // A revised letter of offer repeats the update already on the booking, so the case refuses it; the flow page
     // still takes it as a newer offer from that bank (the case itself stays as it is). Only the script's own
@@ -235,8 +235,8 @@ export function createDocumentPipeline(deps: PipelineDeps): Pipeline {
     // but `capped` stops the fresh case upgrading it to an automatic update. `ai` stays true only when AI was used.
     const capped = usedAi || (decision.kind === 'proposal' && pasted === null)
     const recheck = (fresh: CaseData) => {
-      const now = visibleFor(fresh, profile, todayInMalaysia(clockNow))
-      last.decision = decide(reading, now, { persona: profile.persona, ai: usedAi, pasted, kept })
+      const now = visibleFor(fresh, profile, todayInMalaysia(clockNow), bookingId)
+      last.decision = decide(reading, now, { persona: profile.persona, ai: usedAi, pasted, kept, whatsapp })
       if (capped && last.decision.kind === 'auto')
         last.decision = {
           kind: 'proposal',

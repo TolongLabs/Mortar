@@ -173,6 +173,8 @@ const app = createApp({
   now: clock,
   issuer,
   emailIntakeKey: process.env.EMAIL_INTAKE_KEY,
+  whatsappIntakeKey: process.env.WHATSAPP_INTAKE_KEY,
+  whatsappBookings: process.env.WHATSAPP_BOOKINGS,
   db,
   jev,
   addDemoData: () => addDemoData(sql, undefined, clock()),

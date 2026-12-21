@@ -19,6 +19,9 @@ const isOpen = (v: VisibleBooking, track: Track) => !isClosed(v.summary) && (tra
 
 const noMatch = (...reasons: string[]): Decision => ({ kind: 'no_match', reasons })
 
+/** Why a paper sent through WhatsApp that is not one of the six usual papers is left for a person. */
+export const WHATSAPP_CHECK = 'This came by WhatsApp, so a person must check it.'
+
 /** What a paper that needs a signed SPA waits for; saved with the document and shown to staff. */
 export const WAITS_FOR_SPA = 'the signed SPA'
 
@@ -83,7 +86,7 @@ const sameDay = (iso: string, day: string | null) => day === null || iso.slice(0
 export function decide(
   reading: Reading,
   visible: VisibleBooking[],
-  ctx: { persona: Persona; ai: boolean; pasted?: string | null; kept?: boolean }
+  ctx: { persona: Persona; ai: boolean; pasted?: string | null; kept?: boolean; whatsapp?: boolean }
 ): Decision {
   const ics = new Set(reading.ics.map((f) => f.value))
   if (ics.size === 0) return noMatch('Mortar could not find an ID number in this file.')
@@ -98,6 +101,8 @@ export function decide(
   if (type.confidence !== 'high')
     return noMatch('This file looks like more than one kind of document, so Mortar cannot tell what it records.')
 
+  // A paper that came by WhatsApp records itself only when it is one of the six usual papers.
+  if (ctx.whatsapp && BUYER_DOCS[type.value] === undefined) return noMatch(WHATSAPP_CHECK)
   const draft = draftFor(reading, type.value, v, ctx.pasted ?? null)
   if (typeof draft === 'string') return noMatch(draft)
   if ('waitingFor' in draft) {
