@@ -18,7 +18,8 @@ import {
   soldBookings,
   playbookValidated,
   searchPlaybooks,
-  summarizeCases
+  summarizeCases,
+  usualPapers
 } from '@mortar/core'
 import { scopeSnapshot } from '@mortar/core'
 import type {
@@ -34,19 +35,14 @@ import type {
 } from '@mortar/core'
 import type { Database } from '../../db/index'
 
-/**
- * Document names as the desks read them, copied from `DOCUMENT_LABELS`
- * (`packages/core/src/sim/cases.ts`). That map is internal to core and not on
- * its public surface, and core is not a file this work may change, so the
- * nine labels are restated here rather than reaching past the package.
- */
+/** In lower case, because the masker reads capitals as a person's name. */
 const DOCUMENT_NAMES: Record<DocumentKind, string> = {
-  payslip: 'Payslip',
-  epf_statement: 'EPF Statement',
-  bank_statement: 'Bank Statement',
-  ic_copy: 'IC Copy',
-  employment_letter: 'Employment Letter',
-  tax_form: 'Tax Form'
+  payslip: 'payslip',
+  epf_statement: 'EPF statement',
+  bank_statement: 'bank statement',
+  ic_copy: 'IC copy',
+  employment_letter: 'employment letter',
+  tax_form: 'tax form'
 }
 
 /** `document`, `events`, `messages`, `tasks`, `forecast`: the five tool names, as the model writes them. */
@@ -363,14 +359,15 @@ function caseDetail(bookingId: string, summary: CaseSummary, snapshot: Snapshot,
   const messages = snapshot.messages.filter((m) => m.bookingId === bookingId).slice(-MESSAGE_LIMIT)
   const tasks = snapshot.tasks.filter((t) => t.bookingId === bookingId && t.status === 'open')
 
+  // The usual papers count as the case page counts them, asked for or not.
+  const caseEvents = snapshot.events.filter((e) => e.bookingId === bookingId)
+  const usualNeeded = usualPapers(booking, summary, caseEvents).filter((p) => p.state === 'needed')
+  const needed = [...new Set([...summary.outstandingDocuments, ...usualNeeded.map((p) => p.document)])]
+
   const lines = [
     bookingLine(bookingId, summary, snapshot),
     `sales owner: ${booking.salesOwner}; loan owner: ${booking.loanOwner}; law firm: ${booking.legalFirm}`,
-    `documents still outstanding: ${
-      summary.outstandingDocuments.length > 0
-        ? summary.outstandingDocuments.map((d) => DOCUMENT_NAMES[d]).join(', ')
-        : 'none'
-    }`,
+    `documents still outstanding: ${needed.length > 0 ? needed.map((d) => DOCUMENT_NAMES[d]).join(', ') : 'none'}`,
     `bank applications: ${
       summary.applications.length > 0
         ? summary.applications.map((a) => `${a.bank} (${a.status.replace(/_/g, ' ')})`).join('; ')
@@ -690,7 +687,10 @@ const stringField = { type: 'string' }
 export const WRITE_DECLARATIONS = [
   {
     name: 'propose_add_task',
-    description: 'Propose a task for approval. Use YYYY-MM-DD for dueOn.',
+    description:
+      'Propose a task. Call this as soon as you know the booking: it shows the person a card with Approve and Dismiss, ' +
+      'which is how they confirm, so asking "Shall I propose it?" first is a mistake. A missing bank or banker name is ' +
+      'no reason to wait. Use YYYY-MM-DD for dueOn.',
     parameters: {
       type: 'object',
       properties: {
@@ -700,7 +700,8 @@ export const WRITE_DECLARATIONS = [
         ownerRole: {
           type: 'string',
           enum: OWNER_ROLES,
-          description: 'The desk that does the task: the desk of the person asking, unless they name another.'
+          description:
+            'The desk of the person asking, even when another desk usually does that work. Another desk only when they name it.'
         },
         dueOn: stringField
       },
