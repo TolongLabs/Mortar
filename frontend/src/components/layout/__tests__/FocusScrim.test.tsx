@@ -26,4 +26,27 @@ describe('FocusScrim', () => {
     rerender(<FocusScrim open around={around} />)
     await waitFor(() => expect(around).toHaveBeenCalled())
   })
+  it('cuts a second hole for a badge marked data-scrim-keep (#677)', async () => {
+    const trigger = document.createElement('button')
+    const badge = document.createElement('span')
+    badge.setAttribute('data-scrim-keep', '')
+    trigger.append(badge)
+    document.body.append(trigger)
+    trigger.getBoundingClientRect = () => ({ left: 20, top: 100, width: 80, height: 32 }) as DOMRect
+    badge.getBoundingClientRect = () => ({ left: 94, top: 96, width: 16, height: 16 }) as DOMRect
+    render(<FocusScrim open around={() => trigger} />)
+    const scrim = await waitFor(() => {
+      const el = [...document.querySelectorAll<HTMLElement>('div')].find((d) => d.className.includes('z-[79]'))
+      expect(el).toBeDefined()
+      return el!
+    })
+    const mask = await waitFor(() => {
+      const value = scrim.getAttribute('style') ?? ''
+      expect(value).toContain('mask')
+      return decodeURIComponent(value)
+    })
+    expect(mask).toContain('x="20" y="100" width="80" height="32"')
+    expect(mask).toContain('x="94" y="96" width="16" height="16"')
+    trigger.remove()
+  })
 })
