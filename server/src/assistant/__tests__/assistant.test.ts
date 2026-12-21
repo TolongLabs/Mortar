@@ -939,6 +939,18 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
     expect(gemini.seen[0].url).toContain(provider.url)
   })
 
+  test('an attached image never reaches the model', async () => {
+    const gemini = scriptedFetch([{ text: 'I could not read the image.' }])
+    const app = makeApp(new FakeDb(), gemini.impl)
+    const image = { mimeType: 'image/png', data: 'SU1BR0VCWVRFUw==' }
+    await app.fetch(await withSession(app, ask({ ...QUESTION, image })))
+
+    expect(gemini.seen).toHaveLength(1)
+    const sent = JSON.stringify(gemini.seen[0].body)
+    expect(sent).not.toContain(image.data)
+    expect(sent).toContain('images are not sent to you')
+  })
+
   test('offers the six read-only tools and the model nothing else', async () => {
     const gemini = scriptedFetch([{ text: 'Nothing to say.' }])
     const app = makeApp(new FakeDb(), gemini.impl)

@@ -391,17 +391,16 @@ function noAnswer(input: AssistantRequest, canPropose: boolean): string {
 
 const NO_ANSWER = "Mortar's data does not hold the answer to that. Try asking which bookings it is waiting on."
 
-/** The question itself, and the photo with it when one came. */
-function userParts(input: AssistantRequest): { text?: string; inlineData?: { mimeType: string; data: string } }[] {
+/**
+ * The question itself. An attached image stays on the server: it cannot be
+ * masked, so it is not sent until #679 decides how images may reach the model.
+ */
+function userParts(input: AssistantRequest): { text: string }[] {
   const onCase = input.bookingId ? ` The person is looking at booking ${input.bookingId} on screen.` : ''
-  const image = input.image
-    ? {
-        text: `The person attached this image with the question. Read it, and say what it says about the booking.${onCase}`,
-        // shortcut: an image goes to the model as it is and cannot be masked; waits for the user's decision in #679.
-        inlineData: { mimeType: input.image.mimeType, data: input.image.data }
-      }
-    : null
-  return image ? [image, { text: input.question }] : [{ text: `${input.question}${onCase}` }]
+  const held = input.image
+    ? ' The person attached an image, but images are not sent to you. Say you could not read it.'
+    : ''
+  return [{ text: `${input.question}${onCase}${held}` }]
 }
 
 /**
