@@ -2,7 +2,7 @@ import { ballInCourt } from './ball'
 import { summarizeCases, type CaseData } from './sim'
 import { DEFAULT_PROJECT_SETTINGS } from './projectSettings'
 import { heldUnits } from './units'
-import type { Booking, CaseSummary, IsoDate, Persona, Snapshot, StaffProfile, Task } from './types'
+import type { Booking, CaseSummary, IsoDate, OwnerRole, Persona, Snapshot, StaffProfile, Task } from './types'
 
 export interface AssignmentAccessContext {
   summaries: CaseSummary[]
@@ -33,6 +33,20 @@ export function profileForPersona(persona: Persona): StaffProfile {
 
 export function defaultProfileForPersona(persona: Persona): StaffProfile {
   return profileForPersona(persona)
+}
+
+/** The staff name a suggested owner role resolves to on this booking. */
+export function ownerName(role: OwnerRole, booking: Booking): string {
+  switch (role) {
+    case 'sales':
+      return booking.salesOwner
+    case 'sales_admin':
+      return booking.salesOwner
+    case 'loan_admin':
+      return booking.loanOwner
+    case 'legal':
+      return profileForPersona('legal-admin').name
+  }
 }
 
 /**

@@ -13,6 +13,10 @@ import type { Booking, Message, LoanApplication } from '@mortar/core'
 import { maskForAi, type KnownValue } from '../documents/mask'
 
 const TOKEN = /\[([A-Z]+)_\d+\]/g
+/** Never readable, even when a project, bank or law firm field holds one. */
+const ALWAYS_HIDDEN = new Set(['IC', 'PHONE', 'EMAIL', 'ACCOUNT'])
+/** The first private-use character: stands in for a token while the masker reads the text around it. */
+const HELD = 0xe000
 /** A long tool result is masked a few lines at a time, for speed. A line is never cut, so no name or number is. */
 const PIECE = 3000
 
@@ -44,9 +48,22 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
     return out
   }
 
+  /** Whether a guessed name shares a word with a person taught from a case. */
+  const isCaseName = (real: string) => {
+    const words = (v: string) => v.toLowerCase().split(/[^\p{L}\p{N}]+/u)
+    const taught = new Set(known.filter((k) => k.kind === 'name').flatMap((k) => words(k.value)))
+    return words(real).some((w) => w && taught.has(w))
+  }
+
+  /** A person on the case stays hidden even when a project, bank or law firm has the same name. */
+  const isPerson = (real: string) =>
+    known.some((k) => k.kind === 'name' && k.value.toLowerCase() === real.trim().toLowerCase())
+
   const unmask = (text: string) => text.replace(TOKEN, (t) => toReal.get(t) ?? t)
 
   return {
+    /** Teach the masker one more person, such as the solicitor who recorded an update. */
+    learnName: (name: string) => learn('name', name),
     /** Teach the masker one booking: the buyer, and every other person named on the case. */
     learnBooking(booking: Booking, messages: readonly Message[], applications: readonly LoanApplication[]) {
       learn('name', booking.buyer.name)
@@ -56,15 +73,24 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
       for (const m of messages) learn('name', m.senderName)
       for (const a of applications) learn('name', a.banker)
     },
-    mask(text: string): string {
+    /**
+     * `caseNamesOnly` is for lines Mortar wrote itself: a name guessed there is an ordinary word ("Sept",
+     * "The Loan"), so only people taught from a case get a token. ICs, phones and the rest are unchanged.
+     */
+    mask(text: string, caseNamesOnly = false): string {
       return pieces(text)
         .map((piece) => {
-          const { masked, placeholders } = maskForAi(piece, known, Infinity)
-          return masked.replace(TOKEN, (t, kind: string) => {
+          // A token already issued stands aside, or this call's own [NAME_1] would be read as it.
+          const issued: string[] = []
+          const held = piece.replace(TOKEN, (t) => (toReal.has(t) ? String.fromCharCode(HELD + issued.push(t) - 1) : t))
+          const { masked, placeholders } = maskForAi(held, known, Infinity)
+          const fresh = masked.replace(TOKEN, (t, kind: string) => {
             const real = placeholders[t]
             if (real === undefined) return t
             // Amounts are not personal and the model compares them, so they stay readable.
-            if (kind === 'AMOUNT' || safe.has(real.toLowerCase())) return real
+            if (kind === 'AMOUNT') return real
+            if (safe.has(real.toLowerCase()) && !ALWAYS_HIDDEN.has(kind) && !isPerson(real)) return real
+            if (caseNamesOnly && kind === 'NAME' && !isCaseName(real)) return real
             const key = `${kind}\0${real}`
             let token = toToken.get(key)
             if (!token) {
@@ -75,6 +101,7 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
             }
             return token
           })
+          return fresh.replace(/[\ue000-\uf8ff]/g, (c) => issued[c.charCodeAt(0) - HELD] ?? c)
         })
         .join('\n')
     },

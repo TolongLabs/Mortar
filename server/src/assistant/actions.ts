@@ -1,5 +1,5 @@
 import type { StaffProfile, Snapshot } from '@mortar/core'
-import { scopeSnapshot, canManageTaskStatus } from '@mortar/core'
+import { scopeSnapshot, canManageTaskStatus, ownerName } from '@mortar/core'
 import type { Database, ActionRecord, ActionScope } from '../../db/index'
 import { error, json, isString, isIsoDate, isOneOf } from '../util'
 import { isPendingProposal, NEXT_ACTIONS, OWNER_ROLES } from './tools'
@@ -39,13 +39,12 @@ function proposal(
   actor: StaffProfile
 ): (Pick<ActionRecord, 'kind' | 'args' | 'bookingId'> & { summary: string }) | null {
   if (name === 'propose_add_task') {
-    const { bookingId, title, action, ownerRole, ownerName, dueOn } = input
+    const { bookingId, title, action, ownerRole, dueOn } = input
+    const booking = snapshot.bookings.find((b) => b.id === bookingId)
     if (
-      !isString(bookingId) ||
+      !booking ||
       !isString(title) ||
       title.length > 300 ||
-      !isString(ownerName) ||
-      ownerName.length > 300 ||
       !isIsoDate(dueOn) ||
       !isOneOf(action, NEXT_ACTIONS) ||
       !isOneOf(ownerRole, OWNER_ROLES) ||
@@ -60,11 +59,13 @@ function proposal(
         timeZone: 'UTC'
       })
       .replace('Sept', 'Sep')
+    // The model picks the desk; Mortar names its person, so the task reaches someone's list.
+    const owner = ownerName(ownerRole, booking)
     return {
       kind: name,
-      bookingId,
-      args: { bookingId, title, action, ownerRole, ownerName, dueOn },
-      summary: `Add task "${title}" for ${ownerName} on ${bookingId}, due ${due}`
+      bookingId: booking.id,
+      args: { bookingId: booking.id, title, action, ownerRole, ownerName: owner, dueOn },
+      summary: `Add task "${title}" for ${owner} on ${booking.id}, due ${due}`
     }
   }
   if (name === 'propose_complete_task') {

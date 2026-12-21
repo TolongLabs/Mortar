@@ -14,7 +14,7 @@ import { summarizeCases } from '../sim'
 import { forecast } from '../sim'
 import { ASK_QUESTIONS } from './questions'
 
-export { ASK_QUESTIONS } from './questions'
+export { ASK_QUESTIONS, QUEUE_QUESTION } from './questions'
 export { FORECAST_DOCUMENT_QUESTIONS } from './forecast'
 export { isLive, isOpen } from './helpers'
 

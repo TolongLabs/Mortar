@@ -2490,6 +2490,15 @@ describe('Ask Mortar AI approvals', () => {
     expect((await decide(complete))?.status).toBe(200)
     expect(db.tasks[0].status).toBe('done')
   })
+  test.each([
+    ['sales_admin', BOOKING.salesOwner],
+    ['loan_admin', BOOKING.loanOwner]
+  ])('a proposed %s task goes to the person at that desk, whoever the model names', async (ownerRole, person) => {
+    const { db, ask, decide } = setup()
+    const [id] = await ask({ ...add, args: { ...add.args, ownerRole, ownerName: 'Sales Admin' } })
+    expect((await decide(id))?.status).toBe(200)
+    expect(db.tasks[0].ownerName).toBe(person)
+  })
   test('the model is told the demo day and weekday for relative dates', async () => {
     const { ask, rounds } = setup()
     await ask(add)
