@@ -30,6 +30,29 @@ describe('createTurnMask', () => {
     expect(out).not.toContain('Raymond')
   })
 
+  test('a phone or an IC typed into a firm or bank field is still hidden', () => {
+    const m = createTurnMask(['+60 00-000 9001', '000000-00-9001'])
+    m.learnBooking(BOOKING, [], [])
+    const out = m.mask('Firm: +60 00-000 9001. Bank: 000000-00-9001.')
+    expect(out).not.toContain('9001')
+  })
+
+  test('a buyer who shares a name with a project is still hidden', () => {
+    const m = createTurnMask(['Raymond Tan Wei Hong', 'Aster Heights'])
+    m.learnBooking(BOOKING, [], [])
+    const out = m.mask('Buyer Raymond Tan Wei Hong at Aster Heights')
+    expect(out).toMatch(/^Buyer \[NAME_\d\] at Aster Heights$/)
+  })
+
+  test('masking a text twice never swaps one person for another', () => {
+    const m = createTurnMask()
+    m.learnBooking(BOOKING, [], [])
+    const once = m.mask('Nurul Aina will meet Raymond Tan Wei Hong')
+    expect(m.unmask(m.mask(`${once} and Tan Mei Ling`))).toBe(
+      'Nurul Aina will meet Raymond Tan Wei Hong and Tan Mei Ling'
+    )
+  })
+
   test('two people on a case who share a surname stay two people', () => {
     const m = createTurnMask()
     m.learnBooking({ ...BOOKING, buyer: { ...BOOKING.buyer, name: 'Gin Tan Jia Yi' } } as Booking, [], [])

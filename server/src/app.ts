@@ -94,6 +94,7 @@ import { createActions } from './assistant/actions'
 import { isPendingProposal, NEXT_ACTIONS, OWNER_ROLES, TOOL_DECLARATIONS } from './assistant/tools'
 import { publicRoutes } from './oauth/public'
 import { sessionRoutes as oauthSessions } from './oauth/session'
+import type { AgentKey } from './agent-keys'
 import { createMcpRoute, digestMcpToken, type McpOptions } from './mcp'
 import { modelTarget, type AiSettings } from './assistant/model'
 import { createSlackRoute, testSlack, type SlackFetch, type SlackOptions } from './slack'
@@ -168,6 +169,8 @@ export interface AppOptions {
    * This takes precedence over the key and profile saved in Settings.
    */
   mcp?: McpOptions | null
+  /** The WhatsApp agent's scoped read keys for `/api/mcp`, from `readAgentKeys`. */
+  agentKeys?: AgentKey[]
   issuer?: string | null
   /**
    * `MORTAR_MCP_TOKEN` is set. The environment then owns the agent door even
@@ -778,7 +781,7 @@ export function createApp(options: AppOptions): App {
     : createAssistant({ db, apiKey: null, now, limiter: aiLimiter })
   const analyse = createAnalyse({ db, apiKey: null, ...options.assistant, limiter: aiLimiter })
   const oauth = publicRoutes(db.oauth, options.issuer || null, now)
-  const mcp = createMcpRoute(db, connections.resolveMcp, options.issuer)
+  const mcp = createMcpRoute(db, connections.resolveMcp, options.issuer, options.agentKeys)
   const slack = createSlackRoute(
     connections.resolveSlack,
     options.slackAnswerAs ?? assistant.answerAs,
