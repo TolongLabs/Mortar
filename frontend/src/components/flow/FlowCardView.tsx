@@ -80,6 +80,8 @@ export function FlowCardView({
   const awaitingRelease = useRef(false)
   const [copied, setCopied] = useState(false)
   const [reading, setReading] = useState(false)
+  // The banks the email screen was opened with: a reload of the view must not change them under the person.
+  const [mailing, setMailing] = useState<FlowView['banks']>([])
 
   const cardOffers = offers.filter((offer) => card.offerIds.includes(offer.id))
   const chosen = cardOffers.find((offer) => offer.id === offerId) ?? cardOffers[0]
@@ -111,6 +113,11 @@ export function FlowCardView({
     setReading(false)
   }
 
+  const openEmails = () => {
+    setMailing(banks)
+    setEmails(true)
+  }
+
   const copyMessage = async () => {
     const list = card.missing.map((entry) => entry.document)
     try {
@@ -133,7 +140,7 @@ export function FlowCardView({
       case 'drop_signed_spa':
         return void files.current?.click()
       case 'review_drafts':
-        return void setEmails(true)
+        return openEmails()
       case 'mark_sent':
         return run(() =>
           markFlowSent(
@@ -277,15 +284,15 @@ export function FlowCardView({
       {emailScreen ? (
         <>
           <p className="v2-lead font-medium">
-            Check the {banks.length} {banks.length === 1 ? 'email' : 'emails'}, then save{' '}
-            {banks.length === 1 ? 'it' : 'them'} as drafts.
+            Check the {mailing.length} {mailing.length === 1 ? 'email' : 'emails'}, then save{' '}
+            {mailing.length === 1 ? 'it' : 'them'} as drafts.
           </p>
           <EmailScreen
             booking={booking}
-            banks={banks}
+            banks={mailing}
             papers={view.papers}
             senderName={senderName}
-            mainLabel={`Save All ${banks.length} As Drafts`}
+            mainLabel={`Save All ${mailing.length} As Drafts`}
             canDownloadPapers={has('download_papers')}
             onSaved={async () => {
               await run(async () => undefined)
@@ -516,7 +523,7 @@ export function FlowCardView({
               </Button>
             )}
             {card.id === 'drafts_saved' && (
-              <Button type="button" variant="secondary" onClick={() => setEmails(true)}>
+              <Button type="button" variant="secondary" onClick={openEmails}>
                 Open Drafts Again
               </Button>
             )}

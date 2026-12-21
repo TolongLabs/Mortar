@@ -1,9 +1,10 @@
 /**
  * The simple booking page (`/bookings/:id/flow`): one Do This Now card from papers to a signed SPA, a progress line,
  * the papers, the banks and the last three things Mortar did, in the case page's shell. It sits beside the current booking page, which is
- * unchanged. The server decides the card and the actions this person may take.
+ * unchanged. The server decides the card and the actions this person may take, and the page asks again whenever the
+ * snapshot shows a change on this booking.
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { formatRm } from '@/components/case/format'
 import { PapersStatusBar } from '@/components/case-v2/PapersStatusBar'
@@ -47,31 +48,53 @@ function FlowPage({ id }: { id: string }) {
   const [loaded, setLoaded] = useState(false)
   const [emails, setEmails] = useState(false)
 
-  const load = useCallback(async () => {
-    try {
-      setView(await fetchFlowView(id))
-    } catch (caught) {
-      setError(plain(caught))
-    } finally {
-      setLoaded(true)
-    }
-  }, [id])
+  // Requests are numbered so that an answer older than the one on screen is dropped.
+  const asked = useRef(0)
+  const shown = useRef(0)
+  /** A quiet load is a background one: if it fails, the page stays as it was. */
+  const load = useCallback(
+    (quiet = false) => {
+      const mine = ++asked.current
+      return fetchFlowView(id).then(
+        (next) => {
+          if (mine < shown.current) return
+          shown.current = mine
+          setView(next)
+          setLoaded(true)
+        },
+        (caught) => {
+          if (quiet || mine < shown.current) return
+          setError(plain(caught))
+          setLoaded(true)
+        }
+      )
+    },
+    [id]
+  )
   useEffect(() => {
-    let live = true
-    fetchFlowView(id)
-      .then((next) => {
-        if (live) setView(next)
-      })
-      .catch((caught) => {
-        if (live) setError(plain(caught))
-      })
-      .finally(() => {
-        if (live) setLoaded(true)
-      })
-    return () => {
-      live = false
-    }
-  }, [id])
+    void load()
+  }, [load])
+
+  // What the snapshot holds about this booking. A filed paper arrives as a new event, so it changes this.
+  const about = useMemo(
+    () =>
+      snapshot
+        ? JSON.stringify([
+            snapshot.bookings.filter((entry) => entry.id === id),
+            snapshot.applications.filter((entry) => entry.bookingId === id),
+            snapshot.events.filter((entry) => entry.bookingId === id),
+            snapshot.tasks.filter((entry) => entry.bookingId === id)
+          ])
+        : undefined,
+    [snapshot, id]
+  )
+  const seen = useRef(about)
+  useEffect(() => {
+    const before = seen.current
+    seen.current = about
+    // The first snapshot is not a change: the page is already loading its view.
+    if (before !== undefined && before !== about) void load(true)
+  }, [about, load])
 
   const run = useCallback(
     async <T,>(change: () => Promise<T>): Promise<T | undefined> => {

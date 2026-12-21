@@ -27,9 +27,11 @@ const day = (iso: string) =>
 
 function addedBy(doc: BookingDocument): string {
   if (doc.outcome === 'removed') return 'Removed'
-  if (doc.undoneAt) return `${day(doc.uploadedAt)} · Undone`
-  if (doc.outcome === 'proposal') return `${day(doc.uploadedAt)} · Pending your check`
-  return `${day(doc.uploadedAt)} · ${doc.outcome === 'auto' ? 'Auto' : doc.uploadedBy}`
+  // A WhatsApp paper's sender already says so; the lines that drop the sender say it themselves.
+  const via = doc.uploadedBy.endsWith(' through WhatsApp') ? ' · WhatsApp' : ''
+  if (doc.undoneAt) return `${day(doc.uploadedAt)} · Undone${via}`
+  if (doc.outcome === 'proposal') return `${day(doc.uploadedAt)} · Pending your check${via}`
+  return `${day(doc.uploadedAt)} · ${doc.outcome === 'auto' ? `Auto${via}` : doc.uploadedBy}`
 }
 
 const undoOpen = (doc: BookingDocument) =>
