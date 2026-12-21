@@ -237,6 +237,11 @@ export async function addDemoData(sql: SQL, seedDay?: IsoDate, at: Date = new Da
     )) {
       await tx`insert into events ${tx(chunk)}`
     }
+    const uploaderId = (name: string) => {
+      const profile = DEMO_PROFILES.find((p) => p.name === name)
+      if (!profile) throw new Error(`story paper reported by ${name}, who is not a demo profile`)
+      return profile.id
+    }
     // A story paper a person uploaded (source 'staff') is a stored made-up PDF (scripts/make-document-fixtures.mjs), kept the way an upload
     // keeps it (documents + document_files), so the flow attaches it to the bank email.
     for (const e of stories.flatMap((st) => st.events).filter((ev) => ev.source === 'staff' && ev.document)) {
@@ -252,7 +257,7 @@ export async function addDemoData(sql: SQL, seedDay?: IsoDate, at: Date = new Da
         size: bytes.length,
         sha256: new Bun.CryptoHasher('sha256').update(bytes).digest('hex'),
         uploaded_by: e.reportedBy,
-        uploaded_by_id: DEMO_PROFILES.find((p) => p.name === e.reportedBy)?.id ?? null,
+        uploaded_by_id: uploaderId(e.reportedBy),
         uploaded_at: e.occurredAt,
         doc_type: e.document,
         demo_seed: true
