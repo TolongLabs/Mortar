@@ -10,7 +10,13 @@
  */
 import type { Database } from '../../db/index'
 import type { StaffProfile } from '@mortar/core'
-import { canAccessBooking, createAssignmentAccessContext, todayInMalaysia } from '@mortar/core'
+import {
+  ASK_QUESTIONS,
+  canAccessBooking,
+  createAssignmentAccessContext,
+  QUEUE_QUESTION,
+  todayInMalaysia
+} from '@mortar/core'
 import { scopeSnapshot } from '@mortar/core'
 import { clientIp, readAssistantRequest, RateLimiter, type AssistantRequest } from './guardrails'
 import {
@@ -141,12 +147,12 @@ export function createAssistant(options: AssistantOptions) {
       teach([...known, input.question, ...input.history.flatMap((t) => [t.question, t.answer])].join(' '))
       const contents: ModelContent[] = [
         ...input.history.flatMap((turn) => [
-          { role: 'user' as const, parts: [{ text: mask.mask(turn.question) }] },
+          { role: 'user' as const, parts: [{ text: mask.mask(turn.question, isOwnQuestion(turn.question)) }] },
           { role: 'model' as const, parts: [{ text: mask.mask(turn.answer) }] }
         ]),
         {
           role: 'user' as const,
-          parts: userParts(input).map((p) => (p.text === undefined ? p : { ...p, text: mask.mask(p.text) }))
+          parts: userParts(input).map((p) => ({ text: mask.mask(p.text, isOwnQuestion(input.question)) }))
         }
       ]
 
@@ -338,18 +344,11 @@ const CHIP_COUNT = 4
  * something the person cannot see, so only the answer's own citations are named.
  */
 function followUps(tools: ReadonlySet<string>, cited: readonly string[]): string[] {
-  const specific: string[] = []
   const [focus] = cited
-  if (focus) {
-    specific.push(`What Is Blocking ${focus}?`, `Who Holds ${focus} Now?`, `What Changed On ${focus} Recently?`)
-  }
-  const general = toolFollowUps(tools)
   return [
-    ...specific,
-    ...general,
-    'Which Booking Is Oldest?',
-    'Who Owns The Next Step?',
-    'What Should We Follow Up Today?'
+    ...(focus ? bookingFollowUps(focus) : []),
+    ...[...tools].flatMap((name) => TOOL_FOLLOW_UPS[name] ?? []),
+    ...GENERAL_FOLLOW_UPS
   ]
     .filter((question, index, all) => all.indexOf(question) === index)
     .slice(0, CHIP_COUNT)
@@ -358,26 +357,43 @@ function followUps(tools: ReadonlySet<string>, cited: readonly string[]): string
 /** The chips each tool earns on its own, most specific first, deduped across
  * the tools one answer used. Every tool the assistant can call has a set, so a
  * question never falls through to a set chosen for a different tool. */
-function toolFollowUps(tools: ReadonlySet<string>): string[] {
-  const sets: Record<string, readonly string[]> = {
-    search_playbooks: [
-      'Which Booking Needs This Next?',
-      'What Should I Ask The Bank?',
-      'Which Documents Are Still Missing?',
-      'Who Owns The Next Step?'
-    ],
-    get_forecast_summary: [
-      'Which Bookings Are At Risk?',
-      'What Could Delay These Signings?',
-      'Which Cases Need Attention Today?',
-      'How Does This Compare By Project?'
-    ],
-    get_case: ['Which Documents Are Still Missing?', 'Who Owns The Next Step?', 'What Should I Ask The Bank?'],
-    find_bookings: ['Which Of These Is The Oldest?', 'Who Owns The Next Step?', 'What Should We Follow Up Today?'],
-    get_my_queue: ['Who Owns The Next Step?', 'What Is Blocking The Case?', 'What Should We Follow Up Today?']
-  }
-  return [...tools].flatMap((name) => sets[name] ?? [])
+const TOOL_FOLLOW_UPS: Record<string, readonly string[]> = {
+  search_playbooks: [
+    'Which Booking Needs This Next?',
+    'What Should I Ask The Bank?',
+    'Which Documents Are Still Missing?',
+    'Who Owns The Next Step?'
+  ],
+  get_forecast_summary: [
+    'Which Bookings Are At Risk?',
+    'What Could Delay These Signings?',
+    'Which Cases Need Attention Today?',
+    'How Does This Compare By Project?'
+  ],
+  get_case: ['Which Documents Are Still Missing?', 'Who Owns The Next Step?', 'What Should I Ask The Bank?'],
+  find_bookings: ['Which Of These Is The Oldest?', 'Who Owns The Next Step?', 'What Should We Follow Up Today?'],
+  get_my_queue: ['Who Owns The Next Step?', 'What Is Blocking The Case?', 'What Should We Follow Up Today?']
 }
+
+const GENERAL_FOLLOW_UPS = ['Which Booking Is Oldest?', 'Who Owns The Next Step?', 'What Should We Follow Up Today?']
+
+const bookingFollowUps = (id: string) => [
+  `What Is Blocking ${id}?`,
+  `Who Holds ${id} Now?`,
+  `What Changed On ${id} Recently?`
+]
+
+/** Every question Mortar writes on a button, with `BK-0` for the booking. */
+const OWN_QUESTIONS = new Set([
+  QUEUE_QUESTION.question,
+  ...ASK_QUESTIONS.map((q) => q.question),
+  ...bookingFollowUps('BK-0'),
+  ...Object.values(TOOL_FOLLOW_UPS).flat(),
+  ...GENERAL_FOLLOW_UPS
+])
+
+/** Title Case reads as names to the masker, so Mortar's own buttons hide only people taught from a case. */
+const isOwnQuestion = (question: string) => OWN_QUESTIONS.has(question.trim().replace(/\bBK-\d+\b/, 'BK-0'))
 
 /** What the panel shows when the model gave no answer to ground. */
 const WHICH_BOOKING = 'Which booking? Name it by its id, in the form BK-0042, and ask again.'
