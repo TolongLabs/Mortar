@@ -21,6 +21,7 @@ import { ThreadScroller } from '@/components/brain/ThreadScroller'
 import type { Chat, ChatSessions } from '@/components/brain/chatSessions'
 import { useChatStore } from '@/components/brain/chatStore'
 import { useAsk } from '@/components/brain/useAsk'
+import { useBrief } from '@/components/brain/useBrief'
 import { BrandRow, SidebarShell, useIsDesktop, useSidebarCollapsed } from '@/components/layout/AppSidebar'
 import { ModeSwitch } from '@/components/layout/ModeSwitch'
 import { ProfileMenu } from '@/components/layout/ProfileMenu'
@@ -45,6 +46,7 @@ function ChatPane({
   sessions,
   booking,
   threads,
+  brief,
   onToday,
   onThread
 }: {
@@ -54,6 +56,7 @@ function ChatPane({
   booking?: Booking
   /** The threads Today links to. */
   threads: Thread[]
+  brief: ReturnType<typeof useBrief>
   onToday: () => void
   onThread: (bookingId: string) => void
 }) {
@@ -107,7 +110,7 @@ function ChatPane({
               // The room above the newest question is its own, so nothing before it shows there.
               className="mx-auto flex w-full max-w-[720px] flex-col gap-6 py-6 [&_[data-turn]:last-child]:min-h-[calc(100cqh-3rem)] [&_[data-turn]:last-child]:pt-4"
             >
-              {!booking && <QueueCards />}
+              {!booking && <QueueCards brief={brief} />}
               <ChatThread
                 chat={chat}
                 sessions={sessions}
@@ -151,7 +154,7 @@ function ChatPane({
         <div className="mx-auto flex w-full max-w-[720px] shrink-0 flex-col gap-6 px-5 pt-5">
           {suggestions}
           {rows}
-          <QueueCards />
+          <QueueCards brief={brief} />
         </div>
       )}
     </div>
@@ -161,6 +164,8 @@ function ChatPane({
 export function MortarAiPage() {
   const sessions = useChatStore()!
   const { snapshot } = useSnapshot()
+  // Read here, so one opening of the page is one visit however often its pane changes.
+  const brief = useBrief()
   const bookings = useMemo(() => new Map(snapshot?.bookings.map((b) => [b.id, b])), [snapshot])
   // Only a booking the person may still open has a thread to show.
   const threads = sessions.threads.flatMap((chat) => {
@@ -273,6 +278,7 @@ export function MortarAiPage() {
           sessions={sessions}
           booking={open?.booking}
           threads={threads}
+          brief={brief}
           onToday={goTo(sessions.openToday)}
           onThread={(id) => goTo(() => sessions.openThread(id))()}
         />

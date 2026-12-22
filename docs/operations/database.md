@@ -37,7 +37,7 @@ Fresh databases boot without demo rows. `bun run db:reset` runs `server/db/cli.t
 
 The same seed loads from the app: sign in as `Robert Khoo` (Manager) and select `Add Demo Data` in the `Demo Data` card on `/settings`. `addDemoData` exits early without duplicating rows when `demo_seed` rows already exist, and refuses with `409` when an open visitor booking holds a story booking's unit.
 
-`deleteDemoData` (`POST /api/admin/demo/delete`) removes the demo bookings and every record attached to them, including visitor-created work on demo bookings, plus the four demo `meta` keys, `forecast_model_v1` and every saved Mortar AI thread. Visitor-created bookings, their records, unlinked visitor uploads and `project_settings` remain untouched.
+`deleteDemoData` (`POST /api/admin/demo/delete`) removes the demo bookings and every record attached to them, including visitor-created work on demo bookings, plus the four demo `meta` keys, `forecast_model_v1`, every profile's row in `brief_visits` and every saved Mortar AI thread. Visitor-created bookings, their records, unlinked visitor uploads and `project_settings` remain untouched.
 
 ## Back up and inspect
 

@@ -107,6 +107,9 @@ export function createPracticeServer(snapshot: () => Snapshot): PracticeServer {
     switch (call) {
       case 'POST /api/assistant/analyse':
         return ANALYSIS
+      case 'GET /api/brief':
+      case 'GET /api/brief?peek':
+        return { first: false, rows: [] }
       case 'GET /api/tell-context':
         return { offers: {}, bankers: {} }
       case 'GET /api/health':
