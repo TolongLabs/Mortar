@@ -37,12 +37,6 @@ export const replaceTokens = (text: string, replace: (token: string) => string, 
 const PHONE_SHAPED = /(?<!\d)(?:0|6[\s().\u2010-\u2015\u2212-]*0)(?:[\s().\u2010-\u2015\u2212-]*\d){8}/
 /** A booking id in its valid form (guardrails.ts), with any hyphen: its digits are no one's private number. */
 const BOOKING_REF = /BK[-\u2010-\u2013]\d{3,6}(?!-?\d)/gi
-/**
- * A record id as Mortar makes one (util.ts), standing alone: not run into other text, and no part of an email address.
- * The demo data's short ids are left out, because their digits could be the start of an IC.
- */
-const RECORD_ID =
-  /(?<![\p{L}\p{N}_.+@-])[A-Z]{2,4}-[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}(?![\p{L}\p{N}_-]|[\w.+-]*@)/gu
 /** A masker token for anything but a name or an amount. */
 const PRIVATE_KIND = /\[(?!NAME_|AMOUNT_)[A-Z]+_\d+\]/
 /** Never readable, even when a project, bank or law firm field holds one. */
@@ -51,16 +45,10 @@ const ALWAYS_HIDDEN = new Set(['IC', 'PHONE', 'EMAIL', 'ACCOUNT'])
 const RECORD_IDS = new Set(['bookingId', 'taskId', 'eventId'])
 /** The first private-use character: stands in for a token while the masker reads the text around it. */
 const HELD = 0xe000
-const HELD_ROOM = 6400
 /** A long tool result is masked a few lines at a time, for speed. A line is never cut, so no name or number is. */
 const PIECE = 3000
 
-/**
- * `recordIds` are the tasks and updates this person may see. Their digits are random, and the model has to give an id
- * back whole, so they are not read as anyone's number. Anything else shaped like one is masked as usual.
- */
-export function createTurnMask(safeTerms: Iterable<string> = [], recordIds: Iterable<string> = []) {
-  const records = new Set(recordIds)
+export function createTurnMask(safeTerms: Iterable<string> = []) {
   const known: KnownValue[] = []
   const learned = new Set<string>()
   const toToken = new Map<string, string>()
@@ -123,13 +111,9 @@ export function createTurnMask(safeTerms: Iterable<string> = [], recordIds: Iter
   const mask = (text: string, caseNamesOnly = false): string => {
     return pieces(text)
       .map((piece) => {
-        // A token already issued stands aside, or this call's own [NAME_1] would be read as it. So does a record id.
+        // A token already issued stands aside, or this call's own [NAME_1] would be read as it.
         const issued: string[] = []
-        const hold = (t: string) => (issued.length < HELD_ROOM ? String.fromCharCode(HELD + issued.push(t) - 1) : t)
-        const held = piece
-          .replace(/[\ue000-\uf8ff]/g, '')
-          .replace(TOKEN, (t) => (toReal.has(t) ? hold(t) : t))
-          .replace(RECORD_ID, (t) => (records.has(t) ? hold(t) : t))
+        const held = piece.replace(TOKEN, (t) => (toReal.has(t) ? String.fromCharCode(HELD + issued.push(t) - 1) : t))
         const { masked, placeholders } = maskForAi(held, known, Infinity)
         const fresh = masked.replace(TOKEN, (t, kind: string) => {
           const real = placeholders[t]

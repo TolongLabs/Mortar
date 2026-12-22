@@ -29,6 +29,8 @@ import { createAssistant, MAX_TOOL_ROUNDS } from '../index'
 import { runTool, TOOL_DECLARATIONS } from '../tools'
 import { clientIp, readAssistantRequest, RateLimiter, type AssistantRequest } from '../guardrails'
 import type { JevAnswerRow, StoredMeta } from '../../../db/mappers'
+import { createActions } from '../actions'
+import { createTurnMask } from '../mask-turn'
 
 const TODAY = '2026-09-18'
 
@@ -868,6 +870,45 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
     expect(await assistant.answerAs(manager, 'Who?', 'slack:T1')).toEqual({
       answer: 'Ask someone on hidden about [unavailable booking].'
     })
+  })
+
+  test('a task can be completed whatever digits its id holds', async () => {
+    const db = new FakeDb()
+    const store = Object.assign(db, { actions: { expire: async () => {}, insert: async () => {} } }) as never
+    const actions = createActions(
+      store,
+      () => new Date(`${TODAY}T04:00:00Z`),
+      async () => new Response()
+    )
+    const actor = { id: 'manager', name: 'Robert Khoo', persona: 'manager' as const }
+    const ids = [
+      // Ends in digits, which ran into the due date; then digits like an IC at the start and at the end.
+      'TSK-317a0e55-b134-4fbc-abd2-e531b94eb421',
+      'TSK-79147699-0912-49a6-a89e-4723f48e740b',
+      'TSK-ee9ecac2-f578-46f3-8954-859743771075',
+      ...Array.from({ length: 200 }, () => `TSK-${crypto.randomUUID()}`)
+    ]
+    for (const id of ids) {
+      db.tasks = [
+        {
+          id,
+          bookingId: BOOKING.id,
+          action: 'call_buyer',
+          title: 'Call the buyer',
+          ownerRole: 'sales_admin',
+          ownerName: 'Nurul Aina',
+          dueOn: '2026-12-23',
+          status: 'open',
+          origin: 'staff'
+        }
+      ] as never
+      const mask = createTurnMask()
+      const read = mask.mask(await runTool('get_case', { bookingId: BOOKING.id }, actor, store, true), true)
+      const seen = /(TSK-\S+): /.exec(read)![1]!
+      const turn = await actions.begin({ actor, channel: 'web', conversation: 'c1' })
+      const done = await turn.propose('propose_complete_task', mask.restoreProposal({ taskId: seen })!)
+      expect(done, id).toMatchObject({ bookingId: BOOKING.id })
+    }
   })
 
   test('gives up on the whole request at one deadline, not four', async () => {

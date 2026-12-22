@@ -172,18 +172,18 @@ describe('what a proposal may hold', () => {
     ])
   })
 
-  test('a task id with digits like a phone reaches the model whole, and can be completed', async () => {
+  test('a task id the masker partly reads as a phone can still be completed', async () => {
     let seen = ''
     const { summaries } = await run(
       [{ functionCall: { name: 'get_case', args: { bookingId: 'BK-9001' } } }],
       'never',
       'Complete the task on BK-9001',
       (sent) => {
-        seen = /(TSK-\S+) 2026-09-21/.exec(sent)![1]!
+        seen = /(TSK-\S+): 2026-09-21/.exec(sent)![1]!
         return [{ functionCall: { name: 'propose_complete_task', args: { taskId: seen } } }]
       }
     )
-    expect(seen).toBe('TSK-4e26d638-16fe-403d-9e99-c097074454d6')
+    expect(seen).toContain('[PHONE_')
     expect(summaries).toEqual(['Complete task "Call the buyer" on BK-9001'])
   })
 
