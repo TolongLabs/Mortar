@@ -6,9 +6,8 @@
  */
 import { motion, useReducedMotion } from 'framer-motion'
 import type { Snapshot, StaffProfile } from '@mortar/core'
-import { summarizeCases } from '@mortar/core'
+import { bookingJourney, summarizeCases } from '@mortar/core'
 import { useMemo } from 'react'
-import { bookingJourney } from '@/components/bookings/bookingJourney'
 import { AvatarPhoto } from '@/components/people/StaffIdentity'
 import { Button } from '@/components/ui/button'
 import { CARD } from '@/components/v2/Card'

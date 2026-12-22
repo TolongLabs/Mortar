@@ -6,7 +6,8 @@
  * only from confirmed evidence on the log, and nothing unrecorded is inferred.
  * Pure: no React, DOM, clock or network.
  */
-import { ballInCourt, byOccurred } from '@mortar/core'
+import { ballInCourt } from './ball'
+import { byOccurred } from './sim/cases'
 import type {
   ApplicationStatus,
   Booking,
@@ -18,8 +19,7 @@ import type {
   IsoDateTime,
   LoanApplication,
   NextAction
-} from '@mortar/core'
-import { formatDate } from '@/components/case/format'
+} from './types'
 
 export type JourneyStopId = 'booked' | 'documents' | 'loan_submitted' | 'loan_approved' | 'spa_signed'
 export type JourneyStopState = 'done' | 'upcoming' | 'record_missing' | 'outstanding' | 'not_reached'
@@ -136,6 +136,7 @@ const span = (kind: JourneyDuration['kind'], from: IsoDate, through: IsoDate): J
   ordinal(through) < ordinal(from) ? null : { kind, from, through, calendarDays: ordinal(through) - ordinal(from) }
 const shortDate = (d: IsoDate) => `${Number(d.slice(8, 10))} ${MONTHS[Number(d.slice(5, 7)) - 1]}`
 const last = <T>(xs: readonly T[]): T | undefined => xs[xs.length - 1]
+const formatDate = (d: IsoDate) => `${shortDate(d)} ${d.slice(0, 4)}`
 /** The wait for a bank's decision in one sentence; a silence stall says so without repeating the count. */
 const approvalWait = (days: number, stallReasons: readonly string[]) => {
   const span = `${days} calendar day${days === 1 ? '' : 's'}`
@@ -416,4 +417,28 @@ export function bookingJourney({
           : null,
     closure
   }
+}
+
+/** The stage the tracker highlights: the one in progress while the next confirmed milestone is still due. */
+export function journeyCurrent(model: BookingJourneyModel): JourneyStop | null {
+  if (model.resolution !== 'open' || model.releaseReview) return null
+  const awaited = model.stops.find((stop) => stop.current)
+  const recent = [...model.stops].reverse().find((stop) => stop.confirmedAt)
+  const preceding =
+    awaited?.id === 'loan_approved' ? model.stops[2] : awaited?.id === 'spa_signed' ? model.stops[3] : null
+  return preceding?.confirmedAt && !awaited?.confirmedAt ? preceding : (awaited ?? recent ?? null)
+}
+
+export interface JourneyStep {
+  label: string
+  state: 'done' | 'current' | 'to_come'
+}
+
+/** The five stages as the tracker colours them. */
+export function journeySteps(model: BookingJourneyModel): JourneyStep[] {
+  const current = journeyCurrent(model)
+  return model.stops.map((stop) => ({
+    label: stop.label,
+    state: stop === current ? 'current' : stop.confirmedAt ? 'done' : 'to_come'
+  }))
 }

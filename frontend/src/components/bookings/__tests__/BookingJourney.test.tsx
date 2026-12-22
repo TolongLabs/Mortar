@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { REFERENCE_DATE, STORIES, summarizeCases, type CaseEvent } from '@mortar/core'
-import { bookingJourney } from '@/components/bookings/bookingJourney'
+import { bookingJourney } from '@mortar/core'
 import { BookingJourney } from '@/components/bookings/BookingJourney'
 
 const story = STORIES.find((s) => s.booking.id === 'BK-9002')!

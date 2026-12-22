@@ -33,7 +33,17 @@ function barLabel(title: string, rows: Bar[]) {
   return `${title}: ${rows.map(barItemLabel).join(', ')}`
 }
 
-export function VerticalBars({ title, label = title, rows }: { title: string; label?: string; rows: Bar[] }) {
+export function VerticalBars({
+  title,
+  label = title,
+  rows,
+  compact = false
+}: {
+  title: string
+  label?: string
+  rows: Bar[]
+  compact?: boolean
+}) {
   const largest = Math.max(1, ...rows.map((row) => row.value))
 
   return (
@@ -42,11 +52,11 @@ export function VerticalBars({ title, label = title, rows }: { title: string; la
         {rows.map(({ label, value, display }) => (
           <ChartTip key={label} tip={barItemLabel({ label, value, display })}>
             <div className="text-center">
-              <div className="flex h-32 flex-col justify-end gap-0.5">
+              <div className={cn('flex flex-col justify-end gap-0.5', compact ? 'h-20' : 'h-32')}>
                 <span>{display ?? value.toFixed(1)}</span>
                 <span
                   className="min-h-0.5 rounded-t-v2-xs bg-v2-data-lavender"
-                  style={{ height: `${(value / largest) * 112}px` }}
+                  style={{ height: `${(value / largest) * (compact ? 64 : 112)}px` }}
                 />
               </div>
               <span className="mt-1 block text-v2-text-muted">{label}</span>

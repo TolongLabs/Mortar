@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Copy, MoreHorizontal, Plus, Send, XCircle } from 'lucide-react'
 import {
+  bookingJourney,
   PERSONA_STAFF,
   usualPapers,
   followUpDraft,
@@ -19,7 +20,6 @@ import { instructionFor } from '@/components/case-v2/chooseInstruction'
 import { fetchSignals, fetchTellContext, type TellContext } from '@/lib/api'
 import { AddMenu } from '@/components/layout/AddMenu'
 import { AddMessageForm } from '@/components/bookings/AddMessageForm'
-import { bookingJourney } from '@/components/bookings/bookingJourney'
 import { CaseActionSheet, type CaseAction } from '@/components/bookings/CaseActionSheet'
 import { CaseHistory, type HistoryTrack } from '@/components/bookings/CaseHistory'
 import { readingsToReview } from '@/components/bookings/MessagesPanel'
