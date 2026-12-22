@@ -56,8 +56,6 @@ export type Chat = {
 }
 
 export type AskInput = {
-  /** Reads the records again when the server says a thread's booking is gone. */
-  refresh: () => Promise<void>
   question: string
   context: AskContext
   persona: Persona
@@ -77,7 +75,7 @@ const newChatEntry = (): Chat => ({ id: crypto.randomUUID(), turns: [], pending:
 
 function freshStore(owner: string) {
   const chat = newChatEntry()
-  return { owner, chats: [chat], activeId: chat.id, dashboard: '/chase' }
+  return { owner, chats: [chat], activeId: chat.id, dashboard: '/chase', lost: [] as string[] }
 }
 
 export function useChatSessions() {
@@ -125,6 +123,11 @@ export function useChatSessions() {
       const thread = { ...newChatEntry(), bookingId }
       return { ...s, chats: [s.chats[0]!, thread, ...s.chats.slice(1)], activeId: thread.id }
     })
+  }, [])
+
+  /** The records agree the booking is gone, so from here they alone decide. */
+  const settleLost = useCallback((bookingId: string) => {
+    setStore((s) => ({ ...s, lost: s.lost.filter((id) => id !== bookingId) }))
   }, [])
 
   /** Drops a thread and stops its request, so nothing late can reach it. */
@@ -226,8 +229,7 @@ export function useChatSessions() {
       if (controller.signal.aborted) return stopped
       if (lost) {
         deleteThread(chat.id)
-        // Fresh records take the booking out of the picker too.
-        void input.refresh()
+        setStore((s) => ({ ...s, lost: [...s.lost, chat.bookingId!] }))
         return true
       }
       const result = answer as { answer: string; citations: string[] } | null
@@ -293,6 +295,9 @@ export function useChatSessions() {
     active,
     today: store.chats[0]!,
     threads: store.chats.slice(1),
+    /** Bookings the server refused while the records here still list them. */
+    lost: store.lost,
+    settleLost,
     openToday,
     openThread,
     deleteThread,

@@ -25,6 +25,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { useSnapshot } from '@/lib/data'
 import { cn } from '@/lib/utils'
 import type { Chat } from './chatSessions'
+import { useChatStore } from './chatStore'
 import { ThreadName } from './ThreadName'
 import { useQueue } from './useQueue'
 
@@ -36,6 +37,7 @@ const RING = 'outline-none focus-visible:ring-2 focus-visible:ring-inset focus-v
 /** The bookings to start a thread on: those that need the person today, or what the search finds. */
 function PickerList({ onPick }: { onPick: (bookingId: string) => void }) {
   const { snapshot } = useSnapshot()
+  const lost = useChatStore()?.lost
   const queue = useQueue()
   const [query, setQuery] = useState('')
 
@@ -45,9 +47,9 @@ function PickerList({ onPick }: { onPick: (bookingId: string) => void }) {
   )
   const today = !query.trim() && needs.length > 0
   const matches = useMemo(() => {
-    const all = snapshot?.bookings ?? []
+    const all = (snapshot?.bookings ?? []).filter((b) => !lost?.includes(b.id))
     return searchBookings(today ? all.filter((b) => needs.includes(b.id)) : all, query, needs)
-  }, [snapshot, today, needs, query])
+  }, [snapshot, lost, today, needs, query])
 
   return (
     <>

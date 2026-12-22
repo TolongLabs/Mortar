@@ -869,8 +869,23 @@ describe('Mortar AI booking threads', () => {
     expect(crumb()).toBeNull()
     expect(screen.queryByRole('list', { name: 'Booking threads' })).toBeNull()
     expect(screen.queryByRole('log')).toBeNull()
-    // The picker reads the same records, so they are read again.
-    expect(mocks.refresh).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps a refused booking out of the picker until the records agree, then follows them', async () => {
+    mocks.ask.mockImplementation(() => refusal(404))
+    open()
+    start(due)
+    await act(async () => send('Which Documents Are We Still Chasing?'))
+    // The records here are still the old ones.
+    start(due)
+    expect(within(picker()).getByText('No Booking Matches')).toBeTruthy()
+    expect(crumb()).toBeNull()
+    fireEvent.keyDown(picker(), { key: 'Escape' })
+    const all = mocks.snapshot.current as Snapshot
+    reread({ ...all, bookings: all.bookings.filter((b) => b.id !== due.id) })
+    reread(all)
+    start(due)
+    expect(crumb()).toBeTruthy()
   })
 
   it.each([

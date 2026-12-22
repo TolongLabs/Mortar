@@ -37,7 +37,7 @@ export function useAsk(
   chat: Chat,
   { bookingId, page }: { bookingId?: string; page?: AssistantPage } = {}
 ) {
-  const { snapshot, refresh } = useSnapshot()
+  const { snapshot } = useSnapshot()
   const { persona } = usePersona()
   const [draft, setDraft] = useState('')
   const [image, setImage] = useState<{ name: string; preview: string; data: AssistantImage } | null>(null)
@@ -92,9 +92,9 @@ export function useAsk(
       if (!question.trim() || !context || chat.pending) return false
       // The next question is typed where this one was.
       fieldRef.current?.focus()
-      return send(chat, { question, context, persona, bookingId, page, image: photo, refresh })
+      return send(chat, { question, context, persona, bookingId, page, image: photo })
     },
-    [send, chat, context, persona, bookingId, page, refresh]
+    [send, chat, context, persona, bookingId, page]
   )
 
   const ask = useCallback(

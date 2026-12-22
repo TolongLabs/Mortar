@@ -17,6 +17,7 @@ export function useWorkspaceSync() {
     if (!snapshot || !chats) return
     const open = new Set(snapshot.bookings.map((b) => b.id))
     for (const thread of chats.threads) if (!open.has(thread.bookingId!)) chats.deleteThread(thread.id)
+    for (const id of chats.lost) if (!open.has(id)) chats.settleLost(id)
   }, [snapshot, chats])
   useEffect(() => {
     for (const task of snapshot?.tasks ?? []) {
