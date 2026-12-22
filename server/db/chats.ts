@@ -71,7 +71,7 @@ export interface ChatStore {
   remove(profileId: string, id: string, allowedBookings?: ReadonlySet<string>): Promise<boolean>
   /** The status of each of these proposals that `profileId` asked for and that still has a row. */
   actionStatuses(profileId: string, ids: string[]): Promise<Map<string, string>>
-  /** Every profile's threads unused for `CHAT_UNUSED_DAYS`, locked in ID order. */
+  /** Every profile's threads unused for `CHAT_UNUSED_DAYS`. It never waits: one in use now is left for the next run. */
   purgeUnused(now: Date): Promise<void>
 }
 
@@ -81,12 +81,16 @@ const textList = (sql: SQL, values: string[]) =>
 
 /** Read as written, whatever digits surround it: a booking ID, a unit, a date, an amount in ringgit. */
 const KEPT =
-  /\bBK-\d{3,6}\b|\b[A-Z]-\d{1,3}[A-Z]?-\d{1,3}[A-Z]?\b|\b(?:19|20)\d{2}-\d{2}-\d{2}\b|\b(?:0?[1-9]|[12]\d|3[01])[/-](?:0?[1-9]|1[0-2])[/-](?:19|20)\d{2}\b|\b(?:RM|MYR) ?(?:\d{1,3}(?:,\d{3})+|\d{1,8})(?:\.\d{1,2})?(?![.,]?\d)/gi
+  /\bBK-\d{3,6}\b|\b[A-Z]-\d{1,3}[A-Z]?-\d{1,3}[A-Z]?\b|(?<!\d[/.-])\b(?:19|20)\d{2}[/-]\d{2}[/-]\d{2}\b(?![/.-]\d)|(?<!\d[/.-])\b(?:0?[1-9]|[12]\d|3[01])[/.-](?:0?[1-9]|1[0-2])[/.-](?:19|20)\d{2}\b(?![/.-]\d)|\b(?:RM|MYR) ?(?:\d{1,3}(?:,\d{3})+|\d{1,8})(?:\.\d{1,2})?(?![.,]?\d)/gi
 /** Any other run of 8 digits or more, however it is parted. */
-const LONG_NUMBER = /\+?\(?\d(?:(?:[ ()./\u2010-\u2015\u2212-]|,(?=\d))*\d){7,}/g
+const LONG_NUMBER = /\+?\(?\d(?:(?:[ ()./_\u2010-\u2015\u2212-]|,(?=\d))*\d){7,}/g
+/** An email address the masker's own rule misses: spaces around the @, or letters outside ASCII. */
+const EMAIL = /[^\s@]{1,64} ?@ ?[^\s@]{1,190}\.[^\s@]{1,24}/g
 /** A house number and its street, which the masker knows only by some street words. */
 const STREET =
   /\b\d{1,4}[A-Z]?,? +(?:(?:kampung|kg|taman|jalan|jln|lorong|persiaran|lebuh|lebuhraya)\b|(?:\p{L}+ ){1,2}(?:road|rd|street|st|avenue|ave|lane)\b(?=\.?\s*(?:,|\d|$)))[^\n]*/gimu
+/** The same with its name in capitals, wherever it stands in a sentence. */
+const STREET_NAME = /\b\d{1,4}[A-Z]?,? +(?:\p{Lu}[\p{L}'-]* ){1,3}(?:Road|Rd|Street|St|Avenue|Ave|Lane)\b[^\n]*/gu
 /** The first private-use character: stands in for a kept piece while the text around it is read. */
 const HELD = 0xe000
 
@@ -101,18 +105,23 @@ function scrubWith(mask: ReturnType<typeof createTurnMask>) {
       mask
         .mask(text)
         .replace(TOKEN, (t) => mask.restore(t) ?? '[hidden]')
+        .replace(EMAIL, '[hidden]')
         .replace(STREET, '[hidden]')
+        .replace(STREET_NAME, '[hidden]')
         .replace(KEPT, (piece) => String.fromCharCode(HELD + kept.push(piece) - 1))
         .replace(LONG_NUMBER, '[hidden]')
-        // The masker can take the front of a number and leave its tail.
-        .replace(/\[hidden\](?:[./-]\d+)+/g, '[hidden]')
+        // The masker can take one part of a number and leave the rest.
+        .replace(
+          /(?:\d{1,20} ?[./_\u2010-\u2015\u2212-] ?){0,8}\[hidden\](?: ?[./_\u2010-\u2015\u2212-] ?\d+)*/g,
+          '[hidden]'
+        )
         .replace(/[\ue000-\uf8ff]/g, (c) => kept[c.charCodeAt(0) - HELD] ?? '')
     )
   }
-  // The masker reads "lot" and what follows as an address.
+  // The masker reads "lot" and what follows as an address. Without a number after it, it is an ordinary word.
   return (text: string) =>
     text
-      .split(/(\s?\ba lot of\b\s?)/i)
+      .split(/(\s?\blots?\b(?! ?(?:no\.? ?)?[A-Z]?-?\d)\s?)/i)
       .map((part, i) => (i % 2 ? part : clean(part)))
       .join('')
 }
@@ -302,11 +311,8 @@ export function createChatStore(sql: SQL): ChatStore {
     },
 
     async purgeUnused(now) {
-      await sql.begin(async (tx) => {
-        const hit = await tx`select id from assistant_chats where used_at < ${cutoffAt(now)} order by id for update`
-        if (hit.length === 0) return
-        await tx`delete from assistant_chats where id in ${tx(hit.map((r: { id: string }) => r.id))}`
-      })
+      await sql`delete from assistant_chats where id in
+        (select id from assistant_chats where used_at < ${cutoffAt(now)} for update skip locked)`
     }
   }
 }

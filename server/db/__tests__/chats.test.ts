@@ -346,7 +346,18 @@ describe.skipIf(!TEST_DATABASE_URL)('saved threads', () => {
     ['12 example road, testville', 'example road'],
     ['12 Example Rd, Ipoh', 'Example Rd'],
     ['012/345-6789', '6789'],
-    ['900101/14/5566', '5566']
+    ['000000/00/0009', '0009'],
+    ['000000 / 00 / 0009', '0009'],
+    ['012/3456/78901', '3456'],
+    ['01/02/1990/0009', '0009'],
+    ['Send it to 12 Example Rd. Buyer will sign.', 'Example Rd'],
+    ['Deliver to 12 Example Road in Ipoh.', 'Example Road'],
+    ['45 Contoh Tiga Kata Rd, JB', 'Contoh'],
+    ['IC 000000\u201300\u20130009', '0009'],
+    ['7000_0000_0009', '0009'],
+    ['buyerx @ example.test', 'buyerx'],
+    ['buy\u00e9r@ex\u00e4mple.test', 'mple.test'],
+    ['Lot 000009, Jalan Contoh', '000009']
   ])('a private detail the masker does not know is not stored: %s', async (text, secret) => {
     const id = await dayThread()
     const action = { id: 'A-8', bookingId: await booking(), title: text, summary: text, owner: `Nurul ${text}` }
@@ -363,7 +374,8 @@ describe.skipIf(!TEST_DATABASE_URL)('saved threads', () => {
       'There are a lot of papers waiting on BK-9009, A-09-06, since 2026-12-19 and 23/12/2026.',
       '1. 2026-12-19: SPA signed (2026-12-20)',
       'RM 12,550,000, up from RM 612800; MYR 550,000.00. RM 12,550,000.50 and 22, 22, 13 and 3.',
-      'We have 5 main road facing units left for BK-9009.'
+      'We have 5 main road facing units left for BK-9009.',
+      'This lot is overdue since 19.12.2026, or 2026/12/19.'
     ].join('\n')
     await chats.saveTurn(OWNER, id, turn([], { answer }), clock)
     const [row] = await sql`select answer from assistant_turns where chat_id = ${id}`
@@ -399,6 +411,19 @@ describe.skipIf(!TEST_DATABASE_URL)('saved threads', () => {
       })
     }
     actions.push({ id: crypto.randomUUID(), bookingId: mine, title: 'Gone', summary: 'Gone', expiresAt: later })
+    // Another person's proposal never shows its state here.
+    const theirs = crypto.randomUUID()
+    await db.actions.insert({
+      id: theirs,
+      kind: 'propose_add_task',
+      args: {},
+      bookingId: mine,
+      requestedBy: 'manager',
+      channel: 'web',
+      conversation: theirs,
+      createdAt: clock
+    })
+    actions.push({ id: theirs, bookingId: mine, title: 'Theirs', summary: 'Theirs', expiresAt: later })
     await chats.saveTurn(OWNER, id, turn([], { actions }), clock)
     const shown = (await open(id)).body.turns[0]!.actions!
     expect(shown).toHaveLength(states.length)
@@ -481,6 +506,21 @@ describe.skipIf(!TEST_DATABASE_URL)('saved threads', () => {
     const fresh = await bookingThread(mine)
     expect(fresh).not.toBe(expired)
     expect((await open(fresh)).body.turns).toEqual([])
+  })
+
+  test('saving a turn counts as use, and a purge does not wait for a thread in use', async () => {
+    const id = await dayThread(TODAY_MY, OWNER, new Date(clock.getTime() - 89 * DAY))
+    await chats.saveTurn(OWNER, id, turn(), clock)
+    await chats.purgeUnused(new Date(clock.getTime() + 2 * DAY))
+    expect((await open(id)).status).toBe(200)
+
+    const old = await dayThread('2026-09-01', OWNER, new Date(clock.getTime() - 91 * DAY))
+    await sql.begin(async (tx) => {
+      await tx`select id from assistant_chats where id = ${old} for update`
+      await chats.purgeUnused(clock)
+    })
+    await chats.purgeUnused(clock)
+    expect(Number((await sql`select count(*) as n from assistant_chats where id = ${old}`)[0].n)).toBe(0)
   })
 
   test('100 threads for each profile, the least recently used one making room', async () => {
