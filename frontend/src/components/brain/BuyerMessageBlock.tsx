@@ -21,53 +21,44 @@ export function BuyerMessageBlock({ block }: { block: BuyerMessageBlockData }) {
     if (allIn) doneRef.current?.focus()
   }, [allIn])
 
-  async function handleCopy() {
-    setCopying(true)
-    try {
-      const fresh = await refreshAndGet()
-      if (!fresh) {
-        notify.error('Could not check the booking. Try again.')
-        return
-      }
-      const booking = fresh.bookings.find((b) => b.id === block.bookingId)
-      const summary = booking
-        ? summarizeCases(
-            {
-              bookings: fresh.bookings,
-              applications: fresh.applications,
-              events: fresh.events,
-              tasks: fresh.tasks
-            },
-            fresh.meta.referenceDate
-          ).find((c) => c.bookingId === booking.id)
-        : undefined
-      if (!booking || !summary) {
-        notify.error('Could not check the booking. Try again.')
-        return
-      }
-      const needed = usualPapers(
-        booking,
-        summary,
-        fresh.events.filter((e) => e.bookingId === booking.id)
-      )
-        .filter((p) => p.state === 'needed')
-        .map((p) => p.document)
-      const next = papersMessageDrafts(booking, needed)
-      if (!next) {
-        setAllIn(true)
-        return
-      }
-      setDrafts({ en: next.en, ms: next.ms })
-      await copyMessageText(next[language], booking.id)
-    } finally {
-      setCopying(false)
+  /** The message for the papers missing now, read again from the records. `null` when there is none to copy. */
+  async function readAgain(): Promise<string | null> {
+    const fresh = await refreshAndGet()
+    const booking = fresh?.bookings.find((b) => b.id === block.bookingId)
+    const summary =
+      fresh && booking && summarizeCases(fresh, fresh.meta.referenceDate).find((c) => c.bookingId === booking.id)
+    if (!fresh || !booking || !summary) {
+      notify.error('Could not check the booking. Try again.')
+      return null
     }
+    const events = fresh.events.filter((e) => e.bookingId === booking.id)
+    const needed = usualPapers(booking, summary, events)
+      .filter((p) => p.state === 'needed')
+      .map((p) => p.document)
+    const next = papersMessageDrafts(booking, needed)
+    if (!next) {
+      setAllIn(true)
+      return null
+    }
+    setDrafts({ en: next.en, ms: next.ms })
+    return next[language]
+  }
+
+  async function handleCopy() {
+    if (copying) return
+    setCopying(true)
+    await copyMessageText(readAgain(), block.bookingId)
+    setCopying(false)
   }
 
   return (
     <BlockFrame kind="buyer_message" label="Message To Buyer">
       {allIn ? (
-        <p ref={doneRef} tabIndex={-1} className="text-[14px] font-medium leading-5 outline-none">
+        <p
+          ref={doneRef}
+          tabIndex={-1}
+          className="rounded-v2-xs text-[14px] font-medium leading-5 outline-none focus-visible:ring-2 focus-visible:ring-v2-focus"
+        >
           All Papers Are In
         </p>
       ) : (
@@ -80,8 +71,10 @@ export function BuyerMessageBlock({ block }: { block: BuyerMessageBlockData }) {
             <Button
               type="button"
               size="sm"
+              variant="outline"
               className="rounded-full"
-              disabled={copying}
+              aria-label="Copy Message To Buyer"
+              aria-disabled={copying}
               onClick={() => void handleCopy()}
             >
               Copy

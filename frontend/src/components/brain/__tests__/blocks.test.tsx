@@ -194,7 +194,7 @@ describe('BuyerMessageBlock', () => {
     expect(region.classList).not.toContain('bg-v2-tint-lavender')
     expect(region.textContent).toContain(b.block.en)
 
-    const copyBtn = within(region).getByRole('button', { name: 'Copy' })
+    const copyBtn = within(region).getByRole('button', { name: 'Copy Message To Buyer' })
     expect(copyBtn.className).not.toContain('bg-v2-accent')
 
     await click(screen.getByRole('button', { name: 'Bahasa Malaysia' }))
@@ -215,7 +215,7 @@ describe('BuyerMessageBlock', () => {
     await call.end()
 
     const copyBtn = within(screen.getByRole('region', { name: 'Message To Buyer' })).getByRole('button', {
-      name: 'Copy'
+      name: 'Copy Message To Buyer'
     })
     await click(copyBtn)
     const freshText = draftFor(updatedSnap, 'en')
@@ -235,10 +235,47 @@ describe('BuyerMessageBlock', () => {
     await call.end()
 
     const region = screen.getByRole('region', { name: 'Message To Buyer' })
-    await click(within(region).getByRole('button', { name: 'Copy' }))
+    await click(within(region).getByRole('button', { name: 'Copy Message To Buyer' }))
     expect(writeText).not.toHaveBeenCalled()
     expect(screen.getByText('All Papers Are In')).toBeTruthy()
     expect(document.activeElement).toBe(screen.getByText('All Papers Are In'))
+  })
+
+  it('starts the copy inside the tap, before the records are back, and keeps focus on the button', async () => {
+    const write = vi.fn(async (items: { parts: Record<string, Promise<Blob>> }[]) => {
+      await items[0]!.parts['text/plain']
+    })
+    vi.stubGlobal(
+      'ClipboardItem',
+      class {
+        constructor(readonly parts: Record<string, Promise<Blob>>) {}
+      }
+    )
+    Object.assign(navigator.clipboard, { write })
+    const snap = makeSnap(['ic_copy', 'bank_statement', 'payslip'])
+    let arrive = (_: Snapshot) => {}
+    mocks.refresh.mockReturnValueOnce(new Promise<Snapshot>((resolve) => (arrive = resolve)))
+    try {
+      panel()
+      const call = await send('Message for BK-9009')
+      await call.emit(blockEvent(INITIAL_SNAP), answerEvent('Ready.'))
+      await call.end()
+      const button = screen.getByRole('button', { name: 'Copy Message To Buyer' })
+      button.focus()
+      await click(button)
+      expect(write).toHaveBeenCalledTimes(1)
+      await click(button)
+      expect(mocks.refresh).toHaveBeenCalledTimes(1)
+      expect(document.activeElement).toBe(button)
+      expect(mocks.success).not.toHaveBeenCalled()
+
+      await act(async () => arrive(snap))
+      const blob = await write.mock.calls[0]![0][0]!.parts['text/plain']!
+      expect(blob.size).toBe(new Blob([draftFor(snap, 'en')]).size)
+      expect(mocks.success).toHaveBeenCalledWith('Message copied.', { href: '/bookings/BK-9009' })
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('copies nothing and shows an error when refresh fails', async () => {
@@ -250,7 +287,7 @@ describe('BuyerMessageBlock', () => {
     await call.end()
 
     const region = screen.getByRole('region', { name: 'Message To Buyer' })
-    await click(within(region).getByRole('button', { name: 'Copy' }))
+    await click(within(region).getByRole('button', { name: 'Copy Message To Buyer' }))
     expect(writeText).not.toHaveBeenCalled()
     expect(mocks.error).toHaveBeenCalledWith('Could not check the booking. Try again.')
     expect(screen.queryByText('All Papers Are In')).toBeNull()
