@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { chmodSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { chmodSync, linkSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { parse, stringify } from 'yaml'
 import { z } from 'zod'
@@ -305,8 +305,17 @@ export function ensureGroupConfig(file: string, env: NodeJS.ProcessEnv): GroupGa
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
       const initial = buildFirstConfig(file, env)
-      writeGroupConfig(file, initial)
-      return initial
+      // Linked, not renamed: when two gateways start at once, the second must not replace what the first one wrote.
+      const own = `${file}.${process.pid}`
+      writeGroupConfig(own, initial)
+      try {
+        linkSync(own, file)
+      } catch (taken) {
+        if ((taken as NodeJS.ErrnoException).code !== 'EEXIST') throw taken
+      } finally {
+        unlinkSync(own)
+      }
+      return loadGroupConfig(file)
     }
     throw new Error('the gateway config cannot be read')
   }

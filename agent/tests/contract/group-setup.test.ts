@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, rmdirSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, statSync, writeFileSync } from 'node:fs'
 import { createServer, request as httpRequest, type IncomingMessage } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
@@ -12,7 +12,8 @@ import {
   groupRevision,
   loadGroupConfig,
   type SetupEntry,
-  validateGroupConfig
+  validateGroupConfig,
+  writeGroupConfig
 } from '../../src/group/config.js'
 import { createDashboard } from '../../src/group/dashboard.js'
 import { createGroupGateway } from '../../src/group/gateway.js'
@@ -403,6 +404,21 @@ describe('first start config creation', () => {
     AGENT_PROFILE: 'sales-nurul-aina'
   }
 
+  it('keeps the config that another gateway wrote while this one was starting', () => {
+    const dir = tmpDir()
+    const file = join(dir, 'group.yml')
+    const other = ensureGroupConfig(join(dir, 'other.yml'), { ...validEnv, AGENT_BOOKING: 'BK-0001' })
+    const env = {
+      ...validEnv,
+      get AGENT_PROFILE() {
+        if (!existsSync(file)) writeGroupConfig(file, other)
+        return validEnv.AGENT_PROFILE
+      }
+    }
+    expect(ensureGroupConfig(file, env).setup).toEqual(other.setup)
+    expect(readdirSync(dir).sort()).toEqual(['group.yml', 'other.yml'])
+  })
+
   it('writes the first config atomically with 0600 and ignores env vars once it exists', () => {
     const dir = tmpDir()
     const file = join(dir, 'group.yml')
@@ -525,8 +541,19 @@ describe('incomplete setup mode and first group pick', () => {
     expect(loadGroupConfig(g.configFile).setup).toBeUndefined()
     expect(loadGroupConfig(g.configFile).groups).toHaveLength(2)
 
+    // What the bridge still held from before the last pick is not answered, not filed, and deleted.
+    const before = Math.floor(Date.now() / 1000) - 1
+    const waiting = g.file(EXT_GID, BUYER, 'before.pdf')
+    for (const message of g.queue) message['timestamp'] = before
+    g.say(INT_GID, AGENT, '/help', { timestamp: before })
+    g.say(INT_GID, AGENT, 'asked before', { timestamp: before })
+    await vi.waitFor(() => expect(existsSync(waiting)).toBe(false))
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    expect([g.intake.length, g.internal.turns.length, g.sent.length]).toEqual([0, 0, 0])
+    expect(createGroupState(g.stateFile).since(EXT_GID)).toBeGreaterThan(before + 1)
+
     // Answering starts without a restart
-    g.say(INT_GID, AGENT, 'what is pending?')
+    g.say(INT_GID, AGENT, 'what is pending?', { timestamp: before + 3 })
     await vi.waitFor(() => expect(g.internal.turns).toHaveLength(1))
     expect(g.sent).toHaveLength(1)
   })
@@ -572,6 +599,7 @@ describe('incomplete setup mode and first group pick', () => {
     expect(readFileSync(g.configFile, 'utf8')).toBe(beforeConfig)
     expect(readFileSync(g.allowedFile, 'utf8')).toBe(beforeAllowed)
     expect(loadGroupConfig(g.configFile).groups).toHaveLength(0)
+    expect(readFileSync(g.stateFile, 'utf8')).not.toContain(EXT_GID)
     rmdirSync(`${g.configFile}.next`)
 
     // Stale revision check works for setup scope
@@ -764,6 +792,17 @@ describe('sign-in link and POST /api/login', () => {
     expect(existsSync(g.loginFile)).toBe(false)
     const sixth = await g.api('login', { method: 'POST', token: '', body: JSON.stringify({ code: tryCode }) })
     expect([sixth.status, sixth.json]).toEqual([401, { error: 'code_refused' }])
+
+    // A wrong try that meets a newer link leaves the newer one alone.
+    createLoginCode(g.loginFile)
+    const link = vi.spyOn(JSON, 'stringify').mockImplementationOnce((value: unknown) => {
+      newer = createLoginCode(g.loginFile)
+      return `${JSON.stringify(value)}`
+    })
+    let newer = ''
+    expect(consumeLoginCode(g.loginFile, 'f'.repeat(64))).toBe(false)
+    link.mockRestore()
+    expect(consumeLoginCode(g.loginFile, newer)).toBe(true)
 
     // Direct helper check for exact boundary: unlink happens before returning true
     const boundary = createLoginCode(g.loginFile)

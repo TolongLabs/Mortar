@@ -381,7 +381,8 @@ export function createGroupGateway(options: GatewayOptions) {
     }
     const group = message.isGroup ? groupById(message.chatId) : undefined
     const member = group && memberOf(group, message.senderId)
-    if (!group || !member || !(message.timestamp >= oldest) || seen.has(message.messageId)) {
+    const from = Math.max(oldest, group ? state.since(group.id) : 0)
+    if (!group || !member || !(message.timestamp >= from) || seen.has(message.messageId)) {
       await removeFiles([message])
       return
     }
@@ -606,6 +607,8 @@ export function createGroupGateway(options: GatewayOptions) {
         else delete nextConfig.setup
         // Nothing is answered while a scope has no group, so no mute is needed, and none is left to undo.
         state.openFresh(next.id)
+        // Before the config, so that no crash leaves a complete setup without it.
+        if (remainingSetup.length === 0) state.openAll(nextGroups.map((group) => group.id))
         try {
           writeAllowed(options.allowedFile, nextGroups)
         } catch (error) {
