@@ -21,6 +21,7 @@ Contents:
 1.  [W5, The Live Run (#661)](#w5-the-live-run-661)
 1.  [W6, Mortar AI First (#713)](#w6-mortar-ai-first-713)
 1.  [W13, The Chat Page Feels Like ChatGPT And Claude (#751)](#w13-the-chat-page-feels-like-chatgpt-and-claude-751)
+1.  [W14, The Owner's Refinement List (#802)](#w14-the-owners-refinement-list-802)
 1.  [W7, The Landing Page (#714)](#w7-the-landing-page-714)
 1.  [W8, Scoped Read Keys (#715)](#w8-scoped-read-keys-715)
 1.  [W9, The Agent Core (#716)](#w9-the-agent-core-716)
@@ -130,7 +131,7 @@ Part B step 4 matters as much as step 2: the bot does paperwork, and the agent t
 
 Settled for this pass. Only the owner changes one.
 
-- **No major changes to the Mortar dashboard.** The eSPA pull requests (#699 to #712) wait until after the interview, as drafts.
+- **No major changes to the Mortar dashboard,** except Forecast and What Works, which the owner asked for on 23 December ([W14](#w14-the-owners-refinement-list-802)). The eSPA pull requests (#699 to #712) wait until after the interview, as drafts.
 - **Mortar AI first.** After sign-in, every persona lands on Mortar AI. One switch moves between Mortar AI and the dashboard.
 - **Writes happen only in Mortar AI on the website.** The Mortar AI page and the Ask Mortar AI modal propose writes, and the signed-in person approves or dismisses each one in place, in the chat. The WhatsApp agent reads and answers only and proposes nothing, because approving its drafts on the website would be a poor flow. Papers filed by rules through the WhatsApp intake are Mortar's rules at work, not an agent write.
 - **The WhatsApp agent is a separate subsystem.** It keeps its own package and image, in its private repository until [M1](#m1-the-agent-moves-into-mortar-785) moves it to `agent/`, and starts from AIRA: its agent core, its owner dashboard and the WhatsApp bridge AIRA runs on. This replaces the earlier rule "reuse the bridge, not AIRA's engine", because the agent now needs AIRA's memory, commands and dashboard.
@@ -366,7 +367,7 @@ W6 shipped the layout. The owner judged that it does not feel like ChatGPT or cl
 
 **What Mortar must do:**
 
-1.  **Today, not New Chat:** the page opens on **Today**, the person's one thread. It starts with a short heading, the composer in the middle, up to 3 suggested questions and the person's queue. On the first question the composer moves to the bottom and the thread scrolls to that question. The queue stays at the top of Today, one scroll up. There is no New Chat button. Reduced motion skips the movement.
+1.  **Today, not New Chat:** the page opens on **Today**, the person's one thread. It starts with a short heading, the composer in the middle, up to 3 suggested questions and the person's queue. On the first question the composer moves to the bottom and the thread scrolls to that question. The queue stays at the top of Today, one scroll up, until #804. There is no New Chat button. Reduced motion skips the movement.
 1.  **A thread for one booking (#771):** **+** beside Today starts one, and it sits indented under Today, named by buyer and unit. Today keeps one row that links to it. A thread has two options, Open Booking and Delete Thread, and no rename. It lives in memory, as the chats do today. Every thread belongs to a booking, so it never becomes New Chat again.
 1.  **One sidebar for both views (#756):** the chat page's rail collapses like the dashboard's, and the state is kept between them. Open, the switch is two words. Collapsed, it is one icon button that goes to the other view.
 1.  **Word by word:** the answer appears as the model writes it. A masked name never shows as its token, not even for one frame, and an answer that fails a check never stays on the page as if it were true.
@@ -416,6 +417,67 @@ W6 shipped the layout. The owner judged that it does not feel like ChatGPT or cl
 Every merge is followed by Part A on the live site. After the full walk is recorded, no W13 ticket merges unless the full walk is repeated.
 
 **G1 waits for W13.** Both change the provider clients, the masking and the tool loop, and G1's subspec returns only whole answers and keeps history in the browser. G1 moves to After Presentation, and its subspec takes on streaming, Stop and saved chats before it starts.
+
+## W14, The Owner's Refinement List (#802)
+
+The owner walked the live site on 23 December and asked for these. The plan was drafted by one model and reviewed by another, and this section is what was settled. The Guided Tour comes last and starts on Mortar AI.
+
+**What the owner asked for, and where it is answered:**
+
+| Asked | Ticket |
+| --- | --- |
+| The Mortar AI and Dashboard switch slides | #803 |
+| The search bar is in the chat page's sidebar, and goes when it collapses | #803 |
+| A new booking thread is not blank | #804 |
+| Needs You Today leaves the chat once a message is sent | #804 |
+| The chat page looks less bland, with a touch of premium | #804 |
+| Mortar AI and Ask save their history as JSONL and survive a refresh | #805 |
+| Bold text is consistent and helps the eye tell sections apart | #807 |
+| Every sample data chip, caption and claim goes | #806 |
+| Forecast fits its cards in the first view, with a map and answers in Ask | #808, #809, #810 |
+| What Works explains itself from start to end | #811 |
+| The Guided Tour covers Mortar AI and begins there | #812 |
+
+**What is settled:**
+
+1.  **Switch and search (#803).** One white pill slides between the two words when the view changes, also with Back and Forward, although the two views are separate shells. A direct visit and reduced motion do not slide. The chat rail gets the dashboard's own Search between the switch and Today, in the drawer on a phone, and none when collapsed. `/` still opens it.
+1.  **Today after a message (#804).** The brief, the bank emails and the queue leave the chat with the first message, and stay gone after a refresh. This replaces W13's "one scroll up". One quiet control above the chat, `Needs You Today (20)`, opens them again in a panel, and a new bank email shows there. Opening it does not count as a visit.
+1.  **A new booking thread (#804)** opens on where the booking stands, such as `With The Bank, 6 Days`, then three things to press: a message for the missing papers, a follow-up for tomorrow, and what changed recently. It offers the first only when papers are missing. Pressing one asks it, and a proposal still waits for a person.
+1.  **The look (#804)** borrows the dashboard's own signature: the brief and the queue as two cards side by side, the suggested questions as three cards with the sidebar's page pictures, and a faint crop of the Overview photo behind a larger greeting. All of it goes after the first question. Answers stay plain.
+1.  **Ask is the same conversation (#805).** Ask on the dashboard saves into the person's Today, and Ask on a booking into that booking's thread, so a question asked in one place is in the other. Ask opens at the newest message. Open In Mortar AI replaces New Chat. The rows stay in Postgres, where access, masking and deletion already work, and each thread can be read out as JSONL, one turn on each line, by the person who wrote it. There is no second store.
+1.  **Bold (#807).** 400 for reading and figures, 500 for titles, row names, field labels and one key phrase, 700 for the wordmark. The test is the owner's: sections are easy to tell apart. The landing page keeps its own type.
+1.  **Sample data (#806).** The labels are deleted, and nothing is written in their place. Add Demo Data, Delete Demo Data and Fill An Example stay, because they do something. So do the marks printed on downloadable files, and the counts and dates that say what a figure covers.
+1.  **Forecast (#808).** At 1280 x 720, 1440 x 900 and 1920 x 1080 the first view holds the headline figures with 30-Day SPA Rate, and the whole of What To Change. Detailed Reports starts below it. Nothing is clipped: a window too short for that scrolls. A phone scrolls, as Overview does.
+1.  **The map (#809)** is an illustration of streets, a river and a park, drawn in the page with no map service. Aster Heights is in the middle with rings at 1, 2 and 3 km, and each nearby project sits at its true distance. Hovering, focusing or tapping one shows its price, share sold and days to SPA, and marks its row in the table.
+1.  **Analysis (#810).** The Ask Mortar AI section goes. A small Ask button on four cards asks that card's own question in the Ask window. The answer is a new kind of drawing, used on the Mortar AI page too: the takeaway, a table, bars, then what it is based on. There are two analyses, nearby projects and second bank. Mortar works out every figure, and the model only picks which one.
+1.  **What Works (#811)** is one row of four cards that fill in as the scenario runs, and it says what they are before the first run: **The Hunch**, **The Fair Test**, **The Verdict** and **What Was Hidden**. Two scenarios, `Run Scenario A` then `Run Scenario B`, use today's engine unchanged. Neither name hints at its result, and what was built into it shows last. The Verdict says what changes for the team, with Undo.
+1.  **The Guided Tour (#812)** follows Lim from booked to signed in about 26 steps, with Mortar AI as its spine: it opens on Today, continues in Lim's thread, and shows one proposal being approved. Import and Settings leave the tour. Its practice chat never reads or writes a real thread. The owner approves its words first.
+
+**Not built:** a file of transcripts on disk, sliders for What Works, a real map service, a phone toggle on Forecast, and a second route for analysis.
+
+**Lanes.** Tickets in different lanes share no files, so they are built side by side.
+
+| Lane | Tickets, in order |
+| --- | --- |
+| A | #803, then #804 |
+| B | #805, then #810 |
+| C | #808 with #809 |
+| D | #811 |
+| E | #806, then #807 |
+| Last | #812 |
+
+**When they merge.** Every merge restarts the live site.
+
+| When | What merges |
+| --- | --- |
+| By Thursday 24 December, 8:00 am | The rest of W13, then #803, #808, #809 and #811, and the public pages of #806 and #807 |
+| From then until five live runs pass ([W5](#w5-the-live-run-661)) | Nothing |
+| Thursday night and Friday 25 December | #804, #805, #810, and the rest of #806 and #807 |
+| Friday night | #812 |
+| Saturday 26 December | Nothing. One full walk, then the recording |
+| Sunday 27 December | Fixes to the tour only, each followed by a full walk |
+
+The tour that is live today must keep working until #812 replaces it. **If time runs out,** cut #809's decoration first, then #810, then the look in #804. The tour is not cut.
 
 ## W7, The Landing Page (#714)
 
@@ -598,7 +660,7 @@ Every open issue on 21 December 2026, except #75, which is the suggestions threa
 
 | Group                          | Issues                                                     | Why                                                                     |
 | ------------------------------ | ---------------------------------------------------------- | ----------------------------------------------------------------------- |
-| **A, the walk needs it**       | #657 to #661, #713 to #721, #751 to #756, #762, #771                   | This pass, under #656                                                   |
+| **A, the walk needs it**       | #657 to #661, #713 to #721, #751 to #756, #762, #771, #802 to #812                   | This pass, under #656                                                   |
 | **B, merge first** | #674, #675, #679, #677, #678, #705, #707                   | Their pull requests are in [Open Pull Requests](#open-pull-requests)    |
 | **C, after the interview**     | #695 to #698, #702 to #704, #709, #711, #648               | eSPA steps and dashboard changes. Milestone `After Presentation`       |
 | **D, superseded**              | #686 to #693                                               | Ported by W10. Close when it merges                                     |
@@ -613,6 +675,7 @@ Each merge to `main` deploys the live site. A pull request merges on green CI af
 1.  R1 (#719), then W6 (#713). W4 (#660) and W7 (#714) any time. W6 and W7 both change `frontend/src/App.tsx`.
 1.  W12 (#720) after #682. Then set `AI_PROVIDER=anthropic` on Render.
 1.  W13 (#751), in the order of [its table](#w13-the-chat-page-feels-like-chatgpt-and-claude-751).
+1.  W14 (#802), in the windows of [its table](#w14-the-owners-refinement-list-802).
 1.  G1 (#721), after W13 and its gate, step by step as its subspec orders.
 1.  In the agent's repository, any time: W9, then W3 and W10, then W11. They touch no Mortar code.
 1.  M1 (#785), after those four, step by step as its subspec orders.
@@ -701,7 +764,7 @@ Checked on 17 December 2026. Check again before quoting one on stage.
 
 ## Done
 
-1.  Every acceptance criterion on #656 to #661, #713 to #720, #752 to #760, #762 to #765 and #771 is ticked, except on a ticket cut by [If We Run Late](#if-we-run-late) and moved to After Presentation, `bun run verify` is green, and the agent repository's tests pass.
+1.  Every acceptance criterion on #656 to #661, #713 to #720, #752 to #760, #762 to #765, #771 and #803 to #812 is ticked, except on a ticket cut by [If We Run Late](#if-we-run-late) and moved to After Presentation, `bun run verify` is green, and the agent repository's tests pass.
 1.  The pass rule in [W5](#w5-the-live-run-661) is met, and the runs are recorded on #661, or its fallback is in place and noted on #661.
 1.  The presentation files match the live site ([P1](#p1-the-presentation-files)).
 1.  Someone outside the build can run the demo from the agent repository's README alone.
@@ -709,7 +772,7 @@ Checked on 17 December 2026. Check again before quoting one on stage.
 
 ## Out Of Scope
 
-- Major changes to the existing dashboard screens, including the held eSPA pull requests.
+- Major changes to the existing dashboard screens other than W14's, including the held eSPA pull requests.
 - WhatsApp's official platform, more than one group per scope, or a Mortar Settings screen for the agent.
 - Any write by the agent beyond papers filed through W2, and any message to a bank, a solicitor or a buyer outside the groups.
 - A forecast of which extra paper a bank will ask for. The agent lists the six usual papers.

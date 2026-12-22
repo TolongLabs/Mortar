@@ -4,6 +4,7 @@ import { summarizeCases, todayInMalaysia } from './sim'
 import { listOf } from './nextAction'
 import { PASS_DESK_LABELS } from './passTo'
 import { usualPapers } from './usualPapers'
+import type { bankDraft } from './flow/bankDraft'
 import type { CaseEvent, DocumentKind, EventKind, IsoDateTime, Snapshot } from './types'
 
 export const EVENT_KIND_LABELS: Record<EventKind, string> = {
@@ -33,7 +34,23 @@ export interface BriefRow {
   at: IsoDateTime
 }
 
+/** A booking the person can submit to the banks now, with the email the flow's email screen opens on. */
+export interface ReadyEmail {
+  bookingId: string
+  /** The flow card's own sentence. */
+  sentence: string
+  /** The first bank the flow would send to; null when it has none to offer. */
+  bank: string | null
+  banks: number
+  /** Null too while a bank still needs its banker, which the flow asks for first. */
+  email: ReturnType<typeof bankDraft> | null
+  /** Papers on file with no stored file, which the person attaches by hand. */
+  notAttached: string[]
+}
+
 export interface Brief {
+  /** Newest completed set of papers first. */
+  ready: ReadyEmail[]
   /** The person's first visit, so the brief reaches back to yesterday. */
   first: boolean
   rows: BriefRow[]

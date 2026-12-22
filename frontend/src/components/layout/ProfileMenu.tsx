@@ -199,7 +199,7 @@ export function ProfileMenu({ compact = false }: { compact?: boolean }) {
             })}
             <DropdownMenuItem
               onSelect={() => {
-                chats?.clear()
+                chats?.close()
                 void signOut().finally(() => navigate('/sign-in'))
               }}
               className={cn(ITEM, 'text-v2-danger-fg focus:text-v2-danger-fg')}

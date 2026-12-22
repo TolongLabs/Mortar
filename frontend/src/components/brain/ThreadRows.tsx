@@ -8,7 +8,7 @@ export function ThreadRows({ threads, onThread }: { threads: Thread[]; onThread:
   return (
     <ul aria-label="Threads" className="flex shrink-0 flex-col gap-2">
       {threads.map(({ chat, booking }) => {
-        const questions = chat.turns.length + (chat.pending ? 1 : 0)
+        const questions = (chat.unread ?? 0) + chat.turns.length + (chat.pending ? 1 : 0)
         return (
           <li key={chat.id}>
             <button

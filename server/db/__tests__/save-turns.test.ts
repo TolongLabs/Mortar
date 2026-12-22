@@ -247,6 +247,33 @@ describe.skipIf(!TEST_DATABASE_URL)('saving streamed turns', () => {
     expect(await sql`select 1 from assistant_turns where chat_id = ${elsewhere}`).toHaveLength(0)
   })
 
+  test("a thread's next question ends its waiting proposal, whatever page load asks", async () => {
+    const id = await booking()
+    const propose = async (body: Record<string, unknown>) => {
+      replies = [calls(task(id)), says('It is on the card.')]
+      const events = await ask(body)
+      return events.flatMap((e) => (e.type === 'action' ? [e.action.id] : []))[0]!
+    }
+    const status = async (action: string) =>
+      (await sql`select status from assistant_actions where id = ${action}`)[0]!.status as string
+    const today = await propose({ conversation: 'before-refresh' })
+    const thread = await propose({ conversation: 'before-refresh', bookingId: id })
+    // Another thread is another conversation.
+    expect(await status(today)).toBe('pending')
+    replies = [says('Done.')]
+    await ask({ conversation: 'after-refresh' })
+    expect([await status(today), await status(thread)]).toEqual(['expired', 'pending'])
+  })
+
+  test('the page is told a turn was kept, and only then', async () => {
+    const kept = (events: AssistantStreamEvent[]) => events.filter((e) => e.type === 'saved').length
+    replies = [says('One.'), says('Two.'), says('Three.')]
+    expect(kept(await ask())).toBe(1)
+    expect(kept(await ask({ save: undefined }))).toBe(0)
+    const refusing = { ...db, chats: { ...chats, saveTurn: async () => false } } as Database
+    expect(kept(await ask({}, appOn(refusing)))).toBe(0)
+  })
+
   test('a finished answer is saved once, complete or cut short', async () => {
     replies = [says('All of it.'), says('Only some', 'max_tokens')]
     await ask()

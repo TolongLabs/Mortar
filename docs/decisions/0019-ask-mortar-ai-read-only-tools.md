@@ -21,7 +21,7 @@ Ask Mortar AI grounds answers in five scoped read tools, treats messages as untr
 - Every booking citation, RM amount and count in an answer comes from the same `@mortar/core` derivations the UI renders.
 - Citation links are filtered against `allowedBookingIds` returned by the profile's scoped snapshot, preventing cross-profile leaks.
 - Ask Mortar AI stays functional offline or without `GEMINI_API_KEY` via deterministic scripted questions.
-- Pending actions expire after ten minutes or at the next question in the same conversation. Staff must ask again after expiry.
+- Pending actions expire after ten minutes or at the next question in the same conversation, which for a saved thread is the thread, on any page load. Staff must ask again after expiry.
 - The audit table records each decision and the route result. MCP remains read-only.
 
 ## Alternatives
