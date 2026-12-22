@@ -37,7 +37,10 @@ case "$1" in
   rm) rm -f "$FAKE/trial-\${@: -1}";;
   exec) image=$(cat "$FAKE/trial-$2"); if [ "$3" = node ]; then ! broken "$image" trial; else cd "$FAKE/images/$image" && sha256sum "$4"; fi;;
   rmi) rm -r "$FAKE/images/$2";;
-  compose) sed -n 's/^AGENT_IMAGE=//p' .env > "$FAKE/children"; ! broken "$(cat "$FAKE/children")" switch;;
+  images) [ -e "$FAKE/images/$3" ] && echo x || true;;
+  compose) if [ "$6" = ps ]; then cat "$FAKE/children" "$FAKE/children"; exit; fi
+    [ -e "$FAKE/compose-down" ] && exit 1
+    sed -n 's/^AGENT_IMAGE=//p' .env > "$FAKE/children"; ! broken "$(cat "$FAKE/children")" switch;;
 esac
 `
 const SYSTEMCTL = `#!/bin/bash
@@ -50,8 +53,10 @@ let home: string
 let fake: string
 let work: string
 let server: Server
-let runs: Record<string, { status: string; conclusion: string | null }>
+/** Newest first, as GitHub answers. */
+let runs: { head_sha: string; event: string; branch: string; status: string; conclusion: string | null }[]
 let githubDown: boolean
+let onAsk: (() => void) | undefined
 
 const git = (...args: string[]) => execFileSync('git', args, { cwd: work, encoding: 'utf8' }).trim()
 const read = (file: string) => readFileSync(file, 'utf8').trim()
@@ -67,8 +72,11 @@ function commit(files: Record<string, string>, checks: string | null = 'success'
   git('add', '-A')
   git('commit', '-qm', 'change')
   const sha = git('rev-parse', 'HEAD')
-  runs[sha] = { status: checks ? 'completed' : 'in_progress', conclusion: checks }
+  report(sha, checks)
   return sha
+}
+function report(sha: string, checks: string | null, event = 'push', branch = 'main') {
+  runs.unshift({ head_sha: sha, event, branch, status: checks ? 'completed' : 'in_progress', conclusion: checks })
 }
 
 function update(): Promise<number | null> {
@@ -90,8 +98,9 @@ beforeEach(async () => {
   home = join(root, 'mortar-agent')
   fake = join(root, 'fake')
   work = join(root, 'work')
-  runs = {}
+  runs = []
   githubDown = false
+  onAsk = undefined
   for (const dir of [fake, work, join(root, 'bin'), join(home, 'run'), join(home, 'updater')])
     mkdirSync(dir, { recursive: true })
   for (const [name, text] of [
@@ -118,9 +127,12 @@ beforeEach(async () => {
   server = createServer((request, response) => {
     const url = new URL(request.url ?? '/', 'http://x')
     if (url.pathname === '/runs') {
-      const sha = url.searchParams.get('head_sha') ?? ''
       response.statusCode = githubDown ? 403 : 200
-      return response.end(JSON.stringify({ workflow_runs: runs[sha] ? [{ head_sha: sha, ...runs[sha] }] : [] }))
+      const asked = runs.filter((run) =>
+        (['head_sha', 'event', 'branch'] as const).every((key) => [null, run[key]].includes(url.searchParams.get(key)))
+      )
+      onAsk?.()
+      return response.end(JSON.stringify({ workflow_runs: asked }))
     }
     if (request.headers['x-tolongai-token'] !== TOKEN || !existsSync(join(fake, 'gateway'))) {
       response.statusCode = 401
@@ -129,7 +141,11 @@ beforeEach(async () => {
     const broken = join(read(join(fake, 'gateway')), 'BROKEN')
     const child = existsSync(broken) && read(broken) === 'live' ? 'down' : 'active'
     const bridge = existsSync(join(fake, 'bridge-down')) ? 'down' : 'active'
-    response.end(JSON.stringify({ services: { gateway: 'active', bridge, external: child, internal: 'active' } }))
+    response.end(
+      JSON.stringify({
+        services: { gateway: 'active', 'WhatsApp bridge': bridge, external: child, internal: 'active' }
+      })
+    )
   })
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
@@ -216,7 +232,7 @@ it.each([
   const next = commit({ 'agent/prompts/mortar.md': 'Be warm.' }, checks)
   await update()
   expect(live()).toEqual(at(first))
-  runs[next] = { status: 'completed', conclusion: 'success' }
+  report(next, 'success')
   await update()
   expect(live()).toEqual(at(next))
 })
@@ -288,4 +304,71 @@ it('keeps the last three versions', async () => {
   expect(state().releases).toEqual(all.slice(1))
   expect(existsSync(join(home, 'releases', first.slice(0, 12)))).toBe(false)
   expect(live()).toEqual(at(all[3] as string))
+}, 20_000)
+
+it('listens only to the newest run of a push to main', async () => {
+  const next = commit({ 'agent/prompts/mortar.md': 'Be warm.' }, 'failure')
+  report(next, 'success', 'pull_request')
+  report(next, 'success', 'push', 'other')
+  await update()
+  expect(live()).toEqual(at(first))
+  report(next, 'success')
+  report(next, 'failure')
+  await update()
+  expect(live()).toEqual(at(first))
+})
+
+it('asks again before the switch, because a rerun can fail during the build', async () => {
+  const next = commit({ 'agent/prompts/mortar.md': 'Be warm.' })
+  onAsk = () => {
+    onAsk = undefined
+    setTimeout(() => report(next, 'failure'), 0)
+  }
+  await update()
+  expect(calls()).toContain('docker build')
+  expect(live()).toEqual(at(first))
+  expect(calls()).not.toContain('systemctl')
+})
+
+it('keeps trying to put the version before back until it is up', async () => {
+  const next = commit({ 'agent/prompts/mortar.md': 'Be warm.' })
+  const release = join(home, 'releases', at(first).gateway)
+  const switching = { commit: next, before: { image: at(first).children, app: release } }
+  writeFileSync(join(home, 'updater/state.json'), JSON.stringify({ running: first, releases: [first], switching }))
+  rmSync(join(fake, 'gateway'))
+  writeFileSync(join(fake, 'compose-down'), '')
+  writeFileSync(join(release, 'BROKEN'), 'live')
+  await update()
+  expect(state().switching).toBeTruthy()
+  // The gateway is started even so, for the group whose child is up.
+  expect(live().gateway).toBe(at(first).gateway)
+  rmSync(join(fake, 'compose-down'))
+  rmSync(join(release, 'BROKEN'))
+  await update()
+  expect(state().switching).toBeUndefined()
+  expect(live()).toEqual(at(first))
+}, 20_000)
+
+it.each([
+  ['missing', ''],
+  ['there twice', 'AGENT_IMAGE=a\nAGENT_IMAGE=b\n']
+])('changes nothing when the image line is %s, so Compose cannot pick another image', async (_name, lines) => {
+  commit({ 'agent/prompts/mortar.md': 'Be warm.' })
+  writeFileSync(join(home, 'run/.env'), `${lines}AGENT_BOOKING=BK-9009\n`)
+  await update()
+  expect(live()).toEqual(at(first))
+  expect(calls()).not.toContain('systemctl')
+})
+
+it('keeps the version before after two bad versions and a good one', async () => {
+  commit({ 'agent/BROKEN': 'live' })
+  await update()
+  commit({ 'agent/BROKEN': 'switch' })
+  await update()
+  rmSync(join(work, 'agent/BROKEN'))
+  const good = commit({ 'agent/prompts/mortar.md': 'Be warm.' })
+  await update()
+  expect(live()).toEqual(at(good))
+  expect(state().releases).toEqual([first, good])
+  expect(existsSync(join(home, 'releases', at(first).gateway))).toBe(true)
 }, 20_000)

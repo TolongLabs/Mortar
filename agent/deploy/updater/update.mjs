@@ -112,8 +112,6 @@ function build(commit) {
   sh('docker', ['build', '--quiet', '--file', file, ...args, '--tag', imageOf(commit), join(work, 'agent')], {
     seconds: 1800
   })
-  if (!state.releases.includes(commit)) state.releases.push(commit)
-  save()
   // The gateway runs outside a container, from the same files as the children.
   fs.mkdirSync(join(HOME, 'releases'), { recursive: true, mode: 0o700 })
   fs.rmSync(releaseOf(commit), { recursive: true, force: true })
@@ -190,71 +188,85 @@ function remove(name) {
     sh('docker', ['rm', '--force', '--volumes', name])
 }
 
-const liveImage = () => /^AGENT_IMAGE=(.*)$/m.exec(fs.readFileSync(ENV, 'utf8'))?.[1] ?? ''
+/** Compose falls back to another image when this line is missing, so its absence is an error. */
+function liveImage() {
+  const lines = fs.readFileSync(ENV, 'utf8').match(/^AGENT_IMAGE=.+$/gm) ?? []
+  if (lines.length !== 1) throw new Error('run/.env needs exactly one AGENT_IMAGE line')
+  return lines[0].slice('AGENT_IMAGE='.length)
+}
+const compose = (...args) =>
+  sh('docker', ['compose', '--project-name', settings.project, '--file', join(RUN, 'compose.yml'), ...args], {
+    cwd: RUN,
+    seconds: 240
+  })
 
-/** The gateway stops first and starts last. The bridge keeps new messages for it meanwhile. */
+/** The gateway stops first and starts last, so it never meets children of another version. The bridge keeps new messages. */
 function switchTo({ image, app }) {
   sh('systemctl', ['--user', 'stop', settings.gateway])
-  writeOwn(ENV, fs.readFileSync(ENV, 'utf8').replace(/^AGENT_IMAGE=.*$/m, `AGENT_IMAGE=${image}`))
+  liveImage()
+  writeOwn(
+    ENV,
+    fs.readFileSync(ENV, 'utf8').replace(/^AGENT_IMAGE=.*$/m, () => `AGENT_IMAGE=${image}`)
+  )
   fs.rmSync(`${APP}.next`, { force: true })
   fs.symlinkSync(app, `${APP}.next`)
   fs.renameSync(`${APP}.next`, APP)
-  try {
-    sh(
-      'docker',
-      ['compose', '--project-name', settings.project, '--file', join(RUN, 'compose.yml'), 'up', '--detach', '--wait'],
-      { cwd: RUN, seconds: 240 }
-    )
-  } finally {
-    sh('systemctl', ['--user', 'start', settings.gateway])
-  }
+  compose('up', '--detach', '--wait')
+  const images = compose('ps', '--format', '{{.Image}}').trim().split('\n')
+  if (images.length !== 2 || images.some((each) => each !== image)) throw new Error('the children run another image')
+  sh('systemctl', ['--user', 'start', settings.gateway])
 }
 
-/** The dashboard answers for the gateway, the bridge and both children. */
-async function allActive() {
+/** The dashboard answers only once the gateway has read both groups. It asks the bridge and both children. */
+async function active({ bridge = true } = {}) {
   const token = /^OWNER_TOKEN=(.*)$/m.exec(fs.readFileSync(join(RUN, 'gateway.env'), 'utf8'))?.[1] ?? ''
   const response = await fetch(`${settings.dashboard}/api/gateway/services`, {
     headers: { 'x-tolongai-token': token },
     signal: AbortSignal.timeout(10_000)
   })
-  const services = Object.values((await response.json()).services ?? {})
-  return response.ok && services.length >= 4 && services.every((each) => each === 'active')
+  const services = Object.entries((await response.json()).services ?? {})
+  const asked = services.filter(([name]) => bridge || name !== 'WhatsApp bridge')
+  return response.ok && services.length === 4 && asked.every(([, each]) => each === 'active')
 }
-const healthy = async () => {
-  if (!(await until(settings.healthSeconds, allActive))) return false
+const healthy = async (options) => {
+  if (!(await until(settings.healthSeconds, () => active(options)))) return false
   await sleep(settings.settleSeconds)
-  return allActive().catch(() => false)
+  return active(options).catch(() => false)
 }
 
-/** Also the way out of a switch that was cut short, by a crash or a power cut. */
+/**
+ * Also the way out of a switch that was cut short, by a crash or a power cut. It stays pending, and runs again each
+ * minute, until the version before is up. A bridge that is down is not this version's fault, and no reason to go on.
+ */
 async function goBack(why) {
   const { commit, before } = state.switching
+  state.refused[commit] = why
+  save()
   try {
     switchTo(before)
   } catch {
-    // The health check below says what is left standing.
+    // One child that does not start must not keep the gateway from the other group.
+    sh('systemctl', ['--user', 'start', settings.gateway])
   }
-  const well = await healthy()
-  state.refused[commit] = why
+  if (!(await healthy({ bridge: false }))) {
+    process.exitCode = 1
+    return note(`${short(commit)} refused: ${why}; THE VERSION BEFORE IT IS NOT HEALTHY, a person is needed`)
+  }
   delete state.switching
   save()
-  note(
-    `${short(commit)} refused: ${why}; ${well ? 'the version before it runs' : 'THE VERSION BEFORE IT IS NOT HEALTHY, a person is needed'}`
-  )
-  if (!well) process.exitCode = 1
+  discard(commit)
+  note(`${short(commit)} refused: ${why}; the version before it runs`)
+}
+
+/** Removes what this script built for a commit. */
+function discard(commit) {
+  if (commit === state.running) return
+  fs.rmSync(releaseOf(commit), { recursive: true, force: true })
+  if (sh('docker', ['images', '--quiet', imageOf(commit)]).trim()) sh('docker', ['rmi', imageOf(commit)])
 }
 
 function prune() {
-  while (state.releases.length > settings.keep) {
-    const old = state.releases.find((commit) => commit !== state.running)
-    state.releases = state.releases.filter((commit) => commit !== old)
-    fs.rmSync(releaseOf(old), { recursive: true, force: true })
-    try {
-      sh('docker', ['rmi', imageOf(old)])
-    } catch {
-      note(`${short(old)} image was not removed`)
-    }
-  }
+  while (state.releases.length > settings.keep) discard(state.releases.shift())
   save()
 }
 
@@ -296,12 +308,16 @@ async function main() {
   } catch (error) {
     // A download can fail once. The same failure three times is the commit's own.
     state.tries = { [commit]: (state.tries?.[commit] ?? 0) + 1 }
-    if (state.tries[commit] >= 3) return refuse(error.message)
+    if (state.tries[commit] >= 3) {
+      discard(commit)
+      return refuse(error.message)
+    }
     return note(`${short(commit)} try ${state.tries[commit]}: ${error.message}`)
   }
   if (fs.existsSync(HOLD)) return note('held by the HOLD file')
   if (newestAgentCommit() !== commit) return note(`${short(commit)} was replaced by a newer commit`)
-  if (!(await allActive().catch(() => false))) return note('the live bot is not healthy, so nothing is changed')
+  if ((await checked(commit)) !== 'success') return note(`${short(commit)} no longer passes its checks`)
+  if (!(await active().catch(() => false))) return note('the live bot is not healthy, so nothing is changed')
 
   state.switching = { commit, before: { image: liveImage(), app: fs.realpathSync(APP) } }
   save()
@@ -311,10 +327,21 @@ async function main() {
   } catch (error) {
     return goBack(error.message)
   }
+  // Changes this script leaves alone, so a person knows of them.
+  const byHand = git(
+    'diff',
+    '--name-only',
+    state.running,
+    commit,
+    '--',
+    'agent/scripts/bridge-once.mjs',
+    'agent/deploy/updater'
+  )
   state.running = commit
+  state.releases.push(commit)
   delete state.switching
   save()
-  note(`${short(commit)} runs`)
+  note(`${short(commit)} runs${byHand ? '; a person installs the change to the bridge wrapper or this script' : ''}`)
   prune()
 }
 
