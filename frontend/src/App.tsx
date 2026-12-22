@@ -1,8 +1,9 @@
 /**
  * Declares the top-level React Router shell for Mortar.
- * `/` redirects to `/sign-in` and `/app` to the active persona's home route.
- * Only the public pages sit inside SiteShell, which adds the fixed bar and the
- * fold-over footer; the app routes, the 404 and `/sign-in` render without them.
+ * `/` is the landing page, which brings its own bar and footer, and `/app`
+ * redirects to the active persona's home route. Only `/faq` sits inside
+ * SiteShell, which adds the fixed bar and the footer; the app routes, the 404
+ * and `/sign-in` render without them.
  *
  * The case page is open to every persona. The rest of the desks sit behind
  * `PersonaRoute`, which checks the URL against the same page map the sidebar
@@ -22,6 +23,7 @@ import { ChasePage } from './pages/ChasePage'
 import { FaqPage } from './pages/FaqPage'
 import { ForecastPage } from './pages/ForecastPage'
 import { ImportPage } from './pages/ImportPage'
+import { LandingPage } from './pages/LandingPage'
 import { LegalPage } from './pages/LegalPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { SettingsPage } from './pages/SettingsPage'
@@ -44,8 +46,7 @@ function HomeRedirect() {
 export function App() {
   return (
     <Routes>
-      {/* The landing page is hidden until its redesign; `LandingPage` stays for that work. */}
-      <Route path="/" element={<Navigate to="/sign-in" replace />} />
+      <Route path="/" element={<LandingPage />} />
       <Route element={<SiteShell />}>
         <Route path="/faq" element={<FaqPage />} />
       </Route>

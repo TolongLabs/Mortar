@@ -1,43 +1,33 @@
-import { Link } from 'react-router-dom'
-import { Button } from '@/components/ui/button'
-import { closeImages } from './landingImages'
+import { SignIn } from './Action'
+import { BAYS } from './bays'
+import { Photo } from './Photo'
 
+/** The hero's building at night. The motion lights its windows; without motion they are simply lit. */
 export function Closing() {
   return (
-    <section
-      data-close
-      className="relative mx-auto w-[min(100%_-_2*clamp(20px,4vw,48px),1240px)] mt-6 mb-6 flex min-h-[70vh] items-center overflow-clip rounded-v2-xl bg-v2-card-ink px-6 py-16 text-v2-on-image md:px-16 lg:py-24"
-    >
-      <div data-close-media className="pointer-events-none absolute inset-0 overflow-clip">
-        <picture>
-          <source type="image/avif" width={2560} height={1280} sizes="100vw" srcSet={closeImages.avif} />
-          <source type="image/webp" width={2560} height={1280} sizes="100vw" srcSet={closeImages.webp} />
-          <img
-            src={closeImages.src}
-            alt=""
-            loading="lazy"
-            decoding="async"
-            width={2560}
-            height={1280}
-            className="size-full object-cover"
-          />
-        </picture>
-      </div>
-      <div className="pointer-events-none absolute inset-0 bg-linear-to-r from-v2-card-ink via-v2-card-ink/60 to-transparent" />
-      <div data-reveal className="relative mx-auto w-full max-w-6xl space-y-6">
-        <h2>
-          Booked Is Not Sold.
-          <br />
-          Signed Is.
-        </h2>
-        <Button
-          variant="secondary"
-          size="lg"
-          asChild
-          className="focus-visible:outline-v2-on-image dark:bg-v2-primary dark:text-v2-on-primary dark:hover:bg-v2-primary-hover"
-        >
-          <Link to="/sign-in">Open Mortar</Link>
-        </Button>
+    <section className="l-closing" aria-labelledby="landing-close" data-closing>
+      <div className="l-closing-stage">
+        <div className="l-frame l-closing-frame" data-ground="dark" data-closing-frame>
+          <Photo name="night" className="l-plate" />
+          <div className="l-lights" aria-hidden="true" data-lights>
+            <Photo name="dusk" />
+            <Photo name="unlit" data-dark />
+            {BAYS.map(({ floor, style }) => (
+              <span key={style.clipPath} className="l-bay" style={style} data-bay={floor} />
+            ))}
+          </div>
+          <div className="l-closing-copy" data-closing-copy>
+            <h2 id="landing-close">
+              <span data-close-line>Signed. </span>
+              <span data-close-line>Now it’s sold.</span>
+            </h2>
+            <div className="l-closing-act">
+              <SignIn data-close-sign-in />
+              <p>Demo profiles with sample data. No password needed.</p>
+            </div>
+          </div>
+        </div>
+        <div className="l-tide" aria-hidden="true" data-ground="coral" data-tide />
       </div>
     </section>
   )

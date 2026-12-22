@@ -1,25 +1,29 @@
-const landing = '/landing'
+type Photo = { base: string; widths: number[]; height: number; sizes: string }
 
-function sized(name: string, widths: number[], ext: 'avif' | 'webp') {
-  return widths.map((width) => `${landing}/${name}-${width}.${ext} ${width}w`).join(', ')
-}
+// The facade is drawn wider than its frame (see --l-plate in landing.css, which this follows).
+const FACADE = 'max(98vw, 203vh, min(128vw, 229vh))'
+const facade = (name: string): Photo => ({ base: name, widths: [1774, 2560], height: 0.5, sizes: FACADE })
+const square = (name: string): Photo => ({ base: name, widths: [1200], height: 1, sizes: '50vw' })
 
-export const heroImages = (theme: 'light' | 'dark') => ({
-  wideAvif: sized(`hero-${theme}`, [1280, 1920, 2560], 'avif'),
-  wideWebp: sized(`hero-${theme}`, [1280, 1920, 2560], 'webp'),
-  tallAvif: sized(`hero-tall-${theme}`, [828, 1080], 'avif'),
-  tallWebp: sized(`hero-tall-${theme}`, [828, 1080], 'webp'),
-  fallback: `${landing}/hero-tall-${theme}-828.webp`
-})
+export const PHOTOS = {
+  dusk: facade('dusk'),
+  night: facade('night'),
+  /** The night photo with its windows off, for the closing scene. */
+  unlit: facade('unlit'),
+  /** The dusk photo, already blurred and darkened, so the page never runs a live blur over the whole window. */
+  duskBlur: { base: 'dusk-blur', widths: [640], height: 0.5, sizes: '640px' },
+  /** The same with the phone frame's lighter blur. */
+  duskSoft: { base: 'dusk-soft', widths: [800], height: 0.5, sizes: '800px' },
+  /** The empty flat behind the hero's booking card. */
+  unit: { base: 'unit', widths: [320, 640], height: 1.25, sizes: '(min-width: 900px) 200px, 120px' },
+  papers: square('papers'),
+  bank: square('bank'),
+  approval: square('approval'),
+  signing: square('signing'),
+  forecast: square('forecast')
+} satisfies Record<string, Photo>
 
-export const actImages = [1, 2, 3].map((act) => ({
-  avif: sized(`act-${act}`, [800, 1200], 'avif'),
-  webp: sized(`act-${act}`, [800, 1200], 'webp'),
-  src: `${landing}/act-${act}-800.webp`
-}))
+export type PhotoName = keyof typeof PHOTOS
 
-export const closeImages = {
-  avif: sized('close', [1600, 2560], 'avif'),
-  webp: sized('close', [1600, 2560], 'webp'),
-  src: `${landing}/close-1600.webp`
-}
+export const photoSrc = (photo: Photo, ext: 'avif' | 'webp') =>
+  photo.widths.map((width) => `/landing/v3/${photo.base}-${width}.${ext} ${width}w`).join(', ')
