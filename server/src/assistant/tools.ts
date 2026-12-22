@@ -24,7 +24,6 @@ import {
   searchPlaybooks,
   summarizeCases,
   usualPapers,
-  DOCUMENT_LABELS,
   USUAL_PAPERS
 } from '@mortar/core'
 import { scopeSnapshot } from '@mortar/core'
@@ -398,13 +397,13 @@ function caseDetail(bookingId: string, summary: CaseSummary, snapshot: Snapshot,
   // The usual papers count as the case page counts them, asked for or not.
   const caseEvents = snapshot.events.filter((e) => e.bookingId === bookingId)
   const needed = usualPapers(booking, summary, caseEvents).filter((p) => p.state === 'needed')
-  // Newest first, with the labels staff see.
+  // Newest first. Lower-case names and plain dates, or the masker reads them as people.
   const onFile = (summary.papersOnFile ?? [])
     .filter((p) => USUAL_PAPERS.includes(p.document))
     .sort((a, b) => b.receivedOn.localeCompare(a.receivedOn))
     .map((p) => {
-      const when = p.receivedOn === snapshot.meta.referenceDate ? 'today' : day(p.receivedOn)
-      return `${DOCUMENT_LABELS[p.document]} (received ${when})`
+      const when = p.receivedOn === snapshot.meta.referenceDate ? 'today' : p.receivedOn
+      return `${DOCUMENT_NAMES[p.document]} (received ${when})`
     })
 
   const lines = [

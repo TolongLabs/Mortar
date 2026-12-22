@@ -493,16 +493,26 @@ describe('get_my_queue', () => {
     const line = text.split('\n').find((l) => l.includes('outstanding'))
     for (const paper of ['payslip', 'EPF statement', 'employment letter', 'tax form']) expect(line).toContain(paper)
     for (const paper of ['bank statement', 'IC copy']) expect(line).not.toContain(paper)
-    // By the labels staff see, newest first, and "today" by the snapshot's own day.
-    const received = async (referenceDate: string) => {
-      const snap = await db.snapshot()
-      const at = { ...db, snapshot: async () => ({ ...snap, meta: { ...snap.meta, referenceDate } }) }
-      return (await runTool('get_case', { bookingId: 'BK-9009' }, manager, at as never)).match(/papers on file: .*/)![0]
+    // Newest first, "today" by the snapshot's own day, and whole after the masking every answer goes through.
+    const snap = await db.snapshot()
+    const papers = events.filter((e) => e.kind === 'documents_received')
+    const later = {
+      ...papers[0]!,
+      id: 'EV-later',
+      document: 'employment_letter' as const,
+      occurredAt: '2026-09-18T09:00:00+08:00'
     }
-    expect(await received('2026-09-15')).toBe(
-      'papers on file: IC Copy (received today), Bank Statement (received today)'
+    const at = {
+      snapshot: async () => ({
+        ...snap,
+        events: [...events, later],
+        meta: { ...snap.meta, referenceDate: '2026-09-18' }
+      })
+    }
+    const now = await runTool('get_case', { bookingId: 'BK-9009' }, manager, at as never)
+    expect(createTurnMask().mask(now)).toContain(
+      'papers on file: employment letter (received today), IC copy (received 2026-09-15), bank statement (received 2026-09-15)'
     )
-    expect(await received('2026-09-18')).toMatch(/IC Copy \(received 15 Sept? 2026\), Bank Statement \(received 15 /)
   })
 
   test('get_case supplies pending event IDs only to turns that can propose reviews', async () => {

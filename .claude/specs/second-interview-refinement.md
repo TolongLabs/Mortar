@@ -106,7 +106,7 @@ Every ticket serves this walk. Run the three parts in order, on fresh demo data,
 | #   | Where        | What the person does                                          | What they see                                                                 |
 | --- | ------------ | ------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | 1   | Group        | The agent mentions the bot and asks what is still needed      | Still needed: Payslip, EPF Statement, Employment Letter, Tax Form             |
-| 2   | Group        | The buyer sends Payslip, EPF Statement and Employment Letter  | One answer: got all 3, still needed: Tax Form                                 |
+| 2   | Group        | The buyer sends Payslip, EPF Statement and Employment Letter  | One answer: the 3 papers received, then still needed: Tax Form                 |
 | 3   | Mortar, flow | Nothing                                                       | The card goes from 4 papers missing to 1, with no reload                      |
 | 4   | Group        | The buyer asks "Is the monthly too high for me?"              | The bot stays silent. The agent answers                                       |
 | 5   | Mortar, case | Opens the booking                                             | Mortar AI's reading of that message, Buyer Hesitant, waiting for a person     |
