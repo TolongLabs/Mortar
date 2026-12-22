@@ -134,6 +134,8 @@ export function Composer({
                       ? (e) => {
                           // The button is a submit again before the click ends, which would send the draft.
                           e.preventDefault()
+                          // The second click of a double click on Send is not a Stop. A key press counts none.
+                          if (e.detail > 1) return
                           onStop()
                         }
                       : undefined

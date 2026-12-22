@@ -102,7 +102,9 @@ export function ChatThread({
   const [opened] = useState(turns.length)
   const last = !thinking && turns.length > opened ? turns[turns.length - 1] : undefined
   const spoken = last?.answer?.text ?? last?.reply?.text ?? ''
-  const announced = !last ? '' : last.stopped ? `${spoken} Stopped`.trim() : spoken || NO_ANSWER
+  // The log is not live, so a new proposal card is heard here too. A stopped turn has none.
+  const waiting = (last?.actions ?? []).map((a) => `${a.summary.replace(/\.$/, '')}. Waiting For Your Approval`)
+  const announced = !last ? '' : last.stopped ? `${spoken} Stopped`.trim() : [spoken || NO_ANSWER, ...waiting].join(' ')
 
   const bookings = new Map<string, Booking>((snapshot?.bookings ?? []).map((b) => [b.id, b]))
 
@@ -181,7 +183,9 @@ export function ChatThread({
             transition={{ duration: reduceMotion ? 0.12 : 0.2, ease: [0.2, 0.7, 0.3, 1] }}
             data-turn=""
             data-pending={turn.live ? '' : undefined}
-            className="flex flex-col gap-4"
+            // Jump To Latest lands here.
+            tabIndex={-1}
+            className="flex flex-col gap-4 rounded-v2-lg outline-none focus-visible:ring-2 focus-visible:ring-v2-focus"
           >
             <h2 className="sr-only">Question {turn.id + 1}</h2>
             <p className="max-w-full self-end rounded-v2-lg bg-v2-hover px-4 py-2 text-[15px] leading-[22px] text-v2-text [overflow-wrap:anywhere]">
@@ -255,7 +259,7 @@ export function ChatThread({
                 ) : (
                   !turn.stopped && <p className="v2-body text-v2-text-secondary">{NO_ANSWER}</p>
                 )}
-                {turn.stopped && <p className="text-[12px] leading-4 text-v2-text-muted">Stopped</p>}
+                {turn.stopped && <p className="text-[12px] leading-4 text-v2-text-secondary">Stopped</p>}
                 {turn.actions?.map((action) => (
                   <ProposalCard
                     key={action.id}

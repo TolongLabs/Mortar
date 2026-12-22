@@ -1,4 +1,4 @@
-import { act, configure, fireEvent, render, screen } from '@testing-library/react'
+import { act, configure, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Snapshot } from '@mortar/core'
@@ -155,6 +155,23 @@ describe('Stop', () => {
     expect(words()).toBe('Third answer.')
   })
 
+  it('ignores the second click of a double click on Send', async () => {
+    panel()
+    const call = await send('First')
+    await act(async () => void fireEvent.click(button('Stop')!, { detail: 2 }))
+    expect(call.signal.aborted).toBe(false)
+    expect(calls).toHaveLength(1)
+    await act(async () => void fireEvent.click(button('Stop')!, { detail: 1 }))
+    expect(call.signal.aborted).toBe(true)
+  })
+
+  it('marks Stopped in the secondary text colour, which passes contrast in light', async () => {
+    panel()
+    await send('First')
+    await stop()
+    expect(screen.getByText('Stopped').classList).toContain('text-v2-text-secondary')
+  })
+
   it('keeps a stopped request out of the next answer', async () => {
     panel()
     const first = await send('First')
@@ -295,6 +312,25 @@ describe('screen readers', () => {
   })
 })
 
+describe('a proposal', () => {
+  it('is announced once with its answer', async () => {
+    panel()
+    const call = await send('Add a task')
+    await call.emit(proposal, delta('Here is the task.'))
+    expect(announcer().textContent).toBe('')
+    await call.emit(answer('Here is the task.'))
+    await call.end()
+    expect(announcer().textContent).toBe('Here is the task. Call them. Waiting For Your Approval')
+  })
+
+  it('is not announced for a stopped question', async () => {
+    panel()
+    await (await send('Add a task')).emit(proposal)
+    await stop()
+    expect(announcer().textContent).toBe('Stopped')
+  })
+})
+
 describe('following the words', () => {
   /** jsdom lays nothing out, so the thread's box is given its sizes. */
   function box() {
@@ -346,6 +382,37 @@ describe('following the words', () => {
     size.height = 1600
     await call.emit(delta('three'))
     expect(size.top).toBe(1200)
+  })
+
+  it('follows again when the person scrolls down to near the bottom', async () => {
+    panel()
+    const { size, scrollTo } = box()
+    const call = await send('What is stuck?')
+    size.height = 1400
+    await call.emit(delta('One '))
+    scrollTo(300)
+    scrollTo(970)
+    expect(jump()).toBeNull()
+    size.height = 1600
+    await call.emit(delta('two'))
+    expect(size.top).toBe(1200)
+  })
+
+  it('leaves the keyboard on the newest turn after Jump To Latest', async () => {
+    panel()
+    const { size, scrollTo } = box()
+    await (await send('First')).emit(answer('Done.'))
+    await calls[0]!.end()
+    const call = await send('Second')
+    await call.emit(check, delta('Two '))
+    size.height = 1400
+    scrollTo(1000)
+    scrollTo(100)
+    await act(async () => void fireEvent.click(jump()!))
+    const turn = turns().at(-1)!
+    expect(document.activeElement).toBe(turn)
+    expect(turn.getAttribute('tabindex')).toBe('-1')
+    expect(turn.className).toContain('focus-visible:ring-2')
   })
 
   it('honours a move up whose scroll event has not arrived', async () => {

@@ -62,8 +62,9 @@ export function ThreadScroller({ chat, className, children }: { chat: Chat; clas
     box.scrollTop = box.scrollHeight
     lastTop.current = box.scrollTop
     setAway(false)
-    // The button goes away, so the keyboard lands on the thread instead of the top of the page.
-    box.focus({ preventScroll: true })
+    // The button goes away, so the keyboard lands on the newest turn instead of the top of the page.
+    const turns = box.querySelectorAll<HTMLElement>('[data-turn]')
+    turns[turns.length - 1]?.focus({ preventScroll: true })
   }
 
   const started = chat.turns.length > 0 || chat.pending !== null
