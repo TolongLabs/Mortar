@@ -253,7 +253,8 @@ function build(commit) {
   fs.rmSync(work, { recursive: true, force: true })
   fs.mkdirSync(join(work, 'agent'), { recursive: true, mode: 0o700 })
   git('archive', '--output', join(work, 'agent.tar'), `${commit}:agent`)
-  sh('tar', ['-xf', join(work, 'agent.tar'), '-C', join(work, 'agent')])
+  // With the modes of the archive: under a strict umask the image's own user could not read its files.
+  sh('tar', ['-xpf', join(work, 'agent.tar'), '-C', join(work, 'agent')])
   const file = join(work, 'agent/deploy/Dockerfile')
   const args = ['--build-arg', `TARGETARCH=${settings.arch}`, '--build-arg', `AIRA_BUILD_SHA=${commit}`]
   sh('docker', ['build', '--quiet', '--file', file, ...args, '--tag', imageOf(commit), join(work, 'agent')], {
@@ -408,7 +409,9 @@ async function trial(commit) {
   let configMount = ''
   if (fs.existsSync(sourceConfig)) {
     const text = fs.readFileSync(sourceConfig, 'utf8').replace("hostDataDir: ''", "hostDataDir: '/data'")
-    fs.writeFileSync(trialConfig, text, { mode: 0o600 })
+    fs.writeFileSync(trialConfig, text)
+    // It holds no key, and under rootless Docker the container's user is not this one.
+    fs.chmodSync(trialConfig, 0o644)
     configMount = `\n      - ./config.yml:/cfg/config.yml:ro`
   }
 
