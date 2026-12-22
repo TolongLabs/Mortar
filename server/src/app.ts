@@ -93,6 +93,7 @@ import { createAssistant } from './assistant/index'
 import { RateLimiter } from './assistant/guardrails'
 import { createAnalyse } from './assistant/analyse'
 import { createActions } from './assistant/actions'
+import { chatRoutes } from './assistant/chats'
 import { isPendingProposal, NEXT_ACTIONS, OWNER_ROLES, TOOL_DECLARATIONS } from './assistant/tools'
 import { publicRoutes } from './oauth/public'
 import { sessionRoutes as oauthSessions } from './oauth/session'
@@ -1032,6 +1033,7 @@ export function createApp(options: AppOptions): App {
     ['GET', '/api/snapshot/version', async () => json({ version: db.snapshotVersion?.() })],
     // Page loads ask for the say line, so these routes keep their own limit and never use up Ask Mortar AI's.
     ...assistRoutes({ db, assistant: options.assistant, today, canAccess, summaryFor }),
+    ...chatRoutes(db, now, today),
     ...flowRoutes({
       db,
       today,
@@ -2066,6 +2068,9 @@ export function createApp(options: AppOptions): App {
         // Connection writes may carry credentials in database error details.
         if (pattern.startsWith('/api/connections') || pattern.startsWith('/api/oauth'))
           console.error('connections: request failed', e instanceof SQL.PostgresError ? e.code : '')
+        // A thread holds a person's questions and answers, which a database error's details may repeat.
+        else if (pattern.startsWith('/api/assistant/chats'))
+          console.error('chats: request failed', e instanceof SQL.PostgresError ? e.code : '')
         else console.error(e)
         if (e instanceof SQL.PostgresError) {
           // SQLSTATE class (the first two digits): 22 is data exception (bad

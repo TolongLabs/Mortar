@@ -59,6 +59,7 @@ import { createOAuthStore, type OAuthStore } from './oauth'
 import { createConnectionStore, type ConnectionStore } from './connections'
 import { createBriefVisitStore, type BriefVisitStore } from './briefVisits'
 import { createFlowStore, type FlowStore } from './flow'
+import { createChatStore, dropTurnsOf, type ChatStore } from './chats'
 import { FORECAST_MODEL_KEY, FORECAST_MODEL_TTL_MS, forecastModelExpired, isForecastModel } from './forecast-model'
 
 export interface LayoutRuleRow {
@@ -205,6 +206,7 @@ export interface Database extends DocumentStore {
   /** The booking flow's records and the buyer's yes; absent in a bare test double. */
   flow?: FlowStore
   oauth?: OAuthStore
+  chats?: ChatStore
   renovation?: RenovationStore
   /** Interior floor plans and unit mapping; absent in a bare test double. */
   layouts?: LayoutStore
@@ -861,6 +863,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
     connections: createConnectionStore(sql),
     briefVisits: createBriefVisitStore(sql),
     oauth: createOAuthStore(sql),
+    chats: createChatStore(sql),
     async ping() {
       await sql`select 1`
     },
@@ -1240,7 +1243,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
         // instead of the row being cascade-deleted out from under a request
         // that already got a 200 (the catch-all in app.ts turns that failure
         // into a 409).
-        await tx`select id from bookings where id in ${tx(ids)} for update`
+        await tx`select id from bookings where id in ${tx(ids)} order by id for update`
         // The import wrote one booked event per booking; any other event,
         // a second booked one included, is activity since.
         const moved = await tx`select b.id from bookings b where b.id in ${tx(ids)} and (
@@ -1268,6 +1271,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
         // Events cascade from bookings; cached Jev answers are keyed by booking id
         // and would otherwise greet the next booking to reuse the number.
         await tx`delete from jev_answers where subject_id in ${tx(ids)}`
+        await dropTurnsOf(tx, ids)
         await tx`delete from bookings where id in ${tx(ids)}`
         await tx`update imports set undone_at = ${undoneAt}, undone_by = ${undoneBy},
           removed = ${JSON.stringify(removed)}::text::jsonb where id = ${id}`
@@ -1298,6 +1302,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
         await tx`insert into booking_removals (booking_id, unit, project, buyer_name, price_rm, removed_by, removed_at)
           values (${id}, ${booking.unit}, ${booking.project}, ${booking.buyer_name}, ${booking.price_rm}, ${removedBy}, ${removedAt})`
         await tx`delete from jev_answers where subject_id = ${id} and demo_seed`
+        await dropTurnsOf(tx, [id])
         await tx`delete from bookings where id = ${id}`
         return true
       })
