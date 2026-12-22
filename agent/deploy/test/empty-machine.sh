@@ -9,10 +9,11 @@ PORT="${DASHBOARD_PORT:-19980}"
 OVERRIDE="$SCRIPT_DIR/empty-machine.override.yml"
 COMPOSE_FILE="$AGENT_DIR/deploy/mortar.compose.yml"
 export AGENT_IMAGE="${AGENT_IMAGE:-mortar-agent:proof}" BRIDGE_IMAGE="${BRIDGE_IMAGE:-mortar-bridge:proof}"
-if [ -n "$(docker ps -aq --filter "label=com.docker.compose.project=$PROJECT")$(docker volume ls -q --filter "label=com.docker.compose.project=$PROJECT")" ]; then
-  echo "Project $PROJECT already exists. This proof deletes its project at the end, so it runs in a new one only." >&2
-  exit 1
-fi
+# This proof deletes its project at the end, so a project that exists, or a Docker that cannot say, stops it here.
+for kind in container volume network; do
+  found="$(docker "$kind" ls -q $([ "$kind" = container ] && echo -a) --filter "label=com.docker.compose.project=$PROJECT")"
+  [ -z "$found" ] || { echo "Project $PROJECT already exists. Choose a new name." >&2; exit 1; }
+done
 TEST_HOME="$(mktemp -d "${TMPDIR:-/tmp}/mortar-empty-XXXXXX")"
 
 cleanup() {
@@ -292,6 +293,8 @@ docker restart "$(compose ps -q net)" >/dev/null
 sleep 3
 if run_setup doctor > "$TEST_HOME/doctor.out"; then echo "FAIL: doctor missed the lost network" >&2; exit 1; fi
 grep -q '^fix: The bridge or the gateway lost the shared network' "$TEST_HOME/doctor.out" || { cat "$TEST_HOME/doctor.out" >&2; exit 1; }
+# The repair removes two containers, and their logs belong to the scan at the end.
+compose logs --no-color bridge gateway > "$TEST_HOME/before-repair.log" 2>&1
 run_setup setup > "$TEST_HOME/setup.out"
 compose up -d --no-deps --force-recreate --wait stub-gateway >/dev/null
 run_setup doctor
@@ -317,7 +320,7 @@ if run_setup doctor > "$TEST_HOME/doctor.out"; then echo "FAIL: doctor saw nothi
 [ "$(grep -c '^fix:' "$TEST_HOME/doctor.out")" -eq 1 ] && grep -q '^fix: Phone is refused' "$TEST_HOME/doctor.out" || { cat "$TEST_HOME/doctor.out" >&2; exit 1; }
 
 echo "11. Checking container logs for secrets, codes, numbers and group ids..."
-logs="$(compose logs --no-color bridge gateway external internal 2>&1; cat "$TEST_HOME/setup.out" "$TEST_HOME/doctor.out")"
+logs="$(compose logs --no-color bridge gateway external internal 2>&1; cat "$TEST_HOME/setup.out" "$TEST_HOME/doctor.out" "$TEST_HOME/before-repair.log")"
 secrets=(
   "$MODEL_KEY"
   "TEST-QR-VALUE-DO-NOT-LOG"

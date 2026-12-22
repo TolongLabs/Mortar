@@ -160,6 +160,7 @@ print_login() {
 network_is_shared() {
   local svc id shared=""
   for svc in net bridge gateway; do
+    [ -n "$(compose_cmd ps -q --status running "$svc" 2>/dev/null)" ] || continue
     id="$(compose_cmd exec -T "$svc" readlink /proc/self/ns/net 2>/dev/null)" || return 1
     [ -n "$id" ] && [ "$id" = "${shared:-$id}" ] || return 1
     shared="$id"
@@ -243,10 +244,9 @@ cmd_setup() {
     < "$CONFIG_DIR/config.yml"
 
   echo "Starting services..."
+  # Before the wait: a gateway without its network never turns healthy. The volumes stay.
+  network_is_shared || compose_cmd rm --stop --force bridge gateway
   compose_cmd up -d --wait
-  if ! network_is_shared; then
-    compose_cmd up -d --no-deps --force-recreate --wait bridge gateway
-  fi
   echo "Your sign-in link works once, for 10 minutes:"
   print_login
 }
@@ -346,8 +346,11 @@ cmd_doctor() {
         redirect: "error"
       }).then(async r => {
         // A sign-in page also answers 200, so the answer must list the tools.
-        const listed = r.status !== 200 || (await r.text()).includes("\"tools\"");
-        console.log(listed ? String(r.status) : "not Mortar");
+        if (r.status !== 200) return console.log(String(r.status));
+        const text = await r.text();
+        const line = text.split("\n").find(l => l.startsWith("data:"));
+        const tools = JSON.parse(line ? line.slice(5) : text).result.tools;
+        console.log(tools.length > 0 && tools.every(t => typeof t.name === "string") ? "200" : "not Mortar");
       }).catch(() => console.log("unreachable"));
     ' 2>/dev/null || echo "error")"
     case "$res" in
@@ -393,8 +396,10 @@ cmd_doctor() {
       : { model: main.model, max_tokens: 1, messages: [{ role: "user", content: "hi" }] };
     fetch(url, { method: "POST", headers, body: JSON.stringify(body), signal: AbortSignal.timeout(10000), redirect: "error" })
       .then(async r => {
-        const answered = r.status !== 200 || Array.isArray((await r.json())[anthropic ? "content" : "choices"]);
-        console.log(answered ? String(r.status) : "not a model");
+        if (r.status !== 200) return console.log(String(r.status));
+        const body = await r.json();
+        const answered = anthropic ? body.type === "message" : body.choices.length > 0;
+        console.log(answered ? "200" : "not a model");
       })
       .catch(() => console.log("unreachable"));
   ' 2>/dev/null || echo "error")"
