@@ -14,6 +14,7 @@ import {
   decideAssistantAction,
   updateAssistantActionDue,
   type AssistantAction,
+  type AssistantBlock,
   type AssistantImage,
   type AssistantPage,
   type AssistantStreamEvent
@@ -30,6 +31,7 @@ export type Turn = {
   /** Which of the two answered, so the panel says where the words came from. */
   source: 'assistant' | 'scripted'
   actions?: AssistantAction[]
+  blocks?: AssistantBlock[]
   tools: string[]
   /** The photo sent with the question, kept so Try Again asks about the same one. */
   image?: AssistantImage
@@ -167,6 +169,14 @@ export function useChatSessions() {
       let answer: { answer: string; citations: string[] } | null = null
       let stopped = false
       const actions: AssistantAction[] = []
+      const blocks: AssistantBlock[] = []
+      const blockKeys = new Set<string>()
+      const pushBlock = (block: AssistantBlock) => {
+        const key = `${block.kind}:${block.bookingId}`
+        if (blockKeys.has(key)) return
+        blockKeys.add(key)
+        blocks.push(block)
+      }
       const tools: string[] = []
       const add = (turn: Turn) => {
         controllers.current.delete(chat.id)
@@ -177,13 +187,18 @@ export function useChatSessions() {
         if (answer) return
         stopped = true
         controller.abort()
-        // No actions: the server cancels every proposal of a stopped question.
-        add({ ...asked, answer: { text: shown, citations: [] }, fresh, stopped, actions: [], tools })
+        // No actions or blocks: the server drops them on a stopped question.
+        add({ ...asked, answer: { text: shown, citations: [] }, fresh, stopped, actions: [], blocks: [], tools })
       }
       const write = (patch: { text?: string; fresh?: number }) => {
         shown = patch.text ?? shown
         fresh = patch.fresh ?? fresh
-        const written = { answer: { text: shown, citations: [] }, fresh, tools: [...tools] }
+        const written = {
+          answer: { text: shown, citations: [] },
+          fresh,
+          blocks: [...blocks],
+          tools: [...tools]
+        }
         update(chat.id, (c) => (c.pending ? { ...c, pending: { ...c.pending, ...written } } : c))
       }
       controllers.current.set(chat.id, { controller, stop })
@@ -199,6 +214,10 @@ export function useChatSessions() {
       const handleEvent = (event: AssistantStreamEvent) => {
         if (controller.signal.aborted) return
         if (event.type === 'action') actions.push(event.action)
+        if (event.type === 'block') {
+          pushBlock(event.block)
+          write({})
+        }
         if (event.type === 'tool_call') {
           tools.push(event.label)
           write({})
@@ -244,6 +263,7 @@ export function useChatSessions() {
               answer: { text: result.answer, citations: result.citations },
               fresh,
               actions,
+              ...(blocks.length > 0 ? { blocks: [...blocks] } : {}),
               tools
             }
           : // No model key, a model that could not answer, or a dropped request. The scripted answers count the same

@@ -415,6 +415,15 @@ export const updateAssistantActionDue = (id: string, dueOn: string) =>
 export const decideAssistantAction = (id: string, decision: 'approve' | 'cancel', dueOn?: string) =>
   post<unknown>(`/api/assistant/actions/${encodeURIComponent(id)}/${decision}`, dueOn && { dueOn })
 
+export type BuyerMessageBlock = {
+  kind: 'buyer_message'
+  bookingId: string
+  en: string
+  ms: string
+}
+
+export type AssistantBlock = BuyerMessageBlock
+
 export interface AssistantAnswer {
   actions?: AssistantAction[]
   answer: string
@@ -424,6 +433,7 @@ export interface AssistantAnswer {
 
 export type AssistantStreamEvent =
   | { type: 'action'; action: AssistantAction }
+  | { type: 'block'; block: AssistantBlock }
   | { type: 'tool_call' | 'tool_result'; label: string }
   /** A piece of the answer being written. The pieces since the last `reset` join to the final answer. */
   | { type: 'delta'; text: string }
