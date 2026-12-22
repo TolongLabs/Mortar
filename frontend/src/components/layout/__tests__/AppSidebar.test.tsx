@@ -202,7 +202,7 @@ describe('AppSidebar', () => {
     expect(pagesNav().getByRole('group', { name: 'Plan' })).toBeTruthy()
   })
 
-  it('shows the Add and Ask AI buttons and the slash search, with no Simulated Data footer', () => {
+  it('shows the Add and Ask buttons and the slash search, with no Simulated Data footer', () => {
     renderSidebar()
     expect(screen.getByRole('button', { name: 'Add' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Ask Mortar AI' }).getAttribute('data-tour')).toBe('ask-mortar')

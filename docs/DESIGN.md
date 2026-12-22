@@ -381,7 +381,7 @@ Motion is short, functional and interruptible. Durations are the `v2 Motion` col
 Collapse and expand take 240 ms with ease-in-out:
 
 1.  Labels, counts, the wordmark, the name and the role fade out and slide 4 px left in the first 80 ms. On expand they fade in from 120 to 240 ms, 40 ms apart from top to bottom.
-1.  The bell, search, Add and Ask AI fade, and their rows close to 0 height (0 to 120 ms).
+1.  The bell, search, Add and Ask fade, and their rows close to 0 height (0 to 120 ms).
 1.  The width moves from 232 to 72, and the content shell edge follows in the same frame.
 1.  The logo, nav icons and avatar stay in one 48 px column and move only vertically.
 1.  The theme segments crossfade into the round button (120 to 240 ms).
@@ -587,7 +587,7 @@ Five stages from booking to signed SPA. Each stage needs its own confirmed evide
 - **Thinking:** three pulsing dots and live check lines.
 - **Composer:** one rounded field with Attach on the left and a round Accent send button on the right. Opened from a case, it shows a context chip (`About BK-9001 · ...`). Hints read `Enter to send · Shift+Enter for a new line · Esc to close`.
 - **Unavailable:** a calm banner, and the suggestions still work.
-- **Behaviour:** it opens from the sidebar Ask AI button and from Ask buttons with the question prefilled. Focus starts in the field and returns to the trigger. The modal's chat lives until it closes. A proposal is the [Proposal Card](#mortar-ai-page). On phones it fills the screen less 16 px. Answers never change once given, and when nothing matches the modal says so and re-offers the suggestions rather than guessing.
+- **Behaviour:** it opens from the sidebar Ask button and from other Ask buttons with the question prefilled. Focus starts in the field and returns to the trigger. The modal's chat lives until it closes. A proposal is the [Proposal Card](#mortar-ai-page). On phones it fills the screen less 16 px. Answers never change once given, and when nothing matches the modal says so and re-offers the suggestions rather than guessing.
 
 ## Mortar AI Page
 
@@ -671,11 +671,11 @@ The sidebar is the dashboard's only page navigation. Every role's first item is 
 1.  The brand row: the Mortar mark and the wordmark `Mortar` in `v2/Brand`, no project name, with the notification bell at the right end. The collapse toggle is hidden and appears on hover in exactly the same tile as the logo.
 1.  The [Mortar AI and Dashboard switch](#mortar-ai-page).
 1.  Slash search.
-1.  The Add and Ask AI buttons.
+1.  The Add and Ask buttons.
 1.  The page links in three groups, Work, Bring In and Plan, each under a `v2/Nav Group Label`: 12 px muted text with no icon, description, card or fold, so every link shows. A `v2/Nav Link` is a 22 px thumbnail of the page's hero image, the label and a count. Active is a white pill (`bg/nav-active`) with a coral icon.
 1.  At the bottom, the profile trigger (Avatar Photo, name, role) and the Light and Dark segmented theme toggle.
 
-**Collapsed:** a 72 px rail with only the logo (it expands on hover in the logo tile), the page icon tabs with a 24 px hairline where each later group label was, the profile avatar, and the theme switch as one round button. The bell, search, Add and Ask AI are hidden.
+**Collapsed:** a 72 px rail with only the logo (it expands on hover in the logo tile), the page icon tabs with a 24 px hairline where each later group label was, the profile avatar, and the theme switch as one round button. The bell, search, Add and Ask are hidden.
 
 ### Profile Menu
 
