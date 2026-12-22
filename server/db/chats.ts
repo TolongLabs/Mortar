@@ -7,6 +7,7 @@
 import type { Booking, IsoDate } from '@mortar/core'
 import { SQL } from 'bun'
 import type { AssistantAction } from '../src/assistant/actions'
+import type { AssistantBlock } from '../src/assistant/blocks'
 import { createTurnMask, TOKEN } from '../src/assistant/mask-turn'
 import { jsonb } from './mappers'
 
@@ -31,6 +32,7 @@ export interface TurnInput {
   /** Every booking the turn depends on. Cited, proposed and thread bookings are added to it. */
   bookingIds: string[]
   actions: SavedAction[]
+  blocks: AssistantBlock[]
 }
 
 export interface ChatRow {
@@ -97,17 +99,17 @@ const HELD = 0xe000
 /**
  * What a thread may store: names and amounts come back through mask-turn's `restore`, as on the page, and nothing
  * else does. A saved text outlives its question, so it is also read for numbers and streets the masker cannot tell.
+ * `drawn` is for text Mortar wrote from its records: what reads as an address there is the project or the unit.
  */
-function scrubWith(mask: ReturnType<typeof createTurnMask>) {
+function scrubWith(mask: ReturnType<typeof createTurnMask>, drawn = false) {
+  const streets = (text: string) => text.replace(STREET, '[hidden]').replace(STREET_NAME, '[hidden]')
   const clean = (text: string) => {
     const kept: string[] = []
+    const masked = mask.mask(text)
+    const readable = drawn ? masked.replace(TOKEN, (t) => (t.startsWith('[ADDR') ? mask.unmask(t) : t)) : masked
+    const shown = readable.replace(TOKEN, (t) => mask.restore(t) ?? '[hidden]').replace(EMAIL, '[hidden]')
     return (
-      mask
-        .mask(text)
-        .replace(TOKEN, (t) => mask.restore(t) ?? '[hidden]')
-        .replace(EMAIL, '[hidden]')
-        .replace(STREET, '[hidden]')
-        .replace(STREET_NAME, '[hidden]')
+      (drawn ? shown : streets(shown))
         .replace(KEPT, (piece) => String.fromCharCode(HELD + kept.push(piece) - 1))
         .replace(LONG_NUMBER, '[hidden]')
         // The masker can take one part of a number and leave the rest.
@@ -148,6 +150,7 @@ const toTurn = (r: Record<string, unknown>): TurnRow => ({
   citations: jsonb<string[]>(r.citations),
   bookingIds: jsonb<string[]>(r.booking_ids),
   actions: jsonb<SavedAction[]>(r.actions),
+  blocks: jsonb<AssistantBlock[]>(r.blocks),
   createdAt: iso(r.created_at)
 })
 
@@ -224,7 +227,8 @@ export function createChatStore(sql: SQL): ChatStore {
               ...(meta.booking_id ? [String(meta.booking_id)] : []),
               ...turn.bookingIds,
               ...turn.citations,
-              ...turn.actions.map((a) => a.bookingId)
+              ...turn.actions.map((a) => a.bookingId),
+              ...turn.blocks.flatMap((b) => (b.kind === 'forecast_chart' ? [] : [b.bookingId]))
             ])
           ].sort()
           const mask = createTurnMask()
@@ -250,12 +254,17 @@ export function createChatStore(sql: SQL): ChatStore {
           const [{ n }] = await tx`select count(*)::int as n from assistant_turns where chat_id = ${chatId}`
           if (n >= MAX_TURNS) return false
           const scrub = scrubWith(mask)
-          await tx`insert into assistant_turns (chat_id, question, answer, status, citations, booking_ids, actions, created_at)
+          // Mortar wrote a block's message, so it is kept as drawn: with no name taught, "Hi Test," stays a first name.
+          const scrubDrawn = scrubWith(createTurnMask(), true)
+          // A bank's name is typed by staff.
+          const scrubTyped = scrubWith(createTurnMask())
+          await tx`insert into assistant_turns (chat_id, question, answer, status, citations, booking_ids, actions, blocks, created_at)
             values (${chatId}, ${scrub(turn.question)}, ${scrub(turn.answer)}, ${turn.status},
               ${JSON.stringify(turn.citations)}::text::jsonb, ${textList(tx, bookingIds)},
               ${JSON.stringify(
                 turn.actions.map((a) => ({
                   id: a.id,
+                  kind: a.kind,
                   bookingId: a.bookingId,
                   title: scrub(a.title),
                   summary: scrub(a.summary),
@@ -263,6 +272,15 @@ export function createChatStore(sql: SQL): ChatStore {
                   dueOn: a.dueOn,
                   expiresAt: a.expiresAt
                 }))
+              )}::text::jsonb,
+              ${JSON.stringify(
+                turn.blocks.map((b) =>
+                  b.kind === 'buyer_message'
+                    ? { ...b, en: scrubDrawn(b.en), ms: scrubDrawn(b.ms) }
+                    : b.kind === 'booking_progress'
+                      ? { ...b, papers: b.papers.map((p) => ({ ...p, banks: p.banks.map(scrubTyped) })) }
+                      : b
+                )
               )}::text::jsonb, ${now})`
           await tx`update assistant_chats set updated_at = ${now}, used_at = ${now} where id = ${chatId}`
           return true
@@ -288,7 +306,7 @@ export function createChatStore(sql: SQL): ChatStore {
           returning id, day::text as day, booking_id, created_at, updated_at, used_at`
         if (!chat) return null
         const rows = await tx`select id::text as id, question, answer, status, citations,
-            to_jsonb(booking_ids) as booking_ids, actions, created_at
+            to_jsonb(booking_ids) as booking_ids, actions, blocks, created_at
           from assistant_turns where chat_id = ${id} order by assistant_turns.id`
         const turns = rows.map(toTurn)
         return { ...toChat({ ...chat, question_count: turns.length }), turns }

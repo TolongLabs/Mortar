@@ -1,0 +1,629 @@
+/**
+ * The server writes each streamed Mortar AI turn into its saved thread (#758). Real database and real routes, with a
+ * scripted model. Skipped without `TEST_DATABASE_URL`.
+ */
+import { afterAll, beforeAll, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from 'bun:test'
+import { SQL } from 'bun'
+import type { BookingDraft, JevService } from '@mortar/core'
+import { DEMO_PROFILES } from '@mortar/core'
+import { createApp } from '../../src/app'
+import { createAssistant, type AssistantStreamEvent } from '../../src/assistant/index'
+import { createDatabase, type Database } from '../index'
+import { applySchema } from '../reset'
+
+setDefaultTimeout(60_000)
+const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL
+const PROJECT = 'SAVETEST Project'
+const OWNER = 'sales-nurul-aina'
+/** 00:30 on 16 December in Malaysia. */
+const CLOCK = new Date('2026-12-15T16:30:00Z')
+
+interface Turn {
+  id: string
+  question?: string
+  answer?: string
+  status?: string
+  citations?: string[]
+  actions?: { bookingId: string; status: string }[]
+  blocks?: ({ kind: string; bookingId?: string } & Record<string, unknown>)[]
+  withheld?: boolean
+}
+type Call = [name: string, args: Record<string, unknown>]
+type Reply = (signal: AbortSignal) => Response | Promise<Response>
+
+const event = (e: Record<string, unknown>) => `event: ${String(e.type)}\ndata: ${JSON.stringify(e)}\n\n`
+const START = { type: 'message_start', message: { content: [] } }
+const textEvents = (text: string) => [
+  { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+  { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } }
+]
+const ending = (stop: string) => [{ type: 'message_delta', delta: { stop_reason: stop } }, { type: 'message_stop' }]
+const sse = (events: Record<string, unknown>[]) => new Response(events.map(event).join(''))
+
+const says =
+  (text: string, stop = 'end_turn'): Reply =>
+  () =>
+    sse([START, ...textEvents(text), { type: 'content_block_stop', index: 0 }, ...ending(stop)])
+const calls =
+  (...list: Call[]): Reply =>
+  () =>
+    sse([
+      START,
+      ...list.flatMap(([name, args], index) => [
+        { type: 'content_block_start', index, content_block: { type: 'tool_use', id: `t_${index}`, name, input: {} } },
+        { type: 'content_block_delta', index, delta: { type: 'input_json_delta', partial_json: JSON.stringify(args) } },
+        { type: 'content_block_stop', index }
+      ]),
+      ...ending('tool_use')
+    ])
+/** Writes `text` and then stays open until the request is aborted, or breaks at once when `broken`. */
+const halfway =
+  (text: string, broken = false): Reply =>
+  (signal) =>
+    new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode([START, ...textEvents(text)].map(event).join('')))
+          if (!broken) signal.addEventListener('abort', () => controller.error(new Error('aborted')))
+        },
+        pull(controller) {
+          if (broken) controller.error(new Error('the model broke'))
+        }
+      })
+    )
+
+describe.skipIf(!TEST_DATABASE_URL)('saving streamed turns', () => {
+  const sql = TEST_DATABASE_URL ? new SQL(TEST_DATABASE_URL) : (null as unknown as SQL)
+  const db = createDatabase(sql)
+  const chats = db.chats!
+  let replies: Reply[] = []
+  let sent: { messages: { role: string; content: unknown }[] }[] = []
+  const fetchImpl = (async (_url: unknown, init: RequestInit) => {
+    sent.push(JSON.parse(String(init.body)))
+    const reply = replies.shift()
+    if (!reply) throw new Error('the model was called past its script')
+    return reply(init.signal!)
+  }) as unknown as typeof fetch
+  const assistant = { apiKey: 'test', provider: 'anthropic' as const, fetchImpl }
+  const appOn = (database: Database) =>
+    createApp({ db: database, jev: {} as JevService, jevAvailable: false, now: () => CLOCK, assistant })
+  const app = appOn(db)
+
+  let ip = 0
+  const cookies = new Map<string, string>()
+  const request = async (method: string, path: string, body?: unknown, profileId = OWNER, on = app) => {
+    let cookie = cookies.get(profileId)
+    if (!cookie) {
+      const res = await app.fetch(
+        new Request('http://test/api/session', { method: 'POST', body: JSON.stringify({ profileId }) })
+      )
+      cookie = res?.headers.get('set-cookie')?.split(';')[0] ?? ''
+      cookies.set(profileId, cookie)
+    }
+    const res = await on.fetch(
+      new Request(`http://test${path}`, {
+        method,
+        headers: { cookie, 'x-forwarded-for': `10.1.0.${++ip}` },
+        body: body === undefined ? undefined : JSON.stringify(body)
+      })
+    )
+    return res!
+  }
+  const stream = (body: Record<string, unknown>, on = app) =>
+    request('POST', '/api/assistant/stream', { question: 'What is waiting?', save: true, ...body }, OWNER, on)
+  const eventsOf = async (res: Response) =>
+    (await res.text())
+      .split('\n\n')
+      .filter(Boolean)
+      .map((chunk) => JSON.parse(chunk.slice(6)) as AssistantStreamEvent)
+  const ask = async (body: Record<string, unknown> = {}, on = app) => eventsOf(await stream(body, on))
+  /** Reads until the words arrive, then closes the page. */
+  const askAndClose = async (body: Record<string, unknown>) => {
+    const reader = (await stream(body)).body!.getReader()
+    let seen = ''
+    while (!seen.includes('"delta"')) seen += new TextDecoder().decode((await reader.read()).value)
+    await reader.cancel()
+  }
+
+  const threads = async () =>
+    (await sql`select id, day::text as day, booking_id, profile_id from assistant_chats order by created_at, id`) as {
+      id: string
+      day: string | null
+      booking_id: string | null
+      profile_id: string
+    }[]
+  const turnRows = async () =>
+    (await sql`select question, answer, status, to_jsonb(booking_ids) as booking_ids
+      from assistant_turns order by id`) as {
+      question: string
+      answer: string
+      status: string
+      booking_ids: string[]
+    }[]
+  const savedRow = async () => {
+    for (let i = 0; i < 300; i++) {
+      const rows = await turnRows()
+      if (rows.length > 0) return rows
+      await Bun.sleep(10)
+    }
+    throw new Error('no turn was saved')
+  }
+  const readThread = async (id: string) =>
+    ((await (await request('GET', `/api/assistant/chats/${id}`)).json()) as { turns: Turn[] }).turns
+
+  let unit = 0
+  const bookings = async (count: number, buyerName = 'Test Buyer') => {
+    const draft = (): BookingDraft => ({
+      project: PROJECT,
+      unit: `S-${++unit}`,
+      priceRm: 600000,
+      bookingDate: '2026-09-02',
+      buyer: {
+        name: buyerName,
+        ic: '000000-00-0001',
+        phone: '+60 00-000 0001',
+        age: 36,
+        grossMonthlyIncomeRm: 8000,
+        monthlyCommitmentsRm: 0,
+        propertiesOwned: 0
+      },
+      salesOwner: DEMO_PROFILES.find((p) => p.id === OWNER)!.name,
+      loanOwner: 'Tan Mei Ling',
+      legalFirm: 'Unassigned'
+    })
+    const res = await request(
+      'POST',
+      '/api/bookings/import',
+      { bookings: Array.from({ length: count }, draft), reportedBy: 'Robert Khoo', source: 'savetest.csv' },
+      'manager'
+    )
+    expect(res.status).toBe(200)
+    return ((await res.json()) as { bookings: { id: string }[] }).bookings.map((b) => b.id)
+  }
+  const booking = async (buyerName?: string) => (await bookings(1, buyerName))[0]!
+  const reassign = async (id: string, to = 'Farah Izzati') => {
+    await sql`update bookings set sales_owner = ${to} where id = ${id}`
+    db.forgetSnapshot()
+  }
+  const task = (bookingId: string): Call => [
+    'propose_add_task',
+    { bookingId, title: 'Call the buyer', action: 'call_buyer', ownerRole: 'sales_admin', dueOn: '2026-12-20' }
+  ]
+
+  const clean = async () => {
+    await sql`delete from assistant_chats`
+    await sql`delete from booking_removals where project = ${PROJECT}`
+    await sql`delete from bookings where project = ${PROJECT}`
+    await sql`delete from imports where source = 'savetest.csv'`
+    db.forgetSnapshot()
+  }
+  beforeAll(async () => {
+    await applySchema(sql)
+    await clean()
+  })
+  beforeEach(async () => {
+    replies = []
+    sent = []
+    await sql`delete from assistant_chats`
+  })
+  afterAll(async () => {
+    await clean()
+    await sql.end()
+  })
+
+  test('only a streamed question with save: true is saved', async () => {
+    // The plain route and Slack's read the model's reply as one JSON body.
+    const whole = (): Response =>
+      Response.json({ content: [{ type: 'text', text: 'Whole.' }], stop_reason: 'end_turn' })
+    replies = [says('One.'), says('Two.'), whole, whole]
+    await ask({ save: undefined })
+    await ask({ save: 'true' })
+    expect((await request('POST', '/api/assistant', { question: 'What is waiting?', save: true })).status).toBe(200)
+    // Slack's path, which MCP and WhatsApp never even reach.
+    await createAssistant({ db, now: () => CLOCK, ...assistant }).answerAs(
+      DEMO_PROFILES.find((p) => p.id === 'manager')!,
+      'What is waiting?',
+      'slack'
+    )
+    expect(await threads()).toEqual([])
+  })
+
+  test("the server picks the thread: the booking's, or the profile's Today thread of the Malaysian day", async () => {
+    const id = await booking()
+    const elsewhere = (await chats.ensure('manager', { kind: 'day', day: '2026-12-16' }, CLOCK))!
+    replies = [says('About the booking.'), says('About today.')]
+    await ask({ bookingId: id, chatId: elsewhere })
+    await ask({ chatId: elsewhere })
+    // Both were made at one clock tick: the booking's first here.
+    const mine = (await threads())
+      .filter((t) => t.profile_id === OWNER)
+      .sort((a, b) => Number(!a.booking_id) - Number(!b.booking_id))
+    expect(mine.map((t) => [t.booking_id, t.day])).toEqual([
+      [id, null],
+      [null, '2026-12-16']
+    ])
+    expect((await readThread(mine[0]!.id)).map((t) => t.answer)).toEqual(['About the booking.'])
+    expect((await readThread(mine[1]!.id)).map((t) => t.answer)).toEqual(['About today.'])
+    expect(await sql`select 1 from assistant_turns where chat_id = ${elsewhere}`).toHaveLength(0)
+  })
+
+  test('a finished answer is saved once, complete or cut short', async () => {
+    replies = [says('All of it.'), says('Only some', 'max_tokens')]
+    await ask()
+    await ask()
+    expect((await turnRows()).map((t) => [t.status, t.answer])).toEqual([
+      ['complete', 'All of it.'],
+      ['cut_short', 'Only some This answer was cut short.']
+    ])
+  })
+
+  test.each([
+    ['stopped', false],
+    ['failed', true]
+  ])('a %s answer keeps the words shown and no proposal or block', async (status, broken) => {
+    const id = await booking()
+    replies = [calls(['show_buyer_message', { bookingId: id }], task(id)), halfway('The first words are here.', broken)]
+    const body = { conversation: 'c1' }
+    if (broken) {
+      const events = await ask(body)
+      expect(events.map((e) => e.type)).toContain('block')
+      expect(events.map((e) => e.type)).toContain('action')
+    } else await askAndClose(body)
+    const rows = await savedRow()
+    expect(rows.map((t) => [t.status, t.answer, t.booking_ids])).toEqual([[status, 'The first words are here.', [id]]])
+    const [turn] = await readThread((await threads())[0]!.id)
+    expect(turn).toMatchObject({ citations: [], actions: [], blocks: [] })
+  })
+
+  test("a turn depends on the page's booking, the thread's, every one a tool returned and every one proposed", async () => {
+    const [page, own, proposed, typed, ...read] = await bookings(24)
+    replies = [calls(...read.map((id): Call => ['get_case', { bookingId: id }]), task(proposed!)), says('Twenty.')]
+    const question = `Is ${typed} like this one?`
+    await ask({ question, bookingId: own, page: { name: 'Case', bookingId: page }, conversation: 'c1' })
+    const [turn] = await turnRows()
+    expect(read).toHaveLength(20)
+    expect([...turn!.booking_ids].sort()).toEqual([page!, own!, proposed!, typed!, ...read].sort())
+  })
+
+  test("a booking the person may not open is no dependency, even as the page's", async () => {
+    const id = await booking()
+    await reassign(id)
+    replies = [says('Nothing.')]
+    await ask({ question: `And ${id}?`, page: { name: 'Case', bookingId: id } })
+    expect((await turnRows())[0]!.booking_ids).toEqual([])
+  })
+
+  test('a page closed while a finished answer is saved keeps its proposal waiting', async () => {
+    const id = await booking()
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    let saving = false
+    const slow = appOn({
+      ...db,
+      chats: {
+        ...chats,
+        saveTurn: async (...args) => {
+          saving = true
+          await gate
+          return chats.saveTurn(...args)
+        }
+      }
+    })
+    // Booking ids come round again, and proposals outlive their booking.
+    await sql`delete from assistant_actions where booking_id = ${id}`
+    replies = [calls(task(id)), says('It is on the card.')]
+    const reader = (await stream({ conversation: 'c1' }, slow)).body!.getReader()
+    while (!saving) await reader.read()
+    await reader.cancel()
+    release()
+    expect((await savedRow())[0]!.status).toBe('complete')
+    const proposals = await sql`select status from assistant_actions where booking_id = ${id}`
+    expect(proposals.map((p: { status: string }) => p.status)).toEqual(['pending'])
+  })
+
+  test('a booking a tool spoke about without writing its id is a dependency', async () => {
+    const id = await booking()
+    await sql`insert into events (id, booking_id, track, kind, document, status, source, occurred_at, recorded_at, reported_by)
+      select ${`EVT-SAVE-`} || d, ${id}, 'loan', 'documents_received', d, 'confirmed', 'staff', ${CLOCK}, ${CLOCK}, 'Nurul Aina'
+      from unnest(array['payslip','epf_statement','bank_statement','ic_copy','employment_letter','tax_form']) as d`
+    db.forgetSnapshot()
+    replies = [calls(['show_buyer_message', { bookingId: id }]), says('Nothing is missing.')]
+    const events = await ask()
+    expect(events.map((e) => e.type)).not.toContain('block')
+    expect((await turnRows())[0]!.booking_ids).toEqual([id])
+  })
+
+  test.each([['get_case'], ['show_buyer_message']])(
+    'a booking handed over while the model works is a dependency of what %s read',
+    async (tool) => {
+      const id = await booking()
+      await reassign(id)
+      replies = [
+        async (signal) => {
+          await reassign(id, 'Nurul Aina')
+          return calls([tool, { bookingId: id }])(signal)
+        },
+        says('It waits.')
+      ]
+      await ask()
+      expect((await turnRows())[0]!.booking_ids).toEqual([id])
+      const chat = (await threads())[0]!.id
+      await reassign(id)
+      expect((await readThread(chat))[0]).toMatchObject({ withheld: true })
+    }
+  )
+
+  test('a page closed while the records are read saves nothing', async () => {
+    await booking()
+    let reading = false
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    let settled!: () => void
+    const ended = new Promise<void>((resolve) => (settled = resolve))
+    const slow = appOn({
+      ...db,
+      snapshot: async () => {
+        reading = true
+        await gate
+        setTimeout(settled, 50)
+        return db.snapshot()
+      }
+    })
+    const res = await stream({ question: 'Why was Test Buyer rejected?' }, slow)
+    while (!reading) await Bun.sleep(5)
+    await res.body!.cancel()
+    release()
+    await ended
+    expect(await turnRows()).toEqual([])
+  })
+
+  test('two words of a name are a dependency even when many buyers share each word', async () => {
+    const wanted = await booking('Zorbex Quillor Ming')
+    const nora = await booking('Nora Lina Fixture')
+    await bookings(6, 'Zorbex Demo')
+    await bookings(6, 'Quillor Demo')
+    replies = [says('They differ.')]
+    await ask({ question: 'Compare Nora Lina Fixture with Zorbex Quillor' })
+    expect((await turnRows())[0]!.booking_ids).toEqual(expect.arrayContaining([wanted, nora]))
+  })
+
+  test('a two-letter name in a question is a dependency', async () => {
+    const id = await booking('Xq Su Lin')
+    replies = [says('The bank said no.')]
+    await ask({ question: 'Why was Xq rejected?' })
+    expect((await turnRows())[0]!.booking_ids).toContain(id)
+  })
+
+  test('every buyer, unit and loosely written ID in a question is a dependency, with no tool called', async () => {
+    const siti = await booking('Siti Sample Binti Example')
+    const raj = await booking('Raj Demo')
+    const [byUnit, byId] = await bookings(2)
+    const [{ unit: named }] = await sql`select unit from bookings where id = ${byUnit!}`
+    replies = [says('They differ.')]
+    await ask({
+      question: `Compare siti sample binti example with Raj, ${String(named).toLowerCase()} and ${byId!.replace('-', ' ')}`
+    })
+    // Demo buyers another file left behind may match too.
+    expect((await turnRows())[0]!.booking_ids).toEqual(expect.arrayContaining([siti, raj, byUnit!, byId!]))
+  })
+
+  test('a question whose records were never read is not saved: nobody can tell whom it names', async () => {
+    const log = spyOn(console, 'error').mockImplementation(() => {})
+    let broken = false
+    const failing = appOn({
+      ...db,
+      snapshot: () => (broken ? Promise.reject(new Error('no records')) : db.snapshot())
+    })
+    broken = true
+    await ask({ question: 'Why was Test Buyer rejected?' }, failing)
+    log.mockRestore()
+    expect(await turnRows()).toEqual([])
+  })
+
+  test('the model reads the last 6 openable turns of the saved thread, never the request history', async () => {
+    const [kept, lost] = await bookings(2)
+    const chat = (await chats.ensure(OWNER, { kind: 'day', day: '2026-12-16' }, CLOCK))!
+    const turn = (n: number, bookingId: string) =>
+      chats.saveTurn(
+        OWNER,
+        chat,
+        {
+          question: `saved question ${n}`,
+          answer: `saved answer ${n}`,
+          status: 'complete',
+          citations: [],
+          bookingIds: [bookingId],
+          actions: [],
+          blocks: []
+        },
+        CLOCK
+      )
+    for (let n = 1; n <= 7; n++) await turn(n, kept!)
+    // Stopped before its first word: there is nothing of it to send.
+    await chats.saveTurn(
+      OWNER,
+      chat,
+      {
+        question: 'saved question 9',
+        answer: '',
+        status: 'stopped',
+        citations: [],
+        bookingIds: [],
+        actions: [],
+        blocks: []
+      },
+      CLOCK
+    )
+    await turn(8, lost!)
+    await reassign(lost!)
+
+    replies = [says('Fresh.'), says('Unsaved.')]
+    const history = [{ question: 'posted question', answer: 'posted answer' }]
+    await ask({ history })
+    const questions = (body: (typeof sent)[number]) => [
+      ...(JSON.stringify(body.messages).match(/saved question \d|posted question/g) ?? [])
+    ]
+    expect(questions(sent[0]!)).toEqual([2, 3, 4, 5, 6, 7].map((n) => `saved question ${n}`))
+    // What was sent to the model, the new turn now depends on.
+    expect((await turnRows()).slice(-1)[0]!.booking_ids).toEqual([kept])
+
+    await ask({ history, save: false })
+    expect(questions(sent[1]!)).toEqual(['posted question'])
+  })
+
+  test('the blocks of an answer come back with the thread as they were drawn', async () => {
+    const [first, second] = await bookings(2)
+    replies = [
+      calls(['show_buyer_message', { bookingId: first }], ['show_booking_progress', { bookingId: second }]),
+      says('Both are ready.')
+    ]
+    const drawn = (await ask()).flatMap((e) => (e.type === 'block' ? [e.block] : []))
+    expect(drawn.map((b) => b.kind)).toEqual(['buyer_message', 'booking_progress'])
+    const [turn] = await readThread((await threads())[0]!.id)
+    expect(turn!.blocks).toEqual(drawn as Turn['blocks'])
+  })
+
+  test("a saved block's message is scrubbed like the answer", async () => {
+    const id = await booking()
+    const chat = (await chats.ensure(OWNER, { kind: 'day', day: '2026-12-16' }, CLOCK))!
+    const text = 'Call Test Buyer on 012-000 0000 about 000000-00-0001.'
+    await chats.saveTurn(
+      OWNER,
+      chat,
+      {
+        question: 'What is waiting?',
+        answer: text,
+        status: 'complete',
+        citations: [],
+        bookingIds: [id],
+        actions: [],
+        blocks: [{ kind: 'buyer_message', bookingId: id, en: text, ms: text }]
+      },
+      CLOCK
+    )
+    const [turn] = await readThread(chat)
+    expect(turn!.answer).toBe('Call Test Buyer on [hidden] about [hidden].')
+    expect(turn!.blocks).toEqual([{ kind: 'buyer_message', bookingId: id, en: turn!.answer, ms: turn!.answer }])
+  })
+
+  test('a drawn block keeps its project and paper, and no number typed into a bank', async () => {
+    const id = await booking()
+    const chat = (await chats.ensure(OWNER, { kind: 'day', day: '2026-12-16' }, CLOCK))!
+    const text = 'Hi Test, for your unit A-12-03 at Taman Test, please send your Payslip.'
+    const progress = {
+      kind: 'booking_progress' as const,
+      bookingId: id,
+      steps: [],
+      closed: null,
+      papers: [
+        {
+          document: 'payslip' as const,
+          state: 'needed' as const,
+          banks: ['Test Bank 012-000 0000', 'Test Bank, 12 Jalan Contoh', 'Sri Muda Bank']
+        }
+      ],
+      drawnAt: CLOCK.toISOString()
+    }
+    await chats.saveTurn(
+      OWNER,
+      chat,
+      {
+        question: 'What is waiting?',
+        answer: 'See below.',
+        status: 'complete',
+        citations: [],
+        bookingIds: [],
+        actions: [],
+        blocks: [
+          { kind: 'buyer_message', bookingId: id, en: text, ms: 'Unit Lot 12 di 88 Taman Test, sila hantar Payslip.' },
+          progress
+        ]
+      },
+      CLOCK
+    )
+    expect((await turnRows())[0]!.booking_ids).toEqual([id])
+    const [message, drawing] = (await readThread(chat))[0]!.blocks!
+    expect(message).toMatchObject({ en: text, ms: 'Unit Lot 12 di 88 Taman Test, sila hantar Payslip.' })
+    expect(drawing).toMatchObject({
+      papers: [{ banks: ['Test Bank [hidden]', 'Test Bank, 12 [hidden]', 'Sri Muda Bank'] }]
+    })
+  })
+
+  describe('a delete and a save, in both orders', () => {
+    const removals = [
+      { name: 'thread', remove: async () => void (await chats.remove(OWNER, (await threads())[0]!.id)) },
+      {
+        name: 'booking',
+        remove: async (id: string) => void (await db.deleteBooking(id, 'Nurul Aina', CLOCK.toISOString()))
+      }
+    ]
+    const onThread = (name: string, id: string) => (name === 'booking' ? {} : { bookingId: id })
+
+    test.each(removals)('$name deleted mid-answer: the answer arrives and nothing is written', async (c) => {
+      const id = await booking()
+      replies = [
+        calls(['get_case', { bookingId: id }]),
+        async () => {
+          await c.remove(id)
+          return says('Still answered.')(new AbortController().signal)
+        }
+      ]
+      const events = await ask(onThread(c.name, id))
+      expect(events.find((e) => e.type === 'answer')).toMatchObject({ answer: { answer: 'Still answered.' } })
+      expect(await turnRows()).toEqual([])
+      expect((await threads()).filter((t) => t.booking_id === id)).toEqual([])
+    })
+
+    test.each(removals)('saved first, then the $name is deleted: the turn goes with it', async (c) => {
+      const id = await booking()
+      replies = [calls(['get_case', { bookingId: id }]), says('Answered.')]
+      await ask(onThread(c.name, id))
+      expect(await turnRows()).toHaveLength(1)
+      await c.remove(id)
+      expect(await turnRows()).toEqual([])
+    })
+  })
+
+  test('a save the database refuses keeps the answer and logs one fixed line', async () => {
+    const spy = spyOn(console, 'error').mockImplementation(() => {})
+    await sql`alter table assistant_turns add constraint savetest_refuse check (false) not valid`
+    try {
+      replies = [says('Secret answer.')]
+      const events = await ask({ question: 'secret question' })
+      expect(events.map((e) => e.type)).toEqual(['delta', 'answer', 'follow_ups'])
+      expect(spy.mock.calls).toEqual([['chats: save failed', '23514']])
+    } finally {
+      await sql`alter table assistant_turns drop constraint savetest_refuse`
+      spy.mockRestore()
+    }
+  })
+
+  test('a thread that cannot be opened keeps the answer, logs one fixed line and sends no posted history', async () => {
+    const spy = spyOn(console, 'error').mockImplementation(() => {})
+    const broken = appOn({
+      ...db,
+      chats: { ...chats, ensure: () => Promise.reject(new Error('Key (question)=(secret question)')) }
+    })
+    try {
+      replies = [says('Secret answer.')]
+      const events = await ask(
+        { question: 'secret question', history: [{ question: 'posted question', answer: 'posted answer' }] },
+        broken
+      )
+      expect(events.find((e) => e.type === 'answer')).toBeDefined()
+      expect(JSON.stringify(sent[0]!.messages)).not.toContain('posted question')
+      expect(spy.mock.calls).toEqual([['chats: could not open the thread']])
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  test('a database that already holds the table gains the blocks column at the next start', async () => {
+    await sql`alter table assistant_turns drop column blocks`
+    await applySchema(sql)
+    const [column] = await sql`select is_nullable, column_default from information_schema.columns
+      where table_schema = current_schema() and table_name = 'assistant_turns' and column_name = 'blocks'`
+    expect(column.is_nullable).toBe('NO')
+    expect(column.column_default).toContain('[]')
+  })
+})

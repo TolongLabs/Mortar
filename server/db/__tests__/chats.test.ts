@@ -69,6 +69,7 @@ const turn = (bookingIds: string[] = [], over: Partial<TurnInput> = {}): TurnInp
   citations: [],
   bookingIds,
   actions: [],
+  blocks: [],
   ...over
 })
 
@@ -195,7 +196,8 @@ describe.skipIf(!TEST_DATABASE_URL)('saved threads', () => {
         answer: 'One thing is waiting.',
         status: 'complete',
         citations: [],
-        actions: []
+        actions: [],
+        blocks: []
       }
     ])
 

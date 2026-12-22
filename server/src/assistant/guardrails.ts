@@ -16,7 +16,7 @@ export const MAX_HISTORY_TURNS = 6
 /** The most of an earlier answer the model reads; a longer one is shortened, after it is masked. */
 export const MAX_HISTORY_ANSWER_CHARS = 2_000
 /** The most of one that is masked at all: masking slows with the square of the length. Well past the cut above. */
-const MAX_POSTED_ANSWER_CHARS = 6_000
+export const MAX_POSTED_ANSWER_CHARS = 6_000
 /** One turn of history is a question and its answer. */
 export type HistoryTurn = { question: string; answer: string }
 /** A photo of a bank letter, a form or a WhatsApp screenshot. */

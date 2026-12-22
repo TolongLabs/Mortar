@@ -12,6 +12,7 @@ Contents:
     1.  [Local model proxy](#local-model-proxy)
 1.  [Ask Mortar AI](#ask-mortar-ai)
     1.  [Provider](#provider)
+    1.  [Saved turns](#saved-turns)
     1.  [Read-only tools](#read-only-tools)
     1.  [Guardrails, budget and fallback](#guardrails-budget-and-fallback)
 1.  [Document reading pipeline](#document-reading-pipeline)
@@ -138,6 +139,15 @@ Ask Mortar AI (`server/src/assistant/index.ts`) handles `POST /api/assistant` an
 - **Providers:** only Anthropic streams. `callAnthropic` reads the Messages API's server-sent events when the caller passes `onText`. Gemini and the OpenAI-compatible client make one blocking call, and their text passes the gate as one piece. `POST /api/assistant`, Slack and the JSON callers never ask for a stream.
 - **Stop:** when the client disconnects, the server aborts the model request, sends nothing more and cancels the question's pending proposals.
 - **Proxies:** the response carries `cache-control: no-cache, no-transform` and `x-accel-buffering: no`, and each event is written on its own.
+
+### Saved turns
+
+`POST /api/assistant/stream` saves its turn when the body carries `save: true`. `POST /api/assistant`, Slack and MCP never save. The server writes the turn once, after the answer, to the thread it chose when the question started: the booking's thread when the request has a `bookingId`, else the profile's Today thread of the Malaysian day. A thread or booking deleted while the answer is written stays deleted.
+
+- **State:** `complete`, `cut_short`, `stopped` (the person left mid-answer) or `failed`. A stopped or failed turn keeps the words the page held, with no citations, proposals or blocks.
+- **Dependencies:** the thread's and the page's booking, every booking a tool was asked about or returned, those the question names, proposals, and those of the earlier turns sent to the model.
+- **History:** the model reads the saved thread's last 6 turns that have an answer and whose every booking the person may still open. The request's `history` is ignored.
+- **Failure:** a thread that cannot be opened or written logs one fixed line and the answer is unaffected. A thread that cannot be opened sends no history.
 
 ### Read-only tools
 
