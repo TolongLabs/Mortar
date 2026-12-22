@@ -996,13 +996,14 @@ describe('PUT /api/gateway/group', () => {
     g.bridgeGroups[0]!.people.push({ ids: [BANKER], bot: false })
     g.queue.push({ unknown: true, chatId: EXT, senderId: BANKER, senderName: '~ 0000 000 0000', ids: [BANKER] })
     await vi.waitFor(() => expect(g.gateway.strangers(EXT)).toHaveLength(1))
+    g.bridgeGroups[1]!.name = '0000/000/0000 – 0'
     const { json } = await g.api('gateway/roster?chat=external')
     expect(json['group']).toMatchObject({ name: 'BK-9009 …0000 on 28-12-2026' })
     expect(
       (json['people'] as { memberKey: string | null; name: string | null; bot: boolean }[]).filter((p) => p.name)
     ).toEqual([])
     const found = (await g.api('gateway/found')).json['groups'] as { name: string }[]
-    expect(found[0]!.name).toBe('BK-9009 …0000 on 28-12-2026')
+    expect(found.slice(0, 2).map((group) => group.name)).toEqual(['BK-9009 …0000 on 28-12-2026', '…0000'])
   })
 
   it('uses distinct per-process handles and keeps group unchanged when switch save fails', async () => {

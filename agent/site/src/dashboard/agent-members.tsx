@@ -35,6 +35,7 @@ const NOT_EXACT_MESSAGE = 'The bot stays silent until everyone in the group is a
 const SAVED_MESSAGE = 'Saved. It counts from the next message.'
 const STALE_LIST_MESSAGE = 'This list was changed elsewhere. Check it, then save again.'
 const NOT_SAVED_MESSAGE = 'Not saved. Try again.'
+const LOST_MESSAGE = 'Someone you edited has left the group.'
 const NO_ANSWER_MESSAGE = 'No answer, so it may be saved or not. Try again.'
 const KEEP_OPEN_MESSAGE = 'Press Cancel to drop what you entered.'
 const UNSUPPORTED_MESSAGE = 'Members can be changed here after the move to the new setup.'
@@ -90,6 +91,12 @@ function personToDraft(person: RosterPerson, scope: Scope, index: number): Draft
   }
 }
 
+/** Counted as the server does, and with a letter, because only words can be found and hidden. */
+const badName = (text: string, max: number) => {
+  const length = [...text].length
+  return length < 2 || length > max || !/\p{L}/u.test(text)
+}
+
 function validateDraft(rows: DraftRow[]): DraftErrors {
   const active = rows.filter((row) => !row.removed)
   const errors: DraftErrors = { rows: {} }
@@ -102,16 +109,16 @@ function validateDraft(rows: DraftRow[]): DraftErrors {
     if (!row.role) rowErr.role = 'Choose a role.'
     const name = row.name.trim()
     if (!name) rowErr.name = 'Enter a name.'
-    else if (name.length < 2 || name.length > 80) rowErr.name = 'Use 2 to 80 characters.'
+    else if (badName(name, 80)) rowErr.name = 'Use 2 to 80 characters, with a letter.'
 
     const others = splitOtherNames(row.otherNames)
-    if (others.some((line) => line.length < 2 || line.length > 80)) {
-      rowErr.otherNames = 'Use 2 to 80 characters on each line.'
+    if (others.some((line) => badName(line, 80))) {
+      rowErr.otherNames = 'Use 2 to 80 characters on each line, with a letter.'
     }
 
     const address = row.address.trim()
-    if (address && (address.length < 2 || address.length > 40)) {
-      rowErr.address = 'Use 2 to 40 characters.'
+    if (address && badName(address, 40)) {
+      rowErr.address = 'Use 2 to 40 characters, with a letter.'
     }
 
     if (Object.keys(rowErr).length > 0) {
@@ -120,6 +127,9 @@ function validateDraft(rows: DraftRow[]): DraftErrors {
   }
   return errors
 }
+
+/** A new member's key is made by the server, so a list just saved is compared without them. */
+const withoutKeys = (rows: DraftRow[]) => rows.map((row) => ({ ...row, key: undefined, handle: undefined }))
 
 const sameList = (a: DraftRow[], b: DraftRow[], scope: Scope) =>
   JSON.stringify(serializeDraft(a, scope)) === JSON.stringify(serializeDraft(b, scope))
@@ -571,6 +581,18 @@ export function AgentMembers({
     await Promise.all([loadRoster(true), onRefreshGroups()]).finally(() => setRefreshing(false))
   }
 
+  /** The owner's edits, on the list as it is now. */
+  function editOnto(fresh: RosterData, merged: { rows: DraftRow[]; lost: number }) {
+    setRoster(fresh)
+    setStaleSnapshot(fresh)
+    setDraftBase(fresh)
+    setDraft(merged.rows)
+    setInitialDraft(draftKey(buildEditDraft(fresh), scope))
+    setErrors({ rows: {} })
+    setEditing(true)
+    setStatus({ text: merged.lost > 0 ? `${STALE_LIST_MESSAGE} ${LOST_MESSAGE}` : STALE_LIST_MESSAGE, tone: 'error' })
+  }
+
   function startSaveMembers() {
     if (savingRef.current || !draftBase) return
     const nextErrors = validateDraft(draft)
@@ -628,19 +650,18 @@ export function AgentMembers({
         setStatus({ text: NOT_SAVED_MESSAGE, tone: 'error' })
         return false
       }
-      const merged = mergeDraft(draft, draftBase, fresh, buildEditDraft)
       const latest = buildEditDraft(fresh)
-      if (sameList(merged, latest, scope)) {
+      const merged = mergeDraft(
+        draft,
+        { rows: buildEditDraft(draftBase), people: draftBase.people },
+        { rows: latest, people: fresh.people }
+      )
+      if (merged.lost === 0 && sameList(merged.rows, latest, scope)) {
         ok = true
         await savedMembers()
         return true
       }
-      setRoster(fresh)
-      setStaleSnapshot(fresh)
-      setDraftBase(fresh)
-      setDraft(merged)
-      setInitialDraft(draftKey(latest, scope))
-      setStatus({ text: STALE_LIST_MESSAGE, tone: 'error' })
+      editOnto(fresh, merged)
     } finally {
       savingRef.current = false
       setSaving(false)
@@ -716,6 +737,7 @@ export function AgentMembers({
 
   function pickGroup(group: FoundGroup) {
     setStep(2)
+    setSwitchStatus(null)
     // Back and the same group again: what was entered is still there.
     if (group.handle === targetHandle && targetRoster) return
     setTargetHandle(group.handle)
@@ -795,8 +817,24 @@ export function AgentMembers({
       const query = `gateway/roster?chat=${encodeURIComponent(chat)}`
       const now = await call<RosterResponse>(query)
       if (!isUnsupported(now) && now.group.handle === handle) {
-        await switchedGroup()
-        return true
+        const latest = buildEditDraft(now)
+        if (sameList(withoutKeys(switchDraft), withoutKeys(latest), scope)) {
+          await switchedGroup()
+          return true
+        }
+        // Another tab chose this group with other members. What was entered here goes on in the card.
+        setDialogOpen(false)
+        setSwitchTouched(false)
+        editOnto(
+          now,
+          mergeDraft(
+            switchDraft,
+            { rows: buildSwitchDraft(base), people: base.people },
+            { rows: latest, people: now.people }
+          )
+        )
+        await onRefreshGroups()
+        return false
       }
       const fresh = await call<RosterResponse>(`${query}&group=${encodeURIComponent(handle)}`)
       if (isUnsupported(fresh)) {
@@ -809,9 +847,14 @@ export function AgentMembers({
         setSwitchStatus(answered ? NOT_SAVED_MESSAGE : NO_ANSWER_MESSAGE)
         return false
       }
+      const merged = mergeDraft(
+        switchDraft,
+        { rows: buildSwitchDraft(base), people: base.people },
+        { rows: buildSwitchDraft(fresh), people: fresh.people }
+      )
       setTargetRoster(fresh)
-      setSwitchDraft((rows) => mergeDraft(rows, base, fresh, buildSwitchDraft))
-      setSwitchStatus(STALE_LIST_MESSAGE)
+      setSwitchDraft(merged.rows)
+      setSwitchStatus(merged.lost > 0 ? `${STALE_LIST_MESSAGE} ${LOST_MESSAGE}` : STALE_LIST_MESSAGE)
     } catch {
       setSwitchStatus(answered ? NOT_SAVED_MESSAGE : NO_ANSWER_MESSAGE)
     }
@@ -820,7 +863,7 @@ export function AgentMembers({
 
   /** Esc or a click beside the dialog must not drop what was entered. Cancel does. */
   function holdOpen(event: Event) {
-    if (!switchTouched || step !== 2) return
+    if (!switchTouched) return
     event.preventDefault()
     setSwitchStatus(KEEP_OPEN_MESSAGE)
   }
@@ -857,6 +900,7 @@ export function AgentMembers({
       } else if (code && code !== 'stale_revision' && code !== 'same_group') setSwitchStatus(NOT_SAVED_MESSAGE)
       else ok = await recheckSwitch(targetHandle, targetRoster, code !== '')
     } finally {
+      switchPendingFocusRef.current = 'confirm'
       switchingRef.current = false
       setSwitching(false)
     }
@@ -904,6 +948,11 @@ export function AgentMembers({
                   {step === 1 ? (
                     <>
                       <Dialog.Description>Pick a group the bot is in.</Dialog.Description>
+                      {switchStatus && (
+                        <div className="agent-inline-alert" role="alert">
+                          <p>{switchStatus}</p>
+                        </div>
+                      )}
                       {foundLoading ? (
                         <Loading>Loading…</Loading>
                       ) : foundFailed ? (
@@ -1045,6 +1094,7 @@ export function AgentMembers({
                           </button>
                         </Dialog.Close>
                         <Button
+                          ref={(el) => registerSwitchRef('confirm', el)}
                           size="sm"
                           variant="primary"
                           disabled={switching || targetLoading || targetFailed || !targetRoster}

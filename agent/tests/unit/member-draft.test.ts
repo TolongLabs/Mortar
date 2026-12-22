@@ -27,8 +27,9 @@ const base = roster('1', [
 ])
 const edit = (key: string, patch: Partial<DraftRow>, from = base) =>
   buildEditDraft(from).map((row) => (row.key === key ? { ...row, ...patch } : row))
+const state = (from: RosterData) => ({ rows: buildEditDraft(from), people: from.people })
 const merge = (draft: DraftRow[], fresh: RosterData) =>
-  serializeDraft(mergeDraft(draft, base, fresh, buildEditDraft), 'external')
+  serializeDraft(mergeDraft(draft, state(base), state(fresh)).rows, 'external')
 const added = (handle: string): DraftRow => ({
   localId: 'p',
   handle,
@@ -84,7 +85,28 @@ describe('mergeDraft', () => {
       names: ['Aina B']
     })
     const gone = roster('2', [['buyer-1', 'h1', 'Gin Tan', 'buyer']])
-    expect(merge(edit('agent-2', { name: 'Aina B' }), gone)).toHaveLength(1)
+    const left = mergeDraft(edit('agent-2', { name: 'Aina B' }), state(base), state(gone))
+    expect([left.rows.length, left.lost]).toEqual([1, 1])
+  })
+
+  it('knows someone removed and added again elsewhere under their new key, once', () => {
+    const fresh = roster('2', [
+      ['buyer-1', 'h1', 'Gin Tan', 'buyer'],
+      ['member-3', 'h2', 'Nurul Aina']
+    ])
+    expect(merge(edit('agent-2', { name: 'Aina B' }), fresh)).toEqual([
+      { key: 'buyer-1', role: 'buyer', names: ['Gin Tan'] },
+      { key: 'member-3', role: 'agent', names: ['Aina B'] }
+    ])
+  })
+
+  it('does not remove someone added elsewhere whom the owner only added and dropped again here', () => {
+    const fresh = roster('2', [
+      ['buyer-1', 'h1', 'Gin Tan', 'buyer'],
+      ['agent-2', 'h2', 'Nurul Aina'],
+      ['member-3', 'h3', 'Ben Lim', 'banker']
+    ])
+    expect(merge([...buildEditDraft(base), { ...added('h3'), removed: true }], fresh)).toHaveLength(3)
   })
 
   it('gives someone added both here and elsewhere the key they have, once', () => {

@@ -81,11 +81,24 @@ export function ScopeSwitch() {
         onChange={async (scope) => {
           // A change that failed keeps the page, and its message, where they are.
           while (saving > 0) if (!(await saves)) return
-          try {
-            localStorage.setItem(scopeKey, scope)
-          } catch {
-            return
+          // Kept only when the page really goes: the owner may choose to stay with an unsaved edit.
+          const keep = () => {
+            try {
+              localStorage.setItem(scopeKey, scope)
+            } catch {
+              // The page opens on External, as without storage.
+            }
           }
+          let asked = false
+          const stayed = () => {
+            if (asked) {
+              window.removeEventListener('pagehide', keep)
+              window.removeEventListener('beforeunload', stayed)
+            }
+            asked = true
+          }
+          window.addEventListener('pagehide', keep)
+          window.addEventListener('beforeunload', stayed)
           // Every open view reads from the other child, so the page starts again.
           location.reload()
         }}

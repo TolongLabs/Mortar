@@ -98,37 +98,41 @@ export function serializeDraft(rows: DraftRow[], scope: Scope): MemberPayloadRow
 
 const FIELDS = ['role', 'name', 'otherNames', 'address'] as const
 
+export interface ListState {
+  rows: DraftRow[]
+  people: RosterPerson[]
+}
+
 /**
  * Puts the owner's edits on a list that changed since they began. What the owner did not touch follows the new list:
  * someone added elsewhere joins, someone removed elsewhere goes. What the owner did touch stays as they left it.
+ * `lost` counts the people whose edits have nobody left to go to.
  */
-export function mergeDraft(
-  draft: DraftRow[],
-  base: RosterData,
-  fresh: RosterData,
-  build: (roster: RosterData) => DraftRow[]
-): DraftRow[] {
-  const before = new Map(build(base).map((row) => [row.key, row]))
-  const now = new Map(build(fresh).map((row) => [row.key, row]))
-  const merged: DraftRow[] = []
+export function mergeDraft(draft: DraftRow[], base: ListState, fresh: ListState): { rows: DraftRow[]; lost: number } {
+  const before = new Map(base.rows.map((row) => [row.key, row]))
+  const now = new Map(fresh.rows.map((row) => [row.key, row]))
+  const rows: DraftRow[] = []
+  let lost = 0
   for (const row of draft) {
-    // Someone the owner was adding may have been added elsewhere, and has a key by now.
-    const person = row.key === undefined ? fresh.people.find((entry) => entry.handle === row.handle) : undefined
-    const theirs = now.get(row.key ?? person?.memberKey ?? undefined)
+    // Added here and dropped again: nothing of the owner's is left in it.
+    if (row.key === undefined && row.removed) continue
     const first = row.key === undefined ? undefined : before.get(row.key)
     const touched = FIELDS.filter((field) => !first || row[field] !== first[field])
+    // Added elsewhere, or removed there and added again: the same person, under a key this draft does not know.
+    const handle = row.handle ?? base.people.find((entry) => entry.memberKey === row.key)?.handle
+    const person = fresh.people.find((entry) => entry.handle === handle)
+    const theirs = now.get(row.key) ?? (person?.memberKey ? now.get(person.memberKey) : undefined)
     if (theirs) {
       now.delete(theirs.key)
       const mine = Object.fromEntries(touched.map((field) => [field, row[field]]))
-      merged.push({ ...theirs, ...mine, localId: row.localId, removed: row.removed })
-    } else if (row.key === undefined) {
-      if (!row.removed) merged.push(row)
-    } else if (!row.removed && touched.length > 0) {
-      // Removed elsewhere, edited here. In the group still, they can be added again; the old key is never used twice.
-      const handle = base.people.find((entry) => entry.memberKey === row.key)?.handle
-      if (fresh.people.some((entry) => entry.handle === handle)) merged.push({ ...row, key: undefined, handle })
-    }
+      rows.push({ ...theirs, ...mine, localId: row.localId, removed: row.removed })
+    } else if (row.key !== undefined && (row.removed || touched.length === 0)) {
+      // Gone elsewhere, and nothing of the owner's to keep.
+    } else if (person) {
+      // An old key is never used twice, so they join as someone new.
+      rows.push({ ...row, key: undefined, handle })
+    } else lost++
   }
-  for (const [key, row] of now) if (!before.has(key)) merged.push(row)
-  return merged
+  for (const [key, row] of now) if (!before.has(key)) rows.push(row)
+  return { rows, lost }
 }

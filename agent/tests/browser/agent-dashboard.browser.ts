@@ -1997,10 +1997,10 @@ it('shows members, validates and edits in place, saves to config, and handles st
       { role: 'banker', names: ['Ben Lim', 'Ben Loan Officer'], address: undefined }
     ])
 
-    expect(saved.members.map((m) => [m.key, m.ids[0]])).toEqual([
-      ['buyer-1', M_BUYER],
-      ['agent-2', M_AGENT],
-      ['member-1', M_STRANGER]
+    expect(saved.members.map((m) => [m.key, m.ids])).toEqual([
+      ['buyer-1', [M_BUYER, M_BUYER_LID]],
+      ['agent-2', [M_AGENT]],
+      ['member-1', [M_STRANGER]]
     ])
 
     // Reload shows what the server holds.
@@ -2318,6 +2318,21 @@ it('members: settles lost answers, late answers and lists that moved on', async 
     await dialog.getByRole('button', { name: 'Back' }).click()
     await dialog.getByRole('button', { name: /Next Buyers/ }).click()
     await expect(inDialog.first()).toHaveValue('Aina Binti Demo')
+    await dialog.getByRole('button', { name: 'Back' }).click()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toContainText('Press Cancel to drop')
+    await dialog.getByRole('button', { name: /Next Buyers/ }).click()
+    await inDialog.first().fill('🏠')
+    await dialog.getByRole('button', { name: 'Change Group' }).click()
+    await expect(inDialog.first()).toHaveAccessibleDescription(/letter/)
+    await inDialog.first().fill('Aina Binti Demo')
+
+    // Refused: the dialog stays, and so does the focus.
+    await page.route('**/api/gateway/group', (route) => route.fulfill({ status: 502, json: { error: 'not_cleared' } }))
+    await dialog.getByRole('button', { name: 'Change Group' }).click()
+    await expect(dialog).toContainText('Nothing was changed')
+    await expect(dialog.getByRole('button', { name: 'Change Group' })).toBeFocused()
+    await page.unroute('**/api/gateway/group')
 
     // The change is made and its answer is lost.
     await page.route('**/api/gateway/group', async (route) => {
@@ -2329,6 +2344,38 @@ it('members: settles lost answers, late answers and lists that moved on', async 
     await expect(card).toContainText('Next Buyers')
     expect(stored().id).toBe(MEMBERS_NEXT)
     expect(stored().members.map((m) => [m.key, m.names[0]])).toEqual([['agent-2', 'Aina Binti Demo']])
+    await page.unroute('**/api/gateway/group')
+
+    // Another tab makes the same change with other people: what was entered here goes on in the card.
+    await card.getByRole('button', { name: 'Change Group' }).click()
+    await dialog.getByRole('button', { name: /Old Buyers/ }).click()
+    await inDialog.first().fill('Aina Mine')
+    const old = groups.groups.find((group) => group.name === 'Old Buyers')!.handle
+    const before = await api(`roster?chat=external&group=${old}`)
+    const gin = before.people.find((person) => !person.bot && !person.memberKey)!
+    await api('group', {
+      chat: 'external',
+      expectedRevision: before.revision,
+      group: old,
+      members: [
+        { key: 'agent-2', role: 'agent', names: ['Aina Elsewhere'] },
+        { handle: gin.handle, role: 'buyer', names: ['Gin Elsewhere'] }
+      ]
+    })
+    await dialog.getByRole('button', { name: 'Change Group' }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(card).toContainText('changed elsewhere')
+    await expect(names).toHaveCount(2)
+    await expect(names.first()).toHaveValue('Aina Mine')
+    await expect(names.nth(1)).toHaveValue('Gin Elsewhere')
+
+    // The owner stays with the unsaved edit, so the next load is still this group.
+    page.once('dialog', (ask) => void ask.dismiss())
+    await page.getByRole('group', { name: 'Scope' }).first().getByRole('button', { name: 'Internal' }).click()
+    await expect(names.first()).toHaveValue('Aina Mine')
+    page.once('dialog', (ask) => void ask.accept())
+    await page.reload()
+    await expect(card).toContainText('Old Buyers')
   } finally {
     await browser.close()
   }
