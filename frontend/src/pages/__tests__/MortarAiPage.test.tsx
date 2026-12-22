@@ -305,11 +305,13 @@ describe('Mortar AI sidebar', () => {
   it('collapses to one button that goes to the dashboard, and stores it for both views', () => {
     open()
     expect(inert(screen.getByRole('link', { name: 'Go To Dashboard' }))).toBe(true)
+    const today = screen.getByRole('link', { name: 'Today' })
     fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
     expect(aside().getAttribute('data-state')).toBe('collapsed')
     expect(localStorage.getItem('mortar.sidebar.collapsed')).toBe('1')
     expect(inert(screen.getByRole('navigation', { name: 'Switch view' }))).toBe(true)
-    expect(screen.getByRole('link', { name: 'Today' })).toBeTruthy()
+    // The same element, so its width moves with the rail.
+    expect(screen.getByRole('link', { name: 'Today' })).toBe(today)
     const go = screen.getByRole('link', { name: 'Go To Dashboard' })
     expect(inert(go)).toBe(false)
     fireEvent.click(go)
@@ -387,6 +389,33 @@ describe('Mortar AI composer and thread', () => {
     await act(async () => finish())
     expect(field()).toBe(node)
     expect(screen.getByText('letter.jpg')).toBeTruthy()
+  })
+
+  it('clears the photo it sent, and keeps one attached in its place while waiting', async () => {
+    let finish = () => {}
+    const late = (_input: unknown, onEvent: OnEvent) =>
+      new Promise<void>((resolve) => {
+        finish = () => {
+          onEvent({ type: 'answer', answer: { answer: 'Here it is.', citations: [] } })
+          resolve()
+        }
+      })
+    mocks.ask.mockImplementation(late)
+    open()
+    const attach = async (name: string) => {
+      fireEvent.change(document.querySelector('input[type="file"]')!, {
+        target: { files: [new File([new Uint8Array([0xff, 0xd8])], name, { type: 'image/jpeg' })] }
+      })
+      await screen.findByText(name)
+    }
+    await attach('first.jpg')
+    send('What is this?')
+    await attach('second.jpg')
+    await act(async () => finish())
+    expect(screen.getByText('second.jpg')).toBeTruthy()
+    send('And this?')
+    await act(async () => finish())
+    expect(screen.queryByText('second.jpg')).toBeNull()
   })
 
   it('lands a late answer in Today after a switch of view', async () => {

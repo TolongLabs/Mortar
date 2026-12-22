@@ -35,27 +35,26 @@ const QUESTIONS = 3
 
 /** The rail's one entry, and the only thread there is. */
 function TodayLink({ expanded, onOpen }: { expanded: boolean; onOpen: () => void }) {
-  const link = (
-    <Link
-      to="/ai"
-      onClick={onOpen}
-      aria-current="page"
-      aria-label={expanded ? undefined : 'Today'}
-      className={cn(
-        'mt-2 flex h-9 shrink-0 items-center gap-2 overflow-hidden rounded-v2-sm bg-v2-nav-active px-[9px] text-[14px] leading-5 text-v2-text shadow-v2-raised outline-none transition-[width,margin] duration-[240ms] focus-visible:ring-2 focus-visible:ring-v2-focus motion-reduce:transition-none',
-        expanded ? 'w-full' : 'ml-1.5 w-9'
-      )}
-    >
-      <Calendar aria-hidden="true" className="size-[18px] shrink-0" />
-      <Reveal show={expanded}>Today</Reveal>
-    </Link>
-  )
-  if (expanded) return link
+  // One tree in both widths, so the link stays mounted and moves with the rail.
   return (
     <TooltipProvider>
       <Tooltip>
-        <TooltipTrigger asChild>{link}</TooltipTrigger>
-        <TooltipContent side="right">Today</TooltipContent>
+        <TooltipTrigger asChild>
+          <Link
+            to="/ai"
+            onClick={onOpen}
+            aria-current="page"
+            aria-label={expanded ? undefined : 'Today'}
+            className={cn(
+              'mt-2 flex h-9 shrink-0 items-center gap-2 overflow-hidden rounded-v2-sm bg-v2-nav-active px-[9px] text-[14px] leading-5 text-v2-text shadow-v2-raised outline-none transition-[width,margin] duration-[240ms] focus-visible:ring-2 focus-visible:ring-v2-focus motion-reduce:transition-none',
+              expanded ? 'w-full' : 'ml-1.5 w-9'
+            )}
+          >
+            <Calendar aria-hidden="true" className="size-[18px] shrink-0" />
+            <Reveal show={expanded}>Today</Reveal>
+          </Link>
+        </TooltipTrigger>
+        {!expanded && <TooltipContent side="right">Today</TooltipContent>}
       </Tooltip>
     </TooltipProvider>
   )
@@ -85,18 +84,19 @@ function ChatPane({ chat, sessions }: { chat: Chat; sessions: ChatSessions }) {
     <div
       className={cn(
         'flex min-h-0 flex-1 flex-col',
-        !started && 'overflow-y-auto pb-6 pt-[76px] lg:pt-4 lg:[justify-content:safe_center]'
+        !started && 'overflow-y-auto pb-[60px] pt-[76px] lg:pb-6 lg:pt-4 lg:[justify-content:safe_center]'
       )}
     >
       {started ? (
         <div className="flex min-h-0 flex-1 flex-col">
           {/* The newest turn is at least as tall as the box, so its question can reach the top. */}
-          <ThreadScroller chat={chat} className="scroll-pt-10 px-4 [container-type:size] sm:px-6">
+          <ThreadScroller chat={chat} className="scroll-pt-6 px-4 [container-type:size] sm:px-6">
             <div
               className={cn(
-                'mx-auto flex w-full max-w-[720px] flex-col gap-6 py-6',
+                // The room above the newest question is its own, so nothing before it shows there.
+                'mx-auto flex w-full max-w-[720px] flex-col gap-6 py-6 [&_[data-turn]:last-child]:pt-4',
                 // Not after a miss: the questions offered again belong right under the answer.
-                !missed && '[&_[data-turn]:last-child]:min-h-[calc(100cqh-4rem)]'
+                !missed && '[&_[data-turn]:last-child]:min-h-[calc(100cqh-3rem)]'
               )}
             >
               <QueueCards />
@@ -123,7 +123,10 @@ function ChatPane({ chat, sessions }: { chat: Chat; sessions: ChatSessions }) {
           onStop={() => sessions.stop(chat.id)}
           multiline
           // The sides leave the Guided Tour button its corner.
-          className={cn('lg:px-16', started ? 'pb-4 pl-4 pr-[60px] pt-3 lg:pb-6' : 'px-4')}
+          className={cn(
+            'transition-[padding-right] duration-300 motion-reduce:transition-none lg:px-16',
+            started ? 'pb-4 pl-4 pr-[60px] pt-3 lg:pb-6' : 'px-4'
+          )}
         />
       </motion.div>
       {!started && (

@@ -41,7 +41,8 @@ export function ThreadScroller({ chat, className, children }: { chat: Chat; clas
     // The box's scroll padding is the room kept above that turn.
     const above = parseFloat(getComputedStyle(box).scrollPaddingTop) || 0
     if (newest) box.scrollTop += newest.getBoundingClientRect().top - box.getBoundingClientRect().top - above
-    following.current = asked !== undefined || gapBelow(box) <= NEAR_PX
+    // A question taller than the box is read from its first line, so nothing is followed yet.
+    following.current = gapBelow(box) <= NEAR_PX
     lastTop.current = box.scrollTop
     setAway(!following.current)
   }, [chat.id, asked])
