@@ -120,7 +120,8 @@ describe('platform switches through PUT /api/settings', () => {
       scope: '',
       key: 'social.platforms.x',
       value: false,
-      changed: true
+      changed: true,
+      revision: expect.any(String)
     })
 
     const repeat = await sitePut(siteUrl, { level: 'global', scope: '', key: 'social.platforms.x', value: false })

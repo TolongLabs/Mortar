@@ -1,7 +1,7 @@
 /** #632: the simple booking flow page. The server decides card and actions (contracts/FROZEN.md); the page draws them. */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
+import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { bankDraft, REFERENCE_DATE, type FlowCard, type FlowOffer } from '@mortar/core'
 import { ThemeProvider } from '@/hooks/useTheme'
 import { PersonaProvider } from '@/lib/persona'
@@ -259,17 +259,29 @@ const STATES: Record<Id, FlowView> = {
   check_case: build('check_case', { step: 'papers', main: M('open_case', 'Open The Booking') })
 }
 
-function mount(view: FlowView, profile = 'loan-tan-mei-ling') {
+function Search() {
+  return <output data-testid="search">{useLocation().search}</output>
+}
+
+function mount(view: FlowView, profile = 'loan-tan-mei-ling', search = '') {
   h.view = view
   window.localStorage.clear()
   window.localStorage.setItem('mortar.profile', profile)
   return render(
-    <MemoryRouter initialEntries={['/bookings/BK-9001/flow']}>
+    <MemoryRouter initialEntries={[`/bookings/BK-9001/flow${search}`]}>
       <ThemeProvider>
         <PersonaProvider>
           <SnapshotProvider>
             <Routes>
-              <Route path="/bookings/:id/flow" element={<SimpleFlowPage />} />
+              <Route
+                path="/bookings/:id/flow"
+                element={
+                  <>
+                    <SimpleFlowPage />
+                    <Search />
+                  </>
+                }
+              />
             </Routes>
           </SnapshotProvider>
         </PersonaProvider>
@@ -1012,5 +1024,33 @@ describe('#634 page findings', () => {
     mount(STATES.waiting_for_banks)
     const c = await card()
     expect(c.getByText(STATES.waiting_for_banks.card.sentence).className).toContain('v2-lead')
+  })
+})
+
+describe('the flow page opened from Check And Send', () => {
+  it('opens the email screen, sends nothing, and reads the parameter once', async () => {
+    mount(STATES.ready_to_submit, 'loan-tan-mei-ling', '?email=1')
+    const c = await card()
+    expect(await c.findByText(/Check the 3 emails/)).toBeTruthy()
+    await waitFor(() => expect(screen.getByTestId('search').textContent).toBe(''))
+    expect(h.saveFlowDrafts).not.toHaveBeenCalled()
+    expect(h.markFlowSent).not.toHaveBeenCalled()
+    fireEvent.click(c.getByRole('button', { name: 'Back' }))
+    expect(c.getByRole('button', { name: 'Submit To 3 Banks' })).toBeTruthy()
+  })
+
+  it('stays on the card while a bank still needs its banker', async () => {
+    mount(
+      build('ready_to_submit', {
+        banks: [{ bank: 'Apex Bank', banker: '', status: 'candidate' }],
+        main: M('review_drafts', 'Submit To Banks')
+      }),
+      'loan-tan-mei-ling',
+      '?email=1'
+    )
+    const c = await card()
+    expect(c.getByLabelText('Banker for Apex Bank')).toBeTruthy()
+    expect(c.queryByText(/Check the 1 email/)).toBeNull()
+    await waitFor(() => expect(screen.getByTestId('search').textContent).toBe(''))
   })
 })

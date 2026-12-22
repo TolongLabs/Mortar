@@ -5,7 +5,14 @@
  * Errors are plain English and never carry a name, IC, phone, email body or document text.
  */
 import { SQL } from 'bun'
-import { bankDraft, earliestReminderDay, USUAL_PAPERS, workingDayBefore } from '@mortar/core'
+import {
+  bankDraft,
+  earliestReminderDay,
+  requiredPapers,
+  summarizeCases,
+  USUAL_PAPERS,
+  workingDayBefore
+} from '@mortar/core'
 import type {
   Booking,
   CaseEvent,
@@ -16,6 +23,8 @@ import type {
   IsoDate,
   IsoDateTime,
   OfferChoice,
+  ReadyEmail,
+  Snapshot,
   StaffProfile,
   Task
 } from '@mortar/core'
@@ -135,7 +144,11 @@ const confirmedPaper = (d: {
   d.linkEventId !== null &&
   d.proposalEventId === null
 
-export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
+export function flowRoutes(deps: FlowRouteDeps): {
+  routes: [string, string, Handler][]
+  /** `snapshot` is already scoped to the person. */
+  readyEmails(snapshot: Snapshot, profile: StaffProfile): Promise<ReadyEmail[]>
+} {
   const { db } = deps
   const noStore = (res: Response) => {
     res.headers.set('cache-control', 'private, no-store')
@@ -151,13 +164,22 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
   }
 
   /** Steps 1 and 2 of the check order: the booking, then its desk. Returns the facts, or the 404. */
-  async function load(id: string, profile: StaffProfile): Promise<Loaded | Response> {
+  async function load(
+    id: string,
+    profile: StaffProfile,
+    /** Every booking's records, when many are loaded at once. */
+    all?: { data: Awaited<ReturnType<typeof db.caseData>>; summaries: CaseSummary[] }
+  ): Promise<Loaded | Response> {
     const booking = await db.getBooking(id)
     if (!booking || !(await deps.canAccess(booking, profile))) return error(404, `booking ${id} not found`)
     if (!db.flow) return error(503, 'The booking flow is not available on this server.')
-    const summary = await deps.summaryFor(id)
+    const summary = all ? all.summaries.find((s) => s.bookingId === id) : await deps.summaryFor(id)
     if (!summary) return error(404, `booking ${id} not found`)
-    const [data, stored, docs] = await Promise.all([db.caseData(), db.flow.list(id), db.documentsForBooking(id)])
+    const [data, stored, docs] = await Promise.all([
+      all?.data ?? db.caseData(),
+      db.flow.list(id),
+      db.documentsForBooking(id)
+    ])
     const events = data.events.filter((e) => e.bookingId === id)
     const live = docs.filter((d) => d.bookingId === id && !d.removedAt && !d.undoneAt && !d.dismissedAt)
     const papersWithFile = live.filter(confirmedPaper).map((d) => d.docType as DocumentKind)
@@ -699,5 +721,59 @@ export function flowRoutes(deps: FlowRouteDeps): [string, string, Handler][] {
       }
     ]
   ]
-  return routes
+  /**
+   * Worked out on every read, from the same card and facts as the flow page, so whatever takes the card
+   * away there takes the email away here.
+   */
+  async function readyEmails(snapshot: Snapshot, profile: StaffProfile): Promise<ReadyEmail[]> {
+    const summaries = summarizeCases(snapshot, snapshot.meta.referenceDate)
+    const out: { at: number; row: ReadyEmail }[] = []
+    let all: Parameters<typeof load>[2]
+    for (const summary of summaries) {
+      // A cheap first look, so only bookings that can be ready are read in full.
+      if (summary.applications.length > 0 || summary.spaSigned || summary.buyerWithdrew) continue
+      if (summary.stage === 'cancelled' || summary.stage === 'lapsed') continue
+      const received = snapshot.events.filter(
+        (e) => e.bookingId === summary.bookingId && e.kind === 'documents_received' && e.status === 'confirmed'
+      )
+      const onFile = new Set([...(summary.papersOnFile ?? []), ...received].map((p) => p.document))
+      if (!requiredPapers(false).every((d) => onFile.has(d))) continue
+      if (!all) {
+        const data = await db.caseData()
+        all = { data, summaries: summarizeCases(data, deps.today()) }
+      }
+      const l = await load(summary.bookingId, profile, all)
+      // Not this person's to open.
+      if (l instanceof Response && l.status === 404) continue
+      if (l instanceof Response) throw new Error(`the flow could not be read: ${l.status}`)
+      const flow = view(l, profile)
+      // Only the `ready_to_submit` card offers this, and only to the desks that submit.
+      if (!flow.actions.some((a) => a.id === 'review_drafts')) continue
+      const first = flow.banks[0]
+      const papers = flow.papers.filter((p) => p.onFile)
+      const row: ReadyEmail = {
+        bookingId: summary.bookingId,
+        sentence: flow.card.sentence,
+        bank: first?.bank ?? null,
+        banks: flow.banks.length,
+        // The flow asks for a missing banker before it writes any email, so there is none to show yet.
+        email:
+          first && flow.banks.every((b) => b.banker.trim() !== '')
+            ? bankDraft({
+                booking: l.booking,
+                bank: first.bank,
+                bankerName: first.banker,
+                bankerEmail: null,
+                senderName: profile.name,
+                papers: papers.filter((p) => p.hasFile).map((p) => p.label)
+              })
+            : null,
+        notAttached: papers.filter((p) => !p.hasFile).map((p) => p.label)
+      }
+      out.push({ at: Math.max(...received.map((e) => Date.parse(e.recordedAt))), row })
+    }
+    return out.sort((a, b) => b.at - a.at || a.row.bookingId.localeCompare(b.row.bookingId)).map(({ row }) => row)
+  }
+
+  return { routes, readyEmails }
 }

@@ -45,7 +45,7 @@ vi.mock('@/lib/api', async (actual) => ({
   fetchChat: mocks.chat,
   deleteChat: mocks.deleteChat,
   fetchTellContext: () => new Promise(() => {}),
-  fetchBrief: async () => ({ first: false, rows: [] })
+  fetchBrief: async () => ({ ready: [], first: false, rows: [] })
 }))
 vi.mock('@/lib/session', async (actual) => ({
   ...(await actual<typeof import('@/lib/session')>()),

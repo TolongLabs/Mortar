@@ -1,17 +1,34 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { afterEach, describe, expect, it } from 'vitest'
 import { type AgentScope, memberWords, withAgentEnv } from '../../src/agent/scope.js'
+import { getChatByWaId } from '../../src/settings/chats.js'
+import { resolveSettings, scopeSnapshot, setSetting } from '../../src/settings/settings.js'
 import { FakeGateway } from '../harness/gateway.js'
 import { type Answer, queueModel, startApp } from '../support/app.js'
 import { testConfig } from '../support/core.js'
 import { EXTERNAL_KEY, INTERNAL_KEY, startMortarStub } from '../support/mortar-stub.js'
+import { tmpDir } from '../support/tmp.js'
 
 const GROUP = 'group-one'
+const OWNER_TOKEN = 'a'.repeat(64)
 
-async function startChild(scope: AgentScope, mortarUrl: string, answers: Answer[]) {
+const servers: (() => void)[] = []
+afterEach(() => {
+  for (const close of servers.splice(0)) close()
+})
+
+async function startChild(
+  scope: AgentScope,
+  mortarUrl: string,
+  answers: Answer[],
+  options: { dataDir?: string; env?: NodeJS.ProcessEnv } = {}
+) {
   const model = queueModel(answers)
   const child = await startApp(model, {
-    env: { MORTAR_KEY: scope === 'external' ? EXTERNAL_KEY : INTERNAL_KEY },
+    ...(options.dataDir ? { dataDir: options.dataDir } : {}),
+    env: { MORTAR_KEY: scope === 'external' ? EXTERNAL_KEY : INTERNAL_KEY, ...options.env },
     config: (config) => {
       config.agent = { scope, chat: GROUP, mortarUrl, booking: scope === 'external' ? 'BK-9009' : '' }
     }
@@ -161,6 +178,187 @@ describe('a Mortar child', () => {
   it('has no forget route outside a child', async () => {
     const { baseUrl } = await startApp(queueModel([{ text: 'Hi.' }]))
     expect((await fetch(`${baseUrl}/v1/agent/forget`, { method: 'POST' })).status).toBe(404)
+  })
+
+  it('keeps owner settings across a restart and restores locked settings at start', async () => {
+    const mortar = await startMortarStub()
+    const dataDir = tmpDir('aira-scope-restart-')
+    const first = await startChild('external', mortar.url, [{ text: 'Noted.' }], { dataDir })
+    const chat = getChatByWaId(first.app.storage, GROUP)!
+    setSetting(first.app.storage, {
+      level: 'chat',
+      scope: chat.chatId,
+      key: 'replyLength',
+      value: 'short',
+      actor: 'site'
+    })
+    setSetting(first.app.storage, { level: 'chat', scope: chat.chatId, key: 'effort', value: 'deep', actor: 'site' })
+    setSetting(first.app.storage, {
+      level: 'chat',
+      scope: chat.chatId,
+      key: 'features.memory',
+      value: false,
+      actor: 'site'
+    })
+    setSetting(first.app.storage, {
+      level: 'chat',
+      scope: chat.chatId,
+      key: 'tools.maxPerMessage',
+      value: 2,
+      actor: 'site'
+    })
+    setSetting(first.app.storage, { level: 'chat', scope: chat.chatId, key: 'expressions', value: true, actor: 'test' })
+    setSetting(first.app.storage, {
+      level: 'chat',
+      scope: chat.chatId,
+      key: 'features.owner',
+      value: true,
+      actor: 'test'
+    })
+    setSetting(first.app.storage, {
+      level: 'chat',
+      scope: chat.chatId,
+      key: 'character',
+      value: 'example',
+      actor: 'test'
+    })
+    await first.app.close()
+
+    const second = await startChild('external', mortar.url, [{ text: 'Noted.' }], { dataDir })
+    const restarted = resolveSettings(second.app.storage, getChatByWaId(second.app.storage, GROUP)!)
+    expect(restarted['replyLength']?.value).toBe('short')
+    expect(restarted['effort']?.value).toBe('deep')
+    expect(restarted['features.memory']?.value).toBe(false)
+    expect(restarted['tools.maxPerMessage']?.value).toBe(2)
+    expect(restarted['expressions']?.value).toBe(false)
+    expect(restarted['features.owner']?.value).toBe(false)
+    expect(restarted['character']?.value).toBe('mortar')
+  })
+
+  it('refuses locked keys and out-of-range owner values at the child itself and stores nothing', async () => {
+    const mortar = await startMortarStub()
+    const child = await startChild('external', mortar.url, [{ text: 'Noted.' }], {
+      env: { OWNER_TOKEN }
+    })
+    const site = (await child.app.listenSite(0, '127.0.0.1')) as AddressInfo
+    const chat = getChatByWaId(child.app.storage, GROUP)!
+    const rev = child.app.storage.read((db) => scopeSnapshot(db, 'chat', chat.chatId, chat.type).revision)
+    const put = (payload: Record<string, unknown>) =>
+      fetch(`http://127.0.0.1:${site.port}/owner-api/core/settings`, {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json', 'x-tolongai-token': OWNER_TOKEN },
+        body: JSON.stringify(payload)
+      })
+
+    const locked = await put({
+      level: 'chat',
+      scope: chat.chatId,
+      key: 'expressions',
+      value: true,
+      expectedRevision: rev
+    })
+    expect(locked.status).toBe(403)
+    expect(await locked.json()).toEqual({ error: 'locked_setting' })
+
+    const wrongLevel = await put({
+      level: 'global',
+      scope: '',
+      key: 'replyLength',
+      value: 'short',
+      expectedRevision: rev
+    })
+    expect(wrongLevel.status).toBe(403)
+
+    const wrongChat = await put({
+      level: 'chat',
+      scope: 'c_other',
+      key: 'replyLength',
+      value: 'short',
+      expectedRevision: rev
+    })
+    expect(wrongChat.status).toBe(403)
+
+    const tooManyTools = await put({
+      level: 'chat',
+      scope: chat.chatId,
+      key: 'tools.maxPerMessage',
+      value: 4,
+      expectedRevision: rev
+    })
+    expect(tooManyTools.status).toBe(400)
+
+    const after = resolveSettings(child.app.storage, chat)
+    expect(after['expressions']?.value).toBe(false)
+    expect(after['replyLength']?.value).toBe('auto')
+    expect(after['tools.maxPerMessage']?.value).toBe(3)
+  })
+
+  it('sends each fixed effort choice to the model client as its own effort', async () => {
+    const mortar = await startMortarStub()
+    const efforts: (string | undefined)[] = []
+    const server = createServer(async (req, res) => {
+      const chunks: Buffer[] = []
+      for await (const chunk of req) chunks.push(chunk as Buffer)
+      const body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as {
+        model: string
+        output_config?: { effort?: string }
+      }
+      efforts.push(body.output_config?.effort)
+      res.writeHead(200, { 'content-type': 'application/json' }).end(
+        JSON.stringify({
+          id: `msg_${efforts.length}`,
+          type: 'message',
+          role: 'assistant',
+          model: body.model,
+          content: [{ type: 'text', text: 'Noted.' }],
+          stop_reason: 'end_turn',
+          stop_sequence: null,
+          usage: { input_tokens: 10, output_tokens: 5 }
+        })
+      )
+    })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    servers.push(() => {
+      server.closeAllConnections()
+      server.close()
+    })
+    const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+
+    const child = await startApp(undefined, {
+      env: { MORTAR_KEY: EXTERNAL_KEY, LLM_API_KEY: 'test-anthropic-key' },
+      config: (config) => {
+        config.agent = { scope: 'external', chat: GROUP, mortarUrl: mortar.url, booking: 'BK-9009' }
+        config.llm.main = {
+          ...config.llm.main,
+          provider: 'anthropic',
+          model: 'claude-haiku-5-5',
+          baseUrl,
+          effort: 'medium',
+          lightEffort: 'low',
+          deepEffort: 'high'
+        }
+      }
+    })
+    const chat = getChatByWaId(child.app.storage, GROUP)!
+    const gateway = new FakeGateway({ baseUrl: child.baseUrl })
+
+    for (const [index, [choice, text]] of (
+      [
+        ['light', 'Please double check carefully in detail.'],
+        ['normal', 'Please double check carefully in detail.'],
+        ['deep', 'ok thanks']
+      ] as const
+    ).entries()) {
+      setSetting(child.app.storage, { level: 'chat', scope: chat.chatId, key: 'effort', value: choice, actor: 'site' })
+      await gateway.send({
+        chat: { waId: GROUP, kind: 'group' },
+        sender: 'member-1',
+        mid: `m-effort-${index}`,
+        text
+      })
+    }
+
+    expect(efforts).toEqual(['low', 'medium', 'high'])
   })
 })
 

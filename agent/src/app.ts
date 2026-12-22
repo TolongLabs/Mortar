@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
+import { createBookingsReader } from './agent/bookings.js'
 import { guardRunner } from './agent/guard.js'
 import { clearChat, hideMortarTokens, mortarServer, prepareScopeChat, scopeOf, scopeRules } from './agent/scope.js'
 import { createSiteApiServer } from './api/server.js'
@@ -93,7 +94,7 @@ import { registerCoreTools } from './tools/core/index.js'
 import { createExaPagePort, createExaSearchPort } from './tools/exa.js'
 import { createSerpApiIdentify } from './tools/identify.js'
 import { registerLessonTools } from './tools/lessons/index.js'
-import { connectMcpServers } from './tools/mcp-client.js'
+import { connectMcpServers, type McpHost } from './tools/mcp-client.js'
 import { registerOwnerTools } from './tools/owner/index.js'
 import { createSerpApiPhotoSearch } from './tools/photo-discovery.js'
 import { createFetchPagePort, type ToolPorts } from './tools/ports.js'
@@ -811,12 +812,14 @@ export async function createApp(options: AppOptions): Promise<App> {
     if (!standalone && !scope) registerOwnerTools(registry, config.owner)
     // External tool servers (docs/trd/tools.md#external-tool-servers). None is configured at launch.
     const toolServers = scope ? [mortarServer(config, scope)] : standalone ? [] : config.mcp.servers
+    let mcp: McpHost | undefined
     if (toolServers.length > 0) {
-      const mcp = await connectMcpServers(toolServers, registry, logger, {
+      const connected = await connectMcpServers(toolServers, registry, logger, {
         env,
         ...(scope ? { mapResult: hideMortarTokens } : {})
       })
-      closers.push(() => mcp.close())
+      mcp = connected
+      closers.push(() => connected.close())
     }
 
     const harnessRules = scope ? scopeRules(scope) : loadHarnessRules(options.harnessRulesPath)
@@ -1287,7 +1290,22 @@ export async function createApp(options: AppOptions): Promise<App> {
       allowedOrigins: config.site.allowedOrigins,
       marketsPath: config.owner.marketsConfig,
       dashboardEntry: standalone || scope ? true : env.AIRA_DASHBOARD_ENTRY === 'dashboard',
-      ...(scope ? { localOwner: true, showConversation: true, standaloneOwnerToken: env['OWNER_TOKEN'] ?? '' } : {}),
+      ...(scope && scopeChatId
+        ? {
+            localOwner: true,
+            showConversation: true,
+            standaloneOwnerToken: env['OWNER_TOKEN'] ?? '',
+            scopedChatId: scopeChatId,
+            bookings: createBookingsReader({
+              scope,
+              booking: config.agent.booking,
+              callTool: async (tool, args) => {
+                if (!mcp) throw new Error('mortar unavailable')
+                return mcp.callTool('mortar', tool, args)
+              }
+            })
+          }
+        : {}),
       installationMode,
       ...(standaloneModels
         ? {

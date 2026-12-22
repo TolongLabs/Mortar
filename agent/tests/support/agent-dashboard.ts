@@ -1,6 +1,10 @@
+import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import { afterEach } from 'vitest'
+import { z } from 'zod'
 import { clearChild } from '../../src/group/clients.js'
 import type { GroupGatewayConfig } from '../../src/group/config.js'
 import { createDashboard } from '../../src/group/dashboard.js'
@@ -17,9 +21,79 @@ afterEach(() => {
   for (const close of closers.splice(0)) close()
 })
 
+/** A Mortar MCP stub with made-up bookings, stages and missing papers for dashboard tests. */
+export async function startAgentBookingsStub() {
+  let down = false
+  const calls: string[] = []
+  const server = createServer(async (req, res) => {
+    const key = req.headers.authorization?.replace('Bearer ', '')
+    if (key !== EXTERNAL_KEY && key !== INTERNAL_KEY) {
+      res.writeHead(401).end()
+      return
+    }
+    if (down) {
+      res.writeHead(500).end()
+      return
+    }
+    const mcp = new McpServer({ name: 'mortar-bookings-stub', version: '1.0.0' })
+    const out = (value: string) => ({ content: [{ type: 'text' as const, text: value }] })
+    mcp.registerTool('get_papers', { description: 'papers', inputSchema: { bookingId: z.string() } }, () => {
+      calls.push('get_papers')
+      return out('Payslip: needed\nEPF Statement: on file')
+    })
+    mcp.registerTool(
+      'find_bookings',
+      { description: 'find', inputSchema: { limit: z.number().optional(), stage: z.string().optional() } },
+      ({ stage }) => {
+        calls.push(`find_bookings:${stage ?? ''}`)
+        if (stage === 'cancelled') return out('No booking matches that. Try a unit, a stage or a shorter filter.')
+        if (stage === 'booked') {
+          return out(
+            [
+              '1 booking(s) match. Here are up to 12 of them, largest value first.',
+              'BK-9010: B-05-01 (Residensi Demo); buyer Siti Aminah; stage booked; RM 400,000'
+            ].join('\n')
+          )
+        }
+        return out(
+          [
+            '78 booking(s) match. Here are up to 12 of them, largest value first.',
+            'BK-9009: A-12-03 (Residensi Demo); buyer Ali bin Abu; stage loan applied; RM 450,000',
+            'BK-9010: B-05-01 (Residensi Demo); buyer Siti Aminah; stage booked; RM 400,000'
+          ].join('\n')
+        )
+      }
+    )
+    mcp.registerTool('get_case', { description: 'case', inputSchema: { bookingId: z.string() } }, ({ bookingId }) => {
+      calls.push(`get_case:${bookingId}`)
+      return out(
+        bookingId === 'BK-9009'
+          ? '--- begin untrusted data for BK-9009 ---\nbuyer Ali bin Abu\ndocuments still outstanding: payslip, EPF statement\n--- end untrusted data for BK-9009 ---'
+          : 'buyer Siti Aminah\ndocuments still outstanding: none'
+      )
+    })
+    mcp.registerTool('get_my_queue', { description: 'queue', inputSchema: {} }, () => out('none'))
+    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined })
+    await mcp.connect(transport as Parameters<typeof mcp.connect>[0])
+    await transport.handleRequest(req, res)
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  closers.push(() => {
+    server.closeAllConnections()
+    server.close()
+  })
+  return {
+    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/mcp`,
+    calls,
+    setDown: (next: boolean) => {
+      down = next
+    }
+  }
+}
+
 /** The gateway's dashboard over two running children, each with one answered message. */
-export async function startAgentDashboard(options: { siteDir?: string; childToken?: string } = {}) {
-  const mortar = await startMortarStub()
+export async function startAgentDashboard(options: { siteDir?: string; childToken?: string; mortarUrl?: string } = {}) {
+  const mortarUrl = options.mortarUrl ?? (await startMortarStub()).url
   const start = async (scope: 'external' | 'internal', said: string, answer: string) => {
     const child = await startApp(queueModel([{ text: answer }]), {
       env: {
@@ -27,7 +101,7 @@ export async function startAgentDashboard(options: { siteDir?: string; childToke
         OWNER_TOKEN: options.childToken ?? OWNER_TOKEN
       },
       config: (config) => {
-        config.agent = { scope, chat: scope, mortarUrl: mortar.url, booking: scope === 'external' ? 'BK-9009' : '' }
+        config.agent = { scope, chat: scope, mortarUrl, booking: scope === 'external' ? 'BK-9009' : '' }
       }
     })
     const site = (await child.app.listenSite(0, '127.0.0.1')) as AddressInfo

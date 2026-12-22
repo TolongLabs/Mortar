@@ -90,6 +90,7 @@ test('opening counts a visit from the server clock, starting a first one at yest
 test('reading again counts no visit and keeps the same start', async () => {
   const { brief, opened } = fixture({ since: new Date('2026-09-18T09:00:00+08:00'), first: false })
   expect(await brief('/api/brief?peek', 'manager')).toEqual({
+    ready: [],
     first: false,
     rows: [{ bookingId: 'BK-2', line: 'Buyer Contacted.', at: '2026-09-18T10:00:00+08:00' }]
   })

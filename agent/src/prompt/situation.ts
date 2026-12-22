@@ -22,7 +22,7 @@ export interface DepthDecision {
   reasoning?: Reasoning
   reasoningP?: number
   effortRoute: EffortRoute
-  effortSource: 'explicit' | 'judge' | 'default'
+  effortSource: 'explicit' | 'judge' | 'override' | 'default'
   situation: Situation
   applied: boolean
 }
@@ -84,6 +84,7 @@ export function decideDepth(input: {
   chatType: 'group' | 'private'
   newestText: string
   replyLength: 'auto' | 'short' | 'default' | 'long'
+  effort?: 'auto' | 'light' | 'normal' | 'deep'
   autoEffort: boolean
   /** Media notice, research job, hand-over or command list. */
   ownShape: boolean
@@ -136,7 +137,11 @@ export function decideDepth(input: {
   let effortRoute: EffortRoute = 'normal'
   let effortSource: DepthDecision['effortSource'] = 'default'
   const reasoning = answers.reasoning
-  if (!autoEffort) {
+  const effort = input.effort ?? 'auto'
+  if (effort !== 'auto') {
+    effortRoute = effort
+    effortSource = 'override'
+  } else if (!autoEffort) {
     effortRoute = 'normal'
     effortSource = 'default'
   } else if (request.depth === 'comprehensive' || request.reason === 'detail' || request.careful) {

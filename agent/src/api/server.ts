@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { extname, resolve, sep } from 'node:path'
 import { z } from 'zod'
+import { type BookingsQuery, type BookingsResult, bookingsQuery } from '../agent/bookings.js'
 import { generatePackSchema } from '../character/draft.js'
 import type { ModelStatus } from '../config/dashboard-types.js'
 import type { InstallationMode } from '../config/installation-mode.js'
@@ -51,6 +52,8 @@ export interface SiteApiServerOptions extends SiteApiDeps, PackRoutes {
   installationMode?: InstallationMode
   /** A Mortar child: the owner secret is checked here, as in standalone, and no host service exists. */
   localOwner?: boolean
+  /** A Mortar child's cached read of bookings from its scoped Mortar key. */
+  bookings?: (query: BookingsQuery) => Promise<BookingsResult>
   /** The local owner secret, loaded once at start-up. Required in standalone. */
   standaloneOwnerToken?: string
   standaloneModels?: StandaloneModelStore
@@ -291,6 +294,15 @@ export function createSiteApiServer(options: SiteApiServerOptions): Server {
       if (dashboard) target = '/api/' + target.slice('/owner-api/core/'.length)
     }
     const path = target.split('?')[0] ?? '/'
+    // A scoped child takes one write, a setting. Checked before any route, so none can answer first.
+    if (
+      options.scopedChatId !== undefined &&
+      request.method !== 'GET' &&
+      request.method !== 'HEAD' &&
+      path.startsWith('/api/') &&
+      path !== '/api/settings'
+    )
+      return json(response, 403, { error: 'setting_locked' })
     if (dashboard) {
       if (path === '/api/standalone-config' || path === '/api/standalone-config/activate') {
         const store = options.standaloneModels
@@ -349,6 +361,17 @@ export function createSiteApiServer(options: SiteApiServerOptions): Server {
         if (request.method !== 'GET') return json(response, 405, { error: 'method_not_allowed' })
         if (!options.deploymentSettings) return json(response, 503, { error: 'configuration_unavailable' })
         return json(response, 200, options.deploymentSettings(options.roles()))
+      }
+      if (path === '/api/bookings') {
+        if (request.method !== 'GET') return json(response, 405, { error: 'method_not_allowed' })
+        if (!options.bookings) return json(response, 404, { error: 'not_found' })
+        const query = bookingsQuery(new URL(request.url ?? '/', 'http://localhost').searchParams)
+        if (!query) return json(response, 400, { error: 'invalid_query' })
+        try {
+          return json(response, 200, await options.bookings(query))
+        } catch {
+          return json(response, 502, { error: 'mortar_unavailable' })
+        }
       }
       if (path === '/api/config') {
         if (request.method !== 'GET') return json(response, 405, { error: 'method_not_allowed' })
