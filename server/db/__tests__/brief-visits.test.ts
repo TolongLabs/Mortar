@@ -47,13 +47,20 @@ describe.skipIf(!TEST_DATABASE_URL)('brief visits', () => {
     expect(await open('09:31:00', 'legal-admin')).toEqual({ since: yesterday, first: true })
   })
 
-  test('two tabs opening at once get the same brief', async () => {
-    await open('09:00:00')
-    const two = await Promise.all([open('11:00:00'), open('11:00:00')])
-    expect(two).toEqual([
-      { since: at('09:00:00'), first: false },
-      { since: at('09:00:00'), first: false }
-    ])
+  test('tabs opening at once, on their own connections, get the same brief', async () => {
+    const pool = new SQL(TEST_DATABASE_URL!, { max: 4, connection: { search_path: schema } })
+    const tabs = createDatabase(pool).briefVisits!
+    const together = (time: string) =>
+      Promise.all(Array.from({ length: 4 }, () => tabs.open('manager', at(time), yesterday)))
+    try {
+      for (let round = 0; round < 15; round++) {
+        await sql`delete from brief_visits`
+        expect(await together('09:00:00')).toEqual(Array(4).fill({ since: yesterday, first: true }))
+        expect(await together('11:00:00')).toEqual(Array(4).fill({ since: at('09:00:00'), first: false }))
+      }
+    } finally {
+      await pool.end()
+    }
   })
 
   test('reading does not count as a visit', async () => {

@@ -81,6 +81,20 @@ describe('briefRows', () => {
     ])
   })
 
+  test('says one thing about each paper: the last one', () => {
+    const request = (document: CaseEvent['document'], occurredAt: string) =>
+      event({ kind: 'documents_requested', track: 'loan', document, occurredAt })
+    const line = (events: CaseEvent[]) => rows(events)[0]!.line
+    expect(line([paper('payslip'), request('payslip', '2026-09-18T11:00:00+08:00')])).toBe('Payslip requested.')
+    expect(line([request('payslip', '2026-09-18T09:30:00+08:00'), paper('payslip')])).toBe(
+      'Payslip received. EPF Statement, Bank Statement, IC Copy, Employment Letter and Tax Form still missing.'
+    )
+    expect(line([paper(null), paper('payslip'), request('tax_form', '2026-09-18T11:00:00+08:00')])).toBe(
+      'Payslip received; Tax Form requested. EPF Statement, Bank Statement, IC Copy and Employment Letter still missing.'
+    )
+    expect(line([paper(null)])).toBe('Documents Received.')
+  })
+
   test('uses the app labels for other events, one row each booking, newest first', () => {
     expect(
       rows([

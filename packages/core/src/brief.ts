@@ -4,7 +4,7 @@ import { summarizeCases, todayInMalaysia } from './sim'
 import { listOf } from './nextAction'
 import { PASS_DESK_LABELS } from './passTo'
 import { usualPapers } from './usualPapers'
-import type { CaseEvent, EventKind, IsoDateTime, Snapshot } from './types'
+import type { CaseEvent, DocumentKind, EventKind, IsoDateTime, Snapshot } from './types'
 
 export const EVENT_KIND_LABELS: Record<EventKind, string> = {
   booked: 'Booked',
@@ -61,26 +61,36 @@ export function briefRows(snapshot: Snapshot, since: Date, now: Date): BriefRow[
     .flatMap((booking): BriefRow[] => {
       const events = changed.get(booking.id)
       if (!events) return []
-      const papers = new Set<string>()
+      // What is missing is read as the booking's own page reads it, so the two never disagree.
+      const papers = usualPapers(
+        booking,
+        summaries.get(booking.id)!,
+        snapshot.events.filter((e) => e.bookingId === booking.id)
+      )
+      const needed = papers.filter((p) => p.state === 'needed').map((p) => p.document)
+      const received = new Set<DocumentKind>()
+      const requested = new Set<DocumentKind>()
       const labels = new Set<string>()
       for (const e of events) {
-        if (e.kind === 'documents_received' && e.document) papers.add(DOCUMENT_LABELS[e.document])
-        else if (e.kind === 'passed_to' && e.targetDesk)
+        // Oldest first, so the last word on a paper stands: one asked for again is not in.
+        if (e.kind === 'documents_received' && e.document) {
+          requested.delete(e.document)
+          received.add(e.document)
+        } else if (e.kind === 'documents_requested' && e.document) {
+          received.delete(e.document)
+          requested.add(e.document)
+        } else if (e.kind === 'passed_to' && e.targetDesk)
           labels.add(`${EVENT_KIND_LABELS[e.kind]} ${PASS_DESK_LABELS[e.targetDesk]}`)
         else labels.add(EVENT_KIND_LABELS[e.kind])
       }
-      let missing = ''
-      if (papers.size > 0) {
-        labels.add(`${listOf([...papers])} received`)
-        const needed = usualPapers(
-          booking,
-          summaries.get(booking.id)!,
-          snapshot.events.filter((e) => e.bookingId === booking.id)
-        )
-          .filter((p) => p.state === 'needed')
-          .map((p) => DOCUMENT_LABELS[p.document])
-        if (needed.length > 0) missing = ` ${listOf(needed)} still missing.`
-      }
+      // Named papers say it already.
+      if (received.size > 0) labels.delete(EVENT_KIND_LABELS.documents_received)
+      if (requested.size > 0) labels.delete(EVENT_KIND_LABELS.documents_requested)
+      const names = (documents: Iterable<DocumentKind>) => listOf([...documents].map((d) => DOCUMENT_LABELS[d]))
+      if (received.size > 0) labels.add(`${names(received)} received`)
+      if (requested.size > 0) labels.add(`${names(requested)} requested`)
+      const rest = needed.filter((d) => !requested.has(d) && !received.has(d))
+      const missing = received.size > 0 && rest.length > 0 ? ` ${names(rest)} still missing.` : ''
       const at = events.map((e) => e.recordedAt).reduce((a, b) => (Date.parse(b) > Date.parse(a) ? b : a))
       return [{ bookingId: booking.id, line: `${[...labels].join('; ')}.${missing}`, at }]
     })
