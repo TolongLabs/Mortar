@@ -118,6 +118,17 @@ describe('Copy', () => {
     }
   })
 
+  it('says a copy made while another answer arrives, then reads that answer', async () => {
+    panel()
+    await finished('What is left?', 'Two left.')
+    const next = await send('And then?')
+    await click(named('Copy')[0]!)
+    expect(announcer().textContent).toBe('Copied')
+    await next.emit(answer('Call Gin.'))
+    await next.end()
+    expect(announcer().textContent).toBe('Call Gin.')
+  })
+
   it.each([
     ['refuses', { writeText: () => Promise.reject(new DOMException('no', 'NotAllowedError')) }],
     ['is missing', undefined]

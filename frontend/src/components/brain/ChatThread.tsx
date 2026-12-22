@@ -132,7 +132,7 @@ export function ChatThread({
       className="flex flex-col gap-[26px]"
     >
       <p role="status" data-announcer="" className="sr-only">
-        {said?.turns === turns.length && !thinking ? said.text : announced}
+        {said?.turns === turns.length ? said.text : announced}
       </p>
       {shown.map((turn) => {
         const text = turn.answer?.text ?? turn.reply?.text

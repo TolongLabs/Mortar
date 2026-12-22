@@ -930,6 +930,10 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
     })
     expect(add).toBeObject()
     expect(add).toMatchObject({ title: 'Call buyer', owner: ownerName('sales_admin', BOOKING), dueOn: '2026-09-19' })
+    // A new task named like a completion would draw the same card as completing one.
+    const lookalike = { bookingId: BOOKING.id, action: 'call_buyer', ownerRole: 'sales_admin', dueOn: '2026-09-20' }
+    expect(await turn.propose('propose_add_task', { ...lookalike, title: ' complete : Call buyer' })).toBeString()
+    expect(await turn.propose('propose_add_task', { ...lookalike, title: 'Complete the tax form' })).toBeObject()
     expect(await turn.propose('propose_complete_task', { taskId: 'T-1' })).toMatchObject({
       title: 'Complete: Call about the payslip',
       owner: 'Nurul Aina',

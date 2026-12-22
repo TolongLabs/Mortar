@@ -66,6 +66,8 @@ function proposal(
       !booking ||
       !isString(title) ||
       title.length > 300 ||
+      // Its card would read as completing a task that is already there.
+      /^\s*complete\s*:/i.test(title) ||
       !isIsoDate(dueOn) ||
       !isOneOf(action, NEXT_ACTIONS) ||
       !isOneOf(ownerRole, OWNER_ROLES) ||

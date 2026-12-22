@@ -114,16 +114,29 @@ describe('the three shapes', () => {
     expect(container.textContent!.match(/BK-7777/g)).toHaveLength(3)
   })
 
-  it.each(['See BK-**0999**.', 'See BK-0**999**.', 'See **BK-**0999.', 'See **BK**-0999.', 'See B**K-0999**.'])(
-    'never joins a booking id that the server saw broken: %s',
-    (text) => {
-      const { container } = render(view(text))
-      expect(container.textContent).not.toContain('BK-0999')
-      expect(readableAnswer(text)).not.toContain('BK-0999')
-      for (let end = 1; end < text.length; end += 1)
-        expect(readableAnswer(text.slice(0, end), true)).not.toContain('BK-0999')
-    }
-  )
+  it.each([
+    'See BK-**0999**.',
+    'See BK-0**999**.',
+    'See **BK-**0999.',
+    'See **BK**-0999.',
+    'See B**K-0999**.',
+    'See BK\u2011**0999**.',
+    'See **BK**\u20110999.'
+  ])('never joins a booking id that the server saw broken: %s', (text) => {
+    const { container } = render(view(text))
+    const joined = /BK[-\u2011]0999/
+    expect(container.textContent).not.toMatch(joined)
+    expect(readableAnswer(text)).not.toMatch(joined)
+    for (let end = 1; end < text.length; end += 1) expect(readableAnswer(text.slice(0, end), true)).not.toMatch(joined)
+  })
+
+  it('keeps a table too wide to be one as text', () => {
+    const row = (n: number) => '|' + ' a |'.repeat(n)
+    const table = (n: number) => render(view(`${row(n)}\n|${'-|'.repeat(n)}\n${row(n)}`)).container
+    expect(table(12).querySelectorAll('td')).toHaveLength(12)
+    expect(table(13).querySelectorAll('table')).toHaveLength(0)
+    expect(table(13).textContent).toContain(row(13))
+  })
 
   it('fades the newest words wherever they land, and a new row whole', () => {
     const text = '- One\n- Two more'

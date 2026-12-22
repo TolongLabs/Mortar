@@ -18,6 +18,9 @@ const PIPE = /^\s*\|/
 /** A line that so far holds only the start of a marker. */
 const HALF_MARKER = /^\s*(?:[-*•#]{1,6}|\d{1,3}[.)]?)\s*$/
 
+/** A row of more pipes than this is not a table a person can read, and stays text. */
+const MAX_COLUMNS = 12
+
 const isSeparator = (text: string) => /^[\s|:-]+$/.test(text) && text.includes('-') && text.includes('|')
 
 /** The cells of one pipe line. Text past the header's last column stays in that column, never dropped. */
@@ -71,8 +74,8 @@ export function parseAnswer(source: string, partial = false): Block[] {
     if (PIPE.test(line.text)) {
       let end = i + 1
       while (end < lines.length && PIPE.test(lines[end]!.text)) end += 1
-      if (end > i + 1 && isSeparator(lines[i + 1]!.text)) {
-        const head = cells(line)
+      const head = cells(line)
+      if (end > i + 1 && isSeparator(lines[i + 1]!.text) && head.length <= MAX_COLUMNS) {
         blocks.push({
           kind: 'table',
           at: line.at,
@@ -122,12 +125,12 @@ export function boldRuns({ at, text }: Span, open = false): Run[] {
     if (to > from) runs.push({ at: at + from, text: shown.slice(from, to), bold })
   }
   let done = 0
-  for (const match of shown.matchAll(/(?<![\p{L}\p{N}-])\*\*(?=\S)(.*?[^\s*])\*\*(?![\p{L}\p{N}-])/gu)) {
+  for (const match of shown.matchAll(/(?<![\p{L}\p{N}\p{Pd}])\*\*(?=\S)(.*?[^\s*])\*\*(?![\p{L}\p{N}\p{Pd}])/gu)) {
     add(done, match.index, false)
     add(match.index + 2, match.index + 2 + match[1]!.length, true)
     done = match.index + match[0].length
   }
-  const rest = open ? /(?<![\p{L}\p{N}-])\*\*(?=[^\s*]|$)/u.exec(shown.slice(done)) : null
+  const rest = open ? /(?<![\p{L}\p{N}\p{Pd}])\*\*(?=[^\s*]|$)/u.exec(shown.slice(done)) : null
   if (!rest) add(done, shown.length, false)
   else {
     add(done, done + rest.index, false)
