@@ -1,0 +1,156 @@
+{
+  "diagram_type": "dataflow",
+  "flows": [
+    {
+      "from": "chats",
+      "label": "reads and writes",
+      "to": "coreClient"
+    },
+    {
+      "from": "coreClient",
+      "label": "/owner-api/core + token",
+      "to": "coreApi",
+      "variant": "security"
+    },
+    {
+      "from": "ownerPages",
+      "label": "reads and writes",
+      "to": "legacyClient"
+    },
+    {
+      "from": "legacyClient",
+      "label": "/owner-api + token header",
+      "to": "legacyApi",
+      "variant": "security"
+    },
+    {
+      "from": "coreApi",
+      "label": "chats, settings, turns, memory",
+      "to": "sqlite"
+    }
+  ],
+  "meta": {
+    "output": ".archify/site-pages.html",
+    "quality_profile": "showcase",
+    "title": "Site Page To API Map",
+    "repository": {
+      "url": "https://github.com/TolongLabs/AIRA",
+      "provider": "github",
+      "revision": "54a64c6216cfcbba741dc3111beea426148b6f05"
+    }
+  },
+  "nodes": [
+    {
+      "id": "chats",
+      "label": "Chats and Studio",
+      "row": 0,
+      "sources": [
+        {
+          "path": "site/src/pages/chats.tsx"
+        }
+      ],
+      "stage": 0,
+      "sublabel": "Scoped settings and packs",
+      "type": "frontend"
+    },
+    {
+      "id": "ownerPages",
+      "label": "Owner dashboard",
+      "row": 1,
+      "sources": [
+        {
+          "path": "site/src/dashboard/entry.tsx"
+        },
+        {
+          "path": "site/src/pages/cron.tsx"
+        }
+      ],
+      "stage": 0,
+      "sublabel": "Overview, Library and operations",
+      "type": "frontend"
+    },
+    {
+      "id": "coreClient",
+      "label": "lib/core.ts",
+      "row": 0,
+      "sources": [
+        {
+          "path": "site/src/lib/core.ts"
+        }
+      ],
+      "stage": 1,
+      "sublabel": "Core read and write routes",
+      "type": "backend"
+    },
+    {
+      "id": "legacyClient",
+      "label": "lib/api.ts",
+      "row": 1,
+      "sources": [
+        {
+          "path": "site/src/lib/api.ts"
+        }
+      ],
+      "stage": 1,
+      "sublabel": "Owner token header",
+      "type": "backend"
+    },
+    {
+      "id": "coreApi",
+      "label": "Core site API",
+      "row": 0,
+      "sources": [
+        {
+          "path": "src/api/routes.ts"
+        },
+        {
+          "path": "src/api/writes.ts"
+        }
+      ],
+      "stage": 2,
+      "sublabel": "Protected core operations",
+      "type": "backend"
+    },
+    {
+      "id": "legacyApi",
+      "label": "Owner service",
+      "row": 1,
+      "sources": [
+        {
+          "path": "site/src/lib/api.ts"
+        }
+      ],
+      "stage": 2,
+      "sublabel": "Authorized host operations",
+      "type": "backend"
+    },
+    {
+      "id": "sqlite",
+      "label": "SQLite",
+      "row": 0,
+      "sources": [
+        {
+          "path": "src/storage/database.ts"
+        }
+      ],
+      "stage": 3,
+      "sublabel": "chats, settings, turns",
+      "type": "database"
+    }
+  ],
+  "schema_version": 1,
+  "stages": [
+    {
+      "label": "Site pages"
+    },
+    {
+      "label": "API clients"
+    },
+    {
+      "label": "APIs"
+    },
+    {
+      "label": "Stores"
+    }
+  ]
+}

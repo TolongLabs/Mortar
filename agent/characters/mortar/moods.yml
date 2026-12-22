@@ -1,0 +1,9 @@
+default: neutral
+moods:
+  neutral:
+    patterns: []
+    tone: Warm, clear and unhurried.
+    openers: []
+    endings: []
+    faces: []
+    stickers: []

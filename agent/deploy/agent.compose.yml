@@ -1,0 +1,49 @@
+# The two Mortar children (docs/trd/agent.md). One image and one config.yml; each child has its own volume, key file
+# and network, so one cannot reach the other. The gateway runs outside, on the host, and calls the loopback ports.
+x-child: &child
+  image: ${AGENT_IMAGE:-mortar-agent:local}
+  restart: unless-stopped
+  # Longer than shutdown.graceMs in config.yml, so a running turn can finish.
+  stop_grace_period: 30s
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  mem_limit: 768m
+  cpus: 1
+  pids_limit: 256
+  tmpfs: [/tmp]
+  logging:
+    driver: json-file
+    options: { max-size: '10m', max-file: '3' }
+
+services:
+  external:
+    <<: *child
+    env_file: external.env
+    environment:
+      AGENT_SCOPE: external
+      AGENT_CHAT: external
+      AGENT_BOOKING: ${AGENT_BOOKING:?set AGENT_BOOKING}
+      MORTAR_MCP_URL: ${MORTAR_MCP_URL:?set MORTAR_MCP_URL}
+    ports: ['127.0.0.1:9981:9881', '127.0.0.1:9991:9890']
+    networks: [external]
+    volumes: ['external-data:/data', './config.yml:/app/config.yml:ro']
+
+  internal:
+    <<: *child
+    env_file: internal.env
+    environment:
+      AGENT_SCOPE: internal
+      AGENT_CHAT: internal
+      MORTAR_MCP_URL: ${MORTAR_MCP_URL:?set MORTAR_MCP_URL}
+    ports: ['127.0.0.1:9982:9881', '127.0.0.1:9992:9890']
+    networks: [internal]
+    volumes: ['internal-data:/data', './config.yml:/app/config.yml:ro']
+
+networks:
+  external:
+  internal:
+
+volumes:
+  external-data:
+  internal-data:

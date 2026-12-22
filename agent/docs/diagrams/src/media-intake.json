@@ -1,0 +1,111 @@
+{
+  "diagram_type": "workflow",
+  "edges": [
+    { "from": "notes", "id": "e0", "label": "notes", "to": "select" },
+    { "from": "select", "id": "e1", "label": "files", "to": "gates" },
+    { "from": "gates", "id": "e2", "label": "on", "to": "paths" },
+    { "from": "gates", "id": "e3", "label": "off", "role": "error", "to": "unreadable" },
+    { "from": "select", "id": "e4", "label": "texts", "role": "branch", "to": "links" },
+    { "from": "links", "id": "e5", "label": "URL", "to": "lookup" },
+    { "from": "lookup", "id": "e6", "label": "video", "to": "read" },
+    { "from": "lookup", "id": "e7", "label": "text", "role": "branch", "to": "block" },
+    { "from": "lookup", "id": "e8", "label": "failed", "role": "error", "to": "unreadable" },
+    { "from": "paths", "id": "e9", "label": "file", "to": "checks" },
+    { "from": "checks", "id": "e10", "label": "ok", "to": "read" },
+    { "from": "checks", "id": "e11", "label": "no", "role": "error", "to": "unreadable" },
+    { "from": "read", "id": "e12", "label": "evidence", "to": "block" },
+    { "from": "read", "id": "e13", "label": "failed", "role": "error", "to": "unreadable" },
+    { "from": "unreadable", "id": "e14", "label": "note", "to": "block" }
+  ],
+  "lanes": [
+    { "id": "intake", "label": "Intake" },
+    { "id": "limits", "label": "Limits" },
+    { "id": "watch", "label": "Watcher" },
+    { "id": "prompt", "label": "Block 4" }
+  ],
+  "mainPath": ["notes", "select", "gates", "paths", "checks", "read", "block"],
+  "meta": { "output": ".archify/media-intake.html", "quality_profile": "showcase", "title": "Media Intake" },
+  "nodes": [
+    {
+      "col": 0,
+      "id": "notes",
+      "label": "Gateway Notes",
+      "lane": "intake",
+      "sublabel": "paths and quotes",
+      "type": "backend"
+    },
+    {
+      "col": 1,
+      "id": "select",
+      "label": "Turn Files",
+      "lane": "intake",
+      "sublabel": "3 per message, 6 per turn",
+      "type": "backend"
+    },
+    {
+      "col": 2,
+      "id": "gates",
+      "label": "Gates",
+      "lane": "intake",
+      "sublabel": "commands, media, social",
+      "type": "security"
+    },
+    {
+      "col": 3,
+      "id": "paths",
+      "label": "Map Paths",
+      "lane": "intake",
+      "sublabel": "gatewayDirs only",
+      "type": "security"
+    },
+    {
+      "col": 4,
+      "id": "checks",
+      "label": "Check Limits",
+      "lane": "limits",
+      "sublabel": "type, size, duration",
+      "type": "security"
+    },
+    {
+      "col": 4,
+      "id": "links",
+      "label": "Pick One Link",
+      "lane": "intake",
+      "sublabel": "newest first",
+      "type": "backend"
+    },
+    {
+      "col": 5,
+      "id": "lookup",
+      "label": "Look Up Link",
+      "lane": "intake",
+      "sublabel": "post or video",
+      "type": "cloud"
+    },
+    {
+      "col": 5,
+      "id": "read",
+      "label": "Watch",
+      "lane": "watch",
+      "sublabel": "bounded watch / recovery",
+      "type": "cloud"
+    },
+    {
+      "col": 5,
+      "id": "block",
+      "label": "Block 4 Text",
+      "lane": "prompt",
+      "sublabel": "coverage / 4,500 chars",
+      "type": "backend"
+    },
+    {
+      "col": 4,
+      "id": "unreadable",
+      "label": "Unreadable",
+      "lane": "prompt",
+      "sublabel": "kind and reason",
+      "type": "backend"
+    }
+  ],
+  "schema_version": 2
+}
