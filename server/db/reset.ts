@@ -26,15 +26,20 @@ import {
 import type { CaseEvent, Extraction, IsoDate, JevCacheEntry, Message, SimulationMeta, StoryFixture } from '@mortar/core'
 import { QUESTION_VERSION, extractJob, jevInputHash, nextActionJob, signalsJob } from '@mortar/jev'
 import { newId } from '../src/util'
+import { createChatStore } from './chats'
 import { createDatabase } from './index'
 import { rowToMessage } from './mappers'
 
 const SCHEMA_PATH = new URL('./schema.sql', import.meta.url)
 const JEV_CACHE_PATH = new URL('../fixtures/jev-cache.json', import.meta.url)
 
-/** Applies `schema.sql`; safe to run on every boot (`create table if not exists`). */
+/**
+ * Applies `schema.sql`; safe to run on every boot (`create table if not exists`). Each boot also deletes the
+ * saved chats past their unused days, so no timer has to wake the database for it.
+ */
 export async function applySchema(sql: SQL): Promise<void> {
   await sql.unsafe(await Bun.file(SCHEMA_PATH).text())
+  await createChatStore(sql).purgeUnused(new Date())
 }
 
 /** `server/fixtures/jev-cache.json`, written by `bun run jev:precompute`; absent is fine. */
@@ -314,8 +319,9 @@ export async function addDemoData(sql: SQL, seedDay?: IsoDate, at: Date = new Da
 /**
  * Removes the demo dataset and nothing else: every demo booking with the rows
  * attached to it (applications, messages, events, their reviews, tasks and the
- * Jev answers about them), the demo playbooks and the demo `meta` keys.
- * Bookings a visitor added, and anything attached to one, are untouched. Work
+ * Jev answers about them), the demo playbooks, the demo `meta` keys and every
+ * saved chat, whoever wrote it and whatever it is about. Bookings a visitor
+ * added, and every record attached to one, are untouched. Work
  * a visitor did *on* a demo booking goes with the demo case, so Add Demo Data
  * can restore the whole dataset afterwards.
  */
@@ -342,6 +348,8 @@ export async function deleteDemoData(sql: SQL): Promise<void> {
     await tx`delete from intake_rejects where booking_id in (select id from bookings where demo_seed)`
     await tx`delete from bookings where demo_seed`
     await tx`delete from playbooks where demo_seed`
+    // A chat is a working note that may quote demo cases anywhere in its text, so all of them go.
+    await tx`delete from assistant_chats`
     // Only the four keys Add Demo Data writes; any other key is the app's.
     await tx`delete from meta where key in ('seed', 'referenceDate', 'resetAt', 'resetAtWall')`
     await tx`delete from meta where key = 'forecast_model_v1'`

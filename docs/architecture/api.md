@@ -97,6 +97,17 @@ The two request routes return `404` when sign-in is off or the request is expire
 | `POST` | `/api/slack/events`       | Slack request signature | Slack Events API JSON, or a `/mortar` slash command form       | `200` at once (`{ challenge }` for URL verification, an ephemeral line for the slash command); the answer is posted to Slack afterwards. `401` on a bad signature or stale timestamp, `404` until Slack is set up, `413` over 64 KiB. |
 | `POST` | `/api/slack/interactions` | Slack request signature | Slack Block Kit `block_actions` form payload                   | `200` at once; the approve or cancel result is posted to `response_url` afterwards, only for the linked requester. `401` on a bad signature or stale timestamp, `404` until Slack is set up, `413` over 64 KiB.                       |
 
+Saved chats (`server/src/assistant/chats.ts`) belong to the signed-in profile. Another profile's chat, a Manager asking included, answers `404` exactly as a chat that does not exist.
+
+| Method   | Path                       | Who may call   | Request     | Response                                                                                                 |
+| -------- | -------------------------- | -------------- | ----------- | -------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/assistant/chats`     | Signed-in user | None        | `{ chats: [{ id, title, createdAt, updatedAt }] }`, newest turn first. Deletes chats unused for 90 days. |
+| `GET`    | `/api/assistant/chats/:id` | The chat owner | None        | The chat with `turns`: `{ id, createdAt, question, answer, status, citations, actions }`, or `withheld`. |
+| `PATCH`  | `/api/assistant/chats/:id` | The chat owner | `{ title }` | `{ ok: true }`. `400` when the title is empty or over 80 characters.                                     |
+| `DELETE` | `/api/assistant/chats/:id` | The chat owner | None        | `{ ok: true }`                                                                                           |
+
+`title` is `null` when the chat has none or a turn depends on a booking the person can no longer open, and the page shows the date. Such a turn is `{ id, createdAt, withheld: true }`. Each action carries its live `status` from the proposal; a pending one past `expiresAt` reads `expired`, and one whose proposal is gone is left out.
+
 ### Cases, messages, events, applications, and tasks
 
 | Method   | Path                            | Who may call                     | Request                                                                                             | Response                                 |

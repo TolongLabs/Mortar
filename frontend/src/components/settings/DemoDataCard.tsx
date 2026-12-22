@@ -119,7 +119,8 @@ export function DemoDataCard({
               <DialogHeader>
                 <DialogTitle>Delete Demo Data?</DialogTitle>
                 <DialogDescription className="text-v2-text-secondary">
-                  Every example booking and everything on it is removed. Bookings you created yourself are kept.
+                  Every example booking and everything on it is removed, and so is every saved Mortar AI chat, for every
+                  profile. Bookings you created yourself are kept.
                 </DialogDescription>
               </DialogHeader>
               <DialogFooter className="gap-2">

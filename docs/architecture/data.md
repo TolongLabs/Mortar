@@ -203,6 +203,17 @@ Indexed on `(booking_id, kind, created_at)` (`flow_records_booking_idx`). `data`
 
 `data` holds only ids, numbers, dates, enums and short staff notes: never draft text, document text, a buyer IC or any buyer contact detail. Insert copies the booking's `demo_seed`, so Delete Demo Data removes a demo booking's flow rows with the booking, visitor work on a demo booking included. A flow row counts as activity for a booking delete: `deleteBooking` and `undoImport` (`server/db/index.ts`) refuse while one exists for the booking.
 
+### `assistant_chats` and `assistant_turns`
+
+Saved Mortar AI chats (`server/db/chats.ts`), read only by the profile that wrote them and never part of the snapshot ([ADR 0050](/docs/decisions/0050-saved-mortar-ai-chats.md)):
+
+| Table             | Holds                                                                                                                                                    |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `assistant_chats` | `id` (the conversation id), `profile_id`, `title` (empty until the first turn), `created_at`, `updated_at` (last turn) and `used_at` (retention clock).  |
+| `assistant_turns` | `chat_id` (cascades), `question`, `answer`, `status`, `citations`, `booking_ids` (what the turn depends on), `actions` (cards as sent) and `created_at`. |
+
+A turn is saved in one transaction: the reset lock shared, then its bookings, then its chat. A booking removal (`dropTurnsOf`) takes the booking, then the chat, in the same order.
+
 ### OAuth tables
 
 MCP sign-in state (`server/db/oauth.ts`). Codes and tokens are stored as SHA-256 hashes. Turning sign-in on or off writes `connection_events` with kind `mcp_sign_in`. `bun run db:reset` empties these tables; Delete Demo Data leaves them.
@@ -220,7 +231,8 @@ MCP sign-in state (`server/db/oauth.ts`). Codes and tokens are stored as SHA-256
 `createDatabase` (`server/db/index.ts`) coordinates concurrent writes with PostgreSQL transaction advisory locks and row locks:
 
 - `20261214`: Serializes OAuth client registration so the 1,000-client cap holds.
-- `20_260_917`: Weekly forecast model refresh lock (`forecastModel`) and demo reset coordination.
+- `20_260_917`: Weekly forecast model refresh lock (`forecastModel`) and demo reset coordination. A saved chat turn takes it shared.
+- `20_260_924` (keyed with `hashtext(profileId)`): Holds the 100 saved chats cap while a profile makes a chat.
 - `IMPORT_LOCK` (`20_260_918`): Serializes `importBookings` so concurrent imports never collide on unit reservations or `BK-nnnn` IDs.
 - `MESSAGE_LOCK` (`20_260_919`, keyed with `hashtext(messageId)`): Serializes `replaceProposal` per message.
 - `BOOKING_APPLICATIONS_LOCK` (`20_260_920`, keyed with `hashtext(bookingId)`): Prevents duplicate undecided applications to the same bank.

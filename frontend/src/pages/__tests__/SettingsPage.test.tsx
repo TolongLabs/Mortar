@@ -242,6 +242,7 @@ describe('SettingsPage', () => {
     const dialog = await screen.findByRole('dialog')
     expect(dialog.textContent).toContain('Delete Demo Data?')
     expect(dialog.textContent).toContain('Bookings you created yourself are kept')
+    expect(dialog.textContent).toContain('every saved Mortar AI chat')
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete Demo Data' }))
     await waitFor(() => expect(mocks.deleteDemoData).toHaveBeenCalledTimes(1))
