@@ -1,7 +1,10 @@
 import { useLayoutEffect, type RefObject } from 'react'
 
-/** The hero may wait this long for its opening. After that it shows finished, and the opening never plays. */
-const OPENING_PATIENCE = 4000
+/**
+ * The hero may wait this long, in ms, for its opening. Past that it shows finished if the motion is still loading, and
+ * brings its text in without the photo if only the photo is. Either way the claim and Sign In show within 4 s.
+ */
+const OPENING_PATIENCE = 2500
 
 /**
  * The gate in front of the landing's motion chunk. It marks the page before the first paint, so the scroll lengths and
@@ -21,7 +24,7 @@ export function useLandingMotion(ref: RefObject<HTMLElement | null>) {
     }
     const patience = window.setTimeout(() => delete root.dataset.opening, OPENING_PATIENCE)
     root.dataset.motion = 'on'
-    root.dataset.opening = ''
+    root.dataset.opening = String(performance.now() + OPENING_PATIENCE)
 
     // A mount that is undone at once requests nothing. A failed chunk load (a stale deploy) leaves the page finished.
     void Promise.resolve()

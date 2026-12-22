@@ -24,34 +24,21 @@ export function TopBar() {
   const glass = useRef<HTMLSpanElement>(null)
   const white = useRef<HTMLSpanElement>(null)
 
-  useEffect(() => {
-    if (!('IntersectionObserver' in window)) return
-    const watch = (selector: string, rootMargin: string, change: (entry: IntersectionObserverEntry) => void) => {
-      const observer = new IntersectionObserver(([entry]) => change(entry), { rootMargin })
-      const target = document.querySelector(selector)
-      if (target) observer.observe(target)
-      return observer
-    }
-    // The margin starts the exit before the closing Sign In comes into view. The closing one waits for it (landing.css).
-    const closing = watch('[data-close-sign-in]', '0px 0px 45% 0px', ({ isIntersecting, boundingClientRect }) =>
-      bar.current?.toggleAttribute('data-away', isIntersecting || boundingClientRect.bottom < 0)
-    )
-    // A thin strip of the window at the height of the bar.
-    const coral = watch('[data-team]', '-7% 0px -92% 0px', ({ isIntersecting }) =>
-      bar.current?.toggleAttribute('data-on-coral', isIntersecting)
-    )
-    return () => {
-      closing.disconnect()
-      coral.disconnect()
-    }
-  }, [])
-
   useEffect(
     () =>
       followScroll(() => {
-        const page = document.querySelector('[data-compare]')
-        if (!page || !pill.current || !glass.current || !white.current) return
-        const slid = (window.innerHeight - page.getBoundingClientRect().top) / HAND_OFF
+        const [page, team, closing] = ['[data-compare]', '[data-team]', '[data-close-sign-in]'].map((part) =>
+          document.querySelector(part)?.getBoundingClientRect()
+        )
+        if (!page || !team || !closing || !bar.current || !pill.current || !glass.current || !white.current) return
+        // Both are read from where the page stands, not from what it scrolled past, because a jump passes nothing.
+        // The exit starts before the closing Sign In comes into view. The closing one waits for it (landing.css).
+        bar.current.toggleAttribute('data-away', closing.top < window.innerHeight * 1.45)
+        // Coral lies under a thin strip of the window at the height of the bar.
+        const strip = window.innerHeight * 0.075
+        bar.current.toggleAttribute('data-on-coral', team.top <= strip && team.bottom >= strip)
+
+        const slid = (window.innerHeight - page.top) / HAND_OFF
         const share = Math.min(1, Math.max(0, slid))
         // Eased at both ends, so the change has no visible start or stop.
         const eased = share * share * (3 - 2 * share)
@@ -60,7 +47,7 @@ export function TopBar() {
         glass.current.style.opacity = Math.min(1, share * 6).toFixed(3)
         pill.current.toggleAttribute('data-glass', eased > 0.2)
         const { offsetWidth: wide, offsetHeight: tall } = pill.current
-        const { offsetLeft: left, offsetTop: top } = bar.current!
+        const { offsetLeft: left, offsetTop: top } = bar.current
         // Read just outside the pill, so its tint has turned before an edge slides under it.
         const under = [top - EARLY, top + tall + EARLY].flatMap((y) =>
           [0.06, 0.94].map((at) => groundAt(left + wide * at, Math.max(0, y)))

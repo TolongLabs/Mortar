@@ -1,4 +1,5 @@
 import { gsap } from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { all, hold, one, SETTLE, vh, WORD_FROM, WORD_TO, type Splits } from './feel'
 
 /** The windows light up floor by floor, then a coral circle fills the window behind the footer card. */
@@ -62,7 +63,7 @@ export function buildEnding(root: HTMLElement, splits: Splits) {
   const radius = () => 502 * (window.innerWidth / 1440)
   const circle = (scrolled: number) =>
     `circle(${radius() + 2.15 * scrolled}px at 50% ${window.innerHeight + radius() - scrolled}px)`
-  gsap.fromTo(
+  const flood = gsap.fromTo(
     tide,
     { clipPath: () => circle(0) },
     { clipPath: () => circle(travel()), ease: 'none', scrollTrigger: rise }
@@ -109,4 +110,23 @@ export function buildEnding(root: HTMLElement, splits: Splits) {
     { yPercent: 0, stagger: 0.12, ease: 'power2.out' },
     0
   )
+
+  // Only this scene shows the building at night, so its photos stay out of the opening's way. The first scroll asks for
+  // them, or a pause without one.
+  const loadNight = gsap.delayedCall(4, () => {
+    section.dataset.night = ''
+    one<HTMLImageElement>(section, '[data-dark]').loading = 'eager'
+  })
+  ScrollTrigger.create({ start: 1, once: true, onEnter: () => loadNight.progress(1) })
+
+  // Shift+Tab out of the footer reaches the closing Sign In under the circle. The browser counts it as in view, so the
+  // page has to go back to where it shows.
+  const signIn = one(section, '[data-close-sign-in]')
+  const uncover = () => {
+    const covered = flood.scrollTrigger!.start
+    if (signIn.matches(':focus-visible') && window.scrollY > covered)
+      window.scrollTo({ top: covered, behavior: 'instant' })
+  }
+  signIn.addEventListener('focus', uncover)
+  return () => signIn.removeEventListener('focus', uncover)
 }

@@ -139,6 +139,20 @@ html:has([data-landing])::-webkit-scrollbar {
   }
 }
 
+/* One ring for every control: white, then ink. One of the two shows on any photo, paper or coral, and it does not follow
+   the theme stored for the app. */
+[data-landing] :is(a, button):focus-visible {
+  outline: 2px solid var(--l-ink);
+  outline-offset: 4px;
+  box-shadow: 0 0 0 4px #fff;
+}
+
+.l-brand,
+.l-links a,
+.l-footer-links a {
+  border-radius: 6px;
+}
+
 .l-action {
   display: inline-flex;
   align-items: center;
@@ -352,12 +366,15 @@ html:has([data-landing])::-webkit-scrollbar {
   }
 
   .l-pill {
-    padding-inline: 12px 20px;
+    padding-inline: 0;
   }
 
+  /* The logo fills its pill, so the whole pill is its target and its focus ring follows the pill. */
   .l-brand {
     gap: 6px;
     height: 100%;
+    padding-inline: 12px 20px;
+    border-radius: 999px;
     font-size: 17px;
   }
 
@@ -1202,6 +1219,25 @@ html:has([data-landing])::-webkit-scrollbar {
     clip-path: inset(0 calc(40 * var(--u)) 0 0 round calc(32 * var(--u)));
   }
 
+  /* The clip would cut a ring around the step, so its ring is drawn inside the part that shows. */
+  [data-landing] .l-step:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+
+  .l-step:focus-visible::after {
+    content: '';
+    position: absolute;
+    inset: calc(8 * var(--u)) calc(478 * var(--u)) calc(8 * var(--u)) calc(8 * var(--u));
+    border: 2px solid #fff;
+    outline: 2px solid var(--l-ink);
+    border-radius: calc(24 * var(--u));
+  }
+
+  .l-step[aria-expanded='true']:focus-visible::after {
+    right: calc(48 * var(--u));
+  }
+
   /* Short, so the two steps swap colour before the eye can read the grey between them. */
   .l-step-fill {
     border-radius: 0;
@@ -1560,6 +1596,10 @@ html:has([data-landing])::-webkit-scrollbar {
   letter-spacing: -0.02em;
 }
 
+.l-faq-item h3 {
+  border-radius: inherit;
+}
+
 .l-faq-item button {
   display: flex;
   align-items: center;
@@ -1792,14 +1832,17 @@ html:has([data-landing])::-webkit-scrollbar {
   }
 
   .l-bay {
-    --l-night: url('/landing/v3/night-1774.webp');
     --l-night-set: image-set(
       url('/landing/v3/night-1774.avif') type('image/avif'),
       url('/landing/v3/night-1774.webp') type('image/webp')
     );
     position: absolute;
-    background-image: var(--l-night-set);
     background-repeat: no-repeat;
+  }
+
+  /* The motion asks for the night photo once the opening is over (endingMotion.ts). */
+  [data-night] .l-bay {
+    background-image: var(--l-night-set);
   }
 
   [data-motion='on'] .l-tide {
@@ -2087,12 +2130,6 @@ html:has([data-landing])::-webkit-scrollbar {
 
 .l-top:active {
   scale: 0.95;
-}
-
-.l-top:focus-visible {
-  outline: 2px solid var(--l-ink);
-  outline-offset: 4px;
-  box-shadow: 0 0 0 4px #fff;
 }
 
 .l-top > svg:last-child {

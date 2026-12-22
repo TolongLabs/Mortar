@@ -38,7 +38,7 @@ Contents:
 | App shell (open)    | `AppShell`                  | `/bookings/:id` (`BookingDetailPage`, open to every persona), `/bookings/:id/flow` (`SimpleFlowPage`)                                                |
 | App shell (guarded) | `AppShell` + `PersonaRoute` | `/chase`, `/team` (`/manager` redirects to `/team`), `/sales-chart`, `/bookings`, `/documents/upload`, `/legal`, `/forecast`, `/import`, `/settings` |
 
-`SiteShell` (`frontend/src/components/layout/SiteShell.tsx`) renders the fixed 64 px bar, which gains the glass surface when `IntersectionObserver` reports that `#site-sentinel` leaves view. `AppFooter` sits directly after the page column in document flow.
+`SiteShell` (`frontend/src/components/layout/SiteShell.tsx`) renders the fixed 76 px bar, which gains the glass surface once a scroll listener finds the page more than 24 px down. `AppFooter` sits directly after the page column in document flow.
 
 `/` renders `LandingPage` for everyone, signed in or not. It brings its own bar, footer and scroll line (`frontend/src/components/landing/`) and its own styles (`landing.css`, `product-views.css`), so it uses neither `SiteShell` nor the v2 tokens. It alone calls `useLandingMotion`, which marks the page before the first paint and then imports the GSAP and Lenis chunk when motion is allowed. From 900 px that chunk drives pinned scenes with CSS sticky; below 900 px it only fades blocks in. Lenis runs at every width, and touch scrolling stays native. Under reduced motion the chunk is never requested and every section stands finished. See [Public Page Motion](/docs/DESIGN.md#public-page-motion).
 

@@ -59,8 +59,13 @@ function startLenis(root: HTMLElement) {
   }
 }
 
+/** Whether a visit has ended and switched ScrollTrigger off. Registering switches it on the first time only. */
+let off = false
+
 export function startLandingMotion(root: HTMLElement) {
   gsap.registerPlugin(ScrollTrigger, SplitText)
+  if (off) ScrollTrigger.enable()
+  off = false
   const media = gsap.matchMedia(root)
   media.add(
     {
@@ -81,7 +86,7 @@ export function startLandingMotion(root: HTMLElement) {
         buildCompare(root)
         buildJourney(root)
         buildPanels(root)
-        buildEnding(root, splits)
+        ends.push(buildEnding(root, splits))
       } else {
         buildPhone(root, splits)
       }
@@ -95,5 +100,10 @@ export function startLandingMotion(root: HTMLElement) {
       }
     }
   )
-  return () => media.revert()
+  return () => {
+    media.revert()
+    // Left on, it runs a frame loop, a timer and its page listeners for as long as the app stays open.
+    ScrollTrigger.disable()
+    off = true
+  }
 }

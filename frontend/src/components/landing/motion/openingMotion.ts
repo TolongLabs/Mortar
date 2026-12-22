@@ -26,6 +26,7 @@ export function buildOpening(root: HTMLElement, splits: Splits) {
     frame.style.clipPath = `inset(0 round ${card.radius}px)`
   }
 
+  const patience = Number(root.dataset.opening) - performance.now()
   const opening = gsap.timeline({ paused: true })
   const words = splits.words(one(root, '[data-open="claim"]'))
   gsap.set(words, WORD_FROM)
@@ -45,18 +46,26 @@ export function buildOpening(root: HTMLElement, splits: Splits) {
     .to(card, { radius: corner, duration: 0.95, ease: 'expo.inOut' }, 0.35)
     // The small card is cropped tight on the building, and the crop opens with the card.
     .to(photo, { scale: 1, duration: 1.05, ease: 'expo.inOut', clearProps: 'transform,transformOrigin' }, 0.35)
+    .addLabel('grown')
     .set(frame, { clearProps: 'transform,clipPath' })
     .to(words, { ...WORD_TO, ...SETTLE, stagger: 0.045 }, 0.9)
     .to('[data-open="lead"]', arrive, 1.12)
     .to('[data-open="card"]', arrive, 1.2)
     .to('[data-open="sample"]', arrive, 1.32)
     .to('.l-bar .l-action', arrive, 1.5)
-  let live = true
-  void ready(photo).then(() => {
-    if (live) opening.play()
-  })
+  let waiting = true
+  const start = (from?: string) => {
+    if (!waiting) return
+    waiting = false
+    window.clearTimeout(late)
+    opening.play(from, false)
+  }
+  // A photo that keeps the page waiting loses its entrance: the text comes at once, and the photo fills in behind it.
+  const late = window.setTimeout(start, patience, 'grown')
+  void ready(photo).then(() => start())
   return () => {
-    live = false
+    waiting = false
+    window.clearTimeout(late)
     frame.style.removeProperty('transform')
     frame.style.removeProperty('clip-path')
   }

@@ -318,7 +318,7 @@ Text on the image uses `text/on-image` over the `v2/Scrim/Hero` gradient. The Me
 
 ### Landing Images
 
-The landing uses AVIF stills with a WebP fallback, in `frontend/public/landing/v3/`, of an illustrative residential building and the papers around a sale. The page looks the same in light and dark mode, so each photo has one version. The hero photo loads with `fetchpriority="high"`, the booking card's photo loads with it, and the rest load lazily. All are decorative and use empty alt text. `frontend/src/components/landing/landingImages.ts` lists every file.
+The landing uses AVIF stills with a WebP fallback, in `frontend/public/landing/v3/`, of an illustrative residential building and the papers around a sale. The page looks the same in light and dark mode, so each photo has one version. The hero photo loads with `fetchpriority="high"`, the booking card's photo loads with it, and the rest load lazily. With motion on, the night photos wait for the first scroll, or for a 4 s pause without one. All are decorative and use empty alt text. `frontend/src/components/landing/landingImages.ts` lists every file.
 
 | Asset                                               | Width In Pixels | Use                                                    |
 | --------------------------------------------------- | --------------- | ------------------------------------------------------ |
@@ -392,13 +392,13 @@ Collapse and expand take 240 ms with ease-in-out:
 
 The landing's motion has two forms. From 900 px the scroll drives pinned scenes. Below 900 px nothing is pinned and each block fades in once.
 
-- **Opening, all sizes:** the hero photo grows from a small centred card to the framed hero in about 1 s with `expo.inOut`. The claim's words, the lead line, the booking card and Sign In then settle in with a soft spring. A page opened further down skips it, and a page whose motion has not loaded within 4 s shows the hero finished.
+- **Opening, all sizes:** the hero photo grows from a small centred card to the framed hero in about 1 s with `expo.inOut`. The claim's words, the lead line, the booking card and Sign In then settle in with a soft spring. A page opened further down skips it, and the claim and Sign In show within 4 s whatever the line does: after 2.5 s a page still waiting for its motion shows the hero finished, and one waiting only for the photo brings its text in without it.
 - **Statement:** from 900 px the hero holds and blurs while “Most bookings stall between the bank and the SPA.” sharpens word by word over it. Below 900 px its words brighten one by one as the line rises.
 - **What Changes, from 900 px:** the headline splits in 3D and leaves on both sides, the Before card grows out of the gap, and With Mortar springs out beside it.
 - **Five cards, from 900 px:** each card slides over the last with CSS sticky, the covered card falls back, and the product view fills in as its card arrives.
 - **Four steps:** one step is open at a time. From 900 px the scroll opens them in turn; a click or a moving mouse does too. Below 900 px a tap opens one, and the open step and its closed row trade heights, so the panel keeps its size.
 - **Ending, from 900 px:** dusk falls on the building, its windows light floor by floor, and “Now it’s sold.” arrives with the last floor. A coral circle then fills the window while the footer card rises with it. Below 900 px the building is already lit and the circle is a still shape.
-- **Engine:** GSAP with ScrollTrigger and SplitText, and Lenis, load only in the lazy landing motion chunk on `/`. Lenis smooths the wheel, the bar's links and the round button's trip to the top, which takes 1.2 s from anywhere and yields to a wheel or a finger. It also runs below 900 px, for that trip and the links; touch scrolling stays native. Cleanup destroys Lenis, puts split text back and reverts every timeline.
+- **Engine:** GSAP with ScrollTrigger and SplitText, and Lenis, load only in the lazy landing motion chunk on `/`. Lenis smooths the wheel, the bar's links and the round button's trip to the top, which takes 1.2 s from anywhere and yields to a wheel or a finger. It also runs below 900 px, for that trip and the links; touch scrolling stays native. Leaving the page destroys Lenis, puts split text back, reverts every timeline and switches ScrollTrigger off, so nothing of it runs in the app.
 - **Reduced motion:** `useLandingMotion` is the gate. No `matchMedia`, or `prefers-reduced-motion: reduce`, means no GSAP or Lenis request: every section stands finished, one under the other, and jumps are instant.
 
 ### Motion Rules
@@ -826,6 +826,7 @@ FAQ (`/faq`) and sign-in (`/sign-in`) use the Soft Ledger tokens and typefaces. 
 The landing follows one example booking, unit `A-09-06`, from booked to signed. `/` shows it to everyone, signed in or not, and Sign In leads to `/sign-in`. The approved Figma frames sit side by side, [desktop at 1440 px and phone at 390 px](https://www.figma.com/design/CTy3FDK15W2QLQmB3h5f1I/Mortar-Design-System?node-id=212-33). The palette is fixed in `landing.css`: paper `#FCFCFA`, shell `#F2F1EC`, ink `#1B1A1F` and coral `#FD754D`, the same in light and dark mode.
 
 - **Bar:** a floating pill with the Mortar mark and, from 900 px, the links How It Works, Mortar AI, The Team and FAQ. A coral Sign In stands apart on the right. The pill is white over the hero and turns to glass over 500 px of scroll as the first page slides over it. Sign In turns white over the coral team block. Below 900 px the bar holds the pill and Sign In only.
+- **Focus:** every control has one ring, a white band inside an ink line, so it shows on photos, paper and coral. It does not follow the theme stored for the app. On the four steps from 900 px the ring sits inside the step.
 - **One Sign In at a time:** the bar leaves as the closing section brings its own Sign In, and the closing one waits until the bar has gone.
 - **Hero:** “Booked Is Not Sold. Signed Is.” over the building at dusk, the lead line, and a booking card that names the unit, the buyer, the wait and the papers missing. A “Sample data” note sits at the bottom left.
 - **What Changes:** the same work Before and With Mortar, four lines each, on a shell card and a coral card.

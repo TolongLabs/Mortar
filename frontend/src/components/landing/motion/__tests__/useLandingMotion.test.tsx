@@ -49,7 +49,7 @@ it('shows the hero finished when the motion module is too slow to open it', () =
   const ref = { current: document.createElement('main') }
   const view = renderHook(() => useLandingMotion(ref))
   expect('opening' in ref.current.dataset).toBe(true)
-  vi.advanceTimersByTime(4000)
+  vi.advanceTimersByTime(2500)
   expect('opening' in ref.current.dataset).toBe(false)
   expect(ref.current.dataset.motion).toBe('on')
   view.unmount()

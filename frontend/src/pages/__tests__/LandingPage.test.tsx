@@ -267,34 +267,30 @@ describe('landing scroll', () => {
     expect(scrolled).toEqual(['mortar-ai'])
   })
 
-  it('takes the bar away while the closing Sign In is near, and turns its button white over coral', () => {
-    const watched = new Map<string, (entry: object) => void>()
-    vi.stubGlobal(
-      'IntersectionObserver',
-      class {
-        constructor(private report: (entries: object[]) => void) {}
-        observe(target: Element) {
-          const name = target.hasAttribute('data-team') ? 'team' : 'closing'
-          watched.set(name, (entry) => this.report([entry]))
-        }
-        disconnect() {}
-      }
-    )
+  it('sets the bar by where the page stands, however it got there', () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('innerHeight', 1000)
     renderLanding()
     const bar = screen.getAllByRole('banner')[0]
-    const near = { isIntersecting: true, boundingClientRect: { bottom: 900 } }
-    const below = { isIntersecting: false, boundingClientRect: { bottom: 3000 } }
-    const passed = { isIntersecting: false, boundingClientRect: { bottom: -10 } }
-    watched.get('closing')!(below)
-    expect(bar.hasAttribute('data-away')).toBe(false)
-    watched.get('closing')!(near)
-    expect(bar.hasAttribute('data-away')).toBe(true)
-    watched.get('closing')!(passed)
-    expect(bar.hasAttribute('data-away')).toBe(true)
-    watched.get('team')!(near)
-    expect(bar.hasAttribute('data-on-coral')).toBe(true)
-    watched.get('team')!(below)
-    expect(bar.hasAttribute('data-on-coral')).toBe(false)
+    /** Jumps in one step, as the Home key, a link or the browser does, so nothing between is ever scrolled past. */
+    const jump = (closingTop: number, teamTop: number) => {
+      find('[data-close-sign-in]').getBoundingClientRect = () => ({ top: closingTop }) as DOMRect
+      find('[data-team]').getBoundingClientRect = () => ({ top: teamTop, bottom: teamTop + 900 }) as DOMRect
+      act(() => {
+        fireEvent.scroll(window)
+        vi.advanceTimersToNextFrame()
+      })
+      return [bar.hasAttribute('data-away'), bar.hasAttribute('data-on-coral')]
+    }
+    const top = [9000, 7000] as const
+    const end = [-400, -2400] as const
+    expect(jump(...top)).toEqual([false, false])
+    expect(jump(...end)).toEqual([true, false])
+    expect(jump(...top)).toEqual([false, false])
+    expect(jump(1440, -600)).toEqual([true, true])
+    expect(jump(1460, -600)).toEqual([false, true])
+    expect(jump(...end)).toEqual([true, false])
+    expect(jump(1460, 100)).toEqual([false, false])
   })
 
   it('shows the scroll line while the page scrolls and fades it after 0.8 s', () => {
