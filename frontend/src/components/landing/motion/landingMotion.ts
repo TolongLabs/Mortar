@@ -59,8 +59,14 @@ function startLenis(root: HTMLElement) {
   }
 }
 
-/** Whether a visit has ended and switched ScrollTrigger off. Registering switches it on the first time only. */
+/** Whether ScrollTrigger was switched off. Loading it switches it on, and registering it again does not. */
 let off = false
+
+/** Left on, ScrollTrigger runs a frame loop, a timer and its page listeners for as long as the app stays open. */
+export function restLandingMotion() {
+  ScrollTrigger.disable()
+  off = true
+}
 
 export function startLandingMotion(root: HTMLElement) {
   gsap.registerPlugin(ScrollTrigger, SplitText)
@@ -102,8 +108,6 @@ export function startLandingMotion(root: HTMLElement) {
   )
   return () => {
     media.revert()
-    // Left on, it runs a frame loop, a timer and its page listeners for as long as the app stays open.
-    ScrollTrigger.disable()
-    off = true
+    restLandingMotion()
   }
 }

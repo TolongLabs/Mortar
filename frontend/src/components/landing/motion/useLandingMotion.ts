@@ -30,7 +30,9 @@ export function useLandingMotion(ref: RefObject<HTMLElement | null>) {
     void Promise.resolve()
       .then(() => (cancelled ? undefined : import('@/components/landing/motion/landingMotion')))
       .then((motion) => {
-        if (!cancelled) dispose = motion?.startLandingMotion(root)
+        // Loading the chunk already starts ScrollTrigger, so a page left before it arrived has to switch it off.
+        if (cancelled) motion?.restLandingMotion()
+        else dispose = motion?.startLandingMotion(root)
       })
       .catch((error: unknown) => {
         console.warn('Landing motion did not load', error)

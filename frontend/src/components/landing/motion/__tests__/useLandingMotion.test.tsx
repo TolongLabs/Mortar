@@ -3,10 +3,11 @@ import { renderHook } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { useLandingMotion } from '../useLandingMotion'
 
-const { load, start, dispose } = vi.hoisted(() => {
+const { load, start, dispose, rest } = vi.hoisted(() => {
   const dispose = vi.fn()
+  const rest = vi.fn()
   const start = vi.fn(() => dispose)
-  return { load: vi.fn(() => ({ startLandingMotion: start })), start, dispose }
+  return { load: vi.fn(() => ({ startLandingMotion: start, restLandingMotion: rest })), start, dispose, rest }
 })
 vi.mock('../landingMotion', load)
 
@@ -41,6 +42,8 @@ it('starts nothing when the page unmounts while the motion module is still loadi
   view.unmount()
   await vi.dynamicImportSettled()
   expect(start).not.toHaveBeenCalled()
+  // Loading the chunk has started ScrollTrigger by itself.
+  expect(rest).toHaveBeenCalledTimes(1)
 })
 
 it('shows the hero finished when the motion module is too slow to open it', () => {

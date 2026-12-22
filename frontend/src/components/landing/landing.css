@@ -689,6 +689,11 @@ html:has([data-landing])::-webkit-scrollbar {
   opacity: 0;
 }
 
+/* The keyboard can reach Sign In before its entrance has played, so focus shows it over the entrance's inline style. */
+.l-bar .l-action:focus-visible {
+  opacity: 1 !important;
+}
+
 /* ---------- 03 Headline and 04 Before and after ---------- */
 
 .l-compare {

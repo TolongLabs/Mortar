@@ -40,13 +40,13 @@ describe('landing page', () => {
 
   it('tells the story in order', () => {
     renderLanding()
-    expect(screen.getAllByRole('heading', { level: 2 }).map(text)).toEqual([
-      'What changes when Mortar holds the booking.',
-      'From Booked To Signed.',
-      'Mortar AI does the reading. People make the decisions.',
-      'One record. Four desks.',
-      'FAQ.',
-      'Signed. Now it’s sold.'
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.id)).toEqual([
+      'landing-compare',
+      'landing-journey',
+      'landing-ai',
+      'landing-team',
+      'landing-faq',
+      'landing-close'
     ])
   })
 
