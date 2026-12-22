@@ -427,24 +427,25 @@ test('linked Slack proposals use the requester scope and only their still-linked
     bookings: [booking, { ...booking, id: 'BK-9999', salesOwner: 'Other' }],
     applications: [],
     events: [],
-    tasks: [],
+    // A title a person typed: the one way a phone number still reaches a card.
+    tasks: [booking.id, 'BK-9999'].map((bookingId) => ({
+      id: `TASK-${bookingId}`,
+      bookingId,
+      title: 'Call +60 00-000 9001 <!channel>',
+      ownerRole: 'sales_admin',
+      ownerName: profile.name,
+      dueOn: '2026-09-21',
+      status: 'open'
+    })),
     messages: [],
     playbooks: [],
     extractions: [],
     signals: [],
     nextActions: []
   }
-  const args = {
-    bookingId: booking.id,
-    title: 'Call +60 00-000 9001 <!channel>',
-    ownerName: profile.name,
-    ownerRole: 'sales_admin',
-    dueOn: '2026-09-21',
-    action: 'call_buyer'
-  }
   const rows = new Map<string, ActionRecord>()
   const links: Record<string, string> = { U1: profile.id, U2: profile.id }
-  const insertTask = mock(async (task: object) => task)
+  const updateTaskStatus = mock(async (id: string) => snapshot.tasks.find((task) => task.id === id))
   const decide = mock(
     async (id: string, actor: string, decision: string, _now: Date, _cutoff: Date, conversation: string) => {
       const row = rows.get(id)!
@@ -459,7 +460,7 @@ test('linked Slack proposals use the requester scope and only their still-linked
     snapshot: async () => snapshot,
     caseData: async () => snapshot,
     getBooking: async () => booking,
-    insertTask,
+    updateTaskStatus,
     slackLinks: { list: async () => links, requester: async (id: string) => rows.get(id) },
     actions: {
       expire: async () => undefined,
@@ -469,7 +470,7 @@ test('linked Slack proposals use the requester scope and only their still-linked
     }
   } as unknown as AppOptions['db']
   const calls = [booking.id, 'BK-9999'].map((bookingId) => ({
-    functionCall: { name: 'propose_add_task', args: { ...args, bookingId } }
+    functionCall: { name: 'propose_complete_task', args: { taskId: `TASK-${bookingId}` } }
   }))
   const model = mock(async () =>
     Response.json({
@@ -512,7 +513,7 @@ test('linked Slack proposals use the requester scope and only their still-linked
   const responses = await Promise.all([deliver(interaction('U1', id!)), deliver(interaction('U1', id!))])
   expect(responses.map((r) => r.status)).toEqual([200, 200])
   await Bun.sleep(0)
-  expect(insertTask).toHaveBeenCalledTimes(1)
+  expect(updateTaskStatus).toHaveBeenCalledTimes(1)
   expect(
     slackFetch.mock.calls.slice(3).filter(([, init]) => JSON.parse(String(init.body)).replace_original)
   ).toHaveLength(1)
