@@ -5,7 +5,11 @@ const REAL: Record<string, string> = {
   '[NAME_1]': 'Raymond Tan',
   '[NAME_2]': '林伟豪',
   '[REF_1]': '2200',
-  '[REF_2]': '1'
+  '[REF_2]': '1',
+  // Names that can join into a token once they are back.
+  '[NAME_3]': 'NA',
+  '[NAME_4]': 'ME',
+  '[NAME_5]': 'Ali'
 }
 const restore = (written: string) =>
   REAL[
@@ -51,6 +55,13 @@ const TEXTS: [string, string][] = [
   ['ref 12, [the ref 12 pages] and [ref 12 pages]', 'ref 12, [the ref 12 pages] and [ref 12 pages]'],
   ['Ask [name 1', 'Ask '],
   ['Ask [NAME\\', 'Ask '],
+  // Restored names join into a token.
+  ['[NAME_3][NAME_4]_1 and [NAME_5][NAME_3][NAME_4]_1.', 'someone and Alisomeone.'],
+  ['[[NAME_3][NAME_4]_1] and [NAME_3]ME_1.', 'someone and someone.'],
+  ['Ask [NAME_3][NAME_4]_', 'Ask '],
+  // Ordinary brackets at the end are text, not an unfinished token.
+  ['See [see', 'See [see'],
+  ['See [BUYER', 'See [BUYER'],
   ['BK\u20119002, bk\u20139001 and BK\u20109001.', '[unavailable booking], bk\u20139001 and BK\u20109001.']
 ]
 
@@ -67,11 +78,30 @@ describe('answer gate', () => {
       const seen = shown(pieces)
       for (const prefix of seen) {
         // "[the", "[1]" and "[ NAME" are plain brackets the text is meant to keep.
-        expect(prefix.replace(/\[(?:the note|the ref 12 pages|ref 12 pages|1|甲| NAME)\]?/g, '')).not.toMatch(FORBIDDEN)
+        expect(
+          prefix.replace(/\[(?:the note|the ref 12 pages|ref 12 pages|1|甲| NAME|see$|BUYER$)\]?/g, '')
+        ).not.toMatch(FORBIDDEN)
         expect(expected.startsWith(prefix)).toBe(true)
       }
       expect(seen[seen.length - 1]).toBe(expected)
     }
+  })
+
+  test.each(['public_2026.pdf, filename_1 and public_', '[abcdefghijklmnopqrst_1] is longer than any token'])(
+    'leaves the word %p as written, however it is split',
+    (text) => {
+      for (let i = 0; i <= text.length; i++)
+        for (let j = i; j <= text.length; j++)
+          expect(shown([text.slice(0, i), text.slice(i, j), text.slice(j)])[3]).toBe(text)
+    }
+  )
+
+  test('holds back no more of a bracket than a token is long', () => {
+    const long = `[${'a'.repeat(20_000)}`
+    const gate = createAnswerGate(restore, MAY_NAME)
+    const early = gate.push(long)
+    expect(early.length).toBeGreaterThan(19_000)
+    expect(early + gate.flush()).toBe(long)
   })
 
   test('holds back only what could still become a token or an ID', () => {

@@ -17,11 +17,26 @@ import { maskForAi, type KnownValue } from '../documents/mask'
 const TOKEN = /\[([A-Z]+)_\d+\]/g
 export const TOKEN_KINDS = ['IC', 'NAME', 'PHONE', 'ADDR', 'AMOUNT', 'ACCOUNT', 'EMAIL', 'REF']
 const KIND = TOKEN_KINDS.join('|')
+/** The longest bracketed word read as a kind, invented ones included. A longer one is ordinary text. */
+export const MAX_KIND = 16
 /**
  * A token as a model may write it back, near misses included: any letter case,
  * `NAME\_1`, no closing bracket, and `[NAME 1]` when both brackets are there.
  */
-export const WRITTEN_TOKEN = new RegExp(`\\[[A-Z]+\\\\?_\\d+\\]?|\\[(?:${KIND}) \\d+\\]|(?:${KIND})\\\\?_\\d+`, 'gi')
+export const WRITTEN_TOKEN = new RegExp(
+  `\\[[A-Z]{1,${MAX_KIND}}\\\\?_\\d+\\]?|\\[(?:${KIND}) \\d+\\]|(?:${KIND})\\\\?_\\d+`,
+  'gi'
+)
+/** Letters run into a bare token make it part of a word ("public_2026"), unless it is in capitals, as Mortar writes. */
+export const inAWord = (token: string, before: string) =>
+  !token.startsWith('[') && /[a-z]/i.test(before) && token !== token.toUpperCase()
+/** Replaces every written token in `text`; `before` is the character just ahead of it. */
+export const replaceTokens = (text: string, replace: (token: string) => string, before = '') =>
+  text.replace(WRITTEN_TOKEN, (token, at: number) => (inAWord(token, text[at - 1] ?? before) ? token : replace(token)))
+/** A phone number however its digits are parted: from a leading 0 or 60, nine digits or more. */
+const PHONE_SHAPED = /(?<!\d)(?:0|6[\s().-]*0)(?:[\s().-]*\d){8}/
+/** A booking id in its valid form (guardrails.ts), with any hyphen: its digits are no one's private number. */
+const BOOKING_REF = /BK[-\u2010-\u2013]\d{3,6}(?!\d)/gi
 /** Never readable, even when a project, bank or law firm field holds one. */
 const ALWAYS_HIDDEN = new Set(['IC', 'PHONE', 'EMAIL', 'ACCOUNT'])
 /** The arguments that name a record. They are matched against the scoped snapshot, never shown as written. */
@@ -82,7 +97,8 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
       .replace(/[[\]\\]/g, '')
       .replace(' ', '_')
     const real = token.startsWith('NAME_') ? toReal.get(`[${token}]`) : undefined
-    return real === undefined || /[[\]_]|(?:\d\D*){5}/.test(real) ? null : real
+    if (real === undefined || /[[\]_]|(?:\d\D*){5}/.test(real)) return null
+    return maskForAi(real).masked.includes('[EMAIL_') ? null : real
   }
 
   /**
@@ -118,6 +134,19 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
       .join('\n')
   }
 
+  /**
+   * Whether a title types out a contact detail or a number. Read on its own, so it cannot issue a token that the
+   * same title then asks for.
+   */
+  const typesPrivate = (title: string): boolean => {
+    const text = title.normalize('NFKC').replace(BOOKING_REF, 'booking')
+    const found = Object.entries(maskForAi(text, known, Infinity).placeholders)
+    return (
+      PHONE_SHAPED.test(text) ||
+      found.some(([token, real]) => !/^\[(?:NAME|AMOUNT)_/.test(token) && !safe.has(real.toLowerCase()))
+    )
+  }
+
   const deep = <T>(value: T, change: (text: string) => string): T => {
     const walk = (v: unknown): unknown =>
       typeof v === 'string'
@@ -151,9 +180,9 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
     restoreProposal(args: Record<string, unknown>): Record<string, unknown> | null {
       const ids = Object.entries(args).filter(([key]) => RECORD_IDS.has(key))
       const words = Object.entries(args).filter(([key]) => !RECORD_IDS.has(key))
-      let refused = typeof args.title === 'string' && /\[(?!NAME_)[A-Z]+_\d+\]/.test(mask(args.title))
+      let refused = typeof args.title === 'string' && typesPrivate(args.title)
       const shown = deep(Object.fromEntries(words), (text) =>
-        text.replace(WRITTEN_TOKEN, (t) => {
+        replaceTokens(text, (t) => {
           const real = restore(t)
           refused ||= real === null
           return real ?? t

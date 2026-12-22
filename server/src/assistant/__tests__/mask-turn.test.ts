@@ -126,6 +126,43 @@ describe('createTurnMask', () => {
     }
   )
 
+  test('a name field holding an email address is not shown, and an alias is', () => {
+    const m = createTurnMask()
+    const shown = (name: string) => {
+      m.learnName(name)
+      return m.restore(/\[NAME_\d+\]/.exec(m.mask(`from ${name} today`))![0])
+    }
+    expect(shown('Farid <a@example.test>')).toBeNull()
+    expect(shown('Farid @ Ali')).toBe('Farid @ Ali')
+  })
+
+  test.each([
+    'Call 012.000.0000',
+    'Call 012 000 0000',
+    'Call (012) 000-0000',
+    'Call +60.00.000.9001',
+    'Call 60-00-000-9001',
+    'Call 21 03.0000.0000'
+  ])('a proposal title typing out "%s" is refused', (title) => {
+    expect(createTurnMask().restoreProposal({ title })).toBeNull()
+  })
+
+  test.each([
+    'Confirm BK-12345',
+    'Confirm BK\u2011123456 and BK-0042 2026-09-21',
+    'Meet 05-01-2027 about RM 1,250,000'
+  ])('a proposal title saying "%s" is kept', (title) => {
+    expect(createTurnMask().restoreProposal({ title })).toEqual({ title })
+  })
+
+  test('a title cannot issue the token it asks for', () => {
+    const m = createTurnMask()
+    m.learnName('Farid Tan')
+    expect(m.restoreProposal({ title: 'Check [NAME_1] with Farid Tan' })).toBeNull()
+    // Nor has checking it changed what the turn has issued.
+    expect(m.restore('[NAME_1]')).toBeNull()
+  })
+
   test('a token the request never issued is left as written', () => {
     expect(createTurnMask().unmask('[NAME_7] and [IC_1]')).toBe('[NAME_7] and [IC_1]')
   })
