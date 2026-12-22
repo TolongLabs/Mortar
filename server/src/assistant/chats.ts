@@ -3,13 +3,52 @@
  * theirs, or a booking thread they can no longer open, answers as one that does not exist. A turn that depends
  * on a booking they can no longer open is withheld.
  */
-import { canAccessBooking, createAssignmentAccessContext } from '@mortar/core'
+import { canAccessBooking, createAssignmentAccessContext, todayInMalaysia } from '@mortar/core'
 import type { IsoDate, StaffProfile } from '@mortar/core'
-import type { ChatRow } from '../../db/chats'
+import type { ChatRow, ChatStore, TurnInput, TurnRow } from '../../db/chats'
 import type { Database } from '../../db/index'
 import { error, json } from '../util'
 
 type Handler = (ctx: { req: Request; params: Record<string, string>; profile: StaffProfile }) => Promise<Response>
+
+/** The saved thread of one streamed question. */
+export interface OpenThread {
+  /** The turns already saved, oldest first. */
+  earlier: TurnRow[]
+  save(turn: TurnInput): Promise<void>
+}
+
+/**
+ * Chosen when the question starts, so a thread deleted while it is answered is not made again. Nothing here throws:
+ * a thread that cannot be read or written never costs the person their answer.
+ */
+export async function openThread(
+  store: ChatStore,
+  profileId: string,
+  bookingId: string | null,
+  now: () => Date
+): Promise<OpenThread> {
+  let id: string | null = null
+  let earlier: TurnRow[] = []
+  try {
+    const at = now()
+    const target = bookingId
+      ? ({ kind: 'booking', bookingId } as const)
+      : ({ kind: 'day', day: todayInMalaysia(at) } as const)
+    id = await store.ensure(profileId, target, at)
+    if (id) earlier = (await store.get(profileId, id, at))?.turns ?? []
+  } catch {
+    // A database error can quote the question, so the line is fixed.
+    console.error('chats: could not open the thread')
+  }
+  return {
+    earlier,
+    async save(turn) {
+      // The store logs its own failure.
+      if (id) await store.saveTurn(profileId, id, turn, now()).catch(() => {})
+    }
+  }
+}
 
 export function chatRoutes(db: Database, now: () => Date, today: () => IsoDate): [string, string, Handler][] {
   const notFound = () => error(404, 'chat not found')
