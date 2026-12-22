@@ -132,6 +132,8 @@ export function createAssistant(options: AssistantOptions) {
     const usedTools = new Set<string>()
     /** With `known`, every booking a saved turn depends on. */
     const used = new Set<string>()
+    /** Before the records are read, nobody can tell which bookings a question names, so its turn is not saved. */
+    let scopeRead = false
     /** The answer the page was given, which makes a saved turn complete or cut short. */
     let final: (AssistantAnswer & { status: TurnInput['status'] }) | undefined
     /** The words the page held when the question ended without an answer. */
@@ -170,7 +172,8 @@ export function createAssistant(options: AssistantOptions) {
     try {
       if (context?.actor) turn = await options.actions?.begin(context, caller)
       carryOn()
-      const scoped = scopeSnapshot(await options.db.snapshot(), profile!)
+      let scoped = scopeSnapshot(await options.db.snapshot(), profile!)
+      scopeRead = true
       carryOn()
       allowedBookingIds = new Set(scoped.bookings.map((booking) => booking.id))
       if (thread) {
@@ -184,6 +187,16 @@ export function createAssistant(options: AssistantOptions) {
           history: sent.map((t) => ({ question: t.question, answer: t.answer.slice(0, MAX_POSTED_ANSWER_CHARS) }))
         }
         for (const id of cited(input.question, allowedBookingIds)) used.add(id)
+        for (const id of namedAnywhere(input.question, scoped.bookings)) used.add(id)
+      }
+      /** The bookings `text` names that this person may see now: one can be handed to them while the model works. */
+      const inReach = async (text: string): Promise<string[]> => {
+        const ids = text.match(BOOKING_ID) ?? []
+        if (ids.some((id) => !allowedBookingIds.has(id))) {
+          scoped = scopeSnapshot(await options.db.snapshot(), profile!)
+          for (const b of scoped.bookings) allowedBookingIds.add(b.id)
+        }
+        return ids.filter((id) => allowedBookingIds.has(id))
       }
       // Nothing the model reads or writes is real: see mask-turn.ts. Only bookings this person may see are ever taught.
       const mask = createTurnMask([
@@ -307,7 +320,7 @@ export function createAssistant(options: AssistantOptions) {
           const name = call.name ?? ''
           // A tool can say something about the booking it was asked for without writing its id back.
           const about = mask.unmaskDeep(call.args ?? {}).bookingId
-          if (typeof about === 'string') for (const id of cited(about.toUpperCase(), allowedBookingIds)) used.add(id)
+          if (typeof about === 'string') for (const id of await inReach(about.toUpperCase())) used.add(id)
           if (turn && name.startsWith('propose_')) {
             const args = mask.restoreProposal(call.args ?? {})
             // A title is the model's own words on a card, so it passes the same gate as an answer.
@@ -347,8 +360,8 @@ export function createAssistant(options: AssistantOptions) {
             )
             carryOn()
             if (result.block) {
-              if (result.block.kind !== 'forecast_chart' && allowedBookingIds.has(result.block.bookingId)) {
-                known.add(result.block.bookingId)
+              if (result.block.kind !== 'forecast_chart') {
+                for (const id of await inReach(result.block.bookingId)) known.add(id)
               }
               const key = blockKey(result.block)
               if (!blockKeys.has(key)) {
@@ -369,7 +382,7 @@ export function createAssistant(options: AssistantOptions) {
           const args = mask.unmaskDeep(call.args ?? {})
           const text = await runTool(name, args as ToolInput, profile!, options.db, Boolean(turn))
           carryOn()
-          for (const id of text.match(BOOKING_ID) ?? []) if (allowedBookingIds.has(id)) known.add(id)
+          for (const id of await inReach(text)) known.add(id)
           teach(text)
           results.push({ name, text })
           if (label) emit?.({ type: 'tool_result', label })
@@ -399,25 +412,26 @@ export function createAssistant(options: AssistantOptions) {
       turn?.close()
       clearTimeout(timer)
       // Last, so a Stop that lands while saving cannot withdraw the proposals of a finished answer.
-      await thread?.save({
-        question: input.question,
-        ...(final
-          ? {
-              answer: final.answer,
-              status: final.status,
-              citations: final.citations,
-              actions: turn?.actions ?? [],
-              blocks
-            }
-          : {
-              answer: unfinished,
-              status: caller?.aborted ? 'stopped' : 'failed',
-              citations: [],
-              actions: [],
-              blocks: []
-            }),
-        bookingIds: [...new Set([...used, ...known])]
-      })
+      if (scopeRead)
+        await thread?.save({
+          question: input.question,
+          ...(final
+            ? {
+                answer: final.answer,
+                status: final.status,
+                citations: final.citations,
+                actions: turn?.actions ?? [],
+                blocks
+              }
+            : {
+                answer: unfinished,
+                status: caller?.aborted ? 'stopped' : 'failed',
+                citations: [],
+                actions: [],
+                blocks: []
+              }),
+          bookingIds: [...new Set([...used, ...known])]
+        })
     }
   }
 
@@ -606,6 +620,27 @@ function buyersNamed(text: string, bookings: readonly Booking[]): string[] {
   const best = Math.max(0, ...shared)
   const named = best === 0 ? [] : bookings.filter((_, i) => shared[i] === best)
   return named.length > NAMED_LIMIT ? [] : named.map((b) => b.id)
+}
+
+/**
+ * Every booking `text` may be about, for what a saved turn depends on: a buyer named in full or by a word few buyers
+ * share, a unit, or an ID however it is written. Wider than `buyersNamed`, which picks whom the model is told about.
+ */
+function namedAnywhere(text: string, bookings: readonly Booking[]): string[] {
+  const flat = (value: string) =>
+    ` ${
+      value
+        .toLowerCase()
+        .match(/\p{L}+|\p{N}+/gu)
+        ?.join(' ') ?? ''
+    } `
+  const said = flat(text)
+  const byWord = [...wordsIn(text)].flatMap((word) => {
+    const named = bookings.filter((b) => wordsIn(b.buyer.name).has(word))
+    return named.length > NAMED_LIMIT ? [] : named
+  })
+  const written = bookings.filter((b) => [b.buyer.name, b.unit, b.id].some((value) => said.includes(flat(value))))
+  return [...byWord, ...written].map((b) => b.id)
 }
 
 /** Title Case reads as names to the masker, so Mortar's own buttons hide only people taught from a case. */
