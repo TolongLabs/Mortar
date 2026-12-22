@@ -389,6 +389,8 @@ export type AssistantPage =
         | 'Settings'
     }
 
+export type AssistantActionKind = 'propose_add_task' | 'propose_complete_task' | 'propose_review_update'
+
 export interface AssistantAction {
   id: string
   bookingId: string
@@ -396,10 +398,17 @@ export interface AssistantAction {
   expiresAt: string
   /** What the card is headed, from the stored proposal. */
   title: string
+  kind?: AssistantActionKind
   /** Whose task it is, and the day it is due. An update to review has neither. */
   owner?: string
   dueOn?: string
 }
+
+export const updateAssistantActionDue = (id: string, dueOn: string) =>
+  request<{ dueOn: string; summary: string }>(`/api/assistant/actions/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ dueOn })
+  })
 
 export const decideAssistantAction = (id: string, decision: 'approve' | 'cancel') =>
   post<unknown>(`/api/assistant/actions/${encodeURIComponent(id)}/${decision}`)

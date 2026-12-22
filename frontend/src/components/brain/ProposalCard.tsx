@@ -2,10 +2,11 @@
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { formatDate } from '@/components/case/format'
+import { DateField } from '@/components/bookings/DateField'
 import { Button } from '@/components/ui/button'
 import type { AssistantAction } from '@/lib/api'
 import { cn } from '@/lib/utils'
-import type { Decision } from './chatSessions'
+import type { Decision, DueState } from './chatSessions'
 import { useExpired } from './useExpired'
 
 const OUTCOME = { approved: 'Approved', dismissed: 'Dismissed', expired: 'Expired', failed: 'Failed' }
@@ -24,16 +25,22 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 export function ProposalCard({
   action,
   unit,
+  today,
   decision,
+  due,
   stale,
+  onChangeDue,
   onDecide,
   onNavigate
 }: {
   action: AssistantAction
   unit?: string
+  today?: string
   decision?: Decision
+  due?: DueState
   /** A later question replaced this proposal. */
   stale: boolean
+  onChangeDue?: (dueOn: string) => void
   onDecide: (decision: 'approve' | 'cancel') => void
   onNavigate?: () => void
 }) {
@@ -41,6 +48,9 @@ export function ProposalCard({
   const state = decision?.state ?? (expired ? 'expired' : 'open')
   const reason = decision?.reason ?? (state === 'expired' ? 'This action expired. Ask again.' : undefined)
   const waiting = state === 'open' || state === 'saving'
+  const savingDue = !!due?.saving
+  const canEditDue =
+    state === 'open' && action.kind === 'propose_add_task' && !!action.dueOn && !!today && !!onChangeDue
   // The clicked button goes away, so the keyboard lands on the outcome instead of the top of the page.
   const clicked = useRef(false)
   const outcome = useRef<HTMLDivElement>(null)
@@ -76,12 +86,43 @@ export function ProposalCard({
             </Link>
             {unit && ` · ${unit}`}
           </Fact>
-          {action.dueOn && <Fact label="Date">Due {formatDate(action.dueOn)}</Fact>}
+          {action.dueOn && (
+            <Fact label="Date">
+              {canEditDue ? (
+                <DateField
+                  id={`due-${action.id}`}
+                  label="Due"
+                  value={action.dueOn}
+                  min={today}
+                  today={today}
+                  inline
+                  disabled={savingDue}
+                  onChange={(next) => {
+                    if (next !== action.dueOn) onChangeDue(next)
+                  }}
+                />
+              ) : (
+                `Due ${formatDate(action.dueOn)}`
+              )}
+            </Fact>
+          )}
         </dl>
       </div>
+      {state === 'open' && due?.error && (
+        <p role="alert" className="text-[13px] leading-[18px] text-v2-danger-fg">
+          {due.error}
+        </p>
+      )}
       {state === 'open' ? (
         <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" className="rounded-full" onClick={() => decide('approve')}>
+          <Button
+            type="button"
+            size="sm"
+            className="rounded-full"
+            disabled={savingDue}
+            aria-busy={savingDue}
+            onClick={() => decide('approve')}
+          >
             Approve
           </Button>
           <Button type="button" size="sm" variant="outline" className="rounded-full" onClick={() => decide('cancel')}>

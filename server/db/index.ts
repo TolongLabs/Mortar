@@ -181,6 +181,15 @@ export interface Database extends DocumentStore {
   actions: {
     expire(scope: ActionScope, now: Date): Promise<void>
     insert(action: ActionRecord): Promise<void>
+    setDueOn(
+      id: string,
+      actor: string,
+      dueOn: string,
+      cutoff: Date
+    ): Promise<
+      | { status: 'updated'; args: ActionRecord['args'] }
+      | { status: 'missing' | 'forbidden' | 'used' | 'expired' | 'wrong_kind' }
+    >
     decide(
       id: string,
       actor: string,
@@ -808,6 +817,21 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
       async insert({ id, kind, args, bookingId, requestedBy, channel, conversation, createdAt }) {
         await sql`insert into assistant_actions (id,kind,args,booking_id,requested_by,channel,conversation,created_at)
           values (${id},${kind},${JSON.stringify(args)}::text::jsonb,${bookingId},${requestedBy},${channel},${conversation},${createdAt})`
+      },
+      async setDueOn(id, actor, dueOn, cutoff) {
+        const [row] = await sql`update assistant_actions set args=jsonb_set(args, '{dueOn}', to_jsonb(${dueOn}::text))
+          where id=${id} and requested_by=${actor} and channel='web'
+            and kind='propose_add_task' and status='pending' and created_at > ${cutoff}
+          returning args`
+        if (row) return { status: 'updated', args: jsonb<Record<string, string>>(row.args) }
+        const [existing] = await sql`select status,requested_by,kind,channel,created_at <= ${cutoff} as past
+          from assistant_actions where id=${id}`
+        if (!existing) return { status: 'missing' }
+        if (existing.requested_by !== actor || existing.channel !== 'web') return { status: 'forbidden' }
+        if (existing.kind !== 'propose_add_task') return { status: 'wrong_kind' }
+        if (existing.status === 'expired' || (existing.status === 'pending' && existing.past))
+          return { status: 'expired' }
+        return { status: 'used' }
       },
       async decide(id, actor, decision, now, cutoff, slackConversation) {
         const [row] = await sql`update assistant_actions set

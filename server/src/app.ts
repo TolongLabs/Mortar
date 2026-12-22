@@ -1060,6 +1060,17 @@ export function createApp(options: AppOptions): App {
         occurredAtFor
       }
     }),
+    [
+      'PATCH',
+      '/api/assistant/actions/:id',
+      async ({ req, params, profile }) => {
+        const input = await body(req)
+        if (!input) return error(400, 'Invalid JSON body')
+        const keys = Object.keys(input)
+        if (keys.length !== 1 || keys[0] !== 'dueOn') return error(400, 'Only the due date can be changed.')
+        return actions.setDueOn(params.id, profile, input.dueOn)
+      }
+    ],
     ['POST', '/api/assistant/actions/:id/approve', ({ params, profile }) => actions.approve(params.id, profile)],
     ['POST', '/api/assistant/actions/:id/cancel', ({ params, profile }) => actions.cancel(params.id, profile)],
     ['POST', '/api/assistant', (ctx) => assistant(ctx)],

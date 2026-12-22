@@ -35,7 +35,7 @@ The architecture specification lives in [`/docs/architecture/README.md`](/docs/a
 
 The assistant reads the asking profile's scoped snapshot. Only an explicit actor can propose adding or completing a task or reviewing an update. The web panel uses the session profile and a conversation ID. MCP exposes only the five reads.
 
-Each turn expires previous pending actions in that conversation and streams up to three `action` events. PostgreSQL records arguments, booking, requester, channel, conversation, times, decision, approver and result in `assistant_actions`. Only the requester can POST to `/api/assistant/actions/:id/approve` or `/cancel` (403 otherwise). A conditional update claims a pending row once and rejects expired actions after ten minutes (410). Approval invokes the existing task or event handler as the approver. A refusal records `failed` and the route message. See [ADR 0019](decisions/0019-ask-mortar-ai-read-only-tools.md).
+Each turn expires previous pending actions in that conversation and streams up to three `action` events. PostgreSQL records arguments, booking, requester, channel, conversation, times, decision, approver and result in `assistant_actions`. Only the requester can PATCH `/api/assistant/actions/:id` with `{ dueOn }` to change a pending, unexpired web `propose_add_task` due date (checked and written in one statement, today or later in Malaysia), or POST to `/api/assistant/actions/:id/approve` or `/cancel` (403 otherwise). A conditional update claims a pending row once and rejects expired actions after ten minutes (410). Approval invokes the existing task or event handler as the approver. A refusal records `failed` and the route message. See [ADR 0019](decisions/0019-ask-mortar-ai-read-only-tools.md).
 
 ## Email intake API
 
