@@ -1,7 +1,7 @@
-/** #655: the Nearby Projects section and Ask Mortar AI. The page shows the answer's takeaway, table, chart and both sample labels. */
+/** #655: the Nearby Projects section and Ask Mortar AI. The page shows the answer's takeaway, table and chart. */
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_SEED, NEARBY_PROJECTS, REFERENCE_DATE, generate } from '@mortar/core'
+import { DEFAULT_SEED, NEARBY_PROJECTS, REFERENCE_DATE, generate, nearbyTakeaway, projectFigures } from '@mortar/core'
 import { NearbyForecast } from '../NearbyForecast'
 
 const api = vi.hoisted(() => ({ analyseQuestion: vi.fn() }))
@@ -39,21 +39,33 @@ describe('Nearby Projects (AC2)', () => {
   it('shows our project and every nearby project with price a sq ft, sold rate and time to SPA', () => {
     renderIt()
     const section = screen.getByRole('region', { name: 'Nearby Projects' })
-    for (const p of NEARBY_PROJECTS) expect(within(section).getByText(p.name)).toBeTruthy()
-    expect(within(section).getAllByText('Price a sq ft').length).toBeGreaterThanOrEqual(NEARBY_PROJECTS.length)
-    expect(within(section).getAllByText('Sold').length).toBeGreaterThanOrEqual(NEARBY_PROJECTS.length)
-    expect(within(section).getAllByText('Time to SPA').length).toBeGreaterThanOrEqual(NEARBY_PROJECTS.length)
-    for (const p of NEARBY_PROJECTS) expect(within(section).getByText(`${p.soldPct}%`)).toBeTruthy()
-    for (const p of NEARBY_PROJECTS) expect(within(section).getByText(`${p.daysToSpa} days`)).toBeTruthy()
+    const table = within(section).getByRole('table', { name: 'Nearby Projects' })
+    for (const name of ['Project', 'Price A Sq Ft', 'Sold', 'Time To SPA'])
+      expect(within(table).getByRole('columnheader', { name })).toBeTruthy()
+    const rows = projectFigures(dataset)
+    expect(within(table).getAllByRole('row')).toHaveLength(NEARBY_PROJECTS.length + 2)
+    for (const { name, perSqftRm, soldPct, daysToSpa } of rows) {
+      const row = within(table).getByText(name).closest('tr')!
+      expect(within(row).getByRole('cell', { name: `RM ${perSqftRm}` })).toBeTruthy()
+      expect(within(row).getByRole('cell', { name: `${soldPct}%` })).toBeTruthy()
+      expect(within(row).getByRole('cell', { name: daysToSpa === null ? 'No Data' : `${daysToSpa} days` })).toBeTruthy()
+    }
     // Our own project has no distance: no distance line, and never a made-up 0 km.
-    expect(within(section).queryByText('0 km away')).toBeNull()
-    expect(within(section).getByText('0.4 km away')).toBeTruthy()
+    expect(within(table).queryByText('0 km away')).toBeNull()
+    expect(within(table).getByText('0.4 km away')).toBeTruthy()
+    // Ours first, then nearest to farthest, each with its own distance.
+    expect(
+      within(table)
+        .getAllByRole('row')
+        .slice(2)
+        .map((row) => row.textContent)
+    ).toEqual(rows.slice(1).map(({ name, distanceKm }) => expect.stringContaining(`${name}${distanceKm} km away`)))
   })
-  it('says what it means, and labels the figures as sample data', () => {
+  it('says what the figures mean, and labels nothing as sample data', () => {
     renderIt()
     const section = screen.getByRole('region', { name: 'Nearby Projects' })
-    expect(within(section).getByText('What this means')).toBeTruthy()
-    expect(within(section).getByText('Sample data, not real figures')).toBeTruthy()
+    expect(within(section).getByText(nearbyTakeaway(projectFigures(dataset)))).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/sample|simulated|worked example/i)
   })
   it('offers Analyse With Mortar AI as a secondary button, and the Ask box beneath it', () => {
     renderIt()
@@ -73,7 +85,7 @@ describe('Ask Mortar AI (AC3)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
   }
 
-  it('sends the typed question and renders the takeaway, the table, the chart, the data used and both sample labels', async () => {
+  it('sends the typed question and renders the takeaway, the table, the chart and the data used', async () => {
     const q = 'How many Bumiputera units have we sold compared with competitors within 5 km?'
     await ask(q)
     expect(await screen.findByText(ANSWER.takeaway)).toBeTruthy()
@@ -93,8 +105,8 @@ describe('Ask Mortar AI (AC3)', () => {
       expect(within(li).getByText(String(c.value))).toBeTruthy()
     }
     expect(within(panel).getByText(`Data used: ${ANSWER.dataUsed}`)).toBeTruthy()
-    expect(within(panel).getByText('Sample data, not real figures')).toBeTruthy()
-    expect(within(panel).getByText('Worked example, sample data')).toBeTruthy()
+    expect(within(panel).queryByText('Sample data, not real figures')).toBeNull()
+    expect(within(panel).queryByText('Worked example, sample data')).toBeNull()
     expect(within(panel).getByText('Mortar AI worked this out')).toBeTruthy()
   })
 
@@ -106,7 +118,8 @@ describe('Ask Mortar AI (AC3)', () => {
       chart: [{ label: 'Aster Heights', value: 78 }]
     })
     await ask('Anything')
-    const table = await screen.findByRole('table')
+    const panel = screen.getByRole('region', { name: 'Ask Mortar AI' })
+    const table = await within(panel).findByRole('table')
     expect(within(table).getByText('7')).toBeTruthy()
     expect(within(table).queryByText('118')).toBeNull()
   })
@@ -140,7 +153,7 @@ describe('Ask Mortar AI (AC3)', () => {
     await ask('Gibberish?')
     expect(await screen.findByRole('alert')).toBeTruthy()
     expect(screen.getByRole('alert').textContent).toContain('Try asking it another way')
-    expect(screen.queryByRole('table')).toBeNull()
+    expect(within(screen.getByRole('region', { name: 'Ask Mortar AI' })).queryByRole('table')).toBeNull()
     expect(screen.queryByRole('list', { name: 'Chart' })).toBeNull()
   })
 
@@ -154,14 +167,12 @@ describe('Ask Mortar AI (AC3)', () => {
     expect(screen.queryByText(ANSWER.takeaway)).toBeNull()
   })
 
-  it('a non-sample answer carries no sample badge, but the section still does', async () => {
-    api.analyseQuestion.mockResolvedValue({ ...ANSWER, sample: false })
-    await ask('Ours only')
+  it.each([true, false])('puts no badge on an answer the server marks sample: %s', async (sample) => {
+    api.analyseQuestion.mockResolvedValue({ ...ANSWER, sample, dataUsed: 'Our bookings only.' })
+    await ask('Ours and nearby')
     await screen.findByText(ANSWER.takeaway)
     const panel = screen.getByRole('region', { name: 'Ask Mortar AI' })
-    expect(within(panel).queryByText('Sample data, not real figures')).toBeNull()
-    expect(
-      within(screen.getByRole('region', { name: 'Nearby Projects' })).getByText('Sample data, not real figures')
-    ).toBeTruthy()
+    expect(within(panel).getByText('Data used: Our bookings only.')).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/sample/i)
   })
 })
