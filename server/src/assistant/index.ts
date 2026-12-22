@@ -88,6 +88,8 @@ export type AssistantStreamEvent =
   | { type: 'delta'; text: string }
   /** The pieces so far are not the answer: drop them. */
   | { type: 'reset' }
+  /** The turn is in its saved thread, so a later read of that thread holds it. */
+  | { type: 'saved' }
   | { type: 'answer'; answer: AssistantAnswer }
   | { type: 'follow_ups'; questions: string[] }
   | { type: 'error'; message: string }
@@ -142,7 +144,12 @@ export function createAssistant(options: AssistantOptions) {
     const context =
       write ??
       (input.conversation && profile
-        ? { actor: profile, channel: 'web' as const, conversation: input.conversation }
+        ? {
+            actor: profile,
+            channel: 'web' as const,
+            // A saved thread is one conversation across refreshes and tabs, so its next question ends its old proposals.
+            conversation: thread ? (input.bookingId ?? 'today') : input.conversation
+          }
         : undefined)
     let turn: ActionTurn | undefined
     /** What this answer already shows, so a drawing is not added twice or beside a message on the same booking. */
@@ -413,8 +420,8 @@ export function createAssistant(options: AssistantOptions) {
       turn?.close()
       clearTimeout(timer)
       // Last, so a Stop that lands while saving cannot withdraw the proposals of a finished answer.
-      if (dependenciesRead)
-        await thread?.save({
+      if (dependenciesRead) {
+        const kept = await thread?.save({
           question: input.question,
           ...(final
             ? {
@@ -433,6 +440,8 @@ export function createAssistant(options: AssistantOptions) {
               }),
           bookingIds: [...new Set([...used, ...known])]
         })
+        if (kept) emit?.({ type: 'saved' })
+      }
     }
   }
 

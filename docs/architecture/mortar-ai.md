@@ -112,7 +112,7 @@ The optional `page` field gives the model the current Mortar page so it can reso
 
 ## Ask Mortar AI
 
-Ask Mortar AI (`server/src/assistant/index.ts`) handles `POST /api/assistant` and `POST /api/assistant/stream` (SSE events `tool_call`, `tool_result`, `block`, `action`, `delta`, `reset`, `answer`, `follow_ups` and `error`, see [Streaming](#streaming)). It calls the configured chat model through `callModel` (`server/src/assistant/model.ts`).
+Ask Mortar AI (`server/src/assistant/index.ts`) handles `POST /api/assistant` and `POST /api/assistant/stream` (SSE events `tool_call`, `tool_result`, `block`, `action`, `delta`, `reset`, `answer`, `follow_ups`, `saved` and `error`, see [Streaming](#streaming)). It calls the configured chat model through `callModel` (`server/src/assistant/model.ts`).
 
 ### Provider
 
@@ -135,6 +135,7 @@ Ask Mortar AI (`server/src/assistant/index.ts`) handles `POST /api/assistant` an
 
 - **Release:** text is held until a tool has returned in the question. From then on it is sent as it arrives. A round before any tool result, such as a question back to the person, is checked and sent when it ends.
 - **Reset:** a tool call, a refusal, a model error or the deadline after some text sends `reset`. A tool call then continues, a refusal sends the usual no-answer text, and a failure sends `error`. A `reset` does not remove a block already emitted.
+- **Saved:** `saved` follows once the turn is in its thread, so a page that could not read the thread knows which of its own turns a later read holds. A question the person stopped gets no event.
 - **Web-only blocks:** `server/src/assistant/blocks.ts` keeps web-only block tools outside `TOOL_DECLARATIONS` so MCP, Slack, `POST /api/assistant` and the WhatsApp agent are never offered them and refuse calls to them. On the stream route, `show_buyer_message({ bookingId })` builds a `buyer_message` block from `usualPapers` (`needed`) and `papersRequestDraft`; `show_booking_progress({ bookingId })` builds a `booking_progress` block from confirmed events (`progressFromKinds`, `STAGE_SEGMENTS`) and `usualPapers`; and `show_forecast_chart({})` builds a `forecast_chart` block from `forecastInsights` (using `snapshot.forecastModel`) and `weeklySignings`. Every block ignores extra arguments, reads scoped records only, and returns one plain factual line to the model. Drawings keep their figures as drawn with `drawnAt` and never recompute in the browser; when history does not support a forecast estimate, `forecast_chart` carries `supported: false` and no figures. At most one drawing appears per turn, a progress drawing and a buyer message for the same booking never both appear (the first call wins and the second is refused with one plain line), inaccessible bookings emit no block, and stopping a turn drops all blocks.
 - **Providers:** only Anthropic streams. `callAnthropic` reads the Messages API's server-sent events when the caller passes `onText`. Gemini and the OpenAI-compatible client make one blocking call, and their text passes the gate as one piece. `POST /api/assistant`, Slack and the JSON callers never ask for a stream.
 - **Stop:** when the client disconnects, the server aborts the model request, sends nothing more and cancels the question's pending proposals.

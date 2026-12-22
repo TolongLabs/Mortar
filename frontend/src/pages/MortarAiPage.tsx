@@ -72,7 +72,19 @@ function ChatPane({
   const reduce = useReducedMotion()
 
   const thinking = chat.pending !== null
-  const failed = chat.history === 'failed'
+  const retrying = chat.history === 'retrying'
+  const failed = chat.history === 'failed' || retrying
+  // Try Again goes away once the thread is read, so its focus moves on to the newest turn, or to the question box.
+  const pane = useRef<HTMLDivElement>(null)
+  const retried = useRef(false)
+  useEffect(() => {
+    if (chat.history !== 'loaded' || !retried.current) return
+    retried.current = false
+    if (document.activeElement !== document.body) return
+    const turns = pane.current!.querySelectorAll<HTMLElement>('[data-turn]')
+    const next = turns[turns.length - 1] ?? pane.current!.querySelector('textarea')
+    next?.focus({ preventScroll: true })
+  }, [chat.history])
   // A booking thread not read yet may hold turns, and so may a Today the list counts some for.
   const loading = chat.history === undefined && (!!chat.unread || !!booking)
   const started = !!booking || !!earlierDay || failed || loading || chat.turns.length > 0 || thinking
@@ -92,6 +104,7 @@ function ChatPane({
   // The composer keeps its place among these children, so it stays the same element before and after.
   return (
     <div
+      ref={pane}
       className={cn(
         'flex min-h-0 flex-1 flex-col',
         !started && 'overflow-y-auto pb-[60px] pt-[76px] lg:pb-6 lg:pt-4 lg:[justify-content:safe_center]'
@@ -121,7 +134,11 @@ function ChatPane({
               className="mx-auto flex w-full max-w-[720px] flex-col gap-6 py-6 [&_[data-turn]:last-child]:min-h-[calc(100cqh-3rem)] [&_[data-turn]:last-child]:pt-4"
             >
               {today && <QueueCards brief={brief} />}
-              {loading && <p className="text-[13px] leading-[18px] text-v2-text-secondary">Loading Thread</p>}
+              {loading && (
+                <p role="status" className="text-[13px] leading-[18px] text-v2-text-secondary">
+                  Loading Thread
+                </p>
+              )}
               {failed && (
                 <div role="alert" className="flex flex-wrap items-center gap-3 text-[14px] leading-5 text-v2-text">
                   <p>Could not load this thread.</p>
@@ -131,9 +148,13 @@ function ChatPane({
                     size="sm"
                     className="rounded-full"
                     disabled={thinking}
-                    onClick={() => void sessions.load(chat)}
+                    aria-disabled={retrying}
+                    onClick={() => {
+                      retried.current = true
+                      void sessions.load(chat)
+                    }}
                   >
-                    Try Again
+                    {retrying ? 'Loading' : 'Try Again'}
                   </Button>
                 </div>
               )}

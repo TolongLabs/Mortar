@@ -226,8 +226,8 @@ export function ChatThread({
                     today={today}
                     decision={chat.decisions[action.id]}
                     due={chat.due[action.id]}
-                    // A restored card waits for as long as the server says it does.
-                    stale={!turn.restored && (thinking || turn.id !== turns.length - 1)}
+                    // The next question ends a proposal, on a restored card too.
+                    stale={thinking || turn.id !== turns.length - 1}
                     onChangeDue={(dueOn) => void sessions.changeDue(chat.id, action.id, dueOn)}
                     onDecide={(decision) =>
                       void sessions.decide(

@@ -256,16 +256,69 @@ describe('saved threads come back', () => {
     expect(within(log()).getByText('About Booking one')).toBeTruthy()
   })
 
-  it('does not repeat a question sent while the saved turns could not be read', async () => {
+  it('keeps the failure and its focus while trying again, then moves focus to the newest turn', async () => {
+    mocks.chats.mockResolvedValue(list({ bookings: [bookingRow(first.id, 0)] }))
+    const again = held<{ turns: SavedTurn[] }>()
+    mocks.chat.mockRejectedValueOnce(new Error('offline')).mockImplementation(again.call)
+    await open()
+    await click(within(todaysThreads()!).getByRole('link'))
+    const button = screen.getByRole('button', { name: 'Try Again' })
+    button.focus()
+    await click(button)
+    expect(document.activeElement).toBe(button)
+    expect(button.isConnected).toBe(true)
+    await act(async () => again.resolve[0]!({ turns: [turn('Older one'), turn('Newest one')] }))
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(document.activeElement!.matches('[data-turn]')).toBe(true)
+    expect(document.activeElement!.textContent).toContain('About Newest one')
+  })
+
+  it('reads the list again after a 404, so a thread deleted elsewhere opens empty', async () => {
+    mocks.chats.mockResolvedValue(list({ bookings: [bookingRow(first.id, 0)] }))
+    mocks.chat.mockRejectedValue(Object.assign(new Error('chat not found'), { status: 404 }))
+    await open()
+    await click(within(todaysThreads()!).getByRole('link'))
+    mocks.chats.mockResolvedValue(list())
+    await click(screen.getByRole('button', { name: 'Try Again' }))
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(mocks.chat).toHaveBeenCalledTimes(1)
+  })
+
+  it('holds each question once when the saved turns are read later, and loses none the server never kept', async () => {
     mocks.chats.mockRejectedValue(new Error('offline'))
     await open()
     expect(screen.getByRole('alert')).toBeTruthy()
-    await send('Blind one')
-    expect(within(log()).getByText('Here it is.')).toBeTruthy()
-    mocks.chats.mockResolvedValue(list({ today: todayRow() }))
-    mocks.chat.mockResolvedValue({ turns: [turn('Blind one')] })
+    const answer = { type: 'answer', answer: { answer: 'Here it is.', citations: [] } }
+    mocks.ask.mockImplementationOnce(async (_input, onEvent) => {
+      onEvent(answer)
+      onEvent({ type: 'saved' })
+    })
+    await send('Kept one')
+    // The model fails after the server kept the question.
+    mocks.ask.mockImplementationOnce(async (_input, onEvent) => {
+      onEvent({ type: 'saved' })
+      throw new Error('could not check')
+    })
+    await send('Kept without an answer')
+    // Its save fails, so the page holds the only copy.
+    mocks.ask.mockImplementationOnce(async (_input, onEvent) => onEvent(answer))
+    await send('Never kept')
+    mocks.ask.mockImplementationOnce((_input, _onEvent, signal: AbortSignal) => {
+      return new Promise((_, fail) => signal.addEventListener('abort', () => fail(new Error('aborted'))))
+    })
+    await send('Stopped one')
+    await click(screen.getByRole('button', { name: 'Stop' }))
+    mocks.chats.mockResolvedValue(list({ today: todayRow(3) }))
+    mocks.chat.mockResolvedValue({
+      turns: [
+        turn('Kept one'),
+        turn('Kept without an answer', { status: 'failed', answer: '' }),
+        turn('Stopped one', { status: 'stopped', answer: '' })
+      ]
+    })
     await click(within(screen.getByRole('alert')).getByRole('button', { name: 'Try Again' }))
-    expect(within(log()).getAllByText('Blind one')).toHaveLength(1)
+    for (const question of ['Kept one', 'Kept without an answer', 'Never kept', 'Stopped one'])
+      expect(within(log()).getAllByText(question)).toHaveLength(1)
   })
 
   it('draws saved marks, a drawing, and only one line for a withheld turn', async () => {
@@ -296,10 +349,10 @@ describe('saved threads come back', () => {
     mocks.chats.mockResolvedValue(list({ today: todayRow(2) }))
     mocks.chat.mockResolvedValue({
       turns: [
-        turn('Old one', { actions: [card('a', 'pending')] }),
-        turn('New one', {
+        turn('Old one', {
           actions: [card('b', 'approved'), card('c', 'cancelled'), card('d', 'expired'), card('e', 'failed')]
-        })
+        }),
+        turn('New one', { actions: [card('a', 'pending')] })
       ]
     })
     await open()
@@ -318,6 +371,15 @@ describe('saved threads come back', () => {
     await click(within(of('a')).getByRole('button', { name: 'Approve' }))
     expect(mocks.decide).toHaveBeenCalledWith('a', 'approve', REFERENCE_DATE)
     expect(within(of('a')).getByText('Approved')).toBeTruthy()
+  })
+
+  it('ends a waiting proposal from before the refresh at the next question', async () => {
+    mocks.chats.mockResolvedValue(list({ today: todayRow() }))
+    mocks.chat.mockResolvedValue({ turns: [turn('Old one', { actions: [card('a', 'pending')] })] })
+    await open()
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeTruthy()
+    await send('Make it Friday')
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
   })
 })
 
@@ -441,6 +503,20 @@ describe('whose threads', () => {
 })
 
 describe('midnight in Malaysia', () => {
+  it('never puts turns read for the old day into the new Today', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-22T23:59:00+08:00'))
+    mocks.chats.mockResolvedValue(list({ today: todayRow() }))
+    const slow = held<{ turns: SavedTurn[] }>()
+    mocks.chat.mockImplementation(slow.call)
+    await open()
+    vi.setSystemTime(new Date('2026-12-23T00:01:00+08:00'))
+    await send('New day')
+    await act(async () => slow.resolve[0]!({ turns: [turn('Yesterday one')] }))
+    expect(within(log()).queryByText('Yesterday one')).toBeNull()
+    expect(within(log()).getByText('Here it is.')).toBeTruthy()
+  })
+
   it('starts a new Today at the next question and moves the old one under Earlier', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-22T23:59:00+08:00'))

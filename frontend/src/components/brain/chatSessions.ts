@@ -58,6 +58,8 @@ export type Turn = {
   failed?: boolean
   /** Sent while the saved turns could not be read, so they may come to hold it too. */
   blind?: boolean
+  /** The server said this turn is in the saved thread. */
+  kept?: boolean
 }
 
 export type Decision = { state: 'saving' | 'approved' | 'dismissed' | 'expired' | 'failed'; reason?: string }
@@ -81,7 +83,7 @@ export type Chat = {
   /** How many turns the server holds that are not read yet. */
   unread?: number
   /** Whether the saved turns are here. Unset until they are asked for. */
-  history?: 'loaded' | 'failed'
+  history?: 'loaded' | 'failed' | 'retrying'
 }
 
 export type AskInput = {
@@ -187,7 +189,11 @@ function restored(saved: SavedTurn) {
 /** Puts the saved turns ahead of what was asked here. */
 function withTurns(chat: Chat, turns: SavedTurn[]): Chat {
   const read = turns.map(restored)
-  const all = [...read.map((r) => r.turn), ...chat.turns.filter((t) => !(t.blind && t.answer))]
+  // What was asked while the saved turns could not be read may be among them now. A stopped question gets no word
+  // from the server, so it is looked for.
+  const among = (t: Turn) =>
+    t.kept || (!!t.stopped && read.some((r) => r.turn.stopped && r.turn.question === t.question))
+  const all = [...read.map((r) => r.turn), ...chat.turns.filter((t) => !(t.blind && among(t)))]
   return {
     ...chat,
     history: 'loaded',
@@ -256,13 +262,20 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
         const id = chat.savedId ?? row?.id
         const turns = id ? (await fetchChat(id)).turns : []
         // The update is by chat id, so one that was cleared or switched away from is not there to change.
-        update(chat.id, (c) => withTurns(c, turns))
+        // At midnight Today starts again under the same id, and these are the old day's.
+        update(chat.id, (c) => (c.day === chat.day ? withTurns(c, turns) : c))
         return true
       }
-      update(chat.id, (c) => ({ ...c, history: undefined }))
-      const result = read().catch(() => {
-        reading.current.delete(chat.id)
-        update(chat.id, (c) => ({ ...c, history: 'failed' }))
+      // The failure line stays while it is tried again, so its button keeps the focus.
+      update(chat.id, (c) => ({ ...c, history: c.history === 'failed' ? 'retrying' : undefined }))
+      const result: Promise<boolean> = read().catch((error: { status?: number }) => {
+        if (reading.current.get(chat.id) === result) reading.current.delete(chat.id)
+        // Deleted elsewhere: the next try reads the list again instead of asking for it by the old id.
+        const gone = error.status === 404
+        if (gone) listing.current = undefined
+        update(chat.id, (c) =>
+          c.day === chat.day ? { ...c, history: 'failed', ...(gone ? { savedId: undefined } : {}) } : c
+        )
         return false
       })
       reading.current.set(chat.id, result)
@@ -394,9 +407,10 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
         blocks.push(block)
       }
       const tools: string[] = []
+      let kept = false
       const add = (turn: Turn) => {
         controllers.current.delete(chat.id)
-        update(chat.id, (c) => ({ ...c, pending: null, turns: [...c.turns, { ...turn, id: c.turns.length }] }))
+        update(chat.id, (c) => ({ ...c, pending: null, turns: [...c.turns, { ...turn, kept, id: c.turns.length }] }))
       }
       const stop = () => {
         // The final answer is here, so there is nothing left to stop.
@@ -440,6 +454,7 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
         }
         if (event.type === 'delta') write({ text: shown + event.text, fresh: event.text.length })
         if (event.type === 'reset') write({ text: '', fresh: 0 })
+        if (event.type === 'saved') kept = true
         if (event.type === 'answer') {
           answer = event.answer
           // The same words keep their last piece as it is, so nothing is drawn again.

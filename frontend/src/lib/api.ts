@@ -502,6 +502,8 @@ export type AssistantStreamEvent =
   | { type: 'delta'; text: string }
   /** Drops every piece shown so far. */
   | { type: 'reset' }
+  /** The turn is in its saved thread, so a later read of that thread holds it. */
+  | { type: 'saved' }
   | { type: 'answer'; answer: AssistantAnswer }
   | { type: 'follow_ups'; questions: string[] }
   | { type: 'error'; message: string }

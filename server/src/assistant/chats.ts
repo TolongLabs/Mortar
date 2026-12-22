@@ -15,7 +15,8 @@ type Handler = (ctx: { req: Request; params: Record<string, string>; profile: St
 export interface OpenThread {
   /** The turns already saved, oldest first. */
   earlier: TurnRow[]
-  save(turn: TurnInput): Promise<void>
+  /** Whether the turn is in the thread. */
+  save(turn: TurnInput): Promise<boolean>
 }
 
 /**
@@ -45,7 +46,7 @@ export async function openThread(
     earlier,
     async save(turn) {
       // The store logs its own failure.
-      if (id) await store.saveTurn(profileId, id, turn, now()).catch(() => {})
+      return id ? store.saveTurn(profileId, id, turn, now()).catch(() => false) : false
     }
   }
 }

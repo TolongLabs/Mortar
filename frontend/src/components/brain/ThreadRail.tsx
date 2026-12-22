@@ -398,7 +398,7 @@ export function ThreadRail({
           )}
           {earlier.length > 0 && (
             <>
-              <h2 className="px-2.5 pb-1 pt-3 text-[12px] leading-4 text-v2-text-muted">Earlier</h2>
+              <h2 className="px-2.5 pb-1 pt-3 text-[12px] leading-4 text-v2-text-secondary">Earlier</h2>
               <ul ref={earlierList} aria-label="Earlier threads" className={LIST}>
                 {(all ? earlier : earlier.slice(0, EARLIER_SHOWN)).map(({ chat, thread }) =>
                   thread ? (
