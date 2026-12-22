@@ -612,10 +612,11 @@ it('saves nothing while an edit is left to choose, and names unknown files and c
   const dashboard = await startAgentDashboard()
   await onCardPage(dashboard, async (page) => {
     await page.getByLabel('Display name').fill('Mine')
+    // Beside the clash, so the draft still differs from the card and only the open choice holds the save back.
+    await page.getByLabel('Core identity').fill('More words.')
     for (const index of [0, 1] as const) await editChild(dashboard, index, { displayName: 'Theirs' })
     await save(page)
     await page.getByRole('button', { name: 'Rebase my edits onto latest' }).click()
-    // The one edit overlaps, so the draft equals the card: it is still unsaved.
     await expect(saveButton(page)).toHaveAttribute('aria-disabled', 'true')
     await expect(page.getByText('Choose between the edits below before saving.')).toBeVisible()
     let asked = ''

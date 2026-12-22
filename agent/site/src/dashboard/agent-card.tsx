@@ -328,7 +328,7 @@ export default function AgentCard() {
         {latest.unknown && <p>The edited card holds files this page does not know.</p>}
         {latest.stuck && <p>An interrupted change needs a repair on the server. Nothing can be saved until then.</p>}
         {latest.inUse === 'default' && latest.otherEdited && <p>One group uses an edited card.</p>}
-        {!latest.same && <p>The two groups use different cards.</p>}
+        {!latest.same && <p>The two groups use different cards. Saving replaces both.</p>}
         {removable && (
           <div className="studio-row">
             {!latest.same && latest.inUse === 'edited' && (
@@ -391,13 +391,12 @@ export default function AgentCard() {
             <section ref={review} className="studio-section" data-section="studio-review" aria-label="Review and save">
               <h3>Review Changes</h3>
               <p>
-                {dirty
-                  ? `Changed: ${changed.join(', ') || 'formatting only'}.`
-                  : unresolved
-                    ? 'Choose between the edits below before saving.'
+                {unresolved
+                  ? 'Choose between the edits below before saving.'
+                  : dirty
+                    ? `Changed: ${changed.join(', ') || 'formatting only'}.`
                     : 'No unsaved changes.'}
               </p>
-              {!latest.same && <p>Saving replaces the card of both groups.</p>}
               <fieldset className="agent-card-fields" disabled={busy}>
                 <ConflictPanel
                   base={pristine.revision}
