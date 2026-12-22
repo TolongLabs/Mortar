@@ -158,9 +158,10 @@ print_login() {
 
 # False when the shared network restarted alone, or after a restart of the machine: both look healthy but hear nothing.
 network_is_shared() {
-  local svc id shared=""
+  local svc cid id shared=""
   for svc in net bridge gateway; do
-    [ -n "$(compose_cmd ps -q --status running "$svc" 2>/dev/null)" ] || continue
+    cid="$(compose_cmd ps -q --status running "$svc" 2>/dev/null)" || return 1
+    [ -n "$cid" ] || continue
     id="$(compose_cmd exec -T "$svc" readlink /proc/self/ns/net 2>/dev/null)" || return 1
     [ -n "$id" ] && [ "$id" = "${shared:-$id}" ] || return 1
     shared="$id"
@@ -398,7 +399,7 @@ cmd_doctor() {
       .then(async r => {
         if (r.status !== 200) return console.log(String(r.status));
         const body = await r.json();
-        const answered = anthropic ? body.type === "message" : body.choices.length > 0;
+        const answered = anthropic ? body.type === "message" && Array.isArray(body.content) : Array.isArray(body.choices) && body.choices.length > 0;
         console.log(answered ? "200" : "not a model");
       })
       .catch(() => console.log("unreachable"));
