@@ -104,3 +104,6 @@ server/fixtures/jev-cache.json
 
 # Graphify's own output (don't index the graph into itself)
 graphify-out/
+
+# The WhatsApp agent is its own package, with its own graph if it wants one.
+agent/

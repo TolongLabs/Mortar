@@ -5,6 +5,9 @@
  * next turn become `tool_result` blocks paired with those calls in order, which
  * is the order the assistant loop writes them in.
  *
+ * With `onText` the reply is read as server-sent events, rebuilt into the same
+ * message the JSON reply holds, and read by the same function.
+ *
  * The key travels in the `x-api-key` header and reaches nothing else.
  */
 import { isAbort, TOO_SLOW, type ModelCall, type ModelContent, type ModelPart, type ModelResponse } from './model'
@@ -27,9 +30,23 @@ interface Message {
   role: 'user' | 'assistant'
   content: Block[]
 }
+interface ReplyBlock {
+  type: string
+  text?: string
+  id?: string
+  name?: string
+  input?: Record<string, unknown>
+}
 interface MessagesResponse {
-  content?: { type: string; text?: string; id?: string; name?: string; input?: Record<string, unknown> }[]
+  content?: ReplyBlock[]
   stop_reason?: string
+}
+interface StreamEvent {
+  type: string
+  index: number
+  content_block?: ReplyBlock
+  delta?: { type?: string; text?: string; partial_json?: string; stop_reason?: string }
+  error?: { type?: string }
 }
 
 /**
@@ -55,6 +72,7 @@ export async function callAnthropic(options: AnthropicOptions): Promise<ModelRes
         model: options.model,
         max_tokens: MAX_TOKENS,
         thinking: { type: 'disabled' },
+        ...(options.onText && { stream: true }),
         system: options.systemInstruction,
         messages: toMessages(options.contents),
         ...(options.json
@@ -75,10 +93,79 @@ export async function callAnthropic(options: AnthropicOptions): Promise<ModelRes
   }
   if (!res.ok) throw new Error(`anthropic ${res.status}`)
   try {
-    return fromResponse((await res.json()) as MessagesResponse)
+    return fromResponse(
+      options.onText ? await readStream(res, options.onText) : ((await res.json()) as MessagesResponse)
+    )
   } catch (e) {
     if (isAbort(e)) throw new Error(TOO_SLOW)
+    if (e instanceof StreamFailure) throw e
     throw new Error('anthropic answer was not JSON')
+  }
+}
+
+class StreamFailure extends Error {}
+
+/**
+ * Reads the events of one streamed reply, passing each piece of text on as it
+ * arrives, a space between two text blocks as `fromResponse`'s parts are
+ * joined. A tool's arguments arrive as pieces of JSON, read only once the reply
+ * says it stopped to call the tool: cut off by the token cap, they are half a
+ * value.
+ */
+async function readStream(res: Response, onText: (piece: string) => void): Promise<MessagesResponse> {
+  const reader = res.body!.getReader()
+  const decoder = new TextDecoder()
+  const blocks: ReplyBlock[] = []
+  const inputs: string[] = []
+  let stopReason: string | undefined
+  let buffered = ''
+  let spoke: number | undefined
+  const say = (index: number, piece: string) => {
+    if (!piece) return
+    blocks[index]!.text += piece
+    onText(spoke === undefined || spoke === index ? piece : ` ${piece}`)
+    spoke = index
+  }
+  try {
+    for (;;) {
+      const { value, done } = await reader.read().catch((e) => {
+        throw isAbort(e) ? e : new StreamFailure('anthropic stream failed')
+      })
+      if (done) throw new StreamFailure('anthropic stream ended early')
+      // `stream: true` keeps a character split across two chunks until both are in.
+      buffered += decoder.decode(value, { stream: true })
+      const lines = buffered.split('\n')
+      buffered = lines.pop()!
+      for (const line of lines) {
+        // Each event's JSON is on one `data:` line and names its own type, so the other lines are not needed.
+        if (!line.startsWith('data:')) continue
+        const event = JSON.parse(line.slice(5)) as StreamEvent
+        const delta = event.delta
+        if (event.type === 'content_block_start') {
+          const block = event.content_block!
+          blocks[event.index] = { ...block, text: '' }
+          inputs[event.index] = ''
+        } else if (event.type === 'content_block_delta') {
+          if (delta?.type === 'text_delta') say(event.index, delta.text ?? '')
+          if (delta?.type === 'input_json_delta') inputs[event.index] += delta.partial_json ?? ''
+        } else if (event.type === 'message_delta') {
+          stopReason = delta?.stop_reason ?? stopReason
+        } else if (event.type === 'error') {
+          const kind = /^[a-z_]+$/.exec(event.error?.type ?? '')?.[0] ?? 'error'
+          throw new StreamFailure(`anthropic stream ${kind}`)
+        } else if (event.type === 'message_stop') {
+          if (stopReason === 'tool_use') {
+            blocks.forEach((block, i) => {
+              if (block.type === 'tool_use' && inputs[i]) block.input = JSON.parse(inputs[i]!)
+            })
+          }
+          return { content: blocks, stop_reason: stopReason }
+        }
+      }
+    }
+  } finally {
+    // Ends the upstream request when the reply is left early.
+    void reader.cancel().catch(() => {})
   }
 }
 

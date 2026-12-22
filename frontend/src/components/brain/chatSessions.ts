@@ -2,7 +2,8 @@
  * The Ask Mortar AI request, answer and approve flow, shared by the dashboard's
  * modal and the Mortar AI page. A chat holds its own turns, its request in
  * flight and its decisions, so a late answer can only land in the chat that
- * asked. Chats live in memory and belong to one profile.
+ * asked. Chats live in memory and belong to one profile: Today first, then one
+ * thread for each booking the person started one for, newest activity first.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AskReply, AskContext, Persona } from '@mortar/core'
@@ -29,9 +30,16 @@ export type Turn = {
   source: 'assistant' | 'scripted'
   actions?: AssistantAction[]
   tools: string[]
-  followUps: string[]
+  /** The photo sent with the question, kept so Try Again asks about the same one. */
+  image?: AssistantImage
   /** The person pressed the scripted answer's task button. */
   acted?: boolean
+  /** The words are still arriving. */
+  live?: boolean
+  /** The person stopped it, and `answer` holds only the words shown by then. */
+  stopped?: boolean
+  /** How many characters at the end of `answer` are the newest piece. */
+  fresh?: number
 }
 
 export type Decision = { state: 'saving' | 'approved' | 'dismissed' | 'expired' | 'failed'; reason?: string }
@@ -39,9 +47,11 @@ export type Decision = { state: 'saving' | 'approved' | 'dismissed' | 'expired' 
 export type Chat = {
   /** Also the conversation id the server knows it by. */
   id: string
+  /** The booking a thread is about. Today has none. */
+  bookingId?: string
   turns: Turn[]
-  /** The question being answered now, with the checks run so far. */
-  pending: { question: string; tools: string[] } | null
+  /** The turn being answered now: it becomes the last of `turns` under the same id. */
+  pending: Turn | null
   decisions: Record<string, Decision>
 }
 
@@ -52,17 +62,20 @@ export type AskInput = {
   bookingId?: string
   page?: AssistantPage
   image?: AssistantImage
-  /** Offered after a scripted answer, which has no follow-ups of its own. */
-  fallbackFollowUps: string[]
 }
 
-const FOLLOW_UP_LIMIT = 4
+/** What the model is told it answered, a stopped answer marked as such. */
+function said(turn: Turn): string {
+  const text = turn.answer?.text ?? turn.reply?.text ?? ''
+  if (!turn.stopped) return text
+  return text ? `${text} (Stopped)` : '(Stopped before an answer)'
+}
 
 const newChatEntry = (): Chat => ({ id: crypto.randomUUID(), turns: [], pending: null, decisions: {} })
 
 function freshStore(owner: string) {
   const chat = newChatEntry()
-  return { owner, chats: [chat], activeId: chat.id, dashboard: '/chase' }
+  return { owner, chats: [chat], activeId: chat.id, dashboard: '/chase', lost: [] as string[] }
 }
 
 export function useChatSessions() {
@@ -74,11 +87,12 @@ export function useChatSessions() {
     store = freshStore(profile.id)
     setStore(store)
   }
-  const controllers = useRef(new Map<string, AbortController>())
+  /** Each chat's request in flight, and how the person stops it. */
+  const controllers = useRef(new Map<string, { controller: AbortController; stop: () => void }>())
   const decided = useRef(new Set<string>())
 
   const abortAll = useCallback(() => {
-    for (const controller of controllers.current.values()) controller.abort()
+    for (const { controller } of controllers.current.values()) controller.abort()
     controllers.current.clear()
   }, [])
   useEffect(() => abortAll, [abortAll, profile.id])
@@ -90,23 +104,41 @@ export function useChatSessions() {
   /** Forgets every chat and stops every request: sign-out, and the modal's New Chat. */
   const clear = useCallback(() => {
     abortAll()
-    setStore((s) => freshStore(s.owner))
+    setStore((s) => ({ ...freshStore(s.owner), dashboard: s.dashboard }))
   }, [abortAll])
-
-  /** Starts another chat beside the ones kept; an empty one is reused. */
-  const startChat = useCallback(() => {
-    setStore((s) => {
-      const empty = s.chats.find((c) => !c.turns.length && !c.pending)
-      if (empty) return { ...s, activeId: empty.id }
-      const chat = newChatEntry()
-      return { ...s, chats: [chat, ...s.chats], activeId: chat.id }
-    })
-  }, [])
-
-  const openChat = useCallback((activeId: string) => setStore((s) => ({ ...s, activeId })), [])
 
   const rememberDashboard = useCallback((dashboard: string) => {
     setStore((s) => (s.dashboard === dashboard ? s : { ...s, dashboard }))
+  }, [])
+
+  const openToday = useCallback(() => {
+    setStore((s) => ({ ...s, activeId: s.chats[0]!.id }))
+  }, [])
+
+  /** Opens the booking's thread, and starts it first where there is none. */
+  const openThread = useCallback((bookingId: string) => {
+    setStore((s) => {
+      const had = s.chats.find((c) => c.bookingId === bookingId)
+      if (had) return { ...s, activeId: had.id }
+      const thread = { ...newChatEntry(), bookingId }
+      return { ...s, chats: [s.chats[0]!, thread, ...s.chats.slice(1)], activeId: thread.id }
+    })
+  }, [])
+
+  /** The records agree the booking is gone, so from here they alone decide. */
+  const settleLost = useCallback((bookingId: string) => {
+    setStore((s) => ({ ...s, lost: s.lost.filter((id) => id !== bookingId) }))
+  }, [])
+
+  /** Drops a thread and stops its request, so nothing late can reach it. */
+  const deleteThread = useCallback((chatId: string) => {
+    controllers.current.get(chatId)?.controller.abort()
+    controllers.current.delete(chatId)
+    setStore((s) => ({
+      ...s,
+      chats: s.chats.filter((c) => c.id !== chatId),
+      activeId: s.activeId === chatId ? s.chats[0]!.id : s.activeId
+    }))
   }, [])
 
   /** Sends a question into `chat`. Resolves `true` once its turn has been added. */
@@ -115,79 +147,119 @@ export function useChatSessions() {
       const question = input.question.trim()
       if (!question || controllers.current.has(chat.id)) return false
       const controller = new AbortController()
-      controllers.current.set(chat.id, controller)
-      update(chat.id, (c) => ({ ...c, pending: { question, tools: [] } }))
       // The model reads the last few exchanges, so "what about the other one?"
       // still knows which one. Answers are the only text carried back; the
       // question is already in the transcript the server can see.
-      const history = chat.turns
-        .slice(-6)
-        .map((t) => ({ question: t.question, answer: t.answer?.text ?? t.reply?.text ?? '' }))
-      let turn: Turn
-      const streamed: { answer: { answer: string; citations: string[] } | null } = { answer: null }
-      let streamedFollowUps: string[] = []
+      const history = chat.turns.slice(-6).map((t) => ({ question: t.question, answer: said(t) }))
+      const asked = {
+        id: chat.turns.length,
+        question,
+        reply: null,
+        source: 'assistant' as const,
+        ...(input.image ? { image: input.image } : {})
+      }
+      let shown = ''
+      let fresh = 0
+      let answer: { answer: string; citations: string[] } | null = null
+      let stopped = false
       const actions: AssistantAction[] = []
-      const streamedTools: string[] = []
-      try {
-        const handleEvent = (event: AssistantStreamEvent) => {
-          if (event.type === 'action') actions.push(event.action)
-          if (event.type === 'tool_call') {
-            streamedTools.push(event.label)
-            update(chat.id, (c) =>
-              c.pending ? { ...c, pending: { ...c.pending, tools: [...c.pending.tools, event.label] } } : c
-            )
-          }
-          if (event.type === 'answer') streamed.answer = event.answer
-          if (event.type === 'follow_ups') streamedFollowUps = event.questions
+      const tools: string[] = []
+      const add = (turn: Turn) => {
+        controllers.current.delete(chat.id)
+        update(chat.id, (c) => ({ ...c, pending: null, turns: [...c.turns, turn] }))
+      }
+      const stop = () => {
+        // The final answer is here, so there is nothing left to stop.
+        if (answer) return
+        stopped = true
+        controller.abort()
+        // No actions: the server cancels every proposal of a stopped question.
+        add({ ...asked, answer: { text: shown, citations: [] }, fresh, stopped, actions: [], tools })
+      }
+      const write = (patch: { text?: string; fresh?: number }) => {
+        shown = patch.text ?? shown
+        fresh = patch.fresh ?? fresh
+        const written = { answer: { text: shown, citations: [] }, fresh, tools: [...tools] }
+        update(chat.id, (c) => (c.pending ? { ...c, pending: { ...c.pending, ...written } } : c))
+      }
+      controllers.current.set(chat.id, { controller, stop })
+      const pending: Turn = { ...asked, answer: { text: '', citations: [] }, live: true, tools: [] }
+      // Asking is a thread's activity: it moves to the top, under Today.
+      setStore((s) => {
+        const [today, ...threads] = s.chats
+        const asking = (c: Chat) => (c.id === chat.id ? { ...c, pending } : c)
+        const newest = threads.filter((c) => c.id === chat.id)
+        const rest = threads.filter((c) => c.id !== chat.id)
+        return { ...s, chats: [today!, ...newest, ...rest].map(asking) }
+      })
+      const handleEvent = (event: AssistantStreamEvent) => {
+        if (controller.signal.aborted) return
+        if (event.type === 'action') actions.push(event.action)
+        if (event.type === 'tool_call') {
+          tools.push(event.label)
+          write({})
         }
-        await askAssistantStream(
-          {
-            conversation: chat.id,
-            question,
-            persona: input.persona,
-            ...(input.bookingId ? { bookingId: input.bookingId } : {}),
-            ...(input.page ? { page: input.page } : {}),
-            history,
-            ...(input.image ? { image: input.image } : {})
-          },
-          handleEvent,
-          controller.signal
-        )
-        const result = streamed.answer
-        if (!result) throw new Error('The assistant stream ended without an answer')
-        turn = {
-          id: chat.turns.length,
-          question,
-          answer: { text: result.answer, citations: result.citations },
-          reply: null,
-          source: 'assistant',
-          actions,
-          tools: streamedTools,
-          followUps: streamedFollowUps.slice(0, FOLLOW_UP_LIMIT)
-        }
-      } catch {
-        if (controller.signal.aborted) return false
-        // No model key, a model that could not answer, or a dropped request.
-        // The scripted answers count the same snapshot, so the panel still
-        // says something true.
-        const reply = askBrain(question, input.context)
-        turn = {
-          id: chat.turns.length,
-          question,
-          answer: null,
-          reply,
-          source: 'scripted',
-          actions,
-          tools: [],
-          followUps: input.fallbackFollowUps
+        if (event.type === 'delta') write({ text: shown + event.text, fresh: event.text.length })
+        if (event.type === 'reset') write({ text: '', fresh: 0 })
+        if (event.type === 'answer') {
+          answer = event.answer
+          // The same words keep their last piece as it is, so nothing is drawn again.
+          if (event.answer.answer !== shown) write({ text: event.answer.answer, fresh: 0 })
         }
       }
-      controllers.current.delete(chat.id)
-      update(chat.id, (c) => ({ ...c, pending: null, turns: [...c.turns, turn] }))
+      // What arrived decides the turn, so a connection that drops after the final answer cannot take it back.
+      let lost = false
+      await askAssistantStream(
+        {
+          conversation: chat.id,
+          question,
+          persona: input.persona,
+          ...(input.bookingId ? { bookingId: input.bookingId } : {}),
+          ...(input.page ? { page: input.page } : {}),
+          history,
+          ...(input.image ? { image: input.image } : {})
+        },
+        handleEvent,
+        controller.signal
+      ).catch((error: { status?: number }) => {
+        // The server says this thread's booking is no longer theirs, so the records here are too old to answer from.
+        lost = !!chat.bookingId && error.status === 404
+      })
+      // Stopped, signed out or gone elsewhere: nothing more is added here.
+      if (controller.signal.aborted) return stopped
+      if (lost) {
+        deleteThread(chat.id)
+        setStore((s) => ({ ...s, lost: [...s.lost, chat.bookingId!] }))
+        return true
+      }
+      const result = answer as { answer: string; citations: string[] } | null
+      add(
+        result
+          ? {
+              ...asked,
+              answer: { text: result.answer, citations: result.citations },
+              fresh,
+              actions,
+              tools
+            }
+          : // No model key, a model that could not answer, or a dropped request. The scripted answers count the same
+            // snapshot, so the panel still says something true.
+            {
+              ...asked,
+              answer: null,
+              reply: askBrain(question, input.context),
+              source: 'scripted',
+              actions,
+              tools: []
+            }
+      )
       return true
     },
-    [update]
+    [update, deleteThread]
   )
+
+  /** Ends the chat's request and keeps the words already shown. */
+  const stop = useCallback((chatId: string) => controllers.current.get(chatId)?.stop(), [])
 
   /** One click decides one proposal; `refresh` reads the records again afterwards. */
   const decide = useCallback(
@@ -220,15 +292,21 @@ export function useChatSessions() {
   const active = store.chats.find((c) => c.id === store.activeId) ?? store.chats[0]!
 
   return {
-    chats: store.chats,
     active,
+    today: store.chats[0]!,
+    threads: store.chats.slice(1),
+    /** Bookings the server refused while the records here still list them. */
+    lost: store.lost,
+    settleLost,
+    openToday,
+    openThread,
+    deleteThread,
     dashboard: store.dashboard,
     send,
+    stop,
     decide,
     markActed,
     clear,
-    startChat,
-    openChat,
     rememberDashboard
   }
 }

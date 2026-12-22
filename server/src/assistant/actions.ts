@@ -15,11 +15,20 @@ export interface AssistantAction {
   bookingId: string
   summary: string
   expiresAt: string
+  /** What the page's card shows, from the same scoped record as the summary. */
+  title: string
+  owner?: string
+  dueOn?: string
 }
+
+/** What the card reads beside its booking. */
+type Card = Pick<AssistantAction, 'title' | 'owner' | 'dueOn'>
 
 export interface ActionTurn {
   actions: AssistantAction[]
   propose(name: string, input: Record<string, unknown>): Promise<AssistantAction | string>
+  /** Cancels the rows this turn inserted that still wait, for a question the person stopped. */
+  withdraw(): Promise<void>
   close(): void
 }
 
@@ -32,12 +41,28 @@ type Dispatch = (
 ) => Promise<Response>
 const TTL = 10 * 60 * 1000
 
+/** The masker can take digits inside an id for an IC and give them back parted another way. */
+const sameId = (id: string, written: unknown) =>
+  isString(written) && id.replace(/[\s-]/g, '') === written.replace(/[\s-]/g, '')
+
+const shortDate = (date: string) =>
+  new Date(date)
+    .toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+    .replace('Sept', 'Sep')
+
+/** `spa_appointment_set` as a card heading. */
+const titled = (kind: string) =>
+  kind
+    .split('_')
+    .map((w) => (['spa', 'lo', 'epf', 'ic'].includes(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1)))
+    .join(' ')
+
 function proposal(
   name: string,
   input: Record<string, unknown>,
   snapshot: Snapshot,
   actor: StaffProfile
-): (Pick<ActionRecord, 'kind' | 'args' | 'bookingId'> & { summary: string }) | null {
+): (Pick<ActionRecord, 'kind' | 'args' | 'bookingId'> & { summary: string; card: Card }) | null {
   if (name === 'propose_add_task') {
     const { bookingId, title, action, ownerRole, dueOn } = input
     const booking = snapshot.bookings.find((b) => b.id === bookingId)
@@ -45,42 +70,39 @@ function proposal(
       !booking ||
       !isString(title) ||
       title.length > 300 ||
+      // Its card would read as completing a task that is already there.
+      /^[^\p{L}\p{N}]*complete[^\p{L}\p{N}]*:/iu.test(title.normalize('NFKC')) ||
       !isIsoDate(dueOn) ||
       !isOneOf(action, NEXT_ACTIONS) ||
       !isOneOf(ownerRole, OWNER_ROLES) ||
       'managerFlaggedBy' in input
     )
       return null
-    const due = new Date(dueOn)
-      .toLocaleDateString('en-GB', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-        timeZone: 'UTC'
-      })
-      .replace('Sept', 'Sep')
+    const due = shortDate(dueOn)
     // The model picks the desk; Mortar names its person, so the task reaches someone's list.
     const owner = ownerName(ownerRole, booking)
     return {
       kind: name,
       bookingId: booking.id,
       args: { bookingId: booking.id, title, action, ownerRole, ownerName: owner, dueOn },
-      summary: `Add task "${title}" for ${owner} on ${booking.id}, due ${due}`
+      summary: `Add task "${title}" for ${owner} on ${booking.id}, due ${due}`,
+      card: { title, owner, dueOn }
     }
   }
   if (name === 'propose_complete_task') {
-    const task = snapshot.tasks.find((t) => t.id === input.taskId)
+    const task = snapshot.tasks.find((t) => sameId(t.id, input.taskId))
     if (!task || task.status !== 'open' || !canManageTaskStatus(task, actor)) return null
     return {
       kind: name,
       bookingId: task.bookingId,
       args: { taskId: task.id },
-      summary: `Complete task "${task.title}" on ${task.bookingId}`
+      summary: `Complete task "${task.title}" on ${task.bookingId}`,
+      card: { title: `Complete: ${task.title}`, owner: task.ownerName, dueOn: task.dueOn }
     }
   }
   if (name === 'propose_review_update') {
     const { decision, appointmentOn } = input
-    const event = snapshot.events.find((e) => e.id === input.eventId)
+    const event = snapshot.events.find((e) => sameId(e.id, input.eventId))
     if (!event || !isPendingProposal(event) || !isOneOf(decision, ['confirm', 'dismiss'])) return null
     const args: Record<string, string> = { eventId: event.id, decision }
     if (event.kind === 'spa_appointment_set' && decision === 'confirm') {
@@ -88,11 +110,16 @@ function proposal(
       if (!booking || !isIsoDate(appointmentOn) || appointmentOn < booking.bookingDate) return null
       args.appointmentOn = appointmentOn
     } else if (appointmentOn !== undefined) return null
+    // Two banks can each have the same update waiting on one booking.
+    const bank = snapshot.applications.find((a) => a.id === event.applicationId)?.bank
     return {
       kind: name,
       bookingId: event.bookingId,
       args,
-      summary: `${decision === 'confirm' ? 'Confirm' : 'Dismiss'} ${event.kind.replace(/_/g, ' ')} (${event.id}) on ${event.bookingId}${args.appointmentOn ? ' for ' + args.appointmentOn : ''}`
+      summary: `${decision === 'confirm' ? 'Confirm' : 'Dismiss'} ${event.kind.replace(/_/g, ' ')} (${event.id}) on ${event.bookingId}${args.appointmentOn ? ' for ' + args.appointmentOn : ''}`,
+      card: {
+        title: `${decision === 'confirm' ? 'Confirm' : 'Dismiss'} ${titled(event.kind)}${bank ? ', ' + bank : ''}${args.appointmentOn ? ' For ' + shortDate(args.appointmentOn) : ''}`
+      }
     }
   }
   return null
@@ -101,7 +128,7 @@ function proposal(
 export function createActions(db: Database, now: () => Date, dispatch: Dispatch) {
   // A slow model response must not revive an earlier turn after the next question.
   const active = new Map<string, Promise<void>>()
-  async function begin({ actor, channel, conversation }: WriteContext): Promise<ActionTurn> {
+  async function begin({ actor, channel, conversation }: WriteContext, stop?: AbortSignal): Promise<ActionTurn> {
     const scope = { requestedBy: actor.id, channel, conversation }
     const key = JSON.stringify(scope)
     const previous = active.get(key)
@@ -120,13 +147,14 @@ export function createActions(db: Database, now: () => Date, dispatch: Dispatch)
     async function propose(name: string, input: Record<string, unknown>) {
       if (actions.length >= 3) return 'Limit of three proposals reached. No change made.'
       const snapshot = scopeSnapshot(await db.snapshot(), actor)
+      if (stop?.aborted) return 'Stopped. No change made.'
       const info = proposal(name, input, snapshot, actor)
       if (!info || !snapshot.bookings.some((b) => b.id === info.bookingId))
         return 'Invalid or unavailable action. No change made.'
       if (active.get(key) !== current) return 'Turn expired. No change made.'
       const createdAt = now()
       const id = crypto.randomUUID()
-      const { summary, ...record } = info
+      const { summary, card, ...record } = info
       current = db.actions.insert({ ...scope, ...record, id, createdAt })
       active.set(key, current)
       await current
@@ -134,12 +162,19 @@ export function createActions(db: Database, now: () => Date, dispatch: Dispatch)
         id,
         bookingId: info.bookingId,
         summary,
+        ...card,
         expiresAt: new Date(createdAt.getTime() + TTL).toISOString()
       }
       actions.push(action)
       return action
     }
-    return { actions, propose, close }
+    async function withdraw() {
+      const time = now()
+      const cutoff = new Date(time.getTime() - TTL)
+      const slack = channel === 'slack' ? conversation : undefined
+      await Promise.all(actions.map(({ id }) => db.actions.decide(id, actor.id, 'cancelled', time, cutoff, slack)))
+    }
+    return { actions, propose, withdraw, close }
   }
 
   async function decide(

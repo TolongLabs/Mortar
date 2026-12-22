@@ -13,6 +13,10 @@ import { error } from '../util'
 export const MAX_QUESTION_CHARS = 1_000
 /** The most turns carried forward; the rest of the exchange is dropped, oldest first. */
 export const MAX_HISTORY_TURNS = 6
+/** The most of an earlier answer the model reads; a longer one is shortened, after it is masked. */
+export const MAX_HISTORY_ANSWER_CHARS = 2_000
+/** The most of one that is masked at all: masking slows with the square of the length. Well past the cut above. */
+const MAX_POSTED_ANSWER_CHARS = 6_000
 /** One turn of history is a question and its answer. */
 export type HistoryTurn = { question: string; answer: string }
 /** A photo of a bank letter, a form or a WhatsApp screenshot. */
@@ -116,8 +120,8 @@ export function readAssistantRequest(body: Record<string, unknown> | null): Assi
       if (typeof question !== 'string' || typeof answer !== 'string') {
         return error(400, 'history must be an array of { question, answer } turns')
       }
-      if (question.length > MAX_QUESTION_CHARS || answer.length > 2_000) return error(400, 'a history turn is too long')
-      turns.push({ question, answer })
+      if (question.length > MAX_QUESTION_CHARS) return error(400, 'a history turn is too long')
+      turns.push({ question, answer: answer.slice(0, MAX_POSTED_ANSWER_CHARS) })
     }
     // The last six, oldest dropped: enough to follow a thread, short enough that
     // a long panel cannot run the prompt up the size.

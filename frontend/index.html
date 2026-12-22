@@ -39,30 +39,16 @@
         if (theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
           document.documentElement.classList.add('dark')
         }
-        // Landing only: start the hero photo for this theme and width before the app renders it.
+        // Landing only: start the hero photo before the app renders it. The sizes match PHOTOS.dusk in landingImages.ts.
         if (location.pathname === '/') {
-          var t = document.documentElement.classList.contains('dark') ? 'dark' : 'light'
-          ;[
-            ['(max-width: 767px)', 'hero-tall-' + t, [828, 1080]],
-            ['(min-width: 768px)', 'hero-' + t, [1280, 1920, 2560]]
-          ].forEach(function (hero) {
-            var link = document.createElement('link')
-            link.rel = 'preload'
-            link.as = 'image'
-            link.type = 'image/avif'
-            link.media = hero[0]
-            link.setAttribute('fetchpriority', 'high')
-            link.setAttribute('imagesizes', '100vw')
-            link.setAttribute(
-              'imagesrcset',
-              hero[2]
-                .map(function (w) {
-                  return '/landing/' + hero[1] + '-' + w + '.avif ' + w + 'w'
-                })
-                .join(', ')
-            )
-            document.head.appendChild(link)
-          })
+          var link = document.createElement('link')
+          link.rel = 'preload'
+          link.as = 'image'
+          link.type = 'image/avif'
+          link.setAttribute('fetchpriority', 'high')
+          link.setAttribute('imagesizes', 'max(98vw, 203vh, min(128vw, 229vh))')
+          link.setAttribute('imagesrcset', '/landing/v3/dusk-1774.avif 1774w, /landing/v3/dusk-2560.avif 2560w')
+          document.head.appendChild(link)
         }
       })()
     </script>

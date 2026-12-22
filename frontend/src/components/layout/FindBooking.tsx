@@ -10,8 +10,7 @@ import { useMemo, useState } from 'react'
 import { Search } from 'lucide-react'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { useSnapshot } from '@/lib/data'
-
-const MAX_RESULTS = 8
+import { searchBookings } from './searchBookings'
 
 export function FindBooking({
   open,
@@ -29,16 +28,7 @@ export function FindBooking({
 }) {
   const { snapshot } = useSnapshot()
   const [query, setQuery] = useState('')
-  const matches = useMemo(() => {
-    const words = query.trim().toLowerCase()
-    const bookings = snapshot?.bookings ?? []
-    const hits = words
-      ? bookings.filter((b) => [b.unit, b.id, b.buyer.name].some((field) => field.toLowerCase().includes(words)))
-      : bookings
-    // An exact unit or booking ID comes first, so `A-12-03` is not beaten by `A-12-03A`.
-    const exact = (b: (typeof bookings)[number]) => b.unit.toLowerCase() === words || b.id.toLowerCase() === words
-    return [...hits].sort((a, b) => Number(exact(b)) - Number(exact(a))).slice(0, MAX_RESULTS)
-  }, [query, snapshot])
+  const matches = useMemo(() => searchBookings(snapshot?.bookings ?? [], query), [query, snapshot])
 
   const change = (next: boolean) => {
     if (!next) setQuery('')

@@ -18,7 +18,14 @@ import {
   todayInMalaysia
 } from '@mortar/core'
 import { scopeSnapshot } from '@mortar/core'
-import { clientIp, readAssistantRequest, RateLimiter, type AssistantRequest } from './guardrails'
+import { createAnswerGate, plainId, writtenIds } from './answer-stream'
+import {
+  clientIp,
+  MAX_HISTORY_ANSWER_CHARS,
+  readAssistantRequest,
+  RateLimiter,
+  type AssistantRequest
+} from './guardrails'
 import {
   ASSISTANT_TIMEOUT_MS,
   callModel,
@@ -69,6 +76,10 @@ export type AssistantStreamEvent =
   | { type: 'action'; action: AssistantAction }
   | { type: 'tool_call'; label: string }
   | { type: 'tool_result'; label: string }
+  /** The answer as it is written. Joined since the last `reset`, the pieces are the final `answer`. */
+  | { type: 'delta'; text: string }
+  /** The pieces so far are not the answer: drop them. */
+  | { type: 'reset' }
   | { type: 'answer'; answer: AssistantAnswer }
   | { type: 'follow_ups'; questions: string[] }
   | { type: 'error'; message: string }
@@ -100,7 +111,12 @@ export function createAssistant(options: AssistantOptions) {
     const controller = new AbortController()
     const budget = options.timeoutMs ?? ASSISTANT_TIMEOUT_MS
     const timer = setTimeout(() => controller.abort(), budget)
-    if (caller) caller.addEventListener('abort', () => controller.abort(), { once: true })
+    if (caller?.aborted) controller.abort()
+    caller?.addEventListener('abort', () => controller.abort(), { once: true })
+    /** Ends a stopped question before it does anything more. */
+    const carryOn = () => {
+      if (caller?.aborted) throw new DOMException('stopped', 'AbortError')
+    }
     /** Every booking id the tools handed over in this request, so only those can become links. */
     let allowedBookingIds = new Set<string>()
     const known = new Set<string>()
@@ -114,9 +130,27 @@ export function createAssistant(options: AssistantOptions) {
     let turn: ActionTurn | undefined
     const withActions = (answer: AssistantAnswer) =>
       turn?.actions.length ? { ...answer, actions: turn.actions } : answer
+    /** The text the page holds: every delta since the last reset. */
+    let shown = ''
+    const say = (text: string) => {
+      if (!text) return
+      shown += text
+      emit?.({ type: 'delta', text })
+    }
+    const takeBack = () => {
+      if (shown) emit?.({ type: 'reset' })
+      shown = ''
+    }
+    /** Sends what the page still lacks of the answer, then the answer itself. */
+    const conclude = (answer: AssistantAnswer) => {
+      say(answer.answer.slice(shown.length))
+      emit?.({ type: 'answer', answer })
+    }
     try {
-      if (context?.actor) turn = await options.actions?.begin(context)
+      if (context?.actor) turn = await options.actions?.begin(context, caller)
+      carryOn()
       const scoped = scopeSnapshot(await options.db.snapshot(), profile!)
+      carryOn()
       allowedBookingIds = new Set(scoped.bookings.map((booking) => booking.id))
       // Nothing the model reads or writes is real: see mask-turn.ts. Only bookings this person may see are ever taught.
       const mask = createTurnMask([
@@ -148,11 +182,13 @@ export function createAssistant(options: AssistantOptions) {
       const said = [input.question, ...input.history.flatMap((t) => [t.question, t.answer])].join(' ')
       const asked = buyersNamed(input.question, scoped.bookings)
       for (const id of asked) known.add(id)
+      // A follow-up may name what the last answers named, as long as the person may still see it.
+      for (const turn of input.history) for (const id of cited(turn.answer, allowedBookingIds)) known.add(id)
       teach([...known, said, ...buyersNamed(said, scoped.bookings)].join(' '))
       const contents: ModelContent[] = [
         ...input.history.flatMap((turn) => [
           { role: 'user' as const, parts: [{ text: mask.mask(turn.question, isOwnQuestion(turn.question)) }] },
-          { role: 'model' as const, parts: [{ text: mask.mask(turn.answer) }] }
+          { role: 'model' as const, parts: [{ text: shortened(mask.mask(turn.answer)) }] }
         ]),
         {
           role: 'user' as const,
@@ -162,47 +198,91 @@ export function createAssistant(options: AssistantOptions) {
         }
       ]
 
-      for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
+      let proposed = false
+      let reminded = false
+      // The reminder below brings two calls of its own, for the tool and its sentence, even after the last round.
+      for (let round = 0; round < MAX_TOOL_ROUNDS + (reminded ? 2 : 0); round += 1) {
+        const gate = createAnswerGate(mask.restore, known)
+        // Text is released as it arrives only once a tool has returned: every round after the first.
+        let live = false
+        let space = ''
+        /** Released as the answer will be trimmed, so the pieces join to it exactly. */
+        const release = (out: string) => {
+          const text = shown ? space + out : (space + out).trimStart()
+          const ready = text.trimEnd()
+          space = text.slice(ready.length)
+          say(ready)
+        }
+        /** From the piece that completes a claim to a card nobody made, words wait here until the round ends. */
+        let held = ''
+        const onText = (piece: string) => {
+          if (round === 0 || (reminded && !proposed)) return
+          live = true
+          held += gate.push(piece)
+          if (!proposed && claimsCard(shown + space + held)) return
+          release(held)
+          held = ''
+        }
         const response = await callModel(model, {
-          systemInstruction: systemPrompt(input.persona, page, Boolean(turn), todayInMalaysia(now())),
+          // Only the stream route has a reader that draws lists and tables: the web page and modal.
+          systemInstruction: systemPrompt(input.persona, page, Boolean(turn), todayInMalaysia(now()), Boolean(emit)),
           contents,
           tools: turn ? [...TOOL_DECLARATIONS, ...WRITE_DECLARATIONS] : [...TOOL_DECLARATIONS],
           signal: controller.signal,
-          fetchImpl: options.fetchImpl
+          fetchImpl: options.fetchImpl,
+          // Only the stream route has somewhere to send pieces.
+          ...(emit && { onText })
         })
+        carryOn()
         const candidate = response.candidates?.[0]
         if (!candidate) {
           // Blocked, or nothing came back. The reason is never the caller's to
           // fix, so it is not sent on.
           const answer = { answer: noAnswer(input, Boolean(turn)), citations: [] }
-          emit?.({ type: 'answer', answer })
+          takeBack()
+          conclude(answer)
           return withActions(answer)
         }
         const parts = candidate.content?.parts ?? []
         const calls = parts.flatMap((part) => (part.functionCall ? [part.functionCall] : []))
         if (calls.length === 0) {
-          const shaped = shape(
-            parts
-              .map((p) => mask.unmask(p.text ?? ''))
-              .join(' ')
-              .trim(),
-            known
-          )
-          const answer = shaped.answer === NO_ANSWER ? { ...shaped, answer: noAnswer(input, Boolean(turn)) } : shaped
-          emit?.({ type: 'answer', answer })
+          const rest = held + (live ? '' : gate.push(parts.map((p) => p.text ?? '').join(' '))) + gate.flush()
+          const words = (shown + space + rest).trim()
+          // Asked again, a model can copy its last answer's "it is on the card" and call nothing.
+          if (!proposed && claimsCard(words)) {
+            takeBack()
+            if (reminded) break
+            reminded = true
+            contents.push({ role: 'model', parts }, { role: 'user', parts: [{ text: NO_CARD }] })
+            continue
+          }
+          if (live) release(rest)
+          const cut = CUT_SHORT.test(candidate.finishReason ?? '')
+          const text = cut ? `${words} This answer was cut short.`.trim() : words || noAnswer(input, Boolean(turn))
+          const answer = { answer: text, citations: cited(text, known) }
+          conclude(answer)
           // The answer decides what a person can follow up on, so the chips are
           // built from its citations rather than from the tools alone: a chip
           // that named a booking the answer never mentioned would be a guess.
           emit?.({ type: 'follow_ups', questions: followUps(usedTools, answer.citations) })
           return withActions(answer)
         }
+        // Words ahead of a tool call are not the answer.
+        takeBack()
         const results: { name: string; text: string }[] = []
         for (const call of calls) {
           const name = call.name ?? ''
-          const args = mask.unmaskDeep(call.args ?? {})
           if (turn && name.startsWith('propose_')) {
-            const action = await turn.propose(name, args)
+            const args = mask.restoreProposal(call.args ?? {})
+            // A title is the model's own words on a card, so it passes the same gate as an answer.
+            if (args && typeof call.args?.title === 'string') {
+              const gate = createAnswerGate(mask.restore, new Set([...known, String(args.bookingId)]))
+              args.title = gate.push(call.args.title) + gate.flush()
+            }
+            const action = args ? await turn.propose(name, args) : 'Invalid or unavailable action. No change made.'
+            carryOn()
             if (typeof action !== 'string') {
+              proposed = true
               if (allowedBookingIds.has(action.bookingId)) known.add(action.bookingId)
               emit?.({ type: 'action', action })
             }
@@ -220,7 +300,9 @@ export function createAssistant(options: AssistantOptions) {
             usedTools.add(name)
             emit?.({ type: 'tool_call', label })
           }
+          const args = mask.unmaskDeep(call.args ?? {})
           const text = await runTool(name, args as ToolInput, profile!, options.db, Boolean(turn))
+          carryOn()
           for (const id of text.match(BOOKING_ID) ?? []) if (allowedBookingIds.has(id)) known.add(id)
           teach(text)
           results.push({ name, text })
@@ -237,10 +319,16 @@ export function createAssistant(options: AssistantOptions) {
       // The model was still asking for facts when the cap closed the loop. Its
       // answers so far are not in hand, so say so rather than answer blind.
       const answer = { answer: noAnswer(input, Boolean(turn)), citations: [] }
-      emit?.({ type: 'answer', answer })
+      conclude(answer)
       emit?.({ type: 'follow_ups', questions: followUps(usedTools, []) })
       return withActions(answer)
+    } catch (e) {
+      // A failure or the deadline: the route sends its fallback next. A person who stopped is sent nothing.
+      if (!caller?.aborted) takeBack()
+      throw e
     } finally {
+      if (caller?.aborted)
+        await turn?.withdraw().catch((e) => console.error('ask mortar: could not cancel:', String(e)))
       turn?.close()
       clearTimeout(timer)
     }
@@ -262,6 +350,7 @@ export function createAssistant(options: AssistantOptions) {
     // A caller who closes the panel should not leave a model call running to
     // the end of its answer, so the deadline is also the request's own signal.
     const disconnect = new AbortController()
+    if (req.signal.aborted) disconnect.abort()
     req.signal.addEventListener('abort', () => disconnect.abort(), { once: true })
     try {
       return json(await ask(parsed, target, disconnect.signal, undefined, profile))
@@ -293,6 +382,7 @@ export function createAssistant(options: AssistantOptions) {
         }
         const onAbort = () => disconnect.abort()
         req.signal.addEventListener('abort', onAbort, { once: true })
+        if (req.signal.aborted) onAbort()
         void ask(parsed, model, disconnect.signal, send, profile)
           .catch((e) => {
             if (disconnect.signal.aborted) return
@@ -309,7 +399,13 @@ export function createAssistant(options: AssistantOptions) {
         disconnect.abort()
       }
     })
-    return new Response(stream, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' } })
+    // Each event is its own chunk, and these stop a proxy from holding or rewriting them.
+    const headers = {
+      'content-type': 'text/event-stream',
+      'cache-control': 'no-cache, no-transform',
+      'x-accel-buffering': 'no'
+    }
+    return new Response(stream, { headers })
   }
   async function answerAs(
     profile: StaffProfile,
@@ -452,17 +548,44 @@ function userParts(input: AssistantRequest, named: readonly string[], canPropose
   return [{ text: `${input.question}${buyer}${onCase}${held}${change}` }]
 }
 
+/** An answer that says a proposal is waiting. */
+const CLAIMS_CARD =
+  /\b(?:waiting (?:for|on)|awaiting|pending) your approval\b|\bon the card\b|\bput (?:up )?(?:a|the) card\b|\bI(?:['\u2019]ve| have|['\u2019]m| am) propos(?!\w*\s+(?:nothing|none|no)\b)/i
+/** One clause at a time, through bold, and not when the clause denies it first: "nothing is waiting for your approval". */
+const claimsCard = (text: string) =>
+  text
+    .replace(/[*_]/g, '')
+    .split(/[.!?,;\n]|\b(?:and|but)\b/i)
+    .some((clause) => {
+      const at = clause.search(CLAIMS_CARD)
+      return at >= 0 && !/\b(?:no|not|nothing|none|never)\b|n['\u2019]t\b/i.test(clause.slice(0, at))
+    })
+const NO_CARD =
+  'No card exists: no propose tool made one for this question. If you have a propose tool and the person asked for a change, call it now. Otherwise answer again without mentioning a card or a proposal.'
+
+/** How each provider says an answer hit the length limit. */
+const CUT_SHORT = /^(?:max_tokens|length)$/i
+
 /**
- * The answer as sent: the model's own words, kept as written, plus the booking
- * ids it named, which the panel turns into links. An id is only linked when a
- * tool handed it over in this request or the panel was already looking at it, so
- * a booking that does not exist can never be a link. An id the tools gave and
- * the model chose not to mention is simply not cited.
+ * The booking ids an answer names, for the panel to link. An id is only linked
+ * when it is in `known`: handed over by a tool in this request, or one the person
+ * may see that the page, the question's buyer or an earlier answer already named.
  */
-function shape(answer: string, known: ReadonlySet<string>): AssistantAnswer {
-  const trimmed = answer.trim()
-  if (trimmed.length === 0) return { answer: NO_ANSWER, citations: [] }
-  const safe = trimmed.replace(BOOKING_ID, (id) => (known.has(id) ? id : '[unavailable booking]'))
-  const cited = (safe.match(BOOKING_ID) ?? []).filter((id) => known.has(id))
-  return { answer: safe, citations: [...new Set(cited)] }
+function cited(answer: string, known: ReadonlySet<string>): string[] {
+  const ids = writtenIds(answer)
+    .map(plainId)
+    .filter((id) => known.has(id))
+  return [...new Set(ids)]
 }
+
+/**
+ * A long earlier answer, cut before the word the limit falls in, so no amount, id or token is halved. Chinese has
+ * no spaces between words and is cut where it stands.
+ */
+const shortened = (answer: string) =>
+  answer.length <= MAX_HISTORY_ANSWER_CHARS
+    ? answer
+    : `${answer
+        .slice(0, MAX_HISTORY_ANSWER_CHARS)
+        .replace(/[^\s\u2e80-\uffff]*$/, '')
+        .trimEnd()} ...`

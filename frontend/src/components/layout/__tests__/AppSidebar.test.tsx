@@ -202,7 +202,7 @@ describe('AppSidebar', () => {
     expect(pagesNav().getByRole('group', { name: 'Plan' })).toBeTruthy()
   })
 
-  it('shows the Add and Ask AI buttons and the slash search, with no Simulated Data footer', () => {
+  it('shows the Add and Ask buttons and the slash search, with no Simulated Data footer', () => {
     renderSidebar()
     expect(screen.getByRole('button', { name: 'Add' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Ask Mortar AI' }).getAttribute('data-tour')).toBe('ask-mortar')
@@ -218,6 +218,21 @@ describe('AppSidebar', () => {
     await waitFor(() => expect(screen.queryByRole('radiogroup', { name: 'Theme' })).toBeNull())
     fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }))
     expect(await screen.findByRole('radiogroup', { name: 'Theme' })).toBeTruthy()
+  })
+
+  it('swaps the two words for one button to Mortar AI when the sidebar collapses, and back', () => {
+    renderSidebar()
+    const inert = (el: Element) => el.closest('[inert]') !== null
+    const one = () => screen.getByRole('link', { name: 'Go To Mortar AI' })
+    const words = () => screen.getByRole('navigation', { name: 'Switch view' })
+    expect([inert(words()), inert(one())]).toEqual([false, true])
+    expect(words().querySelector('svg, img')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+    expect([inert(words()), inert(one())]).toEqual([true, false])
+    expect(one().getAttribute('href')).toBe('/ai')
+    expect(one().querySelector('img')!.getAttribute('src')).toBe('/ai-mascot-avatar.png')
+    fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }))
+    expect([inert(words()), inert(one())]).toEqual([false, true])
   })
 
   it('opens Find A Booking on the slash key and goes to the picked case', () => {

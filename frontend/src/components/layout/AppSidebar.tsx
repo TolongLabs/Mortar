@@ -1,13 +1,16 @@
 /**
  * The v2 sidebar, the app's only navigation (docs/DESIGN.md, Sidebar).
  *
- * Expanded (232 px), top to bottom: the brand row with the bell, slash search,
- * Add and Ask AI, the page links with their hero thumbnails, labels and counts
+ * Expanded (232 px), top to bottom: the brand row with the bell, the view switch,
+ * slash search, Add and Ask, the page links with their hero thumbnails, labels and counts
  * under the quiet group labels Work, Bring In and Plan, then the profile trigger
  * and the Light and Dark switch. Collapsed, it is a
  * 72 px rail of the logo, the page tiles, the avatar and a round theme button;
  * hovering the logo shows the toggle in the same tile. Below `lg` the same body
  * opens as a drawer from the top bar's menu button.
+ *
+ * The shell, the brand row and the collapsed state are shared with Mortar AI's
+ * rail (`pages/MortarAiPage.tsx`), so both views collapse as one.
  *
  * The links come from `PERSONA_PAGES`, the same map `PersonaRoute` guards, so
  * a role can never be shown a page it cannot open.
@@ -70,6 +73,18 @@ function writeCollapsed(collapsed: boolean) {
   }
 }
 
+/** Whether the sidebar is collapsed: one stored value for the dashboard and Mortar AI. */
+export function useSidebarCollapsed() {
+  const [collapsed, setCollapsed] = useState(readCollapsed)
+  const toggle = useCallback(() => {
+    setCollapsed((was) => {
+      writeCollapsed(!was)
+      return !was
+    })
+  }, [])
+  return [collapsed, toggle] as const
+}
+
 /** Whether the window is at least `lg` wide, where the sidebar is a shell rather than a drawer. */
 export function useIsDesktop() {
   const query = '(min-width: 1024px)'
@@ -104,7 +119,7 @@ function useNavCounts(): Record<string, number | undefined> {
 }
 
 /** Fades a label in from 4 px left, `index` steps of 40 ms after the width starts to open. */
-function Reveal({
+export function Reveal({
   show,
   index = 0,
   children,
@@ -136,7 +151,7 @@ function Reveal({
   )
 }
 
-/** A row that closes to no height when the rail collapses: search, and Add with Ask AI. */
+/** A row that closes to no height when the rail collapses: search, and Add with Ask. */
 function Collapsible({ show, children }: { show: boolean; children: ReactNode }) {
   return (
     <motion.div
@@ -238,6 +253,98 @@ function NavLink({
   )
 }
 
+/** The logo, the wordmark and the bell. Hovering or focusing the logo shows the collapse toggle in its tile. */
+export function BrandRow({
+  expanded,
+  onToggle,
+  onClose,
+  onNavigate,
+  bell = true
+}: {
+  expanded: boolean
+  /** Desktop: collapses or expands the rail. */
+  onToggle?: () => void
+  /** Drawer: closes it. */
+  onClose?: () => void
+  onNavigate?: () => void
+  /** Below `lg`, Mortar AI keeps the bell in its top bar. */
+  bell?: boolean
+}) {
+  return (
+    <div className="flex shrink-0 items-center gap-3 px-1 py-2">
+      <div className="group/logo relative size-9 shrink-0 overflow-hidden rounded-v2-sm bg-v2-surface">
+        <Link
+          to="/app"
+          onClick={onNavigate}
+          aria-label="Mortar home"
+          className="flex size-full items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-v2-focus"
+        >
+          <MortarMark size={22} title="" />
+        </Link>
+        {onToggle && (
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-label={expanded ? 'Collapse sidebar' : 'Expand sidebar'}
+            aria-expanded={expanded}
+            className="absolute inset-0 flex items-center justify-center rounded-v2-sm bg-v2-surface text-v2-text opacity-0 outline-none transition-opacity duration-[var(--motion-fast)] focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-v2-focus group-hover/logo:opacity-100"
+          >
+            <PanelLeft aria-hidden="true" className="size-[18px]" />
+          </button>
+        )}
+      </div>
+      <Reveal
+        show={expanded}
+        className="min-w-0 flex-1 text-[17px] font-bold leading-[22px] tracking-[-0.01em] text-v2-text"
+      >
+        Mortar
+      </Reveal>
+      {bell && expanded && (
+        <span className="shrink-0">
+          <NotificationPopover />
+        </span>
+      )}
+      {onClose && (
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                aria-label="Close menu"
+                onClick={onClose}
+                className="flex size-8 shrink-0 items-center justify-center rounded-v2-sm text-v2-text-muted transition-colors hover:bg-v2-hover hover:text-v2-text"
+              >
+                <X aria-hidden="true" className="size-4" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>Close Menu</TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+      )}
+    </div>
+  )
+}
+
+/** The desktop shell, 232 px open and 72 px collapsed. */
+export function SidebarShell({ collapsed, children }: { collapsed: boolean; children: ReactNode }) {
+  const reduce = useReducedMotion()
+  const width = collapsed ? SIDEBAR_COLLAPSED : SIDEBAR_EXPANDED
+  return (
+    <motion.aside
+      data-sidebar
+      data-state={collapsed ? 'collapsed' : 'expanded'}
+      aria-label="Sidebar"
+      initial={false}
+      animate={{ width }}
+      transition={{ duration: reduce ? 0 : 0.24, ease: EASE_IN_OUT }}
+      style={{ width }}
+      className="h-full shrink-0 overflow-hidden rounded-v2-xl bg-v2-sidebar shadow-v2-shell"
+    >
+      {children}
+    </motion.aside>
+  )
+}
+
 const QUICK =
   'flex h-8 flex-1 items-center justify-center gap-1.5 rounded-v2-sm bg-v2-surface p-2 text-[12px] font-medium leading-4 text-v2-text outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-v2-focus active:scale-[0.98]'
 
@@ -249,7 +356,7 @@ function SidebarBody({
   withAsk = true
 }: {
   expanded: boolean
-  /** The drawer leaves Ask AI to the top bar, which keeps it mounted on small screens. */
+  /** The drawer leaves Ask to the top bar, which keeps it mounted on small screens. */
   withAsk?: boolean
   /** Desktop: collapses or expands the rail. */
   onToggle?: () => void
@@ -290,61 +397,10 @@ function SidebarBody({
 
   return (
     <div className="flex h-full flex-col gap-1 p-3 font-v2-sans">
-      {/* Brand row */}
-      <div className="flex shrink-0 items-center gap-3 px-1 py-2">
-        <div className="group/logo relative size-9 shrink-0 overflow-hidden rounded-v2-sm bg-v2-surface">
-          <Link
-            to="/app"
-            onClick={onNavigate}
-            aria-label="Mortar home"
-            className="flex size-full items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-v2-focus"
-          >
-            <MortarMark size={22} title="" />
-          </Link>
-          {onToggle && (
-            <button
-              type="button"
-              onClick={onToggle}
-              aria-label={expanded ? 'Collapse sidebar' : 'Expand sidebar'}
-              aria-expanded={expanded}
-              className="absolute inset-0 flex items-center justify-center rounded-v2-sm bg-v2-surface text-v2-text opacity-0 outline-none transition-opacity duration-[var(--motion-fast)] focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-v2-focus group-hover/logo:opacity-100"
-            >
-              <PanelLeft aria-hidden="true" className="size-[18px]" />
-            </button>
-          )}
-        </div>
-        <Reveal
-          show={expanded}
-          className="min-w-0 flex-1 text-[17px] font-bold leading-[22px] tracking-[-0.01em] text-v2-text"
-        >
-          Mortar
-        </Reveal>
-        {expanded && (
-          <span className="shrink-0">
-            <NotificationPopover />
-          </span>
-        )}
-        {onClose && (
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  aria-label="Close menu"
-                  onClick={onClose}
-                  className="flex size-8 shrink-0 items-center justify-center rounded-v2-sm text-v2-text-muted transition-colors hover:bg-v2-hover hover:text-v2-text"
-                >
-                  <X aria-hidden="true" className="size-4" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent>Close Menu</TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-        )}
-      </div>
+      <BrandRow expanded={expanded} onToggle={onToggle} onClose={onClose} onNavigate={onNavigate} />
 
       {onToggle && (
-        <div className="flex w-full shrink-0 flex-col pt-1">
+        <div className="flex w-full shrink-0 flex-col">
           <ModeSwitch compact={!expanded} />
         </div>
       )}
@@ -380,7 +436,7 @@ function SidebarBody({
               <AskTrigger>
                 <button type="button" data-tour="ask-mortar" aria-label="Ask Mortar AI" className={QUICK}>
                   <Sparkles aria-hidden="true" className="size-3.5" />
-                  Ask AI
+                  Ask
                 </button>
               </AskTrigger>
             )}
@@ -442,17 +498,9 @@ type AppSidebarProps = {
 
 export function AppSidebar({ mobileOpen = false, onMobileClose }: AppSidebarProps = {}) {
   const desktop = useIsDesktop()
-  const reduce = useReducedMotion()
   const { pathname } = useLocation()
-  const [collapsed, setCollapsed] = useState(readCollapsed)
+  const [collapsed, toggle] = useSidebarCollapsed()
   const drawerRef = useRef<HTMLElement>(null)
-
-  const toggle = useCallback(() => {
-    setCollapsed((was) => {
-      writeCollapsed(!was)
-      return !was
-    })
-  }, [])
 
   // Lock body scroll while the drawer is open.
   useEffect(() => {
@@ -499,23 +547,12 @@ export function AppSidebar({ mobileOpen = false, onMobileClose }: AppSidebarProp
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname])
 
-  if (desktop) {
-    const width = collapsed ? SIDEBAR_COLLAPSED : SIDEBAR_EXPANDED
+  if (desktop)
     return (
-      <motion.aside
-        data-sidebar
-        data-state={collapsed ? 'collapsed' : 'expanded'}
-        aria-label="Sidebar"
-        initial={false}
-        animate={{ width }}
-        transition={{ duration: reduce ? 0 : 0.24, ease: EASE_IN_OUT }}
-        style={{ width }}
-        className="h-full shrink-0 overflow-hidden rounded-v2-xl bg-v2-sidebar shadow-v2-shell"
-      >
+      <SidebarShell collapsed={collapsed}>
         <SidebarBody expanded={!collapsed} onToggle={toggle} />
-      </motion.aside>
+      </SidebarShell>
     )
-  }
 
   return (
     <div

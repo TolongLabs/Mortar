@@ -139,7 +139,7 @@ describe('AppSidebar keyboard and drawer accessibility', () => {
     window.localStorage.clear()
   })
 
-  it('hides search, Add and Ask AI from the tab order in the collapsed rail', () => {
+  it('hides search, Add and Ask from the tab order in the collapsed rail', () => {
     window.localStorage.setItem('mortar.sidebar.collapsed', '1')
     const { container } = renderSidebar(false, () => {}, true)
     const search = screen.getByRole('button', { name: 'Search bookings', hidden: true })

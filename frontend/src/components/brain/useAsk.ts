@@ -1,10 +1,10 @@
 /** Asking a question: the composer's draft and photo, and the send that both surfaces share. */
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { buildAskContext, suggestedQuestions } from '@mortar/core'
+import { buildAskContext, suggestedQuestions, type Snapshot } from '@mortar/core'
 import { useSnapshot } from '@/lib/data'
 import { usePersona } from '@/lib/persona'
 import type { AssistantImage, AssistantPage } from '@/lib/api'
-import type { Chat, ChatSessions } from './chatSessions'
+import type { Chat, ChatSessions, Turn } from './chatSessions'
 
 /** Questions offered before anything is typed, and again after one misses. */
 export const CHIP_LIMIT = 4
@@ -17,6 +17,19 @@ export const ACCEPT = 'image/png,image/jpeg,image/webp'
 function readableSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+/** The records of one booking, so a scripted answer in its thread speaks of nothing else. */
+function only(snapshot: Snapshot, bookingId: string): Snapshot {
+  const about = <T extends { bookingId: string }>(rows: T[]) => rows.filter((row) => row.bookingId === bookingId)
+  return {
+    ...snapshot,
+    bookings: snapshot.bookings.filter((b) => b.id === bookingId),
+    applications: about(snapshot.applications),
+    events: about(snapshot.events),
+    messages: about(snapshot.messages),
+    tasks: about(snapshot.tasks)
+  }
 }
 
 export function useAsk(
@@ -33,10 +46,15 @@ export function useAsk(
   const fieldRef = useRef<HTMLInputElement & HTMLTextAreaElement>(null)
 
   // The shared calculated context is built once per snapshot.
-  const context = useMemo(() => (snapshot ? buildAskContext(snapshot) : null), [snapshot])
+  const context = useMemo(
+    () => (snapshot ? buildAskContext(chat.bookingId ? only(snapshot, chat.bookingId) : snapshot) : null),
+    [snapshot, chat.bookingId]
+  )
   const chips = useMemo(() => suggestedQuestions(persona).slice(0, CHIP_LIMIT), [persona])
 
   const attach = useCallback((file: File | null) => {
+    // Emptied once read, so the same photo can be chosen again later.
+    if (fileRef.current) fileRef.current.value = ''
     if (!file) return
     const mime = IMAGE_TYPES.find((type) => type === file.type)
     if (!mime) {
@@ -66,31 +84,34 @@ export function useAsk(
   const dropImage = useCallback(() => {
     setImage(null)
     setImageError(null)
-    if (fileRef.current) fileRef.current.value = ''
   }, [])
 
   const { send } = sessions
+  const submit = useCallback(
+    async (question: string, photo?: AssistantImage) => {
+      if (!question.trim() || !context || chat.pending) return false
+      // The next question is typed where this one was.
+      fieldRef.current?.focus()
+      return send(chat, { question, context, persona, bookingId, page, image: photo })
+    },
+    [send, chat, context, persona, bookingId, page]
+  )
+
   const ask = useCallback(
     async (question: string) => {
       if (!question.trim() || !context || chat.pending) return
       setDraft('')
-      // The next question is typed where this one was.
-      fieldRef.current?.focus()
-      const sent = await send(chat, {
-        question,
-        context,
-        persona,
-        bookingId,
-        page,
-        image: image?.data,
-        fallbackFollowUps: chips.map((chip) => chip.question)
-      })
-      if (sent && image) dropImage()
+      const sent = await submit(question, image?.data)
+      // A photo attached since then belongs to the next question.
+      if (sent) setImage((now) => (now === image ? null : now))
     },
-    [send, chat, context, persona, bookingId, page, image, dropImage, chips]
+    [submit, context, chat.pending, image]
   )
 
-  return { draft, setDraft, image, imageError, attach, dropImage, fileRef, fieldRef, context, chips, ask }
+  /** The same question and photo as a new turn, leaving what is typed or attached since alone. */
+  const retry = useCallback((turn: Turn) => void submit(turn.question, turn.image), [submit])
+
+  return { draft, setDraft, image, imageError, attach, dropImage, fileRef, fieldRef, context, chips, ask, retry }
 }
 
 export type Ask = ReturnType<typeof useAsk>

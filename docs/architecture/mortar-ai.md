@@ -111,7 +111,7 @@ The optional `page` field gives the model the current Mortar page so it can reso
 
 ## Ask Mortar AI
 
-Ask Mortar AI (`server/src/assistant/index.ts`) handles `POST /api/assistant` and `POST /api/assistant/stream` (SSE events `tool_call`, `tool_result`, `answer`, `follow_ups` and `error`). It calls the configured chat model through `callModel` (`server/src/assistant/model.ts`).
+Ask Mortar AI (`server/src/assistant/index.ts`) handles `POST /api/assistant` and `POST /api/assistant/stream` (SSE events `tool_call`, `tool_result`, `action`, `delta`, `reset`, `answer`, `follow_ups` and `error`, see [Streaming](#streaming)). It calls the configured chat model through `callModel` (`server/src/assistant/model.ts`).
 
 ### Provider
 
@@ -127,6 +127,16 @@ Ask Mortar AI (`server/src/assistant/index.ts`) handles `POST /api/assistant` an
 - **Anthropic:** a model turn's calls become `tool_use` blocks and each result a `tool_result` paired by order. An image travels as a base64 block. Thinking is off and no `temperature` is sent, because the model refuses one. Each JSON caller passes its answer's JSON Schema, sent as `output_config.format`. A `refusal` stop is treated as a blocked prompt, and a tool call cut off by the token cap never runs.
 - **Boot checks:** an unknown `AI_PROVIDER`, or an `AI_BASE_URL` that is not https (http only on `localhost`, `127.0.0.1` or `[::1]`) or carries a user name or password, stops the server with a message that never repeats the address.
 - **Health:** `GET /api/health` reports `assistant` (whether a provider is configured) and `aiProvider` (`{ name, model }` or `null`). Settings System Status shows them on the Ask Mortar AI row. The key and the address are never reported.
+
+### Streaming
+
+`POST /api/assistant/stream` sends the answer as it is written. The `delta` events since the last `reset` join to exactly the `answer` in the final event, the cut-short line included, so a client may also ignore both and read `answer` alone. Every piece passes the answer gate (`createAnswerGate`, `server/src/assistant/answer-stream.ts`), with fresh gate state in each round.
+
+- **Release:** text is held until a tool has returned in the question. From then on it is sent as it arrives. A round before any tool result, such as a question back to the person, is checked and sent when it ends.
+- **Reset:** a tool call, a refusal, a model error or the deadline after some text sends `reset`. A tool call then continues, a refusal sends the usual no-answer text, and a failure sends `error`.
+- **Providers:** only Anthropic streams. `callAnthropic` reads the Messages API's server-sent events when the caller passes `onText`. Gemini and the OpenAI-compatible client make one blocking call, and their text passes the gate as one piece. `POST /api/assistant`, Slack and the JSON callers never ask for a stream.
+- **Stop:** when the client disconnects, the server aborts the model request, sends nothing more and cancels the question's pending proposals.
+- **Proxies:** the response carries `cache-control: no-cache, no-transform` and `x-accel-buffering: no`, and each event is written on its own.
 
 ### Read-only tools
 
@@ -144,10 +154,10 @@ For `find_bookings`, `minDaysStalled` matches stalled cases with more than that 
 
 ### Guardrails, budget and fallback
 
-- **Input validation (`server/src/assistant/guardrails.ts`):** `readAssistantRequest` requires a non-empty `question` of at most `1,000` characters (`MAX_QUESTION_CHARS`), a valid `persona`, an optional `bookingId` matching `/^bk-\d{3,6}$/i` (authorized via `canAccess`, returning `404` if inaccessible), `history` truncated to the latest `6` turns (`MAX_HISTORY_TURNS`, max `1,000` chars per question and `2,000` per answer), and an optional `image` (`image/png`, `image/jpeg` or `image/webp`, decoded size up to `4` MB).
+- **Input validation (`server/src/assistant/guardrails.ts`):** `readAssistantRequest` requires a non-empty `question` of at most `1,000` characters (`MAX_QUESTION_CHARS`), a valid `persona`, an optional `bookingId` matching `/^bk-\d{3,6}$/i` (authorized via `canAccess`, returning `404` if inaccessible), `history` truncated to the latest `6` turns (`MAX_HISTORY_TURNS`, max `1,000` chars per question; an earlier answer is masked, then shortened to `2,000` chars for the model), and an optional `image` (`image/png`, `image/jpeg` or `image/webp`, decoded size up to `4` MB).
 - **Rate limits (`RateLimiter`):** Enforces two in-memory limits in order, returning `429` on breach: `300` requests per day per server instance (`REQUESTS_PER_DAY`) first, then `8` requests per minute per client IP (`REQUESTS_PER_MINUTE`, using `cf-connecting-ip` or the first `x-forwarded-for` entry).
-- **Timeout and tool rounds:** A single `30,000` ms (`ASSISTANT_TIMEOUT_MS`) `AbortController` covers the entire request across up to `4` tool rounds (`MAX_TOOL_ROUNDS`) and aborts immediately if the HTTP caller disconnects. Reaching the round cap without a final text response returns `NO_ANSWER` (`"Mortar's data does not hold the answer to that..."`).
-- **Prompt fencing and citation grounding:** `systemPrompt` (`server/src/assistant/prompt.ts`) frames the caller's desk, requires tool lookup before stating facts, caps answers at roughly 150 plain-text words, forbids credit, loan or legal decisions, and instructs the model to treat fenced message bodies as untrusted data. `shape` (`server/src/assistant/index.ts`) replaces any booking ID not returned by a tool or supplied as accessible booking context with `[unavailable booking]`. API keys, images and message bodies are never logged.
+- **Timeout and tool rounds:** A single `30,000` ms (`ASSISTANT_TIMEOUT_MS`) `AbortController` covers the entire request across up to `4` tool rounds (`MAX_TOOL_ROUNDS`) and aborts immediately if the HTTP caller disconnects. Reaching the round cap without a final text response returns `NO_ANSWER` (`"Mortar's data does not hold the answer to that..."`). An answer that says a proposal is waiting when the question made none is taken back and the model is asked once more, with two calls beyond the cap for the tool and its sentence; a second such claim returns the no-answer text.
+- **Prompt fencing and citation grounding:** `systemPrompt` (`server/src/assistant/prompt.ts`) frames the caller's desk, requires tool lookup before stating facts, caps answers at roughly 150 words (short lists, tables and bold for the stream route, which the web page and modal draw; plain text for every other caller), forbids credit, loan or legal decisions, and instructs the model to treat fenced message bodies as untrusted data. `createAnswerGate` (`server/src/assistant/answer-stream.ts`) replaces any booking ID with `[unavailable booking]` unless a tool returned it or it is one the person may access that the page, the question's buyer or an earlier answer named. API keys, images and message bodies are never logged.
 - **Fallback:** When no provider is configured, `POST /api/assistant` and `/api/assistant/stream` return `503` `{ fallback: true }`; on a model timeout or error, `POST /api/assistant` returns `503` via `modelErrorResponse`. The frontend `AskPanel` (`frontend/src/components/brain/AskPanel.tsx`) falls back client-side to `askBrain` (`packages/core/src/brain/index.ts`), which matches scripted `ASK_QUESTIONS` via MiniSearch with a `0.5` content-word coverage threshold (`MIN_COVERAGE`).
 
 ## Document reading pipeline

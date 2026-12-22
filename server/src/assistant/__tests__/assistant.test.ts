@@ -23,12 +23,15 @@ import type {
   Task,
   ForecastModel
 } from '@mortar/core'
-import { ASK_QUESTIONS, PLAYBOOKS, QUEUE_QUESTION, STORIES } from '@mortar/core'
+import { ASK_QUESTIONS, ownerName, PLAYBOOKS, QUEUE_QUESTION, STORIES } from '@mortar/core'
 import { createApp, type App } from '../../app'
+import { createActions } from '../actions'
 import { createAssistant, MAX_TOOL_ROUNDS } from '../index'
+import { PLAIN_SHAPE, RICH_SHAPE, systemPrompt } from '../prompt'
 import { runTool, TOOL_DECLARATIONS } from '../tools'
-import { clientIp, RateLimiter } from '../guardrails'
+import { clientIp, readAssistantRequest, RateLimiter, type AssistantRequest } from '../guardrails'
 import type { JevAnswerRow, StoredMeta } from '../../../db/mappers'
+import { createTurnMask } from '../mask-turn'
 
 const TODAY = '2026-09-18'
 
@@ -490,6 +493,26 @@ describe('get_my_queue', () => {
     const line = text.split('\n').find((l) => l.includes('outstanding'))
     for (const paper of ['payslip', 'EPF statement', 'employment letter', 'tax form']) expect(line).toContain(paper)
     for (const paper of ['bank statement', 'IC copy']) expect(line).not.toContain(paper)
+    // Newest first, "today" by the snapshot's own day, and whole after the masking every answer goes through.
+    const snap = await db.snapshot()
+    const papers = events.filter((e) => e.kind === 'documents_received')
+    const later = {
+      ...papers[0]!,
+      id: 'EV-later',
+      document: 'employment_letter' as const,
+      occurredAt: '2026-09-18T09:00:00+08:00'
+    }
+    const at = {
+      snapshot: async () => ({
+        ...snap,
+        events: [...events, later],
+        meta: { ...snap.meta, referenceDate: '2026-09-18' }
+      })
+    }
+    const now = await runTool('get_case', { bookingId: 'BK-9009' }, manager, at as never)
+    expect(createTurnMask().mask(now)).toContain(
+      'papers on file: employment letter (received today), IC copy (received 2026-09-15), bank statement (received 2026-09-15)'
+    )
   })
 
   test('get_case supplies pending event IDs only to turns that can propose reviews', async () => {
@@ -675,6 +698,7 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
     expect(events).toEqual([
       { type: 'tool_call', label: 'Reading A Booking' },
       { type: 'tool_result', label: 'Reading A Booking' },
+      { type: 'delta', text: 'BK-9001 is waiting on a payslip.' },
       { type: 'answer', answer: { answer: 'BK-9001 is waiting on a payslip.', citations: ['BK-9001'] } },
       {
         type: 'follow_ups',
@@ -686,7 +710,7 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
         ])
       }
     ])
-    expect((events[3] as { questions: string[] }).questions).toHaveLength(4)
+    expect((events[4] as { questions: string[] }).questions).toHaveLength(4)
     expect(JSON.stringify(events)).not.toContain('get_case')
     expect(JSON.stringify(events)).not.toContain('bookingId')
   })
@@ -854,6 +878,163 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
       answer: 'I cannot see that booking.'
     })
     expect(provider.toolResults(gemini.seen[1]!.body)).not.toContain('Crestline Bank')
+  })
+
+  test('answerAs, the Slack path, passes the same gate', async () => {
+    const model = scriptedFetch([{ text: 'Ask [NAME_99] on [PHONE_1] about BK-9999.' }])
+    const assistant = createAssistant({
+      db: new FakeDb() as unknown as Parameters<typeof createAssistant>[0]['db'],
+      ...provider.settings(KEY),
+      fetchImpl: model.impl
+    })
+    const manager = { id: 'manager', name: 'Robert Khoo', persona: 'manager' as const }
+    expect(await assistant.answerAs(manager, 'Who?', 'slack:T1')).toEqual({
+      answer: 'Ask someone on hidden about [unavailable booking].'
+    })
+  })
+
+  test('a task can be completed whatever digits its id holds', async () => {
+    const db = new FakeDb()
+    const store = Object.assign(db, { actions: { expire: async () => {}, insert: async () => {} } }) as never
+    const actions = createActions(
+      store,
+      () => new Date(`${TODAY}T04:00:00Z`),
+      async () => new Response()
+    )
+    const actor = { id: 'manager', name: 'Robert Khoo', persona: 'manager' as const }
+    const ids = [
+      // Ends in digits, which ran into the due date; then digits like an IC at the start and at the end.
+      'TSK-317a0e55-b134-4fbc-abd2-e531b94eb421',
+      'TSK-79147699-0912-49a6-a89e-4723f48e740b',
+      'TSK-ee9ecac2-f578-46f3-8954-859743771075',
+      // The same digits as a number earlier in the text, written there with spaces.
+      'TSK-12345678-b134-4fbc-abd2-e531b94eb421',
+      ...Array.from({ length: 200 }, () => `TSK-${crypto.randomUUID()}`)
+    ]
+    for (const id of ids) {
+      db.tasks = [
+        {
+          id,
+          bookingId: BOOKING.id,
+          action: 'call_buyer',
+          title: 'Review',
+          ownerRole: 'sales_admin',
+          ownerName: 'Nurul Aina',
+          dueOn: '2026-12-23',
+          status: 'open',
+          origin: 'staff'
+        }
+      ] as never
+      const mask = createTurnMask()
+      const text = await runTool('get_case', { bookingId: BOOKING.id }, actor, store, true)
+      const read = mask.mask(`Paid 123 45 678 today\n${text}`)
+      // Named as the title, or the model takes the kind for it. Quotes would make the masker read a name.
+      expect(read).toContain('title: Review (sales_admin)')
+      const seen = /(TSK-\S+): /.exec(read)![1]!
+      const turn = await actions.begin({ actor, channel: 'web', conversation: 'c1' })
+      const done = await turn.propose('propose_complete_task', mask.restoreProposal({ taskId: seen })!)
+      expect(done, id).toMatchObject({ bookingId: BOOKING.id })
+    }
+  })
+
+  test('only the web stream may answer with lists and tables; Slack and the plain route are unchanged', async () => {
+    const manager = { id: 'manager', name: 'Robert Khoo', persona: 'manager' as const }
+    const model = scriptedFetch([{ text: 'One.' }, { text: 'Two.' }, { text: 'Three.' }])
+    const assistant = createAssistant({
+      db: new FakeDb() as unknown as Parameters<typeof createAssistant>[0]['db'],
+      ...provider.settings(KEY),
+      fetchImpl: model.impl,
+      now: () => new Date(`${TODAY}T04:00:00Z`)
+    })
+    const request = () => ({ req: ask({ question: 'Who?' }), profile: manager })
+    await assistant.answerAs(manager, 'Who?', 'slack:T1')
+    await assistant(request())
+    await (await assistant.stream!(request())).text()
+    const [slack, plain, web] = model.seen.map((call) => provider.system(call.body))
+    const before = systemPrompt('manager', null, false, TODAY)
+    expect(slack).toBe(before)
+    expect(plain).toBe(before)
+    // The line every other caller had before lists and tables were allowed, byte for byte.
+    expect(before).toContain(
+      '\n- Answer in about 150 words at most, as one short paragraph of plain sentences. Your answer is shown as plain text in a small panel, so never use bullet points, numbered lists, headings, bold, asterisks, tables or links. A booking id in the sentence becomes a link on its own.\n'
+    )
+    expect(web).toBe(before.replace(PLAIN_SHAPE, RICH_SHAPE))
+    expect(web).not.toContain('never use bullet points')
+    expect(web).toContain('a short list')
+  })
+
+  test('a proposal carries its card from the stored, scoped record', async () => {
+    const db = new FakeDb()
+    db.tasks = [
+      {
+        id: 'T-1',
+        bookingId: BOOKING.id,
+        action: 'call_buyer',
+        title: 'Call about the payslip',
+        ownerRole: 'sales-admin',
+        ownerName: 'Nurul Aina',
+        dueOn: '2026-09-20',
+        status: 'open',
+        origin: 'staff'
+      }
+    ] as never
+    const store = { expire: async () => {}, insert: async () => {} }
+    const actions = createActions(
+      Object.assign(db, { actions: store }) as never,
+      () => new Date(`${TODAY}T04:00:00Z`),
+      async () => new Response()
+    )
+    const manager = { id: 'manager', name: 'Robert Khoo', persona: 'manager' as const }
+    const turn = await actions.begin({ actor: manager, channel: 'web', conversation: 'c1' })
+    const add = await turn.propose('propose_add_task', {
+      bookingId: BOOKING.id,
+      title: 'Call buyer',
+      action: 'call_buyer',
+      ownerRole: 'sales_admin',
+      dueOn: '2026-09-19'
+    })
+    expect(add).toBeObject()
+    expect(add).toMatchObject({ title: 'Call buyer', owner: ownerName('sales_admin', BOOKING), dueOn: '2026-09-19' })
+    // A new task named like a completion would draw the same card as completing one.
+    const lookalike = { bookingId: BOOKING.id, action: 'call_buyer', ownerRole: 'sales_admin', dueOn: '2026-09-20' }
+    for (const title of [' complete : Call buyer', '\u200bComplete: Call buyer', 'Complete\uff1a Call buyer'])
+      expect(await turn.propose('propose_add_task', { ...lookalike, title }), title).toBeString()
+    expect(await turn.propose('propose_add_task', { ...lookalike, title: 'Complete the tax form' })).toBeObject()
+    expect(await turn.propose('propose_complete_task', { taskId: 'T-1' })).toMatchObject({
+      title: 'Complete: Call about the payslip',
+      owner: 'Nurul Aina',
+      dueOn: '2026-09-20'
+    })
+  })
+
+  test('two banks with the same update waiting get cards a person can tell apart', async () => {
+    const db = new FakeDb()
+    db.applications = [
+      { id: 'APP-1', bookingId: BOOKING.id, bank: 'Apex Bank', banker: 'Kelvin Teo' },
+      { id: 'APP-2', bookingId: BOOKING.id, bank: 'Crestline Bank', banker: 'Aida Rahman' }
+    ]
+    db.events = ['APP-1', 'APP-2'].map((applicationId) =>
+      event(BOOKING.id, 'loan_approved', `${TODAY}T09:00:00+08:00`, {
+        id: `EV-${applicationId}`,
+        applicationId,
+        source: 'jev',
+        status: 'provisional'
+      })
+    )
+    const actions = createActions(
+      Object.assign(db, { actions: { expire: async () => {}, insert: async () => {} } }) as never,
+      () => new Date(`${TODAY}T04:00:00Z`),
+      async () => new Response()
+    )
+    const manager = { id: 'manager', name: 'Robert Khoo', persona: 'manager' as const }
+    const turn = await actions.begin({ actor: manager, channel: 'web', conversation: 'c1' })
+    const cards = []
+    for (const eventId of ['EV-APP-1', 'EV-APP-2'])
+      cards.push(await turn.propose('propose_review_update', { eventId, decision: 'confirm' }))
+    expect(cards).toMatchObject([
+      { title: 'Confirm Loan Approved, Apex Bank' },
+      { title: 'Confirm Loan Approved, Crestline Bank' }
+    ])
   })
 
   test('gives up on the whole request at one deadline, not four', async () => {
@@ -1035,7 +1216,7 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
       }
     })
 
-    test('a placeholder in a tool call is turned back before the tool runs, and an invented one is left alone', async () => {
+    test('a placeholder in a tool call is turned back before the tool runs, and an invented one reads someone', async () => {
       const gemini: ReturnType<typeof scriptedFetch> = scriptedFetch([
         { call: { name: 'get_case', args: { bookingId: 'BK-9001' } } },
         { call: { name: 'find_bookings', args: { text: '[NAME_1]' } } },
@@ -1046,7 +1227,104 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
       // find_bookings matched on the real name, so BK-9001 came back to the model in round three.
       expect(provider.toolResults(gemini.seen[2].body)).toContain('BK-9001: A-12-03')
       expect(everything(gemini.seen)).not.toContain(NAME)
-      expect(((await res!.json()) as { answer: string }).answer).toBe(`${NAME} and [NAME_99] on BK-9001.`)
+      expect(((await res!.json()) as { answer: string }).answer).toBe(`${NAME} and someone on BK-9001.`)
+    })
+
+    test('a phone and an IC still reach a read tool to search, and never the answer', async () => {
+      const gemini: ReturnType<typeof scriptedFetch> = scriptedFetch([
+        { call: { name: 'find_bookings', args: { text: '[PHONE_1]' } } },
+        { text: 'Call [PHONE_1], IC [IC_1], about BK-9001.' }
+      ])
+      const app = makeApp(new FakeDb(), gemini.impl)
+      const res = await app.fetch(await withSession(app, ask(asked)))
+      expect(provider.toolResults(gemini.seen[1]!.body)).toContain('BK-9001: A-12-03')
+      expect(await answerOf(res!)).toBe('Call hidden, IC hidden, about BK-9001.')
+    })
+
+    test('an IC on its own still reaches the search', async () => {
+      const gemini: ReturnType<typeof scriptedFetch> = scriptedFetch([
+        { call: { name: 'find_bookings', args: { text: '[IC_1]' } } },
+        { text: 'Done.' }
+      ])
+      const app = makeApp(new FakeDb(), gemini.impl)
+      await app.fetch(await withSession(app, ask(asked)))
+      // Without the IC's digits the search has no words, and every booking matches.
+      expect(provider.toolResults(gemini.seen[1]!.body)).toContain('1 booking(s) match')
+    })
+  })
+
+  test.each(['/api/assistant', '/api/assistant/stream'])('a cut answer says so on %s', async (path) => {
+    const reason = provider.name === 'gemini' ? 'MAX_TOKENS' : 'length'
+    const cut = (async () => {
+      const turn = modelTurn({ text: 'BK-9001 is waiting on [NAM' }) as {
+        candidates?: { finishReason?: string }[]
+        choices?: { finish_reason?: string }[]
+      }
+      if (turn.candidates) turn.candidates[0]!.finishReason = reason
+      if (turn.choices) turn.choices[0]!.finish_reason = reason
+      return Response.json(turn)
+    }) as unknown as typeof fetch
+    const app = makeApp(new FakeDb(), cut)
+    const request = new Request(`http://test${path}`, {
+      method: 'POST',
+      body: JSON.stringify({ ...QUESTION, bookingId: 'BK-9001' })
+    })
+    const text = await (await app.fetch(await withSession(app, request)))!.text()
+    expect(text).toContain('"BK-9001 is waiting on This answer was cut short."')
+  })
+
+  test('shortens a long earlier answer for the model, after masking it', async () => {
+    const gemini = scriptedFetch([{ text: 'Checked.' }])
+    const app = makeApp(new FakeDb(), gemini.impl)
+    // The cut falls inside the buyer's name, which must not reach the model in part.
+    const long = `${'ok '.repeat(663)}Raymond Tan Wei Hong ${'more '.repeat(5000)}END`
+    const res = await post_(app, { ...QUESTION, history: [{ question: 'And?', answer: long }] })
+    expect(res.status).toBe(200)
+    const sent = JSON.stringify(gemini.seen[0]!.body)
+    expect(sent).toContain('ok ok ok')
+    expect(sent).not.toContain('Raymond')
+    expect(sent).not.toContain('END')
+    expect(sent.length).toBeLessThan(long.length / 2)
+  })
+
+  test('never cuts an earlier answer inside a token, and bounds what it masks', async () => {
+    const gemini = scriptedFetch([{ text: 'Checked.' }])
+    const app = makeApp(new FakeDb(), gemini.impl)
+    const answer = `${'ok '.repeat(665)}Raymond Tan Wei Hong`
+    await post_(app, { ...QUESTION, bookingId: 'BK-9001', history: [{ question: 'And?', answer }] })
+    expect(JSON.stringify(gemini.seen[0]!.body)).not.toMatch(/\[NAME(?!_\d+\])/)
+    const posted = readAssistantRequest({
+      ...QUESTION,
+      history: [{ question: 'And?', answer: 'x'.repeat(30_000) }]
+    }) as AssistantRequest
+    expect(posted.history[0]!.answer).toHaveLength(6_000)
+  })
+
+  test.each(['RM 5,550,000', 'BK\u20119001', '请看账单和付款记录'])(
+    'never cuts %s of an earlier answer in half',
+    async (word) => {
+      const gemini = scriptedFetch([{ text: 'Checked.' }])
+      const app = makeApp(new FakeDb(), gemini.impl)
+      // The 2,000th character falls inside the last word; Chinese has no spaces, and is cut where it stands.
+      const answer = `${'ok '.repeat(665)}${word} end`
+      await post_(app, { ...QUESTION, history: [{ question: 'And?', answer }] })
+      const sent = JSON.stringify(gemini.seen[0]!.body)
+      expect(sent).toContain(word.startsWith('请') ? '请看账单和 ...' : `ok ${word.startsWith('RM') ? 'RM ' : ''}...`)
+    }
+  )
+
+  test('a follow-up may name what an earlier answer named, only while the person may see it', async () => {
+    const db = new FakeDb()
+    // Another loan admin's case, which Tan Mei Ling's desk may not open.
+    db.bookings = [...db.bookings, { ...BOOKING, id: 'BK-9004', unit: 'A-12-06', loanOwner: 'Someone Else' }]
+    const gemini = scriptedFetch([{ text: 'BK-9002 and BK-9004 both wait.' }])
+    const app = makeApp(db, gemini.impl)
+    // A model may write an id with a non-breaking hyphen.
+    const history = [{ question: 'Who waits?', answer: 'BK\u20119002 and BK-9004 wait.' }]
+    const res = await post_(app, { ...QUESTION, question: 'Since when?', history })
+    expect(await res.json()).toEqual({
+      answer: 'BK-9002 and [unavailable booking] both wait.',
+      citations: ['BK-9002']
     })
   })
 

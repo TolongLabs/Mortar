@@ -1,5 +1,5 @@
 import { StrictMode } from 'react'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, configure, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Snapshot } from '@mortar/core'
@@ -36,6 +36,9 @@ vi.mock('@/lib/data', () => ({
   useSnapshot: () => ({ snapshot: activeSnapshot, loading: false, error: null, refresh: mocks.refresh }),
   useCases: () => []
 }))
+
+// The announcement for screen readers repeats the answer; these queries are about what is on screen.
+configure({ defaultIgnore: 'script, style, [data-announcer]' })
 
 vi.mock('@/lib/api', () => ({
   decideAssistantAction: mocks.decideAssistantAction,
@@ -98,6 +101,12 @@ const submit = () => fireEvent.click(screen.getByRole('button', { name: /^Ask$/ 
 const chip = (text: string) => fireEvent.click(screen.getByText(text))
 
 describe('AskPanel', () => {
+  /** Waits for an answer's words, and for its turn to end: the words show just before it, the cards and Send with it. */
+  async function answered(text: string) {
+    await screen.findByText(text)
+    await waitFor(() => expect(screen.getByRole('log').getAttribute('aria-busy')).toBe('false'))
+  }
+
   beforeEach(() => {
     activeSnapshot = SNAP
     mocks.refresh.mockReset()
@@ -301,7 +310,7 @@ describe('AskPanel', () => {
     ask('What is blocking this booking?')
     submit()
 
-    await screen.findByText('Nothing to add.')
+    await answered('Nothing to add.')
     expect(mocks.askAssistantStream.mock.calls[0][0].page).toEqual({ name: 'Case', bookingId: 'BK-9001' })
   })
 
@@ -315,7 +324,7 @@ describe('AskPanel', () => {
     expect(screen.getByText('Overview')).toBeTruthy()
     submit()
 
-    await screen.findByText('Nothing to add.')
+    await answered('Nothing to add.')
     expect(mocks.askAssistantStream.mock.calls[0][0]).toMatchObject({
       question: 'What should I check here?',
       page: { name: 'Overview' }
@@ -331,7 +340,7 @@ describe('AskPanel', () => {
     ask('What needs follow up?')
     submit()
 
-    await screen.findByText('Nothing to add.')
+    await answered('Nothing to add.')
     expect(mocks.askAssistantStream.mock.calls[0][0]).not.toHaveProperty('page')
   })
 
@@ -355,13 +364,20 @@ describe('AskPanel', () => {
     ask('what is stuck?')
     submit()
     await waitFor(() => expect(screen.getByText(/is with Apex Bank/)).toBeTruthy())
-    expect(screen.getByText("From Mortar's Data")).toBeTruthy()
+    expect(screen.getByText('Check Before Acting')).toBeTruthy()
     const links = screen.getAllByRole('link').filter((a) => a.textContent?.startsWith('BK-'))
-    expect(links.map((a) => a.textContent)).toEqual(['BK-0001', 'BK-0002'])
-    expect(links[0].getAttribute('href')).toBe('/bookings/BK-0001')
-    expect(screen.getAllByRole('button').filter((button) => button.textContent?.includes('?'))).toHaveLength(4)
-    fireEvent.click(screen.getByRole('button', { name: /1 check completed/i }))
-    expect(screen.getByText('Looking Up Bookings')).toBeTruthy()
+    // Each id is a link in the sentence, then a row in the cited list.
+    expect(links.map((a) => a.textContent?.slice(0, 7))).toEqual(['BK-0001', 'BK-0002', 'BK-0001', 'BK-0002'])
+    expect(links.map((a) => a.getAttribute('href'))).toEqual([
+      '/bookings/BK-0001',
+      '/bookings/BK-0002',
+      '/bookings/BK-0001',
+      '/bookings/BK-0002'
+    ])
+    const cited = screen.getByRole('list', { name: 'Bookings Cited' })
+    expect(cited.querySelectorAll('li')).toHaveLength(2)
+    expect(screen.queryAllByRole('button').filter((button) => button.textContent?.includes('?'))).toHaveLength(0)
+    expect(screen.queryByRole('button', { name: /check completed/i })).toBeNull()
   })
 
   it('reads the next question in the light of the last one', async () => {

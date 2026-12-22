@@ -7,6 +7,7 @@ import { formatDate } from '@/components/case/format'
 import { Button } from '@/components/ui/button'
 import { CardContent } from '@/components/ui/card'
 import { CARD } from '@/components/v2/Card'
+import { useChatStore } from '@/components/brain/chatStore'
 import {
   Dialog,
   DialogClose,
@@ -32,6 +33,7 @@ export function DemoDataCard({
   onChange: () => Promise<void>
 }) {
   const { persona } = usePersona()
+  const chats = useChatStore()
   const canManage = persona === 'manager'
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -42,6 +44,8 @@ export function DemoDataCard({
     setBusy(true)
     try {
       await (action === 'add' ? addDemoData() : deleteDemoData())
+      // Mortar AI's threads are about the records just removed.
+      if (action === 'delete') chats?.clear()
       notify.success(action === 'add' ? 'Demo Data Added.' : 'Demo Data Deleted.', { href: '/settings' })
       setConfirmDelete(false)
       await onChange()

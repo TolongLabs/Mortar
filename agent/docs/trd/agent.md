@@ -1,0 +1,171 @@
+# Mortar Children
+
+The agent runs one gateway and two children. Each child is this core with `agent.scope` set, in its own container, for
+one WhatsApp group. The gateway holds the WhatsApp session and calls no model; a child calls the model and never sees
+a WhatsApp ID.
+
+Contents:
+
+- [Scopes](#scopes)
+- [Configuration](#configuration)
+- [Gateway](#gateway)
+- [Dashboard](#dashboard)
+- [Gateway to Child](#gateway-to-child)
+- [Checks](#checks)
+- [Tokens](#tokens)
+- [Memory](#memory)
+- [Commands](#commands)
+
+## Scopes
+
+| Scope      | Group                                        | Mortar tools                                |
+| ---------- | -------------------------------------------- | ------------------------------------------- |
+| `external` | One booking: buyer, banker, solicitor, agent | `get_papers`                                |
+| `internal` | One staff member                             | `find_bookings`, `get_case`, `get_my_queue` |
+
+- `src/agent/scope.ts` holds the list. Neither `config.yml` nor the dashboard can widen it. Mortar's scoped key
+  enforces the same list on its side.
+- Besides these, a child has `recall`, `note` and `history_search`. No other core tool is registered.
+- A child creates and switches on its one chat at start, and writes that chat's settings again. Any other chat stays
+  pending and gets no answer.
+- The persona is `characters/mortar`. The rules are `prompts/mortar.md` followed by `prompts/mortar-<scope>.md`, in
+  place of `prompts/harness.md`.
+
+## Configuration
+
+Both children mount the same `config.yml`, which holds no `agent` block: an older release rejects a key it does not know. `deploy/agent.compose.yml` gives each its own values:
+
+| Variable           | Value                                                                                                                          |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `AGENT_SCOPE`      | `external` or `internal`                                                                                                       |
+| `AGENT_CHAT`       | The gateway's name for the group. Never a WhatsApp ID                                                                          |
+| `AGENT_BOOKING`    | The external group's one booking, such as `BK-9009`. The external child does not start without it                              |
+| `MORTAR_MCP_URL`   | Mortar's `/api/mcp`, over HTTPS                                                                                                |
+| `MORTAR_KEY`       | The scope's own read key, in that child's `.env` only                                                                          |
+| `LLM_API_KEY`      | The model key, in each child's `.env`                                                                                          |
+| `TYPESAFE_API_KEY` | The judge that picks each reply's length and effort, in each child's `.env`. Without it, a reply is an answer at normal effort |
+| `OWNER_TOKEN`      | The dashboard credential, the same in the gateway and both children                                                            |
+
+The tools reach Mortar through the MCP client over Streamable HTTP ([Tools](tools.md#external-tool-servers)).
+
+## Gateway
+
+`src/group/main.ts` runs on the host, beside the bridge. It needs `WHATSAPP_INTAKE_KEY`, `OWNER_TOKEN` and `GROUP_CONFIG`, a copy of
+`group.example.yml` with real ids, which git ignores.
+
+- **In.** It polls the bridge each second. A message counts only from a configured member of a configured group, once,
+  and when it is newer than 5 minutes before the start. The file of any other message is deleted.
+- **Ids.** The bridge writes a device id as `<number>@<device>@<server>`, so ids are compared by their number. A mention
+  of the bot, or a reply that quotes it, counts as a mention.
+- **Files.** Only a file inside `mediaDirs` is read or deleted. A buyer's files wait until the group is quiet for 6
+  seconds, 30 at most. A request holds up to 6 files and 14 MB. A file over 5 MB is dropped and logged.
+- **To Mortar.** A buyer's files and words, and the fact of an agent's mention, never its words. A network error, a 429
+  or a 5xx is tried again after 2, 5 and 15 seconds. The files are deleted once Mortar answers 200.
+  A phone number or an IC in a file name becomes the word hidden.
+- **To a child.** The role, the form of address, the booking ID and the tokenised words, with Mortar's facts in a `mortar_facts` field of
+  their own, because a member can type anything into a message. A `null` reply calls no model. A
+  banker's or a solicitor's mention, and an internal group's, goes to the child alone.
+- **Out.** One answer per batch or mention, after the check hook. When the child is slow, fails, or its words do not
+  pass, Mortar's own sentence is posted. When there is none, an internal group
+  is asked to put the question another way, and an external group gets nothing. The gateway reads the members first and posts
+  only when they are exactly the configured members and the bot.
+  After files, Mortar's sentence is also posted when the child leaves a paper out, when nothing more is needed, and when
+  a file is held or cannot be opened. Under a member's `address`, its list opens with a thank-you to that person.
+- **Address.** A member's `address` is what the bot calls that person in that group. The child sees a name token for it,
+  and the gateway writes the name back. One phone can have another role and another address in each group.
+- **Layout.** Code sets the labels of a paper list in bold, because the checks strip every marker a model writes. In an
+  internal group, code adds a link to the booking under a paper list, when the question names one booking. A model never
+  writes a link, and no file goes into a chat: Mortar masks names and ICs in words, and a file cannot be masked.
+- **State.** `stateFile` holds each chat's token map, mute and command switches, readable by its owner only. It outlives
+  a restart, because a child remembers the tokens. `/forget confirm` clears the child first, then the map.
+- **Reset.** `--reset` does the same for every group at once, between practice walks. Mutes and command switches stay.
+  One process at a time may use `stateFile`, so a reset refuses while the gateway runs. Mortar's demo data is reset
+  separately, in Mortar.
+- **Logs** hold booking IDs, counts and times. No id, name, text or key.
+
+| Command                                    | What it does                                                           |
+| ------------------------------------------ | ---------------------------------------------------------------------- |
+| `node dist/src/group/main.js`              | Runs the gateway                                                       |
+| `node dist/src/group/main.js --list`       | Prints the ids of whoever writes, in a terminal only                   |
+| `node dist/src/group/main.js --reset`      | Clears every child's memory and token map                              |
+| `node scripts/pair.mjs --bridge --session` | Pairs the spare number with an 8-character code                        |
+| `node scripts/bridge-once.mjs bridge.js …` | Runs the bridge, and stops it for good when WhatsApp refuses the login |
+
+## Dashboard
+
+The gateway serves one dashboard for both children on `127.0.0.1`, port 9980 unless `DASHBOARD_PORT` says otherwise.
+It is the owner site ([Site](site.md)) in agent mode: the same shell, theme and components, with four destinations.
+
+| Page     | Shows                                                                                             |
+| -------- | ------------------------------------------------------------------------------------------------- |
+| Overview | Which services answer, the groups, and the inbound activity of the scope                          |
+| Chats    | Each group's scope, booking or staff profile, members with roles, and the switch for each command |
+| Memory   | What the scope's child remembers of its chat, and Forget                                          |
+| System   | Service health, the child's running settings, read-only, and Appearance                           |
+
+- A switch in the header picks the scope. `/api/external/` and `/api/internal/` pass a fixed list of reads to that
+  child's owner API. No write reaches a child, except Forget, which the gateway runs as `/forget confirm` does.
+- Every `/api/` request needs `OWNER_TOKEN`, 64 hex characters, which the gateway and both children share. A request
+  from another site or under another host name is refused.
+- WhatsApp ids show their last 4 digits only. Memory shows tokens, as the child stores them.
+
+## Gateway to Child
+
+- `POST /v1/chat/completions` carries a message with its scope marker ([System](system.md#gateway-contract)). `chat` is
+  `AGENT_CHAT`, `sender` is a per-chat token, and the text is already tokenised.
+- For a batch of files the body also carries `mortar_facts`: the `facts` object of Mortar's intake answer, unchanged. The
+  child answers from it without a tool call. Facts written in a message count for nothing.
+- The answer is `NO_REPLY` when the child failed, was slow, or wrote a reply that did not pass the
+  [checks](#checks). The gateway then posts Mortar's own sentence, or nothing.
+- `POST /v1/agent/forget` clears the chat and answers `{ "cleared": true }`. While a turn runs it answers 503 and
+  clears nothing, so the caller tries again. The route exists on a child only.
+- Neither route checks a key. Each child publishes its port on 127.0.0.1 only and sits on its own Docker network, so
+  one child cannot reach the other.
+
+## Checks
+
+`src/agent/guard.ts` wraps the turn runner, so the checks hold for every model call and tool call on every transport. The
+agent kit's own callbacks are not used: the runner sends the real messages and takes the reply outside the kit, so its
+model callbacks would see neither.
+
+| When                       | Check                                                                                                                                                                                                                                          |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Before a tool              | The tool is on the scope's list and every argument fits its schema. The external child's booking replaces whatever the model asked for, and a Mortar tool with no `bookingId` is refused                                                       |
+| After a tool               | An IC, phone, account, email or link is hidden, and the result is fenced. Only a Mortar result counts as a source of facts, never memory                                                                                                       |
+| Before the model (history) | Up to 8 earlier messages go in as one fenced block of background. As the model's own turns, without their tool calls, they made it "correct" replies that were right                                                                           |
+| Before the model           | The group's words are fenced as reading material, under a marker that is new for each turn                                                                                                                                                     |
+| After the model            | `src/agent/reply-check.ts` hides the same details and names Mortar never showed. It drops a reply with an unknown number, count or day, a wrong paper state in English, Malay or Chinese, another booking, or a decision Mortar did not report |
+
+A turn has 3 tool calls, 4 model calls with any recovery among them, and 20 seconds; a later answer is dropped. A turn with
+`mortar_facts` is offered no tool. A chat runs one turn at a time. A dropped reply is
+never repaired: Mortar's own sentence is always true, so doubt costs a plainer answer and nothing else.
+The failed turn's error names the rule that dropped the reply, such as `paper-state`, and never holds the reply's text.
+
+For staff, a dropped reply about one case is replaced by that case's papers, which code writes from Mortar's result.
+A sentence that names a missing paper must say that it is needed, ask about it or explain it; any other is dropped.
+
+The reply check matches words. It does not see a made-up name of one word that opens a sentence, or a false claim in words
+it does not list.
+
+## Tokens
+
+- The gateway's tokens, such as `[NAME_1]`, are per chat. The gateway may turn a name token back into the name.
+- Mortar masks its own answers with tokens of the same form, numbered afresh on each call. A child replaces each with
+  words, such as `(name hidden)`, before the model or a record sees the result, so none can reach the gateway's map.
+
+## Memory
+
+- A child's memory is its own data volume. It holds the tokenised messages, notes and call records of its one chat.
+- Clearing removes every row that belongs to the chat, in one transaction. The chat and its settings stay.
+- A child takes no timed snapshot and writes no archive, because a copy would outlive `/forget`.
+- Without a judge key no note is admitted, so memory is the conversation itself.
+
+## Commands
+
+The gateway reads commands in `src/group/commands.ts`, before any model call. A child registers none.
+
+- A command counts only when it opens the message, after at most one mention of the bot. One message is one command.
+- An unknown command, a command from an unknown sender, and a command switched off for the group get no reply.
+- In a muted group only a staff command is answered.
+- `/forget confirm` counts for the staff member who sent `/forget` in that chat, within 60 seconds. When a memory could
+  not be cleared, the reply says so.

@@ -17,6 +17,7 @@ services:
       ignoredPaths:
         - docs/**
         - '**/*.md'
+        - agent/**
     envVars:
       - key: DATABASE_URL
         sync: false

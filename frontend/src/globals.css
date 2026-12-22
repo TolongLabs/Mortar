@@ -60,6 +60,13 @@
   /* Animation tokens */
   --animate-fade-in-up: fade-in-up 0.5s ease-out;
 
+  /* The newest words of a Mortar AI answer. */
+  @keyframes ask-words-in {
+    from {
+      opacity: 0.25;
+    }
+  }
+
   @keyframes fade-in-up {
     from {
       opacity: 0;

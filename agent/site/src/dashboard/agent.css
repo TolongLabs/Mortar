@@ -1,0 +1,70 @@
+.agent-chats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.agent-board > .insight-traffic {
+  grid-column: 1 / -1;
+}
+.agent-table label {
+  align-items: center;
+}
+/* Two words where the shell expects a four-letter wordmark. */
+[data-aira-install-mode='agent'] .dashboard-wordmark {
+  font-size: 17px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.agent-table {
+  width: 100%;
+  margin-top: 20px;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.agent-table caption {
+  text-align: start;
+  font-weight: 600;
+  padding-bottom: 6px;
+}
+.agent-table :is(th, td) {
+  text-align: start;
+  padding: 8px 12px 8px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.agent-table th {
+  font-weight: 500;
+  color: var(--muted);
+}
+.agent-table :is(th, td):last-child {
+  padding-inline-end: 0;
+}
+.agent-memory-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.agent-messages {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+}
+.agent-messages li {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.agent-messages small {
+  color: var(--muted);
+}
+.agent-messages p {
+  margin: 2px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* The shell inverts a one-colour mark in dark mode. This turns the hue back, so the orange stays orange. */
+[data-theme='dark'] .dashboard-shell img[src$='/mortar.svg'] {
+  filter: invert(1) hue-rotate(180deg);
+}

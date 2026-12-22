@@ -394,6 +394,11 @@ export interface AssistantAction {
   bookingId: string
   summary: string
   expiresAt: string
+  /** What the card is headed, from the stored proposal. */
+  title: string
+  /** Whose task it is, and the day it is due. An update to review has neither. */
+  owner?: string
+  dueOn?: string
 }
 
 export const decideAssistantAction = (id: string, decision: 'approve' | 'cancel') =>
@@ -409,6 +414,10 @@ export interface AssistantAnswer {
 export type AssistantStreamEvent =
   | { type: 'action'; action: AssistantAction }
   | { type: 'tool_call' | 'tool_result'; label: string }
+  /** A piece of the answer being written. The pieces since the last `reset` join to the final answer. */
+  | { type: 'delta'; text: string }
+  /** Drops every piece shown so far. */
+  | { type: 'reset' }
   | { type: 'answer'; answer: AssistantAnswer }
   | { type: 'follow_ups'; questions: string[] }
   | { type: 'error'; message: string }

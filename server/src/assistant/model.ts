@@ -80,6 +80,12 @@ export interface ModelCall {
    * every key as `required` and set `additionalProperties: false`.
    */
   json?: Record<string, unknown>
+  /**
+   * Asks for the reply as it is written, each piece of text passed here as it
+   * arrives. Only Anthropic streams; the other adapters ignore it and the text
+   * is read from the reply, whole.
+   */
+  onText?: (piece: string) => void
   /** The request's own deadline. Required: the timeout belongs to the request, not to one turn. */
   signal: AbortSignal
   fetchImpl?: typeof fetch

@@ -2,6 +2,7 @@
 
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { isAgentWording } from './agent-lane'
 
 export type PullRequest = {
   title: string
@@ -179,7 +180,7 @@ function isExempt({ title, author, files }: PullRequest): boolean {
   return (
     changed !== undefined &&
     changed.length > 0 &&
-    changed.every((file) => tierOf(file) === 'low' && lowKind(file) === 'docs')
+    changed.every((file) => isAgentWording(file) || (tierOf(file) === 'low' && lowKind(file) === 'docs'))
   )
 }
 

@@ -87,6 +87,106 @@ describe('createTurnMask', () => {
     }
   })
 
+  test('a person sees a name back, never a contact detail or an account', () => {
+    const m = createTurnMask()
+    m.learnBooking(BOOKING, [], [])
+    const masked = m.mask('Raymond Tan Wei Hong, 000000-00-9001, +60 00-000 9001, a@example.test, account 12345678')
+    const seen = masked.match(/\[[A-Z]+_\d+\]/g)!.map((t) => m.restore(t))
+    expect(seen).toEqual(['Raymond Tan Wei Hong', null, null, null, null])
+    // A search still gets the real values.
+    expect(m.unmask(masked)).toContain('000000-00-9001')
+    expect(m.restore('[NAME_9]')).toBeNull()
+  })
+
+  test.each([
+    'my account number is 5000000001',
+    'Account 12345678\nReference 12345678',
+    'Jalan Ampang 5, transfer to 5000000001',
+    'Jalan Ampang, tel +60 00-000 9001'
+  ])('only a name comes back, so no number does: %s', (line) => {
+    const m = createTurnMask()
+    m.learnBooking(BOOKING, [], [])
+    const tokens = m.mask(line).match(/\[[A-Z]+_\d+\]/g)!
+    expect(tokens.map((t) => m.restore(t))).toEqual(tokens.map(() => null))
+  })
+
+  test('a reference that is also an account number stays hidden', () => {
+    const m = createTurnMask()
+    m.mask('Account 12345678\nReference 12345678')
+    expect(m.restore('[REF_1]')).toBeNull()
+  })
+
+  test.each(['+60 00-000 1234', 'Farid 00-000 1234', 'ME_1', 'Farid [PHONE', 'Farid PHONE]'])(
+    'a name field holding %s is not shown',
+    (value) => {
+      const m = createTurnMask()
+      m.learnName(value)
+      const token = /\[NAME_\d+\]/.exec(m.mask(`from ${value} today`))![0]
+      expect(m.restore(token)).toBeNull()
+    }
+  )
+
+  test('a name field holding an email address is not shown, and an alias is', () => {
+    const m = createTurnMask()
+    const shown = (name: string) => {
+      m.learnName(name)
+      return m.restore(/\[NAME_\d+\]/.exec(m.mask(`from ${name} today`))![0])
+    }
+    expect(shown('Farid <a@example.test>')).toBeNull()
+    expect(shown('Farid @ Ali')).toBe('Farid @ Ali')
+  })
+
+  test.each([
+    'Call 012.000.0000',
+    'Call 012 000 0000',
+    'Call (012) 000-0000',
+    'Call +60.00.000.9001',
+    'Call 60-00-000-9001',
+    'Call 21 03.0000.0000',
+    'Call 012\u2011000\u20110000',
+    'Call 012\u2013000\u20130000',
+    'Send the keys to 12 Jalan Contoh',
+    'Check lot refund to 5000000001',
+    'Verify lot refund account 5142 3456 7891',
+    'Send the keys to Lot 12 Jalan Contoh',
+    'Check lot status with a@example.test'
+  ])('a proposal title typing out "%s" is refused', (title) => {
+    expect(createTurnMask().restoreProposal({ title })).toBeNull()
+  })
+
+  test.each([
+    'Confirm BK-12345',
+    'Confirm BK\u2011123456 and BK-0042 2026-09-21',
+    'Meet 05-01-2027 about RM 1,250,000',
+    'Check Bumi lot status',
+    'Confirm lot A-09-06 by 2026-09-21'
+  ])('a proposal title saying "%s" is kept', (title) => {
+    expect(createTurnMask().restoreProposal({ title })).toEqual({ title })
+  })
+
+  test.each(['12 Jalan Contoh', 'Farid <a@example.test>'])('a name field holding "%s" is not restored', (name) => {
+    const m = createTurnMask()
+    m.learnName(name)
+    const token = /\[NAME_\d+\]/.exec(m.mask(`From ${name}`))?.[0] ?? '[NAME_1]'
+    expect(m.restore(token)).toBeNull()
+  })
+
+  test.each([
+    ['Send it to buyer+bk-12345@example.test', '[EMAIL_1]'],
+    ['Send it to buyer@bk-12345.example.test', '[EMAIL_1]'],
+    ['BK-12345 refund to 51 4234 5678', '[ADDR_1]']
+  ])('a private detail beside a booking id stays hidden: "%s"', (text, token) => {
+    expect(createTurnMask().mask(text)).toContain(token)
+  })
+
+  test('a title cannot issue the token it asks for', () => {
+    const m = createTurnMask()
+    m.learnName('Farid Tan')
+    expect(m.restoreProposal({ title: 'Check [NAME_1] with Farid Tan' })).toBeNull()
+    // Nor has checking it changed what the turn has issued.
+    expect(m.restore('[NAME_1]')).toBeNull()
+  })
+
   test('a token the request never issued is left as written', () => {
     expect(createTurnMask().unmask('[NAME_7] and [IC_1]')).toBe('[NAME_7] and [IC_1]')
   })

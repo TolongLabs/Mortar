@@ -30,7 +30,7 @@ Contents:
 - **Do not** force-push, rewrite published history, or delete branches other than a merged feature branch.
 - **Do not** commit, push or merge without explicit human authorization.
 - **Do not** commit a secret. `.env` is gitignored; `.env.example` holds placeholders only.
-- **Do not** write an em dash or an emoji anywhere: code, docs, or text the app shows. They read as machine-written. Upstream skills installed from `skills-lock.json`, and Impeccable, keep their own text ([the list](/docs/agents/skills.md#house-style-and-upstream-text)).
+- **Do not** write an em dash or an emoji anywhere: code, docs, or text the app shows. They read as machine-written. Upstream skills installed from `skills-lock.json`, Impeccable and the WhatsApp agent under `agent/` keep their own text ([the list](/docs/agents/skills.md#house-style-and-upstream-text)).
 
 ## Enforcers
 
