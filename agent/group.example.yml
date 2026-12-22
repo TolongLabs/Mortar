@@ -15,14 +15,18 @@ groups:
     child: 'http://127.0.0.1:9981'
     childApi: 'http://127.0.0.1:9991'
     members:
-      - role: buyer
+      - key: buyer-1 # Optional fixed sender id for the child; defaults to <role>-<position>
+        role: buyer
         ids: ['1234567890@s.whatsapp.net', '12345678901234@lid']
         names: ['Gin Tan Jia Yi']
         address: Gin # What the bot calls this person here
-      - role: agent
+      - key: agent-2
+        role: agent
         ids: ['12345678901@s.whatsapp.net']
         names: ['Nurul Aina']
         address: Aina
+    nextMember: 1 # Counter for new member-<n> keys; never reused after removal
+    former: [] # Old names kept masked until memory is cleared
   - id: '12345678901234567@g.us'
     scope: internal
     profileId: sales-nurul-aina
@@ -30,7 +34,10 @@ groups:
     child: 'http://127.0.0.1:9982'
     childApi: 'http://127.0.0.1:9992'
     members:
-      - role: agent
+      - key: agent-1
+        role: agent
         ids: ['12345678901@s.whatsapp.net']
         names: ['Nurul Aina']
         address: Aina
+    nextMember: 1
+    former: []

@@ -1,4 +1,6 @@
 import { createServer } from 'node:http'
+import { normalizeWhatsAppIdentifier } from './allowlist.js'
+import { expandFullIds } from './ids.js'
 
 // The bridge's routes. It listens on 127.0.0.1 only.
 
@@ -6,6 +8,7 @@ const MAX_BODY = 100 * 1024
 const MAX_MESSAGE_LENGTH = 4096
 const CHUNK_DELAY_MS = 300
 const SEND_TIMEOUT_MS = 60_000
+const GROUPS_FRESH_MS = 15_000
 const HOSTS = new Set(['localhost', '127.0.0.1', '::1'])
 
 function splitLongMessage(message, maxLength = MAX_MESSAGE_LENGTH) {
@@ -58,7 +61,7 @@ async function readJson(request) {
   }
 }
 
-export function createBridgeServer({ link, inbox }) {
+export function createBridgeServer({ link, inbox, sessionDir = '' }) {
   const send = async (request) => {
     const sock = link.socket()
     if (!sock) return [503, { error: 'Not connected to WhatsApp' }]
@@ -93,13 +96,33 @@ export function createBridgeServer({ link, inbox }) {
     return [200, { name: chatId.replace(/@.*/, ''), isGroup, participants: [] }]
   }
 
+  /** WhatsApp limits how often all groups may be asked for, and the dashboard asks on every load and save. */
+  let fetched = { at: 0, sock: undefined, all: [] }
   const groups = async () => {
     const sock = link.socket()
     if (!sock) return [503, { error: 'Not connected to WhatsApp' }]
-    const all = Object.values(await sock.groupFetchAllParticipating())
+    if (fetched.sock !== sock || Date.now() - fetched.at > GROUPS_FRESH_MS) {
+      fetched = { at: Date.now(), sock, all: Object.values(await sock.groupFetchAllParticipating()) }
+    }
+    const botKeys = new Set(expandFullIds([sock.user?.id, sock.user?.lid], sessionDir).map(normalizeWhatsAppIdentifier))
     return [
       200,
-      { groups: all.map((g) => ({ id: g.id, name: g.subject, participants: g.participants.map((p) => p.id) })) }
+      {
+        groups: fetched.all.map((g) => ({
+          id: g.id,
+          name: g.subject,
+          people: g.participants
+            .map((p) => {
+              const ids = expandFullIds(
+                [p.id, { value: p.lid, server: 'lid' }, { value: p.phoneNumber, server: 's.whatsapp.net' }],
+                sessionDir
+              )
+              const bot = ids.some((id) => botKeys.has(normalizeWhatsAppIdentifier(id)))
+              return { ids, bot }
+            })
+            .filter((person) => person.ids.length > 0)
+        }))
+      }
     ]
   }
 

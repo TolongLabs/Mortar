@@ -63,13 +63,13 @@ The host's own `config.yml` sets `llm.main.lightEffort` to `'low'`. Without it, 
 node bridge/bridge.js --port 3010 --session <folder> --allowed <file>
 ```
 
-| Route                                 | What it does                                                           |
-| ------------------------------------- | ---------------------------------------------------------------------- |
-| `GET /messages`, `POST /send`         | As the original: what came in since the last call, and one text        |
-| `GET /chat/:id`, `GET /health`        | As the original                                                        |
-| `GET /groups`                         | `{ groups: [{ id, name, participants }] }`, or 503 while not connected |
-| `GET /link`                           | `{ state, qr?, qrExpiresAt?, reason?, since }`                         |
-| `POST /link/start`, `POST /link/stop` | One press. JSON content type only                                      |
+| Route                                 | What it does                                                                     |
+| ------------------------------------- | -------------------------------------------------------------------------------- |
+| `GET /messages`, `POST /send`         | As the original: what came in since the last call, and one text                  |
+| `GET /chat/:id`, `GET /health`        | As the original                                                                  |
+| `GET /groups`                         | `{ groups: [{ id, name, people: [{ ids, bot }] }] }`, or 503 while not connected |
+| `GET /link`                           | `{ state, qr?, qrExpiresAt?, reason?, since }`                                   |
+| `POST /link/start`, `POST /link/stop` | One press. JSON content type only                                                |
 
 `state` is `not_linked`, `waiting_for_scan`, `connected`, `disconnected`, `refused` or `stopped`. `qr` is the raw text,
 given only while waiting for a scan, until `qrExpiresAt`.
@@ -95,8 +95,9 @@ given only while waiting for a scan, until `qrExpiresAt`.
 - **A logged out session** is moved to `set-aside-<time>/` in the session folder at the next start, and a new link
   begins. Nothing is deleted. After any other stop the saved session is used again.
 - **Allowed senders** come from `--allowed`, `{ groups: [{ id, senders }] }`, read again when it changes. Missing or
-  unreadable means nobody, and nothing outside those groups is read. Of anyone else in a listed group the queue gets `{ unknown: true, chatId, senderId, senderName }`, with
-  no words and no file.
+  unreadable means nobody, and nothing outside those groups is read. Of anyone else in a listed group the queue gets `{ unknown: true, chatId, senderId, senderName, ids }`, with
+  no words and no file. Each `ids` list holds full ids the config accepts (`@s.whatsapp.net` or `@lid`), expanded from
+  the participant's `id`, `lid` and `phoneNumber` fields and the session's `lid-mapping-*.json` files.
 - **Logs** hold no QR code, number, id, name or message. Baileys and its libraries are silent.
 
 A live host still runs the Hermes bridge, started by `scripts/bridge-once.mjs`.
@@ -129,9 +130,15 @@ A live host still runs the Hermes bridge, started by `scripts/bridge-once.mjs`.
 - **Layout.** Code sets the labels of a paper list in bold, because the checks strip every marker a model writes. In an
   internal group, code adds a link to the booking under a paper list, when the question names one booking. A model never
   writes a link, and no file goes into a chat: Mortar masks names and ICs in words, and a file cannot be masked.
+- **Member keys and `former`.** Each member may carry a fixed `key` (lowercase letters, a dash, digits) used as the
+  sender id sent to the child. When missing, loading assigns `<role>-<position>`, keeping existing history intact. New
+  members receive `member-<n>` from the group's `nextMember` counter, so keys are never reused after removal or restart.
+  Removed or renamed names (including `address`) stay in `former` and remain masked until `/forget confirm`, the
+  dashboard's Forget or `--reset` clears the child, then the token map, then `former`.
 - **Allowed senders.** At its start the gateway writes the members' ids and the group ids, atomically and readable by
   its owner only, to `allowed-senders.json` beside `stateFile`, or to `ALLOWED_FILE`. It keeps the newest 5 unknown
-  senders of each group in memory, and never treats one as a message.
+  senders of each group in memory, and never treats one as a message. The gateway reads its groups from the shared
+  config object, not a copy taken at start.
 - **State.** `stateFile` holds each chat's token map, mute and command switches, readable by its owner only. It outlives
   a restart, because a child remembers the tokens. `/forget confirm` clears the child first, then the map.
 - **Reset.** `--reset` does the same for every group at once, between practice walks. Mutes and command switches stay.
@@ -152,14 +159,14 @@ A live host still runs the Hermes bridge, started by `scripts/bridge-once.mjs`.
 The gateway serves one dashboard for both children on `127.0.0.1`, port 9980 unless `DASHBOARD_PORT` says otherwise.
 It is the owner site ([Site](site.md)) in agent mode: the same shell, theme and components, with six destinations.
 
-| Page       | Shows                                                                                              |
-| ---------- | -------------------------------------------------------------------------------------------------- |
-| Overview   | Which services answer, the groups, and the inbound activity of the scope                           |
-| Phone      | The bot's [WhatsApp link](#phone-page): its state, the QR code to scan, Link, Stop and Try Again   |
-| Chats      | Each group's scope, booking or staff profile, members with roles, and the switch for each command  |
-| Characters | The one [card](#card) both groups share, in the studio's editor, and each scope's rules, read only |
-| Memory     | What the scope's child remembers of its chat, and Forget                                           |
-| System     | Service health, the child's running settings, read-only, and Appearance                            |
+| Page       | Shows                                                                                                                    |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Overview   | Which services answer, the groups, and the inbound activity of the scope                                                 |
+| Phone      | The bot's [WhatsApp link](#phone-page): its state, the QR code to scan, Link, Stop and Try Again                         |
+| Chats      | Each group's scope, booking or staff profile, members with roles, edit members, change group, mute, and command switches |
+| Characters | The one [card](#card) both groups share, in the studio's editor, and each scope's rules, read only                       |
+| Memory     | What the scope's child remembers of its chat, and Forget                                                                 |
+| System     | Service health, the child's running settings, read-only, and Appearance                                                  |
 
 The dashboard may change each command switch, mute, the owner settings below, the [card](#card), and Forget.
 
@@ -176,6 +183,25 @@ The dashboard may change each command switch, mute, the owner settings below, th
   `{ "error": "locked_setting" }` at both the gateway and the child. Stale revisions answer 409
   `{ "error": "stale_revision" }`. Extra keys such as `level`, `scope` or `chat` are refused with 400. Every other
   child write stays closed, except the [card](#card) and Forget, which the gateway runs as `/forget confirm` does.
+- `GET /api/gateway/found` lists every group the bot is in as `{ groups: [{ handle, name, people, scope }] }`.
+- `GET /api/gateway/roster?chat=<chat>[&group=<handle>]` returns `revision`, the group's `handle` and `name`, `people`
+  (`handle`, `lastFour`, `name`, `bot`, `memberKey`), `members` (`key`, `role`, `name`, `otherNames`, `address`,
+  `present`) and `exact` (true when `post()` would post). Handles are keyed hashes of the id using a random per-process
+  key; no full id leaves the gateway.
+- `PUT /api/gateway/members` takes `{ chat, expectedRevision, members: [{ key?, handle?, role, names, address? }] }`,
+  and `PUT /api/gateway/group` takes `{ chat, expectedRevision, group, members }`. On an old bridge without
+  `GET /groups`, all four routes answer `{ "state": "unsupported" }` and change nothing. Writes run one at a time,
+  check `expectedRevision` (`409 stale_revision`), reject reserved keys (`__proto__`, `constructor`, `prototype`) and
+  unknown fields, and validate with the config schema before saving `allowed-senders.json`, then the config file
+  (atomically, `0600`), then memory inside the group's queue after flushing waiting batches. A failed step rolls back
+  earlier ones and answers `502 not_saved`.
+- Changing a scope's group refuses a group already used by another scope (`409 group_in_use`), the one it has already
+  (`409 same_group`) and disallowed roles, mutes the scope, clears the child, then the old group's tokens, and drops its waiting messages after removing their files.
+  The new group is muted in the state file, with the same command switches, before the config names it, so a crash in
+  between cannot start it unmuted. When the clearing fails nothing changes. When a later step fails the old group stays,
+  muted, with its memory cleared.
+- Every write, and Phone start and stop, logs one line with what happened, `chat` when applicable, and counts (`added`,
+  `removed`, `changed`), never a name, id or handle.
 - `POST /api/gateway/mute` takes `{ chat, on }` and updates the group's own muted flag, as `/mute` does.
 - `GET /api/phone` answers the bridge's `GET /link`, and `POST /api/phone/start` and `/api/phone/stop` press it. A
   bridge with no such route gives `{ "state": "unsupported" }`, and one that does not answer 502
@@ -197,6 +223,27 @@ The dashboard may change each command switch, mute, the owner settings below, th
 - The QR text is held by the page component only and drawn as SVG modules. It is dropped on a scan, a cancel, a failed
   or refused read, leaving the page and at its expiry, counted against the host's clock from the answer's `Date`.
 - Overview links the bridge's health to this page.
+
+### Members And Change Group
+
+- On Chats, the Members card edits the scope selected by the header's Scope switch. It reads `GET /api/gateway/roster`
+  once on load, after a save or switch, on a conflict and on Try Again, with no polling timer.
+- It shows the group's name, each member's name, role, form of address, last four digits when present and `Not In The
+Group` when absent. Unadded people show as `Not Added` with their WhatsApp name if known or last four digits and
+  `Add`; the bot shows as `This Bot` with no control. When `exact` is false, the card warns that the bot stays silent.
+- `Edit Members` edits in place with Role (all four for External; plain text `Agent` for Internal), Name (2 to 80),
+  Other Names (one per line, blank lines dropped, 2 to 80 each), What The Bot Calls Them (optional, 2 to 40), and
+  undoable `Remove` / `Undo`. Leaving with unsaved changes warns with `beforeunload`.
+- `Save` sends `PUT /api/gateway/members` with the revision read with the draft. On `409 stale_revision` it keeps the
+  draft, puts the owner's edits on the new list field by field (`member-draft.ts`) and asks the owner to check before
+  saving again. On `not_saved` it keeps the draft. When no answer comes it reads the list to learn whether it was saved. Scope switching waits for a running save and stays on the scope if the save fails.
+- `Change Group` opens a two-step dialog: pick a group from `GET /api/gateway/found` (current marked `In Use`, the
+  other scope's group disabled with its scope), then review and edit its people from `GET /api/gateway/roster?group=`
+  with overlapping existing members pre-filled. Confirming sends `PUT /api/gateway/group`, refreshes mute state and
+  brings the scope's mute switch into view. `not_cleared` reports nothing changed; `not_saved` reports the group is
+  muted and cleared. Esc or a click outside keeps the dialog open while it holds entries; `Cancel` drops them.
+- A phone number in a group's title is cut to its last four digits. A WhatsApp name that holds one is not shown.
+- On an unsupported bridge, the card lists members from `gateway/groups` read only with no buttons.
 
 ## Card
 

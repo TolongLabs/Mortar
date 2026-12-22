@@ -103,8 +103,26 @@ describe('what comes in', () => {
     await b.say(STRANGER, { conversation: 'more secret words' }, 'ID2')
     await b.say(STRANGER, { conversation: 'other group' }, 'ID3', { remoteJid: '123456789012@g.us' })
     await b.say(STRANGER, { conversation: 'direct' }, 'ID4', { remoteJid: STRANGER, participant: undefined })
-    expect(b.inbox.drain()).toEqual([{ unknown: true, chatId: GROUP, senderId: STRANGER, senderName: 'Display Name' }])
+    expect(b.inbox.drain()).toEqual([
+      { unknown: true, chatId: GROUP, senderId: STRANGER, senderName: 'Display Name', ids: [STRANGER] }
+    ])
     expect(b.downloads).toEqual([])
+  })
+
+  it('expands unknown sender ids from device suffix and session mappings', async () => {
+    const b = setup()
+    writeAllowed(b.file, groups([MEMBER]))
+    writeFileSync(join(b.dir, 'lid-mapping-12345678901234.json'), JSON.stringify('00000000000000'))
+    await b.say('12345678901234:7@s.whatsapp.net', { conversation: 'hello' })
+    expect(b.inbox.drain()).toEqual([
+      {
+        unknown: true,
+        chatId: GROUP,
+        senderId: '12345678901234:7@s.whatsapp.net',
+        senderName: 'Display Name',
+        ids: [STRANGER, '00000000000000@lid']
+      }
+    ])
   })
 
   it('treats a member of one group as unknown in another, and reads nothing sent directly', async () => {
@@ -113,7 +131,9 @@ describe('what comes in', () => {
     writeAllowed(b.file, [...groups([MEMBER]), { id: OTHER, members: [] } as unknown as Group])
     await b.say(MEMBER, document, 'ID1', { remoteJid: OTHER })
     await b.say(MEMBER, document, 'ID2', { remoteJid: MEMBER, participant: undefined })
-    expect(b.inbox.drain()).toEqual([{ unknown: true, chatId: OTHER, senderId: MEMBER, senderName: 'Display Name' }])
+    expect(b.inbox.drain()).toEqual([
+      { unknown: true, chatId: OTHER, senderId: MEMBER, senderName: 'Display Name', ids: [MEMBER] }
+    ])
     expect(b.downloads).toEqual([])
   })
 
@@ -186,18 +206,18 @@ describe('what comes in', () => {
 })
 
 describe('the routes', () => {
-  async function serve() {
-    const running = life(tmpDir())
+  async function serve(sessionDir = tmpDir()) {
+    const running = life(sessionDir)
     const inbox = createInbox({
       allowed: createAllowed(''),
-      sessionDir: tmpDir(),
+      sessionDir,
       home: tmpDir(),
       download: async () => new Uint8Array()
     })
-    const server = createBridgeServer({ link: running.link, inbox })
+    const server = createBridgeServer({ link: running.link, inbox, sessionDir })
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
     closers.push(() => server.close())
-    return { running, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` }
+    return { running, sessionDir, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` }
   }
 
   it('starts and stops the link for JSON only', async () => {
@@ -212,13 +232,33 @@ describe('the routes', () => {
   })
 
   it('lists groups and sends only while connected', async () => {
-    const { running, url } = await serve()
+    const { running, sessionDir, url } = await serve()
+    const botPhone = '123456789@s.whatsapp.net'
+    const botLid = '123456789012345@lid'
+    const mappedLid = '000000000000@lid'
+    const lidOnlyPhone = '123456789012@s.whatsapp.net'
+    const lidOnly = '0000000000000@lid'
+    writeFileSync(join(sessionDir, 'lid-mapping-1234567890.json'), JSON.stringify('000000000000'))
+    writeFileSync(join(sessionDir, 'lid-mapping-0000000000000_reverse.json'), JSON.stringify('123456789012'))
     expect((await fetch(`${url}/groups`)).status).toBe(503)
     await running.start()
     const socket = running.sockets[0] as ReturnType<typeof fakeSocket> & Record<string, unknown>
+    socket['user'] = { id: '123456789:3@s.whatsapp.net', lid: '123456789012345:3@lid' }
     const sent: unknown[] = []
+    let fetches = 0
     socket['groupFetchAllParticipating'] = async () => ({
-      [GROUP]: { id: GROUP, subject: 'Buyers', participants: [{ id: MEMBER, admin: null }] }
+      ...(fetches++ ? { again: { id: '0000000000@g.us', subject: 'Asked twice', participants: [] } } : {}),
+      [GROUP]: {
+        id: GROUP,
+        subject: 'Buyers',
+        participants: [
+          { id: MEMBER, admin: null },
+          { id: '1234567890123@s.whatsapp.net', lid: '00000000000@lid', phoneNumber: '1234567890123' },
+          { id: lidOnly, admin: null },
+          { id: botLid, admin: null },
+          { id: 'bad', admin: null }
+        ]
+      }
     })
     socket['sendMessage'] = async (chatId: string, payload: unknown) => {
       sent.push([chatId, payload])
@@ -227,8 +267,23 @@ describe('the routes', () => {
     await expect(createBridge(url).send(GROUP, 'hi')).rejects.toThrow('503')
     await running.open()
     expect(await (await fetch(`${url}/groups`)).json()).toEqual({
-      groups: [{ id: GROUP, name: 'Buyers', participants: [MEMBER] }]
+      groups: [
+        {
+          id: GROUP,
+          name: 'Buyers',
+          people: [
+            { ids: [MEMBER, mappedLid], bot: false },
+            { ids: ['1234567890123@s.whatsapp.net', '00000000000@lid'], bot: false },
+            { ids: [lidOnly, lidOnlyPhone], bot: false },
+            { ids: [botLid], bot: true }
+          ]
+        }
+      ]
     })
+    expect(botPhone).toContain('123456789')
+    // A second look within seconds does not ask WhatsApp again.
+    expect((await fetch(`${url}/groups`)).status).toBe(200)
+    expect(fetches).toBe(1)
     await createBridge(url).send(GROUP, 'hi')
     expect(sent).toEqual([[GROUP, { text: 'hi' }]])
     socket['sendMessage'] = async () => {

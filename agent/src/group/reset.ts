@@ -3,7 +3,7 @@ import { existsSync, realpathSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { basename, dirname, join } from 'node:path'
 import { clearChild } from './clients.js'
-import type { GroupGatewayConfig } from './config.js'
+import { type GroupGatewayConfig, withoutFormer, writeGroupConfig } from './config.js'
 import type { GroupState } from './state.js'
 
 /**
@@ -25,14 +25,27 @@ export async function lockState(stateFile: string): Promise<() => Promise<void>>
   return () => new Promise((resolve) => server.close(() => resolve()))
 }
 
-/** Clears every child's memory, then its group's token map. Returns the chats whose memory could not be cleared. */
-export async function resetGroups(config: GroupGatewayConfig, state: GroupState): Promise<string[]> {
+/** Clears every child's memory, then its token map, then its `former` list. */
+export async function resetGroups(
+  config: GroupGatewayConfig,
+  state: GroupState,
+  configFile?: string
+): Promise<string[]> {
   const failed: string[] = []
   for (const group of config.groups) {
     try {
       // The child goes first: while it remembers a token, the map must keep that token's meaning.
       await clearChild(group.child)
       state.clearTokens(group.id)
+      if (group.former?.length) {
+        if (configFile) {
+          const nextGroups = config.groups.map((item) =>
+            item.id === group.id ? withoutFormer(item) : item
+          ) as GroupGatewayConfig['groups']
+          writeGroupConfig(configFile, { ...config, groups: nextGroups })
+        }
+        delete group.former
+      }
     } catch {
       failed.push(group.chat)
     }
