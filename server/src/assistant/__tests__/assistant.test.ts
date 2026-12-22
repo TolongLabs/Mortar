@@ -675,6 +675,7 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
     expect(events).toEqual([
       { type: 'tool_call', label: 'Reading A Booking' },
       { type: 'tool_result', label: 'Reading A Booking' },
+      { type: 'delta', text: 'BK-9001 is waiting on a payslip.' },
       { type: 'answer', answer: { answer: 'BK-9001 is waiting on a payslip.', citations: ['BK-9001'] } },
       {
         type: 'follow_ups',
@@ -686,7 +687,7 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
         ])
       }
     ])
-    expect((events[3] as { questions: string[] }).questions).toHaveLength(4)
+    expect((events[4] as { questions: string[] }).questions).toHaveLength(4)
     expect(JSON.stringify(events)).not.toContain('get_case')
     expect(JSON.stringify(events)).not.toContain('bookingId')
   })
