@@ -20,6 +20,7 @@ Contents:
 1.  [W4, The Page Updates By Itself (#660)](#w4-the-page-updates-by-itself-660)
 1.  [W5, The Live Run (#661)](#w5-the-live-run-661)
 1.  [W6, Mortar AI First (#713)](#w6-mortar-ai-first-713)
+1.  [W13, The Chat Page Feels Like ChatGPT And Claude (#713)](#w13-the-chat-page-feels-like-chatgpt-and-claude-713)
 1.  [W7, The Landing Page (#714)](#w7-the-landing-page-714)
 1.  [W8, Scoped Read Keys (#715)](#w8-scoped-read-keys-715)
 1.  [W9, The Agent Core (#716)](#w9-the-agent-core-716)
@@ -340,11 +341,40 @@ DrxgClanPC holds the spare number, so pairing needs both people online at once. 
 1.  The empty chat opens on live work: the persona's "What needs me today" as cards, from Today's own selectors, `inQueue` and `rankQueue` (`frontend/src/pages/ChasePage.tsx`), above the suggested questions. The demo's first answer then comes from data, not from model text.
 1.  Follow the findings in R1's What W6 Takes.
 1.  One **Mortar AI** and **Dashboard** switch, in the same place in both shells. Coming back keeps the open chat.
-1.  Past chats live in memory, keyed by profile ID, above both shells. They clear on sign-out and on a profile switch. No new server storage.
+1.  Past chats live in memory, keyed by profile ID, above both shells. They clear on sign-out and on a profile switch. [W13](#w13-the-chat-page-feels-like-chatgpt-and-claude-713) replaces this with saved chats.
 
 **Must not change:** any dashboard screen, and who may use which action.
 
 **Check:** `docs/DESIGN.md` tokens, both modes, 390 px, reduced motion, then `/impeccable audit` and `break-ui` on the page. Tests: Approve changes the record once, as the signed-in person; Dismiss and an expired card change nothing; the page and the modal render the same card. Review by `frontend-reviewer`.
+
+## W13, The Chat Page Feels Like ChatGPT And Claude (#713)
+
+W6 shipped the layout. The owner judged that it does not feel like ChatGPT or claude.ai, so this ticket changes how the page behaves. The Figma page is **Mortar AI (Proposal)** in the Mortar Design System file, and the owner approves it before the page changes.
+
+**What both apps do,** measured in the owner's browser at 1920 px wide with one made-up task:
+
+| Moment          | ChatGPT                                                              | claude.ai                                                      |
+| --------------- | -------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Empty chat      | One 24 px heading, composer in the middle, 768 by 52 px              | One heading, composer in the middle, 656 by 113 px             |
+| Send            | The composer reaches the bottom in about 0.3 s                       | About 0.1 s, and it widens to 768 px                           |
+| While answering | Send is **Stop** from the first moment                               | The same                                                       |
+| Waiting         | One small accent dot where the answer will start                     | A small accent mark, then one short grey line                  |
+| Arriving        | Words fade in as they come, the last few dimmer                      | The same                                                       |
+| Answer          | Plain text on the page, 16 px on 26 px, hairline tables, no box      | Plain text, 15 px on 21 px, hairline tables, no box            |
+| Under it        | Small grey icons: copy, feedback, more                               | Copy, read aloud, retry                                        |
+| Drawing         | A step card inside the answer, text below it                         | A flow drawing inside the answer, text below it                |
+
+**What Mortar must do:**
+
+1.  **Empty chat:** a short heading and the composer in the middle, with the person's queue below it. On the first question the composer moves to the bottom and the queue leaves the thread. Reduced motion skips the movement.
+1.  **Word by word:** the answer appears as the model writes it. A masked name never shows as its token, not even for one frame, and an answer that fails a check never stays on the page as if it were true.
+1.  **Stop** ends the model call and keeps the words already shown, marked as stopped.
+1.  **Waiting** is one mark and one short line that names the current check. No box.
+1.  **Answers** are plain text with lists and hairline tables. Lavender stays for a proposal that waits for a person. One line of copy and retry icons sits under the answer.
+1.  **Drawings:** Mortar AI chooses one of three kinds, and Mortar draws it from its own records: booking progress, missing papers, and the forecast chart. The model never supplies a figure, a label or markup for a drawing.
+1.  **Saved chats:** a chat is kept on the server for the person who wrote it, never for a role, and no one else can open it, a Manager included. A person can rename and delete a chat. Delete Demo Data clears every saved chat. The live demo has no passwords, so whoever picks a profile sees that profile's chats.
+
+**Must not change:** the approve flow, who may use which action, what is masked before a model call, and the walk in [Part A](#the-walk).
 
 ## W7, The Landing Page (#714)
 
