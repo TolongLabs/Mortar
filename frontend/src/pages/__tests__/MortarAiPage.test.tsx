@@ -391,6 +391,14 @@ describe('Mortar AI composer and thread', () => {
     expect(screen.getByText('letter.jpg')).toBeTruthy()
   })
 
+  it('offers questions again inside the unanswered turn, which holds the room that keeps it at the top', async () => {
+    mocks.ask.mockRejectedValue(new Error('offline'))
+    open()
+    send('zzz')
+    const chip = await screen.findByRole('button', { name: 'What Needs Me Today?' })
+    expect(chip.closest('[data-turn]')).toBe(document.querySelector('[data-turn]'))
+  })
+
   it('clears the photo it sent, and keeps one attached in its place while waiting', async () => {
     let finish = () => {}
     const late = (_input: unknown, onEvent: OnEvent) =>

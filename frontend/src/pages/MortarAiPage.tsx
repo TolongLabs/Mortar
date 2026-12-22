@@ -92,16 +92,17 @@ function ChatPane({ chat, sessions }: { chat: Chat; sessions: ChatSessions }) {
           {/* The newest turn is at least as tall as the box, so its question can reach the top. */}
           <ThreadScroller chat={chat} className="scroll-pt-6 px-4 [container-type:size] sm:px-6">
             <div
-              className={cn(
-                // The room above the newest question is its own, so nothing before it shows there.
-                'mx-auto flex w-full max-w-[720px] flex-col gap-6 py-6 [&_[data-turn]:last-child]:pt-4',
-                // Not after a miss: the questions offered again belong right under the answer.
-                !missed && '[&_[data-turn]:last-child]:min-h-[calc(100cqh-3rem)]'
-              )}
+              // The room above the newest question is its own, so nothing before it shows there.
+              className="mx-auto flex w-full max-w-[720px] flex-col gap-6 py-6 [&_[data-turn]:last-child]:min-h-[calc(100cqh-3rem)] [&_[data-turn]:last-child]:pt-4"
             >
               <QueueCards />
-              <ChatThread chat={chat} sessions={sessions} context={context} onRetry={retry} />
-              {missed && suggestions}
+              <ChatThread
+                chat={chat}
+                sessions={sessions}
+                context={context}
+                onRetry={retry}
+                after={missed && suggestions}
+              />
             </div>
           </ThreadScroller>
         </div>
