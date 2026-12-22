@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import type { BookingJourneyModel, JourneyStopId } from '@/components/bookings/bookingJourney'
+import { journeyCurrent, type BookingJourneyModel, type JourneyStopId } from '@mortar/core'
 import { journeyDetails } from '@/components/bookings/journey/details'
 import { Button } from '@/components/ui/button'
 import { StatusPill, WidgetCard } from '@/components/v2/Card'
@@ -12,16 +12,7 @@ export function StageTracker({ model, onLoanHistory }: { model: BookingJourneyMo
   // transition has content to shrink; switching stages updates it at once.
   const [displayed, setDisplayed] = useState<JourneyStopId | null>(null)
   const awaited = model.stops.find((entry) => entry.current)
-  const recent = [...model.stops].reverse().find((entry) => entry.confirmedAt)
-  // Highlight the stage in progress while the next confirmed milestone is still due.
-  const preceding =
-    awaited?.id === 'loan_approved' ? model.stops[2] : awaited?.id === 'spa_signed' ? model.stops[3] : null
-  const current =
-    model.resolution === 'open' && !model.releaseReview
-      ? preceding?.confirmedAt && !awaited?.confirmedAt
-        ? preceding
-        : (awaited ?? recent)
-      : null
+  const current = journeyCurrent(model)
   const currentFrom = current?.confirmedAt ?? awaited?.duration?.from
   const days = currentFrom
     ? (Date.parse(model.referenceDate) - Date.parse(currentFrom.slice(0, 10))) / 86_400_000

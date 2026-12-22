@@ -4,17 +4,15 @@
  * `POST /api/assistant` and the WhatsApp agent are never offered them.
  */
 import {
+  bookingJourney,
   forecastInsights,
+  journeySteps,
   papersRequestDraft,
-  progressFromKinds,
   scopeSnapshot,
-  STAGE_PROGRESS,
-  STAGE_SEGMENTS,
   usualPapers,
   weeklySignings,
-  type EventKind,
+  type JourneyStep,
   type StaffProfile,
-  type Stage,
   type UsualPaper,
   type WeeklySigning
 } from '@mortar/core'
@@ -31,9 +29,9 @@ export type BuyerMessageBlock = {
 export type BookingProgressBlock = {
   kind: 'booking_progress'
   bookingId: string
-  stage: Stage
-  confirmedKinds: EventKind[]
-  stalled: boolean
+  /** The five stages as the booking page's tracker shows them. */
+  steps: JourneyStep[]
+  closed: 'cancelled' | 'lapsed' | null
   papers: UsualPaper[]
   drawnAt: string
 }
@@ -165,30 +163,33 @@ export async function runWebBlockTool(
     if (existing.some((b) => b.kind === 'buyer_message' && b.bookingId === booking.id)) {
       return { block: null, text: `A buyer message is already shown for ${booking.id}. No drawing was shown.` }
     }
-    const confirmedKinds = [...new Set(caseEvents.filter((e) => e.status === 'confirmed').map((e) => e.kind))]
-    const stalled = summary.stallReasons.length > 0
-    const progress =
-      confirmedKinds.length > 0 ? progressFromKinds(new Set(confirmedKinds)) : STAGE_PROGRESS[summary.stage]
-    const stepName = progress > 0 ? STAGE_SEGMENTS[progress - 1]!.toLowerCase() : 'no step recorded'
-    const closed = summary.stage === 'cancelled' || summary.stage === 'lapsed'
-    const stepText = closed
-      ? progress > 0
-        ? `${summary.stage}, stopped at step ${progress} of 5 (${stepName})`
-        : `${summary.stage}, no step recorded`
-      : `step ${progress} of 5 (${stepName})`
+    const journey = bookingJourney({
+      booking,
+      summary,
+      events: caseEvents,
+      applications: scoped.applications,
+      referenceDate: scoped.meta.referenceDate
+    })
+    const steps = journeySteps(journey)
+    const closed = journey.closure?.kind ?? null
+    const done = steps.filter((s) => s.state === 'done').map((s) => s.label.toLowerCase())
+    const current = steps.find((s) => s.state === 'current')
+    const stepText = [
+      closed ?? (current ? `now at ${current.label.toLowerCase()}` : journey.resolution),
+      `done: ${done.join(', ') || 'none recorded'}`
+    ].join('; ')
     const have = papers.filter((p) => p.state !== 'needed').length
     const needed = papers.length - have
     const papersText =
       papers.length > 0
-        ? `, ${have} of ${papers.length} usual papers on file${needed > 0 ? `, ${needed} needed` : ''}`
+        ? `; ${have} of ${papers.length} usual papers on file${needed > 0 ? `, ${needed} needed` : ''}`
         : ''
     return {
       block: {
         kind: 'booking_progress',
         bookingId: booking.id,
-        stage: summary.stage,
-        confirmedKinds,
-        stalled,
+        steps,
+        closed,
         papers,
         drawnAt
       },

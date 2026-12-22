@@ -96,13 +96,11 @@ const PANEL_LABEL = 'text-[12px] font-medium leading-4 text-v2-text-muted'
 export function CaseJourney({
   summary,
   confirmedKinds,
-  stalled,
-  compact = false
+  stalled
 }: {
-  summary: Pick<CaseSummary, 'stage'>
+  summary: CaseSummary
   confirmedKinds: ReadonlySet<EventKind>
   stalled: boolean
-  compact?: boolean
 }) {
   const progress = confirmedKinds.size > 0 ? progressFromKinds(confirmedKinds) : STAGE_PROGRESS[summary.stage]
   const closed = summary.stage === 'cancelled' || summary.stage === 'lapsed'
@@ -113,7 +111,7 @@ export function CaseJourney({
         const current = !closed && i === progress
         const state = done ? 'Done' : current ? (stalled ? 'Stuck' : 'Next') : 'To Come'
         return (
-          <li key={label} aria-current={current ? 'step' : undefined} className="flex min-w-0 flex-col gap-1.5">
+          <li key={label} className="flex flex-col gap-1.5">
             <span
               aria-hidden="true"
               className={cn(
@@ -124,9 +122,7 @@ export function CaseJourney({
             />
             <span
               className={cn(
-                compact
-                  ? 'text-[11px] leading-3.5 [overflow-wrap:anywhere] sm:text-[12px] sm:leading-4'
-                  : 'text-[12px] leading-4',
+                'text-[12px] leading-4',
                 done
                   ? 'text-v2-text'
                   : current

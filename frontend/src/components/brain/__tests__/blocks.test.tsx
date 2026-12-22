@@ -327,9 +327,14 @@ const progressBlockEvent = (overrides: Record<string, unknown> = {}) => ({
   block: {
     kind: 'booking_progress' as const,
     bookingId: 'BK-9009',
-    stage: 'loan_applied' as const,
-    confirmedKinds: ['booked', 'documents_received', 'loan_submitted'],
-    stalled: true,
+    steps: [
+      { label: 'Booked', state: 'done' },
+      { label: 'Documents', state: 'current' },
+      { label: 'Loan Submitted', state: 'to_come' },
+      { label: 'Loan Approved', state: 'to_come' },
+      { label: 'SPA Signed', state: 'to_come' }
+    ],
+    closed: null,
     papers: [
       { document: 'ic_copy', state: 'on_file', banks: [] },
       { document: 'payslip', state: 'needed', banks: [] },
@@ -370,7 +375,7 @@ describe('Drawing blocks', () => {
     panel()
     const call = await send('Where does BK-9009 stand?')
     const b = progressBlockEvent()
-    await call.emit(b, answerEvent('BK-9009 is at Loan Submitted.'))
+    await call.emit(b, answerEvent('BK-9009 is waiting on papers.'))
     await call.end()
 
     const region = screen.getByRole('region', { name: 'Progress For BK-9009' })
@@ -379,12 +384,14 @@ describe('Drawing blocks', () => {
     expect(region.classList).not.toContain('bg-v2-tint-lavender')
     expect(within(region).queryByRole('heading')).toBeNull()
 
-    const steps = within(region).getByRole('list', { name: 'Case Journey' })
+    const steps = within(region).getByRole('list', { name: 'Booking Journey' })
     const items = within(steps).getAllByRole('listitem')
     expect(items).toHaveLength(5)
-    expect(items[3]!.getAttribute('aria-current')).toBe('step')
-    expect(items[3]!.textContent).toContain('Loan Approved')
-    expect(items[3]!.textContent).toContain('Stuck')
+    expect(items.map((li) => li.getAttribute('aria-current'))).toEqual([null, 'step', null, null, null])
+    expect(items[0]!.textContent).toBe('Booked: Done')
+    expect(items[1]!.textContent).toBe('Documents: In Progress')
+    expect(items[2]!.textContent).toBe('Loan Submitted: To Come')
+    expect(within(region).queryByText(/Cancelled|Lapsed/)).toBeNull()
 
     const papersList = within(region).getByRole('list', { name: 'Papers on file' })
     expect(
@@ -394,8 +401,23 @@ describe('Drawing blocks', () => {
     ).toEqual(['IC CopyOn File', 'PayslipNeeded', 'Tax FormApex BankTo Send'])
     expect(region.textContent).toContain('As Of 22 Dec 2026, 3:10 pm')
     expect(within(region).getByRole('link', { name: 'Open Booking' }).getAttribute('href')).toBe('/bookings/BK-9009')
-    expect(region.textContent).toContain('BK-9009: step 3 of 5, Loan Submitted. 2 of 3 usual papers on file.')
+    expect(region.textContent).toContain('2 of 3')
     expect(document.querySelector('[data-announcer]')!.textContent).toContain('Booking progress shown for BK-9009.')
+  })
+
+  it('says a closed booking is closed, with no stage in progress', async () => {
+    panel()
+    const call = await send('Where does BK-9009 stand?')
+    const steps = ['Booked', 'Documents', 'Loan Submitted', 'Loan Approved', 'SPA Signed'].map((label, i) => ({
+      label,
+      state: i === 0 ? 'done' : 'to_come'
+    }))
+    await call.emit(progressBlockEvent({ steps, closed: 'lapsed', papers: [] }), answerEvent('It lapsed.'))
+    await call.end()
+    const region = screen.getByRole('region', { name: 'Progress For BK-9009' })
+    expect(within(region).getByText('Lapsed')).toBeTruthy()
+    expect(region.querySelector('[aria-current]')).toBeNull()
+    expect(within(region).queryByRole('list', { name: 'Papers on file' })).toBeNull()
   })
 
   it('renders supported forecast chart with figures, compact weekly bars, As Of time, link, text alternative, and announcer', async () => {

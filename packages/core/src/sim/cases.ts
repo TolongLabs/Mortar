@@ -93,29 +93,6 @@ export const LIVE_OR_APPROVED: ReadonlySet<ApplicationStatus> = new Set(['submit
 /** How a missed-appointment stall reason begins, so a queue can lead with it. */
 export const SPA_APPOINTMENT_MISSED = 'SPA Appointment Missed'
 
-export const STAGE_SEGMENTS = ['Booked', 'Documents', 'Loan Submitted', 'Loan Approved', 'SPA Signed'] as const
-
-export const STAGE_PROGRESS: Record<Stage, number> = {
-  booked: 1,
-  loan_applied: 3,
-  lo_issued: 4,
-  loan_agreement: 5,
-  disbursed: 5,
-  spa_signed: 5,
-  cancelled: 0,
-  lapsed: 0
-}
-
-/** Milestones reached, derived from the confirmed event kinds the case holds. */
-export function progressFromKinds(kinds: ReadonlySet<EventKind>): number {
-  if (kinds.has('spa_signed')) return 5
-  if (kinds.has('loan_approved')) return 4
-  if (kinds.has('loan_submitted')) return 3
-  if (kinds.has('documents_received')) return 2
-  if (kinds.has('booked')) return 1
-  return 0
-}
-
 /**
  * Case order: by `occurredAt`, equal times in the order the rows were stored
  * (`seq`), so updates recorded for the same moment keep the order they were

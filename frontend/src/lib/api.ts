@@ -26,9 +26,9 @@ import type {
   OfferChoice,
   SpaFields,
   DocumentKind,
-  EventKind,
   PassDesk,
   Extraction,
+  JourneyStep,
   LoanApplication,
   Message,
   NextActionSuggestion,
@@ -38,7 +38,6 @@ import type {
   SenderRole,
   SimulationMeta,
   Snapshot,
-  Stage,
   Task,
   UsualPaper,
   WeeklySigning
@@ -418,9 +417,8 @@ export type BuyerMessageBlock = {
 export type BookingProgressBlock = {
   kind: 'booking_progress'
   bookingId: string
-  stage: Stage
-  confirmedKinds: EventKind[]
-  stalled: boolean
+  steps: JourneyStep[]
+  closed: 'cancelled' | 'lapsed' | null
   papers: UsualPaper[]
   drawnAt: string
 }
