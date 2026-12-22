@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react'
-import { Info } from 'lucide-react'
 import { compareNearby, comparisonDraft, type Booking, type FollowUpLanguage } from '@mortar/core'
 import { formatDate, formatRm } from '@/components/case/format'
 import { Button } from '@/components/ui/button'
@@ -13,7 +12,6 @@ import {
 } from '@/components/ui/dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { notify } from '@/components/ui/toastConfig'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useProjectSettings } from '@/lib/projectSettings'
 import { MessageLanguage } from './MessageLanguage'
 
