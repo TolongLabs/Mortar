@@ -25,8 +25,12 @@ export function ForecastRate({
           title="30-Day SPA Rate"
           value={rate}
           recorded
-          highlight={`${cohort.signedByDay30} of ${cohort.enrolled}`}
-          description="bookings signed by day 30"
+          highlight={cohort.enrolled > 0 ? `${cohort.signedByDay30} of ${cohort.enrolled}` : undefined}
+          description={
+            cohort.enrolled > 0
+              ? 'bookings signed by day 30'
+              : `No bookings were made from ${formatDate(cohort.from)} to ${formatDate(cohort.to)}.`
+          }
           method={
             <Method
               formula="Signed By Day 30 ÷ All Bookings Made"
@@ -34,6 +38,11 @@ export function ForecastRate({
               points={[
                 `We take every booking made from ${formatDate(cohort.from)} to ${formatDate(cohort.to)}.`,
                 'We count the ones with a confirmed SPA signing within 30 days of booking.',
+                ...(cohort.enrolled > 0
+                  ? [
+                      `Of the rest, ${cohort.signedLater} signed later, ${cohort.exited} cancelled or lapsed, and ${cohort.unsigned} have not signed.`
+                    ]
+                  : []),
                 'Cancelled and lapsed bookings stay in the total, so leaving out failures cannot raise the rate.',
                 'This is what already happened, not an estimate.'
               ]}
@@ -125,13 +134,15 @@ function RateCard({
       aria-label={title}
       meta={recorded ? 'Recorded' : undefined}
       className={cn(
-        'gap-2',
+        'gap-2 @4xl:[@media(max-height:859px)]:gap-0 @4xl:[@media(max-height:859px)]:p-4',
         recorded &&
           'bg-v2-tint-lavender [&>header>span:first-of-type]:order-last [&>header>span:first-of-type]:bg-v2-tint-warm [&>header>span:first-of-type]:text-v2-text-accent'
       )}
     >
-      <div className="space-y-2">
-        <div className="text-[clamp(2.5rem,5.6cqw,4rem)] leading-[1.125] tracking-[-0.05em] tabular-nums">{value}</div>
+      <div className="flex flex-col gap-2 @4xl:[@media(max-height:859px)]:gap-0.5">
+        <div className="flex text-[clamp(2.5rem,5.6cqw,4rem)] leading-[1.125] tracking-[-0.05em] tabular-nums">
+          {value}
+        </div>
         <p className="text-[13px] leading-[18px] text-v2-text-muted">
           {highlight === undefined ? null : (
             <>
@@ -176,7 +187,7 @@ export function HowThisIsCounted({ method }: { method: ReactNode }) {
         aria-expanded={open}
         aria-controls={contentId}
         onClick={() => setOpen(!open)}
-        className="-ml-2 h-6 px-2"
+        className="-ml-2 flex h-6 w-fit px-2"
       >
         How This Is Counted
         <ChevronDown aria-hidden="true" className={cn(open && 'rotate-180')} />
