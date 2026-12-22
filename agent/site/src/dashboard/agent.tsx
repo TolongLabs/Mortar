@@ -71,7 +71,7 @@ export function ScopeSwitch() {
         labels={{ external: 'External', internal: 'Internal' }}
         onChange={async (scope) => {
           // A change that failed keeps the page, and its message, where they are.
-          if (saving > 0 && !(await saves)) return
+          while (saving > 0) if (!(await saves)) return
           try {
             localStorage.setItem(scopeKey, scope)
           } catch {
@@ -378,13 +378,11 @@ function RecentMessagesField({
 
   function commit() {
     const trimmed = draft.trim()
-    if (!/^-?\d+$/.test(trimmed)) {
-      setError('Enter a whole number from 0 to 100.')
-      return
-    }
     const parsed = Number(trimmed)
-    if (!Number.isInteger(parsed) || parsed < 0 || parsed > 100) {
-      setError('Enter a whole number from 0 to 100.')
+    if (!/^\d+$/.test(trimmed) || parsed > 100) {
+      // The box always shows the value in use.
+      setDraft(String(value))
+      setError('Not saved. Enter a whole number from 0 to 100.')
       return
     }
     setError(null)
@@ -666,7 +664,6 @@ function AgentBookings({ scope }: { scope: Scope }) {
                 label="Stage"
                 value={stage}
                 options={STAGE_OPTIONS}
-                disabled={loading}
                 onChange={(next) => {
                   setOpenId(null)
                   setStage(next)
@@ -809,6 +806,16 @@ function AgentChats() {
     if (groups.data) setGroupList(groups.data)
   }, [groups.data])
 
+  // Mute and commands can change in the group itself, or in another tab.
+  const { reload: reloadGroups } = groups
+  useEffect(() => {
+    const refresh = () => {
+      if (saving === 0) void reloadGroups()
+    }
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [reloadGroups])
+
   const [optionsData, setOptionsData] = useState<OptionsResponse | null>(null)
   const [optionsLoading, setOptionsLoading] = useState(true)
   const [optionsFailed, setOptionsFailed] = useState(false)
@@ -934,7 +941,7 @@ function AgentChats() {
     }
   }
 
-  if (groups.failed) return <p role="alert">Chats unavailable.</p>
+  if (groups.failed && !groupList) return <p role="alert">Chats unavailable.</p>
   if (!groupList) return <Loading>Loading…</Loading>
   return (
     <div className="agent-chats-page">

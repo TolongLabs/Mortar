@@ -11,6 +11,13 @@
   align-items: center;
 }
 /* Two words where the shell expects a four-letter wordmark. */
+/* The shell hides a phone's Chats tools. Here they hold the only way to the other group. */
+[data-aira-install-mode='agent'] #workspace[data-page='chats'] .workspace-tools {
+  display: flex;
+}
+[data-aira-install-mode='agent'] .dashboard-shell #workspace[data-page='chats'] .workspace-heading {
+  margin-bottom: 16px;
+}
 [data-aira-install-mode='agent'] .dashboard-wordmark {
   font-size: 17px;
   letter-spacing: 0;

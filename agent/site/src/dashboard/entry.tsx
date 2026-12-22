@@ -305,7 +305,7 @@ function Dashboard() {
                   }))
           }
         />
-        {mobile && path === 'chats' && (
+        {mobile && path === 'chats' && !agentMode && (
           <nav aria-label="Chat tools" className="drawer-chat-tools">
             <a href={dashboardHref('chats/defaults')}>Chat Defaults</a>
           </nav>
