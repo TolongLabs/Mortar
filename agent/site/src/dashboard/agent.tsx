@@ -807,11 +807,9 @@ function AgentChats() {
   const [muting, setMuting] = useState<Record<string, boolean>>({})
   const captureMuteFocus = useRestoreFocus(muting)
 
-  /** Reads the groups once every save has ended. Only the newest read counts, and a new save voids it. */
+  /** Only the newest read counts. */
   const readGroups = useCallback(async () => {
     const read = ++groupsRead.current
-    while (saving > 0) await saves
-    if (read !== groupsRead.current) return
     try {
       const list = await loadGroups()
       if (read !== groupsRead.current) return
@@ -821,10 +819,10 @@ function AgentChats() {
       if (read === groupsRead.current) setGroupsFailed(true)
     }
   }, [])
-  /** A mute or a command: what was read before it is old, so the groups are read again after it. */
+  /** A mute or a command: a read that began before its end may be old, so a new one takes its place. */
   function trackGroup(save: Promise<boolean>) {
     track(save)
-    void readGroups()
+    void save.then(readGroups)
   }
 
   // Mute and commands can change in the group itself, or in another tab.

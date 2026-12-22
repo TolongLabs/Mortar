@@ -457,7 +457,7 @@ it('keeps the newest state when reads, saves and tabs overlap', async () => {
     await page.waitForTimeout(500)
     await expect(mute).toHaveAttribute('aria-checked', 'true')
 
-    // A return to the page during a save still reads the groups, after it.
+    // A slow save of a setting holds back neither the groups nor a command.
     const save = await hold('**/api/external/options', 'PUT')
     await short.click()
     await save.arrived
@@ -468,8 +468,12 @@ it('keeps the newest state when reads, saves and tabs overlap', async () => {
       body: JSON.stringify({ chat: 'external', on: false })
     })
     await focus()
-    save.settle(false)
     await expect(mute).toHaveAttribute('aria-checked', 'false')
+    const help = external.getByRole('switch', { name: '/help', exact: true })
+    await help.click()
+    await expect(help).toHaveAttribute('aria-checked', 'false')
+    save.settle(false)
+    await expect(page.getByText('Saved Reply Length.')).toBeVisible()
 
     // A failed read says so, keeps the controls and can be tried again.
     const failed = await hold('**/api/gateway/groups', 'GET')
