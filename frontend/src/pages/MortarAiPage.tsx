@@ -6,7 +6,7 @@
  * and the queue is one scroll up. It runs the same request, answer and approve
  * flow as the Ask Mortar AI modal. Every thread lives in memory only.
  */
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ChevronRight, Menu } from 'lucide-react'
 import { QUEUE_QUESTION, type Booking } from '@mortar/core'
@@ -89,7 +89,7 @@ function ChatPane({
           <button
             type="button"
             onClick={onToday}
-            className="shrink-0 rounded-v2-xs text-v2-text-secondary outline-none hover:text-v2-text focus-visible:ring-2 focus-visible:ring-v2-focus"
+            className="-mx-2 -my-2 shrink-0 rounded-v2-xs px-2 py-2 text-v2-text-secondary outline-none hover:text-v2-text focus-visible:ring-2 focus-visible:ring-v2-focus"
           >
             Today
           </button>
@@ -169,11 +169,6 @@ export function MortarAiPage() {
   })
   const open = threads.find((t) => t.chat.id === sessions.active.id)
   const chat = open?.chat ?? sessions.today
-  // One they may no longer open closes, and its request stops.
-  useLayoutEffect(() => {
-    if (!snapshot) return
-    for (const thread of sessions.threads) if (!bookings.has(thread.bookingId!)) sessions.deleteThread(thread.id)
-  }, [snapshot, bookings, sessions])
   const main = useRef<HTMLElement>(null)
   const menuButton = useRef<HTMLButtonElement>(null)
   const desktop = useIsDesktop()
@@ -212,6 +207,8 @@ export function MortarAiPage() {
         onToday={openToday}
         onThread={openThread}
         onPick={openThread}
+        // Below `lg` the drawer closes and keeps focus on its button, so no keyboard opens.
+        onPicked={desktop ? () => main.current?.querySelector('textarea')?.focus() : undefined}
         onDelete={(id) => {
           sessions.deleteThread(id)
           sessions.openToday()

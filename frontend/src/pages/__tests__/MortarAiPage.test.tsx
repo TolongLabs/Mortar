@@ -51,17 +51,10 @@ vi.mock('@/lib/session', async (actual) => ({
 }))
 // The dashboard screen is not under test; only the way to it and back.
 vi.mock('@/pages/ChasePage', () => ({ ChasePage: () => <p>Today Screen</p> }))
-vi.mock('@/components/layout/AppShell', async () => {
-  const { Outlet } = await import('react-router-dom')
+// The real dashboard shell, with its sidebar cut down to the switch.
+vi.mock('@/components/layout/AppSidebar', async (actual) => {
   const { ModeSwitch } = await import('@/components/layout/ModeSwitch')
-  return {
-    AppShell: () => (
-      <>
-        <ModeSwitch />
-        <Outlet />
-      </>
-    )
-  }
+  return { ...(await actual<typeof import('@/components/layout/AppSidebar')>()), AppSidebar: () => <ModeSwitch /> }
 })
 
 const base: Snapshot = {
@@ -845,5 +838,113 @@ describe('Mortar AI booking threads', () => {
     fireEvent.click(button)
     fireEvent.click(tabs()[0]!)
     await waitFor(() => expect(drawer()).toBeNull())
+  })
+
+  it('closes a lost thread while the dashboard is open, before access comes back', async () => {
+    const finish = slow()
+    open()
+    start(due)
+    send('Slow one')
+    const signal = mocks.ask.mock.calls[0]![2] as AbortSignal
+    fireEvent.click(screen.getByRole('link', { name: 'Dashboard' }))
+    const all = mocks.snapshot.current as Snapshot
+    mocks.snapshot.current = { ...all, bookings: mine.filter((b) => b.id !== due.id), tasks: [] }
+    act(() => void go('/chase?read=again'))
+    expect(signal.aborted).toBe(true)
+    mocks.snapshot.current = all
+    act(() => void go('/chase?read=once-more'))
+    await act(async () => finish[0]!('Too late.'))
+    fireEvent.click(screen.getByRole('link', { name: 'Mortar AI' }))
+    expect(screen.queryByRole('list', { name: 'Booking threads' })).toBeNull()
+    expect(screen.queryByText('Too late.')).toBeNull()
+  })
+
+  const refusal = (status: number) => Promise.reject(Object.assign(new Error('Mortar AI could not check.'), { status }))
+
+  it('closes the thread on a 404, with no scripted answer from old records', async () => {
+    mocks.ask.mockImplementation(() => refusal(404))
+    open()
+    start(due)
+    await act(async () => send('Which Documents Are We Still Chasing?'))
+    expect(crumb()).toBeNull()
+    expect(screen.queryByRole('list', { name: 'Booking threads' })).toBeNull()
+    expect(screen.queryByRole('log')).toBeNull()
+  })
+
+  it.each([
+    ['a thread on a 500', 500, true],
+    ['Today on a 404', 404, false]
+  ])('keeps the scripted answer for %s', async (_case, status, inThread) => {
+    mocks.ask.mockImplementation(() => refusal(status))
+    open()
+    if (inThread) start(due)
+    await act(async () => send('Which Documents Are We Still Chasing?'))
+    expect(within(thread()).getByText('Counted From Your Bookings')).toBeTruthy()
+    expect(!!crumb()).toBe(inThread)
+  })
+
+  it('counts a scripted answer in a thread from its booking only', async () => {
+    mocks.ask.mockImplementation(() => refusal(500))
+    open()
+    const cited = () =>
+      within(thread())
+        .queryAllByRole('link', { name: /BK-\d{4}/ })
+        .map((a) => a.getAttribute('href'))
+    await act(async () => send('Who Has Gone Quiet?'))
+    const others = cited().filter((href) => href !== `/bookings/${other.id}`)
+    expect(others.length).toBeGreaterThan(0)
+    start(other)
+    await act(async () => send('Who Has Gone Quiet?'))
+    expect(cited().filter((href) => href !== `/bookings/${other.id}`)).toEqual([])
+    expect(within(thread()).getByText('Counted From Your Bookings')).toBeTruthy()
+  })
+
+  it('moves to the composer after a pick, and back to + after Esc', async () => {
+    open()
+    const plus = screen.getByRole('button', { name: 'New booking thread' })
+    start(due)
+    await waitFor(() => expect(document.activeElement).toBe(field()))
+    plus.focus()
+    fireEvent.click(plus)
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    await waitFor(() => expect(document.activeElement).toBe(plus))
+  })
+
+  it('dims above the drawer while it asks about a delete', async () => {
+    window.matchMedia = vi.fn().mockReturnValue({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    }) as unknown as typeof window.matchMedia
+    open()
+    const button = screen.getByRole('button', { name: 'Open menu' })
+    fireEvent.click(button)
+    start(due)
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull())
+    fireEvent.click(button)
+    menu(due)
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete Thread' }))
+    const asking = screen.getByRole('dialog', { name: 'Delete This Thread?' })
+    // jsdom paints nothing, so the layers are read from the classes; the browser check covers the paint.
+    const layer = (el: Element) => Number(/(?:^|\s)z-\[(\d+)\]/.exec(el.className)![1])
+    const drawer = document.querySelector('[data-side="left"]')!
+    const overlay = asking.previousElementSibling!
+    expect(layer(overlay)).toBeGreaterThan(layer(drawer))
+    expect(layer(asking)).toBeGreaterThan(layer(overlay))
+  })
+
+  it('keeps the dashboard page to come back to when Delete Demo Data clears the chats', async () => {
+    open(
+      '/bookings/BK-9001?kept=1',
+      <PersonaProvider initialPersona="manager">
+        <DemoDataCard snapshot={base} referenceDate={REFERENCE_DATE} jevAnswers={0} onChange={async () => {}} />
+      </PersonaProvider>
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Demo Data' }))
+    await act(async () =>
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete Demo Data' }))
+    )
+    act(() => void go('/ai'))
+    expect(screen.getByRole('link', { name: 'Dashboard' }).getAttribute('href')).toBe('/bookings/BK-9001?kept=1')
   })
 })

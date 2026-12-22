@@ -104,7 +104,7 @@ export function useChatSessions() {
   /** Forgets every chat and stops every request: sign-out, and the modal's New Chat. */
   const clear = useCallback(() => {
     abortAll()
-    setStore((s) => freshStore(s.owner))
+    setStore((s) => ({ ...freshStore(s.owner), dashboard: s.dashboard }))
   }, [abortAll])
 
   const rememberDashboard = useCallback((dashboard: string) => {
@@ -203,6 +203,7 @@ export function useChatSessions() {
         }
       }
       // What arrived decides the turn, so a connection that drops after the final answer cannot take it back.
+      let lost = false
       await askAssistantStream(
         {
           conversation: chat.id,
@@ -215,9 +216,16 @@ export function useChatSessions() {
         },
         handleEvent,
         controller.signal
-      ).catch(() => undefined)
+      ).catch((error: { status?: number }) => {
+        // The server says this thread's booking is no longer theirs, so the records here are too old to answer from.
+        lost = !!chat.bookingId && error.status === 404
+      })
       // Stopped, signed out or gone elsewhere: nothing more is added here.
       if (controller.signal.aborted) return stopped
+      if (lost) {
+        deleteThread(chat.id)
+        return true
+      }
       const result = answer as { answer: string; citations: string[] } | null
       add(
         result
@@ -241,7 +249,7 @@ export function useChatSessions() {
       )
       return true
     },
-    [update]
+    [update, deleteThread]
   )
 
   /** Ends the chat's request and keeps the words already shown. */

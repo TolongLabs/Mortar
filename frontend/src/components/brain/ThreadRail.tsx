@@ -71,9 +71,9 @@ function PickerList({ onPick }: { onPick: (bookingId: string) => void }) {
       {matches.length === 0 ? (
         <p className="px-2.5 py-2 text-[13px] text-v2-text-muted">No Booking Matches</p>
       ) : (
-        <ul aria-label="Bookings" className={cn('flex flex-col', !today && 'pt-1')}>
+        <ul aria-label="Bookings" className={cn('flex min-h-0 flex-col overflow-y-auto', !today && 'pt-1')}>
           {matches.map((b) => (
-            <li key={b.id}>
+            <li key={b.id} className="shrink-0">
               <button
                 type="button"
                 onClick={() => onPick(b.id)}
@@ -96,16 +96,20 @@ function TodayTab({
   expanded,
   current,
   onOpen,
-  onPick
+  onPick,
+  onPicked
 }: {
   expanded: boolean
   current: boolean
   onOpen: () => void
   onPick: (bookingId: string) => void
+  /** Takes focus once the picker has closed on a pick. Without it, focus returns to +. */
+  onPicked?: () => void
 }) {
   const [picking, setPicking] = useState(false)
   const tab = useRef<HTMLDivElement>(null)
   const findTab = useCallback(() => tab.current, [])
+  const picked = useRef(false)
 
   // One tree in both widths, so the link stays mounted and moves with the rail.
   return (
@@ -147,7 +151,12 @@ function TodayTab({
                 <button
                   type="button"
                   aria-label="New booking thread"
-                  className={cn('mr-0.5 flex size-8 shrink-0 items-center justify-center rounded-v2-sm', RING)}
+                  className={cn(
+                    'mr-0.5 flex size-8 shrink-0 items-center justify-center rounded-v2-sm',
+                    // A tab that is not lit turns the hover colour itself, so the button lifts off it.
+                    current || picking ? 'hover:bg-v2-hover' : 'hover:bg-v2-surface',
+                    RING
+                  )}
                 >
                   <Plus aria-hidden="true" className="size-4" />
                 </button>
@@ -159,10 +168,19 @@ function TodayTab({
           align="start"
           sideOffset={8}
           aria-label="New booking thread"
-          className="flex w-[264px] flex-col p-2 shadow-v2-overlay"
+          collisionPadding={8}
+          onCloseAutoFocus={(e) => {
+            if (picked.current && onPicked) {
+              e.preventDefault()
+              onPicked()
+            }
+            picked.current = false
+          }}
+          className="flex max-h-(--radix-popover-content-available-height) w-[264px] flex-col p-2 shadow-v2-overlay"
         >
           <PickerList
             onPick={(id) => {
+              picked.current = true
               setPicking(false)
               onPick(id)
             }}
@@ -231,7 +249,7 @@ function ThreadTab({
               aria-label={`Thread options for ${booking.buyer.name} · ${booking.unit}`}
               className={cn(
                 'flex size-7 shrink-0 items-center justify-center rounded-v2-sm text-v2-text-secondary focus-visible:opacity-100 group-focus-within/thread:opacity-100 group-hover/thread:opacity-100 pointer-coarse:opacity-100 [@media(hover:none)]:opacity-100',
-                current || menu ? 'opacity-100' : 'opacity-0',
+                current || menu ? 'opacity-100 hover:bg-v2-hover' : 'opacity-0 hover:bg-v2-surface',
                 RING
               )}
             >
@@ -281,6 +299,7 @@ export function ThreadRail({
   onToday,
   onThread,
   onPick,
+  onPicked,
   onDelete
 }: {
   expanded: boolean
@@ -291,6 +310,7 @@ export function ThreadRail({
   onThread: (bookingId: string) => void
   /** A booking picked for a thread. */
   onPick: (bookingId: string) => void
+  onPicked?: () => void
   onDelete: (chatId: string) => void
 }) {
   const [asked, setAsked] = useState<Thread | null>(null)
@@ -305,6 +325,7 @@ export function ThreadRail({
         current={!threads.some((t) => t.chat.id === activeId)}
         onOpen={onToday}
         onPick={onPick}
+        onPicked={onPicked}
       />
       {expanded && threads.length > 0 && (
         <ul
@@ -327,7 +348,9 @@ export function ThreadRail({
       )}
       <Dialog open={asked !== null} onOpenChange={(open) => !open && setAsked(null)}>
         <DialogContent
-          className="max-w-[420px] rounded-v2-lg border-v2-hairline bg-v2-surface font-v2-sans text-v2-text shadow-v2-overlay"
+          // Above the drawer (z-[71]), so below `lg` it dims too.
+          overlayClassName="z-[72]"
+          className="z-[73] max-w-[420px] rounded-v2-lg border-v2-hairline bg-v2-surface font-v2-sans text-v2-text shadow-v2-overlay"
           onCloseAutoFocus={(e) => {
             e.preventDefault()
             // The thread's own dots, or Today once the thread is gone.
