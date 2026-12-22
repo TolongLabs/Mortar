@@ -191,3 +191,18 @@ describe('createTurnMask', () => {
     expect(createTurnMask().unmask('[NAME_7] and [IC_1]')).toBe('[NAME_7] and [IC_1]')
   })
 })
+
+test("Mortar's own record ids reach the model whole, beside a date or a phone number", () => {
+  // The digits an id ends in used to run into the due date after it, and the task could not be found again.
+  const ids = Array.from({ length: 1000 }, () => crypto.randomUUID()).concat('4e26d638-16fe-403d-9e99-c09707445456')
+  for (const prefix of ['TSK', 'EV'])
+    for (const uuid of ids) {
+      const mask = createTurnMask()
+      const line = `${prefix}-${uuid} 2026-12-23 call buyer: Call about the payslip (sales-admin)`
+      expect(mask.mask(line, true)).toBe(line)
+    }
+  const mask = createTurnMask()
+  const phone = mask.mask(`TSK-${ids[0]} 012-000 0001 IC 000000-00-0001`)
+  expect(phone).toStartWith(`TSK-${ids[0]} [`)
+  expect(phone).not.toMatch(/000 0001|000000-00/)
+})

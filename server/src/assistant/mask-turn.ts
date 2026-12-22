@@ -37,6 +37,8 @@ export const replaceTokens = (text: string, replace: (token: string) => string, 
 const PHONE_SHAPED = /(?<!\d)(?:0|6[\s().\u2010-\u2015\u2212-]*0)(?:[\s().\u2010-\u2015\u2212-]*\d){8}/
 /** A booking id in its valid form (guardrails.ts), with any hyphen: its digits are no one's private number. */
 const BOOKING_REF = /BK[-\u2010-\u2013]\d{3,6}(?!-?\d)/gi
+/** A record id as Mortar makes one (util.ts): random, no one's number, and the model has to give it back whole. */
+const RECORD_ID = /\b(?:APP|DOC|EV|FL|IMP|MSG|TSK)-[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\b/g
 /** A masker token for anything but a name or an amount. */
 const PRIVATE_KIND = /\[(?!NAME_|AMOUNT_)[A-Z]+_\d+\]/
 /** Never readable, even when a project, bank or law firm field holds one. */
@@ -111,9 +113,10 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
   const mask = (text: string, caseNamesOnly = false): string => {
     return pieces(text)
       .map((piece) => {
-        // A token already issued stands aside, or this call's own [NAME_1] would be read as it.
+        // A token already issued stands aside, or this call's own [NAME_1] would be read as it. So does a record id.
         const issued: string[] = []
-        const held = piece.replace(TOKEN, (t) => (toReal.has(t) ? String.fromCharCode(HELD + issued.push(t) - 1) : t))
+        const hold = (t: string) => String.fromCharCode(HELD + issued.push(t) - 1)
+        const held = piece.replace(TOKEN, (t) => (toReal.has(t) ? hold(t) : t)).replace(RECORD_ID, hold)
         const { masked, placeholders } = maskForAi(held, known, Infinity)
         const fresh = masked.replace(TOKEN, (t, kind: string) => {
           const real = placeholders[t]
