@@ -32,14 +32,14 @@ const QUESTION_ICONS: Record<string, LucideIcon> = {
 
 /**
  * Suggested questions. In the modal, Try Asking: the desk's own as a 2 by 2 grid of grey tiles, each with its icon.
- * On the Mortar AI page (`icons={false}`), a centred row of pills with no label.
+ * Under an unanswered question on the Mortar AI page (`icons={false}`), a centred row of pills with no label.
  */
 export function SuggestionChips({
   questions,
   onAsk,
   icons = true
 }: {
-  questions: { id: string; question: string }[]
+  questions: { id: string; label?: string; question: string }[]
   onAsk: (question: string) => void
   icons?: boolean
 }) {
@@ -53,7 +53,7 @@ export function SuggestionChips({
             onClick={() => onAsk(q.question)}
             className="min-h-9 rounded-full border border-v2-hairline px-3.5 py-1.5 text-[13px] leading-[18px] text-v2-text-secondary outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover hover:text-v2-text focus-visible:ring-2 focus-visible:ring-v2-focus active:scale-[0.98] motion-reduce:active:scale-100"
           >
-            {q.question}
+            {q.label ?? q.question}
           </button>
         ))}
       </div>

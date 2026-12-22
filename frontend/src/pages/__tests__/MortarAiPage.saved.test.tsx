@@ -201,6 +201,9 @@ describe('saved threads come back', () => {
     }))
     await open()
     expect(within(log()).getByText('About Today one')).toBeTruthy()
+    // A refresh does not bring back what the first question put away.
+    expect(screen.queryByRole('region', { name: 'Needs You Today' })).toBeNull()
+    expect(screen.getByRole('button', { name: /^Needs You Today/ })).toBeTruthy()
     expect(mocks.chat.mock.calls).toEqual([['c-today']])
     expect(links(todaysThreads()!)).toEqual([name(first)])
     expect(screen.getByRole('list', { name: 'Threads' }).textContent).toContain('1 Question')
@@ -217,6 +220,12 @@ describe('saved threads come back', () => {
     mocks.chat.mockResolvedValue({ turns: [turn('Saved one')] })
     await open()
     expect(screen.getByRole('heading', { name: /What do you need/ })).toBeTruthy()
+    // Whether Today is new is not known yet, so nothing says it is.
+    const opening = () => [
+      ...screen.queryAllByRole('region', { name: /^(Since|Needs You Today)/ }),
+      ...screen.queryAllByRole('button', { name: 'What Needs Me Today?' })
+    ]
+    expect(opening()).toEqual([])
     const node = field()
     await send('Early one')
     fireEvent.change(field(), { target: { value: 'half typed' } })
@@ -224,6 +233,7 @@ describe('saved threads come back', () => {
     await act(async () => lists.resolve[0]!(list({ today: todayRow() })))
     expect(field()).toBe(node)
     expect(field().value).toBe('half typed')
+    expect(opening()).toEqual([])
     const asked = [...log().querySelectorAll('[data-turn] p.self-end')].map((p) => p.textContent)
     expect(asked).toEqual(['Saved one', 'Early one'])
     expect(mocks.ask).toHaveBeenCalledTimes(1)
@@ -246,15 +256,45 @@ describe('saved threads come back', () => {
     expect(mocks.ask.mock.calls[0]![0]).toMatchObject({ bookingId: first.id, save: true })
   })
 
+  /** The stage and the cards of a thread nothing was asked in. */
+  const looksNew = () => [
+    ...screen.queryAllByRole('heading', { level: 3 }),
+    ...within(screen.getByRole('main')).queryAllByRole('button', { name: /Follow-Up|Missing Paper|What Changed/ })
+  ]
+
   it('says when a thread does not load, and never shows it as new', async () => {
     mocks.chats.mockResolvedValue(list({ bookings: [bookingRow(first.id, 0)] }))
     mocks.chat.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ turns: [turn('Booking one')] })
     await open()
     await click(within(todaysThreads()!).getByRole('link'))
     expect(screen.getByRole('alert').textContent).toContain('Could not load this thread.')
+    expect(looksNew()).toEqual([])
     await click(screen.getByRole('button', { name: 'Try Again' }))
     expect(screen.queryByRole('alert')).toBeNull()
     expect(within(log()).getByText('About Booking one')).toBeTruthy()
+  })
+
+  it.each(['its turns', 'the list'])('never shows a booking thread as new while %s is on the way', async (what) => {
+    const lists = held<ReturnType<typeof list>>()
+    const turns = held<{ turns: SavedTurn[] }>()
+    if (what === 'the list') mocks.chats.mockImplementation(lists.call)
+    else mocks.chats.mockResolvedValue(list({ bookings: [bookingRow(first.id, 0)] }))
+    mocks.chat.mockImplementation(turns.call)
+    await open()
+    if (what === 'the list') {
+      await click(screen.getByRole('button', { name: 'New booking thread' }))
+      fireEvent.change(screen.getByLabelText('Find a booking'), { target: { value: first.id } })
+      await act(async () => void fireEvent.keyDown(screen.getByLabelText('Find a booking'), { key: 'Enter' }))
+    } else await click(within(todaysThreads()!).getByRole('link'))
+    const node = field()
+    expect(screen.getByText('Loading Thread')).toBeTruthy()
+    expect(looksNew()).toEqual([])
+    // Read, and with nothing in it: now it is new.
+    if (what === 'the list') await act(async () => lists.resolve[0]!(list()))
+    else await act(async () => turns.resolve[0]!({ turns: [] }))
+    expect(screen.queryByText('Loading Thread')).toBeNull()
+    expect(looksNew().length).toBeGreaterThan(1)
+    expect(field()).toBe(node)
   })
 
   it('keeps the failure and its focus while trying again, then moves focus to the newest turn', async () => {
