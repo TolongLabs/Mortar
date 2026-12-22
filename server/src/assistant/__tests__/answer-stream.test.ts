@@ -7,7 +7,13 @@ const REAL: Record<string, string> = {
   '[REF_1]': '2200',
   '[REF_2]': '1'
 }
-const restore = (token: string) => REAL[`[${token.replace(/[[\]]/g, '').toUpperCase()}]`] ?? null
+const restore = (written: string) =>
+  REAL[
+    `[${written
+      .toUpperCase()
+      .replace(/[[\]\\]/g, '')
+      .replace(' ', '_')}]`
+  ] ?? null
 const MAY_NAME = new Set(['BK-9001'])
 
 /** What a person has seen after each piece, the flush last. */
@@ -19,7 +25,8 @@ function shown(pieces: string[]): string[] {
 const whole = (text: string) => shown([text])[1]!
 
 /** A token, a part of one, or a booking the turn may not name. */
-const FORBIDDEN = /\[(?![^\]]*unavailable)[A-Za-z]*(?:_|\d|$)|(?:IC|NAME|PHONE|REF)_|BK-(?!9001(?!\d))\d{3}/i
+const FORBIDDEN =
+  /\[(?![^\]]*unavailable)[A-Za-z]*(?:\\|_|\d|$)|(?:IC|NAME|PHONE|REF)\\?_|BK[-\u2010-\u2013](?!9001(?!\d))\d{3}/i
 
 const TEXTS: [string, string][] = [
   ['BK-9001[NAME_1] owes a payslip.', 'BK-9001Raymond Tan owes a payslip.'],
@@ -37,7 +44,14 @@ const TEXTS: [string, string][] = [
   ['Ask for it [', 'Ask for it '],
   ['Ask [NAME_1', 'Ask '],
   ['Ask NAME_', 'Ask '],
-  ['Booking BK-9002', 'Booking [unavailable booking]']
+  ['Ask NAME\\', 'Ask '],
+  ['Booking BK-9002', 'Booking [unavailable booking]'],
+  ['[name_1. [Name_1] NAME\\_1 [NAME\\_1] [NAME 1] name_1', `Raymond Tan. ${Array(5).fill('Raymond Tan').join(' ')}`],
+  ['[phone_1, [IC 1] and Ref_2200 [buyer\\_4]', 'hidden, hidden and hidden hidden'],
+  ['ref 12, [the ref 12 pages] and [ref 12 pages]', 'ref 12, [the ref 12 pages] and [ref 12 pages]'],
+  ['Ask [name 1', 'Ask '],
+  ['Ask [NAME\\', 'Ask '],
+  ['BK\u20119002, bk\u20139001 and BK\u20109001.', '[unavailable booking], bk\u20139001 and BK\u20109001.']
 ]
 
 describe('answer gate', () => {
@@ -53,7 +67,7 @@ describe('answer gate', () => {
       const seen = shown(pieces)
       for (const prefix of seen) {
         // "[the", "[1]" and "[ NAME" are plain brackets the text is meant to keep.
-        expect(prefix.replace(/\[(?:the note|1|甲| NAME)\]?/g, '')).not.toMatch(FORBIDDEN)
+        expect(prefix.replace(/\[(?:the note|the ref 12 pages|ref 12 pages|1|甲| NAME)\]?/g, '')).not.toMatch(FORBIDDEN)
         expect(expected.startsWith(prefix)).toBe(true)
       }
       expect(seen[seen.length - 1]).toBe(expected)

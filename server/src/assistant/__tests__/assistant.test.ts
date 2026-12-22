@@ -1072,6 +1072,17 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
       expect(provider.toolResults(gemini.seen[1]!.body)).toContain('BK-9001: A-12-03')
       expect(await answerOf(res!)).toBe('Call hidden, IC hidden, about BK-9001.')
     })
+
+    test('an IC on its own still reaches the search', async () => {
+      const gemini: ReturnType<typeof scriptedFetch> = scriptedFetch([
+        { call: { name: 'find_bookings', args: { text: '[IC_1]' } } },
+        { text: 'Done.' }
+      ])
+      const app = makeApp(new FakeDb(), gemini.impl)
+      await app.fetch(await withSession(app, ask(asked)))
+      // Without the IC's digits the search has no words, and every booking matches.
+      expect(provider.toolResults(gemini.seen[1]!.body)).toContain('1 booking(s) match')
+    })
   })
 
   test.each(['/api/assistant', '/api/assistant/stream'])('a cut answer says so on %s', async (path) => {
@@ -1118,8 +1129,21 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
       ...QUESTION,
       history: [{ question: 'And?', answer: 'x'.repeat(30_000) }]
     }) as AssistantRequest
-    expect(posted.history[0]!.answer).toHaveLength(20_000)
+    expect(posted.history[0]!.answer).toHaveLength(6_000)
   })
+
+  test.each(['RM 5,550,000', 'BK\u20119001', '请看账单和付款记录'])(
+    'never cuts %s of an earlier answer in half',
+    async (word) => {
+      const gemini = scriptedFetch([{ text: 'Checked.' }])
+      const app = makeApp(new FakeDb(), gemini.impl)
+      // The 2,000th character falls inside the last word; Chinese has no spaces, and is cut where it stands.
+      const answer = `${'ok '.repeat(665)}${word} end`
+      await post_(app, { ...QUESTION, history: [{ question: 'And?', answer }] })
+      const sent = JSON.stringify(gemini.seen[0]!.body)
+      expect(sent).toContain(word.startsWith('请') ? '请看账单和 ...' : `ok ${word.startsWith('RM') ? 'RM ' : ''}...`)
+    }
+  )
 
   test('names the desk the person works on, and never shows the key', async () => {
     const gemini = scriptedFetch([{ text: 'BK-9001 is waiting on a payslip.' }])

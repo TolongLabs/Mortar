@@ -24,10 +24,29 @@ const task = (title: string) => ({
   }
 })
 
-type Step = 'expire' | 'model reply' | 'snapshot' | 'insert' | 'next model call' | 'never'
+/** The masker reads part of this id as a phone number. */
+const TASK_ID = 'TSK-4e26d638-16fe-403d-9e99-c097074454d6'
+const OPEN_TASK = {
+  id: TASK_ID,
+  bookingId: 'BK-9001',
+  action: 'call_buyer',
+  title: 'Call the buyer',
+  ownerRole: 'sales_admin',
+  ownerName: 'Nurul Aina',
+  dueOn: '2026-09-21',
+  status: 'open',
+  origin: 'staff',
+  createdAt: '2026-09-17T12:00:00+08:00',
+  completedAt: null
+}
+
+type Step = 'expire' | 'first snapshot' | 'model reply' | 'snapshot' | 'insert' | 'next model call' | 'never'
+
+/** What the model proposes once it has read a case, from the request it was just sent. */
+type Then = (sent: string) => unknown[]
 
 /** Runs one posted question whose first model turn is `parts`, stopping at `stopAt`. */
-async function run(parts: unknown[], stopAt: Step, question = 'Add the tasks on BK-9001') {
+async function run(parts: unknown[], stopAt: Step, question = 'Add the tasks on BK-9001', then?: Then) {
   const stop = new AbortController()
   const rows = new Map<string, string>([['other-chat', 'pending']])
   let snapshots = 0
@@ -35,13 +54,15 @@ async function run(parts: unknown[], stopAt: Step, question = 'Add the tasks on 
   const db = {
     async snapshot() {
       // The first is the question's own; the second is the proposal's.
-      if (++snapshots === 2 && stopAt === 'snapshot') stop.abort()
+      snapshots += 1
+      if (snapshots === (stopAt === 'first snapshot' ? 1 : 2) && stopAt.endsWith('snapshot')) stop.abort()
       return {
         meta: { referenceDate: '2026-09-18' },
-        bookings: [BOOKING],
+        // Another buyer's, so naming this one's buyer does not make that booking known.
+        bookings: [BOOKING, { ...BOOKING, id: 'BK-9002', buyer: { ...BOOKING.buyer, name: 'Mei Lin' } }],
         applications: [],
         events: [],
-        tasks: [],
+        tasks: [OPEN_TASK],
         messages: [],
         extractions: [],
         signals: [],
@@ -71,14 +92,15 @@ async function run(parts: unknown[], stopAt: Step, question = 'Add the tasks on 
       () => new Date('2026-09-18T04:00:00Z'),
       async () => new Response()
     ),
-    fetchImpl: (async () => {
+    fetchImpl: (async (_url: unknown, init?: RequestInit) => {
       if (++rounds > 1 && stopAt === 'next model call') {
         stop.abort()
         throw new DOMException('aborted', 'AbortError')
       }
       // A reply that was already on its way when Stop landed.
       if (stopAt === 'model reply') stop.abort()
-      return Response.json({ candidates: [{ content: { parts: rounds > 1 ? [{ text: 'Done.' }] : parts } }] })
+      const next = rounds === 2 && then ? then(String(init?.body)) : rounds > 1 ? [{ text: 'Done.' }] : parts
+      return Response.json({ candidates: [{ content: { parts: next } }] })
     }) as unknown as typeof fetch
   })
   const response = await assistant({
@@ -116,6 +138,7 @@ describe('Stop leaves nothing pending', () => {
 
   test.each([
     ['before the first model call', 'expire', [task('One')], 0, 0],
+    ['as the case is read', 'first snapshot', [task('One')], 0, 1],
     ['as a reply arrives', 'model reply', [{ text: 'Done.' }], 1, 1],
     ['as a reply with a proposal arrives', 'model reply', [task('One')], 1, 1],
     ['during the insert', 'insert', [task('One')], 1, 2],
@@ -147,5 +170,41 @@ describe('what a proposal may hold', () => {
     expect(summaries).toEqual([
       'Add task "Call Raymond Tan Wei Hong about BK-9001 and [unavailable booking]" for Nurul Aina on BK-9001, due 21 Sep 2026'
     ])
+  })
+
+  test('a task id the masker partly reads as a phone can still be completed', async () => {
+    let seen = ''
+    const { summaries } = await run(
+      [{ functionCall: { name: 'get_case', args: { bookingId: 'BK-9001' } } }],
+      'never',
+      'Complete the task on BK-9001',
+      (sent) => {
+        seen = /(TSK-\S+) 2026-09-21/.exec(sent)![1]!
+        return [{ functionCall: { name: 'propose_complete_task', args: { taskId: seen } } }]
+      }
+    )
+    expect(seen).toContain('[PHONE_')
+    expect(summaries).toEqual(['Complete task "Call the buyer" on BK-9001'])
+  })
+
+  test.each([
+    'Call a@example.test',
+    'Call +60 00-000 9001',
+    'Check IC 000000-00-1234',
+    'Pay into account 5000000001',
+    'Call [NAME_1] on 012-000 0000'
+  ])('a title typed out as "%s" is refused before it is stored', async (title) => {
+    const question = 'Add a task on BK-9001 to call Raymond Tan Wei Hong'
+    expect((await run([task(title)], 'never', question)).inserted).toEqual([])
+  })
+
+  test('a title with a date and an amount is kept', async () => {
+    const title = 'Confirm RM 550,000 by 21 Sep 2026 for BK-9001'
+    expect((await run([task(title)], 'never')).summaries[0]).toContain(title)
+  })
+
+  test("a title may name the proposal's own booking, and no other the turn does not know", async () => {
+    const { summaries } = await run([task('Compare BK-9001 with BK-9002')], 'never', 'Add a task to compare')
+    expect(summaries[0]).toContain('"Compare BK-9001 with [unavailable booking]"')
   })
 })

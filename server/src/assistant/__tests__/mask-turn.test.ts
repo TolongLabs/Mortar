@@ -98,12 +98,30 @@ describe('createTurnMask', () => {
     expect(m.restore('[NAME_9]')).toBeNull()
   })
 
-  test.each(['Jalan Ampang, tel +60 00-000 9001', 'Jalan Ampang, account no 12345678'])(
-    'an address that holds a number is not shown: %s',
-    (line) => {
+  test.each([
+    'my account number is 5000000001',
+    'Account 12345678\nReference 12345678',
+    'Jalan Ampang 5, transfer to 5000000001',
+    'Jalan Ampang, tel +60 00-000 9001'
+  ])('only a name comes back, so no number does: %s', (line) => {
+    const m = createTurnMask()
+    m.learnBooking(BOOKING, [], [])
+    const tokens = m.mask(line).match(/\[[A-Z]+_\d+\]/g)!
+    expect(tokens.map((t) => m.restore(t))).toEqual(tokens.map(() => null))
+  })
+
+  test('a reference that is also an account number stays hidden', () => {
+    const m = createTurnMask()
+    m.mask('Account 12345678\nReference 12345678')
+    expect(m.restore('[REF_1]')).toBeNull()
+  })
+
+  test.each(['+60 00-000 1234', 'Farid 00-000 1234', 'ME_1', 'Farid [PHONE', 'Farid PHONE]'])(
+    'a name field holding %s is not shown',
+    (value) => {
       const m = createTurnMask()
-      m.learnBooking(BOOKING, [], [])
-      const token = /\[ADDR_\d+\]/.exec(m.mask(line))![0]
+      m.learnName(value)
+      const token = /\[NAME_\d+\]/.exec(m.mask(`from ${value} today`))![0]
       expect(m.restore(token)).toBeNull()
     }
   )

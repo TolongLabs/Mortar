@@ -1,10 +1,10 @@
 /**
  * One request's masking for Ask Mortar AI. Everything the model reads (the
  * question, the history, every tool result) goes through `mask`. What it writes
- * comes back two ways: what a person will see (its answer, a proposal) goes
- * through `restore`, which never returns a contact detail or an account number;
- * the arguments of a read tool go through `unmask`, because a search needs the
- * real value. The map from placeholder to real value lives here, for one
+ * comes back two ways: what a person will see (its answer, a proposal's words)
+ * goes through `restore`, which gives back names and nothing else; a read tool's
+ * arguments and a proposal's record ids go through `unmask`, because they are
+ * matched against real values and never shown as written. The map from placeholder to real value lives here, for one
  * request, and is never sent anywhere.
  *
  * `maskForAi` numbers its placeholders from 1 on every call, so this keeps a
@@ -16,13 +16,16 @@ import { maskForAi, type KnownValue } from '../documents/mask'
 
 const TOKEN = /\[([A-Z]+)_\d+\]/g
 export const TOKEN_KINDS = ['IC', 'NAME', 'PHONE', 'ADDR', 'AMOUNT', 'ACCOUNT', 'EMAIL', 'REF']
-/** A token as a model may write it back: bracketed in any case, or bare in capitals. */
-export const WRITTEN_TOKEN = new RegExp(`\\[[A-Za-z]+_\\d+\\]|(?:${TOKEN_KINDS.join('|')})_\\d+`, 'g')
-/** Never readable, even when a project, bank or law firm field holds one, and never restored for a person. */
+const KIND = TOKEN_KINDS.join('|')
+/**
+ * A token as a model may write it back, near misses included: any letter case,
+ * `NAME\_1`, no closing bracket, and `[NAME 1]` when both brackets are there.
+ */
+export const WRITTEN_TOKEN = new RegExp(`\\[[A-Z]+\\\\?_\\d+\\]?|\\[(?:${KIND}) \\d+\\]|(?:${KIND})\\\\?_\\d+`, 'gi')
+/** Never readable, even when a project, bank or law firm field holds one. */
 const ALWAYS_HIDDEN = new Set(['IC', 'PHONE', 'EMAIL', 'ACCOUNT'])
-/** The masker takes a whole address line, so one can carry a token or an account number with it. */
-const CARRIES_PRIVATE =
-  /\[[A-Z]+_\d+\]|[\ue000-\uf8ff]|\b(?:account|akaun|a\/c|acct|epf|kwsp|tax|cukai|tin)\b\D{0,20}(?:\d[ -]?){5}/i
+/** The arguments that name a record. They are matched against the scoped snapshot, never shown as written. */
+const RECORD_IDS = new Set(['bookingId', 'taskId', 'eventId'])
 /** The first private-use character: stands in for a token while the masker reads the text around it. */
 const HELD = 0xe000
 /** A long tool result is masked a few lines at a time, for speed. A line is never cut, so no name or number is. */
@@ -69,11 +72,50 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
 
   const unmask = (text: string) => text.replace(TOKEN, (t) => toReal.get(t) ?? t)
 
-  /** The value a person may see for a token, or null: a hidden kind, or one this request never issued. */
+  /**
+   * The value a person may see for a token, or null. Only a name comes back (an amount never gets a token), and not
+   * one that holds a number, or could itself join into a token: a sender or banker field can hold anything.
+   */
   const restore = (written: string): string | null => {
-    const name = written.replace(/[[\]]/g, '').toUpperCase()
-    const real = toReal.get(`[${name}]`)
-    return real === undefined || ALWAYS_HIDDEN.has(name.split('_')[0]!) || CARRIES_PRIVATE.test(real) ? null : real
+    const token = written
+      .toUpperCase()
+      .replace(/[[\]\\]/g, '')
+      .replace(' ', '_')
+    const real = token.startsWith('NAME_') ? toReal.get(`[${token}]`) : undefined
+    return real === undefined || /[[\]_]|(?:\d\D*){5}/.test(real) ? null : real
+  }
+
+  /**
+   * `caseNamesOnly` is for lines Mortar wrote itself: a name guessed there is an ordinary word ("Sept",
+   * "The Loan"), so only people taught from a case get a token. ICs, phones and the rest are unchanged.
+   */
+  const mask = (text: string, caseNamesOnly = false): string => {
+    return pieces(text)
+      .map((piece) => {
+        // A token already issued stands aside, or this call's own [NAME_1] would be read as it.
+        const issued: string[] = []
+        const held = piece.replace(TOKEN, (t) => (toReal.has(t) ? String.fromCharCode(HELD + issued.push(t) - 1) : t))
+        const { masked, placeholders } = maskForAi(held, known, Infinity)
+        const fresh = masked.replace(TOKEN, (t, kind: string) => {
+          const real = placeholders[t]
+          if (real === undefined) return t
+          // Amounts are not personal and the model compares them, so they stay readable.
+          if (kind === 'AMOUNT') return real
+          if (safe.has(real.toLowerCase()) && !ALWAYS_HIDDEN.has(kind) && !isPerson(real)) return real
+          if (caseNamesOnly && kind === 'NAME' && !isCaseName(real)) return real
+          const key = `${kind}\0${real}`
+          let token = toToken.get(key)
+          if (!token) {
+            counts[kind] = (counts[kind] ?? 0) + 1
+            token = `[${kind}_${counts[kind]}]`
+            toToken.set(key, token)
+            toReal.set(token, real)
+          }
+          return token
+        })
+        return fresh.replace(/[\ue000-\uf8ff]/g, (c) => issued[c.charCodeAt(0) - HELD] ?? c)
+      })
+      .join('\n')
   }
 
   const deep = <T>(value: T, change: (text: string) => string): T => {
@@ -100,50 +142,24 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
       for (const m of messages) learn('name', m.senderName)
       for (const a of applications) learn('name', a.banker)
     },
-    /**
-     * `caseNamesOnly` is for lines Mortar wrote itself: a name guessed there is an ordinary word ("Sept",
-     * "The Loan"), so only people taught from a case get a token. ICs, phones and the rest are unchanged.
-     */
-    mask(text: string, caseNamesOnly = false): string {
-      return pieces(text)
-        .map((piece) => {
-          // A token already issued stands aside, or this call's own [NAME_1] would be read as it.
-          const issued: string[] = []
-          const held = piece.replace(TOKEN, (t) => (toReal.has(t) ? String.fromCharCode(HELD + issued.push(t) - 1) : t))
-          const { masked, placeholders } = maskForAi(held, known, Infinity)
-          const fresh = masked.replace(TOKEN, (t, kind: string) => {
-            const real = placeholders[t]
-            if (real === undefined) return t
-            // Amounts are not personal and the model compares them, so they stay readable.
-            if (kind === 'AMOUNT') return real
-            if (safe.has(real.toLowerCase()) && !ALWAYS_HIDDEN.has(kind) && !isPerson(real)) return real
-            if (caseNamesOnly && kind === 'NAME' && !isCaseName(real)) return real
-            const key = `${kind}\0${real}`
-            let token = toToken.get(key)
-            if (!token) {
-              counts[kind] = (counts[kind] ?? 0) + 1
-              token = `[${kind}_${counts[kind]}]`
-              toToken.set(key, token)
-              toReal.set(token, real)
-            }
-            return token
-          })
-          return fresh.replace(/[\ue000-\uf8ff]/g, (c) => issued[c.charCodeAt(0) - HELD] ?? c)
-        })
-        .join('\n')
-    },
+    mask,
     restore,
-    /** `restore` on every string of a proposal, or null when any token in it may not be shown. */
-    restoreDeep<T>(value: T): T | null {
-      let refused = false
-      const out = deep(value, (text) =>
+    /**
+     * A proposal's arguments as they may be stored, or null when one holds a token a person may not see, or its
+     * title types out a contact detail or a number.
+     */
+    restoreProposal(args: Record<string, unknown>): Record<string, unknown> | null {
+      const ids = Object.entries(args).filter(([key]) => RECORD_IDS.has(key))
+      const words = Object.entries(args).filter(([key]) => !RECORD_IDS.has(key))
+      let refused = typeof args.title === 'string' && /\[(?!NAME_)[A-Z]+_\d+\]/.test(mask(args.title))
+      const shown = deep(Object.fromEntries(words), (text) =>
         text.replace(WRITTEN_TOKEN, (t) => {
           const real = restore(t)
           refused ||= real === null
           return real ?? t
         })
       )
-      return refused ? null : out
+      return refused ? null : { ...shown, ...deep(Object.fromEntries(ids), unmask) }
     },
     /** For a read tool only. A token this request never issued (one the model made up) is left as written. */
     unmask,

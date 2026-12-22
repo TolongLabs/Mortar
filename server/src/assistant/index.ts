@@ -18,7 +18,7 @@ import {
   todayInMalaysia
 } from '@mortar/core'
 import { scopeSnapshot } from '@mortar/core'
-import { createAnswerGate } from './answer-stream'
+import { createAnswerGate, plainId, writtenIds } from './answer-stream'
 import {
   clientIp,
   MAX_HISTORY_ANSWER_CHARS,
@@ -130,6 +130,7 @@ export function createAssistant(options: AssistantOptions) {
       if (context?.actor) turn = await options.actions?.begin(context, caller)
       carryOn()
       const scoped = scopeSnapshot(await options.db.snapshot(), profile!)
+      carryOn()
       allowedBookingIds = new Set(scoped.bookings.map((booking) => booking.id))
       // Nothing the model reads or writes is real: see mask-turn.ts. Only bookings this person may see are ever taught.
       const mask = createTurnMask([
@@ -211,10 +212,10 @@ export function createAssistant(options: AssistantOptions) {
         for (const call of calls) {
           const name = call.name ?? ''
           if (turn && name.startsWith('propose_')) {
-            const args = mask.restoreDeep(call.args ?? {})
+            const args = mask.restoreProposal(call.args ?? {})
             // A title is the model's own words on a card, so it passes the same gate as an answer.
             if (args && typeof call.args?.title === 'string') {
-              const gate = createAnswerGate(mask.restore, allowedBookingIds)
+              const gate = createAnswerGate(mask.restore, new Set([...known, String(args.bookingId)]))
               args.title = gate.push(call.args.title) + gate.flush()
             }
             const action = args ? await turn.propose(name, args) : 'Invalid or unavailable action. No change made.'
@@ -484,12 +485,20 @@ const CUT_SHORT = /^(?:max_tokens|length)$/i
  * at it, so a booking that does not exist can never be a link.
  */
 function cited(answer: string, known: ReadonlySet<string>): string[] {
-  const ids = (answer.match(/BK-\d+/gi) ?? []).map((id) => id.toUpperCase()).filter((id) => known.has(id))
+  const ids = writtenIds(answer)
+    .map(plainId)
+    .filter((id) => known.has(id))
   return [...new Set(ids)]
 }
 
-/** A long earlier answer, cut without leaving half a token. */
+/**
+ * A long earlier answer, cut before the word the limit falls in, so no amount, id or token is halved. Chinese has
+ * no spaces between words and is cut where it stands.
+ */
 const shortened = (answer: string) =>
   answer.length <= MAX_HISTORY_ANSWER_CHARS
     ? answer
-    : `${answer.slice(0, MAX_HISTORY_ANSWER_CHARS).replace(/\[[A-Z_\d]*$/, '')} ...`
+    : `${answer
+        .slice(0, MAX_HISTORY_ANSWER_CHARS)
+        .replace(/[^\s\u2e80-\uffff]*$/, '')
+        .trimEnd()} ...`
