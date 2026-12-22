@@ -248,6 +248,7 @@ test('scrub hides ICs after letters or underscores and phones with brackets or d
     {
       id: 'a',
       bookingId: 'BK-0001',
+      title: 'Call buyer',
       summary: `Ring ${contacts.join(' ')}`,
       expiresAt: new Date().toISOString()
     }
@@ -536,7 +537,9 @@ test('slash proposals stay ephemeral and Cancel closes the action without dispat
   const { deliver, post, answerAs } = fixture({ db })
   answerAs.mockResolvedValueOnce({
     answer: ANSWER,
-    actions: [{ id: 'a', bookingId: 'BK-0001', summary: 'Call buyer', expiresAt: new Date().toISOString() }]
+    actions: [
+      { id: 'a', bookingId: 'BK-0001', title: 'Call buyer', summary: 'Call buyer', expiresAt: new Date().toISOString() }
+    ]
   })
   const form = new URLSearchParams(command())
   form.set('team_id', 'T1')

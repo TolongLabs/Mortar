@@ -1,21 +1,36 @@
-/** One change Mortar AI proposes: what, on which booking, and the person's answer to it. */
+/** One change Mortar AI proposes: what, for whom, on which booking, and the person's answer to it. */
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
+import { formatDate } from '@/components/case/format'
 import { Button } from '@/components/ui/button'
 import type { AssistantAction } from '@/lib/api'
+import { cn } from '@/lib/utils'
 import type { Decision } from './chatSessions'
 import { useExpired } from './useExpired'
 
 const OUTCOME = { approved: 'Approved', dismissed: 'Dismissed', expired: 'Expired', failed: 'Failed' }
 
+/** One entry of the line under the title; the labels are read out, and the layout shows the rest. */
+function Fact({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    // The dot follows its entry, so a wrapped line never starts with one.
+    <div className="flex [&:not(:last-child)]:after:px-1.5 [&:not(:last-child)]:after:content-['·']">
+      <dt className="sr-only">{label}</dt>
+      <dd>{children}</dd>
+    </div>
+  )
+}
+
 export function ProposalCard({
   action,
+  unit,
   decision,
   stale,
   onDecide,
   onNavigate
 }: {
   action: AssistantAction
+  unit?: string
   decision?: Decision
   /** A later question replaced this proposal. */
   stale: boolean
@@ -25,6 +40,7 @@ export function ProposalCard({
   const expired = useExpired(action.expiresAt) || stale
   const state = decision?.state ?? (expired ? 'expired' : 'open')
   const reason = decision?.reason ?? (state === 'expired' ? 'This action expired. Ask again.' : undefined)
+  const waiting = state === 'open' || state === 'saving'
   // The clicked button goes away, so the keyboard lands on the outcome instead of the top of the page.
   const clicked = useRef(false)
   const outcome = useRef<HTMLDivElement>(null)
@@ -38,21 +54,37 @@ export function ProposalCard({
     onDecide(choice)
   }
   return (
-    <div className="flex flex-col gap-2 rounded-v2-md border border-v2-hairline bg-v2-surface p-3 text-[14px] leading-5 text-v2-text">
-      <p className="break-words">Mortar AI wants to: {action.summary}</p>
-      <Link
-        to={`/bookings/${action.bookingId}`}
-        onClick={onNavigate}
-        className="self-start font-v2-mono text-[13px] text-v2-link underline"
-      >
-        {action.bookingId}
-      </Link>
+    <div
+      data-proposal=""
+      className={cn(
+        'flex flex-col gap-3.5 rounded-v2-lg px-5 py-[18px] text-[14px] leading-5 text-v2-text',
+        // Lavender says a person is still being waited for.
+        waiting ? 'bg-v2-tint-lavender' : 'border border-v2-hairline bg-v2-surface'
+      )}
+    >
+      <div className="flex flex-col gap-1">
+        <p className="text-[17px] font-medium leading-6 tracking-[-0.01em] [overflow-wrap:anywhere]">{action.title}</p>
+        <dl className="flex flex-wrap text-[13px] leading-[18px] text-v2-text-secondary">
+          {action.owner && <Fact label="For">{action.owner}</Fact>}
+          <Fact label="Booking">
+            <Link
+              to={`/bookings/${action.bookingId}`}
+              onClick={onNavigate}
+              className="rounded-v2-sm font-v2-mono underline outline-none focus-visible:ring-2 focus-visible:ring-v2-focus"
+            >
+              {action.bookingId}
+            </Link>
+            {unit && ` · ${unit}`}
+          </Fact>
+          {action.dueOn && <Fact label="Date">Due {formatDate(action.dueOn)}</Fact>}
+        </dl>
+      </div>
       {state === 'open' ? (
         <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" onClick={() => decide('approve')}>
+          <Button type="button" size="sm" className="rounded-full" onClick={() => decide('approve')}>
             Approve
           </Button>
-          <Button type="button" size="sm" variant="outline" onClick={() => decide('cancel')}>
+          <Button type="button" size="sm" variant="outline" className="rounded-full" onClick={() => decide('cancel')}>
             Dismiss
           </Button>
         </div>

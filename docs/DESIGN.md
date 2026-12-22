@@ -108,7 +108,7 @@ Two families, loaded as webfonts with `font-display: swap`: Inter for the interf
 | v2/Figure/M      | Inter Regular      | 30 / 34     | -4%      | KPI and widget figures                     |
 | v2/Title/Card    | Inter Medium       | 17 / 24     | -1%      | Card titles                                |
 | v2/Brand         | Inter Bold         | 17 / 22     | -1%      | The wordmark `Mortar`                      |
-| v2/Body/M        | Inter Regular      | 15 / 22     | -0.5%    | Body text, suggestions, Mortar AI replies  |
+| v2/Body/M        | Inter Regular      | 15 / 22     | -0.5%    | Body text, suggestions                     |
 | v2/Body/S        | Inter Regular      | 13 / 18     | 0        | Secondary text, table cells, helper text   |
 | v2/Label/M       | Inter Medium       | 14 / 20     | -0.5%    | Buttons, nav links, tabs                   |
 | v2/Label/S       | Inter Medium       | 12 / 16     | 0        | Status pills, field labels                 |
@@ -122,7 +122,7 @@ Rules that are not obvious from the table:
 
 - **Tabular figures:** Figures, money amounts and booking age counters use tabular numerals (`font-variant-numeric: tabular-nums`).
 - **Landing display:** the hero claim uses Inter Regular at `clamp(2.125rem, 0.9rem + 5.6vw, 6rem)`, with a `2rem` floor where needed for the first line to fit on phones. Its line-height is `1.02`, tracking is `-0.05em`, and an explicit break separates the two sentences. The closing claim uses `clamp(2rem, 1rem + 4vw, 4rem)`. Use the shared v2 scale for the rest of the public pages.
-- **A lead line is larger, not another family:** `v2/Lead` (the `v2-lead` class) sets a one-line lead sentence and the Mortar AI greeting in Inter at 19 / 27. Suggestions, answers and notes at 15 px are `v2/Body/M`. No serif is loaded or declared; `frontend/src/__tests__/typefaces.test.ts` fails if one returns.
+- **A lead line is larger, not another family:** `v2/Lead` (the `v2-lead` class) sets a one-line lead sentence and the Mortar AI greeting in Inter at 19 / 27. Suggestions and notes at 15 px are `v2/Body/M`; a Mortar AI answer is 16 / 26. No serif is loaded or declared; `frontend/src/__tests__/typefaces.test.ts` fails if one returns.
 - **Bold by meaning:** In a suggestion or note, Inter Medium may mark the one phrase that carries the meaning (the status or the action, such as "Buyer Withdrawing" or "ask for the missing document"). Never bold a lone figure or ID, and leave the line plain when no phrase is key.
 
 ### Text Case
@@ -137,36 +137,36 @@ Components consume semantic tokens from the `v2 Color` collection (Light and Dar
 
 ### Surface And Text Tokens
 
-| Token                 | Light       | Dark        | Role                                            |
-| --------------------- | ----------- | ----------- | ----------------------------------------------- |
-| `bg/canvas`           | `#EAEAEC`   | `#0C0C0E`   | The plain ground behind both shells             |
-| `bg/shell`            | `#F3F3F5`   | `#141416`   | The content shell                               |
-| `bg/sidebar`          | `#F7F7F8`   | `#18181B`   | The sidebar shell                               |
-| `bg/surface`          | `#FFFFFF`   | `#1E1E22`   | Cards                                           |
-| `bg/surface-muted`    | `#F4F4F6`   | `#232327`   | Muted wells and table headers                   |
-| `bg/hover`            | `#EDEDF0`   | `#2A2A2F`   | Hover and skeleton fill                         |
-| `bg/nav-active`       | `#FFFFFF`   | `#2A2A2F`   | The active Nav Link pill                        |
-| `bg/tint-warm`        | `#FDEDE6`   | `#2B1E19`   | Warm Widget Card, Warm Stat Card                |
-| `bg/tint-lavender`    | `#EBE8F9`   | `#22202E`   | Suggestion Card, Mortar AI reply, selected rows |
-| `bg/tint-rose`        | `#F6ECEA`   | `#2A2022`   | Rose tint                                       |
-| `bg/primary`          | `#1B1A1F`   | `#F4F4F5`   | Primary button                                  |
-| `bg/primary-hover`    | `#2E2D33`   | `#FFFFFF`   | Primary hover                                   |
-| `bg/accent`           | `#FD754D`   | `#FD754D`   | Accent button, active nav icon, selected bars   |
-| `bg/accent-hover`     | `#EF5F35`   | `#FE8A67`   | Accent hover                                    |
-| `bg/inverse`          | `#1B1A1F`   | `#F4F4F5`   | Tooltip fill                                    |
-| `bg/scrim`            | `#000000`   | `#000000`   | Scrim base colour                               |
-| `text/primary`        | `#1B1A1F`   | `#F4F4F5`   | Default text                                    |
-| `text/secondary`      | `#47464D`   | `#C4C4CA`   | Secondary text                                  |
-| `text/muted`          | `#7A7980`   | `#8E8D94`   | Muted text and placeholders                     |
-| `text/on-primary`     | `#FFFFFF`   | `#1B1A1F`   | Text on Primary                                 |
-| `text/on-accent`      | `#FFFFFF`   | `#FFFFFF`   | Text on Accent                                  |
-| `text/accent`         | `#C2461F`   | `#FE9A7C`   | Coral used as text                              |
-| `text/link`           | `#5B4FC4`   | `#C0B8E9`   | Links                                           |
-| `text/on-image`       | `#FFFFFF`   | `#FFFFFF`   | Text on a hero image                            |
-| `text/on-image-muted` | `#FFFFFFC7` | `#FFFFFFC7` | Meta line on a hero image                       |
-| `border/hairline`     | `#E7E7EA`   | `#29292E`   | Row dividers and card hairlines                 |
-| `border/strong`       | `#D6D6DB`   | `#3A3A40`   | Field and control borders                       |
-| `border/focus`        | `#1B1A1F`   | `#F4F4F5`   | Focus ring                                      |
+| Token                 | Light       | Dark        | Role                                                            |
+| --------------------- | ----------- | ----------- | --------------------------------------------------------------- |
+| `bg/canvas`           | `#EAEAEC`   | `#0C0C0E`   | The plain ground behind both shells                             |
+| `bg/shell`            | `#F3F3F5`   | `#141416`   | The content shell                                               |
+| `bg/sidebar`          | `#F7F7F8`   | `#18181B`   | The sidebar shell                                               |
+| `bg/surface`          | `#FFFFFF`   | `#1E1E22`   | Cards                                                           |
+| `bg/surface-muted`    | `#F4F4F6`   | `#232327`   | Muted wells and table headers                                   |
+| `bg/hover`            | `#EDEDF0`   | `#2A2A2F`   | Hover and skeleton fill                                         |
+| `bg/nav-active`       | `#FFFFFF`   | `#2A2A2F`   | The active Nav Link pill                                        |
+| `bg/tint-warm`        | `#FDEDE6`   | `#2B1E19`   | Warm Widget Card, Warm Stat Card                                |
+| `bg/tint-lavender`    | `#EBE8F9`   | `#22202E`   | Suggestion Card, a Mortar AI proposal that waits, selected rows |
+| `bg/tint-rose`        | `#F6ECEA`   | `#2A2022`   | Rose tint                                                       |
+| `bg/primary`          | `#1B1A1F`   | `#F4F4F5`   | Primary button                                                  |
+| `bg/primary-hover`    | `#2E2D33`   | `#FFFFFF`   | Primary hover                                                   |
+| `bg/accent`           | `#FD754D`   | `#FD754D`   | Accent button, active nav icon, selected bars                   |
+| `bg/accent-hover`     | `#EF5F35`   | `#FE8A67`   | Accent hover                                                    |
+| `bg/inverse`          | `#1B1A1F`   | `#F4F4F5`   | Tooltip fill                                                    |
+| `bg/scrim`            | `#000000`   | `#000000`   | Scrim base colour                                               |
+| `text/primary`        | `#1B1A1F`   | `#F4F4F5`   | Default text                                                    |
+| `text/secondary`      | `#47464D`   | `#C4C4CA`   | Secondary text                                                  |
+| `text/muted`          | `#7A7980`   | `#8E8D94`   | Muted text and placeholders                                     |
+| `text/on-primary`     | `#FFFFFF`   | `#1B1A1F`   | Text on Primary                                                 |
+| `text/on-accent`      | `#FFFFFF`   | `#FFFFFF`   | Text on Accent                                                  |
+| `text/accent`         | `#C2461F`   | `#FE9A7C`   | Coral used as text                                              |
+| `text/link`           | `#5B4FC4`   | `#C0B8E9`   | Links                                                           |
+| `text/on-image`       | `#FFFFFF`   | `#FFFFFF`   | Text on a hero image                                            |
+| `text/on-image-muted` | `#FFFFFFC7` | `#FFFFFFC7` | Meta line on a hero image                                       |
+| `border/hairline`     | `#E7E7EA`   | `#29292E`   | Row dividers and card hairlines                                 |
+| `border/strong`       | `#D6D6DB`   | `#3A3A40`   | Field and control borders                                       |
+| `border/focus`        | `#1B1A1F`   | `#F4F4F5`   | Focus ring                                                      |
 
 Data tokens for charts and bars: `data/lavender` `#C0B8E9` / `#8C80D9`, `data/lavender-soft` `#E4E0F7` / `#34304A`, `data/coral` `#FD754D` / `#FE8A67`, `data/purple` `#8C80D9` / `#B3A9EE`, `data/blue` `#5E8FA8` / `#82B0C7` (Light / Dark).
 
@@ -583,9 +583,10 @@ Five stages from booking to signed SPA. Each stage needs its own confirmed evide
 - **Header:** the Mortar AI mascot, the title, a mono context line (`<name> · Your Permitted Bookings · Data To 18 Sep 2026`; Manager `All Departments`), New Chat and a round close button.
 - **Column:** a centred 640 px reading column.
 - **Start:** a greeting in `v2/Lead`, one line saying it never changes a booking, and Try Asking as a 2 x 2 grid of role-specific suggestions.
-- **Turn:** the question as a right-aligned bubble. Mortar AI's reply sits in a lavender speech card with the mascot and a source pill (Counted From Your Bookings or From Mortar's Data), then an expandable `N checks completed` row with the tools as mono chips, then the answer with key figures in medium weight, then Bookings Cited as mono chips that open the case, then an optional action (for example `Chase All 6`) with a caption saying what it does (`Adds 6 tasks to your Overview. Nothing is sent.`), and follow-up chips.
+- **Turn:** the question as a right-aligned bubble, then the answer as plain text on the page at 16 / 26, with no box, mascot or source pill. It draws paragraphs, bulleted and numbered lists, bold and tables with hairline rows; other markup shows as text, and a wide table scrolls inside itself. A booking ID the answer may name is a link. Under the words come any Proposal Card, then Bookings Cited as one list with hairlines (ID, buyer, unit), then an optional action (for example `Chase All 6`) with a caption saying what it does (`Adds 6 tasks to your Overview. Nothing is sent.`).
+- **Under an answer:** small Copy and Try Again icon buttons with tooltips; Try Again is on the last answer only and asks the question again as a new turn. Beside them, an answer counted without the model reads `Counted From Your Bookings`, and the last answer reads `Check Before Acting`.
 - **Waiting:** one small accent dot and one short line naming the current check (`Reading Your Question` before the first one), with no box and no list of checks.
-- **Arriving:** the words take the line's place in the reply card as they are written. Nothing types them out on a timer.
+- **Arriving:** the words are written under the check's line, which stays until the answer ends. A table row appears once its line is complete. Nothing types words out on a timer.
 - **Stopped:** the words already shown stay, over a quiet `Stopped`. No Proposal Card shows for that question.
 - **Following:** the thread follows new words only while the person is at the bottom. Scrolling up stops it and shows `Jump To Latest` over the foot of the thread.
 - **Composer:** one rounded field with Attach on the left and a round Accent send button on the right, which is `Stop` (a square) from the moment a question is sent until its answer ends. Opened from a case, it shows a context chip (`About BK-9001 · ...`). Hints read `Enter to send · Shift+Enter for a new line · Esc to close`.
@@ -600,8 +601,8 @@ Mortar AI (`/ai`) is every role's home, in its own shell with no Hero Card.
 - **Switch:** `Mortar AI` and `Dashboard`, under the brand row in the rail and the sidebar, and in the top bar below `lg`. The collapsed sidebar shows one Mortar AI tile. Dashboard returns to the page the person left.
 - **Queue:** the thread opens on `What Needs You Today`: compact booking cards from Today's own selectors, then the person's open tasks, four of each at most with View All. With neither, it reads `Nothing to act on today.`
 - **Suggestions:** an empty chat shows four suggested questions under the queue, the first `What Needs Me Today?`, with no icons.
-- **Turn:** as in [Ask Mortar AI](#ask-mortar-ai), with each cited booking as a booking card.
-- **Proposal Card:** shared with the modal: what will change, the booking, Approve and Dismiss, then `Approved`, `Dismissed`, `Expired` or `Failed` with the reason.
+- **Turn:** as in [Ask Mortar AI](#ask-mortar-ai).
+- **Proposal Card:** shared with the modal: the title, then on one line who it is for, the booking with its unit and the due date, then Approve and Dismiss. It is lavender (`bg/tint-lavender`) while it waits for a person, then a plain card reading `Approved`, `Dismissed`, `Expired` or `Failed` with the reason. An update to review has no owner or due date.
 - **Past chats:** titled by their first question, kept in memory, and cleared on sign-out and on a profile switch. A dot marks a chat with a waiting proposal.
 - **Composer:** Enter sends and Shift+Enter adds a line. Focus stays in the field.
 - **Screen readers:** the thread is a named `log`, busy while an answer is written and never live, with a hidden heading on each turn. Each finished or stopped answer is announced once.

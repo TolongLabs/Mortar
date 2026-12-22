@@ -29,7 +29,8 @@ export type Turn = {
   source: 'assistant' | 'scripted'
   actions?: AssistantAction[]
   tools: string[]
-  followUps: string[]
+  /** The photo sent with the question, kept so Try Again asks about the same one. */
+  image?: AssistantImage
   /** The person pressed the scripted answer's task button. */
   acted?: boolean
   /** The words are still arriving. */
@@ -58,11 +59,7 @@ export type AskInput = {
   bookingId?: string
   page?: AssistantPage
   image?: AssistantImage
-  /** Offered after a scripted answer, which has no follow-ups of its own. */
-  fallbackFollowUps: string[]
 }
-
-const FOLLOW_UP_LIMIT = 4
 
 /** What the model is told it answered, a stopped answer marked as such. */
 function said(turn: Turn): string {
@@ -133,11 +130,16 @@ export function useChatSessions() {
       // still knows which one. Answers are the only text carried back; the
       // question is already in the transcript the server can see.
       const history = chat.turns.slice(-6).map((t) => ({ question: t.question, answer: said(t) }))
-      const asked = { id: chat.turns.length, question, reply: null, source: 'assistant' as const }
+      const asked = {
+        id: chat.turns.length,
+        question,
+        reply: null,
+        source: 'assistant' as const,
+        ...(input.image ? { image: input.image } : {})
+      }
       let shown = ''
       let fresh = 0
       let answer: { answer: string; citations: string[] } | null = null
-      let followUps: string[] = []
       let stopped = false
       const actions: AssistantAction[] = []
       const tools: string[] = []
@@ -151,7 +153,7 @@ export function useChatSessions() {
         stopped = true
         controller.abort()
         // No actions: the server cancels every proposal of a stopped question.
-        add({ ...asked, answer: { text: shown, citations: [] }, fresh, stopped, actions: [], tools, followUps: [] })
+        add({ ...asked, answer: { text: shown, citations: [] }, fresh, stopped, actions: [], tools })
       }
       const write = (patch: { text?: string; fresh?: number }) => {
         shown = patch.text ?? shown
@@ -162,7 +164,7 @@ export function useChatSessions() {
       controllers.current.set(chat.id, { controller, stop })
       update(chat.id, (c) => ({
         ...c,
-        pending: { ...asked, answer: { text: '', citations: [] }, live: true, tools: [], followUps: [] }
+        pending: { ...asked, answer: { text: '', citations: [] }, live: true, tools: [] }
       }))
       let turn: Turn
       try {
@@ -180,7 +182,6 @@ export function useChatSessions() {
             // The same words keep their last piece as it is, so nothing is drawn again.
             if (event.answer.answer !== shown) write({ text: event.answer.answer, fresh: 0 })
           }
-          if (event.type === 'follow_ups') followUps = event.questions
         }
         await askAssistantStream(
           {
@@ -203,8 +204,7 @@ export function useChatSessions() {
           answer: { text: result.answer, citations: result.citations },
           fresh,
           actions,
-          tools,
-          followUps: followUps.slice(0, FOLLOW_UP_LIMIT)
+          tools
         }
       } catch {
         // Stopped, signed out or gone elsewhere: nothing more is added here.
@@ -218,8 +218,7 @@ export function useChatSessions() {
           reply: askBrain(question, input.context),
           source: 'scripted',
           actions,
-          tools: [],
-          followUps: input.fallbackFollowUps
+          tools: []
         }
       }
       add(turn)

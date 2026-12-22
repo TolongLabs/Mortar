@@ -15,7 +15,14 @@ export interface AssistantAction {
   bookingId: string
   summary: string
   expiresAt: string
+  /** What the page's card shows, from the same scoped record as the summary. */
+  title: string
+  owner?: string
+  dueOn?: string
 }
+
+/** What the card reads beside its booking. */
+type Card = Pick<AssistantAction, 'title' | 'owner' | 'dueOn'>
 
 export interface ActionTurn {
   actions: AssistantAction[]
@@ -34,12 +41,24 @@ type Dispatch = (
 ) => Promise<Response>
 const TTL = 10 * 60 * 1000
 
+const shortDate = (date: string) =>
+  new Date(date)
+    .toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+    .replace('Sept', 'Sep')
+
+/** `spa_appointment_set` as a card heading. */
+const titled = (kind: string) =>
+  kind
+    .split('_')
+    .map((w) => (['spa', 'lo', 'epf', 'ic'].includes(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1)))
+    .join(' ')
+
 function proposal(
   name: string,
   input: Record<string, unknown>,
   snapshot: Snapshot,
   actor: StaffProfile
-): (Pick<ActionRecord, 'kind' | 'args' | 'bookingId'> & { summary: string }) | null {
+): (Pick<ActionRecord, 'kind' | 'args' | 'bookingId'> & { summary: string; card: Card }) | null {
   if (name === 'propose_add_task') {
     const { bookingId, title, action, ownerRole, dueOn } = input
     const booking = snapshot.bookings.find((b) => b.id === bookingId)
@@ -53,21 +72,15 @@ function proposal(
       'managerFlaggedBy' in input
     )
       return null
-    const due = new Date(dueOn)
-      .toLocaleDateString('en-GB', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-        timeZone: 'UTC'
-      })
-      .replace('Sept', 'Sep')
+    const due = shortDate(dueOn)
     // The model picks the desk; Mortar names its person, so the task reaches someone's list.
     const owner = ownerName(ownerRole, booking)
     return {
       kind: name,
       bookingId: booking.id,
       args: { bookingId: booking.id, title, action, ownerRole, ownerName: owner, dueOn },
-      summary: `Add task "${title}" for ${owner} on ${booking.id}, due ${due}`
+      summary: `Add task "${title}" for ${owner} on ${booking.id}, due ${due}`,
+      card: { title, owner, dueOn }
     }
   }
   if (name === 'propose_complete_task') {
@@ -77,7 +90,8 @@ function proposal(
       kind: name,
       bookingId: task.bookingId,
       args: { taskId: task.id },
-      summary: `Complete task "${task.title}" on ${task.bookingId}`
+      summary: `Complete task "${task.title}" on ${task.bookingId}`,
+      card: { title: `Complete: ${task.title}`, owner: task.ownerName, dueOn: task.dueOn }
     }
   }
   if (name === 'propose_review_update') {
@@ -94,7 +108,10 @@ function proposal(
       kind: name,
       bookingId: event.bookingId,
       args,
-      summary: `${decision === 'confirm' ? 'Confirm' : 'Dismiss'} ${event.kind.replace(/_/g, ' ')} (${event.id}) on ${event.bookingId}${args.appointmentOn ? ' for ' + args.appointmentOn : ''}`
+      summary: `${decision === 'confirm' ? 'Confirm' : 'Dismiss'} ${event.kind.replace(/_/g, ' ')} (${event.id}) on ${event.bookingId}${args.appointmentOn ? ' for ' + args.appointmentOn : ''}`,
+      card: {
+        title: `${decision === 'confirm' ? 'Confirm' : 'Dismiss'} ${titled(event.kind)}${args.appointmentOn ? ' For ' + shortDate(args.appointmentOn) : ''}`
+      }
     }
   }
   return null
@@ -129,7 +146,7 @@ export function createActions(db: Database, now: () => Date, dispatch: Dispatch)
       if (active.get(key) !== current) return 'Turn expired. No change made.'
       const createdAt = now()
       const id = crypto.randomUUID()
-      const { summary, ...record } = info
+      const { summary, card, ...record } = info
       current = db.actions.insert({ ...scope, ...record, id, createdAt })
       active.set(key, current)
       await current
@@ -137,6 +154,7 @@ export function createActions(db: Database, now: () => Date, dispatch: Dispatch)
         id,
         bookingId: info.bookingId,
         summary,
+        ...card,
         expiresAt: new Date(createdAt.getTime() + TTL).toISOString()
       }
       actions.push(action)

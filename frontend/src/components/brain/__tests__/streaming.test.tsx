@@ -133,7 +133,9 @@ describe('Stop', () => {
     expect(screen.queryByText('Stopped')).toBeNull()
     await call.emit({ type: 'follow_ups', questions: ['Who is next?'] })
     await call.end()
-    expect(screen.getByRole('button', { name: 'Who is next?' })).toBeTruthy()
+    // The follow-up buttons are not drawn; Try Again is what the finished answer offers.
+    expect(screen.queryByRole('button', { name: 'Who is next?' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Try Again' })).toBeTruthy()
     expect(button('Ask')).toBeTruthy()
   })
 
@@ -218,7 +220,7 @@ describe('Stop', () => {
 })
 
 describe('words arriving', () => {
-  it('names the current check, then shows the words in its place', async () => {
+  it('names the current check, and keeps that line over the words until the answer is done', async () => {
     panel()
     const call = await send('What is stuck?')
     expect(waiting()!.textContent).toBe('Reading Your Question')
@@ -227,8 +229,11 @@ describe('words arriving', () => {
     expect(waiting()!.textContent).toBe('Looking Up Bookings')
     expect(screen.queryByText('Reading Documents')).toBeNull()
     await call.emit(delta('Two are '))
-    expect(waiting()).toBeNull()
+    expect(waiting()!.textContent).toBe('Looking Up Bookings')
     expect(words()).toBe('Two are ')
+    await call.emit(answer('Two are stuck.'))
+    await call.end()
+    expect(waiting()).toBeNull()
   })
 
   it('removes the words on reset and brings the line back', async () => {
