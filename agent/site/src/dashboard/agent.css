@@ -15,8 +15,10 @@
 [data-aira-install-mode='agent'] #workspace[data-page='chats'] .workspace-tools {
   display: flex;
 }
-[data-aira-install-mode='agent'] .dashboard-shell #workspace[data-page='chats'] .workspace-heading {
-  margin-bottom: 16px;
+@media (max-width: 760px) {
+  [data-aira-install-mode='agent'] .dashboard-shell #workspace[data-page='chats'] .workspace-heading {
+    margin-bottom: 16px;
+  }
 }
 [data-aira-install-mode='agent'] .dashboard-wordmark {
   font-size: 17px;
