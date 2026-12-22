@@ -15,7 +15,11 @@ export interface TellContext {
 
 const key = (bank: string) => bank.trim().toLowerCase()
 
-export async function tellContext(db: Database, profile: StaffProfile, today: IsoDate): Promise<TellContext> {
+export async function tellContext(
+  db: Pick<Database, 'caseData' | 'flow'>,
+  profile: StaffProfile,
+  today: IsoDate
+): Promise<TellContext> {
   const data = await db.caseData()
   const access = createAssignmentAccessContext(data, today)
   const visible = new Set(data.bookings.filter((b) => canAccessBooking(b, profile, access)).map((b) => b.id))

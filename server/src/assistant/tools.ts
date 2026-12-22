@@ -12,11 +12,15 @@ import {
   DEFAULT_ASSUMPTIONS,
   DEFAULT_UNIT_MODELS,
   ballInCourt,
+  currentCaseAssignee,
+  inQueue,
+  nextAction,
   NEARBY_PROJECTS,
   forecastInsights,
   projectFigures,
   soldBookings,
   playbookValidated,
+  rankQueue,
   searchPlaybooks,
   summarizeCases,
   usualPapers
@@ -34,6 +38,7 @@ import type {
   Snapshot
 } from '@mortar/core'
 import type { Database } from '../../db/index'
+import { factsFor, tellContext } from '../assist/context'
 
 /** In lower case, because the masker reads capitals as a person's name. */
 const DOCUMENT_NAMES: Record<DocumentKind, string> = {
@@ -285,6 +290,35 @@ export const MOVE_OWNER: Record<string, 'sales' | 'sales_admin' | 'loan_admin' |
 export function deskOfNextMove(summary: CaseSummary): Persona {
   const next = ballInCourt(summary).nextMove
   return next ? DESK_OF_OWNER_ROLE[MOVE_OWNER[next]] : 'loan-admin'
+}
+
+/**
+ * A staff member's queue as their Mortar AI cards and Today show it: the same cases, in the same order, so an answer
+ * never names other bookings than the cards above it. Sales Admin sees every stalled case they can open; another desk
+ * sees the ones whose next step, or standing pass, is theirs.
+ */
+async function todayQueue(
+  cases: CaseSummary[],
+  snapshot: Snapshot,
+  profile: StaffProfile,
+  desk: Persona,
+  db: Database
+): Promise<CaseSummary[]> {
+  const today = snapshot.meta.referenceDate
+  const bookings = new Map(snapshot.bookings.map((b) => [b.id, b]))
+  const facts = await tellContext({ caseData: async () => snapshot, flow: db.flow }, profile, today)
+  const byId = new Map(cases.map((c) => [c.bookingId, c]))
+  const actions = cases.flatMap((c) => {
+    const booking = bookings.get(c.bookingId)
+    if (!booking || c.stallReasons.length === 0 || !inQueue(c, snapshot.tasks, today)) return []
+    const holder = c.passedTo
+      ? deskOfOwnerRole(c.passedTo)
+      : (currentCaseAssignee(booking, c)?.persona ?? deskOfNextMove(c))
+    if (desk !== 'sales-admin' && holder !== desk) return []
+    const action = nextAction(c, booking, today, factsFor(facts, c.bookingId, today))
+    return action.kind === 'none' ? [] : [action]
+  })
+  return rankQueue(actions).map((a) => byId.get(a.bookingId)!)
 }
 
 /**
@@ -548,9 +582,10 @@ export async function runTool(
           : profile.persona
       const limit = cap(args.limit, RESULT_LIMIT, 8)
       const deskCases = desk === 'manager' ? cases : cases.filter((c) => deskOfNextMove(c) === desk)
-      const stalled = deskCases
-        .filter((c) => c.stallReasons.length > 0)
-        .sort((a, b) => b.bookingAgeDays - a.bookingAgeDays)
+      const oneDesk = desk !== 'manager'
+      const stalled = oneDesk
+        ? await todayQueue(cases, snapshot, profile, desk, db)
+        : deskCases.filter((c) => c.stallReasons.length > 0).sort((a, b) => b.bookingAgeDays - a.bookingAgeDays)
       const tasks = snapshot.tasks.filter(
         (t) => t.status === 'open' && (desk === 'manager' || deskOfOwnerRole(t.ownerRole) === desk)
       )
@@ -559,8 +594,12 @@ export async function runTool(
         .filter((e) => (e.status === 'provisional' || e.status === 'disputed') && deskBookingIds.has(e.bookingId))
         .sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt))
       const lines = [
-        `The ${desk.replace('-', ' ')} desk owns ${stalled.length} stalled booking(s) and has ${tasks.length} open task(s).`,
-        `Stalled bookings waiting on this desk, longest first${stalled.length > 0 ? ':' : ': none.'}`
+        oneDesk
+          ? `The ${desk.replace('-', ' ')} desk has ${stalled.length} booking(s) to act on today and ${tasks.length} open task(s).`
+          : `The manager desk owns ${stalled.length} stalled booking(s) and has ${tasks.length} open task(s).`,
+        oneDesk
+          ? `Bookings to act on today, most urgent first, in the order their screen shows them${stalled.length > 0 ? ':' : ': none.'}`
+          : `Stalled bookings waiting on this desk, longest first${stalled.length > 0 ? ':' : ': none.'}`
       ]
       for (const c of stalled.slice(0, limit)) lines.push(bookingLine(c.bookingId, c, snapshot))
       lines.push(tasks.length > 0 ? 'Open tasks:' : 'Open tasks: none.')

@@ -67,7 +67,7 @@ Four internal roles use Mortar every working day. Each is described in full unde
 
 ### Deliberately Not Users
 
-Buyers, sales agents, panel bankers and panel solicitors never log in. The developer has no authority over most of them, so Mortar does not depend on their cooperation. Their updates reach a case when staff paste in a WhatsApp message or email and confirm what it says.
+Buyers, sales agents, panel bankers and panel solicitors never log in. The developer has no authority over most of them, so Mortar does not depend on their cooperation. Their updates reach a case when staff paste in a WhatsApp message or email and confirm what it says, or when a buyer sends a paper or a message in a linked WhatsApp group ([ADR 0047](decisions/0047-whatsapp-group-intake.md)).
 
 ### What The Daily Users Have In Common
 
@@ -349,15 +349,15 @@ Ideas beyond this roadmap, written up but not built, are collected in [Feature I
 
 ### Current Prototype Versus Production Roadmap
 
-| System Component   | Prototype Capability                                             | Production Roadmap                                                      |
-| ------------------ | ---------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Domain logic       | Pure TypeScript `@mortar/core` with seeded Monte Carlo generator | Engine calibrated against historical developer ERP data                 |
-| Data persistence   | Server with pooled Neon PostgreSQL database                      | Enterprise PostgreSQL cluster with automated point-in-time recovery     |
-| Staff interfaces   | React 19 single-page application with persona routing            | Single sign-on (SSO) integration with role-based access control         |
-| Intelligence layer | TypeSafe Jev client with local cache fallbacks                   | Hybrid cloud deployment with dedicated VPC endpoints                    |
-| Document intake    | Structured spreadsheet parser (`/import`)                        | Bidirectional API integration with developer ERP systems (such as IFCA) |
-| Communications     | Staff paste messages; simulated and live threads                 | Automated WhatsApp Business Cloud API webhook synchronization           |
-| Document scanning  | None: messages and updates arrive as pasted text                 | Automated OCR ingestion pipeline (Docling / RAGFlow) for PDF pay slips  |
+| System Component   | Prototype Capability                                                        | Production Roadmap                                                      |
+| ------------------ | --------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Domain logic       | Pure TypeScript `@mortar/core` with seeded Monte Carlo generator            | Engine calibrated against historical developer ERP data                 |
+| Data persistence   | Server with pooled Neon PostgreSQL database                                 | Enterprise PostgreSQL cluster with automated point-in-time recovery     |
+| Staff interfaces   | React 19 single-page application with persona routing                       | Single sign-on (SSO) integration with role-based access control         |
+| Intelligence layer | TypeSafe Jev client with local cache fallbacks                              | Hybrid cloud deployment with dedicated VPC endpoints                    |
+| Document intake    | Structured spreadsheet parser (`/import`)                                   | Bidirectional API integration with developer ERP systems (such as IFCA) |
+| Communications     | Staff paste messages; one linked WhatsApp group; simulated and live threads | Automated WhatsApp Business Cloud API webhook synchronization           |
+| Document scanning  | None: messages and updates arrive as pasted text                            | Automated OCR ingestion pipeline (Docling / RAGFlow) for PDF pay slips  |
 
 ### The 12-Week Implementation Plan
 

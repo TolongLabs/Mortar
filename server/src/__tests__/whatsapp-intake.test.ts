@@ -10,8 +10,10 @@ import {
   TEST_DATABASE_URL,
   cleanup,
   fakeJev,
+  icOf,
   idOf,
   makeEnv,
+  nameOf,
   reset,
   seedBooking,
   textFor,
@@ -311,7 +313,11 @@ describe.skipIf(!TEST_DATABASE_URL)('POST /api/intake/whatsapp', () => {
       await seedBooking(env, { n: 9, ic: '000000-00-9019', name: 'Gin Tan Jia Yi', banks: ['Apex Bank'] })
       await env.sql`update bookings set unit = ${'T-09-09'} where id = ${GIN}`
       for (const kind of ['letter_of_offer', 'signed_spa'] as const) {
-        const [m, f] = file(fresh(), `${kind}.pdf`, makePdf(textFor(kind, 9)))
+        // The booking's own IC and name, so only the six-papers rule can hold these files.
+        const lines = textFor(kind, 9).map((l) =>
+          l.replace(icOf(9), '000000-00-9019').replace(nameOf(9), 'Gin Tan Jia Yi')
+        )
+        const [m, f] = file(fresh(), `${kind}.pdf`, makePdf(lines))
         const answer = await send([m], f)
         expect(answer.facts.held).toBe(1)
         expect(answer.reply).toMatch(/^Our team will check 1 file\./)
