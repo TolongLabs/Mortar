@@ -29,4 +29,37 @@ describe('ThreadScroller', () => {
     )
     expect(top).toBe(260)
   })
+
+  it('opens a loaded chat at the newest turn', () => {
+    let top = 0
+    vi.spyOn(HTMLElement.prototype, 'scrollTop', 'get').mockImplementation(() => top)
+    vi.spyOn(HTMLElement.prototype, 'scrollTop', 'set').mockImplementation((value) => void (top = value))
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(1000)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.turn === '0') return { top: 0 } as DOMRect
+      if (this.dataset.turn === '1') return { top: 420 } as DOMRect
+      return { top: 0 } as DOMRect
+    })
+    vi.spyOn(window, 'getComputedStyle').mockReturnValue({ scrollPaddingTop: '24px' } as CSSStyleDeclaration)
+    const chat: Chat = {
+      id: 'c',
+      history: 'loaded',
+      at: '2026-12-23T00:00:00Z',
+      turns: [
+        { id: 0, question: 'Q1', answer: null, reply: null, source: 'assistant', tools: [] },
+        { id: 1, question: 'Q2', answer: null, reply: null, source: 'assistant', tools: [] }
+      ],
+      pending: null,
+      decisions: {},
+      due: {}
+    }
+    render(
+      <ThreadScroller chat={chat} className="">
+        <p data-turn="0" />
+        <p data-turn="1" />
+      </ThreadScroller>
+    )
+    expect(top).toBe(396)
+  })
 })

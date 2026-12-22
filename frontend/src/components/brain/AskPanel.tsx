@@ -1,16 +1,19 @@
 /**
  * Ask MortarAI: the panel that answers a question about today's bookings, from
- * any app screen. The server runs a model grounded in Mortar's own data: it
- * asks for facts through read-only tools, proposes changes for approval, and cites every booking
- * it names. When no model is configured, or a call fails, the panel falls back
- * to the scripted `askBrain` answers, which count the same snapshot.
+ * any app screen. It shares the Mortar AI page's saved chats through
+ * `useChatStore()`: on a booking page it opens that booking's thread, and
+ * anywhere else it opens Today. The server runs a model grounded in Mortar's
+ * own data: it asks for facts through read-only tools, proposes changes for
+ * approval, and cites every booking it names. When no model is configured, or
+ * a call fails, the panel falls back to the scripted `askBrain` answers, which
+ * count the same snapshot.
  *
  * Answers are frozen when asked. Raising a task refreshes the snapshot, and an
  * answer rewriting itself under someone mid-read is worse than a stale one.
  */
 import { useEffect, useMemo, useRef } from 'react'
-import { useLocation } from 'react-router-dom'
-import { RefreshCw, X } from 'lucide-react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { ArrowUpRight, X } from 'lucide-react'
 import { useSnapshot } from '@/lib/data'
 import { usePersona } from '@/lib/persona'
 import { formatDate } from '@/components/case/format'
@@ -18,13 +21,128 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DialogClose, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { assistantPage } from './assistantPage'
-import { ChatThread } from './ChatThread'
+import { ChatThread, ThreadStatus } from './ChatThread'
 import { Composer } from './Composer'
 import { MascotTile } from './Mascot'
 import { SuggestionChips } from './SuggestionChips'
 import { ThreadScroller } from './ThreadScroller'
-import { useChatSessions } from './chatSessions'
+import type { Chat, ChatSessions } from './chatSessions'
+import { useChatStore } from './chatStore'
 import { useAsk } from './useAsk'
+
+function AskPanelBody({
+  chat,
+  sessions,
+  onNavigate,
+  bookingId,
+  initialQuestion
+}: {
+  chat: Chat
+  sessions: ChatSessions
+  onNavigate: () => void
+  bookingId?: string
+  initialQuestion?: string
+}) {
+  const { snapshot, loading } = useSnapshot()
+  const { profile } = usePersona()
+  const { pathname } = useLocation()
+  const page = useMemo(() => assistantPage(pathname), [pathname])
+  const pageLabel = page?.name === 'Case' && page.bookingId ? `Case ${page.bookingId}` : page?.name
+  const composer = useAsk(sessions, chat, { bookingId, page })
+  const { context, chips, ask, retry } = composer
+  const { turns } = chat
+  const { load, closed } = sessions
+  const thinking = chat.pending !== null
+  const retrying = chat.history === 'retrying'
+  const failed = chat.history === 'failed' || retrying
+  const threadLoading = !closed && chat.history === undefined
+
+  useEffect(() => {
+    if (threadLoading) void load(chat)
+  }, [chat, threadLoading, load])
+
+  // A page's question is sent once, after the thread's saved turns are read (or failed to load).
+  const ready = !closed && (chat.history === 'loaded' || chat.history === 'failed')
+  const initialSent = useRef(false)
+  useEffect(() => {
+    if (!initialQuestion || initialSent.current || !context || !ready || thinking) return
+    let cancelled = false
+    queueMicrotask(() => {
+      if (cancelled || initialSent.current) return
+      initialSent.current = true
+      void ask(initialQuestion)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [initialQuestion, context, ready, thinking, ask])
+
+  const lastMissed = turns.length > 0 && !turns[turns.length - 1].answer && !turns[turns.length - 1].reply
+
+  const firstName = profile?.name?.split(' ')[0]
+  const hour = new Date().getHours()
+  const dayPart = hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'
+  const greeting = `Good ${dayPart}${firstName ? `, ${firstName}` : ''}. What do you want to know about your bookings?`
+  const empty = turns.length === 0 && !thinking && !threadLoading && !failed
+
+  return (
+    <>
+      {loading && !snapshot ? (
+        <div className="min-h-0 flex-1 overflow-y-auto px-6">
+          <div className="mx-auto w-full max-w-[640px] pt-6">
+            <Skeleton className="h-40 rounded-v2-lg bg-v2-hover" />
+          </div>
+        </div>
+      ) : (
+        <ThreadScroller chat={chat} className="scroll-pt-6 px-6">
+          <div className="mx-auto flex w-full max-w-[640px] flex-col gap-4 pb-4 pt-6">
+            <ThreadStatus
+              loading={threadLoading}
+              failed={failed}
+              retrying={retrying}
+              busy={thinking}
+              onRetry={() => void sessions.load(chat)}
+            />
+            <ChatThread
+              // Nothing said about one chat carries into the next.
+              key={chat.id}
+              chat={chat}
+              sessions={sessions}
+              context={context}
+              onRetry={retry}
+              onNavigate={onNavigate}
+            />
+
+            {empty && (
+              <>
+                <div className="flex flex-col items-center gap-3 pt-6 text-center">
+                  <MascotTile tile={48} image={36} />
+                  <p className="v2-lead max-w-[440px] text-v2-text">{greeting}</p>
+                  <p className="text-[13px] leading-[18px] text-v2-text-muted">
+                    Answers come from Mortar&apos;s own data. You approve each proposed change.
+                  </p>
+                </div>
+                <SuggestionChips questions={chips} onAsk={(q) => void ask(q)} />
+              </>
+            )}
+
+            {lastMissed && !thinking && !threadLoading && !failed && (
+              <SuggestionChips questions={chips} onAsk={(q) => void ask(q)} />
+            )}
+          </div>
+        </ThreadScroller>
+      )}
+
+      <Composer
+        composer={composer}
+        busy={thinking}
+        onStop={() => sessions.stop(chat.id)}
+        pageLabel={pageLabel}
+        hint="Enter to send · Shift+Enter for a new line · Esc to close"
+      />
+    </>
+  )
+}
 
 export function AskPanel({
   onNavigate,
@@ -36,40 +154,18 @@ export function AskPanel({
   /** Sent as soon as the panel is ready, when a page opened it with a question. */
   initialQuestion?: string
 }) {
-  const { snapshot, loading } = useSnapshot()
+  const { snapshot } = useSnapshot()
   const { persona, profile } = usePersona()
-  // The modal's own chat, gone when it closes; the page's chats are separate.
-  const sessions = useChatSessions()
-  const chat = sessions.active
-  const { pathname } = useLocation()
-  const page = useMemo(() => assistantPage(pathname), [pathname])
-  const pageLabel = page?.name === 'Case' && page.bookingId ? `Case ${page.bookingId}` : page?.name
-  const composer = useAsk(sessions, chat, { bookingId, page })
-  const { context, chips, ask, retry } = composer
-  const { turns } = chat
-  const thinking = chat.pending !== null
+  const navigate = useNavigate()
+  const sessions = useChatStore()!
+  const { reopen, startThread } = sessions
+  useEffect(() => reopen(), [reopen])
 
-  // A page's question is sent once, as soon as there is a context to answer from.
-  const initialSent = useRef(false)
+  const chat = bookingId ? sessions.threads.find((c) => c.bookingId === bookingId) : sessions.today
   useEffect(() => {
-    if (!initialQuestion || initialSent.current || !context) return
-    let cancelled = false
-    queueMicrotask(() => {
-      if (cancelled || initialSent.current) return
-      initialSent.current = true
-      void ask(initialQuestion)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [initialQuestion, context, ask])
+    if (bookingId && !chat) startThread(bookingId)
+  }, [bookingId, chat, startThread])
 
-  const lastMissed = turns.length > 0 && !turns[turns.length - 1].answer && !turns[turns.length - 1].reply
-
-  const firstName = profile?.name?.split(' ')[0]
-  const hour = new Date().getHours()
-  const dayPart = hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'
-  const greeting = `Good ${dayPart}${firstName ? `, ${firstName}` : ''}. What do you want to know about your bookings?`
   const contextLine = [
     profile?.name,
     persona === 'manager' ? 'All Departments' : 'Your Permitted Bookings',
@@ -95,11 +191,17 @@ export function AskPanel({
             type="button"
             variant="ghost"
             size="sm"
-            onClick={sessions.clear}
+            disabled={!chat}
+            onClick={() => {
+              if (!chat) return
+              sessions.openChat(chat.id)
+              onNavigate()
+              navigate('/ai')
+            }}
             className="h-9 shrink-0 rounded-full px-3 text-[14px] font-medium leading-5 text-v2-text hover:bg-v2-hover"
           >
-            <RefreshCw aria-hidden="true" className="size-4" />
-            New Chat
+            <ArrowUpRight aria-hidden="true" className="size-4" />
+            Open In Mortar AI
           </Button>
           <DialogClose asChild>
             <Button
@@ -115,50 +217,21 @@ export function AskPanel({
         </div>
       </DialogHeader>
 
-      {loading && !snapshot ? (
+      {chat ? (
+        <AskPanelBody
+          chat={chat}
+          sessions={sessions}
+          onNavigate={onNavigate}
+          bookingId={bookingId}
+          initialQuestion={initialQuestion}
+        />
+      ) : (
         <div className="min-h-0 flex-1 overflow-y-auto px-6">
           <div className="mx-auto w-full max-w-[640px] pt-6">
-            <Skeleton className="h-40 rounded-v2-lg bg-v2-hover" />
+            <ThreadStatus loading failed={false} retrying={false} busy={false} onRetry={() => {}} />
           </div>
         </div>
-      ) : (
-        <ThreadScroller chat={chat} className="px-6">
-          <div className="mx-auto flex w-full max-w-[640px] flex-col gap-4 pb-4 pt-6">
-            <ChatThread
-              // Nothing said about one chat carries into the next.
-              key={chat.id}
-              chat={chat}
-              sessions={sessions}
-              context={context}
-              onRetry={retry}
-              onNavigate={onNavigate}
-            />
-
-            {turns.length === 0 && !thinking && (
-              <>
-                <div className="flex flex-col items-center gap-3 pt-6 text-center">
-                  <MascotTile tile={48} image={36} />
-                  <p className="v2-lead max-w-[440px] text-v2-text">{greeting}</p>
-                  <p className="text-[13px] leading-[18px] text-v2-text-muted">
-                    Answers come from Mortar&apos;s own data. You approve each proposed change.
-                  </p>
-                </div>
-                <SuggestionChips questions={chips} onAsk={(q) => void ask(q)} />
-              </>
-            )}
-
-            {lastMissed && !thinking && <SuggestionChips questions={chips} onAsk={(q) => void ask(q)} />}
-          </div>
-        </ThreadScroller>
       )}
-
-      <Composer
-        composer={composer}
-        busy={thinking}
-        onStop={() => sessions.stop(chat.id)}
-        pageLabel={pageLabel}
-        hint="Enter to send · Shift+Enter for a new line · Esc to close"
-      />
     </>
   )
 }

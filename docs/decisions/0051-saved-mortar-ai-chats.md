@@ -14,7 +14,7 @@ Staff expect Today and booking threads with Mortar AI to still be there after a 
 
 ## Decision
 
-Mortar keeps one Today thread per profile and Malaysian day and one thread per profile and booking, for the profile that wrote them and nobody else, as working notes outside the 7-year records. Each turn carries the bookings it depends on, which are checked again at every read and delete their threads and turns when deleted, and a thread unused for 90 days is deleted.
+Mortar keeps one Today thread per profile and Malaysian day and one thread per profile and booking, for the profile that wrote them and nobody else, as working notes outside the 7-year records. Both the Mortar AI page and the Ask Mortar AI window share those threads: Ask uses Today off a booking page and the booking's thread on one. Each turn carries the bookings it depends on, which are checked again at every read and delete their threads and turns when deleted, and a thread unused for 90 days is deleted. The owner of a thread can also read it out as JSONL through `GET /api/assistant/chats/:id/jsonl`.
 
 ## Consequences
 
@@ -25,7 +25,9 @@ Mortar keeps one Today thread per profile and Malaysian day and one thread per p
 - A thread holds no IC, phone, email, account number, address or long unlabelled number, reusing `mask-turn.ts`'s `restore` rule and then reading the text again for long numbers and streets. Names and amounts stay. Both passes match patterns, so a detail written in a shape neither knows can still be stored.
 - A thread holds 100 turns, the oldest making room, and a profile holds 100 threads, the least recently used one making room.
 - Delete Demo Data clears every saved thread, a thread about a visitor-created booking included, and leaves visitor bookings untouched.
-- Opening a thread unused for 90 days returns 404 and never revives it.
+- Opening or reading a thread as JSONL after 90 unused days returns 404 and never revives it.
+- `GET /api/assistant/chats/:id/jsonl` reads the same turns through the same access check, withholding, masking and live proposal states as `GET /api/assistant/chats/:id`, with no second store.
+- A question the server could not save shows `Not Saved` on that turn in both the page and Ask.
 - The demo has no passwords, so whoever picks a profile reads that profile's threads.
 
 ## Alternatives

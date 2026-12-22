@@ -16,6 +16,7 @@ import {
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { PersonaProvider } from '@/lib/persona'
 import { AskPanel } from '../AskPanel'
+import { ChatProvider } from '../ChatProvider'
 
 const mocks = vi.hoisted(() => ({
   ask: vi.fn(),
@@ -100,7 +101,13 @@ vi.mock('@/lib/data', () => ({
   }),
   useCases: () => []
 }))
-vi.mock('@/lib/api', () => ({ askAssistantStream: mocks.ask, decideAssistantAction: mocks.decide, postTask: vi.fn() }))
+vi.mock('@/lib/api', () => ({
+  askAssistantStream: mocks.ask,
+  decideAssistantAction: mocks.decide,
+  postTask: vi.fn(),
+  fetchChats: vi.fn().mockResolvedValue({ today: null, earlierDays: [], bookings: [] }),
+  fetchChat: vi.fn().mockResolvedValue({ turns: [] })
+}))
 vi.mock('@/components/ui/toastConfig', () => ({
   notify: { success: mocks.success, error: mocks.error, info: vi.fn() }
 }))
@@ -137,11 +144,13 @@ const panel = () =>
   render(
     <MemoryRouter>
       <PersonaProvider initialPersona="sales-admin">
-        <Dialog open>
-          <DialogContent>
-            <AskPanel onNavigate={vi.fn()} />
-          </DialogContent>
-        </Dialog>
+        <ChatProvider>
+          <Dialog open>
+            <DialogContent>
+              <AskPanel onNavigate={vi.fn()} />
+            </DialogContent>
+          </Dialog>
+        </ChatProvider>
       </PersonaProvider>
     </MemoryRouter>
   )

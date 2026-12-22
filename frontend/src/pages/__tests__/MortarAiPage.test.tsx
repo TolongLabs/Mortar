@@ -555,11 +555,13 @@ describe('Mortar AI proposals', () => {
     render(
       <MemoryRouter>
         <PersonaProvider initialPersona="sales-admin">
-          <Dialog open>
-            <DialogContent>
-              <AskPanel onNavigate={() => {}} initialQuestion="Add a task" />
-            </DialogContent>
-          </Dialog>
+          <ChatProvider>
+            <Dialog open>
+              <DialogContent>
+                <AskPanel onNavigate={() => {}} initialQuestion="Add a task" />
+              </DialogContent>
+            </Dialog>
+          </ChatProvider>
         </PersonaProvider>
       </MemoryRouter>
     )
