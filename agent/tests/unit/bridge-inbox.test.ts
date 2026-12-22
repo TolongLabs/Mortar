@@ -91,7 +91,7 @@ describe('the allowed senders file', () => {
     writeAllowed(b.file, groups([MEMBER]))
     writeFileSync(join(b.dir, 'lid-mapping-00000000000000_reverse.json'), JSON.stringify('1234567890'))
     await b.say('00000000000000@lid', { conversation: 'hello' })
-    expect(b.inbox.drain()).toHaveLength(1)
+    expect(b.inbox.drain()).toMatchObject([{ body: 'hello' }])
   })
 })
 

@@ -3,7 +3,6 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { encode } from 'uqr'
 import { Button, ConfirmAction } from '@/components/ui'
 import { authHeaders, requestToken } from '@/lib/api'
-import type { LinkState } from '../../../src/group/clients'
 import { Loading } from './loading'
 
 // The bot's WhatsApp link (docs/trd/agent.md#dashboard). Nothing here presses start by itself. The QR code's text is a
@@ -12,7 +11,15 @@ import { Loading } from './loading'
 const FAST_MS = 2_000
 const SLOW_MS = 10_000
 
-type View = Exclude<LinkState, { state: 'unsupported' }>
+/** What `GET /api/phone` answers (`LinkState` in src/group/clients.ts). */
+type View = {
+  state: 'not_linked' | 'waiting_for_scan' | 'connected' | 'disconnected' | 'refused' | 'stopped'
+  qr?: string
+  qrExpiresAt?: string
+  reason?: string
+  since: string
+}
+type LinkState = View | { state: 'unsupported' }
 /** What the page keeps of an answer. The QR code is held apart, so it can be dropped at once. */
 type Status = { state: 'unsupported' } | Omit<View, 'qr' | 'qrExpiresAt'>
 /** `until` is on this browser's clock. */
@@ -53,6 +60,7 @@ const connecting = (status: Status | null) => status?.state === 'disconnected' &
 
 /** Null when the token was refused: a press is never sent a second time by itself. */
 async function ask(action?: 'start' | 'stop'): Promise<{ answer: LinkState; serverNow: number } | null> {
+  const asked = Date.now()
   const response = await fetch('/api/phone' + (action ? '/' + action : ''), {
     method: action ? 'POST' : 'GET',
     headers: authHeaders(),
@@ -63,8 +71,10 @@ async function ask(action?: 'start' | 'stop'): Promise<{ answer: LinkState; serv
   if (!response.ok) throw new Error('phone')
   const answer = (await response.json()) as LinkState
   if (typeof answer?.state !== 'string') throw new Error('phone')
-  // The code's end is on the host's clock, and this browser's may differ.
-  return { answer, serverNow: Date.parse(response.headers.get('date') ?? '') || Date.now() }
+  // The code's end is on the host's clock, and this browser's may differ. The header has whole seconds and the answer
+  // took a while, so count late: a code may go a moment early, never stay too long.
+  const sent = Date.parse(response.headers.get('date') ?? '')
+  return { answer, serverNow: sent ? sent + 999 + (Date.now() - asked) : Date.now() }
 }
 
 function QrImage({ text }: { text: string }) {
@@ -178,15 +188,20 @@ export default function AgentPhone() {
     const at = poll.current
     at.alive = true
     void read()
+    // Out of sight nothing is read, so nobody would know that the code was scanned. A page kept for the Back button must
+    // not come back with it either.
+    const leave = () => {
+      at.epoch++
+      window.clearTimeout(at.timer)
+      setCode(null)
+    }
     const visibility = () => {
-      if (document.hidden) window.clearTimeout(at.timer)
+      if (document.hidden) leave()
       else {
         setNow(Date.now())
         void read()
       }
     }
-    // A page kept for the Back button must not come back with the code on it.
-    const leave = () => setCode(null)
     document.addEventListener('visibilitychange', visibility)
     window.addEventListener('pagehide', leave)
     return () => {
@@ -208,13 +223,17 @@ export default function AgentPhone() {
   // Focus stays in the card when the button that held it goes away. It lands on the state, never on the next button,
   // so a repeated Enter presses nothing.
   const heading = useRef<HTMLHeadingElement>(null)
+  const reload = useRef<HTMLButtonElement>(null)
   const wantFocus = useRef(false)
   const shown = status && status.state !== 'unsupported' ? status : null
   const key = shown ? (connecting(shown) ? 'connecting' : shown.state) : null
   useLayoutEffect(() => {
     if (pressing || !wantFocus.current) return
-    if (document.activeElement === document.body) heading.current?.focus()
+    if (document.activeElement === document.body) (heading.current ?? reload.current)?.focus()
   }, [key, shown?.reason, pressing, failed])
+
+  // A press whose answer was lost may still have worked. The state then changes, and the message is no longer true.
+  useEffect(() => setNotDone(false), [key, shown?.since])
 
   if (!status && !failed) return <Loading layout="cards">Loading Phone…</Loading>
 
@@ -274,7 +293,7 @@ export default function AgentPhone() {
       {failed ? (
         <div className="agent-inline-alert" role="alert">
           <p>Phone unavailable.</p>
-          <Button size="sm" onClick={() => void read()}>
+          <Button ref={reload} size="sm" onClick={() => void read()}>
             Reload
           </Button>
         </div>

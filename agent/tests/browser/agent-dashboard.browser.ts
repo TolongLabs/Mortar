@@ -4,7 +4,6 @@ import { AxeBuilder } from '@axe-core/playwright'
 import { chromium, expect, type Locator, type Page } from 'playwright/test'
 import { it } from 'vitest'
 // The page's own drawing library, installed only for the site.
-import { encode } from '../../site/node_modules/uqr/dist/index.mjs'
 import {
   OWNER_TOKEN,
   startAgentBookingsStub,
@@ -1371,38 +1370,25 @@ async function axe(page: Page) {
 it('phone: says each state and reason, offers one action, and never presses by itself', async () => {
   const { bridge, browser, page, card, errors, origin } = await openPhone()
   try {
-    const caution = 'Do not try again and again: WhatsApp can restrict the number.'
-    const unlinked = 'This phone is no longer linked. Trying again shows a new code.'
-    const unused = 'The saved link could not be used. Trying again uses it once more, or shows a new code.'
-    const unsaved = 'The stop could not be saved. After a restart the bot may connect again.'
-    const states: [string, string | undefined, string, string, string[]][] = [
+    // What the owner must be able to tell, not the wording of it.
+    const restricted = /restrict/
+    const unsaved = /not be saved/
+    const states: [string, string | undefined, string, string, RegExp[]][] = [
       ['not_linked', undefined, 'Not Linked', 'Link', []],
-      ['not_linked', 'qr_expired', 'Not Linked', 'Link', ['The code ran out.']],
+      ['not_linked', 'qr_expired', 'Not Linked', 'Link', [/ran out/]],
       ['connected', undefined, 'Connected', 'Stop', []],
       ['disconnected', undefined, 'Connecting', 'Stop', []],
-      ['disconnected', 'too_many_drops', 'Disconnected', 'Try Again', ['The connection dropped too many times.']],
-      ['disconnected', 'too_many_attempts', 'Disconnected', 'Try Again', ['Too many tries did not hold a connection.']],
-      [
-        'disconnected',
-        'attempt_not_counted',
-        'Disconnected',
-        'Try Again',
-        ['The last try could not be recorded, so none was made.']
-      ],
+      ['disconnected', 'too_many_drops', 'Disconnected', 'Try Again', [/dropped/]],
+      ['disconnected', 'too_many_attempts', 'Disconnected', 'Try Again', [/tries/]],
+      ['disconnected', 'attempt_not_counted', 'Disconnected', 'Try Again', [/recorded/]],
       ['disconnected', 'new_raw_reason', 'Disconnected', 'Try Again', []],
       ['disconnected', 'stop_not_saved', 'Disconnected', 'Try Again', [unsaved]],
-      ['refused', 'logged_out', 'Refused By WhatsApp', 'Try Again', [unlinked]],
-      ['refused', 'session_not_paired', 'Refused By WhatsApp', 'Try Again', [unused]],
-      ['refused', 'refused_403', 'Refused By WhatsApp', 'Try Again', [caution]],
-      ['refused', 'stop_not_saved', 'Refused By WhatsApp', 'Try Again', [unsaved, caution]],
+      ['refused', 'logged_out', 'Refused By WhatsApp', 'Try Again', [/new code/]],
+      ['refused', 'session_not_paired', 'Refused By WhatsApp', 'Try Again', [/saved link/]],
+      ['refused', 'refused_403', 'Refused By WhatsApp', 'Try Again', [restricted]],
+      ['refused', 'stop_not_saved', 'Refused By WhatsApp', 'Try Again', [unsaved, restricted]],
       ['stopped', 'stopped_by_owner', 'Stopped', 'Try Again', []],
-      [
-        'stopped',
-        'stop_file_unreadable',
-        'Stopped',
-        'Try Again',
-        ['The saved state could not be read, so the bot stays offline.']
-      ],
+      ['stopped', 'stop_file_unreadable', 'Stopped', 'Try Again', [/not be read/]],
       ['stopped', 'stop_not_saved', 'Stopped', 'Try Again', [unsaved]],
       ['not_linked', 'stop_not_saved', 'Not Linked', 'Link', [unsaved]]
     ]
@@ -1450,6 +1436,11 @@ it('phone: says each state and reason, offers one action, and never presses by i
 it('phone: draws the code, keeps its text nowhere, and drops it on scan, cancel, leaving and time', async () => {
   const { bridge, browser, page, card, errors, logged, origin } = await openPhone()
   try {
+    // By a path the type check does not follow: its job installs no packages of the site.
+    const uqr = '../../site/node_modules/uqr/dist/index.mjs'
+    const { encode } = (await import(uqr)) as {
+      encode: (text: string, options: { border: number }) => { size: number; data: boolean[][] }
+    }
     const { size, data } = encode(QR, { border: 4 })
     const expected = data.flatMap((row, y) => row.flatMap((dark, x) => (dark ? [`${x},${y}`] : [])))
     const drawn = async () => {
@@ -1515,6 +1506,35 @@ it('phone: draws the code, keeps its text nowhere, and drops it on scan, cancel,
     release()
     await expect(card.getByRole('heading')).toHaveText('Stopped')
     await expect(card.getByRole('heading')).toBeFocused()
+
+    // Out of sight: gone at once, and an answer already on its way does not bring it back.
+    bridge.set(scanning())
+    await readNow(page)
+    await expect(qrImage(page)).toBeVisible()
+    release = bridge.hold()
+    const asked = bridge.reads()
+    await expect.poll(() => bridge.reads()).toBeGreaterThan(asked)
+    await visibility(page, true)
+    await expect(qrImage(page)).toHaveCount(0)
+    release()
+    await page.waitForTimeout(500)
+    await expect(qrImage(page)).toHaveCount(0)
+    await visibility(page, false)
+    await expect(qrImage(page)).toBeVisible()
+
+    // An answer that took long has used up part of the code's time.
+    bridge.set(scanning(4))
+    release = bridge.hold()
+    await readNow(page)
+    await page.waitForTimeout(3_500)
+    const drew: string[] = []
+    await page.exposeFunction('drew', () => drew.push('code'))
+    await page.evaluate(`new MutationObserver(() => document.querySelector('.agent-qr') && window.drew())
+      .observe(document.querySelector('#workspace'), { subtree: true, childList: true })`)
+    release()
+    await expect(card).toContainText('A new code is coming.')
+    await page.waitForTimeout(500)
+    expect(drew).toEqual([])
 
     // Left.
     bridge.set(scanning())
@@ -1698,6 +1718,21 @@ it('phone: confirms stop and a refused retry, sends a double press once, and say
     expect(bridge.presses()).toHaveLength(4)
     await axe(page)
     expect(await page.evaluate('document.documentElement.scrollWidth')).toBeLessThanOrEqual(390)
+
+    // A press that worked while its answer was lost: once the state shows it, the message goes.
+    bridge.set({ state: 'connected' })
+    await readNow(page)
+    await expect(card.getByRole('heading')).toHaveText('Connected')
+    await expect(card.getByRole('alert')).toHaveCount(0)
+
+    // No answer while a button here has the focus: it moves to Reload.
+    await button(card, 'Stop').focus()
+    bridge.set('down')
+    await readNow(page)
+    await expect(button(card, 'Reload')).toBeFocused()
+    bridge.set({ state: 'stopped' })
+    await button(card, 'Reload').click()
+    await expect(card.getByRole('heading')).toHaveText('Stopped')
 
     // A press refused for its token is not sent again after signing in.
     bridge.onPress(undefined)
