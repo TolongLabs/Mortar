@@ -364,14 +364,14 @@ volumes:
 `
 }
 
-function trialParts(kind) {
+function trialParts(kind, project = state.trial) {
   const all = kind === 'container' ? ['--all'] : []
-  const label = `label=com.docker.compose.project=${settings.trial}`
+  const label = `label=com.docker.compose.project=${project}`
   const ids = sh('docker', [kind, 'ls', '--quiet', ...all, '--filter', label])
   return ids.split(/\s+/).filter(Boolean)
 }
 
-/** Found by label, so what a killed run left behind goes too. Only for a trial that state.trial says is ours. */
+/** Found by label, so what a killed run left behind goes too. Only the trial this updater started: state.trial is its name. */
 function removeTrial() {
   for (const kind of ['container', 'network', 'volume']) {
     const ids = trialParts(kind)
@@ -429,10 +429,10 @@ async function trial(commit) {
   )
   fs.writeFileSync(trialFile, trialComposeText(imageOf(commit), configMount), { mode: 0o600 })
 
-  if (['container', 'network', 'volume'].some((kind) => trialParts(kind).length > 0)) {
+  if (['container', 'network', 'volume'].some((kind) => trialParts(kind, settings.trial).length > 0)) {
     throw new Error('another project has the name of the trial')
   }
-  state.trial = true
+  state.trial = settings.trial
   save()
   const trialOpts = { project: settings.trial, file: trialFile, envFile: '', overrides: [], cwd: trialDir }
   try {

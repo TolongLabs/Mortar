@@ -788,6 +788,9 @@ it('removes the trial that a killed run left, even under HOLD', async () => {
   expect(await update()).toBeNull()
   expect(existsSync(join(fake, 'trial-volume'))).toBe(true)
   writeFileSync(join(home, 'HOLD'), '')
+  // A name changed since then belongs to someone else: the stand-in for Docker refuses to list it.
+  const file = join(home, 'updater/settings.json')
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(read(file)), trial: 'someone-else' }))
   await update()
   expect(existsSync(join(fake, 'trial-volume'))).toBe(false)
   expect(live()).toEqual(allAt(first))
