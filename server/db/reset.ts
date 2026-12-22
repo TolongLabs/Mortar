@@ -35,7 +35,7 @@ const JEV_CACHE_PATH = new URL('../fixtures/jev-cache.json', import.meta.url)
 
 /**
  * Applies `schema.sql`; safe to run on every boot (`create table if not exists`). Each boot also deletes the
- * saved chats past their unused days, so no timer has to wake the database for it.
+ * saved threads past their unused days, so no timer has to wake the database for it.
  */
 export async function applySchema(sql: SQL): Promise<void> {
   await sql.unsafe(await Bun.file(SCHEMA_PATH).text())
@@ -320,7 +320,7 @@ export async function addDemoData(sql: SQL, seedDay?: IsoDate, at: Date = new Da
  * Removes the demo dataset and nothing else: every demo booking with the rows
  * attached to it (applications, messages, events, their reviews, tasks and the
  * Jev answers about them), the demo playbooks, the demo `meta` keys and every
- * saved chat, whoever wrote it and whatever it is about. Bookings a visitor
+ * saved thread, whoever wrote it and whatever it is about. Bookings a visitor
  * added, and every record attached to one, are untouched. Work
  * a visitor did *on* a demo booking goes with the demo case, so Add Demo Data
  * can restore the whole dataset afterwards.
@@ -348,8 +348,10 @@ export async function deleteDemoData(sql: SQL): Promise<void> {
     await tx`delete from intake_rejects where booking_id in (select id from bookings where demo_seed)`
     await tx`delete from bookings where demo_seed`
     await tx`delete from playbooks where demo_seed`
-    // A chat is a working note that may quote demo cases anywhere in its text, so all of them go.
-    await tx`delete from assistant_chats`
+    // A thread is a working note that may quote demo cases anywhere in its text, so all of them go in ID order.
+    const threads = await tx`select id from assistant_chats order by id for update`
+    if (threads.length > 0)
+      await tx`delete from assistant_chats where id in ${tx(threads.map((r: { id: string }) => r.id))}`
     // Only the four keys Add Demo Data writes; any other key is the app's.
     await tx`delete from meta where key in ('seed', 'referenceDate', 'resetAt', 'resetAtWall')`
     await tx`delete from meta where key = 'forecast_model_v1'`

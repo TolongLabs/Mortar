@@ -2051,7 +2051,7 @@ export function createApp(options: AppOptions): App {
         // Connection writes may carry credentials in database error details.
         if (pattern.startsWith('/api/connections') || pattern.startsWith('/api/oauth'))
           console.error('connections: request failed', e instanceof SQL.PostgresError ? e.code : '')
-        // A chat title is a person's own words, which a database error's details may repeat.
+        // A thread holds a person's questions and answers, which a database error's details may repeat.
         else if (pattern.startsWith('/api/assistant/chats'))
           console.error('chats: request failed', e instanceof SQL.PostgresError ? e.code : '')
         else console.error(e)

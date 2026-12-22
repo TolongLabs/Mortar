@@ -437,18 +437,23 @@ create index if not exists flow_records_booking_idx on flow_records (booking_id,
 -- One edit of an offer row only: a second edit made from the same current row cannot also land.
 create unique index if not exists flow_records_replaces_idx on flow_records ((data->>'replaces')) where kind = 'offer' and data ? 'replaces';
 
--- Saved Mortar AI chats: working notes of one profile, not a sale record (docs/decisions/0050). A turn
--- carries the ids of the bookings it depends on; `server/db/chats.ts` deletes the turn with any of them.
+-- Saved Mortar AI threads: working notes of one profile, not a sale record (docs/decisions/0051). One Today
+-- thread per profile and Malaysian day, one booking thread per profile and booking. A turn carries the ids
+-- of the bookings it depends on; `server/db/chats.ts` deletes the booking's threads and turns with any of them.
 create table if not exists assistant_chats (
   id text primary key,
   profile_id text not null,
-  title text not null default '',
+  day date,
+  booking_id text references bookings (id) on delete cascade,
   created_at timestamptz not null,
   updated_at timestamptz not null,
-  -- Opening, renaming or a new turn. Retention counts from here.
-  used_at timestamptz not null
+  -- Opening a recent thread or saving a turn. Retention counts from here.
+  used_at timestamptz not null,
+  constraint assistant_chats_target_check check ((day is not null) <> (booking_id is not null))
 );
-create index if not exists assistant_chats_profile_idx on assistant_chats (profile_id, updated_at desc);
+create unique index if not exists assistant_chats_day_idx on assistant_chats (profile_id, day) where day is not null;
+create unique index if not exists assistant_chats_booking_idx on assistant_chats (profile_id, booking_id) where booking_id is not null;
+create index if not exists assistant_chats_profile_idx on assistant_chats (profile_id, used_at desc);
 create table if not exists assistant_turns (
   id bigint generated always as identity primary key,
   chat_id text not null references assistant_chats (id) on delete cascade,

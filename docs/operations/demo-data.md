@@ -33,7 +33,7 @@ Contents:
 - Deletes `bookings` and `playbooks` marked `demo_seed`.
 - Deletes the four demo `meta` keys (`seed`, `referenceDate`, `resetAt`, `resetAtWall`) and `forecast_model_v1`, then calls `db.forgetSnapshot()`.
 
-It also deletes every saved Mortar AI chat, whoever wrote it and whatever it is about, and the confirmation says so.
+It also deletes every saved Mortar AI thread, whoever wrote it and whatever it is about, and the confirmation says so.
 
 Visitor-created bookings (`demo_seed = false`), their attached records, unlinked visitor document uploads, and `project_settings` remain untouched. Any visitor-created tasks, messages, or updates attached directly to a demo booking are deleted with the demo booking so a subsequent Add Demo Data restores the canonical fixtures cleanly.
 
