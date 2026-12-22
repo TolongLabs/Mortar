@@ -179,9 +179,25 @@ jobs:
         if: ${{ failure() }}
         run: docker compose --file deploy/agent.compose.yml logs --tail 60
 
+  empty-machine:
+    name: Agent empty-machine proof
+    needs: lane
+    if: needs.lane.outputs.lane == 'full'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: agent
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run the empty-machine proof with fake bridge and stubs
+        run: bash deploy/test/empty-machine.sh
+
   agent:
     name: Agent
-    needs: [lane, wording, core, site, image]
+    needs: [lane, wording, core, site, image, empty-machine]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -194,12 +210,13 @@ jobs:
           CORE: ${{ needs.core.result }}
           SITE: ${{ needs.site.result }}
           IMAGE: ${{ needs.image.result }}
+          EMPTY: ${{ needs.empty-machine.result }}
         run: |
-          echo "lane $LANE: wording $WORDING, core $CORE, site $SITE, image $IMAGE"
+          echo "lane $LANE: wording $WORDING, core $CORE, site $SITE, image $IMAGE, empty-machine $EMPTY"
           [ "$PICKED" = success ]
           case "$LANE" in
             none) ;;
             wording) [ "$WORDING $IMAGE" = 'success success' ] ;;
-            full) [ "$CORE $SITE $IMAGE" = 'success success success' ] ;;
+            full) [ "$CORE $SITE $IMAGE $EMPTY" = 'success success success success' ] ;;
             *) exit 1 ;;
           esac
