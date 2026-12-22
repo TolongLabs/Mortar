@@ -4,28 +4,10 @@
  * message and evidence views share.
  */
 
-import type { ApplicationStatus, DocumentKind, EventKind, ExtractedEvent, NextAction, SenderRole } from '@mortar/core'
+import type { ApplicationStatus, DocumentKind, ExtractedEvent, NextAction, SenderRole } from '@mortar/core'
 import { formatDate } from '@/components/case/format'
 
-export const EVENT_KIND_LABELS: Record<EventKind, string> = {
-  booked: 'Booked',
-  buyer_contacted: 'Buyer Contacted',
-  buyer_hesitant: 'Buyer Hesitant',
-  buyer_withdrew: 'Buyer Withdrew',
-  cancelled: 'Cancelled',
-  lapsed: 'Lapsed',
-  loan_submitted: 'Loan Submitted',
-  documents_requested: 'Documents Requested',
-  documents_received: 'Documents Received',
-  valuation_shortfall: 'Valuation Shortfall',
-  loan_approved: 'Loan Approved',
-  loan_rejected: 'Loan Rejected',
-  loan_agreement_signed: 'Loan Agreement Signed',
-  disbursed: 'Disbursed',
-  spa_appointment_set: 'SPA Appointment Set',
-  spa_signed: 'SPA Signed',
-  passed_to: 'Passed To'
-}
+export { EVENT_KIND_LABELS } from '@mortar/core'
 
 export const EXTRACTED_EVENT_LABELS: Record<ExtractedEvent, string> = {
   loan_approved: 'Loan Approved',

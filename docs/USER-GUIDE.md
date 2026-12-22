@@ -180,7 +180,11 @@ Who can open it: every signed-in persona.
 
 Mortar AI has two places: the **Mortar AI** page, where you land after sign-in, and the `Ask Mortar AI` panel on every dashboard page. The switch `Mortar AI` / `Dashboard` moves between the two views and keeps your thread. With the sidebar collapsed, one button goes to the other view.
 
-The page opens on **Today**, your one thread: a question box, suggested questions and `Needs You Today`, your queue. After your first question the box moves to the bottom, and the queue is one scroll up. An approved task joins the queue. The bookings an answer names are listed under it, each opening its case. Threads are cleared when you sign out or switch profile, and by Delete Demo Data. A refresh also clears them.
+The page opens on **Today**, your one thread: a question box, suggested questions and `Needs You Today`, your queue. After your first question the box moves to the bottom, and the queue is one scroll up. An approved task joins the queue.
+
+Above the queue, `Since You Last Looked` (`Since Yesterday` on your first visit) lists what changed on your bookings, one row each, the most urgent first. It shows three rows, and `Show All` opens the rest. A Manager's covers every booking. Opening the page again within 30 minutes shows the same brief. With no change, nothing shows.
+
+The bookings an answer names are listed under it, each opening its case. Threads are cleared when you sign out or switch profile, and by Delete Demo Data. A refresh also clears them.
 
 For a thread about one booking, select the + beside **Today** and pick the booking. Those that need you today come first, and the search finds any booking you may open. The thread sits under Today, and Today shows a row for it with its number of questions. In a thread, ask without naming the booking. The line at the top, `Today > buyer and unit`, goes back. The three dots on a thread give `Open Booking` and `Delete Thread`; delete asks first, and the booking and its approved tasks stay. A thread closes when you may no longer open its booking. A collapsed sidebar shows only Today.
 

@@ -12,6 +12,7 @@ export type { ChannelState, Connections, McpState, SlackState } from './connecti
  */
 import type { PlanJson } from '@mortar/core/cad'
 import type {
+  Brief,
   ProjectSettings,
   Booking,
   BookingDraft,
@@ -693,3 +694,6 @@ export interface TellContext {
   bankers: Record<string, Record<string, string>>
 }
 export const fetchTellContext = () => request<TellContext>('/api/tell-context')
+
+/** What changed on the person's bookings. `peek` reads it again without counting a visit. */
+export const fetchBrief = (peek: boolean) => request<Brief>(peek ? '/api/brief?peek' : '/api/brief')

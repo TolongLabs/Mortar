@@ -41,7 +41,9 @@ import {
   signedSpaProblem,
   usualPapers,
   papersRequestDraft,
-  followUpDraft
+  followUpDraft,
+  briefRows,
+  startOfYesterday
 } from '@mortar/core'
 import type { RenovationPackage } from '@mortar/core/cad'
 import {
@@ -1128,6 +1130,21 @@ export function createApp(options: AppOptions): App {
       }
     ],
     ['GET', '/api/snapshot', async () => json(await db.snapshot())],
+    [
+      'GET',
+      '/api/brief',
+      async ({ url, profile }) => {
+        if (!db.briefVisits) return error(503, 'the brief is not configured on this server')
+        const at = now()
+        const snapshot = scopeSnapshot(await db.snapshot(), profile)
+        const firstSince = startOfYesterday(at)
+        // `peek` reads the brief again after the records change, without counting a visit.
+        const visit = url.searchParams.has('peek')
+          ? ((await db.briefVisits.read(profile.id)) ?? { since: firstSince, first: true })
+          : await db.briefVisits.open(profile.id, at, firstSince)
+        return json({ first: visit.first, rows: briefRows(snapshot, visit.since, at) })
+      }
+    ],
     [
       'GET',
       '/api/settings',
