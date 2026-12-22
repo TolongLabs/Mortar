@@ -358,6 +358,8 @@ describe('Mortar AI proposals', () => {
     open()
     send('Add a task')
     await screen.findByText('Please review.')
+    // The words show just before the turn ends, and its cards come with the end.
+    await waitFor(() => expect(thread().getAttribute('aria-busy')).toBe('false'))
   }
 
   it('approves once for a double click, then shows Approved and reads again', async () => {

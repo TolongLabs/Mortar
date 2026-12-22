@@ -937,6 +937,36 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
     })
   })
 
+  test('two banks with the same update waiting get cards a person can tell apart', async () => {
+    const db = new FakeDb()
+    db.applications = [
+      { id: 'APP-1', bookingId: BOOKING.id, bank: 'Apex Bank', banker: 'Kelvin Teo' },
+      { id: 'APP-2', bookingId: BOOKING.id, bank: 'Crestline Bank', banker: 'Aida Rahman' }
+    ]
+    db.events = ['APP-1', 'APP-2'].map((applicationId) =>
+      event(BOOKING.id, 'loan_approved', `${TODAY}T09:00:00+08:00`, {
+        id: `EV-${applicationId}`,
+        applicationId,
+        source: 'jev',
+        status: 'provisional'
+      })
+    )
+    const actions = createActions(
+      Object.assign(db, { actions: { expire: async () => {}, insert: async () => {} } }) as never,
+      () => new Date(`${TODAY}T04:00:00Z`),
+      async () => new Response()
+    )
+    const manager = { id: 'manager', name: 'Robert Khoo', persona: 'manager' as const }
+    const turn = await actions.begin({ actor: manager, channel: 'web', conversation: 'c1' })
+    const cards = []
+    for (const eventId of ['EV-APP-1', 'EV-APP-2'])
+      cards.push(await turn.propose('propose_review_update', { eventId, decision: 'confirm' }))
+    expect(cards).toMatchObject([
+      { title: 'Confirm Loan Approved, Apex Bank' },
+      { title: 'Confirm Loan Approved, Crestline Bank' }
+    ])
+  })
+
   test('gives up on the whole request at one deadline, not four', async () => {
     // Each round answers with a tool call slowly enough to eat most of the
     // budget, so only a single shared deadline can end this before the cap.
