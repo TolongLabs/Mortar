@@ -1,59 +1,17 @@
-/** What needs the person today, from the same selectors Today reads. */
-import { useEffect, useMemo, useState } from 'react'
+/** What needs the person today, as cards. */
 import { Link } from 'react-router-dom'
-import { fetchTellContext, type TellContext } from '@/lib/api'
-import { useCases, useSnapshot } from '@/lib/data'
-import { usePersona } from '@/lib/persona'
+import { useSnapshot } from '@/lib/data'
 import { formatDate } from '@/components/case/format'
-import { assignedTasksFor, defaultOwnerFilter } from '@/components/chase/today'
-import { managerQueue } from '@/components/manager/managerQueue'
-import { decisionItem, queueRows, shortReason, todayActions } from '@/components/overview/queue'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useQueue } from './useQueue'
 
 /** Rows of each kind before View All takes over. */
 const LIMIT = 4
 
 export function QueueCards() {
-  const { snapshot, error, refresh } = useSnapshot()
-  const cases = useCases()
-  const { persona, profile } = usePersona()
-  const manager = persona === 'manager'
-  // Offers and bankers, as Today reads them; without them the other rules still work.
-  const [tell, setTell] = useState<TellContext | null>(null)
-  useEffect(() => {
-    if (manager) return
-    let current = true
-    fetchTellContext()
-      .then((context) => current && setTell(context))
-      .catch(() => {})
-    return () => {
-      current = false
-    }
-  }, [manager, snapshot])
-
-  const queue = useMemo(() => {
-    if (!snapshot) return null
-    const rows = queueRows({
-      snapshot,
-      cases,
-      suggestions: new Map(snapshot.nextActions.map((s) => [s.bookingId, s])),
-      riskFilter: 'all',
-      ownerFilter: defaultOwnerFilter(persona)
-    })
-    const actions = manager
-      ? managerQueue(snapshot, cases).decisions.map((d) => {
-          const item = decisionItem(d)
-          return { bookingId: item.booking.id, line: item.blocker }
-        })
-      : todayActions(rows, snapshot.meta.referenceDate, tell).map((a) => ({
-          bookingId: a.bookingId,
-          line: shortReason(rows.caseMap.get(a.bookingId)!)
-        }))
-    // Newest first, so a task just approved is in sight.
-    const tasks = [...assignedTasksFor(rows.openTasks, profile)].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    return { actions, tasks, bookings: rows.bookings }
-  }, [snapshot, cases, persona, profile, manager, tell])
+  const { error, refresh } = useSnapshot()
+  const queue = useQueue()
 
   if (!queue)
     return error ? (

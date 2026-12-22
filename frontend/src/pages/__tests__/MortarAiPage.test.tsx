@@ -1,12 +1,13 @@
-import { useEffect } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { act, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Snapshot, Task } from '@mortar/core'
-import { DEFAULT_SEED, DEMO_PROFILES, REFERENCE_DATE, STORIES, summarizeCases } from '@mortar/core'
+import { canAccessBooking, DEFAULT_SEED, DEMO_PROFILES, REFERENCE_DATE, STORIES, summarizeCases } from '@mortar/core'
 import { App } from '@/App'
 import { ChatProvider } from '@/components/brain/ChatProvider'
 import { AskPanel } from '@/components/brain/AskPanel'
+import { DemoDataCard } from '@/components/settings/DemoDataCard'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { ThemeProvider } from '@/hooks/useTheme'
 import { PersonaProvider, usePersona } from '@/lib/persona'
@@ -19,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   decide: vi.fn(),
   refresh: vi.fn(),
   signOut: vi.fn(),
+  deleteDemoData: vi.fn(),
   snapshot: { current: null as unknown },
   error: { current: null as string | null }
 }))
@@ -40,6 +42,7 @@ vi.mock('@/lib/api', async (actual) => ({
   ...(await actual<typeof import('@/lib/api')>()),
   askAssistantStream: mocks.ask,
   decideAssistantAction: mocks.decide,
+  deleteDemoData: mocks.deleteDemoData,
   fetchTellContext: () => new Promise(() => {})
 }))
 vi.mock('@/lib/session', async (actual) => ({
@@ -48,17 +51,10 @@ vi.mock('@/lib/session', async (actual) => ({
 }))
 // The dashboard screen is not under test; only the way to it and back.
 vi.mock('@/pages/ChasePage', () => ({ ChasePage: () => <p>Today Screen</p> }))
-vi.mock('@/components/layout/AppShell', async () => {
-  const { Outlet } = await import('react-router-dom')
+// The real dashboard shell, with its sidebar cut down to the switch.
+vi.mock('@/components/layout/AppSidebar', async (actual) => {
   const { ModeSwitch } = await import('@/components/layout/ModeSwitch')
-  return {
-    AppShell: () => (
-      <>
-        <ModeSwitch />
-        <Outlet />
-      </>
-    )
-  }
+  return { ...(await actual<typeof import('@/components/layout/AppSidebar')>()), AppSidebar: () => <ModeSwitch /> }
 })
 
 const base: Snapshot = {
@@ -102,7 +98,7 @@ function Probe() {
   return <output data-testid="location">{useLocation().pathname}</output>
 }
 
-function open(path = '/ai') {
+function open(path = '/ai', beside: ReactNode = null) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <ThemeProvider>
@@ -110,6 +106,7 @@ function open(path = '/ai') {
           <ChatProvider>
             <App />
             <Probe />
+            {beside}
           </ChatProvider>
         </PersonaProvider>
       </ThemeProvider>
@@ -144,6 +141,7 @@ beforeEach(() => {
   mocks.decide.mockReset().mockResolvedValue({})
   mocks.refresh.mockReset().mockResolvedValue(undefined)
   mocks.signOut.mockReset().mockResolvedValue(undefined)
+  mocks.deleteDemoData.mockReset().mockResolvedValue({ ok: true })
 })
 
 describe('Mortar AI route', () => {
@@ -552,5 +550,418 @@ describe('Mortar AI proposals', () => {
     )
     await answered('Please review.')
     expect(card()).toBe(onPage)
+  })
+})
+
+describe('Mortar AI booking threads', () => {
+  const nurul = DEMO_PROFILES.find((p) => p.id === 'sales-nurul-aina')!
+  const mine = base.bookings.filter((b) => canAccessBooking(b, nurul))
+  // The last of her bookings, so a list in the records' own order would not put it first.
+  const due = mine[mine.length - 1]!
+  const other = mine[0]!
+  // Nothing is stalled on it and nothing is due, so it does not need her today.
+  const quiet = mine.find((b) => b.id === 'BK-9008')!
+  const dueTask: Task = {
+    id: 'TK-9',
+    bookingId: due.id,
+    action: 'call_buyer',
+    title: 'Call About Papers',
+    ownerRole: 'sales_admin',
+    ownerName: nurul.name,
+    dueOn: REFERENCE_DATE,
+    status: 'open',
+    origin: 'staff',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    completedAt: null
+  }
+  const name = (b: (typeof mine)[number]) => `${b.buyer.name} · ${b.unit}`
+
+  beforeEach(() => {
+    mocks.snapshot.current = { ...base, bookings: mine, tasks: [dueTask] }
+  })
+
+  const rail = () => screen.getByRole('list', { name: 'Booking threads' })
+  const tabs = () => within(rail()).getAllByRole('link')
+  const picker = () => screen.getByRole('dialog', { name: 'New booking thread' })
+  const crumb = () => screen.queryByRole('navigation', { name: 'Breadcrumb' })
+  const today = () => screen.getByRole('link', { name: 'Today' })
+  const dots = (b: (typeof mine)[number]) => screen.getByRole('button', { name: `Thread options for ${name(b)}` })
+  const scrim = () => document.querySelector('[data-focus-scrim]')
+
+  /** Picks a booking by searching its ID in the + picker. */
+  function start(b: (typeof mine)[number]) {
+    fireEvent.click(screen.getByRole('button', { name: 'New booking thread' }))
+    const find = within(picker()).getByLabelText('Find a booking')
+    fireEvent.change(find, { target: { value: b.id } })
+    fireEvent.keyDown(find, { key: 'Enter' })
+  }
+  /** The records as read again: the page renders once more over them. */
+  function reread(snapshot: unknown) {
+    mocks.snapshot.current = snapshot
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }))
+  }
+  const menu = (b: (typeof mine)[number]) => fireEvent.keyDown(dots(b), { key: 'ArrowDown' })
+  function confirmDelete(b: (typeof mine)[number]) {
+    menu(b)
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete Thread' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete Thread' }))
+  }
+  /** Holds each request until its answer is given. */
+  function slow() {
+    const finish: ((text: string) => void)[] = []
+    mocks.ask.mockImplementation(
+      (_input, onEvent: OnEvent) =>
+        new Promise<void>((resolve) => {
+          finish.push((text) => {
+            onEvent({ type: 'answer', answer: { answer: text, citations: [] } })
+            resolve()
+          })
+        })
+    )
+    return finish
+  }
+
+  it('lists what needs the person today first, and opens one thread for each booking', () => {
+    // Few enough that the list could hold them all.
+    mocks.snapshot.current = { ...base, bookings: [other, quiet, due], tasks: [dueTask] }
+    open()
+    fireEvent.click(screen.getByRole('button', { name: 'New booking thread' }))
+    expect(within(picker()).getByText('Needs You Today')).toBeTruthy()
+    expect(within(picker()).queryByRole('button', { name: name(quiet) })).toBeNull()
+    fireEvent.click(within(picker()).getByRole('button', { name: name(due) }))
+    expect(crumb()!.textContent).toContain(name(due))
+    start(other)
+    start(due)
+    expect(tabs()).toHaveLength(2)
+    expect(crumb()!.textContent).toContain(name(due))
+  })
+
+  it('searches every booking the person may open, those due today first', () => {
+    open()
+    fireEvent.click(screen.getByRole('button', { name: 'New booking thread' }))
+    const find = within(picker()).getByLabelText('Find a booking')
+    fireEvent.change(find, { target: { value: quiet.buyer.name } })
+    expect(within(picker()).getByRole('button', { name: name(quiet) })).toBeTruthy()
+    // Nine match and eight show: the one that does not need her is the one left out.
+    fireEvent.change(find, { target: { value: 'BK-' } })
+    expect(within(picker()).queryByRole('button', { name: name(quiet) })).toBeNull()
+    expect(within(picker()).getByRole('button', { name: name(due) })).toBeTruthy()
+  })
+
+  it('asks about the thread booking, with that thread as the only history', async () => {
+    mocks.ask.mockImplementation(async (input: { question: string }, onEvent: OnEvent) =>
+      answers(`About ${input.question}`)(input, onEvent)
+    )
+    open()
+    send('Today question')
+    await answered('About Today question')
+    start(due)
+    send('First here')
+    await answered('About First here')
+    send('Second here')
+    await answered('About Second here')
+    const [todays, , second] = mocks.ask.mock.calls.map((call) => call[0])
+    expect(todays.bookingId).toBeUndefined()
+    expect(second.bookingId).toBe(due.id)
+    expect(second.history).toEqual([{ question: 'First here', answer: 'About First here' }])
+    expect(second.conversation).not.toBe(todays.conversation)
+    fireEvent.click(within(crumb()!).getByRole('button', { name: 'Today' }))
+    expect(crumb()).toBeNull()
+    expect(screen.queryByText('First here')).toBeNull()
+  })
+
+  it('orders threads by activity, and links each from Today with its question count', async () => {
+    open()
+    start(due)
+    start(other)
+    expect(tabs().map((t) => t.textContent)).toEqual([name(other), name(due)])
+    fireEvent.click(tabs()[1]!)
+    send('One')
+    await answered('Here it is.')
+    send('Two')
+    await waitFor(() => expect(mocks.ask).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(thread().getAttribute('aria-busy')).toBe('false'))
+    expect(tabs().map((t) => t.textContent)).toEqual([name(due), name(other)])
+    fireEvent.click(today())
+    const rows = within(screen.getByRole('list', { name: 'Threads' })).getAllByRole('button')
+    expect(rows.map((r) => r.textContent)).toEqual([`${name(due)}· 2 Questions`, `${name(other)}· 0 Questions`])
+    fireEvent.click(rows[1]!)
+    expect(crumb()!.textContent).toContain(name(other))
+    expect(document.activeElement).toBe(screen.getByRole('main'))
+  })
+
+  it('lands an answer in the thread that asked while another is open', async () => {
+    const finish = slow()
+    open()
+    start(due)
+    send('Slow one')
+    fireEvent.click(today())
+    expect(screen.getByRole('list', { name: 'Threads' }).textContent).toBe(`${name(due)}· 1 Question`)
+    start(other)
+    await act(async () => finish[0]!('Late words.'))
+    expect(screen.queryByText('Late words.')).toBeNull()
+    fireEvent.click(within(rail()).getByRole('link', { name: name(due) }))
+    expect(within(thread()).getByText('Late words.')).toBeTruthy()
+  })
+
+  it('dims for either menu, and gives focus back on Esc and on Cancel', async () => {
+    open()
+    const plus = screen.getByRole('button', { name: 'New booking thread' })
+    plus.focus()
+    fireEvent.click(plus)
+    expect(scrim()).toBeTruthy()
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    await waitFor(() => expect(document.activeElement).toBe(plus))
+    await waitFor(() => expect(scrim()).toBeNull())
+    start(due)
+    // The picker's own scrim has to be gone, or it would stand in for the menu's.
+    await waitFor(() => expect(scrim()).toBeNull())
+    menu(due)
+    expect(scrim()).toBeTruthy()
+    expect(screen.getByRole('menuitem', { name: 'Open Booking' }).getAttribute('href')).toBe(`/bookings/${due.id}`)
+    expect(screen.queryByRole('menuitem', { name: /Rename/ })).toBeNull()
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    await waitFor(() => expect(document.activeElement).toBe(dots(due)))
+    menu(due)
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete Thread' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(document.activeElement).toBe(dots(due)))
+    expect(tabs()).toHaveLength(1)
+  })
+
+  it('asks before deleting, stops the answer, and returns to Today for good', async () => {
+    const finish = slow()
+    open()
+    start(due)
+    send('Slow one')
+    const signal = mocks.ask.mock.calls[0]![2] as AbortSignal
+    menu(due)
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete Thread' }))
+    expect(signal.aborted).toBe(false)
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete Thread' }))
+    expect(signal.aborted).toBe(true)
+    expect(crumb()).toBeNull()
+    await waitFor(() => expect(document.activeElement).toBe(today()))
+    await act(async () => finish[0]!('Too late.'))
+    expect(screen.queryByRole('list', { name: 'Booking threads' })).toBeNull()
+    expect(screen.queryByText('Too late.')).toBeNull()
+  })
+
+  it('returns to Today when the deleted thread was not the open one', () => {
+    open()
+    start(due)
+    start(other)
+    confirmDelete(due)
+    expect(crumb()).toBeNull()
+    expect(tabs()).toHaveLength(1)
+  })
+
+  it('closes a thread when the person may no longer open its booking', () => {
+    slow()
+    open()
+    start(other)
+    start(due)
+    send('Slow one')
+    const signal = mocks.ask.mock.calls[0]![2] as AbortSignal
+    const all = mocks.snapshot.current as Snapshot
+    reread({ ...all, bookings: mine.filter((b) => b.id !== due.id), tasks: [] })
+    expect(signal.aborted).toBe(true)
+    expect(crumb()).toBeNull()
+    expect(tabs().map((t) => t.textContent)).toEqual([name(other)])
+    // Access coming back does not bring the old thread with it.
+    reread(all)
+    expect(tabs()).toHaveLength(1)
+  })
+
+  it('keeps every thread while the records are not loaded', () => {
+    open()
+    start(due)
+    const all = mocks.snapshot.current
+    reread(null)
+    expect(screen.queryByRole('list', { name: 'Booking threads' })).toBeNull()
+    reread(all)
+    expect(tabs()).toHaveLength(1)
+  })
+
+  it.each(['profile switch', 'Delete Demo Data'])('clears every thread on a %s', async (how) => {
+    const finish = slow()
+    const manager = DEMO_PROFILES.find((p) => p.persona === 'manager')!
+    open(
+      '/ai',
+      how === 'Delete Demo Data' && (
+        <PersonaProvider initialPersona="manager">
+          <DemoDataCard snapshot={base} referenceDate={REFERENCE_DATE} jevAnswers={0} onChange={async () => {}} />
+        </PersonaProvider>
+      )
+    )
+    start(due)
+    send('Slow one')
+    const signal = mocks.ask.mock.calls[0]![2] as AbortSignal
+    if (how === 'profile switch') {
+      act(() => setProfile(manager))
+      act(() => setProfile(nurul))
+    } else {
+      fireEvent.click(screen.getByRole('button', { name: 'Delete Demo Data' }))
+      await act(async () =>
+        fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete Demo Data' }))
+      )
+    }
+    expect(signal.aborted).toBe(true)
+    await act(async () => finish[0]!('Too late.'))
+    expect(screen.queryByRole('list', { name: 'Booking threads' })).toBeNull()
+    expect(crumb()).toBeNull()
+  })
+
+  it('shows only Today on a collapsed rail', () => {
+    open()
+    start(due)
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+    expect(screen.queryByRole('list', { name: 'Booking threads' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'New booking thread' })).toBeNull()
+    expect(today()).toBeTruthy()
+  })
+
+  it('closes the drawer when a thread is picked, and hands focus to its button', async () => {
+    window.matchMedia = vi.fn().mockReturnValue({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    }) as unknown as typeof window.matchMedia
+    open()
+    const button = screen.getByRole('button', { name: 'Open menu' })
+    const drawer = () => screen.queryByRole('dialog', { name: 'Menu' })
+    fireEvent.click(button)
+    start(due)
+    await waitFor(() => expect(drawer()).toBeNull())
+    await waitFor(() => expect(document.activeElement).toBe(button))
+    fireEvent.click(button)
+    fireEvent.click(tabs()[0]!)
+    await waitFor(() => expect(drawer()).toBeNull())
+  })
+
+  it('closes a lost thread while the dashboard is open, before access comes back', async () => {
+    const finish = slow()
+    open()
+    start(due)
+    send('Slow one')
+    const signal = mocks.ask.mock.calls[0]![2] as AbortSignal
+    fireEvent.click(screen.getByRole('link', { name: 'Dashboard' }))
+    const all = mocks.snapshot.current as Snapshot
+    mocks.snapshot.current = { ...all, bookings: mine.filter((b) => b.id !== due.id), tasks: [] }
+    act(() => void go('/chase?read=again'))
+    expect(signal.aborted).toBe(true)
+    mocks.snapshot.current = all
+    act(() => void go('/chase?read=once-more'))
+    await act(async () => finish[0]!('Too late.'))
+    fireEvent.click(screen.getByRole('link', { name: 'Mortar AI' }))
+    expect(screen.queryByRole('list', { name: 'Booking threads' })).toBeNull()
+    expect(screen.queryByText('Too late.')).toBeNull()
+  })
+
+  const refusal = (status: number) => Promise.reject(Object.assign(new Error('Mortar AI could not check.'), { status }))
+
+  it('closes the thread on a 404, with no scripted answer from old records', async () => {
+    mocks.ask.mockImplementation(() => refusal(404))
+    open()
+    start(due)
+    await act(async () => send('Which Documents Are We Still Chasing?'))
+    expect(crumb()).toBeNull()
+    expect(screen.queryByRole('list', { name: 'Booking threads' })).toBeNull()
+    expect(screen.queryByRole('log')).toBeNull()
+  })
+
+  it('keeps a refused booking out of the picker until the records agree, then follows them', async () => {
+    mocks.ask.mockImplementation(() => refusal(404))
+    open()
+    start(due)
+    await act(async () => send('Which Documents Are We Still Chasing?'))
+    // The records here are still the old ones.
+    start(due)
+    expect(within(picker()).getByText('No Booking Matches')).toBeTruthy()
+    expect(crumb()).toBeNull()
+    fireEvent.keyDown(picker(), { key: 'Escape' })
+    const all = mocks.snapshot.current as Snapshot
+    reread({ ...all, bookings: all.bookings.filter((b) => b.id !== due.id) })
+    reread(all)
+    start(due)
+    expect(crumb()).toBeTruthy()
+  })
+
+  it.each([
+    ['a thread on a 500', 500, true],
+    ['Today on a 404', 404, false]
+  ])('keeps the scripted answer for %s', async (_case, status, inThread) => {
+    mocks.ask.mockImplementation(() => refusal(status))
+    open()
+    if (inThread) start(due)
+    await act(async () => send('Which Documents Are We Still Chasing?'))
+    expect(within(thread()).getByText('Counted From Your Bookings')).toBeTruthy()
+    expect(!!crumb()).toBe(inThread)
+  })
+
+  it('counts a scripted answer in a thread from its booking only', async () => {
+    mocks.ask.mockImplementation(() => refusal(500))
+    open()
+    const cited = () =>
+      within(thread())
+        .queryAllByRole('link', { name: /BK-\d{4}/ })
+        .map((a) => a.getAttribute('href'))
+    await act(async () => send('Who Has Gone Quiet?'))
+    const others = cited().filter((href) => href !== `/bookings/${other.id}`)
+    expect(others.length).toBeGreaterThan(0)
+    start(other)
+    await act(async () => send('Who Has Gone Quiet?'))
+    expect(cited().filter((href) => href !== `/bookings/${other.id}`)).toEqual([])
+    expect(within(thread()).getByText('Counted From Your Bookings')).toBeTruthy()
+  })
+
+  it('moves to the composer after a pick, and back to + after Esc', async () => {
+    open()
+    const plus = screen.getByRole('button', { name: 'New booking thread' })
+    start(due)
+    await waitFor(() => expect(document.activeElement).toBe(field()))
+    plus.focus()
+    fireEvent.click(plus)
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    await waitFor(() => expect(document.activeElement).toBe(plus))
+  })
+
+  it('dims above the drawer while it asks about a delete', async () => {
+    window.matchMedia = vi.fn().mockReturnValue({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    }) as unknown as typeof window.matchMedia
+    open()
+    const button = screen.getByRole('button', { name: 'Open menu' })
+    fireEvent.click(button)
+    start(due)
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull())
+    fireEvent.click(button)
+    menu(due)
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete Thread' }))
+    const asking = screen.getByRole('dialog', { name: 'Delete This Thread?' })
+    // jsdom paints nothing, so the layers are read from the classes; the browser check covers the paint.
+    const layer = (el: Element) => Number(/(?:^|\s)z-\[(\d+)\]/.exec(el.className)![1])
+    const drawer = document.querySelector('[data-side="left"]')!
+    const overlay = asking.previousElementSibling!
+    expect(layer(overlay)).toBeGreaterThan(layer(drawer))
+    expect(layer(asking)).toBeGreaterThan(layer(overlay))
+  })
+
+  it('keeps the dashboard page to come back to when Delete Demo Data clears the chats', async () => {
+    open(
+      '/bookings/BK-9001?kept=1',
+      <PersonaProvider initialPersona="manager">
+        <DemoDataCard snapshot={base} referenceDate={REFERENCE_DATE} jevAnswers={0} onChange={async () => {}} />
+      </PersonaProvider>
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Demo Data' }))
+    await act(async () =>
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete Demo Data' }))
+    )
+    act(() => void go('/ai'))
+    expect(screen.getByRole('link', { name: 'Dashboard' }).getAttribute('href')).toBe('/bookings/BK-9001?kept=1')
   })
 })

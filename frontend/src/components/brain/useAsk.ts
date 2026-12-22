@@ -1,6 +1,6 @@
 /** Asking a question: the composer's draft and photo, and the send that both surfaces share. */
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { buildAskContext, suggestedQuestions } from '@mortar/core'
+import { buildAskContext, suggestedQuestions, type Snapshot } from '@mortar/core'
 import { useSnapshot } from '@/lib/data'
 import { usePersona } from '@/lib/persona'
 import type { AssistantImage, AssistantPage } from '@/lib/api'
@@ -19,6 +19,19 @@ function readableSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
+/** The records of one booking, so a scripted answer in its thread speaks of nothing else. */
+function only(snapshot: Snapshot, bookingId: string): Snapshot {
+  const about = <T extends { bookingId: string }>(rows: T[]) => rows.filter((row) => row.bookingId === bookingId)
+  return {
+    ...snapshot,
+    bookings: snapshot.bookings.filter((b) => b.id === bookingId),
+    applications: about(snapshot.applications),
+    events: about(snapshot.events),
+    messages: about(snapshot.messages),
+    tasks: about(snapshot.tasks)
+  }
+}
+
 export function useAsk(
   sessions: ChatSessions,
   chat: Chat,
@@ -33,7 +46,10 @@ export function useAsk(
   const fieldRef = useRef<HTMLInputElement & HTMLTextAreaElement>(null)
 
   // The shared calculated context is built once per snapshot.
-  const context = useMemo(() => (snapshot ? buildAskContext(snapshot) : null), [snapshot])
+  const context = useMemo(
+    () => (snapshot ? buildAskContext(chat.bookingId ? only(snapshot, chat.bookingId) : snapshot) : null),
+    [snapshot, chat.bookingId]
+  )
   const chips = useMemo(() => suggestedQuestions(persona).slice(0, CHIP_LIMIT), [persona])
 
   const attach = useCallback((file: File | null) => {

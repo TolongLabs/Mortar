@@ -227,7 +227,7 @@ export function ChatThread({
                 )}
               </div>
             )}
-            {newest && after}
+            {turn === shown[shown.length - 1] && after}
           </motion.div>
         )
       })}
