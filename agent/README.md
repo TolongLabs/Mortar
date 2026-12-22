@@ -147,13 +147,14 @@ The targets are 20 seconds for a mention, and 45 seconds after the last file for
 
 ## Reset Between Walks
 
-1. Clear both children's memory and the stored name codes. It prints `cleared: external, internal`:
+1. Clear both children's memory and the stored name codes. It prints `cleared:` and both groups:
 
    ```bash
    ./setup.sh reset
    ```
 
-1. In Mortar, open Settings as Manager. Delete the demo data, then add it again. This removes work added to a demo booking.
+1. In Mortar, open Settings as Manager. Delete the demo data, then add it again. This removes work added to
+   a demo booking, and every saved Mortar AI chat.
 
 ## Clean Up After The Demo
 
