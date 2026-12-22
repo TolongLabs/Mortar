@@ -34,13 +34,28 @@ export function papersMessageDrafts(booking: Booking, papers: readonly DocumentK
   }
 }
 
-export async function copyMessageText(text: string, bookingId: string): Promise<boolean> {
+/**
+ * Copies `text`, which may still be on its way: Safari only lets a page copy inside the tap, so the write starts at
+ * once and waits for it. `null` means there is nothing to copy, and says nothing.
+ */
+export async function copyMessageText(text: string | Promise<string | null>, bookingId: string): Promise<boolean> {
   try {
-    await navigator.clipboard.writeText(text)
+    if (typeof text === 'string') await navigator.clipboard.writeText(text)
+    else if (typeof ClipboardItem === 'undefined') {
+      const ready = await text
+      if (ready === null) return false
+      await navigator.clipboard.writeText(ready)
+    } else {
+      const blob = text.then((ready) => {
+        if (ready === null) throw new Error('nothing to copy')
+        return new Blob([ready], { type: 'text/plain' })
+      })
+      await navigator.clipboard.write([new ClipboardItem({ 'text/plain': blob })])
+    }
     notify.success('Message copied.', { href: `/bookings/${bookingId}` })
     return true
   } catch {
-    notify.error('Could not copy the message. Try again.')
+    if ((await text) !== null) notify.error('Could not copy the message. Try again.')
     return false
   }
 }
