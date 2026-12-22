@@ -14,6 +14,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read
 
 env:
   HUSKY: 0
@@ -37,11 +38,21 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          EVENT: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           from=$(git merge-base "$BASE" "$HEAD")
-          git diff --name-only --no-renames "$from" "$HEAD" > "$RUNNER_TEMP/files"
+          git diff --name-only --no-renames -z "$from" "$HEAD" > "$RUNNER_TEMP/files"
           lane=$(bun scripts/agent-lane.ts < "$RUNNER_TEMP/files")
+          # A host installs everything up to this commit, so the short lane needs the agent commit before it to have passed.
+          if [ "$lane" = wording ] && [ "$EVENT" = push ]; then
+            before=$(git log -1 --format=%H "$BASE" -- agent .github/workflows/agent.yml)
+            passed=$(gh api "repos/$REPO/actions/workflows/agent.yml/runs?head_sha=$before&event=push&branch=main" \
+              --jq '.workflow_runs[0].conclusion' || true)
+            if [ -z "$before" ] || [ "$passed" != success ]; then lane=full; fi
+          fi
           echo "lane=$lane" | tee -a "$GITHUB_OUTPUT"
 
   wording:

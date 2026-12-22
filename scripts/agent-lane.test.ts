@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isAgentWording, laneOf } from './agent-lane'
+import { isAgentWording, laneOf, pathsIn } from './agent-lane'
 
 const WORDS = ['agent/prompts/mortar.md', 'agent/prompts/mortar-internal.md', 'agent/characters/mortar/lines.yml']
 
@@ -17,6 +17,12 @@ describe('laneOf', () => {
   it('runs everything when code moves into a wording file, or the workflow changes', () => {
     expect(laneOf(['agent/src/agent/guard.ts', 'agent/prompts/mortar.md'])).toBe('full')
     expect(laneOf(['.github/workflows/agent.yml'])).toBe('full')
+  })
+})
+
+describe('pathsIn', () => {
+  it('keeps a name that is not ASCII, so an agent file is never missed', () => {
+    expect(laneOf(pathsIn('agent/src/\u00e9.ts\0agent/prompts/mortar.md\0'))).toBe('full')
   })
 })
 
