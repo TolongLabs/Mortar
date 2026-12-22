@@ -1,8 +1,10 @@
 /**
  * One request's masking for Ask Mortar AI. Everything the model reads (the
- * question, the history, every tool result) goes through `mask`; everything it
- * writes that we act on (its answer, the arguments of its tool calls) goes
- * through `unmask`. The map from placeholder to real value lives here, for one
+ * question, the history, every tool result) goes through `mask`. What it writes
+ * comes back two ways: what a person will see (its answer, a proposal) goes
+ * through `restore`, which never returns a contact detail or an account number;
+ * the arguments of a read tool go through `unmask`, because a search needs the
+ * real value. The map from placeholder to real value lives here, for one
  * request, and is never sent anywhere.
  *
  * `maskForAi` numbers its placeholders from 1 on every call, so this keeps a
@@ -13,8 +15,14 @@ import type { Booking, Message, LoanApplication } from '@mortar/core'
 import { maskForAi, type KnownValue } from '../documents/mask'
 
 const TOKEN = /\[([A-Z]+)_\d+\]/g
-/** Never readable, even when a project, bank or law firm field holds one. */
+export const TOKEN_KINDS = ['IC', 'NAME', 'PHONE', 'ADDR', 'AMOUNT', 'ACCOUNT', 'EMAIL', 'REF']
+/** A token as a model may write it back: bracketed in any case, or bare in capitals. */
+export const WRITTEN_TOKEN = new RegExp(`\\[[A-Za-z]+_\\d+\\]|(?:${TOKEN_KINDS.join('|')})_\\d+`, 'g')
+/** Never readable, even when a project, bank or law firm field holds one, and never restored for a person. */
 const ALWAYS_HIDDEN = new Set(['IC', 'PHONE', 'EMAIL', 'ACCOUNT'])
+/** The masker takes a whole address line, so one can carry a token or an account number with it. */
+const CARRIES_PRIVATE =
+  /\[[A-Z]+_\d+\]|[\ue000-\uf8ff]|\b(?:account|akaun|a\/c|acct|epf|kwsp|tax|cukai|tin)\b\D{0,20}(?:\d[ -]?){5}/i
 /** The first private-use character: stands in for a token while the masker reads the text around it. */
 const HELD = 0xe000
 /** A long tool result is masked a few lines at a time, for speed. A line is never cut, so no name or number is. */
@@ -61,6 +69,25 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
 
   const unmask = (text: string) => text.replace(TOKEN, (t) => toReal.get(t) ?? t)
 
+  /** The value a person may see for a token, or null: a hidden kind, or one this request never issued. */
+  const restore = (written: string): string | null => {
+    const name = written.replace(/[[\]]/g, '').toUpperCase()
+    const real = toReal.get(`[${name}]`)
+    return real === undefined || ALWAYS_HIDDEN.has(name.split('_')[0]!) || CARRIES_PRIVATE.test(real) ? null : real
+  }
+
+  const deep = <T>(value: T, change: (text: string) => string): T => {
+    const walk = (v: unknown): unknown =>
+      typeof v === 'string'
+        ? change(v)
+        : Array.isArray(v)
+          ? v.map(walk)
+          : v && typeof v === 'object'
+            ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]))
+            : v
+    return walk(value) as T
+  }
+
   return {
     /** Teach the masker one more person, such as the solicitor who recorded an update. */
     learnName: (name: string) => learn('name', name),
@@ -105,19 +132,22 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
         })
         .join('\n')
     },
-    /** A token this request never issued (one the model made up) is left as written. */
+    restore,
+    /** `restore` on every string of a proposal, or null when any token in it may not be shown. */
+    restoreDeep<T>(value: T): T | null {
+      let refused = false
+      const out = deep(value, (text) =>
+        text.replace(WRITTEN_TOKEN, (t) => {
+          const real = restore(t)
+          refused ||= real === null
+          return real ?? t
+        })
+      )
+      return refused ? null : out
+    },
+    /** For a read tool only. A token this request never issued (one the model made up) is left as written. */
     unmask,
     /** `unmask` on every string inside a tool call's arguments. */
-    unmaskDeep<T>(value: T): T {
-      const walk = (v: unknown): unknown =>
-        typeof v === 'string'
-          ? unmask(v)
-          : Array.isArray(v)
-            ? v.map(walk)
-            : v && typeof v === 'object'
-              ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]))
-              : v
-      return walk(value) as T
-    }
+    unmaskDeep: <T>(value: T): T => deep(value, unmask)
   }
 }

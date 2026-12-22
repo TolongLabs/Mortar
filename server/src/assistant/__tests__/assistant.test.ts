@@ -27,7 +27,7 @@ import { ASK_QUESTIONS, PLAYBOOKS, QUEUE_QUESTION, STORIES } from '@mortar/core'
 import { createApp, type App } from '../../app'
 import { createAssistant, MAX_TOOL_ROUNDS } from '../index'
 import { runTool, TOOL_DECLARATIONS } from '../tools'
-import { clientIp, RateLimiter } from '../guardrails'
+import { clientIp, readAssistantRequest, RateLimiter, type AssistantRequest } from '../guardrails'
 import type { JevAnswerRow, StoredMeta } from '../../../db/mappers'
 
 const TODAY = '2026-09-18'
@@ -856,6 +856,19 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
     expect(provider.toolResults(gemini.seen[1]!.body)).not.toContain('Crestline Bank')
   })
 
+  test('answerAs, the Slack path, passes the same gate', async () => {
+    const model = scriptedFetch([{ text: 'Ask [NAME_99] on [PHONE_1] about BK-9999.' }])
+    const assistant = createAssistant({
+      db: new FakeDb() as unknown as Parameters<typeof createAssistant>[0]['db'],
+      ...provider.settings(KEY),
+      fetchImpl: model.impl
+    })
+    const manager = { id: 'manager', name: 'Robert Khoo', persona: 'manager' as const }
+    expect(await assistant.answerAs(manager, 'Who?', 'slack:T1')).toEqual({
+      answer: 'Ask someone on hidden about [unavailable booking].'
+    })
+  })
+
   test('gives up on the whole request at one deadline, not four', async () => {
     // Each round answers with a tool call slowly enough to eat most of the
     // budget, so only a single shared deadline can end this before the cap.
@@ -1035,7 +1048,7 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
       }
     })
 
-    test('a placeholder in a tool call is turned back before the tool runs, and an invented one is left alone', async () => {
+    test('a placeholder in a tool call is turned back before the tool runs, and an invented one reads someone', async () => {
       const gemini: ReturnType<typeof scriptedFetch> = scriptedFetch([
         { call: { name: 'get_case', args: { bookingId: 'BK-9001' } } },
         { call: { name: 'find_bookings', args: { text: '[NAME_1]' } } },
@@ -1046,8 +1059,66 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
       // find_bookings matched on the real name, so BK-9001 came back to the model in round three.
       expect(provider.toolResults(gemini.seen[2].body)).toContain('BK-9001: A-12-03')
       expect(everything(gemini.seen)).not.toContain(NAME)
-      expect(((await res!.json()) as { answer: string }).answer).toBe(`${NAME} and [NAME_99] on BK-9001.`)
+      expect(((await res!.json()) as { answer: string }).answer).toBe(`${NAME} and someone on BK-9001.`)
     })
+
+    test('a phone and an IC still reach a read tool to search, and never the answer', async () => {
+      const gemini: ReturnType<typeof scriptedFetch> = scriptedFetch([
+        { call: { name: 'find_bookings', args: { text: '[PHONE_1]' } } },
+        { text: 'Call [PHONE_1], IC [IC_1], about BK-9001.' }
+      ])
+      const app = makeApp(new FakeDb(), gemini.impl)
+      const res = await app.fetch(await withSession(app, ask(asked)))
+      expect(provider.toolResults(gemini.seen[1]!.body)).toContain('BK-9001: A-12-03')
+      expect(await answerOf(res!)).toBe('Call hidden, IC hidden, about BK-9001.')
+    })
+  })
+
+  test.each(['/api/assistant', '/api/assistant/stream'])('a cut answer says so on %s', async (path) => {
+    const reason = provider.name === 'gemini' ? 'MAX_TOKENS' : 'length'
+    const cut = (async () => {
+      const turn = modelTurn({ text: 'BK-9001 is waiting on [NAM' }) as {
+        candidates?: { finishReason?: string }[]
+        choices?: { finish_reason?: string }[]
+      }
+      if (turn.candidates) turn.candidates[0]!.finishReason = reason
+      if (turn.choices) turn.choices[0]!.finish_reason = reason
+      return Response.json(turn)
+    }) as unknown as typeof fetch
+    const app = makeApp(new FakeDb(), cut)
+    const request = new Request(`http://test${path}`, {
+      method: 'POST',
+      body: JSON.stringify({ ...QUESTION, bookingId: 'BK-9001' })
+    })
+    const text = await (await app.fetch(await withSession(app, request)))!.text()
+    expect(text).toContain('"BK-9001 is waiting on This answer was cut short."')
+  })
+
+  test('shortens a long earlier answer for the model, after masking it', async () => {
+    const gemini = scriptedFetch([{ text: 'Checked.' }])
+    const app = makeApp(new FakeDb(), gemini.impl)
+    // The cut falls inside the buyer's name, which must not reach the model in part.
+    const long = `${'ok '.repeat(663)}Raymond Tan Wei Hong ${'more '.repeat(5000)}END`
+    const res = await post_(app, { ...QUESTION, history: [{ question: 'And?', answer: long }] })
+    expect(res.status).toBe(200)
+    const sent = JSON.stringify(gemini.seen[0]!.body)
+    expect(sent).toContain('ok ok ok')
+    expect(sent).not.toContain('Raymond')
+    expect(sent).not.toContain('END')
+    expect(sent.length).toBeLessThan(long.length / 2)
+  })
+
+  test('never cuts an earlier answer inside a token, and bounds what it masks', async () => {
+    const gemini = scriptedFetch([{ text: 'Checked.' }])
+    const app = makeApp(new FakeDb(), gemini.impl)
+    const answer = `${'ok '.repeat(665)}Raymond Tan Wei Hong`
+    await post_(app, { ...QUESTION, bookingId: 'BK-9001', history: [{ question: 'And?', answer }] })
+    expect(JSON.stringify(gemini.seen[0]!.body)).not.toMatch(/\[NAME(?!_\d+\])/)
+    const posted = readAssistantRequest({
+      ...QUESTION,
+      history: [{ question: 'And?', answer: 'x'.repeat(30_000) }]
+    }) as AssistantRequest
+    expect(posted.history[0]!.answer).toHaveLength(20_000)
   })
 
   test('names the desk the person works on, and never shows the key', async () => {

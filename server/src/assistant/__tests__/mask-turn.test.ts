@@ -87,6 +87,27 @@ describe('createTurnMask', () => {
     }
   })
 
+  test('a person sees a name back, never a contact detail or an account', () => {
+    const m = createTurnMask()
+    m.learnBooking(BOOKING, [], [])
+    const masked = m.mask('Raymond Tan Wei Hong, 000000-00-9001, +60 00-000 9001, a@example.test, account 12345678')
+    const seen = masked.match(/\[[A-Z]+_\d+\]/g)!.map((t) => m.restore(t))
+    expect(seen).toEqual(['Raymond Tan Wei Hong', null, null, null, null])
+    // A search still gets the real values.
+    expect(m.unmask(masked)).toContain('000000-00-9001')
+    expect(m.restore('[NAME_9]')).toBeNull()
+  })
+
+  test.each(['Jalan Ampang, tel +60 00-000 9001', 'Jalan Ampang, account no 12345678'])(
+    'an address that holds a number is not shown: %s',
+    (line) => {
+      const m = createTurnMask()
+      m.learnBooking(BOOKING, [], [])
+      const token = /\[ADDR_\d+\]/.exec(m.mask(line))![0]
+      expect(m.restore(token)).toBeNull()
+    }
+  )
+
   test('a token the request never issued is left as written', () => {
     expect(createTurnMask().unmask('[NAME_7] and [IC_1]')).toBe('[NAME_7] and [IC_1]')
   })

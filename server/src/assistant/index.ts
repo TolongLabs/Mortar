@@ -18,7 +18,14 @@ import {
   todayInMalaysia
 } from '@mortar/core'
 import { scopeSnapshot } from '@mortar/core'
-import { clientIp, readAssistantRequest, RateLimiter, type AssistantRequest } from './guardrails'
+import { createAnswerGate } from './answer-stream'
+import {
+  clientIp,
+  MAX_HISTORY_ANSWER_CHARS,
+  readAssistantRequest,
+  RateLimiter,
+  type AssistantRequest
+} from './guardrails'
 import {
   ASSISTANT_TIMEOUT_MS,
   callModel,
@@ -100,7 +107,12 @@ export function createAssistant(options: AssistantOptions) {
     const controller = new AbortController()
     const budget = options.timeoutMs ?? ASSISTANT_TIMEOUT_MS
     const timer = setTimeout(() => controller.abort(), budget)
-    if (caller) caller.addEventListener('abort', () => controller.abort(), { once: true })
+    if (caller?.aborted) controller.abort()
+    caller?.addEventListener('abort', () => controller.abort(), { once: true })
+    /** Ends a stopped question before it does anything more. */
+    const carryOn = () => {
+      if (caller?.aborted) throw new DOMException('stopped', 'AbortError')
+    }
     /** Every booking id the tools handed over in this request, so only those can become links. */
     let allowedBookingIds = new Set<string>()
     const known = new Set<string>()
@@ -115,7 +127,8 @@ export function createAssistant(options: AssistantOptions) {
     const withActions = (answer: AssistantAnswer) =>
       turn?.actions.length ? { ...answer, actions: turn.actions } : answer
     try {
-      if (context?.actor) turn = await options.actions?.begin(context)
+      if (context?.actor) turn = await options.actions?.begin(context, caller)
+      carryOn()
       const scoped = scopeSnapshot(await options.db.snapshot(), profile!)
       allowedBookingIds = new Set(scoped.bookings.map((booking) => booking.id))
       // Nothing the model reads or writes is real: see mask-turn.ts. Only bookings this person may see are ever taught.
@@ -152,7 +165,7 @@ export function createAssistant(options: AssistantOptions) {
       const contents: ModelContent[] = [
         ...input.history.flatMap((turn) => [
           { role: 'user' as const, parts: [{ text: mask.mask(turn.question, isOwnQuestion(turn.question)) }] },
-          { role: 'model' as const, parts: [{ text: mask.mask(turn.answer) }] }
+          { role: 'model' as const, parts: [{ text: shortened(mask.mask(turn.answer)) }] }
         ]),
         {
           role: 'user' as const,
@@ -170,6 +183,7 @@ export function createAssistant(options: AssistantOptions) {
           signal: controller.signal,
           fetchImpl: options.fetchImpl
         })
+        carryOn()
         const candidate = response.candidates?.[0]
         if (!candidate) {
           // Blocked, or nothing came back. The reason is never the caller's to
@@ -181,14 +195,11 @@ export function createAssistant(options: AssistantOptions) {
         const parts = candidate.content?.parts ?? []
         const calls = parts.flatMap((part) => (part.functionCall ? [part.functionCall] : []))
         if (calls.length === 0) {
-          const shaped = shape(
-            parts
-              .map((p) => mask.unmask(p.text ?? ''))
-              .join(' ')
-              .trim(),
-            known
-          )
-          const answer = shaped.answer === NO_ANSWER ? { ...shaped, answer: noAnswer(input, Boolean(turn)) } : shaped
+          const gate = createAnswerGate(mask.restore, known)
+          const words = (gate.push(parts.map((p) => p.text ?? '').join(' ')) + gate.flush()).trim()
+          const cut = CUT_SHORT.test(candidate.finishReason ?? '')
+          const text = cut ? `${words} This answer was cut short.`.trim() : words || noAnswer(input, Boolean(turn))
+          const answer = { answer: text, citations: cited(text, known) }
           emit?.({ type: 'answer', answer })
           // The answer decides what a person can follow up on, so the chips are
           // built from its citations rather than from the tools alone: a chip
@@ -199,9 +210,15 @@ export function createAssistant(options: AssistantOptions) {
         const results: { name: string; text: string }[] = []
         for (const call of calls) {
           const name = call.name ?? ''
-          const args = mask.unmaskDeep(call.args ?? {})
           if (turn && name.startsWith('propose_')) {
-            const action = await turn.propose(name, args)
+            const args = mask.restoreDeep(call.args ?? {})
+            // A title is the model's own words on a card, so it passes the same gate as an answer.
+            if (args && typeof call.args?.title === 'string') {
+              const gate = createAnswerGate(mask.restore, allowedBookingIds)
+              args.title = gate.push(call.args.title) + gate.flush()
+            }
+            const action = args ? await turn.propose(name, args) : 'Invalid or unavailable action. No change made.'
+            carryOn()
             if (typeof action !== 'string') {
               if (allowedBookingIds.has(action.bookingId)) known.add(action.bookingId)
               emit?.({ type: 'action', action })
@@ -220,7 +237,9 @@ export function createAssistant(options: AssistantOptions) {
             usedTools.add(name)
             emit?.({ type: 'tool_call', label })
           }
+          const args = mask.unmaskDeep(call.args ?? {})
           const text = await runTool(name, args as ToolInput, profile!, options.db, Boolean(turn))
+          carryOn()
           for (const id of text.match(BOOKING_ID) ?? []) if (allowedBookingIds.has(id)) known.add(id)
           teach(text)
           results.push({ name, text })
@@ -241,6 +260,8 @@ export function createAssistant(options: AssistantOptions) {
       emit?.({ type: 'follow_ups', questions: followUps(usedTools, []) })
       return withActions(answer)
     } finally {
+      if (caller?.aborted)
+        await turn?.withdraw().catch((e) => console.error('ask mortar: could not cancel:', String(e)))
       turn?.close()
       clearTimeout(timer)
     }
@@ -262,6 +283,7 @@ export function createAssistant(options: AssistantOptions) {
     // A caller who closes the panel should not leave a model call running to
     // the end of its answer, so the deadline is also the request's own signal.
     const disconnect = new AbortController()
+    if (req.signal.aborted) disconnect.abort()
     req.signal.addEventListener('abort', () => disconnect.abort(), { once: true })
     try {
       return json(await ask(parsed, target, disconnect.signal, undefined, profile))
@@ -293,6 +315,7 @@ export function createAssistant(options: AssistantOptions) {
         }
         const onAbort = () => disconnect.abort()
         req.signal.addEventListener('abort', onAbort, { once: true })
+        if (req.signal.aborted) onAbort()
         void ask(parsed, model, disconnect.signal, send, profile)
           .catch((e) => {
             if (disconnect.signal.aborted) return
@@ -452,17 +475,21 @@ function userParts(input: AssistantRequest, named: readonly string[], canPropose
   return [{ text: `${input.question}${buyer}${onCase}${held}${change}` }]
 }
 
+/** How each provider says an answer hit the length limit. */
+const CUT_SHORT = /^(?:max_tokens|length)$/i
+
 /**
- * The answer as sent: the model's own words, kept as written, plus the booking
- * ids it named, which the panel turns into links. An id is only linked when a
- * tool handed it over in this request or the panel was already looking at it, so
- * a booking that does not exist can never be a link. An id the tools gave and
- * the model chose not to mention is simply not cited.
+ * The booking ids an answer names, for the panel to link. An id is only linked
+ * when a tool handed it over in this request or the panel was already looking
+ * at it, so a booking that does not exist can never be a link.
  */
-function shape(answer: string, known: ReadonlySet<string>): AssistantAnswer {
-  const trimmed = answer.trim()
-  if (trimmed.length === 0) return { answer: NO_ANSWER, citations: [] }
-  const safe = trimmed.replace(BOOKING_ID, (id) => (known.has(id) ? id : '[unavailable booking]'))
-  const cited = (safe.match(BOOKING_ID) ?? []).filter((id) => known.has(id))
-  return { answer: safe, citations: [...new Set(cited)] }
+function cited(answer: string, known: ReadonlySet<string>): string[] {
+  const ids = (answer.match(/BK-\d+/gi) ?? []).map((id) => id.toUpperCase()).filter((id) => known.has(id))
+  return [...new Set(ids)]
 }
+
+/** A long earlier answer, cut without leaving half a token. */
+const shortened = (answer: string) =>
+  answer.length <= MAX_HISTORY_ANSWER_CHARS
+    ? answer
+    : `${answer.slice(0, MAX_HISTORY_ANSWER_CHARS).replace(/\[[A-Z_\d]*$/, '')} ...`

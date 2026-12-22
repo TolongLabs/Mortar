@@ -20,6 +20,8 @@ export interface AssistantAction {
 export interface ActionTurn {
   actions: AssistantAction[]
   propose(name: string, input: Record<string, unknown>): Promise<AssistantAction | string>
+  /** Cancels the rows this turn inserted that still wait, for a question the person stopped. */
+  withdraw(): Promise<void>
   close(): void
 }
 
@@ -101,7 +103,7 @@ function proposal(
 export function createActions(db: Database, now: () => Date, dispatch: Dispatch) {
   // A slow model response must not revive an earlier turn after the next question.
   const active = new Map<string, Promise<void>>()
-  async function begin({ actor, channel, conversation }: WriteContext): Promise<ActionTurn> {
+  async function begin({ actor, channel, conversation }: WriteContext, stop?: AbortSignal): Promise<ActionTurn> {
     const scope = { requestedBy: actor.id, channel, conversation }
     const key = JSON.stringify(scope)
     const previous = active.get(key)
@@ -120,6 +122,7 @@ export function createActions(db: Database, now: () => Date, dispatch: Dispatch)
     async function propose(name: string, input: Record<string, unknown>) {
       if (actions.length >= 3) return 'Limit of three proposals reached. No change made.'
       const snapshot = scopeSnapshot(await db.snapshot(), actor)
+      if (stop?.aborted) return 'Stopped. No change made.'
       const info = proposal(name, input, snapshot, actor)
       if (!info || !snapshot.bookings.some((b) => b.id === info.bookingId))
         return 'Invalid or unavailable action. No change made.'
@@ -139,7 +142,13 @@ export function createActions(db: Database, now: () => Date, dispatch: Dispatch)
       actions.push(action)
       return action
     }
-    return { actions, propose, close }
+    async function withdraw() {
+      const time = now()
+      const cutoff = new Date(time.getTime() - TTL)
+      const slack = channel === 'slack' ? conversation : undefined
+      await Promise.all(actions.map(({ id }) => db.actions.decide(id, actor.id, 'cancelled', time, cutoff, slack)))
+    }
+    return { actions, propose, withdraw, close }
   }
 
   async function decide(
