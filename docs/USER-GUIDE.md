@@ -19,7 +19,7 @@ Contents:
 
 ## Signing in and switching profile
 
-1. Open `/sign-in` to **Choose A Desk**. Demo profiles use sample data and need no password.
+1. Open `/sign-in` to **Choose A Desk**. No password is needed.
 2. Pick **Nurul Aina** or **Farah Izzati** (Sales Admin), **Tan Mei Ling** (Loan Admin), **Arvind Raj** (Legal Admin), or **Robert Khoo** (Manager). The scope line says whether the profile can open assigned cases or all cases.
 3. Select **Continue As {Name}**. Every profile opens **Mortar AI** (`/ai`). To work as Manager, pick **Robert Khoo** on **Choose A Desk** and select **Continue As Robert Khoo**.
 4. To change desks, open the profile menu in the sidebar and use **Switch Profile**. The chooser preselects the profile you last used on this browser.

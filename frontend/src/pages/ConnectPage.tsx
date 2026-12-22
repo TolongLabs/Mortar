@@ -63,11 +63,11 @@ function Consent({ id }: { id: string }) {
   return (
     <>
       <p>
-        <strong>
+        <strong className="font-medium">
           <bdi>{clientName}</bdi>
         </strong>{' '}
         (unverified) wants to read Mortar as{' '}
-        <strong>
+        <strong className="font-medium">
           {profile.name} ({PERSONAS.find((p) => p.id === profile.persona)?.label})
         </strong>
         .
