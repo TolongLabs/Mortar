@@ -382,8 +382,8 @@ W6 shipped the layout. The owner judged that it does not feel like ChatGPT or cl
 1.  **What is restored:** names and amounts. An IC, phone, email or account number is never put back, in an answer, a proposal or a saved chat. A proposal that holds one, or a token the model invented, is refused before it is stored.
 1.  **When text is released:** after a tool has returned, as it arrives. A round with no tool call, such as "Which booking do you mean?", is checked and sent whole when it ends. A tool call, a refusal, an error or the deadline after some text sends `reset`, and the words go.
 1.  **Stop:** a turn has one final state. If the browser already has the final answer, Stop does nothing. Otherwise the server ends the model call, cancels every pending proposal of that turn, and the page shows no card. A stop that crosses the final answer on the way can reopen as complete.
-1.  **Saved turns:** the server writes them, never the browser, and only when the request asks for it. The page asks; the modal, Slack and MCP never do. Each turn records every booking its tools, page, proposals and earlier turns used. If the person may no longer open one of them, the turn is withheld from the page and from the model, and the chat shows its date instead of its title.
-1.  **Deleting:** a turn is saved in one transaction that locks its chat and its bookings and shares the reset's lock, so a deleted chat or booking never comes back. Old chats are removed when the person lists theirs, because a timer would keep the database awake.
+1.  **Saved turns:** the server writes them, never the browser, and only when the request asks for it. The page asks; the modal, Slack and MCP never do. Each turn records every booking its question, tools, page, proposals and earlier turns used, including one the server matched from a name. If the person may no longer open one of them, the turn is withheld from the page and from the model, and the chat shows its date instead of its title.
+1.  **Deleting:** a turn is saved in one transaction that locks its chat and its bookings and shares the reset's lock, so a deleted chat or booking never comes back. Chats past 90 unused days are removed for every profile when the server starts and whenever anyone opens the list, because a timer would keep the database awake.
 1.  **What a saved chat is:** a working note, not a record of the sale. Confirmed events and decided proposals stay in their own tables under their own rules. The decision record states this.
 1.  **Drawings** keep the figures as drawn, with their date and time, so they never contradict the text beside them.
 
@@ -676,7 +676,7 @@ Checked on 17 December 2026. Check again before quoting one on stage.
 
 ## Done
 
-1.  Every acceptance criterion on #656 to #661, #713 to #720 and #751 to #760 is ticked, `bun run verify` is green, and the agent repository's tests pass.
+1.  Every acceptance criterion on #656 to #661, #713 to #720 and #751 to #760 is ticked, except on a ticket cut by [If We Run Late](#if-we-run-late) and moved to After Presentation, `bun run verify` is green, and the agent repository's tests pass.
 1.  The pass rule in [W5](#w5-the-live-run-661) is met, and the runs are recorded on #661, or its fallback is in place and noted on #661.
 1.  The presentation files match the live site ([P1](#p1-the-presentation-files)).
 1.  Someone outside the build can run the demo from the agent repository's README alone.
